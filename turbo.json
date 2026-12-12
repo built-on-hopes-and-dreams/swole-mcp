@@ -1,5 +1,13 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "ui": "tui",
+  "globalPassThroughEnv": [
+    "NODE_USE_SYSTEM_CA",
+    "NODE_EXTRA_CA_CERTS",
+    "JAVA_TOOL_OPTIONS",
+    "JAVA_HOME",
+    "ANDROID_HOME"
+  ],
   "tasks": {
     "build": {
       "dependsOn": [
@@ -19,6 +27,5 @@
       "cache": false,
       "persistent": true
     }
-  },
-  "ui": "tui"
+  }
 }
