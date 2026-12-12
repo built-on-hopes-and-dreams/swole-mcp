@@ -1,0 +1,23 @@
+Z-Anatomy gym-muscle derivative
+================================
+
+`muscles.glb` (and the front/back SVG overlays) are a reduced export of
+skeletal muscles from Z-Anatomy / BodyParts3D. Organs, vessels, nerves,
+fascia, and non-training muscles are omitted.
+
+Attribution (required by the source licenses):
+
+- BodyParts3D — The Database Center for Life Science — CC-BY-SA 2.1 Japan
+- Z-Anatomy — The libre 3D atlas of anatomy — CC-BY-SA 4.0
+  https://www.z-anatomy.com/
+
+This derivative is released under CC-BY-SA. Re-export with:
+
+  blender --background "D:\Bored\gym\Z-Anatomy\Startup.blend" ^
+    --python scripts/z-anatomy/export-muscles.py -- ^
+    --out-dir apps/mobile/assets/body
+
+If an already-exported GLB has one sagittal half inside-out (mirrored
+parts baked without face reversal), repair with:
+
+  scripts/z-anatomy/fix-glb-winding.py --glb apps/mobile/assets/body/muscles.glb --write-svg

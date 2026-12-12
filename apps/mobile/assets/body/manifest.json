@@ -1,0 +1,392 @@
+{
+  "source": "D:\\Bored\\gym\\Z-Anatomy\\Startup.blend",
+  "slugs": {
+    "upper-chest": [
+      "Clavicular head of pectoralis major muscle.r",
+      "Clavicular head of pectoralis major muscle.l"
+    ],
+    "mid-chest": [
+      "Sternocostal head of pectoralis major muscle.r",
+      "Sternocostal head of pectoralis major muscle.l"
+    ],
+    "lower-chest": [
+      "(Abdominal part of pectoralis major muscle).r",
+      "(Abdominal part of pectoralis major muscle).l"
+    ],
+    "pec-minor": [
+      "Pectoralis minor muscle.r",
+      "Pectoralis minor muscle.l"
+    ],
+    "serratus-anterior": [
+      "Serratus anterior muscle.r",
+      "Serratus anterior muscle.l"
+    ],
+    "subclavius": [
+      "Subclavius muscle.r",
+      "Subclavius muscle.l"
+    ],
+    "front-delt": [
+      "Clavicular part of deltoid muscle.r",
+      "Clavicular part of deltoid muscle.l"
+    ],
+    "side-delt": [
+      "Acromial part of deltoid muscle.r",
+      "Acromial part of deltoid muscle.l"
+    ],
+    "rear-delt": [
+      "Scapular spinal part of deltoid muscle.r",
+      "Scapular spinal part of deltoid muscle.l"
+    ],
+    "supraspinatus": [
+      "Supraspinatus muscle.r",
+      "Supraspinatus muscle.l"
+    ],
+    "infraspinatus": [
+      "Infraspinatus muscle.r",
+      "Infraspinatus muscle.l"
+    ],
+    "teres-minor": [
+      "Teres minor muscle.r",
+      "Teres minor muscle.l"
+    ],
+    "subscapularis": [
+      "Subscapularis muscle.r",
+      "Subscapularis muscle.l"
+    ],
+    "latissimus-dorsi": [
+      "Latissimus dorsi muscle.r",
+      "Latissimus dorsi muscle.l"
+    ],
+    "rhomboid-major": [
+      "Rhomboid major muscle.r",
+      "Rhomboid major muscle.l"
+    ],
+    "rhomboid-minor": [
+      "Rhomboid minor muscle.r",
+      "Rhomboid minor muscle.l"
+    ],
+    "teres-major": [
+      "Teres major muscle.r",
+      "Teres major muscle.l"
+    ],
+    "upper-traps": [
+      "Ascending part of trapezius muscle.r",
+      "Ascending part of trapezius muscle.l"
+    ],
+    "mid-traps": [
+      "Transverse part of trapezius muscle.r",
+      "Transverse part of trapezius muscle.l"
+    ],
+    "lower-traps": [
+      "Descending part of trapezius muscle.r",
+      "Descending part of trapezius muscle.l"
+    ],
+    "levator-scapulae": [
+      "Levator scapulae.r",
+      "Levator scapulae.l"
+    ],
+    "iliocostalis-lumborum": [
+      "Iliocostalis lumborum muscle.r",
+      "Iliocostalis lumborum muscle.l"
+    ],
+    "iliocostalis-thoracis": [
+      "Iliocostalis thoracis muscle.r",
+      "Iliocostalis thoracis muscle.l"
+    ],
+    "longissimus-thoracis": [
+      "Longissimus thoracis muscle.r",
+      "Longissimus thoracis muscle.l"
+    ],
+    "spinalis-thoracis": [
+      "Spinalis thoracis muscle.r",
+      "Spinalis thoracis muscle.l"
+    ],
+    "multifidus-lumborum": [
+      "Multifidus lumborum muscle.r",
+      "Multifidus lumborum muscle.l"
+    ],
+    "multifidus-thoracis": [
+      "Multifidus thoracis muscle.r",
+      "Multifidus thoracis muscle.l"
+    ],
+    "semispinalis-thoracis": [
+      "Semispinalis thoracis muscle.r",
+      "Semispinalis thoracis muscle.l"
+    ],
+    "quadratus-lumborum": [
+      "Quadratus lumborum muscle.r",
+      "Quadratus lumborum muscle.l"
+    ],
+    "serratus-posterior-inferior": [
+      "Serratus posterior inferior muscle.r",
+      "Serratus posterior inferior muscle.l"
+    ],
+    "biceps-long-head": [
+      "Long head of biceps brachii.r",
+      "Long head of biceps brachii.l"
+    ],
+    "biceps-short-head": [
+      "Short head of biceps brachii.r",
+      "Short head of biceps brachii.l"
+    ],
+    "brachialis": [
+      "Brachialis muscle.r",
+      "Brachialis muscle.l"
+    ],
+    "coracobrachialis": [
+      "Coracobrachialis muscle.r",
+      "Coracobrachialis muscle.l"
+    ],
+    "triceps-long-head": [
+      "Long head of triceps brachii.r",
+      "Long head of triceps brachii.l"
+    ],
+    "triceps-lateral-head": [
+      "Lateral head of triceps brachii.r",
+      "Lateral head of triceps brachii.l"
+    ],
+    "triceps-medial-head": [
+      "Medial head of triceps brachii.r",
+      "Medial head of triceps brachii.l"
+    ],
+    "anconeus": [
+      "Anconeus muscle.r",
+      "Anconeus muscle.l"
+    ],
+    "brachioradialis": [
+      "Brachioradialis muscle.r",
+      "Brachioradialis muscle.l"
+    ],
+    "pronator-teres-superficial": [
+      "Superficial head of pronator teres.r",
+      "Superficial head of pronator teres.l"
+    ],
+    "pronator-teres-deep": [
+      "Deep head of pronator teres.r",
+      "Deep head of pronator teres.l"
+    ],
+    "flexor-carpi-radialis": [
+      "Flexor carpi radialis.r",
+      "Flexor carpi radialis.l"
+    ],
+    "flexor-carpi-ulnaris-humeral": [
+      "Humeral head of flexor carpi ulnaris.r",
+      "Humeral head of flexor carpi ulnaris.l"
+    ],
+    "flexor-carpi-ulnaris-ulnar": [
+      "Ulnar head of flexor carpi ulnaris.r",
+      "Ulnar head of flexor carpi ulnaris.l"
+    ],
+    "flexor-digitorum-superficialis-humero-ulnar": [
+      "Humero-ulnar head of flexor digitorum superficialis.r",
+      "Humero-ulnar head of flexor digitorum superficialis.l"
+    ],
+    "flexor-digitorum-superficialis-radial": [
+      "Radial head of flexor digitorum superficialis.r",
+      "Radial head of flexor digitorum superficialis.l"
+    ],
+    "flexor-digitorum-profundus": [
+      "Flexor digitorum profundus.r",
+      "Flexor digitorum profundus.l"
+    ],
+    "flexor-pollicis-longus": [
+      "Flexor pollicis longus.r",
+      "Flexor pollicis longus.l"
+    ],
+    "palmaris-longus": [
+      "Palmaris longus muscle.r",
+      "Palmaris longus muscle.l"
+    ],
+    "pronator-quadratus": [
+      "Pronator quadratus.r",
+      "Pronator quadratus.l"
+    ],
+    "extensor-carpi-radialis-longus": [
+      "Extensor carpi radialis longus.r",
+      "Extensor carpi radialis longus.l"
+    ],
+    "extensor-carpi-radialis-brevis": [
+      "Extensor carpi radialis brevis.r",
+      "Extensor carpi radialis brevis.l"
+    ],
+    "extensor-carpi-ulnaris-ulnar": [
+      "Ulnar head of extensor carpi ulnaris.r",
+      "Ulnar head of extensor carpi ulnaris.l"
+    ],
+    "extensor-carpi-ulnaris-humeral": [
+      "Humeral head of extensor carpi ulnaris.r",
+      "Humeral head of extensor carpi ulnaris.l"
+    ],
+    "extensor-digitorum": [
+      "Extensor digitorum.r",
+      "Extensor digitorum.l"
+    ],
+    "extensor-digiti-minimi": [
+      "Extensor digiti minimi.r",
+      "Extensor digiti minimi.l"
+    ],
+    "extensor-indicis": [
+      "Extensor indicis.r",
+      "Extensor indicis.l"
+    ],
+    "extensor-pollicis-longus": [
+      "Extensor pollicis longus.r",
+      "Extensor pollicis longus.l"
+    ],
+    "abductor-pollicis-longus": [
+      "Abductor pollicis longus.r",
+      "Abductor pollicis longus.l"
+    ],
+    "supinator": [
+      "Supinator.r",
+      "Supinator.l"
+    ],
+    "rectus-abdominis": [
+      "Rectus abdominis muscle.r",
+      "Rectus abdominis muscle.l"
+    ],
+    "pyramidalis": [
+      "Pyramidalis muscle.r",
+      "Pyramidalis muscle.l"
+    ],
+    "external-oblique": [
+      "External abdominal oblique muscle.r",
+      "External abdominal oblique muscle.l"
+    ],
+    "internal-oblique": [
+      "Internal abdominal oblique muscle.r",
+      "Internal abdominal oblique muscle.l"
+    ],
+    "transversus-abdominis": [
+      "Transversus abdominis muscle.r",
+      "Transversus abdominis muscle.l"
+    ],
+    "rectus-femoris": [
+      "Rectus femoris muscle.r",
+      "Rectus femoris muscle.l"
+    ],
+    "vastus-lateralis": [
+      "Vastus lateralis muscle.r",
+      "Vastus lateralis muscle.l"
+    ],
+    "vastus-medialis": [
+      "Vastus medialis muscle.r",
+      "Vastus medialis muscle.l"
+    ],
+    "vastus-intermedius": [
+      "Vastus intermedius muscle.r",
+      "Vastus intermedius muscle.l"
+    ],
+    "sartorius": [
+      "Sartorius muscle.r",
+      "Sartorius muscle.l"
+    ],
+    "biceps-femoris-long-head": [
+      "Long head of biceps femoris.r",
+      "Long head of biceps femoris.l"
+    ],
+    "biceps-femoris-short-head": [
+      "Short head of biceps femoris.r",
+      "Short head of biceps femoris.l"
+    ],
+    "semitendinosus": [
+      "Semitendinosus muscle.r",
+      "Semitendinosus muscle.l"
+    ],
+    "semimembranosus": [
+      "Semimembranosus muscle.r",
+      "Semimembranosus muscle.l"
+    ],
+    "gluteus-maximus": [
+      "Gluteus maximus muscle.r",
+      "Gluteus maximus muscle.l"
+    ],
+    "gluteus-medius": [
+      "Gluteus medius muscle.r",
+      "Gluteus medius muscle.l"
+    ],
+    "gluteus-minimus": [
+      "Gluteus minimus muscle.r",
+      "Gluteus minimus muscle.l"
+    ],
+    "tensor-fasciae-latae": [
+      "Tensor fasciae latae.r",
+      "Tensor fasciae latae.l"
+    ],
+    "adductor-magnus": [
+      "Adductor magnus.r",
+      "Adductor magnus.l"
+    ],
+    "adductor-longus": [
+      "Adductor longus.r",
+      "Adductor longus.l"
+    ],
+    "adductor-brevis": [
+      "Adductor brevis.r",
+      "Adductor brevis.l"
+    ],
+    "adductor-minimus": [
+      "(Adductor minimus).r",
+      "(Adductor minimus).l"
+    ],
+    "pectineus": [
+      "Pectineus muscle.r",
+      "Pectineus muscle.l"
+    ],
+    "gracilis": [
+      "Gracilis muscle.r",
+      "Gracilis muscle.l"
+    ],
+    "gastrocnemius-lateral": [
+      "Lateral head of gastrocnemius.r",
+      "Lateral head of gastrocnemius.l"
+    ],
+    "gastrocnemius-medial": [
+      "Medial head of gastrocnemius.r",
+      "Medial head of gastrocnemius.l"
+    ],
+    "soleus": [
+      "Soleus muscle.r",
+      "Soleus muscle.l"
+    ],
+    "fibularis-longus": [
+      "Fibularis longus muscle.r",
+      "Fibularis longus muscle.l"
+    ],
+    "fibularis-brevis": [
+      "Fibularis brevis muscle.r",
+      "Fibularis brevis muscle.l"
+    ],
+    "fibularis-tertius": [
+      "Fibularis tertius muscle.r",
+      "Fibularis tertius muscle.l"
+    ],
+    "tibialis-posterior": [
+      "Tibialis posterior muscle.r",
+      "Tibialis posterior muscle.l"
+    ],
+    "flexor-digitorum-longus": [
+      "Flexor digitorum longus.r",
+      "Flexor digitorum longus.l"
+    ],
+    "flexor-hallucis-longus": [
+      "Flexor hallucis longus.r",
+      "Flexor hallucis longus.l"
+    ],
+    "tibialis-anterior": [
+      "Tibialis anterior muscle.r",
+      "Tibialis anterior muscle.l"
+    ],
+    "extensor-digitorum-longus": [
+      "Extensor digitorum longus.r",
+      "Extensor digitorum longus.l"
+    ],
+    "extensor-hallucis-longus": [
+      "Extensor hallucis longus.r",
+      "Extensor hallucis longus.l"
+    ]
+  },
+  "skippedEmpty": [],
+  "faces": 199908,
+  "glbBytes": 3227784
+}

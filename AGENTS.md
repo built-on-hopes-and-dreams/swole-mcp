@@ -36,6 +36,12 @@ npm run db:types       # regenerate packages/shared/src/database.types.ts
 - No secrets in git. Add new env vars to the relevant `.env.example`.
 - Run `npm run typecheck` and `npm test` before calling a task done.
 
+## App-wide product rules (non-negotiable)
+
+1. **Themes** — every element styles itself from the theme provider; themes include glyphs/assets, not just colors, and can be seasonal and backend-delivered. See `docs/decisions/0002-theming.md`.
+2. **Zero-lag navigation** — never await before navigating; render cached data or a skeleton instantly. See `docs/decisions/0003-zero-lag-navigation.md`.
+3. **No generic AI-looking UI** — follow `docs/decisions/0004-no-generic-ai-ui.md` and use the `frontend-design` plugin (enabled in `.claude/settings.json`) before building screens.
+
 ## Keeping context (required)
 
 - New or changed feature → create/update `docs/features/<feature>.md` from `docs/features/_template.md`. Keep it under ~40 lines.
@@ -45,4 +51,10 @@ npm run db:types       # regenerate packages/shared/src/database.types.ts
 
 ## Feature index
 
-_None yet._
+- [3D body / muscle map](docs/features/body-3d.md)
+
+
+
+## Decisions
+
+0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI (see `docs/decisions/`).

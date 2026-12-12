@@ -1,0 +1,1678 @@
+{
+  "status": "active",
+  "source": {
+    "atlas": "Z-Anatomy",
+    "manifest": "swole-gpt-app/assets/body/manifest.json",
+    "blend": "D:\\Bored\\gym\\Z-Anatomy\\Startup.blend"
+  },
+  "rules": [
+    "Left and right meshes of the same belly are one muscle.",
+    "Selecting a group selects every included descendant muscle.",
+    "Set include to false on any muscle or group you do not want modelled.",
+    "Latissimus dorsi is one muscle. The atlas has no upper/lower lat split.",
+    "Named heads that exist as separate Z-Anatomy bellies stay separate muscles (pec, delt, trap, biceps, triceps, hamstring, gastroc, forearm heads).",
+    "Exercise allocations use leaf muscles. Parent groups are filters and rollup.",
+    "Stacked gym leaves (upper/mid/lower) follow measured +Y in muscles.glb. scripts/z-anatomy/audit-muscle-atlas.py is the check. Do not trust Z-Anatomy part names when they contradict that order."
+  ],
+  "unmodelled": [
+    {
+      "reason": "Dropped from the heatmap atlas (not exported in muscles.glb)",
+      "examples": [
+        "neck",
+        "face",
+        "hands",
+        "feet",
+        "iliopsoas",
+        "deep hip rotators",
+        "diaphragm",
+        "intercostals",
+        "plantaris (in the mapper, not in the exported GLB)"
+      ]
+    }
+  ],
+  "stats": {
+    "groups": 30,
+    "muscles": 96,
+    "meshes": 192
+  },
+  "groups": [
+    {
+      "id": "chest",
+      "kind": "group",
+      "label": "Chest",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "upper-chest",
+          "kind": "muscle",
+          "label": "Upper chest",
+          "include": true,
+          "zAnatomy": [
+            "Clavicular head of pectoralis major muscle"
+          ],
+          "meshes": [
+            "Clavicular head of pectoralis major muscle.r",
+            "Clavicular head of pectoralis major muscle.l"
+          ],
+          "legacyGymSlug": "chest"
+        },
+        {
+          "id": "mid-chest",
+          "kind": "muscle",
+          "label": "Mid chest",
+          "include": true,
+          "zAnatomy": [
+            "Sternocostal head of pectoralis major muscle"
+          ],
+          "meshes": [
+            "Sternocostal head of pectoralis major muscle.r",
+            "Sternocostal head of pectoralis major muscle.l"
+          ],
+          "legacyGymSlug": "chest"
+        },
+        {
+          "id": "lower-chest",
+          "kind": "muscle",
+          "label": "Lower chest",
+          "include": true,
+          "zAnatomy": [
+            "(Abdominal part of pectoralis major muscle)"
+          ],
+          "meshes": [
+            "(Abdominal part of pectoralis major muscle).r",
+            "(Abdominal part of pectoralis major muscle).l"
+          ],
+          "legacyGymSlug": "chest"
+        },
+        {
+          "id": "pec-minor",
+          "kind": "muscle",
+          "label": "Pec minor",
+          "include": true,
+          "zAnatomy": [
+            "Pectoralis minor muscle"
+          ],
+          "meshes": [
+            "Pectoralis minor muscle.r",
+            "Pectoralis minor muscle.l"
+          ],
+          "legacyGymSlug": "chest"
+        },
+        {
+          "id": "serratus-anterior",
+          "kind": "muscle",
+          "label": "Serratus anterior",
+          "include": true,
+          "zAnatomy": [
+            "Serratus anterior muscle"
+          ],
+          "meshes": [
+            "Serratus anterior muscle.r",
+            "Serratus anterior muscle.l"
+          ],
+          "legacyGymSlug": "chest"
+        },
+        {
+          "id": "subclavius",
+          "kind": "muscle",
+          "label": "Subclavius",
+          "include": true,
+          "zAnatomy": [
+            "Subclavius muscle"
+          ],
+          "meshes": [
+            "Subclavius muscle.r",
+            "Subclavius muscle.l"
+          ],
+          "legacyGymSlug": "chest"
+        }
+      ],
+      "legacyGymSlug": "chest"
+    },
+    {
+      "id": "shoulders",
+      "kind": "group",
+      "label": "Shoulders",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "front-delt",
+          "kind": "muscle",
+          "label": "Front delt",
+          "include": true,
+          "zAnatomy": [
+            "Clavicular part of deltoid muscle"
+          ],
+          "meshes": [
+            "Clavicular part of deltoid muscle.r",
+            "Clavicular part of deltoid muscle.l"
+          ],
+          "legacyGymSlug": "deltoids"
+        },
+        {
+          "id": "side-delt",
+          "kind": "muscle",
+          "label": "Side delt",
+          "include": true,
+          "zAnatomy": [
+            "Acromial part of deltoid muscle"
+          ],
+          "meshes": [
+            "Acromial part of deltoid muscle.r",
+            "Acromial part of deltoid muscle.l"
+          ],
+          "legacyGymSlug": "deltoids"
+        },
+        {
+          "id": "rear-delt",
+          "kind": "muscle",
+          "label": "Rear delt",
+          "include": true,
+          "zAnatomy": [
+            "Scapular spinal part of deltoid muscle"
+          ],
+          "meshes": [
+            "Scapular spinal part of deltoid muscle.r",
+            "Scapular spinal part of deltoid muscle.l"
+          ],
+          "legacyGymSlug": "deltoids"
+        },
+        {
+          "id": "rotator-cuff",
+          "kind": "group",
+          "label": "Rotator cuff",
+          "include": true,
+          "selects": "every included descendant muscle",
+          "children": [
+            {
+              "id": "supraspinatus",
+              "kind": "muscle",
+              "label": "Supraspinatus",
+              "include": true,
+              "zAnatomy": [
+                "Supraspinatus muscle"
+              ],
+              "meshes": [
+                "Supraspinatus muscle.r",
+                "Supraspinatus muscle.l"
+              ],
+              "legacyGymSlug": "deltoids"
+            },
+            {
+              "id": "infraspinatus",
+              "kind": "muscle",
+              "label": "Infraspinatus",
+              "include": true,
+              "zAnatomy": [
+                "Infraspinatus muscle"
+              ],
+              "meshes": [
+                "Infraspinatus muscle.r",
+                "Infraspinatus muscle.l"
+              ],
+              "legacyGymSlug": "deltoids"
+            },
+            {
+              "id": "teres-minor",
+              "kind": "muscle",
+              "label": "Teres minor",
+              "include": true,
+              "zAnatomy": [
+                "Teres minor muscle"
+              ],
+              "meshes": [
+                "Teres minor muscle.r",
+                "Teres minor muscle.l"
+              ],
+              "legacyGymSlug": "deltoids"
+            },
+            {
+              "id": "subscapularis",
+              "kind": "muscle",
+              "label": "Subscapularis",
+              "include": true,
+              "zAnatomy": [
+                "Subscapularis muscle"
+              ],
+              "meshes": [
+                "Subscapularis muscle.r",
+                "Subscapularis muscle.l"
+              ],
+              "legacyGymSlug": "deltoids"
+            }
+          ],
+          "legacyGymSlug": "deltoids"
+        }
+      ],
+      "legacyGymSlug": "deltoids"
+    },
+    {
+      "id": "lats",
+      "kind": "group",
+      "label": "Lats",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "latissimus-dorsi",
+          "kind": "muscle",
+          "label": "Lats",
+          "include": true,
+          "zAnatomy": [
+            "Latissimus dorsi muscle"
+          ],
+          "meshes": [
+            "Latissimus dorsi muscle.r",
+            "Latissimus dorsi muscle.l"
+          ],
+          "legacyGymSlug": "upper-back",
+          "notes": "Single Z-Anatomy belly. No upper/lower lat split is possible from this atlas."
+        }
+      ],
+      "legacyGymSlug": "upper-back",
+      "notes": "Selecting Lats selects only latissimus dorsi, not rhomboids or teres major."
+    },
+    {
+      "id": "upper-back",
+      "kind": "group",
+      "label": "Upper back",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "rhomboid-major",
+          "kind": "muscle",
+          "label": "Rhomboid major",
+          "include": true,
+          "zAnatomy": [
+            "Rhomboid major muscle"
+          ],
+          "meshes": [
+            "Rhomboid major muscle.r",
+            "Rhomboid major muscle.l"
+          ],
+          "legacyGymSlug": "upper-back"
+        },
+        {
+          "id": "rhomboid-minor",
+          "kind": "muscle",
+          "label": "Rhomboid minor",
+          "include": true,
+          "zAnatomy": [
+            "Rhomboid minor muscle"
+          ],
+          "meshes": [
+            "Rhomboid minor muscle.r",
+            "Rhomboid minor muscle.l"
+          ],
+          "legacyGymSlug": "upper-back"
+        },
+        {
+          "id": "teres-major",
+          "kind": "muscle",
+          "label": "Teres major",
+          "include": true,
+          "zAnatomy": [
+            "Teres major muscle"
+          ],
+          "meshes": [
+            "Teres major muscle.r",
+            "Teres major muscle.l"
+          ],
+          "legacyGymSlug": "upper-back"
+        }
+      ],
+      "legacyGymSlug": "upper-back",
+      "notes": "Lats were moved out of this group."
+    },
+    {
+      "id": "traps",
+      "kind": "group",
+      "label": "Traps",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "upper-traps",
+          "kind": "muscle",
+          "label": "Upper traps",
+          "include": true,
+          "zAnatomy": [
+            "Descending part of trapezius muscle"
+          ],
+          "meshes": [
+            "Ascending part of trapezius muscle.r",
+            "Ascending part of trapezius muscle.l"
+          ],
+          "legacyGymSlug": "trapezius",
+          "notes": "Z-Anatomy object 'Ascending part of trapezius' is the superior belly in this blend. TA2 descending = superior; gym upper-traps follows measured +Y, not that atlas label."
+        },
+        {
+          "id": "mid-traps",
+          "kind": "muscle",
+          "label": "Mid traps",
+          "include": true,
+          "zAnatomy": [
+            "Transverse part of trapezius muscle"
+          ],
+          "meshes": [
+            "Transverse part of trapezius muscle.r",
+            "Transverse part of trapezius muscle.l"
+          ],
+          "legacyGymSlug": "trapezius"
+        },
+        {
+          "id": "lower-traps",
+          "kind": "muscle",
+          "label": "Lower traps",
+          "include": true,
+          "zAnatomy": [
+            "Ascending part of trapezius muscle"
+          ],
+          "meshes": [
+            "Descending part of trapezius muscle.r",
+            "Descending part of trapezius muscle.l"
+          ],
+          "legacyGymSlug": "trapezius",
+          "notes": "Z-Anatomy object 'Descending part of trapezius' is the inferior belly in this blend. TA2 ascending = inferior; gym lower-traps follows measured +Y, not that atlas label."
+        },
+        {
+          "id": "levator-scapulae",
+          "kind": "muscle",
+          "label": "Levator scapulae",
+          "include": true,
+          "zAnatomy": [
+            "Levator scapulae"
+          ],
+          "meshes": [
+            "Levator scapulae.r",
+            "Levator scapulae.l"
+          ],
+          "legacyGymSlug": "trapezius"
+        }
+      ],
+      "legacyGymSlug": "trapezius"
+    },
+    {
+      "id": "lower-back",
+      "kind": "group",
+      "label": "Lower back",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "erector-spinae",
+          "kind": "group",
+          "label": "Erector spinae",
+          "include": true,
+          "selects": "every included descendant muscle",
+          "children": [
+            {
+              "id": "iliocostalis-lumborum",
+              "kind": "muscle",
+              "label": "Iliocostalis lumborum",
+              "include": true,
+              "zAnatomy": [
+                "Iliocostalis lumborum muscle"
+              ],
+              "meshes": [
+                "Iliocostalis lumborum muscle.r",
+                "Iliocostalis lumborum muscle.l"
+              ],
+              "legacyGymSlug": "lower-back"
+            },
+            {
+              "id": "iliocostalis-thoracis",
+              "kind": "muscle",
+              "label": "Iliocostalis thoracis",
+              "include": true,
+              "zAnatomy": [
+                "Iliocostalis thoracis muscle"
+              ],
+              "meshes": [
+                "Iliocostalis thoracis muscle.r",
+                "Iliocostalis thoracis muscle.l"
+              ],
+              "legacyGymSlug": "lower-back"
+            },
+            {
+              "id": "longissimus-thoracis",
+              "kind": "muscle",
+              "label": "Longissimus thoracis",
+              "include": true,
+              "zAnatomy": [
+                "Longissimus thoracis muscle"
+              ],
+              "meshes": [
+                "Longissimus thoracis muscle.r",
+                "Longissimus thoracis muscle.l"
+              ],
+              "legacyGymSlug": "lower-back"
+            },
+            {
+              "id": "spinalis-thoracis",
+              "kind": "muscle",
+              "label": "Spinalis thoracis",
+              "include": true,
+              "zAnatomy": [
+                "Spinalis thoracis muscle"
+              ],
+              "meshes": [
+                "Spinalis thoracis muscle.r",
+                "Spinalis thoracis muscle.l"
+              ],
+              "legacyGymSlug": "lower-back"
+            }
+          ]
+        },
+        {
+          "id": "deep-spine",
+          "kind": "group",
+          "label": "Deep spine",
+          "include": true,
+          "selects": "every included descendant muscle",
+          "children": [
+            {
+              "id": "multifidus-lumborum",
+              "kind": "muscle",
+              "label": "Multifidus lumborum",
+              "include": true,
+              "zAnatomy": [
+                "Multifidus lumborum muscle"
+              ],
+              "meshes": [
+                "Multifidus lumborum muscle.r",
+                "Multifidus lumborum muscle.l"
+              ],
+              "legacyGymSlug": "lower-back"
+            },
+            {
+              "id": "multifidus-thoracis",
+              "kind": "muscle",
+              "label": "Multifidus thoracis",
+              "include": true,
+              "zAnatomy": [
+                "Multifidus thoracis muscle"
+              ],
+              "meshes": [
+                "Multifidus thoracis muscle.r",
+                "Multifidus thoracis muscle.l"
+              ],
+              "legacyGymSlug": "lower-back"
+            },
+            {
+              "id": "semispinalis-thoracis",
+              "kind": "muscle",
+              "label": "Semispinalis thoracis",
+              "include": true,
+              "zAnatomy": [
+                "Semispinalis thoracis muscle"
+              ],
+              "meshes": [
+                "Semispinalis thoracis muscle.r",
+                "Semispinalis thoracis muscle.l"
+              ],
+              "legacyGymSlug": "lower-back"
+            }
+          ]
+        },
+        {
+          "id": "quadratus-lumborum",
+          "kind": "muscle",
+          "label": "Quadratus lumborum",
+          "include": true,
+          "zAnatomy": [
+            "Quadratus lumborum muscle"
+          ],
+          "meshes": [
+            "Quadratus lumborum muscle.r",
+            "Quadratus lumborum muscle.l"
+          ],
+          "legacyGymSlug": "lower-back"
+        },
+        {
+          "id": "serratus-posterior-inferior",
+          "kind": "muscle",
+          "label": "Serratus posterior inferior",
+          "include": true,
+          "zAnatomy": [
+            "Serratus posterior inferior muscle"
+          ],
+          "meshes": [
+            "Serratus posterior inferior muscle.r",
+            "Serratus posterior inferior muscle.l"
+          ],
+          "legacyGymSlug": "lower-back"
+        }
+      ],
+      "legacyGymSlug": "lower-back"
+    },
+    {
+      "id": "biceps",
+      "kind": "group",
+      "label": "Biceps",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "biceps-long-head",
+          "kind": "muscle",
+          "label": "Biceps long head",
+          "include": true,
+          "zAnatomy": [
+            "Long head of biceps brachii"
+          ],
+          "meshes": [
+            "Long head of biceps brachii.r",
+            "Long head of biceps brachii.l"
+          ],
+          "legacyGymSlug": "biceps"
+        },
+        {
+          "id": "biceps-short-head",
+          "kind": "muscle",
+          "label": "Biceps short head",
+          "include": true,
+          "zAnatomy": [
+            "Short head of biceps brachii"
+          ],
+          "meshes": [
+            "Short head of biceps brachii.r",
+            "Short head of biceps brachii.l"
+          ],
+          "legacyGymSlug": "biceps"
+        },
+        {
+          "id": "brachialis",
+          "kind": "muscle",
+          "label": "Brachialis",
+          "include": true,
+          "zAnatomy": [
+            "Brachialis muscle"
+          ],
+          "meshes": [
+            "Brachialis muscle.r",
+            "Brachialis muscle.l"
+          ],
+          "legacyGymSlug": "biceps"
+        },
+        {
+          "id": "coracobrachialis",
+          "kind": "muscle",
+          "label": "Coracobrachialis",
+          "include": true,
+          "zAnatomy": [
+            "Coracobrachialis muscle"
+          ],
+          "meshes": [
+            "Coracobrachialis muscle.r",
+            "Coracobrachialis muscle.l"
+          ],
+          "legacyGymSlug": "biceps"
+        }
+      ],
+      "legacyGymSlug": "biceps"
+    },
+    {
+      "id": "triceps",
+      "kind": "group",
+      "label": "Triceps",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "triceps-long-head",
+          "kind": "muscle",
+          "label": "Triceps long head",
+          "include": true,
+          "zAnatomy": [
+            "Long head of triceps brachii"
+          ],
+          "meshes": [
+            "Long head of triceps brachii.r",
+            "Long head of triceps brachii.l"
+          ],
+          "legacyGymSlug": "triceps"
+        },
+        {
+          "id": "triceps-lateral-head",
+          "kind": "muscle",
+          "label": "Triceps lateral head",
+          "include": true,
+          "zAnatomy": [
+            "Lateral head of triceps brachii"
+          ],
+          "meshes": [
+            "Lateral head of triceps brachii.r",
+            "Lateral head of triceps brachii.l"
+          ],
+          "legacyGymSlug": "triceps"
+        },
+        {
+          "id": "triceps-medial-head",
+          "kind": "muscle",
+          "label": "Triceps medial head",
+          "include": true,
+          "zAnatomy": [
+            "Medial head of triceps brachii"
+          ],
+          "meshes": [
+            "Medial head of triceps brachii.r",
+            "Medial head of triceps brachii.l"
+          ],
+          "legacyGymSlug": "triceps"
+        },
+        {
+          "id": "anconeus",
+          "kind": "muscle",
+          "label": "Anconeus",
+          "include": true,
+          "zAnatomy": [
+            "Anconeus muscle"
+          ],
+          "meshes": [
+            "Anconeus muscle.r",
+            "Anconeus muscle.l"
+          ],
+          "legacyGymSlug": "triceps"
+        }
+      ],
+      "legacyGymSlug": "triceps"
+    },
+    {
+      "id": "forearms",
+      "kind": "group",
+      "label": "Forearms",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "brachioradialis",
+          "kind": "muscle",
+          "label": "Brachioradialis",
+          "include": true,
+          "zAnatomy": [
+            "Brachioradialis muscle"
+          ],
+          "meshes": [
+            "Brachioradialis muscle.r",
+            "Brachioradialis muscle.l"
+          ],
+          "legacyGymSlug": "forearm"
+        },
+        {
+          "id": "forearm-flexors",
+          "kind": "group",
+          "label": "Flexors",
+          "include": true,
+          "selects": "every included descendant muscle",
+          "children": [
+            {
+              "id": "pronator-teres",
+              "kind": "group",
+              "label": "Pronator teres",
+              "include": true,
+              "selects": "every included descendant muscle",
+              "children": [
+                {
+                  "id": "pronator-teres-superficial",
+                  "kind": "muscle",
+                  "label": "Pronator teres superficial",
+                  "include": true,
+                  "zAnatomy": [
+                    "Superficial head of pronator teres"
+                  ],
+                  "meshes": [
+                    "Superficial head of pronator teres.r",
+                    "Superficial head of pronator teres.l"
+                  ],
+                  "legacyGymSlug": "forearm"
+                },
+                {
+                  "id": "pronator-teres-deep",
+                  "kind": "muscle",
+                  "label": "Pronator teres deep",
+                  "include": true,
+                  "zAnatomy": [
+                    "Deep head of pronator teres"
+                  ],
+                  "meshes": [
+                    "Deep head of pronator teres.r",
+                    "Deep head of pronator teres.l"
+                  ],
+                  "legacyGymSlug": "forearm"
+                }
+              ]
+            },
+            {
+              "id": "flexor-carpi-radialis",
+              "kind": "muscle",
+              "label": "Flexor carpi radialis",
+              "include": true,
+              "zAnatomy": [
+                "Flexor carpi radialis"
+              ],
+              "meshes": [
+                "Flexor carpi radialis.r",
+                "Flexor carpi radialis.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "flexor-carpi-ulnaris",
+              "kind": "group",
+              "label": "Flexor carpi ulnaris",
+              "include": true,
+              "selects": "every included descendant muscle",
+              "children": [
+                {
+                  "id": "flexor-carpi-ulnaris-humeral",
+                  "kind": "muscle",
+                  "label": "Flexor carpi ulnaris humeral",
+                  "include": true,
+                  "zAnatomy": [
+                    "Humeral head of flexor carpi ulnaris"
+                  ],
+                  "meshes": [
+                    "Humeral head of flexor carpi ulnaris.r",
+                    "Humeral head of flexor carpi ulnaris.l"
+                  ],
+                  "legacyGymSlug": "forearm"
+                },
+                {
+                  "id": "flexor-carpi-ulnaris-ulnar",
+                  "kind": "muscle",
+                  "label": "Flexor carpi ulnaris ulnar",
+                  "include": true,
+                  "zAnatomy": [
+                    "Ulnar head of flexor carpi ulnaris"
+                  ],
+                  "meshes": [
+                    "Ulnar head of flexor carpi ulnaris.r",
+                    "Ulnar head of flexor carpi ulnaris.l"
+                  ],
+                  "legacyGymSlug": "forearm"
+                }
+              ]
+            },
+            {
+              "id": "flexor-digitorum-superficialis",
+              "kind": "group",
+              "label": "Flexor digitorum superficialis",
+              "include": true,
+              "selects": "every included descendant muscle",
+              "children": [
+                {
+                  "id": "flexor-digitorum-superficialis-humero-ulnar",
+                  "kind": "muscle",
+                  "label": "Flexor digitorum superficialis humero-ulnar",
+                  "include": true,
+                  "zAnatomy": [
+                    "Humero-ulnar head of flexor digitorum superficialis"
+                  ],
+                  "meshes": [
+                    "Humero-ulnar head of flexor digitorum superficialis.r",
+                    "Humero-ulnar head of flexor digitorum superficialis.l"
+                  ],
+                  "legacyGymSlug": "forearm"
+                },
+                {
+                  "id": "flexor-digitorum-superficialis-radial",
+                  "kind": "muscle",
+                  "label": "Flexor digitorum superficialis radial",
+                  "include": true,
+                  "zAnatomy": [
+                    "Radial head of flexor digitorum superficialis"
+                  ],
+                  "meshes": [
+                    "Radial head of flexor digitorum superficialis.r",
+                    "Radial head of flexor digitorum superficialis.l"
+                  ],
+                  "legacyGymSlug": "forearm"
+                }
+              ]
+            },
+            {
+              "id": "flexor-digitorum-profundus",
+              "kind": "muscle",
+              "label": "Flexor digitorum profundus",
+              "include": true,
+              "zAnatomy": [
+                "Flexor digitorum profundus"
+              ],
+              "meshes": [
+                "Flexor digitorum profundus.r",
+                "Flexor digitorum profundus.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "flexor-pollicis-longus",
+              "kind": "muscle",
+              "label": "Flexor pollicis longus",
+              "include": true,
+              "zAnatomy": [
+                "Flexor pollicis longus"
+              ],
+              "meshes": [
+                "Flexor pollicis longus.r",
+                "Flexor pollicis longus.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "palmaris-longus",
+              "kind": "muscle",
+              "label": "Palmaris longus",
+              "include": true,
+              "zAnatomy": [
+                "Palmaris longus muscle"
+              ],
+              "meshes": [
+                "Palmaris longus muscle.r",
+                "Palmaris longus muscle.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "pronator-quadratus",
+              "kind": "muscle",
+              "label": "Pronator quadratus",
+              "include": true,
+              "zAnatomy": [
+                "Pronator quadratus"
+              ],
+              "meshes": [
+                "Pronator quadratus.r",
+                "Pronator quadratus.l"
+              ],
+              "legacyGymSlug": "forearm"
+            }
+          ]
+        },
+        {
+          "id": "forearm-extensors",
+          "kind": "group",
+          "label": "Extensors",
+          "include": true,
+          "selects": "every included descendant muscle",
+          "children": [
+            {
+              "id": "extensor-carpi-radialis-longus",
+              "kind": "muscle",
+              "label": "Extensor carpi radialis longus",
+              "include": true,
+              "zAnatomy": [
+                "Extensor carpi radialis longus"
+              ],
+              "meshes": [
+                "Extensor carpi radialis longus.r",
+                "Extensor carpi radialis longus.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "extensor-carpi-radialis-brevis",
+              "kind": "muscle",
+              "label": "Extensor carpi radialis brevis",
+              "include": true,
+              "zAnatomy": [
+                "Extensor carpi radialis brevis"
+              ],
+              "meshes": [
+                "Extensor carpi radialis brevis.r",
+                "Extensor carpi radialis brevis.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "extensor-carpi-ulnaris",
+              "kind": "group",
+              "label": "Extensor carpi ulnaris",
+              "include": true,
+              "selects": "every included descendant muscle",
+              "children": [
+                {
+                  "id": "extensor-carpi-ulnaris-ulnar",
+                  "kind": "muscle",
+                  "label": "Extensor carpi ulnaris ulnar",
+                  "include": true,
+                  "zAnatomy": [
+                    "Ulnar head of extensor carpi ulnaris"
+                  ],
+                  "meshes": [
+                    "Ulnar head of extensor carpi ulnaris.r",
+                    "Ulnar head of extensor carpi ulnaris.l"
+                  ],
+                  "legacyGymSlug": "forearm"
+                },
+                {
+                  "id": "extensor-carpi-ulnaris-humeral",
+                  "kind": "muscle",
+                  "label": "Extensor carpi ulnaris humeral",
+                  "include": true,
+                  "zAnatomy": [
+                    "Humeral head of extensor carpi ulnaris"
+                  ],
+                  "meshes": [
+                    "Humeral head of extensor carpi ulnaris.r",
+                    "Humeral head of extensor carpi ulnaris.l"
+                  ],
+                  "legacyGymSlug": "forearm"
+                }
+              ]
+            },
+            {
+              "id": "extensor-digitorum",
+              "kind": "muscle",
+              "label": "Extensor digitorum",
+              "include": true,
+              "zAnatomy": [
+                "Extensor digitorum"
+              ],
+              "meshes": [
+                "Extensor digitorum.r",
+                "Extensor digitorum.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "extensor-digiti-minimi",
+              "kind": "muscle",
+              "label": "Extensor digiti minimi",
+              "include": true,
+              "zAnatomy": [
+                "Extensor digiti minimi"
+              ],
+              "meshes": [
+                "Extensor digiti minimi.r",
+                "Extensor digiti minimi.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "extensor-indicis",
+              "kind": "muscle",
+              "label": "Extensor indicis",
+              "include": true,
+              "zAnatomy": [
+                "Extensor indicis"
+              ],
+              "meshes": [
+                "Extensor indicis.r",
+                "Extensor indicis.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "extensor-pollicis-longus",
+              "kind": "muscle",
+              "label": "Extensor pollicis longus",
+              "include": true,
+              "zAnatomy": [
+                "Extensor pollicis longus"
+              ],
+              "meshes": [
+                "Extensor pollicis longus.r",
+                "Extensor pollicis longus.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "abductor-pollicis-longus",
+              "kind": "muscle",
+              "label": "Abductor pollicis longus",
+              "include": true,
+              "zAnatomy": [
+                "Abductor pollicis longus"
+              ],
+              "meshes": [
+                "Abductor pollicis longus.r",
+                "Abductor pollicis longus.l"
+              ],
+              "legacyGymSlug": "forearm"
+            },
+            {
+              "id": "supinator",
+              "kind": "muscle",
+              "label": "Supinator",
+              "include": true,
+              "zAnatomy": [
+                "Supinator"
+              ],
+              "meshes": [
+                "Supinator.r",
+                "Supinator.l"
+              ],
+              "legacyGymSlug": "forearm"
+            }
+          ]
+        }
+      ],
+      "legacyGymSlug": "forearm"
+    },
+    {
+      "id": "abs",
+      "kind": "group",
+      "label": "Abs",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "rectus-abdominis",
+          "kind": "muscle",
+          "label": "Rectus abdominis",
+          "include": true,
+          "zAnatomy": [
+            "Rectus abdominis muscle"
+          ],
+          "meshes": [
+            "Rectus abdominis muscle.r",
+            "Rectus abdominis muscle.l"
+          ],
+          "legacyGymSlug": "abs"
+        },
+        {
+          "id": "pyramidalis",
+          "kind": "muscle",
+          "label": "Pyramidalis",
+          "include": true,
+          "zAnatomy": [
+            "Pyramidalis muscle"
+          ],
+          "meshes": [
+            "Pyramidalis muscle.r",
+            "Pyramidalis muscle.l"
+          ],
+          "legacyGymSlug": "abs"
+        }
+      ],
+      "legacyGymSlug": "abs"
+    },
+    {
+      "id": "obliques",
+      "kind": "group",
+      "label": "Obliques",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "external-oblique",
+          "kind": "muscle",
+          "label": "External oblique",
+          "include": true,
+          "zAnatomy": [
+            "External abdominal oblique muscle"
+          ],
+          "meshes": [
+            "External abdominal oblique muscle.r",
+            "External abdominal oblique muscle.l"
+          ],
+          "legacyGymSlug": "obliques"
+        },
+        {
+          "id": "internal-oblique",
+          "kind": "muscle",
+          "label": "Internal oblique",
+          "include": true,
+          "zAnatomy": [
+            "Internal abdominal oblique muscle"
+          ],
+          "meshes": [
+            "Internal abdominal oblique muscle.r",
+            "Internal abdominal oblique muscle.l"
+          ],
+          "legacyGymSlug": "obliques"
+        },
+        {
+          "id": "transversus-abdominis",
+          "kind": "muscle",
+          "label": "Transversus abdominis",
+          "include": true,
+          "zAnatomy": [
+            "Transversus abdominis muscle"
+          ],
+          "meshes": [
+            "Transversus abdominis muscle.r",
+            "Transversus abdominis muscle.l"
+          ],
+          "legacyGymSlug": "obliques"
+        }
+      ],
+      "legacyGymSlug": "obliques"
+    },
+    {
+      "id": "quads",
+      "kind": "group",
+      "label": "Quads",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "rectus-femoris",
+          "kind": "muscle",
+          "label": "Rectus femoris",
+          "include": true,
+          "zAnatomy": [
+            "Rectus femoris muscle"
+          ],
+          "meshes": [
+            "Rectus femoris muscle.r",
+            "Rectus femoris muscle.l"
+          ],
+          "legacyGymSlug": "quadriceps"
+        },
+        {
+          "id": "vastus-lateralis",
+          "kind": "muscle",
+          "label": "Vastus lateralis",
+          "include": true,
+          "zAnatomy": [
+            "Vastus lateralis muscle"
+          ],
+          "meshes": [
+            "Vastus lateralis muscle.r",
+            "Vastus lateralis muscle.l"
+          ],
+          "legacyGymSlug": "quadriceps"
+        },
+        {
+          "id": "vastus-medialis",
+          "kind": "muscle",
+          "label": "Vastus medialis",
+          "include": true,
+          "zAnatomy": [
+            "Vastus medialis muscle"
+          ],
+          "meshes": [
+            "Vastus medialis muscle.r",
+            "Vastus medialis muscle.l"
+          ],
+          "legacyGymSlug": "quadriceps"
+        },
+        {
+          "id": "vastus-intermedius",
+          "kind": "muscle",
+          "label": "Vastus intermedius",
+          "include": true,
+          "zAnatomy": [
+            "Vastus intermedius muscle"
+          ],
+          "meshes": [
+            "Vastus intermedius muscle.r",
+            "Vastus intermedius muscle.l"
+          ],
+          "legacyGymSlug": "quadriceps"
+        },
+        {
+          "id": "sartorius",
+          "kind": "muscle",
+          "label": "Sartorius",
+          "include": true,
+          "zAnatomy": [
+            "Sartorius muscle"
+          ],
+          "meshes": [
+            "Sartorius muscle.r",
+            "Sartorius muscle.l"
+          ],
+          "legacyGymSlug": "quadriceps"
+        }
+      ],
+      "legacyGymSlug": "quadriceps"
+    },
+    {
+      "id": "hamstrings",
+      "kind": "group",
+      "label": "Hamstrings",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "biceps-femoris-long-head",
+          "kind": "muscle",
+          "label": "Biceps femoris long head",
+          "include": true,
+          "zAnatomy": [
+            "Long head of biceps femoris"
+          ],
+          "meshes": [
+            "Long head of biceps femoris.r",
+            "Long head of biceps femoris.l"
+          ],
+          "legacyGymSlug": "hamstring"
+        },
+        {
+          "id": "biceps-femoris-short-head",
+          "kind": "muscle",
+          "label": "Biceps femoris short head",
+          "include": true,
+          "zAnatomy": [
+            "Short head of biceps femoris"
+          ],
+          "meshes": [
+            "Short head of biceps femoris.r",
+            "Short head of biceps femoris.l"
+          ],
+          "legacyGymSlug": "hamstring"
+        },
+        {
+          "id": "semitendinosus",
+          "kind": "muscle",
+          "label": "Semitendinosus",
+          "include": true,
+          "zAnatomy": [
+            "Semitendinosus muscle"
+          ],
+          "meshes": [
+            "Semitendinosus muscle.r",
+            "Semitendinosus muscle.l"
+          ],
+          "legacyGymSlug": "hamstring"
+        },
+        {
+          "id": "semimembranosus",
+          "kind": "muscle",
+          "label": "Semimembranosus",
+          "include": true,
+          "zAnatomy": [
+            "Semimembranosus muscle"
+          ],
+          "meshes": [
+            "Semimembranosus muscle.r",
+            "Semimembranosus muscle.l"
+          ],
+          "legacyGymSlug": "hamstring"
+        }
+      ],
+      "legacyGymSlug": "hamstring"
+    },
+    {
+      "id": "glutes",
+      "kind": "group",
+      "label": "Glutes",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "gluteus-maximus",
+          "kind": "muscle",
+          "label": "Gluteus maximus",
+          "include": true,
+          "zAnatomy": [
+            "Gluteus maximus muscle"
+          ],
+          "meshes": [
+            "Gluteus maximus muscle.r",
+            "Gluteus maximus muscle.l"
+          ],
+          "legacyGymSlug": "gluteal"
+        }
+      ],
+      "legacyGymSlug": "gluteal"
+    },
+    {
+      "id": "abductors",
+      "kind": "group",
+      "label": "Abductors",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "gluteus-medius",
+          "kind": "muscle",
+          "label": "Gluteus medius",
+          "include": true,
+          "zAnatomy": [
+            "Gluteus medius muscle"
+          ],
+          "meshes": [
+            "Gluteus medius muscle.r",
+            "Gluteus medius muscle.l"
+          ],
+          "legacyGymSlug": "abductors"
+        },
+        {
+          "id": "gluteus-minimus",
+          "kind": "muscle",
+          "label": "Gluteus minimus",
+          "include": true,
+          "zAnatomy": [
+            "Gluteus minimus muscle"
+          ],
+          "meshes": [
+            "Gluteus minimus muscle.r",
+            "Gluteus minimus muscle.l"
+          ],
+          "legacyGymSlug": "abductors"
+        },
+        {
+          "id": "tensor-fasciae-latae",
+          "kind": "muscle",
+          "label": "Tensor fasciae latae",
+          "include": true,
+          "zAnatomy": [
+            "Tensor fasciae latae"
+          ],
+          "meshes": [
+            "Tensor fasciae latae.r",
+            "Tensor fasciae latae.l"
+          ],
+          "legacyGymSlug": "abductors"
+        }
+      ],
+      "legacyGymSlug": "abductors"
+    },
+    {
+      "id": "adductors",
+      "kind": "group",
+      "label": "Adductors",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "adductor-magnus",
+          "kind": "muscle",
+          "label": "Adductor magnus",
+          "include": true,
+          "zAnatomy": [
+            "Adductor magnus"
+          ],
+          "meshes": [
+            "Adductor magnus.r",
+            "Adductor magnus.l"
+          ],
+          "legacyGymSlug": "adductors"
+        },
+        {
+          "id": "adductor-longus",
+          "kind": "muscle",
+          "label": "Adductor longus",
+          "include": true,
+          "zAnatomy": [
+            "Adductor longus"
+          ],
+          "meshes": [
+            "Adductor longus.r",
+            "Adductor longus.l"
+          ],
+          "legacyGymSlug": "adductors"
+        },
+        {
+          "id": "adductor-brevis",
+          "kind": "muscle",
+          "label": "Adductor brevis",
+          "include": true,
+          "zAnatomy": [
+            "Adductor brevis"
+          ],
+          "meshes": [
+            "Adductor brevis.r",
+            "Adductor brevis.l"
+          ],
+          "legacyGymSlug": "adductors"
+        },
+        {
+          "id": "adductor-minimus",
+          "kind": "muscle",
+          "label": "Adductor minimus",
+          "include": true,
+          "zAnatomy": [
+            "(Adductor minimus)"
+          ],
+          "meshes": [
+            "(Adductor minimus).r",
+            "(Adductor minimus).l"
+          ],
+          "legacyGymSlug": "adductors"
+        },
+        {
+          "id": "pectineus",
+          "kind": "muscle",
+          "label": "Pectineus",
+          "include": true,
+          "zAnatomy": [
+            "Pectineus muscle"
+          ],
+          "meshes": [
+            "Pectineus muscle.r",
+            "Pectineus muscle.l"
+          ],
+          "legacyGymSlug": "adductors"
+        },
+        {
+          "id": "gracilis",
+          "kind": "muscle",
+          "label": "Gracilis",
+          "include": true,
+          "zAnatomy": [
+            "Gracilis muscle"
+          ],
+          "meshes": [
+            "Gracilis muscle.r",
+            "Gracilis muscle.l"
+          ],
+          "legacyGymSlug": "adductors"
+        }
+      ],
+      "legacyGymSlug": "adductors"
+    },
+    {
+      "id": "calves",
+      "kind": "group",
+      "label": "Calves",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "gastrocnemius",
+          "kind": "group",
+          "label": "Gastrocnemius",
+          "include": true,
+          "selects": "every included descendant muscle",
+          "children": [
+            {
+              "id": "gastrocnemius-lateral",
+              "kind": "muscle",
+              "label": "Gastrocnemius lateral",
+              "include": true,
+              "zAnatomy": [
+                "Lateral head of gastrocnemius"
+              ],
+              "meshes": [
+                "Lateral head of gastrocnemius.r",
+                "Lateral head of gastrocnemius.l"
+              ],
+              "legacyGymSlug": "calves"
+            },
+            {
+              "id": "gastrocnemius-medial",
+              "kind": "muscle",
+              "label": "Gastrocnemius medial",
+              "include": true,
+              "zAnatomy": [
+                "Medial head of gastrocnemius"
+              ],
+              "meshes": [
+                "Medial head of gastrocnemius.r",
+                "Medial head of gastrocnemius.l"
+              ],
+              "legacyGymSlug": "calves"
+            }
+          ]
+        },
+        {
+          "id": "soleus",
+          "kind": "muscle",
+          "label": "Soleus",
+          "include": true,
+          "zAnatomy": [
+            "Soleus muscle"
+          ],
+          "meshes": [
+            "Soleus muscle.r",
+            "Soleus muscle.l"
+          ],
+          "legacyGymSlug": "calves"
+        },
+        {
+          "id": "fibularis",
+          "kind": "group",
+          "label": "Fibularis",
+          "include": true,
+          "selects": "every included descendant muscle",
+          "children": [
+            {
+              "id": "fibularis-longus",
+              "kind": "muscle",
+              "label": "Fibularis longus",
+              "include": true,
+              "zAnatomy": [
+                "Fibularis longus muscle"
+              ],
+              "meshes": [
+                "Fibularis longus muscle.r",
+                "Fibularis longus muscle.l"
+              ],
+              "legacyGymSlug": "calves"
+            },
+            {
+              "id": "fibularis-brevis",
+              "kind": "muscle",
+              "label": "Fibularis brevis",
+              "include": true,
+              "zAnatomy": [
+                "Fibularis brevis muscle"
+              ],
+              "meshes": [
+                "Fibularis brevis muscle.r",
+                "Fibularis brevis muscle.l"
+              ],
+              "legacyGymSlug": "calves"
+            },
+            {
+              "id": "fibularis-tertius",
+              "kind": "muscle",
+              "label": "Fibularis tertius",
+              "include": true,
+              "zAnatomy": [
+                "Fibularis tertius muscle"
+              ],
+              "meshes": [
+                "Fibularis tertius muscle.r",
+                "Fibularis tertius muscle.l"
+              ],
+              "legacyGymSlug": "calves"
+            }
+          ]
+        },
+        {
+          "id": "deep-posterior-leg",
+          "kind": "group",
+          "label": "Deep posterior",
+          "include": true,
+          "selects": "every included descendant muscle",
+          "children": [
+            {
+              "id": "tibialis-posterior",
+              "kind": "muscle",
+              "label": "Tibialis posterior",
+              "include": true,
+              "zAnatomy": [
+                "Tibialis posterior muscle"
+              ],
+              "meshes": [
+                "Tibialis posterior muscle.r",
+                "Tibialis posterior muscle.l"
+              ],
+              "legacyGymSlug": "calves"
+            },
+            {
+              "id": "flexor-digitorum-longus",
+              "kind": "muscle",
+              "label": "Flexor digitorum longus",
+              "include": true,
+              "zAnatomy": [
+                "Flexor digitorum longus"
+              ],
+              "meshes": [
+                "Flexor digitorum longus.r",
+                "Flexor digitorum longus.l"
+              ],
+              "legacyGymSlug": "calves"
+            },
+            {
+              "id": "flexor-hallucis-longus",
+              "kind": "muscle",
+              "label": "Flexor hallucis longus",
+              "include": true,
+              "zAnatomy": [
+                "Flexor hallucis longus"
+              ],
+              "meshes": [
+                "Flexor hallucis longus.r",
+                "Flexor hallucis longus.l"
+              ],
+              "legacyGymSlug": "calves"
+            }
+          ]
+        }
+      ],
+      "legacyGymSlug": "calves"
+    },
+    {
+      "id": "shin",
+      "kind": "group",
+      "label": "Shin",
+      "include": true,
+      "selects": "every included descendant muscle",
+      "children": [
+        {
+          "id": "tibialis-anterior",
+          "kind": "muscle",
+          "label": "Tibialis anterior",
+          "include": true,
+          "zAnatomy": [
+            "Tibialis anterior muscle"
+          ],
+          "meshes": [
+            "Tibialis anterior muscle.r",
+            "Tibialis anterior muscle.l"
+          ],
+          "legacyGymSlug": "tibialis"
+        },
+        {
+          "id": "extensor-digitorum-longus",
+          "kind": "muscle",
+          "label": "Extensor digitorum longus",
+          "include": true,
+          "zAnatomy": [
+            "Extensor digitorum longus"
+          ],
+          "meshes": [
+            "Extensor digitorum longus.r",
+            "Extensor digitorum longus.l"
+          ],
+          "legacyGymSlug": "tibialis"
+        },
+        {
+          "id": "extensor-hallucis-longus",
+          "kind": "muscle",
+          "label": "Extensor hallucis longus",
+          "include": true,
+          "zAnatomy": [
+            "Extensor hallucis longus"
+          ],
+          "meshes": [
+            "Extensor hallucis longus.r",
+            "Extensor hallucis longus.l"
+          ],
+          "legacyGymSlug": "tibialis"
+        }
+      ],
+      "legacyGymSlug": "tibialis"
+    }
+  ]
+}

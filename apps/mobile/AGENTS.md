@@ -1,3 +1,12 @@
+# @swole/mobile — project rules (read first)
+
+- No hard-coded colors, fonts, icons or assets: use the theme hook (ADR 0002).
+- Every screen renders instantly; async data shows a theme-aware skeleton (ADR 0003).
+- Check ADR 0004 before designing any screen.
+- Native code goes in `modules/` as local Expo modules.
+
+---
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data
