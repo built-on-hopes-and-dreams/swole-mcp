@@ -1,0 +1,48 @@
+# Swole MCP — agent guide
+
+Fitness app monorepo. Read this first, then the `AGENTS.md` nearest the code you touch.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `apps/mobile` | React Native app (Expo, dev builds). Android first; iOS optional. |
+| `apps/mobile/modules` | Custom native code (local Expo modules, Kotlin/Swift). |
+| `apps/api` | Node.js Fastify API. |
+| `packages/shared` | Types, schemas, constants shared by api + mobile. |
+| `supabase` | Supabase config, SQL migrations, edge functions. Postgres + Auth + Storage. |
+| `docs/features` | One short file per feature: what it does, where the code is, decisions, gotchas. |
+| `docs/decisions` | ADRs: numbered, one decision each, never rewritten (supersede instead). |
+| `docs/memory.md` | Running log of project-wide learnings and gotchas. |
+
+## Commands (run from repo root; npm workspaces)
+
+```sh
+npm install            # all workspaces
+npm run dev:api        # API on :3000 with watch
+npm run android        # build + run Android dev client (needs JDK 17, Android SDK)
+npm run dev:mobile     # Metro for an installed dev client
+npm run typecheck      # all workspaces
+npm test               # all workspaces
+npm run db:start       # local Supabase (needs Docker)
+npm run db:types       # regenerate packages/shared/src/database.types.ts
+```
+
+## Rules
+
+- Shared contracts (API request/response types, enums, schemas) go in `packages/shared` first; api and mobile import from `@swole/shared`.
+- DB changes only via `supabase migration new <name>` → SQL in `supabase/migrations`. Enable RLS on every table.
+- Service-role key lives only in the API / edge functions. Mobile uses the anon key + user JWT.
+- No secrets in git. Add new env vars to the relevant `.env.example`.
+- Run `npm run typecheck` and `npm test` before calling a task done.
+
+## Keeping context (required)
+
+- New or changed feature → create/update `docs/features/<feature>.md` from `docs/features/_template.md`. Keep it under ~40 lines.
+- A real architectural choice → add `docs/decisions/NNNN-<slug>.md`.
+- A non-obvious gotcha that cost time → one line in `docs/memory.md`.
+- Update the feature index below when adding a feature file.
+
+## Feature index
+
+_None yet._
