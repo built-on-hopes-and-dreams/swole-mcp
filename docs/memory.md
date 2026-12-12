@@ -8,3 +8,4 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-12 — RN needs NDK 27.1.12297006; an aborted install leaves an empty folder that breaks the build — reinstall with `sdkmanager "ndk;27.1.12297006"`.
 - 2026-12-12 — Catalog data (exercises, later themes) must be loaded by the pipeline's idempotent `db:seed`, never by hand. See `docs/ci-cd.md`.
 - 2026-12-12 — Local Gradle hung ~1h: the `react-android` AAR (>100 MB, Maven Central) download stalled and Gradle's socket read never timed out. Fix: `./gradlew --stop`, rebuild with `-Dorg.gradle.internal.http.socketTimeout=60000 -Dorg.gradle.internal.http.connectionTimeout=60000`. Diagnose with `jstack <daemon pid>` (look for `DownloadAction` / `SocketInputStream.read`).
+- 2026-12-12 — This dev network pulls Maven Central at ~7 KB/s, so local Android builds stall on RN's large AARs. Build APKs on EAS (cloud) instead; use local Gradle only on a faster network.
