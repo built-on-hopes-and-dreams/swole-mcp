@@ -35,7 +35,7 @@ npm run db:types       # regenerate packages/shared/src/database.types.ts
 
 - Shared contracts (API request/response types, enums, schemas) go in `packages/shared` first; api and mobile import from `@swole/shared`.
 - DB changes only via `supabase migration new <name>` → SQL in `supabase/migrations`. Enable RLS on every table.
-- Service-role key lives only in the API / edge functions. Mobile uses the anon key + user JWT.
+- Supabase secret key (`sb_secret_…`) lives only in the API / edge functions. Mobile uses the publishable key (`sb_publishable_…`) + user session. Legacy anon/service_role keys are being retired (early 2027) — never use them.
 - No secrets in git. Add new env vars to the relevant `.env.example`.
 - Run `npm run typecheck` and `npm test` before calling a task done.
 - CI/CD: single stage, push to `main` deploys. Automate repeatable steps in `.github/workflows` (see `docs/ci-cd.md`).

@@ -28,8 +28,8 @@ One stage only: **preview**. No prod/staging split. Push to `main` = deploy.
 
 ## Setup (GitHub → repo Settings → Environments → `preview`)
 
-Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SERVICE_ROLE_KEY`, `EXPO_TOKEN`, `API_DEPLOY_HOOK_URL`
-Variables: `SUPABASE_PROJECT_ID`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `EXPO_PROJECT_ID`, `EXPO_PUBLIC_API_BASE_URL`
+Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SECRET_KEY`, `EXPO_TOKEN`, `API_DEPLOY_HOOK_URL`
+Variables: `SUPABASE_PROJECT_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `EXPO_PROJECT_ID`, `EXPO_PUBLIC_API_BASE_URL`
 
 ## Rules
 - Anything repeatable (migrations, seeds, catalog imports, builds) goes in the pipeline, not manual steps.

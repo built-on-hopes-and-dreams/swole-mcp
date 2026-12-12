@@ -1,6 +1,6 @@
 # @swole/api
 
-Fastify (v5, ESM, TypeScript). Talks to Supabase with the service-role key.
+Fastify (v5, ESM, TypeScript). Talks to Supabase with the secret key (`SUPABASE_SECRET_KEY`, bypasses RLS).
 
 - `src/app.ts` builds the app (used by tests); `src/server.ts` starts it.
 - One Fastify plugin per feature in `src/routes/<feature>.ts`, test next to it as `<feature>.test.ts` (node:test + `app.inject`).
