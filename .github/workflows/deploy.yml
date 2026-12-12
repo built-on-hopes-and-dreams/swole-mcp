@@ -68,6 +68,7 @@ jobs:
             console.log("mobile=" + has("@swole/mobile"));
           ' >> "$GITHUB_OUTPUT"
 
+  # Each job runs the same script you can run from a laptop (npm run deploy:*). See docs/ci-cd.md.
   database:
     needs: [verify, changes]
     if: needs.changes.outputs.db == 'true'
@@ -77,53 +78,17 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       SUPABASE_PROJECT_ID: ${{ vars.SUPABASE_PROJECT_ID }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
     steps:
-      - name: Check configuration
-        id: cfg
-        run: |
-          if [ -z "$SUPABASE_PROJECT_ID" ] || [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_DB_PASSWORD" ]; then
-            echo "::warning::Supabase not configured (see docs/ci-cd.md). Skipping database deploy."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v7
-        if: steps.cfg.outputs.ok == 'true'
-      - uses: supabase/setup-cli@v3
-        if: steps.cfg.outputs.ok == 'true'
-      - name: Link project
-        if: steps.cfg.outputs.ok == 'true'
-        run: supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
-      - name: Apply migrations (+ seed files from config.toml)
-        if: steps.cfg.outputs.ok == 'true'
-        run: supabase db push --remote --include-seed --password "$SUPABASE_DB_PASSWORD" --yes
-      - name: Deploy edge functions
-        if: steps.cfg.outputs.ok == 'true'
-        run: |
-          if find supabase/functions -mindepth 2 -name 'index.ts' | grep -q .; then
-            supabase functions deploy --use-api --yes
-          else
-            echo "No edge functions."
-          fi
-      # Idempotent upsert of reference data (exercise catalog, themes, ...).
-      # Runs only once a `db:seed` script exists in the root package.json.
       - uses: actions/setup-node@v7
-        if: steps.cfg.outputs.ok == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Seed reference data
-        if: steps.cfg.outputs.ok == 'true'
-        run: |
-          if node -e "process.exit(require('./package.json').scripts['db:seed'] ? 0 : 1)"; then
-            npm ci --ignore-scripts
-            npm run db:seed
-          else
-            echo "No db:seed script yet."
-          fi
+      - run: npm ci
+      - run: npm run deploy:db
 
   api:
     needs: [verify, changes, database]
@@ -132,39 +97,16 @@ jobs:
       && (needs.database.result == 'success' || needs.database.result == 'skipped')
     runs-on: ubuntu-latest
     environment: preview
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      packages: write
+    timeout-minutes: 5
     env:
-      IMAGE: ghcr.io/${{ github.repository }}/api
+      API_DEPLOY_HOOK_URL: ${{ secrets.API_DEPLOY_HOOK_URL }}
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: actions/setup-node@v7
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: apps/api/Dockerfile
-          push: true
-          tags: |
-            ${{ env.IMAGE }}:sha-${{ github.sha }}
-            ${{ env.IMAGE }}:preview
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - name: Trigger host deploy
-        env:
-          HOOK: ${{ secrets.API_DEPLOY_HOOK_URL }}
-        run: |
-          if [ -z "${HOOK//[[:space:]]/}" ]; then
-            echo "::warning::API_DEPLOY_HOOK_URL not set; image pushed but not deployed."
-          else
-            curl -fsS -X POST "$HOOK" > /dev/null && echo "Deploy triggered."
-          fi
+          node-version-file: .nvmrc
+      # Render builds apps/api/Dockerfile itself; we only trigger it.
+      - run: npm run deploy:api
 
   mobile:
     needs: [verify, changes, database]
@@ -176,78 +118,11 @@ jobs:
     timeout-minutes: 30
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-      EXPO_PROJECT_ID: ${{ vars.EXPO_PROJECT_ID }}
-      EXPO_PUBLIC_API_BASE_URL: ${{ vars.EXPO_PUBLIC_API_BASE_URL }}
-      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
-      # versionCode: every build is newer than the last.
-      APP_BUILD_NUMBER: ${{ github.run_number }}
-      PROFILE: preview
-    defaults:
-      run:
-        working-directory: apps/mobile
     steps:
-      - name: Check configuration
-        id: cfg
-        working-directory: .
-        run: |
-          if [ -z "$EXPO_TOKEN" ] || [ -z "$EXPO_PROJECT_ID" ]; then
-            echo "::warning::EXPO_TOKEN / EXPO_PROJECT_ID not set (see docs/ci-cd.md). Skipping mobile deploy."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v7
-        if: steps.cfg.outputs.ok == 'true'
       - uses: actions/setup-node@v7
-        if: steps.cfg.outputs.ok == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Install
-        if: steps.cfg.outputs.ok == 'true'
-        working-directory: .
-        run: npm ci
-      - uses: expo/expo-github-action@9.0.2
-        if: steps.cfg.outputs.ok == 'true'
-        with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
-          packager: npm
-
-      # EAS build workers don't see GitHub env, so pass it through eas.json.
-      - name: Inject env into eas.json
-        if: steps.cfg.outputs.ok == 'true'
-        run: |
-          node <<'NODE'
-          const fs = require('fs');
-          const eas = JSON.parse(fs.readFileSync('eas.json', 'utf8'));
-          const keys = ['EXPO_PROJECT_ID', 'APP_BUILD_NUMBER', 'EXPO_PUBLIC_API_BASE_URL',
-            'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'];
-          const env = Object.fromEntries(keys.filter((k) => process.env[k]).map((k) => [k, process.env[k].trim()]));
-          const profile = eas.build[process.env.PROFILE];
-          profile.env = { ...(profile.env ?? {}), ...env };
-          fs.writeFileSync('eas.json', JSON.stringify(eas, null, 2) + '\n');
-          NODE
-
-      # Same native fingerprint as a finished build => only ship the JS (OTA).
-      - name: Native fingerprint
-        if: steps.cfg.outputs.ok == 'true'
-        id: fp
-        run: |
-          hash=$(eas fingerprint:generate --platform android --build-profile "$PROFILE" --json --non-interactive | jq -r '.hash')
-          [ -n "$hash" ] && [ "$hash" != "null" ] || { echo "Could not compute fingerprint"; exit 1; }
-          matches=$(eas build:list --platform android --build-profile "$PROFILE" --status finished \
-            --fingerprint-hash "$hash" --limit 1 --json --non-interactive | jq 'length')
-          echo "fingerprint=$hash matching_builds=$matches"
-          echo "needs_build=$([ "$matches" -gt 0 ] && echo false || echo true)" >> "$GITHUB_OUTPUT"
-
-      - name: EAS build (Android APK)
-        if: steps.cfg.outputs.ok == 'true' && steps.fp.outputs.needs_build == 'true'
-        run: eas build --platform android --profile "$PROFILE" --non-interactive --no-wait
-
-      - name: EAS update (OTA)
-        if: steps.cfg.outputs.ok == 'true'
-        run: |
-          eas update --channel "$PROFILE" --environment "$PROFILE" --platform android \
-            --non-interactive --message "OTA ${{ github.sha }}"
+      - run: npm ci
+      - run: npm run deploy:mobile

@@ -20,13 +20,11 @@ Fitness app monorepo. Read this first, then the `AGENTS.md` nearest the code you
 
 ```sh
 npm install            # all workspaces
-npm run dev:api        # API on :3000 with watch
-npm run android        # build + run Android dev client (needs JDK 17, Android SDK)
-npm run dev:mobile     # Metro for an installed dev client
-npm run typecheck      # all workspaces
+npm run dev            # API + Metro (+ adb reverse). See docs/local-dev.md
+npm run android:build-dev   # dev client on EAS (only after native changes)
+npm run typecheck      # all workspaces (Turborepo, cached)
 npm test               # all workspaces
-npm run db:start       # local Supabase (needs Docker)
-npm run db:types       # regenerate packages/shared/src/database.types.ts
+npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 ```
 
 ## Rules
@@ -37,7 +35,7 @@ npm run db:types       # regenerate packages/shared/src/database.types.ts
 - DB changes only via `supabase migration new <name>` → SQL in `supabase/migrations`. Enable RLS on every table.
 - Supabase secret key (`sb_secret_…`) lives only in the API / edge functions. Mobile uses the publishable key (`sb_publishable_…`) + user session. Legacy anon/service_role keys are being retired (early 2027) — never use them.
 - No secrets in git. Add new env vars to the relevant `.env.example`.
-- Run `npm run typecheck` and `npm test` before calling a task done.
+- Test on the emulator/phone (`npm run dev`) and run `npm run typecheck` and `npm test` before pushing or calling a task done.
 - CI/CD: single stage, push to `main` deploys. Automate repeatable steps in `.github/workflows` (see `docs/ci-cd.md`).
 
 ## App-wide product rules (non-negotiable)

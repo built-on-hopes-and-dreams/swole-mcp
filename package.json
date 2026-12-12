@@ -10,17 +10,24 @@
   },
   "scripts": {
     "build": "turbo run build",
-    "dev:api": "npm run dev -w @swole/api",
-    "dev:mobile": "npm run start -w @swole/mobile",
-    "android": "npm run android -w @swole/mobile",
+    "dev:api": "turbo run dev --filter=@swole/api",
+    "dev:mobile": "turbo run dev --filter=@swole/mobile",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "db:types": "supabase gen types typescript --local > packages/shared/src/database.types.ts"
+    "db:types": "supabase gen types typescript --local > packages/shared/src/database.types.ts",
+    "dev": "turbo run dev",
+    "android:build-dev": "npm run build:dev -w @swole/mobile",
+    "android:install-dev": "npm run install:dev -w @swole/mobile",
+    "deploy:db": "node --env-file-if-exists=.env.deploy scripts/deploy/db.mjs",
+    "deploy:api": "node --env-file-if-exists=.env.deploy scripts/deploy/api.mjs",
+    "deploy:mobile": "node --env-file-if-exists=.env.deploy scripts/deploy/mobile.mjs",
+    "deploy": "npm run deploy:db && npm run deploy:api && npm run deploy:mobile"
   },
   "devDependencies": {
+    "eas-cli": "^28.3.1",
     "supabase": "^3.6.0",
     "turbo": "^2.11.14",
     "typescript": "~6.0.3"

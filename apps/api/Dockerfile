@@ -12,8 +12,9 @@ RUN npm run build -w @swole/api
 
 FROM node:22-bookworm-slim
 WORKDIR /app
-ENV NODE_ENV=production PORT=8000 HOST=0.0.0.0
+# Render sets PORT (default 10000).
+ENV NODE_ENV=production HOST=0.0.0.0
 COPY --from=build --chown=node:node /src/apps/api/dist ./
 USER node
-EXPOSE 8000
+EXPOSE 10000
 CMD ["node", "--enable-source-maps", "server.js"]

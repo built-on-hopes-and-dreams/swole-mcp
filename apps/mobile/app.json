@@ -24,6 +24,17 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "scheme": "swole"
+    "scheme": "swole",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/0a23c24f-2daa-40c1-a084-3fcb5a94b25b"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "0a23c24f-2daa-40c1-a084-3fcb5a94b25b"
+      }
+    }
   }
 }
