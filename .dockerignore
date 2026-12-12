@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.expo
+**/android
+**/ios
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+apps/mobile
+data
+docs
+scripts
+supabase

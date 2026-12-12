@@ -13,7 +13,7 @@
 - Validation test: `apps/api/src/seed/exercises.test.ts`.
 
 ## Next
-- Supabase migration for `exercises` (+ `exercise_muscles`) and a seed loader from `exercises.json`.
+- Supabase migration for `exercises` (+ `exercise_muscles`) and an idempotent `db:seed` loader from `exercises.json`, run by the deploy pipeline.
 - Mirror images to Supabase Storage.
 
 ## Gotchas

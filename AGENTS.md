@@ -36,6 +36,7 @@ npm run db:types       # regenerate packages/shared/src/database.types.ts
 - Service-role key lives only in the API / edge functions. Mobile uses the anon key + user JWT.
 - No secrets in git. Add new env vars to the relevant `.env.example`.
 - Run `npm run typecheck` and `npm test` before calling a task done.
+- CI/CD: single stage, push to `main` deploys. Automate repeatable steps in `.github/workflows` (see `docs/ci-cd.md`).
 
 ## App-wide product rules (non-negotiable)
 
@@ -59,4 +60,4 @@ npm run db:types       # regenerate packages/shared/src/database.types.ts
 
 ## Decisions
 
-0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI (see `docs/decisions/`).
+0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI · 0005 single-stage CI/CD (see `docs/decisions/`).
