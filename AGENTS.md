@@ -10,6 +10,7 @@ Fitness app monorepo. Read this first, then the `AGENTS.md` nearest the code you
 | `apps/mobile/modules` | Custom native code (local Expo modules, Kotlin/Swift). |
 | `apps/api` | Node.js Fastify API. |
 | `packages/shared` | Types, schemas, constants shared by api + mobile. |
+| `data` | Static datasets (exercise catalog) used for seeding. |
 | `supabase` | Supabase config, SQL migrations, edge functions. Postgres + Auth + Storage. |
 | `docs/features` | One short file per feature: what it does, where the code is, decisions, gotchas. |
 | `docs/decisions` | ADRs: numbered, one decision each, never rewritten (supersede instead). |
@@ -52,6 +53,7 @@ npm run db:types       # regenerate packages/shared/src/database.types.ts
 ## Feature index
 
 - [3D body / muscle map](docs/features/body-3d.md)
+- [Exercise catalog](docs/features/exercise-catalog.md)
 
 
 
