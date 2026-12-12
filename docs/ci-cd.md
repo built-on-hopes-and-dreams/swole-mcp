@@ -12,6 +12,20 @@ One stage only: **preview**. No prod/staging split. Push to `main` = deploy.
 - **mobile**: EAS native fingerprint. New native code → `eas build` (APK, `preview` profile). Always → `eas update` (OTA) to channel `preview`.
 - Missing config → job warns and skips (pipeline stays green while services are being set up). Deploys queue, never cancel.
 
+## What triggers what (tested 2026-12-12)
+
+| Change | db | api | mobile |
+|---|---|---|---|
+| `apps/api/**` or an api-only dependency | – | ✓ | – |
+| `apps/mobile/**` or a mobile-only dependency | – | – | ✓ |
+| `packages/shared/**` or a shared dependency | – | ✓ | ✓ |
+| `supabase/**`, `data/**` | ✓ | – | – |
+| `deploy.yml`, `turbo.json`, manual run | ✓/all | ✓ | ✓ |
+| docs only | – | – | – |
+
+- api/mobile detection: `turbo query affected` (Turborepo) — follows the package graph and diffs the lockfile per package.
+- Mobile JS-only change → same native fingerprint → OTA update only, no rebuild. `apps/mobile/fingerprint.config.js` keeps per-run values (versionCode, `eas.json` env) out of the hash.
+
 ## Setup (GitHub → repo Settings → Environments → `preview`)
 
 Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SERVICE_ROLE_KEY`, `EXPO_TOKEN`, `API_DEPLOY_HOOK_URL`

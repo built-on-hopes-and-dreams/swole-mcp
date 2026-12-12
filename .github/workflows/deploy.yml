@@ -19,38 +19,54 @@ jobs:
   verify:
     uses: ./.github/workflows/ci.yml
 
+  # Which parts to deploy. Workspaces (api, mobile): Turborepo's affected graph — it follows
+  # packages/shared to its dependents and only flags apps whose own deps changed in the lockfile.
+  # Non-workspace dirs (supabase, data): path filter.
   changes:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
     outputs:
-      db: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.db == 'true' }}
-      api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.api == 'true' }}
-      mobile: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.mobile == 'true' }}
+      db: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.db == 'true' || steps.affected.outputs.all == 'true' }}
+      api: ${{ github.event_name == 'workflow_dispatch' || steps.affected.outputs.api == 'true' || steps.filter.outputs.workflow == 'true' }}
+      mobile: ${{ github.event_name == 'workflow_dispatch' || steps.affected.outputs.mobile == 'true' || steps.filter.outputs.workflow == 'true' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # turbo treats a shallow clone as "everything changed"
       - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
-            shared: &shared
-              - "packages/shared/**"
-              - "package-lock.json"
-              - "tsconfig.base.json"
             db:
               - "supabase/**"
               - "data/**"
+            workflow:
               - ".github/workflows/deploy.yml"
-            api:
-              - *shared
-              - "apps/api/**"
-              - ".dockerignore"
-              - ".github/workflows/deploy.yml"
-            mobile:
-              - *shared
-              - "apps/mobile/**"
-              - ".github/workflows/deploy.yml"
+              - "turbo.json"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Affected workspaces
+        id: affected
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            echo "No base commit; deploying everything."
+            { echo "all=true"; echo "api=true"; echo "mobile=true"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          TURBO=$(node -p "require('./package.json').devDependencies.turbo")
+          npx -y "turbo@$TURBO" query affected --packages --base "$BASE" --head "$GITHUB_SHA" > affected.json
+          cat affected.json
+          node -e '
+            const items = require("./affected.json").data.affectedPackages.items;
+            const has = (n) => items.some((i) => i.name === n);
+            console.log("api=" + has("@swole/api"));
+            console.log("mobile=" + has("@swole/mobile"));
+          ' >> "$GITHUB_OUTPUT"
 
   database:
     needs: [verify, changes]

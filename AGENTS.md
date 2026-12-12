@@ -31,6 +31,8 @@ npm run db:types       # regenerate packages/shared/src/database.types.ts
 
 ## Rules
 
+- **Docs before solutions.** Before designing anything, search/read the current docs of the tools involved. Prefer an existing feature or well-known tool over custom logic; write custom code only after confirming nothing fits, and say why.
+
 - Shared contracts (API request/response types, enums, schemas) go in `packages/shared` first; api and mobile import from `@swole/shared`.
 - DB changes only via `supabase migration new <name>` → SQL in `supabase/migrations`. Enable RLS on every table.
 - Service-role key lives only in the API / edge functions. Mobile uses the anon key + user JWT.

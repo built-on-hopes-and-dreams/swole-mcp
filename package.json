@@ -9,12 +9,12 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "npm run build -w @swole/shared && npm run build -w @swole/api",
+    "build": "turbo run build",
     "dev:api": "npm run dev -w @swole/api",
     "dev:mobile": "npm run start -w @swole/mobile",
     "android": "npm run android -w @swole/mobile",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
     "db:start": "supabase start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
@@ -22,6 +22,8 @@
   },
   "devDependencies": {
     "supabase": "^3.6.0",
+    "turbo": "^2.11.14",
     "typescript": "~6.0.3"
-  }
+  },
+  "packageManager": "npm@11.4.2"
 }
