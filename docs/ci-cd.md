@@ -42,11 +42,7 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 **EAS** (Expo) → project → Environment variables → `preview` (plain text; used by builds and updates):
 `EXPO_PUBLIC_API_BASE_URL` (Render URL), `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-**Render** (API host) — Web Service, Docker:
-- Repo `built-on-hopes-and-dreams/swole-mcp`, branch `main`, Root Directory empty
-- Dockerfile Path `apps/api/Dockerfile`, Docker build context `.`
-- Health Check Path `/health`; Auto-Deploy **Off** (CI / `deploy:api` trigger it)
-- Env: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
+**Render** (API host): defined in `render.yaml` (Blueprint, validated against Render's schema). Create once: Render → **New → Blueprint** → connect `swole-mcp` → **Deploy Blueprint**, enter `SUPABASE_SECRET_KEY`. Then copy the service's **Deploy Hook** to `API_DEPLOY_HOOK_URL`.
 
 ## One-time setup (not automatable)
 1. Expo robot token: org **swole-mcp** → Access tokens → Add robot → role **Developer** → `EXPO_TOKEN`.

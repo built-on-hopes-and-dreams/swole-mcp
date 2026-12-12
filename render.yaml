@@ -1,0 +1,19 @@
+# Render Blueprint for the API. Spec: https://render.com/docs/blueprint-spec
+# Deploys are triggered by CI / `npm run deploy:api` (deploy hook), not by every commit.
+services:
+  - type: web
+    name: swole-mcp-api
+    runtime: docker
+    repo: https://github.com/built-on-hopes-and-dreams/swole-mcp
+    branch: main
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: SUPABASE_URL
+        value: https://sjkksxssjrkdbgrjtots.supabase.co
+      - key: SUPABASE_SECRET_KEY
+        sync: false # entered in the Render Dashboard
