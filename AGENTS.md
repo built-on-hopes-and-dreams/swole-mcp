@@ -29,6 +29,8 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 ## Rules
 
+- **User steps must be copy-ready.** When the user must do something, give a short numbered list with every exact value to paste (keys, URLs, field values) and where it comes from. No vague "add X" without the value or its exact source.
+
 - **Docs before solutions.** Before designing anything, search/read the current docs of the tools involved. Prefer an existing feature or well-known tool over custom logic; write custom code only after confirming nothing fits, and say why.
 
 - Shared contracts (API request/response types, enums, schemas) go in `packages/shared` first; api and mobile import from `@swole/shared`.
