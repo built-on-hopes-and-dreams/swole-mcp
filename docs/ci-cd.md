@@ -31,6 +31,13 @@ One stage only: **preview**. No prod/staging split. Push to `main` = deploy.
 Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SECRET_KEY`, `EXPO_TOKEN`, `API_DEPLOY_HOOK_URL`
 Variables: `SUPABASE_PROJECT_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `EXPO_PROJECT_ID`, `EXPO_PUBLIC_API_BASE_URL`
 
+## One-time setup (not automatable)
+1. GitHub → Settings → Environments → `preview`: add the secrets above.
+2. Expo robot token: org **swole-mcp** → Access tokens → Add robot → role **Developer** → token → `EXPO_TOKEN`.
+3. Android keystore on EAS (Expo docs: CI needs credentials created once interactively). From `apps/mobile`:
+   `npx eas-cli@latest login`, then `npx eas-cli@latest credentials -p android` → profile `preview` → set up a new keystore. Needs `EXPO_PROJECT_ID` set in the shell.
+4. API host: pick one, set `API_DEPLOY_HOOK_URL` (secret) and `EXPO_PUBLIC_API_BASE_URL` (variable); give it pull access to the GHCR image (private by default).
+
 ## Rules
 - Anything repeatable (migrations, seeds, catalog imports, builds) goes in the pipeline, not manual steps.
 - Seeds must be idempotent (upsert by stable id) — they run on every DB deploy.
