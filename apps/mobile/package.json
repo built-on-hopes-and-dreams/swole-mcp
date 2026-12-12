@@ -25,8 +25,8 @@
     "lint": "expo lint",
     "dev": "expo start",
     "predev": "node ../../scripts/dev/adb-reverse.mjs",
-    "build:dev": "eas build --platform android --profile development",
-    "install:dev": "eas build:run --platform android --profile development --latest"
+    "build:dev": "npx -y eas-cli@28.3.1 build --platform android --profile development",
+    "install:dev": "npx -y eas-cli@28.3.1 build:run --platform android --profile development --latest"
   },
   "private": true
 }

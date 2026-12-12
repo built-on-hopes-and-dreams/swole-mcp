@@ -3,7 +3,7 @@
 Test every change on the emulator (or your phone) before pushing.
 
 ## One-time
-1. `npx eas login` (account in the **swole-mcp** Expo org).
+1. `npx eas-cli login` (account in the **swole-mcp** Expo org).
 2. Emulator: `Swole_Pixel` (Pixel 6, Android 15) already exists on this laptop. Start it:
    `& "$env:ANDROID_HOME\emulator\emulator.exe" -avd Swole_Pixel`
 3. `cp apps/mobile/.env.example apps/mobile/.env` and `cp apps/api/.env.example apps/api/.env`.

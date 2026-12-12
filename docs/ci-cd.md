@@ -29,7 +29,7 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 - Mobile JS-only change → same native fingerprint → OTA only. Build number is managed by EAS (`appVersionSource: remote`), so it never changes the fingerprint.
 
 ## Manual deploy from the laptop (when Actions can't run)
-1. Once: `npx supabase login`, `npx eas login`, `cp .env.deploy.example .env.deploy` and fill it.
+1. Once: `npx supabase login`, `npx eas-cli login`, `cp .env.deploy.example .env.deploy` and fill it.
 2. Push your commit (Render and EAS build from what's on GitHub / your checkout).
 3. `npm run deploy` (all) or `npm run deploy:db` / `deploy:api` / `deploy:mobile`.
 
@@ -46,7 +46,7 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 
 ## One-time setup (not automatable)
 1. Expo robot token: org **swole-mcp** → Access tokens → Add robot → role **Developer** → `EXPO_TOKEN`.
-2. Android keystore on EAS (CI can't create it): from `apps/mobile`, `npx eas credentials -p android` → profile `preview` → new keystore.
+2. Android keystore on EAS (CI can't create it): from `apps/mobile`, `npx eas-cli credentials -p android` → profile `preview` → new keystore.
 
 ## Rules
 - Anything repeatable (migrations, seeds, catalog imports, builds) goes in a deploy script, not manual steps.

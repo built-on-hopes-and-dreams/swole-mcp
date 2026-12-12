@@ -1,10 +1,11 @@
 // EAS: if no finished build has this native fingerprint, start a cloud build; always publish an OTA update.
-// Auth: EXPO_TOKEN (CI) or `npx eas login` (laptop). App env vars come from the EAS "preview" environment.
+// Auth: EXPO_TOKEN (CI) or `npx eas-cli login` (laptop). App env vars come from the EAS "preview" environment.
 import { out, run } from './lib.mjs';
 
 const profile = process.env.EAS_PROFILE ?? 'preview';
 const cwd = new URL('../../apps/mobile/', import.meta.url);
-const eas = (args) => `npx eas ${args} --non-interactive`;
+// eas-cli is not a repo dependency (its optional TS peer breaks the lockfile across OSes); pinned here.
+const eas = (args) => `npx -y eas-cli@28.3.1 ${args} --non-interactive`;
 
 const fp = JSON.parse(out(eas(`fingerprint:generate --platform android --build-profile ${profile} --json`), { cwd })).hash;
 if (!fp) throw new Error('Could not compute native fingerprint');
