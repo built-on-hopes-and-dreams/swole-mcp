@@ -180,7 +180,7 @@ export const ExerciseCard = memo(function ExerciseCard({
             <LayoutAnimationConfig skipEntering>
               {e.sets.map((s, i) => (
                 <Animated.View key={s.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(140)}>
-                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} hidden={!open} onDone={setDone} />
+                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} hidden={!open} last={i === e.sets.length - 1} onDone={setDone} />
                 </Animated.View>
               ))}
             </LayoutAnimationConfig>
@@ -259,6 +259,7 @@ function SetRow({
   units,
   order,
   hidden,
+  last,
   onDone,
 }: {
   label: string;
@@ -269,6 +270,8 @@ function SetRow({
   order: number;
   /** The card is collapsed: its fields are out of reach of next/previous. */
   hidden: boolean;
+  /** Last set of the exercise: no gap after it unless it has a rest line. */
+  last: boolean;
   /** Called right after this set is ticked (auto-advance decides what follows). */
   onDone: () => void;
 }) {
@@ -320,7 +323,6 @@ function SetRow({
               flexDirection: 'row',
               alignItems: 'center',
               gap: ROW_GAP,
-              paddingVertical: 2,
               backgroundColor: locked ? `${t.colors.success}14` : 'transparent',
             }}
           >
@@ -373,11 +375,14 @@ function SetRow({
           ) : null}
         </Dimmed>
       </SwipeToDelete>
+      {/* One gap between sets, the same with or without rest: the rest line sits inside it. */}
       {s.restSec ? (
         <Dimmed owner={s.id}>
           <RestLine exerciseId={e.id} set={s} label={label} />
         </Dimmed>
-      ) : null}
+      ) : last ? null : (
+        <View style={{ height: t.space.md }} />
+      )}
     </>
   );
 }
@@ -413,7 +418,8 @@ function RestLine({ exerciseId, set: s, label }: { exerciseId: string; set: Work
         flexDirection: 'row',
         alignItems: 'center',
         gap: t.space.sm,
-        height: 14,
+        // The gap between two sets (theme md), so rows sit the same distance apart with or without rest.
+        height: t.space.md,
       }}
     >
       {resting ? (
