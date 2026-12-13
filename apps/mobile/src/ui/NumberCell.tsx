@@ -1,9 +1,10 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ComponentRef } from 'react';
-import { Pressable, TextInput } from 'react-native';
+import { useEffect, useId, useLayoutEffect, useRef, type ComponentRef } from 'react';
+import { TextInput, View, processColor } from 'react-native';
 import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 import { DurationCell } from './duration/DurationCell';
-import { keypad, type FieldSnapshot, type FieldSpec } from './keypad/controller';
+import { KeypadFieldView, type Extra, type KeypadFieldHandle } from '../../modules/keypad-field';
+import { keypad } from './keypad/keypad';
 import { useRevealAbovePad } from './keypad/KeypadScrollView';
 
 /** SI → what the cell shows: plain number (unit lives in the column header), or m:ss for clock. */
@@ -70,22 +71,19 @@ export function NumberCell({
 /** ± step on the pad, in the field's display unit. */
 const stepFor = (unit: UnitId | null) => (unit == null ? 1 : unit === 'kg' ? 2.5 : unit === 'lb' ? 5 : UNITS[unit].parts ? 0 : 1);
 
+const color = (c: string) => processColor(c) as number;
+
 /**
- * Typed value on the app keypad, edited like a normal keyboard (select all or part, type over it).
+ * Typed value on the app keypad: a native Android field (modules/keypad-field, ADR 0016).
  *
- * The keypad controller (ADR 0014, 0015) holds this field's text and selection and decides which
- * field is active, when it ends (tap outside, pad closed, set ticked, card collapsed, cell gone)
- * and what the pad and spotlight show; this component only reports what happened and shows its
- * snapshot. A key re-renders this cell and nothing else.
- * Tapping the cell activates it synchronously, before native focus moves, so the next key always
- * lands here. Each edit goes to `onType` (the store's typing buffer, ADR 0013: renders nothing);
- * when the pad closes or the cell goes away after an edit, `onCommit` saves it so totals update.
+ * Android owns everything the user sees while editing: a tap focuses the field on the touch
+ * itself, the highlight is the focused state of its background (same frame), select-all on focus,
+ * long-press and handles select a part, and keys edit the focused field at its selection. A
+ * scroll or row swipe that starts on the field is a scroll or swipe, not a tap.
  *
- * Touch: until active the input takes no touches (`pointerEvents="none"`); the cell is a
- * Pressable. An Android EditText under the finger blocks the parent ScrollView and cancels
- * gesture-handler gestures (row swipe) from touch-down, so a scroll or swipe that starts on a cell
- * would be lost. `multiline` keeps even the active cell from holding the scroll: a centred
- * single-line EditText always reports horizontal scroll range.
+ * This component only listens. Each edit goes to `onType` (the store's typing buffer, ADR 0013:
+ * renders nothing); when the pad closes or the field goes away after an edit, `onCommit` saves it.
+ * Native focus changes go to the keypad registry, which draws the pad and the spotlight.
  */
 function TypedCell({
   si,
@@ -113,101 +111,104 @@ function TypedCell({
   const t = useTheme();
   const id = useId();
   const reveal = useRevealAbovePad();
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const field = useRef<KeypadFieldHandle>(null);
   const saved = cellText(si, unit);
-  const compound = unit != null && !!UNITS[unit].parts;
+  const extra: Extra = unit != null && UNITS[unit].parts ? 'sep' : unit != null ? 'dot' : null;
+  const step = stepFor(unit);
 
-  const spec: FieldSpec = {
-    label,
-    extra: compound ? 'sep' : unit != null ? 'dot' : null,
-    step: stepFor(unit),
-    order,
-    locked,
-    hidden,
-    group,
-    measure: (cb) => input.current?.measureInWindow(cb),
-    onType: (text) => onType(parseCell(text, unit)),
-    onLeave: (text, closing) => {
-      if (closing) onCommit(parseCell(text, unit));
-    },
+  // What was typed since the last save. Refs: a key renders nothing.
+  const edit = useRef({ text: saved, dirty: false });
+  const latest = useRef({ unit, onType, onCommit });
+  latest.current = { unit, onType, onCommit };
+  const commit = () => {
+    const e = edit.current;
+    if (!e.dirty) return;
+    e.dirty = false;
+    latest.current.onCommit(parseCell(e.text, latest.current.unit));
   };
-  const specRef = useRef(spec);
-  specRef.current = spec;
-  useLayoutEffect(() => keypad.register(id, specRef.current, saved), [id]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => keypad.update(id, spec));
   // The stored value changed outside the keypad (unit switch, set copied, done/undone).
-  useEffect(() => keypad.reset(id, saved), [id, saved]);
+  useEffect(() => {
+    if (!edit.current.dirty) edit.current.text = saved;
+  }, [saved]);
 
-  const fallback = useMemo<FieldSnapshot>(() => ({ text: saved, selection: { start: saved.length, end: saved.length }, active: false }), [saved]);
-  const snap = useSyncExternalStore(
-    (fn) => keypad.subscribeField(id, fn),
-    () => keypad.snapshot(id) ?? fallback,
+  useLayoutEffect(() =>
+    keypad.register(id, {
+      label,
+      extra,
+      step,
+      order,
+      group,
+      reachable: !locked && !hidden,
+      focus: () => void field.current?.focus(),
+      blur: () => void field.current?.blur(),
+    }),
   );
-  const active = snap.active;
+  // Gone while typed in (set deleted, workout finished): save, and let the pad go.
+  useLayoutEffect(
+    () => () => {
+      keypad.unregister(id);
+      commit();
+    },
+    [id], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
-  // Native focus and scroll follow the controller. Idempotent: whichever cell's effect runs first,
-  // the result is the same. The spotlight and the pad read the controller directly (FocusDim, Keypad).
-  useEffect(() => {
-    const el = input.current;
-    if (active) {
-      if (el && !el.isFocused()) el.focus();
-      reveal?.show(el);
-    } else if (el?.isFocused()) el.blur();
-  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Typing into a field the user scrolled away brings it back into view.
-  useEffect(() => {
-    if (active) reveal?.follow(input.current);
-  }, [snap.text]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return (
-    <Pressable
-      onPress={() => {
-        keypad.activate(id);
-        input.current?.focus();
-      }}
-      disabled={locked || hidden || active}
-      accessible={false}
-      style={{ flex: 1 }}
-    >
+  if (!KeypadFieldView) {
+    // No native field (iOS for now): a system number keyboard, saved on blur.
+    return (
       <TextInput
-        ref={input}
-        pointerEvents={active ? 'auto' : 'none'}
-        value={snap.text}
-        selection={snap.selection}
-        onSelectionChange={(e) => keypad.nativeSelection(id, e.nativeEvent.selection)}
-        // Hardware keyboard, paste, cut from the selection menu.
-        onChangeText={(raw) => keypad.nativeText(id, raw)}
-        // Our keypad, never the system keyboard. A hardware keyboard still types.
-        showSoftInputOnFocus={false}
-        multiline
-        numberOfLines={1}
-        scrollEnabled={false}
-        submitBehavior="blurAndSubmit"
-        // Prev/next by native focus, hardware Tab. A no-op when the tap already activated it.
-        onFocus={() => keypad.activate(id)}
-        onBlur={() => keypad.deactivate(id)}
-        editable={!locked}
+        key={saved}
+        defaultValue={saved}
+        onChangeText={(text) => {
+          edit.current = { text, dirty: true };
+          onType(parseCell(text, unit));
+        }}
+        onBlur={commit}
+        keyboardType={extra === 'sep' ? 'numbers-and-punctuation' : extra === 'dot' ? 'decimal-pad' : 'number-pad'}
+        editable={!locked && !hidden}
         placeholder={placeholder}
         placeholderTextColor={t.colors.inkMuted}
-        selectionColor={t.colors.accent}
-        cursorColor={t.colors.accent}
+        selectTextOnFocus
         accessibilityLabel={label}
-        style={{
-          flex: 1,
-          height: 44,
-          textAlign: 'center',
-          textAlignVertical: 'center',
-          fontFamily: t.fonts.body,
-          fontWeight: '700',
-          fontSize: 18,
-          color: locked ? t.colors.inkMuted : t.colors.ink,
-          backgroundColor: locked ? 'transparent' : t.colors.surface,
-          borderRadius: t.radius.sm,
-          borderWidth: 1.5,
-          borderColor: active ? t.colors.accent : 'transparent',
-          paddingVertical: 0,
-        }}
+        style={{ flex: 1, height: 44, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: locked ? t.colors.inkMuted : t.colors.ink, backgroundColor: locked ? 'transparent' : t.colors.surface, borderRadius: t.radius.sm }}
       />
-    </Pressable>
+    );
+  }
+
+  return (
+    <View ref={box} collapsable={false} style={{ flex: 1 }}>
+      <KeypadFieldView
+        ref={field}
+        value={saved}
+        placeholder={placeholder}
+        label={label}
+        extra={extra}
+        step={step}
+        locked={locked}
+        disabled={!!hidden}
+        textColor={color(locked ? t.colors.inkMuted : t.colors.ink)}
+        placeholderColor={color(t.colors.inkMuted)}
+        fillColor={color(locked ? 'transparent' : t.colors.surface)}
+        accentColor={color(t.colors.accent)}
+        radius={t.radius.sm}
+        borderWidth={1.5}
+        fontFamily={t.fonts.body}
+        fontWeight={700}
+        fontSize={18}
+        onChangeText={(e) => {
+          edit.current = { text: e.nativeEvent.text, dirty: true };
+          latest.current.onType(parseCell(e.nativeEvent.text, latest.current.unit));
+          // Typing into a field the user scrolled away brings it back into view.
+          reveal?.follow(box.current);
+        }}
+        onFocusChange={(e) => {
+          if (e.nativeEvent.focused) {
+            keypad.focused(id);
+            reveal?.show(box.current);
+          } else keypad.blurred(id, commit);
+        }}
+        style={{ flex: 1, height: 44 }}
+      />
+    </View>
   );
 }

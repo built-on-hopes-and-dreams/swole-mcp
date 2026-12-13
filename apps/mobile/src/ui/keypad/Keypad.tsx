@@ -3,25 +3,24 @@ import { BackHandler, Pressable, View } from 'react-native';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardController } from 'react-native-keyboard-controller';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { scheduleOnRN } from 'react-native-worklets';
 import { claimTouch } from '../focus/BlurOutside';
-import { keypad, type PadKey } from './controller';
+import { keypad } from './keypad';
+import type { KeypadKey } from './fields';
 import { Display, Label } from '../Text';
 
 /**
- * The app's own number pad. Numeric fields never open the system keyboard
- * (TextInput `showSoftInputOnFocus={false}`); activating one slides this pad up instead.
+ * The app's own number pad, for the native keypad fields (modules/keypad-field, ADR 0016): they
+ * never open the system keyboard; focusing one slides this pad up instead.
  *
- * Routing (ADR 0014): `ui/keypad/controller` is the one source of truth for which field is active
- * and what each field holds. Keys carry no field: each key is a UI-thread tap that sends its key to
- * `keypad.press`, which edits whatever field is active when the key arrives. So the keys' gestures
- * never change, and a key can't land in the field that was active when the pad last rendered.
- * The pad itself only re-renders when the pad state changes (open, active field, its keys).
- * Whether it is up comes from `keypad.pad()` (ADR 0015), never from its own timers or events.
+ * Keys carry no field: each key is a UI-thread tap that sends its key to the native side, which
+ * edits whichever field Android has focused when the key arrives, at that field's selection. The
+ * pad only re-renders when `keypad.pad()` changes (up or down, the focused field's keys), which
+ * follows native focus (ui/keypad/fields.ts).
  */
-export type { KeypadKey } from './applyKey';
+export type { KeypadKey };
+type PadKey = KeypadKey;
 
 const ROW = 54;
 const GAP = 6;
@@ -64,12 +63,6 @@ export function KeypadHost({ children }: { children: ReactNode }) {
       : withTiming(0, { duration: t.motion.fast, easing: Easing.in(Easing.quad) });
   }, [pad.open, shown, t.motion.base, t.motion.fast]);
 
-  // Coming from a system-keyboard field (a note, the title): Android keeps that keyboard up on a
-  // focus change. Close it but keep focus on our field.
-  useEffect(() => {
-    if (pad.field && KeyboardController.isVisible()) KeyboardController.dismiss({ keepFocus: true });
-  }, [pad.field]);
-
   useEffect(() => {
     if (!pad.open) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -110,9 +103,7 @@ export function KeypadHost({ children }: { children: ReactNode }) {
   );
 }
 
-const move = (dir: 1 | -1) => {
-  if (!keypad.move(dir)) KeyboardController.setFocusTo(dir === 1 ? 'next' : 'prev');
-};
+const move = (dir: 1 | -1) => keypad.move(dir);
 
 function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | null; step: number }) {
   const t = useTheme();

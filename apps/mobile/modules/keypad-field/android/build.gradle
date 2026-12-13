@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.swolemcp'
+version = '0.1.0'
+
+// Classic Expo module API (not v2 like workout-alert): it is the documented way to export a native view.
+android {
+  namespace "com.swolemcp.keypadfield"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  testImplementation 'junit:junit:4.13.2'
+}

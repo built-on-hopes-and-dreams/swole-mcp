@@ -2,15 +2,15 @@ import { createContext, use, useEffect, type ReactNode } from 'react';
 import type { ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
-import { keypad } from '../keypad/controller';
+import { keypad } from '../keypad/keypad';
 
 /**
  * "Spotlight" while typing on the app keypad: everything wrapped in <Dimmed> fades back except
  * what belongs to the active field's group (its set row), so the row being edited stands out.
  *
- * Derived, never driven (ADR 0015): the lit group is `keypad.pad().group`, read from the keypad
- * controller whenever it changes. Cells don't switch the spotlight on and off themselves, so the
- * order in which cells react to a focus change can't leave it off. The group lives in a shared
+ * Derived, never driven (ADR 0015, 0016): the lit group is `keypad.pad().group`, which follows
+ * native focus. Cells don't switch the spotlight on and off themselves, so the order in which
+ * cells react to a focus change can't leave it off. The group lives in a shared
  * value: focus changes never re-render the list; only opacity animates (UI thread), and each
  * change restarts the fade toward its target, so it can't stop half-way.
  */

@@ -1,6 +1,6 @@
 # 0014 — One keypad controller owns the active field and every field's text
 
-**Date:** 2026-12-13 · **Status:** accepted; refined by 0015 (pad state, spotlight and field ending also owned by the controller) · Supersedes the field state and key routing of 0011; changes 0013's pause behaviour
+**Date:** 2026-12-13 · **Status:** superseded by 0016 (native keypad field); was refined by 0015 · Supersedes the field state and key routing of 0011; changes 0013's pause behaviour
 
 ## Context
 On the emulator: tap field A, type 50, tap field B (B highlighted), press 6, and the 6 went into A. Typing also lagged. Causes in the old design:

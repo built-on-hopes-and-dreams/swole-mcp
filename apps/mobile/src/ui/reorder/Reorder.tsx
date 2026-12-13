@@ -15,7 +15,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
-import { keypad } from '../keypad/controller';
+import { keypad } from '../keypad/keypad';
 import { HoldRing } from '../HoldRing';
 
 /**

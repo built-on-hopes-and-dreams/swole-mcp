@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Keyboard, TextInput, View, type GestureResponderEvent } from 'react-native';
 
-import { keypad } from '../keypad/controller';
+import { keypad } from '../keypad/keypad';
 
 const TAP_SLOP = 10;
 
@@ -16,9 +16,9 @@ export const claimTouch = () => {
  * scroll or swipe; a tap on another field just moves to it). Touches on the app's keypad
  * (ui/keypad) don't count as outside.
  *
- * - App keypad fields: the tap goes to the keypad controller (`keypad.tapAt`), which owns the
- *   active field and measures it. Native focus doesn't decide anything, so a field whose native
- *   focus was lost or never arrived still closes.
+ * - App keypad fields (native, ADR 0016): the tap goes to the native side (`keypad.tapAt`), which
+ *   checks on the main thread, after Android has handled the tap, whether it landed on a keypad
+ *   field. So a tap on another field (which Android has just focused) keeps the pad up.
  * - System-keyboard fields (notes, title): the focused input blurs. Also when the keyboard closes
  *   any other way (Android back), so a field is never "focused" with no keyboard.
  *
@@ -52,12 +52,12 @@ export function BlurOutside({ children }: { children: ReactNode }) {
     if (!s) return;
     const { pageX: x, pageY: y } = e.nativeEvent;
     if (Math.abs(x - s.x) > TAP_SLOP || Math.abs(y - s.y) > TAP_SLOP) return; // scrolled/dragged
+    if (keypad.active() !== null) {
+      keypad.tapAt(x, y);
+      return;
+    }
     // Let the tap land first: a tap on another field has moved to it by then.
     setTimeout(() => {
-      if (keypad.active() !== null) {
-        keypad.tapAt(x, y);
-        return;
-      }
       const focused = TextInput.State.currentlyFocusedInput();
       focused?.measureInWindow((fx, fy, w, h) => {
         if (TextInput.State.currentlyFocusedInput() !== focused) return; // moved on while measuring

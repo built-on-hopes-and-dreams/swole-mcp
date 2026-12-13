@@ -1,6 +1,6 @@
 # 0015 — The keypad controller also owns the pad, the spotlight and how a field ends
 
-**Date:** 2026-12-13 · **Status:** accepted · Refines 0014 (same controller, more of the state moves into it)
+**Date:** 2026-12-13 · **Status:** partly superseded by 0016 (fields are native; the derived pad state, settle and spotlight stay) · Refines 0014 (same controller, more of the state moves into it)
 
 ## Context
 On the emulator: tap field A, tap field B, tap A again, and the spotlight (the other rows fading back while typing) switched off. A and B were in the same set row. Each cell switched the spotlight itself: on in its focus effect, off in its blur effect. On the third tap React ran A's "on" before B's "off" (tree order), so B's "off" won. The pad's visibility had the same shape: React state set from an effect plus a timer in the host, and the scroll view's bottom spacer came one render after the activation, so the reveal that scrolls the field above the pad could be clamped. "Tap outside" depended on native blur events reaching the controller.
