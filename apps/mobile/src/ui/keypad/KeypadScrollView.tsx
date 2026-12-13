@@ -11,6 +11,8 @@ export interface Reveal {
   show: (field: Target) => void;
   /** Same, but only if the list scrolled since the last `show` (cheap: call on every key). */
   follow: (field: Target) => void;
+  /** Bring a block (a card) into view, its top first: as much as fits, never pushing its top out. */
+  showBlock: (block: Target) => void;
 }
 const RevealContext = createContext<Reveal | null>(null);
 /** For keypad fields: keep me in view above the pad (null outside a KeypadScrollView). */
@@ -46,7 +48,7 @@ export function KeypadScrollView({ children, onScroll, ...props }: KeyboardAware
   const spacer = useAnimatedStyle(() => ({ height: open ? padH : padH * shown.value }), [open, padH]);
 
   const reveal = useMemo<Reveal>(() => {
-    const show = (field: Target) => {
+    const show = (field: Target, block = false) => {
       shownAt.current = y.current;
       // Two frames: the pad spacer is laid out first.
       requestAnimationFrame(() =>
@@ -57,7 +59,8 @@ export function KeypadScrollView({ children, onScroll, ...props }: KeyboardAware
               const bottom = Math.min(listTop + listH, win.height - padH) - margin;
               let by = 0;
               if (fy < top) by = fy - top;
-              else if (fy + fh > bottom) by = fy + fh - bottom;
+              // A block taller than the view stops with its top at the top.
+              else if (fy + fh > bottom) by = block ? Math.min(fy + fh - bottom, fy - top) : fy + fh - bottom;
               if (by === 0) return;
               const to = Math.max(0, y.current + by);
               shownAt.current = to;
@@ -68,7 +71,8 @@ export function KeypadScrollView({ children, onScroll, ...props }: KeyboardAware
       );
     };
     return {
-      show,
+      show: (field) => show(field),
+      showBlock: (block) => show(block, true),
       follow: (field) => {
         if (shownAt.current !== y.current) show(field);
       },

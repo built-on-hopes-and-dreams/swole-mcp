@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useScrollHold } from '../../../../ui/useScrollHold';
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 import type { ResolvedUnits, Workout } from '@swole/shared';
@@ -11,6 +11,8 @@ import { catalogFacts } from '../../../../features/exercises/catalog';
 import { useProfile } from '../../../../features/profile/data';
 import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
 import { ExerciseCard } from '../../../../features/workout/ExerciseCard';
+import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
+import { keypad } from '../../../../ui/keypad/keypadState';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
 import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
 import { useShake } from '../../../../ui/useShake';
@@ -55,6 +57,42 @@ export default function ActiveWorkout() {
   const hold = useScrollHold();
   const { reserve } = hold;
   const actions = useWorkoutActions();
+  const scope = useUserScope();
+
+  // Auto-advance (features/workout/autoAdvance.ts): finishing an exercise's last set lets the tick
+  // play, then closes that card and opens the next with an open set. Any touch in the pause cancels.
+  const openRef = useRef(openIds);
+  openRef.current = openIds;
+  const heights = useRef(new Map<string, () => number>());
+  const [reveal, setReveal] = useState({ id: '', n: 0 });
+  const applyRef = useRef<(a: Advance) => void>(() => {});
+  applyRef.current = (a) => {
+    if (openRef.current.has(a.collapse)) reserve(heights.current.get(a.collapse)?.() ?? 0);
+    setOpenIds((cur) => applyAdvance(cur, a));
+    if (a.open) setReveal((r) => ({ id: a.open!, n: r.n + 1 }));
+  };
+  const [advance] = useState(() =>
+    createAutoAdvance({
+      read: () => scope.activeWorkout.getState().workout,
+      busy: () => keypad.active() !== null,
+      apply: (a) => applyRef.current(a),
+    }),
+  );
+  useEffect(() => {
+    // Leaving the app mid-pause: move now, so coming back shows the next exercise.
+    const sub = AppState.addEventListener('change', (st) => st !== 'active' && advance.flush());
+    return () => {
+      sub.remove();
+      advance.dispose();
+    };
+  }, [advance]);
+  const setDone = useCallback(
+    (id: string, bodyHeight: () => number) => {
+      heights.current.set(id, bodyHeight);
+      advance.ticked(id);
+    },
+    [advance],
+  );
   const keys = useMemo(() => w?.exercises.map((e) => e.id) ?? [], [w?.exercises]);
   const renderRow = useCallback(
     (id: string) => {
@@ -99,6 +137,8 @@ export default function ActiveWorkout() {
     <ReorderProvider keys={keys} renderRow={renderRow} onMove={actions.moveExercise} action="reorder">
       <FocusDimProvider>
         <View
+          // Bubbling touch start (never the responder): any touch during the pause keeps cards still.
+          onTouchStart={advance.touched}
           style={{
             flex: 1,
             backgroundColor: t.colors.canvas,
@@ -142,7 +182,18 @@ export default function ActiveWorkout() {
                   Empty workout. Add your first exercise.
                 </Body>
               ) : (
-                w.exercises.map((e, i) => <ExerciseCard key={e.id} exercise={e} index={i} open={openIds.has(e.id)} onToggle={toggle} units={units} />)
+                w.exercises.map((e, i) => (
+                  <ExerciseCard
+                    key={e.id}
+                    exercise={e}
+                    index={i}
+                    open={openIds.has(e.id)}
+                    onToggle={toggle}
+                    onSetDone={setDone}
+                    revealKey={reveal.id === e.id ? reveal.n : 0}
+                    units={units}
+                  />
+                ))
               )}
             </View>
             <Dimmed style={{ gap: t.space.lg, paddingHorizontal: t.space.md }}>
@@ -169,6 +220,8 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
   const { profile } = useProfile();
   const scope = useUserScope();
   const actions = useWorkoutActions();
+  // Outline while any set is open; solid once every set is done (then End is the next step).
+  const done = allSetsDone(w);
 
   const end = () =>
     dialog.sheet((close) => (
@@ -229,7 +282,7 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
           {durationOf(w, now)}
         </Display>
         <WorkoutTimer workoutId={w.id} height={BAR_H} />
-        <GhostButton label="End" tone="accent" solid onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
+        <GhostButton label="End" tone="accent" solid={done} onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
       </Dimmed>
       {/* The name darkens on its own, so it stays lit while it's being edited. Its left edge lines
           up with the session time above it. */}

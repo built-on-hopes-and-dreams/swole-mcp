@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, useSharedValue } from 'react-native-reanimated';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
@@ -16,6 +16,7 @@ import { NoteField } from '../../ui/NoteField';
 import { NumberCell } from '../../ui/NumberCell';
 import { SwipeToDelete } from '../../ui/SwipeToDelete';
 import { ReorderHandle } from '../../ui/reorder/Reorder';
+import { useRevealAbovePad } from '../../ui/keypad/KeypadScrollView';
 import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
 import { Body, Label } from '../../ui/Text';
 import { useActiveWorkout, useWorkoutActions } from './hooks';
@@ -40,6 +41,8 @@ export const ExerciseCard = memo(function ExerciseCard({
   index,
   open,
   onToggle,
+  onSetDone,
+  revealKey,
   units,
 }: {
   exercise: WorkoutExercise;
@@ -48,6 +51,10 @@ export const ExerciseCard = memo(function ExerciseCard({
   open: boolean;
   /** `collapsingBy` = body height about to disappear (0 when opening), so the list can hold its scroll. */
   onToggle: (id: string, collapsingBy: number) => void;
+  /** A set was just ticked; `bodyHeight` reads the open body's height (for the scroll hold). */
+  onSetDone: (id: string, bodyHeight: () => number) => void;
+  /** Changes when this card was opened by auto-advance: scroll it into view once it has opened. */
+  revealKey: number;
   units: ResolvedUnits;
 }) {
   const t = useTheme();
@@ -60,6 +67,16 @@ export const ExerciseCard = memo(function ExerciseCard({
   const done = e.sets.filter((s) => s.doneAt).length;
   const bodyH = useSharedValue(0);
   const labels = useMemo(() => setLabels(e.sets), [e.sets]);
+  const card = useRef<ComponentRef<typeof View>>(null);
+  const reveal = useRevealAbovePad();
+  const settleMs = t.motion.base + 130;
+  useEffect(() => {
+    if (!revealKey) return;
+    // After the open (and the collapse above it) settles, so the measured position is final.
+    const id = setTimeout(() => reveal?.showBlock(card.current), settleMs);
+    return () => clearTimeout(id);
+  }, [revealKey, reveal, settleMs]);
+  const setDone = useCallback(() => onSetDone(e.id, () => bodyH.value), [onSetDone, e.id, bodyH]);
 
   const remove = async () => {
     const yes = await dialog.confirm({
@@ -72,7 +89,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   };
 
   return (
-    <View style={{ borderBottomWidth: 1, borderColor: t.colors.line }}>
+    <View ref={card} collapsable={false} style={{ borderBottomWidth: 1, borderColor: t.colors.line }}>
       <Dimmed>
         <ReorderHandle id={e.id}>
           <Pressable
@@ -159,7 +176,7 @@ export const ExerciseCard = memo(function ExerciseCard({
             <LayoutAnimationConfig skipEntering>
               {e.sets.map((s, i) => (
                 <Animated.View key={s.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(140)}>
-                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} hidden={!open} />
+                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} hidden={!open} onDone={setDone} />
                 </Animated.View>
               ))}
             </LayoutAnimationConfig>
@@ -238,6 +255,7 @@ function SetRow({
   units,
   order,
   hidden,
+  onDone,
 }: {
   label: string;
   set: WorkoutSet;
@@ -247,6 +265,8 @@ function SetRow({
   order: number;
   /** The card is collapsed: its fields are out of reach of next/previous. */
   hidden: boolean;
+  /** Called right after this set is ticked (auto-advance decides what follows). */
+  onDone: () => void;
 }) {
   const t = useTheme();
   const a = useWorkoutActions();
@@ -260,6 +280,7 @@ function SetRow({
       a.completeSet(e.id, s.id);
       // The set's rest starts the moment it is ticked; it replaces whatever timer was running.
       if (workoutId && s.restSec) workoutTimer.countdown(workoutId, s.restSec, { exerciseId: e.id, setId: s.id });
+      onDone();
       return;
     }
     const yes = await dialog.confirm({

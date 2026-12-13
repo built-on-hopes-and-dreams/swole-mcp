@@ -1,9 +1,27 @@
+import { useEffect, useRef } from 'react';
 import { Pressable } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 
-/** Square tick box. Checked = solid success fill. Big hit area for sweaty thumbs. */
+/**
+ * Square tick box. Checked = solid success fill. Big hit area for sweaty thumbs. Ticking (not
+ * mounting checked) pops the tick in over the theme's base duration, on the UI thread.
+ */
 export function Checkbox({ checked, onPress, label, size = 32 }: { checked: boolean; onPress: () => void; label: string; size?: number }) {
   const t = useTheme();
+  const scale = useSharedValue(1);
+  const was = useRef(checked);
+
+  useEffect(() => {
+    if (checked && !was.current) {
+      scale.value = 0.3;
+      scale.value = withTiming(1, { duration: t.motion.base, easing: Easing.out(Easing.back(2)) });
+    }
+    was.current = checked;
+  }, [checked, scale, t.motion.base]);
+
+  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+
   return (
     <Pressable
       onPress={onPress}
@@ -22,7 +40,11 @@ export function Checkbox({ checked, onPress, label, size = 32 }: { checked: bool
         justifyContent: 'center',
       })}
     >
-      {checked ? <Glyph name="check" size={size * 0.62} color={t.colors.onSuccess} /> : null}
+      {checked ? (
+        <Animated.View style={pop}>
+          <Glyph name="check" size={size * 0.62} color={t.colors.onSuccess} />
+        </Animated.View>
+      ) : null}
     </Pressable>
   );
 }
