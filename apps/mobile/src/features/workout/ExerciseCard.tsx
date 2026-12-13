@@ -135,7 +135,11 @@ export const ExerciseCard = memo(function ExerciseCard({
             <Chip label="Remove" glyph="trash" tone="danger" onPress={remove} />
           </Dimmed>
 
-          {noteOpen ? <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" /> : null}
+          {noteOpen ? (
+            <Dimmed owner={`note:${e.id}`}>
+              <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" spotlight={`note:${e.id}`} />
+            </Dimmed>
+          ) : null}
 
           <View>
             <Dimmed

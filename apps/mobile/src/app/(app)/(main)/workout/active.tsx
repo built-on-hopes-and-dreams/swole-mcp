@@ -106,9 +106,7 @@ export default function ActiveWorkout() {
             paddingTop: insets.top,
           }}
         >
-          <Dimmed>
-            <Header workout={w} units={units} />
-          </Dimmed>
+          <Header workout={w} units={units} />
           {/* Set inputs use the app keypad; this keeps the focused one above it. */}
           <KeypadScrollView
             {...hold.scrollProps}
@@ -199,20 +197,23 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
         gap: t.space.sm,
       }}
     >
+      {/* Each part darkens on its own, so the name stays lit while it's being edited. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <TextButton label="Home" glyph="arrow.back" tone="muted" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-        <View style={{ flex: 1 }}>
-          <WorkoutTitleInput value={w.name} onChange={actions.rename} />
-        </View>
+        <Dimmed>
+          <TextButton label="Home" glyph="arrow.back" tone="muted" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        </Dimmed>
+        <Dimmed owner="workout-title" style={{ flex: 1 }}>
+          <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" />
+        </Dimmed>
       </View>
       {/* Duration, timer and End share one compact row. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+      <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
         <Display size={40} style={{ flex: 1, fontVariant: ['tabular-nums'] }}>
           {durationOf(w, now)}
         </Display>
         <WorkoutTimer workoutId={w.id} />
         <GhostButton label="End" tone="accent" solid onPress={end} style={{ height: 34, paddingHorizontal: t.space.md }} />
-      </View>
+      </Dimmed>
     </View>
   );
 }

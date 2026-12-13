@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TextInput } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
+import { useTextSpotlight } from './focus/textSpotlight';
 
 /**
  * Free-text note with an accent rule (exercise notes, set notes). Each keystroke goes to `onType`
@@ -14,6 +15,7 @@ export function NoteField({
   onCommit,
   placeholder,
   autoFocus,
+  spotlight,
 }: {
   value: string;
   /** Every keystroke, cheaply. Defaults to onCommit. */
@@ -21,6 +23,8 @@ export function NoteField({
   onCommit: (v: string) => void;
   placeholder: string;
   autoFocus?: boolean;
+  /** FocusDim group lit while focused (the rest of the screen darkens). */
+  spotlight?: string;
 }) {
   const t = useTheme();
   const [draft, setDraft] = useState(value);
@@ -36,12 +40,14 @@ export function NoteField({
     latest.current.onType(d);
   };
   useEffect(() => commit, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const focus = useTextSpotlight(spotlight, { onBlur: commit });
 
   return (
     <TextInput
       value={draft}
       onChangeText={change}
-      onBlur={commit}
+      onFocus={focus.onFocus}
+      onBlur={focus.onBlur}
       placeholder={placeholder}
       placeholderTextColor={t.colors.inkMuted}
       autoFocus={autoFocus}

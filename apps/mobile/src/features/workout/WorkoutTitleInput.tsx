@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentRef, type Ref } from 'react';
 import { TextInput } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
+import { useTextSpotlight } from '../../ui/focus/textSpotlight';
 
 /**
  * The workout's name, edited in place (header, end sheet). Keeps its own draft so typing is never
@@ -12,6 +13,7 @@ export function WorkoutTitleInput({
   size = 20,
   ref,
   invalid,
+  spotlight,
 }: {
   value: string;
   onChange: (name: string) => void;
@@ -19,6 +21,8 @@ export function WorkoutTitleInput({
   ref?: Ref<ComponentRef<typeof TextInput>>;
   /** Draws the underline in danger (e.g. end blocked for a missing name). */
   invalid?: boolean;
+  /** FocusDim group lit while focused (the rest of the screen darkens). */
+  spotlight?: string;
 }) {
   const t = useTheme();
   const [draft, setDraft] = useState(value);
@@ -26,6 +30,7 @@ export function WorkoutTitleInput({
   useEffect(() => {
     if (!focused) setDraft(value);
   }, [value, focused]);
+  const focus = useTextSpotlight(spotlight, { onFocus: () => setFocused(true), onBlur: () => setFocused(false) });
   return (
     <TextInput
       ref={ref}
@@ -34,8 +39,8 @@ export function WorkoutTitleInput({
         setDraft(v);
         onChange(v);
       }}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
+      onFocus={focus.onFocus}
+      onBlur={focus.onBlur}
       placeholder="Name this workout"
       placeholderTextColor={invalid ? t.colors.danger : t.colors.inkMuted}
       maxLength={80}

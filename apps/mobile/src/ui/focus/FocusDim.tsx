@@ -3,10 +3,13 @@ import type { ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
 import { keypad } from '../keypad/keypad';
+import { textSpotlight } from './textSpotlight';
 
 /**
- * "Spotlight" while typing on the app keypad: everything wrapped in <Dimmed> fades back except
- * what belongs to the active field's group (its set row), so the row being edited stands out.
+ * "Spotlight" while typing: everything wrapped in <Dimmed> darkens (fades toward the dark canvas)
+ * except what belongs to the focused field's group, so the field being edited stands out. Keypad
+ * fields light their set row; system-keyboard fields (notes, workout name) light themselves
+ * (`useTextSpotlight`). Overlays use `ui/backdrop/Backdrop` instead (darken, or blur for reordering).
  *
  * Derived, never driven (ADR 0015, 0016): the lit group is `keypad.pad().group`, which follows
  * native focus. Cells don't switch the spotlight on and off themselves, so the order in which
@@ -17,13 +20,19 @@ import { keypad } from '../keypad/keypad';
 const Ctx = createContext<SharedValue<string> | null>(null);
 
 export function FocusDimProvider({ children }: { children: ReactNode }) {
-  const lit = useSharedValue(keypad.pad().group ?? '');
+  const current = () => keypad.pad().group ?? textSpotlight.group() ?? '';
+  const lit = useSharedValue(current());
   useEffect(() => {
     const sync = () => {
-      lit.value = keypad.pad().group ?? '';
+      lit.value = current();
     };
     sync();
-    return keypad.subscribePad(sync);
+    const offPad = keypad.subscribePad(sync);
+    const offText = textSpotlight.subscribe(sync);
+    return () => {
+      offPad();
+      offText();
+    };
   }, [lit]);
   return <Ctx value={lit}>{children}</Ctx>;
 }
