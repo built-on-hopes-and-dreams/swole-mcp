@@ -41,7 +41,7 @@ export function SetOptionsSheet({
   return (
     <View style={{ gap: t.space.md }}>
       <View>
-        <Display size={40}>Set {label}</Display>
+        <Display size={24}>Set {label}</Display>
         <Label numberOfLines={1}>{e.name}</Label>
       </View>
 

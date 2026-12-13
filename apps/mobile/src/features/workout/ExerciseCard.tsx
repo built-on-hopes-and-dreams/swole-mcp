@@ -5,7 +5,8 @@ import { router } from 'expo-router';
 import { UNITS, setLabels, setType, type MetricId, type ResolvedUnits, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Checkbox } from '../../ui/Checkbox';
-import { Chip } from '../../ui/Chip';
+import { IconAction } from '../../ui/IconAction';
+import { CELL_H } from '../../ui/cellSize';
 import { Collapsible } from '../../ui/Collapsible';
 import { IconButton } from '../../ui/IconButton';
 import { Dimmed } from '../../ui/focus/FocusDim';
@@ -25,8 +26,10 @@ import { useNow } from '../../lib/useNow';
 import { useWorkoutTimer, workoutTimer } from './timer';
 import { SetOptionsSheet } from './SetOptionsSheet';
 
-const INDEX_W = 36;
-const CHECK_W = 44;
+/** Set number and checkbox are squares the height of a cell; one gap between everything in a row. */
+const INDEX_W = CELL_H;
+const CHECK_W = CELL_H;
+const ROW_GAP = 8;
 
 /**
  * One exercise in the active workout. The whole header toggles it; the badge shows done/total
@@ -81,32 +84,37 @@ export const ExerciseCard = memo(function ExerciseCard({
             style={({ pressed }) => ({
               flexDirection: 'row',
               alignItems: 'center',
-              gap: t.space.md,
-              paddingVertical: t.space.md,
+              gap: ROW_GAP,
+              paddingVertical: t.space.sm,
+              // Full-width press highlight. Info sits in the set-number column, the title over the first input.
+              paddingHorizontal: t.space.sm,
               backgroundColor: pressed ? t.colors.surface : 'transparent',
             })}
           >
+            <View style={{ width: INDEX_W, alignItems: 'center' }}>
+              <IconButton
+                glyph="info"
+                accessibilityLabel={`About ${e.name}`}
+                onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })}
+              />
+            </View>
             <Body weight="700" style={{ flex: 1, fontSize: 18 }} numberOfLines={2}>
               {e.name}
             </Body>
-            <IconButton
-            glyph="info"
-            accessibilityLabel={`About ${e.name}`}
-            onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })}
-          />
-          <CountBadge done={done} total={e.sets.length} open={open} />
+            <CountBadge done={done} total={e.sets.length} open={open} />
           </Pressable>
         </ReorderHandle>
       </Dimmed>
 
       <Collapsible open={open} height={bodyH}>
-        <View style={{ paddingBottom: t.space.md, gap: t.space.md }}>
-          <Dimmed style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        <View style={{ paddingHorizontal: t.space.sm, paddingBottom: t.space.sm, gap: t.space.sm }}>
+          {/* Icon-only actions, left to right from the title's left edge; hold one to see its name. */}
+          <Dimmed style={{ flexDirection: 'row', gap: t.space.sm, paddingLeft: INDEX_W + ROW_GAP, zIndex: 1 }}>
             <View ref={restAll.ref} collapsable={false}>
-              <Chip
-                label={allRest ? formatRest(allRest) : 'Rest'}
-                accessibilityLabel={allRest ? `Rest ${formatRest(allRest)} after every set. Change` : 'Set rest after every set'}
+              <IconAction
                 glyph="timer"
+                label={allRest ? `Rest ${formatRest(allRest)} after every set` : 'Rest after every set'}
+                badge={allRest ? formatRest(allRest) : undefined}
                 active={allRest != null}
                 onPress={() =>
                   restAll.open({
@@ -121,18 +129,9 @@ export const ExerciseCard = memo(function ExerciseCard({
                 }
               />
             </View>
-            <Chip label="Note" glyph="note" active={noteOpen} onPress={() => setNoteOpen((v) => !v)} />
-            <Chip
-              label="Replace"
-              glyph="swap"
-              onPress={() =>
-                router.push({
-                  pathname: '/workout/add',
-                  params: { replace: e.id },
-                })
-              }
-            />
-            <Chip label="Remove" glyph="trash" tone="danger" onPress={remove} />
+            <IconAction glyph="note" label={noteOpen ? 'Hide note' : 'Note'} active={noteOpen} onPress={() => setNoteOpen((v) => !v)} />
+            <IconAction glyph="swap" label="Replace exercise" onPress={() => router.push({ pathname: '/workout/add', params: { replace: e.id } })} />
+            <IconAction glyph="trash" label="Remove exercise" tone="danger" onPress={remove} />
           </Dimmed>
 
           {noteOpen ? (
@@ -146,11 +145,11 @@ export const ExerciseCard = memo(function ExerciseCard({
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: t.space.sm,
-                paddingBottom: t.space.xs,
+                gap: ROW_GAP,
+                paddingBottom: 2,
               }}
             >
-              <Label style={{ width: INDEX_W }}>Set</Label>
+              <Label style={{ width: INDEX_W, textAlign: 'center' }}>Set</Label>
               {e.metrics.map((m) => (
                 <ColumnHeader key={m} metric={m} exercise={e} units={units} />
               ))}
@@ -171,16 +170,13 @@ export const ExerciseCard = memo(function ExerciseCard({
               onPress={() => a.addSet(e.id)}
               accessibilityRole="button"
               style={({ pressed }) => ({
-                height: 44,
+                height: CELL_H,
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: t.space.sm,
-                borderWidth: 1,
-                borderStyle: 'dashed',
-                borderColor: t.colors.line,
                 borderRadius: t.radius.sm,
-                backgroundColor: pressed ? t.colors.surface : 'transparent',
+                backgroundColor: pressed ? t.colors.line : t.colors.surface,
               })}
             >
               <Glyph name="plus" size={14} color={t.colors.ink} />
@@ -297,8 +293,8 @@ function SetRow({
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              gap: t.space.sm,
-              paddingVertical: 4,
+              gap: ROW_GAP,
+              paddingVertical: 2,
               backgroundColor: locked ? `${t.colors.success}14` : 'transparent',
             }}
           >
@@ -309,16 +305,14 @@ function SetRow({
               accessibilityLabel={`Set ${label}, ${setType(s.type).label}. Options`}
               style={({ pressed }) => ({
                 width: INDEX_W,
-                height: 32,
+                height: CELL_H,
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: t.radius.sm,
-                borderWidth: 1,
-                borderColor: pressed ? t.colors.ink : t.colors.line,
                 backgroundColor: pressed ? t.colors.surface : 'transparent',
               })}
             >
-              <Body weight="700" tone={locked ? 'success' : lettered ? 'accent' : 'ink'}>
+              <Body weight="700" tone={locked ? 'success' : lettered ? 'accent' : 'muted'}>
                 {label}
               </Body>
             </Pressable>
@@ -340,12 +334,12 @@ function SetRow({
                 />
               );
             })}
-            <View style={{ width: CHECK_W, alignItems: 'flex-end' }}>
-              <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} />
+            <View style={{ width: CHECK_W }}>
+              <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} size={CELL_H} />
             </View>
           </View>
           {s.note ? (
-            <Pressable onPress={openOptions} style={{ paddingLeft: INDEX_W + t.space.sm, paddingBottom: 6 }}>
+            <Pressable onPress={openOptions} style={{ paddingLeft: INDEX_W + ROW_GAP, paddingBottom: 4 }}>
               <Body tone="muted" style={{ fontSize: 14, fontStyle: 'italic' }} numberOfLines={2}>
                 {s.note}
               </Body>
@@ -393,7 +387,7 @@ function RestLine({ exerciseId, set: s, label }: { exerciseId: string; set: Work
         flexDirection: 'row',
         alignItems: 'center',
         gap: t.space.sm,
-        height: 22,
+        height: 14,
       }}
     >
       {resting ? (
@@ -402,10 +396,11 @@ function RestLine({ exerciseId, set: s, label }: { exerciseId: string; set: Work
           <View style={{ width: `${(left / live!.total) * 100}%`, height: 2, backgroundColor: t.colors.accent }} />
         </View>
       ) : (
-        <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
+        // Idle: no rule, just the time (ADR 0017: fewer lines).
+        <View style={{ flex: 1 }} />
       )}
       <Glyph name="timer" size={11} color={resting ? t.colors.accent : t.colors.inkMuted} />
-      <Label tone={resting ? 'accent' : 'muted'} style={{ fontSize: 11, fontVariant: ['tabular-nums'] }}>
+      <Label tone={resting ? 'accent' : 'muted'} style={{ fontSize: 12, lineHeight: 14, fontVariant: ['tabular-nums'] }}>
         {resting ? formatDuration(left) : formatRest(s.restSec)}
       </Label>
       {resting ? (
@@ -413,7 +408,7 @@ function RestLine({ exerciseId, set: s, label }: { exerciseId: string; set: Work
           <View style={{ width: `${(left / live!.total) * 100}%`, height: 2, backgroundColor: t.colors.accent }} />
         </View>
       ) : (
-        <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
+        <View style={{ flex: 1 }} />
       )}
     </Pressable>
   );

@@ -15,7 +15,7 @@ export function PageHeader({ eyebrow, title, sub, lead }: { eyebrow: string; tit
       <View style={{ marginTop: t.space.lg, marginBottom: t.space.xl, gap: t.space.sm }}>
         {lead ? <View style={{ marginBottom: t.space.md }}>{lead}</View> : null}
         <Label>{eyebrow}</Label>
-        <Display size={56} numberOfLines={2}>{title}</Display>
+        <Display size={32} numberOfLines={2}>{title}</Display>
         {sub ? <Body tone="muted">{sub}</Body> : null}
       </View>
     </>

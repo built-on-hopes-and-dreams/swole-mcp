@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import type { ThemeTokens } from '@swole/shared';
 
-/** Bundled default theme: rubber gym floor, chalk, bumper-plate orange. */
+/** Bundled default theme: dark, quiet neutrals, one bumper-plate orange for the primary action (ADR 0017). */
 export const iron: ThemeTokens = {
   id: 'iron',
   name: 'Iron',
@@ -21,8 +21,8 @@ export const iron: ThemeTokens = {
   },
   // Android: family names from the expo-font plugin in app.json. iOS: names inside the font files.
   fonts: Platform.select({
-    ios: { display: 'BigShoulders-Black', body: 'Barlow', mono: 'JetBrainsMono-Medium' },
-    default: { display: 'Display', body: 'Body', mono: 'Mono' },
+    ios: { display: 'Barlow', body: 'Barlow', mono: 'JetBrainsMono-Medium' },
+    default: { display: 'Body', body: 'Body', mono: 'Mono' },
   }),
   space: { xs: 4, sm: 8, md: 16, lg: 24, xl: 40, xxl: 64 },
   radius: { sm: 2, md: 6 },

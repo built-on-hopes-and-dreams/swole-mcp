@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WORKOUT_STATS, muscleStimulus, workoutSchema, type StatContext, type Workout } from './workout.ts';
+import { WORKOUT_STATS, muscleStimulus, stimulusByGroup, workoutSchema, type StatContext, type Workout } from './workout.ts';
 import { setLabels, setTypesFor } from './set-types.ts';
 
 const now = '2026-12-13T10:00:00.000Z';
@@ -60,6 +60,14 @@ test('muscle stimulus splits volume by share and size', () => {
   const m = muscleStimulus(w, ctx, (s) => (s === 'latissimus-dorsi' ? 2 : 1));
   assert.equal(m['mid-chest'], 500);
   assert.equal(m['latissimus-dorsi'], 360);
+});
+
+test('stimulus rolls up into top-level groups, biggest first', () => {
+  const g = stimulusByGroup({ 'mid-chest': 500, 'latissimus-dorsi': 360 });
+  assert.equal(g.length, 2);
+  assert.equal(g[0]!.value, 500);
+  assert.deepEqual(g[0]!.muscles.map((m) => m.slug), ['mid-chest']);
+  assert.equal(g[1]!.muscles[0]!.slug, 'latissimus-dorsi');
 });
 
 test('warm-up sets stay out of totals', () => {

@@ -16,7 +16,7 @@ export default function AddExercise() {
       header={
         <View style={{ gap: t.space.xs }}>
           <Label>{replace ? 'Replace' : 'Add'}</Label>
-          <Display size={40}>Exercise</Display>
+          <Display size={24}>Exercise</Display>
           <Body tone="muted">Placeholder list. Search and filters come with the real catalog.</Body>
         </View>
       }

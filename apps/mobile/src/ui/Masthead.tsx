@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { Label } from './Text';
 
-/** Brand mark + hairline + a right-hand slot (section marker, action). Top of every screen. */
+/** Brand mark + a right-hand slot (action). Top of every screen. No rule line (ADR 0017). */
 export function Masthead({ right, left }: { right?: ReactNode; left?: ReactNode }) {
   const t = useTheme();
   return (
@@ -14,7 +14,7 @@ export function Masthead({ right, left }: { right?: ReactNode; left?: ReactNode 
           <Label tone="ink">Swole</Label>
         </>
       )}
-      <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line, marginHorizontal: t.space.sm }} />
+      <View style={{ flex: 1 }} />
       {typeof right === 'string' ? <Label>{right}</Label> : right}
     </View>
   );

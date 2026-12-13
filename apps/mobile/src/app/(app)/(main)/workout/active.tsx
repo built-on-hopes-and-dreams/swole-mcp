@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useScrollHold } from '../../../../ui/useScrollHold';
 import { router } from 'expo-router';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 import type { ResolvedUnits, Workout } from '@swole/shared';
@@ -25,7 +25,7 @@ import { Skeleton } from '../../../../ui/Skeleton';
 import { KeypadScrollView } from '../../../../ui/keypad/KeypadScrollView';
 import { Dimmed, FocusDimProvider } from '../../../../ui/focus/FocusDim';
 
-import { useTheme } from '../../../../theme/ThemeProvider';
+import { Glyph, useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useAnchoredPicker } from '../../../../ui/picker/useAnchoredPicker';
@@ -34,7 +34,6 @@ import { ReorderProvider } from '../../../../ui/reorder/Reorder';
 import { CountBadge } from '../../../../ui/CountBadge';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../ui/Text';
-import { TextButton } from '../../../../ui/TextButton';
 
 /**
  * The active workout. Fixed header (duration, stopwatch, End); everything else scrolls.
@@ -111,14 +110,14 @@ export default function ActiveWorkout() {
           <KeypadScrollView
             {...hold.scrollProps}
             keyboardShouldPersistTaps="handled"
+            // Cards run edge to edge (they pad themselves narrowly); the rest keeps a margin.
             contentContainerStyle={{
-              paddingHorizontal: t.space.lg,
               paddingTop: t.space.md,
               paddingBottom: insets.bottom + t.space.xl,
-              gap: t.space.lg,
+              gap: t.space.md,
             }}
           >
-            <Dimmed>
+            <Dimmed style={{ paddingHorizontal: t.space.md }}>
               <StatStrip
                 stats={[
                   { label: 'Sets', value: stats.sets.text },
@@ -128,24 +127,26 @@ export default function ActiveWorkout() {
               />
             </Dimmed>
             {/* Heavy part mounts after the slide-in, so the screen opens instantly (ADR 0003). */}
-            <Dimmed>{ready ? <MuscleSummary workout={w} bodyMassKg={profile.bodyMassKg} /> : <Skeleton width="100%" height={288} />}</Dimmed>
+            <Dimmed style={{ paddingHorizontal: t.space.md }}>
+              {ready ? <MuscleSummary workout={w} bodyMassKg={profile.bodyMassKg} defaultOpen={false} /> : <Skeleton width="100%" height={48} />}
+            </Dimmed>
             <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
               {!ready ? (
                 w.exercises.map((e) => (
-                  <View key={e.id} style={{ paddingVertical: t.space.lg, borderBottomWidth: 1, borderColor: t.colors.line }}>
+                  <View key={e.id} style={{ padding: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
                     <Skeleton width="70%" height={22} />
                   </View>
                 ))
               ) : w.exercises.length === 0 ? (
-                <Body tone="muted" style={{ paddingVertical: t.space.lg }}>
+                <Body tone="muted" style={{ padding: t.space.md }}>
                   Empty workout. Add your first exercise.
                 </Body>
               ) : (
                 w.exercises.map((e, i) => <ExerciseCard key={e.id} exercise={e} index={i} open={openIds.has(e.id)} onToggle={toggle} units={units} />)
               )}
             </View>
-            <Dimmed style={{ gap: t.space.lg }}>
-              <GhostButton label="Add exercise" glyph="plus" tone="accent" onPress={() => router.push('/workout/add')} />
+            <Dimmed style={{ gap: t.space.lg, paddingHorizontal: t.space.md }}>
+              <GhostButton label="Add exercise" glyph="plus" onPress={() => router.push('/workout/add')} />
               <WorkoutOptions />
             </Dimmed>
             {hold.spacer}
@@ -155,6 +156,9 @@ export default function ActiveWorkout() {
     </ReorderProvider>
   );
 }
+
+/** Height of every control in the header row. */
+const BAR_H = 38;
 
 function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits }) {
   const t = useTheme();
@@ -186,33 +190,48 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
       />
     ));
 
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   return (
     <View
       style={{
-        paddingHorizontal: t.space.lg,
-        paddingTop: t.space.md,
-        paddingBottom: t.space.md,
+        paddingHorizontal: t.space.md,
+        paddingTop: t.space.sm,
+        paddingBottom: t.space.sm,
         borderBottomWidth: 1,
         borderColor: t.colors.line,
-        gap: t.space.sm,
+        gap: t.space.xs,
       }}
     >
-      {/* Each part darkens on its own, so the name stays lit while it's being edited. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <Dimmed>
-          <TextButton label="Home" glyph="arrow.back" tone="muted" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
-        </Dimmed>
-        <Dimmed owner="workout-title" style={{ flex: 1 }}>
-          <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" />
-        </Dimmed>
-      </View>
-      {/* Duration, timer and End share one compact row. */}
-      <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <Display size={40} style={{ flex: 1, fontVariant: ['tabular-nums'] }}>
+      {/* One fixed-height row: back, session time, timer, End. Nothing in it changes height. */}
+      <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, height: BAR_H }}>
+        <Pressable
+          onPress={back}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Home"
+          style={({ pressed }) => ({
+            width: BAR_H - 8,
+            height: BAR_H,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: t.radius.sm,
+            backgroundColor: pressed ? t.colors.surface : 'transparent',
+          })}
+        >
+          {/* The theme's down chevron, turned to point left. */}
+          <View style={{ transform: [{ rotate: '90deg' }] }}>
+            <Glyph name="chevron.down" size={18} color={t.colors.ink} />
+          </View>
+        </Pressable>
+        <Display size={24} style={{ flex: 1, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
           {durationOf(w, now)}
         </Display>
-        <WorkoutTimer workoutId={w.id} />
-        <GhostButton label="End" tone="accent" solid onPress={end} style={{ height: 34, paddingHorizontal: t.space.md }} />
+        <WorkoutTimer workoutId={w.id} height={BAR_H} />
+        <GhostButton label="End" tone="accent" solid onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
+      </Dimmed>
+      {/* The name darkens on its own, so it stays lit while it's being edited. */}
+      <Dimmed owner="workout-title">
+        <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" />
       </Dimmed>
     </View>
   );
@@ -302,7 +321,7 @@ function EndSheet({
           }}
         />
       </Animated.View>
-      <Display size={64} style={{ fontVariant: ['tabular-nums'] }}>
+      <Display size={32} style={{ fontVariant: ['tabular-nums'] }}>
         {durationOf(w, now)}
       </Display>
       <StatStrip
@@ -346,7 +365,7 @@ function NothingRunning() {
         gap: t.space.md,
       }}
     >
-      <Display size={48}>No workout running</Display>
+      <Display size={28}>No workout running</Display>
       <GhostButton label="Home" onPress={() => router.dismissTo('/')} />
     </View>
   );

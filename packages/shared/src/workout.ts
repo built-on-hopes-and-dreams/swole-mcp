@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { METRICS, effectiveLoadKg, type MetricId } from './metrics.ts';
 import type { MuscleShare } from './muscles/types.ts';
+import { isMuscleSlug, leavesOfShareSlug, muscleSlugLabel, topLevelGroupIdOf } from './muscles/slugs.ts';
 import { setType, setTypeIdSchema } from './set-types.ts';
 
 export const METRIC_IDS = METRICS.map((m) => m.id) as [MetricId, ...MetricId[]];
@@ -172,6 +173,38 @@ export function muscleStimulus(
     const amount = setVolumeKg(e, s, ctx) ?? s.values.reps ?? s.values.duration ?? 1;
     for (const m of facts.muscles) out[m.slug] = (out[m.slug] ?? 0) + (amount * m.share) / size(m.slug);
   }
+  return out;
+}
+
+export type MuscleGroupStimulus = {
+  groupId: string;
+  label: string;
+  value: number;
+  /** Leaf muscles of the group that got work, biggest first. */
+  muscles: { slug: string; label: string; value: number }[];
+};
+
+/**
+ * `muscleStimulus` rolled up into top-level groups (Chest, Back, …), biggest first. A share
+ * tagged on a group or a legacy region is split evenly over its leaf muscles first.
+ */
+export function stimulusByGroup(stim: Record<string, number>): MuscleGroupStimulus[] {
+  const leaves = new Map<string, number>();
+  for (const [slug, v] of Object.entries(stim)) {
+    const ids = leavesOfShareSlug(slug);
+    for (const id of ids) leaves.set(id, (leaves.get(id) ?? 0) + v / ids.length);
+  }
+  const groups = new Map<string, MuscleGroupStimulus>();
+  for (const [slug, value] of leaves) {
+    if (!isMuscleSlug(slug)) continue;
+    const id = topLevelGroupIdOf(slug);
+    const g = groups.get(id) ?? { groupId: id, label: muscleSlugLabel(id), value: 0, muscles: [] };
+    g.value += value;
+    g.muscles.push({ slug, label: muscleSlugLabel(slug), value });
+    groups.set(id, g);
+  }
+  const out = [...groups.values()].sort((a, b) => b.value - a.value);
+  for (const g of out) g.muscles.sort((a, b) => b.value - a.value);
   return out;
 }
 

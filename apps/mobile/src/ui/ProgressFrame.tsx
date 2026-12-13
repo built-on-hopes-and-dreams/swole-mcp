@@ -36,20 +36,22 @@ export function ProgressFrame({
 }) {
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const pad = gap + stroke;
-  const geo = size ? outline(size.w + 2 * pad, size.h + 2 * pad, radius + pad, stroke) : null;
+  // Sized from the outer box (content + padding), so the ring's outer edge is exactly the
+  // frame's own size, also when the parent fixes the height.
+  const geo = size ? outline(size.w, size.h, radius + pad, stroke) : null;
   const len = geo?.length ?? 0;
   const front = useAnimatedProps(() => ({ strokeDashoffset: len * (1 - Math.min(1, Math.max(0, progress.value))) }));
   const back = useAnimatedProps(() => ({ strokeOpacity: base ? base.value * 0.35 : 0 }));
   return (
-    <View style={[{ padding: pad }, style]}>
+    <View style={[{ padding: pad }, style]} onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {geo && size ? (
-        <Svg width={size.w + 2 * pad} height={size.h + 2 * pad} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
+        <Svg width={size.w} height={size.h} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
           {trackColor ? <Path d={geo.d} stroke={trackColor} strokeWidth={stroke} fill="none" /> : null}
           <AnimatedPath d={geo.d} stroke={color} strokeWidth={stroke} fill="none" animatedProps={back} />
           <AnimatedPath d={geo.d} stroke={color} strokeWidth={stroke} fill="none" strokeDasharray={len} strokeLinecap="round" animatedProps={front} />
         </Svg>
       ) : null}
-      <View onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>{children}</View>
+      {children}
     </View>
   );
 }

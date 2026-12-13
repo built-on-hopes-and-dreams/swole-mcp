@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, type ComponentRef } from 'react';
+import { CELL_H } from './cellSize';
 import { TextInput, View, processColor } from 'react-native';
 import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
@@ -170,7 +171,7 @@ function TypedCell({
         placeholderTextColor={t.colors.inkMuted}
         selectTextOnFocus
         accessibilityLabel={label}
-        style={{ flex: 1, height: 44, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: locked ? t.colors.inkMuted : t.colors.ink, backgroundColor: locked ? 'transparent' : t.colors.surface, borderRadius: t.radius.sm }}
+        style={{ flex: 1, height: CELL_H, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: locked ? t.colors.inkMuted : t.colors.ink, backgroundColor: locked ? 'transparent' : t.colors.surface, borderRadius: t.radius.sm }}
       />
     );
   }
@@ -207,7 +208,7 @@ function TypedCell({
             reveal?.show(box.current);
           } else keypad.blurred(id, commit);
         }}
-        style={{ flex: 1, height: 44 }}
+        style={{ flex: 1, height: CELL_H }}
       />
     </View>
   );

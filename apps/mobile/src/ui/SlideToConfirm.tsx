@@ -78,7 +78,7 @@ export function SlideToConfirm({
     >
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: color, opacity: 0.18 }, fill]} />
       <Animated.View style={[{ position: 'absolute', left: KNOB + t.space.md, right: t.space.md }, hint]} pointerEvents="none">
-        <Display size={26} style={{ color }}>{label}</Display>
+        <Display size={16} style={{ color }}>{label}</Display>
       </Animated.View>
       <Animated.View
         {...responder.panHandlers}

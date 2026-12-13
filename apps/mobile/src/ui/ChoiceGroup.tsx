@@ -48,7 +48,7 @@ export function ChoiceGroup<V extends string>({
               borderRadius: t.radius.sm,
             })}
           >
-            <Display size={34} tone={selected ? 'accent' : 'muted'} style={{ width: 40 }}>
+            <Display size={20} tone={selected ? 'accent' : 'muted'} style={{ width: 40 }}>
               {String(i + 1).padStart(2, '0')}
             </Display>
             <View style={{ flex: 1, gap: 2 }}>

@@ -21,7 +21,10 @@ const COUNTDOWN_MAX = 2 * 3600;
  * a minute); tap opens the live timer (big readout, +/- seconds, stop). Ticking a set with a rest
  * starts the same timer.
  */
-export function WorkoutTimer({ workoutId }: { workoutId: string }) {
+/** Ring stroke + gap around the button: the frame adds this on every side. */
+const RING = 4;
+
+export function WorkoutTimer({ workoutId, height = 38 }: { workoutId: string; /** Outer height, ring included; fixed in every state. */ height?: number }) {
   const t = useTheme();
   const dialog = useDialog();
   const run = useWorkoutTimer(workoutId);
@@ -48,7 +51,8 @@ export function WorkoutTimer({ workoutId }: { workoutId: string }) {
   const live = () => dialog.sheet((close) => <LiveTimerSheet workoutId={workoutId} onClose={() => close()} />);
 
   return (
-    <ProgressFrame progress={ring.progress} base={ring.lapped} color={v.color} trackColor={run ? t.colors.line : undefined} radius={t.radius.sm} gap={2}>
+    <ProgressFrame progress={ring.progress} base={ring.lapped} color={v.color} trackColor={t.colors.line} radius={t.radius.sm} gap={RING - 2} stroke={2} style={{ height }}>
+      {/* The ring's track is the outline in every state, so the outer size never changes. */}
       <Pressable
         onPress={run ? live : choose}
         accessibilityRole="button"
@@ -58,11 +62,9 @@ export function WorkoutTimer({ workoutId }: { workoutId: string }) {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 6,
-          height: 30,
+          height: height - 2 * RING,
           paddingHorizontal: 10,
           borderRadius: t.radius.sm,
-          borderWidth: 1,
-          borderColor: run ? 'transparent' : t.colors.line,
           backgroundColor: pressed ? t.colors.surface : 'transparent',
         })}
       >
@@ -120,7 +122,7 @@ function LiveTimerSheet({ workoutId, onClose }: { workoutId: string; onClose: ()
       <Label style={{ alignSelf: 'flex-start' }}>{title}</Label>
       <ProgressFrame progress={ring.progress} base={ring.lapped} color={v.color} trackColor={t.colors.line} radius={110} stroke={6} gap={0}>
         <View style={{ width: 220, height: 220, alignItems: 'center', justifyContent: 'center' }}>
-          <Display size={v.text.length > 8 ? 36 : v.text.length > 5 ? 44 : 64} style={{ color: v.finished ? v.color : t.colors.ink, fontVariant: ['tabular-nums'] }}>
+          <Display size={v.text.length > 8 ? 36 : v.text.length > 5 ? 44 : 56} style={{ color: v.finished ? v.color : t.colors.ink, fontVariant: ['tabular-nums'] }}>
             {v.text}
           </Display>
           {v.paused ? <Label>Stopped</Label> : null}
@@ -169,7 +171,7 @@ function TimerSheet({ initial, onStart }: { initial: number; onStart: (choice: '
     <View style={{ gap: t.space.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <Label>Timer</Label>
-        <Display size={40} style={{ fontVariant: ['tabular-nums'] }}>{mode === 'countdown' ? formatDuration(sec) : '0:00'}</Display>
+        <Display size={24} style={{ fontVariant: ['tabular-nums'] }}>{mode === 'countdown' ? formatDuration(sec) : '0:00'}</Display>
       </View>
       <View style={{ flexDirection: 'row', gap: t.space.sm }}>
         <Chip label="Countdown" active={mode === 'countdown'} accessibilityState={{ selected: mode === 'countdown' }} onPress={() => setMode('countdown')} />

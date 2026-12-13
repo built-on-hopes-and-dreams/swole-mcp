@@ -9,14 +9,14 @@ function useTone(tone: Tone) {
   return { ink: colors.ink, muted: colors.inkMuted, accent: colors.accent, danger: colors.danger, onAccent: colors.onAccent, success: colors.success }[tone];
 }
 
-/** Condensed poster type. Uppercase by design. */
-export function Display({ size = 64, tone = 'ink', style, ...p }: TextProps & { size?: number; tone?: Tone }) {
+/** Large bold type for titles and hero numbers (ADR 0017): the theme's display face, sentence case. */
+export function Display({ size = 32, tone = 'ink', style, ...p }: TextProps & { size?: number; tone?: Tone }) {
   const t = useTheme();
   const color = useTone(tone);
   return (
     <Text
       {...p}
-      style={[{ fontFamily: t.fonts.display, fontSize: size, lineHeight: size * 0.86, color, textTransform: 'uppercase', includeFontPadding: false }, style]}
+      style={[{ fontFamily: t.fonts.display, fontWeight: '700', fontSize: size, lineHeight: Math.round(size * 1.18), letterSpacing: size >= 24 ? -0.3 : 0, color, includeFontPadding: false }, style]}
     />
   );
 }
@@ -27,9 +27,9 @@ export function Body({ weight = '400', tone = 'ink', style, ...p }: TextProps & 
   return <Text {...p} style={[{ fontFamily: t.fonts.body, fontWeight: weight, fontSize: 16, lineHeight: 22, color }, style]} />;
 }
 
-/** Small monospaced labels: section markers, metadata, numbers. */
+/** Small quiet text: field and column names, metadata, section names. Normal case (ADR 0017). */
 export function Label({ tone = 'muted', style, ...p }: TextProps & { tone?: Tone }) {
   const t = useTheme();
   const color = useTone(tone);
-  return <Text {...p} style={[{ fontFamily: t.fonts.mono, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color }, style]} />;
+  return <Text {...p} style={[{ fontFamily: t.fonts.body, fontWeight: '500', fontSize: 13, lineHeight: 17, color }, style]} />;
 }

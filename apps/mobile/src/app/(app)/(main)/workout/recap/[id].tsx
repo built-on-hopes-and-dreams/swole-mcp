@@ -33,7 +33,7 @@ export default function Recap() {
     return (
       <Screen footer={<PrimaryButton label="Home" onPress={() => router.dismissTo('/')} />}>
         <Masthead />
-        <Display size={48} style={{ marginTop: t.space.xl }}>Workout not found</Display>
+        <Display size={28} style={{ marginTop: t.space.xl }}>Workout not found</Display>
       </Screen>
     );
   }
@@ -78,19 +78,19 @@ export default function Recap() {
       <Masthead right={isFresh ? 'Saved' : shortDate(w.startedAt)} />
       <View style={{ marginTop: t.space.xl, marginBottom: t.space.lg, gap: t.space.sm }}>
         <Label tone="accent">{isFresh ? 'Workout done' : 'Workout'}</Label>
-        <Display size={80} numberOfLines={2}>{w.name}</Display>
+        <Display size={32} numberOfLines={2}>{w.name}</Display>
       </View>
 
       {card(
         <>
           <Label>Time under the bar</Label>
-          <Display size={72} style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w)}</Display>
+          <Display size={32} style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w)}</Display>
         </>,
       )}
       {card(
         <>
           <Label>Total volume</Label>
-          <Display size={72} tone="accent">{stats.volume.text}</Display>
+          <Display size={32} tone="accent">{stats.volume.text}</Display>
         </>,
       )}
       {card(
@@ -120,7 +120,7 @@ export default function Recap() {
         ? card(
             <>
               <Label>Worked hardest</Label>
-              <Display size={44}>{muscleSlugLabel(top[0])}</Display>
+              <Display size={24}>{muscleSlugLabel(top[0])}</Display>
             </>,
           )
         : null}

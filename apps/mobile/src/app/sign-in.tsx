@@ -61,8 +61,8 @@ export default function SignIn() {
 
         {/* Focal type */}
         <View style={{ marginTop: t.space.xl, marginBottom: t.space.xl }}>
-          <Display size={104}>Show up.</Display>
-          <Display size={104} tone="accent">Log it.</Display>
+          <Display size={40}>Show up.</Display>
+          <Display size={40} tone="accent">Log it.</Display>
           <Body tone="muted" style={{ marginTop: t.space.md, maxWidth: 280 }}>
             {isSignUp ? 'One account for your training log, everywhere you lift.' : 'Pick up where your last set ended.'}
           </Body>

@@ -1,4 +1,5 @@
 import { Pressable } from 'react-native';
+import { CELL_H } from '../cellSize';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Body } from '../Text';
 import { useDurationPopover } from './DurationPopover';
@@ -44,7 +45,7 @@ export function DurationCell({
       }
       style={({ pressed }) => ({
         flex: 1,
-        height: 44,
+        height: CELL_H,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: t.radius.sm,

@@ -156,7 +156,7 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
           onPressIn={() => move(1)}
           style={({ pressed }) => ({ flex: 2, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? t.colors.ink : t.colors.accent })}
         >
-          <Display size={22} style={{ color: t.colors.onAccent }}>
+          <Display size={16} style={{ color: t.colors.onAccent }}>
             Next
           </Display>
         </Pressable>
@@ -216,7 +216,7 @@ function Key({
         style={{ flex: 1, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: t.colors.surface }}
       >
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.line }, highlight]} />
-        {children ?? <Display size={small ? 20 : 30} style={{ color: t.colors.ink, fontVariant: ['tabular-nums'] }}>{label}</Display>}
+        {children ?? <Display size={small ? 18 : 24} style={{ color: t.colors.ink, fontVariant: ['tabular-nums'] }}>{label}</Display>}
       </View>
     </GestureDetector>
   );

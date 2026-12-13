@@ -99,7 +99,7 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 2. **Zero-lag navigation** — never await before navigating; render cached data or a skeleton instantly. See `docs/decisions/0003-zero-lag-navigation.md`.
 
-3. **No generic AI-looking UI** — follow `docs/decisions/0004-no-generic-ai-ui.md` and use the `frontend-design` plugin (enabled in `.claude/settings.json`) before building screens.
+3. **Calm, glanceable UI** — follow `docs/decisions/0017-calm-ui.md`: one typeface, sentence case, accent only for the primary action, few lines.
 
 
 
@@ -141,5 +141,5 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 
 
-0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (superseded) · 0011 keypad write-through · 0012 explicit DB grants · 0013 typing buffer · 0014 keypad controller · 0015 keypad owns pad + spotlight · 0016 native keypad field (see `docs/decisions/`).
+0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI (superseded) · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (superseded) · 0011 keypad write-through · 0012 explicit DB grants · 0013 typing buffer · 0014 keypad controller · 0015 keypad owns pad + spotlight · 0016 native keypad field · 0017 calm UI (see `docs/decisions/`).
 

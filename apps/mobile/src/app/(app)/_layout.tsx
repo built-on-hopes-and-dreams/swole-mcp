@@ -69,7 +69,7 @@ function GateError({ retry, retrying }: { retry: () => void; retrying: boolean }
     >
       <Masthead right={<TextButton label="Sign out" onPress={signOut} />} />
       <View style={{ marginTop: t.space.xl, gap: t.space.md }}>
-        <Display size={68}>Can't reach Swole.</Display>
+        <Display size={32}>Can't reach Swole.</Display>
         <Body tone="muted">We need to load your profile once before you start. Check your connection and try again.</Body>
       </View>
     </Screen>

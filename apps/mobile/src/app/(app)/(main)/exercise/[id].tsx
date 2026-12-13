@@ -42,7 +42,7 @@ export default function ExerciseInfo() {
       header={
         <View style={{ gap: t.space.sm }}>
           <Label>{ex?.equipment.join(' · ') ?? 'Exercise'}</Label>
-          <Display size={36} numberOfLines={2}>
+          <Display size={24} numberOfLines={2}>
             {ex?.name ?? 'Unknown exercise'}
           </Display>
           <Tabs

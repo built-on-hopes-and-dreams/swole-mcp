@@ -1,39 +1,175 @@
-import { View } from 'react-native';
-import { muscleSlugLabel, muscleStimulus, type Workout } from '@swole/shared';
-import { useTheme } from '../../theme/ThemeProvider';
+import { useEffect, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { muscleStimulus, stimulusByGroup, type MuscleGroupStimulus, type Workout } from '@swole/shared';
+import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { Collapsible } from '../../ui/Collapsible';
 import { Body, Label } from '../../ui/Text';
 import { catalogFacts } from '../exercises/catalog';
 
+const PAGES = ['Muscles', 'Body'] as const;
+const SPRING = { damping: 26, stiffness: 260, overshootClamping: true };
+
 /**
- * Where the work went, by muscle. Stand-in for the 3D body (docs/features/body-3d.md): same
- * numbers (`muscleStimulus`), drawn as bars until the 3D view lands in this slot.
+ * Where the work went. Two pages in the box itself, swiped sideways:
+ * 1. muscle groups (Chest, Back, …); tap a group for its muscles,
+ * 2. the body view: the slot for the 3D body (docs/features/body-3d.md), not built yet.
+ * The header folds the whole box.
+ *
+ * The pages slide on a gesture-handler pan that only claims horizontal drags (`activeOffsetX`,
+ * `failOffsetY`), so a vertical scroll that starts on the box still scrolls the screen. Not a
+ * nested horizontal ScrollView: on Android that made the screen's ScrollView jump after paging.
  */
-export function MuscleSummary({ workout, bodyMassKg, limit = 6 }: { workout: Pick<Workout, 'exercises'>; bodyMassKg: number | null; limit?: number }) {
+export function MuscleSummary({ workout, bodyMassKg, defaultOpen = true }: { workout: Pick<Workout, 'exercises'>; bodyMassKg: number | null; defaultOpen?: boolean }) {
   const t = useTheme();
-  const stim = muscleStimulus(workout, { facts: catalogFacts, bodyMassKg });
-  const top = Object.entries(stim).sort((a, b) => b[1] - a[1]).slice(0, limit);
-  const max = top[0]?.[1] ?? 0;
+  const [open, setOpen] = useState(defaultOpen);
+  const [width, setWidth] = useState(0);
+  const [page, setPage] = useState(0);
+  const groups = stimulusByGroup(muscleStimulus(workout, { facts: catalogFacts, bodyMassKg }));
+  const x = useSharedValue(0); // offset of the page strip
+  const w = useSharedValue(0);
+  const at = useSharedValue(0); // page index, UI thread copy
+
+  useEffect(() => {
+    w.value = width;
+    x.value = -at.value * width;
+  }, [width, w, x, at]);
+
+  const pan = usePanGesture({
+    enabled: open && width > 0,
+    activeOffsetX: [-12, 12],
+    failOffsetY: [-12, 12],
+    onUpdate: (e) => {
+      'worklet';
+      const base = -at.value * w.value;
+      // Past either end the strip resists instead of following.
+      const next = base + e.translationX;
+      x.value = next > 0 || next < -w.value * (PAGES.length - 1) ? base + e.translationX * 0.25 : next;
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      const flick = Math.abs(e.velocityX) > 400 ? -Math.sign(e.velocityX) : 0;
+      const dragged = Math.abs(e.translationX) > w.value / 3 ? -Math.sign(e.translationX) : 0;
+      const target = Math.min(PAGES.length - 1, Math.max(0, at.value + (flick || dragged)));
+      at.value = target;
+      x.value = withSpring(-target * w.value, SPRING);
+      scheduleOnRN(setPage, target);
+    },
+  });
+  const strip = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+
   return (
-    <View style={{ borderWidth: 1, borderColor: t.colors.line, borderRadius: t.radius.sm, padding: t.space.md, gap: t.space.sm }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Label>Muscles worked</Label>
-        <Label>3D body soon</Label>
-      </View>
-      {/* Always `limit` rows so the box never changes height mid-workout (taps below stay put). */}
-      {Array.from({ length: limit }, (_, i) => {
-        const row = top[i];
-        const pct = row && max > 0 ? row[1] / max : 0;
-        return (
-          <View key={i} style={{ gap: 4 }}>
-            <Body style={{ fontSize: 14 }} tone={row ? 'ink' : 'muted'} numberOfLines={1}>
-              {row ? muscleSlugLabel(row[0]) : i === 0 ? 'Finish a set and the muscles it hit show here' : ' '}
-            </Body>
-            <View style={{ height: 6, backgroundColor: t.colors.skeleton }}>
-              {row ? <View style={{ height: 6, width: `${Math.max(4, pct * 100)}%`, backgroundColor: t.colors.accent, opacity: 0.35 + 0.65 * pct }} /> : null}
+    <View style={{ backgroundColor: t.colors.surface, borderRadius: t.radius.md, overflow: 'hidden' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: t.space.sm,
+          paddingHorizontal: t.space.md,
+          height: 44,
+          backgroundColor: pressed ? t.colors.line : 'transparent',
+        })}
+      >
+        <Label tone="ink" style={{ flex: 1 }}>
+          {page === 0 ? 'Muscles worked' : 'Body'}
+        </Label>
+        {open ? <Dots page={page} /> : null}
+        <Chevron open={open} />
+      </Pressable>
+      <Collapsible open={open}>
+        {width > 0 ? (
+          <GestureDetector gesture={pan}>
+            <Animated.View style={[{ flexDirection: 'row', width: width * PAGES.length }, strip]}>
+              <View style={{ width, paddingHorizontal: t.space.md, paddingBottom: t.space.sm }}>
+                {groups.length === 0 ? (
+                  <Body tone="muted" style={{ fontSize: 14, paddingVertical: t.space.xs }}>
+                    Finish a set and the muscles it hit show here
+                  </Body>
+                ) : (
+                  groups.map((g) => <GroupRow key={g.groupId} group={g} max={groups[0]!.value} />)
+                )}
+              </View>
+              <View style={{ width, minHeight: 160, alignItems: 'center', justifyContent: 'center', padding: t.space.md }}>
+                <Label>3D body view not built yet</Label>
+              </View>
+            </Animated.View>
+          </GestureDetector>
+        ) : null}
+      </Collapsible>
+    </View>
+  );
+}
+
+/** Which page is showing: one dash per page, the current one lit. */
+function Dots({ page }: { page: number }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`Page ${page + 1} of ${PAGES.length}, swipe for ${PAGES[1 - page]}`}>
+      {PAGES.map((p, i) => (
+        <View key={p} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === page ? t.colors.ink : t.colors.line }} />
+      ))}
+    </View>
+  );
+}
+
+/** One group: name + bar; tap to show its muscles, each with its own bar. */
+function GroupRow({ group: g, max }: { group: MuscleGroupStimulus; max: number }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${g.label}, ${g.muscles.length} muscles`}
+        style={({ pressed }) => ({ paddingVertical: 6, gap: 4, opacity: pressed ? 0.6 : 1 })}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+          <Body weight="700" style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>
+            {g.label}
+          </Body>
+          <Chevron open={open} small />
+        </View>
+        <Bar pct={max > 0 ? g.value / max : 0} />
+      </Pressable>
+      <Collapsible open={open}>
+        <View style={{ paddingLeft: t.space.md, paddingBottom: 4, gap: 6 }}>
+          {g.muscles.map((m) => (
+            <View key={m.slug} style={{ gap: 3 }}>
+              <Body tone="muted" style={{ fontSize: 13 }} numberOfLines={1}>
+                {m.label}
+              </Body>
+              <Bar pct={max > 0 ? m.value / max : 0} thin />
             </View>
-          </View>
-        );
-      })}
+          ))}
+        </View>
+      </Collapsible>
+    </View>
+  );
+}
+
+function Bar({ pct, thin }: { pct: number; thin?: boolean }) {
+  const t = useTheme();
+  const h = thin ? 4 : 6;
+  return (
+    // Neutral bars (ADR 0017): accent is kept for actions.
+    <View style={{ height: h, borderRadius: h / 2, backgroundColor: t.colors.line }}>
+      <View style={{ height: h, borderRadius: h / 2, width: `${Math.max(4, pct * 100)}%`, backgroundColor: t.colors.ink, opacity: 0.45 + 0.55 * pct }} />
+    </View>
+  );
+}
+
+function Chevron({ open, small }: { open: boolean; small?: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }}>
+      <Glyph name="chevron.down" size={small ? 10 : 12} color={t.colors.inkMuted} />
     </View>
   );
 }

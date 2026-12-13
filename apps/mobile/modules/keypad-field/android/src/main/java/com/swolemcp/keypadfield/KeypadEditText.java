@@ -246,7 +246,9 @@ public class KeypadEditText extends EditText {
   private void applyLook() {
     StateListDrawable bg = new StateListDrawable();
     bg.addState(new int[] {android.R.attr.state_focused}, box(accentColor));
-    bg.addState(new int[] {}, box(Color.TRANSPARENT));
+    // Idle stroke in the fill colour, not transparent: GradientDrawable insets the fill by half the
+    // stroke, so a clear stroke would leave the field visibly shorter than its row neighbours.
+    bg.addState(new int[] {}, box(fillColor));
     setBackground(bg);
     setHighlightColor((accentColor & 0x00FFFFFF) | 0x55000000);
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

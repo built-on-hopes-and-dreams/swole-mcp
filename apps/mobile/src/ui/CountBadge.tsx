@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { Label } from './Text';
+import { CELL_H } from './cellSize';
 
 /**
  * "3/5 ⌄" progress pill that doubles as the expand chevron. Turns success-green when done === total.
@@ -16,7 +17,7 @@ export function CountBadge({ done, total, open }: { done: number; total: number;
     turn.value = withSpring(open ? 1 : 0, { ...t.motion.spring, overshootClamping: true });
   }, [open, turn, t.motion.spring]);
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 180}deg` }] }));
-  const fg = complete ? t.colors.onSuccess : t.colors.ink;
+  const fg = complete ? t.colors.success : t.colors.inkMuted;
   return (
     <View
       style={{
@@ -25,14 +26,11 @@ export function CountBadge({ done, total, open }: { done: number; total: number;
         gap: 6,
         paddingLeft: 10,
         paddingRight: 6,
-        height: 28,
+        height: CELL_H, // same as the info button and card actions beside it
         borderRadius: t.radius.sm,
-        borderWidth: 1,
-        borderColor: complete ? t.colors.success : t.colors.line,
-        backgroundColor: complete ? t.colors.success : 'transparent',
       }}
     >
-      <Label style={{ color: fg, letterSpacing: 0.5, fontSize: 12 }}>
+      <Label style={{ color: fg, fontVariant: ['tabular-nums'] }}>
         {done}/{total}
       </Label>
       <Animated.View style={chevron}>

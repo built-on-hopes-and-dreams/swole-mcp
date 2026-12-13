@@ -7,13 +7,16 @@ import { Body, Label } from '../../ui/Text';
 import { useActiveWorkout } from './hooks';
 import { durationOf } from './format';
 
-/** Docked "workout running" bar on every main screen except the workout itself. Tap = back in. */
+/**
+ * Docked "workout running" bar on main screens. Tap = back in. Not on home, whose Resume button
+ * already says the same, nor on the workout's own screens.
+ */
 export function ActiveWorkoutBar() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const path = usePathname();
   const w = useActiveWorkout((s) => s.workout);
-  const hidden = !w || path.startsWith('/workout/active') || path.startsWith('/workout/add') || path.startsWith('/workout/recap') || path.startsWith('/exercise/');
+  const hidden = !w || path === '/' || path.startsWith('/workout/active') || path.startsWith('/workout/add') || path.startsWith('/workout/recap') || path.startsWith('/exercise/');
   const now = useNow(1000, !hidden);
   if (hidden) return null;
   const done = w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.doneAt).length, 0);
@@ -31,8 +34,6 @@ export function ActiveWorkoutBar() {
         height: 60,
         borderRadius: t.radius.sm,
         backgroundColor: pressed ? t.colors.line : t.colors.surface,
-        borderLeftWidth: 4,
-        borderColor: t.colors.accent,
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: t.space.md,
@@ -40,14 +41,14 @@ export function ActiveWorkoutBar() {
       })}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <Label tone="accent">In progress</Label>
+        <Label>In progress</Label>
         <Body weight="700" numberOfLines={1}>{w.name}</Body>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
         <Body weight="700" style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w, now)}</Body>
         <Label>{done}/{total} sets</Label>
       </View>
-      <Glyph name="arrow.forward" size={18} color={t.colors.accent} />
+      <Glyph name="arrow.forward" size={18} color={t.colors.inkMuted} />
     </Pressable>
   );
 }

@@ -49,7 +49,7 @@ export default function Dashboard() {
       />
       <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
         <Label>{greeting()}</Label>
-        <Display size={72} numberOfLines={2}>{profile.displayName}</Display>
+        <Display size={32} numberOfLines={2}>{profile.displayName}</Display>
       </View>
 
       <View style={{ marginTop: t.space.xl }}>
@@ -68,7 +68,7 @@ export default function Dashboard() {
       <View style={{ marginTop: t.space.xl, gap: t.space.sm, paddingBottom: active ? 80 : 0 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Label>Recent</Label>
-          {sync.pending > 0 ? <Label tone="accent">{sync.pending} waiting to sync</Label> : null}
+          {sync.pending > 0 ? <Label>{sync.pending} waiting to sync</Label> : null}
         </View>
         {history.length === 0 ? (
           <Body tone="muted">Nothing logged yet. Your finished workouts land here.</Body>

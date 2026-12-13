@@ -3,7 +3,7 @@ import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { Body, Display } from './Text';
 
-/** Solid accent slab with poster type: one per screen, the focal action. */
+/** Solid accent button: one per screen, the focal action (ADR 0017). */
 export function PrimaryButton({ label, busy, disabled, ...p }: PressableProps & { label: string; busy?: boolean }) {
   const t = useTheme();
   const off = disabled || busy;
@@ -18,15 +18,15 @@ export function PrimaryButton({ label, busy, disabled, ...p }: PressableProps & 
         opacity: off ? 0.45 : 1,
         transform: [{ translateY: pressed ? 2 : 0 }],
         paddingHorizontal: t.space.lg,
-        height: 64,
+        height: 56,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         borderRadius: t.radius.sm,
       })}
     >
-      <Display size={30} tone="onAccent">{label}</Display>
-      {busy ? <ActivityIndicator color={t.colors.onAccent} /> : <Glyph name="arrow.forward" color={t.colors.onAccent} size={26} />}
+      <Display size={18} tone="onAccent">{label}</Display>
+      {busy ? <ActivityIndicator color={t.colors.onAccent} /> : <Glyph name="arrow.forward" color={t.colors.onAccent} size={20} />}
     </Pressable>
   );
 }
@@ -77,9 +77,9 @@ export function GhostButton({
       {...p}
       style={({ pressed }) => [
         {
-          height: 52,
+          height: 48,
           borderRadius: t.radius.sm,
-          borderWidth: 1.5,
+          borderWidth: 1,
           borderColor: tone === 'ink' && !solid ? t.colors.line : color,
           backgroundColor: solid ? color : pressed ? t.colors.surface : 'transparent',
           flexDirection: 'row',
@@ -93,7 +93,7 @@ export function GhostButton({
       ]}
     >
       {glyph ? <Glyph name={glyph} size={18} color={fg} /> : null}
-      <Display size={22} style={{ color: fg }}>{label}</Display>
+      <Display size={16} style={{ color: fg }}>{label}</Display>
     </Pressable>
   );
 }
