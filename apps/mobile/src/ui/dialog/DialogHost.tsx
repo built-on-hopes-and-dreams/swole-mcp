@@ -1,6 +1,6 @@
-import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode, type RefObject } from 'react';
-import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
-import { BlurTargetView, BlurView } from 'expo-blur';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { BackHandler, StyleSheet, View } from 'react-native';
+import { BlurTargetView } from 'expo-blur';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../Button';
 import { Body, Display } from '../Text';
+import { Backdrop, type BlurTarget } from '../backdrop/Backdrop';
 
 export interface ConfirmOptions {
   title: string;
@@ -90,7 +91,7 @@ function ConfirmBody({ o, onAnswer }: { o: ConfirmOptions; onAnswer: (yes: boole
   );
 }
 
-function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTarget: RefObject<ComponentRef<typeof View> | null>; onGone: () => void }) {
+function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTarget: BlurTarget; onGone: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const progress = useSharedValue(0);
@@ -124,7 +125,6 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
     return () => sub.remove();
   }, [close, request.dismissable]);
 
-  const backdrop = useAnimatedStyle(() => ({ opacity: progress.value }));
   // Ride up with the keyboard, frame by frame (react-native-keyboard-controller); the safe-area
   // padding is under the keyboard then, so don't lift by it twice.
   const kb = useReanimatedKeyboardAnimation();
@@ -135,14 +135,7 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-      <Animated.View style={[StyleSheet.absoluteFill, backdrop]}>
-        <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={45} tint="dark" style={StyleSheet.absoluteFill} />
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.scrim }]}
-          onPress={() => request.dismissable && close(undefined, true)}
-          accessibilityLabel="Close"
-        />
-      </Animated.View>
+      <Backdrop progress={progress} dim blurTarget={blurTarget} onPress={() => request.dismissable && close(undefined, true)} />
       <Animated.View
         style={[
           {

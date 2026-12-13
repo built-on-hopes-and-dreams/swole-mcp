@@ -25,7 +25,7 @@ Afterwards, Profile (avatar in the Home masthead) edits the same fields.
 - **Saves**: step 1 and Finish wait for the server (username uniqueness; final gate). Everything else is optimistic. All profile mutations share one TanStack mutation scope, so they run in order.
 - **Avatars**: Supabase Storage, public bucket `avatars`. Resized on device to 512 px JPEG and uploaded directly as the user to `<uid>/<uuid>.jpg`. A new path every time, so caches never go stale; the API deletes the previous file. Image transformations are Pro-only, so we don't use them. Provider (Google) picture is the fallback.
 - **Birth date, not age**: age changes, the date doesn't.
-- **Picker**: one `PickerHost` at the root. The app renders inside expo-blur's `BlurTargetView`, so the layer can blur on Android. The panel opens over the field, the label is redrawn sharp, and Reanimated fades it.
+- **Picker**: one `PickerHost` at the root. The app behind darkens (`ui/backdrop/Backdrop`, the same layer every overlay uses: inputs and dropdowns darken, reordering blurs, dialogs do both). The panel opens over the field, the label is redrawn sharp, and Reanimated fades it.
 
 ## Gotchas
 - `QuantityField` keeps the typed text as truth while editing. It emits `NaN` for an out-of-range sub-unit (5 ft 14 in) so the form can flag it. Key it by unit.

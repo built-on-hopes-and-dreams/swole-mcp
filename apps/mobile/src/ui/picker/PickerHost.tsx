@@ -1,11 +1,11 @@
-import { createContext, use, useCallback, useEffect, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode, type RefObject } from 'react';
+import { createContext, use, useCallback, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { BlurTargetView, BlurView } from 'expo-blur';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Body, Label } from '../Text';
+import { Backdrop } from '../backdrop/Backdrop';
 
 export interface Rect {
   x: number;
@@ -22,7 +22,7 @@ export interface PickerOption<V extends string = string> {
 }
 
 export interface PickerRequest<V extends string = string> {
-  /** Field label, re-drawn sharp above the blur at its on-screen position. */
+  /** Field label, re-drawn sharp above the darkened app at its on-screen position. */
   label: string;
   labelRect: Rect;
   /** The field's value box: the list opens exactly over it. */
@@ -38,7 +38,7 @@ export interface PickerRequest<V extends string = string> {
 }
 
 /**
- * Anything else anchored on a field (duration wheels, …): the same layer (blur, tap outside to
+ * Anything else anchored on a field (duration wheels, …): the same layer (darkened app, tap outside to
  * close, back, fade) around a panel the caller draws. `centerAt` is the y inside the panel that
  * lands on the anchor's vertical centre, so a wheel's selected row sits exactly where the value was.
  */
@@ -67,12 +67,10 @@ type Layer = { id: number; kind: 'list'; request: PickerRequest } | { id: number
 let layerIds = 0;
 
 /**
- * One anchored layer for the whole app (mounted once in the root layout). Everything else renders
- * inside a BlurTargetView so the layer can blur it on Android too
- * (https://docs.expo.dev/versions/latest/sdk/blur-view/ — BlurTargetView + blurMethod).
+ * One anchored layer for the whole app (mounted once in the root layout), over the app darkened
+ * by the shared `Backdrop` (inputs and dropdowns darken; reordering blurs).
  */
 export function PickerHost({ children }: PropsWithChildren) {
-  const target = useRef<ComponentRef<typeof View>>(null);
   const [layer, setLayer] = useState<Layer | null>(null);
   const [host] = useState(() => ({
     open: ((r) => setLayer({ id: ++layerIds, kind: 'list', request: r as unknown as PickerRequest })) as Open,
@@ -82,20 +80,16 @@ export function PickerHost({ children }: PropsWithChildren) {
   const gone = useCallback((l: Layer) => setLayer((cur) => (cur === l ? null : cur)), []);
   return (
     <PickerContext value={host}>
-      <BlurTargetView ref={target} style={{ flex: 1 }}>
-        {children}
-      </BlurTargetView>
-      {layer?.kind === 'list' ? <ListLayer key={layer.id} request={layer.request} blurTarget={target} onGone={() => gone(layer)} /> : null}
-      {layer?.kind === 'popover' ? <PopoverLayer key={layer.id} request={layer.request} blurTarget={target} onGone={() => gone(layer)} /> : null}
+      {children}
+      {layer?.kind === 'list' ? <ListLayer key={layer.id} request={layer.request} onGone={() => gone(layer)} /> : null}
+      {layer?.kind === 'popover' ? <PopoverLayer key={layer.id} request={layer.request} onGone={() => gone(layer)} /> : null}
     </PickerContext>
   );
 }
 
-type BlurTarget = RefObject<ComponentRef<typeof View> | null>;
-
 /**
  * Fade in on mount. `close` settles the outcome at once (the request's `onClose`, then `after`),
- * so the field under the blur already shows the new value while the layer fades out; then the
+ * so the field under the layer already shows the new value while the layer fades out; then the
  * layer unmounts. Back closes too.
  */
 function useLayerMotion(onClose: () => void, onGone: () => void) {
@@ -127,20 +121,7 @@ function useLayerMotion(onClose: () => void, onGone: () => void) {
   return { progress, close };
 }
 
-/** Blur + scrim over the app; a tap on it closes the layer. */
-function Backdrop({ progress, blurTarget, onPress, children }: { progress: SharedValue<number>; blurTarget: BlurTarget; onPress: () => void; children?: ReactNode }) {
-  const t = useTheme();
-  const style = useAnimatedStyle(() => ({ opacity: progress.value }));
-  return (
-    <Animated.View style={[StyleSheet.absoluteFill, style]}>
-      <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={45} tint="dark" style={StyleSheet.absoluteFill} />
-      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.scrim }]} onPress={onPress} accessibilityLabel="Close" />
-      {children}
-    </Animated.View>
-  );
-}
-
-function PopoverLayer({ request, blurTarget, onGone }: { request: PopoverRequest; blurTarget: BlurTarget; onGone: () => void }) {
+function PopoverLayer({ request, onGone }: { request: PopoverRequest; onGone: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
@@ -155,7 +136,7 @@ function PopoverLayer({ request, blurTarget, onGone }: { request: PopoverRequest
   }));
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-      <Backdrop progress={progress} blurTarget={blurTarget} onPress={() => close()} />
+      <Backdrop progress={progress} dim onPress={() => close()} />
       <Animated.View
         style={[
           { position: 'absolute', left, top, width, height, transformOrigin: `50% ${centerAt}px`, backgroundColor: t.colors.surface, borderRadius: t.radius.sm, borderWidth: 1.5, borderColor: t.colors.accent, overflow: 'hidden' },
@@ -171,7 +152,7 @@ function PopoverLayer({ request, blurTarget, onGone }: { request: PopoverRequest
 const ROW = 52;
 const MAX_VISIBLE_ROWS = 6;
 
-function ListLayer({ request, blurTarget, onGone }: { request: PickerRequest; blurTarget: BlurTarget; onGone: () => void }) {
+function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
@@ -204,7 +185,7 @@ function ListLayer({ request, blurTarget, onGone }: { request: PickerRequest; bl
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-      <Backdrop progress={progress} blurTarget={blurTarget} onPress={() => close()}>
+      <Backdrop progress={progress} dim onPress={() => close()}>
         <View pointerEvents="none" style={{ position: 'absolute', left: request.labelRect.x, top: labelTop }}>
           <Label tone="accent">{request.label}</Label>
         </View>

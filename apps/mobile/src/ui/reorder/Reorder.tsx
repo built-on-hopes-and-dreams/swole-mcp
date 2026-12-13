@@ -1,5 +1,6 @@
 import { createContext, use, useCallback, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { BlurTargetView } from 'expo-blur';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -17,11 +18,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { keypad } from '../keypad/keypad';
 import { HoldRing } from '../HoldRing';
+import { Backdrop } from '../backdrop/Backdrop';
 
 /**
  * Hold-to-reorder for any vertical list whose items have arbitrary, changing content
  * (expanded cards, inputs, swipe rows). Holding a `ReorderHandle` still for `holdMs` shows a
- * countdown ring; then the screen dims, every item becomes a compact row, and the held one lifts
+ * countdown ring; then the list behind blurs, every item becomes a compact row, and the held one lifts
  * under the finger. Rows make room as it moves; letting go calls `onMove` once.
  *
  * Built on gesture-handler's pan with `activateAfterLongPress` (moving early fails the pan, so the
@@ -72,6 +74,8 @@ export function ReorderProvider({
   const lift = useSharedValue(0);
   const count = useSharedValue(0);
   const root = useRef<ComponentRef<typeof View>>(null);
+  // The list, for the overlay's blur (expo-blur blurs a BlurTargetView that the BlurView sits outside of).
+  const content = useRef<ComponentRef<typeof View>>(null);
   const box = useRef({ y: 0, h: 0 });
   const [drag, setDrag] = useState<{
     key: string;
@@ -119,7 +123,7 @@ export function ReorderProvider({
     if (!d) return;
     dragRef.current = null;
     const to = target.value;
-    // Settle the lifted row into its slot while the dim layer fades; the list underneath reorders now.
+    // Settle the lifted row into its slot while the blur fades; the list underneath reorders now.
     fingerY.value = withSpring(box.current.y + listTop.value + to * ROW + ROW / 2, { ...t.motion.spring, overshootClamping: true });
     lift.value = withTiming(0, { duration: t.motion.base });
     // Close on a plain timer, never on an animation callback (an interrupted animation would skip it).
@@ -149,15 +153,16 @@ export function ReorderProvider({
     const y = anchorY.value - originY.value;
     return { top: y - 96 < insets.top ? y + 48 : y - 96 };
   });
-  const scrim = useAnimatedStyle(() => ({ opacity: lift.value }));
 
   return (
     <ReorderContext value={shared}>
       <View ref={root} collapsable={false} onLayout={measure} style={{ flex: 1 }}>
-        {children}
+        <BlurTargetView ref={content} style={{ flex: 1 }}>
+          {children}
+        </BlurTargetView>
         {drag ? (
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.scrim }, scrim]} />
+            <Backdrop progress={lift} blurTarget={content} />
             {drag.keys.map((k, i) =>
               k === drag.key ? null : (
                 <Slot key={k} index={i} from={drag.from} target={target} listTop={listTop} lift={lift}>
