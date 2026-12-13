@@ -159,6 +159,8 @@ export default function ActiveWorkout() {
 
 /** Height of every control in the header row. */
 const BAR_H = 38;
+/** Width of the back button; the session time starts BACK_W + gap in, and the name lines up under it. */
+const BACK_W = BAR_H - 8;
 
 function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits }) {
   const t = useTheme();
@@ -210,7 +212,7 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
           accessibilityRole="button"
           accessibilityLabel="Home"
           style={({ pressed }) => ({
-            width: BAR_H - 8,
+            width: BACK_W,
             height: BAR_H,
             alignItems: 'center',
             justifyContent: 'center',
@@ -229,8 +231,9 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
         <WorkoutTimer workoutId={w.id} height={BAR_H} />
         <GhostButton label="End" tone="accent" solid onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
       </Dimmed>
-      {/* The name darkens on its own, so it stays lit while it's being edited. */}
-      <Dimmed owner="workout-title">
+      {/* The name darkens on its own, so it stays lit while it's being edited. Its left edge lines
+          up with the session time above it. */}
+      <Dimmed owner="workout-title" style={{ marginLeft: BACK_W + t.space.sm }}>
         <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" />
       </Dimmed>
     </View>
