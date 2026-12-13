@@ -16,5 +16,9 @@ android {
 }
 
 dependencies {
+  // ReactFontManager (the app's loaded fonts). expo-module-gradle-plugin only adds expo-modules-core,
+  // and that one keeps react-android to itself, so a module that uses React Native classes declares it
+  // (as expo-font does). The version comes from the React Native Gradle plugin.
+  implementation 'com.facebook.react:react-android'
   testImplementation 'junit:junit:4.13.2'
 }
