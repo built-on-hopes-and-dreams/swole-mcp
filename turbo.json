@@ -6,7 +6,8 @@
     "NODE_EXTRA_CA_CERTS",
     "JAVA_TOOL_OPTIONS",
     "JAVA_HOME",
-    "ANDROID_HOME"
+    "ANDROID_HOME",
+    "SWOLE_PROD_JS"
   ],
   "tasks": {
     "build": {

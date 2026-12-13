@@ -43,6 +43,7 @@ Fitness app monorepo. Read this first, then the `AGENTS.md` nearest the code you
 npm install            # all workspaces
 
 npm run dev            # local Supabase (WSL Docker) + API + Metro + adb reverse. docs/local-dev.md
+npm run dev:prod       # same, but Metro serves production JS (judge real speed)
 
 npm run android:local  # local native dev build + install (only after native changes)
 
@@ -140,5 +141,5 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 
 
-0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (superseded) · 0011 keypad write-through · 0012 explicit DB grants · 0013 typing buffer (see `docs/decisions/`).
+0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (superseded) · 0011 keypad write-through · 0012 explicit DB grants · 0013 typing buffer · 0014 keypad controller (see `docs/decisions/`).
 

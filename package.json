@@ -20,6 +20,7 @@
     "db:status": "node scripts/dev/supabase-local.mjs status",
     "db:types": "node scripts/dev/supabase-local.mjs gen types typescript --local > packages/shared/src/database.types.ts",
     "dev": "node scripts/dev/dev.mjs",
+    "dev:prod": "node scripts/dev/dev.mjs --prod",
     "android:local": "node scripts/dev/android-local.mjs",
     "android:build-dev": "npm run build:dev -w @swole/mobile",
     "android:install-dev": "npm run install:dev -w @swole/mobile",

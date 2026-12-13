@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ComponentRef } from 'react';
 import { Pressable, TextInput } from 'react-native';
 import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 import { DurationCell } from './duration/DurationCell';
 import { useFocusDim } from './focus/FocusDim';
-import { useKeypadHost, type KeypadField } from './keypad/Keypad';
-import { applyKey, sanitizeCell, type Edit } from './keypad/applyKey';
+import { keypad, type FieldSnapshot, type FieldSpec } from './keypad/controller';
 import { useRevealAbovePad } from './keypad/KeypadScrollView';
 
 /** SI → what the cell shows: plain number (unit lives in the column header), or m:ss for clock. */
@@ -44,6 +43,7 @@ export function NumberCell({
   onCommit,
   label,
   focusKey,
+  order,
 }: {
   si: number | undefined;
   unit: UnitId | null;
@@ -56,10 +56,12 @@ export function NumberCell({
   label: string;
   /** Inside a FocusDimProvider: focusing this cell dims everything not owned by this key. */
   focusKey?: string;
+  /** Keypad next/previous order (lower first). */
+  order?: number;
 }) {
   if (unit === 'clock') return <DurationCell sec={si} locked={locked} placeholder={placeholder} title={label} onCommit={onCommit} />;
   return (
-    <TypedCell si={si} unit={unit} locked={locked} placeholder={placeholder} onType={onType ?? onCommit} onCommit={onCommit} label={label} focusKey={focusKey} />
+    <TypedCell si={si} unit={unit} locked={locked} placeholder={placeholder} onType={onType ?? onCommit} onCommit={onCommit} label={label} focusKey={focusKey} order={order} />
   );
 }
 
@@ -69,16 +71,17 @@ const stepFor = (unit: UnitId | null) => (unit == null ? 1 : unit === 'kg' ? 2.5
 /**
  * Typed value on the app keypad, edited like a normal keyboard (select all or part, type over it).
  *
- * Keys are instant: only this cell re-renders per key. Each key also goes to `onType` (the store's
- * typing buffer, ADR 0013), which every other store action applies first, so ticking the set,
- * opening a sheet or leaving the screen always sees the value typed. Blur/unmount after a change
- * calls `onCommit` so totals update at once.
+ * The keypad controller (ADR 0014) holds this field's text and selection and decides which field is
+ * active; this component only shows its snapshot. A key re-renders this cell and nothing else.
+ * Tapping the cell activates it synchronously, before native focus moves, so the next key always
+ * lands here. Each edit goes to `onType` (the store's typing buffer, ADR 0013: renders nothing);
+ * when the pad closes or the cell goes away after an edit, `onCommit` saves it so totals update.
  *
- * Touch: until focused the input takes no touches (`pointerEvents="none"`); the cell is a
- * Pressable that focuses it. An Android EditText under the finger blocks the parent ScrollView and
- * cancels gesture-handler gestures (row swipe) from touch-down, so a scroll or swipe that starts
- * on a cell would be lost. `multiline` keeps even the focused cell from holding the scroll:
- * a centred single-line EditText always reports horizontal scroll range.
+ * Touch: until active the input takes no touches (`pointerEvents="none"`); the cell is a
+ * Pressable. An Android EditText under the finger blocks the parent ScrollView and cancels
+ * gesture-handler gestures (row swipe) from touch-down, so a scroll or swipe that starts on a cell
+ * would be lost. `multiline` keeps even the active cell from holding the scroll: a centred
+ * single-line EditText always reports horizontal scroll range.
  */
 function TypedCell({
   si,
@@ -89,6 +92,7 @@ function TypedCell({
   onCommit,
   label,
   focusKey,
+  order,
 }: {
   si: number | undefined;
   unit: UnitId | null;
@@ -98,113 +102,85 @@ function TypedCell({
   onCommit: (si: number | null) => void;
   label: string;
   focusKey?: string;
+  order?: number;
 }) {
   const t = useTheme();
+  const id = useId();
   const dim = useFocusDim(focusKey);
-  const pad = useKeypadHost();
   const reveal = useRevealAbovePad();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const [focused, setFocused] = useState(false);
   const saved = cellText(si, unit);
-  const [edit, setEdit] = useState<Edit>(() => ({ text: saved, selection: { start: saved.length, end: saved.length } }));
   const compound = unit != null && !!UNITS[unit].parts;
-  const extra = compound ? 'sep' : unit != null ? 'dot' : null;
-  // The stored value changed (unit switch, set copied, done/undone): show it, unless the user is typing.
-  useEffect(() => {
-    if (!focused) setEdit({ text: saved, selection: { start: saved.length, end: saved.length } });
-  }, [saved, focused]);
 
-  // Keys arrive from the pad between renders: read the latest state, not a closure's.
-  const latest = useRef({ edit, unit, locked, onType, onCommit, extra });
-  latest.current = { edit, unit, locked, onType, onCommit, extra };
-  // Typed since focus and not yet committed.
-  const dirty = useRef(false);
-  const apply = useCallback((next: Edit) => {
-    const l = latest.current;
-    if (l.locked) return;
-    latest.current = { ...l, edit: next };
-    setEdit(next);
-    if (next.text !== l.edit.text) {
-      dirty.current = true;
-      l.onType(parseCell(next.text, l.unit));
-    }
-  }, []);
-  const commit = useCallback(() => {
-    if (!dirty.current) return;
-    dirty.current = false;
-    const l = latest.current;
-    l.onCommit(parseCell(l.edit.text, l.unit));
-  }, []);
-  const step = stepFor(unit);
-  const field = useMemo<KeypadField>(
-    () => ({
-      label,
-      extra,
-      step,
-      press: (k) => {
-        const l = latest.current;
-        apply(applyKey(l.edit.text, l.edit.selection, k, step, l.extra === 'dot'));
-      },
-    }),
-    [label, extra, step, apply],
-  );
-  // A field removed while focused (set deleted, card collapsed) must not leave the pad behind.
-  const mounted = useRef({ pad, field });
-  mounted.current = { pad, field };
-  useEffect(
-    () => () => {
-      mounted.current.pad?.hide(mounted.current.field);
-      commit();
+  const spec: FieldSpec = {
+    label,
+    extra: compound ? 'sep' : unit != null ? 'dot' : null,
+    step: stepFor(unit),
+    order,
+    locked,
+    onType: (text) => onType(parseCell(text, unit)),
+    onLeave: (text, closing) => {
+      if (closing) onCommit(parseCell(text, unit));
     },
-    [commit],
+  };
+  const specRef = useRef(spec);
+  specRef.current = spec;
+  useLayoutEffect(() => keypad.register(id, specRef.current, saved), [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => keypad.update(id, spec));
+  // The stored value changed outside the keypad (unit switch, set copied, done/undone).
+  useEffect(() => keypad.reset(id, saved), [id, saved]);
+
+  const fallback = useMemo<FieldSnapshot>(() => ({ text: saved, selection: { start: saved.length, end: saved.length }, active: false }), [saved]);
+  const snap = useSyncExternalStore(
+    (fn) => keypad.subscribeField(id, fn),
+    () => keypad.snapshot(id) ?? fallback,
   );
+  const active = snap.active;
+
+  // Native focus, dim and scroll follow the controller.
+  useEffect(() => {
+    const el = input.current;
+    if (active) {
+      if (el && !el.isFocused()) el.focus();
+      dim.onFocus?.();
+      reveal?.(el);
+    } else {
+      if (el?.isFocused()) el.blur();
+      dim.onBlur?.();
+    }
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A set ticked while its cell is active.
+  useEffect(() => {
+    if (locked) keypad.deactivate(id);
+  }, [locked, id]);
 
   return (
     <Pressable
-      onPress={() => input.current?.focus()}
-      disabled={locked || focused}
+      onPress={() => {
+        keypad.activate(id);
+        input.current?.focus();
+      }}
+      disabled={locked || active}
       accessible={false}
       style={{ flex: 1 }}
     >
       <TextInput
         ref={input}
-        pointerEvents={focused ? 'auto' : 'none'}
-        value={edit.text}
-        selection={edit.selection}
-        onSelectionChange={(e) => {
-          const s = e.nativeEvent.selection;
-          if (s.start !== latest.current.edit.selection.start || s.end !== latest.current.edit.selection.end) {
-            const next = { text: latest.current.edit.text, selection: s };
-            latest.current = { ...latest.current, edit: next };
-            setEdit(next);
-          }
-        }}
+        pointerEvents={active ? 'auto' : 'none'}
+        value={snap.text}
+        selection={snap.selection}
+        onSelectionChange={(e) => keypad.nativeSelection(id, e.nativeEvent.selection)}
         // Hardware keyboard, paste, cut from the selection menu.
-        onChangeText={(raw) => {
-          const text = sanitizeCell(raw, extra);
-          const caret = Math.min(text.length, latest.current.edit.selection.end + (text.length - latest.current.edit.text.length));
-          apply({ text, selection: { start: Math.max(0, caret), end: Math.max(0, caret) } });
-        }}
+        onChangeText={(raw) => keypad.nativeText(id, raw)}
         // Our keypad, never the system keyboard. A hardware keyboard still types.
         showSoftInputOnFocus={false}
-        // Focus selects the whole value, so the first key replaces it; tap or drag to edit a part.
-        selectTextOnFocus
         multiline
         numberOfLines={1}
         scrollEnabled={false}
         submitBehavior="blurAndSubmit"
-        onFocus={() => {
-          setFocused(true);
-          dim.onFocus?.();
-          pad?.show(field);
-          reveal?.(input.current);
-        }}
-        onBlur={() => {
-          commit();
-          setFocused(false);
-          dim.onBlur?.();
-          pad?.hide(field);
-        }}
+        // Prev/next by native focus, hardware Tab. A no-op when the tap already activated it.
+        onFocus={() => keypad.activate(id)}
+        onBlur={() => keypad.deactivate(id)}
         editable={!locked}
         placeholder={placeholder}
         placeholderTextColor={t.colors.inkMuted}
@@ -223,7 +199,7 @@ function TypedCell({
           backgroundColor: locked ? 'transparent' : t.colors.surface,
           borderRadius: t.radius.sm,
           borderWidth: 1.5,
-          borderColor: focused ? t.colors.accent : 'transparent',
+          borderColor: active ? t.colors.accent : 'transparent',
           paddingVertical: 0,
         }}
       />

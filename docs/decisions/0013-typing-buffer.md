@@ -1,6 +1,6 @@
 # 0013 — Keystrokes go to a store buffer, not React state (supersedes 0011's write per key)
 
-**Date:** 2026-12-13 · **Status:** accepted · Supersedes the "commits to the store at once" part of 0011
+**Date:** 2026-12-13 · **Status:** accepted; the 500 ms pause now saves to disk only (0014) · Supersedes the "commits to the store at once" part of 0011
 
 ## Context
 ADR 0011 wrote every key to the active-workout store. The active screen selects the whole workout, so each key re-rendered every card on the screen before the digit appeared: visible lag on the keypad (reported on the emulator the same day). The bug 0011 fixed must stay fixed: ticking a set right after typing has to save the typed value.

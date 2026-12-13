@@ -12,6 +12,7 @@ Test every change on the emulator (or your phone) before pushing. Local dev **ne
 - Local test account: see the comment at the bottom of `apps/mobile/.env.example`. Supabase Studio: http://127.0.0.1:54323.
 - DB: `npm run db:reset` re-applies migrations and seed. `npm run db:status` shows URLs and keys. `npm run db:stop` stops Docker containers.
 - Only one side: `npm run dev:api` / `npm run dev:mobile` (these don't start Supabase).
+- Judge speed: `npm run dev:prod` is the same as `npm run dev`, but Metro serves production JavaScript (no dev checks, minified) to the same dev build. Debug JavaScript is several times slower, so lag seen only in `npm run dev` may not be in the app.
 - Phone over Wi-Fi: no `adb reverse`. Put the PC's LAN IP in `apps/mobile/.env`.
 
 ## One-time setup (already done on this laptop)

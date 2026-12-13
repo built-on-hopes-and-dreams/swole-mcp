@@ -48,6 +48,8 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/react": "~19.3.0",
+    "@types/react-test-renderer": "^19.3.1",
+    "react-test-renderer": "19.3.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   },
@@ -59,11 +61,11 @@
     "prebuild": "expo prebuild --platform android",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "dev": "expo start",
+    "dev": "node ../../scripts/dev/metro.mjs",
     "predev": "node ../../scripts/dev/adb-reverse.mjs",
     "build:dev": "npx -y eas-cli@28.3.1 build --platform android --profile development",
     "install:dev": "npx -y eas-cli@28.3.1 build:run --platform android --profile development --latest",
-    "test": "node --import tsx --test \"src/**/*.test.ts\""
+    "test": "node --import tsx --test \"src/**/*.test.ts\" && node --import tsx --import ./test/stubs/register.mjs --conditions=@swole/source --test \"src/**/*.render.test.tsx\""
   },
   "private": true
 }

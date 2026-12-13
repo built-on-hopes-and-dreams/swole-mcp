@@ -1,0 +1,44 @@
+// Minimal react-native for render tests: host elements plus the TextInput focus model.
+import { createElement, forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
+
+type Props = Record<string, unknown> & { onFocus?: () => void; onBlur?: () => void };
+interface Handle {
+  focus: () => void;
+  blur: () => void;
+  isFocused: () => boolean;
+  props: Props;
+}
+let focused: Handle | null = null;
+
+export const TextInput = Object.assign(
+  forwardRef<Handle, Props>(function TextInput(props, ref) {
+    const h = useRef<Handle>(null as unknown as Handle);
+    if (!h.current) {
+      const handle: Handle = {
+        props,
+        focus: () => {
+          if (focused === handle) return;
+          const prev = focused;
+          focused = handle;
+          prev?.props.onBlur?.();
+          handle.props.onFocus?.();
+        },
+        blur: () => {
+          if (focused !== handle) return;
+          focused = null;
+          handle.props.onBlur?.();
+        },
+        isFocused: () => focused === handle,
+      };
+      h.current = handle;
+    }
+    h.current.props = props;
+    useImperativeHandle(ref, () => h.current, []);
+    return createElement('TextInput', props);
+  }),
+  { State: { currentlyFocusedInput: () => focused } },
+);
+export const Pressable = ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) =>
+  createElement('Pressable', props, children);
+export const View = ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => createElement('View', props, children);
+export const Text = View;

@@ -31,7 +31,7 @@ Home → Start workout → empty or template (summary first) → active workout 
 - Durations in a set row, rest lines and the Rest chip open `ui/duration/DurationPopover` on the field itself (PickerHost popover: blur, selected row on the field, tap outside keeps the value). The header countdown keeps its sheet (mode choice).
 - Leaving a field: `ui/focus/BlurOutside` (root) blurs on a tap outside the field or when the keyboard closes.
 - Focus dim: focusing a set input fades everything except that set (`ui/focus/FocusDim`, a shared value, so there are no list re-renders).
-- Set inputs type on the app keypad, not the system keyboard (`ui/keypad`). Each key shows from the cell's own state and goes to the store's typing buffer (ADR 0013), applied after a 500 ms pause, on blur, and before every other store action, so ticking a set right after typing saves the new value without re-rendering the screen per key. Selection works like a normal keyboard (`applyKey`).
+- Set inputs type on the app keypad, not the system keyboard (`ui/keypad`). `ui/keypad/controller` owns the active field and each field's text (ADR 0014): a tap activates a field synchronously, keys go to whichever field is active when they arrive, and a key re-renders only its cell. Keys go to the store's typing buffer (ADR 0013), applied when the pad closes and before every other store action, so ticking a set right after typing saves the typed value. Selection works like a normal keyboard (`applyKey`).
 - `KeypadScrollView` (react-native-keyboard-controller `KeyboardAwareScrollView`) keeps both keypad fields and notes above the pad or the system keyboard.
 - Duration popovers commit the moment they start closing, not after the fade.
 

@@ -32,3 +32,5 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-13: Expo's native window/splash default is white; leave `app.json` `backgroundColor` unset and every empty frame flashes white ("blank screen" at sign-in).
 - 2026-12-13: expo-router `<Redirect>` renders an empty frame, then navigates. Render the target screen directly when the parent already knows which one.
 - 2026-12-13: The active screen selects the whole workout, so any store write re-renders every card. Never write the store per keystroke; use the typing buffer (ADR 0013).
+- 2026-12-13: Never let a gesture worklet capture a callback that changes with focus (it keeps the old one until the gesture re-configures): a key went to the previously focused field. Send keys to one stable function that reads the active field at press time (ADR 0014).
+- 2026-12-13: The dev build runs debug JavaScript, which is several times slower. Judge speed with `npm run dev:prod` (production JS in the same dev build).

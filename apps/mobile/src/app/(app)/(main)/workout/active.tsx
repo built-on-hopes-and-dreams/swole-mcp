@@ -143,7 +143,7 @@ export default function ActiveWorkout() {
                   Empty workout. Add your first exercise.
                 </Body>
               ) : (
-                w.exercises.map((e) => <ExerciseCard key={e.id} exercise={e} open={openIds.has(e.id)} onToggle={toggle} units={units} />)
+                w.exercises.map((e, i) => <ExerciseCard key={e.id} exercise={e} index={i} open={openIds.has(e.id)} onToggle={toggle} units={units} />)
               )}
             </View>
             <Dimmed style={{ gap: t.space.lg }}>

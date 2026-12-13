@@ -19,7 +19,9 @@ if (db.status !== 0) {
   process.exit(db.status ?? 1);
 }
 
-const turbo = spawn('npx', ['turbo', 'run', 'dev'], { cwd: root, stdio: 'inherit', shell: win });
+// `--prod` (npm run dev:prod): Metro serves production JavaScript to the same dev build (scripts/dev/metro.mjs).
+const env = { ...process.env, ...(process.argv.includes('--prod') ? { SWOLE_PROD_JS: '1' } : {}) };
+const turbo = spawn('npx', ['turbo', 'run', 'dev'], { cwd: root, stdio: 'inherit', shell: win, env });
 const stop = () => { turbo.kill(); keepAlive?.kill(); };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);

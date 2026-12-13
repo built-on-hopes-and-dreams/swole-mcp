@@ -1,6 +1,6 @@
 # 0011 — Keypad fields write through on every key (supersedes 0010)
 
-**Date:** 2026-12-13 · **Status:** accepted, store write per key superseded by 0013 · Supersedes 0010
+**Date:** 2026-12-13 · **Status:** superseded by 0013 (store writes) and 0014 (field state and routing) · Supersedes 0010
 
 ## Context
 ADR 0010 kept the typed text in a UI-thread shared value and wrote the store once, on blur. Three bugs came from that one choice:

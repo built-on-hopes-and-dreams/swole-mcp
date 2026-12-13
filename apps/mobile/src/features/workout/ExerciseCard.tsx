@@ -34,11 +34,14 @@ const CHECK_W = 44;
  */
 export const ExerciseCard = memo(function ExerciseCard({
   exercise: e,
+  index,
   open,
   onToggle,
   units,
 }: {
   exercise: WorkoutExercise;
+  /** Position in the workout: orders the keypad's next/previous across cards. */
+  index: number;
   open: boolean;
   /** `collapsingBy` = body height about to disappear (0 when opening), so the list can hold its scroll. */
   onToggle: (id: string, collapsingBy: number) => void;
@@ -153,7 +156,7 @@ export const ExerciseCard = memo(function ExerciseCard({
             <LayoutAnimationConfig skipEntering>
               {e.sets.map((s, i) => (
                 <Animated.View key={s.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(140)}>
-                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} />
+                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} />
                 </Animated.View>
               ))}
             </LayoutAnimationConfig>
@@ -228,7 +231,20 @@ function ColumnHeader({ metric: m, exercise: e, units }: { metric: MetricId; exe
   );
 }
 
-function SetRow({ label, set: s, exercise: e, units }: { label: string; set: WorkoutSet; exercise: WorkoutExercise; units: ResolvedUnits }) {
+function SetRow({
+  label,
+  set: s,
+  exercise: e,
+  units,
+  order,
+}: {
+  label: string;
+  set: WorkoutSet;
+  exercise: WorkoutExercise;
+  units: ResolvedUnits;
+  /** Keypad order of this row's first field; the others follow in column order. */
+  order: number;
+}) {
   const t = useTheme();
   const a = useWorkoutActions();
   const dialog = useDialog();
@@ -299,7 +315,7 @@ function SetRow({ label, set: s, exercise: e, units }: { label: string; set: Wor
                 {label}
               </Body>
             </Pressable>
-            {e.metrics.map((m) => {
+            {e.metrics.map((m, mi) => {
               const unit = unitFor(m, e, units);
               return (
                 <NumberCell
@@ -310,6 +326,7 @@ function SetRow({ label, set: s, exercise: e, units }: { label: string; set: Wor
                   placeholder="–"
                   label={`Set ${label} · ${columnLabel(m, unit)}`}
                   focusKey={s.id}
+                  order={order + mi}
                   onType={(v) => a.typeValue(e.id, s.id, m, v)}
                   onCommit={(v) => a.setValue(e.id, s.id, m, v)}
                 />

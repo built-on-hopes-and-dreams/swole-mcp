@@ -16,7 +16,7 @@ import { createTypingBuffer } from './typingBuffer';
 const now = () => new Date().toISOString();
 const uuid = () => Crypto.randomUUID();
 const SAVE_DEBOUNCE_MS = 300;
-/** Typed edits reach the store (and re-render the screen) once typing pauses this long. */
+/** Typed edits are saved to disk (not applied to the screen) once typing pauses this long. */
 const TYPING_IDLE_MS = 500;
 
 export interface ActiveWorkoutState {
@@ -47,8 +47,9 @@ export interface ActiveWorkoutActions {
   completeSet: (instanceId: string, setId: string) => void;
   /**
    * Keystroke edits (ADR 0013). Buffered outside React state so typing never re-renders the
-   * screen; applied in one update after a pause, on `commitTyped`, and before every other action,
-   * so ticking a set right after typing always sees the typed value.
+   * screen. Applied in one update on `commitTyped` (the keypad closed) and before every other
+   * action, so ticking a set right after typing always sees the typed value. A pause in typing
+   * saves the buffered result to disk only.
    */
   typeValue: (instanceId: string, setId: string, metric: MetricId, si: number | null) => void;
   typeNote: (instanceId: string, note: string) => void;
@@ -88,13 +89,19 @@ export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine): ActiveW
 
   // ── persistence ──
   let timer: ReturnType<typeof setTimeout> | null = null;
+  const writeDraft = (w: Workout) => {
+    db.sql.runSync('INSERT OR REPLACE INTO active_workout (slot, doc, updated_at) VALUES (1, ?, ?)', JSON.stringify(w), w.updatedAt);
+    db.changed('active_workout');
+  };
   const flush = () => {
     if (timer) clearTimeout(timer);
     timer = null;
     const w = store.getState().workout;
-    if (w) db.sql.runSync('INSERT OR REPLACE INTO active_workout (slot, doc, updated_at) VALUES (1, ?, ?)', JSON.stringify(w), w.updatedAt);
-    else db.sql.runSync('DELETE FROM active_workout');
-    db.changed('active_workout');
+    if (w) writeDraft(w);
+    else {
+      db.sql.runSync('DELETE FROM active_workout');
+      db.changed('active_workout');
+    }
   };
   store.subscribe(() => {
     if (timer) clearTimeout(timer);
@@ -128,7 +135,15 @@ export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine): ActiveW
   };
 
   // ── typing buffer (ADR 0013) ──
-  const typing = createTypingBuffer<Workout>((fns) => edit((w) => fns.reduce((acc, fn) => fn(acc), w)), TYPING_IDLE_MS);
+  const typing = createTypingBuffer<Workout>({
+    apply: (run) => edit(run),
+    // A killed app keeps what was typed, without re-rendering the screen mid-typing.
+    onIdle: (run) => {
+      const w = store.getState().workout;
+      if (w) writeDraft(run(w));
+    },
+    idleMs: TYPING_IDLE_MS,
+  });
   const commitTyped = typing.commit;
   const type = typing.type;
 
