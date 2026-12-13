@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { TextInput } from 'react-native';
-import Animated, { useAnimatedProps, useSharedValue } from 'react-native-reanimated';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { Pressable, TextInput } from 'react-native';
 import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 import { DurationCell } from './duration/DurationCell';
 import { useFocusDim } from './focus/FocusDim';
 import { useKeypadHost, type KeypadField } from './keypad/Keypad';
+import { applyKey, sanitizeCell, type Edit } from './keypad/applyKey';
 import { useRevealAbovePad } from './keypad/KeypadScrollView';
 
 /** SI → what the cell shows: plain number (unit lives in the column header), or m:ss for clock. */
@@ -32,9 +32,8 @@ export function parseCell(text: string, unit: UnitId | null): number | null {
 
 /**
  * One editable value in a set row. Durations (clock) open the duration wheels (DurationCell);
- * everything else is typed on the app's keypad (ui/keypad; never the system keyboard). Edits stay
- * local while typing and commit on blur, so the workout store (and its disk write) isn't hit per
- * key. Locked = done set.
+ * everything else is typed on the app's keypad (ui/keypad; never the system keyboard). Every
+ * change commits at once (the store debounces its disk write). Locked = done set.
  */
 export function NumberCell({
   si,
@@ -61,12 +60,18 @@ export function NumberCell({
 /** ± step on the pad, in the field's display unit. */
 const stepFor = (unit: UnitId | null) => (unit == null ? 1 : unit === 'kg' ? 2.5 : unit === 'lb' ? 5 : UNITS[unit].parts ? 0 : 1);
 
-const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
-
 /**
- * Typed value on the app keypad. The text lives in a shared value the keypad edits on the UI
- * thread and the input shows via animated props, so typing never re-renders React. Committed
- * to the store once, on blur.
+ * Typed value on the app keypad, edited like a normal keyboard (select all or part, type over it).
+ *
+ * Write-through (ADR 0011): every key, paste or hardware keystroke commits to the store at once.
+ * There is no pending text to lose, so whatever the user does next (tick the set, open a sheet,
+ * leave the screen) sees the value they typed. The store debounces its own disk write.
+ *
+ * Touch: until focused the input takes no touches (`pointerEvents="none"`); the cell is a
+ * Pressable that focuses it. An Android EditText under the finger blocks the parent ScrollView and
+ * cancels gesture-handler gestures (row swipe) from touch-down, so a scroll or swipe that starts
+ * on a cell would be lost. `multiline` keeps even the focused cell from holding the scroll:
+ * a centred single-line EditText always reports horizontal scroll range.
  */
 function TypedCell({
   si,
@@ -92,18 +97,36 @@ function TypedCell({
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
   const saved = cellText(si, unit);
-  const text = useSharedValue(saved);
-  const fresh = useSharedValue(true);
+  const [edit, setEdit] = useState<Edit>(() => ({ text: saved, selection: { start: saved.length, end: saved.length } }));
   const compound = unit != null && !!UNITS[unit].parts;
-  // The stored value changed (commit, unit switch, undo): show it, unless the user is typing.
+  const extra = compound ? 'sep' : unit != null ? 'dot' : null;
+  // The stored value changed (unit switch, set copied, done/undone): show it, unless the user is typing.
   useEffect(() => {
-    if (!focused) text.value = saved;
-  }, [saved, focused, text]);
-  const animatedProps = useAnimatedProps(() => ({ text: text.value }) as object);
+    if (!focused) setEdit({ text: saved, selection: { start: saved.length, end: saved.length } });
+  }, [saved, focused]);
 
+  // Keys arrive from the pad between renders: read the latest state, not a closure's.
+  const latest = useRef({ edit, unit, locked, onCommit, extra });
+  latest.current = { edit, unit, locked, onCommit, extra };
+  const apply = useCallback((next: Edit) => {
+    const l = latest.current;
+    if (l.locked) return;
+    latest.current = { ...l, edit: next };
+    setEdit(next);
+    if (next.text !== l.edit.text) l.onCommit(parseCell(next.text, l.unit));
+  }, []);
+  const step = stepFor(unit);
   const field = useMemo<KeypadField>(
-    () => ({ label, extra: compound ? 'sep' : unit != null ? 'dot' : null, step: stepFor(unit), text, fresh }),
-    [label, compound, unit, text, fresh],
+    () => ({
+      label,
+      extra,
+      step,
+      press: (k) => {
+        const l = latest.current;
+        apply(applyKey(l.edit.text, l.edit.selection, k, step, l.extra === 'dot'));
+      },
+    }),
+    [label, extra, step, apply],
   );
   // A field removed while focused (set deleted, card collapsed) must not leave the pad behind.
   const mounted = useRef({ pad, field });
@@ -111,48 +134,72 @@ function TypedCell({
   useEffect(() => () => mounted.current.pad?.hide(mounted.current.field), []);
 
   return (
-    <AnimatedTextInput
-      ref={input}
-      animatedProps={animatedProps}
-      defaultValue={saved}
-      // Our keypad, never the system keyboard. A hardware keyboard still types.
-      showSoftInputOnFocus={false}
-      caretHidden
-      contextMenuHidden
-      onChangeText={(v) => {
-        text.value = v;
-      }}
-      onFocus={() => {
-        setFocused(true);
-        fresh.value = true;
-        dim.onFocus?.();
-        pad?.show(field);
-        reveal?.(input.current);
-      }}
-      onBlur={() => {
-        setFocused(false);
-        dim.onBlur?.();
-        pad?.hide(field);
-        if (text.value !== saved) onCommit(parseCell(text.value, unit));
-      }}
-      editable={!locked}
-      placeholder={placeholder}
-      placeholderTextColor={t.colors.inkMuted}
-      accessibilityLabel={label}
-      style={{
-        flex: 1,
-        height: 44,
-        textAlign: 'center',
-        fontFamily: t.fonts.body,
-        fontWeight: '700',
-        fontSize: 18,
-        color: locked ? t.colors.inkMuted : t.colors.ink,
-        backgroundColor: locked ? 'transparent' : t.colors.surface,
-        borderRadius: t.radius.sm,
-        borderWidth: 1.5,
-        borderColor: focused ? t.colors.accent : 'transparent',
-        paddingVertical: 0,
-      }}
-    />
+    <Pressable
+      onPress={() => input.current?.focus()}
+      disabled={locked || focused}
+      accessible={false}
+      style={{ flex: 1 }}
+    >
+      <TextInput
+        ref={input}
+        pointerEvents={focused ? 'auto' : 'none'}
+        value={edit.text}
+        selection={edit.selection}
+        onSelectionChange={(e) => {
+          const s = e.nativeEvent.selection;
+          if (s.start !== latest.current.edit.selection.start || s.end !== latest.current.edit.selection.end) {
+            const next = { text: latest.current.edit.text, selection: s };
+            latest.current = { ...latest.current, edit: next };
+            setEdit(next);
+          }
+        }}
+        // Hardware keyboard, paste, cut from the selection menu.
+        onChangeText={(raw) => {
+          const text = sanitizeCell(raw, extra);
+          const caret = Math.min(text.length, latest.current.edit.selection.end + (text.length - latest.current.edit.text.length));
+          apply({ text, selection: { start: Math.max(0, caret), end: Math.max(0, caret) } });
+        }}
+        // Our keypad, never the system keyboard. A hardware keyboard still types.
+        showSoftInputOnFocus={false}
+        // Focus selects the whole value, so the first key replaces it; tap or drag to edit a part.
+        selectTextOnFocus
+        multiline
+        numberOfLines={1}
+        scrollEnabled={false}
+        submitBehavior="blurAndSubmit"
+        onFocus={() => {
+          setFocused(true);
+          dim.onFocus?.();
+          pad?.show(field);
+          reveal?.(input.current);
+        }}
+        onBlur={() => {
+          setFocused(false);
+          dim.onBlur?.();
+          pad?.hide(field);
+        }}
+        editable={!locked}
+        placeholder={placeholder}
+        placeholderTextColor={t.colors.inkMuted}
+        selectionColor={t.colors.accent}
+        cursorColor={t.colors.accent}
+        accessibilityLabel={label}
+        style={{
+          flex: 1,
+          height: 44,
+          textAlign: 'center',
+          textAlignVertical: 'center',
+          fontFamily: t.fonts.body,
+          fontWeight: '700',
+          fontSize: 18,
+          color: locked ? t.colors.inkMuted : t.colors.ink,
+          backgroundColor: locked ? 'transparent' : t.colors.surface,
+          borderRadius: t.radius.sm,
+          borderWidth: 1.5,
+          borderColor: focused ? t.colors.accent : 'transparent',
+          paddingVertical: 0,
+        }}
+      />
+    </Pressable>
   );
 }

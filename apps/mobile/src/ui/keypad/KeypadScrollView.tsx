@@ -1,5 +1,6 @@
-import { createContext, use, useCallback, useRef, type ComponentProps, type ComponentRef } from 'react';
-import { ScrollView, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { createContext, use, useCallback, useRef, type ComponentRef, type ReactNode } from 'react';
+import { View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewProps, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useKeypadHost } from './Keypad';
 
@@ -9,15 +10,19 @@ const RevealContext = createContext<Reveal | null>(null);
 export const useRevealAbovePad = () => use(RevealContext);
 
 /**
- * ScrollView for screens with keypad fields. While the pad is open it adds the pad's height at
- * the end (so the last field can scroll above it) and scrolls the focused field into view.
- * Our pad has a known height, so no keyboard events or guessing are involved.
+ * ScrollView for screens with keypad fields and system-keyboard fields (notes) mixed.
+ *
+ * - App keypad: while it is open, the pad's height is added at the end (so the last field can
+ *   scroll above it) and the focused field is scrolled into view. Known height, no guessing.
+ * - System keyboard: react-native-keyboard-controller's KeyboardAwareScrollView keeps the focused
+ *   input (and its caret, as a note grows) above the keyboard, frame by frame
+ *   (https://kirillzyusko.github.io/react-native-keyboard-controller/docs/api/components/keyboard-aware-scroll-view).
  */
-export function KeypadScrollView({ children, onScroll, ...props }: ComponentProps<typeof ScrollView>) {
+export function KeypadScrollView({ children, onScroll, ...props }: KeyboardAwareScrollViewProps & { children?: ReactNode }) {
   const t = useTheme();
   const host = useKeypadHost();
   const win = useWindowDimensions();
-  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
+  const ref = useRef<KeyboardAwareScrollViewRef>(null);
   const y = useRef(0);
   const padH = host?.height ?? 0;
 
@@ -39,8 +44,11 @@ export function KeypadScrollView({ children, onScroll, ...props }: ComponentProp
 
   return (
     <RevealContext value={reveal}>
-      <ScrollView
+      <KeyboardAwareScrollView
         ref={ref}
+        bottomOffset={t.space.lg}
+        // The app keypad closes the system keyboard; scrolling back then would undo its own reveal.
+        disableScrollOnKeyboardHide
         scrollEventThrottle={16}
         {...props}
         onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -50,7 +58,7 @@ export function KeypadScrollView({ children, onScroll, ...props }: ComponentProp
       >
         {children}
         {host?.open ? <View style={{ height: padH }} /> : null}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </RevealContext>
   );
 }

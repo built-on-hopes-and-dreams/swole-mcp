@@ -21,6 +21,7 @@ Afterwards, Profile (avatar in the Home masthead) edits the same fields.
 ## Decisions
 - **Invariants live in Postgres** (username format, uniqueness and immutability; ranges; "onboarded ⇒ complete"; avatar path in your own folder; age ≥ 13). The API and app validate the same rules for UX, but the DB is the guard.
 - **Onboarding step is derived** from saved data (`onboardingStep`), never stored. Killing the app mid-flow resumes at the right step.
+- `onboarding/index` renders the current step itself (no `<Redirect>`), so a new account never sees an empty frame between sign-in and the first step.
 - **Saves**: step 1 and Finish wait for the server (username uniqueness; final gate). Everything else is optimistic. All profile mutations share one TanStack mutation scope, so they run in order.
 - **Avatars**: Supabase Storage, public bucket `avatars`. Resized on device to 512 px JPEG and uploaded directly as the user to `<uid>/<uuid>.jpg`. A new path every time, so caches never go stale; the API deletes the previous file. Image transformations are Pro-only, so we don't use them. Provider (Google) picture is the fallback.
 - **Birth date, not age**: age changes, the date doesn't.

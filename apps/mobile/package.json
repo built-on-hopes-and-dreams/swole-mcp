@@ -46,7 +46,9 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "@types/react": "~19.3.0",
+    "tsx": "^4.23.15",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -60,7 +62,8 @@
     "dev": "expo start",
     "predev": "node ../../scripts/dev/adb-reverse.mjs",
     "build:dev": "npx -y eas-cli@28.3.1 build --platform android --profile development",
-    "install:dev": "npx -y eas-cli@28.3.1 build:run --platform android --profile development --latest"
+    "install:dev": "npx -y eas-cli@28.3.1 build:run --platform android --profile development --latest",
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
   },
   "private": true
 }

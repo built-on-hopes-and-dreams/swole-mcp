@@ -27,3 +27,7 @@ Short, dated, one line each. Newest at the bottom.
 - Emulator HTTPS images (expo-image) fail with 'Trust anchor for certification path not found' behind Norton's TLS interception; not an app bug. Install the Norton root CA on the emulator (user CA + network_security_config) or test images on a phone.
 - react-native-timer-picker still repeats (wraps) lists with disableInfiniteScroll; pass repeatHour/Minute/SecondNumbersNTimes={1}.
 - Native modules: a Handler/timer callback can outlive the module (Back to launcher, JS reload); using the module's androidContext then throws 'ExpoContext ... is closed' and crashes the app. Capture applicationContext on a JS call and use only that from callbacks.
+- 2026-12-13: Supabase no longer auto-grants new public tables to anon/authenticated/service_role. Put grants in the migration (ADR 0012); `apps/api/src/db/migrations.test.ts` checks it. An empty migration file once shipped and production needed hand-run SQL.
+- 2026-12-13: Android `ReactEditText` keeps `requestDisallowInterceptTouchEvent(true)` while it can scroll horizontally (centred single-line input), so the ScrollView ignores swipes that start on it. Fix: `multiline` + `numberOfLines={1}`, or `pointerEvents="none"` when unfocused.
+- 2026-12-13: Expo's native window/splash default is white; leave `app.json` `backgroundColor` unset and every empty frame flashes white ("blank screen" at sign-in).
+- 2026-12-13: expo-router `<Redirect>` renders an empty frame, then navigates. Render the target screen directly when the parent already knows which one.

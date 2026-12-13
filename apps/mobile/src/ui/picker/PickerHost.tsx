@@ -48,7 +48,7 @@ export interface PopoverRequest {
   height: number;
   centerAt: number;
   render: (close: (after?: () => void) => void) => ReactNode;
-  /** Called once the layer is gone (tap outside, back, or `close`). */
+  /** Called the moment the layer starts closing (tap outside, back, or `close`), before the fade. */
   onClose: () => void;
 }
 
@@ -63,7 +63,8 @@ const useHost = () => {
 export const useOpenPicker = () => useHost().open;
 export const useOpenPopover = () => useHost().popover;
 
-type Layer = { kind: 'list'; request: PickerRequest } | { kind: 'popover'; request: PopoverRequest };
+type Layer = { id: number; kind: 'list'; request: PickerRequest } | { id: number; kind: 'popover'; request: PopoverRequest };
+let layerIds = 0;
 
 /**
  * One anchored layer for the whole app (mounted once in the root layout). Everything else renders
@@ -74,46 +75,47 @@ export function PickerHost({ children }: PropsWithChildren) {
   const target = useRef<ComponentRef<typeof View>>(null);
   const [layer, setLayer] = useState<Layer | null>(null);
   const [host] = useState(() => ({
-    open: ((r) => setLayer({ kind: 'list', request: r as unknown as PickerRequest })) as Open,
-    popover: ((r) => setLayer({ kind: 'popover', request: r })) as OpenPopover,
+    open: ((r) => setLayer({ id: ++layerIds, kind: 'list', request: r as unknown as PickerRequest })) as Open,
+    popover: ((r) => setLayer({ id: ++layerIds, kind: 'popover', request: r })) as OpenPopover,
   }));
-  const gone = useCallback(() => setLayer(null), []);
+  // A layer opened while the previous one fades out must not be cleared by the old one's end.
+  const gone = useCallback((l: Layer) => setLayer((cur) => (cur === l ? null : cur)), []);
   return (
     <PickerContext value={host}>
       <BlurTargetView ref={target} style={{ flex: 1 }}>
         {children}
       </BlurTargetView>
-      {layer?.kind === 'list' ? <ListLayer request={layer.request} blurTarget={target} onGone={gone} /> : null}
-      {layer?.kind === 'popover' ? <PopoverLayer request={layer.request} blurTarget={target} onGone={gone} /> : null}
+      {layer?.kind === 'list' ? <ListLayer key={layer.id} request={layer.request} blurTarget={target} onGone={() => gone(layer)} /> : null}
+      {layer?.kind === 'popover' ? <PopoverLayer key={layer.id} request={layer.request} blurTarget={target} onGone={() => gone(layer)} /> : null}
     </PickerContext>
   );
 }
 
 type BlurTarget = RefObject<ComponentRef<typeof View> | null>;
 
-/** Fade in on mount; `close` fades out, then runs `after` and unmounts. Back closes too. */
-function useLayerMotion(onGone: () => void) {
+/**
+ * Fade in on mount. `close` settles the outcome at once (the request's `onClose`, then `after`),
+ * so the field under the blur already shows the new value while the layer fades out; then the
+ * layer unmounts. Back closes too.
+ */
+function useLayerMotion(onClose: () => void, onGone: () => void) {
   const t = useTheme();
   const progress = useSharedValue(0);
   const closing = useRef(false);
-  const pending = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     progress.value = withTiming(1, { duration: t.motion.base, easing: Easing.out(Easing.cubic) });
   }, [progress, t.motion.base]);
-  const finish = useCallback(() => {
-    pending.current?.();
-    onGone();
-  }, [onGone]);
   const close = useCallback(
     (after?: () => void) => {
       if (closing.current) return;
       closing.current = true;
-      pending.current = after;
+      onClose();
+      after?.();
       progress.value = withTiming(0, { duration: t.motion.fast, easing: Easing.in(Easing.quad) }, (done) => {
-        if (done) scheduleOnRN(finish);
+        if (done) scheduleOnRN(onGone);
       });
     },
-    [finish, progress, t.motion.fast],
+    [onClose, onGone, progress, t.motion.fast],
   );
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -142,11 +144,7 @@ function PopoverLayer({ request, blurTarget, onGone }: { request: PopoverRequest
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
-  const done = useCallback(() => {
-    request.onClose();
-    onGone();
-  }, [request, onGone]);
-  const { progress, close } = useLayerMotion(done);
+  const { progress, close } = useLayerMotion(request.onClose, onGone);
   const { anchor, width, height, centerAt } = request;
   const top = Math.max(insets.top + t.space.md, Math.min(anchor.y + anchor.height / 2 - centerAt, win.height - insets.bottom - t.space.md - height));
   const left = Math.max(t.space.md, Math.min(anchor.x + anchor.width / 2 - width / 2, win.width - width - t.space.md));
@@ -178,11 +176,7 @@ function ListLayer({ request, blurTarget, onGone }: { request: PickerRequest; bl
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const [chosen, setChosen] = useState(request.selected);
-  const done = useCallback(() => {
-    request.onClose();
-    onGone();
-  }, [request, onGone]);
-  const motion = useLayerMotion(done);
+  const motion = useLayerMotion(request.onClose, onGone);
   const progress = motion.progress;
   const close = (value?: string) => {
     if (value !== undefined) {

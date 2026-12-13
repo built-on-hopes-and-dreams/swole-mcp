@@ -1,6 +1,6 @@
 # 0010 — Numeric fields use the app's own keypad, never the system keyboard
 
-**Date:** 2026-12-13 · **Status:** accepted
+**Date:** 2026-12-13 · **Status:** superseded by 0011
 
 ## Context
 Set values are typed mid-workout, often with sweaty hands and between sets. The system keyboard

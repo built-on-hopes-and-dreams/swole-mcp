@@ -1,24 +1,26 @@
 import { createContext, use, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, TextInput, View } from 'react-native';
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardController } from 'react-native-keyboard-controller';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { scheduleOnRN } from 'react-native-worklets';
 import { claimTouch } from '../focus/BlurOutside';
+import type { KeypadKey } from './applyKey';
 import { Display, Label } from '../Text';
 
 /**
  * The app's own number pad. Numeric fields never open the system keyboard
  * (TextInput `showSoftInputOnFocus={false}`); focusing one slides this pad up instead.
  *
- * Fast by design: keys never touch the JS thread. Each key is a UI-thread tap gesture that, on
- * touch-down, edits the focused field's text shared value (`applyKey`, a worklet); the field shows
- * it through animated props. No React render per key. The pad itself re-renders only when the
- * focused field changes.
- * See docs/decisions/0010-custom-keypad.md.
+ * Keys edit like a normal keyboard: they replace the field's selection (focus selects all, and the
+ * user can select a part by long-press or drag) or act at the caret (`applyKey`). Each key is a
+ * UI-thread tap that highlights on touch-down and hands the key to the focused field, which owns
+ * its text and writes every change straight to its store, so the value on screen is always the
+ * saved one. See docs/decisions/0011-keypad-fields-write-through.md (supersedes 0010).
  */
-export type KeypadKey = `${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}` | 'dot' | 'sep' | 'back' | 'clear' | 'up' | 'down';
+export type { KeypadKey } from './applyKey';
 
 export interface KeypadField {
   /** Shown on the pad: "Set 2 · kg". */
@@ -27,36 +29,8 @@ export interface KeypadField {
   extra: 'dot' | 'sep' | null;
   /** ± step in the field's display unit (2.5 kg); 0 hides the step keys. */
   step: number;
-  /** The field's text, edited on the UI thread. */
-  text: SharedValue<string>;
-  /** True until the first key after focus: that key replaces the value. */
-  fresh: SharedValue<boolean>;
-}
-
-/** The field text after one key (worklet: runs on the UI thread inside the key gesture). */
-export function applyKey(text: string, key: KeypadKey, fresh: boolean, step: number, decimal: boolean): string {
-  'worklet';
-  const base = fresh ? '' : text;
-  switch (key) {
-    case 'back':
-      return base.slice(0, -1);
-    case 'clear':
-      return '';
-    case 'dot':
-      return !decimal || base.includes('.') ? base : (base || '0') + '.';
-    case 'sep':
-      return base && !base.endsWith(' ') ? base + ' ' : base;
-    case 'up':
-    case 'down': {
-      const n = Number(text.replace(',', '.')) || 0;
-      const next = Math.max(0, Math.round((n + (key === 'up' ? step : -step)) * 100) / 100);
-      return String(next);
-    }
-    default: {
-      const next = base === '0' ? key : base + key;
-      return next.length > 7 ? base : next;
-    }
-  }
+  /** Applies one key to the field (JS thread). */
+  press: (key: KeypadKey) => void;
 }
 
 const ROW = 54;
@@ -212,7 +186,7 @@ function Pad({ field: f }: { field: KeypadField }) {
   );
 }
 
-/** One key: a UI-thread tap. Touch-down edits the field; `hold` fires after 500 ms held down. */
+/** One key: a UI-thread tap. Touch-down sends the key to the field; `hold` fires after 500 ms held down. */
 function Key({
   field: f,
   k,
@@ -233,24 +207,18 @@ function Key({
   const t = useTheme();
   const down = useSharedValue(0);
   const held = useSharedValue(0);
-  const { text, fresh, step } = f;
-  const decimal = f.extra === 'dot';
-  const press = (key: KeypadKey) => {
-    'worklet';
-    text.value = applyKey(text.value, key, fresh.value, step, decimal);
-    fresh.value = false;
-  };
+  const { press } = f;
   const tap = useTapGesture({
     maxDuration: 100_000, // a long hold is still this key (and may trigger `hold`)
     maxDistance: 40,
     onBegin: () => {
       'worklet';
-      press(k);
+      scheduleOnRN(press, k);
       down.value = 1;
       if (hold) {
         held.value = 0;
         held.value = withDelay(500, withTiming(1, { duration: 0 }, (finished) => {
-          if (finished) press(hold);
+          if (finished) scheduleOnRN(press, hold);
         }));
       }
     },
@@ -268,10 +236,7 @@ function Key({
         accessibilityRole="keyboardkey"
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityActions={[{ name: 'activate' }]}
-        onAccessibilityAction={() => {
-          text.value = applyKey(text.value, k, fresh.value, step, decimal);
-          fresh.value = false;
-        }}
+        onAccessibilityAction={() => press(k)}
         style={{ flex: 1, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: t.colors.surface }}
       >
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.line }, highlight]} />

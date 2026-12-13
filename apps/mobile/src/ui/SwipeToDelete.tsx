@@ -1,16 +1,26 @@
-import { useRef, type PropsWithChildren } from 'react';
+import { useCallback, type PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
-import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { Easing, cancelAnimation, interpolate, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 
 const OPEN_W = 88;
+/** Hold this long before the row comes loose. Shorter than reorder's hold: it only lifts one row. */
+const HOLD_MS = 300;
+/** The hold feedback starts late, so a tap or a scroll never flashes it. */
+const FEEDBACK_DELAY_MS = 120;
+const SPRING = { damping: 22, stiffness: 260 };
 
 /**
- * Swipe a row left to delete it. The row slides off a red underlay that the finger uncovers
- * progressively; the bin grows in as it passes the threshold. Letting go past it asks `confirm`;
- * "no" slides the row back. Built on gesture-handler's ReanimatedSwipeable
- * (https://docs.swmansion.com/react-native-gesture-handler/docs/components/reanimated_swipeable).
+ * Hold a row, then swipe it left to delete it. Moving before the hold ends fails the gesture, so
+ * a scroll that starts anywhere on the row (inputs included) is just a scroll. Holding lifts the
+ * row; dragging it left uncovers a red underlay whose bin grows in past the threshold. Letting go
+ * past it asks `confirm`; "no" springs the row back. Screen readers get a "Delete" action.
+ *
+ * Built on gesture-handler's pan with `activateAfterLongPress`, the same pattern as ui/reorder
+ * (https://docs.swmansion.com/react-native-gesture-handler/docs/gestures/use-pan-gesture).
+ * Replaces ReanimatedSwipeable, whose pan activates on any horizontal move and has no hold option.
  */
 export function SwipeToDelete({
   confirm,
@@ -19,42 +29,89 @@ export function SwipeToDelete({
   children,
 }: PropsWithChildren<{ confirm: () => Promise<boolean>; onDelete: () => void; enabled?: boolean }>) {
   const t = useTheme();
-  const ref = useRef<SwipeableMethods>(null);
+  const x = useSharedValue(0);
+  const hold = useSharedValue(0); // 0 → 1 while holding still
+  const lifted = useSharedValue(0);
+
+  const ask = useCallback(async () => {
+    if (await confirm()) onDelete();
+    else x.value = withSpring(0, SPRING);
+  }, [confirm, onDelete, x]);
+
+  const pan = usePanGesture({
+    enabled,
+    activateAfterLongPress: HOLD_MS,
+    onBegin: () => {
+      'worklet';
+      hold.value = 0;
+      hold.value = withDelay(FEEDBACK_DELAY_MS, withTiming(1, { duration: HOLD_MS - FEEDBACK_DELAY_MS, easing: Easing.linear }));
+    },
+    onActivate: () => {
+      'worklet';
+      cancelAnimation(hold);
+      hold.value = 0;
+      lifted.value = withTiming(1, { duration: 120 });
+    },
+    onUpdate: (e) => {
+      'worklet';
+      if (!lifted.value) return;
+      // Left only; a pull to the right gives a little and resists.
+      x.value = e.translationX < 0 ? e.translationX : e.translationX * 0.15;
+    },
+    onFinalize: () => {
+      'worklet';
+      cancelAnimation(hold);
+      hold.value = withTiming(0, { duration: 120 });
+      if (!lifted.value) return;
+      lifted.value = withTiming(0, { duration: 160 });
+      if (x.value < -OPEN_W * 0.6) {
+        x.value = withSpring(-OPEN_W, SPRING);
+        scheduleOnRN(ask);
+      } else {
+        x.value = withSpring(0, SPRING);
+      }
+    },
+  });
+
+  const canvas = t.colors.canvas;
+  const surface = t.colors.surface;
+  const radius = t.radius.sm;
+  const row = useAnimatedStyle(() => {
+    const up = Math.max(hold.value, lifted.value);
+    return {
+      transform: [{ translateX: x.value }, { scale: 1 - 0.015 * hold.value - 0.02 * lifted.value }],
+      backgroundColor: up > 0 || x.value !== 0 ? surface : canvas,
+      borderRadius: radius * up,
+    };
+  });
+  const bin = useAnimatedStyle(() => {
+    const p = -x.value / OPEN_W;
+    return {
+      opacity: interpolate(p, [0.2, 0.7], [0, 1], 'clamp'),
+      transform: [{ scale: interpolate(p, [0.2, 1, 1.4], [0.6, 1, 1.15], 'clamp') }],
+    };
+  });
+  const underlay = useAnimatedStyle(() => ({ opacity: x.value < 0 ? 1 : 0 }));
 
   return (
-    <View>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.danger }]} />
-      <Swipeable
-        ref={ref}
-        enabled={enabled}
-        friction={1}
-        rightThreshold={OPEN_W * 0.6}
-        overshootRight
-        overshootFriction={3}
-        childrenContainerStyle={{ backgroundColor: t.colors.canvas }}
-        renderRightActions={(progress) => <Bin progress={progress} />}
-        onSwipeableOpen={async () => {
-          if (await confirm()) onDelete();
-          else ref.current?.close();
-        }}
+    <View
+      accessibilityActions={enabled ? [{ name: 'delete', label: 'Delete' }] : undefined}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'delete') void ask();
+      }}
+    >
+      <Animated.View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.danger, alignItems: 'flex-end', justifyContent: 'center' }, underlay]}
       >
-        {children}
-      </Swipeable>
-    </View>
-  );
-}
-
-function Bin({ progress }: { progress: SharedValue<number> }) {
-  const t = useTheme();
-  const style = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0.2, 0.7], [0, 1], 'clamp'),
-    transform: [{ scale: interpolate(progress.value, [0.2, 1, 1.4], [0.6, 1, 1.15], 'clamp') }],
-  }));
-  return (
-    <View style={{ width: OPEN_W, alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden>
-      <Animated.View style={style}>
-        <Glyph name="trash" size={22} color={t.colors.canvas} />
+        <Animated.View style={[{ width: OPEN_W, alignItems: 'center' }, bin]}>
+          <Glyph name="trash" size={22} color={t.colors.canvas} />
+        </Animated.View>
       </Animated.View>
+      <GestureDetector gesture={pan}>
+        <Animated.View style={row}>{children}</Animated.View>
+      </GestureDetector>
     </View>
   );
 }

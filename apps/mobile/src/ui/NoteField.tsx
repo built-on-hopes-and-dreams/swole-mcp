@@ -3,8 +3,9 @@ import { TextInput } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 
 /**
- * Free-text note with an accent rule (exercise notes, set notes). Keeps its own draft and commits
- * on blur or when it unmounts (a sheet dismissed mid-typing still saves).
+ * Free-text note with an accent rule (exercise notes, set notes). Write-through (ADR 0011): every
+ * keystroke goes to the store, so ticking a set or closing a sheet mid-typing never loses text.
+ * Blur and unmount store the trimmed text. Inside a KeypadScrollView it stays above the keyboard.
  */
 export function NoteField({
   value,
@@ -25,12 +26,17 @@ export function NoteField({
     const { draft: d, value: v, onCommit: c } = latest.current;
     if (d.trim() !== v) c(d.trim());
   };
+  const change = (d: string) => {
+    setDraft(d);
+    latest.current = { ...latest.current, draft: d };
+    if (d !== latest.current.value) latest.current.onCommit(d);
+  };
   useEffect(() => commit, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <TextInput
       value={draft}
-      onChangeText={setDraft}
+      onChangeText={change}
       onBlur={commit}
       placeholder={placeholder}
       placeholderTextColor={t.colors.inkMuted}
