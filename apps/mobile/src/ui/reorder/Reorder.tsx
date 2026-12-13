@@ -1,0 +1,309 @@
+import { createContext, use, useCallback, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme/ThemeProvider';
+import { HoldRing } from '../HoldRing';
+
+/**
+ * Hold-to-reorder for any vertical list whose items have arbitrary, changing content
+ * (expanded cards, inputs, swipe rows). Holding a `ReorderHandle` still for `holdMs` shows a
+ * countdown ring; then the screen dims, every item becomes a compact row, and the held one lifts
+ * under the finger. Rows make room as it moves; letting go calls `onMove` once.
+ *
+ * Built on gesture-handler's pan with `activateAfterLongPress` (moving early fails the pan, so the
+ * list keeps scrolling normally): https://docs.swmansion.com/react-native-gesture-handler/
+ */
+
+const ROW = 64;
+const RING_DELAY_MS = 200; // a plain tap or scroll never flashes the ring
+
+interface Shared {
+  progress: SharedValue<number>;
+  anchorY: SharedValue<number>;
+  fingerY: SharedValue<number>;
+  dragging: SharedValue<number>;
+  holdMs: number;
+  enabled: boolean;
+  begin: (key: string, absY: number) => void;
+  drop: () => void;
+}
+const ReorderContext = createContext<Shared | null>(null);
+
+export function ReorderProvider({
+  keys,
+  renderRow,
+  onMove,
+  holdMs = 1000,
+  action = 'reorder',
+  children,
+}: PropsWithChildren<{
+  /** Item keys in current order. */
+  keys: readonly string[];
+  /** Compact row for an item while reordering (title + badge). */
+  renderRow: (key: string, lifted: boolean) => ReactNode;
+  onMove: (key: string, toIndex: number) => void;
+  holdMs?: number;
+  /** Ring text: "Hold 2 more seconds to {action}". */
+  action?: string;
+}>) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const progress = useSharedValue(0);
+  const anchorY = useSharedValue(0);
+  const fingerY = useSharedValue(0);
+  const dragging = useSharedValue(0);
+  const originY = useSharedValue(0);
+  const listTop = useSharedValue(0);
+  const target = useSharedValue(0);
+  const lift = useSharedValue(0);
+  const count = useSharedValue(0);
+  const root = useRef<ComponentRef<typeof View>>(null);
+  const box = useRef({ y: 0, h: 0 });
+  const [drag, setDrag] = useState<{
+    key: string;
+    from: number;
+    keys: string[];
+  } | null>(null);
+  // Set synchronously in begin(), so a drop that arrives before the overlay renders still lands.
+  const dragRef = useRef<typeof drag>(null);
+  const latest = useRef({ keys, onMove });
+  latest.current = { keys, onMove };
+
+  const measure = () =>
+    root.current?.measureInWindow((_x, y, _w, h) => {
+      box.current = { y, h };
+      originY.value = y;
+    });
+
+  const begin = useCallback(
+    (key: string, absY: number) => {
+      const ks = [...latest.current.keys];
+      const from = ks.indexOf(key);
+      if (from < 0) return;
+      const { y, h } = box.current;
+      // Put the held row's slot under the finger, keeping the whole list on screen when it fits.
+      const minTop = insets.top + t.space.md;
+      const maxTop = h - insets.bottom - t.space.md - ks.length * ROW;
+      const want = absY - y - from * ROW - ROW / 2;
+      listTop.value = maxTop >= minTop ? Math.min(maxTop, Math.max(minTop, want)) : minTop;
+      target.value = from;
+      count.value = ks.length;
+      lift.value = withTiming(1, {
+        duration: t.motion.base,
+        easing: Easing.out(Easing.cubic),
+      });
+      dragRef.current = { key, from, keys: ks };
+      setDrag(dragRef.current);
+    },
+    [insets.bottom, insets.top, lift, listTop, t.motion.base, t.space.md, target],
+  );
+
+  const finish = useCallback(() => setDrag(null), []);
+  const drop = useCallback(() => {
+    const d = dragRef.current;
+    if (!d) return;
+    dragRef.current = null;
+    const to = target.value;
+    // Settle the lifted row into its slot while the dim layer fades; the list underneath reorders now.
+    fingerY.value = withSpring(box.current.y + listTop.value + to * ROW + ROW / 2, { ...t.motion.spring, overshootClamping: true });
+    lift.value = withTiming(0, { duration: t.motion.base });
+    // Close on a plain timer, never on an animation callback (an interrupted animation would skip it).
+    setTimeout(finish, t.motion.base + 32);
+    if (to !== d.from) latest.current.onMove(d.key, to);
+  }, [finish, fingerY, lift, listTop, t.motion.base, t.motion.spring, target]);
+
+  const shared: Shared = {
+    progress,
+    anchorY,
+    fingerY,
+    dragging,
+    holdMs,
+    enabled: keys.length > 1,
+    begin,
+    drop,
+  };
+
+  // Target slot follows the finger.
+  useAnimatedReaction(
+    () => (count.value > 0 && dragging.value ? Math.round((fingerY.value - originY.value - ROW / 2 - listTop.value) / ROW) : -1),
+    (slot) => {
+      if (slot >= 0) target.value = Math.max(0, Math.min(count.value - 1, slot));
+    },
+  );
+  const ringStyle = useAnimatedStyle(() => {
+    const y = anchorY.value - originY.value;
+    return { top: y - 96 < insets.top ? y + 48 : y - 96 };
+  });
+  const scrim = useAnimatedStyle(() => ({ opacity: lift.value }));
+
+  return (
+    <ReorderContext value={shared}>
+      <View ref={root} collapsable={false} onLayout={measure} style={{ flex: 1 }}>
+        {children}
+        {drag ? (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.scrim }, scrim]} />
+            {drag.keys.map((k, i) =>
+              k === drag.key ? null : (
+                <Slot key={k} index={i} from={drag.from} target={target} listTop={listTop} lift={lift}>
+                  {renderRow(k, false)}
+                </Slot>
+              ),
+            )}
+            <Lifted fingerY={fingerY} originY={originY} lift={lift}>
+              {renderRow(drag.key, true)}
+            </Lifted>
+          </View>
+        ) : null}
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, alignItems: 'center' }, ringStyle]}>
+          <HoldRing progress={progress} seconds={Math.round(holdMs / 1000)} action={action} />
+        </Animated.View>
+      </View>
+    </ReorderContext>
+  );
+}
+
+/** A non-held row: sits in its slot and slides to make room for the held one. */
+function Slot({
+  index: i,
+  from,
+  target,
+  listTop,
+  lift,
+  children,
+}: PropsWithChildren<{
+  index: number;
+  from: number;
+  target: SharedValue<number>;
+  listTop: SharedValue<number>;
+  lift: SharedValue<number>;
+}>) {
+  const t = useTheme();
+  const style = useAnimatedStyle(() => {
+    const to = target.value;
+    let slot = i;
+    if (from < to && i > from && i <= to) slot = i - 1;
+    else if (to < from && i >= to && i < from) slot = i + 1;
+    return {
+      opacity: lift.value,
+      transform: [
+        {
+          translateY: withSpring(listTop.value + slot * ROW, {
+            ...t.motion.spring,
+            overshootClamping: true,
+          }),
+        },
+      ],
+    };
+  });
+  return <Animated.View style={[rowBase(t), { borderBottomWidth: 1, borderColor: t.colors.line }, style]}>{children}</Animated.View>;
+}
+
+/** The held row: follows the finger, raised. */
+function Lifted({
+  fingerY,
+  originY,
+  lift,
+  children,
+}: PropsWithChildren<{
+  fingerY: SharedValue<number>;
+  originY: SharedValue<number>;
+  lift: SharedValue<number>;
+}>) {
+  const t = useTheme();
+  const style = useAnimatedStyle(() => ({
+    opacity: Math.min(1, lift.value * 3),
+    transform: [{ translateY: fingerY.value - originY.value - ROW / 2 }, { scale: 1 + 0.03 * lift.value }],
+    elevation: 12 * lift.value,
+    shadowOpacity: 0.35 * lift.value,
+  }));
+  return (
+    <Animated.View
+      style={[
+        rowBase(t),
+        {
+          backgroundColor: t.colors.surface,
+          borderWidth: 1.5,
+          borderColor: t.colors.accent,
+          shadowColor: '#000',
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 8 },
+        },
+        style,
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+const rowBase = (t: ReturnType<typeof useTheme>) =>
+  ({
+    position: 'absolute',
+    top: 0,
+    left: t.space.lg,
+    right: t.space.lg,
+    height: ROW,
+    paddingHorizontal: t.space.sm,
+    justifyContent: 'center',
+    backgroundColor: t.colors.canvas,
+    borderRadius: t.radius.sm,
+  }) as const;
+
+/** Wrap the part of an item that starts a reorder (e.g. a card header). Taps still pass through. */
+export function ReorderHandle({ id, children }: PropsWithChildren<{ id: string }>) {
+  const c = use(ReorderContext);
+  if (!c) throw new Error('ReorderHandle must be inside ReorderProvider');
+  const { progress, anchorY, fingerY, dragging, holdMs, enabled, begin, drop } = c;
+  const pan = usePanGesture({
+    enabled,
+    activateAfterLongPress: holdMs,
+    onBegin: (e) => {
+      'worklet';
+      anchorY.value = e.absoluteY;
+      progress.value = 0;
+      progress.value = withDelay(
+        RING_DELAY_MS,
+        withTiming(1, {
+          duration: holdMs - RING_DELAY_MS,
+          easing: Easing.linear,
+        }),
+      );
+    },
+    onActivate: (e) => {
+      'worklet';
+      cancelAnimation(progress);
+      progress.value = 0;
+      fingerY.value = e.absoluteY;
+      dragging.value = 1;
+      scheduleOnRN(begin, id, e.absoluteY);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      if (dragging.value) fingerY.value = e.absoluteY;
+    },
+    onFinalize: () => {
+      'worklet';
+      cancelAnimation(progress);
+      progress.value = 0;
+      if (dragging.value) {
+        dragging.value = 0;
+        scheduleOnRN(drop);
+      }
+    },
+  });
+  return <GestureDetector gesture={pan}>{children}</GestureDetector>;
+}

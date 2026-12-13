@@ -1,0 +1,197 @@
+/**
+ * Workout document (ADR 0008). One JSON document per workout, written locally first and synced
+ * by id. Nothing about *what* a set records is hard-coded: a set is `{ values: { metricId: SI } }`
+ * and every exercise declares its metric columns. Reps, weight, time, distance are all metrics
+ * (ADR 0007); summaries are computed by `WORKOUT_STATS`, which read metric definitions.
+ */
+import { z } from 'zod';
+import { METRICS, effectiveLoadKg, type MetricId } from './metrics.ts';
+import type { MuscleShare } from './muscles/types.ts';
+import { setType, setTypeIdSchema } from './set-types.ts';
+
+export const METRIC_IDS = METRICS.map((m) => m.id) as [MetricId, ...MetricId[]];
+export const metricIdSchema = z.enum(METRIC_IDS);
+
+const id = z.uuid();
+const isoTime = z.iso.datetime({ offset: true });
+
+/** Metric → SI value. A metric that is declared on the exercise but missing here is "not entered". */
+export const setValuesSchema = z.partialRecord(metricIdSchema, z.number().finite());
+export type SetValues = z.infer<typeof setValuesSchema>;
+
+/** Rest after a set, in seconds; null = no rest planned. */
+const restSec = z.number().int().min(0).max(3600).nullable().default(null);
+
+export const workoutSetSchema = z.object({
+  id,
+  /** One of the exercise's `setTypes` (set-types.ts). */
+  type: setTypeIdSchema.default('main'),
+  values: setValuesSchema,
+  restSec,
+  note: z.string().max(500).default(''),
+  /** Completed at; null = not done yet. A done set is locked in the UI. */
+  doneAt: isoTime.nullable(),
+});
+export type WorkoutSet = z.infer<typeof workoutSetSchema>;
+
+export const workoutExerciseSchema = z.object({
+  /** Instance id (the same exercise can appear twice in one workout). */
+  id,
+  exerciseId: z.string().min(1),
+  /** Snapshot of the catalog name at the time, so history survives catalog renames. */
+  name: z.string().min(1),
+  /** Columns, in display order. */
+  metrics: z.array(metricIdSchema).min(1),
+  /** Set types this exercise offers (catalog data + techniques its metrics allow). */
+  setTypes: z.array(setTypeIdSchema).min(1).default(['main']),
+  /** Unit chosen for a column on this exercise (e.g. lb on one machine). Display only; values stay SI. */
+  display: z.partialRecord(metricIdSchema, z.string()).default({}),
+  note: z.string().max(2000).default(''),
+  sets: z.array(workoutSetSchema),
+});
+export type WorkoutExercise = z.infer<typeof workoutExerciseSchema>;
+
+export const workoutSchema = z.object({
+  id,
+  name: z.string().min(1).max(80),
+  /** Template it started from, to offer "update template" at the end. */
+  templateId: z.string().nullable(),
+  startedAt: isoTime,
+  endedAt: isoTime.nullable(),
+  note: z.string().max(4000).default(''),
+  exercises: z.array(workoutExerciseSchema),
+  /** Last local edit; last-write-wins key for sync. */
+  updatedAt: isoTime,
+});
+export type Workout = z.infer<typeof workoutSchema>;
+
+/** The in-progress workout on the phone. Same shape, but the name may still be empty: it is asked for at the end. */
+export const workoutDraftSchema = workoutSchema.extend({ name: z.string().max(80) });
+export type WorkoutDraft = z.infer<typeof workoutDraftSchema>;
+
+/** A plan for a workout: exercises with their default sets (values are SI, may be empty). */
+export const workoutTemplateSchema = z.object({
+  id: z.string(),
+  name: z.string().min(1).max(80),
+  note: z.string().default(''),
+  exercises: z.array(
+    z.object({
+      exerciseId: z.string(),
+      name: z.string(),
+      metrics: z.array(metricIdSchema).min(1),
+      setTypes: z.array(setTypeIdSchema).min(1).default(['main']),
+      sets: z.array(z.object({ type: setTypeIdSchema.default('main'), values: setValuesSchema, restSec })),
+    }),
+  ),
+  updatedAt: isoTime,
+});
+export type WorkoutTemplate = z.infer<typeof workoutTemplateSchema>;
+
+// ── stats ─────────────────────────────────────────────────────────────────────
+
+/** What stats need to know about an exercise beyond the workout document. */
+export interface ExerciseFacts {
+  muscles: readonly MuscleShare[];
+  /** Share of body mass lifted (pull-up ≈ 1, push-up ≈ 0.65, barbell lifts 0). */
+  bodyFraction: number;
+}
+
+export interface StatContext {
+  facts: (exerciseId: string) => ExerciseFacts | undefined;
+  bodyMassKg: number | null;
+}
+
+/** Completed sets that count toward totals (warm-ups and cool-downs don't). */
+const doneSets = (w: Pick<Workout, 'exercises'>) =>
+  w.exercises.flatMap((e) => e.sets.filter((s) => s.doneAt && setType(s.type).counts).map((s) => ({ e, s })));
+
+/** Load × reps of one set, in kg (null when it has no load or no reps metric). */
+export function setVolumeKg(e: WorkoutExercise, s: WorkoutSet, ctx: StatContext): number | null {
+  const reps = s.values.reps;
+  if (reps == null) return null;
+  const facts = ctx.facts(e.exerciseId);
+  const hasLoad = e.metrics.some((m) => METRICS.find((d) => d.id === m && 'loadRole' in d));
+  if (!hasLoad && !(facts && facts.bodyFraction > 0)) return null;
+  const load = effectiveLoadKg(s.values, { bodyFraction: facts?.bodyFraction ?? 0, bodyMassKg: ctx.bodyMassKg });
+  return load == null ? null : load * reps;
+}
+
+/**
+ * Workout-level stats. Each one declares the quantity it is in so screens format it with the
+ * user's units. Add a stat here and the active workout, end sheet and recap pick it up.
+ */
+export const WORKOUT_STATS = [
+  {
+    id: 'sets',
+    label: 'Sets',
+    quantity: 'count',
+    compute: (w: Pick<Workout, 'exercises'>) => doneSets(w).length,
+  },
+  {
+    id: 'volume',
+    label: 'Volume',
+    quantity: 'load',
+    compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) =>
+      doneSets(w).reduce((sum, { e, s }) => sum + (setVolumeKg(e, s, ctx) ?? 0), 0),
+  },
+  {
+    id: 'reps',
+    label: 'Reps',
+    quantity: 'count',
+    compute: (w: Pick<Workout, 'exercises'>) => doneSets(w).reduce((sum, { s }) => sum + (s.values.reps ?? 0), 0),
+  },
+  {
+    id: 'exercises',
+    label: 'Exercises',
+    quantity: 'count',
+    compute: (w: Pick<Workout, 'exercises'>) => w.exercises.filter((e) => e.sets.some((s) => s.doneAt)).length,
+  },
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  quantity: 'count' | 'load' | 'duration';
+  compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) => number;
+}[];
+export type WorkoutStatId = (typeof WORKOUT_STATS)[number]['id'];
+
+/**
+ * Per-muscle stimulus from completed sets: volume split by the exercise's muscle shares.
+ * Sets with no load (planks) count their reps/seconds as 1 unit each so they still show.
+ * `size` normalises by muscle size (bigger muscles need more volume for the same colour);
+ * defaults to 1 until we ship per-muscle sizes.
+ */
+export function muscleStimulus(
+  w: Pick<Workout, 'exercises'>,
+  ctx: StatContext,
+  size: (slug: string) => number = () => 1,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const { e, s } of doneSets(w)) {
+    const facts = ctx.facts(e.exerciseId);
+    if (!facts) continue;
+    const amount = setVolumeKg(e, s, ctx) ?? s.values.reps ?? s.values.duration ?? 1;
+    for (const m of facts.muscles) out[m.slug] = (out[m.slug] ?? 0) + (amount * m.share) / size(m.slug);
+  }
+  return out;
+}
+
+const sameValues = (a: SetValues, b: SetValues) => {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof SetValues>;
+  return [...keys].every((k) => Math.abs((a[k] ?? NaN) - (b[k] ?? NaN)) < 1e-9 || (a[k] == null && b[k] == null));
+};
+
+/** Did the workout drift from its template (exercises, order, set count, types, rests or values)? */
+export function differsFromTemplate(w: Workout, t: WorkoutTemplate): boolean {
+  if (w.exercises.length !== t.exercises.length) return true;
+  return w.exercises.some((e, i) => {
+    const te = t.exercises[i]!;
+    return (
+      e.exerciseId !== te.exerciseId ||
+      e.sets.length !== te.sets.length ||
+      e.sets.some((s, j) => {
+        const ts = te.sets[j]!;
+        return s.type !== ts.type || s.restSec !== ts.restSec || !sameValues(s.values, ts.values);
+      })
+    );
+  });
+}

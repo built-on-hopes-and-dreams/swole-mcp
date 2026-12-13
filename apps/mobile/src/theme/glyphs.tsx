@@ -1,0 +1,121 @@
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import type { GlyphSlot } from '@swole/shared';
+
+export interface GlyphProps {
+  size?: number;
+  color: string;
+}
+export type GlyphSet = Record<GlyphSlot, (p: GlyphProps) => React.ReactElement>;
+
+/** Iron theme glyphs. Google's "G" keeps its brand colours (Google sign-in branding rules). */
+export const ironGlyphs: GlyphSet = {
+  'provider.google': ({ size = 20 }) => (
+    <Svg width={size} height={size} viewBox="0 0 48 48">
+      <Path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+      <Path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <Path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <Path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+    </Svg>
+  ),
+  'provider.email': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="2.5" y="5" width="19" height="14" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M3 6l9 7 9-7" stroke={color} strokeWidth={1.8} fill="none" />
+    </Svg>
+  ),
+  'arrow.forward': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3 12h16M13 5l7 7-7 7" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  'arrow.back': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M21 12H5M11 5l-7 7 7 7" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  'chevron.down': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M5 9l7 7 7-7" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  check: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4 12.5l5 5L20 6.5" stroke={color} strokeWidth={2.6} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // Padlock drawn as a collar clip: square body, round shackle.
+  lock: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="5" y="10.5" width="14" height="10" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M8 10.5V7.5a4 4 0 018 0v3" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="11" y="14" width="2" height="3" fill={color} />
+    </Svg>
+  ),
+  // Empty avatar: a plate with no lifter on it yet.
+  'avatar.empty': ({ size = 64, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 64 64">
+      <Circle cx="32" cy="24" r="10" stroke={color} strokeWidth={2.5} fill="none" />
+      <Path d="M12 56c2-11 10-17 20-17s18 6 20 17" stroke={color} strokeWidth={2.5} fill="none" />
+    </Svg>
+  ),
+  camera: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3 8h4l2-3h6l2 3h4v12H3z" stroke={color} strokeWidth={1.8} fill="none" strokeLinejoin="miter" />
+      <Circle cx="12" cy="13.5" r="3.5" stroke={color} strokeWidth={1.8} fill="none" />
+    </Svg>
+  ),
+  // A 20 kg plate, seen edge-on-ish: the brand mark for this theme.
+  'brand.mark': ({ size = 28, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 32 32">
+      <Circle cx="16" cy="16" r="14" stroke={color} strokeWidth={3} fill="none" />
+      <Circle cx="16" cy="16" r="7" stroke={color} strokeWidth={1.5} fill="none" />
+      <Circle cx="16" cy="16" r="2.5" fill={color} />
+    </Svg>
+  ),
+  plus: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 4v16M4 12h16" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // Three plates on a bar, end-on.
+  more: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="3.5" y="10.5" width="3" height="3" fill={color} />
+      <Rect x="10.5" y="10.5" width="3" height="3" fill={color} />
+      <Rect x="17.5" y="10.5" width="3" height="3" fill={color} />
+    </Svg>
+  ),
+  info: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="12" cy="12" r="8.5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M12 11v6M12 7.2v.1" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  timer: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="12" cy="13.5" r="7.5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M12 13.5V9M9.5 3h5M18.5 6.5l1.5-1.5" stroke={color} strokeWidth={1.8} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  note: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M5 3.5h10l4 4v13H5z" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M8.5 11h7M8.5 14.5h7M8.5 18h4" stroke={color} strokeWidth={1.6} fill="none" />
+    </Svg>
+  ),
+  swap: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  trash: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4 6.5h16M9 6.5V3.5h6v3M6.5 6.5l1 14h9l1-14" stroke={color} strokeWidth={1.8} fill="none" />
+    </Svg>
+  ),
+  close: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M5 5l14 14M19 5L5 19" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+};

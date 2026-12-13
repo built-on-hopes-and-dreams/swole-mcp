@@ -1,0 +1,69 @@
+import { createContext, use, useEffect, useMemo, type PropsWithChildren } from 'react';
+import { SQLiteStorage } from 'expo-sqlite/kv-store';
+import { QueryClient } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import { API_CONTRACT_VERSION } from '@swole/shared';
+import { openLocalDb, type LocalDb } from '../data/db';
+import { createSync, type SyncEngine } from '../data/sync';
+import { createActiveWorkoutStore, type ActiveWorkoutStore } from '../features/workout/active';
+
+/**
+ * "Row-level security" for on-device data: every user gets their own database file and their
+ * own query cache. Code below the signed-in layout can only reach the *current* user's scope,
+ * and nothing else in the app constructs storage — so one account can never read another's
+ * prefs/workouts on a shared device. Logging out unmounts the scope; the file stays for that
+ * user's next sign-in.
+ */
+export interface UserScope {
+  userId: string;
+  /** Key-value store in `user-<id>.db` (expo-sqlite kv-store): the persisted query cache. */
+  storage: SQLiteStorage;
+  queryClient: QueryClient;
+  /** Local-first data the user creates, in `user-<id>.data.db` (ADR 0008). */
+  db: LocalDb;
+  sync: SyncEngine;
+  activeWorkout: ActiveWorkoutStore;
+}
+
+const UserScopeContext = createContext<UserScope | null>(null);
+
+const MAX_CACHE_AGE = 1000 * 60 * 60 * 24 * 30; // 30 days of offline-ready data
+
+function createUserScope(userId: string): UserScope & { persister: ReturnType<typeof createAsyncStoragePersister> } {
+  const storage = new SQLiteStorage(`user-${userId}.db`);
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { gcTime: MAX_CACHE_AGE, staleTime: 30_000, retry: 2 } },
+  });
+  const persister = createAsyncStoragePersister({ storage, key: 'query-cache' });
+  const db = openLocalDb(userId);
+  const sync = createSync(db);
+  const activeWorkout = createActiveWorkoutStore(db, sync);
+  return { userId, storage, queryClient, persister, db, sync, activeWorkout };
+}
+
+export function UserScopeProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {
+  const scope = useMemo(() => createUserScope(userId), [userId]);
+  // No close-on-unmount: StrictMode remounts would reuse a closed db. Unmounted scopes are GC'd;
+  // the sync loop is stopped on sign-out so it can't push with the next user's token.
+  useEffect(() => scope.sync.start(), [scope]);
+
+  return (
+    <UserScopeContext value={scope}>
+      <PersistQueryClientProvider
+        client={scope.queryClient}
+        // `buster`: a cache written by an older app/contract is discarded on restore
+        // (https://tanstack.com/query/latest/docs/framework/react/plugins/persistQueryClient#cache-busting).
+        persistOptions={{ persister: scope.persister, maxAge: MAX_CACHE_AGE, buster: String(API_CONTRACT_VERSION) }}
+      >
+        {children}
+      </PersistQueryClientProvider>
+    </UserScopeContext>
+  );
+}
+
+export function useUserScope(): UserScope {
+  const scope = use(UserScopeContext);
+  if (!scope) throw new Error('useUserScope must be used inside the signed-in layout');
+  return scope;
+}

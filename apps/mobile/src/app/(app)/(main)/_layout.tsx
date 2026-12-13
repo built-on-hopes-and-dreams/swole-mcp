@@ -1,0 +1,20 @@
+import { Stack } from 'expo-router';
+import { View } from 'react-native';
+import { ActiveWorkoutBar } from '../../../features/workout/ActiveWorkoutBar';
+import { useTheme } from '../../../theme/ThemeProvider';
+import { DRAWER_SCREEN } from '../../../ui/drawer/Drawer';
+
+export default function MainLayout() {
+  const t = useTheme();
+  return (
+    <View style={{ flex: 1 }}>
+      <Stack screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: t.colors.canvas } }}>
+        {/* Drawers: transparent modal routes; the Drawer component animates them (ui/drawer). */}
+        <Stack.Screen name="workout/add" options={DRAWER_SCREEN} />
+        <Stack.Screen name="exercise/[id]" options={DRAWER_SCREEN} />
+      </Stack>
+      {/* Lets the user roam the app mid-workout; always one tap back in. */}
+      <ActiveWorkoutBar />
+    </View>
+  );
+}

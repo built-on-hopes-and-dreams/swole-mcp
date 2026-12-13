@@ -1,0 +1,352 @@
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useScrollHold } from '../../../../ui/useScrollHold';
+import { router } from 'expo-router';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStore } from 'zustand';
+import type { ResolvedUnits, Workout } from '@swole/shared';
+import type { ActiveWorkoutStore } from '../../../../features/workout/active';
+import { useUserScope } from '../../../../user/UserScope';
+import { catalogFacts } from '../../../../features/exercises/catalog';
+import { useProfile } from '../../../../features/profile/data';
+import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
+import { ExerciseCard } from '../../../../features/workout/ExerciseCard';
+import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
+import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
+import { useShake } from '../../../../ui/useShake';
+import Animated from 'react-native-reanimated';
+import type { ComponentRef } from 'react';
+import type { TextInput } from 'react-native';
+import { durationOf, workoutStats } from '../../../../features/workout/format';
+import { MuscleSummary } from '../../../../features/workout/MuscleSummary';
+import { useNow } from '../../../../lib/useNow';
+import { useTransitionReady } from '../../../../lib/useTransitionReady';
+import { Skeleton } from '../../../../ui/Skeleton';
+import { KeypadScrollView } from '../../../../ui/keypad/KeypadScrollView';
+import { Dimmed, FocusDimProvider } from '../../../../ui/focus/FocusDim';
+
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { GhostButton } from '../../../../ui/Button';
+import { useDialog } from '../../../../ui/dialog/DialogHost';
+import { useAnchoredPicker } from '../../../../ui/picker/useAnchoredPicker';
+import { SlideToConfirm } from '../../../../ui/SlideToConfirm';
+import { ReorderProvider } from '../../../../ui/reorder/Reorder';
+import { CountBadge } from '../../../../ui/CountBadge';
+import { StatStrip } from '../../../../ui/StatStrip';
+import { Body, Display, Label } from '../../../../ui/Text';
+import { TextButton } from '../../../../ui/TextButton';
+
+/**
+ * The active workout. Fixed header (duration, stopwatch, End); everything else scrolls.
+ * All state lives in the local active-workout store (saved on every change); nothing waits on
+ * the network.
+ */
+export default function ActiveWorkout() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const ready = useTransitionReady();
+  const w = useActiveWorkout((s) => s.workout);
+  const { profile, units: rawUnits } = useProfile();
+  const units = useMemo(() => rawUnits, [JSON.stringify(rawUnits)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Cards open independently: opening one never moves another, so the tapped header stays put.
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => {
+    const first = w?.exercises.find((e) => e.sets.some((s) => !s.doneAt))?.id;
+    return new Set(first ? [first] : []);
+  });
+  const hold = useScrollHold();
+  const { reserve } = hold;
+  const actions = useWorkoutActions();
+  const keys = useMemo(() => w?.exercises.map((e) => e.id) ?? [], [w?.exercises]);
+  const renderRow = useCallback(
+    (id: string) => {
+      const e = w?.exercises.find((x) => x.id === id);
+      if (!e) return null;
+      return (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: t.space.md,
+          }}
+        >
+          <Body weight="700" style={{ flex: 1, fontSize: 18 }} numberOfLines={1}>
+            {e.name}
+          </Body>
+          <CountBadge done={e.sets.filter((s) => s.doneAt).length} total={e.sets.length} open={false} />
+        </View>
+      );
+    },
+    [w?.exercises, t.space.md],
+  );
+  const toggle = useCallback(
+    (id: string, collapsingBy: number) => {
+      reserve(collapsingBy);
+      setOpenIds((cur) => {
+        const next = new Set(cur);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    },
+    [reserve],
+  );
+
+  if (!w) return <NothingRunning />;
+
+  const ctx = { facts: catalogFacts, bodyMassKg: profile.bodyMassKg };
+  const stats = workoutStats(w, ctx, units);
+
+  return (
+    <ReorderProvider keys={keys} renderRow={renderRow} onMove={actions.moveExercise} action="reorder">
+      <FocusDimProvider>
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: t.colors.canvas,
+            paddingTop: insets.top,
+          }}
+        >
+          <Dimmed>
+            <Header workout={w} units={units} />
+          </Dimmed>
+          {/* Set inputs use the app keypad; this keeps the focused one above it. */}
+          <KeypadScrollView
+            {...hold.scrollProps}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingHorizontal: t.space.lg,
+              paddingTop: t.space.md,
+              paddingBottom: insets.bottom + t.space.xl,
+              gap: t.space.lg,
+            }}
+          >
+            <Dimmed>
+              <StatStrip
+                stats={[
+                  { label: 'Sets', value: stats.sets.text },
+                  { label: 'Volume', value: stats.volume.text },
+                  { label: 'PRs', value: '—' },
+                ]}
+              />
+            </Dimmed>
+            {/* Heavy part mounts after the slide-in, so the screen opens instantly (ADR 0003). */}
+            <Dimmed>{ready ? <MuscleSummary workout={w} bodyMassKg={profile.bodyMassKg} /> : <Skeleton width="100%" height={288} />}</Dimmed>
+            <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
+              {!ready ? (
+                w.exercises.map((e) => (
+                  <View key={e.id} style={{ paddingVertical: t.space.lg, borderBottomWidth: 1, borderColor: t.colors.line }}>
+                    <Skeleton width="70%" height={22} />
+                  </View>
+                ))
+              ) : w.exercises.length === 0 ? (
+                <Body tone="muted" style={{ paddingVertical: t.space.lg }}>
+                  Empty workout. Add your first exercise.
+                </Body>
+              ) : (
+                w.exercises.map((e) => <ExerciseCard key={e.id} exercise={e} open={openIds.has(e.id)} onToggle={toggle} units={units} />)
+              )}
+            </View>
+            <Dimmed style={{ gap: t.space.lg }}>
+              <GhostButton label="Add exercise" glyph="plus" tone="accent" onPress={() => router.push('/workout/add')} />
+              <WorkoutOptions />
+            </Dimmed>
+            {hold.spacer}
+          </KeypadScrollView>
+        </View>
+      </FocusDimProvider>
+    </ReorderProvider>
+  );
+}
+
+function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits }) {
+  const t = useTheme();
+  const now = useNow(1000);
+  const dialog = useDialog();
+  const { profile } = useProfile();
+  const scope = useUserScope();
+  const actions = useWorkoutActions();
+
+  const end = () =>
+    dialog.sheet((close) => (
+      <EndSheet
+        store={scope.activeWorkout}
+        workoutId={w.id}
+        units={units}
+        bodyMassKg={profile.bodyMassKg}
+        onKeepGoing={() => close()}
+        onEnded={(finish) =>
+          close(() => {
+            // Save first (sync, one transaction), then swap this screen for the recap.
+            const saved = finish();
+            if (saved)
+              router.replace({
+                pathname: '/workout/recap/[id]',
+                params: { id: saved.id, fresh: '1' },
+              });
+          })
+        }
+      />
+    ));
+
+  return (
+    <View
+      style={{
+        paddingHorizontal: t.space.lg,
+        paddingTop: t.space.md,
+        paddingBottom: t.space.md,
+        borderBottomWidth: 1,
+        borderColor: t.colors.line,
+        gap: t.space.sm,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+        <TextButton label="Home" glyph="arrow.back" tone="muted" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <View style={{ flex: 1 }}>
+          <WorkoutTitleInput value={w.name} onChange={actions.rename} />
+        </View>
+      </View>
+      {/* Duration, timer and End share one compact row. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+        <Display size={40} style={{ flex: 1, fontVariant: ['tabular-nums'] }}>
+          {durationOf(w, now)}
+        </Display>
+        <WorkoutTimer workoutId={w.id} />
+        <GhostButton label="End" tone="accent" solid onPress={end} style={{ height: 34, paddingHorizontal: t.space.md }} />
+      </View>
+    </View>
+  );
+}
+
+/** "More" menu under the list. Holds Cancel workout now; room for more later. */
+function WorkoutOptions() {
+  const picker = useAnchoredPicker();
+  const dialog = useDialog();
+  const actions = useWorkoutActions();
+  const cancel = async () => {
+    const yes = await dialog.confirm({
+      title: 'Cancel workout?',
+      message: 'Everything logged in this workout is thrown away. This cannot be undone.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep training',
+      tone: 'danger',
+    });
+    if (yes) {
+      actions.cancel();
+      router.dismissTo('/');
+    }
+  };
+  return (
+    <View ref={picker.ref} collapsable={false}>
+      <GhostButton
+        label="Workout options"
+        glyph="more"
+        onPress={() =>
+          picker.open({
+            label: 'Workout',
+            options: [{ value: 'cancel', label: 'Cancel workout' }],
+            tone: { cancel: 'danger' },
+            onSelect: (v) => v === 'cancel' && cancel(),
+          })
+        }
+      />
+    </View>
+  );
+}
+
+/** End confirmation: live summary (time keeps ticking) and a slide to make it final. */
+function EndSheet({
+  store,
+  workoutId,
+  units,
+  bodyMassKg,
+  onKeepGoing,
+  onEnded,
+}: {
+  /** Sheets render at the app root, outside the user scope: pass the store in. */
+  store: ActiveWorkoutStore;
+  workoutId: string;
+  units: ResolvedUnits;
+  bodyMassKg: number | null;
+  onKeepGoing: () => void;
+  onEnded: (finish: () => Workout | null) => void;
+}) {
+  const t = useTheme();
+  const live = useStore(store, (s) => s.workout);
+  // Keep showing the last state while the sheet slides away after finishing.
+  const last = useRef(live);
+  if (live) last.current = live;
+  const w = last.current;
+  const actions = store.actions;
+  const now = useNow(1000, live !== null);
+  const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const { style: shakeStyle, shake } = useShake();
+  const [missing, setMissing] = useState(false);
+  if (!w || w.id !== workoutId) return null;
+  const stats = workoutStats(w, { facts: catalogFacts, bodyMassKg }, units);
+  const total = w.exercises.reduce((n, e) => n + e.sets.length, 0);
+  const left = total - stats.sets.value;
+
+  return (
+    <View style={{ gap: t.space.md }}>
+      <Label>End workout</Label>
+      <Animated.View style={shakeStyle}>
+        <WorkoutTitleInput
+          ref={titleRef}
+          size={24}
+          value={w.name}
+          invalid={missing}
+          onChange={(n) => {
+            actions.rename(n);
+            if (n.trim()) setMissing(false);
+          }}
+        />
+      </Animated.View>
+      <Display size={64} style={{ fontVariant: ['tabular-nums'] }}>
+        {durationOf(w, now)}
+      </Display>
+      <StatStrip
+        stats={[
+          { label: 'Sets', value: `${stats.sets.text}/${total}` },
+          { label: 'Volume', value: stats.volume.text },
+          { label: 'Exercises', value: stats.exercises.text },
+        ]}
+      />
+      {left > 0 ? (
+        <Body tone="muted">
+          {left} unfinished {left === 1 ? 'set is' : 'sets are'} left out of the log.
+        </Body>
+      ) : null}
+      <SlideToConfirm
+        label="Slide to finish"
+        // No name, no save: shake the field and put the cursor in it.
+        canConfirm={() => !!store.getState().workout?.name.trim()}
+        onBlocked={() => {
+          setMissing(true);
+          shake();
+          titleRef.current?.focus();
+        }}
+        onConfirm={() => onEnded(() => actions.finish())}
+      />
+      <GhostButton label="Keep going" onPress={onKeepGoing} />
+    </View>
+  );
+}
+
+function NothingRunning() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: t.colors.canvas,
+        paddingTop: insets.top + t.space.xl,
+        paddingHorizontal: t.space.lg,
+        gap: t.space.md,
+      }}
+    >
+      <Display size={48}>No workout running</Display>
+      <GhostButton label="Home" onPress={() => router.dismissTo('/')} />
+    </View>
+  );
+}

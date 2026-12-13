@@ -1,0 +1,394 @@
+import { memo, useMemo, useState } from 'react';
+import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, useSharedValue } from 'react-native-reanimated';
+import { Pressable, View } from 'react-native';
+import { router } from 'expo-router';
+import { UNITS, setLabels, setType, type MetricId, type ResolvedUnits, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { Checkbox } from '../../ui/Checkbox';
+import { Chip } from '../../ui/Chip';
+import { Collapsible } from '../../ui/Collapsible';
+import { IconButton } from '../../ui/IconButton';
+import { Dimmed } from '../../ui/focus/FocusDim';
+import { CountBadge } from '../../ui/CountBadge';
+import { useDialog } from '../../ui/dialog/DialogHost';
+import { NoteField } from '../../ui/NoteField';
+import { NumberCell } from '../../ui/NumberCell';
+import { SwipeToDelete } from '../../ui/SwipeToDelete';
+import { ReorderHandle } from '../../ui/reorder/Reorder';
+import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
+import { Body, Label } from '../../ui/Text';
+import { useActiveWorkout, useWorkoutActions } from './hooks';
+import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, formatRest, unitChoices, unitFor } from './format';
+import { useDurationPopover } from '../../ui/duration/DurationPopover';
+import { formatDuration } from '../../ui/duration/format';
+import { useNow } from '../../lib/useNow';
+import { useWorkoutTimer, workoutTimer } from './timer';
+import { SetOptionsSheet } from './SetOptionsSheet';
+
+const INDEX_W = 36;
+const CHECK_W = 44;
+
+/**
+ * One exercise in the active workout. The whole header toggles it; the badge shows done/total
+ * and is the chevron. Columns come from the exercise's metrics, never hard-coded.
+ */
+export const ExerciseCard = memo(function ExerciseCard({
+  exercise: e,
+  open,
+  onToggle,
+  units,
+}: {
+  exercise: WorkoutExercise;
+  open: boolean;
+  /** `collapsingBy` = body height about to disappear (0 when opening), so the list can hold its scroll. */
+  onToggle: (id: string, collapsingBy: number) => void;
+  units: ResolvedUnits;
+}) {
+  const t = useTheme();
+  const a = useWorkoutActions();
+  const dialog = useDialog();
+  const restAll = useDurationPopover();
+  // One rest shared by every set shows on the Rest chip; mixed or none shows plain "Rest".
+  const allRest = e.sets.length > 0 && e.sets.every((s) => s.restSec != null && s.restSec === e.sets[0]!.restSec) ? e.sets[0]!.restSec : null;
+  const [noteOpen, setNoteOpen] = useState(e.note.length > 0);
+  const done = e.sets.filter((s) => s.doneAt).length;
+  const bodyH = useSharedValue(0);
+  const labels = useMemo(() => setLabels(e.sets), [e.sets]);
+
+  const remove = async () => {
+    const yes = await dialog.confirm({
+      title: 'Remove exercise?',
+      message: `${e.name} and its ${e.sets.length} sets leave this workout.`,
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    });
+    if (yes) a.removeExercise(e.id);
+  };
+
+  return (
+    <View style={{ borderBottomWidth: 1, borderColor: t.colors.line }}>
+      <Dimmed>
+        <ReorderHandle id={e.id}>
+          <Pressable
+            onPress={() => onToggle(e.id, open ? bodyH.value : 0)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            accessibilityLabel={`${e.name}, ${done} of ${e.sets.length} sets done`}
+            accessibilityHint="Hold 1 second, then drag, to reorder"
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: t.space.md,
+              paddingVertical: t.space.md,
+              backgroundColor: pressed ? t.colors.surface : 'transparent',
+            })}
+          >
+            <Body weight="700" style={{ flex: 1, fontSize: 18 }} numberOfLines={2}>
+              {e.name}
+            </Body>
+            <IconButton
+            glyph="info"
+            accessibilityLabel={`About ${e.name}`}
+            onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })}
+          />
+          <CountBadge done={done} total={e.sets.length} open={open} />
+          </Pressable>
+        </ReorderHandle>
+      </Dimmed>
+
+      <Collapsible open={open} height={bodyH}>
+        <View style={{ paddingBottom: t.space.md, gap: t.space.md }}>
+          <Dimmed style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+            <View ref={restAll.ref} collapsable={false}>
+              <Chip
+                label={allRest ? formatRest(allRest) : 'Rest'}
+                accessibilityLabel={allRest ? `Rest ${formatRest(allRest)} after every set. Change` : 'Set rest after every set'}
+                glyph="timer"
+                active={allRest != null}
+                onPress={() =>
+                  restAll.open({
+                    value: allRest ?? undefined,
+                    fallback: e.sets.find((s) => s.restSec)?.restSec ?? DEFAULT_REST_SEC,
+                    maxSec: REST_MAX_SEC,
+                    secondStep: 5,
+                    onCommit: (sec) => a.setRestAll(e.id, sec),
+                    onClear: () => a.setRestAll(e.id, null),
+                    clearLabel: 'No rest',
+                  })
+                }
+              />
+            </View>
+            <Chip label="Note" glyph="note" active={noteOpen} onPress={() => setNoteOpen((v) => !v)} />
+            <Chip
+              label="Replace"
+              glyph="swap"
+              onPress={() =>
+                router.push({
+                  pathname: '/workout/add',
+                  params: { replace: e.id },
+                })
+              }
+            />
+            <Chip label="Remove" glyph="trash" tone="danger" onPress={remove} />
+          </Dimmed>
+
+          {noteOpen ? <NoteField value={e.note} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" /> : null}
+
+          <View>
+            <Dimmed
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: t.space.sm,
+                paddingBottom: t.space.xs,
+              }}
+            >
+              <Label style={{ width: INDEX_W }}>Set</Label>
+              {e.metrics.map((m) => (
+                <ColumnHeader key={m} metric={m} exercise={e} units={units} />
+              ))}
+              <View style={{ width: CHECK_W }} />
+            </Dimmed>
+            {/* Rows already there when the card mounts appear as-is; rows added or removed later fade. */}
+            <LayoutAnimationConfig skipEntering>
+              {e.sets.map((s, i) => (
+                <Animated.View key={s.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(140)}>
+                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} />
+                </Animated.View>
+              ))}
+            </LayoutAnimationConfig>
+          </View>
+
+          <Dimmed>
+            <Pressable
+              onPress={() => a.addSet(e.id)}
+              accessibilityRole="button"
+              style={({ pressed }) => ({
+                height: 44,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: t.space.sm,
+                borderWidth: 1,
+                borderStyle: 'dashed',
+                borderColor: t.colors.line,
+                borderRadius: t.radius.sm,
+                backgroundColor: pressed ? t.colors.surface : 'transparent',
+              })}
+            >
+              <Glyph name="plus" size={14} color={t.colors.ink} />
+              <Label tone="ink">Add set</Label>
+            </Pressable>
+          </Dimmed>
+        </View>
+      </Collapsible>
+    </View>
+  );
+});
+
+/** Column title; tapping it switches the unit for this exercise (kg ↔ lb), when there's a choice. */
+function ColumnHeader({ metric: m, exercise: e, units }: { metric: MetricId; exercise: WorkoutExercise; units: ResolvedUnits }) {
+  const t = useTheme();
+  const a = useWorkoutActions();
+  const picker = useAnchoredPicker();
+  const unit = unitFor(m, e, units);
+  const choices = unitChoices(m);
+  const label = columnLabel(m, unit);
+  if (choices.length < 2) return <Label style={{ flex: 1, textAlign: 'center' }}>{label}</Label>;
+  return (
+    <Pressable
+      ref={picker.ref}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={`${label} column unit`}
+      onPress={() =>
+        picker.open<UnitId>({
+          label: 'Unit',
+          width: 180,
+          options: choices.map((u) => ({
+            value: u,
+            label: UNITS[u].label,
+            detail: UNITS[u].symbol,
+          })),
+          selected: unit,
+          onSelect: (u) => a.setDisplayUnit(e.id, m, u),
+        })
+      }
+      style={{
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 2,
+      }}
+    >
+      <Label tone="ink">{label}</Label>
+      <Glyph name="chevron.down" size={10} color={t.colors.inkMuted} />
+    </Pressable>
+  );
+}
+
+function SetRow({ label, set: s, exercise: e, units }: { label: string; set: WorkoutSet; exercise: WorkoutExercise; units: ResolvedUnits }) {
+  const t = useTheme();
+  const a = useWorkoutActions();
+  const dialog = useDialog();
+  const locked = s.doneAt !== null;
+  const lettered = setType(s.type).short !== null && s.type !== 'left' && s.type !== 'right';
+
+  const workoutId = useActiveWorkout((st) => st.workout?.id);
+  const toggle = async () => {
+    if (!locked) {
+      a.completeSet(e.id, s.id);
+      // The set's rest starts the moment it is ticked; it replaces whatever timer was running.
+      if (workoutId && s.restSec) workoutTimer.countdown(workoutId, s.restSec, { exerciseId: e.id, setId: s.id });
+      return;
+    }
+    const yes = await dialog.confirm({
+      title: 'Reset set?',
+      message: `Set ${label} goes back to not done and its values unlock.`,
+      confirmLabel: 'Reset',
+    });
+    if (yes) {
+      a.resetSet(e.id, s.id);
+      workoutTimer.cancelRestFor(s.id);
+    }
+  };
+
+  const openOptions = () => dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} label={label} actions={a} close={close} />);
+
+  return (
+    <>
+      <SwipeToDelete
+        confirm={() =>
+          dialog.confirm({
+            title: `Delete set ${label}?`,
+            confirmLabel: 'Delete',
+            tone: 'danger',
+          })
+        }
+        onDelete={() => a.removeSet(e.id, s.id)}
+      >
+        {/* Dimmed inside the swipe row: its opaque canvas keeps the red underlay hidden. */}
+        <Dimmed owner={s.id}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: t.space.sm,
+              paddingVertical: 4,
+              backgroundColor: locked ? `${t.colors.success}14` : 'transparent',
+            }}
+          >
+            <Pressable
+              onPress={openOptions}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={`Set ${label}, ${setType(s.type).label}. Options`}
+              style={({ pressed }) => ({
+                width: INDEX_W,
+                height: 32,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: t.radius.sm,
+                borderWidth: 1,
+                borderColor: pressed ? t.colors.ink : t.colors.line,
+                backgroundColor: pressed ? t.colors.surface : 'transparent',
+              })}
+            >
+              <Body weight="700" tone={locked ? 'success' : lettered ? 'accent' : 'ink'}>
+                {label}
+              </Body>
+            </Pressable>
+            {e.metrics.map((m) => {
+              const unit = unitFor(m, e, units);
+              return (
+                <NumberCell
+                  key={`${m}:${unit}`}
+                  si={s.values[m]}
+                  unit={unit}
+                  locked={locked}
+                  placeholder="–"
+                  label={`Set ${label} · ${columnLabel(m, unit)}`}
+                  focusKey={s.id}
+                  onCommit={(v) => a.setValue(e.id, s.id, m, v)}
+                />
+              );
+            })}
+            <View style={{ width: CHECK_W, alignItems: 'flex-end' }}>
+              <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} />
+            </View>
+          </View>
+          {s.note ? (
+            <Pressable onPress={openOptions} style={{ paddingLeft: INDEX_W + t.space.sm, paddingBottom: 6 }}>
+              <Body tone="muted" style={{ fontSize: 14, fontStyle: 'italic' }} numberOfLines={2}>
+                {s.note}
+              </Body>
+            </Pressable>
+          ) : null}
+        </Dimmed>
+      </SwipeToDelete>
+      {s.restSec ? (
+        <Dimmed owner={s.id}>
+          <RestLine exerciseId={e.id} set={s} label={label} />
+        </Dimmed>
+      ) : null}
+    </>
+  );
+}
+
+/** Thin divider between sets showing the planned rest; tap to change it. The rest timer will live here. */
+function RestLine({ exerciseId, set: s, label }: { exerciseId: string; set: WorkoutSet; label: string }) {
+  const t = useTheme();
+  const a = useWorkoutActions();
+  const picker = useDurationPopover();
+  const workoutId = useActiveWorkout((st) => st.workout?.id);
+  const run = useWorkoutTimer(workoutId);
+  const live = run?.mode === 'countdown' && run.rest?.setId === s.id ? run : null;
+  const now = useNow(250, live !== null);
+  const left = live ? Math.max(0, (live.endsAt - now) / 1000) : 0;
+  const resting = live !== null && left > 0;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={resting ? `Resting, ${formatDuration(left)} left. Change rest` : `Rest ${formatRest(s.restSec)}. Change`}
+      ref={picker.ref}
+      onPress={() =>
+        picker.open({
+          value: s.restSec ?? undefined,
+          fallback: DEFAULT_REST_SEC,
+          maxSec: REST_MAX_SEC,
+          secondStep: 5,
+          onCommit: (sec) => a.setRest(exerciseId, s.id, sec),
+          onClear: s.restSec ? () => a.setRest(exerciseId, s.id, null) : undefined,
+          clearLabel: 'No rest',
+        })
+      }
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: t.space.sm,
+        height: 22,
+      }}
+    >
+      {resting ? (
+        // Live rest: the accent bar shrinks toward the label as time runs out.
+        <View style={{ flex: 1, height: 2, backgroundColor: t.colors.line, alignItems: 'flex-end' }}>
+          <View style={{ width: `${(left / live!.total) * 100}%`, height: 2, backgroundColor: t.colors.accent }} />
+        </View>
+      ) : (
+        <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
+      )}
+      <Glyph name="timer" size={11} color={resting ? t.colors.accent : t.colors.inkMuted} />
+      <Label tone={resting ? 'accent' : 'muted'} style={{ fontSize: 11, fontVariant: ['tabular-nums'] }}>
+        {resting ? formatDuration(left) : formatRest(s.restSec)}
+      </Label>
+      {resting ? (
+        <View style={{ flex: 1, height: 2, backgroundColor: t.colors.line }}>
+          <View style={{ width: `${(left / live!.total) * 100}%`, height: 2, backgroundColor: t.colors.accent }} />
+        </View>
+      ) : (
+        <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
+      )}
+    </Pressable>
+  );
+}

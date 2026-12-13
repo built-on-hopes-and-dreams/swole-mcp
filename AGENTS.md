@@ -1,65 +1,144 @@
 # Swole MCP — agent guide
 
+
+
 Fitness app monorepo. Read this first, then the `AGENTS.md` nearest the code you touch.
+
+
 
 ## Layout
 
+
+
 | Path | What |
+
 |---|---|
+
 | `apps/mobile` | React Native app (Expo, dev builds). Android first; iOS optional. |
+
 | `apps/mobile/modules` | Custom native code (local Expo modules, Kotlin/Swift). |
+
 | `apps/api` | Node.js Fastify API. |
+
 | `packages/shared` | Types, schemas, constants shared by api + mobile. |
+
 | `data` | Static datasets (exercise catalog) used for seeding. |
+
 | `supabase` | Supabase config, SQL migrations, edge functions. Postgres + Auth + Storage. |
+
 | `docs/features` | One short file per feature: what it does, where the code is, decisions, gotchas. |
+
 | `docs/decisions` | ADRs: numbered, one decision each, never rewritten (supersede instead). |
+
 | `docs/memory.md` | Running log of project-wide learnings and gotchas. |
+
+
 
 ## Commands (run from repo root; npm workspaces)
 
+
+
 ```sh
+
 npm install            # all workspaces
-npm run dev            # API + Metro (+ adb reverse). See docs/local-dev.md
-npm run android:build-dev   # dev client on EAS (only after native changes)
+
+npm run dev            # local Supabase (WSL Docker) + API + Metro + adb reverse. docs/local-dev.md
+
+npm run android:local  # local native dev build + install (only after native changes)
+
 npm run typecheck      # all workspaces (Turborepo, cached)
+
 npm test               # all workspaces
+
 npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
+
 ```
+
+
 
 ## Rules
 
+
+
 - **User steps must be copy-ready.** When the user must do something, give a short numbered list with every exact value to paste (keys, URLs, field values) and where it comes from. No vague "add X" without the value or its exact source.
+
+
+
+- **Overhaul over patch.** This is a fast-moving, in-development project. When a design needs several special cases to work, redesign it from scratch (and record it as a new ADR that supersedes the old one) instead of stacking patches. Breaking changes to schema/contracts are fine pre-launch.
+
+
+
+- **Reusable UI.** Screens compose components from `apps/mobile/src/ui` (FieldFrame, Field, SelectField, Screen, Masthead, …). Add or extend a kit component instead of styling one-offs, so every feature looks uniform.
+
+
 
 - **Docs before solutions.** Before designing anything, search/read the current docs of the tools involved. Prefer an existing feature or well-known tool over custom logic; write custom code only after confirming nothing fits, and say why.
 
+
+
 - Shared contracts (API request/response types, enums, schemas) go in `packages/shared` first; api and mobile import from `@swole/shared`.
+
 - DB changes only via `supabase migration new <name>` → SQL in `supabase/migrations`. Enable RLS on every table.
+
 - Supabase secret key (`sb_secret_…`) lives only in the API / edge functions. Mobile uses the publishable key (`sb_publishable_…`) + user session. Legacy anon/service_role keys are being retired (early 2027) — never use them.
+
 - No secrets in git. Add new env vars to the relevant `.env.example`.
+
 - Test on the emulator/phone (`npm run dev`) and run `npm run typecheck` and `npm test` before pushing or calling a task done.
+
 - CI/CD: single stage, push to `main` deploys. Automate repeatable steps in `.github/workflows` (see `docs/ci-cd.md`).
+
+
 
 ## App-wide product rules (non-negotiable)
 
+
+
 1. **Themes** — every element styles itself from the theme provider; themes include glyphs/assets, not just colors, and can be seasonal and backend-delivered. See `docs/decisions/0002-theming.md`.
+
 2. **Zero-lag navigation** — never await before navigating; render cached data or a skeleton instantly. See `docs/decisions/0003-zero-lag-navigation.md`.
+
 3. **No generic AI-looking UI** — follow `docs/decisions/0004-no-generic-ai-ui.md` and use the `frontend-design` plugin (enabled in `.claude/settings.json`) before building screens.
+
+
 
 ## Keeping context (required)
 
+
+
 - New or changed feature → create/update `docs/features/<feature>.md` from `docs/features/_template.md`. Keep it under ~40 lines.
+
 - A real architectural choice → add `docs/decisions/NNNN-<slug>.md`.
+
 - A non-obvious gotcha that cost time → one line in `docs/memory.md`.
+
 - Update the feature index below when adding a feature file.
+
+
 
 ## Feature index
 
+
+
+- [Auth (sign in / create account)](docs/features/auth.md)
+
 - [3D body / muscle map](docs/features/body-3d.md)
+
 - [Exercise catalog](docs/features/exercise-catalog.md)
+
+- [Profile + onboarding](docs/features/profile.md)
+- [Workout (start + active)](docs/features/workout.md)
+- [Exercise info drawer](docs/features/exercise-info.md)
+
+
+
+
 
 
 
 ## Decisions
 
-0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI · 0005 single-stage CI/CD (see `docs/decisions/`).
+
+
+0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (see `docs/decisions/`).
+

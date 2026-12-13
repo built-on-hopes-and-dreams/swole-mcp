@@ -1,24 +1,45 @@
 # Local development (Android)
 
-Test every change on the emulator (or your phone) before pushing.
+Test every change on the emulator (or your phone) before pushing. Local dev **never** touches production: the app and API use the local Supabase stack.
 
-## One-time
+## Daily loop
+1. Start the emulator: `& "$env:ANDROID_HOME\emulator\emulator.exe" -avd Swole_Pixel`
+2. `npm run dev`. This does three things:
+   - starts local Supabase (Docker in WSL) and keeps WSL awake while dev runs;
+   - starts the API on :3000 (watch mode) and Metro on :8081;
+   - runs `adb reverse` for 8081, 3000 and 54321, so `127.0.0.1` on the device reaches this PC.
+3. Open the **Swole** dev app. A bundle takes about 3 s (`Android Bundled` in the dev output). Edits hot-reload.
+- Local test account: see the comment at the bottom of `apps/mobile/.env.example`. Supabase Studio: http://127.0.0.1:54323.
+- DB: `npm run db:reset` re-applies migrations and seed. `npm run db:status` shows URLs and keys. `npm run db:stop` stops Docker containers.
+- Only one side: `npm run dev:api` / `npm run dev:mobile` (these don't start Supabase).
+- Phone over Wi-Fi: no `adb reverse`. Put the PC's LAN IP in `apps/mobile/.env`.
+
+## One-time setup (already done on this laptop)
 1. `npx eas-cli login` (account in the **swole-mcp** Expo org).
-2. Emulator: `Swole_Pixel` (Pixel 6, Android 15) already exists on this laptop. Start it:
-   `& "$env:ANDROID_HOME\emulator\emulator.exe" -avd Swole_Pixel`
-3. `cp apps/mobile/.env.example apps/mobile/.env` and `cp apps/api/.env.example apps/api/.env`.
+2. Docker in WSL Ubuntu, from PowerShell:
+   `wsl -d Ubuntu -u root -- bash /d/Coding/SwoleMCP/scripts/dev/wsl-docker-setup.sh <wsl-user>`, then `wsl --shutdown`.
+   `.wslconfig` must use `networkingMode=mirrored` so Windows reaches the WSL ports.
+3. `cp apps/mobile/.env.example apps/mobile/.env` and `cp apps/api/.env.example apps/api/.env`. Both point at the local stack.
+4. Android SDK: `sdkmanager "cmake;3.31.6"`. Its ninja handles paths longer than 260 characters.
 
-## Native build (only when native code / native deps change)
-Local Gradle is too slow on this network (docs/memory.md), so the dev client is built on EAS:
-1. `npm run android:build-dev` — cloud build (`development` profile). Press **Y** when asked to install on the emulator.
-2. Later / other device: `npm run android:install-dev` — installs the latest dev build on the running emulator or USB phone.
+## Native build (only when native code / native deps / app.json plugins change)
+Local, no EAS quota: `npm run android:local` (`-- --clean` to re-run prebuild). The first build downloads about 300 MB once; after that, rebuilds are incremental (about 2 min).
+- It builds only the connected device's ABI and pulls React Native artifacts from Google's Maven Central mirror (`scripts/dev/fast-rn-maven.init.gradle`). repo.reactnative.dev runs at about 20 KB/s here.
+- Switching between an EAS build and a local build fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (different signing keys). Run `adb uninstall com.swolemcp.app` first.
+- EAS cloud build is still available: `npm run android:build-dev` / `npm run android:install-dev`.
 
-## Daily loop (JS changes)
-1. Emulator running (or phone on USB with USB debugging).
-2. `npm run dev` — starts API (:3000, watch) + Metro; runs `adb reverse` so `localhost` on the device reaches this PC.
-3. Open **Swole** dev app on the device → connects to Metro. Edits hot-reload.
-- Only one side: `npm run dev:api` / `npm run dev:mobile`.
-- Phone over Wi-Fi: no `adb reverse`; set `EXPO_PUBLIC_API_BASE_URL=http://<PC LAN IP>:3000` in `apps/mobile/.env`.
+## If something hangs
+| Symptom | Fix |
+|---|---|
+| `npm run dev` prints "adb not responding" / Metro never starts, or white screen with no `Android Bundled` line | `adb kill-server`, then rerun `npm run dev` (it recreates the reverse tunnels). This happens after a WSL restart. |
+| App shows "Can't reach Swole" / port 54321 unreachable | WSL stopped. Rerun `npm run dev`, which keeps WSL awake. |
+| Emulator gone after `wsl --shutdown` | Restart the emulator (step 1). |
+| `supabase start` fails pulling `postgrest:v17.x` | Handled by `npm run db:start`, which drops `.temp/rest-version`. That file is the cloud version cached by `supabase link`. |
+| White screen for a few seconds after relaunch | The dev client is reconnecting to Metro (dev builds only). If no `Android Bundled` line shows up, see the adb row above. |
+| Red box `Cannot read property 'bytecode' of undefined` | Stale Metro cache after adding a native/Babel-plugin package. Stop dev, run `npx expo start -c` once in `apps/mobile` (or delete `%TEMP%\metro-cache`), then `npm run dev`. |
+| Cold start of the app takes ~50 s | Dev client on a 2 GB emulator. Don't force-stop: press `r` in the Metro terminal to reload JS (seconds). Optional: more RAM for the AVD in Android Studio → Device Manager → Edit (speedup unverified). |
+| Gradle `Unable to delete ... classes.jar` | `cd apps/mobile/android; ./gradlew --stop`, end any `KotlinCompileDaemon` java process, rerun `npm run android:local`. |
+| Port 8081/3000 already in use | A previous dev run is still alive. Stop it, or end the `node` processes holding those ports. |
 
 ## Before pushing
 `npm run typecheck && npm test`

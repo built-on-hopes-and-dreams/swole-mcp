@@ -1,0 +1,35 @@
+# Profile + onboarding
+
+**Status:** done, verified on the emulator 2026-12-13 (all 3 steps, picker, avatar upload, profile edit, unit switch, relaunch). Migration not yet on prod.
+**Owner area:** mobile · api · shared · db
+
+## What
+New accounts are gated into a 3-step onboarding before the app opens:
+1. **Basics**: photo (optional), username (permanent), email (fixed), display name.
+2. **Units**: Metric / Imperial / Custom, with every quantity listed (fixed for the presets, pickable for Custom).
+3. **Body**: height, weight, date of birth, sex.
+
+Afterwards, Profile (avatar in the Home masthead) edits the same fields.
+
+## Where
+- shared: `profile.ts` (schemas, `onboardingStep()`), `units.ts`, `metrics.ts` (ADR 0007)
+- db: `supabase/migrations/*_profile_onboarding.sql`: columns, check constraints, `profiles_guard` trigger, `username_available()`, `avatars` bucket and policies
+- api: `src/profile/routes.ts` (`GET /me`, `PATCH /me/profile`, `GET /usernames/:u`), `src/profile/store.ts`
+- mobile: gate in `app/(app)/_layout.tsx`; steps in `app/(app)/onboarding/`; `app/(app)/(main)/profile/` (hub `index` → `account`, `body`, `units`, each its own Save; kit `ui/NavRow`, `ui/PageHeader`); sections in `features/profile/forms.tsx`; data in `features/profile/data.ts`
+- UI kit reused by all of it: `ui/FieldFrame`, `Field`, `SelectField` + `ui/picker/PickerHost`, `QuantityField`, `DateField`, `ChoiceGroup`, `Avatar`, `StepHeader`, `Screen`, `Masthead`, `TextButton`
+
+## Decisions
+- **Invariants live in Postgres** (username format, uniqueness and immutability; ranges; "onboarded ⇒ complete"; avatar path in your own folder; age ≥ 13). The API and app validate the same rules for UX, but the DB is the guard.
+- **Onboarding step is derived** from saved data (`onboardingStep`), never stored. Killing the app mid-flow resumes at the right step.
+- **Saves**: step 1 and Finish wait for the server (username uniqueness; final gate). Everything else is optimistic. All profile mutations share one TanStack mutation scope, so they run in order.
+- **Avatars**: Supabase Storage, public bucket `avatars`. Resized on device to 512 px JPEG and uploaded directly as the user to `<uid>/<uuid>.jpg`. A new path every time, so caches never go stale; the API deletes the previous file. Image transformations are Pro-only, so we don't use them. Provider (Google) picture is the fallback.
+- **Birth date, not age**: age changes, the date doesn't.
+- **Picker**: one `PickerHost` at the root. The app renders inside expo-blur's `BlurTargetView`, so the layer can blur on Android. The panel opens over the field, the label is redrawn sharp, and Reanimated fades it.
+
+## Gotchas
+- `QuantityField` keeps the typed text as truth while editing. It emits `NaN` for an out-of-range sub-unit (5 ft 14 in) so the form can flag it. Key it by unit.
+- Storage answers an RLS violation with **400**, not 403.
+- Persisted query cache outlives app updates: changing a response shape must bump `API_CONTRACT_VERSION` (shared) — it is the persister `buster`.
+- Compound parts cap their digits by range (inches → 2), so pasted junk can't fill the box.
+- Typed routes: new route files need Metro running (it regenerates `.expo/types`) before `typecheck` sees them.
+- Edit screens save optimistically and go back at once (ADR 0003); a failed save rolls back and the hub shows it via `useMutationState` on `profileMutationKey`.

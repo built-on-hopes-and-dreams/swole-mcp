@@ -6,20 +6,23 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.swolemcp.app"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#040B16",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.swolemcp.app"
+      "package": "com.swolemcp.app",
+      "permissions": [
+        "android.permission.VIBRATE"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -35,6 +38,78 @@
       "eas": {
         "projectId": "0a23c24f-2daa-40c1-a084-3fcb5a94b25b"
       }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      "expo-secure-store",
+      "expo-sqlite",
+      "expo-splash-screen",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Swole uses your photos to set your profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": [
+              {
+                "fontFamily": "Display",
+                "fontDefinitions": [
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/big-shoulders/900Black/BigShoulders_900Black.ttf",
+                    "weight": 900
+                  }
+                ]
+              },
+              {
+                "fontFamily": "Body",
+                "fontDefinitions": [
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/barlow/400Regular/Barlow_400Regular.ttf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/barlow/500Medium/Barlow_500Medium.ttf",
+                    "weight": 500
+                  },
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/barlow/700Bold/Barlow_700Bold.ttf",
+                    "weight": 700
+                  }
+                ]
+              },
+              {
+                "fontFamily": "Mono",
+                "fontDefinitions": [
+                  {
+                    "path": "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf",
+                    "weight": 500
+                  }
+                ]
+              }
+            ]
+          },
+          "ios": {
+            "fonts": [
+              "../../node_modules/@expo-google-fonts/big-shoulders/900Black/BigShoulders_900Black.ttf",
+              "../../node_modules/@expo-google-fonts/barlow/400Regular/Barlow_400Regular.ttf",
+              "../../node_modules/@expo-google-fonts/barlow/500Medium/Barlow_500Medium.ttf",
+              "../../node_modules/@expo-google-fonts/barlow/700Bold/Barlow_700Bold.ttf",
+              "../../node_modules/@expo-google-fonts/jetbrains-mono/500Medium/JetBrainsMono_500Medium.ttf"
+            ]
+          }
+        }
+      ],
+      "expo-image"
+    ],
+    "experiments": {
+      "typedRoutes": true
     }
   }
 }

@@ -1,0 +1,61 @@
+import * as SecureStore from 'expo-secure-store';
+import { create } from 'zustand';
+import type { Session } from '@supabase/supabase-js';
+import { SESSION_STORAGE_KEY, supabase } from './supabase';
+
+/**
+ * Auth state = a pure function of the locally stored Supabase session, plus server verdicts.
+ *
+ *   stored session ──sync read──▶ user (instant gate decision, no network)
+ *   supabase events (SIGNED_IN/OUT, TOKEN_REFRESHED) ──▶ user
+ *   any API 401 ──▶ signOut ──▶ SIGNED_OUT ──▶ user = null
+ *
+ * Screens never navigate on auth changes: the router's guards derive from `user`.
+ */
+export interface SessionUser {
+  id: string;
+  email: string | null;
+}
+
+const toUser = (s: Pick<Session, 'user'> | null | undefined): SessionUser | null =>
+  s?.user?.id ? { id: s.user.id, email: s.user.email ?? null } : null;
+
+/** Synchronous read of the persisted session so the first frame already knows who is signed in. */
+function readStoredUser(): SessionUser | null {
+  try {
+    const raw = SecureStore.getItem(SESSION_STORAGE_KEY);
+    return raw ? toUser(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const useSession = create<{ user: SessionUser | null }>(() => ({ user: readStoredUser() }));
+
+const setUser = (user: SessionUser | null) => {
+  if (useSession.getState().user?.id !== user?.id) useSession.setState({ user });
+};
+
+supabase.auth.onAuthStateChange((event, session) => {
+  switch (event) {
+    case 'SIGNED_IN':
+    case 'TOKEN_REFRESHED':
+    case 'USER_UPDATED':
+      setUser(toUser(session));
+      break;
+    case 'SIGNED_OUT':
+      setUser(null);
+      break;
+    // INITIAL_SESSION is ignored on purpose: it reports null when offline (retryable refresh
+    // failure) even though the session is kept. A dead session arrives as SIGNED_OUT instead.
+  }
+});
+
+/** User-initiated logout, and the reaction to any 401. Local data stays in that user's own store. */
+export async function signOut() {
+  try {
+    await supabase.auth.signOut({ scope: 'local' });
+  } finally {
+    setUser(null); // even if the network call failed
+  }
+}

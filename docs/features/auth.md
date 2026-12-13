@@ -1,0 +1,29 @@
+# Auth (sign in / create account)
+
+**Status:** in progress · **Owner area:** mobile, api, shared, db · ADR 0006
+
+## What
+Users sign in or create an account with Google or email/password. A returning user lands in the app instantly. A dead session (refresh failed, or API 401) sends them back to sign-in.
+
+## Where
+- shared: `packages/shared/src/auth.ts` (providers, credentials, API error shape); `/me` schema lives in `profile.ts`
+- mobile: `src/auth/*` (client, session store, OAuth, password), `src/api/client.ts` (401 → sign out), `src/user/UserScope.tsx` (per-user storage + query cache), `src/app/_layout.tsx` (guards), `src/app/sign-in.tsx`
+- api: `src/auth/verify.ts` (JWKS), `src/auth/plugin.ts` (protected scope); `/me` is in `src/profile/routes.ts`
+- db: `supabase/migrations/*_profiles.sql` (profile row created by a trigger, RLS)
+- config: `supabase/config.toml` `[auth]` (redirect `swole://**`, email confirm off, Google). Pushed by `npm run deploy:db`.
+
+## Add a provider
+1. Enable `[auth.external.<id>]` in `supabase/config.toml` (secrets via `env()` in `.env.deploy`).
+2. Add `{ id, kind: 'oauth', label, glyph }` to `AUTH_METHODS`, plus a glyph in each theme.
+
+## Decisions
+- Browser OAuth + PKCE for every provider. See ADR 0006 for why not native SDKs.
+- Logout keeps that user's local data in their own db file. It's never readable by another account.
+- Email confirmation is off for now: the built-in mailer is limited to 2 emails/hour. To turn it on, set up custom SMTP and build an OTP screen.
+
+## Gotchas
+- `INITIAL_SESSION` reports `null` when offline. Never sign out on it.
+- `supabase.auth.getSession()` returns null with a retryable error when offline. `api()` treats that as offline, not as signed out.
+- The OAuth redirect `swole://auth/callback` is swallowed in `+native-intent.tsx`. Otherwise the router would try to open it as a screen.
+- Google client = **Web application** type. Its redirect URI is the Supabase callback, not the app scheme.
+- iOS font family names in `theme/iron.ts` are unverified (Android first).

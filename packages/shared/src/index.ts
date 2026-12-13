@@ -2,4 +2,12 @@
 // no Node APIs, no React Native APIs.
 export * from './constants.ts';
 export * from './api.ts';
+export * from './auth.ts';
+export * from './theme.ts';
+export * from './units.ts';
+export * from './metrics.ts';
+export * from './profile.ts';
 export * from './muscles/index.ts';
+export * from './set-types.ts';
+export * from './workout.ts';
+export * from './sync.ts';

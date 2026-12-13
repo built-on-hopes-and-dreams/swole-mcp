@@ -1,0 +1,69 @@
+import { router } from 'expo-router';
+import { useMutationState } from '@tanstack/react-query';
+import { View } from 'react-native';
+import { ageOn, formatSI } from '@swole/shared';
+import { signOut } from '../../../../auth/session';
+import { profileMutationKey, useProfile } from '../../../../features/profile/data';
+import { AvatarEditor } from '../../../../features/profile/forms';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { NavList, NavRow } from '../../../../ui/NavRow';
+import { PageHeader } from '../../../../ui/PageHeader';
+import { Screen } from '../../../../ui/Screen';
+import { Body } from '../../../../ui/Text';
+import { useDialog } from '../../../../ui/dialog/DialogHost';
+
+const SYSTEM_LABEL = { metric: 'Metric', imperial: 'Imperial', custom: 'Custom' } as const;
+
+/**
+ * Profile hub: who you are at a glance, one row per section. Each row opens its own edit screen
+ * (account / body / units) with its own Save. The picture saves straight from here.
+ */
+export default function ProfileHub() {
+  const dialog = useDialog();
+  const confirmSignOut = async () => {
+    const yes = await dialog.confirm({
+      title: 'Sign out?',
+      message: 'Workouts not yet synced stay on this phone and upload when you sign back in.',
+      confirmLabel: 'Sign out',
+      cancelLabel: 'Stay signed in',
+      tone: 'danger',
+    });
+    if (yes) signOut();
+  };
+  const t = useTheme();
+  const { me, profile, units } = useProfile();
+  // Edit screens navigate back before the save lands (ADR 0003); a failure is reported here.
+  const last = useMutationState({ filters: { mutationKey: profileMutationKey }, select: (m) => m.state }).at(-1);
+
+  const body = [
+    profile.statureM !== null ? formatSI(units.stature, profile.statureM) : null,
+    profile.bodyMassKg !== null ? formatSI(units.body_mass, profile.bodyMassKg) : null,
+    profile.birthDate ? `${ageOn(profile.birthDate)} yrs` : null,
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <Screen>
+      <PageHeader
+        lead={<AvatarEditor />}
+        eyebrow="Profile"
+        title={profile.displayName ?? ''}
+        sub={`@${profile.username} · since ${new Date(me.createdAt).getFullYear()}`}
+      />
+      {last?.status === 'error' ? (
+        <Body tone="danger" accessibilityLiveRegion="polite" style={{ marginBottom: t.space.md }}>
+          Your last change did not save and was undone. {last.error?.message}
+        </Body>
+      ) : null}
+      <NavList>
+        <NavRow label="Account" value={profile.displayName ?? '—'} onPress={() => router.push('/profile/account')} />
+        <NavRow label="Body" value={body || '—'} onPress={() => router.push('/profile/body')} />
+        <NavRow label="Units" value={SYSTEM_LABEL[profile.units?.system ?? 'metric']} onPress={() => router.push('/profile/units')} />
+      </NavList>
+      <View style={{ marginTop: t.space.xl }}>
+        <NavList>
+          <NavRow label="Sign out" tone="danger" onPress={confirmSignOut} />
+        </NavList>
+      </View>
+    </Screen>
+  );
+}

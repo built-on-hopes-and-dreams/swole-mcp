@@ -1,0 +1,17 @@
+// Gradle init script, passed per build with `-I` (see scripts/dev/android-local.mjs).
+// Serves React Native artifacts from Google's Maven Central mirror
+// (https://storage-download.googleapis.com/maven-central/index.html) before repo.reactnative.dev,
+// which is ~20 KB/s from here (react-android debug AAR = 287 MB). Only com.facebook.react / hermes
+// groups are affected; everything else resolves as usual.
+allprojects {
+    repositories {
+        maven {
+            name = 'googleMavenCentralMirrorForReactNative'
+            url = 'https://maven-central-asia.storage-download.googleapis.com/maven2/'
+            content {
+                includeGroupByRegex 'com\\.facebook\\.react.*'
+                includeGroupByRegex 'com\\.facebook\\.hermes.*'
+            }
+        }
+    }
+}

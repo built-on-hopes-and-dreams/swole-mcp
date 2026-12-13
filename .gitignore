@@ -10,3 +10,4 @@ npm-debug.log*
 supabase/.branches
 supabase/.temp
 .turbo/
+apps/mobile/modules/*/android/build/

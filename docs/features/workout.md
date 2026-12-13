@@ -1,0 +1,45 @@
+# Workout (start + active workout)
+
+**Status:** in progress (phase 1: basic flow, local-only; templates/exercise picker are dummy)
+**Owner area:** mobile + shared
+
+## What
+Home → Start workout → empty or template (summary first) → active workout → slide to finish → recap. The user can leave the workout and roam the app; a docked bar brings them back.
+
+## Where
+- shared: `packages/shared/src/set-types.ts` (`SET_TYPES` registry, `setTypesFor`, `setLabels`), `workout.ts` (document schema, `WORKOUT_STATS`, `muscleStimulus`, `differsFromTemplate`), `sync.ts` (push contract).
+- mobile data: `src/data/db.ts` (per-user SQLite + `useLocal`), `src/data/sync.ts` (outbox engine), wired in `src/user/UserScope.tsx`.
+- mobile feature: `src/features/workout/` (`active.ts` store, `hooks.ts`, `history.ts`, `ExerciseCard.tsx`, `SetOptionsSheet.tsx`, `MuscleSummary.tsx`, `ActiveWorkoutBar.tsx`, `format.ts`, dummy `templates.ts`), `src/features/exercises/` (dummy catalog).
+- routes: `app/(app)/(main)/index.tsx` (dashboard), `workout/start`, `workout/template/[id]`, `workout/active`, `workout/add`, `workout/recap/[id]`.
+- kit: `ui/StatStrip`, `Checkbox`, `CountBadge`, `Chip`, `NumberCell`, `SlideToConfirm`, `dialog/DialogHost` (`confirm`, `sheet`), `picker/useAnchoredPicker`, `SwipeToDelete` (gesture-handler ReanimatedSwipeable), `NoteField`, `HoldRing` (countdown pill), `duration/DurationInput` (min/sec wheels, hours when max ≥ 1 h, preset chips), `duration/DurationSheet`, `reorder/Reorder` (`ReorderProvider` + `ReorderHandle`).
+
+## Decisions
+- Local-first, outbox sync: ADR 0008. The active workout is a local draft row; finishing = one transaction (workout + outbox, draft deleted).
+- Nothing is a fixed field: set values are `{ metricId: SI }`, columns come from the exercise's metrics, totals from `WORKOUT_STATS` (ADR 0007).
+- Unfinished sets are dropped from the saved record. "Update template" compares the *plan* (all sets) with the template, so skipping sets doesn't count as a change.
+- Cards open independently (no accordion) and animate with `ui/Collapsible` (theme spring, UI thread): only space below the header changes, so the tapped header never moves. `ui/useScrollHold` reserves bottom space before a collapse so the ScrollView can't clamp and jump.
+- Set types are data: the catalog lists structural types per exercise (`warmup, main, cooldown`, + `left, right` for one-side moves); technique types (drop, failure) are added when the exercise's metrics fit (`setTypesFor`). Snapshotted on the workout exercise. Warm-up/cool-down don't count toward totals.
+- Set number opens a sheet: type, rest after set, set note, delete. Swipe a set left to delete (confirm). Rest shows as a line under the set; tap to change.
+- Column unit (kg/lb) is per exercise in the workout (`display`), values stay SI.
+
+- Reorder exercises: hold a card header still for 1 s (HoldRing counts down), then drag. Gesture-handler pan with `activateAfterLongPress`, so moving early fails it and the list scrolls as normal. While dragging, the screen dims and cards show as compact rows; the held one lifts under the finger; drop calls `moveExercise`. Custom, not react-native-sortables: that library exposes no hold progress for the ring, and our cards hold inputs and swipe rows.
+- Durations (rest after set, rest for all sets, header countdown, and Time set values via `NumberCell` → `ui/duration/DurationCell`) use one `DurationInput`: react-native-timer-picker wheels (themed, on gesture-handler's FlatList for sheets), not a fixed list. Header `WorkoutTimer`: countdown or stopwatch, with a ring around the button (`ui/ProgressFrame`, driven per frame by `useTimerRing`; countdown = one turn to zero, stopwatch = one turn a minute with the finished lap shown lighter). Tapping it while running opens the live timer sheet (big ring, ±5/10/30 s, stop). A stopwatch's Stop pauses it: the time stays (to the millisecond) until Reset; Continue resumes. ± keeps the start fixed and changes the length, and the ring eases to the new fraction. "Done" clears itself after 4 s. One shared timer (`features/workout/timer.ts`, in memory, tagged with the workout id): ticking a set with a rest starts its countdown (replacing any running timer), unticking cancels it; the rest line shows the live time and a shrinking bar.
+
+- End-of-countdown beeps and vibration are native (ADR 0009, `modules/workout-alert`, armed from `timer.ts` via `timerAlert.ts`).
+- Header: title (template name, or empty and asked for at the end) on row 1; duration, timer and End on row 2. Slide to finish refuses an empty name: it springs back, the name field shakes (`ui/useShake`) and gets focus. The draft uses `workoutDraftSchema` (name may be empty).
+- Zero-lag open: the active screen renders header, stats and skeleton cards first, and mounts the cards after the push animation (`lib/useTransitionReady`, native-stack `transitionEnd`). Measured in the dev build: fully shown 1.25 s → 0.7 s.
+- Durations in a set row, rest lines and the Rest chip open `ui/duration/DurationPopover` on the field itself (PickerHost popover: blur, selected row on the field, tap outside keeps the value). The header countdown keeps its sheet (mode choice).
+- Leaving a field: `ui/focus/BlurOutside` (root) blurs on a tap outside the field or when the keyboard closes.
+- Focus dim: focusing a set input fades everything except that set (`ui/focus/FocusDim`, a shared value, so there are no list re-renders).
+- Set inputs type on the app keypad, not the system keyboard (ADR 0010, `ui/keypad`); `KeypadScrollView` keeps the field above it.
+
+## Next
+- `POST /sync/push` + `workouts` table (outbox rows wait until then; Home shows "waiting to sync").
+- Auto-scroll while reordering a list taller than the screen, notification when a countdown ends while the app is closed, iOS side of the alert module, keep the timer across app restarts, PRs, real exercise picker, templates/routines as synced entities, 3D body in the MuscleSummary slot, per-muscle size weights for `muscleStimulus`.
+
+## Gotchas
+- `DialogHost.sheet()` content renders at the app root, outside UserScope: pass stores/data in as props.
+- `useScrollHold` settle time must outlast the spring (1 s); trimming early makes the last pixels of a collapse jump.
+- react-native-timer-picker repeats its lists even with `disableInfiniteScroll`: set `repeat*NumbersNTimes={1}` or wheels show "15" above "00".
+- Timers derive from timestamps (`useNow`), never from counting ticks.
+- `Dimmed` must sit inside `SwipeToDelete` (on the row content): dimming the whole swipe row shows its red underlay.
