@@ -270,7 +270,7 @@ function SetRow({
   order: number;
   /** The card is collapsed: its fields are out of reach of next/previous. */
   hidden: boolean;
-  /** Last set of the exercise: no gap after it unless it has a rest line. */
+  /** Last set of the exercise: no gap after it. */
   last: boolean;
   /** Called right after this set is ticked (auto-advance decides what follows). */
   onDone: () => void;
@@ -326,24 +326,29 @@ function SetRow({
               backgroundColor: locked ? `${t.colors.success}14` : 'transparent',
             }}
           >
-            <Pressable
-              onPress={openOptions}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={`Set ${label}, ${setType(s.type).label}. Options`}
-              style={({ pressed }) => ({
-                width: INDEX_W,
-                height: CELL_H,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: t.radius.sm,
-                backgroundColor: pressed ? t.colors.surface : 'transparent',
-              })}
-            >
-              <Body weight="700" tone={locked ? 'success' : lettered ? 'accent' : 'muted'}>
-                {label}
-              </Body>
-            </Pressable>
+            {/* Set column: the number, and under it the rest after this set (when it has one), both in
+                the row's own height so every row is the same height with or without rest. */}
+            <View style={{ width: INDEX_W, height: CELL_H }}>
+              <Pressable
+                onPress={openOptions}
+                // Two targets share 36 dp: each reaches past the column on the sides and into the gap.
+                hitSlop={s.restSec ? { top: 4, left: 8, right: 4 } : { top: 4, bottom: 4, left: 8, right: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel={`Set ${label}, ${setType(s.type).label}. Options`}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: t.radius.sm,
+                  backgroundColor: pressed ? t.colors.surface : 'transparent',
+                })}
+              >
+                <Body weight="700" tone={locked ? 'success' : lettered ? 'accent' : 'muted'} style={{ fontSize: 15, lineHeight: 18 }}>
+                  {label}
+                </Body>
+              </Pressable>
+              {s.restSec ? <RestTag exerciseId={e.id} set={s} /> : null}
+            </View>
             {e.metrics.map((m, mi) => {
               const unit = unitFor(m, e, units);
               return (
@@ -375,20 +380,18 @@ function SetRow({
           ) : null}
         </Dimmed>
       </SwipeToDelete>
-      {/* One gap between sets, the same with or without rest: the rest line sits inside it. */}
-      {s.restSec ? (
-        <Dimmed owner={s.id}>
-          <RestLine exerciseId={e.id} set={s} label={label} />
-        </Dimmed>
-      ) : last ? null : (
-        <View style={{ height: t.space.md }} />
-      )}
+      {/* The same small gap after every set; rest lives in the set column, not between rows. */}
+      {last ? null : <View style={{ height: t.space.sm }} />}
     </>
   );
 }
 
-/** Thin divider between sets showing the planned rest; tap to change it. The rest timer will live here. */
-function RestLine({ exerciseId, set: s, label }: { exerciseId: string; set: WorkoutSet; label: string }) {
+/**
+ * The rest after a set, under its number: the planned time, or while resting the time left in the
+ * accent with a bar that empties. Tap to change it (the duration dial opens on it).
+ */
+const REST_H = 14;
+function RestTag({ exerciseId, set: s }: { exerciseId: string; set: WorkoutSet }) {
   const t = useTheme();
   const a = useWorkoutActions();
   const picker = useDurationPopover();
@@ -403,6 +406,7 @@ function RestLine({ exerciseId, set: s, label }: { exerciseId: string; set: Work
       accessibilityRole="button"
       accessibilityLabel={resting ? `Resting, ${formatDuration(left)} left. Change rest` : `Rest ${formatRest(s.restSec)}. Change`}
       ref={picker.ref}
+      hitSlop={{ bottom: 4, left: 8, right: 4 }}
       onPress={() =>
         picker.open({
           value: s.restSec ?? undefined,
@@ -414,34 +418,23 @@ function RestLine({ exerciseId, set: s, label }: { exerciseId: string; set: Work
           clearLabel: 'No rest',
         })
       }
-      style={{
-        flexDirection: 'row',
+      style={({ pressed }) => ({
+        height: REST_H,
         alignItems: 'center',
-        gap: t.space.sm,
-        // The gap between two sets (theme md), so rows sit the same distance apart with or without rest.
-        height: t.space.md,
-      }}
+        justifyContent: 'center',
+        borderRadius: t.radius.sm,
+        backgroundColor: pressed ? t.colors.surface : 'transparent',
+      })}
     >
-      {resting ? (
-        // Live rest: the accent bar shrinks toward the label as time runs out.
-        <View style={{ flex: 1, height: 2, backgroundColor: t.colors.line, alignItems: 'flex-end' }}>
-          <View style={{ width: `${(left / live!.total) * 100}%`, height: 2, backgroundColor: t.colors.accent }} />
-        </View>
-      ) : (
-        // Idle: no rule, just the time (ADR 0017: fewer lines).
-        <View style={{ flex: 1 }} />
-      )}
-      <Glyph name="timer" size={11} color={resting ? t.colors.accent : t.colors.inkMuted} />
-      <Label tone={resting ? 'accent' : 'muted'} style={{ fontSize: 12, lineHeight: 14, fontVariant: ['tabular-nums'] }}>
+      <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} style={{ fontSize: 11, lineHeight: 12, fontVariant: ['tabular-nums'] }}>
         {resting ? formatDuration(left) : formatRest(s.restSec)}
       </Label>
       {resting ? (
-        <View style={{ flex: 1, height: 2, backgroundColor: t.colors.line }}>
+        // Live rest: the accent bar empties as time runs out.
+        <View style={{ alignSelf: 'stretch', marginHorizontal: 4, height: 2, backgroundColor: t.colors.line }}>
           <View style={{ width: `${(left / live!.total) * 100}%`, height: 2, backgroundColor: t.colors.accent }} />
         </View>
-      ) : (
-        <View style={{ flex: 1 }} />
-      )}
+      ) : null}
     </Pressable>
   );
 }
