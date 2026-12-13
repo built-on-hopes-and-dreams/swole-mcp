@@ -10,7 +10,7 @@ import { useUserScope } from '../../../../user/UserScope';
 import { catalogFacts } from '../../../../features/exercises/catalog';
 import { useProfile } from '../../../../features/profile/data';
 import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
-import { ExerciseCard } from '../../../../features/workout/ExerciseCard';
+import { ExerciseCard, ExerciseCardSkeleton } from '../../../../features/workout/ExerciseCard';
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
 import { keypad } from '../../../../ui/keypad/keypadState';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
@@ -172,11 +172,7 @@ export default function ActiveWorkout() {
             </Dimmed>
             <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
               {!ready ? (
-                w.exercises.map((e) => (
-                  <View key={e.id} style={{ padding: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
-                    <Skeleton width="70%" height={22} />
-                  </View>
-                ))
+                w.exercises.map((e) => <ExerciseCardSkeleton key={e.id} exercise={e} open={openIds.has(e.id)} />)
               ) : w.exercises.length === 0 ? (
                 <Body tone="muted" style={{ padding: t.space.md }}>
                   Empty workout. Add your first exercise.

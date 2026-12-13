@@ -19,6 +19,7 @@ import { ReorderHandle } from '../../ui/reorder/Reorder';
 import { useRevealAbovePad } from '../../ui/keypad/KeypadScrollView';
 import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
 import { Body, Label } from '../../ui/Text';
+import { Skeleton } from '../../ui/Skeleton';
 import { useActiveWorkout, useWorkoutActions } from './hooks';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, formatRest, unitChoices, unitFor } from './format';
 import { useDurationPopover } from '../../ui/duration/DurationPopover';
@@ -32,6 +33,62 @@ import { haptic } from '../../lib/haptics';
 const INDEX_W = CELL_H;
 const CHECK_W = CELL_H;
 const ROW_GAP = 8;
+
+/**
+ * Stand-in for a card while the screen opens (ADR 0003): the same header row as the real card
+ * (info button, title, done/total badge) and, for the card that will open, the same body (actions,
+ * column labels, one row per set with its rest under the number, Add set), with the real paddings,
+ * so the content lands where the skeleton was.
+ */
+export function ExerciseCardSkeleton({ exercise: e, open }: { exercise: WorkoutExercise; open: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={{ borderBottomWidth: 1, borderColor: t.colors.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, paddingVertical: t.space.sm, paddingHorizontal: t.space.sm }}>
+        <View style={{ width: INDEX_W, alignItems: 'center' }}>
+          <Skeleton width={INDEX_W} height={INDEX_W} style={{ borderRadius: INDEX_W / 2 }} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Skeleton width="70%" height={22} />
+        </View>
+        <Skeleton width={56} height={CELL_H} />
+      </View>
+      {open ? (
+        <View style={{ paddingHorizontal: t.space.sm, paddingBottom: t.space.sm, gap: t.space.sm }}>
+          <View style={{ flexDirection: 'row', gap: t.space.sm, paddingLeft: INDEX_W + ROW_GAP }}>
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} width={CELL_H} height={CELL_H} />
+            ))}
+          </View>
+          <View>
+            <View style={{ height: 19 }} />
+            {e.sets.map((s, i) => (
+              <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, marginTop: i === 0 ? 0 : t.space.sm }}>
+                <View style={{ width: INDEX_W, height: CELL_H }}>
+                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                    <Skeleton width={16} height={14} />
+                  </View>
+                  {s.restSec ? (
+                    <View style={{ height: REST_H, alignItems: 'center', justifyContent: 'center' }}>
+                      <Skeleton width={28} height={8} />
+                    </View>
+                  ) : null}
+                </View>
+                {e.metrics.map((m) => (
+                  <View key={m} style={{ flex: 1 }}>
+                    <Skeleton width="100%" height={CELL_H} />
+                  </View>
+                ))}
+                <Skeleton width={CHECK_W} height={CELL_H} />
+              </View>
+            ))}
+          </View>
+          <Skeleton width="100%" height={CELL_H} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 /**
  * One exercise in the active workout. The whole header toggles it; the badge shows done/total
