@@ -3,7 +3,6 @@ import { Pressable, TextInput } from 'react-native';
 import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 import { DurationCell } from './duration/DurationCell';
-import { useFocusDim } from './focus/FocusDim';
 import { keypad, type FieldSnapshot, type FieldSpec } from './keypad/controller';
 import { useRevealAbovePad } from './keypad/KeypadScrollView';
 
@@ -42,8 +41,9 @@ export function NumberCell({
   onType,
   onCommit,
   label,
-  focusKey,
+  group,
   order,
+  hidden,
 }: {
   si: number | undefined;
   unit: UnitId | null;
@@ -54,14 +54,16 @@ export function NumberCell({
   /** The final value: wheels closed, or the typed field blurred/unmounted after a change. */
   onCommit: (si: number | null) => void;
   label: string;
-  /** Inside a FocusDimProvider: focusing this cell dims everything not owned by this key. */
-  focusKey?: string;
+  /** Spotlight group (the set row): while this cell is active, <Dimmed owner={group}> stays lit. */
+  group?: string;
   /** Keypad next/previous order (lower first). */
   order?: number;
+  /** Not reachable now (its card is collapsed): skipped by next/previous; closes if active. */
+  hidden?: boolean;
 }) {
   if (unit === 'clock') return <DurationCell sec={si} locked={locked} placeholder={placeholder} title={label} onCommit={onCommit} />;
   return (
-    <TypedCell si={si} unit={unit} locked={locked} placeholder={placeholder} onType={onType ?? onCommit} onCommit={onCommit} label={label} focusKey={focusKey} order={order} />
+    <TypedCell si={si} unit={unit} locked={locked} placeholder={placeholder} onType={onType ?? onCommit} onCommit={onCommit} label={label} group={group} order={order} hidden={hidden} />
   );
 }
 
@@ -71,8 +73,10 @@ const stepFor = (unit: UnitId | null) => (unit == null ? 1 : unit === 'kg' ? 2.5
 /**
  * Typed value on the app keypad, edited like a normal keyboard (select all or part, type over it).
  *
- * The keypad controller (ADR 0014) holds this field's text and selection and decides which field is
- * active; this component only shows its snapshot. A key re-renders this cell and nothing else.
+ * The keypad controller (ADR 0014, 0015) holds this field's text and selection and decides which
+ * field is active, when it ends (tap outside, pad closed, set ticked, card collapsed, cell gone)
+ * and what the pad and spotlight show; this component only reports what happened and shows its
+ * snapshot. A key re-renders this cell and nothing else.
  * Tapping the cell activates it synchronously, before native focus moves, so the next key always
  * lands here. Each edit goes to `onType` (the store's typing buffer, ADR 0013: renders nothing);
  * when the pad closes or the cell goes away after an edit, `onCommit` saves it so totals update.
@@ -91,8 +95,9 @@ function TypedCell({
   onType,
   onCommit,
   label,
-  focusKey,
+  group,
   order,
+  hidden,
 }: {
   si: number | undefined;
   unit: UnitId | null;
@@ -101,12 +106,12 @@ function TypedCell({
   onType: (si: number | null) => void;
   onCommit: (si: number | null) => void;
   label: string;
-  focusKey?: string;
+  group?: string;
   order?: number;
+  hidden?: boolean;
 }) {
   const t = useTheme();
   const id = useId();
-  const dim = useFocusDim(focusKey);
   const reveal = useRevealAbovePad();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const saved = cellText(si, unit);
@@ -118,6 +123,9 @@ function TypedCell({
     step: stepFor(unit),
     order,
     locked,
+    hidden,
+    group,
+    measure: (cb) => input.current?.measureInWindow(cb),
     onType: (text) => onType(parseCell(text, unit)),
     onLeave: (text, closing) => {
       if (closing) onCommit(parseCell(text, unit));
@@ -137,22 +145,19 @@ function TypedCell({
   );
   const active = snap.active;
 
-  // Native focus, dim and scroll follow the controller.
+  // Native focus and scroll follow the controller. Idempotent: whichever cell's effect runs first,
+  // the result is the same. The spotlight and the pad read the controller directly (FocusDim, Keypad).
   useEffect(() => {
     const el = input.current;
     if (active) {
       if (el && !el.isFocused()) el.focus();
-      dim.onFocus?.();
-      reveal?.(el);
-    } else {
-      if (el?.isFocused()) el.blur();
-      dim.onBlur?.();
-    }
+      reveal?.show(el);
+    } else if (el?.isFocused()) el.blur();
   }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
-  // A set ticked while its cell is active.
+  // Typing into a field the user scrolled away brings it back into view.
   useEffect(() => {
-    if (locked) keypad.deactivate(id);
-  }, [locked, id]);
+    if (active) reveal?.follow(input.current);
+  }, [snap.text]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Pressable
@@ -160,7 +165,7 @@ function TypedCell({
         keypad.activate(id);
         input.current?.focus();
       }}
-      disabled={locked || active}
+      disabled={locked || hidden || active}
       accessible={false}
       style={{ flex: 1 }}
     >

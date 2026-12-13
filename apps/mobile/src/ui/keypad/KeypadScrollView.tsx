@@ -1,19 +1,29 @@
-import { createContext, use, useCallback, useRef, type ComponentRef, type ReactNode } from 'react';
+import { createContext, use, useMemo, useRef, type ComponentRef, type ReactNode } from 'react';
 import { View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewProps, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useKeypadHost } from './Keypad';
 
-type Reveal = (field: ComponentRef<typeof View> | null) => void;
+type Target = ComponentRef<typeof View> | null;
+export interface Reveal {
+  /** Scroll the field fully into view: below the top of the list, above the pad. */
+  show: (field: Target) => void;
+  /** Same, but only if the list scrolled since the last `show` (cheap: call on every key). */
+  follow: (field: Target) => void;
+}
 const RevealContext = createContext<Reveal | null>(null);
-/** For keypad fields: scroll me above the pad (no-op outside a KeypadScrollView). */
+/** For keypad fields: keep me in view above the pad (null outside a KeypadScrollView). */
 export const useRevealAbovePad = () => use(RevealContext);
 
 /**
  * ScrollView for screens with keypad fields and system-keyboard fields (notes) mixed.
  *
- * - App keypad: while it is open, the pad's height is added at the end (so the last field can
- *   scroll above it) and the focused field is scrolled into view. Known height, no guessing.
+ * - App keypad: while it is open, the pad's height is added at the end, so the last field can
+ *   scroll above it. The spacer appears in the same render as the activation (so the scroll that
+ *   follows is never clamped) and shrinks with the pad's slide on close (so nothing jumps).
+ *   The active field is scrolled into view, up or down, when it becomes active (tap, next,
+ *   previous) and, if the user scrolled it away, on the next key.
  * - System keyboard: react-native-keyboard-controller's KeyboardAwareScrollView keeps the focused
  *   input (and its caret, as a note grows) above the keyboard, frame by frame
  *   (https://kirillzyusko.github.io/react-native-keyboard-controller/docs/api/components/keyboard-aware-scroll-view).
@@ -22,43 +32,68 @@ export function KeypadScrollView({ children, onScroll, ...props }: KeyboardAware
   const t = useTheme();
   const host = useKeypadHost();
   const win = useWindowDimensions();
+  const frame = useRef<ComponentRef<typeof View>>(null);
   const ref = useRef<KeyboardAwareScrollViewRef>(null);
   const y = useRef(0);
+  const shownAt = useRef<number | null>(null);
   const padH = host?.height ?? 0;
+  const open = host?.open ?? false;
+  const margin = t.space.lg;
+  const none = useSharedValue(0);
+  const shown = host?.shown ?? none;
+  // Full height the moment the pad opens (so the reveal below is never clamped); shrinks with the
+  // pad's slide when it closes, so the list follows the pad down instead of jumping.
+  const spacer = useAnimatedStyle(() => ({ height: open ? padH : padH * shown.value }), [open, padH]);
 
-  const reveal = useCallback<Reveal>(
-    (field) => {
-      // Two frames: the pad spacer is laid out first, so scrolling down is never clamped.
+  const reveal = useMemo<Reveal>(() => {
+    const show = (field: Target) => {
+      shownAt.current = y.current;
+      // Two frames: the pad spacer is laid out first.
       requestAnimationFrame(() =>
         requestAnimationFrame(() =>
-          field?.measureInWindow((_x, fy, _w, fh) => {
-            const limit = win.height - padH - t.space.lg;
-            const over = fy + fh - limit;
-            if (over > 0) ref.current?.scrollTo({ y: y.current + over, animated: true });
-          }),
+          frame.current?.measureInWindow((_lx, listTop, _lw, listH) =>
+            field?.measureInWindow((_x, fy, _w, fh) => {
+              const top = listTop + margin;
+              const bottom = Math.min(listTop + listH, win.height - padH) - margin;
+              let by = 0;
+              if (fy < top) by = fy - top;
+              else if (fy + fh > bottom) by = fy + fh - bottom;
+              if (by === 0) return;
+              const to = Math.max(0, y.current + by);
+              shownAt.current = to;
+              ref.current?.scrollTo({ y: to, animated: true });
+            }),
+          ),
         ),
       );
-    },
-    [padH, t.space.lg, win.height],
-  );
+    };
+    return {
+      show,
+      follow: (field) => {
+        if (shownAt.current !== y.current) show(field);
+      },
+    };
+  }, [margin, padH, win.height]);
 
   return (
     <RevealContext value={reveal}>
-      <KeyboardAwareScrollView
-        ref={ref}
-        bottomOffset={t.space.lg}
-        // The app keypad closes the system keyboard; scrolling back then would undo its own reveal.
-        disableScrollOnKeyboardHide
-        scrollEventThrottle={16}
-        {...props}
-        onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
-          y.current = e.nativeEvent.contentOffset.y;
-          onScroll?.(e);
-        }}
-      >
-        {children}
-        {host?.open ? <View style={{ height: padH }} /> : null}
-      </KeyboardAwareScrollView>
+      <View ref={frame} collapsable={false} style={{ flex: 1 }}>
+        <KeyboardAwareScrollView
+          ref={ref}
+          bottomOffset={t.space.lg}
+          // The app keypad closes the system keyboard; scrolling back then would undo its own reveal.
+          disableScrollOnKeyboardHide
+          scrollEventThrottle={16}
+          {...props}
+          onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
+            y.current = e.nativeEvent.contentOffset.y;
+            onScroll?.(e);
+          }}
+        >
+          {children}
+          <Animated.View style={spacer} />
+        </KeyboardAwareScrollView>
+      </View>
     </RevealContext>
   );
 }

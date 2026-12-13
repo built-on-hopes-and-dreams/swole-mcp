@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Keyboard, TextInput, View, type GestureResponderEvent } from 'react-native';
 
-import { keypadActive } from '../keypad/Keypad';
+import { keypad } from '../keypad/controller';
 
 const TAP_SLOP = 10;
 
@@ -12,22 +12,26 @@ export const claimTouch = () => {
 };
 
 /**
- * App-wide: leaving a text field must be easy. The focused field blurs when
- * - the user taps anywhere outside it (a tap, not a scroll; a tap on another field just moves
- *   focus), or
- * - the keyboard closes any other way (Android back), so a field is never "focused" with no keyboard.
- * Touches on the app's keypad (ui/keypad) don't count as outside.
+ * App-wide: leaving a field must be easy. A tap anywhere outside the field ends it (a tap, not a
+ * scroll or swipe; a tap on another field just moves to it). Touches on the app's keypad
+ * (ui/keypad) don't count as outside.
+ *
+ * - App keypad fields: the tap goes to the keypad controller (`keypad.tapAt`), which owns the
+ *   active field and measures it. Native focus doesn't decide anything, so a field whose native
+ *   focus was lost or never arrived still closes.
+ * - System-keyboard fields (notes, title): the focused input blurs. Also when the keyboard closes
+ *   any other way (Android back), so a field is never "focused" with no keyboard.
  *
  * Uses bubbling touch events (onTouchStart/End), which every ancestor receives without becoming the
  * responder, so buttons, gestures and scrolls underneath work exactly as before.
  */
 export function BlurOutside({ children }: { children: ReactNode }) {
-  const start = useRef<{ x: number; y: number; t: number } | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     // Only for system-keyboard fields: a keypad field has no system keyboard to hide.
     const sub = Keyboard.addListener('keyboardDidHide', () => {
-      if (!keypadActive()) TextInput.State.currentlyFocusedInput()?.blur();
+      if (keypad.active() === null) TextInput.State.currentlyFocusedInput()?.blur();
     });
     return () => sub.remove();
   }, []);
@@ -39,7 +43,7 @@ export function BlurOutside({ children }: { children: ReactNode }) {
       start.current = null;
       return;
     }
-    start.current = TextInput.State.currentlyFocusedInput() ? { x, y, t: Date.now() } : null;
+    start.current = keypad.active() !== null || TextInput.State.currentlyFocusedInput() ? { x, y } : null;
   };
 
   const onTouchEnd = (e: GestureResponderEvent) => {
@@ -48,12 +52,15 @@ export function BlurOutside({ children }: { children: ReactNode }) {
     if (!s) return;
     const { pageX: x, pageY: y } = e.nativeEvent;
     if (Math.abs(x - s.x) > TAP_SLOP || Math.abs(y - s.y) > TAP_SLOP) return; // scrolled/dragged
-    const focused = TextInput.State.currentlyFocusedInput();
-    if (!focused) return;
-    // Let the tap land first: if it focused another field, focus moved and there is nothing to do.
+    // Let the tap land first: a tap on another field has moved to it by then.
     setTimeout(() => {
-      if (TextInput.State.currentlyFocusedInput() !== focused) return;
-      focused.measureInWindow((fx, fy, w, h) => {
+      if (keypad.active() !== null) {
+        keypad.tapAt(x, y);
+        return;
+      }
+      const focused = TextInput.State.currentlyFocusedInput();
+      focused?.measureInWindow((fx, fy, w, h) => {
+        if (TextInput.State.currentlyFocusedInput() !== focused) return; // moved on while measuring
         const inside = x >= fx && x <= fx + w && y >= fy && y <= fy + h;
         if (!inside) focused.blur();
       });

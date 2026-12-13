@@ -34,3 +34,4 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-13: The active screen selects the whole workout, so any store write re-renders every card. Never write the store per keystroke; use the typing buffer (ADR 0013).
 - 2026-12-13: Never let a gesture worklet capture a callback that changes with focus (it keeps the old one until the gesture re-configures): a key went to the previously focused field. Send keys to one stable function that reads the active field at press time (ADR 0014).
 - 2026-12-13: The dev build runs debug JavaScript, which is several times slower. Judge speed with `npm run dev:prod` (production JS in the same dev build).
+- 2026-12-13: Never let several components switch one shared flag on and off from their own focus/blur effects: React runs sibling effects in tree order, so on A→B→A the old field's "off" ran last and the spotlight vanished. Derive the flag from one owner (keypad controller, ADR 0015).

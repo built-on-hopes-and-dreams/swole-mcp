@@ -156,7 +156,7 @@ export const ExerciseCard = memo(function ExerciseCard({
             <LayoutAnimationConfig skipEntering>
               {e.sets.map((s, i) => (
                 <Animated.View key={s.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(140)}>
-                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} />
+                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} hidden={!open} />
                 </Animated.View>
               ))}
             </LayoutAnimationConfig>
@@ -237,6 +237,7 @@ function SetRow({
   exercise: e,
   units,
   order,
+  hidden,
 }: {
   label: string;
   set: WorkoutSet;
@@ -244,6 +245,8 @@ function SetRow({
   units: ResolvedUnits;
   /** Keypad order of this row's first field; the others follow in column order. */
   order: number;
+  /** The card is collapsed: its fields are out of reach of next/previous. */
+  hidden: boolean;
 }) {
   const t = useTheme();
   const a = useWorkoutActions();
@@ -325,8 +328,9 @@ function SetRow({
                   locked={locked}
                   placeholder="–"
                   label={`Set ${label} · ${columnLabel(m, unit)}`}
-                  focusKey={s.id}
+                  group={s.id}
                   order={order + mi}
+                  hidden={hidden}
                   onType={(v) => a.typeValue(e.id, s.id, m, v)}
                   onCommit={(v) => a.setValue(e.id, s.id, m, v)}
                 />

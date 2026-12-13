@@ -1,6 +1,6 @@
-import { createContext, use, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { BackHandler, Pressable, TextInput, View } from 'react-native';
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { createContext, use, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { BackHandler, Pressable, View } from 'react-native';
+import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardController } from 'react-native-keyboard-controller';
@@ -18,7 +18,8 @@ import { Display, Label } from '../Text';
  * and what each field holds. Keys carry no field: each key is a UI-thread tap that sends its key to
  * `keypad.press`, which edits whatever field is active when the key arrives. So the keys' gestures
  * never change, and a key can't land in the field that was active when the pad last rendered.
- * The pad itself only re-renders when the active field changes (label, extra key, step keys).
+ * The pad itself only re-renders when the pad state changes (open, active field, its keys).
+ * Whether it is up comes from `keypad.pad()` (ADR 0015), never from its own timers or events.
  */
 export type { KeypadKey } from './applyKey';
 
@@ -27,71 +28,66 @@ const GAP = 6;
 const BAR = 44;
 export const KEYPAD_ROWS_HEIGHT = BAR + ROW * 4 + GAP * 5;
 
-/** For BlurOutside: is a keypad field active (then there is no system keyboard to watch)? */
-export const keypadActive = () => keypad.active() !== null;
-
 const subscribePad = (fn: () => void) => keypad.subscribePad(fn);
-const activeId = () => keypad.active();
+const padState = () => keypad.pad();
 /** Stable for the lifetime of the app: the keys' worklets capture it once. */
 const pressKey = (k: PadKey) => keypad.press(k);
+const closePad = () => keypad.close();
 
 interface Host {
   /** The pad is showing (stays true while moving between fields). */
   open: boolean;
   /** Pad height incl. the bottom inset. */
   height: number;
+  /** 0 = hidden, 1 = fully up; animates with the pad's slide. */
+  shown: SharedValue<number>;
 }
 const HostContext = createContext<Host | null>(null);
 /** Pad open/height for scroll views. Changes only when the pad opens or closes. */
 export const useKeypadHost = () => use(HostContext);
 
+/**
+ * Draws `keypad.pad()` and nothing else: whether the pad is up, and the last field's keys. The pad
+ * is always mounted; opening and closing only animate it, and each change restarts the slide
+ * toward its target, so it can't stop half-way.
+ */
 export function KeypadHost({ children }: { children: ReactNode }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const height = KEYPAD_ROWS_HEIGHT + insets.bottom;
-  const active = useSyncExternalStore(subscribePad, activeId);
-  const [open, setOpen] = useState(false);
+  const pad = useSyncExternalStore(subscribePad, padState);
   const shown = useSharedValue(0);
 
   useEffect(() => {
-    if (active) {
-      // Coming from a system-keyboard field (the title): Android keeps that keyboard up on a focus
-      // change. Close it but keep focus on our field.
-      if (KeyboardController.isVisible()) KeyboardController.dismiss({ keepFocus: true });
-      setOpen(true);
-      shown.value = withTiming(1, { duration: t.motion.base, easing: Easing.out(Easing.cubic) });
-      return;
-    }
-    // Moving between fields by native focus is blur then focus: wait a beat so the pad doesn't blink.
-    const id = setTimeout(() => {
-      setOpen(false);
-      shown.value = withTiming(0, { duration: t.motion.fast, easing: Easing.in(Easing.quad) });
-    }, 60);
-    return () => clearTimeout(id);
-  }, [active, shown, t.motion.base, t.motion.fast]);
+    shown.value = pad.open
+      ? withTiming(1, { duration: t.motion.base, easing: Easing.out(Easing.cubic) })
+      : withTiming(0, { duration: t.motion.fast, easing: Easing.in(Easing.quad) });
+  }, [pad.open, shown, t.motion.base, t.motion.fast]);
+
+  // Coming from a system-keyboard field (a note, the title): Android keeps that keyboard up on a
+  // focus change. Close it but keep focus on our field.
+  useEffect(() => {
+    if (pad.field && KeyboardController.isVisible()) KeyboardController.dismiss({ keepFocus: true });
+  }, [pad.field]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!pad.open) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       closePad();
       return true;
     });
     return () => sub.remove();
-  }, [open]);
+  }, [pad.open]);
 
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - shown.value) * height }] }));
-  // Keep the last field's keys on screen while the pad slides away.
-  const spec = keypad.activeSpec();
-  const last = useRef(spec);
-  if (spec) last.current = spec;
-  const host = useRef<Host>({ open, height });
-  if (host.current.open !== open || host.current.height !== height) host.current = { open, height };
+  const host = useRef<Host>({ open: pad.open, height, shown });
+  if (host.current.open !== pad.open || host.current.height !== height) host.current = { open: pad.open, height, shown };
 
   return (
     <HostContext value={host.current}>
       {children}
       <Animated.View
-        pointerEvents={active ? 'auto' : 'none'}
+        pointerEvents={pad.open ? 'auto' : 'none'}
         onTouchStart={claimTouch}
         style={[
           {
@@ -108,16 +104,10 @@ export function KeypadHost({ children }: { children: ReactNode }) {
           slide,
         ]}
       >
-        {last.current ? <Pad label={last.current.label} extra={last.current.extra} step={last.current.step} /> : null}
+        <Pad label={pad.label} extra={pad.extra} step={pad.step} />
       </Animated.View>
     </HostContext>
   );
-}
-
-function closePad() {
-  const id = keypad.active();
-  if (id) keypad.deactivate(id);
-  TextInput.State.currentlyFocusedInput()?.blur();
 }
 
 const move = (dir: 1 | -1) => {

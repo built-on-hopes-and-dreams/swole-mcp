@@ -15,6 +15,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
+import { keypad } from '../keypad/controller';
 import { HoldRing } from '../HoldRing';
 
 /**
@@ -90,6 +91,7 @@ export function ReorderProvider({
 
   const begin = useCallback(
     (key: string, absY: number) => {
+      keypad.close(); // the pad would cover the list being reordered
       const ks = [...latest.current.keys];
       const from = ks.indexOf(key);
       if (from < 0) return;

@@ -6,7 +6,6 @@ const byPackage = {
 const bySuffix = [
   ['/src/theme/ThemeProvider.tsx', stub('theme.tsx')],
   ['/src/ui/duration/DurationCell.tsx', stub('duration-cell.tsx')],
-  ['/src/ui/focus/FocusDim.tsx', stub('focus-dim.tsx')],
   ['/src/ui/keypad/KeypadScrollView.tsx', stub('keypad-scroll-view.tsx')],
 ];
 export async function resolve(specifier, context, next) {
