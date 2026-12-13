@@ -5,7 +5,7 @@ import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 import { DurationCell } from './duration/DurationCell';
 import { KeypadFieldView, type Extra, type KeypadFieldHandle } from '../../modules/keypad-field';
-import { keypad } from './keypad/keypad';
+import { keypad } from './keypad/keypadState';
 import { useRevealAbovePad } from './keypad/KeypadScrollView';
 
 /** SI → what the cell shows: plain number (unit lives in the column header), or m:ss for clock. */

@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { scheduleOnRN } from 'react-native-worklets';
 import { claimTouch } from '../focus/BlurOutside';
-import { keypad } from './keypad';
+import { keypad } from './keypadState';
 import type { KeypadKey } from './fields';
 import { Display, Label } from '../Text';
 

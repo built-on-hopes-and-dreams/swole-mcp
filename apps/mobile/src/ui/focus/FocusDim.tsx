@@ -2,7 +2,7 @@ import { createContext, use, useEffect, type ReactNode } from 'react';
 import type { ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
-import { keypad } from '../keypad/keypad';
+import { keypad } from '../keypad/keypadState';
 import { textSpotlight } from './textSpotlight';
 
 /**

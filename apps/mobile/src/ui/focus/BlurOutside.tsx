@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Keyboard, TextInput, View, type GestureResponderEvent } from 'react-native';
 
-import { keypad } from '../keypad/keypad';
+import { keypad } from '../keypad/keypadState';
 
 const TAP_SLOP = 10;
 

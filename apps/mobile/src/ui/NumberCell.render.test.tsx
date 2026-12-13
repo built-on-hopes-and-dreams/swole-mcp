@@ -9,7 +9,7 @@ import { Profiler, useState, type ReactNode } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { NumberCell } from './NumberCell';
 import { PAD_SETTLE_MS } from './keypad/fields';
-import { keypad } from './keypad/keypad';
+import { keypad } from './keypad/keypadState';
 import { fake } from '../../test/stubs/keypad-field';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
