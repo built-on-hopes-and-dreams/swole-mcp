@@ -2,14 +2,17 @@ import { Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNow } from '../../lib/useNow';
+import { isTabPath } from '../../navigation/tabs';
+import { CONTROL_PANE_HEIGHT } from '../../ui/ControlPane';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Body, Label } from '../../ui/Text';
 import { useActiveWorkout } from './hooks';
 import { durationOf } from './format';
 
 /**
- * Docked "workout running" bar on main screens. Tap = back in. Not on home, whose Resume button
- * already says the same, nor on the workout's own screens.
+ * Docked "workout running" bar on main screens. Tap = back in. Not on the dashboard, whose Resume
+ * button already says the same, nor on the workout's own screens. On the other tabs it docks just
+ * above the control pane.
  */
 export function ActiveWorkoutBar() {
   const t = useTheme();
@@ -30,7 +33,7 @@ export function ActiveWorkoutBar() {
         position: 'absolute',
         left: t.space.md,
         right: t.space.md,
-        bottom: insets.bottom + t.space.md,
+        bottom: insets.bottom + (isTabPath(path) ? CONTROL_PANE_HEIGHT : 0) + t.space.md,
         height: 60,
         borderRadius: t.radius.sm,
         backgroundColor: pressed ? t.colors.line : t.colors.surface,

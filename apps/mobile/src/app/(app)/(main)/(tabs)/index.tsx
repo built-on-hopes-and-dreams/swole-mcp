@@ -1,19 +1,19 @@
 import { useMemo } from 'react';
 import { Link, router } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { useProfile } from '../../../features/profile/data';
-import { catalogFacts } from '../../../features/exercises/catalog';
-import { useActiveWorkout } from '../../../features/workout/hooks';
-import { durationOf, workoutStats } from '../../../features/workout/format';
-import { useOutboxStatus, useWorkoutHistory } from '../../../features/workout/history';
-import { useTheme } from '../../../theme/ThemeProvider';
-import { Avatar } from '../../../ui/Avatar';
-import { PrimaryButton } from '../../../ui/Button';
-import { Masthead } from '../../../ui/Masthead';
-import { NavList, NavRow } from '../../../ui/NavRow';
-import { Screen } from '../../../ui/Screen';
-import { StatStrip } from '../../../ui/StatStrip';
-import { Body, Display, Label } from '../../../ui/Text';
+import { useProfile } from '../../../../features/profile/data';
+import { catalogFacts } from '../../../../features/exercises/catalog';
+import { useActiveWorkout } from '../../../../features/workout/hooks';
+import { durationOf, workoutStats } from '../../../../features/workout/format';
+import { useOutboxStatus, useWorkoutHistory } from '../../../../features/workout/history';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { Avatar } from '../../../../ui/Avatar';
+import { PrimaryButton } from '../../../../ui/Button';
+import { Masthead } from '../../../../ui/Masthead';
+import { NavList, NavRow } from '../../../../ui/NavRow';
+import { Screen } from '../../../../ui/Screen';
+import { StatStrip } from '../../../../ui/StatStrip';
+import { Body, Display, Label } from '../../../../ui/Text';
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 

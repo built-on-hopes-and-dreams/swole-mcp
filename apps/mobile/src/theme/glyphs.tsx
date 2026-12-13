@@ -118,4 +118,46 @@ export const ironGlyphs: GlyphSet = {
       <Path d="M5 5l14 14M19 5L5 19" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
     </Svg>
   ),
+  // Bottom control pane. Same weight as the rest of the set: 1.8 strokes, square ends.
+  // Two lifters side by side: your people.
+  'tab.network': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="8.5" cy="8.5" r="3" stroke={color} strokeWidth={1.8} fill="none" />
+      <Circle cx="16.5" cy="9.5" r="2.5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M3 19.5c.6-3.4 2.8-5.5 5.5-5.5s4.9 2.1 5.5 5.5M14.5 14.6c.6-.3 1.3-.4 2-.4 2.3 0 4 1.7 4.5 4.8" stroke={color} strokeWidth={1.8} fill="none" />
+    </Svg>
+  ),
+  // Crescent and a leaf stem: sleep, food, the rest of the day.
+  'tab.lifestyle': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M15.5 4.2A8 8 0 1019.8 15 6.5 6.5 0 0115.5 4.2z" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M9 15.5c2.5-.2 4-1.7 4.2-4.2-2.5.2-4 1.7-4.2 4.2zM9 15.5l-1.5 1.5" stroke={color} strokeWidth={1.6} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // Four blocks, one filled: today at a glance.
+  'tab.dashboard': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="4" y="4" width="7" height="9" fill={color} />
+      <Rect x="13" y="4" width="7" height="5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="4" y="15" width="7" height="5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="13" y="11" width="7" height="9" stroke={color} strokeWidth={1.8} fill="none" />
+    </Svg>
+  ),
+  // Rising bars on a baseline.
+  'tab.progress': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3.5 20.5h17" stroke={color} strokeWidth={1.8} fill="none" strokeLinecap="square" />
+      <Rect x="5" y="14" width="3" height="4" fill={color} />
+      <Rect x="10.5" y="10" width="3" height="8" fill={color} />
+      <Rect x="16" y="5" width="3" height="13" fill={color} />
+    </Svg>
+  ),
+  // Two books upright, one leaning: templates, routines, exercises.
+  'tab.library': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="4" y="4" width="4" height="16" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="10" y="4" width="4" height="16" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M15.5 5.2l3.6-.9 2.9 14.9-3.6.9z" stroke={color} strokeWidth={1.8} fill="none" />
+    </Svg>
+  ),
 };

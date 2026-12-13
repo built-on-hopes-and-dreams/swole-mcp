@@ -1,0 +1,31 @@
+# Bottom tabs (control pane)
+
+**Status:** in progress (Dashboard live; the other four are placeholders)
+**Owner area:** mobile | shared
+
+## What
+Five tabs in a bottom control pane: Network, Lifestyle, Dashboard, Progress, Library. The app
+opens on Dashboard, the raised button in the middle. The other tabs say what they will hold.
+
+## Where
+- mobile: `apps/mobile/src/app/(app)/(main)/(tabs)/` (layout + one file per tab; Dashboard is `index.tsx`)
+- mobile: `apps/mobile/src/navigation/tabs.ts` (order, labels, glyphs, raised)
+- mobile: `apps/mobile/src/ui/ControlPane.tsx`, `ui/PlannedList.tsx`, `features/tabs/TabPlaceholder.tsx`
+- shared: `packages/shared/src/theme.ts` (glyph slots `tab.*`); art in `apps/mobile/src/theme/glyphs.tsx`
+
+## Planned per tab
+- Network: friends.
+- Lifestyle: diet, sleep, body measurements.
+- Dashboard: summary, calendar, start workout, heatmap.
+- Progress: workout history, analysis.
+- Library: templates, routines, exercises.
+
+## Decisions
+- Headless `expo-router/ui` tabs with our own pane (ADR 0018).
+- Pushed screens (workout, profile, exercise) live in the `(main)` stack above the tabs and cover the pane.
+
+## Gotchas
+- The pane's outer view is taller than its surface so the raised button stays inside its parent's
+  bounds; Android drops touches outside a parent's bounds.
+- Anything docked to the bottom of a tab screen must sit above `CONTROL_PANE_HEIGHT`.
+- A new tab needs a route file, an entry in `navigation/tabs.ts` and a `tab.*` glyph in every theme.

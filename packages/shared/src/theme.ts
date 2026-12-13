@@ -63,5 +63,11 @@ export const GLYPH_SLOTS = [
   'trash',
   'close',
   'info',
+  // Bottom control pane (one per tab).
+  'tab.network',
+  'tab.lifestyle',
+  'tab.dashboard',
+  'tab.progress',
+  'tab.library',
 ] as const;
 export type GlyphSlot = (typeof GLYPH_SLOTS)[number];

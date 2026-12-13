@@ -4,6 +4,9 @@ import { ActiveWorkoutBar } from '../../../features/workout/ActiveWorkoutBar';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { DRAWER_SCREEN } from '../../../ui/drawer/Drawer';
 
+// The tabs are the base of this stack, so a deep link to a pushed screen still has them under it.
+export const unstable_settings = { initialRouteName: '(tabs)' };
+
 export default function MainLayout() {
   const t = useTheme();
   return (
