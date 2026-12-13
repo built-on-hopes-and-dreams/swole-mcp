@@ -42,3 +42,4 @@ Short, dated, one line each. Newest at the bottom.
 - Android drops touches outside a parent view's bounds: a button that sticks out of its bar (the raised tab) needs a parent tall enough to contain it.
 - Windows/macOS ignore case: `Keypad.tsx` + `keypad.ts` in one folder made `./Keypad` load the wrong file (TS1149). `npm run typecheck` now runs `scripts/check/case-names.mjs`, which fails on names that differ only by case.
 - Android native-stack transition timing lives in react-native-screens anim resources, not JS. Override by writing same-named resources from a config plugin (plugins/withScreenTransitions.js); needs `npm run android:local -- --clean`.
+- react-native-timer-picker reports a value only when a wheel settles, and its `latestDuration` ref starts at 0 until that wheel scrolls. For the value mid-fling read the offsets yourself (`ui/duration/dialCapture.ts` + `captureFlatList`).

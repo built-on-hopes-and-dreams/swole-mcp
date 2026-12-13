@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { scheduleOnRN } from 'react-native-worklets';
 import { claimTouch } from '../focus/BlurOutside';
+import { haptic } from '../../lib/haptics';
 import { keypad } from './keypadState';
 import type { KeypadKey } from './fields';
 import { Display, Label } from '../Text';
@@ -30,8 +31,14 @@ export const KEYPAD_ROWS_HEIGHT = BAR + ROW * 4 + GAP * 5;
 const subscribePad = (fn: () => void) => keypad.subscribePad(fn);
 const padState = () => keypad.pad();
 /** Stable for the lifetime of the app: the keys' worklets capture it once. */
-const pressKey = (k: PadKey) => keypad.press(k);
-const closePad = () => keypad.close();
+const pressKey = (k: PadKey) => {
+  haptic('key');
+  keypad.press(k);
+};
+const closePad = () => {
+  haptic('key');
+  keypad.close();
+};
 
 interface Host {
   /** The pad is showing (stays true while moving between fields). */
@@ -103,7 +110,10 @@ export function KeypadHost({ children }: { children: ReactNode }) {
   );
 }
 
-const move = (dir: 1 | -1) => keypad.move(dir);
+const move = (dir: 1 | -1) => {
+  haptic('key');
+  keypad.move(dir);
+};
 
 function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | null; step: number }) {
   const t = useTheme();

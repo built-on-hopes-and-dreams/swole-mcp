@@ -136,7 +136,8 @@ function PopoverLayer({ request, onGone }: { request: PopoverRequest; onGone: ()
   }));
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-      <Backdrop progress={progress} dim onPress={() => close()} />
+      {/* Closes on touch-down, not release: what the panel shows at that instant is what's kept. */}
+      <Backdrop progress={progress} dim onPress={() => close()} closeOnPressIn />
       <Animated.View
         style={[
           { position: 'absolute', left, top, width, height, transformOrigin: `50% ${centerAt}px`, backgroundColor: t.colors.surface, borderRadius: t.radius.sm, borderWidth: 1.5, borderColor: t.colors.accent, overflow: 'hidden' },

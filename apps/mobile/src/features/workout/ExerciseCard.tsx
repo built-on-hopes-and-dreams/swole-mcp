@@ -26,6 +26,7 @@ import { formatDuration } from '../../ui/duration/format';
 import { useNow } from '../../lib/useNow';
 import { useWorkoutTimer, workoutTimer } from './timer';
 import { SetOptionsSheet } from './SetOptionsSheet';
+import { haptic } from '../../lib/haptics';
 
 /** Set number and checkbox are squares the height of a cell; one gap between everything in a row. */
 const INDEX_W = CELL_H;
@@ -93,7 +94,10 @@ export const ExerciseCard = memo(function ExerciseCard({
       <Dimmed>
         <ReorderHandle id={e.id}>
           <Pressable
-            onPress={() => onToggle(e.id, open ? bodyH.value : 0)}
+            onPress={() => {
+              haptic('card');
+              onToggle(e.id, open ? bodyH.value : 0);
+            }}
             accessibilityRole="button"
             accessibilityState={{ expanded: open }}
             accessibilityLabel={`${e.name}, ${done} of ${e.sets.length} sets done`}
@@ -277,6 +281,7 @@ function SetRow({
   const workoutId = useActiveWorkout((st) => st.workout?.id);
   const toggle = async () => {
     if (!locked) {
+      haptic('tick');
       a.completeSet(e.id, s.id);
       // The set's rest starts the moment it is ticked; it replaces whatever timer was running.
       if (workoutId && s.restSec) workoutTimer.countdown(workoutId, s.restSec, { exerciseId: e.id, setId: s.id });

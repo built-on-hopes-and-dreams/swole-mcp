@@ -1,10 +1,12 @@
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
-import { FlatList } from 'react-native-gesture-handler';
 import { TimerPicker } from 'react-native-timer-picker';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useOpenPopover } from '../picker/PickerHost';
 import { Label } from '../Text';
+import { haptic } from '../../lib/haptics';
+import { createDialCapture, splitSec, toCommit } from './dialCapture';
+import { captureFlatList } from './captureFlatList';
 
 const ROW = 44; // = a set cell's height, so the selected row covers the cell exactly
 const PAD = 2; // rows shown above and below the selected one
@@ -40,7 +42,9 @@ export function useDurationPopover() {
     ref.current?.measureInWindow((x, y, width, height) => {
       const hours = o.maxSec >= 3600;
       const start = o.value ?? o.fallback;
-      let current = start;
+      // Live value, step by step: a tap outside keeps the step showing at that instant, even mid-fling.
+      const dial = createDialCapture({ start, maxSec: o.maxSec });
+      const Wheel = captureFlatList(dial, ROW, PAD);
       let cleared = false;
       const panelW = hours ? 264 : 188;
       const wheelsH = ROW * (PAD * 2 + 1);
@@ -50,7 +54,8 @@ export function useDurationPopover() {
         height: wheelsH + (o.onClear ? FOOT : 0) + BORDER * 2,
         centerAt: BORDER + ROW * PAD + ROW / 2,
         onClose: () => {
-          if (!cleared && (current !== o.value || o.value == null) && current > 0) o.onCommit(current);
+          const sec = toCommit({ before: o.value, shown: dial.freeze(), cleared });
+          if (sec !== null) o.onCommit(sec);
         },
         render: (close) => (
           <View>
@@ -58,8 +63,9 @@ export function useDurationPopover() {
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: ROW * PAD, height: ROW, backgroundColor: t.colors.canvas }} />
             <View style={{ alignItems: 'center', justifyContent: 'center', height: wheelsH, width: panelW - BORDER * 2 }}>
               <TimerPicker
-                FlatList={FlatList}
-                initialValue={split(start)}
+                FlatList={Wheel}
+                initialValue={splitSec(start)}
+                pickerFeedback={dialTick}
                 hideHours={!hours}
                 maximumHours={hours ? Math.floor(o.maxSec / 3600) : undefined}
                 maximumMinutes={hours ? 59 : Math.floor(o.maxSec / 60)}
@@ -73,9 +79,7 @@ export function useDurationPopover() {
                 hourLabel="h"
                 minuteLabel="m"
                 secondLabel="s"
-                onDurationChange={(d) => {
-                  current = Math.min(o.maxSec, d.hours * 3600 + d.minutes * 60 + d.seconds);
-                }}
+                onDurationChange={(d) => dial.settled({ hours: d.hours, minutes: d.minutes, seconds: d.seconds })}
                 styles={{
                   theme: 'dark',
                   backgroundColor: 'transparent',
@@ -110,4 +114,5 @@ export function useDurationPopover() {
   return { ref, open };
 }
 
-const split = (sec: number) => ({ hours: Math.floor(sec / 3600), minutes: Math.floor((sec % 3600) / 60), seconds: sec % 60 });
+/** One detent per step, like a mouse wheel (paced in lib/haptics so a fling never buzzes). */
+const dialTick = () => haptic('dial');

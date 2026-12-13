@@ -18,7 +18,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { keypad } from '../keypad/keypadState';
 import { HoldRing } from '../HoldRing';
+import { haptic } from '../../lib/haptics';
 import { Backdrop } from '../backdrop/Backdrop';
+
+const slotTick = () => haptic('slot');
 
 /**
  * Hold-to-reorder for any vertical list whose items have arbitrary, changing content
@@ -146,7 +149,11 @@ export function ReorderProvider({
   useAnimatedReaction(
     () => (count.value > 0 && dragging.value ? Math.round((fingerY.value - originY.value - ROW / 2 - listTop.value) / ROW) : -1),
     (slot) => {
-      if (slot >= 0) target.value = Math.max(0, Math.min(count.value - 1, slot));
+      if (slot < 0) return;
+      const next = Math.max(0, Math.min(count.value - 1, slot));
+      // A detent each time the held card passes a slot, like a mouse wheel (paced in lib/haptics).
+      if (next !== target.value) scheduleOnRN(slotTick);
+      target.value = next;
     },
   );
   const ringStyle = useAnimatedStyle(() => {

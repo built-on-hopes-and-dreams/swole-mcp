@@ -1,10 +1,17 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
-import { FlatList } from 'react-native-gesture-handler';
 import { TimerPicker, type TimerPickerRef } from 'react-native-timer-picker';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../Chip';
 import { formatDuration } from './format';
+import { haptic } from '../../lib/haptics';
+import { createDialCapture, splitSec } from './dialCapture';
+import { captureFlatList } from './captureFlatList';
+
+const ROW = 52;
+const PAD = 1;
+/** One detent per step, like a mouse wheel (paced in lib/haptics so a fling never buzzes). */
+const dialTick = () => haptic('dial');
 
 /**
  * Pick any duration on minute/second wheels (hours appear when `maxSec` ≥ 1 h), with optional
@@ -35,11 +42,17 @@ export function DurationInput({
   const t = useTheme();
   const ref = useRef<TimerPickerRef>(null);
   const hours = maxSec >= 3600;
-  const v = split(value);
   const bg = background ?? t.colors.surface;
+  const latest = useRef(onChange);
+  latest.current = onChange;
+  // Reports every step as it shows, mid-fling too, so whatever closes the sheet (Start, Save, a tap
+  // outside) gets the number on screen at that moment, not the last settled one.
+  const [dial] = useState(() => createDialCapture({ start: value, maxSec, onShow: (sec) => latest.current(sec) }));
+  const [Wheel] = useState(() => captureFlatList(dial, ROW, PAD));
+  const [initial] = useState(() => splitSec(value));
 
   const pick = (sec: number) => {
-    ref.current?.setValue(split(sec), { animated: true });
+    ref.current?.setValue(splitSec(sec), { animated: true });
     onChange(sec);
   };
 
@@ -48,13 +61,14 @@ export function DurationInput({
       <View style={{ alignItems: 'center' }}>
         <TimerPicker
           ref={ref}
-          FlatList={FlatList}
-          initialValue={v}
+          FlatList={Wheel}
+          initialValue={initial}
+          pickerFeedback={dialTick}
           hideHours={!hours}
           maximumHours={hours ? Math.floor(maxSec / 3600) : undefined}
           maximumMinutes={hours ? 59 : Math.floor(maxSec / 60)}
           secondInterval={secondStep}
-          padWithNItems={1}
+          padWithNItems={PAD}
           disableInfiniteScroll
           // Without these the lists still repeat (×3/×7) and wrap visually, e.g. "2" above "0".
           repeatHourNumbersNTimes={1}
@@ -63,13 +77,13 @@ export function DurationInput({
           hourLabel="h"
           minuteLabel="min"
           secondLabel="sec"
-          onDurationChange={(d) => onChange(Math.min(maxSec, d.hours * 3600 + d.minutes * 60 + d.seconds))}
+          onDurationChange={(d) => dial.settled({ hours: d.hours, minutes: d.minutes, seconds: d.seconds })}
           styles={{
             theme: 'dark',
             backgroundColor: bg,
             // Labels hang right of each column; pad the left by one label so the wheels look centred.
             pickerContainer: { backgroundColor: bg, paddingLeft: 44 },
-            pickerItemContainer: { height: 52 },
+            pickerItemContainer: { height: ROW },
             pickerItem: { fontFamily: t.fonts.display, fontSize: 44, color: t.colors.inkMuted },
             selectedPickerItem: { color: t.colors.ink },
             pickerLabel: { fontFamily: t.fonts.mono, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: t.colors.inkMuted },
@@ -89,4 +103,3 @@ export function DurationInput({
   );
 }
 
-const split = (sec: number) => ({ hours: Math.floor(sec / 3600), minutes: Math.floor((sec % 3600) / 60), seconds: sec % 60 });

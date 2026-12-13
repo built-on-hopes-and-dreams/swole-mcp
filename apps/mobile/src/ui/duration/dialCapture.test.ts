@@ -1,0 +1,65 @@
+/// <reference types="node" />
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createDialCapture, toCommit, valueAtOffset } from './dialCapture';
+
+// Wheels as the picker builds them: 1 blank row each end, step 5 for seconds.
+const minutes = ['', ...Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')), ''];
+const seconds = ['', ...Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0')), ''];
+const ROW = 36;
+
+test('the centred number from a scroll offset, rounding to the nearest row', () => {
+  assert.equal(valueAtOffset(seconds, 8 * ROW, ROW, 1), 40);
+  assert.equal(valueAtOffset(seconds, 8 * ROW + ROW * 0.4, ROW, 1), 40);
+  assert.equal(valueAtOffset(seconds, 8 * ROW + ROW * 0.6, ROW, 1), 45);
+  assert.equal(valueAtOffset(seconds, 20 * ROW, ROW, 1), null); // past the end
+});
+
+test('tap outside mid-fling keeps the step showing at the tap, not where the fling stops', () => {
+  const shown: number[] = [];
+  const d = createDialCapture({ start: 60, maxSec: 3599, onShow: (s) => shown.push(s) });
+  const m = d.unitOf(minutes);
+  const s = d.unitOf(seconds);
+  assert.deepEqual([m, s], ['minutes', 'seconds']);
+  // Flinging the minutes wheel from 1 down to 0, then the seconds wheel up through 30, 35, 40…
+  d.scrolled(m, valueAtOffset(minutes, 0, ROW, 1));
+  for (const step of [6, 7, 8]) d.scrolled(s, valueAtOffset(seconds, step * ROW, ROW, 1));
+  assert.equal(d.value(), 40);
+  assert.equal(d.freeze(), 40); // the tap
+  // The fling carries on and settles at 55 after the tap: ignored.
+  d.scrolled(s, valueAtOffset(seconds, 11 * ROW, ROW, 1));
+  d.settled({ hours: 0, minutes: 0, seconds: 55 });
+  assert.equal(d.value(), 40);
+  assert.equal(d.freeze(), 40);
+  assert.deepEqual(shown, [0, 30, 35, 40]);
+});
+
+test('a wheel never touched keeps its start value; settled values fill in the rest', () => {
+  const d = createDialCapture({ start: 90, maxSec: 3599 });
+  const m = d.unitOf(minutes);
+  const s = d.unitOf(seconds);
+  assert.equal(d.unitOf(minutes), 'minutes'); // the same list is the same wheel, even after a remount
+  d.scrolled(s, 45);
+  assert.equal(d.value(), 105); // 1 min (untouched) + 45 s
+  d.settled({ hours: 0, minutes: 2, seconds: 0 });
+  assert.equal(d.value(), 165); // seconds wheel still shows 45 (it moved since)
+  d.scrolled(m, null); // blank row while overscrolling: ignored
+  assert.equal(d.value(), 165);
+});
+
+test('hours wheel when the max is an hour or more; the total never passes the max', () => {
+  const hours = ['', '0', '1', '2', ''];
+  const d = createDialCapture({ start: 0, maxSec: 2 * 3600 });
+  assert.deepEqual([d.unitOf(hours), d.unitOf(minutes), d.unitOf(seconds)], ['hours', 'minutes', 'seconds']);
+  d.scrolled('hours', 2);
+  d.scrolled('minutes', 30);
+  assert.equal(d.value(), 2 * 3600);
+});
+
+test('what gets saved on close', () => {
+  assert.equal(toCommit({ before: 60, shown: 40, cleared: false }), 40);
+  assert.equal(toCommit({ before: 60, shown: 60, cleared: false }), null); // unchanged
+  assert.equal(toCommit({ before: undefined, shown: 60, cleared: false }), 60); // first value
+  assert.equal(toCommit({ before: 60, shown: 0, cleared: false }), null); // zero is not a duration
+  assert.equal(toCommit({ before: 60, shown: 40, cleared: true }), null); // "No rest" pressed
+});

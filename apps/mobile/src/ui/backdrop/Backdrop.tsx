@@ -22,12 +22,15 @@ export function Backdrop({
   dim = false,
   blurTarget,
   onPress,
+  closeOnPressIn = false,
   children,
 }: {
   progress: SharedValue<number>;
   dim?: boolean;
   blurTarget?: BlurTarget;
   onPress?: () => void;
+  /** Also fire `onPress` the moment the finger lands (it then fires again on release: make it idempotent). */
+  closeOnPressIn?: boolean;
   children?: ReactNode;
 }) {
   const t = useTheme();
@@ -36,7 +39,13 @@ export function Backdrop({
     <Animated.View pointerEvents={onPress ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, style]}>
       {blurTarget ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={45} tint="dark" style={StyleSheet.absoluteFill} /> : null}
       {onPress ? (
-        <Pressable style={[StyleSheet.absoluteFill, dim && { backgroundColor: t.colors.scrim }]} onPress={onPress} accessibilityLabel="Close" />
+        <Pressable
+          style={[StyleSheet.absoluteFill, dim && { backgroundColor: t.colors.scrim }]}
+          // Screen readers activate with a press, never a press-in, so onPress stays.
+          onPress={onPress}
+          onPressIn={closeOnPressIn ? onPress : undefined}
+          accessibilityLabel="Close"
+        />
       ) : dim ? (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.scrim }]} />
       ) : null}
