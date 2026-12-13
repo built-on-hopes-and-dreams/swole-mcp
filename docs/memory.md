@@ -31,3 +31,4 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-13: Android `ReactEditText` keeps `requestDisallowInterceptTouchEvent(true)` while it can scroll horizontally (centred single-line input), so the ScrollView ignores swipes that start on it. Fix: `multiline` + `numberOfLines={1}`, or `pointerEvents="none"` when unfocused.
 - 2026-12-13: Expo's native window/splash default is white; leave `app.json` `backgroundColor` unset and every empty frame flashes white ("blank screen" at sign-in).
 - 2026-12-13: expo-router `<Redirect>` renders an empty frame, then navigates. Render the target screen directly when the parent already knows which one.
+- 2026-12-13: The active screen selects the whole workout, so any store write re-renders every card. Never write the store per keystroke; use the typing buffer (ADR 0013).

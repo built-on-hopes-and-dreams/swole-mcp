@@ -140,5 +140,5 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 
 
-0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (superseded) · 0011 keypad write-through · 0012 explicit DB grants (see `docs/decisions/`).
+0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (superseded) · 0011 keypad write-through · 0012 explicit DB grants · 0013 typing buffer (see `docs/decisions/`).
 

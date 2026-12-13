@@ -132,7 +132,7 @@ export const ExerciseCard = memo(function ExerciseCard({
             <Chip label="Remove" glyph="trash" tone="danger" onPress={remove} />
           </Dimmed>
 
-          {noteOpen ? <NoteField value={e.note} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" /> : null}
+          {noteOpen ? <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" /> : null}
 
           <View>
             <Dimmed
@@ -310,6 +310,7 @@ function SetRow({ label, set: s, exercise: e, units }: { label: string; set: Wor
                   placeholder="–"
                   label={`Set ${label} · ${columnLabel(m, unit)}`}
                   focusKey={s.id}
+                  onType={(v) => a.typeValue(e.id, s.id, m, v)}
                   onCommit={(v) => a.setValue(e.id, s.id, m, v)}
                 />
               );

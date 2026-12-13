@@ -17,8 +17,8 @@ import { Display, Label } from '../Text';
  * Keys edit like a normal keyboard: they replace the field's selection (focus selects all, and the
  * user can select a part by long-press or drag) or act at the caret (`applyKey`). Each key is a
  * UI-thread tap that highlights on touch-down and hands the key to the focused field, which owns
- * its text and writes every change straight to its store, so the value on screen is always the
- * saved one. See docs/decisions/0011-keypad-fields-write-through.md (supersedes 0010).
+ * its text (only that cell re-renders) and passes each change to the store's typing buffer.
+ * See docs/decisions/0011-keypad-fields-write-through.md and 0013-typing-buffer.md.
  */
 export type { KeypadKey } from './applyKey';
 

@@ -3,25 +3,29 @@ import { TextInput } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 
 /**
- * Free-text note with an accent rule (exercise notes, set notes). Write-through (ADR 0011): every
- * keystroke goes to the store, so ticking a set or closing a sheet mid-typing never loses text.
- * Blur and unmount store the trimmed text. Inside a KeypadScrollView it stays above the keyboard.
+ * Free-text note with an accent rule (exercise notes, set notes). Each keystroke goes to `onType`
+ * (the store's typing buffer, ADR 0013: renders nothing, applied before any other action), so
+ * ticking a set or closing a sheet mid-typing never loses text. Blur and unmount store the trimmed
+ * text via `onCommit`. Inside a KeypadScrollView it stays above the keyboard.
  */
 export function NoteField({
   value,
+  onType,
   onCommit,
   placeholder,
   autoFocus,
 }: {
   value: string;
+  /** Every keystroke, cheaply. Defaults to onCommit. */
+  onType?: (v: string) => void;
   onCommit: (v: string) => void;
   placeholder: string;
   autoFocus?: boolean;
 }) {
   const t = useTheme();
   const [draft, setDraft] = useState(value);
-  const latest = useRef({ draft, value, onCommit });
-  latest.current = { draft, value, onCommit };
+  const latest = useRef({ draft, value, onType: onType ?? onCommit, onCommit });
+  latest.current = { draft, value, onType: onType ?? onCommit, onCommit };
   const commit = () => {
     const { draft: d, value: v, onCommit: c } = latest.current;
     if (d.trim() !== v) c(d.trim());
@@ -29,7 +33,7 @@ export function NoteField({
   const change = (d: string) => {
     setDraft(d);
     latest.current = { ...latest.current, draft: d };
-    if (d !== latest.current.value) latest.current.onCommit(d);
+    latest.current.onType(d);
   };
   useEffect(() => commit, []); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -5,6 +5,7 @@ import { setTypesFor, workoutDraftSchema, type MetricId, type SetTypeId, type Se
 import type { LocalDb } from '../../data/db';
 import { enqueue, type SyncEngine } from '../../data/sync';
 import type { CatalogExercise } from '../exercises/types';
+import { createTypingBuffer } from './typingBuffer';
 
 /**
  * The active workout (ADR 0008): a local-only draft. In memory for the UI, written to the
@@ -15,6 +16,8 @@ import type { CatalogExercise } from '../exercises/types';
 const now = () => new Date().toISOString();
 const uuid = () => Crypto.randomUUID();
 const SAVE_DEBOUNCE_MS = 300;
+/** Typed edits reach the store (and re-render the screen) once typing pauses this long. */
+const TYPING_IDLE_MS = 500;
 
 export interface ActiveWorkoutState {
   workout: Workout | null;
@@ -42,6 +45,16 @@ export interface ActiveWorkoutActions {
   setSetNote: (instanceId: string, setId: string, note: string) => void;
   setValue: (instanceId: string, setId: string, metric: MetricId, si: number | null) => void;
   completeSet: (instanceId: string, setId: string) => void;
+  /**
+   * Keystroke edits (ADR 0013). Buffered outside React state so typing never re-renders the
+   * screen; applied in one update after a pause, on `commitTyped`, and before every other action,
+   * so ticking a set right after typing always sees the typed value.
+   */
+  typeValue: (instanceId: string, setId: string, metric: MetricId, si: number | null) => void;
+  typeNote: (instanceId: string, note: string) => void;
+  typeSetNote: (instanceId: string, setId: string, note: string) => void;
+  /** Applies buffered keystrokes now (field blur/unmount). */
+  commitTyped: () => void;
   resetSet: (instanceId: string, setId: string) => void;
   rename: (name: string) => void;
   cancel: () => void;
@@ -87,7 +100,11 @@ export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine): ActiveW
     if (timer) clearTimeout(timer);
     timer = setTimeout(flush, SAVE_DEBOUNCE_MS);
   });
-  AppState.addEventListener('change', (s) => s !== 'active' && timer && flush());
+  AppState.addEventListener('change', (s) => {
+    if (s === 'active') return;
+    commitTyped();
+    if (timer) flush();
+  });
 
   // ── edits ──
   const edit = (fn: (w: Workout) => Workout) => {
@@ -96,10 +113,26 @@ export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine): ActiveW
   };
   const editExercise = (instanceId: string, fn: (e: WorkoutExercise) => WorkoutExercise) =>
     edit((w) => ({ ...w, exercises: w.exercises.map((e) => (e.id === instanceId ? fn(e) : e)) }));
+  const mapSet = (w: Workout, instanceId: string, setId: string, fn: (s: WorkoutSet) => WorkoutSet): Workout => ({
+    ...w,
+    exercises: w.exercises.map((e) => (e.id === instanceId ? { ...e, sets: e.sets.map((s) => (s.id === setId ? fn(s) : s)) } : e)),
+  });
   const editSet = (instanceId: string, setId: string, fn: (s: WorkoutSet) => WorkoutSet) =>
-    editExercise(instanceId, (e) => ({ ...e, sets: e.sets.map((s) => (s.id === setId ? fn(s) : s)) }));
+    edit((w) => mapSet(w, instanceId, setId, fn));
+  const withValue = (metric: MetricId, si: number | null) => (s: WorkoutSet): WorkoutSet => {
+    if (s.doneAt) return s; // done sets are locked
+    const values = { ...s.values };
+    if (si == null) delete values[metric];
+    else values[metric] = si;
+    return { ...s, values };
+  };
 
-  const actions: ActiveWorkoutActions = {
+  // ── typing buffer (ADR 0013) ──
+  const typing = createTypingBuffer<Workout>((fns) => edit((w) => fns.reduce((acc, fn) => fn(acc), w)), TYPING_IDLE_MS);
+  const commitTyped = typing.commit;
+  const type = typing.type;
+
+  const direct: Omit<ActiveWorkoutActions, 'typeValue' | 'typeNote' | 'typeSetNote' | 'commitTyped'> = {
     start: (template) => {
       if (store.getState().workout) return; // one active workout at a time; resume instead
       const t = now();
@@ -158,14 +191,7 @@ export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine): ActiveW
     setRest: (instanceId, setId, restSec) => editSet(instanceId, setId, (s) => ({ ...s, restSec })),
     setRestAll: (instanceId, restSec) => editExercise(instanceId, (e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, restSec })) })),
     setSetNote: (instanceId, setId, note) => editSet(instanceId, setId, (s) => ({ ...s, note })),
-    setValue: (instanceId, setId, metric, si) =>
-      editSet(instanceId, setId, (s) => {
-        if (s.doneAt) return s; // done sets are locked
-        const values = { ...s.values };
-        if (si == null) delete values[metric];
-        else values[metric] = si;
-        return { ...s, values };
-      }),
+    setValue: (instanceId, setId, metric, si) => editSet(instanceId, setId, withValue(metric, si)),
     completeSet: (instanceId, setId) => editSet(instanceId, setId, (s) => ({ ...s, doneAt: s.doneAt ?? now() })),
     resetSet: (instanceId, setId) => editSet(instanceId, setId, (s) => ({ ...s, doneAt: null })),
     cancel: () => {
@@ -204,6 +230,25 @@ export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine): ActiveW
       sync.kick();
       return done;
     },
+  };
+
+  // Every other action applies buffered keystrokes first, so it acts on what the user typed.
+  const flushed = Object.fromEntries(
+    Object.entries(direct).map(([name, fn]) => [
+      name,
+      (...args: unknown[]) => {
+        commitTyped();
+        return (fn as (...a: unknown[]) => unknown)(...args);
+      },
+    ]),
+  ) as typeof direct;
+  const actions: ActiveWorkoutActions = {
+    ...flushed,
+    typeValue: (instanceId, setId, metric, si) => type(`v:${setId}:${metric}`, (w) => mapSet(w, instanceId, setId, withValue(metric, si))),
+    typeNote: (instanceId, note) =>
+      type(`n:${instanceId}`, (w) => ({ ...w, exercises: w.exercises.map((e) => (e.id === instanceId ? { ...e, note } : e)) })),
+    typeSetNote: (instanceId, setId, note) => type(`s:${setId}`, (w) => mapSet(w, instanceId, setId, (s) => ({ ...s, note }))),
+    commitTyped,
   };
 
   return Object.assign(store, { actions });

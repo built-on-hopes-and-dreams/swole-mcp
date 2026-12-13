@@ -31,15 +31,16 @@ export function parseCell(text: string, unit: UnitId | null): number | null {
 }
 
 /**
- * One editable value in a set row. Durations (clock) open the duration wheels (DurationCell);
- * everything else is typed on the app's keypad (ui/keypad; never the system keyboard). Every
- * change commits at once (the store debounces its disk write). Locked = done set.
+ * One editable value in a set row. Durations (clock) open the duration wheels (DurationCell) and
+ * commit when the wheels close; everything else is typed on the app's keypad (ui/keypad; never the
+ * system keyboard). Locked = done set.
  */
 export function NumberCell({
   si,
   unit,
   locked,
   placeholder,
+  onType,
   onCommit,
   label,
   focusKey,
@@ -48,13 +49,18 @@ export function NumberCell({
   unit: UnitId | null;
   locked: boolean;
   placeholder?: string;
+  /** Every keystroke, cheaply (a buffered store write that renders nothing). Defaults to onCommit. */
+  onType?: (si: number | null) => void;
+  /** The final value: wheels closed, or the typed field blurred/unmounted after a change. */
   onCommit: (si: number | null) => void;
   label: string;
   /** Inside a FocusDimProvider: focusing this cell dims everything not owned by this key. */
   focusKey?: string;
 }) {
   if (unit === 'clock') return <DurationCell sec={si} locked={locked} placeholder={placeholder} title={label} onCommit={onCommit} />;
-  return <TypedCell si={si} unit={unit} locked={locked} placeholder={placeholder} onCommit={onCommit} label={label} focusKey={focusKey} />;
+  return (
+    <TypedCell si={si} unit={unit} locked={locked} placeholder={placeholder} onType={onType ?? onCommit} onCommit={onCommit} label={label} focusKey={focusKey} />
+  );
 }
 
 /** ± step on the pad, in the field's display unit. */
@@ -63,9 +69,10 @@ const stepFor = (unit: UnitId | null) => (unit == null ? 1 : unit === 'kg' ? 2.5
 /**
  * Typed value on the app keypad, edited like a normal keyboard (select all or part, type over it).
  *
- * Write-through (ADR 0011): every key, paste or hardware keystroke commits to the store at once.
- * There is no pending text to lose, so whatever the user does next (tick the set, open a sheet,
- * leave the screen) sees the value they typed. The store debounces its own disk write.
+ * Keys are instant: only this cell re-renders per key. Each key also goes to `onType` (the store's
+ * typing buffer, ADR 0013), which every other store action applies first, so ticking the set,
+ * opening a sheet or leaving the screen always sees the value typed. Blur/unmount after a change
+ * calls `onCommit` so totals update at once.
  *
  * Touch: until focused the input takes no touches (`pointerEvents="none"`); the cell is a
  * Pressable that focuses it. An Android EditText under the finger blocks the parent ScrollView and
@@ -78,6 +85,7 @@ function TypedCell({
   unit,
   locked,
   placeholder,
+  onType,
   onCommit,
   label,
   focusKey,
@@ -86,6 +94,7 @@ function TypedCell({
   unit: UnitId | null;
   locked: boolean;
   placeholder?: string;
+  onType: (si: number | null) => void;
   onCommit: (si: number | null) => void;
   label: string;
   focusKey?: string;
@@ -106,14 +115,25 @@ function TypedCell({
   }, [saved, focused]);
 
   // Keys arrive from the pad between renders: read the latest state, not a closure's.
-  const latest = useRef({ edit, unit, locked, onCommit, extra });
-  latest.current = { edit, unit, locked, onCommit, extra };
+  const latest = useRef({ edit, unit, locked, onType, onCommit, extra });
+  latest.current = { edit, unit, locked, onType, onCommit, extra };
+  // Typed since focus and not yet committed.
+  const dirty = useRef(false);
   const apply = useCallback((next: Edit) => {
     const l = latest.current;
     if (l.locked) return;
     latest.current = { ...l, edit: next };
     setEdit(next);
-    if (next.text !== l.edit.text) l.onCommit(parseCell(next.text, l.unit));
+    if (next.text !== l.edit.text) {
+      dirty.current = true;
+      l.onType(parseCell(next.text, l.unit));
+    }
+  }, []);
+  const commit = useCallback(() => {
+    if (!dirty.current) return;
+    dirty.current = false;
+    const l = latest.current;
+    l.onCommit(parseCell(l.edit.text, l.unit));
   }, []);
   const step = stepFor(unit);
   const field = useMemo<KeypadField>(
@@ -131,7 +151,13 @@ function TypedCell({
   // A field removed while focused (set deleted, card collapsed) must not leave the pad behind.
   const mounted = useRef({ pad, field });
   mounted.current = { pad, field };
-  useEffect(() => () => mounted.current.pad?.hide(mounted.current.field), []);
+  useEffect(
+    () => () => {
+      mounted.current.pad?.hide(mounted.current.field);
+      commit();
+    },
+    [commit],
+  );
 
   return (
     <Pressable
@@ -174,6 +200,7 @@ function TypedCell({
           reveal?.(input.current);
         }}
         onBlur={() => {
+          commit();
           setFocused(false);
           dim.onBlur?.();
           pad?.hide(field);
