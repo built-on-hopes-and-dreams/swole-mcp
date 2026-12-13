@@ -1,0 +1,24 @@
+// Which native-only files the render tests swap for stubs in this folder. Shared by the
+// require hook (register.mjs) and the ES module hook (loader.mjs), so both use one list.
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = (name) => fileURLToPath(new URL(`./${name}`, import.meta.url));
+
+export const byPackage = { 'react-native': here('react-native.tsx') };
+
+const bySuffix = [
+  ['/src/theme/ThemeProvider.tsx', here('theme.tsx')],
+  ['/src/ui/duration/DurationCell.tsx', here('duration-cell.tsx')],
+  ['/src/ui/keypad/KeypadScrollView.tsx', here('keypad-scroll-view.tsx')],
+  ['/modules/keypad-field/index.ts', here('keypad-field.tsx')],
+];
+
+/** The stub file for a resolved file path or file:// URL, or undefined. Windows paths use
+ *  backslashes, so compare with forward slashes or no stub ever matches there. */
+export function stubFor(resolved) {
+  const path = resolved.replaceAll('\\', '/');
+  for (const [suffix, file] of bySuffix) if (path.endsWith(suffix)) return file;
+  return undefined;
+}
+
+export const toUrl = (file) => pathToFileURL(file).href;
