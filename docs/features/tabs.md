@@ -22,6 +22,7 @@ opens on Dashboard, the raised button in the middle. The other tabs say what the
 
 ## Decisions
 - Headless `expo-router/ui` tabs with our own pane (ADR 0018).
+- Selected tab uses the theme accent; the raised Dashboard button fills with it (ADR 0018 amendment).
 - Pushed screens (workout, profile, exercise) live in the `(main)` stack above the tabs and cover the pane.
 
 ## Gotchas

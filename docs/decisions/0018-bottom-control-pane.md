@@ -28,4 +28,7 @@ https://docs.expo.dev/router/advanced/native-tabs/, https://docs.expo.dev/router
 
 ## Consequences
 - Selected tab is ink, others muted; accent stays for each screen's primary action (0017).
+
+**Amended 2026-12-13:** at the user's request the selected tab uses the accent (raised button:
+accent fill with an `onAccent` glyph). An exception to 0017's accent rule for navigation state.
 - Overlays docked to the bottom on a tab screen (the active workout bar) add `CONTROL_PANE_HEIGHT`.

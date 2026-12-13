@@ -41,3 +41,4 @@ Short, dated, one line each. Newest at the bottom.
 - Android GradientDrawable insets its fill by half the stroke width, even for a transparent stroke: a field drawn that way looks ~1 dp shorter than its neighbours. Stroke in the fill colour when idle (keypad-field `applyLook`).
 - Android drops touches outside a parent view's bounds: a button that sticks out of its bar (the raised tab) needs a parent tall enough to contain it.
 - Windows/macOS ignore case: `Keypad.tsx` + `keypad.ts` in one folder made `./Keypad` load the wrong file (TS1149). `npm run typecheck` now runs `scripts/check/case-names.mjs`, which fails on names that differ only by case.
+- Android native-stack transition timing lives in react-native-screens anim resources, not JS. Override by writing same-named resources from a config plugin (plugins/withScreenTransitions.js); needs `npm run android:local -- --clean`.

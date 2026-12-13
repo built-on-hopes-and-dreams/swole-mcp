@@ -14,8 +14,8 @@ const RAISED = 56;
 
 /**
  * Bottom control pane: a solid surface docked to the bottom edge holding the app's sections.
- * One button can stand raised in the middle, set into a canvas-coloured notch. Selected = ink,
- * others muted; no accent (ADR 0017 keeps accent for the screen's one primary action).
+ * One button can stand raised in the middle, set into a canvas-coloured notch. The selected tab
+ * takes the theme's accent (on the raised button: accent fill, onAccent glyph); others are muted.
  *
  * The outer view is LIFT taller than the surface and transparent on top, so the raised button
  * sits inside its parent's bounds: Android doesn't deliver touches outside a parent's bounds.
@@ -57,7 +57,7 @@ export function PaneButton({ label, glyph, raised = false, isFocused = false, ..
   // TabTrigger also hands over its own style and a web href; the pane sets its own layout.
   const { href: _href, style: _style, ...press } = props;
   const t = useTheme();
-  const tint = isFocused ? t.colors.ink : t.colors.inkMuted;
+  const tint = isFocused ? t.colors.accent : t.colors.inkMuted;
   return (
     <Pressable
       accessibilityRole="tab"
@@ -76,13 +76,13 @@ export function PaneButton({ label, glyph, raised = false, isFocused = false, ..
                 borderRadius: t.radius.md + 4,
                 borderWidth: 4,
                 borderColor: t.colors.canvas,
-                backgroundColor: pressed ? t.colors.line : isFocused ? t.colors.ink : t.colors.surface,
+                backgroundColor: pressed ? t.colors.line : isFocused ? t.colors.accent : t.colors.surface,
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginBottom: 1,
               }}
             >
-              <Glyph name={glyph} size={26} color={isFocused ? t.colors.canvas : t.colors.ink} />
+              <Glyph name={glyph} size={26} color={isFocused ? t.colors.onAccent : t.colors.ink} />
             </View>
           ) : (
             <View
@@ -99,7 +99,7 @@ export function PaneButton({ label, glyph, raised = false, isFocused = false, ..
               <Glyph name={glyph} size={22} color={tint} />
             </View>
           )}
-          <Label tone={isFocused ? 'ink' : 'muted'} numberOfLines={1}>
+          <Label tone={isFocused ? 'accent' : 'muted'} numberOfLines={1}>
             {label}
           </Label>
         </>
