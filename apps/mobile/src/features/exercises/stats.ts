@@ -43,7 +43,7 @@ export function refreshExerciseStats(db: LocalDb, library: ExerciseLibrary, body
     if (r.input_key !== summaryInputKey(factsOf(library, r.exercise_id), bodyMassKg)) stale.add(r.exercise_id);
   }
   if (stale.size === 0) return 0;
-  db.sql.withTransactionSync(() => {
+  db.write(() => {
     for (const id of stale) {
       const facts = factsOf(library, id);
       const s = summarizeExercise(id, workoutsWith(db, id), facts, bodyMassKg);

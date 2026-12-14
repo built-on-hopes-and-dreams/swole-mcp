@@ -1,10 +1,11 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { ResolvedUnits, WorkoutExercise } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { CountBadge } from '../../ui/CountBadge';
 import { useScrollHold } from '../../ui/useScrollHold';
 import { Body } from '../../ui/Text';
+import { PerfProfiler } from '../../lib/PerfProfiler';
 import { ExerciseCard, ExerciseCardSkeleton } from './ExerciseCard';
 
 /**
@@ -60,7 +61,30 @@ export function useReorderRow(exercises: readonly WorkoutExercise[], live: boole
 
 export const setsLabel = (n: number) => `${n} ${n === 1 ? 'set' : 'sets'}`;
 
-/** The cards, edge to edge under a hairline. Skeletons until `ready` (ADR 0003). */
+/** Cards that turn from skeleton to real card in each frame once the screen is ready. */
+const BATCH = 3;
+
+/**
+ * How many cards render for real: none until `ready`, then BATCH more each frame until all do.
+ * Each frame then stays short, so the screen answers touches while a long plan fills in, instead of
+ * freezing for one long render of every card. Once all have rendered, new cards render at once.
+ */
+function useCardsShown(total: number, ready: boolean): number {
+  const [n, setN] = useState(0);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (!ready || all) return;
+    if (n >= total) {
+      setAll(true);
+      return;
+    }
+    const id = requestAnimationFrame(() => setN((x) => x + BATCH));
+    return () => cancelAnimationFrame(id);
+  }, [ready, all, n, total]);
+  return all ? total : Math.min(n, total);
+}
+
+/** The cards, edge to edge under a hairline. Skeletons until `ready` (ADR 0003), then filled in a few per frame. */
 export function PlanCards({
   exercises,
   units,
@@ -82,7 +106,9 @@ export function PlanCards({
   empty: ReactNode;
 }) {
   const t = useTheme();
+  const shown = useCardsShown(exercises.length, ready);
   return (
+    <PerfProfiler id="cards">
     <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
       {!ready ? (
         exercises.map((e) => <ExerciseCardSkeleton key={e.id} exercise={e} open={openIds.has(e.id)} />)
@@ -91,7 +117,10 @@ export function PlanCards({
           {empty}
         </Body>
       ) : (
-        exercises.map((e, i) => (
+        exercises.map((e, i) =>
+          i >= shown ? (
+            <ExerciseCardSkeleton key={e.id} exercise={e} open={openIds.has(e.id)} />
+          ) : (
           <ExerciseCard
             key={e.id}
             exercise={e}
@@ -102,8 +131,10 @@ export function PlanCards({
             revealKey={reveal?.id === e.id ? reveal.n : 0}
             units={units}
           />
-        ))
+          ),
+        )
       )}
     </View>
+    </PerfProfiler>
   );
 }

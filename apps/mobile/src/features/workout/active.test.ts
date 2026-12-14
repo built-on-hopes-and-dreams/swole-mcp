@@ -5,6 +5,7 @@ import { templateChanges, type TemplateExercise, type Workout } from '@swole/sha
 import { testDb } from '../../../test/node-sqlite';
 import { createTemplateStore } from '../templates/templates';
 import { createActiveWorkoutStore } from './active';
+import { saveTemplateFrom, updateTemplateFrom } from '../templates/fromWorkout';
 
 let clock = Date.parse('2026-12-14T10:00:00.000Z');
 const tick = () => new Date((clock += 1000)).toISOString();
@@ -95,4 +96,39 @@ test('stats marks never conflict: a workout upserted again and again, then delet
   db.sql.runSync("DELETE FROM workouts WHERE id = 'w'");
   const dirty = db.sql.getAllSync<{ exercise_id: string }>('SELECT exercise_id FROM stats_dirty ORDER BY exercise_id').map((r) => r.exercise_id);
   assert.deepEqual(dirty, ['cat-bench', 'cat-ohp']);
+});
+
+test('Update is atomic: if linking the workout fails, the template is not changed either', () => {
+  const { db, templates, active, tpl, doWorkout, workouts } = setup();
+  const { done, plan } = doWorkout();
+  const outboxBefore = db.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM outbox')!.n;
+  let heard = 0;
+  const off = db.subscribe(['templates', 'workouts', 'outbox'], () => heard++);
+  const failing = {
+    linkTemplate: () => {
+      throw new Error('disk full');
+    },
+  };
+  assert.throws(() => updateTemplateFrom({ db, templates, actions: failing }, done.id, tpl.id, plan), /disk full/);
+  off();
+  assert.deepEqual(templates.get(tpl.id)!.template, tpl, 'template as it was');
+  assert.equal(workouts()[0]!.templateUpdatedAt, done.templateUpdatedAt, 'workout as it was');
+  assert.equal(db.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM outbox')!.n, outboxBefore, 'nothing queued to sync');
+  assert.equal(heard, 0, 'readers never told of the rolled-back write');
+  // The same Update then works, and readers hear of it once it has committed.
+  const saved = updateTemplateFrom({ db, templates, actions: active.actions }, done.id, tpl.id, plan)!;
+  assert.equal(workouts()[0]!.templateUpdatedAt, saved.updatedAt);
+  assert.deepEqual(templateChanges(plan, templates.get(tpl.id)!.template), []);
+});
+
+test('Save as a new template from a blank workout links the workout in the same write', () => {
+  const { db, templates, active, workouts } = setup();
+  active.actions.start();
+  const w = active.getState().workout!;
+  active.actions.rename('Legs');
+  const done = active.actions.finish()!;
+  assert.equal(done.id, w.id);
+  const tpl = saveTemplateFrom({ db, templates, actions: active.actions }, done.id, active.getState().lastPlan!, 'Legs', true);
+  assert.equal(tpl.name, 'Legs');
+  assert.equal(workouts().find((x) => x.id === done.id)!.templateId, tpl.id);
 });

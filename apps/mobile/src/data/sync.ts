@@ -80,7 +80,7 @@ export function createSync(db: LocalDb): SyncEngine {
       }));
       try {
         const { results } = await api('/sync/push', syncPushResponseSchema, json('POST', { changes }));
-        db.sql.withTransactionSync(() => {
+        db.write(() => {
           for (const r of results) {
             if (r.status === 'ok') db.sql.runSync('DELETE FROM outbox WHERE seq = ?', r.seq);
             else fail(r.seq, r.error ?? 'Rejected by server', 1_000_000, PARK_MS); // parked: kept for a server fix, tried once a day; a new edit replaces it
@@ -89,7 +89,7 @@ export function createSync(db: LocalDb): SyncEngine {
         db.changed('outbox');
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
-        db.sql.withTransactionSync(() => rows.forEach((r) => fail(r.seq, message, r.attempts + 1)));
+        db.write(() => rows.forEach((r) => fail(r.seq, message, r.attempts + 1)));
         db.changed('outbox');
         // Offline (status 0) or server trouble: rows are rescheduled; onlineManager / the timer kicks again.
         if (!(e instanceof ApiError) || e.status !== 0) console.warn('[sync] push failed:', message);

@@ -3,7 +3,7 @@ import { Link, router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useProfile } from '../../../../features/profile/data';
 import { useExerciseFacts } from '../../../../features/exercises/catalog';
-import { useActiveWorkout } from '../../../../features/workout/hooks';
+import { useRunningWorkout } from '../../../../features/workout/hooks';
 import { workoutStats } from '../../../../features/workout/format';
 import { WorkoutList } from '../../../../features/workout/WorkoutList';
 import { useOutboxStatus, useWorkoutHistory } from '../../../../features/workout/history';
@@ -22,7 +22,7 @@ const WEEK_MS = 7 * 24 * 3600 * 1000;
 export default function Dashboard() {
   const t = useTheme();
   const { profile, units } = useProfile();
-  const active = useActiveWorkout((s) => s.workout);
+  const active = useRunningWorkout();
   const history = useWorkoutHistory(30);
   const sync = useOutboxStatus();
   const facts = useExerciseFacts();

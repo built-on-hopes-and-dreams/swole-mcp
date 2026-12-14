@@ -5,7 +5,7 @@ import { useProfile } from '../../../../../features/profile/data';
 import { asPlanned, planSummary } from '../../../../../features/templates/format';
 import { useTemplate, useTemplateWorkouts } from '../../../../../features/templates/hooks';
 import { useOpenTemplateEditor } from '../../../../../features/templates/useOpenEditor';
-import { useActiveWorkout, useWorkoutActions } from '../../../../../features/workout/hooks';
+import { useRunningWorkout, useWorkoutActions } from '../../../../../features/workout/hooks';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { PlanCards, usePlanCards } from '../../../../../features/workout/PlanCards';
 import { PlanEditorProvider, type PlanEditor } from '../../../../../features/workout/PlanContext';
@@ -38,7 +38,7 @@ export default function TemplateSummary() {
   const { profile, units } = useProfile();
   const { templates } = useUserScope();
   const actions = useWorkoutActions();
-  const running = useActiveWorkout((s) => s.workout);
+  const running = useRunningWorkout();
   const openEditor = useOpenTemplateEditor();
   const dialog = useDialog();
   const more = useAnchoredPicker();

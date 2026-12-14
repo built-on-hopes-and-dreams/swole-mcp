@@ -53,3 +53,4 @@ Home → Start workout → empty or template (summary first) → active workout 
 - Timers derive from timestamps (`useNow`), never from counting ticks.
 - `Dimmed` must sit inside `SwipeToDelete` (on the row content): dimming the whole swipe row shows its red underlay.
 - Saving a workout twice (Update/Save as template re-links it) must stay idempotent: the stats triggers insert only missing ids (local migration 5). `active.test.ts` covers Update, Keep and Save as new.
+- A tick is drawn by the Checkbox on the UI thread at once; the row follows on the next render. Set rows are memoised (`sameRow`) and each rest tag selects only its own countdown (`useRestAfter`), so a tick redraws one row, not the workout.

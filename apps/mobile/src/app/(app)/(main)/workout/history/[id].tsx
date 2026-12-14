@@ -4,7 +4,8 @@ import { View } from 'react-native';
 import { useExerciseFacts } from '../../../../../features/exercises/catalog';
 import { useProfile } from '../../../../../features/profile/data';
 import { useTemplate } from '../../../../../features/templates/hooks';
-import { durationOf, headlineOf, supportingStats, workoutStats } from '../../../../../features/workout/format';
+import { saveTemplateFrom } from '../../../../../features/templates/fromWorkout';
+import { lengthOf, headlineOf, supportingStats, workoutStats } from '../../../../../features/workout/format';
 import { useWorkout } from '../../../../../features/workout/history';
 import { useWorkoutActions } from '../../../../../features/workout/hooks';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
@@ -35,7 +36,7 @@ export default function WorkoutDetail() {
   const { profile, units } = useProfile();
   const facts = useExerciseFacts();
   const from = useTemplate(w?.templateId);
-  const { templates } = useUserScope();
+  const { db, templates } = useUserScope();
   const actions = useWorkoutActions();
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
   const { openIds, toggle } = usePlanCards(() => w?.exercises.map((e) => e.id) ?? []);
@@ -56,14 +57,13 @@ export default function WorkoutDetail() {
   const stats = workoutStats(w, { facts, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }, units);
   const head = headlineOf(stats);
   const saveAsTemplate = () => {
-    const tpl = templates.fromPlan(w, w.name);
-    if (!w.templateId || from?.deleted || !from) actions.linkTemplate(w.id, tpl.id, tpl.updatedAt);
+    const tpl = saveTemplateFrom({ db, templates, actions }, w.id, w, w.name, !w.templateId || from?.deleted || !from);
     setSaved({ id: tpl.id, name: tpl.name });
   };
 
   return (
     <Screen>
-      <PageHeader eyebrow={`${workoutDate(w.startedAt)} · ${durationOf(w)}`} title={w.name} sub={w.note || undefined} />
+      <PageHeader eyebrow={`${workoutDate(w.startedAt)} · ${lengthOf(w)}`} title={w.name} sub={w.note || undefined} />
 
       {from ? (
         <View style={{ marginBottom: t.space.lg }}>

@@ -3,7 +3,7 @@ import type { Workout } from '@swole/shared';
 import { useExerciseFacts } from '../exercises/catalog';
 import { useProfile } from '../profile/data';
 import { NavList, NavRow } from '../../ui/NavRow';
-import { durationOf, headlineOf, workoutStats } from './format';
+import { headlineOf, lengthOf, workoutStats } from './format';
 
 /** Finished workouts as rows: date and length, then the name and its headline number. Opens the detail. */
 export function WorkoutList({ workouts }: { workouts: readonly Workout[] }) {
@@ -16,7 +16,7 @@ export function WorkoutList({ workouts }: { workouts: readonly Workout[] }) {
         return (
           <NavRow
             key={w.id}
-            label={`${workoutDate(w.startedAt)} · ${durationOf(w)}`}
+            label={`${workoutDate(w.startedAt)} · ${lengthOf(w)}`}
             value={`${w.name} · ${head.id === 'sets' ? `${head.text} sets` : head.text}`}
             onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })}
           />

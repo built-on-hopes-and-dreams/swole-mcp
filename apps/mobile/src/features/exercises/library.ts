@@ -134,7 +134,7 @@ export function createExerciseLibrary(
         description: input.description.trim(),
         updatedAt: t,
       });
-      db.sql.withTransactionSync(() => {
+      db.write(() => {
         db.sql.runSync(
           `INSERT INTO exercises (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
            ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
@@ -153,7 +153,7 @@ export function createExerciseLibrary(
       const own = getOwn(id);
       if (!own) return;
       const t = now();
-      db.sql.withTransactionSync(() => {
+      db.write(() => {
         db.sql.runSync('UPDATE exercises SET deleted_at = ?, updated_at = ? WHERE id = ?', t, t, id);
         // The last doc goes along: if it was made offline, the server keeps it for old workouts.
         enqueue(db, { entity: 'exercise', id, op: 'delete', doc: own, updatedAt: t });
@@ -165,7 +165,7 @@ export function createExerciseLibrary(
     setFavorite: (exerciseId, favorite) => {
       const t = now();
       const doc = exercisePrefSchema.parse({ ...(current().prefs.get(exerciseId) ?? { exerciseId }), favorite, updatedAt: t });
-      db.sql.withTransactionSync(() => {
+      db.write(() => {
         db.sql.runSync(
           `INSERT INTO exercise_prefs (exercise_id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
            ON CONFLICT (exercise_id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,

@@ -109,8 +109,15 @@ export type Table =
 
 export interface LocalDb {
   sql: SQLiteDatabase;
-  /** Tell readers a table changed (call after the transaction commits). */
+  /** Tell readers a table changed. Inside `write`, readers hear once the whole write has committed. */
   changed: (...tables: Table[]) => void;
+  /**
+   * Runs `task` in one transaction: all of it is saved, or none of it. Writes nest: a write inside
+   * another joins it, so two stores' changes (a template update and the workout it came from) can
+   * be made atomic by wrapping both. Readers are told of changes after the outermost commit, never
+   * of a write that rolled back. Use this instead of `sql.withTransactionSync`, which can't nest.
+   */
+  write: <T>(task: () => T) => T;
   subscribe: (tables: readonly Table[], fn: () => void) => () => void;
   version: (tables: readonly Table[]) => string;
 }
@@ -127,15 +134,36 @@ export function createLocalDb(sql: SQLiteDatabase): LocalDb {
 
   const versions = new Map<Table, number>();
   const listeners = new Map<Table, Set<() => void>>();
+  const notify = (tables: Iterable<Table>) => {
+    const fns = new Set<() => void>();
+    for (const t of tables) {
+      versions.set(t, (versions.get(t) ?? 0) + 1);
+      listeners.get(t)?.forEach((f) => fns.add(f));
+    }
+    fns.forEach((f) => f());
+  };
+  // Tables changed by the write in progress; null when none is.
+  let pending: Set<Table> | null = null;
   return {
     sql,
     changed: (...tables) => {
-      const fns = new Set<() => void>();
-      for (const t of tables) {
-        versions.set(t, (versions.get(t) ?? 0) + 1);
-        listeners.get(t)?.forEach((f) => fns.add(f));
+      if (pending) tables.forEach((t) => pending!.add(t));
+      else notify(tables);
+    },
+    write: <T,>(task: () => T): T => {
+      if (pending) return task(); // joins the outer write; its failure rolls back the whole
+      const mine = new Set<Table>();
+      pending = mine;
+      let out!: T;
+      try {
+        sql.withTransactionSync(() => {
+          out = task();
+        });
+      } finally {
+        pending = null;
       }
-      fns.forEach((f) => f());
+      notify(mine);
+      return out;
     },
     subscribe: (tables, fn) => {
       for (const t of tables) (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(fn);

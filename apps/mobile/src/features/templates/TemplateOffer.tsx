@@ -10,11 +10,12 @@ import { useUserScope } from '../../user/UserScope';
 import { useProfile } from '../profile/data';
 import { useWorkoutActions } from '../workout/hooks';
 import { changeLine } from './format';
+import { saveTemplateFrom, updateTemplateFrom } from './fromWorkout';
 import { useTemplate } from './hooks';
 
 const SHOW = 6;
 
-type Outcome = { kind: 'updated' | 'saved'; id: string; name: string } | { kind: 'kept' } | null;
+type Outcome = { kind: 'updated' | 'saved'; id: string; name: string } | { kind: 'kept' } | { kind: 'failed'; what: string } | null;
 
 /**
  * Right after a workout (ADR 0023), what to do with its plan:
@@ -35,7 +36,7 @@ export function TemplateOffer({
   wrap?: (children: ReactNode) => ReactNode;
 }) {
   const t = useTheme();
-  const { templates } = useUserScope();
+  const { db, templates } = useUserScope();
   const actions = useWorkoutActions();
   const { units } = useProfile();
   const found = useTemplate(plan.templateId);
@@ -43,6 +44,14 @@ export function TemplateOffer({
   const changes = useMemo(() => (found && !found.deleted ? templateChanges(plan, found.template) : []), [found, plan]);
 
   if (outcome?.kind === 'kept') return null;
+  if (outcome?.kind === 'failed') {
+    return wrap(
+      <View style={{ gap: t.space.xs }}>
+        <Body tone="danger">Couldn't {outcome.what}. Nothing was changed.</Body>
+        <TextButton label="Try again" onPress={() => setOutcome(null)} />
+      </View>,
+    );
+  }
   if (outcome) {
     return wrap(
       <View style={{ gap: t.space.xs }}>
@@ -52,11 +61,15 @@ export function TemplateOffer({
     );
   }
 
+  const deps = { db, templates, actions };
   const saveAsNew = () => {
-    const tpl = templates.fromPlan(plan, w.name);
-    // A blank workout becomes "done from" the template it was saved as.
-    if (!plan.templateId || found?.deleted || !found) actions.linkTemplate(w.id, tpl.id, tpl.updatedAt);
-    setOutcome({ kind: 'saved', id: tpl.id, name: tpl.name });
+    try {
+      // A blank workout becomes "done from" the template it was saved as.
+      const tpl = saveTemplateFrom(deps, w.id, plan, w.name, !plan.templateId || found?.deleted || !found);
+      setOutcome({ kind: 'saved', id: tpl.id, name: tpl.name });
+    } catch {
+      setOutcome({ kind: 'failed', what: 'save the template' });
+    }
   };
   const keep = () => setOutcome({ kind: 'kept' });
 
@@ -65,10 +78,11 @@ export function TemplateOffer({
     const tpl = found.template;
     const editedSince = w.templateUpdatedAt != null && tpl.updatedAt !== w.templateUpdatedAt;
     const update = () => {
-      const saved = templates.update(tpl.id, plan);
-      if (saved) {
-        actions.linkTemplate(w.id, saved.id, saved.updatedAt);
-        setOutcome({ kind: 'updated', id: saved.id, name: saved.name });
+      try {
+        const saved = updateTemplateFrom(deps, w.id, tpl.id, plan);
+        if (saved) setOutcome({ kind: 'updated', id: saved.id, name: saved.name });
+      } catch {
+        setOutcome({ kind: 'failed', what: `update ${tpl.name}` });
       }
     };
     return wrap(

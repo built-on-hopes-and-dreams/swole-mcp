@@ -162,7 +162,7 @@ export function createActiveWorkoutStore(
         bodyMassKg: w.bodyMassKg ?? bodyMassKg ?? null,
         exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.filter((s) => s.doneAt) })).filter((e) => e.sets.length > 0),
       };
-      db.sql.withTransactionSync(() => {
+      db.write(() => {
         saveWorkout(done);
         db.sql.runSync('DELETE FROM active_workout');
       });
@@ -178,7 +178,7 @@ export function createActiveWorkoutStore(
       if (!row) return;
       const t = now();
       const w: Workout = { ...(JSON.parse(row.doc) as Workout), templateId, templateUpdatedAt, updatedAt: t };
-      db.sql.withTransactionSync(() => saveWorkout(w));
+      db.write(() => saveWorkout(w));
       const last = store.getState().lastPlan;
       if (last?.id === workoutId) store.setState({ lastPlan: { ...last, templateId, templateUpdatedAt } });
       db.changed('workouts', 'outbox');

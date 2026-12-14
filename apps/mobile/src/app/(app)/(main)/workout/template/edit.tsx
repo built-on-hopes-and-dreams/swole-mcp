@@ -11,6 +11,7 @@ import { PlanCards, usePlanCards, useReorderRow } from '../../../../../features/
 import { PlanEditorProvider, type PlanEditor } from '../../../../../features/workout/PlanContext';
 import { WorkoutTitleInput } from '../../../../../features/workout/WorkoutTitleInput';
 import { perfLap } from '../../../../../lib/perf';
+import { PerfProfiler } from '../../../../../lib/PerfProfiler';
 import { useTransitionReady } from '../../../../../lib/useTransitionReady';
 import { Glyph, useTheme } from '../../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../../ui/Button';
@@ -38,6 +39,12 @@ export default function TemplateEditor() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const ready = useTransitionReady();
+  // Dev timing: push → this render starting is navigation and other screens; after it, this screen.
+  const started = useRef(false);
+  if (!started.current) {
+    started.current = true;
+    perfLap('editor', 'editor: render starts');
+  }
   const current = useTemplateEditor((s) => s.draft);
   // Keep showing the last draft while the screen leaves after Save or Throw away.
   const last = useRef(current);
@@ -104,6 +111,7 @@ export default function TemplateEditor() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/library/templates'));
 
   return (
+    <PerfProfiler id="template editor">
     <PlanEditorProvider value={editor}>
       <ReorderProvider keys={keys} renderRow={renderRow} onMove={actions.moveExercise} action="reorder">
         <FocusDimProvider>
@@ -129,7 +137,16 @@ export default function TemplateEditor() {
                   </View>
                 </Pressable>
                 <Label style={{ flex: 1 }}>{draft.isNew ? 'New template' : 'Edit template'}</Label>
-                <GhostButton label="Save" tone="accent" solid={dirty || draft.isNew} onPress={save} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
+                {/* Solid only when a press would save. Before that it stays pressable, and a press says what's
+                    missing (the name shakes, or a line asks for an exercise), rather than doing nothing. */}
+                <GhostButton
+                  label="Save"
+                  tone="accent"
+                  solid={(dirty || draft.isNew) && draft.name.trim() !== '' && exercises.length > 0}
+                  onPress={save}
+                  accessibilityHint={draft.name.trim() === '' ? 'Name the template first' : exercises.length === 0 ? 'Add an exercise first' : undefined}
+                  style={{ height: BAR_H, paddingHorizontal: t.space.md }}
+                />
               </Dimmed>
               <Dimmed owner="template-title" style={{ marginLeft: BACK_W + t.space.sm }}>
                 <Animated.View style={shakeStyle}>
@@ -145,6 +162,11 @@ export default function TemplateEditor() {
                     label="Template name"
                   />
                 </Animated.View>
+                {issue?.reason === 'no-name' ? (
+                  <Body tone="danger" style={{ marginTop: t.space.xs }}>
+                    Name the template to save it.
+                  </Body>
+                ) : null}
                 {issue?.reason === 'name-taken' ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginTop: t.space.xs }}>
                     <Body tone="danger" style={{ flex: 1 }}>
@@ -198,6 +220,7 @@ export default function TemplateEditor() {
         </FocusDimProvider>
       </ReorderProvider>
     </PlanEditorProvider>
+    </PerfProfiler>
   );
 }
 

@@ -72,6 +72,9 @@ export default function Recap() {
         <Display size={32} numberOfLines={2}>{w.name}</Display>
       </View>
 
+      {/* The one thing here that asks something: first, never under the Continue button. */}
+      {plan ? <TemplateOffer workout={w} plan={plan} wrap={card} /> : null}
+
       {card(
         <>
           <Label>Time under the bar</Label>
@@ -110,7 +113,6 @@ export default function Recap() {
           )
         : null}
       {card(<MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} />)}
-      {plan ? <TemplateOffer workout={w} plan={plan} wrap={card} /> : null}
       {card(<TextButton label="Every set of this workout" glyph="arrow.forward" onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })} />)}
       {isFresh ? <Label style={{ marginTop: t.space.md }}>Saved on this phone · syncs when online</Label> : null}
     </Screen>

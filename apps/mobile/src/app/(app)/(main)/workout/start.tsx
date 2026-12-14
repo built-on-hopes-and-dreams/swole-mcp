@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { useWorkoutActions, useActiveWorkout } from '../../../../features/workout/hooks';
+import { useWorkoutActions, useRunningWorkout } from '../../../../features/workout/hooks';
 import { planSummary } from '../../../../features/templates/format';
 import { useTemplates } from '../../../../features/templates/hooks';
 import { TextButton } from '../../../../ui/TextButton';
@@ -14,7 +14,7 @@ import { Body, Label } from '../../../../ui/Text';
 export default function StartWorkout() {
   const t = useTheme();
   const actions = useWorkoutActions();
-  const active = useActiveWorkout((s) => s.workout);
+  const active = useRunningWorkout();
   const templates = useTemplates();
 
   const empty = () => {

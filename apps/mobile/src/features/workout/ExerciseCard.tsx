@@ -26,7 +26,7 @@ import { useDurationPopover } from '../../ui/duration/DurationPopover';
 import { formatDuration } from '../../ui/duration/format';
 import { useNow } from '../../lib/useNow';
 import { perfLap, perfStart } from '../../lib/perf';
-import { useWorkoutTimer, workoutTimer } from './timer';
+import { useRestAfter, workoutTimer } from './timer';
 import type { PlanActions } from './planEdits';
 import { SetOptionsSheet } from './SetOptionsSheet';
 import { haptic } from '../../lib/haptics';
@@ -130,6 +130,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   const done = e.sets.filter((s) => s.doneAt).length;
   const bodyH = useSharedValue(0);
   const labels = useMemo(() => setLabels(e.sets), [e.sets]);
+  const endColumn = hasEndColumn(ed, e);
   const card = useRef<ComponentRef<typeof View>>(null);
   const reveal = useRevealAbovePad();
   const settleMs = t.motion.base + 130;
@@ -243,13 +244,13 @@ export const ExerciseCard = memo(function ExerciseCard({
               {e.metrics.map((m) => (
                 <ColumnHeader key={m} metric={m} exercise={e} units={units} actions={a} />
               ))}
-              {hasEndColumn(ed, e) ? <View style={{ width: CHECK_W }} /> : null}
+              {endColumn ? <View style={{ width: CHECK_W }} /> : null}
             </Dimmed>
             {/* Rows already there when the card mounts appear as-is; rows added or removed later fade. */}
             <LayoutAnimationConfig skipEntering>
               {e.sets.map((s, i) => (
                 <Animated.View key={s.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(140)}>
-                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} hidden={!open} last={i === e.sets.length - 1} onDone={setDone} />
+                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} hidden={!open} last={i === e.sets.length - 1} endColumn={endColumn} onDone={setDone} />
                 </Animated.View>
               ))}
             </LayoutAnimationConfig>
@@ -326,16 +327,26 @@ function ColumnHeader({ metric: m, exercise: e, units, actions: a }: { metric: M
   );
 }
 
-function SetRow({
-  label,
-  set: s,
-  exercise: e,
-  units,
-  order,
-  hidden,
-  last,
-  onDone,
-}: {
+/**
+ * Rows re-render only when their own set (or what they show of the exercise) changes: ticking a set
+ * or typing a value redraws that row, not every row of the card.
+ */
+const sameRow = (a: SetRowProps, b: SetRowProps) =>
+  a.set === b.set &&
+  a.label === b.label &&
+  a.units === b.units &&
+  a.order === b.order &&
+  a.hidden === b.hidden &&
+  a.last === b.last &&
+  a.endColumn === b.endColumn &&
+  a.onDone === b.onDone &&
+  a.exercise.id === b.exercise.id &&
+  a.exercise.name === b.exercise.name &&
+  a.exercise.metrics === b.exercise.metrics &&
+  a.exercise.display === b.exercise.display &&
+  a.exercise.setTypes === b.exercise.setTypes;
+
+interface SetRowProps {
   label: string;
   set: WorkoutSet;
   exercise: WorkoutExercise;
@@ -346,9 +357,13 @@ function SetRow({
   hidden: boolean;
   /** Last set of the exercise: no gap after it. */
   last: boolean;
+  /** The column after the values (the tick, or a mark) is shown on this card. */
+  endColumn: boolean;
   /** Live: called right after this set is ticked (auto-advance decides what follows). */
   onDone: () => void;
-}) {
+}
+
+const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, hidden, last, endColumn, onDone }: SetRowProps) {
   const t = useTheme();
   const ed = usePlanEditor();
   const a = ed.actions;
@@ -357,7 +372,6 @@ function SetRow({
   const locked = s.doneAt !== null && ed.mode === 'live';
   const lettered = setType(s.type).short !== null && s.type !== 'left' && s.type !== 'right';
   const mark = ed.mode === 'view' ? ed.mark?.(s.id) : undefined;
-  const endColumn = hasEndColumn(ed, e);
   useEffect(() => {
     if (locked) perfLap(`tick:${s.id}`, 'tick: row shows done', true);
   }, [locked, s.id]);
@@ -488,7 +502,7 @@ function SetRow({
       {last ? null : <View style={{ height: t.space.sm }} />}
     </>
   );
-}
+}, sameRow);
 
 /**
  * The rest after a set, under its number: the planned time, or while resting (live) the time left
@@ -501,8 +515,7 @@ function RestTag({ exerciseId, set: s }: { exerciseId: string; set: WorkoutSet }
   const a = ed.actions;
   const picker = useDurationPopover();
   // Only the live workout has a running rest (a template shares its set ids with workouts from it).
-  const run = useWorkoutTimer(ed.mode === 'live' ? ed.live?.workoutId : undefined);
-  const live = run?.mode === 'countdown' && run.rest?.setId === s.id ? run : null;
+  const live = useRestAfter(ed.mode === 'live' ? ed.live?.workoutId : undefined, s.id);
   const now = useNow(250, live !== null);
   const left = live ? Math.max(0, (live.endsAt - now) / 1000) : 0;
   const resting = live !== null && left > 0;

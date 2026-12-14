@@ -4,24 +4,46 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { perfLap, perfStart } from '../lib/perf';
 
+/** If the tick drawn on press never arrives as `checked`, take it back after this long. */
+const UNCONFIRMED_MS = 5000;
+
 /**
- * Square tick box. Checked = solid success fill. Big hit area for sweaty thumbs. Ticking (not
- * mounting checked) pops the tick in over the theme's base duration, on the UI thread.
+ * Square tick box. Checked = solid success fill. Big hit area for sweaty thumbs.
+ *
+ * Ticking draws on the UI thread the moment the finger lifts: the fill and the popping tick are
+ * animated values, set before the screen re-renders for the change. A busy JS thread (a long list
+ * re-rendering) can then delay the rest of the row, but never the tick itself. `checked` stays the
+ * truth: when it changes the box follows it, and a press that never turns into `checked` is undone.
+ * Unticking is never drawn early, since it usually asks first.
  */
 export function Checkbox({ checked, onPress, label, size = 32 }: { checked: boolean; onPress: () => void; label: string; size?: number }) {
   const t = useTheme();
+  const on = useSharedValue(checked ? 1 : 0);
   const scale = useSharedValue(1);
   const was = useRef(checked);
+  const latest = useRef(checked);
+  latest.current = checked;
+  const undo = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const pop = () => {
+    scale.value = 0.3;
+    scale.value = withTiming(1, { duration: t.motion.base, easing: Easing.out(Easing.back(2)) });
+  };
 
   useEffect(() => {
-    if (checked && !was.current) {
-      scale.value = 0.3;
-      scale.value = withTiming(1, { duration: t.motion.base, easing: Easing.out(Easing.back(2)) });
-    }
+    if (checked === was.current) return;
     was.current = checked;
-  }, [checked, scale, t.motion.base]);
+    clearTimeout(undo.current);
+    // Already drawn by the press: just confirm. Otherwise (ticked elsewhere, reset) follow it.
+    if (on.value !== (checked ? 1 : 0)) {
+      on.value = checked ? 1 : 0;
+      if (checked) pop();
+    }
+  }, [checked]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => clearTimeout(undo.current), []);
 
-  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const fill = useAnimatedStyle(() => ({ opacity: on.value }));
+  const tick = useAnimatedStyle(() => ({ opacity: on.value, transform: [{ scale: scale.value }] }));
 
   return (
     <Pressable
@@ -29,6 +51,14 @@ export function Checkbox({ checked, onPress, label, size = 32 }: { checked: bool
       onPressIn={() => perfStart('checkbox')}
       onPress={() => {
         perfLap('checkbox', 'tick: finger down to press', true);
+        if (!latest.current) {
+          on.value = 1;
+          pop();
+          clearTimeout(undo.current);
+          undo.current = setTimeout(() => {
+            if (!latest.current) on.value = 0;
+          }, UNCONFIRMED_MS);
+        }
         onPress();
       }}
       hitSlop={8}
@@ -40,17 +70,20 @@ export function Checkbox({ checked, onPress, label, size = 32 }: { checked: bool
         height: size,
         borderRadius: t.radius.sm,
         borderWidth: 1.5,
-        borderColor: checked ? t.colors.success : pressed ? t.colors.ink : t.colors.line,
-        backgroundColor: checked ? t.colors.success : pressed ? t.colors.surface : 'transparent',
+        borderColor: pressed ? t.colors.ink : t.colors.line,
+        backgroundColor: pressed ? t.colors.surface : 'transparent',
         alignItems: 'center',
         justifyContent: 'center',
       })}
     >
-      {checked ? (
-        <Animated.View style={pop}>
-          <Glyph name="check" size={size * 0.62} color={t.colors.onSuccess} />
-        </Animated.View>
-      ) : null}
+      {/* The checked look, over the unchecked box: fill and border in the success color. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[{ position: 'absolute', top: -1.5, left: -1.5, right: -1.5, bottom: -1.5, borderRadius: t.radius.sm, backgroundColor: t.colors.success }, fill]}
+      />
+      <Animated.View pointerEvents="none" style={tick}>
+        <Glyph name="check" size={size * 0.62} color={t.colors.onSuccess} />
+      </Animated.View>
     </Pressable>
   );
 }

@@ -34,7 +34,7 @@ export const setMeta = (db: LocalDb, key: string, value: string) =>
  */
 export function prepareCatalog(db: LocalDb, base: CatalogBase) {
   if (getMeta(db, 'catalog_base') === String(base.version)) return;
-  db.sql.withTransactionSync(() => {
+  db.write(() => {
     db.sql.runSync('DELETE FROM catalog_rows');
     setMeta(db, 'catalog_base', String(base.version));
     setMeta(db, 'catalog_version', String(base.version));
@@ -52,7 +52,7 @@ export const catalogSince = (db: LocalDb): number | null => {
 export function applyCatalogPull(db: LocalDb, res: CatalogPullResponse): boolean {
   const since = catalogSince(db) ?? 0;
   if (res.version <= since && res.exercises.length === 0) return false;
-  db.sql.withTransactionSync(() => {
+  db.write(() => {
     for (const row of res.exercises) {
       const parsed = exerciseSchema.safeParse(row.doc);
       const id = parsed.success ? parsed.data.id : (row.doc as { id?: unknown } | null)?.id;
@@ -79,7 +79,7 @@ export function applyCatalogPull(db: LocalDb, res: CatalogPullResponse): boolean
  */
 export function applyOwnRecords(db: LocalDb, records: readonly SyncRecord[], cursor: string | null): Table[] {
   const changed = new Set<Table>(['meta']);
-  db.sql.withTransactionSync(() => {
+  db.write(() => {
     for (const r of records) {
       const deletedAt = r.deleted ? r.updatedAt : null;
       if (r.entity === 'workout') {

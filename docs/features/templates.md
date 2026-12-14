@@ -20,3 +20,4 @@ Library → Templates: list, summary (view mode), create, edit with the workout'
 ## Gotchas
 - Store code must stay RN-free (import `data/local`, `data/outbox`, never `data/db` or `data/sync`) so node tests can run it.
 - The editor screen blocks leaving with unsaved changes (`usePreventRemove`); call its `allowLeave()` before navigating after a save.
+- Update and Save as new template write the template and the workout link in one `db.write` (`fromWorkout.ts`): both or neither.

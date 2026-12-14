@@ -12,6 +12,7 @@ import { useActiveWorkout, useWorkoutActions } from '../../../../features/workou
 import { PlanCards, usePlanCards, useReorderRow } from '../../../../features/workout/PlanCards';
 import { PlanEditorProvider, type PlanEditor } from '../../../../features/workout/PlanContext';
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
+import { PerfProfiler } from '../../../../lib/PerfProfiler';
 import { keypad } from '../../../../ui/keypad/keypadState';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
 import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
@@ -112,6 +113,7 @@ export default function ActiveWorkout() {
   const stats = workoutStats(w, ctx, units);
 
   return (
+    <PerfProfiler id="workout">
     <PlanEditorProvider value={editor}>
     <ReorderProvider keys={keys} renderRow={renderRow} onMove={actions.moveExercise} action="reorder">
       <FocusDimProvider>
@@ -169,6 +171,7 @@ export default function ActiveWorkout() {
       </FocusDimProvider>
     </ReorderProvider>
     </PlanEditorProvider>
+    </PerfProfiler>
   );
 }
 

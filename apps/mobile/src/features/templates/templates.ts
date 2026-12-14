@@ -92,7 +92,7 @@ export function createTemplateStore(db: LocalDb, o: { uuid: () => string; kick: 
 
   const save = (input: Template): Template => {
     const t = templateSchema.parse(input);
-    db.sql.withTransactionSync(() => {
+    db.write(() => {
       db.sql.runSync(
         `INSERT INTO templates (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
          ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
@@ -111,7 +111,7 @@ export function createTemplateStore(db: LocalDb, o: { uuid: () => string; kick: 
     const cur = get(id);
     if (!cur || cur.deleted) return;
     const t = now();
-    db.sql.withTransactionSync(() => {
+    db.write(() => {
       db.sql.runSync('UPDATE templates SET deleted_at = ?, updated_at = ? WHERE id = ?', t, t, id);
       // The last document goes with the delete: a template the server never saw is kept as a tombstone.
       enqueue(db, { entity: 'template', id, op: 'delete', doc: cur.template, updatedAt: t });

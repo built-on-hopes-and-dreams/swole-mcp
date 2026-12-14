@@ -14,7 +14,7 @@ import {
   type Workout,
   type WorkoutExercise,
 } from '@swole/shared';
-import { formatElapsed } from '../../lib/elapsed';
+import { formatElapsed, formatLength } from '../../lib/elapsed';
 
 /** Unit a metric column shows in: the exercise's own choice, else the user's preference. null = plain count. */
 export function unitFor(m: MetricId, e: Pick<WorkoutExercise, 'display'>, units: ResolvedUnits): UnitId | null {
@@ -82,6 +82,10 @@ export function supportingStats(stats: WorkoutStatsView, max = 3) {
 
 export const durationOf = (w: Pick<Workout, 'startedAt' | 'endedAt'>, now = Date.now()) =>
   formatElapsed((w.endedAt ? Date.parse(w.endedAt) : now) - Date.parse(w.startedAt));
+
+/** A finished workout's length in words ("1 h 31 min"), for lists and headers beside a date. */
+export const lengthOf = (w: Pick<Workout, 'startedAt' | 'endedAt'>, now = Date.now()) =>
+  formatLength((w.endedAt ? Date.parse(w.endedAt) : now) - Date.parse(w.startedAt));
 
 export function setCountLine(e: { sets: readonly { values: Partial<Record<MetricId, number>> }[]; metrics: readonly MetricId[] }, units: ResolvedUnits): string {
   const first = e.sets[0];

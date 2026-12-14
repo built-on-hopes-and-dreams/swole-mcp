@@ -77,3 +77,13 @@ export const workoutTimer = {
 export function useWorkoutTimer(workoutId: string | undefined): TimerRun | null {
   return useStore(timerStore, (s) => (s.run && s.run.workoutId === workoutId ? s.run : null));
 }
+
+/**
+ * The countdown resting after this set, or null. Every set row asks, so it selects only its own:
+ * a new rest then re-renders the two rows it moves between, not every row of the workout.
+ */
+export function useRestAfter(workoutId: string | undefined, setId: string): Extract<TimerRun, { mode: 'countdown' }> | null {
+  return useStore(timerStore, (s) =>
+    s.run && s.run.workoutId === workoutId && s.run.mode === 'countdown' && s.run.rest?.setId === setId ? s.run : null,
+  );
+}
