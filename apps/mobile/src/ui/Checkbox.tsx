@@ -51,6 +51,8 @@ export function Checkbox({ checked, onPress, label, size = 32 }: { checked: bool
       onPressIn={() => perfStart('checkbox')}
       onPress={() => {
         perfLap('checkbox', 'tick: finger down to press', true);
+        // Drawn as ticked but not confirmed yet: a second tap would tick it again, not offer a reset.
+        if (on.value === 1 && !latest.current) return;
         if (!latest.current) {
           on.value = 1;
           pop();
@@ -70,7 +72,8 @@ export function Checkbox({ checked, onPress, label, size = 32 }: { checked: bool
         height: size,
         borderRadius: t.radius.sm,
         borderWidth: 1.5,
-        borderColor: pressed ? t.colors.ink : t.colors.line,
+        // Once confirmed, the border matches the fill, so no grey hairline shows at the corners.
+        borderColor: checked ? t.colors.success : pressed ? t.colors.ink : t.colors.line,
         backgroundColor: pressed ? t.colors.surface : 'transparent',
         alignItems: 'center',
         justifyContent: 'center',

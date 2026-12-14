@@ -67,7 +67,8 @@ export function TemplateOffer({
       // A blank workout becomes "done from" the template it was saved as.
       const tpl = saveTemplateFrom(deps, w.id, plan, w.name, !plan.templateId || found?.deleted || !found);
       setOutcome({ kind: 'saved', id: tpl.id, name: tpl.name });
-    } catch {
+    } catch (e) {
+      console.warn('[templates] save from recap failed:', e);
       setOutcome({ kind: 'failed', what: 'save the template' });
     }
   };
@@ -81,7 +82,8 @@ export function TemplateOffer({
       try {
         const saved = updateTemplateFrom(deps, w.id, tpl.id, plan);
         if (saved) setOutcome({ kind: 'updated', id: saved.id, name: saved.name });
-      } catch {
+      } catch (e) {
+        console.warn('[templates] update from recap failed:', e);
         setOutcome({ kind: 'failed', what: `update ${tpl.name}` });
       }
     };

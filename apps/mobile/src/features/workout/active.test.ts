@@ -23,7 +23,9 @@ const exercise = (exerciseId: string, name: string, sets = 3): TemplateExercise 
 
 function setup() {
   const db = testDb();
-  const kick = () => {};
+  // What a sync push would send: the outbox as the kick sees it.
+  const kicks: number[][] = [];
+  const kick = () => kicks.push(db.sql.getAllSync<{ seq: number }>('SELECT seq FROM outbox ORDER BY seq').map((r) => r.seq));
   const templates = createTemplateStore(db, { uuid: randomUUID, kick, now: tick });
   const active = createActiveWorkoutStore(db, { kick }, { get: () => undefined }, { uuid: randomUUID, now: tick });
   templates.editor.actions.open(null, { name: 'Push', note: '', exercises: [exercise('cat-bench', 'Bench'), exercise('cat-ohp', 'OHP')] });
@@ -45,7 +47,7 @@ function setup() {
     return { done, plan: active.getState().lastPlan! };
   };
   const workouts = () => db.sql.getAllSync<{ id: string; doc: string }>('SELECT id, doc FROM workouts').map((r) => JSON.parse(r.doc) as Workout);
-  return { db, templates, active, tpl, doWorkout, workouts };
+  return { db, templates, active, tpl, doWorkout, workouts, kicks };
 }
 
 test('after a template workout: Update re-saves the workout without failing, and leaves nothing to update', () => {
@@ -99,8 +101,9 @@ test('stats marks never conflict: a workout upserted again and again, then delet
 });
 
 test('Update is atomic: if linking the workout fails, the template is not changed either', () => {
-  const { db, templates, active, tpl, doWorkout, workouts } = setup();
+  const { db, templates, active, tpl, doWorkout, workouts, kicks } = setup();
   const { done, plan } = doWorkout();
+  const kicksBefore = kicks.length;
   const outboxBefore = db.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM outbox')!.n;
   let heard = 0;
   const off = db.subscribe(['templates', 'workouts', 'outbox'], () => heard++);
@@ -115,9 +118,14 @@ test('Update is atomic: if linking the workout fails, the template is not change
   assert.equal(workouts()[0]!.templateUpdatedAt, done.templateUpdatedAt, 'workout as it was');
   assert.equal(db.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM outbox')!.n, outboxBefore, 'nothing queued to sync');
   assert.equal(heard, 0, 'readers never told of the rolled-back write');
+  assert.equal(kicks.length, kicksBefore, 'no sync push of the rolled-back rows');
   // The same Update then works, and readers hear of it once it has committed.
   const saved = updateTemplateFrom({ db, templates, actions: active.actions }, done.id, tpl.id, plan)!;
   assert.equal(workouts()[0]!.templateUpdatedAt, saved.updatedAt);
+  const after = kicks.slice(kicksBefore);
+  assert.ok(after.length > 0, 'pushed once committed');
+  const committed = db.sql.getAllSync<{ seq: number }>('SELECT seq FROM outbox ORDER BY seq').map((r) => r.seq);
+  for (const seen of after) assert.deepEqual(seen, committed, 'each push sees the whole committed write');
   assert.deepEqual(templateChanges(plan, templates.get(tpl.id)!.template), []);
 });
 

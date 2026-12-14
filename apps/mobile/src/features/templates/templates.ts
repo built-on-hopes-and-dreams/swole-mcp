@@ -103,7 +103,7 @@ export function createTemplateStore(db: LocalDb, o: { uuid: () => string; kick: 
       enqueue(db, { entity: 'template', id: t.id, op: 'upsert', doc: t, updatedAt: t.updatedAt });
     });
     db.changed('templates', 'outbox');
-    o.kick();
+    db.afterCommit(o.kick);
     return t;
   };
 
@@ -117,7 +117,7 @@ export function createTemplateStore(db: LocalDb, o: { uuid: () => string; kick: 
       enqueue(db, { entity: 'template', id, op: 'delete', doc: cur.template, updatedAt: t });
     });
     db.changed('templates', 'outbox');
-    o.kick();
+    db.afterCommit(o.kick);
   };
 
   const store: Omit<TemplateStore, 'editor'> = {

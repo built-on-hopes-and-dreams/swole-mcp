@@ -118,6 +118,9 @@ export interface LocalDb {
    * of a write that rolled back. Use this instead of `sql.withTransactionSync`, which can't nest.
    */
   write: <T>(task: () => T) => T;
+  /** Runs `fn` once the write in progress commits (dropped if it rolls back); at once outside a write.
+   *  For side effects that must not see, or announce, uncommitted rows: a sync push, a store update. */
+  afterCommit: (fn: () => void) => void;
   subscribe: (tables: readonly Table[], fn: () => void) => () => void;
   version: (tables: readonly Table[]) => string;
 }
@@ -134,35 +137,68 @@ export function createLocalDb(sql: SQLiteDatabase): LocalDb {
 
   const versions = new Map<Table, number>();
   const listeners = new Map<Table, Set<() => void>>();
+  // A listener or follow-up that throws must not make a committed write look failed, or skip the rest.
+  const safely = (f: () => void) => {
+    try {
+      f();
+    } catch (e) {
+      console.error('[db] after-write callback failed:', e);
+    }
+  };
   const notify = (tables: Iterable<Table>) => {
     const fns = new Set<() => void>();
     for (const t of tables) {
       versions.set(t, (versions.get(t) ?? 0) + 1);
       listeners.get(t)?.forEach((f) => fns.add(f));
     }
-    fns.forEach((f) => f());
+    fns.forEach(safely);
   };
-  // Tables changed by the write in progress; null when none is.
-  let pending: Set<Table> | null = null;
+  // The write in progress: tables it changed and what runs after it commits; null when none is.
+  let open: { tables: Set<Table>; after: (() => void)[]; depth: number } | null = null;
   return {
     sql,
     changed: (...tables) => {
-      if (pending) tables.forEach((t) => pending!.add(t));
+      if (open) tables.forEach((t) => open!.tables.add(t));
       else notify(tables);
     },
+    afterCommit: (fn) => {
+      if (open) open.after.push(fn);
+      else safely(fn);
+    },
     write: <T,>(task: () => T): T => {
-      if (pending) return task(); // joins the outer write; its failure rolls back the whole
-      const mine = new Set<Table>();
-      pending = mine;
+      if (open) {
+        // Nested: a savepoint, so a failure the outer task catches undoes only this part.
+        const w = open;
+        const mark = `w${++w.depth}`;
+        const tables = new Set(w.tables);
+        const after = w.after.length;
+        sql.execSync(`SAVEPOINT ${mark}`);
+        try {
+          const out = task();
+          sql.execSync(`RELEASE ${mark}`);
+          return out;
+        } catch (e) {
+          sql.execSync(`ROLLBACK TO ${mark}`);
+          sql.execSync(`RELEASE ${mark}`);
+          w.tables = tables;
+          w.after.length = after;
+          throw e;
+        } finally {
+          w.depth--;
+        }
+      }
+      const mine = { tables: new Set<Table>(), after: [] as (() => void)[], depth: 0 };
+      open = mine;
       let out!: T;
       try {
         sql.withTransactionSync(() => {
           out = task();
         });
       } finally {
-        pending = null;
+        open = null;
       }
-      notify(mine);
+      notify(mine.tables);
+      mine.after.forEach(safely);
       return out;
     },
     subscribe: (tables, fn) => {

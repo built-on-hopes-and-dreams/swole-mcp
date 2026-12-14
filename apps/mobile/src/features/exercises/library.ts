@@ -145,7 +145,7 @@ export function createExerciseLibrary(
         enqueue(db, { entity: 'exercise', id: doc.id, op: 'upsert', doc, updatedAt: t });
       });
       db.changed('exercises', 'outbox');
-      opts.kick();
+      db.afterCommit(opts.kick);
       return doc;
     },
 
@@ -159,7 +159,7 @@ export function createExerciseLibrary(
         enqueue(db, { entity: 'exercise', id, op: 'delete', doc: own, updatedAt: t });
       });
       db.changed('exercises', 'outbox');
-      opts.kick();
+      db.afterCommit(opts.kick);
     },
 
     setFavorite: (exerciseId, favorite) => {
@@ -176,7 +176,7 @@ export function createExerciseLibrary(
         enqueue(db, { entity: 'exercise_pref', id: exerciseId, op: 'upsert', doc, updatedAt: t });
       });
       db.changed('exercise_prefs', 'outbox');
-      opts.kick();
+      db.afterCommit(opts.kick);
     },
   };
 }

@@ -170,7 +170,7 @@ export function createActiveWorkoutStore(
       timer = null;
       store.setState({ workout: null, lastPlan: { ...w, endedAt: t } });
       db.changed('workouts', 'outbox', 'active_workout');
-      sync.kick();
+      db.afterCommit(sync.kick);
       return done;
     },
     linkTemplate: (workoutId, templateId, templateUpdatedAt) => {
@@ -179,10 +179,12 @@ export function createActiveWorkoutStore(
       const t = now();
       const w: Workout = { ...(JSON.parse(row.doc) as Workout), templateId, templateUpdatedAt, updatedAt: t };
       db.write(() => saveWorkout(w));
-      const last = store.getState().lastPlan;
-      if (last?.id === workoutId) store.setState({ lastPlan: { ...last, templateId, templateUpdatedAt } });
+      db.afterCommit(() => {
+        const last = store.getState().lastPlan;
+        if (last?.id === workoutId) store.setState({ lastPlan: { ...last, templateId, templateUpdatedAt } });
+      });
       db.changed('workouts', 'outbox');
-      sync.kick();
+      db.afterCommit(sync.kick);
     },
   };
 

@@ -65,7 +65,7 @@ export const setsLabel = (n: number) => `${n} ${n === 1 ? 'set' : 'sets'}`;
 const BATCH = 3;
 
 /**
- * How many cards render for real: none until `ready`, then BATCH more each frame until all do.
+ * How many cards render for real: none until `ready`, then BATCH at once and BATCH more each frame.
  * Each frame then stays short, so the screen answers touches while a long plan fills in, instead of
  * freezing for one long render of every card. Once all have rendered, new cards render at once.
  */
@@ -81,7 +81,8 @@ function useCardsShown(total: number, ready: boolean): number {
     const id = requestAnimationFrame(() => setN((x) => x + BATCH));
     return () => cancelAnimationFrame(id);
   }, [ready, all, n, total]);
-  return all ? total : Math.min(n, total);
+  // The first batch renders in the same render that turns `ready` on: no frame of only skeletons.
+  return all ? total : ready ? Math.min(Math.max(n, BATCH), total) : 0;
 }
 
 /** The cards, edge to edge under a hairline. Skeletons until `ready` (ADR 0003), then filled in a few per frame. */

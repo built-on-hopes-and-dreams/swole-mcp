@@ -39,6 +39,7 @@ export default function WorkoutDetail() {
   const { db, templates } = useUserScope();
   const actions = useWorkoutActions();
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
+  const [failed, setFailed] = useState(false);
   const { openIds, toggle } = usePlanCards(() => w?.exercises.map((e) => e.id) ?? []);
   const records = w?.records;
   const view = useMemo<PlanEditor>(() => {
@@ -57,8 +58,14 @@ export default function WorkoutDetail() {
   const stats = workoutStats(w, { facts, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }, units);
   const head = headlineOf(stats);
   const saveAsTemplate = () => {
-    const tpl = saveTemplateFrom({ db, templates, actions }, w.id, w, w.name, !w.templateId || from?.deleted || !from);
-    setSaved({ id: tpl.id, name: tpl.name });
+    try {
+      const tpl = saveTemplateFrom({ db, templates, actions }, w.id, w, w.name, !w.templateId || from?.deleted || !from);
+      setFailed(false);
+      setSaved({ id: tpl.id, name: tpl.name });
+    } catch (e) {
+      console.warn('[templates] save from history failed:', e);
+      setFailed(true);
+    }
   };
 
   return (
@@ -101,8 +108,10 @@ export default function WorkoutDetail() {
             </NavList>
           ) : (
             <>
-              <Body tone="muted">Do this one again in one tap: keep it as a template.</Body>
-              <GhostButton label="Save as template" glyph="plus" onPress={saveAsTemplate} />
+              <Body tone={failed ? 'danger' : 'muted'}>
+                {failed ? "Couldn't save the template. Nothing was changed." : 'Do this one again in one tap: keep it as a template.'}
+              </Body>
+              <GhostButton label={failed ? 'Try again' : 'Save as template'} glyph="plus" onPress={saveAsTemplate} />
             </>
           )}
         </View>

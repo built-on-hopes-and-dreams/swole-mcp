@@ -27,7 +27,10 @@ export function nodeSqlite(): SQLiteDatabase {
         task();
         db.exec('COMMIT');
       } catch (e) {
-        db.exec('ROLLBACK');
+        // Like expo-sqlite: a failing ROLLBACK (SQLite already rolled back) must not hide the real error.
+        try {
+          db.exec('ROLLBACK');
+        } catch {}
         throw e;
       }
     },

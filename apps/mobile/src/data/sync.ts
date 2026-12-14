@@ -133,7 +133,8 @@ export function createSync(db: LocalDb): SyncEngine {
   }
 
   return {
-    kick,
+    // Never push from inside a write: the push would read rows that may still roll back.
+    kick: () => db.afterCommit(kick),
     start: () => {
       stopped = false;
       const appSub = AppState.addEventListener('change', (s) => s === 'active' && kick());
