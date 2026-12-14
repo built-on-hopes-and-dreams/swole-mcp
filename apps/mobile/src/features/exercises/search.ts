@@ -90,9 +90,14 @@ export interface QueryIntent {
   equipment: EquipmentId[];
   categories: CategoryId[];
   patterns: MovementPatternId[];
+  /** What "no …" / "without …" asks to leave out ("no barbell"): suggested as avoid chips. */
+  avoid: { muscles: MuscleGroupId[]; equipment: EquipmentId[]; categories: CategoryId[] };
   /** Words that weren't a muscle, equipment or type: matched against names. Pattern words stay here too. */
   words: string[];
 }
+
+/** Words that turn the gear, muscle or type right after them into something to leave out. */
+const NEGATIONS = new Set(['no', 'without', 'avoid', 'except']);
 
 export interface RankInput {
   items: readonly LibraryExercise[];
@@ -190,9 +195,13 @@ function find(ws: readonly string[], phrase: readonly string[]): number {
   return -1;
 }
 
-export function readQuery(text: string): QueryIntent {
+/**
+ * Reads gym words as intents. `dropped` names chips the user removed: words that only stood for
+ * those chips are read as plain name words again, so crossing a chip out never hides what was typed.
+ */
+export function readQuery(text: string, dropped: (c: SuggestedChip) => boolean = () => false): QueryIntent {
   const ws = words(text);
-  const intent: QueryIntent = { muscles: [], equipment: [], categories: [], patterns: [], words: [] };
+  const intent: QueryIntent = { muscles: [], equipment: [], categories: [], patterns: [], avoid: { muscles: [], equipment: [], categories: [] }, words: [] };
   // A pattern phrase ("bench press") or family word ("push") stays in the words: names use them too.
   for (const p of PATTERN_PHRASES) {
     if (find(ws, p.words) >= 0) {
@@ -203,20 +212,26 @@ export function readQuery(text: string): QueryIntent {
   if (intent.patterns.length === 0) {
     for (const w of ws) for (const id of PATTERN_WORDS[w] ?? []) if (!intent.patterns.includes(id)) intent.patterns.push(id);
   }
+  intent.patterns = intent.patterns.filter((id) => !dropped({ kind: 'pattern', id, avoid: false }));
   const used = new Array<boolean>(ws.length).fill(false);
-  const take = <T,>(dict: Record<string, T[]>, into: T[]) => {
+  const take = <K extends 'muscle' | 'equipment' | 'category', T extends string>(kind: K, dict: Record<string, T[]>, into: T[], avoidInto: T[]) => {
     const keys = Object.keys(dict).sort((a, b) => b.split(' ').length - a.split(' ').length);
     for (const key of keys) {
       const kw = key.split(' ');
-      for (let at = find(ws, kw); at >= 0 && !used.slice(at, at + kw.length).some(Boolean); at = -1) {
-        for (let k = 0; k < kw.length; k++) used[at + k] = true;
-        for (const v of dict[key]!) if (!into.includes(v)) into.push(v);
-      }
+      const at = find(ws, kw);
+      if (at < 0 || used.slice(at, at + kw.length).some(Boolean)) continue;
+      const negated = at > 0 && !used[at - 1] && NEGATIONS.has(ws[at - 1]!);
+      const ids = dict[key]!.filter((id) => !dropped({ kind, id, avoid: negated } as SuggestedChip));
+      if (ids.length === 0) continue;
+      for (let k = 0; k < kw.length; k++) used[at + k] = true;
+      if (negated) used[at - 1] = true;
+      const target = negated ? avoidInto : into;
+      for (const v of ids) if (!target.includes(v)) target.push(v);
     }
   };
-  take(EQUIPMENT_WORDS, intent.equipment);
-  take(MUSCLE_WORDS, intent.muscles);
-  take(CATEGORY_WORDS, intent.categories);
+  take('equipment', EQUIPMENT_WORDS, intent.equipment, intent.avoid.equipment);
+  take('muscle', MUSCLE_WORDS, intent.muscles, intent.avoid.muscles);
+  take('category', CATEGORY_WORDS, intent.categories, intent.avoid.categories);
   intent.words = ws.filter((_, i) => !used[i]);
   return intent;
 }
@@ -228,6 +243,9 @@ export function chipsOf(q: QueryIntent): SuggestedChip[] {
     ...q.muscles.map((id): SuggestedChip => ({ kind: 'muscle', id, avoid: false })),
     ...q.categories.map((id): SuggestedChip => ({ kind: 'category', id, avoid: false })),
     ...q.patterns.map((id): SuggestedChip => ({ kind: 'pattern', id, avoid: false })),
+    ...q.avoid.equipment.map((id): SuggestedChip => ({ kind: 'equipment', id, avoid: true })),
+    ...q.avoid.muscles.map((id): SuggestedChip => ({ kind: 'muscle', id, avoid: true })),
+    ...q.avoid.categories.map((id): SuggestedChip => ({ kind: 'category', id, avoid: true })),
   ];
 }
 export const chipKey = (c: SuggestedChip) => `${c.avoid ? '-' : '+'}${c.kind}:${c.id}`;
@@ -253,6 +271,15 @@ function isTapped(c: SuggestedChip, f: ExerciseFilters): boolean {
   if (c.kind === 'muscle') return f.muscles.includes(c.id);
   if (c.kind === 'category') return f.categories.includes(c.id);
   return f.patterns.includes(c.id);
+}
+
+/**
+ * A single-value picker shows only the first value of a kind; choosing in it replaces that one and
+ * keeps the others (added from suggestions, shown as their own chips). Clearing it drops the first.
+ */
+export function firstOf<T>(list: readonly T[], v: T | null): T[] {
+  const rest = list.slice(1).filter((x) => x !== v);
+  return v === null ? rest : [v, ...rest];
 }
 
 /** Tapping a suggested chip makes it a strict filter. */
@@ -468,9 +495,11 @@ interface Scored {
 
 function score(input: RankInput): Scored[] {
   const { items, query, filters, ctx, meaning } = input;
-  const q = readQuery(query);
-  const all = words(query);
   const chips = input.suggested;
+  // A word chip neither suggested nor tapped was crossed out: its words are name words again.
+  const live = new Set(chips.map(chipKey));
+  const q = readQuery(query, (c) => !live.has(chipKey(c)) && !isTapped(c, filters));
+  const all = words(query);
   const wantChips = chips.some((c) => !c.avoid);
   // Every intent the words name is already a tapped filter, so every exercise left fits them.
   const wordChips = chipsOf(q);

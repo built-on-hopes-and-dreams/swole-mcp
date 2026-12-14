@@ -26,6 +26,23 @@ export interface Embedder {
   embed: (text: string) => Promise<Float32Array>;
 }
 
+/**
+ * One model call at a time. The native model runs one forward pass at once, and the query box and
+ * the background embedding of own exercises both call it; this queues their calls in order. A failed
+ * call fails only its caller.
+ */
+export function serialEmbedder(inner: Embedder): Embedder {
+  let tail: Promise<unknown> = Promise.resolve();
+  return {
+    model: inner.model,
+    embed: (text) => {
+      const next = tail.then(() => inner.embed(text));
+      tail = next.catch(() => undefined);
+      return next;
+    },
+  };
+}
+
 export interface MeaningIndex {
   /** How many exercises have a vector. */
   readonly size: number;

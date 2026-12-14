@@ -42,9 +42,12 @@ function downloadOf(kind: ModelKind): ModelDownload | null {
   if (!d) {
     const made = createModelDownload(FILES[kind], nativeDownloader, wifiWhileOpen);
     downloads.set(kind, made);
-    void made.refresh().then(() => {
+    const resume = () => {
       if (made.getState().status !== 'ready' && Storage.getItemSync(wantedKey(kind)) === '1') made.start();
-    });
+    };
+    // If the disk check fails, still resume a wanted download: it checks each file again and
+    // shows a failure the settings line can retry.
+    void made.refresh().then(resume, resume);
     made.subscribe((s) => {
       if (s.status === 'ready') Storage.removeItemSync(wantedKey(kind));
     });

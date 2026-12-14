@@ -62,6 +62,11 @@ function metricOptions(body: BodyShareId) {
   }));
 }
 
+/** Same value for a form field (lists compared in order). */
+function same<T>(a: T, b: T): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /** One line for the assistant's fill: what applying it would set. */
 function fillLabel(f: CustomExerciseSuggestion): string {
   return [
@@ -117,32 +122,44 @@ export default function EditExercise() {
   const all = useExercises();
   // The assistant's fill for a new exercise from its name (ADR 0027): offered, never applied unasked.
   const fill = useExerciseFill(useAssistant(), own ? '' : name, { items: all, ...useMeaningTools() });
-  const [dismissed, setDismissed] = useState<CustomExerciseSuggestion | null>(null);
+  // The name a suggestion was applied or dismissed for: it isn't offered again for that name, even
+  // when the assistant answers again (each answer is a new object).
+  const nameKey = name.trim().toLowerCase();
+  const [settledFor, setSettledFor] = useState<string | null>(null);
   const [undo, setUndo] = useState<(() => void) | null>(null);
   const applyFill = (f: CustomExerciseSuggestion) => {
     const before = { metrics, equipment, pattern, primary, secondary, exact };
-    setMetrics([...f.metrics]);
-    setEquipment([...f.equipment]);
-    setPattern(f.movementPattern);
+    const muscles = f.muscles ? pickFromShares(f.muscles.shares) : null;
+    const applied = {
+      metrics: [...f.metrics],
+      equipment: [...f.equipment],
+      pattern: f.movementPattern,
+      primary: muscles ? asGroups(muscles.primary) : primary,
+      secondary: muscles ? asGroups(muscles.secondary).filter((g) => !asGroups(muscles.primary).includes(g)) : secondary,
+      exact: f.muscles ? f.muscles.shares : exact,
+    };
+    setMetrics(applied.metrics);
+    setEquipment(applied.equipment);
+    setPattern(applied.pattern);
     if (f.muscles) {
-      const pick = pickFromShares(f.muscles.shares);
-      const p = asGroups(pick.primary);
-      setPrimary(p);
-      setSecondary(asGroups(pick.secondary).filter((g) => !p.includes(g)));
-      setExact(f.muscles.shares);
+      setPrimary(applied.primary);
+      setSecondary(applied.secondary);
+      setExact(applied.exact);
     }
-    setDismissed(f);
+    setSettledFor(nameKey);
+    // Undo puts back only the fields still as the suggestion left them, so edits made since stay.
+    const back = <T,>(cur: T, was: T, then: T) => (same(cur, was) ? then : cur);
     setUndo(() => () => {
-      setMetrics(before.metrics);
-      setEquipment(before.equipment);
-      setPattern(before.pattern);
-      setPrimary(before.primary);
-      setSecondary(before.secondary);
-      setExact(before.exact);
+      setMetrics((c) => back(c, applied.metrics, before.metrics));
+      setEquipment((c) => back(c, applied.equipment, before.equipment));
+      setPattern((c) => back(c, applied.pattern, before.pattern));
+      setPrimary((c) => back(c, applied.primary, before.primary));
+      setSecondary((c) => back(c, applied.secondary, before.secondary));
+      setExact((c) => (c === applied.exact ? before.exact : c));
       setUndo(null);
     });
   };
-  const offer = fill && fill !== dismissed ? fill : null;
+  const offer = fill && settledFor !== nameKey ? fill : null;
   // A second "Sled push" splits its history in two: point at the one that's there before a copy is made.
   const twin = useMemo(() => sameNamed(all, name, own?.id)[0], [all, name, own?.id]);
   const useTwin = () => {
@@ -217,7 +234,7 @@ export default function EditExercise() {
             <View style={{ gap: t.space.xs, marginTop: t.space.xs }}>
               <Label>Suggested from the name</Label>
               <View style={{ alignSelf: 'flex-start' }}>
-                <SuggestionChip label={fillLabel(offer)} onApply={() => applyFill(offer)} onRemove={() => setDismissed(offer)} />
+                <SuggestionChip label={fillLabel(offer)} onApply={() => applyFill(offer)} onRemove={() => setSettledFor(nameKey)} />
               </View>
             </View>
           ) : undo ? (

@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { AGREEMENT_PROBES, EMBEDDING_MODEL, exerciseSchema, exerciseSearchText, packVector, textHash, type Exercise, type VectorPack } from '@swole/shared';
 import { testDb } from '../../../test/node-sqlite';
 import { createExerciseLibrary } from './library';
-import { checkAgreement, createMeaningStore, embedOwnExercises, type Embedder } from './meaning';
+import { checkAgreement, createMeaningStore, embedOwnExercises, serialEmbedder, type Embedder } from './meaning';
 
 const dims = EMBEDDING_MODEL.dims;
 /** A fake model: a fixed pseudo-random vector per text, so "same text" means "same vector". */
@@ -91,4 +91,29 @@ test('agreement: the same model agrees; another model or drifted vectors do not'
   const drift: Embedder = { model: EMBEDDING_MODEL.id, embed: async (t) => (t === 'db chest' ? fakeVector('x') : fakeVector(t)) };
   assert.deepEqual(await checkAgreement(pack, drift), ['db chest']);
   assert.equal((await checkAgreement({ ...pack, probes: [] }, fakeEmbedder())).length, 1);
+});
+
+test('serialEmbedder runs one call at a time, in order, and a failure stays with its caller', async () => {
+  let live = 0;
+  let most = 0;
+  const order: string[] = [];
+  const inner: Embedder = {
+    model: 'm',
+    embed: async (text) => {
+      live++;
+      most = Math.max(most, live);
+      await new Promise((r) => setTimeout(r, 5));
+      order.push(text);
+      live--;
+      if (text === 'bad') throw new Error('model failed');
+      return new Float32Array([text.length]);
+    },
+  };
+  const e = serialEmbedder(inner);
+  const results = await Promise.allSettled([e.embed('a'), e.embed('bad'), e.embed('ccc')]);
+  assert.equal(most, 1);
+  assert.deepEqual(order, ['a', 'bad', 'ccc']);
+  assert.equal(results[1]!.status, 'rejected');
+  assert.equal(results[2]!.status, 'fulfilled');
+  assert.equal(e.model, 'm');
 });

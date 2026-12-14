@@ -129,3 +129,52 @@ test('removing mid-download stops it and leaves nothing', async () => {
   assert.equal(partial.size, 0);
   assert.equal(net.listeners.size, 0);
 });
+
+test('Wi-Fi back while a pause is settling: the download starts again', async () => {
+  const { d, live } = fakeDownloader();
+  const net = fakeConditions(true);
+  const m = createModelDownload(files, d, net.c);
+  m.start();
+  await flush();
+  assert.ok(live.has('a.pte'));
+  // Drop and return before the aborted transfer settles.
+  net.set(false);
+  net.set(true);
+  await flush();
+  await flush();
+  assert.equal(m.getState().status, 'downloading');
+  assert.ok(live.has('a.pte'), 'a new transfer is running');
+});
+
+test('a failing Wi-Fi check counts as not now, and a later change resumes', async () => {
+  const { d, live } = fakeDownloader();
+  let broken = true;
+  const fns = new Set<() => void>();
+  const c: DownloadConditions = {
+    allowed: async () => {
+      if (broken) throw new Error('network state unavailable');
+      return true;
+    },
+    subscribe: (fn) => (fns.add(fn), () => fns.delete(fn)),
+  };
+  const m = createModelDownload(files, d, c);
+  m.start();
+  await flush();
+  assert.equal(m.getState().status, 'waiting');
+  broken = false;
+  fns.forEach((f) => f());
+  await flush();
+  assert.equal(m.getState().status, 'downloading');
+  assert.ok(live.has('a.pte'));
+});
+
+test('remove during a download is not overwritten by the old transfer', async () => {
+  const { d } = fakeDownloader();
+  const net = fakeConditions(true);
+  const m = createModelDownload(files, d, net.c);
+  m.start();
+  await flush();
+  await m.remove();
+  await flush();
+  assert.deepEqual(m.getState(), { status: 'absent' });
+});

@@ -59,14 +59,29 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
   let running: AbortController | null = null;
   let unsubscribe: (() => void) | null = null;
 
+  const stopWatching = () => {
+    unsubscribe?.();
+    unsubscribe = null;
+  };
+
+  const allowedNow = async () => {
+    try {
+      return await conditions.allowed();
+    } catch {
+      // Unknown network or app state counts as "not now"; the next change asks again.
+      return false;
+    }
+  };
+
   const run = async () => {
     if (!wanted || running) return;
     // Claim the run before any await, so two changes at once start one download.
     const ac = new AbortController();
     running = ac;
-    if (!(await conditions.allowed()) || ac.signal.aborted) {
+    const ok = await allowedNow();
+    if (!ok || ac.signal.aborted) {
       if (running === ac) running = null;
-      if (wanted) set({ status: 'waiting', progress: progress() });
+      if (wanted && running === null) set({ status: 'waiting', progress: progress() });
       return;
     }
     set({ status: 'downloading', progress: progress() });
@@ -81,35 +96,41 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
           signal: ac.signal,
           onProgress: (p) => {
             fraction.set(f.url, Math.max(0, Math.min(1, p)));
-            if (!ac.signal.aborted) set({ status: 'downloading', progress: progress() });
+            if (!ac.signal.aborted && running === ac) set({ status: 'downloading', progress: progress() });
           },
         });
+        if (ac.signal.aborted) throw new Error('aborted');
         done.add(f.url);
       }
+      if (running !== ac) return;
       running = null;
-      unsubscribe?.();
-      unsubscribe = null;
+      stopWatching();
       wanted = false;
       set({ status: 'ready' });
     } catch (e) {
+      // A newer run or `remove` owns the state now.
+      if (running !== ac) return;
       running = null;
       if (ac.signal.aborted) {
-        // Paused (Wi-Fi lost or app left) or removed: `remove` sets its own state.
-        if (wanted) set({ status: 'waiting', progress: progress() });
+        // Paused (Wi-Fi lost or app left). If conditions came back while the abort settled,
+        // nobody else will start the run again, so look once more.
+        if (wanted) {
+          set({ status: 'waiting', progress: progress() });
+          void run();
+        }
       } else {
         // Stop trying until asked again (the settings line offers a retry).
         wanted = false;
-        unsubscribe?.();
-        unsubscribe = null;
+        stopWatching();
         set({ status: 'failed', progress: progress(), error: e instanceof Error ? e.message : String(e) });
       }
     }
   };
 
   const onChange = () => {
-    void conditions.allowed().then((ok) => {
-      if (!ok && running) running.abort();
-      else if (ok) void run();
+    void allowedNow().then((ok) => {
+      if (!ok) running?.abort();
+      else void run();
     });
   };
 
@@ -133,8 +154,7 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
     },
     remove: async () => {
       wanted = false;
-      unsubscribe?.();
-      unsubscribe = null;
+      stopWatching();
       running?.abort();
       running = null;
       for (const f of files) await downloader.remove(f.url);

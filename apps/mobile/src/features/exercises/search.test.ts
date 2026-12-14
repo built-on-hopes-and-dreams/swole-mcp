@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { exerciseSchema, muscleGroupShares } from '@swole/shared';
 import type { LibraryExercise } from './library';
 import { exerciseLine } from './present';
-import { NO_FILTERS, NO_SESSION, COMPLEMENTARY_MUSCLES, chipsOf, emptyBox, openChips, readQuery, sessionContext, tapChip, type SuggestedChip, sameNamed, searchExercises, words, type SearchContext } from './search';
+import { NO_FILTERS, NO_SESSION, COMPLEMENTARY_MUSCLES, chipsOf, emptyBox, openChips, readQuery, sessionContext, tapChip, firstOf, type SuggestedChip, sameNamed, searchExercises, words, type SearchContext } from './search';
 
 const snapshot = JSON.parse(readFileSync(new URL('./catalog-snapshot.json', import.meta.url), 'utf8')) as { exercises: unknown[] };
 const items: LibraryExercise[] = snapshot.exercises.map((d) => ({ ...exerciseSchema.parse(d), custom: false, deleted: false }));
@@ -202,7 +202,43 @@ test('meaning: listed above its floor with no word in common, and blended with t
   const res = searchExercises(items, 'squeeze pecs machine together', NO_FILTERS, ctx, { meaning, suggested: [] });
   assert.equal(res[0]!.id, butterfly.id);
   assert.equal(res.length, 1, 'below the floor and with no word match, nothing else is listed');
-  // The words still count: Plank names itself and its movement, so it leads; Butterfly comes on meaning alone.
-  const named = searchExercises(items, 'plank', NO_FILTERS, ctx, { meaning: new Map([['cat-plank', 0.5], [butterfly.id, 0.9]]), suggested: [] });
-  assert.deepEqual(named.slice(0, 2).map((e) => e.id), ['cat-plank', butterfly.id]);
+  // The words still count: Plank names itself and its movement, so it leads; Butterfly is listed on meaning alone.
+  const named = searchExercises(items, 'plank', NO_FILTERS, ctx, { meaning: new Map([['cat-plank', 0.5], [butterfly.id, 0.9]]) });
+  assert.equal(named[0]!.id, 'cat-plank');
+  assert.ok(named.some((e) => e.id === butterfly.id), 'Butterfly is listed on meaning alone');
+});
+
+test('"no barbell" suggests leaving barbell out, and it ranks below', () => {
+  const q = readQuery('squat no barbell');
+  assert.deepEqual(q.equipment, []);
+  assert.deepEqual(q.avoid.equipment, ['barbell']);
+  assert.deepEqual(q.words, ['squat']);
+  assert.ok(chipsOf(q).some((c) => c.kind === 'equipment' && c.id === 'barbell' && c.avoid));
+  const res = searchExercises(items, 'squat no barbell', NO_FILTERS, ctx);
+  assert.ok(res.length > 0);
+  assert.ok(!res[0]!.equipment.includes('barbell'), `first was ${res[0]!.name}`);
+  // "no equipment" still means bodyweight, not "leave equipment out".
+  assert.deepEqual(readQuery('no equipment').equipment, ['bodyweight']);
+});
+
+test('crossing out the chips a word made gives the word back to names', () => {
+  const home = chipsOf(readQuery('home'));
+  assert.ok(home.length >= 3);
+  // All of "home"'s chips crossed out: "home" is a plain name word again (the list may be empty, but
+  // what the word matched by name is what shows, never fewer than with the chips gone).
+  const crossed = searchExercises(items, 'home', NO_FILTERS, ctx, { suggested: [] });
+  const asName = items.filter((e) => e.name.toLowerCase().includes('home'));
+  assert.equal(crossed.length >= asName.length, true);
+  // "db" with its chip crossed out finds what "db" matches by name, not a near-empty list.
+  const db = searchExercises(items, 'db press', NO_FILTERS, ctx, { suggested: [] });
+  const plain = searchExercises(items, 'press', NO_FILTERS, ctx, { suggested: [] });
+  assert.ok(db.length <= plain.length);
+  assert.deepEqual(readQuery('db press', (c) => c.kind === 'equipment').words, ['db', 'press']);
+});
+
+test('a single-value picker replaces its first value and keeps the rest', () => {
+  assert.deepEqual(firstOf(['chest', 'triceps'], 'back'), ['back', 'triceps']);
+  assert.deepEqual(firstOf(['chest', 'triceps'], 'triceps'), ['triceps']);
+  assert.deepEqual(firstOf(['chest', 'triceps'], null), ['triceps']);
+  assert.deepEqual(firstOf([], 'chest'), ['chest']);
 });

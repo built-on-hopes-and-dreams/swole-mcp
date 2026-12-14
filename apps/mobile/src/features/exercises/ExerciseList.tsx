@@ -44,6 +44,7 @@ import {
   openChips,
   readQuery,
   tapChip,
+  firstOf,
   type ExerciseFilters,
   type SearchContext,
   type SearchMode,
@@ -117,7 +118,7 @@ export function ExerciseList({
   const favorites = useFavorites();
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<ExerciseFilters>(NO_FILTERS);
-  // Suggestions the user crossed out; they stay out while the words that made them are typed.
+  // Suggestions the user crossed out; they stay out while the words or answer that made them remain.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const q = useDeferredValue(query);
   // Layer 2: the query's meaning, once the user pauses (undefined until it answers for this query).
@@ -129,9 +130,6 @@ export function ExerciseList({
     if (searching && meaningModel.state.status === 'absent') meaningModel.startUnlessRemoved();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searching, meaningModel.state.status]);
-  useEffect(() => {
-    if (q.trim() === '') setRemoved(new Set());
-  }, [q]);
 
   const ctx = useMemo<SearchContext>(() => {
     const sessions = new Map<string, number>();
@@ -145,9 +143,20 @@ export function ExerciseList({
 
   // Layer 3: the assistant's chips, after a pause in typing; they join the word chips as suggestions.
   const assistantChips = useAssistantChips(useAssistant(), q);
+  // Every chip the current words and the assistant would suggest, before the crossed-out ones go.
+  const candidates = useMemo(() => [...chipsOf(readQuery(q)), ...assistantChips], [q, assistantChips]);
+  // A crossed-out chip is forgotten once nothing in the box suggests it any more, so it can come
+  // back if the user types its word again later.
+  useEffect(() => {
+    setRemoved((prev) => {
+      const live = new Set(candidates.map(chipKey));
+      const kept = [...prev].filter((k) => live.has(k));
+      return kept.length === prev.size ? prev : new Set(kept);
+    });
+  }, [candidates]);
   const suggested = useMemo(() => {
-    return openChips([...chipsOf(readQuery(q)), ...assistantChips], filters).filter((c) => !removed.has(chipKey(c)));
-  }, [q, assistantChips, filters, removed]);
+    return openChips(candidates, filters).filter((c) => !removed.has(chipKey(c)));
+  }, [candidates, filters, removed]);
 
   const typed = q.trim();
   const items = useMemo<Item[]>(() => {
@@ -206,10 +215,10 @@ export function ExerciseList({
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
           <ToggleChip label="Favourites" glyph="star" on={filters.favorites} onChange={(v) => set('favorites', v)} />
           <ToggleChip label="Yours" on={filters.mine} onChange={(v) => set('mine', v)} />
-          <FilterChip<MuscleGroupId> label="Muscle" value={filters.muscles[0] ?? null} options={MUSCLE_OPTIONS} onChange={(v) => set('muscles', v ? [v] : [])} />
-          <FilterChip<EquipmentId> label="Equipment" value={filters.equipment[0] ?? null} options={EQUIPMENT_OPTIONS} onChange={(v) => set('equipment', v ? [v] : [])} />
-          <FilterChip<CategoryId> label="Type" value={filters.categories[0] ?? null} options={CATEGORY_OPTIONS} onChange={(v) => set('categories', v ? [v] : [])} />
-          <FilterChip<MovementPatternId> label="Movement" value={filters.patterns[0] ?? null} options={PATTERN_OPTIONS} onChange={(v) => set('patterns', v ? [v] : [])} />
+          <FilterChip<MuscleGroupId> label="Muscle" value={filters.muscles[0] ?? null} options={MUSCLE_OPTIONS} onChange={(v) => set('muscles', firstOf(filters.muscles, v))} />
+          <FilterChip<EquipmentId> label="Equipment" value={filters.equipment[0] ?? null} options={EQUIPMENT_OPTIONS} onChange={(v) => set('equipment', firstOf(filters.equipment, v))} />
+          <FilterChip<CategoryId> label="Type" value={filters.categories[0] ?? null} options={CATEGORY_OPTIONS} onChange={(v) => set('categories', firstOf(filters.categories, v))} />
+          <FilterChip<MovementPatternId> label="Movement" value={filters.patterns[0] ?? null} options={PATTERN_OPTIONS} onChange={(v) => set('patterns', firstOf(filters.patterns, v))} />
         </View>
         {extras.length + suggested.length > 0 ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Suggested filters">
