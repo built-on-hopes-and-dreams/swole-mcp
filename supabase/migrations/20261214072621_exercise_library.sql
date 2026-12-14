@@ -164,8 +164,16 @@ begin
             on conflict (id) do update
               set doc = excluded.doc, forked_from_id = excluded.forked_from_id, updated_at = excluded.updated_at, deleted_at = null
               where e.owner_id = uid and e.updated_at <= excluded.updated_at;
+          elsif jsonb_typeof(c -> 'doc') = 'object' then
+            -- The document stays: old workouts still show its name and muscles. With the last
+            -- document attached, a record the server never saw (made and deleted offline) is kept
+            -- as a tombstone too.
+            insert into public.exercises as e (id, owner_id, doc, forked_from_id, updated_at, deleted_at)
+            values (c ->> 'id', uid, c -> 'doc', c -> 'doc' ->> 'forkedFromId', stamp, stamp)
+            on conflict (id) do update
+              set deleted_at = excluded.deleted_at, updated_at = excluded.updated_at
+              where e.owner_id = uid and e.updated_at <= excluded.updated_at;
           else
-            -- The document stays: old workouts still show its name and muscles.
             update public.exercises set deleted_at = stamp, updated_at = stamp
               where owner_id = uid and id = c ->> 'id' and updated_at <= stamp;
           end if;
@@ -202,7 +210,7 @@ grant execute on function public.sync_push(jsonb) to authenticated, service_role
 create function public.sync_pull(after_at timestamptz, after_key text, max_rows integer)
 returns table (entity text, id text, doc jsonb, updated_at timestamptz, deleted boolean, changed_at timestamptz, key text)
 language sql
-volatile -- reads clock_timestamp()
+stable -- one cutoff for the whole statement (statement_timestamp), never per row
 security invoker
 set search_path = ''
 as $$
@@ -218,7 +226,7 @@ as $$
   )
   select m.entity, m.id, m.doc, m.updated_at, m.deleted, m.changed_at, m.entity || ':' || m.id as key
   from mine m
-  where m.changed_at < clock_timestamp() - interval '30 seconds'
+  where m.changed_at < statement_timestamp() - interval '30 seconds'
     and (after_at is null or (m.changed_at, m.entity || ':' || m.id) > (after_at, after_key))
   order by m.changed_at, key
   limit least(greatest(max_rows, 1), 500);

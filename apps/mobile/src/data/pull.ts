@@ -17,6 +17,8 @@ import type { LocalDb, Table } from './local';
 export interface CatalogBase {
   version: number;
   exercises: readonly Exercise[];
+  /** Left the catalogue in an earlier version: kept, as deleted, so old workouts still name them. */
+  retired?: readonly Exercise[];
 }
 
 export const getMeta = (db: LocalDb, key: string): string | null =>

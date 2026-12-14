@@ -97,6 +97,23 @@ test('a new app snapshot replaces rows pulled on top of the old one', () => {
   assert.equal(catalogSince(db), 3);
 });
 
+test('exercises retired from the catalogue stay known, as deleted', () => {
+  const { library } = setup({ version: 2, exercises: [ex('cat-bench')], retired: [ex('cat-old', { name: 'Old press' })] });
+  assert.equal(library.get('cat-old')?.name, 'Old press');
+  assert.equal(library.get('cat-old')?.deleted, true);
+  assert.ok(!library.all().some((e) => e.id === 'cat-old'));
+});
+
+test('deleting your own exercise sends its last doc with the delete', () => {
+  const { db, library } = setup();
+  const mine = library.saveCustom({ name: 'Landmine press', kind: 'weight-reps', oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: ['barbell'], description: '' });
+  library.deleteCustom(mine.id);
+  const row = db.sql.getFirstSync<{ op: string; doc: string }>('SELECT op, doc FROM outbox WHERE entity_id = ?', mine.id)!;
+  assert.equal(row.op, 'delete');
+  assert.equal(JSON.parse(row.doc).name, 'Landmine press');
+  assert.equal(library.get(mine.id)?.deleted, true);
+});
+
 test('pull applies the later write and keeps a newer local change', () => {
   const { db, library } = setup();
   const mine = library.saveCustom({ name: 'Mine', kind: 'reps', oneSideAtATime: false, primary: [], secondary: [], equipment: [], description: '' });

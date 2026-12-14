@@ -52,7 +52,9 @@ export function words(text: string): string[] {
   return text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(singular);
 }
 function singular(w: string): string {
-  if (w.length <= 3 || w.endsWith('ss') || w.endsWith('us')) return w;
+  if (w.length <= 2 || w.endsWith('ss') || w.endsWith('us')) return w;
+  // Short plurals gym people type: ups, abs, bis, lats. Short words ending in s are rarely singular.
+  if (w.length === 3) return w.endsWith('s') ? w.slice(0, -1) : w;
   if (w.endsWith('ies')) return `${w.slice(0, -3)}y`;
   if (w.endsWith('sses') || w.endsWith('ches') || w.endsWith('shes') || w.endsWith('xes')) return w.slice(0, -2);
   if (w.endsWith('s')) return w.slice(0, -1);
@@ -158,11 +160,18 @@ const hasWord = (ws: readonly string[], w: string) => ws.some((x) => x === w || 
 function nameScore(d: Doc, ws: readonly string[]): number {
   if (ws.length === 0) return 0;
   let best = 0;
+  const joined = ws.join('');
   for (const target of [d.name, ...d.aliases]) {
     const hits = ws.filter((w) => hasWord(target, w)).length;
     let s = hits / ws.length;
     if (s === 1 && find(target, ws) >= 0) s += 0.2; // the words in order
     if (s > 1 && target.length === ws.length) s += 0.2; // the whole name
+    // Spacing differs: "pull ups" = "Pullups", "chinup" = "Chin-Up".
+    if (ws.length > 1 || joined.length >= 5) {
+      const t = target.join('');
+      if (t === joined) s = Math.max(s, 1.4);
+      else if (joined.length >= 4 && t.includes(joined)) s = Math.max(s, 1);
+    }
     best = Math.max(best, s);
   }
   return best;

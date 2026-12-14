@@ -55,6 +55,10 @@ export function useExerciseStats(): ReadonlyMap<string, ExerciseSummary> {
 let bundled: Map<string, LibraryExercise> | null = null;
 /** The catalogue as built into the app, for fixed data that can't wait for a signed-in user. */
 export function bundledExercise(id: string): LibraryExercise | undefined {
-  bundled ??= new Map(loadBundledCatalog().exercises.map((e) => [e.id, { ...e, custom: false, deleted: false }]));
+  const base = loadBundledCatalog();
+  bundled ??= new Map([
+    ...(base.retired ?? []).map((e): [string, LibraryExercise] => [e.id, { ...e, custom: false, deleted: true }]),
+    ...base.exercises.map((e): [string, LibraryExercise] => [e.id, { ...e, custom: false, deleted: false }]),
+  ]);
   return bundled.get(id);
 }

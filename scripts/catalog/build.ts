@@ -21,6 +21,8 @@ export interface CatalogBuild {
   version: number;
   hash: string;
   docs: Exercise[];
+  /** Exercises that left the source in an earlier version: shipped as deleted, so old workouts still name them. */
+  retired: Exercise[];
   files: Record<string, string>;
 }
 
@@ -37,12 +39,20 @@ export function buildCatalog(): CatalogBuild {
     ? (JSON.parse(readFileSync(VERSION_FILE, 'utf8')) as { version: number; hash: string })
     : { version: 0, hash: '' };
   const version = prev.hash === hash ? prev.version : prev.version + 1;
+  // Everything the last snapshot shipped (current or retired) that the source no longer has.
+  const last = existsSync(SNAPSHOT)
+    ? (JSON.parse(readFileSync(SNAPSHOT, 'utf8')) as { exercises: Exercise[]; retired?: Exercise[] })
+    : { exercises: [], retired: [] };
+  const current = new Set(docs.map((d) => d.id));
+  const retired = new Map<string, Exercise>();
+  for (const d of [...(last.retired ?? []), ...last.exercises]) if (!current.has(d.id)) retired.set(d.id, d);
+  const retiredDocs = [...retired.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   const files: Record<string, string> = {};
   files[VERSION_FILE] = `${JSON.stringify({ version, hash }, null, 2)}\n`;
   files[join(SEED_DIR, `exercises-v${version}.sql`)] = seedSql(version, docs);
-  files[SNAPSHOT] = `${JSON.stringify({ version, exercises: docs })}\n`;
-  return { version, hash, docs, files };
+  files[SNAPSHOT] = `${JSON.stringify({ version, exercises: docs, retired: retiredDocs })}\n`;
+  return { version, hash, docs, retired: retiredDocs, files };
 }
 
 function seedSql(version: number, docs: Exercise[]): string {

@@ -14,6 +14,7 @@ const byId = (id: string) => items.find((e) => e.id === id)!;
 test('words are lowercase and singular', () => {
   assert.deepEqual(words('Dumbbell Flyes, Rows & Presses'), ['dumbbell', 'flye', 'row', 'press']);
   assert.deepEqual(words('Calves'), ['calve']);
+  assert.deepEqual(words('Sit ups, abs'), ['sit', 'up', 'ab']);
 });
 
 test('the query is read as intents plus leftover words', () => {
@@ -69,6 +70,15 @@ test('favourites and history lift an exercise among equals', () => {
 test('replacing an exercise puts the same movement first', () => {
   const res = top('', 10, { ...ctx, replacing: byId('cat-bench') });
   assert.ok(res.slice(0, 5).every((e) => e.movementPattern === 'horizontal-press'), res.map((e) => e.name).join(', '));
+});
+
+test('short plurals and spacing still find the name', () => {
+  assert.equal(top('sit ups')[0]!.name, 'Sit-Up');
+  assert.equal(top('pull ups')[0]!.name, 'Pullups');
+  assert.equal(top('chin ups')[0]!.name, 'Chin-Up');
+  assert.deepEqual(readQuery('abs').muscles, ['abs']);
+  assert.deepEqual(readQuery('bis').muscles, ['biceps']);
+  assert.ok(top('abs', 10).length === 10);
 });
 
 test('nonsense finds nothing', () => {

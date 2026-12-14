@@ -79,6 +79,7 @@ export function createExerciseLibrary(
     const key = db.version(TABLES);
     if (cache?.key === key) return cache;
     const byId = new Map<string, LibraryExercise>();
+    for (const e of opts.base.retired ?? []) byId.set(e.id, { ...e, custom: false, deleted: true });
     for (const e of opts.base.exercises) byId.set(e.id, { ...e, custom: false, deleted: false });
     for (const r of db.sql.getAllSync<{ doc: string; deleted: number }>('SELECT doc, deleted FROM catalog_rows')) {
       const doc = exerciseSchema.safeParse(JSON.parse(r.doc));
@@ -152,11 +153,13 @@ export function createExerciseLibrary(
     },
 
     deleteCustom: (id) => {
-      if (!getOwn(id)) return;
+      const own = getOwn(id);
+      if (!own) return;
       const t = now();
       db.sql.withTransactionSync(() => {
         db.sql.runSync('UPDATE exercises SET deleted_at = ?, updated_at = ? WHERE id = ?', t, t, id);
-        enqueue(db, { entity: 'exercise', id, op: 'delete', doc: null, updatedAt: t });
+        // The last doc goes along: if it was made offline, the server keeps it for old workouts.
+        enqueue(db, { entity: 'exercise', id, op: 'delete', doc: own, updatedAt: t });
       });
       db.changed('exercises', 'outbox');
       opts.kick();

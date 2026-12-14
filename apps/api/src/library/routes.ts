@@ -50,7 +50,9 @@ export const libraryRoutes =
       const results: SyncPushResponse['results'] = [];
       const valid: PushChange[] = [];
       for (const c of parsed.data.changes) {
-        if (c.op === 'delete') {
+        // A delete may carry the record's last document, so the server can keep a tombstone of a
+        // record it never saw (created and deleted while offline). Without one it is a plain delete.
+        if (c.op === 'delete' && c.doc == null) {
           valid.push({ ...c, doc: null });
           continue;
         }

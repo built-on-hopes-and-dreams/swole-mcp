@@ -32,7 +32,7 @@ export const syncChangeSchema = z.object({
   entity: syncEntitySchema,
   id: z.string().min(1).max(80),
   op: z.enum(['upsert', 'delete']),
-  /** Full document for upsert (validated per entity on the server), null for delete. */
+  /** Full document (validated per entity on the server). Required for upsert; a delete may send the last one, else null. */
   doc: z.unknown().nullable(),
   updatedAt: isoTime,
 });

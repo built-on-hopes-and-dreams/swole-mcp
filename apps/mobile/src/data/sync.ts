@@ -19,6 +19,8 @@ export { enqueue } from './outbox';
 
 const BATCH = 50;
 const PULL_EVERY_MS = 60_000;
+/** A change the server rejected waits this long before it is offered again. */
+const PARK_MS = 24 * 60 * 60_000;
 const backoffMs = (attempts: number) => Math.min(15 * 60_000, 5_000 * 2 ** Math.max(0, attempts - 1));
 
 interface OutboxRow {
@@ -81,7 +83,7 @@ export function createSync(db: LocalDb): SyncEngine {
         db.sql.withTransactionSync(() => {
           for (const r of results) {
             if (r.status === 'ok') db.sql.runSync('DELETE FROM outbox WHERE seq = ?', r.seq);
-            else fail(r.seq, r.error ?? 'Rejected by server', 1_000_000); // parked; kept for a later fix
+            else fail(r.seq, r.error ?? 'Rejected by server', 1_000_000, PARK_MS); // parked: kept for a server fix, tried once a day; a new edit replaces it
           }
         });
         db.changed('outbox');
@@ -102,12 +104,12 @@ export function createSync(db: LocalDb): SyncEngine {
     }
   }
 
-  function fail(seq: number, error: string, attempts: number) {
+  function fail(seq: number, error: string, attempts: number, waitMs = backoffMs(attempts)) {
     db.sql.runSync(
       'UPDATE outbox SET attempts = ?, last_error = ?, next_try_at = ? WHERE seq = ?',
       attempts,
       error,
-      Date.now() + backoffMs(attempts),
+      Date.now() + waitMs,
       seq,
     );
   }

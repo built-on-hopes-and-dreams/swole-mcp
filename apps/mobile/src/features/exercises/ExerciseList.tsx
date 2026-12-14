@@ -29,6 +29,8 @@ const EQUIPMENT_OPTIONS = EQUIPMENT.map((e) => ({ value: e.id, label: e.label })
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.label }));
 const RECENT = 6;
 
+const hasFilters = (f: ExerciseFilters) => f.favorites || f.mine || f.categories.length + f.equipment.length + f.muscles.length > 0;
+
 type Item = { kind: 'header'; key: string; title: string } | { kind: 'row'; key: string; ex: LibraryExercise };
 
 /**
@@ -67,7 +69,7 @@ export function ExerciseList({
   const sessions = useMemo(() => new Map([...stats].map(([id, s]) => [id, s.sessions])), [stats]);
   const items = useMemo<Item[]>(() => {
     const ranked = searchExercises(all, q, filters, { favorites, sessions, replacing }).filter((e) => e.id !== replacing?.id);
-    const browsing = q.trim() === '' && filters === NO_FILTERS;
+    const browsing = q.trim() === '' && !hasFilters(filters);
     if (!browsing) return ranked.map((ex) => ({ kind: 'row', key: ex.id, ex }));
     if (replacing) {
       const similar = ranked.slice(0, 8);

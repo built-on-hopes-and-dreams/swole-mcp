@@ -20,6 +20,7 @@ const asA = { role: 'authenticated' as const, uid: A };
 const asB = { role: 'authenticated' as const, uid: B };
 const W1 = '11111111-1111-4111-8111-111111111111';
 const X1 = '22222222-2222-4222-8222-222222222222';
+const X2 = '33333333-3333-4333-8333-333333333333';
 
 type PushResult = { seq: number; status: 'ok' | 'rejected'; error?: string }[];
 type PullRow = { entity: string; id: string; doc: Record<string, unknown>; deleted: boolean; key: string; changed_at: string };
@@ -119,8 +120,14 @@ describe('exercise library SQL', { skip: PG_BIN ? false : 'no Postgres binaries 
     r = push(pg, asA, [
       { seq: 5, entity: 'exercise', id: X1, op: 'delete', doc: null, updatedAt: '2026-12-01T11:00:00.000Z' },
       { seq: 6, entity: 'workout', id: W1, op: 'delete', doc: null, updatedAt: '2026-12-01T09:00:00.000Z' },
+      // Made and deleted offline: the server never saw it, the delete brings the last doc.
+      { seq: 7, entity: 'exercise', id: X2, op: 'delete', doc: custom(X2, 'Offline press'), updatedAt: '2026-12-01T11:00:00.000Z' },
     ]);
-    assert.deepEqual(r.map((x) => x.status), ['ok', 'ok']);
+    assert.deepEqual(r.map((x) => x.status), ['ok', 'ok', 'ok']);
+    // Someone else's id with a doc: must not take it over or delete it again.
+    r = push(pg, asB, [{ seq: 8, entity: 'exercise', id: X1, op: 'delete', doc: custom(X1, 'Hijack'), updatedAt: '2026-12-09T11:00:00.000Z' }]);
+    assert.equal(pg.sql(`select doc->>'name' || ':' || owner_id || ':' || updated_at::date from public.exercises where id = '${X1}';`), `My curl:${A}:2026-12-01`);
+    assert.equal(pg.sql(`select doc->>'name' || ':' || (deleted_at is not null) from public.exercises where id = '${X2}';`, asA), 'Offline press:true');
     assert.equal(pg.sql(`select doc->>'name' || ':' || (deleted_at is not null) from public.exercises where id = '${X1}';`, asA), 'My curl:true');
     assert.equal(pg.sql(`select (deleted_at is null)::text from public.workouts where id = '${W1}';`, asA), 'true', 'stale delete applied');
   });
@@ -129,7 +136,7 @@ describe('exercise library SQL', { skip: PG_BIN ? false : 'no Postgres binaries 
     assert.equal(pull(pg, asA).length, 0, 'fresh rows must wait for the horizon');
     settle(pg);
     const all = pull(pg, asA);
-    assert.deepEqual(all.map((x) => x.entity).sort(), ['exercise', 'exercise_pref', 'workout']);
+    assert.deepEqual(all.map((x) => x.entity).sort(), ['exercise', 'exercise', 'exercise_pref', 'workout']);
     for (let i = 1; i < all.length; i++) assert.ok(all[i - 1]!.changed_at <= all[i]!.changed_at, 'not oldest first');
     assert.equal(pull(pg, asB).length, 0);
     const page1 = pull(pg, asA, null, 2);
@@ -137,7 +144,7 @@ describe('exercise library SQL', { skip: PG_BIN ? false : 'no Postgres binaries 
     const last = page1.at(-1)!;
     const page2 = pull(pg, asA, { at: last.changed_at, key: last.key }, 2);
     assert.deepEqual([...page1, ...page2].map((x) => x.key), all.map((x) => x.key));
-    const exercise = all.find((x) => x.entity === 'exercise')!;
+    const exercise = all.find((x) => x.entity === 'exercise' && x.id === X1)!;
     assert.equal(exercise.deleted, true);
     assert.equal(exercise.doc.name, 'My curl');
   });
