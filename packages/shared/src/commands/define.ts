@@ -42,14 +42,17 @@ export const SCOPE_LABELS: Record<AgentScope, { label: string; detail: string }>
 // ── errors and notices ────────────────────────────────────────────────────────
 
 /**
- * Why a command failed. Nothing was written when any of these but `internal` is returned.
+ * Why a command failed. Nothing was written, except where `integrity` says `detail.kept` or the
+ * code is `internal`.
  * - invalid: the input breaks a rule (the path says where).
  * - not_found: a document it names doesn't exist (or was deleted).
  * - stale: the document changed since the version the agent read; read it again.
  * - conflict: the call contradicts what exists (an idempotency key reused, a change already undone).
  * - forbidden: the agent wasn't given the permission this needs.
  * - in_progress: the workout is running on the phone; it can be changed once it's finished.
- * - integrity: what was stored differs from what was sent; nothing was kept.
+ * - integrity: what was stored differs from what was sent. Found inside the save: nothing was
+ *   kept. Found when the answer was checked after the save: `detail.kept` is true, the change was
+ *   saved, and the document should be read again before anyone relies on it.
  * - internal: Swole failed. A write may or may not have been kept: retry with the same
  *   idempotency key (it never writes twice), or read the document to see.
  */
@@ -63,6 +66,8 @@ export interface CommandErrorDetail {
   id?: string;
   /** The current version, for `stale`. */
   version?: string | null;
+  /** For `integrity`: true when the change was saved and only the answer about it is in doubt. */
+  kept?: boolean;
   [k: string]: unknown;
 }
 
@@ -209,13 +214,16 @@ export interface CommandDef<I extends z.ZodObject = z.ZodObject, O extends z.Zod
   run(input: z.output<I>, ctx: CommandContext): Promise<z.input<O>>;
 }
 
-/** Every write command takes this: a repeat with the same key returns the first answer. */
+/**
+ * Every write command requires this: a repeat with the same key returns the first answer. Required,
+ * not optional, so a retry after an unclear failure (`internal`, a dropped connection) can never
+ * write a change twice.
+ */
 export const idempotencyKeySchema = z
   .string()
   .min(8)
   .max(200)
-  .optional()
-  .describe('Any unique string for this call (a UUID is fine). Retrying with the same key returns the first result and writes nothing again.');
+  .describe('A new unique string for each intended change (a UUID is fine). Retrying with the same key returns the first result and writes nothing again.');
 
 export const versionSchema = z
   .string()

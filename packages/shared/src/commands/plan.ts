@@ -15,16 +15,26 @@ import { CommandError, type CommandContext } from './define.ts';
 const isoTime = z.iso.datetime({ offset: true });
 
 const setFields = {
-  id: z.uuid().optional().describe('Keep an existing set: its id from the document you read. Omit for a new set.'),
+  id: z
+    .uuid()
+    .optional()
+    .describe('Keep an existing set: its id from the document you read. Omit for a new set. A kept set keeps every field you leave out.'),
   type: setTypeIdSchema
-    .default('main')
-    .describe("Set type. Must be one of the exercise's `setTypes` (see find_exercises / get_exercise). main = a working set."),
+    .optional()
+    .describe("Set type. Must be one of the exercise's `setTypes` (see find_exercises / get_exercise). main = a working set. Left out: a kept set keeps its type; a new set is main."),
   values: z
     .partialRecord(metricIdSchema, z.number().finite().min(0))
-    .default({})
-    .describe("Value per column, in SI units: kg, s, m, m/s, s/m, J; reps and level as counts. Only the exercise's `metrics`. Leave a column out for no value."),
-  restSec: z.number().int().min(0).max(3600).nullable().default(null).describe('Rest after this set, in seconds. Null = no rest timer.'),
-  note: z.string().max(500).default('').describe('A note on this set.'),
+    .optional()
+    .describe("Value per column, in SI units: kg, s, m, m/s, s/m, J; reps and level as counts. Only the exercise's `metrics`. When sent, this is the set's whole value list: a column left out has no value. Left out entirely: a kept set keeps its values; a new set has none."),
+  restSec: z
+    .number()
+    .int()
+    .min(0)
+    .max(3600)
+    .nullable()
+    .optional()
+    .describe('Rest after this set, in seconds. Null = no rest timer. Left out: a kept set keeps its rest; a new set has none.'),
+  note: z.string().max(500).optional().describe('A note on this set. Left out: a kept set keeps its note; a new set has none.'),
 };
 
 export const templateSetInput = z.strictObject(setFields);
@@ -36,13 +46,16 @@ export const workoutSetInput = z.strictObject({
 });
 
 const exerciseFields = {
-  id: z.uuid().optional().describe('Keep an exercise already in this document: its instance id from the document you read. Omit to add one.'),
+  id: z
+    .uuid()
+    .optional()
+    .describe('Keep an exercise already in this document: its instance id from the document you read. Omit to add one. A kept exercise keeps its note and display units when you leave them out.'),
   exerciseId: z.string().min(1).max(80).describe('The exercise: a catalogue id (cat-…) or one of your own (a UUID), from find_exercises.'),
-  note: z.string().max(2000).default('').describe('A note on this exercise here.'),
+  note: z.string().max(2000).optional().describe('A note on this exercise here. Left out: a kept exercise keeps its note; a new one has none.'),
   display: z
     .partialRecord(metricIdSchema, z.string())
-    .default({})
-    .describe('Optional unit to show a column in on this exercise, e.g. {"load":"lb"}. Display only: values stay SI.'),
+    .optional()
+    .describe('Optional unit to show a column in on this exercise, e.g. {"load":"lb"}. Display only: values stay SI. When sent, this is the whole map. Left out: a kept exercise keeps its units; a new one shows the user\'s own.'),
 };
 
 export const templateExerciseInput = z.strictObject({ ...exerciseFields, sets: z.array(templateSetInput).max(50) });
@@ -102,7 +115,8 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
       if (!found || found.deleted) throw new CommandError('not_found', `No exercise with id ${x.exerciseId}. Use find_exercises to get ids.`, { path: [...at, 'exerciseId'], entity: 'exercise', id: x.exerciseId });
       snapshot = { name: found.exercise.name, metrics: [...found.exercise.metrics], setTypes: offeredSetTypes(found.exercise) };
     }
-    for (const [m, unit] of Object.entries(x.display) as [MetricId, string][]) {
+    const display = x.display ?? kept?.display ?? {};
+    for (const [m, unit] of Object.entries(display) as [MetricId, string][]) {
       const def = metric(m);
       if (!snapshot.metrics.includes(m)) throw new CommandError('invalid', `${snapshot.name} has no ${m} column`, { path: [...at, 'display', m] });
       const units: readonly string[] = def.quantity === 'count' ? [] : quantity(def.quantity as QuantityId).units;
@@ -111,16 +125,28 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
     const prevSets = new Map((kept?.sets ?? []).map((s) => [s.id, s]));
     const sets: WorkoutSet[] = x.sets.map((s, j) => {
       const sp = [...at, 'sets', j];
+      let was: WorkoutSet | undefined;
       if (s.id) {
         once(s.id, [...sp, 'id']);
-        if (!prevSets.has(s.id)) throw new CommandError('invalid', `No set with id ${s.id} in this exercise. Omit id for a new set.`, { path: [...sp, 'id'] });
+        was = prevSets.get(s.id);
+        if (!was) throw new CommandError('invalid', `No set with id ${s.id} in this exercise. Omit id for a new set.`, { path: [...sp, 'id'] });
       }
-      if (!snapshot.setTypes.includes(s.type))
-        throw new CommandError('invalid', `${snapshot.name} doesn't offer ${s.type} sets. It offers: ${snapshot.setTypes.join(', ')}`, { path: [...sp, 'type'] });
-      for (const m of Object.keys(s.values) as MetricId[])
+      // A field left out keeps what the kept set had; a new set starts empty, as on the phone.
+      const type = s.type ?? was?.type ?? 'main';
+      const values = s.values ?? was?.values ?? {};
+      if (!snapshot.setTypes.includes(type))
+        throw new CommandError('invalid', `${snapshot.name} doesn't offer ${type} sets. It offers: ${snapshot.setTypes.join(', ')}`, { path: [...sp, 'type'] });
+      for (const m of Object.keys(values) as MetricId[])
         if (!snapshot.metrics.includes(m))
           throw new CommandError('invalid', `${snapshot.name} records ${snapshot.metrics.join(', ')}, not ${m}`, { path: [...sp, 'values', m] });
-      return { id: s.id ?? ctx.uuid(), type: s.type, values: { ...s.values }, restSec: s.restSec, note: s.note, doneAt: doneAt(s, sp, s.id ? prevSets.get(s.id) : undefined) };
+      return {
+        id: s.id ?? ctx.uuid(),
+        type,
+        values: { ...values },
+        restSec: s.restSec !== undefined ? s.restSec : (was?.restSec ?? null),
+        note: s.note ?? was?.note ?? '',
+        doneAt: doneAt(s, sp, was),
+      };
     });
     return {
       id: x.id ?? ctx.uuid(),
@@ -128,8 +154,8 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
       name: snapshot.name,
       metrics: [...snapshot.metrics],
       setTypes: [...snapshot.setTypes],
-      display: { ...x.display },
-      note: x.note,
+      display: { ...display },
+      note: x.note ?? kept?.note ?? '',
       sets,
     };
   });

@@ -12,7 +12,12 @@ need('SUPABASE_PROJECT_ID', 'SUPABASE_DB_PASSWORD', 'SUPABASE_AUTH_EXTERNAL_GOOG
 // config.toml's local value ("swole://"); the app always passes its own swole:// redirect, so it
 // doesn't use the Site URL.
 const site = process.env.API_PUBLIC_URL;
-if (!/^https:\/\/[^/\s]+$/.test(site)) {
+let origin = null;
+try {
+  origin = new URL(site).origin;
+} catch {}
+// Exactly an https origin: no path, query, fragment, user or trailing slash.
+if (!site.startsWith('https://') || origin !== site) {
   console.error(`API_PUBLIC_URL must be the API's https origin with no path or trailing slash, e.g. https://swole-mcp-api.onrender.com (got "${site}").`);
   process.exit(1);
 }

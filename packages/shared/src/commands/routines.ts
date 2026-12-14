@@ -33,7 +33,7 @@ const scheduleInput = z
   .describe('weekly: a template on fixed weekdays. rotation: a list of templates walked through on the training days.');
 
 const fields = {
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(80).describe('The routine name. Spaces at either end are removed.'),
   note: z.string().max(2000),
   schedule: scheduleInput,
   missedPolicy: z

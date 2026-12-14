@@ -16,7 +16,7 @@ const templateOut = z.object({
 const templateView = (t: Template, version: string) => ({ id: t.id, version, name: t.name, note: t.note, createdAt: t.createdAt, exercises: planOut(t.exercises) });
 const writeOut = z.object({ template: templateOut, notices: z.array(noticeSchema) });
 
-const name = z.string().trim().min(1).max(80).describe('Template name, stored as you send it. If another template has exactly this name too, a notice says so.');
+const name = z.string().trim().min(1).max(80).describe('Template name, stored as you send it (spaces at either end are removed). If another template has exactly this name too, a notice says so.');
 const note = z.string().max(2000).describe('A note on the whole template.');
 
 /** The name as sent; a notice when another live template has exactly the same one. */

@@ -3,6 +3,7 @@ import {
   CommandError,
   SCOPE_OF_ENTITY,
   SYNC_ENTITIES,
+  sameJson,
   syncIdOf,
   type AgentScope,
   type CommandContext,
@@ -44,18 +45,7 @@ const fail = (e: CommandError): RunResult => ({
 });
 
 /** JSON values compared as Postgres compares jsonb: key order doesn't matter. */
-export function sameJson(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  if (Array.isArray(a)) {
-    const bb = b as unknown[];
-    return a.length === bb.length && a.every((x, i) => sameJson(x, bb[i]));
-  }
-  const ka = Object.keys(a as object);
-  const kb = Object.keys(b as object);
-  return ka.length === kb.length && ka.every((k) => Object.hasOwn(b as object, k) && sameJson((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
-}
+export { sameJson };
 
 const json = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
@@ -119,10 +109,16 @@ export async function runCommand(
       }
     }
 
+    // Every write must be stamped after the newest version it replaces, or the phone's
+    // last-write-wins would ignore it. When the server clock is behind, run again stamped just
+    // after it, until the stamp is ahead of everything the run read (a document can change
+    // between runs). The commit's version check then refuses any change after this read.
     let now = clock();
     let attempt = await attempt1(store, def, principal, input, new Date(now).toISOString(), null);
-    const newest = Math.max(0, ...attempt.staged.map((s) => (s.expect ? Date.parse(s.expect) : 0)));
-    if (newest >= now) {
+    for (let tries = 0; ; tries++) {
+      const newest = Math.max(0, ...attempt.staged.map((s) => (s.expect ? Date.parse(s.expect) : 0)));
+      if (newest < now) break;
+      if (tries === 3) throw new CommandError('stale', 'These documents keep changing while this call runs. Read them again and retry.');
       now = newest + 1;
       attempt = await attempt1(store, def, principal, input, new Date(now).toISOString(), attempt.uuids);
     }
@@ -164,15 +160,20 @@ export async function runCommand(
 
 /**
  * The database's own copy of every record written, as it answered after the commit: the answer
- * was built from the staged documents, so they must be what is stored (command_commit compares
- * them too). A difference means the answer can't be trusted, and is reported as integrity.
+ * was built from the staged documents, so they must be what is stored. command_commit compares
+ * them inside the transaction first (a difference there rolls back, nothing kept); this second
+ * check guards the answer itself, after the commit, so a difference here says the change was kept.
  */
 function checkStored(staged: Staged[], stored: NonNullable<Awaited<ReturnType<CommandStore['commit']>>['stored']>, stamp: string): void {
   for (const s of staged) {
     const row = stored.find((r) => r.entity === s.entity && r.id === s.id);
     const same = row && row.version === stamp && (s.op === 'put' ? !row.deleted && sameJson(row.doc, s.doc) : row.deleted);
     if (!same)
-      throw new CommandError('integrity', 'What is stored differs from what was sent. Read it again before relying on it.', { entity: s.entity, id: s.id });
+      throw new CommandError(
+        'integrity',
+        'The change was saved, but what Swole read back differs from what was sent. Read the document again before relying on it, and tell the user.',
+        { entity: s.entity, id: s.id, kept: true },
+      );
   }
 }
 

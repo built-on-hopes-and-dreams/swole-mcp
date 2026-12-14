@@ -1,5 +1,6 @@
 /** Your profile, and the log of every change agents made, with undo. */
 import { z } from 'zod';
+import { sameJson } from '../json.ts';
 import { SYNC_ENTITIES, type SyncEntity } from '../sync.ts';
 import { CommandError, WRITE_SCOPES, defineCommand, idempotencyKeySchema, noticeSchema, type AgentChange, type DocOf } from './define.ts';
 
@@ -121,8 +122,11 @@ export const undoChange = defineCommand({
         if (!cur.deleted) ctx.remove(entity, d.id, cur.version);
       } else {
         // The old copy was stored in the shape of its day; it goes back only if it still fits today's.
-        const old = SYNC_ENTITIES[entity].safeParse({ ...(d.before as object), updatedAt: ctx.now });
-        if (!old.success)
+        const restored = { ...(d.before as object), updatedAt: ctx.now };
+        const old = SYNC_ENTITIES[entity].safeParse(restored);
+        // Refused too when today's schema would change it (drop a field it no longer knows, fill
+        // one in): what goes back must be exactly the old copy.
+        if (!old.success || !sameJson(old.data, restored))
           throw new CommandError('conflict', `The old ${entity.replace('_', ' ')} ${d.id} no longer fits how Swole stores it, so it can't be put back. Change it by hand instead.`, {
             entity,
             id: d.id,

@@ -270,8 +270,8 @@ export const getExerciseHistory = defineCommand({
 const customMetric = z.enum(CUSTOM_METRICS);
 
 const ownFields = {
-  name: z.string().trim().min(1).max(80),
-  aliases: z.array(z.string().trim().min(1).max(80)).max(20).describe('Other names people use for it.'),
+  name: z.string().trim().min(1).max(80).describe('Its name. Spaces at either end are removed.'),
+  aliases: z.array(z.string().trim().min(1).max(80)).max(20).describe('Other names people use for it. Spaces at either end are removed.'),
   muscles: muscleAllocationSchema.describe(
     'How the work splits over muscles: [{slug, share}] with ids from get_reference (a muscle or a whole group), each share > 0, summing to 1. Stats and the body map use exactly these shares.',
   ),
@@ -288,13 +288,13 @@ const ownFields = {
       "Columns each set records, from get_reference's customExerciseMetrics. `load` is the weight; on a move that lifts the body it is stored as added weight. `assistance` only on a move that lifts the body.",
     ),
   oneSideAtATime: z.boolean().describe('Offer left and right sets (one arm or leg at a time).'),
-  equipment: z.array(equipmentIdSchema).max(EQUIPMENT.length),
+  equipment: z.array(equipmentIdSchema).max(EQUIPMENT.length).describe('Equipment it needs, ids from get_reference, each once.'),
   movementPattern: movementPatternSchema,
   defaultSetCount: z.number().int().min(1).max(MAX_DEFAULT_SET_COUNT).describe('Sets a new entry of it starts with.'),
   defaults: z
     .partialRecord(customMetric, z.number().finite().min(0))
-    .describe('Values a new set starts with, SI, keyed like `metrics`. Columns left out start with the app default (10 reps, no added weight, a 30 s hold).'),
-  description: z.string().max(4000).describe('How to do it.'),
+    .describe('Values a new set starts with, SI, keyed like `metrics`. This is the whole list, on an update too: columns left out start with the app default (10 reps, no added weight, a 30 s hold), as in the app\'s own form.'),
+  description: z.string().max(4000).describe('How to do it. Spaces at either end are removed.'),
 };
 
 /** A user-made exercise document from the agent's choices, as the phone's form makes one. */
@@ -304,6 +304,9 @@ function ownExercise(input: { [K in keyof typeof ownFields]: z.output<(typeof ow
     if (m === 'assistance' && !lifted)
       throw new CommandError('invalid', 'Assistance only applies to a move that lifts your body (bodyFraction > 0).', { path: ['metrics', i] });
     if (input.metrics.indexOf(m) !== i) throw new CommandError('invalid', `${m} is listed twice`, { path: ['metrics', i] });
+  });
+  input.equipment.forEach((e, i) => {
+    if (input.equipment.indexOf(e) !== i) throw new CommandError('invalid', `${e} is listed twice`, { path: ['equipment', i] });
   });
   for (const m of Object.keys(input.defaults))
     if (!input.metrics.includes(m as (typeof CUSTOM_METRICS)[number]))
@@ -324,7 +327,7 @@ function ownExercise(input: { [K in keyof typeof ownFields]: z.output<(typeof ow
     muscles: input.muscles,
     bodyFraction: input.bodyFraction,
     categories: cols.categories,
-    equipment: [...new Set(input.equipment)],
+    equipment: input.equipment,
     movementPattern: input.movementPattern,
     metrics,
     setTypes: structuralSetTypes(input.oneSideAtATime),

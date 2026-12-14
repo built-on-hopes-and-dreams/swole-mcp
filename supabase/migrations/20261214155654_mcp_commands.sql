@@ -178,6 +178,9 @@ grant execute on function public.command_load(uuid, text[], text[], boolean) to 
 
 -- Agents read a user's log by start time (history, medals); keep that a range scan for years of data.
 create index workouts_user_started on public.workouts (user_id, started_at desc, id desc) where deleted_at is null;
+-- Finds the workouts that hold an exercise (`doc -> 'exercises' @> [{exerciseId}]`) without reading
+-- every workout: records and history read this on each write, over years of workouts.
+create index workouts_exercises on public.workouts using gin ((doc -> 'exercises') jsonb_path_ops) where deleted_at is null;
 
 -- The user's live workouts, newest first (same start: higher id first, so the lower id is the
 -- earlier one, as on the phone). before is strict, after is inclusive; p_limit null = all.

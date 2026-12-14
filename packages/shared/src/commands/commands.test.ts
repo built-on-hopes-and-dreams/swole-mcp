@@ -67,7 +67,9 @@ function store(nowStart = '2026-12-14T10:00:00.000Z') {
   async function run(name: string, raw: unknown) {
     const cmd = commandByName(name);
     assert.ok(cmd, name);
-    const input = cmd.input.parse(raw);
+    // Writes require a key; these tests aren't about retries, so each call gets a fresh one.
+    const keyed = 'idempotencyKey' in cmd.input.shape && raw && typeof raw === 'object' && !('idempotencyKey' in raw) ? { ...raw, idempotencyKey: randomUUID() } : raw;
+    const input = cmd.input.parse(keyed);
     clock += 1000;
     const now = new Date(clock).toISOString();
     const staged: { entity: SyncEntity; id: string; op: 'put' | 'delete'; doc?: unknown; expect: string | null }[] = [];
@@ -196,6 +198,8 @@ test('find_exercises matches every word literally and combines filters', async (
   assert.deepEqual((await s.run('find_exercises', { equipment: ['treadmill', 'bench'] })).out.total, 2);
   assert.deepEqual((await s.run('find_exercises', { movementPattern: 'cardio' })).out.exercises.map((e: any) => e.id), ['cat-run']);
   assert.throws(() => commandByName('find_exercises')!.input.parse({ muscle: 'not-a-muscle' }));
+  // Every write requires an idempotency key, so a retry can never write twice.
+  for (const c of COMMANDS.filter((c) => !c.annotations.readOnlyHint)) assert.ok('idempotencyKey' in c.input.shape && !c.input.shape.idempotencyKey.safeParse(undefined).success, c.name);
   const one = (await s.run('find_exercises', { query: 'pull' })).out.exercises[0];
   assert.deepEqual(one.setTypes, ['warmup', 'main', 'drop', 'failure', 'cooldown']);
   assert.equal(one.version, null);
@@ -237,6 +241,14 @@ test('create_exercise refuses what the phone refuses', async () => {
   await s.fails('create_exercise', { ...base, defaults: { duration: 30 } }, 'invalid', 'defaults');
   await s.fails('create_exercise', { ...base, metrics: ['reps', 'reps'] }, 'invalid', 'metrics');
   assert.throws(() => commandByName('create_exercise')!.input.parse({ ...base, muscles: [{ slug: 'chest', share: 0.5 }] }), /sum to 1/);
+  await s.fails('create_exercise', { ...base, equipment: ['barbell', 'barbell'] }, 'invalid', 'equipment');
+  // A name exactly like another of yours is kept, with a notice; another case is another name.
+  const first = await s.run('create_exercise', { ...base, name: 'Sled' });
+  assert.equal(first.notices.length, 0);
+  const same = await s.run('create_exercise', { ...base, name: 'Sled' });
+  assert.equal(same.out.exercise.name, 'Sled');
+  assert.equal(same.notices[0]!.code, 'same_name');
+  assert.equal((await s.run('create_exercise', { ...base, name: 'sled' })).notices.length, 0);
 });
 
 test('update_exercise needs the current version, keeps the rest, and drops starting values of removed columns', async () => {
@@ -313,7 +325,41 @@ test('create_template refuses columns and set types the exercise does not have, 
   assert.equal(u.exercises[0].id, ex.id);
   assert.equal(u.exercises[0].sets[0].id, ex.sets[0].id);
   assert.equal(u.exercises[0].sets.length, 2);
+  // A kept set keeps the rest it had; a new set starts with none.
+  assert.equal(u.exercises[0].sets[0].restSec, 120);
+  assert.equal(u.exercises[0].sets[1].restSec, null);
   await s.fails('update_template', { templateId: a.id, version: a.version, name: 'Old' }, 'stale');
+});
+
+test('kept sets and exercises keep every field the update leaves out', async () => {
+  const s = store();
+  const t = (
+    await s.run('create_template', {
+      name: 'Keep',
+      exercises: [{ exerciseId: 'cat-bench-press', note: 'pause reps', display: { load: 'lb' }, sets: [{ type: 'warmup', values: { load: 40, reps: 10 }, restSec: 90, note: 'easy' }] }],
+    })
+  ).out.template;
+  const ex = t.exercises[0];
+  const kept = (
+    await s.run('update_template', { templateId: t.id, version: t.version, exercises: [{ id: ex.id, exerciseId: ex.exerciseId, sets: [{ id: ex.sets[0].id, values: { load: 45, reps: 10 } }] }] })
+  ).out.template;
+  const e = kept.exercises[0];
+  assert.equal(e.note, 'pause reps');
+  assert.deepEqual(e.display, { load: 'lb' });
+  assert.deepEqual(
+    { type: e.sets[0].type, restSec: e.sets[0].restSec, note: e.sets[0].note, values: e.sets[0].values },
+    { type: 'warmup', restSec: 90, note: 'easy', values: { load: 45, reps: 10 } },
+  );
+  // Sent fields replace: a null rest clears it, an empty note clears it, values left out stay.
+  const cleared = (
+    await s.run('update_template', { templateId: t.id, version: kept.version, exercises: [{ id: ex.id, exerciseId: ex.exerciseId, note: '', display: {}, sets: [{ id: ex.sets[0].id, restSec: null, note: '', type: 'main' }] }] })
+  ).out.template.exercises[0];
+  assert.equal(cleared.note, '');
+  assert.deepEqual(cleared.display, {});
+  assert.deepEqual(
+    { type: cleared.sets[0].type, restSec: cleared.sets[0].restSec, note: cleared.sets[0].note, values: cleared.sets[0].values },
+    { type: 'main', restSec: null, note: '', values: { load: 45, reps: 10 } },
+  );
 });
 
 const bench = (load: number, reps: number) => ({ exerciseId: 'cat-bench-press', sets: [{ values: { load, reps } }] });
@@ -446,4 +492,12 @@ test('undo_change refuses, writing nothing, when the old copy no longer fits the
   s.log.find((c: any) => c.id === rename.id)!.changes[0]!.before = { id: t.id, name: '' };
   await s.fails('undo_change', { changeId: rename.id }, 'conflict');
   assert.equal((await s.run('get_template', { templateId: t.id })).out.template.name, 'Leg day');
+  // A copy that parses but would lose a field today's schema no longer has is refused too.
+  const full = s.log.find((c: any) => c.id === rename.id)!.changes[0]!.after as Record<string, unknown>;
+  s.log.find((c: any) => c.id === rename.id)!.changes[0]!.before = { ...full, name: 'Legs', retiredField: 3 };
+  await s.fails('undo_change', { changeId: rename.id }, 'conflict');
+  // The same copy without that field goes back.
+  s.log.find((c: any) => c.id === rename.id)!.changes[0]!.before = { ...full, name: 'Legs' };
+  await s.run('undo_change', { changeId: rename.id });
+  assert.equal((await s.run('get_template', { templateId: t.id })).out.template.name, 'Legs');
 });

@@ -96,7 +96,11 @@ export const CONSENT_JS = `(() => {
   async function auth(path, init = {}) {
     const res = await fetch(SUPABASE + '/auth/v1' + path, { ...init, headers: { apikey: KEY, 'Content-Type': 'application/json', ...(init.headers || {}) } });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error((data && (data.msg || data.error_description || data.message)) || 'Sign-in failed (' + res.status + ')');
+    if (!res.ok) {
+      const err = new Error((data && (data.msg || data.error_description || data.message)) || 'Sign-in failed (' + res.status + ')');
+      err.status = res.status;
+      throw err;
+    }
     return data;
   }
   const b64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
@@ -127,14 +131,17 @@ export const CONSENT_JS = `(() => {
     try {
       a = await auth('/oauth/authorizations/' + encodeURIComponent(authId), { headers: { Authorization: 'Bearer ' + token } });
     } catch (e) {
-      if (/expired|invalid|jwt/i.test(e.message)) { store.removeItem('swole.token'); return start(); }
+      // A token Supabase no longer accepts (expired or signed out): sign in again.
+      if (e.status === 401 || e.status === 403) { store.removeItem('swole.token'); return start(); }
       throw e;
     }
     if (!a.authorization_id && a.redirect_url) return window.location.assign(a.redirect_url);
     $('client-name').textContent = a.client.name || 'An agent';
+    // Where the access is sent, not the site the agent says it is: an agent picks its own
+    // name and site at registration, but the redirect is where the sign-in really goes.
     let site = '';
-    try { site = new URL(a.client.uri || a.redirect_uri).host; } catch {}
-    $('client-site').textContent = site;
+    try { site = new URL(a.redirect_uri).host; } catch {}
+    $('client-site').textContent = site ? 'Access goes to ' + site : '';
     $('who').textContent = (a.user && a.user.email) || 'you';
     show('consent');
     const decide = async (action) => {

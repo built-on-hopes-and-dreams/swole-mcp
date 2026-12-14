@@ -4,6 +4,7 @@
 // Skips without Postgres binaries (db/pg-harness.ts).
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { AGENT_SCOPES, commandByName } from '@swole/shared';
 import { MIGRATIONS, TEST_CATALOG, pgCommandStore } from '../db/pg-command-store.js';
 import { PG_BIN, startPg, type Pg } from '../db/pg-harness.js';
@@ -18,11 +19,14 @@ const agent = (scopes: Principal['scopes'], userId = A): Principal => ({ userId,
 const phone: Principal = { userId: A, clientId: null, clientName: 'Swole app', scopes: AGENT_SCOPES, firstParty: true };
 const bench = (load: number, reps: number) => ({ exerciseId: 'cat-bench-press', sets: [{ values: { load, reps } }] });
 const at = (iso: string) => () => Date.parse(iso);
+/** Writes require an idempotency key; tests that aren't about retries get a fresh one per call. */
+const keyed = (name: string, input: unknown) =>
+  'idempotencyKey' in commandByName(name)!.input.shape && input && typeof input === 'object' && !('idempotencyKey' in input) ? { ...input, idempotencyKey: randomUUID() } : input;
 
 describe('command runner', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
   let pg: Pg;
   let store: CommandStore;
-  const run = (name: string, who: Principal, input: unknown, clock?: () => number) => runCommand(store, commandByName(name)!, who, input, { clock });
+  const run = (name: string, who: Principal, input: unknown, clock?: () => number) => runCommand(store, commandByName(name)!, who, keyed(name, input), { clock });
   const count = (table: string, where = `user_id = '${A}'`) => Number(pg.sql(`select count(*) from public.${table} where ${where};`));
 
   before(async () => {
@@ -119,6 +123,43 @@ describe('command runner', { skip: PG_BIN ? false : 'no Postgres binaries (set P
     assert.equal(pg.sql(`select doc->>'updatedAt' from public.workouts where id = '${w!.id}';`), '2026-12-20T00:00:00.001Z');
   });
 
+  test('a document that moves further ahead between runs is stamped after its newest version, or refused as stale', async () => {
+    const [w] = await store.workouts(A, { limit: 1, finishedOnly: true });
+    // Each read sees the phone push a change one more day ahead of the server clock.
+    const moving = (times: number): CommandStore => {
+      let left = times;
+      return {
+        ...store,
+        async load(user, entities, ids, withDeleted) {
+          if (left-- > 0) {
+            const ahead = new Date(Date.parse('2027-01-01T00:00:00.000Z') + (times - left) * 86_400_000).toISOString();
+            pg.sql(`update public.workouts set doc = doc || jsonb_build_object('updatedAt', '${ahead}'), updated_at = '${ahead}' where id = '${w!.id}';`);
+          }
+          return store.load(user, entities, ids, withDeleted);
+        },
+      };
+    };
+    const call = (s: CommandStore, version: string) =>
+      runCommand(s, commandByName('update_workout')!, agent(['write:workouts']), keyed('update_workout', { workoutId: w!.id, version, note: 'moving' }), {
+        clock: at('2026-12-14T08:30:00.000Z'),
+      });
+    // Moves before the first run's read (ahead of the clock, so it runs again) and again
+    // between runs: the second run reads a version newer than the one sent.
+    const r = await call(moving(2), '2027-01-02T00:00:00.000Z');
+    assert.equal(r.ok, false, 'a change between runs is never written over');
+    assert.equal(r.body.error, 'stale');
+    const now = pg.sql(`select doc->>'updatedAt' from public.workouts where id = '${w!.id}';`);
+    const ok = await call(moving(0), now);
+    assert.ok(ok.ok, JSON.stringify(ok));
+    assert.equal((ok.output as any).workout.version, new Date(Date.parse(now) + 1).toISOString());
+    // Keeps moving on every read: refused, nothing written, never stamped behind it.
+    const before = count('agent_changes');
+    const r2 = await call(moving(10), (ok.output as any).workout.version);
+    assert.equal(r2.ok, false);
+    assert.equal(r2.body.error, 'stale');
+    assert.equal(count('agent_changes'), before);
+  });
+
   test('a workout running on the phone is left alone', async () => {
     const id = '99999999-9999-4999-8999-999999999999';
     const t = '2026-12-14T09:00:00.000Z';
@@ -145,7 +186,7 @@ describe('command runner', { skip: PG_BIN ? false : 'no Postgres binaries (set P
       },
     };
     const before = count('agent_changes');
-    const r = await runCommand(racing, commandByName('update_workout')!, agent(['write:workouts']), { workoutId: w!.id, version: w!.version, note: 'agent' });
+    const r = await runCommand(racing, commandByName('update_workout')!, agent(['write:workouts']), keyed('update_workout', { workoutId: w!.id, version: w!.version, note: 'agent' }));
     assert.ok(!r.ok);
     assert.equal(r.body.error, 'stale');
     assert.equal(pg.sql(`select doc->>'note' from public.workouts where id = '${w!.id}';`), 'phone');
@@ -194,9 +235,10 @@ describe('command runner', { skip: PG_BIN ? false : 'no Postgres binaries (set P
         return { ...r, stored: r.stored?.map((x) => ({ ...x, doc: { ...(x.doc as object), name: 'Something else' } })) };
       },
     };
-    const r = await runCommand(lying, commandByName('create_template')!, agent(['write:templates']), { name: 'Checked', exercises: [bench(20, 10)] }, { clock: at('2026-12-14T11:10:00.000Z') });
+    const r = await runCommand(lying, commandByName('create_template')!, agent(['write:templates']), keyed('create_template', { name: 'Checked', exercises: [bench(20, 10)] }), { clock: at('2026-12-14T11:10:00.000Z') });
     assert.ok(!r.ok);
     assert.equal(r.body.error, 'integrity');
+    assert.equal(r.body.detail.kept, true);
   });
 
   test('an unexpected failure is logged and answered as internal, without its message', async () => {

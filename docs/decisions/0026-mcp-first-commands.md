@@ -25,8 +25,8 @@ Handlers reuse the domain functions the phone already uses (`replanRoutine`, `re
 1. **Nothing is dropped.** Inputs are parsed strictly: an unknown or misspelt field anywhere (e.g. `rest_seconds` for `restSec`) fails the call and names the path. A set value for a column the exercise doesn't have, or a set type it doesn't offer, fails too.
 2. **All or nothing.** A command's writes commit in one Postgres transaction (`command_commit`), or none do.
 3. **No stale overwrites.** Updates carry the `version` the agent read; if the phone (or another agent) changed the document since, the call fails with `stale` and the current version.
-4. **Retries are safe.** Every write takes an optional `idempotencyKey`, unique per (user, agent): a repeat returns the first result and writes nothing, and two calls with the same key at once queue on a transaction lock, so the second replays the first. Another agent (or the app) using the same key gets its own change.
-5. **Read-back.** `command_commit` returns each stored document (doc, deleted, version) from inside its transaction, and the runner checks every one against what the handler staged; any difference fails with `integrity`. Creating a document that someone else created a moment before fails with `stale`, never overwrites it.
+4. **Retries are safe.** Every write requires an `idempotencyKey`, unique per (user, agent), so a retry after an unclear failure can't write twice: a repeat returns the first result and writes nothing, and two calls with the same key at once queue on a transaction lock, so the second replays the first. Another agent (or the app) using the same key gets its own change.
+5. **Read-back.** `command_commit` compares each stored document with the one sent inside its transaction (a difference rolls back: `integrity`, nothing kept) and returns them; the runner checks the returned copies too, and a difference there is `integrity` with `detail.kept: true` (saved, read it again). Creating a document that someone else created a moment before fails with `stale`, never overwrites it.
 6. **Every document is schema-valid.** Staged documents are parsed with the same `SYNC_ENTITIES` schemas the phone and sync use.
 7. **Audit and undo.** Each commit writes an audit row (agent, command, input, each document before and after). `undo_change` restores the "before" documents, but only if nothing changed them since (same version check).
 8. **Disconnected agents read nothing.** Restrictive SELECT policies (`may_read_own_data()`) let an agent's token read the user's rows only while that agent has an `agent_access` row, so an unexpired token kept after a disconnect reads nothing.
@@ -34,7 +34,9 @@ Handlers reuse the domain functions the phone already uses (`replanRoutine`, `re
 
 Errors are typed (`invalid` 400, `forbidden` 403, `not_found` 404, `stale`/`conflict`/`in_progress` 409, `integrity`/`internal` 500). An unexpected failure is logged and answers `internal`, which tells the agent to retry with the same key or read the document; its own message never reaches the agent.
 
-`list_changes` pages by an opaque cursor (time + id, so changes made in the same millisecond never skip) and filters by agent; the app uses it to show older changes. `undo_change` refuses (`conflict`) a "before" document that no longer fits the current schemas instead of writing it.
+`list_changes` pages by an opaque cursor (time + id, so changes made in the same millisecond never skip) and filters by agent; the app uses it to show older changes. `undo_change` refuses (`conflict`) a "before" document that today's schemas would refuse or change (a dropped or filled-in field) instead of writing it.
+
+A set or exercise kept by its id keeps every field the update leaves out (type, values, rest, note, time done; note and display units); a sent field replaces. Names are stored as sent, with spaces at either end removed, and duplicates are allowed with a `same_name` notice. The consent page shows where the access goes (the redirect's host), not the site an agent says it is.
 
 Notices: a result may carry `notices` (typed: `{ code, message, path? }`) for things the agent should know but that aren't errors, such as "this template is used by routine X". Notices never block; blocking is always an error.
 
@@ -58,7 +60,7 @@ Profile → Connected agents lists every agent the user approved at Supabase (it
 - **Running commands on the phone too:** possible later (the handlers are pure over `ctx`), but agents talk to the server, and the phone's offline writes already meet the same schemas.
 
 ## Limits
-- Supabase access tokens are not bound to our server as their audience (no RFC 8707 resource indicator); the API accepts them only with a `client_id` claim on `/mcp`, and refuses agents' tokens on every app route.
+- Supabase access tokens are not bound to our server as their audience (no RFC 8707 resource indicator); the API accepts them only with a `client_id` claim on `/mcp` and `/v1/commands` (with the same permissions), and refuses agents' tokens on every other app route.
 - Supabase's authorization-server metadata lists no `scopes_supported` we control; agents ask for no scopes and get what the user ticks on the consent page. We don't proxy that metadata.
 - Changing an agent's permissions applies on its next request; disconnecting it revokes its grant at Supabase and removes its permissions, so its current token fails on its next call.
 - A workout running on the phone can't be changed or deleted by an agent (`in_progress`): the phone holds it until it finishes.

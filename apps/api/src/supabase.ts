@@ -2,9 +2,10 @@ import { createClient } from '@supabase/supabase-js';
 import { env } from './env.js';
 
 /**
- * Server-side client (secret key, bypasses RLS). Only for admin jobs and the agent command runner
- * (src/commands): that path checks the caller and their permissions first, names the user in every
- * query, and agents' own tokens can't write at all (ADR 0026). Never for the app's own requests.
+ * Server-side client (secret key, bypasses RLS). Only for admin jobs and the command runner
+ * (src/commands, for agents and for the app's own commands such as undo): that path checks the
+ * caller and their permissions first, names the user in every query, and agents' own tokens can't
+ * write at all (ADR 0026). The app's other requests (sync, profile) use the user's own client below.
  */
 export const supabaseAdmin = () => createClient(env.supabaseUrl, env.supabaseSecretKey);
 

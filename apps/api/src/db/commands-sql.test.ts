@@ -249,6 +249,15 @@ describe('MCP command SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set 
     assert.equal(p!.doc.favorite, true);
   });
 
+  test("finding the workouts that hold an exercise can use the exercises index, not a scan of every workout", () => {
+    // The planner picks per data size; this shows the index fits the query's own expression.
+    const plan = pg.sql(
+      // With the start-time index out of the way (it wins on a near-empty table) and no scans.
+      `begin; drop index public.workouts_user_started; set local enable_seqscan = off;\nexplain select id from public.workouts w where w.deleted_at is null and w.doc -> 'exercises' @> jsonb_build_array(jsonb_build_object('exerciseId', 'cat-bench-press'));\nrollback;`,
+    );
+    assert.match(plan, /workouts_exercises/);
+  });
+
   test('command_workouts filters and orders the log as the phone does, for the server key only', () => {
     const ids = ['55555555-5555-4555-8555-000000000001', '55555555-5555-4555-8555-000000000002', '55555555-5555-4555-8555-000000000003', '55555555-5555-4555-8555-000000000004'];
     const R = '66666666-6666-4666-8666-666666666666';

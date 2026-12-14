@@ -165,7 +165,7 @@ export const logWorkout = defineCommand({
     "Adds a workout that already happened, with only the sets that were done. Medals are worked out against your earlier workouts, as when a workout finishes on the phone. Body weight defaults to the profile's.",
   scopes: ['write:workouts'],
   input: z.strictObject({
-    name: z.string().trim().min(1).max(80),
+    name: z.string().trim().min(1).max(80).describe('The workout name. Spaces at either end are removed.'),
     note: z.string().max(4000).default(''),
     startedAt: isoTime,
     endedAt: isoTime,
@@ -215,7 +215,7 @@ export const updateWorkout = defineCommand({
   input: z.strictObject({
     workoutId: z.uuid(),
     version: versionSchema,
-    name: z.string().trim().min(1).max(80).optional(),
+    name: z.string().trim().min(1).max(80).optional().describe('A new name. Spaces at either end are removed.'),
     note: z.string().max(4000).optional(),
     startedAt: isoTime.optional(),
     endedAt: isoTime.optional(),

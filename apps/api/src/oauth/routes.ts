@@ -49,8 +49,17 @@ export const oauthRoutes =
         if (!a.pending) return { redirectUrl: a.redirectUrl };
         if (a.userId !== b.claims.sub) return reply.code(403).send({ error: 'forbidden', message: 'This request belongs to another account.' } satisfies ApiError);
         // Permissions are stored before Supabase issues a token, so the agent never runs without them.
-        if (action === 'approve') await o.store.setAccess(b.claims.sub, { clientId: a.client.id, clientName: a.client.name, scopes });
-        return await o.gateway.decide(b.token, authorizationId, action);
+        if (action !== 'approve') return await o.gateway.decide(b.token, authorizationId, action);
+        const had = await o.store.access(b.claims.sub, a.client.id);
+        await o.store.setAccess(b.claims.sub, { clientId: a.client.id, clientName: a.client.name, scopes });
+        try {
+          return await o.gateway.decide(b.token, authorizationId, action);
+        } catch (e) {
+          // Supabase didn't record the approval: put the permissions back as they were, so no
+          // agent holds permissions without a grant the user can see in Connected agents.
+          await (had ? o.store.setAccess(b.claims.sub, had) : o.store.removeAccess(b.claims.sub, a.client.id));
+          throw e;
+        }
       } catch (e) {
         if (e instanceof GatewayError) {
           const status = e.status === 404 ? 404 : e.status === 401 || e.status === 403 ? 401 : 502;

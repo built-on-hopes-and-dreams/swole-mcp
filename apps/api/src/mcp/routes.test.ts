@@ -4,8 +4,9 @@
 // checked by the same verifier the API uses. Skips without Postgres binaries (db/pg-harness.ts).
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type CryptoKey } from 'jose';
-import { agentsResponseSchema, type AgentScope } from '@swole/shared';
+import { agentsResponseSchema, commandByName, type AgentScope } from '@swole/shared';
 import { buildApp } from '../app.js';
 import { supabaseTokenVerifier } from '../auth/verify.js';
 import { MIGRATIONS, pgCommandStore } from '../db/pg-command-store.js';
@@ -33,6 +34,7 @@ function fakeGateway() {
     },
     async decide(_t, id, action) {
       calls.push(`decide ${id} ${action}`);
+      if (id.startsWith('fails-')) throw new GatewayError(502, 'Supabase is down');
       return { redirectUrl: `https://claude.ai/callback?code=${action}-${id}` };
     },
     async grants() {
@@ -79,7 +81,9 @@ describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }
     } else if (res.body) body = JSON.parse(res.body);
     return { status: res.statusCode, headers: res.headers, body: body as { result?: any; error?: any } };
   };
-  const tool = async (token: string, name: string, args: object) => (await rpc(token, 'tools/call', { name, arguments: args })).body.result;
+  /** Writes require an idempotency key; calls that aren't about retries get a fresh one. */
+  const tool = async (token: string, name: string, args: object) =>
+    (await rpc(token, 'tools/call', { name, arguments: 'idempotencyKey' in commandByName(name)!.input.shape && !('idempotencyKey' in args) ? { ...args, idempotencyKey: randomUUID() } : args })).body.result;
   const grant = async (user: string, clientId: string, scopes: AgentScope[]) => {
     await store.setAccess(user, { clientId, clientName: clientId === 'claude' ? 'Claude' : clientId, scopes });
     gw.grants.push({ client: { id: clientId, name: clientId === 'claude' ? 'Claude' : clientId, uri: null, logoUri: null }, scopes: [], grantedAt: '2026-12-14T10:00:00.000Z' });
@@ -265,6 +269,14 @@ describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }
     gw.pending.set('auth-4', { pending: true, id: 'auth-4', client: { id: 'denied-app', name: 'D', uri: null, logoUri: null }, redirectUri: 'x', scope: '', userId: A });
     assert.equal((await approve({ authorizationId: 'auth-4', action: 'deny' })).statusCode, 200);
     assert.equal(await store.access(A, 'denied-app'), null, 'a denied agent gets no permissions');
+
+    // Supabase fails to record the approval: the permissions saved first are put back.
+    gw.pending.set('fails-new', { pending: true, id: 'fails-new', client: { id: 'flaky', name: 'F', uri: null, logoUri: null }, redirectUri: 'x', scope: '', userId: A });
+    assert.equal((await approve({ authorizationId: 'fails-new', action: 'approve', scopes: ['write:workouts'] })).statusCode, 502);
+    assert.equal(await store.access(A, 'flaky'), null, 'a new agent is left with no permissions');
+    gw.pending.set('fails-old', { pending: true, id: 'fails-old', client: { id: 'cursor', name: 'Cursor', uri: null, logoUri: null }, redirectUri: 'x', scope: '', userId: A });
+    assert.equal((await approve({ authorizationId: 'fails-old', action: 'approve', scopes: [] })).statusCode, 502);
+    assert.deepEqual((await store.access(A, 'cursor'))?.scopes, ['read', 'write:routines'], 'an agent already approved keeps what it had');
   });
 
   test('the consent page is served with a strict policy, and a sign-in that fell back to the root is handed on', async () => {
