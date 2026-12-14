@@ -21,6 +21,7 @@
     "db:status": "node scripts/dev/supabase-local.mjs status",
     "catalog:build": "node --conditions=@swole/source --import tsx scripts/catalog/build.ts",
     "catalog:check": "node --conditions=@swole/source --import tsx scripts/catalog/build.ts --check",
+    "catalog:vectors": "node --conditions=@swole/source --import tsx scripts/catalog/vectors.ts",
     "db:types": "node scripts/dev/supabase-local.mjs gen types typescript --local > packages/shared/src/database.types.ts",
     "dev": "node scripts/dev/dev.mjs",
     "dev:prod": "node scripts/dev/dev.mjs --prod",

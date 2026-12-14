@@ -1,0 +1,94 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { AGREEMENT_PROBES, EMBEDDING_MODEL, exerciseSchema, exerciseSearchText, packVector, textHash, type Exercise, type VectorPack } from '@swole/shared';
+import { testDb } from '../../../test/node-sqlite';
+import { createExerciseLibrary } from './library';
+import { checkAgreement, createMeaningStore, embedOwnExercises, type Embedder } from './meaning';
+
+const dims = EMBEDDING_MODEL.dims;
+/** A fake model: a fixed pseudo-random vector per text, so "same text" means "same vector". */
+const fakeVector = (text: string): Float32Array => {
+  let s = Number.parseInt(textHash(text), 16) || 1;
+  return Float32Array.from({ length: dims }, () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648) * 2 - 1);
+};
+const fakeEmbedder = (model: string = EMBEDDING_MODEL.id): Embedder & { calls: string[] } => {
+  const calls: string[] = [];
+  return { model, calls, embed: async (t) => (calls.push(t), fakeVector(t)) };
+};
+const ex = (id: string, over: Partial<Exercise> = {}): Exercise =>
+  exerciseSchema.parse({ id, name: id, metrics: ['load', 'reps'], muscles: [{ slug: 'chest', share: 1 }], ...over });
+
+function setup(rows: Exercise[], packRows = rows) {
+  const db = testDb();
+  const library = createExerciseLibrary(db, { base: { version: 1, exercises: rows }, uuid: randomUUID, kick: () => {} });
+  const pack: VectorPack = {
+    model: EMBEDDING_MODEL.id,
+    dims,
+    version: 1,
+    rows: Object.fromEntries(packRows.map((e) => [e.id, { ...packVector(fakeVector(exerciseSearchText(e))), textHash: textHash(exerciseSearchText(e)) }])),
+    probes: AGREEMENT_PROBES.map((text) => ({ text, vector: packVector(fakeVector(text)) })),
+  };
+  return { db, library, pack, store: createMeaningStore(db, pack) };
+}
+
+test('catalogue rows use the shipped vector; the query scores best against its own text', () => {
+  const { library, store } = setup([ex('cat-bench', { name: 'Bench Press' }), ex('cat-row', { name: 'Cable Row' })]);
+  const index = store.index(library.all());
+  assert.equal(index.size, 2);
+  const benchText = exerciseSearchText(library.get('cat-bench')!);
+  const scores = index.scores(fakeVector(benchText));
+  assert.ok(scores.get('cat-bench')! > 0.99);
+  assert.ok(scores.get('cat-row')! < 0.5);
+});
+
+test('a shipped vector whose text changed is not used', () => {
+  const old = ex('cat-bench', { name: 'Bench' });
+  const { library, store } = setup([ex('cat-bench', { name: 'Bench Press' })], [old]);
+  assert.equal(store.index(library.all()).size, 0);
+});
+
+test('a pack from another model gives nothing', () => {
+  const { db, library, pack } = setup([ex('cat-bench')]);
+  const other = createMeaningStore(db, { ...pack, model: 'other-model' });
+  assert.equal(other.index(library.all()).size, 0);
+  assert.equal(createMeaningStore(db, null).index(library.all()).size, 0);
+});
+
+test('own exercises are embedded on the phone once, and again after a rename', async () => {
+  const { library, store } = setup([ex('cat-bench')]);
+  const mine = library.saveCustom({
+    name: 'Landmine Press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
+    primary: ['chest'], secondary: [], equipment: ['barbell'], description: '',
+  });
+  const embedder = fakeEmbedder();
+  assert.equal(await embedOwnExercises(store, library.all(), embedder), 1);
+  assert.equal(store.index(library.all()).size, 2);
+  assert.equal(await embedOwnExercises(store, library.all(), embedder), 0);
+  library.saveCustom({
+    id: mine.id, name: 'Landmine Chest Press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
+    primary: ['chest'], secondary: [], equipment: ['barbell'], description: '',
+  });
+  assert.equal(store.toEmbed(library.all()).length, 1);
+  assert.equal(await embedOwnExercises(store, library.all(), embedder), 1);
+  assert.equal(embedder.calls.length, 2);
+});
+
+test('embedding stops when aborted', async () => {
+  const { library, store } = setup([]);
+  for (const name of ['A move', 'B move']) {
+    library.saveCustom({ name, columns: { metrics: ['reps'], body: 'none' }, oneSideAtATime: false, primary: [], secondary: [], equipment: [], description: '' });
+  }
+  const ac = new AbortController();
+  ac.abort();
+  assert.equal(await embedOwnExercises(store, library.all(), fakeEmbedder(), ac.signal), 0);
+});
+
+test('agreement: the same model agrees; another model or drifted vectors do not', async () => {
+  const { pack } = setup([]);
+  assert.deepEqual(await checkAgreement(pack, fakeEmbedder()), []);
+  assert.equal((await checkAgreement(pack, fakeEmbedder('other'))).length, AGREEMENT_PROBES.length);
+  const drift: Embedder = { model: EMBEDDING_MODEL.id, embed: async (t) => (t === 'db chest' ? fakeVector('x') : fakeVector(t)) };
+  assert.deepEqual(await checkAgreement(pack, drift), ['db chest']);
+  assert.equal((await checkAgreement({ ...pack, probes: [] }, fakeEmbedder())).length, 1);
+});

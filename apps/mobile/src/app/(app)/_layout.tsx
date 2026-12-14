@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
 import { signOut, useSession } from '../../auth/session';
@@ -9,6 +10,8 @@ import { Skeleton } from '../../ui/Skeleton';
 import { Body, Display } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
 import { UserScopeProvider } from '../../user/UserScope';
+import { MeaningProvider } from '../../features/exercises/MeaningSearch';
+import { useEmbedder } from '../../features/exercises/embedder';
 import { useMe } from '../../user/me';
 
 /** Signed-in area. Everything below gets the current user's isolated storage + query cache. */
@@ -17,9 +20,17 @@ export default function AppLayout() {
   if (!userId) return null; // guard in the root layout already redirects
   return (
     <UserScopeProvider key={userId} userId={userId}>
-      <ProfileGate />
+      <SearchModels>
+        <ProfileGate />
+      </SearchModels>
     </UserScopeProvider>
   );
+}
+
+/** The on-device search models for this user's library (ADR 0027). */
+function SearchModels({ children }: { children: ReactNode }) {
+  const embedder = useEmbedder();
+  return <MeaningProvider embedder={embedder}>{children}</MeaningProvider>;
 }
 
 /**

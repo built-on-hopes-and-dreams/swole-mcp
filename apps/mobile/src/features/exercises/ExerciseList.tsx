@@ -27,6 +27,7 @@ import { Body, Label } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
 import { useOverlayInset } from '../../ui/overlayInset';
 import { useExercises, useExerciseStats, useFavorites } from './catalog';
+import { useQueryMeaning } from './MeaningSearch';
 import type { LibraryExercise } from './library';
 import { exerciseLine, historyLine } from './present';
 import {
@@ -90,9 +91,6 @@ export function ExerciseList({
   mode,
   replacing,
   session = NO_SESSION,
-  assistantChips,
-  meaning,
-  onQuery,
   showStar,
   padded = true,
 }: {
@@ -104,12 +102,6 @@ export function ExerciseList({
   replacing?: LibraryExercise;
   /** Adding: what the workout or template already holds. */
   session?: SessionContext;
-  /** Layer 3: chips the assistant model suggested for the current query. */
-  assistantChips?: readonly SuggestedChip[];
-  /** Layer 2: the query's meaning against each exercise, once it has answered for this query. */
-  meaning?: { query: string; scores: ReadonlyMap<string, number> };
-  /** The query as it settles, for the layers that answer later. */
-  onQuery?: (query: string) => void;
   /** Library: a star on each row to favourite in place. */
   showStar?: { toggle: (ex: LibraryExercise, on: boolean) => void };
   /** False when the screen around it already pads the sides. */
@@ -125,7 +117,8 @@ export function ExerciseList({
   // Suggestions the user crossed out; they stay out while the words that made them are typed.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const q = useDeferredValue(query);
-  useEffect(() => onQuery?.(q), [q, onQuery]);
+  // Layer 2: the query's meaning, once the user pauses (undefined until it answers for this query).
+  const meaning = useQueryMeaning(q);
   useEffect(() => {
     if (q.trim() === '') setRemoved(new Set());
   }, [q]);
@@ -141,17 +134,14 @@ export function ExerciseList({
   }, [mode, favorites, stats, replacing, session]);
 
   const suggested = useMemo(() => {
-    const fromWords = chipsOf(readQuery(q));
-    const fromAssistant = assistantChips ?? [];
-    return openChips([...fromWords, ...fromAssistant], filters).filter((c) => !removed.has(chipKey(c)));
-  }, [q, assistantChips, filters, removed]);
+    return openChips(chipsOf(readQuery(q)), filters).filter((c) => !removed.has(chipKey(c)));
+  }, [q, filters, removed]);
 
   const typed = q.trim();
   const items = useMemo<Item[]>(() => {
     const browsing = typed === '' && suggested.length === 0;
     if (!browsing) {
-      const scores = meaning && meaning.query === q ? meaning.scores : undefined;
-      const ranked = exerciseRanker.rank({ items: all, query: q, filters, ctx, suggested, meaning: scores });
+      const ranked = exerciseRanker.rank({ items: all, query: q, filters, ctx, suggested, meaning });
       return ranked.filter((e) => e.id !== replacing?.id && !e.deleted).map((ex) => ({ kind: 'row', key: ex.id, ex }));
     }
     const box = emptyBox(all, filters, ctx);

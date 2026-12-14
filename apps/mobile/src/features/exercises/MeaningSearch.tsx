@@ -1,0 +1,101 @@
+import { createContext, use, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+import { vectorPackSchema, type VectorPack } from '@swole/shared';
+import { useUserScope } from '../../user/UserScope';
+import { useExercises } from './catalog';
+import { checkAgreement, createMeaningStore, embedOwnExercises, type Embedder, type MeaningStore } from './meaning';
+
+/** Typing pause before the query is embedded (design: ~150 ms). */
+export const MEANING_DEBOUNCE_MS = 150;
+
+/** The catalogue vectors built into the app (scripts/catalog/vectors.ts). Read once, on first use. */
+let bundled: VectorPack | null | undefined;
+export function loadBundledVectors(): VectorPack | null {
+  if (bundled === undefined) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const parsed = vectorPackSchema.safeParse(require('./catalog-vectors.json'));
+    bundled = parsed.success ? parsed.data : null;
+  }
+  return bundled;
+}
+
+interface Meaning {
+  store: MeaningStore;
+  /** Set once the model has loaded and gives the server's vectors for the probes. */
+  embedder: Embedder | null;
+}
+
+const MeaningContext = createContext<Meaning | null>(null);
+
+/**
+ * Meaning search for the signed-in user. `embedder` is the on-device model once it is ready, or
+ * null (not downloaded, not supported): then search is words, chips and context only. The model is
+ * used only after it agrees with the server's vectors on the shipped probes; meanwhile and on
+ * disagreement, search never waits for it.
+ */
+export function MeaningProvider({ embedder, children }: PropsWithChildren<{ embedder: Embedder | null }>) {
+  const { db } = useUserScope();
+  const pack = loadBundledVectors();
+  const store = useMemo(() => createMeaningStore(db, pack), [db, pack]);
+  const [agreed, setAgreed] = useState<Embedder | null>(null);
+  const all = useExercises();
+
+  useEffect(() => {
+    setAgreed(null);
+    if (!embedder || !pack) return;
+    let live = true;
+    checkAgreement(pack, embedder)
+      .then((bad) => {
+        if (!live) return;
+        if (bad.length) console.warn('[meaning] phone model disagrees with the shipped vectors; meaning search off:', bad);
+        else setAgreed(embedder);
+      })
+      .catch((e: unknown) => console.warn('[meaning] agreement check failed; meaning search off:', e));
+    return () => {
+      live = false;
+    };
+  }, [embedder, pack]);
+
+  // Own exercises are embedded when saved (and any that came from another phone), in the background.
+  useEffect(() => {
+    if (!agreed) return;
+    const ac = new AbortController();
+    embedOwnExercises(store, all, agreed, ac.signal).catch((e: unknown) => console.warn('[meaning] embedding own exercises failed:', e));
+    return () => ac.abort();
+  }, [agreed, store, all]);
+
+  const value = useMemo(() => ({ store, embedder: agreed }), [store, agreed]);
+  return <MeaningContext value={value}>{children}</MeaningContext>;
+}
+
+/**
+ * The query's cosine against every exercise with a vector, once the user pauses typing. Undefined
+ * while there is no model, the box is empty, or the answer for this exact query isn't in yet, so a
+ * stale answer never ranks a newer query.
+ */
+export function useQueryMeaning(query: string): ReadonlyMap<string, number> | undefined {
+  const meaning = use(MeaningContext);
+  const all = useExercises();
+  const [answer, setAnswer] = useState<{ query: string; scores: ReadonlyMap<string, number> } | null>(null);
+  const text = query.trim();
+  const embedder = meaning?.embedder ?? null;
+  const store = meaning?.store;
+
+  useEffect(() => {
+    if (!embedder || !store || text === '') return;
+    let live = true;
+    const timer = setTimeout(() => {
+      embedder
+        .embed(text)
+        .then((v) => {
+          if (live) setAnswer({ query: text, scores: store.index(all).scores(v) });
+        })
+        .catch((e: unknown) => console.warn('[meaning] query embedding failed:', e));
+    }, MEANING_DEBOUNCE_MS);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [embedder, store, all, text]);
+
+  return answer && answer.query === text && embedder ? answer.scores : undefined;
+}

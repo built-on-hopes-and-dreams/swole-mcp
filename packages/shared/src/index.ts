@@ -21,3 +21,4 @@ export * from './sync.ts';
 export * from './json.ts';
 export * from './commands/index.ts';
 export * from './agents.ts';
+export * from './search-vectors.ts';
