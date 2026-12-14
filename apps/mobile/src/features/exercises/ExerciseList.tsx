@@ -46,6 +46,7 @@ import {
   firstOf,
   shownChips,
   crossOutChip,
+  wantedText,
   type ExerciseFilters,
   type SearchContext,
   type SearchMode,
@@ -171,7 +172,8 @@ export function ExerciseList({
 
   const typed = q.trim();
   const items = useMemo<Item[]>(() => {
-    const browsing = typed === '' && suggested.length === 0;
+    // Nothing asked for (empty, or only what to leave out, like "no barbell"): the sectioned view.
+    const browsing = wantedText(typed) === '' && suggested.length === 0;
     if (!browsing) {
       const ranked = exerciseRanker.rank({ items: all, query: q, filters, ctx, suggested, meaning });
       return ranked.filter((e) => e.id !== replacing?.id && !e.deleted).map((ex) => ({ kind: 'row', key: ex.id, ex }));

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { exerciseSchema, muscleGroupShares } from '@swole/shared';
 import type { LibraryExercise } from './library';
 import { exerciseLine } from './present';
-import { NO_FILTERS, NO_SESSION, COMPLEMENTARY_MUSCLES, chipsOf, emptyBox, openChips, readQuery, sessionContext, tapChip, firstOf, shownChips, crossOutChip, type SuggestedChip, sameNamed, searchExercises, words, type SearchContext } from './search';
+import { NO_FILTERS, NO_SESSION, COMPLEMENTARY_MUSCLES, chipsOf, emptyBox, openChips, readQuery, sessionContext, tapChip, firstOf, shownChips, crossOutChip, wantedText, type SuggestedChip, sameNamed, searchExercises, words, type SearchContext } from './search';
 
 const snapshot = JSON.parse(readFileSync(new URL('./catalog-snapshot.json', import.meta.url), 'utf8')) as { exercises: unknown[] };
 const items: LibraryExercise[] = snapshot.exercises.map((d) => ({ ...exerciseSchema.parse(d), custom: false, deleted: false }));
@@ -270,4 +270,20 @@ test('crossed-out chips: word chips follow their word, assistant chips stay out 
   crossed = crossOutChip(db, typed, [db], none);
   assert.ok(!shownChips(typed, [db], NO_FILTERS, crossed).some((c) => c.id === 'dumbbell'));
   assert.ok(!shownChips(legs, [db], NO_FILTERS, { ...crossed, words: new Set() }).some((c) => c.id === 'dumbbell'));
+});
+
+test('what the query asks for, without what it leaves out', () => {
+  assert.equal(wantedText('Squat no barbell'), 'Squat');
+  assert.equal(wantedText('  squat, without a barbell or dumbbell'), 'squat,');
+  assert.equal(wantedText('no barbell'), '');
+  assert.equal(wantedText('squat no equipment'), 'squat no equipment');
+  assert.deepEqual(readQuery('without equipment').equipment, ['bodyweight']);
+});
+
+test('a word chip crossed out before the assistant answers stays out of its answer', () => {
+  const none = { words: new Set<string>(), answers: new Set<string>() };
+  const db: SuggestedChip = { kind: 'equipment', id: 'dumbbell', avoid: false };
+  const crossed = crossOutChip(db, chipsOf(readQuery('dumbbell')), [], none);
+  // The word is deleted (the screen forgets the words' entry), then the assistant suggests it.
+  assert.ok(!shownChips([], [db], NO_FILTERS, { ...crossed, words: new Set() }).some((c) => c.id === 'dumbbell'));
 });

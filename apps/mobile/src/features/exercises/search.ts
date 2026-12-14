@@ -157,7 +157,7 @@ const EQUIPMENT_WORDS: Record<string, EquipmentId[]> = {
   kettlebell: ['kettlebell'], kb: ['kettlebell'],
   cable: ['cable'], pulley: ['cable'],
   machine: ['machine'], smith: ['machine'],
-  bodyweight: ['bodyweight'], calisthenic: ['bodyweight'], 'no equipment': ['bodyweight'], 'at home': ['bodyweight', 'bands', 'dumbbell'], home: ['bodyweight', 'bands', 'dumbbell'],
+  bodyweight: ['bodyweight'], calisthenic: ['bodyweight'], 'no equipment': ['bodyweight'], 'without equipment': ['bodyweight'], 'at home': ['bodyweight', 'bands', 'dumbbell'], home: ['bodyweight', 'bands', 'dumbbell'],
   band: ['bands'], resistance: ['bands'], 'ez bar': ['ez-bar'], ez: ['ez-bar'],
   'medicine ball': ['medicine-ball'], 'med ball': ['medicine-ball'], 'swiss ball': ['exercise-ball'], 'stability ball': ['exercise-ball'],
   'foam roller': ['foam-roller'], treadmill: ['treadmill'], bike: ['bike'], cycling: ['bike'], rower: ['rower'], rowing: ['rower'],
@@ -247,6 +247,16 @@ export function readQuery(text: string, dropped: (c: SuggestedChip) => boolean =
   return intent;
 }
 
+/**
+ * The query as typed, without what it asks to leave out ("squat no barbell" gives "squat"): the
+ * text the meaning layer embeds, so a left-out word never pulls its exercises up by meaning.
+ */
+export function wantedText(text: string): string {
+  const cut = readQuery(text).named.length;
+  const tokens = [...text.matchAll(/[a-z0-9]+/gi)];
+  return cut < tokens.length ? text.slice(0, tokens[cut]!.index).trim() : text.trim();
+}
+
 /** The chips the typed words suggest, in the order they read. */
 export function chipsOf(q: QueryIntent): SuggestedChip[] {
   return [
@@ -300,13 +310,14 @@ export function shownChips(wordChips: readonly SuggestedChip[], answerChips: rea
   return openChips([...words, ...answers], filters);
 }
 
-/** Crossing a chip out: into the words' set, the assistant's, or both when both suggest it. */
+/** Crossing a chip out: into the words' set when a word suggests it, and always into the assistant's. */
 export function crossOutChip(c: SuggestedChip, wordChips: readonly SuggestedChip[], answerChips: readonly SuggestedChip[], crossed: CrossedChips): CrossedChips {
   const k = chipKey(c);
   const has = (list: readonly SuggestedChip[]) => list.some((x) => chipKey(x) === k);
   return {
     words: has(wordChips) ? new Set([...crossed.words, k]) : crossed.words,
-    answers: has(answerChips) ? new Set([...crossed.answers, k]) : crossed.answers,
+    // Always: the assistant may suggest it later, and that copy stays out until the box is cleared.
+    answers: new Set([...crossed.answers, k]),
   };
 }
 

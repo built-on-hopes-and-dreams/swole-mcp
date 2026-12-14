@@ -3,6 +3,7 @@ import { vectorPackSchema, type VectorPack } from '@swole/shared';
 import { useUserScope } from '../../user/UserScope';
 import { useExercises } from './catalog';
 import { checkAgreement, createMeaningStore, embedOwnExercises, type Embedder, type MeaningIndex, type MeaningStore } from './meaning';
+import { wantedText } from './search';
 
 /** Typing pause before the query is embedded (design: ~150 ms). */
 export const MEANING_DEBOUNCE_MS = 150;
@@ -76,7 +77,8 @@ export function useQueryMeaning(query: string): ReadonlyMap<string, number> | un
   const meaning = use(MeaningContext);
   const all = useExercises();
   const [answer, setAnswer] = useState<{ query: string; scores: ReadonlyMap<string, number> } | null>(null);
-  const text = query.trim();
+  // Only what the query asks for: "squat no barbell" embeds "squat".
+  const text = wantedText(query);
   const embedder = meaning?.embedder ?? null;
   const store = meaning?.store;
 
