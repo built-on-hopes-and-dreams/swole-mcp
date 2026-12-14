@@ -1,0 +1,90 @@
+import { env } from '../env.js';
+
+/** An OAuth client (an agent) as Supabase's OAuth server describes it. */
+export interface OAuthClientInfo {
+  id: string;
+  name: string;
+  uri: string | null;
+  logoUri: string | null;
+}
+
+/** A pending sign-in, or only where to send the browser when the user already said yes before. */
+export type Authorization =
+  | { pending: true; id: string; client: OAuthClientInfo; redirectUri: string; scope: string; userId: string }
+  | { pending: false; redirectUrl: string };
+
+export interface Grant {
+  client: OAuthClientInfo;
+  scopes: string[];
+  grantedAt: string;
+}
+
+/**
+ * Supabase Auth's OAuth server endpoints that act for the signed-in user (their own token), as
+ * auth-js calls them (`supabase.auth.oauth.*`). Injected so tests don't need Supabase.
+ */
+export interface OAuthGateway {
+  authorization(userToken: string, id: string): Promise<Authorization>;
+  decide(userToken: string, id: string, action: 'approve' | 'deny'): Promise<{ redirectUrl: string }>;
+  grants(userToken: string): Promise<Grant[]>;
+  revoke(userToken: string, clientId: string): Promise<void>;
+}
+
+export class GatewayError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+type RawClient = { id?: string; client_id?: string; name?: string; client_name?: string; uri?: string | null; client_uri?: string | null; logo_uri?: string | null };
+const clientOf = (c: RawClient): OAuthClientInfo => ({
+  id: String(c.id ?? c.client_id ?? ''),
+  name: c.name ?? c.client_name ?? 'Unnamed agent',
+  uri: c.uri ?? c.client_uri ?? null,
+  logoUri: c.logo_uri ?? null,
+});
+
+export function supabaseOAuthGateway(supabaseUrl = env.supabaseUrl, apiKey = env.supabasePublishableKey, fetchImpl: typeof fetch = fetch): OAuthGateway {
+  const call = async (token: string, method: string, path: string, body?: unknown) => {
+    const res = await fetchImpl(`${supabaseUrl}/auth/v1${path}`, {
+      method,
+      headers: { apikey: apiKey, Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : null) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data: unknown = res.status === 204 ? null : await res.json().catch(() => null);
+    if (!res.ok) {
+      const msg = (data as { msg?: string; message?: string; error_description?: string } | null) ?? {};
+      throw new GatewayError(res.status, msg.msg ?? msg.message ?? msg.error_description ?? `Supabase Auth answered ${res.status}`);
+    }
+    return data;
+  };
+  return {
+    async authorization(token, id) {
+      const d = (await call(token, 'GET', `/oauth/authorizations/${encodeURIComponent(id)}`)) as {
+        authorization_id?: string;
+        redirect_url?: string;
+        redirect_uri?: string;
+        client?: RawClient;
+        user?: { id?: string };
+        scope?: string;
+      };
+      if (!d.authorization_id && d.redirect_url) return { pending: false, redirectUrl: d.redirect_url };
+      if (!d.authorization_id || !d.client || !d.user?.id) throw new GatewayError(502, 'Supabase Auth sent an authorization without its client or user');
+      return { pending: true, id: d.authorization_id, client: clientOf(d.client), redirectUri: d.redirect_uri ?? '', scope: d.scope ?? '', userId: d.user.id };
+    },
+    async decide(token, id, action) {
+      const d = (await call(token, 'POST', `/oauth/authorizations/${encodeURIComponent(id)}/consent`, { action })) as { redirect_url?: string };
+      if (!d?.redirect_url) throw new GatewayError(502, 'Supabase Auth sent no redirect after consent');
+      return { redirectUrl: d.redirect_url };
+    },
+    async grants(token) {
+      const d = (await call(token, 'GET', '/user/oauth/grants')) as { client: RawClient; scopes?: string[]; granted_at: string }[] | null;
+      return (d ?? []).map((g) => ({ client: clientOf(g.client), scopes: g.scopes ?? [], grantedAt: g.granted_at }));
+    },
+    async revoke(token, clientId) {
+      await call(token, 'DELETE', `/user/oauth/grants?client_id=${encodeURIComponent(clientId)}`);
+    },
+  };
+}

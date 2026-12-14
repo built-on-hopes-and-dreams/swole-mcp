@@ -375,12 +375,12 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# Enable OAuth server functionality
-enabled = false
-# Path for OAuth consent flow UI
+# Agents (Claude and other MCP clients) sign in through Supabase's OAuth 2.1 server (ADR 0026).
+enabled = true
+# The consent page, on the API host: hosted Site URL is the API's public URL (scripts/deploy/db.mjs).
 authorization_url_path = "/oauth/consent"
-# Allow dynamic client registration
-allow_dynamic_registration = false
+# MCP clients register themselves (RFC 7591); what each may do is the user's choice on consent.
+allow_dynamic_registration = true
 
 [edge_runtime]
 enabled = true
