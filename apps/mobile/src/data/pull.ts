@@ -2,6 +2,7 @@ import {
   customExerciseSchema,
   exercisePrefSchema,
   exerciseSchema,
+  routineSchema,
   templateSchema,
   workoutSchema,
   type CatalogPullResponse,
@@ -137,6 +138,19 @@ export function applyOwnRecords(db: LocalDb, records: readonly SyncRecord[], cur
           deletedAt,
         );
         changed.add('templates');
+      } else if (r.entity === 'routine') {
+        if (isLocalNewer(db, 'SELECT updated_at AS t FROM routines WHERE id = ?', r.id, r.updatedAt)) continue;
+        const x = routineSchema.safeParse(r.doc);
+        if (!x.success || x.data.id !== r.id) continue;
+        db.sql.runSync(
+          `INSERT INTO routines (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
+          r.id,
+          JSON.stringify(x.data),
+          r.updatedAt,
+          deletedAt,
+        );
+        changed.add('routines');
       }
     }
     if (cursor) setMeta(db, 'pull_cursor', cursor);

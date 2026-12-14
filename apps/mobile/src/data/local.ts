@@ -94,6 +94,8 @@ const MIGRATIONS: readonly string[] = [
        SELECT DISTINCT ex FROM (SELECT json_extract(e.value, '$.exerciseId') AS ex FROM json_each(OLD.doc, '$.exercises') e)
        WHERE ex IS NOT NULL AND ex NOT IN (SELECT exercise_id FROM stats_dirty);
    END;`,
+  // Workout routines (ADR 0025). Deleted ones keep their doc: workouts done for them still name them.
+  `CREATE TABLE routines (id TEXT PRIMARY KEY NOT NULL, doc TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);`,
 ];
 
 export type Table =
@@ -105,7 +107,8 @@ export type Table =
   | 'exercises'
   | 'exercise_prefs'
   | 'exercise_stats'
-  | 'templates';
+  | 'templates'
+  | 'routines';
 
 export interface LocalDb {
   sql: SQLiteDatabase;

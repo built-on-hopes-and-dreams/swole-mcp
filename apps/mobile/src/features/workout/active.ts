@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from 'zustand';
-import { setTypesFor, workoutDraftSchema, workoutFromTemplate, type Template, type Workout, type WorkoutRanks } from '@swole/shared';
+import { setTypesFor, workoutDraftSchema, workoutFromTemplate, type ScheduledRef, type Template, type Workout, type WorkoutRanks } from '@swole/shared';
 import { rankAgainstLog } from '../performance/records';
 import type { LocalDb } from '../../data/local';
 import { enqueue } from '../../data/outbox';
@@ -28,8 +28,10 @@ export interface ActiveWorkoutState {
 }
 
 export interface ActiveWorkoutActions extends PlanActions {
-  /** Starts empty, or from a template (its exercises and set ids, today's columns). */
-  start: (template?: Template) => void;
+  /** Starts empty, or from a template (its exercises and set ids, today's columns), maybe for a routine workout. */
+  start: (template?: Template, scheduled?: ScheduledRef | null) => void;
+  /** Points the running workout at another routine workout, or none (its routine's plan moved). */
+  setScheduled: (scheduled: ScheduledRef | null) => void;
   completeSet: (instanceId: string, setId: string) => void;
   resetSet: (instanceId: string, setId: string) => void;
   rename: (name: string) => void;
@@ -130,7 +132,7 @@ export function createActiveWorkoutStore(
 
   const actions: ActiveWorkoutActions = {
     ...plan,
-    start: (template) =>
+    start: (template, scheduled) =>
       live(() => {
         if (store.getState().workout) return; // one active workout at a time; resume instead
         const t = now();
@@ -138,15 +140,17 @@ export function createActiveWorkoutStore(
           ? workoutFromTemplate(template, {
               id: uuid(),
               now: t,
+              scheduled: scheduled ?? null,
               resolve: (id) => {
                 const ex = library.get(id);
                 return ex && { name: ex.name, metrics: ex.metrics, setTypes: setTypesFor(ex.setTypes, ex.metrics), defaults: ex.defaults };
               },
             })
-          : { id: uuid(), name: '', templateId: null, templateUpdatedAt: null, startedAt: t, endedAt: null, note: '', bodyMassKg: null, records: [], updatedAt: t, exercises: [] };
+          : { id: uuid(), name: '', templateId: null, templateUpdatedAt: null, scheduled: null, startedAt: t, endedAt: null, note: '', bodyMassKg: null, records: [], updatedAt: t, exercises: [] };
         store.setState({ workout });
         flush(); // a just-started workout must survive an immediate kill
       }),
+    setScheduled: (scheduled) => edit((w) => ({ ...w, scheduled })),
     completeSet: (instanceId, setId) => live(() => edit((w) => editSet(w, instanceId, setId, (s) => ({ ...s, doneAt: s.doneAt ?? now() })))),
     resetSet: (instanceId, setId) => live(() => edit((w) => editSet(w, instanceId, setId, (s) => ({ ...s, doneAt: null })))),
     rename: (name) => live(() => edit((w) => ({ ...w, name: name.slice(0, 80) }))),

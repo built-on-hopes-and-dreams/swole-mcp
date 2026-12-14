@@ -27,7 +27,7 @@ function setup(b = base(1, [ex('cat-bench'), ex('cat-pullup', { metrics: ['added
 function saveWorkout(db: LocalDb, items: { exerciseId: string; metrics: string[]; sets: Record<string, number>[] }[], bodyMassKg: number | null = null): Workout {
   const at = tick();
   const w = workoutSchema.parse({
-    id: randomUUID(), name: 'W', templateId: null, templateUpdatedAt: null, records: [], startedAt: at, endedAt: at, note: '', bodyMassKg, updatedAt: at,
+    id: randomUUID(), name: 'W', templateId: null, templateUpdatedAt: null, scheduled: null, records: [], startedAt: at, endedAt: at, note: '', bodyMassKg, updatedAt: at,
     exercises: items.map((i) => ({
       id: randomUUID(), exerciseId: i.exerciseId, name: i.exerciseId, metrics: i.metrics, setTypes: ['main'], display: {}, note: '',
       sets: i.sets.map((values) => ({ id: randomUUID(), type: 'main', values, restSec: null, note: '', doneAt: at })),

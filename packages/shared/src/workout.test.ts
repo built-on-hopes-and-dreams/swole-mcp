@@ -9,6 +9,7 @@ const w: Workout = {
   name: 'Push',
   templateId: null,
   templateUpdatedAt: null,
+  scheduled: null,
   records: [],
   startedAt: now,
   endedAt: null,

@@ -15,6 +15,8 @@ export interface RunningWorkout {
   id: string;
   name: string;
   templateId: string | null;
+  /** The routine it was started for, if any (ADR 0025). */
+  routineId: string | null;
 }
 
 /**
@@ -27,5 +29,6 @@ export function useRunningWorkout(): RunningWorkout | null {
   const id = useActiveWorkout((s) => s.workout?.id ?? null);
   const name = useActiveWorkout((s) => s.workout?.name ?? '');
   const templateId = useActiveWorkout((s) => s.workout?.templateId ?? null);
-  return useMemo(() => (id ? { id, name, templateId } : null), [id, name, templateId]);
+  const routineId = useActiveWorkout((s) => s.workout?.scheduled?.routineId ?? null);
+  return useMemo(() => (id ? { id, name, templateId, routineId } : null), [id, name, templateId, routineId]);
 }

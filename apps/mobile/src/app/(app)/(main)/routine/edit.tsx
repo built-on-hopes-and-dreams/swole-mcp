@@ -1,0 +1,179 @@
+import { useMemo, useRef, useState } from 'react';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
+import { View } from 'react-native';
+import * as Crypto from 'expo-crypto';
+import { MISSED_POLICIES, WEEKDAYS, type MissedPolicy, type Weekday } from '@swole/shared';
+import { useRoutine } from '../../../../features/routines/hooks';
+import {
+  deviceTimeZone,
+  formFromRoutine,
+  PROBLEM_TEXT,
+  REMINDER_TIMES,
+  reminderLabel,
+  routineFromForm,
+  todayHere,
+  WEEKDAY_LABEL,
+  WEEKDAY_SHORT,
+  type FormProblem,
+  type RoutineForm,
+} from '../../../../features/routines/form';
+import { useTemplates } from '../../../../features/templates/hooks';
+import { useUserScope } from '../../../../user/UserScope';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { PrimaryButton } from '../../../../ui/Button';
+import { ChipChoice, ChipSelect } from '../../../../ui/ChipSelect';
+import { ChoiceGroup } from '../../../../ui/ChoiceGroup';
+import { DateField } from '../../../../ui/DateField';
+import { useDialog } from '../../../../ui/dialog/DialogHost';
+import { Field } from '../../../../ui/Field';
+import { PageHeader } from '../../../../ui/PageHeader';
+import { Screen } from '../../../../ui/Screen';
+import { SelectField } from '../../../../ui/SelectField';
+import { TextButton } from '../../../../ui/TextButton';
+import { Body, Label } from '../../../../ui/Text';
+
+const REST = 'rest';
+const KINDS = [
+  { value: 'weekly', label: 'Same days each week' },
+  { value: 'rotation', label: 'Take turns' },
+] as const;
+const ENDS = [
+  { value: 'date', label: 'On a date' },
+  { value: 'open', label: 'Keep going' },
+] as const;
+const POLICIES: Record<MissedPolicy, { label: string; detail: string }> = {
+  skip: { label: 'Skip it', detail: 'Each workout stays on its day. A missed one is let go.' },
+  carry: { label: 'Do it next time', detail: 'A missed workout waits for your next training day; the plan shifts.' },
+  'carry-extend': { label: 'Do it next time, end later', detail: 'As above, and the end date moves so nothing is dropped.' },
+};
+const REMINDER_CHOICES = [
+  { value: 'off', label: 'None' },
+  { value: 'on', label: 'On workout days' },
+] as const;
+const TIME_OPTIONS = REMINDER_TIMES.map((v) => ({ value: v, label: reminderLabel(v) }));
+const DAY_OPTIONS = WEEKDAYS.map((d) => ({ value: d, label: WEEKDAY_SHORT[d] }));
+
+/**
+ * Create or edit a routine (ADR 0025): which template on which day, or templates in turn on set
+ * days; when it runs; what a missed day does; a reminder. Editing a routine that has started keeps
+ * what already happened. Leaving with changes asks first.
+ */
+export default function RoutineEditor() {
+  const t = useTheme();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const existing = useRoutine(id ?? null);
+  const own = existing && !existing.deleted ? existing.routine : null;
+  const { routines } = useUserScope();
+  const templates = useTemplates();
+  const dialog = useDialog();
+  const today = useMemo(() => todayHere(), []);
+  const initial = useMemo(() => formFromRoutine(own, today), [own?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [form, setForm] = useState<RoutineForm>(initial);
+  const [problem, setProblem] = useState<FormProblem | null>(null);
+  const newId = useRef(Crypto.randomUUID());
+  const set = (patch: Partial<RoutineForm>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    setProblem(null);
+  };
+
+  const names = new Map(templates.map((r) => [r.template.id, r.template.name]));
+  // A template deleted since it was picked still shows, so the day isn't silently emptied.
+  const options = (picked: string | undefined) => [
+    ...templates.map((r) => ({ value: r.template.id, label: r.template.name })),
+    ...(picked && !names.has(picked) ? [{ value: picked, label: 'Deleted template' }] : []),
+  ];
+  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+  const started = own != null && today >= own.startDate && own.endedAt == null;
+
+  const allowLeave = usePreventRemove(dirty, ({ repeat }) => {
+    void dialog
+      .confirm({ title: 'Throw away changes?', message: own ? `Your changes to ${own.name} are not saved.` : 'This routine has not been saved.', confirmLabel: 'Throw away', cancelLabel: 'Keep editing', tone: 'danger' })
+      .then((yes) => yes && repeat());
+  });
+
+  const save = () => {
+    const base = own ?? { id: newId.current, timeZone: deviceTimeZone(), createdAt: new Date().toISOString() };
+    const r = routineFromForm(form, base, Date.now());
+    if (!r.ok) {
+      setProblem(r.problem);
+      return;
+    }
+    const saved = routines.save(r.routine);
+    allowLeave();
+    if (!own || !router.canGoBack()) router.replace({ pathname: '/routine/[id]', params: { id: saved.id } });
+    else router.back();
+  };
+  const err = (...p: FormProblem[]) => (problem && p.includes(problem) ? PROBLEM_TEXT[problem] : null);
+
+  return (
+    <Screen footer={<PrimaryButton label="Save routine" onPress={save} />}>
+      <PageHeader eyebrow={own ? 'Routine' : 'New routine'} title={own ? 'Edit' : 'Plan your weeks'} sub={started ? 'Changes to days or dates count from today. What you did so far stays.' : undefined} />
+      <View style={{ gap: t.space.xl }}>
+        <Field label="Name" value={form.name} onChangeText={(name) => set({ name })} placeholder="e.g. Push pull legs" maxLength={80} error={err('no-name')} autoFocus={!own} />
+
+        <ChipChoice label="How it runs" options={KINDS} value={form.kind} onChange={(kind) => set({ kind })} />
+
+        {form.kind === 'weekly' ? (
+          <View style={{ gap: t.space.md }}>
+            {WEEKDAYS.map((d: Weekday) => (
+              <SelectField
+                key={d}
+                label={WEEKDAY_LABEL[d]}
+                value={form.weekly[d] ?? REST}
+                options={[{ value: REST, label: 'Rest' }, ...options(form.weekly[d])]}
+                onChange={(v) => set({ weekly: { ...form.weekly, [d]: v === REST ? undefined : v } })}
+              />
+            ))}
+            {err('no-days') ? <Label tone="danger">{err('no-days')}</Label> : null}
+          </View>
+        ) : (
+          <View style={{ gap: t.space.md }}>
+            <ChipSelect label="Training days" options={DAY_OPTIONS} value={form.rotationDays} onChange={(rotationDays) => set({ rotationDays })} error={err('no-days')} />
+            <View style={{ gap: t.space.sm }}>
+              <Label>In turn</Label>
+              {form.sequence.length === 0 ? <Body tone="muted">Add templates in the order you do them. After the last, it starts over.</Body> : null}
+              {form.sequence.map((tid, i) => (
+                <View key={`${tid}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Body>{`${i + 1}. ${names.get(tid) ?? 'Deleted template'}`}</Body>
+                  <TextButton label="Remove" onPress={() => set({ sequence: form.sequence.filter((_, j) => j !== i) })} />
+                </View>
+              ))}
+              <SelectField
+                label={form.sequence.length ? 'Add another' : 'Add a template'}
+                value={null}
+                placeholder="Pick a template"
+                options={options(undefined)}
+                onChange={(v) => form.sequence.length < 30 && set({ sequence: [...form.sequence, v] })}
+                error={err('no-templates')}
+              />
+            </View>
+          </View>
+        )}
+
+        <DateField label="Starts" value={form.startDate} onChange={(startDate) => set({ startDate })} error={err('no-start')} />
+        <ChipChoice label="Ends" options={ENDS} value={form.ends} onChange={(ends) => set({ ends, missedPolicy: ends === 'open' && form.missedPolicy === 'carry-extend' ? 'carry' : form.missedPolicy })} />
+        {form.ends === 'date' ? <DateField label="Last day" value={form.endDate} onChange={(endDate) => set({ endDate })} error={err('no-end', 'ends-before-start')} /> : null}
+
+        <ChoiceGroup
+          label="If you miss a workout"
+          value={form.missedPolicy}
+          choices={MISSED_POLICIES.filter((p) => p !== 'carry-extend' || form.ends === 'date').map((p) => ({ value: p, label: POLICIES[p].label, detail: POLICIES[p].detail }))}
+          onChange={(missedPolicy) => set({ missedPolicy })}
+        />
+        {err('open-carry-extend') ? <Label tone="danger">{err('open-carry-extend')}</Label> : null}
+
+        <View style={{ gap: t.space.md }}>
+          <ChipChoice
+            label="Reminder"
+            options={REMINDER_CHOICES}
+            value={form.reminder ? 'on' : 'off'}
+            onChange={(v) => set({ reminder: v === 'on' ? (form.reminder ?? '07:00') : null })}
+          />
+          {form.reminder ? <SelectField label="At" value={form.reminder} options={TIME_OPTIONS} onChange={(reminder) => set({ reminder })} /> : null}
+        </View>
+
+        <Field label="Note (optional)" value={form.note} onChangeText={(note) => set({ note })} multiline maxLength={500} placeholder="What this block is for" />
+      </View>
+    </Screen>
+  );
+}

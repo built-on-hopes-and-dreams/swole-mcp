@@ -12,6 +12,7 @@ import { createActiveWorkoutStore, type ActiveWorkoutStore } from '../features/w
 import { createExerciseLibrary, loadBundledCatalog, type ExerciseLibrary } from '../features/exercises/library';
 import { createTemplateStore, type TemplateStore } from '../features/templates/templates';
 import { createLiveRecords, type LiveRecords } from '../features/performance/live';
+import { createRoutineStore, type RoutineStore } from '../features/routines/routines';
 
 /**
  * "Row-level security" for on-device data: every user gets their own database file and their
@@ -35,6 +36,8 @@ export interface UserScope {
   templates: TemplateStore;
   /** Medals of the workout in progress, re-ranked as sets are ticked (ADR 0024). */
   liveRecords: LiveRecords;
+  /** Workout routines: a plan of templates over the week (ADR 0025). */
+  routines: RoutineStore;
 }
 
 const UserScopeContext = createContext<UserScope | null>(null);
@@ -59,12 +62,22 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
     rank: liveRecords.ranksFor,
   });
   const templates = createTemplateStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick() });
+  const routines = createRoutineStore(db, {
+    kick: () => sync.kick(),
+    running: {
+      get: () => {
+        const w = activeWorkout.getState().workout;
+        return w && { scheduled: w.scheduled, templateId: w.templateId };
+      },
+      set: (s) => activeWorkout.actions.setScheduled(s),
+    },
+  });
   // Re-rank on every change to the workout (cheap unless its done sets changed) and to the log.
   activeWorkout.subscribe((s) => liveRecords.update(s.workout));
   db.subscribe(['workouts', 'catalog_rows', 'exercises'], () => liveRecords.update(activeWorkout.getState().workout));
   // A restored workout's ranks, off the first frame: they make no news.
   setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
-  return { userId, storage, queryClient, persister, db, sync, library, activeWorkout, templates, liveRecords };
+  return { userId, storage, queryClient, persister, db, sync, library, activeWorkout, templates, liveRecords, routines };
 }
 
 export function UserScopeProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {

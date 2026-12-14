@@ -9,6 +9,7 @@ import { METRICS, effectiveLoadKg, type MetricId } from './metrics.ts';
 import type { MuscleShare } from './muscles/types.ts';
 import { isMuscleSlug, leavesOfShareSlug, muscleSlugLabel, topLevelGroupIdOf } from './muscles/slugs.ts';
 import { setType, setTypeIdSchema } from './set-types.ts';
+import { scheduledRefSchema } from './routines.ts';
 
 export const METRIC_IDS = METRICS.map((m) => m.id) as [MetricId, ...MetricId[]];
 export const metricIdSchema = z.enum(METRIC_IDS);
@@ -98,6 +99,8 @@ export const workoutSchema = z.object({
   templateId: z.string().nullable(),
   /** The template's `updatedAt` when this workout started: was it edited since? */
   templateUpdatedAt: isoTime.nullable().default(null),
+  /** The routine workout it was started for (routines.ts); null when not from a routine. */
+  scheduled: scheduledRefSchema.nullable().default(null),
   startedAt: isoTime,
   endedAt: isoTime.nullable(),
   note: z.string().max(4000).default(''),

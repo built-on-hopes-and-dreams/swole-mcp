@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { MetricId } from './metrics.ts';
 import type { SetTypeId } from './set-types.ts';
 import { setLabels } from './set-types.ts';
+import type { ScheduledRef } from './routines.ts';
 import { workoutExerciseSchema, workoutSetSchema, type SetValues, type Workout, type WorkoutExercise } from './workout.ts';
 
 const isoTime = z.iso.datetime({ offset: true });
@@ -173,6 +174,8 @@ export function workoutFromTemplate(
   o: {
     id: string;
     now: string;
+    /** The routine workout it is started for. */
+    scheduled?: ScheduledRef | null;
     resolve?: (exerciseId: string) => { name: string; metrics: readonly MetricId[]; setTypes: readonly SetTypeId[]; defaults: SetValues } | undefined;
   },
 ): Workout {
@@ -181,6 +184,7 @@ export function workoutFromTemplate(
     name: t.name,
     templateId: t.id,
     templateUpdatedAt: t.updatedAt,
+    scheduled: o.scheduled ?? null,
     startedAt: o.now,
     endedAt: null,
     note: '',

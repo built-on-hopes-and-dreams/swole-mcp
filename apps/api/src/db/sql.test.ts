@@ -10,6 +10,7 @@ import { PG_BIN, startPg, type Pg } from './pg-harness.ts';
 const root = join(import.meta.dirname, '../../../..');
 const migration = readFileSync(join(root, 'supabase/migrations/20261214072621_exercise_library.sql'), 'utf8');
 const templatesMigration = readFileSync(join(root, 'supabase/migrations/20261214102919_workout_templates.sql'), 'utf8');
+const routinesMigration = readFileSync(join(root, 'supabase/migrations/20261214135720_workout_routines.sql'), 'utf8');
 const seedDir = join(root, 'supabase/seeds');
 const seedFile = readdirSync(seedDir).find((f) => /^exercises-v\d+\.sql$/.test(f))!;
 const seed = readFileSync(join(seedDir, seedFile), 'utf8');
@@ -44,7 +45,8 @@ function settle(pg: Pg) {
     update public.workouts set changed_at = changed_at - interval '1 minute';
     update public.exercises set changed_at = changed_at - interval '1 minute' where owner_id is not null;
     update public.exercise_prefs set changed_at = changed_at - interval '1 minute';
-    update public.workout_templates set changed_at = changed_at - interval '1 minute';`);
+    update public.workout_templates set changed_at = changed_at - interval '1 minute';
+    update public.workout_routines set changed_at = changed_at - interval '1 minute';`);
 }
 const workout = (id: string, note: string) => ({ id, startedAt: '2026-12-01T10:00:00.000Z', note });
 const custom = (id: string, name: string) => ({ id, name, forkedFromId: null });
@@ -56,6 +58,7 @@ describe('exercise library SQL', { skip: PG_BIN ? false : 'no Postgres binaries 
     pg.sql(`insert into auth.users (id) values ('${A}'), ('${B}');`);
     pg.sql(migration);
     pg.sql(templatesMigration);
+    pg.sql(routinesMigration);
     pg.sql(seed);
   });
   after(() => pg?.stop());
@@ -172,5 +175,28 @@ describe('exercise library SQL', { skip: PG_BIN ? false : 'no Postgres binaries 
     assert.equal(row.id, T1);
     assert.equal(row.deleted, true);
     assert.equal(row.doc.name, 'Push v2');
+  });
+
+  test('routines: own only, last write wins, a delete keeps the document, templates still sync', () => {
+    const R1 = '55555555-5555-4555-8555-555555555555';
+    const routine = (name: string) => ({ id: R1, name });
+    let r = push(pg, asA, [
+      { seq: 1, entity: 'routine', id: R1, op: 'upsert', doc: routine('PPL v2'), updatedAt: '2026-12-04T10:05:00.000Z' },
+      { seq: 2, entity: 'routine', id: R1, op: 'upsert', doc: routine('PPL v1'), updatedAt: '2026-12-04T10:01:00.000Z' },
+    ]);
+    assert.deepEqual(r.map((x) => x.status), ['ok', 'ok']);
+    assert.equal(pg.sql(`select doc->>'name' from public.workout_routines where id = '${R1}';`, asA), 'PPL v2');
+    push(pg, asB, [{ seq: 1, entity: 'routine', id: R1, op: 'upsert', doc: routine('B'), updatedAt: '2026-12-05T10:00:00.000Z' }]);
+    assert.equal(pg.sql(`select doc->>'name' from public.workout_routines where id = '${R1}';`, asA), 'PPL v2');
+    assert.equal(pg.sql(`select count(*) from public.workout_routines;`, asB), '1');
+    r = push(pg, asA, [{ seq: 3, entity: 'routine', id: R1, op: 'delete', doc: routine('PPL v2'), updatedAt: '2026-12-04T11:00:00.000Z' }]);
+    assert.deepEqual(r.map((x) => x.status), ['ok']);
+    settle(pg);
+    const rows = pull(pg, asA);
+    const row = rows.find((x) => x.entity === 'routine')!;
+    assert.equal(row.id, R1);
+    assert.equal(row.deleted, true);
+    assert.equal(row.doc.name, 'PPL v2');
+    assert.ok(rows.some((x) => x.entity === 'template'));
   });
 });
