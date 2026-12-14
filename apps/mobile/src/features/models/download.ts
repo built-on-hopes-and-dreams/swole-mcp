@@ -58,6 +58,8 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
   let wanted = false;
   let running: AbortController | null = null;
   let unsubscribe: (() => void) | null = null;
+  // Counts Wi-Fi and app changes, so a run whose check answered for an older moment can tell.
+  let changes = 0;
 
   const stopWatching = () => {
     unsubscribe?.();
@@ -78,15 +80,16 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
     // Claim the run before any await, so two changes at once start one download.
     const ac = new AbortController();
     running = ac;
+    const seen = changes;
     const ok = await allowedNow();
     if (!ok || ac.signal.aborted) {
       if (running !== ac) return;
       running = null;
       if (!wanted) return;
       set({ status: 'waiting', progress: progress() });
-      // Paused while checking: conditions may have come back meanwhile, and their change was
-      // ignored because this run held the claim. Check once more.
-      if (ac.signal.aborted) void run();
+      // Conditions changed while checking (paused, or Wi-Fi came on): their change was ignored
+      // because this run held the claim, so check once more. Only an outside change leads here.
+      if (ac.signal.aborted || changes !== seen) void run();
       return;
     }
     set({ status: 'downloading', progress: progress() });
@@ -133,6 +136,7 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
   };
 
   const onChange = () => {
+    changes++;
     void allowedNow().then((ok) => {
       if (!ok) running?.abort();
       else void run();

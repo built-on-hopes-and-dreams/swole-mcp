@@ -97,14 +97,13 @@ export interface QueryIntent {
 }
 
 /**
- * Words that ask to leave the gear, muscle or type after them out ("no barbell", "without a
- * barbell"). The word layer doesn't turn these into chips: what to avoid is the assistant's job
- * (ADR 0027, layer 3). It only stops the left-out word from suggesting the opposite chip or
- * matching names, so "no barbell" never lists barbell exercises first.
+ * Words that start what to leave out ("squat no barbell", "curls without a machine"). Everything
+ * from the first of them to the end of the query is read as what to leave out: it makes no chip
+ * and matches no names, so "no barbell or dumbbell" never lists barbell or dumbbell exercises first.
+ * The word layer makes no avoid chips; avoiding is the assistant's job (ADR 0027, layer 3). A
+ * dictionary phrase that starts with one of them ("no equipment") is read as that phrase.
  */
-const NEGATIONS = new Set(['no', 'without', 'avoid', 'except']);
-/** How many words back a negation reaches: "no barbell", "without a barbell". */
-const NEGATION_REACH = 2;
+const NEGATIONS = new Set(['no', 'not', 'without', 'avoid', 'except']);
 
 export interface RankInput {
   items: readonly LibraryExercise[];
@@ -209,35 +208,31 @@ function find(ws: readonly string[], phrase: readonly string[]): number {
 export function readQuery(text: string, dropped: (c: SuggestedChip) => boolean = () => false): QueryIntent {
   const ws = words(text);
   const intent: QueryIntent = { muscles: [], equipment: [], categories: [], patterns: [], words: [], named: [] };
-  const left = new Array<boolean>(ws.length).fill(false);
+  // Where what to leave out starts: the first negation word that doesn't begin a dictionary phrase.
+  const phraseAt = (i: number) =>
+    [EQUIPMENT_WORDS, MUSCLE_WORDS, CATEGORY_WORDS].some((dict) => Object.keys(dict).some((k) => k.split(' ')[0] === ws[i] && find(ws.slice(i), k.split(' ')) === 0));
+  let cut = ws.findIndex((w, i) => NEGATIONS.has(w) && !phraseAt(i));
+  if (cut < 0) cut = ws.length;
+  const kept = ws.slice(0, cut);
   // A pattern phrase ("bench press") or family word ("push") stays in the words: names use them too.
   for (const p of PATTERN_PHRASES) {
-    if (find(ws, p.words) >= 0) {
+    if (find(kept, p.words) >= 0) {
       intent.patterns.push(p.id);
       break;
     }
   }
   if (intent.patterns.length === 0) {
-    for (const w of ws) for (const id of PATTERN_WORDS[w] ?? []) if (!intent.patterns.includes(id)) intent.patterns.push(id);
+    for (const w of kept) for (const id of PATTERN_WORDS[w] ?? []) if (!intent.patterns.includes(id)) intent.patterns.push(id);
   }
   intent.patterns = intent.patterns.filter((id) => !dropped({ kind: 'pattern', id, avoid: false }));
-  const used = new Array<boolean>(ws.length).fill(false);
-  const negatorBefore = (at: number): number => {
-    for (let i = at - 1; i >= Math.max(0, at - NEGATION_REACH); i--) if (!used[i] && NEGATIONS.has(ws[i]!)) return i;
-    return -1;
-  };
+  // Words from the cut on are already spoken for (left out), so nothing below reads them.
+  const used = ws.map((_, i) => i >= cut);
   const take = <K extends 'muscle' | 'equipment' | 'category', T extends string>(kind: K, dict: Record<string, T[]>, into: T[]) => {
     const keys = Object.keys(dict).sort((a, b) => b.split(' ').length - a.split(' ').length);
     for (const key of keys) {
       const kw = key.split(' ');
       const at = find(ws, kw);
       if (at < 0 || used.slice(at, at + kw.length).some(Boolean)) continue;
-      const neg = negatorBefore(at);
-      if (neg >= 0) {
-        // Left out: neither a chip nor a name word. The words between ("a") go too.
-        for (let k = neg; k < at + kw.length; k++) used[k] = left[k] = true;
-        continue;
-      }
       const ids = dict[key]!.filter((id) => !dropped({ kind, id, avoid: false } as SuggestedChip));
       if (ids.length === 0) continue;
       for (let k = 0; k < kw.length; k++) used[at + k] = true;
@@ -248,7 +243,7 @@ export function readQuery(text: string, dropped: (c: SuggestedChip) => boolean =
   take('muscle', MUSCLE_WORDS, intent.muscles);
   take('category', CATEGORY_WORDS, intent.categories);
   intent.words = ws.filter((_, i) => !used[i]);
-  intent.named = ws.filter((_, i) => !left[i]);
+  intent.named = kept;
   return intent;
 }
 
@@ -284,6 +279,35 @@ function isTapped(c: SuggestedChip, f: ExerciseFilters): boolean {
   if (c.kind === 'muscle') return f.muscles.includes(c.id);
   if (c.kind === 'category') return f.categories.includes(c.id);
   return f.patterns.includes(c.id);
+}
+
+/** Chips the user crossed out: the words' own, and the assistant's (kept apart, see `shownChips`). */
+export interface CrossedChips {
+  words: ReadonlySet<string>;
+  answers: ReadonlySet<string>;
+}
+
+/**
+ * The suggested chips to show. A crossed-out word chip stays out while its word is typed (the
+ * screen forgets it once no word suggests it). A crossed-out assistant chip stays out until the box
+ * is cleared, since the assistant's answer goes and comes back as the user types; it hides only the
+ * assistant's copy, so typing the word later shows the word's own chip.
+ */
+export function shownChips(wordChips: readonly SuggestedChip[], answerChips: readonly SuggestedChip[], filters: ExerciseFilters, crossed: CrossedChips): SuggestedChip[] {
+  const typed = new Set(wordChips.map(chipKey));
+  const words = wordChips.filter((c) => !crossed.words.has(chipKey(c)));
+  const answers = answerChips.filter((c) => !crossed.answers.has(chipKey(c)) && !typed.has(chipKey(c)));
+  return openChips([...words, ...answers], filters);
+}
+
+/** Crossing a chip out: into the words' set, the assistant's, or both when both suggest it. */
+export function crossOutChip(c: SuggestedChip, wordChips: readonly SuggestedChip[], answerChips: readonly SuggestedChip[], crossed: CrossedChips): CrossedChips {
+  const k = chipKey(c);
+  const has = (list: readonly SuggestedChip[]) => list.some((x) => chipKey(x) === k);
+  return {
+    words: has(wordChips) ? new Set([...crossed.words, k]) : crossed.words,
+    answers: has(answerChips) ? new Set([...crossed.answers, k]) : crossed.answers,
+  };
 }
 
 /**

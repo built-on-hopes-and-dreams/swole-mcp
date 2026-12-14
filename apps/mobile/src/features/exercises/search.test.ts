@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { exerciseSchema, muscleGroupShares } from '@swole/shared';
 import type { LibraryExercise } from './library';
 import { exerciseLine } from './present';
-import { NO_FILTERS, NO_SESSION, COMPLEMENTARY_MUSCLES, chipsOf, emptyBox, openChips, readQuery, sessionContext, tapChip, firstOf, type SuggestedChip, sameNamed, searchExercises, words, type SearchContext } from './search';
+import { NO_FILTERS, NO_SESSION, COMPLEMENTARY_MUSCLES, chipsOf, emptyBox, openChips, readQuery, sessionContext, tapChip, firstOf, shownChips, crossOutChip, type SuggestedChip, sameNamed, searchExercises, words, type SearchContext } from './search';
 
 const snapshot = JSON.parse(readFileSync(new URL('./catalog-snapshot.json', import.meta.url), 'utf8')) as { exercises: unknown[] };
 const items: LibraryExercise[] = snapshot.exercises.map((d) => ({ ...exerciseSchema.parse(d), custom: false, deleted: false }));
@@ -223,6 +223,14 @@ test('"no barbell" makes no barbell chip and never matches barbell names; avoidi
   assert.deepEqual(searchExercises(items, 'no barbell', NO_FILTERS, ctx).map((e) => e.id), all.map((e) => e.id));
   // "no equipment" still means bodyweight.
   assert.deepEqual(readQuery('no equipment').equipment, ['bodyweight']);
+  assert.deepEqual(readQuery('squat no equipment').equipment, ['bodyweight']);
+  // Everything after the negation is left out, patterns included: no chip for any of it.
+  for (const text of ['no barbell or dumbbell', 'avoid push', 'no squats', 'no pull up bar', 'not barbell', 'legs without a machine or cables']) {
+    const q = readQuery(text);
+    const chips = chipsOf(q).filter((c) => !(text.startsWith('legs') && c.kind === 'muscle'));
+    assert.deepEqual(chips, [], `${text}: ${JSON.stringify(chips)}`);
+  }
+  assert.deepEqual(readQuery('legs without a machine or cables').named, words('legs'));
 });
 
 test('crossing out the chips a word made gives the word back to names', () => {
@@ -244,4 +252,22 @@ test('a single-value picker replaces its first value and keeps the rest', () => 
   assert.deepEqual(firstOf(['chest', 'triceps'], 'triceps'), ['triceps']);
   assert.deepEqual(firstOf(['chest', 'triceps'], null), ['triceps']);
   assert.deepEqual(firstOf([], 'chest'), ['chest']);
+});
+
+test('crossed-out chips: word chips follow their word, assistant chips stay out until cleared', () => {
+  const none = { words: new Set<string>(), answers: new Set<string>() };
+  const db: SuggestedChip = { kind: 'equipment', id: 'dumbbell', avoid: false };
+  const legs = chipsOf(readQuery('legs'));
+  // The assistant suggested Dumbbell for "legs"; the user crosses it out.
+  let crossed = crossOutChip(db, legs, [db], none);
+  assert.ok(!shownChips(legs, [db], NO_FILTERS, crossed).some((c) => c.id === 'dumbbell'));
+  // It stays out when the assistant answers again.
+  assert.ok(!shownChips(legs, [db], NO_FILTERS, crossed).some((c) => c.id === 'dumbbell'));
+  // The user types "dumbbell": the word's own chip shows.
+  const typed = chipsOf(readQuery('legs dumbbell'));
+  assert.ok(shownChips(typed, [db], NO_FILTERS, crossed).some((c) => c.id === 'dumbbell'));
+  // Both suggest it and the user crosses it out: after the word goes, the assistant's copy stays out.
+  crossed = crossOutChip(db, typed, [db], none);
+  assert.ok(!shownChips(typed, [db], NO_FILTERS, crossed).some((c) => c.id === 'dumbbell'));
+  assert.ok(!shownChips(legs, [db], NO_FILTERS, { ...crossed, words: new Set() }).some((c) => c.id === 'dumbbell'));
 });

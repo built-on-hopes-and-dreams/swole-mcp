@@ -210,3 +210,42 @@ test('Wi-Fi drops and returns while the first check is still pending: the downlo
   assert.equal(m.getState().status, 'downloading');
   assert.ok(live.has('a.pte'));
 });
+
+test('Wi-Fi comes on while a slow first check is still answering "no": the download starts', async () => {
+  const { d, live } = fakeDownloader();
+  let ok = false;
+  const pending: ((v: boolean) => void)[] = [];
+  const fns = new Set<() => void>();
+  let first = true;
+  const c: DownloadConditions = {
+    allowed: () => {
+      if (first) {
+        first = false;
+        return new Promise<boolean>((r) => pending.push(r));
+      }
+      return Promise.resolve(ok);
+    },
+    subscribe: (fn) => (fns.add(fn), () => fns.delete(fn)),
+  };
+  const m = createModelDownload(files, d, c);
+  m.start();
+  ok = true;
+  fns.forEach((f) => f());
+  await flush();
+  pending[0]!(false);
+  await flush();
+  await flush();
+  assert.equal(m.getState().status, 'downloading');
+  assert.ok(live.has('a.pte'));
+});
+
+test('with no change, a "no" is checked once, not again and again', async () => {
+  const { d } = fakeDownloader();
+  let calls = 0;
+  const c: DownloadConditions = { allowed: async () => (calls++, false), subscribe: () => () => {} };
+  const m = createModelDownload(files, d, c);
+  m.start();
+  for (let i = 0; i < 5; i++) await flush();
+  assert.equal(calls, 1);
+  assert.equal(m.getState().status, 'waiting');
+});

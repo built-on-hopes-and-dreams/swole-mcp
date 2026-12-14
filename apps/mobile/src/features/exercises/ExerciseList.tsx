@@ -41,10 +41,11 @@ import {
   emptyBox,
   exerciseRanker,
   hasFilters,
-  openChips,
   readQuery,
   tapChip,
   firstOf,
+  shownChips,
+  crossOutChip,
   type ExerciseFilters,
   type SearchContext,
   type SearchMode,
@@ -160,13 +161,12 @@ export function ExerciseList({
   useEffect(() => {
     if (q.trim() === '') setRemovedAnswers((prev) => (prev.size ? new Set() : prev));
   }, [q]);
-  const suggested = useMemo(() => {
-    return openChips([...wordChips, ...assistantChips], filters).filter((c) => !removed.has(chipKey(c)) && !removedAnswers.has(chipKey(c)));
-  }, [wordChips, assistantChips, filters, removed, removedAnswers]);
+  const crossed = useMemo(() => ({ words: removed, answers: removedAnswers }), [removed, removedAnswers]);
+  const suggested = useMemo(() => shownChips(wordChips, assistantChips, filters, crossed), [wordChips, assistantChips, filters, crossed]);
   const crossOut = (c: SuggestedChip) => {
-    const k = chipKey(c);
-    if (wordChips.some((w) => chipKey(w) === k)) setRemoved((r) => new Set([...r, k]));
-    else setRemovedAnswers((r) => new Set([...r, k]));
+    const next = crossOutChip(c, wordChips, assistantChips, crossed);
+    setRemoved(next.words);
+    setRemovedAnswers(next.answers);
   };
 
   const typed = q.trim();
