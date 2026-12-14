@@ -28,6 +28,9 @@ import { TextButton } from '../../ui/TextButton';
 import { useOverlayInset } from '../../ui/overlayInset';
 import { useExercises, useExerciseStats, useFavorites } from './catalog';
 import { useQueryMeaning } from './MeaningSearch';
+import { useModel } from '../models/registry';
+import { useAssistantChips } from './AssistantSearch';
+import { useAssistant } from './useAssistant';
 import type { LibraryExercise } from './library';
 import { exerciseLine, historyLine } from './present';
 import {
@@ -119,6 +122,13 @@ export function ExerciseList({
   const q = useDeferredValue(query);
   // Layer 2: the query's meaning, once the user pauses (undefined until it answers for this query).
   const meaning = useQueryMeaning(q);
+  // The meaning model downloads on Wi-Fi from the first search (it waits quietly off Wi-Fi).
+  const meaningModel = useModel('meaning');
+  const searching = q.trim() !== '';
+  useEffect(() => {
+    if (searching && meaningModel.state.status === 'absent') meaningModel.startUnlessRemoved();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searching, meaningModel.state.status]);
   useEffect(() => {
     if (q.trim() === '') setRemoved(new Set());
   }, [q]);
@@ -133,9 +143,11 @@ export function ExerciseList({
     return { mode, favorites, sessions, lastDone, replacing, session, now: Date.now() };
   }, [mode, favorites, stats, replacing, session]);
 
+  // Layer 3: the assistant's chips, after a pause in typing; they join the word chips as suggestions.
+  const assistantChips = useAssistantChips(useAssistant(), q);
   const suggested = useMemo(() => {
-    return openChips(chipsOf(readQuery(q)), filters).filter((c) => !removed.has(chipKey(c)));
-  }, [q, filters, removed]);
+    return openChips([...chipsOf(readQuery(q)), ...assistantChips], filters).filter((c) => !removed.has(chipKey(c)));
+  }, [q, assistantChips, filters, removed]);
 
   const typed = q.trim();
   const items = useMemo<Item[]>(() => {
