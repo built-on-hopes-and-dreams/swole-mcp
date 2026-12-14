@@ -49,12 +49,16 @@ export function ActiveWorkoutBar() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const path = usePathname();
-  const w = useActiveWorkout((s) => s.workout);
-  const hidden = barHidden(path, !!w);
+  // Primitives only: the bar sits above every screen, so it must not redraw on each keystroke
+  // or tick of the workout, only when what it shows changes.
+  const name = useActiveWorkout((s) => s.workout?.name ?? null);
+  const startedAt = useActiveWorkout((s) => s.workout?.startedAt ?? null);
+  const done = useActiveWorkout((s) => s.workout?.exercises.reduce((n, e) => n + e.sets.filter((x) => x.doneAt).length, 0) ?? 0);
+  const total = useActiveWorkout((s) => s.workout?.exercises.reduce((n, e) => n + e.sets.length, 0) ?? 0);
+  const hidden = barHidden(path, name !== null);
   const now = useNow(1000, !hidden);
-  if (hidden || !w) return null;
-  const done = w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.doneAt).length, 0);
-  const total = w.exercises.reduce((n, e) => n + e.sets.length, 0);
+  if (hidden || name === null || startedAt === null) return null;
+  const w = { name, startedAt, endedAt: null };
   return (
     <Pressable
       onPress={() => router.push('/workout/active')}

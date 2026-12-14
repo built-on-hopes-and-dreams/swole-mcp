@@ -54,3 +54,4 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-14: Anything in the main layout that reads the route (`usePathname`) re-renders the whole stack on every push unless the Stack element is memoised and the route-reading part wraps it as `children` (`(main)/_layout.tsx`, `BarSpace`).
 - 2026-12-14: Use `db.write(fn)` for local writes, never `sql.withTransactionSync` (it can't nest). Writes nest into one transaction, and readers hear `changed` only after the outermost commit.
 - Never start a sync push (or any side effect that reads the DB or announces state) inside `db.write`: it sees rows that may still roll back. Use `db.afterCommit(fn)`; stores do this for `kick`. Nested writes are savepoints.
+- 2026-12-14: `[perf]` timing lines also run in production JS when `EXPO_PUBLIC_PERF=1` (`npm run dev:prod` sets it), but `PerfProfiler` render lines are dev-only: React's Profiler does nothing in a production bundle.

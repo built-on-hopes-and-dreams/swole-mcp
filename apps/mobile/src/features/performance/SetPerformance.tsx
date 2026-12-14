@@ -1,0 +1,67 @@
+import { View } from 'react-native';
+import { perfMetric, type PerfRank, type ResolvedUnits, type WorkoutExercise } from '@swole/shared';
+import { useTheme } from '../../theme/ThemeProvider';
+import { Medal } from '../../ui/Medal';
+import { GhostButton } from '../../ui/Button';
+import { Body, Display, Label } from '../../ui/Text';
+import { perfValueText, rankWords } from './present';
+
+/**
+ * One completed set, metric by metric: its value and where it placed against every earlier set of
+ * the exercise ("Best ever", "2nd best", "Ties your best"), with a medal on the ones that earned one.
+ */
+export function SetPerformance({ ranks, exercise, units }: { ranks: readonly PerfRank[]; exercise: Pick<WorkoutExercise, 'display'>; units: ResolvedUnits }) {
+  const t = useTheme();
+  if (ranks.length === 0) return <Body tone="muted">This set has no numbers to compare yet.</Body>;
+  return (
+    <View style={{ gap: t.space.sm }}>
+      {ranks.map((r) => {
+        const d = perfMetric(r.metric)!;
+        return (
+          <View
+            key={`${r.metric}|${r.group}`}
+            accessible
+            accessibilityLabel={`${d.label}: ${perfValueText(r.metric, r.value, units, exercise)}. ${rankWords(r)}${r.medal ? '. Medal' : ''}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: 36 }}
+          >
+            <View style={{ width: 20, alignItems: 'center' }}>{r.medal ? <Medal rank={r.medal} size={18} /> : null}</View>
+            <View style={{ flex: 1 }}>
+              <Body style={{ fontSize: 15 }}>{d.label}</Body>
+              <Label tone={r.medal ? 'ink' : 'muted'}>{rankWords(r)}</Label>
+            </View>
+            <Body weight="700" style={{ fontVariant: ['tabular-nums'] }}>
+              {perfValueText(r.metric, r.value, units, exercise)}
+            </Body>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** A finished workout's set, read-only: its performance alone. Rendered by DialogHost, so data comes as props. */
+export function SetPerformanceSheet({
+  exercise: e,
+  label,
+  ranks,
+  units,
+  close,
+}: {
+  exercise: Pick<WorkoutExercise, 'name' | 'display'>;
+  label: string;
+  ranks: readonly PerfRank[];
+  units: ResolvedUnits;
+  close: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: t.space.md }}>
+      <View>
+        <Display size={24}>Set {label}</Display>
+        <Label numberOfLines={1}>{e.name}</Label>
+      </View>
+      <SetPerformance ranks={ranks} exercise={e} units={units} />
+      <GhostButton label="Done" tone="accent" solid onPress={() => close()} style={{ marginTop: t.space.sm }} />
+    </View>
+  );
+}

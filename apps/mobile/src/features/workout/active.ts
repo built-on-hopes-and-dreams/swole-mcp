@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from 'zustand';
-import { setTypesFor, workoutDraftSchema, workoutFromTemplate, type Template, type Workout } from '@swole/shared';
+import { setTypesFor, workoutDraftSchema, workoutFromTemplate, type Template, type Workout, type WorkoutRanks } from '@swole/shared';
+import { rankAgainstLog } from '../performance/records';
 import type { LocalDb } from '../../data/local';
 import { enqueue } from '../../data/outbox';
 import type { ExerciseLibrary } from '../exercises/library';
@@ -52,7 +53,13 @@ export function createActiveWorkoutStore(
   db: LocalDb,
   sync: { kick: () => void },
   library: Pick<ExerciseLibrary, 'get'>,
-  o: { uuid: () => string; onBackground?: (fn: () => void) => void; now?: () => string },
+  o: {
+    uuid: () => string;
+    onBackground?: (fn: () => void) => void;
+    now?: () => string;
+    /** Ranks a finishing workout (ADR 0024). The live records pass theirs, so nothing is read twice. */
+    rank?: (w: Workout, bodyMassKg: number | null) => WorkoutRanks;
+  },
 ): ActiveWorkoutStore {
   const uuid = o.uuid;
   const now = o.now ?? defaultNow;
@@ -162,6 +169,8 @@ export function createActiveWorkoutStore(
         bodyMassKg: w.bodyMassKg ?? bodyMassKg ?? null,
         exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.filter((s) => s.doneAt) })).filter((e) => e.sets.length > 0),
       };
+      // The medals it earned, ranked once more against the log as it is now, and kept for good (ADR 0024).
+      done.records = (o.rank ?? ((x, kg) => rankAgainstLog(db, library, x, kg)))(done, bodyMassKg ?? null).records;
       db.write(() => {
         saveWorkout(done);
         db.sql.runSync('DELETE FROM active_workout');

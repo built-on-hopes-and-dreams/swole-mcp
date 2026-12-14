@@ -1,4 +1,7 @@
 import { createContext, use, type ReactNode } from 'react';
+import type { StoreApi } from 'zustand/vanilla';
+import type { Medal, PerfRank } from '@swole/shared';
+import type { LiveRecordsState } from '../performance/live';
 import type { PlanActions } from './planEdits';
 
 /**
@@ -14,11 +17,19 @@ export interface PlanEditor {
   /** Editing actions (live and plan). Null when read-only. */
   actions: PlanActions | null;
   /** Live only: the running workout, and ticking a set. */
-  live?: { workoutId: string; complete: (instanceId: string, setId: string) => void; reset: (instanceId: string, setId: string) => void };
+  live?: {
+    workoutId: string;
+    complete: (instanceId: string, setId: string) => void;
+    reset: (instanceId: string, setId: string) => void;
+    /** The workout's live ranks (ADR 0024): a medal on each set as it is ticked. */
+    records: StoreApi<LiveRecordsState>;
+  };
   /** Opens the exercise picker to replace this exercise. */
   replace?: (instanceId: string) => void;
-  /** View only: a short mark beside a set (a record, later). */
-  mark?: (setId: string) => string | undefined;
+  /** View only: the medal a set earned (ADR 0024). */
+  medal?: (setId: string) => Medal | undefined;
+  /** View only: how a completed set ranked, metric by metric (the set detail). */
+  ranks?: (setId: string) => readonly PerfRank[] | undefined;
 }
 
 const Ctx = createContext<PlanEditor | null>(null);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { setType, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { setType, type PerfRank, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { SetPerformance } from '../performance/SetPerformance';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
@@ -12,7 +13,8 @@ import { DEFAULT_REST_SEC, REST_MAX_SEC, REST_PRESETS, formatRest } from './form
 import { DurationInput } from '../../ui/duration/DurationInput';
 
 /**
- * Options for one set: type (only the ones this exercise offers), rest after it, a note, delete.
+ * Options for one set: how it performed (once done), type (only the ones this exercise offers),
+ * rest after it, a note, delete.
  * Rendered by DialogHost at the app root, so the store's actions come in as a prop.
  */
 export function SetOptionsSheet({
@@ -20,12 +22,15 @@ export function SetOptionsSheet({
   set: s,
   label,
   actions: a,
+  performance,
   close,
 }: {
   exercise: WorkoutExercise;
   set: WorkoutSet;
   label: string;
   actions: PlanActions;
+  /** A completed set's ranks (ADR 0024), and the units to show them in. */
+  performance?: { ranks: readonly PerfRank[]; units: ResolvedUnits };
   close: (after?: () => void) => void;
 }) {
   const t = useTheme();
@@ -44,6 +49,13 @@ export function SetOptionsSheet({
         <Display size={24}>Set {label}</Display>
         <Label numberOfLines={1}>{e.name}</Label>
       </View>
+
+      {performance ? (
+        <View style={{ gap: t.space.sm }}>
+          <Label>Performance</Label>
+          <SetPerformance ranks={performance.ranks} exercise={e} units={performance.units} />
+        </View>
+      ) : null}
 
       <Section title="Type">
         {e.setTypes.map((id) => (

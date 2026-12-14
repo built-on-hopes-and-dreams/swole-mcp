@@ -36,6 +36,9 @@ import { SlideToConfirm } from '../../../../ui/SlideToConfirm';
 import { ReorderProvider } from '../../../../ui/reorder/Reorder';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../ui/Text';
+import { Medal } from '../../../../ui/Medal';
+import { useLiveRecordCount } from '../../../../features/performance/hooks';
+import { useRecordNotices } from '../../../../features/performance/useRecordNotices';
 
 /**
  * The active workout. Fixed header (duration, stopwatch, End); everything else scrolls.
@@ -46,7 +49,14 @@ export default function ActiveWorkout() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const ready = useTransitionReady();
-  const w = useActiveWorkout((s) => s.workout);
+  const live = useActiveWorkout((s) => s.workout);
+  // Finishing (or cancelling) empties the store a moment before this screen is replaced: keep
+  // showing the last workout until then, never a "No workout running" flash. Opening the screen
+  // with nothing running still says so.
+  const last = useRef(live);
+  if (live) last.current = live;
+  const leaving = !live && last.current !== null;
+  const w = live ?? last.current;
   const { profile, units: rawUnits } = useProfile();
   const facts = useExerciseFacts();
   const units = useMemo(() => rawUnits, [JSON.stringify(rawUnits)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -101,11 +111,13 @@ export default function ActiveWorkout() {
     () => ({
       mode: 'live',
       actions,
-      live: { workoutId, complete: actions.completeSet, reset: actions.resetSet },
+      live: { workoutId, complete: actions.completeSet, reset: actions.resetSet, records: scope.liveRecords },
       replace: (id) => router.push({ pathname: '/workout/add', params: { replace: id } }),
     }),
-    [actions, workoutId],
+    [actions, workoutId, scope.liveRecords],
   );
+  useRecordNotices(units);
+  const records = useLiveRecordCount();
 
   if (!w) return <NothingRunning />;
 
@@ -120,6 +132,7 @@ export default function ActiveWorkout() {
         <View
           // Bubbling touch start (never the responder): any touch during the pause keeps cards still.
           onTouchStart={advance.touched}
+          pointerEvents={leaving ? 'none' : 'auto'}
           style={{
             flex: 1,
             backgroundColor: t.colors.canvas,
@@ -143,7 +156,7 @@ export default function ActiveWorkout() {
                 stats={[
                   { label: 'Sets', value: stats.sets.text },
                   { label: 'Volume', value: stats.volume.text },
-                  { label: 'PRs', value: '—' },
+                  { label: 'PRs', value: String(records.count), lead: records.best ? <Medal rank={records.best} size={16} /> : undefined },
                 ]}
               />
             </Dimmed>

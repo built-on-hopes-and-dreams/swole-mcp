@@ -22,11 +22,15 @@ import { Screen } from '../../../../../ui/Screen';
 import { Skeleton } from '../../../../../ui/Skeleton';
 import { StatStrip } from '../../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../../ui/Text';
+import type { Medal } from '@swole/shared';
+import { rankAgainstLog } from '../../../../../features/performance/records';
+import { RecordList, prCount } from '../../../../../features/performance/RecordList';
 
 /**
  * One finished workout (ADR 0023): every exercise and set in the same cards as the active
- * workout, read-only, opened. The template it came from links to its summary. Records (PRs) will
- * mark their sets through the card's mark column; the workout already keeps a `records` list.
+ * workout, read-only, opened. The template it came from links to its summary. Its records (ADR
+ * 0024) are listed, and each medal-winning set wears its medal; tapping a done set shows how it
+ * ranked against the workouts before it.
  */
 export default function WorkoutDetail() {
   const t = useTheme();
@@ -36,16 +40,25 @@ export default function WorkoutDetail() {
   const { profile, units } = useProfile();
   const facts = useExerciseFacts();
   const from = useTemplate(w?.templateId);
-  const { db, templates } = useUserScope();
+  const { db, templates, library } = useUserScope();
   const actions = useWorkoutActions();
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const { openIds, toggle } = usePlanCards(() => w?.exercises.map((e) => e.id) ?? []);
-  const records = w?.records;
+  // Medals are the ones stored when it finished (records are events); the set detail is ranked
+  // against the log now, after the screen has slid in (ADR 0003).
+  const fallbackKg = profile.bodyMassKg;
+  const ranks = useMemo(() => (w && ready ? rankAgainstLog(db, library, w, fallbackKg) : null), [w, ready, db, library, fallbackKg]);
   const view = useMemo<PlanEditor>(() => {
-    const kinds = new Map((records ?? []).map((r) => [r.setId, r.kind]));
-    return { mode: 'view', actions: null, mark: kinds.size ? (setId) => (kinds.has(setId) ? 'PR' : undefined) : undefined };
-  }, [records]);
+    const medals = new Map<string, Medal>();
+    for (const r of w?.records ?? []) if (r.setId && (medals.get(r.setId) ?? 4) > r.rank) medals.set(r.setId, r.rank as Medal);
+    return {
+      mode: 'view',
+      actions: null,
+      medal: (setId: string) => medals.get(setId),
+      ranks: ranks ? (setId: string) => ranks.sets.get(setId) : undefined,
+    };
+  }, [w, ranks]);
 
   if (!w) {
     return (
@@ -89,6 +102,13 @@ export default function WorkoutDetail() {
         <Display size={32}>{head.text}</Display>
       </View>
       <StatStrip stats={supportingStats(stats)} />
+
+      {w.records.length ? (
+        <View style={{ marginTop: t.space.lg, gap: t.space.sm }}>
+          <Label>{prCount(w)}</Label>
+          <RecordList workout={w} units={units} onOpen={(exerciseId) => router.push({ pathname: '/exercise/[id]', params: { id: exerciseId } })} />
+        </View>
+      ) : null}
 
       <View style={{ marginTop: t.space.lg, marginHorizontal: -t.space.lg }}>
         <PlanEditorProvider value={view}>

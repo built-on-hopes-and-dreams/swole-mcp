@@ -11,6 +11,9 @@ import { useWorkout } from '../../../../../features/workout/history';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { TemplateOffer } from '../../../../../features/templates/TemplateOffer';
 import { TextButton } from '../../../../../ui/TextButton';
+import { RecordList, prCount } from '../../../../../features/performance/RecordList';
+import { Medal } from '../../../../../ui/Medal';
+import { bestMedal } from '@swole/shared';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../../ui/Button';
 import { Masthead } from '../../../../../ui/Masthead';
@@ -90,6 +93,17 @@ export default function Recap() {
       {card(
         <StatStrip stats={supportingStats(stats)} />,
       )}
+      {w.records.length
+        ? card(
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+                <Medal rank={bestMedal(w.records)!} size={18} />
+                <Label>{prCount(w)}</Label>
+              </View>
+              <RecordList workout={w} units={units} limit={5} onOpen={(id) => router.push({ pathname: '/exercise/[id]', params: { id } })} />
+            </>,
+          )
+        : null}
       {best
         ? card(
             <>

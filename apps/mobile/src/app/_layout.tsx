@@ -8,6 +8,7 @@ import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
 import { DialogHost } from '../ui/dialog/DialogHost';
 import { BlurOutside } from '../ui/focus/BlurOutside';
 import { KeypadHost } from '../ui/keypad/Keypad';
+import { NoticeHost } from '../ui/notice/NoticeHost';
 import { PickerHost } from '../ui/picker/PickerHost';
 
 /**
@@ -42,6 +43,7 @@ export default function RootLayout() {
                 <KeypadHost>
                   <RootNavigator />
                 </KeypadHost>
+                <NoticeHost />
               </DialogHost>
             </PickerHost>
           </BlurOutside>

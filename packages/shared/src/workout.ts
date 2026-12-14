@@ -53,21 +53,40 @@ export const workoutExerciseSchema = z.object({
 export type WorkoutExercise = z.infer<typeof workoutExerciseSchema>;
 
 /**
- * A record set in this workout (a PR), stored as an event so later corrections of catalogue
- * data never rewrite history (docs/decisions/0023-templates-and-history.md). Reserved: nothing
- * writes it yet, but every client keeps it, so a future client's records survive older ones.
+ * A medal this workout earned (performance.ts, ADR 0024): a set, or the session total, that placed
+ * in the exercise's top 3 when the workout finished. Stored as an event: later edits, deleted
+ * workouts or new catalogue data never rewrite it. The live boards and charts derive from the log.
  */
 export const workoutRecordSchema = z.object({
-  /** Instance id of the exercise in this workout, and the set that made the record. */
+  /** Instance id of the exercise in this workout. */
   exerciseInstanceId: z.string(),
-  setId: z.string(),
+  /** The set that made it; null for a session total (e.g. session volume). */
+  setId: z.string().nullable(),
   exerciseId: z.string(),
-  /** What was beaten: 'e1rm' or a metric id (exercise-stats.ts ProgressKind). */
+  /** Which metric: a PerfMetricId (performance.ts). */
   kind: z.string().min(1).max(40),
-  /** SI value of the new best. */
+  /** SI value at the time. */
   value: z.number().finite(),
+  /** 1 gold, 2 silver, 3 bronze. */
+  rank: z.number().int().min(1).max(3).default(1),
 });
 export type WorkoutRecord = z.infer<typeof workoutRecordSchema>;
+
+/**
+ * One achievement per set (or session total) that holds a medal, with its best medal: what a
+ * lifter counts as "a PR". A set that beat e1RM, heaviest and volume at once is one, not three.
+ */
+export function recordAchievements(records: readonly WorkoutRecord[]): { key: string; exerciseInstanceId: string; setId: string | null; exerciseId: string; rank: 1 | 2 | 3; records: WorkoutRecord[] }[] {
+  const by = new Map<string, { key: string; exerciseInstanceId: string; setId: string | null; exerciseId: string; rank: 1 | 2 | 3; records: WorkoutRecord[] }>();
+  for (const r of records) {
+    const key = r.setId ?? `session:${r.exerciseInstanceId}`;
+    const a = by.get(key) ?? by.set(key, { key, exerciseInstanceId: r.exerciseInstanceId, setId: r.setId, exerciseId: r.exerciseId, rank: r.rank as 1 | 2 | 3, records: [] }).get(key)!;
+    a.records.push(r);
+    if (r.rank < a.rank) a.rank = r.rank as 1 | 2 | 3;
+  }
+  for (const a of by.values()) a.records.sort((x, y) => x.rank - y.rank);
+  return [...by.values()].sort((a, b) => a.rank - b.rank);
+}
 
 export const workoutSchema = z.object({
   id,
@@ -85,8 +104,8 @@ export const workoutSchema = z.object({
   /** Body mass on the day (kg), for bodyweight volume and records. Null = not known then. */
   bodyMassKg: z.number().min(20).max(400).nullable().default(null),
   exercises: z.array(workoutExerciseSchema),
-  /** Records set in this workout. Reserved (see workoutRecordSchema). */
-  records: z.array(workoutRecordSchema).max(500).default([]),
+  /** Medals earned in this workout, written when it finishes (see workoutRecordSchema). */
+  records: z.array(workoutRecordSchema).max(5000).default([]),
   /** Last local edit; last-write-wins key for sync. */
   updatedAt: isoTime,
 });

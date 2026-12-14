@@ -11,6 +11,7 @@ import { AppState } from 'react-native';
 import { createActiveWorkoutStore, type ActiveWorkoutStore } from '../features/workout/active';
 import { createExerciseLibrary, loadBundledCatalog, type ExerciseLibrary } from '../features/exercises/library';
 import { createTemplateStore, type TemplateStore } from '../features/templates/templates';
+import { createLiveRecords, type LiveRecords } from '../features/performance/live';
 
 /**
  * "Row-level security" for on-device data: every user gets their own database file and their
@@ -32,6 +33,8 @@ export interface UserScope {
   activeWorkout: ActiveWorkoutStore;
   /** The user's workout templates and the template editor (ADR 0023). */
   templates: TemplateStore;
+  /** Medals of the workout in progress, re-ranked as sets are ticked (ADR 0024). */
+  liveRecords: LiveRecords;
 }
 
 const UserScopeContext = createContext<UserScope | null>(null);
@@ -48,12 +51,20 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   // The library first: it lines the stored catalogue up with this app's snapshot before sync pulls.
   const library = createExerciseLibrary(db, { base: loadBundledCatalog(), uuid: Crypto.randomUUID, kick: () => sync.kick() });
   const sync = createSync(db);
+  const liveRecords = createLiveRecords(db, library);
   const activeWorkout = createActiveWorkoutStore(db, sync, library, {
     uuid: Crypto.randomUUID,
     onBackground: (fn) => AppState.addEventListener('change', (s) => s !== 'active' && fn()),
+    // Finishing reuses the live ranks' cached boards: the medals stored are the ones it showed.
+    rank: liveRecords.ranksFor,
   });
   const templates = createTemplateStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick() });
-  return { userId, storage, queryClient, persister, db, sync, library, activeWorkout, templates };
+  // Re-rank on every change to the workout (cheap unless its done sets changed) and to the log.
+  activeWorkout.subscribe((s) => liveRecords.update(s.workout));
+  db.subscribe(['workouts', 'catalog_rows', 'exercises'], () => liveRecords.update(activeWorkout.getState().workout));
+  // A restored workout's ranks, off the first frame: they make no news.
+  setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
+  return { userId, storage, queryClient, persister, db, sync, library, activeWorkout, templates, liveRecords };
 }
 
 export function UserScopeProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {

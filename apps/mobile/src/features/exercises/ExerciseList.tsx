@@ -1,3 +1,4 @@
+import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import {
@@ -204,7 +205,7 @@ const ExerciseRow = memo(function ExerciseRow({
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={ex.name}
+        accessibilityLabel={summary?.lastMedal ? `${ex.name}, ${MEDAL_NAMES[summary.lastMedal].toLowerCase()} medal last time` : ex.name}
         onPress={() => onPress(ex)}
         style={({ pressed }) => ({
           flex: 1,
@@ -224,6 +225,8 @@ const ExerciseRow = memo(function ExerciseRow({
               {ex.name}
             </Body>
             {favorite && !onStar ? <Glyph name="star.filled" size={12} color={t.colors.inkMuted} /> : null}
+            {/* A record in its latest session (ADR 0024). */}
+            {summary?.lastMedal ? <Medal rank={summary.lastMedal} size={13} /> : null}
           </View>
           <Label numberOfLines={1}>{history ? `${exerciseLine(ex)} · ${history}` : exerciseLine(ex)}</Label>
         </View>

@@ -6,7 +6,7 @@
 ## What
 The (i) on a workout card or an add/replace row, or a row in Library > Exercises, opens a bottom drawer for that exercise. It has three tabs:
 - **About:** photo, target muscles with their shares, and how-to. Your own exercises get Edit.
-- **Stats:** best (estimated 1RM, reps, time or distance), trend of the last sessions, sessions, sets, volume, first and last.
+- **Stats:** a chip per performance metric, now and best, a chart of each session's best (tap a point to see and open that workout), the top 3 with medals, medal counts, then sessions, sets, volume, first and last (docs/features/performance.md).
 - **History:** every finished workout that included the exercise, with its done sets.
 
 ## Where

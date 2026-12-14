@@ -16,6 +16,7 @@ Home → Start workout → empty or template (summary first) → active workout 
 ## Decisions
 - Local-first, outbox sync: ADR 0008. The active workout is a local draft row; finishing = one transaction (workout + outbox, draft deleted).
 - Nothing is a fixed field: set values are `{ metricId: SI }`, columns come from the exercise's metrics, totals from `WORKOUT_STATS` (ADR 0007).
+- Ticked sets are ranked live: a top-3 result shows a medal on the set number and a notice, the header strip counts PRs, and tapping a done set's number shows its performance (docs/features/performance.md).
 - Unfinished sets are dropped from the saved record. "Update template" compares the *plan* (all sets) with the template, so skipping sets doesn't count as a change (ADR 0023).
 - Cards open independently (no accordion) and animate with `ui/Collapsible` (theme spring, UI thread): only space below the header changes, so the tapped header never moves. `ui/useScrollHold` reserves bottom space before a collapse so the ScrollView can't clamp and jump.
 - Set types are data: the catalog lists structural types per exercise (`warmup, main, cooldown`, + `left, right` for one-side moves); technique types (drop, failure) are added when the exercise's metrics fit (`setTypesFor`). Snapshotted on the workout exercise. Warm-up/cool-down don't count toward totals.
@@ -42,7 +43,7 @@ Home → Start workout → empty or template (summary first) → active workout 
 
 ## Next
 - `POST /sync/push` + `workouts` table (outbox rows wait until then; Home shows "waiting to sync").
-- Auto-scroll while reordering a list taller than the screen, notification when a countdown ends while the app is closed, iOS side of the alert module, keep the timer across app restarts, PRs, routines, 3D body in the MuscleSummary slot, per-muscle size weights for `muscleStimulus`.
+- Auto-scroll while reordering a list taller than the screen, notification when a countdown ends while the app is closed, iOS side of the alert module, keep the timer across app restarts, routines, 3D body in the MuscleSummary slot, per-muscle size weights for `muscleStimulus`.
 
 ## Gotchas
 - Android: React Native's `TextInput` holds the parent ScrollView from touch-down and focuses only from JS. Keypad fields are a stock `EditText` instead (ADR 0016); notes still use `TextInput`.

@@ -30,6 +30,10 @@ import { useRestAfter, workoutTimer } from './timer';
 import type { PlanActions } from './planEdits';
 import { SetOptionsSheet } from './SetOptionsSheet';
 import { haptic } from '../../lib/haptics';
+import { useStore } from 'zustand';
+import { Medal, MEDAL_NAMES } from '../../ui/Medal';
+import { NO_LIVE_RECORDS } from '../performance/live';
+import { SetPerformanceSheet } from '../performance/SetPerformance';
 
 /** Set number and checkbox are squares the height of a cell; one gap between everything in a row. */
 const INDEX_W = CELL_H;
@@ -130,7 +134,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   const done = e.sets.filter((s) => s.doneAt).length;
   const bodyH = useSharedValue(0);
   const labels = useMemo(() => setLabels(e.sets), [e.sets]);
-  const endColumn = hasEndColumn(ed, e);
+  const endColumn = hasEndColumn(ed);
   const card = useRef<ComponentRef<typeof View>>(null);
   const reveal = useRevealAbovePad();
   const settleMs = t.motion.base + 130;
@@ -282,9 +286,8 @@ export const ExerciseCard = memo(function ExerciseCard({
   );
 });
 
-/** The column after the values: the tick (live), a mark such as a record (view), else none. */
-const hasEndColumn = (ed: ReturnType<typeof usePlanEditor>, e: WorkoutExercise) =>
-  ed.mode === 'live' || (ed.mode === 'view' && !!ed.mark && e.sets.some((s) => ed.mark!(s.id)));
+/** The column after the values: the tick, in a live workout only. */
+const hasEndColumn = (ed: ReturnType<typeof usePlanEditor>) => ed.mode === 'live';
 
 /** Column title; tapping it switches the unit for this exercise (kg ↔ lb), when it can be edited and there's a choice. */
 function ColumnHeader({ metric: m, exercise: e, units, actions: a }: { metric: MetricId; exercise: WorkoutExercise; units: ResolvedUnits; actions: PlanActions | null }) {
@@ -357,7 +360,7 @@ interface SetRowProps {
   hidden: boolean;
   /** Last set of the exercise: no gap after it. */
   last: boolean;
-  /** The column after the values (the tick, or a mark) is shown on this card. */
+  /** The column after the values (the tick) is shown on this card. */
   endColumn: boolean;
   /** Live: called right after this set is ticked (auto-advance decides what follows). */
   onDone: () => void;
@@ -371,7 +374,10 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
   const live = ed.mode === 'live' ? ed.live : undefined;
   const locked = s.doneAt !== null && ed.mode === 'live';
   const lettered = setType(s.type).short !== null && s.type !== 'left' && s.type !== 'right';
-  const mark = ed.mode === 'view' ? ed.mark?.(s.id) : undefined;
+  // Live: this row re-renders when its own medal changes; view: the finished workout's medal.
+  const liveMedal = useStore(live?.records ?? NO_LIVE_RECORDS, (r) => r.bySet[s.id]);
+  const medal = live ? liveMedal : ed.mode === 'view' ? ed.medal?.(s.id) : undefined;
+  const viewRanks = ed.mode === 'view' && s.doneAt ? ed.ranks?.(s.id) : undefined;
   useEffect(() => {
     if (locked) perfLap(`tick:${s.id}`, 'tick: row shows done', true);
   }, [locked, s.id]);
@@ -399,7 +405,14 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
     }
   };
 
-  const openOptions = () => a && dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} label={label} actions={a} close={close} />);
+  // The set's own performance shows once it is done: in the options (editable) or alone (read-only).
+  const openOptions = () => {
+    const ranks = s.doneAt ? (live ? live.records.getState().ranks?.sets.get(s.id) : viewRanks) : undefined;
+    const performance = ranks ? { ranks, units } : undefined;
+    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} label={label} actions={a} performance={performance} close={close} />);
+    else if (performance) dialog.sheet((close) => <SetPerformanceSheet exercise={e} label={label} {...performance} close={close} />);
+  };
+  const opens = !!a || !!viewRanks;
 
   const row = (
     <Dimmed owner={s.id}>
@@ -416,11 +429,11 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
         <View style={{ width: INDEX_W, height: CELL_H }}>
           <Pressable
             onPress={openOptions}
-            disabled={!a}
+            disabled={!opens}
             // Two targets share 36 dp: each reaches past the column on the sides and into the gap.
             hitSlop={s.restSec ? { top: 4, left: 8, right: 4 } : { top: 4, bottom: 4, left: 8, right: 4 }}
-            accessibilityRole={a ? 'button' : 'text'}
-            accessibilityLabel={`Set ${label}, ${setType(s.type).label}${a ? '. Options' : ''}`}
+            accessibilityRole={opens ? 'button' : 'text'}
+            accessibilityLabel={`Set ${label}, ${setType(s.type).label}${medal ? `, ${MEDAL_NAMES[medal]} medal` : ''}${a ? '. Options' : opens ? '. Performance' : ''}`}
             style={({ pressed }) => ({
               flex: 1,
               alignItems: 'center',
@@ -432,6 +445,11 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
             <Body weight="700" tone={locked ? 'success' : lettered ? 'accent' : 'muted'} style={{ fontSize: 15, lineHeight: 18 }}>
               {label}
             </Body>
+            {medal ? (
+              <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, right: 0 }}>
+                <Medal rank={medal} size={12} />
+              </View>
+            ) : null}
           </Pressable>
           {s.restSec ? <RestTag exerciseId={e.id} set={s} /> : null}
         </View>
@@ -465,12 +483,10 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
           <View style={{ width: CHECK_W }}>
             <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} size={CELL_H} />
           </View>
-        ) : endColumn ? (
-          <View style={{ width: CHECK_W, alignItems: 'center' }}>{mark ? <Label tone="accent">{mark}</Label> : null}</View>
         ) : null}
       </View>
       {s.note ? (
-        <Pressable onPress={openOptions} disabled={!a} style={{ paddingLeft: INDEX_W + ROW_GAP, paddingBottom: 4 }}>
+        <Pressable onPress={openOptions} disabled={!opens} style={{ paddingLeft: INDEX_W + ROW_GAP, paddingBottom: 4 }}>
           <Body tone="muted" style={{ fontSize: 14, fontStyle: 'italic' }} numberOfLines={2}>
             {s.note}
           </Body>

@@ -6,7 +6,7 @@
  */
 import { effectiveLoadKg, metric, type MetricId } from './metrics.ts';
 import { setType } from './set-types.ts';
-import { setVolumeKg, type Workout } from './workout.ts';
+import { recordAchievements, setVolumeKg, type Workout } from './workout.ts';
 
 /** What the summary reads from the exercise itself. Changing any of these changes the summary. */
 export interface SummaryFacts {
@@ -26,6 +26,10 @@ export interface ExerciseSummary {
   volumeKg: number;
   firstAt: string | null;
   lastAt: string | null;
+  /** Medals earned with it, one per set or session total that holds any, from the records finished workouts stored (ADR 0024). */
+  medals: { gold: number; silver: number; bronze: number };
+  /** Best medal of its latest session (1 gold … 3 bronze), or null when that session earned none. */
+  lastMedal: 1 | 2 | 3 | null;
   progress: {
     kind: ProgressKind;
     /** Best session value, SI (kg for e1rm). "Best" follows the metric: the lowest pace, the highest anything else. */
@@ -59,8 +63,8 @@ export const e1rmKg = (loadKg: number, reps: number) => (reps <= 1 ? loadKg : lo
  * Body mass matters only to bodyweight moves (old workouts without their own weigh-in use it).
  */
 export function summaryInputKey(f: SummaryFacts | undefined, fallbackBodyMassKg: number | null): string {
-  if (!f) return 'none';
-  return [f.metrics.join(','), f.bodyFraction, f.bodyFraction > 0 ? (fallbackBodyMassKg ?? 'null') : '-'].join('|');
+  if (!f) return 'v3|none';
+  return ['v3', f.metrics.join(','), f.bodyFraction, f.bodyFraction > 0 ? (fallbackBodyMassKg ?? 'null') : '-'].join('|');
 }
 
 export function summarizeExercise(
@@ -81,6 +85,8 @@ export function summarizeExercise(
     volumeKg: 0,
     firstAt: null,
     lastAt: null,
+    medals: { gold: 0, silver: 0, bronze: 0 },
+    lastMedal: null,
     progress: { kind, best: null, bestAt: null, points: [] },
   };
   const ordered = [...workouts].sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
@@ -102,6 +108,13 @@ export function summarizeExercise(
       }
     }
     if (counted === 0) continue;
+    let medal: 1 | 2 | 3 | null = null;
+    // One medal per set (or session total) that holds any: a set that set three records is one PR.
+    for (const a of recordAchievements(w.records.filter((r) => r.exerciseId === exerciseId))) {
+      out.medals[a.rank === 1 ? 'gold' : a.rank === 2 ? 'silver' : 'bronze']++;
+      if (medal == null || a.rank < medal) medal = a.rank;
+    }
+    out.lastMedal = medal;
     out.sessions++;
     out.sets += counted;
     out.firstAt ??= w.startedAt;

@@ -20,6 +20,10 @@ export interface ThemeTokens {
     /** Done / complete (finished sets, all-sets badge). */
     success: string;
     onSuccess: string;
+    /** Medals for records (ADR 0024): 1st, 2nd and 3rd. */
+    gold: string;
+    silver: string;
+    bronze: string;
     /** Skeleton block base colour. */
     skeleton: string;
     /** Tint laid over blurred content behind popovers (include alpha). */
@@ -67,6 +71,8 @@ export const GLYPH_SLOTS = [
   'search',
   'star',
   'star.filled',
+  // Records: a medal on a set, a notice, a list (coloured by rank).
+  'medal',
   // Bottom control pane (one per tab).
   'tab.network',
   'tab.lifestyle',

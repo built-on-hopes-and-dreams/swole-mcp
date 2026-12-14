@@ -136,6 +136,13 @@ export const ironGlyphs: GlyphSet = {
       <Path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z" stroke={color} strokeWidth={1.8} fill={color} strokeLinejoin="miter" />
     </Svg>
   ),
+  // A medal on its ribbon: two straps meeting at a disc.
+  medal: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M7.5 2.5l3.2 7M16.5 2.5l-3.2 7" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+      <Circle cx="12" cy="15.5" r="6" fill={color} />
+    </Svg>
+  ),
   'tab.network': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Circle cx="8.5" cy="8.5" r="3" stroke={color} strokeWidth={1.8} fill="none" />

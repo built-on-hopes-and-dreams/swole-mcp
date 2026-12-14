@@ -46,7 +46,7 @@ test('bodyweight volume uses the weigh-in of the day, else the fallback; key tra
   assert.equal(summarizeExercise('x', ws, facts, 80).volumeKg, 1500);
   assert.notEqual(summaryInputKey(facts, 80), summaryInputKey(facts, 81));
   assert.equal(summaryInputKey({ metrics: ['load', 'reps'], bodyFraction: 0 }, 80), summaryInputKey({ metrics: ['load', 'reps'], bodyFraction: 0 }, 81));
-  assert.equal(summaryInputKey(undefined, 80), 'none');
+  assert.equal(summaryInputKey(undefined, 80), 'v3|none');
 });
 
 test('sparkline keeps the latest sessions only', () => {

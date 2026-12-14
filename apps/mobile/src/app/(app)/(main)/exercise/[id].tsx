@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { equipmentLabel, formatSI, metric, muscleSlugLabel, type MetricId, type ResolvedUnits, type Workout } from '@swole/shared';
 import { useExercise, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
-import { progressLabel, progressValue, shortDate } from '../../../../features/exercises/present';
+import { shortDate } from '../../../../features/exercises/present';
 import type { CatalogExercise } from '../../../../features/exercises/types';
 import { useProfile } from '../../../../features/profile/data';
 import { unitFor } from '../../../../features/workout/format';
@@ -14,12 +14,13 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { IconButton } from '../../../../ui/IconButton';
-import { Sparkline } from '../../../../ui/Sparkline';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { TextButton } from '../../../../ui/TextButton';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Tabs } from '../../../../ui/Tabs';
 import { Body, Display, Label } from '../../../../ui/Text';
+import { Medal } from '../../../../ui/Medal';
+import { PerformanceStats } from '../../../../features/performance/PerformanceStats';
 
 type Tab = 'about' | 'stats' | 'history';
 
@@ -83,7 +84,7 @@ export default function ExerciseInfo() {
         ) : !mine ? (
           <Body tone="muted">Other lifters' stats and history come with friends.</Body>
         ) : tab === 'stats' ? (
-          <Stats exercise={ex} />
+          <Stats exercise={ex} ready={ready} />
         ) : ready ? (
           <History exercise={ex} who={me.profile.username ?? 'you'} />
         ) : (
@@ -94,24 +95,22 @@ export default function ExerciseInfo() {
   );
 }
 
-function Stats({ exercise }: { exercise: CatalogExercise }) {
+function Stats({ exercise, ready }: { exercise: CatalogExercise; ready: boolean }) {
   const t = useTheme();
   const { units } = useProfile();
   const s = useExerciseStats().get(exercise.id);
-  const { width } = useWindowDimensions();
   if (!s) return <Body tone="muted">No finished sets yet. Log it once and your numbers start here.</Body>;
-  const points = s.progress.points.map((p) => p.value);
+  const medals = s.medals.gold + s.medals.silver + s.medals.bronze;
   return (
     <View style={{ gap: t.space.lg }}>
-      <View style={{ gap: t.space.xs }}>
-        <Label>{progressLabel(s)}</Label>
-        <Display size={32}>{progressValue(s, s.progress.best, units)}</Display>
-        {s.progress.bestAt ? <Label>on {shortDate(s.progress.bestAt)}</Label> : null}
-      </View>
-      {points.length >= 2 ? (
-        <View style={{ gap: t.space.xs, padding: t.space.md, borderRadius: t.radius.sm, backgroundColor: t.colors.surface }}>
-          <Label>Last {points.length} sessions</Label>
-          <Sparkline values={points} width={width - 2 * (t.space.lg + t.space.md)} height={72} />
+      {/* Records (ADR 0024): every chartable metric, tappable sessions, current, best and top 3. */}
+      {ready ? <PerformanceStats exerciseId={exercise.id} /> : <Skeleton width="100%" height={260} />}
+      {medals ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.lg }}>
+          <Label>Medals</Label>
+          {s.medals.gold ? <Medal rank={1} size={18} count={s.medals.gold} /> : null}
+          {s.medals.silver ? <Medal rank={2} size={18} count={s.medals.silver} /> : null}
+          {s.medals.bronze ? <Medal rank={3} size={18} count={s.medals.bronze} /> : null}
         </View>
       ) : null}
       <StatStrip

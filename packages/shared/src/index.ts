@@ -13,4 +13,5 @@ export * from './workout.ts';
 export * from './templates.ts';
 export * from './exercises.ts';
 export * from './exercise-stats.ts';
+export * from './performance.ts';
 export * from './sync.ts';

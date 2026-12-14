@@ -22,7 +22,8 @@ const factsOf = (library: ExerciseLibrary, id: string): SummaryFacts | undefined
   return e ? { metrics: e.metrics, bodyFraction: e.bodyFraction } : undefined;
 };
 
-function workoutsWith(db: LocalDb, exerciseId: string): Workout[] {
+/** Finished, not deleted workouts that hold the exercise. */
+export function workoutsWith(db: LocalDb, exerciseId: string): Workout[] {
   return db.sql
     .getAllSync<{ doc: string }>(
       `SELECT doc FROM workouts
