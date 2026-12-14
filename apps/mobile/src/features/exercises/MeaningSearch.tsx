@@ -123,10 +123,10 @@ export function useEmbedOnSave(): (exercise: LibraryExercise) => void {
     (exercise: LibraryExercise) => {
       if (!meaning?.embedder) return;
       const { store, embedder } = meaning;
-      // After navigation (ADR 0003): the store read runs on a later tick, not before router.back().
-      setTimeout(() => {
+      // After navigation (ADR 0003): the store read waits until the JS thread is idle, past router.back().
+      requestIdleCallback(() => {
         embedSaved(store, exercise, embedder).catch((e: unknown) => console.warn('[meaning] embedding the saved exercise failed:', e));
-      }, 0);
+      });
     },
     [meaning],
   );

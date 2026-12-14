@@ -133,13 +133,12 @@ export default function EditExercise() {
   // arrives, except the ones the user set; Undo puts back what the assistant changed.
   const fill = useExerciseFill(useAssistant(), own ? '' : name, { items: all, ...useMeaningTools() });
   const embedOnSave = useEmbedOnSave();
-  const nameKey = name.trim().toLowerCase();
   const [touched, setTouched] = useState<ReadonlySet<FillKey>>(new Set());
   const touch = (k: FillKey) => setTouched((t) => (t.has(k) ? t : new Set([...t, k])));
   const [filled, setFilled] = useState<FormFill<FillForm>>(NO_FILL);
-  // After Undo, this name isn't filled again (a new name is).
+  // After Undo, the name those fields came from isn't filled again (a new name is). Lowercased.
   const [undoneFor, setUndoneFor] = useState<string | null>(null);
-  // The name the fields in `filled` came from: a new name's answer replaces them, it doesn't add to them.
+  // The name (lowercased) the fields in `filled` came from: a new name's answer replaces them.
   const [filledFor, setFilledFor] = useState<string | null>(null);
   const formNow = (): FillForm => ({ metrics, equipment, pattern, muscles: { primary, secondary, exact } });
   const setForm = (v: FillForm) => {
@@ -151,28 +150,34 @@ export default function EditExercise() {
     setExact(v.muscles.exact);
   };
   useEffect(() => {
-    if (!fill || own || undoneFor === nameKey) return;
+    const forName = fill?.name.toLowerCase();
+    if (!fill || own || undoneFor === forName) return;
+    const fresh = filledFor === forName;
     if (fill.failed) {
       // Design: an answer that fails its check is ignored and the screen stays as it was, so
-      // whatever of it streamed in comes back out (fields the user changed since stay).
-      setForm(undoFill(formNow(), filled));
-      setFilled(NO_FILL);
-      setFilledFor(null);
+      // whatever of this answer streamed in comes back out (fields the user changed since stay).
+      // An earlier name's fields aren't this answer's: they stay until a good answer replaces them.
+      if (fresh) {
+        setForm(undoFill(formNow(), filled));
+        setFilled(NO_FILL);
+        setFilledFor(null);
+      }
       return;
     }
-    const fresh = filledFor === fill.name;
     const start = fresh ? formNow() : undoFill(formNow(), filled);
     const r = fillFields(start, touched, fillFieldsOf(fill.fields), fresh ? filled : NO_FILL);
     setForm(r.form);
     setFilled(r.fill);
-    setFilledFor(fill.name);
+    setFilledFor(forName ?? null);
     // Runs on each new part of the answer; the form values it reads are this render's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fill]);
   const undoFilled = () => {
     setForm(undoFill(formNow(), filled));
     setFilled(NO_FILL);
-    setUndoneFor(nameKey);
+    // Undo is for the name these fields came from (maybe an earlier one), so a new name still fills.
+    setUndoneFor(filledFor);
+    setFilledFor(null);
   };
   const filledAny = Object.keys(filled.applied).length > 0;
   // A second "Sled push" splits its history in two: point at the one that's there before a copy is made.

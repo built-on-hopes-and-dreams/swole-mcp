@@ -172,9 +172,26 @@ export async function checkAgreement(pack: VectorPack, embedder: Embedder): Prom
  * background pass (`embedOwnExercises`) still catches any that arrive from another phone.
  */
 export async function embedSaved(store: MeaningStore, exercise: LibraryExercise, embedder: Embedder): Promise<boolean> {
-  if (store.toEmbed([exercise]).length === 0) return false;
-  store.save(exercise, await embedder.embed(exerciseSearchText(exercise)));
-  return true;
+  return embedOne(store, exercise, embedder);
+}
+
+/** Exercises being embedded now, per store, so a save and the background pass never embed one twice. */
+const inFlight = new WeakMap<MeaningStore, Set<string>>();
+
+/** Embeds one exercise unless it has a current vector or is being embedded already. */
+async function embedOne(store: MeaningStore, exercise: LibraryExercise, embedder: Embedder): Promise<boolean> {
+  const text = exerciseSearchText(exercise);
+  const key = `${exercise.id}\n${text}`;
+  let busy = inFlight.get(store);
+  if (!busy) inFlight.set(store, (busy = new Set()));
+  if (busy.has(key) || store.toEmbed([exercise]).length === 0) return false;
+  busy.add(key);
+  try {
+    store.save(exercise, await embedder.embed(text));
+    return true;
+  } finally {
+    busy.delete(key);
+  }
 }
 
 /**
@@ -190,12 +207,8 @@ export async function embedOwnExercises(
   let done = 0;
   for (const e of store.toEmbed(items)) {
     if (signal?.aborted) break;
-    // Saved and embedded meanwhile (useEmbedOnSave): don't embed it twice.
-    if (store.toEmbed([e]).length === 0) continue;
-    const v = await embedder.embed(exerciseSearchText(e));
-    if (signal?.aborted) break;
-    store.save(e, v);
-    done++;
+    // Skips one saved and embedded meanwhile, or being embedded now (useEmbedOnSave).
+    if (await embedOne(store, e, embedder)) done++;
   }
   return done;
 }

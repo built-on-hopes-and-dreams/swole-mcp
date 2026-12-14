@@ -134,3 +134,16 @@ test('a saved exercise is embedded at once, and found by meaning without the bac
   assert.equal(await embedOwnExercises(store, library.all(), embedder), 0);
   assert.equal(embedder.calls.length, 1);
 });
+
+test('a save and the background pass at the same moment embed the new exercise once', async () => {
+  const { library, store } = setup([ex('bench')]);
+  const saved = library.saveCustom({
+    name: 'Sled Push', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
+    primary: ['quads'], secondary: [], equipment: [], description: '',
+  });
+  const mine = library.get(saved.id)!;
+  const embedder = fakeEmbedder();
+  const [a, b] = await Promise.all([embedSaved(store, mine, embedder), embedOwnExercises(store, library.all(), embedder)]);
+  assert.equal(Number(a) + b, 1);
+  assert.equal(embedder.calls.length, 1);
+});

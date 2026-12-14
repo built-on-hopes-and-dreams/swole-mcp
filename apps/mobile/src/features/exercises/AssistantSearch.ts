@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ASSISTANT_IDLE_MS, askCustomExercise, askSearchFilter, type Assistant, type CustomExerciseSuggestion } from './assistant';
 import type { LibraryExercise } from './library';
 import type { Embedder, MeaningIndex } from './meaning';
@@ -55,11 +55,17 @@ export function useExerciseFill(
 ): ExerciseFill | null {
   const text = name.trim();
   const [answer, setAnswer] = useState<ExerciseFill | null>(null);
-  const { items, index, embedder } = ctx;
+  // Read when asking, not a reason to ask again: a sync or a rebuilt index mustn't redo an answer
+  // for the same name (and a failed redo mustn't take back a good one).
+  const context = useRef(ctx);
+  useEffect(() => {
+    context.current = ctx;
+  });
   useEffect(() => {
     if (!assistant || text.length < 3) return;
     const ac = new AbortController();
     const timer = setTimeout(() => {
+      const { items, index, embedder } = context.current;
       askCustomExercise(assistant, text, { items, index: index ?? EMPTY_INDEX, embedder: index ? embedder : null }, ac.signal, (fields) => {
         if (!ac.signal.aborted) setAnswer({ name: text, fields, done: false });
       })
@@ -77,7 +83,7 @@ export function useExerciseFill(
       clearTimeout(timer);
       ac.abort();
     };
-  }, [assistant, text, items, index, embedder]);
+  }, [assistant, text]);
   return assistant && answer?.name === text ? answer : null;
 }
 const EMPTY_INDEX: MeaningIndex = { size: 0, scores: () => new Map() };
