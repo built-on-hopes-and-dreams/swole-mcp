@@ -9,40 +9,104 @@ import {
 import type { LibraryExercise } from './library';
 
 /**
- * Exercise search, layer 1 (ADR 0021): words, gym slang and context, all on the phone, instant.
- * The query is read as intents ("db chest" = Dumbbell + Chest) plus the words left over, which
- * are matched against names and aliases. Later layers (meaning-based search, a small on-device
- * model) plug in as other `ExerciseRanker`s and take the same input.
+ * Exercise search (ADR 0027). Three layers refine the same list:
+ * 1. Words (this file, every keystroke, no model): names and aliases, plus an intent dictionary that
+ *    turns gym words into suggested filter chips ("db" → Dumbbell, "push" → the pressing patterns),
+ *    plus what search knows about the moment (mode, this workout, your favourites and history).
+ * 2. Meaning: the query's embedding against each exercise's, blended 0.75 meaning + 0.25 words with
+ *    a boost for the movement pattern the query names (`meaning` in `RankInput`).
+ * 3. The on-device assistant model writes a filter; it arrives as more suggested chips.
+ * Filters the user taps are strict. Suggested chips only re-rank until they are tapped.
  */
 
+export interface ExcludeFilters {
+  equipment: readonly EquipmentId[];
+  muscles: readonly MuscleGroupId[];
+  patterns: readonly MovementPatternId[];
+}
+export const NO_EXCLUDES: ExcludeFilters = { equipment: [], muscles: [], patterns: [] };
+
+/** What the user tapped: every part must hold. */
 export interface ExerciseFilters {
   categories: readonly CategoryId[];
   equipment: readonly EquipmentId[];
   muscles: readonly MuscleGroupId[];
+  patterns: readonly MovementPatternId[];
+  /** Tapped "avoid" chips: exercises with any of these are left out. */
+  exclude: ExcludeFilters;
   favorites: boolean;
   mine: boolean;
 }
-export const NO_FILTERS: ExerciseFilters = { categories: [], equipment: [], muscles: [], favorites: false, mine: false };
+export const NO_FILTERS: ExerciseFilters = {
+  categories: [],
+  equipment: [],
+  muscles: [],
+  patterns: [],
+  exclude: NO_EXCLUDES,
+  favorites: false,
+  mine: false,
+};
+export const hasFilters = (f: ExerciseFilters) =>
+  f.favorites ||
+  f.mine ||
+  f.categories.length + f.equipment.length + f.muscles.length + f.patterns.length > 0 ||
+  f.exclude.equipment.length + f.exclude.muscles.length + f.exclude.patterns.length > 0;
+
+/** Where the search box is: adding to a workout or template, replacing one of its exercises, or the Library. */
+export type SearchMode = 'add' | 'replace' | 'browse';
+
+/** What this workout (or template) already holds, for "show trained muscles less, offer what complements them". */
+export interface SessionContext {
+  /** Sets per muscle group, each set counted by the group's share of the exercise. */
+  load: ReadonlyMap<MuscleGroupId, number>;
+  equipment: ReadonlySet<EquipmentId>;
+  exerciseIds: ReadonlySet<string>;
+}
+export const NO_SESSION: SessionContext = { load: new Map(), equipment: new Set(), exerciseIds: new Set() };
 
 export interface SearchContext {
+  mode: SearchMode;
   favorites: ReadonlySet<string>;
   /** Sessions per exercise (from its stats). */
   sessions: ReadonlyMap<string, number>;
+  /** When each exercise was last done (ISO), from its stats. */
+  lastDone: ReadonlyMap<string, string>;
   /** Replacing this exercise: similar ones come first. */
   replacing?: LibraryExercise;
+  session: SessionContext;
+  /** Epoch ms, for how recent "last done" is. */
+  now: number;
 }
+
+/** A filter the search suggests: from the words typed, or from the assistant model. Re-ranks until tapped. */
+export type SuggestedChip =
+  | { kind: 'muscle'; id: MuscleGroupId; avoid: boolean }
+  | { kind: 'equipment'; id: EquipmentId; avoid: boolean }
+  | { kind: 'category'; id: CategoryId; avoid: boolean }
+  | { kind: 'pattern'; id: MovementPatternId; avoid: boolean };
 
 export interface QueryIntent {
   muscles: MuscleGroupId[];
   equipment: EquipmentId[];
   categories: CategoryId[];
-  pattern: MovementPatternId | null;
-  /** Words that weren't an intent: matched against names. */
+  patterns: MovementPatternId[];
+  /** Words that weren't a muscle, equipment or type: matched against names. Pattern words stay here too. */
   words: string[];
 }
 
+export interface RankInput {
+  items: readonly LibraryExercise[];
+  query: string;
+  filters: ExerciseFilters;
+  ctx: SearchContext;
+  /** Chips suggested and not tapped (words, assistant), minus the ones the user removed. */
+  suggested: readonly SuggestedChip[];
+  /** Layer 2: cosine of the query with each exercise's vector, by id. Absent until the meaning layer answers. */
+  meaning?: ReadonlyMap<string, number>;
+}
+
 export interface ExerciseRanker {
-  rank(items: readonly LibraryExercise[], query: string, filters: ExerciseFilters, ctx: SearchContext): LibraryExercise[];
+  rank(input: RankInput): LibraryExercise[];
 }
 
 // ── reading the query ─────────────────────────────────────────────────────────
@@ -70,7 +134,7 @@ const MUSCLE_WORDS: Record<string, MuscleGroupId[]> = {
   bicep: ['biceps'], bi: ['biceps'], tricep: ['triceps'], tri: ['triceps'],
   arm: ['biceps', 'triceps', 'forearms'], forearm: ['forearms'], grip: ['forearms'],
   ab: ['abs'], abdominal: ['abs'], core: ['abs', 'obliques'], oblique: ['obliques'], 'six pack': ['abs'],
-  quad: ['quads'], quadricep: ['quads'], hamstring: ['hamstrings'], ham: ['hamstrings'],
+  quad: ['quads'], quadricep: ['quads'], hamstring: ['hamstrings'], ham: ['hamstrings'], hammy: ['hamstrings'],
   glute: ['glutes'], butt: ['glutes'], booty: ['glutes'], hip: ['glutes', 'abductors', 'adductors'],
   abductor: ['abductors'], adductor: ['adductors'], 'inner thigh': ['adductors'], 'outer thigh': ['abductors'],
   leg: ['quads', 'hamstrings', 'glutes', 'calves'], thigh: ['quads', 'hamstrings'],
@@ -101,6 +165,17 @@ const CATEGORY_WORDS: Record<string, CategoryId[]> = {
   isometric: ['isometric'], hold: ['isometric'], static: ['isometric'],
   compound: ['compound'], isolation: ['isolation'],
 };
+/**
+ * Words for a family of movement patterns ("push" = the pressing patterns). A single pattern's own
+ * phrases come from MOVEMENT_PATTERNS. Like those phrases, these words also stay name words.
+ */
+const PATTERN_WORDS: Record<string, MovementPatternId[]> = {
+  push: ['horizontal-press', 'incline-press', 'vertical-press', 'chest-fly', 'elbow-extension'],
+  pressing: ['horizontal-press', 'incline-press', 'vertical-press'],
+  pull: ['horizontal-row', 'vertical-pull', 'straight-arm-pull', 'rear-delt-fly', 'elbow-flexion'],
+  pulling: ['horizontal-row', 'vertical-pull', 'straight-arm-pull'],
+  hinge: ['hip-hinge'],
+};
 
 const PATTERN_PHRASES = MOVEMENT_PATTERNS.flatMap((p) => p.phrases.map((ph) => ({ id: p.id, words: words(ph) }))).sort(
   (a, b) => b.words.length - a.words.length,
@@ -117,12 +192,16 @@ function find(ws: readonly string[], phrase: readonly string[]): number {
 
 export function readQuery(text: string): QueryIntent {
   const ws = words(text);
-  const intent: QueryIntent = { muscles: [], equipment: [], categories: [], pattern: null, words: [] };
+  const intent: QueryIntent = { muscles: [], equipment: [], categories: [], patterns: [], words: [] };
+  // A pattern phrase ("bench press") or family word ("push") stays in the words: names use them too.
   for (const p of PATTERN_PHRASES) {
     if (find(ws, p.words) >= 0) {
-      intent.pattern = p.id;
+      intent.patterns.push(p.id);
       break;
     }
+  }
+  if (intent.patterns.length === 0) {
+    for (const w of ws) for (const id of PATTERN_WORDS[w] ?? []) if (!intent.patterns.includes(id)) intent.patterns.push(id);
   }
   const used = new Array<boolean>(ws.length).fill(false);
   const take = <T,>(dict: Record<string, T[]>, into: T[]) => {
@@ -140,6 +219,91 @@ export function readQuery(text: string): QueryIntent {
   take(CATEGORY_WORDS, intent.categories);
   intent.words = ws.filter((_, i) => !used[i]);
   return intent;
+}
+
+/** The chips the typed words suggest, in the order they read. */
+export function chipsOf(q: QueryIntent): SuggestedChip[] {
+  return [
+    ...q.equipment.map((id): SuggestedChip => ({ kind: 'equipment', id, avoid: false })),
+    ...q.muscles.map((id): SuggestedChip => ({ kind: 'muscle', id, avoid: false })),
+    ...q.categories.map((id): SuggestedChip => ({ kind: 'category', id, avoid: false })),
+    ...q.patterns.map((id): SuggestedChip => ({ kind: 'pattern', id, avoid: false })),
+  ];
+}
+export const chipKey = (c: SuggestedChip) => `${c.avoid ? '-' : '+'}${c.kind}:${c.id}`;
+
+/** Suggested chips without the tapped ones (already strict) and repeats. */
+export function openChips(chips: readonly SuggestedChip[], filters: ExerciseFilters): SuggestedChip[] {
+  const seen = new Set<string>();
+  return chips.filter((c) => {
+    const k = chipKey(c);
+    if (seen.has(k) || isTapped(c, filters)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+function isTapped(c: SuggestedChip, f: ExerciseFilters): boolean {
+  if (c.avoid) {
+    if (c.kind === 'equipment') return f.exclude.equipment.includes(c.id);
+    if (c.kind === 'muscle') return f.exclude.muscles.includes(c.id);
+    if (c.kind === 'pattern') return f.exclude.patterns.includes(c.id);
+    return false;
+  }
+  if (c.kind === 'equipment') return f.equipment.includes(c.id);
+  if (c.kind === 'muscle') return f.muscles.includes(c.id);
+  if (c.kind === 'category') return f.categories.includes(c.id);
+  return f.patterns.includes(c.id);
+}
+
+/** Tapping a suggested chip makes it a strict filter. */
+export function tapChip(f: ExerciseFilters, c: SuggestedChip): ExerciseFilters {
+  const add = <T,>(list: readonly T[], v: T) => (list.includes(v) ? list : [...list, v]);
+  if (c.avoid) {
+    if (c.kind === 'equipment') return { ...f, exclude: { ...f.exclude, equipment: add(f.exclude.equipment, c.id) } };
+    if (c.kind === 'muscle') return { ...f, exclude: { ...f.exclude, muscles: add(f.exclude.muscles, c.id) } };
+    if (c.kind === 'pattern') return { ...f, exclude: { ...f.exclude, patterns: add(f.exclude.patterns, c.id) } };
+    return f;
+  }
+  if (c.kind === 'equipment') return { ...f, equipment: add(f.equipment, c.id) };
+  if (c.kind === 'muscle') return { ...f, muscles: add(f.muscles, c.id) };
+  if (c.kind === 'category') return { ...f, categories: add(f.categories, c.id) };
+  return { ...f, patterns: add(f.patterns, c.id) };
+}
+
+// ── what this workout holds ───────────────────────────────────────────────────
+
+/**
+ * Muscles that complement each other: the opposite side of a joint, or of a push and a pull.
+ * Search offers these when the workout has trained their partner and not them.
+ */
+export const COMPLEMENTARY_MUSCLES: Readonly<Partial<Record<MuscleGroupId, readonly MuscleGroupId[]>>> = {
+  chest: ['upper-back', 'lats'],
+  'upper-back': ['chest'],
+  lats: ['chest', 'shoulders'],
+  shoulders: ['lats'],
+  biceps: ['triceps'],
+  triceps: ['biceps'],
+  quads: ['hamstrings'],
+  hamstrings: ['quads'],
+  abs: ['lower-back'],
+  'lower-back': ['abs'],
+  abductors: ['adductors'],
+  adductors: ['abductors'],
+  calves: ['shin'],
+  shin: ['calves'],
+};
+
+/** The session context from the exercises in the workout or template, with how many sets each has. */
+export function sessionContext(planned: readonly { exercise: LibraryExercise; sets: number }[]): SessionContext {
+  const load = new Map<MuscleGroupId, number>();
+  const equipment = new Set<EquipmentId>();
+  const exerciseIds = new Set<string>();
+  for (const { exercise, sets } of planned) {
+    exerciseIds.add(exercise.id);
+    for (const q of exercise.equipment) equipment.add(q);
+    for (const [g, share] of docOf(exercise).groups) load.set(g, (load.get(g) ?? 0) + share * Math.max(1, sets));
+  }
+  return { load, equipment, exerciseIds };
 }
 
 // ── scoring ───────────────────────────────────────────────────────────────────
@@ -161,8 +325,11 @@ function docOf(e: LibraryExercise): Doc {
 
 const hasWord = (ws: readonly string[], w: string, typing = false) => ws.some((x) => x === w || ((typing || w.length >= 3) && x.startsWith(w)));
 
+/** Highest `nameScore`: every word, in order, and the whole name. */
+const NAME_SCORE_MAX = 1.4;
+
 /**
- * 0..1+: how well the words match the name or an alias. Prefixes count, so typing shows results
+ * 0..1.4: how well the words match the name or an alias. Prefixes count, so typing shows results
  * early; the last word is still being typed, so it matches as a prefix from its first letter.
  */
 function nameScore(d: Doc, ws: readonly string[]): number {
@@ -177,7 +344,7 @@ function nameScore(d: Doc, ws: readonly string[]): number {
     // Spacing differs: "pull ups" = "Pullups", "chinup" = "Chin-Up".
     if (ws.length > 1 || joined.length >= 5) {
       const t = target.join('');
-      if (t === joined) s = Math.max(s, 1.4);
+      if (t === joined) s = Math.max(s, NAME_SCORE_MAX);
       else if (joined.length >= 4 && t.includes(joined)) s = Math.max(s, 1);
     }
     best = Math.max(best, s);
@@ -186,75 +353,230 @@ function nameScore(d: Doc, ws: readonly string[]): number {
 }
 
 const groupShare = (d: Doc, groups: readonly MuscleGroupId[]) => groups.reduce((s, g) => s + (d.groups.get(g) ?? 0), 0);
+/** A muscle group counts for an exercise when it does at least this share of the work. */
+const MUSCLE_SHARE_FLOOR = 0.2;
 
 function passesFilters(e: LibraryExercise, f: ExerciseFilters, ctx: SearchContext): boolean {
   if (f.mine && !e.custom) return false;
   if (f.favorites && !ctx.favorites.has(e.id)) return false;
   if (f.categories.length && !f.categories.some((c) => e.categories.includes(c))) return false;
   if (f.equipment.length && !f.equipment.some((q) => e.equipment.includes(q))) return false;
+  if (f.patterns.length && !f.patterns.includes(e.movementPattern)) return false;
   // A muscle filter keeps exercises where that group does a real part of the work.
-  if (f.muscles.length && groupShare(docOf(e), f.muscles) < 0.2) return false;
+  if (f.muscles.length && groupShare(docOf(e), f.muscles) < MUSCLE_SHARE_FLOOR) return false;
+  const x = f.exclude;
+  if (x.equipment.some((q) => e.equipment.includes(q))) return false;
+  if (x.patterns.includes(e.movementPattern)) return false;
+  if (x.muscles.length && groupShare(docOf(e), x.muscles) >= MUSCLE_SHARE_FLOOR) return false;
   return true;
 }
 
+/** Whether a chip holds for an exercise, 0..1. Muscles count by share: half the work or more is a full fit. */
+function chipFit(e: LibraryExercise, c: SuggestedChip): number {
+  if (c.kind === 'equipment') return e.equipment.includes(c.id) ? 1 : 0;
+  if (c.kind === 'category') return e.categories.includes(c.id) ? 1 : 0;
+  if (c.kind === 'pattern') return e.movementPattern === c.id ? 1 : 0;
+  const share = docOf(e).groups.get(c.id) ?? 0;
+  return share < MUSCLE_SHARE_FLOOR ? 0 : Math.min(1, share / 0.5);
+}
+
+/**
+ * -1..1 for the suggested chips: the share of the kinds suggested (muscle, equipment, …) that the
+ * exercise fits, less the share of avoid kinds it hits. Chips of one kind are alternatives: "home"
+ * suggests bodyweight, bands or dumbbells, and any one of them fits.
+ */
+function suggestedFit(e: LibraryExercise, chips: readonly SuggestedChip[]): { fit: number; any: boolean } {
+  const want = new Map<string, number>();
+  const avoid = new Map<string, number>();
+  for (const c of chips) {
+    const into = c.avoid ? avoid : want;
+    into.set(c.kind, Math.max(into.get(c.kind) ?? 0, chipFit(e, c)));
+  }
+  let fit = 0;
+  let any = false;
+  for (const v of want.values()) {
+    fit += v;
+    if (v > 0) any = true;
+  }
+  let hit = 0;
+  for (const v of avoid.values()) if (v > 0) hit++;
+  return { fit: (want.size ? fit / want.size : 0) - (avoid.size ? hit / avoid.size : 0), any };
+}
+
+/** A session this many days old counts half as much as one today (as in swole-gpt's suggestions). */
+const RECENT_HALF_LIFE_DAYS = 30;
+/** Share-weighted sets of one muscle group that count as fully trained this session (as in swole-gpt's suggestions). */
+const HEAVY_SESSION_SETS = 10;
+
+/** Favourites, how often and how recently, what is being replaced, and this workout. */
 function contextBoost(e: LibraryExercise, ctx: SearchContext): number {
   let b = 0;
   if (ctx.favorites.has(e.id)) b += 0.1;
   const n = ctx.sessions.get(e.id) ?? 0;
   if (n > 0) b += Math.min(0.15, 0.04 * Math.log2(1 + n));
+  const last = ctx.lastDone.get(e.id);
+  if (last) {
+    const days = Math.max(0, (ctx.now - Date.parse(last)) / 86_400_000);
+    b += 0.1 * 0.5 ** (days / RECENT_HALF_LIFE_DAYS);
+  }
   const r = ctx.replacing;
-  if (r && r.id !== e.id) {
+  if (ctx.mode === 'replace' && r && r.id !== e.id) {
     if (r.movementPattern !== 'other' && r.movementPattern === e.movementPattern) b += 0.35;
     const rg = [...docOf(r).groups].sort((x, y) => y[1] - x[1])[0]?.[0];
     if (rg) b += 0.25 * (docOf(e).groups.get(rg) ?? 0);
   }
+  if (ctx.mode === 'add') b += sessionFit(e, ctx.session);
   return b;
 }
 
-/** Layer 1: lexical + intents + context. */
-export const lexicalRanker: ExerciseRanker = {
-  rank(items, query, filters, ctx) {
-    const q = readQuery(query);
-    const all = words(query);
-    const hasIntent = q.muscles.length + q.equipment.length + q.categories.length > 0;
-    const scored: { e: LibraryExercise; s: number; byName: number }[] = [];
-    for (const e of items) {
-      if (!passesFilters(e, filters, ctx)) continue;
-      const d = docOf(e);
-      if (all.length === 0) {
-        scored.push({ e, s: contextBoost(e, ctx), byName: 0 });
-        continue;
-      }
-      const byName = nameScore(d, all);
-      const leftover = nameScore(d, q.words);
-      const samePattern = q.pattern != null && e.movementPattern === q.pattern;
-      const muscle = q.muscles.length ? groupShare(d, q.muscles) : 1;
-      const equip = q.equipment.length ? (q.equipment.some((x) => e.equipment.includes(x)) ? 1 : 0) : 1;
-      const cat = q.categories.length ? (q.categories.some((x) => e.categories.includes(x)) ? 1 : 0) : 1;
-      // Everything the user named as an intent must hold, unless the whole query is the name.
-      const intentsHold = muscle >= 0.2 && equip === 1 && cat === 1;
-      const wordsHold = q.words.length === 0 || leftover >= 0.5 || samePattern;
-      if (byName < 1 && !(hasIntent && intentsHold && wordsHold) && !(samePattern && intentsHold)) {
-        if (byName < 0.5 || hasIntent) continue;
-      }
-      let s = byName;
-      if (samePattern) s += 0.6;
-      if (hasIntent && intentsHold) s += 0.3 + 0.5 * Math.min(1, q.muscles.length ? muscle : 0.5);
-      s += contextBoost(e, ctx);
-      scored.push({ e, s, byName });
+/**
+ * Adding to a workout: muscles it already trained are shown less, muscles that complement them and
+ * aren't trained yet are offered, equipment it already uses is lifted, and what it holds sinks.
+ */
+function sessionFit(e: LibraryExercise, s: SessionContext): number {
+  if (s.exerciseIds.size === 0) return 0;
+  let trained = 0;
+  let complement = 0;
+  for (const [g, share] of docOf(e).groups) {
+    const load = s.load.get(g) ?? 0;
+    trained += share * Math.min(1, load / HEAVY_SESSION_SETS);
+    if (load < 1 && complementsSession(g, s)) complement += share;
+  }
+  const gear = e.equipment.some((q) => s.equipment.has(q)) ? 0.1 : 0;
+  const repeat = s.exerciseIds.has(e.id) ? 0.2 : 0;
+  return 0.25 * complement - 0.3 * trained + gear - repeat;
+}
+function complementsSession(g: MuscleGroupId, s: SessionContext): boolean {
+  for (const [trained, load] of s.load) if (load >= 1 && COMPLEMENTARY_MUSCLES[trained]?.includes(g)) return true;
+  return false;
+}
+
+/** Meaning blend (layer 2), as in swole-gpt: 0.75 meaning + 0.25 words, +0.2 for the pattern the query names. */
+export const MEANING_WEIGHT = 0.75;
+export const WORDS_WEIGHT = 0.25;
+export const PATTERN_BOOST = 0.2;
+/** With meaning, an exercise that no word or chip matches is listed only from this cosine up (swole-gpt's floor). */
+export const MEANING_FLOOR = 0.22;
+/** Suggested chips move a result by up to this much either way. */
+const SUGGESTED_WEIGHT = 0.5;
+
+interface Scored {
+  e: LibraryExercise;
+  s: number;
+  byName: number;
+}
+
+function score(input: RankInput): Scored[] {
+  const { items, query, filters, ctx, meaning } = input;
+  const q = readQuery(query);
+  const all = words(query);
+  const chips = input.suggested;
+  const wantChips = chips.some((c) => !c.avoid);
+  // Every intent the words name is already a tapped filter, so every exercise left fits them.
+  const wordChips = chipsOf(q);
+  const tappedAll = wordChips.length > 0 && openChips(wordChips, filters).length === 0;
+  const out: Scored[] = [];
+  for (const e of items) {
+    if (!passesFilters(e, filters, ctx)) continue;
+    if (all.length === 0 && chips.length === 0) {
+      out.push({ e, s: contextBoost(e, ctx), byName: 0 });
+      continue;
     }
-    // Plain words (no muscle, gear or type in them) that some names match in full: those names are
-    // the answer. Half matches ("up" in Sit-Up) and look-alikes by movement would only bury them,
-    // and "pull ups" should find what "pullups" finds.
-    const exact = !hasIntent && all.length > 0 && scored.some((x) => x.byName >= 1);
+    const d = docOf(e);
+    const byName = nameScore(d, all);
+    const leftover = nameScore(d, q.words);
+    const samePattern = q.patterns.includes(e.movementPattern);
+    const sug = suggestedFit(e, chips);
+    const cos = meaning?.get(e.id);
+    // Words read as chips count through the chips, not again as name words ("chest" in "db chest"
+    // shouldn't lift Chest Stretch over a dumbbell press), unless the whole query is the name.
+    const lexical = byName >= 1 ? byName : q.words.length < all.length ? leftover * (q.words.length / all.length) : byName;
+
+    // Listed: a name match; or a fit to a suggested chip when the words left over (if any) match
+    // too; or (once meaning answers) a close enough meaning.
+    const wordsHold = q.words.length === 0 || leftover >= 0.5 || samePattern;
+    const byChip = wordsHold && ((wantChips && sug.any) || tappedAll);
+    const byMeaning = cos !== undefined && cos >= MEANING_FLOOR;
+    if (byName < 0.5 && !byChip && !byMeaning) continue;
+
+    let s = meaning
+      ? MEANING_WEIGHT * (cos ?? 0) + WORDS_WEIGHT * Math.min(1, lexical / NAME_SCORE_MAX) + (samePattern ? PATTERN_BOOST : 0)
+      : lexical + (samePattern ? 0.6 : 0);
+    s += SUGGESTED_WEIGHT * sug.fit + contextBoost(e, ctx);
+    out.push({ e, s, byName });
+  }
+  return out;
+}
+
+const order = (a: Scored, b: Scored) => b.s - a.s || a.e.name.localeCompare(b.e.name);
+
+/** Layers 1 and 2: one scorer, with or without meaning. */
+export const exerciseRanker: ExerciseRanker = {
+  rank(input) {
+    const scored = score(input);
+    // Plain words (no muscle, gear or type chip, no meaning yet) that some names match in full: those
+    // names are the answer. Half matches ("up" in Sit-Up) would only bury them, and "pull ups" should
+    // find what "pullups" finds. Once meaning answers, its floor decides how far the list reaches.
+    const plain = !input.meaning && words(input.query).length > 0 && input.suggested.every((c) => c.kind === 'pattern');
+    const exact = plain && scored.some((x) => x.byName >= 1);
     const kept = exact ? scored.filter((x) => x.byName >= 1) : scored;
-    kept.sort((a, b) => b.s - a.s || a.e.name.localeCompare(b.e.name));
+    kept.sort(order);
     return kept.map((x) => x.e);
   },
 };
 
-export const searchExercises = (items: readonly LibraryExercise[], query: string, filters: ExerciseFilters, ctx: SearchContext) =>
-  lexicalRanker.rank(items, query, filters, ctx);
+/** One call for the common case: the words typed suggest their own chips, none removed. */
+export function searchExercises(
+  items: readonly LibraryExercise[],
+  query: string,
+  filters: ExerciseFilters,
+  ctx: SearchContext,
+  extra: { suggested?: readonly SuggestedChip[]; meaning?: ReadonlyMap<string, number> } = {},
+): LibraryExercise[] {
+  const suggested = extra.suggested ?? openChips(chipsOf(readQuery(query)), filters);
+  return exerciseRanker.rank({ items, query, filters, ctx, suggested, meaning: extra.meaning });
+}
+
+// ── the empty box ─────────────────────────────────────────────────────────────
+
+export interface EmptyBoxSections {
+  /** Adding: exercises that complement the workout. Replacing: the most similar. */
+  suggested: LibraryExercise[];
+  favorites: LibraryExercise[];
+  recent: LibraryExercise[];
+}
+
+/**
+ * What an empty search box shows above the full list: favourites, recent exercises, and (adding to a
+ * workout that has something in it) suggestions that complement it. Replacing shows the most similar.
+ */
+export function emptyBox(items: readonly LibraryExercise[], filters: ExerciseFilters, ctx: SearchContext, limit = 6): EmptyBoxSections {
+  const usable = items.filter((e) => !e.deleted && e.id !== ctx.replacing?.id && passesFilters(e, filters, ctx));
+  let suggested: LibraryExercise[] = [];
+  if (ctx.mode === 'replace' && ctx.replacing) {
+    suggested = usable
+      .map((e) => ({ e, s: contextBoost(e, ctx), byName: 0 }))
+      .sort(order)
+      .slice(0, 8)
+      .map((x) => x.e);
+  } else if (ctx.mode === 'add' && ctx.session.exerciseIds.size > 0) {
+    const personal = { ...ctx, mode: 'browse' as const };
+    suggested = usable
+      .filter((e) => !ctx.session.exerciseIds.has(e.id))
+      .map((e) => ({ e, s: sessionFit(e, ctx.session), byName: 0 }))
+      .filter((x) => x.s > 0)
+      .map((x) => ({ ...x, s: x.s + 0.5 * contextBoost(x.e, personal) }))
+      .sort(order)
+      .slice(0, limit)
+      .map((x) => x.e);
+  }
+  const favorites = usable.filter((e) => ctx.favorites.has(e.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const recent = usable
+    .filter((e) => ctx.lastDone.has(e.id))
+    .sort((a, b) => ctx.lastDone.get(b.id)!.localeCompare(ctx.lastDone.get(a.id)!))
+    .slice(0, limit);
+  return { suggested, favorites, recent };
+}
 
 /**
  * Exercises whose name reads the same as `name`: the same words in any order, or the same letters
