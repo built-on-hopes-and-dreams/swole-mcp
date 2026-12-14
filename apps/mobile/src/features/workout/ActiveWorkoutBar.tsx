@@ -1,9 +1,10 @@
+import { useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNow } from '../../lib/useNow';
 import { isTabPath } from '../../navigation/tabs';
-import { CONTROL_PANE_HEIGHT } from '../../ui/ControlPane';
+import { CONTROL_PANE_HEIGHT, CONTROL_PANE_LIFT } from '../../ui/ControlPane';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Body, Label } from '../../ui/Text';
 import { useActiveWorkout } from './hooks';
@@ -14,14 +15,44 @@ import { durationOf } from './format';
  * button already says the same, nor on the workout's own screens. On the other tabs it docks just
  * above the control pane.
  */
+const BAR_HEIGHT = 60;
+
+/** Drawers open over another screen; while one is up, the screen under it keeps its own spacing. */
+const isDrawerPath = (path: string) => path.startsWith('/workout/add') || (path.startsWith('/exercise/') && path !== '/exercise/edit');
+
+const barHidden = (path: string, running: boolean) =>
+  !running || path === '/' || path.startsWith('/workout/active') || path.startsWith('/workout/add') || path.startsWith('/workout/recap') || path.startsWith('/exercise/');
+
+/** Where the bar's bottom edge sits above the screen's bottom edge. */
+function barBottom(path: string, safeBottom: number, gap: number) {
+  return isTabPath(path) ? CONTROL_PANE_HEIGHT + safeBottom + gap : safeBottom + gap;
+}
+
+/**
+ * How much of the bottom of the current screen the bar covers, plus a gap: what lists and screens
+ * pad by (ui/overlayInset). Tab screens already end LIFT above the control pane, so only the bar and
+ * its gap, less that lift, count there.
+ */
+export function useWorkoutBarSpace(): number {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const path = usePathname();
+  const running = useActiveWorkout((s) => !!s.workout);
+  const last = useRef(0);
+  if (isDrawerPath(path)) return last.current;
+  const space = barHidden(path, running) ? 0 : isTabPath(path) ? BAR_HEIGHT + 2 * t.space.md - CONTROL_PANE_LIFT : insets.bottom + BAR_HEIGHT + 2 * t.space.md;
+  last.current = space;
+  return space;
+}
+
 export function ActiveWorkoutBar() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const path = usePathname();
   const w = useActiveWorkout((s) => s.workout);
-  const hidden = !w || path === '/' || path.startsWith('/workout/active') || path.startsWith('/workout/add') || path.startsWith('/workout/recap') || path.startsWith('/exercise/');
+  const hidden = barHidden(path, !!w);
   const now = useNow(1000, !hidden);
-  if (hidden) return null;
+  if (hidden || !w) return null;
   const done = w.exercises.reduce((n, e) => n + e.sets.filter((s) => s.doneAt).length, 0);
   const total = w.exercises.reduce((n, e) => n + e.sets.length, 0);
   return (
@@ -33,8 +64,8 @@ export function ActiveWorkoutBar() {
         position: 'absolute',
         left: t.space.md,
         right: t.space.md,
-        bottom: insets.bottom + (isTabPath(path) ? CONTROL_PANE_HEIGHT : 0) + t.space.md,
-        height: 60,
+        bottom: barBottom(path, insets.bottom, t.space.md),
+        height: BAR_HEIGHT,
         borderRadius: t.radius.sm,
         backgroundColor: pressed ? t.colors.line : t.colors.surface,
         flexDirection: 'row',

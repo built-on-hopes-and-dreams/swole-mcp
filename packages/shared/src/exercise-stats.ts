@@ -4,7 +4,7 @@
  * and rebuild it whenever either changes. Logged values are read as logged; the interpretation
  * (body fraction) is read from the exercise as it is now.
  */
-import { effectiveLoadKg, type MetricId } from './metrics.ts';
+import { effectiveLoadKg, metric, type MetricId } from './metrics.ts';
 import { setType } from './set-types.ts';
 import { setVolumeKg, type Workout } from './workout.ts';
 
@@ -14,7 +14,8 @@ export interface SummaryFacts {
   bodyFraction: number;
 }
 
-export type ProgressKind = 'e1rm' | 'reps' | 'duration' | 'distance';
+/** What tracks progress: the estimated one-rep max, or one of the exercise's own columns. */
+export type ProgressKind = 'e1rm' | MetricId;
 
 export interface ExerciseSummary {
   exerciseId: string;
@@ -27,7 +28,7 @@ export interface ExerciseSummary {
   lastAt: string | null;
   progress: {
     kind: ProgressKind;
-    /** Best session value (kg for e1rm, count, seconds, metres). */
+    /** Best session value, SI (kg for e1rm). "Best" follows the metric: the lowest pace, the highest anything else. */
     best: number | null;
     bestAt: string | null;
     /** One point per session, oldest first, the last `SPARK_POINTS`. */
@@ -37,14 +38,18 @@ export interface ExerciseSummary {
 
 export const SPARK_POINTS = 24;
 
+/** Columns that can stand for progress on their own, most telling first. */
+const PROGRESS_ORDER: readonly MetricId[] = ['reps', 'distance', 'duration', 'height', 'level', 'speed', 'calories', 'pace', 'added_load', 'load', 'assistance'];
+
 /** Which number tracks progress for an exercise with these columns. */
 export function progressKind(f: SummaryFacts): ProgressKind {
   const has = (m: MetricId) => f.metrics.includes(m);
   if (has('reps') && (has('load') || has('added_load') || has('assistance') || f.bodyFraction > 0)) return 'e1rm';
-  if (has('reps')) return 'reps';
-  if (has('distance')) return 'distance';
-  return 'duration';
+  return PROGRESS_ORDER.find(has) ?? f.metrics[0] ?? 'duration';
 }
+
+/** True when `a` is a better session than `b` for this kind of progress. */
+export const isBetter = (kind: ProgressKind, a: number, b: number) => (kind !== 'e1rm' && metric(kind).better === 'lower' ? a < b : a > b);
 
 /** Estimated one-rep max (Epley). Above 12 reps the estimate is unreliable, so it is capped there. */
 export const e1rmKg = (loadKg: number, reps: number) => (reps <= 1 ? loadKg : loadKg * (1 + Math.min(reps, 12) / 30));
@@ -93,7 +98,7 @@ export function summarizeExercise(
         out.reps += s.values.reps ?? 0;
         out.volumeKg += setVolumeKg(e, s, ctx) ?? 0;
         const v = setProgressValue(kind, s.values, f.bodyFraction, bodyMassKg);
-        if (v != null && (sessionBest == null || v > sessionBest)) sessionBest = v;
+        if (v != null && (sessionBest == null || isBetter(kind, v, sessionBest))) sessionBest = v;
       }
     }
     if (counted === 0) continue;
@@ -103,7 +108,7 @@ export function summarizeExercise(
     out.lastAt = w.startedAt;
     if (sessionBest != null) {
       points.push({ at: w.startedAt, value: sessionBest });
-      if (out.progress.best == null || sessionBest > out.progress.best) {
+      if (out.progress.best == null || isBetter(kind, sessionBest, out.progress.best)) {
         out.progress.best = sessionBest;
         out.progress.bestAt = w.startedAt;
       }
@@ -114,18 +119,9 @@ export function summarizeExercise(
 }
 
 function setProgressValue(kind: ProgressKind, values: Partial<Record<MetricId, number>>, bodyFraction: number, bodyMassKg: number | null): number | null {
-  switch (kind) {
-    case 'e1rm': {
-      const reps = values.reps;
-      if (reps == null || reps <= 0) return null;
-      const load = effectiveLoadKg(values, { bodyFraction, bodyMassKg });
-      return load == null || load <= 0 ? null : e1rmKg(load, reps);
-    }
-    case 'reps':
-      return values.reps ?? null;
-    case 'distance':
-      return values.distance ?? null;
-    case 'duration':
-      return values.duration ?? null;
-  }
+  if (kind !== 'e1rm') return values[kind] ?? null;
+  const reps = values.reps;
+  if (reps == null || reps <= 0) return null;
+  const load = effectiveLoadKg(values, { bodyFraction, bodyMassKg });
+  return load == null || load <= 0 ? null : e1rmKg(load, reps);
 }

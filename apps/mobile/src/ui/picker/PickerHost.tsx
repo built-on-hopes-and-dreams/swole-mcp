@@ -169,7 +169,9 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   };
 
   // Geometry: open over the field; if the list would run off the bottom, slide it (and the label) up.
-  const rows = Math.min(request.options.length, MAX_VISIBLE_ROWS);
+  // A long list shows half of the next row, so it reads as "scroll for more" before any scrollbar.
+  const scrolls = request.options.length > MAX_VISIBLE_ROWS;
+  const rows = scrolls ? MAX_VISIBLE_ROWS + 0.5 : request.options.length;
   const panelHeight = rows * ROW + 3;
   const bottomLimit = win.height - insets.bottom - t.space.md;
   const top = Math.max(insets.top + t.space.xl, Math.min(request.anchor.y, bottomLimit - panelHeight));
@@ -210,7 +212,7 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
           panel,
         ]}
       >
-        <ScrollView contentOffset={{ x: 0, y: initialOffset }} showsVerticalScrollIndicator={request.options.length > rows}>
+        <ScrollView contentOffset={{ x: 0, y: initialOffset }} showsVerticalScrollIndicator={scrolls} persistentScrollbar={scrolls}>
           {request.options.map((o) => {
             const selected = o.value === chosen;
             return (

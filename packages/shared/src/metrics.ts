@@ -33,6 +33,10 @@ export const METRICS = [
   { id: 'distance', label: 'Distance', quantity: 'distance', better: 'higher' },
   { id: 'pace', label: 'Pace', quantity: 'pace', better: 'lower' },
   { id: 'body_mass', label: 'Body weight', quantity: 'body_mass', better: 'higher', loadRole: 'bodyweight' },
+  { id: 'speed', label: 'Speed', quantity: 'speed', better: 'higher' },
+  { id: 'calories', label: 'Calories', quantity: 'energy', better: 'higher' },
+  { id: 'level', label: 'Level', quantity: 'count', better: 'higher' },
+  { id: 'height', label: 'Height', quantity: 'body_length', better: 'higher' },
 ] as const satisfies readonly MetricDefinition[];
 
 export type MetricId = (typeof METRICS)[number]['id'];

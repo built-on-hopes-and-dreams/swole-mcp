@@ -215,7 +215,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "ab-wheel"
       ],
       "movementPattern": "core-stability",
       "metrics": [
@@ -1414,7 +1414,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "foam-roller"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -1757,7 +1757,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "hip-hinge",
       "metrics": [
@@ -1850,7 +1850,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "hip-hinge",
       "metrics": [
@@ -1951,7 +1951,8 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman",
+        "barbell"
       ],
       "movementPattern": "hip-hinge",
       "metrics": [
@@ -2108,7 +2109,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "sled"
       ],
       "movementPattern": "carry",
       "metrics": [
@@ -2422,7 +2423,8 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "bands",
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -4700,7 +4702,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "rope"
       ],
       "movementPattern": "other",
       "metrics": [
@@ -4776,7 +4778,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "sled"
       ],
       "movementPattern": "other",
       "metrics": [
@@ -4837,7 +4839,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -4897,7 +4899,8 @@
         "bodyweight"
       ],
       "equipment": [
-        "bodyweight"
+        "bodyweight",
+        "bench"
       ],
       "movementPattern": "elbow-extension",
       "metrics": [
@@ -5262,7 +5265,8 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "bench",
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -6506,7 +6510,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "pull-up-bar"
       ],
       "movementPattern": "horizontal-row",
       "metrics": [
@@ -6935,7 +6939,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -7020,7 +7024,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -9742,7 +9746,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "hip-hinge",
       "metrics": [
@@ -10062,7 +10066,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "chains"
       ],
       "movementPattern": "elbow-extension",
       "metrics": [
@@ -10128,7 +10132,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "chains"
       ],
       "movementPattern": "horizontal-press",
       "metrics": [
@@ -10191,7 +10195,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -10427,7 +10431,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -10492,7 +10496,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -11115,7 +11119,8 @@
         "bodyweight"
       ],
       "equipment": [
-        "bodyweight"
+        "bodyweight",
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -11211,7 +11216,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "vertical-press",
       "metrics": [
@@ -12846,7 +12851,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "carry",
       "metrics": [
@@ -13292,7 +13297,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "other",
       "metrics": [
@@ -14895,7 +14900,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -15049,7 +15054,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "dip-bars"
       ],
       "movementPattern": "horizontal-press",
       "metrics": [
@@ -15131,7 +15136,8 @@
         "bodyweight"
       ],
       "equipment": [
-        "bodyweight"
+        "bodyweight",
+        "dip-bars"
       ],
       "movementPattern": "elbow-extension",
       "metrics": [
@@ -15179,7 +15185,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "machine"
       ],
       "movementPattern": "calf-raise",
       "metrics": [
@@ -15966,7 +15972,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -19400,7 +19406,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "carry",
       "metrics": [
@@ -20120,7 +20126,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "foam-roller"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -20224,7 +20230,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "sled"
       ],
       "movementPattern": "carry",
       "metrics": [
@@ -20771,7 +20777,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -20924,7 +20930,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -21178,7 +21184,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "plate"
       ],
       "movementPattern": "front-raise",
       "metrics": [
@@ -21646,7 +21652,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -22106,7 +22112,8 @@
         "bodyweight"
       ],
       "equipment": [
-        "bodyweight"
+        "bodyweight",
+        "pull-up-bar"
       ],
       "movementPattern": "core-flexion",
       "metrics": [
@@ -23245,7 +23252,8 @@
         "bodyweight"
       ],
       "equipment": [
-        "bodyweight"
+        "bodyweight",
+        "pull-up-bar"
       ],
       "movementPattern": "core-flexion",
       "metrics": [
@@ -23319,7 +23327,8 @@
         "bodyweight"
       ],
       "equipment": [
-        "bodyweight"
+        "bodyweight",
+        "pull-up-bar"
       ],
       "movementPattern": "core-flexion",
       "metrics": [
@@ -24037,7 +24046,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -24109,7 +24118,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "bench"
       ],
       "movementPattern": "hip-hinge",
       "metrics": [
@@ -24232,7 +24241,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -25248,7 +25257,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -25525,7 +25534,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -25586,7 +25595,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -25826,7 +25835,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "suspension"
       ],
       "movementPattern": "horizontal-row",
       "metrics": [
@@ -26824,7 +26833,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "hip-hinge",
       "metrics": [
@@ -28273,7 +28282,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -28465,7 +28474,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "dip-bars"
       ],
       "movementPattern": "core-flexion",
       "metrics": [
@@ -29484,7 +29493,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -29565,7 +29574,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -30830,7 +30839,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -30935,7 +30944,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "olympic-lift",
       "metrics": [
@@ -31004,7 +31013,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "rope"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -31602,7 +31611,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -32133,7 +32142,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -33450,7 +33459,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -33832,7 +33841,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -34487,7 +34496,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -36731,7 +36740,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -37288,7 +37297,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "pull-up-bar"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -37592,7 +37601,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "plate"
       ],
       "movementPattern": "core-flexion",
       "metrics": [
@@ -37712,7 +37721,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -38461,7 +38470,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "dip-bars"
       ],
       "movementPattern": "elbow-extension",
       "metrics": [
@@ -38630,7 +38639,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -38956,7 +38965,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "plate"
       ],
       "movementPattern": "wrist",
       "metrics": [
@@ -39013,7 +39022,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "plate"
       ],
       "movementPattern": "core-rotation",
       "metrics": [
@@ -39074,7 +39083,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "knee-flexion",
       "metrics": [
@@ -39326,7 +39335,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -39872,7 +39881,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "hip-hinge",
       "metrics": [
@@ -40354,7 +40363,8 @@
         "bodyweight"
       ],
       "equipment": [
-        "bodyweight"
+        "bodyweight",
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -41107,7 +41117,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -41227,7 +41237,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -42925,7 +42935,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "plate"
       ],
       "movementPattern": "elbow-flexion",
       "metrics": [
@@ -43162,7 +43172,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "carry",
       "metrics": [
@@ -43251,7 +43261,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "hip-hinge",
       "metrics": [
@@ -43333,7 +43343,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "suspension"
       ],
       "movementPattern": "elbow-extension",
       "metrics": [
@@ -43568,7 +43578,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -43828,7 +43838,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "rope"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -44102,7 +44112,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -44530,7 +44540,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "hip-hinge",
       "metrics": [
@@ -44600,7 +44610,8 @@
         "bodyweight"
       ],
       "equipment": [
-        "bodyweight"
+        "bodyweight",
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -44776,7 +44787,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "bands"
       ],
       "movementPattern": "knee-flexion",
       "metrics": [
@@ -46142,7 +46153,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -47322,7 +47333,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -47711,7 +47722,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -47852,7 +47863,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -48132,7 +48143,7 @@
         "plyometrics"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -48211,7 +48222,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "squat",
       "metrics": [
@@ -48309,7 +48320,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -48407,7 +48418,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -48567,7 +48578,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -48849,7 +48860,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -49163,7 +49174,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "sled"
       ],
       "movementPattern": "carry",
       "metrics": [
@@ -49239,7 +49250,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "sled"
       ],
       "movementPattern": "carry",
       "metrics": [
@@ -49291,7 +49302,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "sled"
       ],
       "movementPattern": "elbow-extension",
       "metrics": [
@@ -49395,7 +49406,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "sled"
       ],
       "movementPattern": "other",
       "metrics": [
@@ -49447,7 +49458,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "sled"
       ],
       "movementPattern": "rear-delt-fly",
       "metrics": [
@@ -49503,7 +49514,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "sled"
       ],
       "movementPattern": "horizontal-row",
       "metrics": [
@@ -49575,7 +49586,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "core-rotation",
       "metrics": [
@@ -53686,7 +53697,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -54526,7 +54537,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -54700,7 +54711,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "bodyweight"
       ],
       "movementPattern": "mobility",
       "metrics": [
@@ -55366,7 +55377,7 @@
         "isometric"
       ],
       "equipment": [
-        "other"
+        "plate"
       ],
       "movementPattern": "wrist",
       "metrics": [
@@ -57304,7 +57315,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "box"
       ],
       "movementPattern": "plyometric",
       "metrics": [
@@ -58096,7 +58107,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "suspension"
       ],
       "movementPattern": "core-stability",
       "metrics": [
@@ -58161,7 +58172,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "suspension"
       ],
       "movementPattern": "horizontal-press",
       "metrics": [
@@ -58206,7 +58217,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "suspension"
       ],
       "movementPattern": "core-flexion",
       "metrics": [
@@ -58263,7 +58274,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "suspension"
       ],
       "movementPattern": "horizontal-row",
       "metrics": [
@@ -58360,7 +58371,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "suspension"
       ],
       "movementPattern": "lunge",
       "metrics": [
@@ -58430,7 +58441,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "plate"
       ],
       "movementPattern": "horizontal-press",
       "metrics": [
@@ -58866,7 +58877,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "other",
       "metrics": [
@@ -59122,7 +59133,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "trap-bar"
       ],
       "movementPattern": "hip-hinge",
       "metrics": [
@@ -60573,7 +60584,8 @@
         "bodyweight"
       ],
       "equipment": [
-        "bodyweight"
+        "bodyweight",
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -60927,7 +60939,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "bench"
       ],
       "movementPattern": "elbow-extension",
       "metrics": [
@@ -61128,7 +61140,8 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "pull-up-bar",
+        "belt"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -61267,7 +61280,7 @@
         "isolation"
       ],
       "equipment": [
-        "other"
+        "bands"
       ],
       "movementPattern": "core-flexion",
       "metrics": [
@@ -61355,7 +61368,8 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "belt",
+        "bench"
       ],
       "movementPattern": "squat",
       "metrics": [
@@ -61777,7 +61791,8 @@
         "bodyweight"
       ],
       "equipment": [
-        "bodyweight"
+        "bodyweight",
+        "pull-up-bar"
       ],
       "movementPattern": "vertical-pull",
       "metrics": [
@@ -62503,7 +62518,7 @@
         "compound"
       ],
       "equipment": [
-        "other"
+        "strongman"
       ],
       "movementPattern": "carry",
       "metrics": [

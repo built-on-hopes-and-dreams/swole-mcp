@@ -73,7 +73,7 @@ test('library merges snapshot, pulled catalogue rows and own exercises', () => {
     ],
   });
   assert.equal(catalogSince(db), 2);
-  const mine = library.saveCustom({ name: 'Cable fly', kind: 'weight-reps', oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: ['cable'], description: '' });
+  const mine = library.saveCustom({ name: 'Cable fly', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: ['cable'], description: '' });
   assert.deepEqual(library.all().map((e) => e.name), ['Bench press', 'Cable fly', 'cat-new', 'cat-pullup']);
   assert.equal(library.get('cat-plank')?.deleted, true, 'retired exercise still resolves for history');
   assert.equal(library.get(mine.id)?.custom, true);
@@ -106,7 +106,7 @@ test('exercises retired from the catalogue stay known, as deleted', () => {
 
 test('deleting your own exercise sends its last doc with the delete', () => {
   const { db, library } = setup();
-  const mine = library.saveCustom({ name: 'Landmine press', kind: 'weight-reps', oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: ['barbell'], description: '' });
+  const mine = library.saveCustom({ name: 'Landmine press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: ['barbell'], description: '' });
   library.deleteCustom(mine.id);
   const row = db.sql.getFirstSync<{ op: string; doc: string }>('SELECT op, doc FROM outbox WHERE entity_id = ?', mine.id)!;
   assert.equal(row.op, 'delete');
@@ -116,7 +116,7 @@ test('deleting your own exercise sends its last doc with the delete', () => {
 
 test('pull applies the later write and keeps a newer local change', () => {
   const { db, library } = setup();
-  const mine = library.saveCustom({ name: 'Mine', kind: 'reps', oneSideAtATime: false, primary: [], secondary: [], equipment: [], description: '' });
+  const mine = library.saveCustom({ name: 'Mine', columns: { metrics: ['reps'], body: 'none' }, oneSideAtATime: false, primary: [], secondary: [], equipment: [], description: '' });
   const older: SyncRecord = { entity: 'exercise', id: mine.id, doc: { ...mine, name: 'Older' }, updatedAt: '2020-01-01T00:00:00.000Z', deleted: false };
   applyOwnRecords(db, [older], 'c1');
   assert.equal(library.get(mine.id)?.name, 'Mine');
@@ -129,7 +129,7 @@ test('pull applies the later write and keeps a newer local change', () => {
 test('stats stay equal to a full rebuild through every way the facts or workouts change', () => {
   const { db, library } = setup();
   let mass: number | null = 80;
-  const mine = library.saveCustom({ name: 'Dip', kind: 'bodyweight-reps', oneSideAtATime: false, primary: ['triceps'], secondary: ['chest'], equipment: [], description: '' });
+  const mine = library.saveCustom({ name: 'Dip', columns: { metrics: ['load', 'reps'], body: 'full' }, oneSideAtATime: false, primary: ['triceps'], secondary: ['chest'], equipment: [], description: '' });
   saveWorkout(db, [
     { exerciseId: 'cat-bench', metrics: ['load', 'reps'], sets: [{ load: 100, reps: 5 }, { load: 90, reps: 8 }] },
     { exerciseId: 'cat-pullup', metrics: ['added_load', 'reps'], sets: [{ added_load: 0, reps: 10 }] },
@@ -144,7 +144,7 @@ test('stats stay equal to a full rebuild through every way the facts or workouts
   assertFresh(db, library, mass, 'after catalogue pull');
 
   // 2. Local edit of an own exercise (bodyweight → plain reps).
-  library.saveCustom({ id: mine.id, name: 'Dip', kind: 'reps', oneSideAtATime: false, primary: ['triceps'], secondary: [], equipment: [], description: '' });
+  library.saveCustom({ id: mine.id, name: 'Dip', columns: { metrics: ['reps'], body: 'none' }, oneSideAtATime: false, primary: ['triceps'], secondary: [], equipment: [], description: '' });
   assertFresh(db, library, mass, 'after local edit');
 
   // 3. The same exercise edited on another phone, arriving by sync pull.

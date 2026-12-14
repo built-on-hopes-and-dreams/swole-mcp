@@ -20,3 +20,4 @@
 
 ## Gotchas
 - Muscle `share`s per exercise sum to 1; slugs must be taxonomy leaves.
+- v2 (2026-12-14) gave real gear to the rows the source left as "other" (pull-up bar, dip bars, box, plate, rings or straps, strongman gear, …). Only four rows keep "other" (balance board, heavy bag, skating, wrist roller).

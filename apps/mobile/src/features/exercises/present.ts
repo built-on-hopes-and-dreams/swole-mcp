@@ -1,20 +1,17 @@
 import {
   equipmentLabel,
   formatSI,
+  mainMuscleGroup,
+  metric,
   muscleGroup,
-  muscleGroupShares,
   type ExerciseSummary,
   type MuscleGroupId,
   type ResolvedUnits,
 } from '@swole/shared';
 import type { LibraryExercise } from './library';
 
-/** The group that does most of the work ("Chest"), for the line under a name. */
-export function mainGroup(e: Pick<LibraryExercise, 'muscles'>): MuscleGroupId | null {
-  let best: [MuscleGroupId, number] | null = null;
-  for (const [g, s] of muscleGroupShares(e.muscles)) if (!best || s > best[1]) best = [g, s];
-  return best?.[0] ?? null;
-}
+/** The group of the muscle that does most of the work ("Lats" for a pull-up), for the line under a name. */
+export const mainGroup = (e: Pick<LibraryExercise, 'muscles'>): MuscleGroupId | null => mainMuscleGroup(e.muscles);
 
 /** "Dumbbell · Chest" */
 export function exerciseLine(e: LibraryExercise): string {
@@ -22,21 +19,30 @@ export function exerciseLine(e: LibraryExercise): string {
   return [e.equipment[0] ? equipmentLabel(e.equipment[0]) : null, g ? muscleGroup(g).label : null, e.custom ? 'Yours' : null].filter(Boolean).join(' · ');
 }
 
-const PROGRESS_LABEL = { e1rm: 'Best estimated 1RM', reps: 'Most reps', duration: 'Longest', distance: 'Furthest' } as const;
-export const progressLabel = (s: ExerciseSummary) => PROGRESS_LABEL[s.progress.kind];
+const PROGRESS_LABEL: Partial<Record<string, string>> = {
+  e1rm: 'Best estimated 1RM',
+  reps: 'Most reps',
+  duration: 'Longest',
+  distance: 'Furthest',
+  pace: 'Fastest pace',
+  speed: 'Top speed',
+  height: 'Highest',
+  level: 'Highest level',
+  calories: 'Most calories',
+};
+/** The headline best: "Best estimated 1RM", "Most reps", "Fastest pace"; any other column reads "Best <column>". */
+export const progressLabel = (s: ExerciseSummary): string =>
+  PROGRESS_LABEL[s.progress.kind] ?? `Best ${metric(s.progress.kind as Exclude<typeof s.progress.kind, 'e1rm'>).label.toLowerCase()}`;
 
 export function progressValue(s: ExerciseSummary, v: number | null, units: ResolvedUnits): string {
   if (v == null) return '–';
-  switch (s.progress.kind) {
-    case 'e1rm':
-      return formatSI(units.load, v);
-    case 'reps':
-      return `${Math.round(v)} reps`;
-    case 'duration':
-      return formatSI('clock', v);
-    case 'distance':
-      return formatSI(units.distance, v);
-  }
+  const kind = s.progress.kind;
+  if (kind === 'e1rm') return formatSI(units.load, v);
+  if (kind === 'reps') return `${Math.round(v)} reps`;
+  const q = metric(kind).quantity;
+  if (q === 'count') return `${metric(kind).label} ${Math.round(v)}`;
+  if (q === 'duration') return formatSI('clock', v);
+  return formatSI(units[q], v);
 }
 
 export function shortDate(iso: string | null): string {

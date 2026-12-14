@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { exerciseSchema, muscleGroupShares } from '@swole/shared';
 import type { LibraryExercise } from './library';
+import { exerciseLine } from './present';
 import { NO_FILTERS, readQuery, searchExercises, words, type SearchContext } from './search';
 
 const snapshot = JSON.parse(readFileSync(new URL('./catalog-snapshot.json', import.meta.url), 'utf8')) as { exercises: unknown[] };
@@ -83,4 +84,22 @@ test('short plurals and spacing still find the name', () => {
 
 test('nonsense finds nothing', () => {
   assert.equal(searchExercises(items, 'zzqx', NO_FILTERS, ctx).length, 0);
+});
+
+test('gear named only in a phrase filters by it; the bare word stays a name', () => {
+  assert.deepEqual(readQuery('trap bar deadlift').equipment, ['trap-bar']);
+  assert.equal(top('trap bar deadlift')[0]!.id, 'cat-trap-bar-deadlift');
+  assert.deepEqual(readQuery('pull up bar').equipment, ['pull-up-bar']);
+  for (const e of searchExercises(items, 'pull up bar', NO_FILTERS, ctx)) assert.ok(e.equipment.includes('pull-up-bar'), e.name);
+  // "bench" alone is the bench press, not a gear filter.
+  assert.deepEqual(readQuery('bench').equipment, []);
+});
+
+test('rows name their real gear and the muscle that works most', () => {
+  assert.deepEqual(byId('cat-pullups').equipment, ['pull-up-bar', 'belt']);
+  assert.deepEqual(byId('cat-band-assisted-pull-up').equipment, ['bands', 'pull-up-bar']);
+  assert.equal(exerciseLine(byId('cat-pullups-bodyweight')), 'Bodyweight · Lats');
+  assert.equal(exerciseLine(byId('cat-pullups')), 'Pull-up bar · Lats');
+  const other = items.filter((e) => e.equipment.includes('other')).map((e) => e.id);
+  assert.ok(other.length <= 4, other.join(', '));
 });

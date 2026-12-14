@@ -1,5 +1,5 @@
 import { memo, useDeferredValue, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import {
   CATEGORIES,
   EQUIPMENT,
@@ -19,6 +19,7 @@ import { SearchField } from '../../ui/SearchField';
 import { Sparkline } from '../../ui/Sparkline';
 import { Body, Label } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
+import { useOverlayInset } from '../../ui/overlayInset';
 import { useExercises, useExerciseStats, useFavorites } from './catalog';
 import type { LibraryExercise } from './library';
 import { exerciseLine, historyLine } from './present';
@@ -44,7 +45,6 @@ export function ExerciseList({
   onCreate,
   replacing,
   showStar,
-  footerSpace = 0,
   padded = true,
 }: {
   onSelect: (ex: LibraryExercise) => void;
@@ -54,11 +54,11 @@ export function ExerciseList({
   replacing?: LibraryExercise;
   /** Library: a star on each row to favourite in place. */
   showStar?: { toggle: (ex: LibraryExercise, on: boolean) => void };
-  footerSpace?: number;
   /** False when the screen around it already pads the sides. */
   padded?: boolean;
 }) {
   const t = useTheme();
+  const overlay = useOverlayInset();
   const all = useExercises();
   const stats = useExerciseStats();
   const favorites = useFavorites();
@@ -101,20 +101,41 @@ export function ExerciseList({
     return [...r.equipment.map(equipmentLabel), ...r.muscles.map((m) => muscleGroup(m).label), ...r.categories.map(categoryLabel)];
   }, [q]);
   const set = <K extends keyof ExerciseFilters>(k: K, v: ExerciseFilters[K]) => setFilters((f) => ({ ...f, [k]: v }));
-  const rows = items.filter((i) => i.kind === 'row').length;
+  // Recent rows repeat ones in All: count each exercise once.
+  const rows = useMemo(() => new Set(items.flatMap((i) => (i.kind === 'row' ? [i.ex.id] : []))).size, [items]);
 
   return (
     <View style={{ flex: 1 }}>
       <View style={{ paddingHorizontal: padded ? t.space.lg : 0, gap: t.space.sm }}>
         <SearchField value={query} onChangeText={setQuery} placeholder="Name, muscle, equipment…" accessibilityLabel="Search exercises" />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: t.space.sm, paddingVertical: t.space.xs }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
           <ToggleChip label="Favourites" glyph="star" on={filters.favorites} onChange={(v) => set('favorites', v)} />
           <ToggleChip label="Yours" on={filters.mine} onChange={(v) => set('mine', v)} />
           <FilterChip<MuscleGroupId> label="Muscle" value={filters.muscles[0] ?? null} options={MUSCLE_OPTIONS} onChange={(v) => set('muscles', v ? [v] : [])} />
           <FilterChip<EquipmentId> label="Equipment" value={filters.equipment[0] ?? null} options={EQUIPMENT_OPTIONS} onChange={(v) => set('equipment', v ? [v] : [])} />
           <FilterChip<CategoryId> label="Type" value={filters.categories[0] ?? null} options={CATEGORY_OPTIONS} onChange={(v) => set('categories', v ? [v] : [])} />
-        </ScrollView>
-        {reading.length ? <Label>Showing {reading.join(' · ').toLowerCase()} exercises</Label> : null}
+        </View>
+        {/* Always in view, whatever the list shows: what the search matched, and the way to add your own. */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: t.space.md,
+            paddingTop: t.space.sm,
+            paddingBottom: t.space.md,
+            borderBottomWidth: 1,
+            borderBottomColor: t.colors.line,
+          }}
+        >
+          <Label style={{ flex: 1 }} numberOfLines={2}>
+            {reading.length ? `Showing ${reading.join(' · ').toLowerCase()} exercises` : `${rows} ${rows === 1 ? 'exercise' : 'exercises'}`}
+          </Label>
+          <TextButton
+            label={query.trim() && rows === 0 ? `Create “${query.trim()}”` : 'New exercise'}
+            glyph="plus"
+            onPress={() => onCreate(query.trim())}
+          />
+        </View>
       </View>
       <FlatList
         data={items}
@@ -123,7 +144,7 @@ export function ExerciseList({
         keyboardDismissMode="on-drag"
         initialNumToRender={14}
         windowSize={9}
-        contentContainerStyle={{ paddingHorizontal: padded ? t.space.lg : 0, paddingBottom: t.space.xl + footerSpace }}
+        contentContainerStyle={{ paddingHorizontal: padded ? t.space.lg : 0, paddingBottom: t.space.xl + overlay }}
         renderItem={({ item }) =>
           item.kind === 'header' ? (
             <Label style={{ marginTop: t.space.lg, marginBottom: t.space.xs }}>{item.title}</Label>
@@ -141,15 +162,6 @@ export function ExerciseList({
         ListEmptyComponent={
           <View style={{ paddingVertical: t.space.xl, gap: t.space.sm }}>
             <Body tone="muted">No exercise matches {query ? `“${query}”` : 'these filters'}.</Body>
-          </View>
-        }
-        ListFooterComponent={
-          <View style={{ paddingVertical: t.space.lg, alignItems: 'flex-start' }}>
-            <TextButton
-              label={query.trim() && rows === 0 ? `Create “${query.trim()}”` : 'New exercise'}
-              glyph="plus"
-              onPress={() => onCreate(query.trim())}
-            />
           </View>
         }
       />

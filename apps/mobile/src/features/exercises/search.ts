@@ -87,6 +87,11 @@ const EQUIPMENT_WORDS: Record<string, EquipmentId[]> = {
   'medicine ball': ['medicine-ball'], 'med ball': ['medicine-ball'], 'swiss ball': ['exercise-ball'], 'stability ball': ['exercise-ball'],
   'foam roller': ['foam-roller'], treadmill: ['treadmill'], bike: ['bike'], cycling: ['bike'], rower: ['rower'], rowing: ['rower'],
   elliptical: ['elliptical'], stair: ['stair-climber'], sled: ['sled'], 'jump rope': ['jump-rope'], skipping: ['jump-rope'],
+  // Only phrases that name gear and nothing else: "bench" or "rope" alone are also exercise names.
+  'pull up bar': ['pull-up-bar'], 'chin up bar': ['pull-up-bar'], 'dip bar': ['dip-bars'], 'dip station': ['dip-bars'],
+  'trap bar': ['trap-bar'], 'hex bar': ['trap-bar'], trx: ['suspension'], suspension: ['suspension'], 'gymnastic ring': ['suspension'],
+  'battle rope': ['rope'], 'battling rope': ['rope'], 'ab wheel': ['ab-wheel'], 'ab roller': ['ab-wheel'], 'dip belt': ['belt'],
+  'weight plate': ['plate'], 'plyo box': ['box'],
 };
 const CATEGORY_WORDS: Record<string, CategoryId[]> = {
   cardio: ['cardio'], conditioning: ['cardio'], hiit: ['cardio', 'plyometrics'],

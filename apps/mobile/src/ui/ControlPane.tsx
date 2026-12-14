@@ -8,7 +8,8 @@ import { Label } from './Text';
 /** Height of the pane above the bottom safe area. Overlays docked above it add this. */
 export const CONTROL_PANE_HEIGHT = 64;
 /** How far the raised button stands above the pane's top edge. */
-const LIFT = 18;
+export const CONTROL_PANE_LIFT = 18;
+const LIFT = CONTROL_PANE_LIFT;
 /** Raised button size, including its 4 px notch ring. Fits LIFT + pane exactly with its label. */
 const RAISED = 56;
 

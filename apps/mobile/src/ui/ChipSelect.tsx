@@ -42,3 +42,41 @@ export function ChipSelect<V extends string>({
     </View>
   );
 }
+
+/** Pick exactly one from a short list, as wrapped chips under a label (sides, body weight). */
+export function ChipChoice<V extends string>({
+  label,
+  hint,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  options: readonly { value: V; label: string }[];
+  value: V;
+  onChange: (value: V) => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: t.space.sm }} accessibilityLabel={label} accessibilityRole="radiogroup">
+      <Label>{label}</Label>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        {options.map((o) => {
+          const on = value === o.value;
+          return (
+            <Chip
+              key={o.value}
+              label={o.label}
+              active={on}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              onPress={() => onChange(o.value)}
+            />
+          );
+        })}
+      </View>
+      {hint ? <Label>{hint}</Label> : null}
+    </View>
+  );
+}

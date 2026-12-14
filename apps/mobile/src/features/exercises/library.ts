@@ -1,13 +1,13 @@
 import {
-  CUSTOM_EXERCISE_KINDS,
+  bodyShareOf,
+  columnsFromPick,
   customExerciseSchema,
   exercisePrefSchema,
   exerciseSchema,
   sharesFromPick,
   structuralSetTypes,
-  type CategoryId,
+  type CustomColumnsPick,
   type CustomExercise,
-  type CustomExerciseKindId,
   type EquipmentId,
   type Exercise,
   type ExercisePref,
@@ -34,7 +34,8 @@ export interface CustomExerciseInput {
   /** Leave out to create. */
   id?: string;
   name: string;
-  kind: CustomExerciseKindId;
+  /** What each set records (any mix of columns) and how much body weight the move lifts. */
+  columns: CustomColumnsPick;
   oneSideAtATime: boolean;
   primary: readonly string[];
   secondary: readonly string[];
@@ -58,14 +59,6 @@ export interface ExerciseLibrary {
 }
 
 const TABLES: readonly Table[] = ['catalog_rows', 'exercises', 'exercise_prefs'];
-
-const CATEGORY_OF_KIND: Record<CustomExerciseKindId, CategoryId[]> = {
-  'weight-reps': ['strength'],
-  'bodyweight-reps': ['strength', 'bodyweight'],
-  reps: ['strength'],
-  hold: ['isometric'],
-  cardio: ['cardio'],
-};
 
 export function createExerciseLibrary(
   db: LocalDb,
@@ -119,21 +112,25 @@ export function createExerciseLibrary(
     prefs: () => current().prefs,
 
     saveCustom: (input) => {
-      const kind = CUSTOM_EXERCISE_KINDS.find((k) => k.id === input.kind)!;
+      const cols = columnsFromPick(input.columns);
       const old = input.id ? getOwn(input.id) : null;
       const t = now();
+      // A column that still has a starting value keeps the old one (your usual reps); one that no
+      // longer has one drops it (a hold's 30 s once reps are added).
+      const defaults = { ...cols.defaults };
+      for (const m of cols.metrics) if (cols.defaults[m] != null && old?.defaults[m] != null && old.metrics.includes(m)) defaults[m] = old.defaults[m];
       const doc = customExerciseSchema.parse({
         ...(old ?? {}),
         id: old?.id ?? opts.uuid(),
         name: input.name,
         muscles: sharesFromPick(input.primary, input.secondary),
-        bodyFraction: kind.bodyFraction,
-        categories: CATEGORY_OF_KIND[kind.id],
+        // An exact share (a fork of a catalogue move) survives an edit that keeps the same choice.
+        bodyFraction: old && bodyShareOf(old.bodyFraction) === input.columns.body ? old.bodyFraction : cols.bodyFraction,
+        categories: cols.categories,
         equipment: [...input.equipment],
-        metrics: kind.metrics,
+        metrics: cols.metrics,
         setTypes: structuralSetTypes(input.oneSideAtATime),
-        // A changed kind changes the columns, so its starting values follow.
-        defaults: old && old.metrics.join() === kind.metrics.join() ? old.defaults : kind.defaults,
+        defaults,
         description: input.description.trim(),
         updatedAt: t,
       });

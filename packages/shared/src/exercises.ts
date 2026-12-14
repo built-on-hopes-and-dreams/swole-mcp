@@ -7,7 +7,7 @@
  */
 import { z } from 'zod';
 import { muscleAllocationSchema } from './muscles/types.ts';
-import { leavesOfShareSlug, topLevelGroupIdOf, type MuscleGroupId } from './muscles/taxonomy.ts';
+import { MUSCLE_TOP_LEVEL_GROUP_IDS, leavesOfShareSlug, topLevelGroupIdOf, type MuscleGroupId } from './muscles/taxonomy.ts';
 import { setTypeIdSchema, type SetTypeId } from './set-types.ts';
 import { metricIdSchema, setValuesSchema } from './workout.ts';
 import type { MetricId } from './metrics.ts';
@@ -33,6 +33,18 @@ export const EQUIPMENT = [
   { id: 'stair-climber', label: 'Stair climber' },
   { id: 'sled', label: 'Sled' },
   { id: 'jump-rope', label: 'Jump rope' },
+  { id: 'pull-up-bar', label: 'Pull-up bar' },
+  { id: 'dip-bars', label: 'Dip bars' },
+  { id: 'bench', label: 'Bench' },
+  { id: 'box', label: 'Box' },
+  { id: 'plate', label: 'Weight plate' },
+  { id: 'suspension', label: 'Rings or straps' },
+  { id: 'trap-bar', label: 'Trap bar' },
+  { id: 'chains', label: 'Chains' },
+  { id: 'rope', label: 'Rope' },
+  { id: 'ab-wheel', label: 'Ab wheel' },
+  { id: 'belt', label: 'Dip belt' },
+  { id: 'strongman', label: 'Strongman gear' },
   { id: 'other', label: 'Other' },
 ] as const;
 export type EquipmentId = (typeof EQUIPMENT)[number]['id'];
@@ -120,8 +132,8 @@ export const exerciseSchema = z.object({
   muscles: muscleAllocationSchema.default([]),
   /** Share of body mass lifted per rep (pull-up ≈ 1, push-up ≈ 0.65); 0 for external loads. */
   bodyFraction: z.number().min(0).max(1).default(0),
-  categories: z.array(categoryIdSchema).max(11).default([]),
-  equipment: z.array(equipmentIdSchema).max(19).default([]),
+  categories: z.array(categoryIdSchema).max(CATEGORIES.length).default([]),
+  equipment: z.array(equipmentIdSchema).max(EQUIPMENT.length).default([]),
   movementPattern: movementPatternSchema.default('other'),
   /** Set columns in display order. */
   metrics: z.array(metricIdSchema).min(1).max(6),
@@ -163,24 +175,67 @@ export const catalogPullResponseSchema = z.object({
 });
 export type CatalogPullResponse = z.infer<typeof catalogPullResponseSchema>;
 
-// ── custom exercise presets ───────────────────────────────────────────────────
+// ── columns of an exercise a user makes ───────────────────────────────────────
 
-/** What is counted in each set of an exercise a user makes: the same column sets the catalogue uses. */
-export const CUSTOM_EXERCISE_KINDS = [
-  { id: 'weight-reps', label: 'Weight and reps', metrics: ['load', 'reps'], defaults: { reps: 10 }, bodyFraction: 0 },
-  { id: 'bodyweight-reps', label: 'Bodyweight reps, extra weight optional', metrics: ['added_load', 'reps'], defaults: { added_load: 0, reps: 10 }, bodyFraction: 1 },
-  { id: 'reps', label: 'Reps only', metrics: ['reps'], defaults: { reps: 10 }, bodyFraction: 0 },
-  { id: 'hold', label: 'Time', metrics: ['duration'], defaults: { duration: 30 }, bodyFraction: 0 },
-  { id: 'cardio', label: 'Distance and time', metrics: ['distance', 'duration'], defaults: {}, bodyFraction: 0 },
-] as const satisfies readonly { id: string; label: string; metrics: readonly MetricId[]; defaults: Partial<Record<MetricId, number>>; bodyFraction: number }[];
-export type CustomExerciseKindId = (typeof CUSTOM_EXERCISE_KINDS)[number]['id'];
+/**
+ * What a user may log on an exercise they make: any mix of these, shown on a set in this order.
+ * `load` is "Weight"; on a move that lifts the body it is stored as `added_load` (ADR 0022).
+ * Rest and body weight are not columns: rest is on every set, body weight comes from the profile.
+ */
+export const CUSTOM_METRICS = ['load', 'assistance', 'reps', 'level', 'distance', 'height', 'duration', 'speed', 'pace', 'calories'] as const satisfies readonly MetricId[];
+export type CustomMetricId = (typeof CUSTOM_METRICS)[number];
 
-/** The preset an exercise's columns match, or null for a combination only the catalogue has. */
-export function customKindOf(e: Pick<Exercise, 'metrics' | 'bodyFraction'>): CustomExerciseKindId | null {
-  const k = CUSTOM_EXERCISE_KINDS.find(
-    (k) => k.metrics.length === e.metrics.length && k.metrics.every((m, i) => e.metrics[i] === m) && (k.bodyFraction > 0) === (e.bodyFraction > 0),
-  );
-  return k?.id ?? null;
+/** How much of the lifter's body a move lifts. `fraction` is the exercise's `bodyFraction`. */
+export const BODY_SHARES = [
+  { id: 'none', label: 'No', detail: 'Barbell, machine, cardio', fraction: 0 },
+  { id: 'part', label: 'Part of it', detail: 'Push-up, inverted row', fraction: 0.65 },
+  { id: 'full', label: 'All of it', detail: 'Pull-up, dip', fraction: 1 },
+] as const;
+export type BodyShareId = (typeof BODY_SHARES)[number]['id'];
+
+export const bodyShareOf = (bodyFraction: number): BodyShareId => (bodyFraction <= 0 ? 'none' : bodyFraction >= 0.9 ? 'full' : 'part');
+
+export interface CustomColumnsPick {
+  metrics: readonly CustomMetricId[];
+  body: BodyShareId;
+}
+
+/** Values a new set of a fresh exercise starts with. */
+const STARTING_VALUES: Partial<Record<MetricId, number>> = { reps: 10, added_load: 0 };
+
+/**
+ * The columns, body fraction, starting values and categories that a pick stands for. Assistance
+ * only means something on a move that lifts the body, so it is dropped otherwise. `metrics` is
+ * empty when nothing was picked; the form asks for at least one.
+ */
+export function columnsFromPick(pick: CustomColumnsPick): {
+  metrics: MetricId[];
+  bodyFraction: number;
+  defaults: Partial<Record<MetricId, number>>;
+  categories: CategoryId[];
+} {
+  const share = BODY_SHARES.find((b) => b.id === pick.body)!;
+  const lifted = share.fraction > 0;
+  const picked = CUSTOM_METRICS.filter((m) => pick.metrics.includes(m) && (m !== 'assistance' || lifted));
+  const metrics = picked.map((m): MetricId => (m === 'load' && lifted ? 'added_load' : m));
+  const defaults: Partial<Record<MetricId, number>> = {};
+  for (const m of metrics) if (STARTING_VALUES[m] != null) defaults[m] = STARTING_VALUES[m];
+  // A plain hold starts at 30 s; with distance or reps the time is whatever it took.
+  if (metrics.length === 1 && metrics[0] === 'duration') defaults.duration = 30;
+  const has = (...ms: MetricId[]) => ms.some((m) => metrics.includes(m));
+  const categories: CategoryId[] = [];
+  if (has('load', 'added_load', 'assistance', 'reps')) categories.push('strength');
+  if (lifted) categories.push('bodyweight');
+  if (has('distance', 'speed', 'pace', 'calories', 'level')) categories.push('cardio');
+  // Time with no reps or cardio column is a hold, weighted or not (plank, wall sit).
+  if (has('duration') && !has('reps', 'distance', 'speed', 'pace', 'calories', 'level')) categories.push('isometric');
+  return { metrics, bodyFraction: share.fraction, defaults, categories };
+}
+
+/** The pick an exercise's columns stand for: what the edit form opens with. */
+export function pickFromColumns(e: Pick<Exercise, 'metrics' | 'bodyFraction'>): CustomColumnsPick {
+  const ms = e.metrics.map((m) => (m === 'added_load' ? 'load' : m));
+  return { metrics: CUSTOM_METRICS.filter((m) => ms.includes(m)), body: bodyShareOf(e.bodyFraction) };
 }
 
 export const structuralSetTypes = (oneSideAtATime: boolean): SetTypeId[] =>
@@ -286,4 +341,36 @@ export function muscleGroupShares(muscles: readonly { slug: string; share: numbe
     }
   }
   return out;
+}
+
+/**
+ * The group an exercise is filed under in a list ("Pullups · Lats"): the group of its single
+ * biggest muscle, the same muscle the info drawer lists first. Summing per group would file
+ * pull-ups under Biceps, because the arm flexors add up while the back is split into Lats,
+ * Upper back and Traps. A whole group (your own exercises) counts as one muscle. A tie goes to
+ * the group with the bigger total, then to the first listed.
+ */
+export function mainMuscleGroup(muscles: readonly { slug: string; share: number }[]): MuscleGroupId | null {
+  const totals = muscleGroupShares(muscles);
+  let best: { group: MuscleGroupId; share: number } | null = null;
+  for (const m of muscles) {
+    // A whole top-level group (how your own exercises store muscles) competes as one muscle;
+    // splitting it would let a group with few leaves (lats) beat one with many (chest).
+    if ((MUSCLE_TOP_LEVEL_GROUP_IDS as readonly string[]).includes(m.slug)) {
+      const group = m.slug as MuscleGroupId;
+      const better =
+        !best || m.share > best.share + 1e-9 || (Math.abs(m.share - best.share) <= 1e-9 && (totals.get(group) ?? 0) > (totals.get(best.group) ?? 0) + 1e-9);
+      if (better) best = { group, share: m.share };
+      continue;
+    }
+    const leaves = leavesOfShareSlug(m.slug);
+    for (const leaf of leaves) {
+      const share = m.share / leaves.length;
+      const group = topLevelGroupIdOf(leaf);
+      const better =
+        !best || share > best.share + 1e-9 || (Math.abs(share - best.share) <= 1e-9 && (totals.get(group) ?? 0) > (totals.get(best.group) ?? 0) + 1e-9);
+      if (better) best = { group, share };
+    }
+  }
+  return best?.group ?? null;
 }

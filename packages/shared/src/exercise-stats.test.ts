@@ -55,3 +55,19 @@ test('sparkline keeps the latest sessions only', () => {
   assert.equal(s.progress.points.length, SPARK_POINTS);
   assert.equal(s.progress.points.at(-1)!.value, SPARK_POINTS + 4);
 });
+
+test('progress on any column: the lowest pace and the highest level are the bests', () => {
+  assert.equal(progressKind({ metrics: ['level', 'calories'], bodyFraction: 0 }), 'level');
+  assert.equal(progressKind({ metrics: ['pace'], bodyFraction: 0 }), 'pace');
+  const pace = [
+    workout(1, 'run', ['pace'], [set({ pace: 0.36 }), set({ pace: 0.33 })]),
+    workout(2, 'run', ['pace'], [set({ pace: 0.34 })]),
+  ];
+  const s = summarizeExercise('run', pace, { metrics: ['pace'], bodyFraction: 0 }, null);
+  assert.deepEqual(s.progress.points.map((p) => p.value), [0.33, 0.34]);
+  assert.equal(s.progress.best, 0.33);
+  assert.equal(s.progress.bestAt, pace[0]!.startedAt);
+  // Sets logged before a column existed simply have no value for it.
+  const level = summarizeExercise('run', pace, { metrics: ['level'], bodyFraction: 0 }, null);
+  assert.deepEqual([level.sessions, level.progress.best, level.progress.points], [2, null, []]);
+});

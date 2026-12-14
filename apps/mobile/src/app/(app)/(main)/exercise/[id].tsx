@@ -1,8 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
-import { equipmentLabel, formatSI, muscleSlugLabel, type MetricId, type ResolvedUnits, type Workout } from '@swole/shared';
+import { equipmentLabel, formatSI, metric, muscleSlugLabel, type MetricId, type ResolvedUnits, type Workout } from '@swole/shared';
 import { useExercise, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
 import { progressLabel, progressValue, shortDate } from '../../../../features/exercises/present';
 import type { CatalogExercise } from '../../../../features/exercises/types';
@@ -118,7 +118,11 @@ function Stats({ exercise }: { exercise: CatalogExercise }) {
         stats={[
           { label: 'Sessions', value: String(s.sessions) },
           { label: 'Sets', value: String(s.sets) },
-          s.progress.kind === 'e1rm' ? { label: 'Volume', value: formatSI(units.load, s.volumeKg) } : { label: 'Reps', value: String(s.reps) },
+          ...(s.progress.kind === 'e1rm'
+            ? [{ label: 'Volume', value: formatSI(units.load, s.volumeKg) }]
+            : exercise.metrics.includes('reps')
+              ? [{ label: 'Reps', value: String(s.reps) }]
+              : []),
         ]}
       />
       <StatStrip
@@ -134,7 +138,7 @@ function Stats({ exercise }: { exercise: CatalogExercise }) {
 function About({ ex }: { ex: CatalogExercise }) {
   const t = useTheme();
   const drawer = useDrawer();
-  const [imageFailed, setImageFailed] = useState(false);
+  const photo = useLoadedImage(ex.imageUrl);
   const top = [...ex.muscles].sort((a, b) => b.share - a.share);
   const max = top[0]?.share ?? 1;
   return (
@@ -143,16 +147,6 @@ function About({ ex }: { ex: CatalogExercise }) {
         <View style={{ alignItems: 'flex-start' }}>
           <TextButton label="Edit exercise" glyph="note" onPress={() => drawer.close(() => router.push({ pathname: '/exercise/edit', params: { id: ex.id } }))} />
         </View>
-      ) : null}
-      {ex.imageUrl && !imageFailed ? (
-        <Image
-          onError={() => setImageFailed(true)}
-          source={ex.imageUrl}
-          contentFit="cover"
-          transition={150}
-          style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: t.radius.sm, backgroundColor: t.colors.skeleton }}
-          accessibilityLabel={`${ex.name} demonstration`}
-        />
       ) : null}
       <View style={{ gap: t.space.sm }}>
         <Label>Target muscles</Label>
@@ -175,8 +169,37 @@ function About({ ex }: { ex: CatalogExercise }) {
           <Body>{ex.description}</Body>
         </View>
       ) : null}
+      {photo ? (
+        <Image
+          source={photo}
+          cachePolicy="memory-disk"
+          contentFit="cover"
+          transition={150}
+          style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: t.radius.sm }}
+          accessibilityLabel={`${ex.name} demonstration`}
+        />
+      ) : null}
     </>
   );
+}
+
+/**
+ * The photo's URL once it is downloaded, else null: the drawer shows no empty box while it loads,
+ * offline, or when the link is dead. The photo sits last, so text never jumps when it arrives.
+ */
+function useLoadedImage(url: string | null): string | null {
+  const [ready, setReady] = useState<string | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let live = true;
+    Image.prefetch(url, 'memory-disk')
+      .then((ok) => live && ok && setReady(url))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  return ready === url ? ready : null;
 }
 
 function History({ exercise, who }: { exercise: CatalogExercise; who: string }) {
@@ -228,7 +251,8 @@ function setLine(metrics: readonly MetricId[], values: Partial<Record<MetricId, 
       const v = values[m];
       if (v == null) return null;
       const u = unitFor(m, e, units);
-      return u == null ? `${v} ${m}` : formatSI(u, v);
+      if (u == null) return m === 'reps' ? `${v} reps` : `${metric(m).label} ${v}`;
+      return `${m === 'added_load' ? '+' : m === 'assistance' ? '−' : ''}${formatSI(u, v)}`;
     })
     .filter(Boolean)
     .join(' × ');
