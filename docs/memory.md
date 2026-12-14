@@ -59,3 +59,7 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-14: New expo-router routes need typed-route regeneration before `tsc` passes: in apps/mobile run `CI=1 EXPO_NO_TELEMETRY=1 timeout 60 npx expo start --offline`.
 - 2026-12-14: `npx expo install` fails where api.expo.dev is unreachable; install the SDK-matched version with `npm install -w apps/mobile <pkg>@~<version>` instead.
 - 2026-12-14: expo-router `+native-intent` `redirectSystemPath`: `null` on a warm link means no navigation; on the initial link `null` or `/` opens the root. Hand the real target to a store and open it once `useRootNavigationState()?.key` is set.
+- 2026-12-14: SQL tests that load every migration need the pg-harness Storage stub (storage.buckets/objects/foldername) and `auth.users.raw_user_meta_data`; insert users after the migrations so the profile trigger runs.
+- 2026-12-14: Audit times in `agent_changes` (created_at, undone_at) are the server's `now()`, not a command's document stamp: the stamp can be pushed past now to beat a newer stored version, which reordered list_changes.
+- 2026-12-14: `@modelcontextprotocol/server` v2 checks tool input itself and answers plain text ("Input validation error…"); `mcp/routes.ts` lists zod's JSON Schema but passes input through so the runner's structured errors reach agents.
+- 2026-12-14: Hosted Supabase Site URL comes from `SUPABASE_AUTH_SITE_URL` at `supabase config push` (scripts/deploy/db.mjs); config.toml keeps `swole://` for local. Verify it in the dashboard after a deploy.

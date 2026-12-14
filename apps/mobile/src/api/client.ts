@@ -1,13 +1,24 @@
 import type { z } from 'zod';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
-import { apiErrorSchema } from '@swole/shared';
+import {
+  apiErrorSchema,
+  commandErrorSchema,
+  commandOutputSchema,
+  commandPath,
+  type CommandInput,
+  type CommandName,
+  type CommandOutput,
+} from '@swole/shared';
 import { signOut } from '../auth/session';
 import { supabase } from '../auth/supabase';
 import { env } from '../lib/env';
 
 export class ApiError extends Error {
-  /** status 0 = never reached the server (offline). `code` is the API's machine-readable reason. */
-  constructor(public status: number, message: string, public code?: string) {
+  /**
+   * status 0 = never reached the server (offline). `code` is the API's machine-readable reason;
+   * for a command it is the command error (`stale`, `conflict`, ...) and `detail` says more.
+   */
+  constructor(public status: number, message: string, public code?: string, public detail?: Record<string, unknown>) {
     super(message);
   }
 }
@@ -43,7 +54,9 @@ export async function api<S extends z.ZodType>(path: string, schema: S, init?: R
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const err = apiErrorSchema.safeParse(body).data;
-    throw new ApiError(res.status, err?.message ?? res.statusText, err?.code);
+    if (err) throw new ApiError(res.status, err.message, err.code);
+    const cmd = commandErrorSchema.safeParse(body).data;
+    throw new ApiError(res.status, cmd?.message ?? res.statusText, cmd?.error, cmd?.detail);
   }
   return schema.parse(body);
 }
@@ -53,3 +66,7 @@ export const json = (method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', body: unknown)
   method,
   body: JSON.stringify(body),
 });
+
+/** Runs one command (ADR 0026) as the app: `command('undo_change', { changeId })`. */
+export const command = <N extends CommandName>(name: N, input: CommandInput<N>): Promise<CommandOutput<N>> =>
+  api(commandPath(name), commandOutputSchema(name), json('POST', input)) as Promise<CommandOutput<N>>;

@@ -37,12 +37,12 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 
 **GitHub** → repo Settings → Environments → `preview`
 - Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SECRET_KEY`, `EXPO_TOKEN`, `API_DEPLOY_HOOK_URL`
-- Variables: `SUPABASE_PROJECT_ID`, `SUPABASE_URL`
+- Variables: `SUPABASE_PROJECT_ID`, `SUPABASE_URL`, `API_PUBLIC_URL` (the Render URL; becomes Supabase's Site URL)
 
 **EAS** (Expo) → project → Environment variables → `preview` (plain text; used by builds and updates):
 `EXPO_PUBLIC_API_BASE_URL` (Render URL), `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-**Render** (API host): defined in `render.yaml` (Blueprint, validated against Render's schema). Create once: Render → **New → Blueprint** → connect `swole-mcp` → **Deploy Blueprint**, enter `SUPABASE_SECRET_KEY`. Then copy the service's **Deploy Hook** to `API_DEPLOY_HOOK_URL`.
+**Render** (API host): defined in `render.yaml` (Blueprint, validated against Render's schema). Create once: Render → **New → Blueprint** → connect `swole-mcp` → **Deploy Blueprint**, enter `SUPABASE_SECRET_KEY` (required: agents and Connected agents write with it, ADR 0026). Then copy the service's **Deploy Hook** to `API_DEPLOY_HOOK_URL`.
 
 ## One-time setup (not automatable)
 1. Expo robot token: org **swole-mcp** → Access tokens → Add robot → role **Developer** → `EXPO_TOKEN`.

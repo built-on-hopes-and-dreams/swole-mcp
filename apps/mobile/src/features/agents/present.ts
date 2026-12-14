@@ -1,0 +1,83 @@
+import { AGENT_SCOPES, SCOPE_LABELS, commandByName, type AgentScope, type ChangeSummary, type SyncEntity } from '@swole/shared';
+
+/** What each kind of document is called in a change line. */
+const ENTITY_NAMES: Record<SyncEntity, string> = {
+  workout: 'workout',
+  template: 'template',
+  routine: 'routine',
+  exercise: 'exercise',
+  exercise_pref: 'exercise settings',
+};
+/** The same, when the change kept no name for it. */
+const UNNAMED: Record<SyncEntity, string> = {
+  workout: 'a workout',
+  template: 'a template',
+  routine: 'a routine',
+  exercise: 'an exercise',
+  exercise_pref: 'exercise settings',
+};
+const ACTION_NAMES = { created: 'Added', changed: 'Changed', deleted: 'Deleted', restored: 'Restored' } as const;
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+
+/** "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", then the date. */
+export function agoLabel(iso: string | null, now = Date.now()): string {
+  if (!iso) return 'never';
+  const at = Date.parse(iso);
+  const d = Math.max(0, now - at);
+  if (d < MIN) return 'just now';
+  if (d < HOUR) return `${Math.floor(d / MIN)} min ago`;
+  if (d < DAY) return `${Math.floor(d / HOUR)} h ago`;
+  if (d < 2 * DAY) return 'yesterday';
+  if (d < 7 * DAY) return `${Math.floor(d / DAY)} days ago`;
+  const date = new Date(at);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return date.toLocaleDateString(undefined, sameYear ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/** The write permissions it holds, in the order the consent page shows them; read is implied. */
+export function scopeSummary(scopes: readonly AgentScope[]): string {
+  const writes = AGENT_SCOPES.filter((s) => s !== 'read' && scopes.includes(s));
+  if (writes.length === 0) return 'Read only';
+  return `Read · ${writes.map((s) => SCOPE_LABELS[s].label.toLowerCase()).join(' · ')}`;
+}
+
+export interface ChangeLine {
+  id: string;
+  /** The tool it called, as the agent saw it ("Create a template"). */
+  title: string;
+  /** One line per document: "Added template Push day". */
+  documents: string[];
+  undone: boolean;
+  /** An undo of another change can't itself be undone (ADR 0026). */
+  canUndo: boolean;
+}
+
+export function changeLine(c: ChangeSummary): ChangeLine {
+  return {
+    id: c.id,
+    title: commandByName(c.command)?.title ?? c.command,
+    documents: c.documents.map((d) => {
+      const e = d.entity as SyncEntity;
+      return d.name ? `${ACTION_NAMES[d.action]} ${ENTITY_NAMES[e] ?? d.entity} ${d.name}` : `${ACTION_NAMES[d.action]} ${UNNAMED[e] ?? d.entity}`;
+    }),
+    undone: c.undoneAt !== null,
+    canUndo: c.undoneAt === null && c.undoes === null && c.documents.length > 0,
+  };
+}
+
+/** Plain words for why an undo didn't go through (the API's command errors, ADR 0026). */
+export function undoErrorMessage(code: string | undefined, fallback: string): string {
+  switch (code) {
+    case 'conflict':
+      return 'Something it changed was edited again since, so it was left as it is. Fix it by hand.';
+    case 'in_progress':
+      return 'That workout is running on this phone. Finish it first, then undo.';
+    case 'not_found':
+      return 'That change is no longer on record.';
+    default:
+      return fallback;
+  }
+}

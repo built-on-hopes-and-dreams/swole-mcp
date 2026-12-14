@@ -17,7 +17,7 @@ Every action an agent (or a future client) can take is one plain object, `define
 - `annotations`: MCP hints (read-only, destructive, idempotent).
 - `run(input, ctx)`: the handler. It reads documents through `ctx` and stages writes; it never touches a database itself.
 
-The MCP tools, the REST routes (`POST /v1/commands/<name>`) and their typed client are all generated from this list. Adding diet or sleep later means adding commands; the server, MCP and permissions pick them up with no other code.
+The MCP tools and the REST routes (`POST /v1/commands/<name>`) are generated from this list, and the app calls the routes through typed helpers (`CommandName`, `CommandInput<N>`, `CommandOutput<N>`, `commandPath`, `commandOutputSchema`) that come from it too. Adding diet or sleep later means adding commands; the server, MCP and permissions pick them up with no other code.
 
 Handlers reuse the domain functions the phone already uses (`replanRoutine`, `resolveRoutine`, `exerciseSeries`, `setTypesFor`), so an agent and the app can't disagree about what a routine plan or a PR is.
 
@@ -29,7 +29,7 @@ Handlers reuse the domain functions the phone already uses (`replanRoutine`, `re
 5. **Read-back.** Every write returns the stored documents as read back from the database after the commit, and the runner checks them against what the handler staged.
 6. **Every document is schema-valid.** Staged documents are parsed with the same `SYNC_ENTITIES` schemas the phone and sync use.
 7. **Audit and undo.** Each commit writes an audit row (agent, command, input, each document before and after). `undo_change` restores the "before" documents, but only if nothing changed them since (same version check).
-8. **RLS is the backstop.** Agent calls run as the user (their own Supabase token), so Postgres row-level security applies under everything above.
+8. **The database only takes writes through the runner.** The runner writes with the server key, after it has checked who is calling and what they may do; every query names the user. Agents' own Supabase tokens are refused write access by restrictive RLS policies (`is_first_party()`), so a token used straight against Supabase's REST API can only read that user's rows. The app's own session keeps its RLS rights for its outbox sync (ADR 0008).
 
 Notices: a result may carry `notices` (typed: `{ code, message, path? }`) for things the agent should know but that aren't errors, such as "this template is used by routine X". Notices never block; blocking is always an error.
 
@@ -53,5 +53,10 @@ Profile → Connected agents lists each agent (Supabase's grant list, joined wit
 - **Running commands on the phone too:** possible later (the handlers are pure over `ctx`), but agents talk to the server, and the phone's offline writes already meet the same schemas.
 
 ## Limits
-- Supabase access tokens are not bound to our server as their audience (no RFC 8707 resource indicator); the API accepts them only with a `client_id` claim on `/mcp`.
-- Changing an agent's permissions applies on its next request; revoking it ends its sessions at Supabase at once.
+- Supabase access tokens are not bound to our server as their audience (no RFC 8707 resource indicator); the API accepts them only with a `client_id` claim on `/mcp`, and refuses agents' tokens on every app route.
+- Supabase's authorization-server metadata lists no `scopes_supported` we control; agents ask for no scopes and get what the user ticks on the consent page. We don't proxy that metadata.
+- Changing an agent's permissions applies on its next request; disconnecting it revokes its grant at Supabase and removes its permissions, so its current token fails on its next call.
+- A workout running on the phone can't be changed or deleted by an agent (`in_progress`): the phone holds it until it finishes.
+- Agent writes and the phone's outbox meet with last-write-wins on `updatedAt` (ADR 0008). The runner stamps every write after the newest stored version, and an agent's update needs the current version, so an agent can't overwrite a newer phone edit it hasn't read. A phone edit made offline before the agent's write and synced after it still wins by time.
+- Hosted Site URL: `npm run deploy:db` sets it to `API_PUBLIC_URL` through the CLI's `SUPABASE_AUTH_SITE_URL` override (config.toml keeps `swole://` for local). Check it in the dashboard after the first deploy.
+- The SDK's own input check is bypassed (tools list zod's JSON Schema, the runner parses), so every error an agent sees has one format.
