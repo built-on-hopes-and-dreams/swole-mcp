@@ -3,6 +3,7 @@ import {
   customExerciseJsonSchema,
   customExerciseMessages,
   readAnswer,
+  readPartialAnswer,
   searchFilterAnswerSchema,
   searchFilterJsonSchema,
   searchFilterMessages,
@@ -23,7 +24,8 @@ import type { SuggestedChip } from './search';
 /** The on-device language model, whatever runs it. Answers one prompt under a JSON schema. */
 export interface Assistant {
   readonly model: string;
-  generate: (messages: ChatMessage[], jsonSchema: object, signal?: AbortSignal) => Promise<string>;
+  /** `onText` gets the answer so far as it is written (token by token), when the runner streams. */
+  generate: (messages: ChatMessage[], jsonSchema: object, signal?: AbortSignal, onText?: (soFar: string) => void) => Promise<string>;
 }
 
 /** Typing pause before the assistant is asked (design: ~600 ms). */
@@ -84,8 +86,19 @@ export async function askCustomExercise(
   name: string,
   ctx: { items: readonly LibraryExercise[]; index: MeaningIndex; embedder: Embedder | null },
   signal?: AbortSignal,
+  /** Each time another field is whole and valid: the fields so far (design: "fields filling in as they come"). */
+  onFields?: (fields: Partial<CustomExerciseAnswer>) => void,
 ): Promise<CustomExerciseSuggestion | null> {
-  const raw = await assistant.generate(customExerciseMessages(name), customExerciseJsonSchema, signal);
+  let shown = 0;
+  const raw = await assistant.generate(customExerciseMessages(name), customExerciseJsonSchema, signal, (soFar) => {
+    if (!onFields || signal?.aborted) return;
+    const fields = readPartialAnswer(customExerciseAnswerSchema, soFar);
+    const n = Object.keys(fields).length;
+    if (n > shown) {
+      shown = n;
+      onFields(fields);
+    }
+  });
   const answer = readAnswer(customExerciseAnswerSchema, raw);
   if (!answer) return null;
   let muscles: CustomExerciseSuggestion['muscles'] = null;

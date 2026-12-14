@@ -167,6 +167,17 @@ export async function checkAgreement(pack: VectorPack, embedder: Embedder): Prom
 }
 
 /**
+ * Embeds one own exercise as it is saved (design: "own exercises are embedded on the phone when
+ * saved"), so it is found by meaning straight away. Skips one whose text already has a vector. The
+ * background pass (`embedOwnExercises`) still catches any that arrive from another phone.
+ */
+export async function embedSaved(store: MeaningStore, exercise: LibraryExercise, embedder: Embedder): Promise<boolean> {
+  if (store.toEmbed([exercise]).length === 0) return false;
+  store.save(exercise, await embedder.embed(exerciseSearchText(exercise)));
+  return true;
+}
+
+/**
  * Embeds the user's own exercises that have no current vector, one at a time, so search can find
  * them by meaning. Stops when `signal` aborts (the model was unloaded or the user signed out).
  */

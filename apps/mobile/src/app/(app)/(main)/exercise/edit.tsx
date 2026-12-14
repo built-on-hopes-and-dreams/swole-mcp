@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import {
   BODY_SHARES,
@@ -25,11 +25,11 @@ import {
   type MuscleGroupId,
 } from '@swole/shared';
 import { useExerciseFill } from '../../../../features/exercises/AssistantSearch';
-import { useMeaningTools } from '../../../../features/exercises/MeaningSearch';
+import { useEmbedOnSave, useMeaningTools } from '../../../../features/exercises/MeaningSearch';
 import { useAssistant } from '../../../../features/exercises/useAssistant';
 import type { CustomExerciseSuggestion } from '../../../../features/exercises/assistant';
+import { NO_FILL, fillFields, undoFill, type FormFill } from '../../../../features/exercises/formFill';
 import { SelectField } from '../../../../ui/SelectField';
-import { SuggestionChip } from '../../../../ui/SuggestionChip';
 import { Label } from '../../../../ui/Text';
 import { useExercise, useExercises } from '../../../../features/exercises/catalog';
 import { sameNamed } from '../../../../features/exercises/search';
@@ -62,21 +62,31 @@ function metricOptions(body: BodyShareId) {
   }));
 }
 
-/** Same value for a form field (lists compared in order). */
-function same<T>(a: T, b: T): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
+type FillKey = 'metrics' | 'equipment' | 'pattern' | 'muscles';
+/** The form fields the assistant can fill; muscles go together (main, also works, exact shares). */
+type FillForm = {
+  metrics: CustomMetricId[];
+  equipment: EquipmentId[];
+  pattern: MovementPatternId;
+  muscles: { primary: MuscleGroupId[]; secondary: MuscleGroupId[]; exact: MuscleAllocation | null };
+};
 
-/** One line for the assistant's fill: what applying it would set. */
-function fillLabel(f: CustomExerciseSuggestion): string {
-  return [
-    f.equipment.map(equipmentLabel).join(', '),
-    f.movementPattern === 'other' ? '' : movementPatternLabel(f.movementPattern),
-    f.metrics.map((m) => metric(m).label).join(', '),
-    f.muscles ? `muscles like ${f.muscles.from.name}` : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+/** The assistant's fields as form values; what to log keeps only what this body choice offers. */
+function fillFieldsOf(f: Partial<CustomExerciseSuggestion>, body: BodyShareId): Partial<FillForm> {
+  const out: Partial<FillForm> = {};
+  if (f.equipment) out.equipment = [...f.equipment];
+  if (f.movementPattern) out.pattern = f.movementPattern;
+  if (f.metrics) {
+    const offered = new Set(metricOptions(body).map((o) => o.value));
+    const kept = f.metrics.filter((m) => offered.has(m));
+    if (kept.length) out.metrics = kept;
+  }
+  if (f.muscles) {
+    const pick = pickFromShares(f.muscles.shares);
+    const primary = asGroups(pick.primary);
+    out.muscles = { primary, secondary: asGroups(pick.secondary).filter((g) => !primary.includes(g)), exact: f.muscles.shares };
+  }
+  return out;
 }
 
 /** Muscle slugs (leaves or groups) as the top-level groups the form offers. */
@@ -120,46 +130,39 @@ export default function EditExercise() {
   const [tried, setTried] = useState(false);
 
   const all = useExercises();
-  // The assistant's fill for a new exercise from its name (ADR 0027): offered, never applied unasked.
+  // The assistant's fill for a new exercise from its name (ADR 0027): each field goes in as it
+  // arrives, except the ones the user set; Undo puts back what the assistant changed.
   const fill = useExerciseFill(useAssistant(), own ? '' : name, { items: all, ...useMeaningTools() });
-  // The name a suggestion was applied or dismissed for: it isn't offered again for that name, even
-  // when the assistant answers again (each answer is a new object).
+  const embedOnSave = useEmbedOnSave();
   const nameKey = name.trim().toLowerCase();
-  const [settledFor, setSettledFor] = useState<string | null>(null);
-  const [undo, setUndo] = useState<(() => void) | null>(null);
-  const applyFill = (f: CustomExerciseSuggestion) => {
-    const before = { metrics, equipment, pattern, primary, secondary, exact };
-    const muscles = f.muscles ? pickFromShares(f.muscles.shares) : null;
-    const applied = {
-      metrics: [...f.metrics],
-      equipment: [...f.equipment],
-      pattern: f.movementPattern,
-      primary: muscles ? asGroups(muscles.primary) : primary,
-      secondary: muscles ? asGroups(muscles.secondary).filter((g) => !asGroups(muscles.primary).includes(g)) : secondary,
-      exact: f.muscles ? f.muscles.shares : exact,
-    };
-    setMetrics(applied.metrics);
-    setEquipment(applied.equipment);
-    setPattern(applied.pattern);
-    if (f.muscles) {
-      setPrimary(applied.primary);
-      setSecondary(applied.secondary);
-      setExact(applied.exact);
-    }
-    setSettledFor(nameKey);
-    // Undo puts back only the fields still as the suggestion left them, so edits made since stay.
-    const back = <T,>(cur: T, was: T, then: T) => (same(cur, was) ? then : cur);
-    setUndo(() => () => {
-      setMetrics((c) => back(c, applied.metrics, before.metrics));
-      setEquipment((c) => back(c, applied.equipment, before.equipment));
-      setPattern((c) => back(c, applied.pattern, before.pattern));
-      setPrimary((c) => back(c, applied.primary, before.primary));
-      setSecondary((c) => back(c, applied.secondary, before.secondary));
-      setExact((c) => (c === applied.exact ? before.exact : c));
-      setUndo(null);
-    });
+  const [touched, setTouched] = useState<ReadonlySet<FillKey>>(new Set());
+  const touch = (k: FillKey) => setTouched((t) => (t.has(k) ? t : new Set([...t, k])));
+  const [filled, setFilled] = useState<FormFill<FillForm>>(NO_FILL);
+  // After Undo, this name isn't filled again (a new name is).
+  const [undoneFor, setUndoneFor] = useState<string | null>(null);
+  const formNow = (): FillForm => ({ metrics, equipment, pattern, muscles: { primary, secondary, exact } });
+  const setForm = (v: FillForm) => {
+    setMetrics(v.metrics);
+    setEquipment(v.equipment);
+    setPattern(v.pattern);
+    setPrimary(v.muscles.primary);
+    setSecondary(v.muscles.secondary);
+    setExact(v.muscles.exact);
   };
-  const offer = fill && settledFor !== nameKey ? fill : null;
+  useEffect(() => {
+    if (!fill || own || undoneFor === nameKey) return;
+    const r = fillFields(formNow(), touched, fillFieldsOf(fill.fields, body), filled);
+    setForm(r.form);
+    setFilled(r.fill);
+    // Runs on each new part of the answer; the form values it reads are this render's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fill]);
+  const undoFilled = () => {
+    setForm(undoFill(formNow(), filled));
+    setFilled(NO_FILL);
+    setUndoneFor(nameKey);
+  };
+  const filledAny = Object.keys(filled.applied).length > 0;
   // A second "Sled push" splits its history in two: point at the one that's there before a copy is made.
   const twin = useMemo(() => sameNamed(all, name, own?.id)[0], [all, name, own?.id]);
   const useTwin = () => {
@@ -192,6 +195,7 @@ export default function EditExercise() {
       muscles: exact ?? undefined,
     });
     const ex = library.get(saved.id);
+    if (ex) embedOnSave(ex);
     if (ex && params.replace) actions.replaceExercise(params.replace, ex);
     else if (ex && params.add) actions.addExercise(ex);
     router.back();
@@ -230,16 +234,15 @@ export default function EditExercise() {
               <TextButton label={params.replace ? `Use ${twin.name} instead` : params.add ? `Add ${twin.name} instead` : `Open ${twin.name}`} onPress={useTwin} />
             </View>
           ) : null}
-          {offer ? (
+          {filledAny ? (
             <View style={{ gap: t.space.xs, marginTop: t.space.xs }}>
-              <Label>Suggested from the name</Label>
+              <Label>
+                {fill && !fill.done ? 'Filling in from the name…' : 'Filled in from the name'}
+                {fill?.fields.muscles && 'muscles' in filled.applied ? `, muscles like ${fill.fields.muscles.from.name}` : ''}
+              </Label>
               <View style={{ alignSelf: 'flex-start' }}>
-                <SuggestionChip label={fillLabel(offer)} onApply={() => applyFill(offer)} onRemove={() => setSettledFor(nameKey)} />
+                <TextButton label="Undo" tone="muted" onPress={undoFilled} />
               </View>
-            </View>
-          ) : undo ? (
-            <View style={{ alignSelf: 'flex-start' }}>
-              <TextButton label="Undo the suggestion" tone="muted" onPress={undo} />
             </View>
           ) : null}
         </View>
@@ -257,7 +260,10 @@ export default function EditExercise() {
           label="What you log"
           options={metricOptions(body)}
           value={metrics}
-          onChange={setMetrics}
+          onChange={(v) => {
+            touch('metrics');
+            setMetrics(v);
+          }}
           hint={columns.length ? `Each set: ${columns.map((c) => metric(c).label).join(' · ')}` : undefined}
           error={tried ? metricsError : null}
         />
@@ -267,6 +273,7 @@ export default function EditExercise() {
           options={MUSCLES}
           value={primary}
           onChange={(v) => {
+            touch('muscles');
             setPrimary(v);
             setSecondary((s) => s.filter((g) => !v.includes(g)));
             setExact(null);
@@ -278,12 +285,13 @@ export default function EditExercise() {
           options={MUSCLES.filter((m) => !primary.includes(m.value))}
           value={secondary}
           onChange={(v) => {
+            touch('muscles');
             setSecondary(v);
             setExact(null);
           }}
         />
-        <ChipSelect label="Equipment" options={EQUIPMENT_OPTIONS} value={equipment} onChange={setEquipment} />
-        <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={setPattern} hint="Helps search find it next to similar exercises." />
+        <ChipSelect label="Equipment" options={EQUIPMENT_OPTIONS} value={equipment} onChange={(v) => (touch('equipment'), setEquipment(v))} />
+        <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} hint="Helps search find it next to similar exercises." />
         <Field label="How to (optional)" value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder="Cues, setup, anything you want to remember" />
         {own ? <GhostButton label="Delete exercise" tone="danger" glyph="trash" onPress={remove} /> : null}
       </View>

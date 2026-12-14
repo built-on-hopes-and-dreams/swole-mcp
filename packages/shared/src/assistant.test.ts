@@ -4,6 +4,7 @@ import {
   customExerciseAnswerSchema,
   customExerciseJsonSchema,
   readAnswer,
+  readPartialAnswer,
   searchFilterAnswerSchema,
   searchFilterJsonSchema,
   searchFilterMessages,
@@ -55,4 +56,20 @@ test('the search prompt carries the query as the user turn', () => {
   const m = searchFilterMessages('hammies no barbell');
   assert.equal(m.at(-1)!.content, 'hammies no barbell');
   assert.equal(m[0]!.role, 'system');
+});
+
+test('a streamed form answer gives each field once it is whole and valid', () => {
+  const full = '{"equipment": ["dumbbell"], "categories": ["strength"], "movementPattern": "squat", "metrics": ["load", "reps"]}';
+  const seen: string[][] = [];
+  for (let i = 0; i <= full.length; i++) seen.push(Object.keys(readPartialAnswer(customExerciseAnswerSchema, full.slice(0, i))));
+  // Fields appear in order and never go away.
+  assert.deepEqual(seen[0], []);
+  assert.deepEqual(readPartialAnswer(customExerciseAnswerSchema, '{"equipment": ["dumbbell", "bar'), {});
+  assert.deepEqual(readPartialAnswer(customExerciseAnswerSchema, '{"equipment": ["dumbbell"], "categ'), { equipment: ['dumbbell'] });
+  assert.deepEqual(seen.at(-1), ['equipment', 'categories', 'movementPattern', 'metrics']);
+  for (let i = 1; i < seen.length; i++) assert.ok(seen[i]!.length >= seen[i - 1]!.length);
+  // A comma or brace inside a string doesn't end a field early.
+  assert.deepEqual(readPartialAnswer(customExerciseAnswerSchema, '{"movementPattern": "a,}b'), {});
+  // A field that fails its check is left out; the others still come.
+  assert.deepEqual(readPartialAnswer(customExerciseAnswerSchema, '{"equipment": ["spaceship"], "movementPattern": "squat",'), { movementPattern: 'squat' });
 });

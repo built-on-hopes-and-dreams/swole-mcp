@@ -72,6 +72,55 @@ export function readAnswer<T>(schema: z.ZodType<T>, raw: string): T | null {
   return out.success ? out.data : null;
 }
 
+/**
+ * The fields of a streamed answer that are already whole ("fields filling in as they come"): each
+ * top-level property whose value has closed, checked on its own against its field schema. Fields
+ * still being written, and any that fail their check, are left out. The answer is generated under
+ * the JSON schema, so the text so far is always the start of one JSON object.
+ */
+export function readPartialAnswer<S extends z.ZodRawShape>(schema: z.ZodObject<S>, partial: string): Partial<z.infer<z.ZodObject<S>>> {
+  // The end of the last top-level property whose value is complete.
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  let lastWhole = -1;
+  let closed = -1;
+  for (let i = 0; i < partial.length; i++) {
+    const ch = partial[i]!;
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{' || ch === '[') depth++;
+    else if (ch === '}' || ch === ']') {
+      depth--;
+      if (depth === 0) {
+        closed = i;
+        break;
+      }
+    } else if (ch === ',' && depth === 1) lastWhole = i;
+  }
+  const text = closed >= 0 ? partial.slice(0, closed + 1) : lastWhole >= 0 ? `${partial.slice(0, lastWhole)}}` : '';
+  if (!text) return {};
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    return {};
+  }
+  if (typeof json !== 'object' || json === null || Array.isArray(json)) return {};
+  const out: Record<string, unknown> = {};
+  for (const [key, field] of Object.entries(schema.shape) as [string, z.ZodType][]) {
+    if (!(key in json)) continue;
+    const r = field.safeParse((json as Record<string, unknown>)[key]);
+    if (r.success) out[key] = r.data;
+  }
+  return out as Partial<z.infer<z.ZodObject<S>>>;
+}
+
 export interface ChatMessage {
   role: 'system' | 'user';
   content: string;

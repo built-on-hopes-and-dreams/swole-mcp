@@ -1,8 +1,9 @@
-import { createContext, use, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 import { vectorPackSchema, type VectorPack } from '@swole/shared';
 import { useUserScope } from '../../user/UserScope';
 import { useExercises } from './catalog';
-import { checkAgreement, createMeaningStore, embedOwnExercises, type Embedder, type MeaningIndex, type MeaningStore } from './meaning';
+import type { LibraryExercise } from './library';
+import { checkAgreement, createMeaningStore, embedOwnExercises, embedSaved, type Embedder, type MeaningIndex, type MeaningStore } from './meaning';
 import { wantedText } from './search';
 
 /** Typing pause before the query is embedded (design: ~150 ms). */
@@ -56,7 +57,8 @@ export function MeaningProvider({ embedder, children }: PropsWithChildren<{ embe
     };
   }, [embedder, pack]);
 
-  // Own exercises are embedded when saved (and any that came from another phone), in the background.
+  // Own exercises are embedded as they are saved (useEmbedOnSave); this pass catches any that
+  // came from another phone or were saved before the model was ready.
   useEffect(() => {
     if (!agreed) return;
     const ac = new AbortController();
@@ -109,4 +111,19 @@ export function useMeaningTools(): { index: MeaningIndex | null; embedder: Embed
   const embedder = meaning?.embedder ?? null;
   const index = useMemo(() => (embedder && meaning ? meaning.store.index(all) : null), [embedder, meaning, all]);
   return { index, embedder };
+}
+
+/**
+ * Embeds an own exercise right after it is saved. Never awaited by the screen (navigation doesn't
+ * wait, ADR 0003); with no model yet it does nothing and the background pass embeds it later.
+ */
+export function useEmbedOnSave(): (exercise: LibraryExercise) => void {
+  const meaning = use(MeaningContext);
+  return useCallback(
+    (exercise: LibraryExercise) => {
+      if (!meaning?.embedder) return;
+      embedSaved(meaning.store, exercise, meaning.embedder).catch((e: unknown) => console.warn('[meaning] embedding the saved exercise failed:', e));
+    },
+    [meaning],
+  );
 }

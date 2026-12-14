@@ -58,3 +58,20 @@ test('form fill: the model gives kind and logs; muscles are copied from the near
   assert.equal((await askCustomExercise(a, 'x', { items: [near], index: indexOf({}), embedder: null }))?.muscles, null);
   assert.equal(await askCustomExercise(answering('{}'), 'x', { items: [], index: indexOf({}), embedder }), null);
 });
+
+test('the form job hands over fields as they are written', async () => {
+  const full = '{"equipment": ["dumbbell"], "categories": ["strength"], "movementPattern": "squat", "metrics": ["load", "reps"]}';
+  const streaming: Assistant = {
+    model: 'fake',
+    generate: async (_m, _s, _signal, onText) => {
+      for (let i = 1; i <= full.length; i++) onText?.(full.slice(0, i));
+      return full;
+    },
+  };
+  const seen: string[][] = [];
+  const s = await askCustomExercise(streaming, 'Goblet squat', { items: [], index: { size: 0, scores: () => new Map() }, embedder: null }, undefined, (f) =>
+    seen.push(Object.keys(f)),
+  );
+  assert.deepEqual(seen, [['equipment'], ['equipment', 'categories'], ['equipment', 'categories', 'movementPattern'], ['equipment', 'categories', 'movementPattern', 'metrics']]);
+  assert.equal(s?.movementPattern, 'squat');
+});

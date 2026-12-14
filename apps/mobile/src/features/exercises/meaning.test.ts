@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { AGREEMENT_PROBES, EMBEDDING_MODEL, exerciseSchema, exerciseSearchText, packVector, textHash, type Exercise, type VectorPack } from '@swole/shared';
 import { testDb } from '../../../test/node-sqlite';
 import { createExerciseLibrary } from './library';
-import { checkAgreement, createMeaningStore, embedOwnExercises, serialEmbedder, type Embedder } from './meaning';
+import { checkAgreement, createMeaningStore, embedOwnExercises, embedSaved, serialEmbedder, type Embedder } from './meaning';
 
 const dims = EMBEDDING_MODEL.dims;
 /** A fake model: a fixed pseudo-random vector per text, so "same text" means "same vector". */
@@ -116,4 +116,21 @@ test('serialEmbedder runs one call at a time, in order, and a failure stays with
   assert.equal(results[1]!.status, 'rejected');
   assert.equal(results[2]!.status, 'fulfilled');
   assert.equal(e.model, 'm');
+});
+
+test('a saved exercise is embedded at once, and found by meaning without the background pass', async () => {
+  const { library, store } = setup([ex('cat-bench')]);
+  const saved = library.saveCustom({
+    name: 'Landmine Press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
+    primary: ['chest'], secondary: [], equipment: ['barbell'], description: '',
+  });
+  const mine = library.get(saved.id)!;
+  const embedder = fakeEmbedder();
+  assert.equal(await embedSaved(store, mine, embedder), true);
+  const scores = store.index(library.all()).scores(fakeVector(exerciseSearchText(mine)));
+  assert.ok(Math.abs(scores.get(mine.id)! - 1) < 1e-3);
+  // Already embedded for this text: neither this nor the background pass calls the model again.
+  assert.equal(await embedSaved(store, mine, embedder), false);
+  assert.equal(await embedOwnExercises(store, library.all(), embedder), 0);
+  assert.equal(embedder.calls.length, 1);
 });

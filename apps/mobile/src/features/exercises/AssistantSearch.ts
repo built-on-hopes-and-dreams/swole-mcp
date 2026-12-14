@@ -33,25 +33,36 @@ export function useAssistantChips(assistant: Assistant | null, query: string): r
 }
 const NONE: readonly SuggestedChip[] = [];
 
+/** The assistant's fill for one name: the fields so far, then the whole answer with muscles. */
+export interface ExerciseFill {
+  name: string;
+  fields: Partial<CustomExerciseSuggestion>;
+  done: boolean;
+}
+
 /**
- * The assistant's fill for a new exercise, once the name has stopped changing for ~600 ms. Null
- * while there is no assistant, the name is short, or the answer failed its check.
+ * The assistant's fill for a new exercise, once the name has stopped changing for ~600 ms. Fields
+ * arrive one by one as the model writes them ("fields filling in as they come"); muscles come last,
+ * copied from the nearest catalogue exercise. Null while there is no assistant, the name is short,
+ * or nothing has arrived for this name; an answer for an older name is dropped.
  */
 export function useExerciseFill(
   assistant: Assistant | null,
   name: string,
   ctx: { items: readonly LibraryExercise[]; index: MeaningIndex | null; embedder: Embedder | null },
-): CustomExerciseSuggestion | null {
+): ExerciseFill | null {
   const text = name.trim();
-  const [answer, setAnswer] = useState<{ name: string; fill: CustomExerciseSuggestion | null } | null>(null);
+  const [answer, setAnswer] = useState<ExerciseFill | null>(null);
   const { items, index, embedder } = ctx;
   useEffect(() => {
     if (!assistant || text.length < 3) return;
     const ac = new AbortController();
     const timer = setTimeout(() => {
-      askCustomExercise(assistant, text, { items, index: index ?? EMPTY_INDEX, embedder: index ? embedder : null }, ac.signal)
+      askCustomExercise(assistant, text, { items, index: index ?? EMPTY_INDEX, embedder: index ? embedder : null }, ac.signal, (fields) => {
+        if (!ac.signal.aborted) setAnswer({ name: text, fields, done: false });
+      })
         .then((fill) => {
-          if (!ac.signal.aborted) setAnswer({ name: text, fill });
+          if (!ac.signal.aborted && fill) setAnswer({ name: text, fields: fill, done: true });
         })
         .catch((e: unknown) => {
           if (!ac.signal.aborted) console.warn('[assistant] exercise fill failed:', e);
@@ -62,6 +73,6 @@ export function useExerciseFill(
       ac.abort();
     };
   }, [assistant, text, items, index, embedder]);
-  return assistant && answer?.name === text ? answer.fill : null;
+  return assistant && answer?.name === text ? answer : null;
 }
 const EMPTY_INDEX: MeaningIndex = { size: 0, scores: () => new Map() };
