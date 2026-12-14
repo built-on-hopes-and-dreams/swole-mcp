@@ -52,3 +52,4 @@ Home → Start workout → empty or template (summary first) → active workout 
 - react-native-timer-picker repeats its lists even with `disableInfiniteScroll`: set `repeat*NumbersNTimes={1}` or wheels show "15" above "00".
 - Timers derive from timestamps (`useNow`), never from counting ticks.
 - `Dimmed` must sit inside `SwipeToDelete` (on the row content): dimming the whole swipe row shows its red underlay.
+- Saving a workout twice (Update/Save as template re-links it) must stay idempotent: the stats triggers insert only missing ids (local migration 5). `active.test.ts` covers Update, Keep and Save as new.

@@ -70,6 +70,30 @@ const MIGRATIONS: readonly string[] = [
      WHERE json_extract(e.value, '$.exerciseId') IS NOT NULL;`,
   // Workout templates (ADR 0023). Deleted ones keep their doc: workouts done from them still name them.
   `CREATE TABLE templates (id TEXT PRIMARY KEY NOT NULL, doc TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);`,
+  // The stats triggers again, without OR IGNORE. SQLite runs a trigger's statements under the
+  // conflict rule of the statement that fired it, so an upsert (ON CONFLICT DO UPDATE) re-saving a
+  // workout turned the triggers' OR IGNORE into ABORT and failed on exercises already marked.
+  // Each trigger now inserts only ids not yet marked, each once: nothing can conflict.
+  `DROP TRIGGER workouts_stats_insert;
+   DROP TRIGGER workouts_stats_update;
+   DROP TRIGGER workouts_stats_delete;
+   CREATE TRIGGER workouts_stats_insert AFTER INSERT ON workouts BEGIN
+     INSERT INTO stats_dirty (exercise_id)
+       SELECT DISTINCT ex FROM (SELECT json_extract(e.value, '$.exerciseId') AS ex FROM json_each(NEW.doc, '$.exercises') e)
+       WHERE ex IS NOT NULL AND ex NOT IN (SELECT exercise_id FROM stats_dirty);
+   END;
+   CREATE TRIGGER workouts_stats_update AFTER UPDATE ON workouts BEGIN
+     INSERT INTO stats_dirty (exercise_id)
+       SELECT ex FROM (
+         SELECT json_extract(e.value, '$.exerciseId') AS ex FROM json_each(OLD.doc, '$.exercises') e
+         UNION SELECT json_extract(e.value, '$.exerciseId') FROM json_each(NEW.doc, '$.exercises') e
+       ) WHERE ex IS NOT NULL AND ex NOT IN (SELECT exercise_id FROM stats_dirty);
+   END;
+   CREATE TRIGGER workouts_stats_delete AFTER DELETE ON workouts BEGIN
+     INSERT INTO stats_dirty (exercise_id)
+       SELECT DISTINCT ex FROM (SELECT json_extract(e.value, '$.exerciseId') AS ex FROM json_each(OLD.doc, '$.exercises') e)
+       WHERE ex IS NOT NULL AND ex NOT IN (SELECT exercise_id FROM stats_dirty);
+   END;`,
 ];
 
 export type Table =

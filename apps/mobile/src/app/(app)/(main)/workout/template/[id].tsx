@@ -119,6 +119,11 @@ export default function TemplateSummary() {
         </View>
       )}
 
+      {/* Overview before the detail, as in a workout: the box sits high, never half under the Start bar. */}
+      <View style={{ marginTop: t.space.xl }}>
+        {ready ? <MuscleSummary workout={planned} bodyMassKg={profile.bodyMassKg} defaultOpen={false} title="Muscles it trains" /> : <Skeleton width="100%" height={44} />}
+      </View>
+
       <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
         <Label>{planSummary(tpl.exercises)}</Label>
         {/* Cards run edge to edge, like in a workout. */}
@@ -127,10 +132,6 @@ export default function TemplateSummary() {
             <PlanCards exercises={tpl.exercises} units={units} openIds={openIds} onToggle={toggle} ready={ready} empty="This template has no exercises." />
           </PlanEditorProvider>
         </View>
-      </View>
-
-      <View style={{ marginTop: t.space.xl }}>
-        {ready ? <MuscleSummary workout={planned} bodyMassKg={profile.bodyMassKg} defaultOpen={false} title="Muscles it trains" /> : <Skeleton width="100%" height={44} />}
       </View>
 
       <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>

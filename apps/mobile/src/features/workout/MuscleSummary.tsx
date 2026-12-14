@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -39,7 +39,8 @@ export function MuscleSummary({
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const facts = useExerciseFacts();
-  const groups = stimulusByGroup(muscleStimulus(workout, { facts, bodyMassKg }));
+  // Recomputed only when the exercises change, not on every render of the screen around it.
+  const groups = useMemo(() => stimulusByGroup(muscleStimulus(workout, { facts, bodyMassKg })), [workout.exercises, facts, bodyMassKg]); // eslint-disable-line react-hooks/exhaustive-deps
   const x = useSharedValue(0); // offset of the page strip
   const w = useSharedValue(0);
   const at = useSharedValue(0); // page index, UI thread copy

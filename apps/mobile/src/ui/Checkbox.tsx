@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Pressable } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
+import { perfLap, perfStart } from '../lib/perf';
 
 /**
  * Square tick box. Checked = solid success fill. Big hit area for sweaty thumbs. Ticking (not
@@ -24,7 +25,12 @@ export function Checkbox({ checked, onPress, label, size = 32 }: { checked: bool
 
   return (
     <Pressable
-      onPress={onPress}
+      // Dev timing: a late tick is either a late press (finger up → onPress) or a slow update after it.
+      onPressIn={() => perfStart('checkbox')}
+      onPress={() => {
+        perfLap('checkbox', 'tick: finger down to press', true);
+        onPress();
+      }}
       hitSlop={8}
       accessibilityRole="checkbox"
       accessibilityLabel={label}

@@ -1,9 +1,7 @@
-import { AppState } from 'react-native';
-import * as Crypto from 'expo-crypto';
 import { createStore, type StoreApi } from 'zustand';
 import { setTypesFor, workoutDraftSchema, workoutFromTemplate, type Template, type Workout } from '@swole/shared';
-import type { LocalDb } from '../../data/db';
-import { enqueue, type SyncEngine } from '../../data/sync';
+import type { LocalDb } from '../../data/local';
+import { enqueue } from '../../data/outbox';
 import type { ExerciseLibrary } from '../exercises/library';
 import { createPlanActions, editSet, type PlanActions } from './planEdits';
 
@@ -14,8 +12,7 @@ import { createPlanActions, editSet, type PlanActions } from './planEdits';
  * Exercise and set edits are the shared plan actions (planEdits.ts, ADR 0023).
  */
 
-const now = () => new Date().toISOString();
-const uuid = () => Crypto.randomUUID();
+const defaultNow = () => new Date().toISOString();
 const SAVE_DEBOUNCE_MS = 300;
 /** Typed edits are saved to disk (not applied to the screen) once typing pauses this long. */
 const TYPING_IDLE_MS = 500;
@@ -47,7 +44,18 @@ export interface ActiveWorkoutActions extends PlanActions {
 
 export type ActiveWorkoutStore = StoreApi<ActiveWorkoutState> & { actions: ActiveWorkoutActions };
 
-export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine, library: Pick<ExerciseLibrary, 'get'>): ActiveWorkoutStore {
+/**
+ * RN-free so node tests can drive it: the caller hands in ids, the sync kick and a way to hear
+ * that the app went to the background (UserScope wires AppState and expo-crypto).
+ */
+export function createActiveWorkoutStore(
+  db: LocalDb,
+  sync: { kick: () => void },
+  library: Pick<ExerciseLibrary, 'get'>,
+  o: { uuid: () => string; onBackground?: (fn: () => void) => void; now?: () => string },
+): ActiveWorkoutStore {
+  const uuid = o.uuid;
+  const now = o.now ?? defaultNow;
   const row = db.sql.getFirstSync<{ doc: string }>('SELECT doc FROM active_workout WHERE slot = 1');
   const restored = row ? workoutDraftSchema.safeParse(JSON.parse(row.doc)) : null;
   const store = createStore<ActiveWorkoutState>(() => ({ workout: restored?.success ? restored.data : null, lastPlan: null }));
@@ -72,8 +80,7 @@ export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine, library:
     if (timer) clearTimeout(timer);
     timer = setTimeout(flush, SAVE_DEBOUNCE_MS);
   });
-  AppState.addEventListener('change', (s) => {
-    if (s === 'active') return;
+  o.onBackground?.(() => {
     commitTyped();
     if (timer) flush();
   });

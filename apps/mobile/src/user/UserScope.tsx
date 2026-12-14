@@ -7,6 +7,7 @@ import { API_CONTRACT_VERSION } from '@swole/shared';
 import { openLocalDb, type LocalDb } from '../data/db';
 import { createSync, type SyncEngine } from '../data/sync';
 import * as Crypto from 'expo-crypto';
+import { AppState } from 'react-native';
 import { createActiveWorkoutStore, type ActiveWorkoutStore } from '../features/workout/active';
 import { createExerciseLibrary, loadBundledCatalog, type ExerciseLibrary } from '../features/exercises/library';
 import { createTemplateStore, type TemplateStore } from '../features/templates/templates';
@@ -47,7 +48,10 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   // The library first: it lines the stored catalogue up with this app's snapshot before sync pulls.
   const library = createExerciseLibrary(db, { base: loadBundledCatalog(), uuid: Crypto.randomUUID, kick: () => sync.kick() });
   const sync = createSync(db);
-  const activeWorkout = createActiveWorkoutStore(db, sync, library);
+  const activeWorkout = createActiveWorkoutStore(db, sync, library, {
+    uuid: Crypto.randomUUID,
+    onBackground: (fn) => AppState.addEventListener('change', (s) => s !== 'active' && fn()),
+  });
   const templates = createTemplateStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick() });
   return { userId, storage, queryClient, persister, db, sync, library, activeWorkout, templates };
 }

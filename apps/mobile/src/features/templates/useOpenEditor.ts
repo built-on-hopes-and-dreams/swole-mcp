@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { router } from 'expo-router';
 import type { Template } from '@swole/shared';
+import { perfLap, perfStart } from '../../lib/perf';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { useUserScope } from '../../user/UserScope';
 
@@ -29,8 +30,10 @@ export function useOpenTemplateEditor() {
           return;
         }
       }
+      perfStart('editor');
       templates.editor.actions.open(id, from);
       router.push('/workout/template/edit');
+      perfLap('editor', 'editor: push called');
     },
     [templates, dialog],
   );

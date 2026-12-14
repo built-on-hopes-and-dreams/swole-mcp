@@ -25,6 +25,7 @@ import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, columnTitle, formatRest, u
 import { useDurationPopover } from '../../ui/duration/DurationPopover';
 import { formatDuration } from '../../ui/duration/format';
 import { useNow } from '../../lib/useNow';
+import { perfLap, perfStart } from '../../lib/perf';
 import { useWorkoutTimer, workoutTimer } from './timer';
 import type { PlanActions } from './planEdits';
 import { SetOptionsSheet } from './SetOptionsSheet';
@@ -357,12 +358,17 @@ function SetRow({
   const lettered = setType(s.type).short !== null && s.type !== 'left' && s.type !== 'right';
   const mark = ed.mode === 'view' ? ed.mark?.(s.id) : undefined;
   const endColumn = hasEndColumn(ed, e);
+  useEffect(() => {
+    if (locked) perfLap(`tick:${s.id}`, 'tick: row shows done', true);
+  }, [locked, s.id]);
 
   const toggle = async () => {
     if (!live) return;
     if (!locked) {
+      perfStart(`tick:${s.id}`);
       haptic('tick');
       live.complete(e.id, s.id);
+      perfLap(`tick:${s.id}`, 'tick: store updated');
       // The set's rest starts the moment it is ticked; it replaces whatever timer was running.
       if (s.restSec) workoutTimer.countdown(live.workoutId, s.restSec, { exerciseId: e.id, setId: s.id });
       onDone();

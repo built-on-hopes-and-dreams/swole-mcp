@@ -10,6 +10,7 @@ import { useTemplateEditor, useTemplateEditorActions } from '../../../../../feat
 import { PlanCards, usePlanCards, useReorderRow } from '../../../../../features/workout/PlanCards';
 import { PlanEditorProvider, type PlanEditor } from '../../../../../features/workout/PlanContext';
 import { WorkoutTitleInput } from '../../../../../features/workout/WorkoutTitleInput';
+import { perfLap } from '../../../../../lib/perf';
 import { useTransitionReady } from '../../../../../lib/useTransitionReady';
 import { Glyph, useTheme } from '../../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../../ui/Button';
@@ -80,6 +81,10 @@ export default function TemplateEditor() {
 
   // Leaving without changes forgets the draft, so the next Edit starts from the template as it is then.
   useEffect(() => () => actions.close(), [actions]);
+  useEffect(() => perfLap('editor', 'editor: first render on screen'), []);
+  useEffect(() => {
+    if (ready) perfLap('editor', 'editor: slide-in done, cards render', true);
+  }, [ready]);
 
   if (!draft) return <NothingOpen />;
 
