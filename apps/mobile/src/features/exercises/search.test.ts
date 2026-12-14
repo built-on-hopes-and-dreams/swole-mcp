@@ -295,4 +295,9 @@ test('only things to avoid: every exercise is listed, the avoided ones below', (
   assert.equal(res.length, items.length);
   const firstBarbell = res.findIndex((e) => e.equipment.includes('barbell'));
   assert.ok(res.slice(firstBarbell).every((e) => e.equipment.includes('barbell')), 'nothing without a barbell comes after one with it');
+  // Once meaning answers for what is wanted, its floor decides again.
+  const butterfly = byId('cat-butterfly');
+  const meaning = new Map(items.map((e) => [e.id, e.id === butterfly.id ? 0.8 : 0.05]));
+  const byMeaning = searchExercises(items, 'жим no barbell', NO_FILTERS, ctx, { suggested: [avoid], meaning });
+  assert.deepEqual(byMeaning.map((e) => e.id), [butterfly.id]);
 });

@@ -558,9 +558,9 @@ function score(input: RankInput): Scored[] {
   const out: Scored[] = [];
   for (const e of items) {
     if (!passesFilters(e, filters, ctx)) continue;
-    if (all.length === 0 && !wantChips) {
+    if (all.length === 0 && !wantChips && !meaning) {
       // Nothing asked for, maybe things to avoid ("no barbell" once the assistant answers): every
-      // exercise, with the avoided ones below.
+      // exercise, the avoided ones ranked lower (context can still lift a favourite above others).
       out.push({ e, s: SUGGESTED_WEIGHT * suggestedFit(e, chips).fit + contextBoost(e, ctx), byName: 0 });
       continue;
     }
