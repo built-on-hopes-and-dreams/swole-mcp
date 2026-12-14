@@ -190,6 +190,8 @@ export async function embedOwnExercises(
   let done = 0;
   for (const e of store.toEmbed(items)) {
     if (signal?.aborted) break;
+    // Saved and embedded meanwhile (useEmbedOnSave): don't embed it twice.
+    if (store.toEmbed([e]).length === 0) continue;
     const v = await embedder.embed(exerciseSearchText(e));
     if (signal?.aborted) break;
     store.save(e, v);

@@ -71,16 +71,15 @@ type FillForm = {
   muscles: { primary: MuscleGroupId[]; secondary: MuscleGroupId[]; exact: MuscleAllocation | null };
 };
 
-/** The assistant's fields as form values; what to log keeps only what this body choice offers. */
-function fillFieldsOf(f: Partial<CustomExerciseSuggestion>, body: BodyShareId): Partial<FillForm> {
+/**
+ * The assistant's fields as form values. What to log goes in whole: "assistance" shows once a
+ * body-weight choice offers it, and saving keeps only what the choice allows (columnsFromPick).
+ */
+function fillFieldsOf(f: Partial<CustomExerciseSuggestion>): Partial<FillForm> {
   const out: Partial<FillForm> = {};
   if (f.equipment) out.equipment = [...f.equipment];
   if (f.movementPattern) out.pattern = f.movementPattern;
-  if (f.metrics) {
-    const offered = new Set(metricOptions(body).map((o) => o.value));
-    const kept = f.metrics.filter((m) => offered.has(m));
-    if (kept.length) out.metrics = kept;
-  }
+  if (f.metrics) out.metrics = [...f.metrics];
   if (f.muscles) {
     const pick = pickFromShares(f.muscles.shares);
     const primary = asGroups(pick.primary);
@@ -140,6 +139,8 @@ export default function EditExercise() {
   const [filled, setFilled] = useState<FormFill<FillForm>>(NO_FILL);
   // After Undo, this name isn't filled again (a new name is).
   const [undoneFor, setUndoneFor] = useState<string | null>(null);
+  // The name the fields in `filled` came from: a new name's answer replaces them, it doesn't add to them.
+  const [filledFor, setFilledFor] = useState<string | null>(null);
   const formNow = (): FillForm => ({ metrics, equipment, pattern, muscles: { primary, secondary, exact } });
   const setForm = (v: FillForm) => {
     setMetrics(v.metrics);
@@ -151,9 +152,20 @@ export default function EditExercise() {
   };
   useEffect(() => {
     if (!fill || own || undoneFor === nameKey) return;
-    const r = fillFields(formNow(), touched, fillFieldsOf(fill.fields, body), filled);
+    if (fill.failed) {
+      // Design: an answer that fails its check is ignored and the screen stays as it was, so
+      // whatever of it streamed in comes back out (fields the user changed since stay).
+      setForm(undoFill(formNow(), filled));
+      setFilled(NO_FILL);
+      setFilledFor(null);
+      return;
+    }
+    const fresh = filledFor === fill.name;
+    const start = fresh ? formNow() : undoFill(formNow(), filled);
+    const r = fillFields(start, touched, fillFieldsOf(fill.fields), fresh ? filled : NO_FILL);
     setForm(r.form);
     setFilled(r.fill);
+    setFilledFor(fill.name);
     // Runs on each new part of the answer; the form values it reads are this render's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fill]);
@@ -237,7 +249,7 @@ export default function EditExercise() {
           {filledAny ? (
             <View style={{ gap: t.space.xs, marginTop: t.space.xs }}>
               <Label>
-                {fill && !fill.done ? 'Filling in from the name…' : 'Filled in from the name'}
+                {!fill ? 'Filled in from the earlier name' : !fill.done ? 'Filling in from the name…' : 'Filled in from the name'}
                 {fill?.fields.muscles && 'muscles' in filled.applied ? `, muscles like ${fill.fields.muscles.from.name}` : ''}
               </Label>
               <View style={{ alignSelf: 'flex-start' }}>

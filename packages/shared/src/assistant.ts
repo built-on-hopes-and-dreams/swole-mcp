@@ -112,6 +112,8 @@ export function readPartialAnswer<S extends z.ZodRawShape>(schema: z.ZodObject<S
     return {};
   }
   if (typeof json !== 'object' || json === null || Array.isArray(json)) return {};
+  // Like the full check (`.strict()`): a key outside the schema means the answer is off, so nothing counts.
+  if (Object.keys(json).some((k) => !(k in schema.shape))) return {};
   const out: Record<string, unknown> = {};
   for (const [key, field] of Object.entries(schema.shape) as [string, z.ZodType][]) {
     if (!(key in json)) continue;

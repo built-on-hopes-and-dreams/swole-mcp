@@ -38,6 +38,8 @@ export interface ExerciseFill {
   name: string;
   fields: Partial<CustomExerciseSuggestion>;
   done: boolean;
+  /** The whole answer failed its check (or the model failed): what streamed in must come out. */
+  failed?: boolean;
 }
 
 /**
@@ -62,10 +64,13 @@ export function useExerciseFill(
         if (!ac.signal.aborted) setAnswer({ name: text, fields, done: false });
       })
         .then((fill) => {
-          if (!ac.signal.aborted && fill) setAnswer({ name: text, fields: fill, done: true });
+          if (ac.signal.aborted) return;
+          setAnswer(fill ? { name: text, fields: fill, done: true } : { name: text, fields: {}, done: true, failed: true });
         })
         .catch((e: unknown) => {
-          if (!ac.signal.aborted) console.warn('[assistant] exercise fill failed:', e);
+          if (ac.signal.aborted) return;
+          console.warn('[assistant] exercise fill failed:', e);
+          setAnswer({ name: text, fields: {}, done: true, failed: true });
         });
     }, ASSISTANT_IDLE_MS);
     return () => {

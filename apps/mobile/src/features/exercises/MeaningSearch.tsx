@@ -122,7 +122,11 @@ export function useEmbedOnSave(): (exercise: LibraryExercise) => void {
   return useCallback(
     (exercise: LibraryExercise) => {
       if (!meaning?.embedder) return;
-      embedSaved(meaning.store, exercise, meaning.embedder).catch((e: unknown) => console.warn('[meaning] embedding the saved exercise failed:', e));
+      const { store, embedder } = meaning;
+      // After navigation (ADR 0003): the store read runs on a later tick, not before router.back().
+      setTimeout(() => {
+        embedSaved(store, exercise, embedder).catch((e: unknown) => console.warn('[meaning] embedding the saved exercise failed:', e));
+      }, 0);
     },
     [meaning],
   );

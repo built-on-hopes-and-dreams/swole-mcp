@@ -72,4 +72,6 @@ test('a streamed form answer gives each field once it is whole and valid', () =>
   assert.deepEqual(readPartialAnswer(customExerciseAnswerSchema, '{"movementPattern": "a,}b'), {});
   // A field that fails its check is left out; the others still come.
   assert.deepEqual(readPartialAnswer(customExerciseAnswerSchema, '{"equipment": ["spaceship"], "movementPattern": "squat",'), { movementPattern: 'squat' });
+  // A key the schema doesn't have: the answer is off, nothing counts (as with the full check).
+  assert.deepEqual(readPartialAnswer(customExerciseAnswerSchema, '{"movementPattern": "squat", "muscles": [],'), {});
 });
