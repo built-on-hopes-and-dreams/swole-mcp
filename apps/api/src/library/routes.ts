@@ -1,0 +1,89 @@
+import type { FastifyPluginAsync, FastifyReply } from 'fastify';
+import {
+  SYNC_ENTITIES,
+  SYNC_PULL_LIMIT,
+  syncIdOf,
+  syncPushRequestSchema,
+  type ApiError,
+  type CatalogPullResponse,
+  type SyncPullResponse,
+  type SyncPushResponse,
+} from '@swole/shared';
+import type { LibraryStore, PullCursor, PushChange } from './store.js';
+
+const fail = (reply: FastifyReply, status: number, body: ApiError) => reply.code(status).send(body);
+
+export const encodeCursor = (c: PullCursor) => Buffer.from(JSON.stringify(c)).toString('base64url');
+export function decodeCursor(text: string): PullCursor | null {
+  try {
+    const c = JSON.parse(Buffer.from(text, 'base64url').toString('utf8')) as Partial<PullCursor>;
+    if (typeof c.at !== 'string' || typeof c.key !== 'string' || Number.isNaN(Date.parse(c.at))) return null;
+    return { at: c.at, key: c.key };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * GET /exercises?since=<catalogue version>: catalogue rows changed after that version.
+ * POST /sync/push: the device's outbox (ADR 0008). Every document is checked against its
+ *   entity's schema here; the database applies the valid ones with last-write-wins.
+ * GET /sync/pull?cursor=: the caller's own records changed after the cursor.
+ */
+export const libraryRoutes =
+  (store: LibraryStore): FastifyPluginAsync =>
+  async (app) => {
+    app.get('/exercises', async (req, reply): Promise<CatalogPullResponse | void> => {
+      const raw = (req.query as { since?: string }).since ?? '0';
+      const since = Number(raw);
+      if (!/^\d{1,9}$/.test(raw) || !Number.isSafeInteger(since)) {
+        return fail(reply, 400, { error: 'bad_request', code: 'invalid', message: 'since must be a catalogue version' });
+      }
+      return store.catalog(req.auth.token, since);
+    });
+
+    app.post('/sync/push', async (req, reply): Promise<SyncPushResponse | void> => {
+      const parsed = syncPushRequestSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        return fail(reply, 400, { error: 'bad_request', code: 'invalid', message: parsed.error.issues[0]?.message ?? 'Invalid push' });
+      }
+      const results: SyncPushResponse['results'] = [];
+      const valid: PushChange[] = [];
+      for (const c of parsed.data.changes) {
+        if (c.op === 'delete') {
+          valid.push({ ...c, doc: null });
+          continue;
+        }
+        const doc = SYNC_ENTITIES[c.entity].safeParse(c.doc);
+        if (!doc.success) {
+          const issue = doc.error.issues[0];
+          results.push({ seq: c.seq, status: 'rejected', error: `${issue?.path.join('.') || c.entity}: ${issue?.message ?? 'invalid'}` });
+        } else if (syncIdOf(c.entity, doc.data) !== c.id) {
+          results.push({ seq: c.seq, status: 'rejected', error: 'id does not match the document' });
+        } else {
+          valid.push({ ...c, doc: doc.data });
+        }
+      }
+      if (valid.length) results.push(...(await store.push(req.auth.token, valid)));
+      return { results: results.sort((a, b) => a.seq - b.seq) };
+    });
+
+    app.get('/sync/pull', async (req, reply): Promise<SyncPullResponse | void> => {
+      const raw = (req.query as { cursor?: string }).cursor;
+      const after = raw ? decodeCursor(raw) : null;
+      if (raw && !after) return fail(reply, 400, { error: 'bad_request', code: 'invalid', message: 'Bad cursor' });
+      const rows = await store.pull(req.auth.token, after, SYNC_PULL_LIMIT);
+      const last = rows.at(-1);
+      return {
+        records: rows.map((r) => ({
+          entity: r.entity,
+          id: r.id,
+          doc: r.doc,
+          updatedAt: new Date(r.updated_at).toISOString(),
+          deleted: r.deleted,
+        })),
+        cursor: last ? encodeCursor({ at: last.changed_at, key: last.key }) : (raw ?? null),
+        more: rows.length === SYNC_PULL_LIMIT,
+      };
+    });
+  };

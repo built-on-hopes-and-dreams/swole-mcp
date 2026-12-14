@@ -10,4 +10,6 @@ export * from './profile.ts';
 export * from './muscles/index.ts';
 export * from './set-types.ts';
 export * from './workout.ts';
+export * from './exercises.ts';
+export * from './exercise-stats.ts';
 export * from './sync.ts';

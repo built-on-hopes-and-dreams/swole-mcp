@@ -11,6 +11,7 @@ const w: Workout = {
   startedAt: now,
   endedAt: null,
   note: '',
+  bodyMassKg: null,
   updatedAt: now,
   exercises: [
     {

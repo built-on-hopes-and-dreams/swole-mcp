@@ -60,6 +60,8 @@ export const workoutSchema = z.object({
   startedAt: isoTime,
   endedAt: isoTime.nullable(),
   note: z.string().max(4000).default(''),
+  /** Body mass on the day (kg), for bodyweight volume and records. Null = not known then. */
+  bodyMassKg: z.number().min(20).max(400).nullable().default(null),
   exercises: z.array(workoutExerciseSchema),
   /** Last local edit; last-write-wins key for sync. */
   updatedAt: isoTime,

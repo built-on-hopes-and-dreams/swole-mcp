@@ -13,11 +13,13 @@
     "dev:api": "turbo run dev --filter=@swole/api",
     "dev:mobile": "turbo run dev --filter=@swole/mobile",
     "typecheck": "node scripts/check/case-names.mjs && turbo run typecheck",
-    "test": "node --test \"scripts/check/*.test.mjs\" && turbo run test",
+    "test": "node --test \"scripts/check/*.test.mjs\" && npm run catalog:check && turbo run test",
     "db:start": "node scripts/dev/supabase-local.mjs start",
     "db:stop": "node scripts/dev/supabase-local.mjs stop",
     "db:reset": "node scripts/dev/supabase-local.mjs db reset",
     "db:status": "node scripts/dev/supabase-local.mjs status",
+    "catalog:build": "node --conditions=@swole/source --import tsx scripts/catalog/build.ts",
+    "catalog:check": "node --conditions=@swole/source --import tsx scripts/catalog/build.ts --check",
     "db:types": "node scripts/dev/supabase-local.mjs gen types typescript --local > packages/shared/src/database.types.ts",
     "dev": "node scripts/dev/dev.mjs",
     "dev:prod": "node scripts/dev/dev.mjs --prod",
@@ -31,6 +33,7 @@
   },
   "devDependencies": {
     "supabase": "^3.6.0",
+    "tsx": "^4.23.15",
     "turbo": "^2.11.14",
     "typescript": "~6.0.3"
   },

@@ -1,0 +1,131 @@
+/**
+ * Per-exercise history summary (ADR 0021): what the Library list and the exercise Stats tab show.
+ * A pure function of (the logged workouts, what the exercise is now), so the device can cache it
+ * and rebuild it whenever either changes. Logged values are read as logged; the interpretation
+ * (body fraction) is read from the exercise as it is now.
+ */
+import { effectiveLoadKg, type MetricId } from './metrics.ts';
+import { setType } from './set-types.ts';
+import { setVolumeKg, type Workout } from './workout.ts';
+
+/** What the summary reads from the exercise itself. Changing any of these changes the summary. */
+export interface SummaryFacts {
+  metrics: readonly MetricId[];
+  bodyFraction: number;
+}
+
+export type ProgressKind = 'e1rm' | 'reps' | 'duration' | 'distance';
+
+export interface ExerciseSummary {
+  exerciseId: string;
+  /** Workouts with at least one counting set of it. */
+  sessions: number;
+  sets: number;
+  reps: number;
+  volumeKg: number;
+  firstAt: string | null;
+  lastAt: string | null;
+  progress: {
+    kind: ProgressKind;
+    /** Best session value (kg for e1rm, count, seconds, metres). */
+    best: number | null;
+    bestAt: string | null;
+    /** One point per session, oldest first, the last `SPARK_POINTS`. */
+    points: { at: string; value: number }[];
+  };
+}
+
+export const SPARK_POINTS = 24;
+
+/** Which number tracks progress for an exercise with these columns. */
+export function progressKind(f: SummaryFacts): ProgressKind {
+  const has = (m: MetricId) => f.metrics.includes(m);
+  if (has('reps') && (has('load') || has('added_load') || has('assistance') || f.bodyFraction > 0)) return 'e1rm';
+  if (has('reps')) return 'reps';
+  if (has('distance')) return 'distance';
+  return 'duration';
+}
+
+/** Estimated one-rep max (Epley). Above 12 reps the estimate is unreliable, so it is capped there. */
+export const e1rmKg = (loadKg: number, reps: number) => (reps <= 1 ? loadKg : loadKg * (1 + Math.min(reps, 12) / 30));
+
+/**
+ * The key the summary depends on besides the workouts: a cached summary with another key is stale.
+ * Body mass matters only to bodyweight moves (old workouts without their own weigh-in use it).
+ */
+export function summaryInputKey(f: SummaryFacts | undefined, fallbackBodyMassKg: number | null): string {
+  if (!f) return 'none';
+  return [f.metrics.join(','), f.bodyFraction, f.bodyFraction > 0 ? (fallbackBodyMassKg ?? 'null') : '-'].join('|');
+}
+
+export function summarizeExercise(
+  exerciseId: string,
+  workouts: readonly Workout[],
+  facts: SummaryFacts | undefined,
+  fallbackBodyMassKg: number | null,
+): ExerciseSummary {
+  const f: SummaryFacts = facts ?? { metrics: [], bodyFraction: 0 };
+  const kind = progressKind(
+    facts ?? { metrics: [...new Set(workouts.flatMap((w) => w.exercises.filter((e) => e.exerciseId === exerciseId).flatMap((e) => e.metrics)))], bodyFraction: 0 },
+  );
+  const out: ExerciseSummary = {
+    exerciseId,
+    sessions: 0,
+    sets: 0,
+    reps: 0,
+    volumeKg: 0,
+    firstAt: null,
+    lastAt: null,
+    progress: { kind, best: null, bestAt: null, points: [] },
+  };
+  const ordered = [...workouts].sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
+  const points: { at: string; value: number }[] = [];
+  for (const w of ordered) {
+    const bodyMassKg = w.bodyMassKg ?? fallbackBodyMassKg;
+    const ctx = { facts: () => ({ muscles: [], bodyFraction: f.bodyFraction }), bodyMassKg };
+    let counted = 0;
+    let sessionBest: number | null = null;
+    for (const e of w.exercises) {
+      if (e.exerciseId !== exerciseId) continue;
+      for (const s of e.sets) {
+        if (!s.doneAt || !setType(s.type).counts) continue;
+        counted++;
+        out.reps += s.values.reps ?? 0;
+        out.volumeKg += setVolumeKg(e, s, ctx) ?? 0;
+        const v = setProgressValue(kind, s.values, f.bodyFraction, bodyMassKg);
+        if (v != null && (sessionBest == null || v > sessionBest)) sessionBest = v;
+      }
+    }
+    if (counted === 0) continue;
+    out.sessions++;
+    out.sets += counted;
+    out.firstAt ??= w.startedAt;
+    out.lastAt = w.startedAt;
+    if (sessionBest != null) {
+      points.push({ at: w.startedAt, value: sessionBest });
+      if (out.progress.best == null || sessionBest > out.progress.best) {
+        out.progress.best = sessionBest;
+        out.progress.bestAt = w.startedAt;
+      }
+    }
+  }
+  out.progress.points = points.slice(-SPARK_POINTS);
+  return out;
+}
+
+function setProgressValue(kind: ProgressKind, values: Partial<Record<MetricId, number>>, bodyFraction: number, bodyMassKg: number | null): number | null {
+  switch (kind) {
+    case 'e1rm': {
+      const reps = values.reps;
+      if (reps == null || reps <= 0) return null;
+      const load = effectiveLoadKg(values, { bodyFraction, bodyMassKg });
+      return load == null || load <= 0 ? null : e1rmKg(load, reps);
+    }
+    case 'reps':
+      return values.reps ?? null;
+    case 'distance':
+      return values.distance ?? null;
+    case 'duration':
+      return values.duration ?? null;
+  }
+}
