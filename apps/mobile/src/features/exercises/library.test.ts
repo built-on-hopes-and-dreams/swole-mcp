@@ -184,3 +184,16 @@ test('the bundled snapshot is the generated catalogue and every row is a valid e
   const lib = createExerciseLibrary(testDb(), { base: snap, uuid: randomUUID, kick: () => {} });
   assert.equal(lib.all().length, 868);
 });
+
+test('own exercises keep a movement pattern and exact shares when given', () => {
+  const { library } = setup();
+  const shares = [{ slug: 'chest', share: 0.7 }, { slug: 'triceps', share: 0.3 }];
+  const mine = library.saveCustom({ name: 'Floor press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: ['triceps'], equipment: ['dumbbell'], description: '', movementPattern: 'horizontal-press', muscles: shares });
+  assert.equal(mine.movementPattern, 'horizontal-press');
+  assert.deepEqual(mine.muscles, shares);
+  // An edit that leaves both out keeps the pattern and goes back to the 2:1 split.
+  const edited = library.saveCustom({ id: mine.id, name: 'Floor press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: ['triceps'], equipment: ['dumbbell'], description: '' });
+  assert.equal(edited.movementPattern, 'horizontal-press');
+  assert.deepEqual(edited.muscles.map((m) => m.slug), ['chest', 'triceps']);
+  assert.ok(Math.abs(edited.muscles[0]!.share - 2 / 3) < 0.01);
+});

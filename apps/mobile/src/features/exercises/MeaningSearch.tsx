@@ -2,7 +2,7 @@ import { createContext, use, useEffect, useMemo, useState, type PropsWithChildre
 import { vectorPackSchema, type VectorPack } from '@swole/shared';
 import { useUserScope } from '../../user/UserScope';
 import { useExercises } from './catalog';
-import { checkAgreement, createMeaningStore, embedOwnExercises, type Embedder, type MeaningStore } from './meaning';
+import { checkAgreement, createMeaningStore, embedOwnExercises, type Embedder, type MeaningIndex, type MeaningStore } from './meaning';
 
 /** Typing pause before the query is embedded (design: ~150 ms). */
 export const MEANING_DEBOUNCE_MS = 150;
@@ -98,4 +98,13 @@ export function useQueryMeaning(query: string): ReadonlyMap<string, number> | un
   }, [embedder, store, all, text]);
 
   return answer && answer.query === text && embedder ? answer.scores : undefined;
+}
+
+/** The meaning index over the library and the agreed model, for jobs beyond search (the form fill). */
+export function useMeaningTools(): { index: MeaningIndex | null; embedder: Embedder | null } {
+  const meaning = use(MeaningContext);
+  const all = useExercises();
+  const embedder = meaning?.embedder ?? null;
+  const index = useMemo(() => (embedder && meaning ? meaning.store.index(all) : null), [embedder, meaning, all]);
+  return { index, embedder };
 }

@@ -11,7 +11,8 @@ Pick from the full catalogue while training, search with gym words ("db chest", 
 - db: `supabase/migrations/20261214072621_exercise_library.sql`, `supabase/seeds/exercises-v<N>.sql` (generated: `npm run catalog:build`).
 - api: `apps/api/src/library/` (`GET /exercises?since=`, `POST /sync/push`, `GET /sync/pull?cursor=`).
 - mobile data: `data/local.ts` (migration 2: catalogue, own exercises, prefs, stats cache + triggers), `data/pull.ts`, `data/sync.ts`.
-- mobile feature: `features/exercises/` (`library.ts` store, `catalog.ts` hooks, `stats.ts`, `search.ts`, `present.ts`, `ExerciseList.tsx`).
+- mobile feature: `features/exercises/` (`library.ts` store, `catalog.ts` hooks, `stats.ts`, `search.ts`, `present.ts`, `ExerciseList.tsx`; smart search: `meaning.ts` + `MeaningSearch.tsx`, `assistant.ts` + `AssistantSearch.ts`, `embedder.ts`, `useAssistant.ts`), `features/models/` (Wi-Fi model downloads, Profile > Search line).
+- shared: `search-vectors.ts` (search text, vector pack, probes), `assistant.ts` (answer schemas, prompts). Scripts: `scripts/catalog/vectors.ts`, `embed.py` (`npm run catalog:vectors`).
 - routes: `workout/add` (picker), `exercise/[id]` (info), `exercise/edit` (create/edit own), `library/exercises`, Library tab.
 - kit: `ui/SearchField`, `ui/FilterChip` (+ `ToggleChip`), `ui/SuggestionChip`, `ui/ChipSelect` (+ `ChipChoice`), `ui/Sparkline`, `ui/overlayInset`; glyphs `search`, `star`, `star.filled`.
 
@@ -21,7 +22,7 @@ Pick from the full catalogue while training, search with gym words ("db chest", 
 - Plain words that some names match in full show only those names ("pull ups" finds what "pullups" finds); the last word matches as a prefix from its first letter.
 - Creating an exercise whose name reads like one in the library ("Push sled", "Pull ups") shows it with a way to use that one instead (`sameNamed`).
 - Empty search: adding → Suggested for this workout, Favourites, Recent, then A–Z; replacing → Similar, then A–Z. Adding lowers muscles the workout already trains and lifts complementary ones.
-- A custom exercise is created from a short form: name, whether it lifts your body weight, what you log (any mix of columns, ADR 0022), sides, main/other muscle groups, equipment, how-to. From the picker it goes straight into the workout.
+- A custom exercise is created from a short form: name, whether it lifts your body weight, what you log (any mix of columns, ADR 0022), sides, main/other muscle groups, equipment, movement, how-to. With the assistant on, a suggestion from the name (equipment, movement, logs, muscles copied from the nearest catalogue exercise) appears under the name; applying it can be undone. From the picker it goes straight into the workout.
 - "New exercise" sits in the row under the filters, always in view (it reads `Create "<query>"` when nothing matches). Filter chips wrap instead of scrolling sideways.
 - The line under a name shows the first equipment and the group of the single biggest muscle (the drawer's top bar), so Pullups reads Lats, not Biceps.
 

@@ -11,6 +11,8 @@ import {
   type EquipmentId,
   type Exercise,
   type ExercisePref,
+  type MovementPatternId,
+  type MuscleAllocation,
   type StatContext,
 } from '@swole/shared';
 import type { LocalDb, Table } from '../../data/local';
@@ -41,6 +43,13 @@ export interface CustomExerciseInput {
   secondary: readonly string[];
   equipment: readonly EquipmentId[];
   description: string;
+  /** Which joint moves and how (kept as it was when left out). */
+  movementPattern?: MovementPatternId;
+  /**
+   * Exact muscle shares to save instead of the primary/secondary split: those of the catalogue
+   * exercise the assistant matched (ADR 0027), used only while the user keeps its muscle choice.
+   */
+  muscles?: MuscleAllocation;
 }
 
 export interface ExerciseLibrary {
@@ -123,7 +132,8 @@ export function createExerciseLibrary(
         ...(old ?? {}),
         id: old?.id ?? opts.uuid(),
         name: input.name,
-        muscles: sharesFromPick(input.primary, input.secondary),
+        muscles: input.muscles ?? sharesFromPick(input.primary, input.secondary),
+        movementPattern: input.movementPattern ?? old?.movementPattern ?? 'other',
         // An exact share (a fork of a catalogue move) survives an edit that keeps the same choice.
         bodyFraction: old && bodyShareOf(old.bodyFraction) === input.columns.body ? old.bodyFraction : cols.bodyFraction,
         categories: cols.categories,

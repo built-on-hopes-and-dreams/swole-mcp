@@ -5,7 +5,10 @@ import {
   BODY_SHARES,
   CUSTOM_METRICS,
   EQUIPMENT,
+  MOVEMENT_PATTERNS,
   MUSCLE_TOP_LEVEL_GROUP_IDS,
+  equipmentLabel,
+  movementPatternLabel,
   columnsFromPick,
   isMuscleGroupId,
   isMuscleSlug,
@@ -17,8 +20,17 @@ import {
   type BodyShareId,
   type CustomMetricId,
   type EquipmentId,
+  type MovementPatternId,
+  type MuscleAllocation,
   type MuscleGroupId,
 } from '@swole/shared';
+import { useExerciseFill } from '../../../../features/exercises/AssistantSearch';
+import { useMeaningTools } from '../../../../features/exercises/MeaningSearch';
+import { useAssistant } from '../../../../features/exercises/useAssistant';
+import type { CustomExerciseSuggestion } from '../../../../features/exercises/assistant';
+import { SelectField } from '../../../../ui/SelectField';
+import { SuggestionChip } from '../../../../ui/SuggestionChip';
+import { Label } from '../../../../ui/Text';
 import { useExercise, useExercises } from '../../../../features/exercises/catalog';
 import { sameNamed } from '../../../../features/exercises/search';
 import { planTargetOf, usePlanTarget } from '../../../../features/workout/planTarget';
@@ -35,6 +47,7 @@ import { useDialog } from '../../../../ui/dialog/DialogHost';
 const MUSCLES = MUSCLE_TOP_LEVEL_GROUP_IDS.map((id) => ({ value: id, label: muscleGroup(id).label }));
 const EQUIPMENT_OPTIONS = EQUIPMENT.map((e) => ({ value: e.id, label: e.label }));
 const BODY = BODY_SHARES.map((b) => ({ value: b.id, label: b.label }));
+const PATTERNS = MOVEMENT_PATTERNS.map((p) => ({ value: p.id, label: p.label }));
 const SIDES = [
   { value: 'both', label: 'Both at once' },
   { value: 'one', label: 'One side at a time' },
@@ -47,6 +60,18 @@ function metricOptions(body: BodyShareId) {
     value: m,
     label: m === 'load' && lifted ? metric('added_load').label : metric(m).label,
   }));
+}
+
+/** One line for the assistant's fill: what applying it would set. */
+function fillLabel(f: CustomExerciseSuggestion): string {
+  return [
+    f.equipment.map(equipmentLabel).join(', '),
+    f.movementPattern === 'other' ? '' : movementPatternLabel(f.movementPattern),
+    f.metrics.map((m) => metric(m).label).join(', '),
+    f.muscles ? `muscles like ${f.muscles.from.name}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** Muscle slugs (leaves or groups) as the top-level groups the form offers. */
@@ -82,10 +107,42 @@ export default function EditExercise() {
   const [primary, setPrimary] = useState<MuscleGroupId[]>(asGroups(picked.primary));
   const [secondary, setSecondary] = useState<MuscleGroupId[]>(asGroups(picked.secondary).filter((g) => !asGroups(picked.primary).includes(g)));
   const [equipment, setEquipment] = useState<EquipmentId[]>(own ? [...own.equipment] : []);
+  const [pattern, setPattern] = useState<MovementPatternId>(own?.movementPattern ?? 'other');
+  // Exact shares kept while the muscle choice is unchanged: the exercise's own, or the ones the
+  // assistant copied from a catalogue exercise. Changing the muscles goes back to the 2:1 split.
+  const [exact, setExact] = useState<MuscleAllocation | null>(own ? own.muscles : null);
   const [description, setDescription] = useState(own?.description ?? '');
   const [tried, setTried] = useState(false);
 
   const all = useExercises();
+  // The assistant's fill for a new exercise from its name (ADR 0027): offered, never applied unasked.
+  const fill = useExerciseFill(useAssistant(), own ? '' : name, { items: all, ...useMeaningTools() });
+  const [dismissed, setDismissed] = useState<CustomExerciseSuggestion | null>(null);
+  const [undo, setUndo] = useState<(() => void) | null>(null);
+  const applyFill = (f: CustomExerciseSuggestion) => {
+    const before = { metrics, equipment, pattern, primary, secondary, exact };
+    setMetrics([...f.metrics]);
+    setEquipment([...f.equipment]);
+    setPattern(f.movementPattern);
+    if (f.muscles) {
+      const pick = pickFromShares(f.muscles.shares);
+      const p = asGroups(pick.primary);
+      setPrimary(p);
+      setSecondary(asGroups(pick.secondary).filter((g) => !p.includes(g)));
+      setExact(f.muscles.shares);
+    }
+    setDismissed(f);
+    setUndo(() => () => {
+      setMetrics(before.metrics);
+      setEquipment(before.equipment);
+      setPattern(before.pattern);
+      setPrimary(before.primary);
+      setSecondary(before.secondary);
+      setExact(before.exact);
+      setUndo(null);
+    });
+  };
+  const offer = fill && fill !== dismissed ? fill : null;
   // A second "Sled push" splits its history in two: point at the one that's there before a copy is made.
   const twin = useMemo(() => sameNamed(all, name, own?.id)[0], [all, name, own?.id]);
   const useTwin = () => {
@@ -114,6 +171,8 @@ export default function EditExercise() {
       secondary: secondary.filter((g) => !primary.includes(g)),
       equipment,
       description,
+      movementPattern: pattern,
+      muscles: exact ?? undefined,
     });
     const ex = library.get(saved.id);
     if (ex && params.replace) actions.replaceExercise(params.replace, ex);
@@ -154,6 +213,18 @@ export default function EditExercise() {
               <TextButton label={params.replace ? `Use ${twin.name} instead` : params.add ? `Add ${twin.name} instead` : `Open ${twin.name}`} onPress={useTwin} />
             </View>
           ) : null}
+          {offer ? (
+            <View style={{ gap: t.space.xs, marginTop: t.space.xs }}>
+              <Label>Suggested from the name</Label>
+              <View style={{ alignSelf: 'flex-start' }}>
+                <SuggestionChip label={fillLabel(offer)} onApply={() => applyFill(offer)} onRemove={() => setDismissed(offer)} />
+              </View>
+            </View>
+          ) : undo ? (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <TextButton label="Undo the suggestion" tone="muted" onPress={undo} />
+            </View>
+          ) : null}
         </View>
         <ChipChoice
           label="Lifts your body weight"
@@ -181,11 +252,21 @@ export default function EditExercise() {
           onChange={(v) => {
             setPrimary(v);
             setSecondary((s) => s.filter((g) => !v.includes(g)));
+            setExact(null);
           }}
           error={tried ? muscleError : null}
         />
-        <ChipSelect label="Also works" options={MUSCLES.filter((m) => !primary.includes(m.value))} value={secondary} onChange={setSecondary} />
+        <ChipSelect
+          label="Also works"
+          options={MUSCLES.filter((m) => !primary.includes(m.value))}
+          value={secondary}
+          onChange={(v) => {
+            setSecondary(v);
+            setExact(null);
+          }}
+        />
         <ChipSelect label="Equipment" options={EQUIPMENT_OPTIONS} value={equipment} onChange={setEquipment} />
+        <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={setPattern} hint="Helps search find it next to similar exercises." />
         <Field label="How to (optional)" value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder="Cues, setup, anything you want to remember" />
         {own ? <GhostButton label="Delete exercise" tone="danger" glyph="trash" onPress={remove} /> : null}
       </View>
