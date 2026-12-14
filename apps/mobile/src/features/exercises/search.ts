@@ -90,14 +90,21 @@ export interface QueryIntent {
   equipment: EquipmentId[];
   categories: CategoryId[];
   patterns: MovementPatternId[];
-  /** What "no …" / "without …" asks to leave out ("no barbell"): suggested as avoid chips. */
-  avoid: { muscles: MuscleGroupId[]; equipment: EquipmentId[]; categories: CategoryId[] };
   /** Words that weren't a muscle, equipment or type: matched against names. Pattern words stay here too. */
   words: string[];
+  /** Every typed word except the ones a negation left out: what may match names in full. */
+  named: string[];
 }
 
-/** Words that turn the gear, muscle or type right after them into something to leave out. */
+/**
+ * Words that ask to leave the gear, muscle or type after them out ("no barbell", "without a
+ * barbell"). The word layer doesn't turn these into chips: what to avoid is the assistant's job
+ * (ADR 0027, layer 3). It only stops the left-out word from suggesting the opposite chip or
+ * matching names, so "no barbell" never lists barbell exercises first.
+ */
 const NEGATIONS = new Set(['no', 'without', 'avoid', 'except']);
+/** How many words back a negation reaches: "no barbell", "without a barbell". */
+const NEGATION_REACH = 2;
 
 export interface RankInput {
   items: readonly LibraryExercise[];
@@ -201,7 +208,8 @@ function find(ws: readonly string[], phrase: readonly string[]): number {
  */
 export function readQuery(text: string, dropped: (c: SuggestedChip) => boolean = () => false): QueryIntent {
   const ws = words(text);
-  const intent: QueryIntent = { muscles: [], equipment: [], categories: [], patterns: [], avoid: { muscles: [], equipment: [], categories: [] }, words: [] };
+  const intent: QueryIntent = { muscles: [], equipment: [], categories: [], patterns: [], words: [], named: [] };
+  const left = new Array<boolean>(ws.length).fill(false);
   // A pattern phrase ("bench press") or family word ("push") stays in the words: names use them too.
   for (const p of PATTERN_PHRASES) {
     if (find(ws, p.words) >= 0) {
@@ -214,25 +222,33 @@ export function readQuery(text: string, dropped: (c: SuggestedChip) => boolean =
   }
   intent.patterns = intent.patterns.filter((id) => !dropped({ kind: 'pattern', id, avoid: false }));
   const used = new Array<boolean>(ws.length).fill(false);
-  const take = <K extends 'muscle' | 'equipment' | 'category', T extends string>(kind: K, dict: Record<string, T[]>, into: T[], avoidInto: T[]) => {
+  const negatorBefore = (at: number): number => {
+    for (let i = at - 1; i >= Math.max(0, at - NEGATION_REACH); i--) if (!used[i] && NEGATIONS.has(ws[i]!)) return i;
+    return -1;
+  };
+  const take = <K extends 'muscle' | 'equipment' | 'category', T extends string>(kind: K, dict: Record<string, T[]>, into: T[]) => {
     const keys = Object.keys(dict).sort((a, b) => b.split(' ').length - a.split(' ').length);
     for (const key of keys) {
       const kw = key.split(' ');
       const at = find(ws, kw);
       if (at < 0 || used.slice(at, at + kw.length).some(Boolean)) continue;
-      const negated = at > 0 && !used[at - 1] && NEGATIONS.has(ws[at - 1]!);
-      const ids = dict[key]!.filter((id) => !dropped({ kind, id, avoid: negated } as SuggestedChip));
+      const neg = negatorBefore(at);
+      if (neg >= 0) {
+        // Left out: neither a chip nor a name word. The words between ("a") go too.
+        for (let k = neg; k < at + kw.length; k++) used[k] = left[k] = true;
+        continue;
+      }
+      const ids = dict[key]!.filter((id) => !dropped({ kind, id, avoid: false } as SuggestedChip));
       if (ids.length === 0) continue;
       for (let k = 0; k < kw.length; k++) used[at + k] = true;
-      if (negated) used[at - 1] = true;
-      const target = negated ? avoidInto : into;
-      for (const v of ids) if (!target.includes(v)) target.push(v);
+      for (const v of ids) if (!into.includes(v)) into.push(v);
     }
   };
-  take('equipment', EQUIPMENT_WORDS, intent.equipment, intent.avoid.equipment);
-  take('muscle', MUSCLE_WORDS, intent.muscles, intent.avoid.muscles);
-  take('category', CATEGORY_WORDS, intent.categories, intent.avoid.categories);
+  take('equipment', EQUIPMENT_WORDS, intent.equipment);
+  take('muscle', MUSCLE_WORDS, intent.muscles);
+  take('category', CATEGORY_WORDS, intent.categories);
   intent.words = ws.filter((_, i) => !used[i]);
+  intent.named = ws.filter((_, i) => !left[i]);
   return intent;
 }
 
@@ -243,9 +259,6 @@ export function chipsOf(q: QueryIntent): SuggestedChip[] {
     ...q.muscles.map((id): SuggestedChip => ({ kind: 'muscle', id, avoid: false })),
     ...q.categories.map((id): SuggestedChip => ({ kind: 'category', id, avoid: false })),
     ...q.patterns.map((id): SuggestedChip => ({ kind: 'pattern', id, avoid: false })),
-    ...q.avoid.equipment.map((id): SuggestedChip => ({ kind: 'equipment', id, avoid: true })),
-    ...q.avoid.muscles.map((id): SuggestedChip => ({ kind: 'muscle', id, avoid: true })),
-    ...q.avoid.categories.map((id): SuggestedChip => ({ kind: 'category', id, avoid: true })),
   ];
 }
 export const chipKey = (c: SuggestedChip) => `${c.avoid ? '-' : '+'}${c.kind}:${c.id}`;
@@ -499,7 +512,7 @@ function score(input: RankInput): Scored[] {
   // A word chip neither suggested nor tapped was crossed out: its words are name words again.
   const live = new Set(chips.map(chipKey));
   const q = readQuery(query, (c) => !live.has(chipKey(c)) && !isTapped(c, filters));
-  const all = words(query);
+  const all = q.named;
   const wantChips = chips.some((c) => !c.avoid);
   // Every intent the words name is already a tapped filter, so every exercise left fits them.
   const wordChips = chipsOf(q);
@@ -546,7 +559,7 @@ export const exerciseRanker: ExerciseRanker = {
     // Plain words (no muscle, gear or type chip, no meaning yet) that some names match in full: those
     // names are the answer. Half matches ("up" in Sit-Up) would only bury them, and "pull ups" should
     // find what "pullups" finds. Once meaning answers, its floor decides how far the list reaches.
-    const plain = !input.meaning && words(input.query).length > 0 && input.suggested.every((c) => c.kind === 'pattern');
+    const plain = !input.meaning && readQuery(input.query).named.length > 0 && input.suggested.every((c) => c.kind === 'pattern');
     const exact = plain && scored.some((x) => x.byName >= 1);
     const kept = exact ? scored.filter((x) => x.byName >= 1) : scored;
     kept.sort(order);

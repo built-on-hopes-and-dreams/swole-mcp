@@ -80,8 +80,13 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
     running = ac;
     const ok = await allowedNow();
     if (!ok || ac.signal.aborted) {
-      if (running === ac) running = null;
-      if (wanted && running === null) set({ status: 'waiting', progress: progress() });
+      if (running !== ac) return;
+      running = null;
+      if (!wanted) return;
+      set({ status: 'waiting', progress: progress() });
+      // Paused while checking: conditions may have come back meanwhile, and their change was
+      // ignored because this run held the claim. Check once more.
+      if (ac.signal.aborted) void run();
       return;
     }
     set({ status: 'downloading', progress: progress() });

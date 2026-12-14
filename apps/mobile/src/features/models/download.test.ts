@@ -178,3 +178,35 @@ test('remove during a download is not overwritten by the old transfer', async ()
   await flush();
   assert.deepEqual(m.getState(), { status: 'absent' });
 });
+
+test('Wi-Fi drops and returns while the first check is still pending: the download starts', async () => {
+  const { d, live } = fakeDownloader();
+  let ok = true;
+  const pending: ((v: boolean) => void)[] = [];
+  const fns = new Set<() => void>();
+  // The first check hangs until the test lets it answer; later checks answer at once.
+  let first = true;
+  const c: DownloadConditions = {
+    allowed: () => {
+      if (first) {
+        first = false;
+        return new Promise<boolean>((r) => pending.push(r));
+      }
+      return Promise.resolve(ok);
+    },
+    subscribe: (fn) => (fns.add(fn), () => fns.delete(fn)),
+  };
+  const m = createModelDownload(files, d, c);
+  m.start();
+  ok = false;
+  fns.forEach((f) => f());
+  await flush();
+  ok = true;
+  fns.forEach((f) => f());
+  await flush();
+  pending[0]!(true);
+  await flush();
+  await flush();
+  assert.equal(m.getState().status, 'downloading');
+  assert.ok(live.has('a.pte'));
+});

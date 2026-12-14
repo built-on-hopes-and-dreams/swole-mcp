@@ -208,32 +208,35 @@ test('meaning: listed above its floor with no word in common, and blended with t
   assert.ok(named.some((e) => e.id === butterfly.id), 'Butterfly is listed on meaning alone');
 });
 
-test('"no barbell" suggests leaving barbell out, and it ranks below', () => {
-  const q = readQuery('squat no barbell');
-  assert.deepEqual(q.equipment, []);
-  assert.deepEqual(q.avoid.equipment, ['barbell']);
-  assert.deepEqual(q.words, ['squat']);
-  assert.ok(chipsOf(q).some((c) => c.kind === 'equipment' && c.id === 'barbell' && c.avoid));
-  const res = searchExercises(items, 'squat no barbell', NO_FILTERS, ctx);
-  assert.ok(res.length > 0);
-  assert.ok(!res[0]!.equipment.includes('barbell'), `first was ${res[0]!.name}`);
-  // "no equipment" still means bodyweight, not "leave equipment out".
+test('"no barbell" makes no barbell chip and never matches barbell names; avoiding is the assistant\'s job', () => {
+  for (const text of ['squat no barbell', 'squat without a barbell']) {
+    const q = readQuery(text);
+    assert.deepEqual(q.equipment, [], text);
+    assert.deepEqual(q.named, ['squat'], text);
+    assert.ok(!chipsOf(q).some((c) => c.kind === 'equipment'), text);
+    const res = searchExercises(items, text, NO_FILTERS, ctx);
+    const squats = searchExercises(items, 'squat', NO_FILTERS, ctx);
+    assert.deepEqual(res.map((e) => e.id), squats.map((e) => e.id), `${text} lists what "squat" lists`);
+  }
+  // A pure negation lists everything (in the usual order), not the barbell exercises.
+  const all = searchExercises(items, '', NO_FILTERS, ctx);
+  assert.deepEqual(searchExercises(items, 'no barbell', NO_FILTERS, ctx).map((e) => e.id), all.map((e) => e.id));
+  // "no equipment" still means bodyweight.
   assert.deepEqual(readQuery('no equipment').equipment, ['bodyweight']);
 });
 
 test('crossing out the chips a word made gives the word back to names', () => {
   const home = chipsOf(readQuery('home'));
   assert.ok(home.length >= 3);
-  // All of "home"'s chips crossed out: "home" is a plain name word again (the list may be empty, but
-  // what the word matched by name is what shows, never fewer than with the chips gone).
+  const named = (...ws: string[]) => items.filter((e) => ws.every((w) => e.name.toLowerCase().split(/[^a-z0-9]+/).includes(w))).map((e) => e.id).sort();
+  // All of "home"'s chips crossed out: "home" is a plain name word again, so only names with it show.
   const crossed = searchExercises(items, 'home', NO_FILTERS, ctx, { suggested: [] });
-  const asName = items.filter((e) => e.name.toLowerCase().includes('home'));
-  assert.equal(crossed.length >= asName.length, true);
-  // "db" with its chip crossed out finds what "db" matches by name, not a near-empty list.
-  const db = searchExercises(items, 'db press', NO_FILTERS, ctx, { suggested: [] });
-  const plain = searchExercises(items, 'press', NO_FILTERS, ctx, { suggested: [] });
-  assert.ok(db.length <= plain.length);
+  assert.deepEqual(crossed.map((e) => e.id).sort(), named('home'));
+  // "db" with its chip crossed out: names with both "db" and "press".
   assert.deepEqual(readQuery('db press', (c) => c.kind === 'equipment').words, ['db', 'press']);
+  const db = searchExercises(items, 'db press', NO_FILTERS, ctx, { suggested: [] });
+  assert.ok(named('db', 'press').length > 0);
+  assert.deepEqual(db.map((e) => e.id).sort(), named('db', 'press'));
 });
 
 test('a single-value picker replaces its first value and keeps the rest', () => {

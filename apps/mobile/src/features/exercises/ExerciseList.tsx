@@ -118,8 +118,11 @@ export function ExerciseList({
   const favorites = useFavorites();
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<ExerciseFilters>(NO_FILTERS);
-  // Suggestions the user crossed out; they stay out while the words or answer that made them remain.
+  // Suggestions the user crossed out. A word's chip stays out while the word is typed; an
+  // assistant's chip stays out until the box is cleared (its answer goes and comes back as the
+  // user types, so it can't be followed the same way).
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  const [removedAnswers, setRemovedAnswers] = useState<ReadonlySet<string>>(new Set());
   const q = useDeferredValue(query);
   // Layer 2: the query's meaning, once the user pauses (undefined until it answers for this query).
   const meaning = useQueryMeaning(q);
@@ -144,19 +147,27 @@ export function ExerciseList({
   // Layer 3: the assistant's chips, after a pause in typing; they join the word chips as suggestions.
   const assistantChips = useAssistantChips(useAssistant(), q);
   // Every chip the current words and the assistant would suggest, before the crossed-out ones go.
-  const candidates = useMemo(() => [...chipsOf(readQuery(q)), ...assistantChips], [q, assistantChips]);
-  // A crossed-out chip is forgotten once nothing in the box suggests it any more, so it can come
-  // back if the user types its word again later.
+  const wordChips = useMemo(() => chipsOf(readQuery(q)), [q]);
+  // A crossed-out word chip is forgotten once no typed word suggests it, so it can come back if
+  // the user types its word again later.
   useEffect(() => {
     setRemoved((prev) => {
-      const live = new Set(candidates.map(chipKey));
+      const live = new Set(wordChips.map(chipKey));
       const kept = [...prev].filter((k) => live.has(k));
       return kept.length === prev.size ? prev : new Set(kept);
     });
-  }, [candidates]);
+  }, [wordChips]);
+  useEffect(() => {
+    if (q.trim() === '') setRemovedAnswers((prev) => (prev.size ? new Set() : prev));
+  }, [q]);
   const suggested = useMemo(() => {
-    return openChips(candidates, filters).filter((c) => !removed.has(chipKey(c)));
-  }, [candidates, filters, removed]);
+    return openChips([...wordChips, ...assistantChips], filters).filter((c) => !removed.has(chipKey(c)) && !removedAnswers.has(chipKey(c)));
+  }, [wordChips, assistantChips, filters, removed, removedAnswers]);
+  const crossOut = (c: SuggestedChip) => {
+    const k = chipKey(c);
+    if (wordChips.some((w) => chipKey(w) === k)) setRemoved((r) => new Set([...r, k]));
+    else setRemovedAnswers((r) => new Set([...r, k]));
+  };
 
   const typed = q.trim();
   const items = useMemo<Item[]>(() => {
@@ -230,7 +241,7 @@ export function ExerciseList({
                 key={chipKey(c)}
                 label={chipLabel(c)}
                 onApply={() => setFilters((f) => tapChip(f, c))}
-                onRemove={() => setRemoved((r) => new Set([...r, chipKey(c)]))}
+                onRemove={() => crossOut(c)}
               />
             ))}
           </View>
