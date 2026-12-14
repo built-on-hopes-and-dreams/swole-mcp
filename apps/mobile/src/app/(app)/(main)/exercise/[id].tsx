@@ -1,9 +1,10 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { formatSI, muscleSlugLabel, type MetricId, type ResolvedUnits, type Workout } from '@swole/shared';
-import { catalog } from '../../../../features/exercises/catalog';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { equipmentLabel, formatSI, muscleSlugLabel, type MetricId, type ResolvedUnits, type Workout } from '@swole/shared';
+import { useExercise, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
+import { progressLabel, progressValue, shortDate } from '../../../../features/exercises/present';
 import type { CatalogExercise } from '../../../../features/exercises/types';
 import { useProfile } from '../../../../features/profile/data';
 import { unitFor } from '../../../../features/workout/format';
@@ -11,7 +12,11 @@ import { useExerciseHistory } from '../../../../features/workout/history';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
-import { Drawer } from '../../../../ui/drawer/Drawer';
+import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
+import { IconButton } from '../../../../ui/IconButton';
+import { Sparkline } from '../../../../ui/Sparkline';
+import { StatStrip } from '../../../../ui/StatStrip';
+import { TextButton } from '../../../../ui/TextButton';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Tabs } from '../../../../ui/Tabs';
 import { Body, Display, Label } from '../../../../ui/Text';
@@ -19,9 +24,9 @@ import { Body, Display, Label } from '../../../../ui/Text';
 type Tab = 'about' | 'stats' | 'history';
 
 /**
- * Exercise info drawer: About (how-to, photo, target muscles), Stats (placeholder: separate
- * feature), History (every finished workout that had it). Opened from the (i) on a workout card,
- * and later from add/replace and the exercises page.
+ * Exercise info drawer: About (how-to, photo, target muscles; Edit for your own), Stats (summary
+ * and trend from the stats cache), History (every finished workout that had it). The star in the
+ * header favourites it. Opened from a workout card, the add/replace picker and Library > Exercises.
  *
  * Stats and history belong to ONE lifter: `user` (defaults to the signed-in user). The header
  * says whose they are, so when friends can open each other's exercises it is never ambiguous.
@@ -29,9 +34,10 @@ type Tab = 'about' | 'stats' | 'history';
 export default function ExerciseInfo() {
   const t = useTheme();
   const { id, user } = useLocalSearchParams<{ id: string; user?: string }>();
-  const { userId } = useUserScope();
+  const { userId, library } = useUserScope();
   const { me } = useProfile();
-  const ex = catalog.get(id);
+  const ex = useExercise(id);
+  const favorite = useFavorites().has(id);
   const [tab, setTab] = useState<Tab>('about');
   const ready = useTransitionReady(400);
   const mine = !user || user === userId;
@@ -41,10 +47,22 @@ export default function ExerciseInfo() {
     <Drawer
       header={
         <View style={{ gap: t.space.sm }}>
-          <Label>{ex?.equipment.join(' · ') ?? 'Exercise'}</Label>
-          <Display size={24} numberOfLines={2}>
-            {ex?.name ?? 'Unknown exercise'}
-          </Display>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
+            <View style={{ flex: 1, gap: t.space.sm }}>
+              <Label>{ex ? [...ex.equipment.map(equipmentLabel), ex.custom ? 'Yours' : null, ex.deleted ? 'Deleted' : null].filter(Boolean).join(' · ') || 'Exercise' : 'Exercise'}</Label>
+              <Display size={24} numberOfLines={2}>
+                {ex?.name ?? 'Unknown exercise'}
+              </Display>
+            </View>
+            {ex && mine && !ex.deleted ? (
+              <IconButton
+                glyph={favorite ? 'star.filled' : 'star'}
+                accessibilityLabel={favorite ? 'Remove from favourites' : 'Add to favourites'}
+                accessibilityState={{ selected: favorite }}
+                onPress={() => library.setFavorite(ex.id, !favorite)}
+              />
+            ) : null}
+          </View>
           <Tabs
             tabs={[
               { key: 'about', label: 'About' },
@@ -59,15 +77,13 @@ export default function ExerciseInfo() {
     >
       <ScrollView contentContainerStyle={{ padding: t.space.lg, gap: t.space.lg }}>
         {!ex ? (
-          <Body tone="muted">This exercise is not in the catalog.</Body>
+          <Body tone="muted">This exercise is not in your library.</Body>
         ) : tab === 'about' ? (
           <About ex={ex} />
-        ) : tab === 'stats' ? (
-          <Body tone="muted">
-            1RM, best set, volume and duration trends for {mine ? 'you' : `@${user}`} land here with the stats feature.
-          </Body>
         ) : !mine ? (
-          <Body tone="muted">Other lifters' history comes with friends.</Body>
+          <Body tone="muted">Other lifters' stats and history come with friends.</Body>
+        ) : tab === 'stats' ? (
+          <Stats exercise={ex} />
         ) : ready ? (
           <History exercise={ex} who={me.profile.username ?? 'you'} />
         ) : (
@@ -78,13 +94,56 @@ export default function ExerciseInfo() {
   );
 }
 
+function Stats({ exercise }: { exercise: CatalogExercise }) {
+  const t = useTheme();
+  const { units } = useProfile();
+  const s = useExerciseStats().get(exercise.id);
+  const { width } = useWindowDimensions();
+  if (!s) return <Body tone="muted">No finished sets yet. Log it once and your numbers start here.</Body>;
+  const points = s.progress.points.map((p) => p.value);
+  return (
+    <View style={{ gap: t.space.lg }}>
+      <View style={{ gap: t.space.xs }}>
+        <Label>{progressLabel(s)}</Label>
+        <Display size={32}>{progressValue(s, s.progress.best, units)}</Display>
+        {s.progress.bestAt ? <Label>on {shortDate(s.progress.bestAt)}</Label> : null}
+      </View>
+      {points.length >= 2 ? (
+        <View style={{ gap: t.space.xs, padding: t.space.md, borderRadius: t.radius.sm, backgroundColor: t.colors.surface }}>
+          <Label>Last {points.length} sessions</Label>
+          <Sparkline values={points} width={width - 2 * (t.space.lg + t.space.md)} height={72} />
+        </View>
+      ) : null}
+      <StatStrip
+        stats={[
+          { label: 'Sessions', value: String(s.sessions) },
+          { label: 'Sets', value: String(s.sets) },
+          s.progress.kind === 'e1rm' ? { label: 'Volume', value: formatSI(units.load, s.volumeKg) } : { label: 'Reps', value: String(s.reps) },
+        ]}
+      />
+      <StatStrip
+        stats={[
+          { label: 'First', value: shortDate(s.firstAt) },
+          { label: 'Last', value: shortDate(s.lastAt) },
+        ]}
+      />
+    </View>
+  );
+}
+
 function About({ ex }: { ex: CatalogExercise }) {
   const t = useTheme();
+  const drawer = useDrawer();
   const [imageFailed, setImageFailed] = useState(false);
   const top = [...ex.muscles].sort((a, b) => b.share - a.share);
   const max = top[0]?.share ?? 1;
   return (
     <>
+      {ex.custom && !ex.deleted ? (
+        <View style={{ alignItems: 'flex-start' }}>
+          <TextButton label="Edit exercise" glyph="note" onPress={() => drawer.close(() => router.push({ pathname: '/exercise/edit', params: { id: ex.id } }))} />
+        </View>
+      ) : null}
       {ex.imageUrl && !imageFailed ? (
         <Image
           onError={() => setImageFailed(true)}
@@ -108,7 +167,7 @@ function About({ ex }: { ex: CatalogExercise }) {
             </View>
           </View>
         ))}
-        <Label style={{ marginTop: 4 }}>3D body view comes here</Label>
+        {top.length === 0 ? <Body tone="muted">No muscles set.</Body> : null}
       </View>
       {ex.description ? (
         <View style={{ gap: t.space.sm }}>

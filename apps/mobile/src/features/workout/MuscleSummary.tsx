@@ -7,7 +7,7 @@ import { muscleStimulus, stimulusByGroup, type MuscleGroupStimulus, type Workout
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Collapsible } from '../../ui/Collapsible';
 import { Body, Label } from '../../ui/Text';
-import { catalogFacts } from '../exercises/catalog';
+import { useExerciseFacts } from '../exercises/catalog';
 
 const PAGES = ['Muscles', 'Body'] as const;
 const SPRING = { damping: 26, stiffness: 260, overshootClamping: true };
@@ -27,7 +27,8 @@ export function MuscleSummary({ workout, bodyMassKg, defaultOpen = true }: { wor
   const [open, setOpen] = useState(defaultOpen);
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
-  const groups = stimulusByGroup(muscleStimulus(workout, { facts: catalogFacts, bodyMassKg }));
+  const facts = useExerciseFacts();
+  const groups = stimulusByGroup(muscleStimulus(workout, { facts, bodyMassKg }));
   const x = useSharedValue(0); // offset of the page strip
   const w = useSharedValue(0);
   const at = useSharedValue(0); // page index, UI thread copy

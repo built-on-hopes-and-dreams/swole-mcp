@@ -1,6 +1,6 @@
 # Workout (start + active workout)
 
-**Status:** in progress (phase 1: basic flow, local-only; templates/exercise picker are dummy)
+**Status:** in progress (phase 1: basic flow; templates are dummy, the picker uses the real library)
 **Owner area:** mobile + shared
 
 ## What
@@ -9,7 +9,7 @@ Home → Start workout → empty or template (summary first) → active workout 
 ## Where
 - shared: `packages/shared/src/set-types.ts` (`SET_TYPES` registry, `setTypesFor`, `setLabels`), `workout.ts` (document schema, `WORKOUT_STATS`, `muscleStimulus`, `differsFromTemplate`), `sync.ts` (push contract).
 - mobile data: `src/data/db.ts` (per-user SQLite + `useLocal`), `src/data/sync.ts` (outbox engine), wired in `src/user/UserScope.tsx`.
-- mobile feature: `src/features/workout/` (`active.ts` store, `hooks.ts`, `history.ts`, `ExerciseCard.tsx`, `SetOptionsSheet.tsx`, `MuscleSummary.tsx`, `ActiveWorkoutBar.tsx`, `format.ts`, dummy `templates.ts`), `src/features/exercises/` (dummy catalog).
+- mobile feature: `src/features/workout/` (`active.ts` store, `hooks.ts`, `history.ts`, `ExerciseCard.tsx`, `SetOptionsSheet.tsx`, `MuscleSummary.tsx`, `ActiveWorkoutBar.tsx`, `format.ts`, dummy `templates.ts`), `src/features/exercises/` (library, see exercise-library.md).
 - routes: `app/(app)/(main)/index.tsx` (dashboard), `workout/start`, `workout/template/[id]`, `workout/active`, `workout/add`, `workout/recap/[id]`.
 - kit: `ui/StatStrip`, `Checkbox`, `CountBadge`, `Chip`, `NumberCell`, `SlideToConfirm`, `dialog/DialogHost` (`confirm`, `sheet`), `picker/useAnchoredPicker`, `SwipeToDelete` (hold-and-swipe: gesture-handler pan with `activateAfterLongPress`), `NoteField`, `HoldRing` (countdown pill), `duration/DurationInput` (min/sec wheels, hours when max ≥ 1 h, preset chips), `duration/DurationSheet`, `reorder/Reorder` (`ReorderProvider` + `ReorderHandle`).
 

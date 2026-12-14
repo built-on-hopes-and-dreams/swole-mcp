@@ -63,6 +63,10 @@ export const GLYPH_SLOTS = [
   'trash',
   'close',
   'info',
+  // Exercise library: search field, favourite off / on.
+  'search',
+  'star',
+  'star.filled',
   // Bottom control pane (one per tab).
   'tab.network',
   'tab.lifestyle',

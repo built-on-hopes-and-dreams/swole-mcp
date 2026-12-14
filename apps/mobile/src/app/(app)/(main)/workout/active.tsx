@@ -4,10 +4,10 @@ import { router } from 'expo-router';
 import { AppState, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
-import type { ResolvedUnits, Workout } from '@swole/shared';
+import type { ResolvedUnits, StatContext, Workout } from '@swole/shared';
 import type { ActiveWorkoutStore } from '../../../../features/workout/active';
 import { useUserScope } from '../../../../user/UserScope';
-import { catalogFacts } from '../../../../features/exercises/catalog';
+import { useExerciseFacts } from '../../../../features/exercises/catalog';
 import { useProfile } from '../../../../features/profile/data';
 import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
 import { ExerciseCard, ExerciseCardSkeleton } from '../../../../features/workout/ExerciseCard';
@@ -48,6 +48,7 @@ export default function ActiveWorkout() {
   const ready = useTransitionReady();
   const w = useActiveWorkout((s) => s.workout);
   const { profile, units: rawUnits } = useProfile();
+  const facts = useExerciseFacts();
   const units = useMemo(() => rawUnits, [JSON.stringify(rawUnits)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Cards open independently: opening one never moves another, so the tapped header stays put.
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => {
@@ -130,7 +131,7 @@ export default function ActiveWorkout() {
 
   if (!w) return <NothingRunning />;
 
-  const ctx = { facts: catalogFacts, bodyMassKg: profile.bodyMassKg };
+  const ctx = { facts, bodyMassKg: profile.bodyMassKg };
   const stats = workoutStats(w, ctx, units);
 
   return (
@@ -214,6 +215,7 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
   const now = useNow(1000);
   const dialog = useDialog();
   const { profile } = useProfile();
+  const facts = useExerciseFacts();
   const scope = useUserScope();
   const actions = useWorkoutActions();
   // Outline while any set is open; solid once every set is done (then End is the next step).
@@ -226,6 +228,7 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
         workoutId={w.id}
         units={units}
         bodyMassKg={profile.bodyMassKg}
+        facts={facts}
         onKeepGoing={() => close()}
         onEnded={(finish) =>
           close(() => {
@@ -331,6 +334,7 @@ function EndSheet({
   workoutId,
   units,
   bodyMassKg,
+  facts,
   onKeepGoing,
   onEnded,
 }: {
@@ -339,6 +343,7 @@ function EndSheet({
   workoutId: string;
   units: ResolvedUnits;
   bodyMassKg: number | null;
+  facts: StatContext['facts'];
   onKeepGoing: () => void;
   onEnded: (finish: () => Workout | null) => void;
 }) {
@@ -354,7 +359,7 @@ function EndSheet({
   const { style: shakeStyle, shake } = useShake();
   const [missing, setMissing] = useState(false);
   if (!w || w.id !== workoutId) return null;
-  const stats = workoutStats(w, { facts: catalogFacts, bodyMassKg }, units);
+  const stats = workoutStats(w, { facts, bodyMassKg }, units);
   const total = w.exercises.reduce((n, e) => n + e.sets.length, 0);
   const left = total - stats.sets.value;
 
@@ -397,7 +402,7 @@ function EndSheet({
           shake();
           titleRef.current?.focus();
         }}
-        onConfirm={() => onEnded(() => actions.finish())}
+        onConfirm={() => onEnded(() => actions.finish(bodyMassKg))}
       />
       <GhostButton label="Keep going" onPress={onKeepGoing} />
     </View>

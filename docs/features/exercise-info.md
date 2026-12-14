@@ -1,19 +1,19 @@
 # Exercise info drawer
 
-**Status:** in progress (About + History done; Stats is a placeholder for the stats feature)
+**Status:** done (other lifters' tabs come with friends)
 **Owner area:** mobile
 
 ## What
-The (i) on a workout card or an add/replace row opens a bottom drawer for that exercise. It has three tabs:
-- **About:** photo, target muscles with their shares, and how-to.
-- **Stats:** not built yet.
+The (i) on a workout card or an add/replace row, or a row in Library > Exercises, opens a bottom drawer for that exercise. It has three tabs:
+- **About:** photo, target muscles with their shares, and how-to. Your own exercises get Edit.
+- **Stats:** best (estimated 1RM, reps, time or distance), trend of the last sessions, sessions, sets, volume, first and last.
 - **History:** every finished workout that included the exercise, with its done sets.
 
 ## Where
 - route: `app/(app)/(main)/exercise/[id].tsx` (`?user=` optional; defaults to the signed-in user).
 - data: `features/workout/history.ts` `useExerciseHistory` (SQLite `json_each` over the workout docs).
 - kit: `ui/drawer/Drawer` (+ `DRAWER_SCREEN` options), `ui/Tabs`, `ui/IconButton`; `info` glyph slot.
-- catalog: `CatalogExercise.description` / `imageUrl` (from `data/exercises/exercises.json`).
+- catalog: `useExercise`, `useExerciseStats`, `useFavorites` (`features/exercises/catalog.ts`). The star in the header favourites it.
 
 ## Decisions
 - Stats and history belong to one lifter, named in the tabs ("Your stats"). History reads only the

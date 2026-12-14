@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { muscleAllocationSchema } from './muscles/types.ts';
+import { leavesOfShareSlug, topLevelGroupIdOf, type MuscleGroupId } from './muscles/taxonomy.ts';
 import { setTypeIdSchema, type SetTypeId } from './set-types.ts';
 import { metricIdSchema, setValuesSchema } from './workout.ts';
 import type { MetricId } from './metrics.ts';
@@ -152,7 +153,6 @@ export const exercisePrefSchema = z.object({
 });
 export type ExercisePref = z.infer<typeof exercisePrefSchema>;
 
-/** Contract for `GET /exercises`: catalogue rows changed after `since` (a catalogue version). */
 /**
  * GET /exercises?since=<version>. Each `doc` is checked on the phone one by one with
  * exerciseSchema: a row an older app can't read yet is skipped, never the whole update.
@@ -270,4 +270,20 @@ export function exerciseFromCatalogSource(row: CatalogSourceRow): Exercise {
     imageUrl: row.imageUrl ?? null,
     forkedFromId: null,
   });
+}
+
+/**
+ * How the work splits over the top-level muscle groups (Chest, Lats, …), for filters and search.
+ * A share on a group or a legacy slug is spread evenly over its muscles first.
+ */
+export function muscleGroupShares(muscles: readonly { slug: string; share: number }[]): Map<MuscleGroupId, number> {
+  const out = new Map<MuscleGroupId, number>();
+  for (const m of muscles) {
+    const leaves = leavesOfShareSlug(m.slug);
+    for (const leaf of leaves) {
+      const g = topLevelGroupIdOf(leaf);
+      out.set(g, (out.get(g) ?? 0) + m.share / leaves.length);
+    }
+  }
+  return out;
 }

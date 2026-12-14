@@ -1,6 +1,6 @@
 # Exercise catalog
 
-**Status:** data imported, not yet in DB or UI
+**Status:** done (seeded per version, used by the exercise library)
 **Owner area:** db + shared
 
 ## What
@@ -12,8 +12,10 @@
 - Legacy logic to port (search, filters, suggest-next, load fraction): `docs/legacy/swole-gpt-exercise-catalog/`.
 - Validation test: `apps/api/src/seed/exercises.test.ts`.
 
+- Generated from it: `supabase/seeds/exercises-v<N>.sql`, `apps/mobile/src/features/exercises/catalog-snapshot.json`, `data/exercises/catalog-version.json` (`npm run catalog:build`; `npm test` checks they're current).
+- How the app uses it: [exercise library](exercise-library.md), ADR 0021.
+
 ## Next
-- Supabase migration for `exercises` (+ `exercise_muscles`) and an idempotent `db:seed` loader from `exercises.json`, run by the deploy pipeline.
 - Mirror images to Supabase Storage.
 
 ## Gotchas

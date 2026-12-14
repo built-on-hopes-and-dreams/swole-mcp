@@ -6,7 +6,9 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { API_CONTRACT_VERSION } from '@swole/shared';
 import { openLocalDb, type LocalDb } from '../data/db';
 import { createSync, type SyncEngine } from '../data/sync';
+import * as Crypto from 'expo-crypto';
 import { createActiveWorkoutStore, type ActiveWorkoutStore } from '../features/workout/active';
+import { createExerciseLibrary, loadBundledCatalog, type ExerciseLibrary } from '../features/exercises/library';
 
 /**
  * "Row-level security" for on-device data: every user gets their own database file and their
@@ -23,6 +25,8 @@ export interface UserScope {
   /** Local-first data the user creates, in `user-<id>.data.db` (ADR 0008). */
   db: LocalDb;
   sync: SyncEngine;
+  /** Catalogue + the user's own exercises (ADR 0021). */
+  library: ExerciseLibrary;
   activeWorkout: ActiveWorkoutStore;
 }
 
@@ -37,9 +41,11 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   });
   const persister = createAsyncStoragePersister({ storage, key: 'query-cache' });
   const db = openLocalDb(userId);
+  // The library first: it lines the stored catalogue up with this app's snapshot before sync pulls.
+  const library = createExerciseLibrary(db, { base: loadBundledCatalog(), uuid: Crypto.randomUUID, kick: () => sync.kick() });
   const sync = createSync(db);
   const activeWorkout = createActiveWorkoutStore(db, sync);
-  return { userId, storage, queryClient, persister, db, sync, activeWorkout };
+  return { userId, storage, queryClient, persister, db, sync, library, activeWorkout };
 }
 
 export function UserScopeProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {

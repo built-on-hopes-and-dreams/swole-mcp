@@ -1,60 +1,53 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, View } from 'react-native';
-import { catalog } from '../../../../features/exercises/catalog';
-import { useWorkoutActions } from '../../../../features/workout/hooks';
+import { View } from 'react-native';
+import { ExerciseList } from '../../../../features/exercises/ExerciseList';
+import { useExercise } from '../../../../features/exercises/catalog';
+import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
-import { IconButton } from '../../../../ui/IconButton';
-import { Body, Display, Label } from '../../../../ui/Text';
+import { Display, Label } from '../../../../ui/Text';
 
-/** DUMMY add/replace exercise picker in a bottom drawer. The real flow (search, filters, muscle map) is designed next. */
+/** Add or replace an exercise in the active workout: search the whole library in a bottom drawer. */
 export default function AddExercise() {
   const t = useTheme();
   const { replace } = useLocalSearchParams<{ replace?: string }>();
+  const replacingId = useActiveWorkout((s) => s.workout?.exercises.find((e) => e.id === replace)?.exerciseId ?? '');
+  const replacing = useExercise(replacingId);
   return (
     <Drawer
+      heightRatio={0.92}
       header={
         <View style={{ gap: t.space.xs }}>
           <Label>{replace ? 'Replace' : 'Add'}</Label>
-          <Display size={24}>Exercise</Display>
-          <Body tone="muted">Placeholder list. Search and filters come with the real catalog.</Body>
+          <Display size={24} numberOfLines={1}>
+            {replace && replacing ? replacing.name : 'Exercise'}
+          </Display>
         </View>
       }
     >
-      <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.xl }}>
-        <Rows replace={replace} />
-      </ScrollView>
+      <Picker replace={replace} replacing={replacing} />
     </Drawer>
   );
 }
 
-function Rows({ replace }: { replace?: string }) {
-  const t = useTheme();
+function Picker({ replace, replacing }: { replace?: string; replacing?: Parameters<typeof ExerciseList>[0]['replacing'] }) {
   const actions = useWorkoutActions();
   const drawer = useDrawer();
   return (
-    <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
-      {catalog.all().map((ex) => (
-        <View key={ex.id} style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: t.colors.line }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${replace ? 'Replace with' : 'Add'} ${ex.name}`}
-            onPress={() => {
-              // Change the workout now; the card is there as the drawer slides away.
-              if (replace) actions.replaceExercise(replace, ex);
-              else actions.addExercise(ex);
-              drawer.close();
-            }}
-            style={({ pressed }) => ({ flex: 1, gap: 4, paddingVertical: t.space.md, backgroundColor: pressed ? t.colors.surface : 'transparent' })}
-          >
-            <Label>{ex.equipment.join(' · ')}</Label>
-            <Body weight="700" style={{ fontSize: 18 }} numberOfLines={1}>
-              {ex.name}
-            </Body>
-          </Pressable>
-          <IconButton glyph="info" accessibilityLabel={`About ${ex.name}`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: ex.id } })} />
-        </View>
-      ))}
-    </View>
+    <ExerciseList
+      replacing={replacing}
+      onSelect={(ex) => {
+        // Change the workout now; the card is there as the drawer slides away.
+        if (replace) actions.replaceExercise(replace, ex);
+        else actions.addExercise(ex);
+        drawer.close();
+      }}
+      onInfo={(ex) => router.push({ pathname: '/exercise/[id]', params: { id: ex.id } })}
+      onCreate={(name) =>
+        drawer.close(() =>
+          router.push({ pathname: '/exercise/edit', params: { name, ...(replace ? { replace } : { add: '1' }) } }),
+        )
+      }
+    />
   );
 }

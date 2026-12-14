@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link, router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useProfile } from '../../../../features/profile/data';
-import { catalogFacts } from '../../../../features/exercises/catalog';
+import { useExerciseFacts } from '../../../../features/exercises/catalog';
 import { useActiveWorkout } from '../../../../features/workout/hooks';
 import { durationOf, workoutStats } from '../../../../features/workout/format';
 import { useOutboxStatus, useWorkoutHistory } from '../../../../features/workout/history';
@@ -24,17 +24,18 @@ export default function Dashboard() {
   const active = useActiveWorkout((s) => s.workout);
   const history = useWorkoutHistory(30);
   const sync = useOutboxStatus();
+  const facts = useExerciseFacts();
 
   const week = useMemo(() => {
     const since = Date.now() - WEEK_MS;
     const recent = history.filter((w) => Date.parse(w.startedAt) >= since);
-    const stats = workoutStats({ exercises: recent.flatMap((w) => w.exercises) }, { facts: catalogFacts, bodyMassKg: profile.bodyMassKg }, units);
+    const stats = workoutStats({ exercises: recent.flatMap((w) => w.exercises) }, { facts, bodyMassKg: profile.bodyMassKg }, units);
     return [
       { label: 'Workouts', value: String(recent.length) },
       { label: 'Sets', value: stats.sets.text },
       { label: 'Volume', value: stats.volume.text },
     ];
-  }, [history, profile.bodyMassKg, units]);
+  }, [history, facts, profile.bodyMassKg, units]);
 
   return (
     <Screen>

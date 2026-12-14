@@ -59,8 +59,11 @@ export interface ActiveWorkoutActions {
   resetSet: (instanceId: string, setId: string) => void;
   rename: (name: string) => void;
   cancel: () => void;
-  /** Saves the workout locally, queues it for sync, clears the draft. Returns the saved workout. */
-  finish: () => Workout | null;
+  /**
+   * Saves the workout locally, queues it for sync, clears the draft. Returns the saved workout.
+   * `bodyMassKg`: the user's weight now, kept with the workout for bodyweight volume and records.
+   */
+  finish: (bodyMassKg?: number | null) => Workout | null;
 }
 
 export type ActiveWorkoutStore = StoreApi<ActiveWorkoutState> & { actions: ActiveWorkoutActions };
@@ -159,6 +162,7 @@ export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine): ActiveW
           startedAt: t,
           endedAt: null,
           note: '',
+          bodyMassKg: null,
           updatedAt: t,
           exercises: (template?.exercises ?? []).map((e) => ({
             id: uuid(),
@@ -214,7 +218,7 @@ export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine): ActiveW
       flush();
     },
     rename: (name) => edit((w) => ({ ...w, name: name.slice(0, 80) })),
-    finish: () => {
+    finish: (bodyMassKg) => {
       const w = store.getState().workout;
       if (!w || !w.name.trim()) return null; // a saved workout always has a name
       const t = now();
@@ -224,11 +228,16 @@ export function createActiveWorkoutStore(db: LocalDb, sync: SyncEngine): ActiveW
         name: w.name.trim(),
         endedAt: t,
         updatedAt: t,
+        bodyMassKg: w.bodyMassKg ?? bodyMassKg ?? null,
         exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.filter((s) => s.doneAt) })).filter((e) => e.sets.length > 0),
       };
       db.sql.withTransactionSync(() => {
+        // An upsert, not INSERT OR REPLACE: REPLACE deletes without firing the delete trigger
+        // that marks exercise stats stale (data/local.ts).
         db.sql.runSync(
-          'INSERT OR REPLACE INTO workouts (id, started_at, ended_at, doc, updated_at) VALUES (?, ?, ?, ?, ?)',
+          `INSERT INTO workouts (id, started_at, ended_at, doc, updated_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (id) DO UPDATE SET started_at = excluded.started_at, ended_at = excluded.ended_at,
+             doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
           done.id,
           done.startedAt,
           done.endedAt,

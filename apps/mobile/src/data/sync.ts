@@ -1,20 +1,24 @@
 import { AppState } from 'react-native';
 import { onlineManager } from '@tanstack/react-query';
-import { syncPushResponseSchema, type SyncChange, type SyncEntity } from '@swole/shared';
+import { catalogPullResponseSchema, syncPullResponseSchema, syncPushResponseSchema, type SyncChange, type SyncEntity } from '@swole/shared';
 import { api, ApiError, json } from '../api/client';
 import type { LocalDb } from './db';
+import { applyCatalogPull, applyOwnRecords, catalogSince, getMeta } from './pull';
+
+export { enqueue } from './outbox';
 
 /**
  * Outbox → server (ADR 0008).
  *
- * - `enqueue` is called inside the same transaction as the local write, so a change can't be saved
- *   without being queued. A newer change to the same record replaces a queued older one (the doc
- *   is the whole record, last write wins).
+ * - `enqueue` (outbox.ts) queues a change in the same transaction as the local write.
  * - One loop at a time. A row leaves the outbox only when the server acks it; failures back off
  *   per row (5 s → 15 min) and never drop data.
+ * - After pushing, it pulls (at most every PULL_EVERY_MS): the user's own records changed on
+ *   other phones, then catalogue rows newer than the app's copy (data/pull.ts applies them).
  */
 
 const BATCH = 50;
+const PULL_EVERY_MS = 60_000;
 const backoffMs = (attempts: number) => Math.min(15 * 60_000, 5_000 * 2 ** Math.max(0, attempts - 1));
 
 interface OutboxRow {
@@ -25,18 +29,6 @@ interface OutboxRow {
   doc: string | null;
   updated_at: string;
   attempts: number;
-}
-
-export function enqueue(db: LocalDb, change: { entity: SyncEntity; id: string; op: 'upsert' | 'delete'; doc: unknown; updatedAt: string }) {
-  db.sql.runSync('DELETE FROM outbox WHERE entity = ? AND entity_id = ?', change.entity, change.id);
-  db.sql.runSync(
-    'INSERT INTO outbox (entity, entity_id, op, doc, updated_at) VALUES (?, ?, ?, ?, ?)',
-    change.entity,
-    change.id,
-    change.op,
-    change.doc == null ? null : JSON.stringify(change.doc),
-    change.updatedAt,
-  );
 }
 
 export interface SyncEngine {
@@ -51,6 +43,19 @@ export function createSync(db: LocalDb): SyncEngine {
   let again = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = true;
+  let lastPullAt = 0;
+
+  async function pull() {
+    for (let page = 0; page < 50; page++) {
+      const cursor = getMeta(db, 'pull_cursor');
+      const res = await api(`/sync/pull${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, syncPullResponseSchema);
+      db.changed(...applyOwnRecords(db, res.records, res.cursor));
+      if (!res.more) break;
+    }
+    const since = catalogSince(db);
+    if (since != null) applyCatalogPull(db, await api(`/exercises?since=${since}`, catalogPullResponseSchema));
+    lastPullAt = Date.now();
+  }
 
   const schedule = () => {
     if (timer) clearTimeout(timer);
@@ -86,8 +91,14 @@ export function createSync(db: LocalDb): SyncEngine {
         db.changed('outbox');
         // Offline (status 0) or server trouble: rows are rescheduled; onlineManager / the timer kicks again.
         if (!(e instanceof ApiError) || e.status !== 0) console.warn('[sync] push failed:', message);
-        break;
+        return;
       }
+    }
+    if (stopped || !onlineManager.isOnline() || Date.now() - lastPullAt < PULL_EVERY_MS) return;
+    try {
+      await pull();
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 0) console.warn('[sync] pull failed:', e instanceof Error ? e.message : e);
     }
   }
 

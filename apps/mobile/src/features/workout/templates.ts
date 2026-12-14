@@ -1,5 +1,5 @@
 import { setTypesFor, type Workout, type WorkoutTemplate } from '@swole/shared';
-import { catalog } from '../exercises/catalog';
+import { bundledExercise } from '../exercises/catalog';
 
 /**
  * DUMMY templates until the templates feature lands (create, save-as-template, routines).
@@ -11,7 +11,7 @@ const make = (id: string, name: string, note: string, items: [exerciseId: string
   note,
   updatedAt: '2026-12-13T00:00:00.000Z',
   exercises: items.map(([exerciseId, sets]) => {
-    const ex = catalog.get(exerciseId)!;
+    const ex = bundledExercise(exerciseId)!;
     return {
       exerciseId,
       name: ex.name,

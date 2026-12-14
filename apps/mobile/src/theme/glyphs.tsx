@@ -120,6 +120,22 @@ export const ironGlyphs: GlyphSet = {
   ),
   // Bottom control pane. Same weight as the rest of the set: 1.8 strokes, square ends.
   // Two lifters side by side: your people.
+  search: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="10.5" cy="10.5" r="6.5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M15.5 15.5l5 5" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  star: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z" stroke={color} strokeWidth={1.8} fill="none" strokeLinejoin="miter" />
+    </Svg>
+  ),
+  'star.filled': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z" stroke={color} strokeWidth={1.8} fill={color} strokeLinejoin="miter" />
+    </Svg>
+  ),
   'tab.network': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Circle cx="8.5" cy="8.5" r="3" stroke={color} strokeWidth={1.8} fill="none" />

@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { differsFromTemplate, formatSI, muscleSlugLabel, muscleStimulus, setVolumeKg, type Workout } from '@swole/shared';
-import { catalogFacts } from '../../../../../features/exercises/catalog';
+import { useExerciseFacts } from '../../../../../features/exercises/catalog';
 import { useProfile } from '../../../../../features/profile/data';
 import { durationOf, unitFor, workoutStats } from '../../../../../features/workout/format';
 import { useActiveWorkout } from '../../../../../features/workout/hooks';
@@ -26,6 +26,7 @@ export default function Recap() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const w = useWorkout(id);
   const { profile, units } = useProfile();
+  const facts = useExerciseFacts();
   const [templateSaved, setTemplateSaved] = useState(false);
   const lastPlan = useActiveWorkout((s) => s.lastPlan);
 
@@ -38,7 +39,8 @@ export default function Recap() {
     );
   }
 
-  const ctx = { facts: catalogFacts, bodyMassKg: profile.bodyMassKg };
+  // The weigh-in saved with the workout, if any: old workouts keep the numbers they had.
+  const ctx = { facts, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg };
   const stats = workoutStats(w, ctx, units);
   const top = Object.entries(muscleStimulus(w, ctx)).sort((a, b) => b[1] - a[1])[0];
   const best = bestSet(w, ctx);
@@ -124,7 +126,7 @@ export default function Recap() {
             </>,
           )
         : null}
-      {card(<MuscleSummary workout={w} bodyMassKg={profile.bodyMassKg} />)}
+      {card(<MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} />)}
       {templateSaved ? <Body tone="success">Template updated.</Body> : null}
       {isFresh ? <Label style={{ marginTop: t.space.md }}>Saved on this phone · syncs when online</Label> : null}
     </Screen>

@@ -17,6 +17,7 @@
     "db:start": "node scripts/dev/supabase-local.mjs start",
     "db:stop": "node scripts/dev/supabase-local.mjs stop",
     "db:reset": "node scripts/dev/supabase-local.mjs db reset",
+    "db:migrate": "node scripts/dev/supabase-local.mjs db push --include-seed --yes",
     "db:status": "node scripts/dev/supabase-local.mjs status",
     "catalog:build": "node --conditions=@swole/source --import tsx scripts/catalog/build.ts",
     "catalog:check": "node --conditions=@swole/source --import tsx scripts/catalog/build.ts --check",

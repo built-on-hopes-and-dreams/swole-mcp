@@ -4,8 +4,9 @@ Test every change on the emulator (or your phone) before pushing. Local dev **ne
 
 ## Daily loop
 1. Start the emulator: `& "$env:ANDROID_HOME\emulator\emulator.exe" -avd Swole_Pixel`
-2. `npm run dev`. This does three things:
+2. `npm run dev`. This does four things:
    - starts local Supabase (Docker in WSL) and keeps WSL awake while dev runs;
+   - applies migrations and seed files the local database hasn't had yet (`npm run db:migrate`; keeps your data);
    - starts the API on :3000 (watch mode) and Metro on :8081;
    - runs `adb reverse` for 8081, 3000 and 54321, so `127.0.0.1` on the device reaches this PC.
 3. Open the **Swole** dev app. A bundle takes about 3 s (`Android Bundled` in the dev output). Edits hot-reload.

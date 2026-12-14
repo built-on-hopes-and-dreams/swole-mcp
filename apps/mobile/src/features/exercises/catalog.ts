@@ -1,13 +1,60 @@
-import type { StatContext } from '@swole/shared';
-import { DUMMY_CATALOG } from './dummy-catalog';
-import type { CatalogExercise } from './types';
+import { useMemo, useSyncExternalStore } from 'react';
+import type { ExercisePref, ExerciseSummary, StatContext } from '@swole/shared';
+import { useLocal } from '../../data/db';
+import { useProfile } from '../profile/data';
+import { useUserScope } from '../../user/UserScope';
+import { loadBundledCatalog, type LibraryExercise } from './library';
+import { STATS_TABLES, readExerciseStats } from './stats';
 
-const byId = new Map<string, CatalogExercise>(DUMMY_CATALOG.map((e) => [e.id, e as CatalogExercise]));
+/** Re-render when the user's exercise library changes (catalogue pull, own edit, favourite). */
+function useLibraryVersion() {
+  const { library } = useUserScope();
+  return useSyncExternalStore(library.subscribe, library.version);
+}
 
-/** Catalog access. Synchronous so workout screens never wait; backed by dummy data for now. */
-export const catalog = {
-  all: (): readonly CatalogExercise[] => DUMMY_CATALOG as readonly CatalogExercise[],
-  get: (id: string): CatalogExercise | undefined => byId.get(id),
-};
+/** Every exercise to pick from, by name. */
+export function useExercises(): readonly LibraryExercise[] {
+  const { library } = useUserScope();
+  const v = useLibraryVersion();
+  return useMemo(() => library.all(), [library, v]);
+}
 
-export const catalogFacts: StatContext['facts'] = (id) => byId.get(id);
+/** One exercise by id, deleted ones included (history still names them). */
+export function useExercise(id: string): LibraryExercise | undefined {
+  const { library } = useUserScope();
+  const v = useLibraryVersion();
+  return useMemo(() => library.get(id), [library, id, v]);
+}
+
+/** Facts lookup for stats; a new function whenever the library changes, so memos recompute. */
+export function useExerciseFacts(): StatContext['facts'] {
+  const { library } = useUserScope();
+  const v = useLibraryVersion();
+  return useMemo(() => (id: string) => library.get(id), [library, v]);
+}
+
+export function useExercisePrefs(): ReadonlyMap<string, ExercisePref> {
+  const { library } = useUserScope();
+  const v = useLibraryVersion();
+  return useMemo(() => library.prefs(), [library, v]);
+}
+
+/** Ids the user starred. */
+export function useFavorites(): ReadonlySet<string> {
+  const prefs = useExercisePrefs();
+  return useMemo(() => new Set([...prefs.values()].filter((p) => p.favorite).map((p) => p.exerciseId)), [prefs]);
+}
+
+/** Per-exercise summary of the user's own history (sets, last done, trend), kept up to date by the stats cache. */
+export function useExerciseStats(): ReadonlyMap<string, ExerciseSummary> {
+  const { db, library } = useUserScope();
+  const bodyMassKg = useProfile().profile.bodyMassKg ?? null;
+  return useLocal(db, STATS_TABLES, () => readExerciseStats(db, library, bodyMassKg), [library, bodyMassKg]);
+}
+
+let bundled: Map<string, LibraryExercise> | null = null;
+/** The catalogue as built into the app, for fixed data that can't wait for a signed-in user. */
+export function bundledExercise(id: string): LibraryExercise | undefined {
+  bundled ??= new Map(loadBundledCatalog().exercises.map((e) => [e.id, { ...e, custom: false, deleted: false }]));
+  return bundled.get(id);
+}
