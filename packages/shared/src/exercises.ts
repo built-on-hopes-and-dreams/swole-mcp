@@ -237,8 +237,8 @@ export function columnsFromPick(pick: CustomColumnsPick): {
  * A save must refuse such a pick rather than lose the column (columnsFromPick leaves it out).
  */
 export function droppedMetrics(pick: CustomColumnsPick): CustomMetricId[] {
-  const lifted = BODY_SHARES.find((b) => b.id === pick.body)!.fraction > 0;
-  return pick.metrics.filter((m) => m === 'assistance' && !lifted);
+  const kept = new Set<string>(columnsFromPick(pick).metrics);
+  return pick.metrics.filter((m) => !kept.has(m) && !(m === 'load' && kept.has('added_load')));
 }
 
 /** The pick an exercise's columns stand for: what the edit form opens with. */

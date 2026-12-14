@@ -210,12 +210,9 @@ export default function EditExercise() {
   const nameError = !name.trim() ? 'Give it a name' : null;
   const muscleError = primary.length === 0 ? 'Pick at least one main muscle' : null;
   const columns = metrics.length ? columnsFromPick({ metrics, body }).metrics : [];
-  const metricsError =
-    droppedMetrics({ metrics, body }).length > 0
-      ? 'Assistance needs the exercise to lift your body weight: pick how much above, or untick it'
-      : columns.length === 0
-        ? 'Pick at least one thing to log'
-        : null;
+  // Shown at once, not only after Save: a ticked column the body choice can't keep is never lost quietly.
+  const droppedError = droppedMetrics({ metrics, body }).length > 0 ? 'Assistance needs the exercise to lift your body weight: pick how much above, or untick it' : null;
+  const metricsError = droppedError ?? (columns.length === 0 ? 'Pick at least one thing to log' : null);
   const shownCategories = categories ?? columnsFromPick({ metrics, body }).categories;
   const bodyHint = BODY_SHARES.find((b) => b.id === body)!.detail;
   const into = params.replace ? 'Save and replace' : params.add ? 'Save and add' : 'Save';
@@ -293,10 +290,7 @@ export default function EditExercise() {
           hint={`Like ${bodyHint.toLowerCase()}`}
           options={BODY}
           value={body}
-          onChange={(b) => {
-            setBody(b);
-            if (b === 'none') setMetrics((m) => m.filter((x) => x !== 'assistance'));
-          }}
+          onChange={setBody}
         />
         <ChipSelect
           label="What you log"
@@ -307,7 +301,7 @@ export default function EditExercise() {
             setMetrics(v);
           }}
           hint={columns.length ? `Each set: ${columns.map((c) => metric(c).label).join(' · ')}` : undefined}
-          error={tried ? metricsError : null}
+          error={droppedError ?? (tried ? metricsError : null)}
         />
         <ChipChoice label="Sides" options={SIDES} value={sides} onChange={setSides} />
         <ChipSelect
