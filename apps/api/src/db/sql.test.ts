@@ -9,6 +9,7 @@ import { PG_BIN, startPg, type Pg } from './pg-harness.ts';
 
 const root = join(import.meta.dirname, '../../../..');
 const migration = readFileSync(join(root, 'supabase/migrations/20261214072621_exercise_library.sql'), 'utf8');
+const templatesMigration = readFileSync(join(root, 'supabase/migrations/20261214102919_workout_templates.sql'), 'utf8');
 const seedDir = join(root, 'supabase/seeds');
 const seedFile = readdirSync(seedDir).find((f) => /^exercises-v\d+\.sql$/.test(f))!;
 const seed = readFileSync(join(seedDir, seedFile), 'utf8');
@@ -42,7 +43,8 @@ function settle(pg: Pg) {
   pg.sql(`set session_replication_role = replica;
     update public.workouts set changed_at = changed_at - interval '1 minute';
     update public.exercises set changed_at = changed_at - interval '1 minute' where owner_id is not null;
-    update public.exercise_prefs set changed_at = changed_at - interval '1 minute';`);
+    update public.exercise_prefs set changed_at = changed_at - interval '1 minute';
+    update public.workout_templates set changed_at = changed_at - interval '1 minute';`);
 }
 const workout = (id: string, note: string) => ({ id, startedAt: '2026-12-01T10:00:00.000Z', note });
 const custom = (id: string, name: string) => ({ id, name, forkedFromId: null });
@@ -53,6 +55,7 @@ describe('exercise library SQL', { skip: PG_BIN ? false : 'no Postgres binaries 
     pg = await startPg();
     pg.sql(`insert into auth.users (id) values ('${A}'), ('${B}');`);
     pg.sql(migration);
+    pg.sql(templatesMigration);
     pg.sql(seed);
   });
   after(() => pg?.stop());
@@ -147,5 +150,27 @@ describe('exercise library SQL', { skip: PG_BIN ? false : 'no Postgres binaries 
     const exercise = all.find((x) => x.entity === 'exercise' && x.id === X1)!;
     assert.equal(exercise.deleted, true);
     assert.equal(exercise.doc.name, 'My curl');
+  });
+
+  test('templates: own only, last write wins, a delete keeps the document, pull returns it', () => {
+    const T1 = '44444444-4444-4444-8444-444444444444';
+    const tpl = (name: string) => ({ id: T1, name, exercises: [] });
+    let r = push(pg, asA, [
+      { seq: 1, entity: 'template', id: T1, op: 'upsert', doc: tpl('Push v2'), updatedAt: '2026-12-02T10:05:00.000Z' },
+      { seq: 2, entity: 'template', id: T1, op: 'upsert', doc: tpl('Push v1'), updatedAt: '2026-12-02T10:01:00.000Z' },
+    ]);
+    assert.deepEqual(r.map((x) => x.status), ['ok', 'ok']);
+    assert.equal(pg.sql(`select doc->>'name' from public.workout_templates where id = '${T1}';`, asA), 'Push v2');
+    // Another user's push to the same id lands in their own row, never in A's.
+    push(pg, asB, [{ seq: 1, entity: 'template', id: T1, op: 'upsert', doc: tpl('B'), updatedAt: '2026-12-03T10:00:00.000Z' }]);
+    assert.equal(pg.sql(`select doc->>'name' from public.workout_templates where id = '${T1}';`, asA), 'Push v2');
+    assert.equal(pg.sql(`select count(*) from public.workout_templates;`, asB), '1');
+    r = push(pg, asA, [{ seq: 3, entity: 'template', id: T1, op: 'delete', doc: tpl('Push v2'), updatedAt: '2026-12-02T11:00:00.000Z' }]);
+    assert.deepEqual(r.map((x) => x.status), ['ok']);
+    settle(pg);
+    const row = pull(pg, asA).find((x) => x.entity === 'template')!;
+    assert.equal(row.id, T1);
+    assert.equal(row.deleted, true);
+    assert.equal(row.doc.name, 'Push v2');
   });
 });

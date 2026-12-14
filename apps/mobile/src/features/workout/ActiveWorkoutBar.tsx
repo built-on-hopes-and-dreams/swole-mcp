@@ -21,7 +21,7 @@ const BAR_HEIGHT = 60;
 const isDrawerPath = (path: string) => path.startsWith('/workout/add') || (path.startsWith('/exercise/') && path !== '/exercise/edit');
 
 const barHidden = (path: string, running: boolean) =>
-  !running || path === '/' || path.startsWith('/workout/active') || path.startsWith('/workout/add') || path.startsWith('/workout/recap') || path.startsWith('/exercise/');
+  !running || path === '/' || path.startsWith('/workout/active') || path.startsWith('/workout/add') || path.startsWith('/workout/recap') || path.startsWith('/workout/template/edit') || path.startsWith('/exercise/');
 
 /** Where the bar's bottom edge sits above the screen's bottom edge. */
 function barBottom(path: string, safeBottom: number, gap: number) {

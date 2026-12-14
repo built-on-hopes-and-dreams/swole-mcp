@@ -1,4 +1,4 @@
-import { memo, useDeferredValue, useMemo, useState } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import {
   CATEGORIES,
@@ -103,6 +103,28 @@ export function ExerciseList({
   const set = <K extends keyof ExerciseFilters>(k: K, v: ExerciseFilters[K]) => setFilters((f) => ({ ...f, [k]: v }));
   // Recent rows repeat ones in All: count each exercise once.
   const rows = useMemo(() => new Set(items.flatMap((i) => (i.kind === 'row' ? [i.ex.id] : []))).size, [items]);
+  // The list catches up a moment after the typing: fade the old results so they never pass for the new ones.
+  const stale = q !== query;
+  const typed = q.trim();
+  const noun = `${reading.length ? `${reading.join(' · ').toLowerCase()} ` : ''}${rows === 1 ? 'exercise' : 'exercises'}`;
+  const summary = `${rows} ${noun}${typed ? ` for “${typed}”` : ''}`;
+
+  const renderItem = useCallback(
+    ({ item }: { item: Item }) =>
+      item.kind === 'header' ? (
+        <Label style={{ marginTop: t.space.lg, marginBottom: t.space.xs }}>{item.title}</Label>
+      ) : (
+        <ExerciseRow
+          ex={item.ex}
+          summary={stats.get(item.ex.id)}
+          favorite={favorites.has(item.ex.id)}
+          onPress={onSelect}
+          onInfo={onInfo}
+          onStar={showStar?.toggle}
+        />
+      ),
+    [t, stats, favorites, onSelect, onInfo, showStar?.toggle],
+  );
 
   return (
     <View style={{ flex: 1 }}>
@@ -128,12 +150,13 @@ export function ExerciseList({
           }}
         >
           <Label style={{ flex: 1 }} numberOfLines={2}>
-            {reading.length ? `Showing ${reading.join(' · ').toLowerCase()} exercises` : `${rows} ${rows === 1 ? 'exercise' : 'exercises'}`}
+            {summary}
           </Label>
+          {/* Only an empty search hands its words over as the new exercise's name. */}
           <TextButton
-            label={query.trim() && rows === 0 ? `Create “${query.trim()}”` : 'New exercise'}
+            label={!stale && typed && rows === 0 ? `Create “${typed}”` : 'New exercise'}
             glyph="plus"
-            onPress={() => onCreate(query.trim())}
+            onPress={() => onCreate(!stale && rows === 0 ? typed : '')}
           />
         </View>
       </View>
@@ -143,25 +166,15 @@ export function ExerciseList({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         initialNumToRender={14}
-        windowSize={9}
+        maxToRenderPerBatch={10}
+        windowSize={7}
+        removeClippedSubviews
+        style={{ opacity: stale ? 0.4 : 1 }}
         contentContainerStyle={{ paddingHorizontal: padded ? t.space.lg : 0, paddingBottom: t.space.xl + overlay }}
-        renderItem={({ item }) =>
-          item.kind === 'header' ? (
-            <Label style={{ marginTop: t.space.lg, marginBottom: t.space.xs }}>{item.title}</Label>
-          ) : (
-            <ExerciseRow
-              ex={item.ex}
-              summary={stats.get(item.ex.id)}
-              favorite={favorites.has(item.ex.id)}
-              onPress={onSelect}
-              onInfo={onInfo}
-              onStar={showStar?.toggle}
-            />
-          )
-        }
+        renderItem={renderItem}
         ListEmptyComponent={
           <View style={{ paddingVertical: t.space.xl, gap: t.space.sm }}>
-            <Body tone="muted">No exercise matches {query ? `“${query}”` : 'these filters'}.</Body>
+            <Body tone="muted">No exercise matches {typed ? `“${typed}”` : 'these filters'}.</Body>
           </View>
         }
       />

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { muscleStimulus, stimulusByGroup, type MuscleGroupStimulus, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
@@ -22,7 +22,18 @@ const SPRING = { damping: 26, stiffness: 260, overshootClamping: true };
  * `failOffsetY`), so a vertical scroll that starts on the box still scrolls the screen. Not a
  * nested horizontal ScrollView: on Android that made the screen's ScrollView jump after paging.
  */
-export function MuscleSummary({ workout, bodyMassKg, defaultOpen = true }: { workout: Pick<Workout, 'exercises'>; bodyMassKg: number | null; defaultOpen?: boolean }) {
+export function MuscleSummary({
+  workout,
+  bodyMassKg,
+  defaultOpen = true,
+  title = 'Muscles worked',
+}: {
+  workout: Pick<Workout, 'exercises'>;
+  bodyMassKg: number | null;
+  defaultOpen?: boolean;
+  /** First page's name: "Muscles it trains" for a template. */
+  title?: string;
+}) {
   const t = useTheme();
   const [open, setOpen] = useState(defaultOpen);
   const [width, setWidth] = useState(0);
@@ -32,6 +43,20 @@ export function MuscleSummary({ workout, bodyMassKg, defaultOpen = true }: { wor
   const x = useSharedValue(0); // offset of the page strip
   const w = useSharedValue(0);
   const at = useSharedValue(0); // page index, UI thread copy
+  // Each page's own height: the box is as tall as the page showing, never the tallest page
+  // (a short muscle list under a tall body page left an empty band at the bottom).
+  const [heights, setHeights] = useState<number[]>([]);
+  const boxH = useSharedValue(0);
+  const pageH = heights[page] ?? 0;
+  useEffect(() => {
+    if (!pageH) return;
+    boxH.value = boxH.value === 0 ? pageH : withTiming(pageH, { duration: t.motion.base });
+  }, [pageH, boxH, t.motion.base]);
+  const measured = (i: number) => (e: { nativeEvent: { layout: { height: number } } }) => {
+    const h = Math.round(e.nativeEvent.layout.height);
+    setHeights((cur) => (cur[i] === h ? cur : Object.assign([...cur], { [i]: h })));
+  };
+  const box = useAnimatedStyle(() => (boxH.value > 0 ? { height: boxH.value } : {}));
 
   useEffect(() => {
     w.value = width;
@@ -77,7 +102,7 @@ export function MuscleSummary({ workout, bodyMassKg, defaultOpen = true }: { wor
         })}
       >
         <Label tone="ink" style={{ flex: 1 }}>
-          {page === 0 ? 'Muscles worked' : 'Body'}
+          {page === 0 ? title : 'Body'}
         </Label>
         {open ? <Dots page={page} /> : null}
         <Chevron open={open} />
@@ -85,8 +110,9 @@ export function MuscleSummary({ workout, bodyMassKg, defaultOpen = true }: { wor
       <Collapsible open={open}>
         {width > 0 ? (
           <GestureDetector gesture={pan}>
-            <Animated.View style={[{ flexDirection: 'row', width: width * PAGES.length }, strip]}>
-              <View style={{ width, paddingHorizontal: t.space.md, paddingBottom: t.space.sm }}>
+            <Animated.View style={[{ overflow: 'hidden' }, box]}>
+            <Animated.View style={[{ flexDirection: 'row', alignItems: 'flex-start', width: width * PAGES.length }, strip]}>
+              <View onLayout={measured(0)} style={{ width, paddingHorizontal: t.space.md, paddingBottom: t.space.sm }}>
                 {groups.length === 0 ? (
                   <Body tone="muted" style={{ fontSize: 14, paddingVertical: t.space.xs }}>
                     Finish a set and the muscles it hit show here
@@ -95,9 +121,10 @@ export function MuscleSummary({ workout, bodyMassKg, defaultOpen = true }: { wor
                   groups.map((g) => <GroupRow key={g.groupId} group={g} max={groups[0]!.value} />)
                 )}
               </View>
-              <View style={{ width, minHeight: 160, alignItems: 'center', justifyContent: 'center', padding: t.space.md }}>
+              <View onLayout={measured(1)} style={{ width, minHeight: 160, alignItems: 'center', justifyContent: 'center', padding: t.space.md }}>
                 <Label>3D body view not built yet</Label>
               </View>
+            </Animated.View>
             </Animated.View>
           </GestureDetector>
         ) : null}

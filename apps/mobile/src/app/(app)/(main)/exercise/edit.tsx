@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import {
   BODY_SHARES,
@@ -19,11 +19,13 @@ import {
   type EquipmentId,
   type MuscleGroupId,
 } from '@swole/shared';
-import { useExercise } from '../../../../features/exercises/catalog';
-import { useWorkoutActions } from '../../../../features/workout/hooks';
+import { useExercise, useExercises } from '../../../../features/exercises/catalog';
+import { sameNamed } from '../../../../features/exercises/search';
+import { planTargetOf, usePlanTarget } from '../../../../features/workout/planTarget';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
+import { TextButton } from '../../../../ui/TextButton';
 import { ChipChoice, ChipSelect } from '../../../../ui/ChipSelect';
 import { Field } from '../../../../ui/Field';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -64,9 +66,9 @@ function asGroups(slugs: readonly string[]): MuscleGroupId[] {
  */
 export default function EditExercise() {
   const t = useTheme();
-  const params = useLocalSearchParams<{ id?: string; name?: string; add?: string; replace?: string }>();
+  const params = useLocalSearchParams<{ id?: string; name?: string; add?: string; replace?: string; target?: string }>();
   const { library } = useUserScope();
-  const actions = useWorkoutActions();
+  const { actions } = usePlanTarget(planTargetOf(params.target));
   const dialog = useDialog();
   const existing = useExercise(params.id ?? '');
   const own = existing?.custom ? existing : undefined;
@@ -83,6 +85,16 @@ export default function EditExercise() {
   const [description, setDescription] = useState(own?.description ?? '');
   const [tried, setTried] = useState(false);
 
+  const all = useExercises();
+  // A second "Sled push" splits its history in two: point at the one that's there before a copy is made.
+  const twin = useMemo(() => sameNamed(all, name, own?.id)[0], [all, name, own?.id]);
+  const useTwin = () => {
+    if (!twin) return;
+    if (params.replace) actions.replaceExercise(params.replace, twin);
+    else if (params.add) actions.addExercise(twin);
+    if (params.replace || params.add) router.back();
+    else router.replace({ pathname: '/exercise/[id]', params: { id: twin.id } });
+  };
   const nameError = !name.trim() ? 'Give it a name' : null;
   const muscleError = primary.length === 0 ? 'Pick at least one main muscle' : null;
   const columns = metrics.length ? columnsFromPick({ metrics, body }).metrics : [];
@@ -126,7 +138,23 @@ export default function EditExercise() {
     <Screen footer={<PrimaryButton label={into} onPress={save} />}>
       <PageHeader eyebrow={own ? 'Your exercise' : 'New exercise'} title={own ? 'Edit' : 'Create'} sub="Only you see it." />
       <View style={{ gap: t.space.xl }}>
-        <Field label="Name" value={name} onChangeText={setName} placeholder="e.g. Landmine press" maxLength={80} error={tried ? nameError : null} autoFocus={!own && !name} />
+        <View style={{ gap: t.space.xs }}>
+          <Field
+            label="Name"
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Landmine press"
+            maxLength={80}
+            error={tried ? nameError : null}
+            hint={twin ? `${twin.name} is already in the library` : undefined}
+            autoFocus={!own && !name}
+          />
+          {twin ? (
+            <View style={{ alignSelf: 'flex-start' }}>
+              <TextButton label={params.replace ? `Use ${twin.name} instead` : params.add ? `Add ${twin.name} instead` : `Open ${twin.name}`} onPress={useTwin} />
+            </View>
+          ) : null}
+        </View>
         <ChipChoice
           label="Lifts your body weight"
           hint={`Like ${bodyHint.toLowerCase()}`}

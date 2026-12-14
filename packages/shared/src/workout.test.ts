@@ -8,6 +8,8 @@ const w: Workout = {
   id: '0b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69',
   name: 'Push',
   templateId: null,
+  templateUpdatedAt: null,
+  records: [],
   startedAt: now,
   endedAt: null,
   note: '',

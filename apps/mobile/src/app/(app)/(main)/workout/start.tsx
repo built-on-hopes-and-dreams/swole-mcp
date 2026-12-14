@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useWorkoutActions, useActiveWorkout } from '../../../../features/workout/hooks';
-import { DUMMY_TEMPLATES } from '../../../../features/workout/templates';
+import { planSummary } from '../../../../features/templates/format';
+import { useTemplates } from '../../../../features/templates/hooks';
+import { TextButton } from '../../../../ui/TextButton';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -13,6 +15,7 @@ export default function StartWorkout() {
   const t = useTheme();
   const actions = useWorkoutActions();
   const active = useActiveWorkout((s) => s.workout);
+  const templates = useTemplates();
 
   const empty = () => {
     actions.start();
@@ -37,17 +40,24 @@ export default function StartWorkout() {
             </NavList>
           </View>
           <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-            <Label>Templates</Label>
-            <NavList>
-              {DUMMY_TEMPLATES.map((tpl) => (
-                <NavRow
-                  key={tpl.id}
-                  label={`${tpl.exercises.length} exercises · ${tpl.exercises.reduce((n, e) => n + e.sets.length, 0)} sets`}
-                  value={tpl.name}
-                  onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
-                />
-              ))}
-            </NavList>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Label>Templates</Label>
+              <TextButton label={templates.length ? 'Manage' : 'New template'} onPress={() => router.push('/library/templates')} />
+            </View>
+            {templates.length === 0 ? (
+              <Body tone="muted">No templates yet. Make one in Library, or finish this workout and keep it as one.</Body>
+            ) : (
+              <NavList>
+                {templates.map(({ template: tpl }) => (
+                  <NavRow
+                    key={tpl.id}
+                    label={planSummary(tpl.exercises)}
+                    value={tpl.name}
+                    onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
+                  />
+                ))}
+              </NavList>
+            )}
           </View>
         </>
       )}

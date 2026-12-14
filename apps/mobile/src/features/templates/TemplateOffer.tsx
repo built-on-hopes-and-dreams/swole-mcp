@@ -1,0 +1,112 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { router } from 'expo-router';
+import { View } from 'react-native';
+import { templateChanges, type Workout } from '@swole/shared';
+import { useTheme } from '../../theme/ThemeProvider';
+import { GhostButton } from '../../ui/Button';
+import { Body, Label } from '../../ui/Text';
+import { TextButton } from '../../ui/TextButton';
+import { useUserScope } from '../../user/UserScope';
+import { useProfile } from '../profile/data';
+import { useWorkoutActions } from '../workout/hooks';
+import { changeLine } from './format';
+import { useTemplate } from './hooks';
+
+const SHOW = 6;
+
+type Outcome = { kind: 'updated' | 'saved'; id: string; name: string } | { kind: 'kept' } | null;
+
+/**
+ * Right after a workout (ADR 0023), what to do with its plan:
+ * - started from a template and changed: list the changes, offer to write them into the template;
+ * - from a template that was deleted meanwhile: offer to keep the plan as a new template;
+ * - a blank workout: offer to keep it as a template, linked to this workout.
+ * `plan` is the workout as it was planned (every set, done or skipped), so a skipped set is not a
+ * change; `workout` is what was saved.
+ */
+export function TemplateOffer({
+  workout: w,
+  plan,
+  wrap = (c) => c,
+}: {
+  workout: Workout;
+  plan: Workout;
+  /** Frames the offer (a recap card); not called when there is nothing to offer. */
+  wrap?: (children: ReactNode) => ReactNode;
+}) {
+  const t = useTheme();
+  const { templates } = useUserScope();
+  const actions = useWorkoutActions();
+  const { units } = useProfile();
+  const found = useTemplate(plan.templateId);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const changes = useMemo(() => (found && !found.deleted ? templateChanges(plan, found.template) : []), [found, plan]);
+
+  if (outcome?.kind === 'kept') return null;
+  if (outcome) {
+    return wrap(
+      <View style={{ gap: t.space.xs }}>
+        <Body tone="success">{outcome.kind === 'updated' ? `${outcome.name} is up to date.` : `Saved as ${outcome.name}.`}</Body>
+        <TextButton label="See template" onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: outcome.id } })} />
+      </View>
+    );
+  }
+
+  const saveAsNew = () => {
+    const tpl = templates.fromPlan(plan, w.name);
+    // A blank workout becomes "done from" the template it was saved as.
+    if (!plan.templateId || found?.deleted || !found) actions.linkTemplate(w.id, tpl.id, tpl.updatedAt);
+    setOutcome({ kind: 'saved', id: tpl.id, name: tpl.name });
+  };
+  const keep = () => setOutcome({ kind: 'kept' });
+
+  if (plan.templateId && found && !found.deleted) {
+    if (changes.length === 0) return null;
+    const tpl = found.template;
+    const editedSince = w.templateUpdatedAt != null && tpl.updatedAt !== w.templateUpdatedAt;
+    const update = () => {
+      const saved = templates.update(tpl.id, plan);
+      if (saved) {
+        actions.linkTemplate(w.id, saved.id, saved.updatedAt);
+        setOutcome({ kind: 'updated', id: saved.id, name: saved.name });
+      }
+    };
+    return wrap(
+      <View style={{ gap: t.space.sm }}>
+        <Label tone="accent">Update {tpl.name}?</Label>
+        <Body tone="muted">You changed the plan in this workout:</Body>
+        <View style={{ gap: 4 }}>
+          {changes.slice(0, SHOW).map((c, i) => (
+            <Body key={i} style={{ fontSize: 15 }}>
+              · {changeLine(c, units)}
+            </Body>
+          ))}
+          {changes.length > SHOW ? <Body tone="muted">and {changes.length - SHOW} more</Body> : null}
+        </View>
+        {editedSince ? <Body tone="muted">You also edited this template after starting. Updating replaces those edits with this workout's plan.</Body> : null}
+        <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.xs }}>
+          <GhostButton label="Keep as is" onPress={keep} style={{ flex: 1 }} />
+          <GhostButton label="Update" tone="accent" solid onPress={update} style={{ flex: 1 }} />
+        </View>
+        <TextButton label="Save as a new template instead" tone="muted" onPress={saveAsNew} />
+      </View>
+    );
+  }
+
+  if (plan.exercises.length === 0) return null;
+  const gone = plan.templateId != null;
+  return wrap(
+    <View style={{ gap: t.space.sm }}>
+      <Label tone="accent">{gone ? 'Its template is gone' : 'Keep this as a template?'}</Label>
+      <Body tone="muted">
+        {gone
+          ? 'The template this workout started from was deleted. Keep this plan as a new one?'
+          : `Start ${w.name} again in one tap: its exercises, sets and weights, ready to go.`}
+      </Body>
+      <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.xs }}>
+        <GhostButton label="Not now" onPress={keep} style={{ flex: 1 }} />
+        <GhostButton label="Save template" tone="accent" solid onPress={saveAsNew} style={{ flex: 1 }} />
+      </View>
+    </View>
+  );
+}

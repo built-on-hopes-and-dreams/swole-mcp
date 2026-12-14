@@ -159,15 +159,18 @@ function docOf(e: LibraryExercise): Doc {
   return d;
 }
 
-const hasWord = (ws: readonly string[], w: string) => ws.some((x) => x === w || (w.length >= 3 && x.startsWith(w)));
+const hasWord = (ws: readonly string[], w: string, typing = false) => ws.some((x) => x === w || ((typing || w.length >= 3) && x.startsWith(w)));
 
-/** 0..1: how well the words match the name or an alias. Prefixes count, so typing shows results early. */
+/**
+ * 0..1+: how well the words match the name or an alias. Prefixes count, so typing shows results
+ * early; the last word is still being typed, so it matches as a prefix from its first letter.
+ */
 function nameScore(d: Doc, ws: readonly string[]): number {
   if (ws.length === 0) return 0;
   let best = 0;
   const joined = ws.join('');
   for (const target of [d.name, ...d.aliases]) {
-    const hits = ws.filter((w) => hasWord(target, w)).length;
+    const hits = ws.filter((w, i) => hasWord(target, w, i === ws.length - 1)).length;
     let s = hits / ws.length;
     if (s === 1 && find(target, ws) >= 0) s += 0.2; // the words in order
     if (s > 1 && target.length === ws.length) s += 0.2; // the whole name
@@ -214,12 +217,12 @@ export const lexicalRanker: ExerciseRanker = {
     const q = readQuery(query);
     const all = words(query);
     const hasIntent = q.muscles.length + q.equipment.length + q.categories.length > 0;
-    const scored: { e: LibraryExercise; s: number }[] = [];
+    const scored: { e: LibraryExercise; s: number; byName: number }[] = [];
     for (const e of items) {
       if (!passesFilters(e, filters, ctx)) continue;
       const d = docOf(e);
       if (all.length === 0) {
-        scored.push({ e, s: contextBoost(e, ctx) });
+        scored.push({ e, s: contextBoost(e, ctx), byName: 0 });
         continue;
       }
       const byName = nameScore(d, all);
@@ -238,12 +241,36 @@ export const lexicalRanker: ExerciseRanker = {
       if (samePattern) s += 0.6;
       if (hasIntent && intentsHold) s += 0.3 + 0.5 * Math.min(1, q.muscles.length ? muscle : 0.5);
       s += contextBoost(e, ctx);
-      scored.push({ e, s });
+      scored.push({ e, s, byName });
     }
-    scored.sort((a, b) => b.s - a.s || a.e.name.localeCompare(b.e.name));
-    return scored.map((x) => x.e);
+    // Plain words (no muscle, gear or type in them) that some names match in full: those names are
+    // the answer. Half matches ("up" in Sit-Up) and look-alikes by movement would only bury them,
+    // and "pull ups" should find what "pullups" finds.
+    const exact = !hasIntent && all.length > 0 && scored.some((x) => x.byName >= 1);
+    const kept = exact ? scored.filter((x) => x.byName >= 1) : scored;
+    kept.sort((a, b) => b.s - a.s || a.e.name.localeCompare(b.e.name));
+    return kept.map((x) => x.e);
   },
 };
 
 export const searchExercises = (items: readonly LibraryExercise[], query: string, filters: ExerciseFilters, ctx: SearchContext) =>
   lexicalRanker.rank(items, query, filters, ctx);
+
+/**
+ * Exercises whose name reads the same as `name`: the same words in any order, or the same letters
+ * with the spacing ignored ("Pull ups" and "Pullups", "Push Sled" and "Sled Push"). Used to warn
+ * before someone makes a second copy of an exercise the library already has.
+ */
+export function sameNamed(items: readonly LibraryExercise[], name: string, exceptId?: string): LibraryExercise[] {
+  const ws = words(name);
+  if (ws.length === 0) return [];
+  const key = [...ws].sort().join(' ');
+  const joined = ws.join('');
+  return items.filter((e) => {
+    if (e.id === exceptId) return false;
+    return [e.name, ...e.aliases].some((n) => {
+      const other = words(n);
+      return [...other].sort().join(' ') === key || other.join('') === joined;
+    });
+  });
+}

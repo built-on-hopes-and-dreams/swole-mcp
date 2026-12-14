@@ -7,7 +7,7 @@ import { Chip } from '../../ui/Chip';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { NoteField } from '../../ui/NoteField';
 import { Body, Display, Label } from '../../ui/Text';
-import type { ActiveWorkoutActions } from './active';
+import type { PlanActions } from './planEdits';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, REST_PRESETS, formatRest } from './format';
 import { DurationInput } from '../../ui/duration/DurationInput';
 
@@ -25,7 +25,7 @@ export function SetOptionsSheet({
   exercise: WorkoutExercise;
   set: WorkoutSet;
   label: string;
-  actions: ActiveWorkoutActions;
+  actions: PlanActions;
   close: (after?: () => void) => void;
 }) {
   const t = useTheme();

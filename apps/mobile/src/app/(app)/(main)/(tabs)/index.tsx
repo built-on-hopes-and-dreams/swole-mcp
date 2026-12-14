@@ -4,14 +4,15 @@ import { Pressable, View } from 'react-native';
 import { useProfile } from '../../../../features/profile/data';
 import { useExerciseFacts } from '../../../../features/exercises/catalog';
 import { useActiveWorkout } from '../../../../features/workout/hooks';
-import { durationOf, workoutStats } from '../../../../features/workout/format';
+import { workoutStats } from '../../../../features/workout/format';
+import { WorkoutList } from '../../../../features/workout/WorkoutList';
 import { useOutboxStatus, useWorkoutHistory } from '../../../../features/workout/history';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Masthead } from '../../../../ui/Masthead';
-import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Screen } from '../../../../ui/Screen';
+import { TextButton } from '../../../../ui/TextButton';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../ui/Text';
 
@@ -69,21 +70,13 @@ export default function Dashboard() {
       <View style={{ marginTop: t.space.xl, gap: t.space.sm, paddingBottom: active ? 80 : 0 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Label>Recent</Label>
+          {history.length > 8 ? <TextButton label="All workouts" onPress={() => router.push('/library/workouts')} /> : null}
           {sync.pending > 0 ? <Label>{sync.pending} waiting to sync</Label> : null}
         </View>
         {history.length === 0 ? (
           <Body tone="muted">Nothing logged yet. Your finished workouts land here.</Body>
         ) : (
-          <NavList>
-            {history.slice(0, 8).map((w) => (
-              <NavRow
-                key={w.id}
-                label={`${shortDate(w.startedAt)} · ${durationOf(w)}`}
-                value={`${w.name} · ${w.exercises.reduce((n, e) => n + e.sets.length, 0)} sets`}
-                onPress={() => router.push({ pathname: '/workout/recap/[id]', params: { id: w.id } })}
-              />
-            ))}
-          </NavList>
+          <WorkoutList workouts={history.slice(0, 8)} />
         )}
       </View>
     </Screen>
@@ -94,5 +87,3 @@ function greeting() {
   const h = new Date().getHours();
   return h < 5 ? 'Late one' : h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening';
 }
-
-const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short' });

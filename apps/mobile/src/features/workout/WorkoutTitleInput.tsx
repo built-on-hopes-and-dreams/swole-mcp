@@ -4,7 +4,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { useTextSpotlight } from '../../ui/focus/textSpotlight';
 
 /**
- * The workout's name, edited in place (header, end sheet). Keeps its own draft so typing is never
+ * A workout's or template's name, edited in place (workout header, end sheet, template editor). Keeps its own draft so typing is never
  * fighting a store round-trip; every change is passed up (the store debounces the save).
  */
 export function WorkoutTitleInput({
@@ -14,6 +14,8 @@ export function WorkoutTitleInput({
   ref,
   invalid,
   spotlight,
+  placeholder = 'Name this workout',
+  label = 'Workout name',
 }: {
   value: string;
   onChange: (name: string) => void;
@@ -23,6 +25,9 @@ export function WorkoutTitleInput({
   invalid?: boolean;
   /** FocusDim group lit while focused (the rest of the screen darkens). */
   spotlight?: string;
+  placeholder?: string;
+  /** Read by screen readers. */
+  label?: string;
 }) {
   const t = useTheme();
   const [draft, setDraft] = useState(value);
@@ -41,13 +46,13 @@ export function WorkoutTitleInput({
       }}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
-      placeholder="Name this workout"
+      placeholder={placeholder}
       placeholderTextColor={invalid ? t.colors.danger : t.colors.inkMuted}
       maxLength={80}
       returnKeyType="done"
       selectionColor={t.colors.accent}
       cursorColor={t.colors.accent}
-      accessibilityLabel="Workout name"
+      accessibilityLabel={label}
       style={{
         fontFamily: t.fonts.body,
         fontWeight: '700',

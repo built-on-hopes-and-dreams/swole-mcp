@@ -1,74 +1,142 @@
+import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { useProfile } from '../../../../../features/profile/data';
+import { asPlanned, planSummary } from '../../../../../features/templates/format';
+import { useTemplate, useTemplateWorkouts } from '../../../../../features/templates/hooks';
+import { useOpenTemplateEditor } from '../../../../../features/templates/useOpenEditor';
 import { useActiveWorkout, useWorkoutActions } from '../../../../../features/workout/hooks';
-import { setCountLine } from '../../../../../features/workout/format';
-import { templateById } from '../../../../../features/workout/templates';
+import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
+import { PlanCards, usePlanCards } from '../../../../../features/workout/PlanCards';
+import { PlanEditorProvider, type PlanEditor } from '../../../../../features/workout/PlanContext';
+import { WorkoutList, workoutDate } from '../../../../../features/workout/WorkoutList';
+import { useTransitionReady } from '../../../../../lib/useTransitionReady';
+import { useUserScope } from '../../../../../user/UserScope';
 import { useTheme } from '../../../../../theme/ThemeProvider';
-import { PrimaryButton } from '../../../../../ui/Button';
+import { GhostButton, PrimaryButton } from '../../../../../ui/Button';
+import { useDialog } from '../../../../../ui/dialog/DialogHost';
 import { PageHeader } from '../../../../../ui/PageHeader';
+import { useAnchoredPicker } from '../../../../../ui/picker/useAnchoredPicker';
 import { Screen } from '../../../../../ui/Screen';
+import { Skeleton } from '../../../../../ui/Skeleton';
 import { StatStrip } from '../../../../../ui/StatStrip';
 import { Body, Label } from '../../../../../ui/Text';
 
-/** Template summary: what you're about to do, then Start. */
+const VIEW: PlanEditor = { mode: 'view', actions: null };
+
+/**
+ * A template's summary (ADR 0023): the plan in the same exercise cards as a workout, read-only,
+ * what it trains, and the workouts done from it. Start, edit, duplicate, delete. A deleted
+ * template still opens (workouts link to it) and can be brought back.
+ */
 export default function TemplateSummary() {
   const t = useTheme();
+  const ready = useTransitionReady();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const tpl = templateById(id);
-  const { units } = useProfile();
+  const found = useTemplate(id);
+  const history = useTemplateWorkouts(id, 5);
+  const { profile, units } = useProfile();
+  const { templates } = useUserScope();
   const actions = useWorkoutActions();
-  const running = useActiveWorkout((s) => s.workout !== null);
+  const running = useActiveWorkout((s) => s.workout);
+  const openEditor = useOpenTemplateEditor();
+  const dialog = useDialog();
+  const more = useAnchoredPicker();
+  const { openIds, toggle } = usePlanCards(() => []);
+  const planned = useMemo(() => (found ? asPlanned(found.template.exercises, found.template.updatedAt) : null), [found]);
 
-  if (!tpl) {
+  if (!found || !planned) {
     return (
       <Screen>
-        <PageHeader eyebrow="Template" title="Not found" sub="This template no longer exists." />
+        <PageHeader eyebrow="Template" title="Not found" sub="This template is not on this phone. If you made it on another device, it arrives with the next sync." />
       </Screen>
     );
   }
-
-  const sets = tpl.exercises.reduce((n, e) => n + e.sets.length, 0);
-  const reps = tpl.exercises.reduce((n, e) => n + e.sets.reduce((r, s) => r + (s.values.reps ?? 0), 0), 0);
+  const { template: tpl, deleted } = found;
 
   const start = () => {
     actions.start(tpl);
     router.dismissTo('/');
     router.push('/workout/active');
   };
+  const remove = async () => {
+    const yes = await dialog.confirm({
+      title: `Delete ${tpl.name}?`,
+      message: 'It leaves your templates. Workouts done from it keep their history and still link here.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (yes) templates.remove(tpl.id);
+  };
+  const duplicate = () => {
+    const copy = templates.duplicate(tpl.id);
+    if (copy) router.push({ pathname: '/workout/template/[id]', params: { id: copy.id } });
+  };
+
+  const footer = deleted ? (
+    <PrimaryButton label="Restore template" onPress={() => templates.restore(tpl.id)} />
+  ) : running ? (
+    <View style={{ gap: t.space.sm }}>
+      <Body tone="muted">
+        {running.templateId === tpl.id ? 'You are training from this template now.' : `${running.name || 'A workout'} is running. Finish it to start this one.`}
+      </Body>
+      <PrimaryButton label="Resume workout" onPress={() => router.push('/workout/active')} />
+    </View>
+  ) : (
+    <PrimaryButton label="Start workout" onPress={start} />
+  );
 
   return (
-    <Screen
-      footer={
-        running ? (
-          <PrimaryButton label="Resume current" onPress={() => router.push('/workout/active')} />
-        ) : (
-          <PrimaryButton label="Start" onPress={start} />
-        )
-      }
-    >
-      <PageHeader eyebrow="Template" title={tpl.name} sub={tpl.note || undefined} />
-      <View>
-        <StatStrip
-          stats={[
-            { label: 'Exercises', value: String(tpl.exercises.length) },
-            { label: 'Sets', value: String(sets) },
-            { label: 'Reps', value: reps ? String(reps) : '—' },
-          ]}
-        />
-      </View>
-      <View>
-        {tpl.exercises.map((e, i) => (
-          <View key={`${e.exerciseId}-${i}`} style={{ flexDirection: 'row', gap: t.space.md, paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line }}>
-            <Label style={{ width: 20, paddingTop: 4 }}>{String(i + 1).padStart(2, '0')}</Label>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Body weight="700" style={{ fontSize: 18 }}>{e.name}</Body>
-              <Body tone="muted">{setCountLine(e, units)}</Body>
-            </View>
+    <Screen footer={footer}>
+      <PageHeader eyebrow={deleted ? 'Deleted template' : 'Template'} title={tpl.name} sub={tpl.note || undefined} />
+      <StatStrip
+        stats={[
+          { label: 'Exercises', value: String(tpl.exercises.length) },
+          { label: 'Sets', value: String(tpl.exercises.reduce((n, e) => n + e.sets.length, 0)) },
+          { label: 'Last done', value: history[0] ? workoutDate(history[0].startedAt) : 'Never' },
+        ]}
+      />
+      {deleted ? null : (
+        <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.md }}>
+          <GhostButton label="Edit" glyph="note" onPress={() => void openEditor(tpl.id)} style={{ flex: 1 }} />
+          <View ref={more.ref} collapsable={false} style={{ flex: 1 }}>
+            <GhostButton
+              label="More"
+              glyph="more"
+              onPress={() =>
+                more.open<'duplicate' | 'delete'>({
+                  label: 'Template',
+                  options: [
+                    { value: 'duplicate', label: 'Duplicate' },
+                    { value: 'delete', label: 'Delete' },
+                  ],
+                  tone: { delete: 'danger' },
+                  onSelect: (v) => (v === 'delete' ? void remove() : duplicate()),
+                })
+              }
+            />
           </View>
-        ))}
+        </View>
+      )}
+
+      <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
+        <Label>{planSummary(tpl.exercises)}</Label>
+        {/* Cards run edge to edge, like in a workout. */}
+        <View style={{ marginHorizontal: -t.space.lg }}>
+          <PlanEditorProvider value={VIEW}>
+            <PlanCards exercises={tpl.exercises} units={units} openIds={openIds} onToggle={toggle} ready={ready} empty="This template has no exercises." />
+          </PlanEditorProvider>
+        </View>
       </View>
-      {running ? <Body tone="accent" style={{ marginTop: t.space.md }}>A workout is already running. Finish or cancel it first.</Body> : null}
+
+      <View style={{ marginTop: t.space.xl }}>
+        {ready ? <MuscleSummary workout={planned} bodyMassKg={profile.bodyMassKg} defaultOpen={false} title="Muscles it trains" /> : <Skeleton width="100%" height={44} />}
+      </View>
+
+      <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
+        <Label>Done from this template</Label>
+        {history.length === 0 ? <Body tone="muted">Not yet. Workouts you start from it show here.</Body> : <WorkoutList workouts={history} />}
+      </View>
     </Screen>
   );
 }

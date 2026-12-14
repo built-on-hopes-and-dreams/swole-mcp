@@ -1,25 +1,27 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { differsFromTemplate, formatSI, muscleSlugLabel, muscleStimulus, setVolumeKg, type Workout } from '@swole/shared';
+import { formatSI, muscleSlugLabel, muscleStimulus, setVolumeKg, type Workout } from '@swole/shared';
 import { useExerciseFacts } from '../../../../../features/exercises/catalog';
 import { useProfile } from '../../../../../features/profile/data';
-import { durationOf, unitFor, workoutStats } from '../../../../../features/workout/format';
+import { durationOf, headlineOf, supportingStats, unitFor, workoutStats } from '../../../../../features/workout/format';
 import { useActiveWorkout } from '../../../../../features/workout/hooks';
 import { useWorkout } from '../../../../../features/workout/history';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
-import { templateById, updateTemplateFrom } from '../../../../../features/workout/templates';
+import { TemplateOffer } from '../../../../../features/templates/TemplateOffer';
+import { TextButton } from '../../../../../ui/TextButton';
 import { useTheme } from '../../../../../theme/ThemeProvider';
-import { GhostButton, PrimaryButton } from '../../../../../ui/Button';
+import { PrimaryButton } from '../../../../../ui/Button';
 import { Masthead } from '../../../../../ui/Masthead';
 import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../../ui/Text';
 
 /**
- * After a workout: a short "wrapped" of the session, cards dropping in one by one. Also the
- * read-only view of a past workout (from Home → Recent), without the celebration copy.
+ * After a workout: a short "wrapped" of the session, cards dropping in one by one, then what to do
+ * with its plan (update the template, or keep a blank workout as one). Every set of it is on the
+ * workout's own page (workout/history/[id]).
  */
 export default function Recap() {
   const t = useTheme();
@@ -27,7 +29,6 @@ export default function Recap() {
   const w = useWorkout(id);
   const { profile, units } = useProfile();
   const facts = useExerciseFacts();
-  const [templateSaved, setTemplateSaved] = useState(false);
   const lastPlan = useActiveWorkout((s) => s.lastPlan);
 
   if (!w) {
@@ -44,10 +45,10 @@ export default function Recap() {
   const stats = workoutStats(w, ctx, units);
   const top = Object.entries(muscleStimulus(w, ctx)).sort((a, b) => b[1] - a[1])[0];
   const best = bestSet(w, ctx);
-  const template = w.templateId ? templateById(w.templateId) : undefined;
-  const plan = lastPlan?.id === w.id ? lastPlan : null;
-  const canUpdateTemplate = fresh === '1' && template && plan && !templateSaved && differsFromTemplate(plan, template);
+  const head = headlineOf(stats);
   const isFresh = fresh === '1';
+  // The plan as it was in the workout (skipped sets too): only right after finishing.
+  const plan = isFresh && lastPlan?.id === w.id ? lastPlan : null;
 
   let i = 0;
   const card = (children: ReactNode) => (
@@ -62,19 +63,7 @@ export default function Recap() {
   return (
     <Screen
       footer={
-        <View style={{ gap: t.space.sm }}>
-          {canUpdateTemplate ? (
-            <GhostButton
-              label={`Update "${template!.name}" template`}
-              tone="accent"
-              onPress={() => {
-                updateTemplateFrom(plan!);
-                setTemplateSaved(true);
-              }}
-            />
-          ) : null}
           <PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />
-        </View>
       }
     >
       <Masthead right={isFresh ? 'Saved' : shortDate(w.startedAt)} />
@@ -91,18 +80,12 @@ export default function Recap() {
       )}
       {card(
         <>
-          <Label>Total volume</Label>
-          <Display size={32} tone="accent">{stats.volume.text}</Display>
+          <Label>{head.label}</Label>
+          <Display size={32} tone="accent">{head.text}</Display>
         </>,
       )}
       {card(
-        <StatStrip
-          stats={[
-            { label: 'Sets', value: stats.sets.text },
-            { label: 'Reps', value: stats.reps.text },
-            { label: 'Exercises', value: stats.exercises.text },
-          ]}
-        />,
+        <StatStrip stats={supportingStats(stats)} />,
       )}
       {best
         ? card(
@@ -127,7 +110,8 @@ export default function Recap() {
           )
         : null}
       {card(<MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} />)}
-      {templateSaved ? <Body tone="success">Template updated.</Body> : null}
+      {plan ? <TemplateOffer workout={w} plan={plan} wrap={card} /> : null}
+      {card(<TextButton label="Every set of this workout" glyph="arrow.forward" onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })} />)}
       {isFresh ? <Label style={{ marginTop: t.space.md }}>Saved on this phone · syncs when online</Label> : null}
     </Screen>
   );

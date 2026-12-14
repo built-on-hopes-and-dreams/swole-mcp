@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { customExerciseSchema, exercisePrefSchema } from './exercises.ts';
+import { templateSchema } from './templates.ts';
 import { workoutSchema } from './workout.ts';
 
 /**
@@ -16,6 +17,7 @@ export const SYNC_ENTITIES = {
   workout: workoutSchema,
   exercise: customExerciseSchema,
   exercise_pref: exercisePrefSchema,
+  template: templateSchema,
 } as const;
 export type SyncEntity = keyof typeof SYNC_ENTITIES;
 export const syncEntitySchema = z.enum(Object.keys(SYNC_ENTITIES) as [SyncEntity, ...SyncEntity[]]);

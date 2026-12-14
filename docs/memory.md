@@ -46,3 +46,5 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-14: `supabase db push --include-seed` runs a seed file once and only records its hash after that; an edited seed is never re-run. Version catalogue seeds by file name (`exercises-v<N>.sql`, ADR 0021).
 - 2026-12-14: SQLite `INSERT OR REPLACE` deletes the old row without firing DELETE triggers (unless recursive_triggers is on) and fires only INSERT ones. Use `INSERT … ON CONFLICT DO UPDATE` when triggers must see an update.
 - 2026-12-14: Postgres timestamps have microseconds; a JS `Date` keeps milliseconds. Keep sync cursors as the server's text, never round-trip them through `Date`, or rows in the same millisecond get skipped or repeated.
+- 2026-12-14: Node tests can't load anything that imports `react-native` (fails with "Unexpected typeof"). Keep store and helper code in RN-free modules (`data/local`, `data/outbox`, `lib/elapsed`) and import those, not `data/db`, `data/sync` or `lib/useNow`.
+- 2026-12-14: expo-router's `usePreventRemove` also blocks your own `router.replace` after a save. Turn it off first (the template editor's `allowLeave()`), then navigate.

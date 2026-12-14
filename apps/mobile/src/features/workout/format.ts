@@ -5,6 +5,7 @@ import {
   WORKOUT_STATS,
   formatSI,
   fromSI,
+  headlineStat,
   metric,
   type MetricId,
   type ResolvedUnits,
@@ -13,7 +14,7 @@ import {
   type Workout,
   type WorkoutExercise,
 } from '@swole/shared';
-import { formatElapsed } from '../../lib/useNow';
+import { formatElapsed } from '../../lib/elapsed';
 
 /** Unit a metric column shows in: the exercise's own choice, else the user's preference. null = plain count. */
 export function unitFor(m: MetricId, e: Pick<WorkoutExercise, 'display'>, units: ResolvedUnits): UnitId | null {
@@ -29,17 +30,25 @@ export function unitChoices(m: MetricId): readonly UnitId[] {
   return QUANTITIES.find((x) => x.id === q)?.units ?? [];
 }
 
-/** Column header: "KG", "REPS", "TIME". */
+/** Column header: "kg", "Reps", "Time", "Added kg", "Assist kg". Short: up to four share a row. */
 export function columnLabel(m: MetricId, unit: UnitId | null): string {
-  if (unit == null) return metric(m).label;
-  if (unit === 'clock') return metric(m).label;
-  return `${UNITS[unit].symbol}${m === 'added_load' ? ' +' : m === 'assistance' ? ' −' : ''}`;
+  if (unit == null || unit === 'clock') return metric(m).label;
+  const sym = UNITS[unit].symbol;
+  return m === 'added_load' ? `Added ${sym}` : m === 'assistance' ? `Assist ${sym}` : sym;
+}
+
+/** What a column is, in words, for the keypad title and screen readers: "Added weight, kg". */
+export function columnTitle(m: MetricId, unit: UnitId | null): string {
+  const name = metric(m).label;
+  if (unit == null || unit === 'clock') return name;
+  return `${name}, ${UNITS[unit].symbol}`;
 }
 
 /** Big numbers: 12 450 kg, 1.2 t is not a thing people say in gyms, so no unit scaling. */
-export function formatStat(quantity: 'count' | 'load' | 'duration', value: number, units: ResolvedUnits): string {
+export function formatStat(quantity: 'count' | 'load' | 'duration' | 'distance', value: number, units: ResolvedUnits): string {
   if (quantity === 'count') return value.toLocaleString('en');
   if (quantity === 'duration') return formatSI('clock', value);
+  if (quantity === 'distance') return formatSI(units.distance, value);
   const unit = units.load;
   return `${Math.round(fromSI(unit, value)).toLocaleString('en')} ${UNITS[unit].symbol}`;
 }
@@ -51,6 +60,24 @@ export function workoutStats(w: Pick<Workout, 'exercises'>, ctx: StatContext, un
       return [s.id, { label: s.label, value: v, text: formatStat(s.quantity, v, units) }];
     }),
   ) as Record<(typeof WORKOUT_STATS)[number]['id'], { label: string; value: number; text: string }>;
+}
+
+export type WorkoutStatsView = ReturnType<typeof workoutStats>;
+
+/** The one number a workout is about: volume, else distance, else time, reps, sets (a sled push is distance). */
+export function headlineOf(stats: WorkoutStatsView) {
+  const id = headlineStat(Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, v.value])) as Parameters<typeof headlineStat>[0]);
+  return { id, ...stats[id], label: HEADLINE_LABEL[id] };
+}
+const HEADLINE_LABEL = { volume: 'Total volume', distance: 'Distance', time: 'Time under work', reps: 'Reps', sets: 'Sets' } as const;
+
+/** The stats beside the headline, only those with something in them (no "0 reps" for a sled push). */
+export function supportingStats(stats: WorkoutStatsView, max = 3) {
+  const head = headlineOf(stats).id;
+  return (['sets', 'reps', 'distance', 'time', 'volume', 'exercises'] as const)
+    .filter((id) => id !== head && stats[id].value > 0)
+    .slice(0, max)
+    .map((id) => ({ label: stats[id].label, value: stats[id].text }));
 }
 
 export const durationOf = (w: Pick<Workout, 'startedAt' | 'endedAt'>, now = Date.now()) =>

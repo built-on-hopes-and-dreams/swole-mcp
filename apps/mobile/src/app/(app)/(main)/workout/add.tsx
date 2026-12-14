@@ -2,42 +2,55 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { ExerciseList } from '../../../../features/exercises/ExerciseList';
 import { useExercise } from '../../../../features/exercises/catalog';
-import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
+import { planTargetOf, usePlanTarget, type PlanTarget } from '../../../../features/workout/planTarget';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Display, Label } from '../../../../ui/Text';
 
-/** Add or replace an exercise in the active workout: search the whole library in a bottom drawer. */
+/**
+ * Add or replace an exercise: search the whole library in a bottom drawer. Changes the running
+ * workout, or the template in the editor (`target=template`).
+ */
 export default function AddExercise() {
   const t = useTheme();
-  const { replace } = useLocalSearchParams<{ replace?: string }>();
-  const replacingId = useActiveWorkout((s) => s.workout?.exercises.find((e) => e.id === replace)?.exerciseId ?? '');
-  const replacing = useExercise(replacingId);
+  const params = useLocalSearchParams<{ replace?: string; target?: string }>();
+  const target = planTargetOf(params.target);
+  const { replace } = params;
+  const { exercises } = usePlanTarget(target);
+  const replacing = useExercise(exercises.find((e) => e.id === replace)?.exerciseId ?? '');
   return (
     <Drawer
       heightRatio={0.92}
       header={
         <View style={{ gap: t.space.xs }}>
-          <Label>{replace ? 'Replace' : 'Add'}</Label>
+          <Label>{replace ? 'Replace' : target === 'template' ? 'Add to template' : 'Add'}</Label>
           <Display size={24} numberOfLines={1}>
             {replace && replacing ? replacing.name : 'Exercise'}
           </Display>
         </View>
       }
     >
-      <Picker replace={replace} replacing={replacing} />
+      <Picker replace={replace} replacing={replacing} target={target} />
     </Drawer>
   );
 }
 
-function Picker({ replace, replacing }: { replace?: string; replacing?: Parameters<typeof ExerciseList>[0]['replacing'] }) {
-  const actions = useWorkoutActions();
+function Picker({
+  replace,
+  replacing,
+  target,
+}: {
+  replace?: string;
+  replacing?: Parameters<typeof ExerciseList>[0]['replacing'];
+  target: PlanTarget;
+}) {
+  const { actions } = usePlanTarget(target);
   const drawer = useDrawer();
   return (
     <ExerciseList
       replacing={replacing}
       onSelect={(ex) => {
-        // Change the workout now; the card is there as the drawer slides away.
+        // Change the plan now; the card is there as the drawer slides away.
         if (replace) actions.replaceExercise(replace, ex);
         else actions.addExercise(ex);
         drawer.close();
@@ -45,7 +58,7 @@ function Picker({ replace, replacing }: { replace?: string; replacing?: Paramete
       onInfo={(ex) => router.push({ pathname: '/exercise/[id]', params: { id: ex.id } })}
       onCreate={(name) =>
         drawer.close(() =>
-          router.push({ pathname: '/exercise/edit', params: { name, ...(replace ? { replace } : { add: '1' }) } }),
+          router.push({ pathname: '/exercise/edit', params: { name, target, ...(replace ? { replace } : { add: '1' }) } }),
         )
       }
     />

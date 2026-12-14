@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useScrollHold } from '../../../../ui/useScrollHold';
 import { router } from 'expo-router';
 import { AppState, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +9,8 @@ import { useUserScope } from '../../../../user/UserScope';
 import { useExerciseFacts } from '../../../../features/exercises/catalog';
 import { useProfile } from '../../../../features/profile/data';
 import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
-import { ExerciseCard, ExerciseCardSkeleton } from '../../../../features/workout/ExerciseCard';
+import { PlanCards, usePlanCards, useReorderRow } from '../../../../features/workout/PlanCards';
+import { PlanEditorProvider, type PlanEditor } from '../../../../features/workout/PlanContext';
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
 import { keypad } from '../../../../ui/keypad/keypadState';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
@@ -33,7 +33,6 @@ import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useAnchoredPicker } from '../../../../ui/picker/useAnchoredPicker';
 import { SlideToConfirm } from '../../../../ui/SlideToConfirm';
 import { ReorderProvider } from '../../../../ui/reorder/Reorder';
-import { CountBadge } from '../../../../ui/CountBadge';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../ui/Text';
 
@@ -51,11 +50,10 @@ export default function ActiveWorkout() {
   const facts = useExerciseFacts();
   const units = useMemo(() => rawUnits, [JSON.stringify(rawUnits)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Cards open independently: opening one never moves another, so the tapped header stays put.
-  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => {
+  const { openIds, setOpenIds, toggle, hold } = usePlanCards(() => {
     const first = w?.exercises.find((e) => e.sets.some((s) => !s.doneAt))?.id;
-    return new Set(first ? [first] : []);
+    return first ? [first] : [];
   });
-  const hold = useScrollHold();
   const { reserve } = hold;
   const actions = useWorkoutActions();
   const scope = useUserScope();
@@ -95,38 +93,17 @@ export default function ActiveWorkout() {
     [advance],
   );
   const keys = useMemo(() => w?.exercises.map((e) => e.id) ?? [], [w?.exercises]);
-  const renderRow = useCallback(
-    (id: string) => {
-      const e = w?.exercises.find((x) => x.id === id);
-      if (!e) return null;
-      return (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: t.space.md,
-          }}
-        >
-          <Body weight="700" style={{ flex: 1, fontSize: 18 }} numberOfLines={1}>
-            {e.name}
-          </Body>
-          <CountBadge done={e.sets.filter((s) => s.doneAt).length} total={e.sets.length} open={false} />
-        </View>
-      );
-    },
-    [w?.exercises, t.space.md],
-  );
-  const toggle = useCallback(
-    (id: string, collapsingBy: number) => {
-      reserve(collapsingBy);
-      setOpenIds((cur) => {
-        const next = new Set(cur);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      });
-    },
-    [reserve],
+  const renderRow = useReorderRow(w?.exercises ?? NO_EXERCISES, true);
+
+  const workoutId = w?.id ?? '';
+  const editor = useMemo<PlanEditor>(
+    () => ({
+      mode: 'live',
+      actions,
+      live: { workoutId, complete: actions.completeSet, reset: actions.resetSet },
+      replace: (id) => router.push({ pathname: '/workout/add', params: { replace: id } }),
+    }),
+    [actions, workoutId],
   );
 
   if (!w) return <NothingRunning />;
@@ -135,6 +112,7 @@ export default function ActiveWorkout() {
   const stats = workoutStats(w, ctx, units);
 
   return (
+    <PlanEditorProvider value={editor}>
     <ReorderProvider keys={keys} renderRow={renderRow} onMove={actions.moveExercise} action="reorder">
       <FocusDimProvider>
         <View
@@ -171,28 +149,16 @@ export default function ActiveWorkout() {
             <Dimmed style={{ paddingHorizontal: t.space.md }}>
               {ready ? <MuscleSummary workout={w} bodyMassKg={profile.bodyMassKg} defaultOpen={false} /> : <Skeleton width="100%" height={48} />}
             </Dimmed>
-            <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
-              {!ready ? (
-                w.exercises.map((e) => <ExerciseCardSkeleton key={e.id} exercise={e} open={openIds.has(e.id)} />)
-              ) : w.exercises.length === 0 ? (
-                <Body tone="muted" style={{ padding: t.space.md }}>
-                  Empty workout. Add your first exercise.
-                </Body>
-              ) : (
-                w.exercises.map((e, i) => (
-                  <ExerciseCard
-                    key={e.id}
-                    exercise={e}
-                    index={i}
-                    open={openIds.has(e.id)}
-                    onToggle={toggle}
-                    onSetDone={setDone}
-                    revealKey={reveal.id === e.id ? reveal.n : 0}
-                    units={units}
-                  />
-                ))
-              )}
-            </View>
+            <PlanCards
+              exercises={w.exercises}
+              units={units}
+              openIds={openIds}
+              onToggle={toggle}
+              ready={ready}
+              onSetDone={setDone}
+              reveal={reveal}
+              empty="Empty workout. Add your first exercise."
+            />
             <Dimmed style={{ gap: t.space.lg, paddingHorizontal: t.space.md }}>
               <GhostButton label="Add exercise" glyph="plus" onPress={() => router.push('/workout/add')} />
               <WorkoutOptions />
@@ -202,8 +168,11 @@ export default function ActiveWorkout() {
         </View>
       </FocusDimProvider>
     </ReorderProvider>
+    </PlanEditorProvider>
   );
 }
+
+const NO_EXERCISES: Workout['exercises'] = [];
 
 /** Height of every control in the header row. */
 const BAR_H = 38;

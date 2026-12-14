@@ -17,7 +17,9 @@ Pick from the full catalogue while training, search with gym words ("db chest", 
 
 ## Decisions
 - See ADRs 0021 and 0022. Own exercises are private, stored as full docs so friends can fork them later.
-- The picker and the library page share `ExerciseList`; the line under the search box says how the query was read ("Showing dumbbell · chest exercises").
+- The picker and the library page share `ExerciseList`; the line under the search box gives the count and how the query was read ("22 dumbbell · chest exercises for “db chest”"). The list fades while it catches up with the typing. New exercise takes the search as its name only when nothing matched.
+- Plain words that some names match in full show only those names ("pull ups" finds what "pullups" finds); the last word matches as a prefix from its first letter.
+- Creating an exercise whose name reads like one in the library ("Push sled", "Pull ups") shows it with a way to use that one instead (`sameNamed`).
 - Empty search: Recent (last done) then A–Z; when replacing: Similar (same movement, same main muscle) then A–Z.
 - A custom exercise is created from a short form: name, whether it lifts your body weight, what you log (any mix of columns, ADR 0022), sides, main/other muscle groups, equipment, how-to. From the picker it goes straight into the workout.
 - "New exercise" sits in the row under the filters, always in view (it reads `Create "<query>"` when nothing matches). Filter chips wrap instead of scrolling sideways.

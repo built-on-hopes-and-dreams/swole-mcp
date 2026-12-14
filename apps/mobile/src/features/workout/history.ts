@@ -60,3 +60,9 @@ export function useOutboxStatus() {
   const { db } = useUserScope();
   return useLocal(db, ['outbox'], outboxStatus);
 }
+
+/** How many finished workouts there are. */
+export function useWorkoutCount(): number {
+  const { db } = useUserScope();
+  return useLocal(db, ['workouts'], (sql) => sql.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM workouts WHERE deleted_at IS NULL')?.n ?? 0);
+}

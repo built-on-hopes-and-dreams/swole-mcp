@@ -1,22 +1,22 @@
 # Workout (start + active workout)
 
-**Status:** in progress (phase 1: basic flow; templates are dummy, the picker uses the real library)
+**Status:** in progress (templates are real: see templates.md; history: workout-history.md)
 **Owner area:** mobile + shared
 
 ## What
 Home → Start workout → empty or template (summary first) → active workout → slide to finish → recap. The user can leave the workout and roam the app; a docked bar brings them back.
 
 ## Where
-- shared: `packages/shared/src/set-types.ts` (`SET_TYPES` registry, `setTypesFor`, `setLabels`), `workout.ts` (document schema, `WORKOUT_STATS`, `muscleStimulus`, `differsFromTemplate`), `sync.ts` (push contract).
+- shared: `packages/shared/src/set-types.ts` (`SET_TYPES` registry, `setTypesFor`, `setLabels`), `workout.ts` (document schema, `WORKOUT_STATS`, `muscleStimulus`, `headlineStat`), `templates.ts` (see templates.md), `sync.ts` (push contract).
 - mobile data: `src/data/db.ts` (per-user SQLite + `useLocal`), `src/data/sync.ts` (outbox engine), wired in `src/user/UserScope.tsx`.
-- mobile feature: `src/features/workout/` (`active.ts` store, `hooks.ts`, `history.ts`, `ExerciseCard.tsx`, `SetOptionsSheet.tsx`, `MuscleSummary.tsx`, `ActiveWorkoutBar.tsx`, `format.ts`, dummy `templates.ts`), `src/features/exercises/` (library, see exercise-library.md).
+- mobile feature: `src/features/workout/` (`active.ts` store, `hooks.ts`, `history.ts`, `ExerciseCard.tsx`, `SetOptionsSheet.tsx`, `MuscleSummary.tsx`, `ActiveWorkoutBar.tsx`, `format.ts`, `PlanContext.tsx` + `planEdits.ts` + `planTarget.ts` + `PlanCards.tsx` (one card for live / plan / view, ADR 0023)), `src/features/exercises/` (library, see exercise-library.md).
 - routes: `app/(app)/(main)/index.tsx` (dashboard), `workout/start`, `workout/template/[id]`, `workout/active`, `workout/add`, `workout/recap/[id]`.
 - kit: `ui/StatStrip`, `Checkbox`, `CountBadge`, `Chip`, `NumberCell`, `SlideToConfirm`, `dialog/DialogHost` (`confirm`, `sheet`), `picker/useAnchoredPicker`, `SwipeToDelete` (hold-and-swipe: gesture-handler pan with `activateAfterLongPress`), `NoteField`, `HoldRing` (countdown pill), `duration/DurationInput` (min/sec wheels, hours when max ≥ 1 h, preset chips), `duration/DurationSheet`, `reorder/Reorder` (`ReorderProvider` + `ReorderHandle`).
 
 ## Decisions
 - Local-first, outbox sync: ADR 0008. The active workout is a local draft row; finishing = one transaction (workout + outbox, draft deleted).
 - Nothing is a fixed field: set values are `{ metricId: SI }`, columns come from the exercise's metrics, totals from `WORKOUT_STATS` (ADR 0007).
-- Unfinished sets are dropped from the saved record. "Update template" compares the *plan* (all sets) with the template, so skipping sets doesn't count as a change.
+- Unfinished sets are dropped from the saved record. "Update template" compares the *plan* (all sets) with the template, so skipping sets doesn't count as a change (ADR 0023).
 - Cards open independently (no accordion) and animate with `ui/Collapsible` (theme spring, UI thread): only space below the header changes, so the tapped header never moves. `ui/useScrollHold` reserves bottom space before a collapse so the ScrollView can't clamp and jump.
 - Set types are data: the catalog lists structural types per exercise (`warmup, main, cooldown`, + `left, right` for one-side moves); technique types (drop, failure) are added when the exercise's metrics fit (`setTypesFor`). Snapshotted on the workout exercise. Warm-up/cool-down don't count toward totals.
 - Set number opens a sheet: type, rest after set, set note, delete. Hold a set row ~0.3 s, then swipe left to delete (confirm); moving before the hold ends scrolls the list. Rest shows in the set column under the set number (smaller number, same row height); tap it to change.
@@ -42,7 +42,7 @@ Home → Start workout → empty or template (summary first) → active workout 
 
 ## Next
 - `POST /sync/push` + `workouts` table (outbox rows wait until then; Home shows "waiting to sync").
-- Auto-scroll while reordering a list taller than the screen, notification when a countdown ends while the app is closed, iOS side of the alert module, keep the timer across app restarts, PRs, real exercise picker, templates/routines as synced entities, 3D body in the MuscleSummary slot, per-muscle size weights for `muscleStimulus`.
+- Auto-scroll while reordering a list taller than the screen, notification when a countdown ends while the app is closed, iOS side of the alert module, keep the timer across app restarts, PRs, routines, 3D body in the MuscleSummary slot, per-muscle size weights for `muscleStimulus`.
 
 ## Gotchas
 - Android: React Native's `TextInput` holds the parent ScrollView from touch-down and focuses only from JS. Keypad fields are a stock `EditText` instead (ADR 0016); notes still use `TextInput`.

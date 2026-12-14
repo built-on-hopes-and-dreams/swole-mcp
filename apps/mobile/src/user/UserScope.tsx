@@ -9,6 +9,7 @@ import { createSync, type SyncEngine } from '../data/sync';
 import * as Crypto from 'expo-crypto';
 import { createActiveWorkoutStore, type ActiveWorkoutStore } from '../features/workout/active';
 import { createExerciseLibrary, loadBundledCatalog, type ExerciseLibrary } from '../features/exercises/library';
+import { createTemplateStore, type TemplateStore } from '../features/templates/templates';
 
 /**
  * "Row-level security" for on-device data: every user gets their own database file and their
@@ -28,6 +29,8 @@ export interface UserScope {
   /** Catalogue + the user's own exercises (ADR 0021). */
   library: ExerciseLibrary;
   activeWorkout: ActiveWorkoutStore;
+  /** The user's workout templates and the template editor (ADR 0023). */
+  templates: TemplateStore;
 }
 
 const UserScopeContext = createContext<UserScope | null>(null);
@@ -44,8 +47,9 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   // The library first: it lines the stored catalogue up with this app's snapshot before sync pulls.
   const library = createExerciseLibrary(db, { base: loadBundledCatalog(), uuid: Crypto.randomUUID, kick: () => sync.kick() });
   const sync = createSync(db);
-  const activeWorkout = createActiveWorkoutStore(db, sync);
-  return { userId, storage, queryClient, persister, db, sync, library, activeWorkout };
+  const activeWorkout = createActiveWorkoutStore(db, sync, library);
+  const templates = createTemplateStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick() });
+  return { userId, storage, queryClient, persister, db, sync, library, activeWorkout, templates };
 }
 
 export function UserScopeProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {

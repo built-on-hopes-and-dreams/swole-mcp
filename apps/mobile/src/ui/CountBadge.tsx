@@ -7,11 +7,12 @@ import { CELL_H } from './cellSize';
 
 /**
  * "3/5 ⌄" progress pill that doubles as the expand chevron. Turns success-green when done === total.
+ * With `label` it shows that instead ("4 sets ⌄"), for plans with nothing to tick.
  * Purely visual: the surrounding card owns the press.
  */
-export function CountBadge({ done, total, open }: { done: number; total: number; open: boolean }) {
+export function CountBadge({ done = 0, total = 0, label, open }: { done?: number; total?: number; label?: string; open: boolean }) {
   const t = useTheme();
-  const complete = total > 0 && done >= total;
+  const complete = label == null && total > 0 && done >= total;
   const turn = useSharedValue(open ? 1 : 0);
   useEffect(() => {
     turn.value = withSpring(open ? 1 : 0, { ...t.motion.spring, overshootClamping: true });
@@ -31,7 +32,7 @@ export function CountBadge({ done, total, open }: { done: number; total: number;
       }}
     >
       <Label style={{ color: fg, fontVariant: ['tabular-nums'] }}>
-        {done}/{total}
+        {label ?? `${done}/${total}`}
       </Label>
       <Animated.View style={chevron}>
         <Glyph name="chevron.down" size={14} color={fg} />

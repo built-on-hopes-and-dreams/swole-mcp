@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { exerciseSchema, muscleGroupShares } from '@swole/shared';
 import type { LibraryExercise } from './library';
 import { exerciseLine } from './present';
-import { NO_FILTERS, readQuery, searchExercises, words, type SearchContext } from './search';
+import { NO_FILTERS, readQuery, sameNamed, searchExercises, words, type SearchContext } from './search';
 
 const snapshot = JSON.parse(readFileSync(new URL('./catalog-snapshot.json', import.meta.url), 'utf8')) as { exercises: unknown[] };
 const items: LibraryExercise[] = snapshot.exercises.map((d) => ({ ...exerciseSchema.parse(d), custom: false, deleted: false }));
@@ -102,4 +102,22 @@ test('rows name their real gear and the muscle that works most', () => {
   assert.equal(exerciseLine(byId('cat-pullups')), 'Pull-up bar · Lats');
   const other = items.filter((e) => e.equipment.includes('other')).map((e) => e.id);
   assert.ok(other.length <= 4, other.join(', '));
+});
+
+test('two-word searches keep to names that match in full', () => {
+  const names = (q: string) => searchExercises(items, q, NO_FILTERS, ctx).map((e) => e.name);
+  const spaced = names('pull ups');
+  const joined = names('pullups');
+  assert.ok(spaced.length <= 12, `"pull ups" found ${spaced.length}`);
+  assert.equal(spaced[0], joined[0]);
+  assert.deepEqual(names('sled push'), ['Sled Push']);
+});
+
+test('names that read the same are caught before a duplicate is made', () => {
+  const hit = (n: string) => sameNamed(items, n).map((e) => e.name);
+  assert.ok(hit('push sled').includes('Sled Push'));
+  assert.ok(hit('pull ups').includes('Pullups'));
+  assert.deepEqual(hit('Landmine wombat press'), []);
+  const sled = items.find((e) => e.name === 'Sled Push')!;
+  assert.deepEqual(sameNamed(items, 'Sled Push', sled.id).map((e) => e.name), []);
 });

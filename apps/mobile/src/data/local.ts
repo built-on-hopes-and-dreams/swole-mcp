@@ -68,6 +68,8 @@ const MIGRATIONS: readonly string[] = [
    INSERT OR IGNORE INTO stats_dirty (exercise_id)
      SELECT DISTINCT json_extract(e.value, '$.exerciseId') FROM workouts w, json_each(w.doc, '$.exercises') e
      WHERE json_extract(e.value, '$.exerciseId') IS NOT NULL;`,
+  // Workout templates (ADR 0023). Deleted ones keep their doc: workouts done from them still name them.
+  `CREATE TABLE templates (id TEXT PRIMARY KEY NOT NULL, doc TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);`,
 ];
 
 export type Table =
@@ -78,7 +80,8 @@ export type Table =
   | 'catalog_rows'
   | 'exercises'
   | 'exercise_prefs'
-  | 'exercise_stats';
+  | 'exercise_stats'
+  | 'templates';
 
 export interface LocalDb {
   sql: SQLiteDatabase;

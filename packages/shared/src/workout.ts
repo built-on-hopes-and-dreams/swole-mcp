@@ -52,17 +52,41 @@ export const workoutExerciseSchema = z.object({
 });
 export type WorkoutExercise = z.infer<typeof workoutExerciseSchema>;
 
+/**
+ * A record set in this workout (a PR), stored as an event so later corrections of catalogue
+ * data never rewrite history (docs/decisions/0023-templates-and-history.md). Reserved: nothing
+ * writes it yet, but every client keeps it, so a future client's records survive older ones.
+ */
+export const workoutRecordSchema = z.object({
+  /** Instance id of the exercise in this workout, and the set that made the record. */
+  exerciseInstanceId: z.string(),
+  setId: z.string(),
+  exerciseId: z.string(),
+  /** What was beaten: 'e1rm' or a metric id (exercise-stats.ts ProgressKind). */
+  kind: z.string().min(1).max(40),
+  /** SI value of the new best. */
+  value: z.number().finite(),
+});
+export type WorkoutRecord = z.infer<typeof workoutRecordSchema>;
+
 export const workoutSchema = z.object({
   id,
   name: z.string().min(1).max(80),
-  /** Template it started from, to offer "update template" at the end. */
+  /**
+   * Template it started from (or was saved as). A workout started from a template reuses the
+   * template's exercise and set ids, so the two can be compared exactly (templates.ts).
+   */
   templateId: z.string().nullable(),
+  /** The template's `updatedAt` when this workout started: was it edited since? */
+  templateUpdatedAt: isoTime.nullable().default(null),
   startedAt: isoTime,
   endedAt: isoTime.nullable(),
   note: z.string().max(4000).default(''),
   /** Body mass on the day (kg), for bodyweight volume and records. Null = not known then. */
   bodyMassKg: z.number().min(20).max(400).nullable().default(null),
   exercises: z.array(workoutExerciseSchema),
+  /** Records set in this workout. Reserved (see workoutRecordSchema). */
+  records: z.array(workoutRecordSchema).max(500).default([]),
   /** Last local edit; last-write-wins key for sync. */
   updatedAt: isoTime,
 });
@@ -71,24 +95,6 @@ export type Workout = z.infer<typeof workoutSchema>;
 /** The in-progress workout on the phone. Same shape, but the name may still be empty: it is asked for at the end. */
 export const workoutDraftSchema = workoutSchema.extend({ name: z.string().max(80) });
 export type WorkoutDraft = z.infer<typeof workoutDraftSchema>;
-
-/** A plan for a workout: exercises with their default sets (values are SI, may be empty). */
-export const workoutTemplateSchema = z.object({
-  id: z.string(),
-  name: z.string().min(1).max(80),
-  note: z.string().default(''),
-  exercises: z.array(
-    z.object({
-      exerciseId: z.string(),
-      name: z.string(),
-      metrics: z.array(metricIdSchema).min(1),
-      setTypes: z.array(setTypeIdSchema).min(1).default(['main']),
-      sets: z.array(z.object({ type: setTypeIdSchema.default('main'), values: setValuesSchema, restSec })),
-    }),
-  ),
-  updatedAt: isoTime,
-});
-export type WorkoutTemplate = z.infer<typeof workoutTemplateSchema>;
 
 // ── stats ─────────────────────────────────────────────────────────────────────
 
@@ -144,6 +150,18 @@ export const WORKOUT_STATS = [
     compute: (w: Pick<Workout, 'exercises'>) => doneSets(w).reduce((sum, { s }) => sum + (s.values.reps ?? 0), 0),
   },
   {
+    id: 'distance',
+    label: 'Distance',
+    quantity: 'distance',
+    compute: (w: Pick<Workout, 'exercises'>) => doneSets(w).reduce((sum, { s }) => sum + (s.values.distance ?? 0), 0),
+  },
+  {
+    id: 'time',
+    label: 'Time',
+    quantity: 'duration',
+    compute: (w: Pick<Workout, 'exercises'>) => doneSets(w).reduce((sum, { s }) => sum + (s.values.duration ?? 0), 0),
+  },
+  {
     id: 'exercises',
     label: 'Exercises',
     quantity: 'count',
@@ -152,10 +170,20 @@ export const WORKOUT_STATS = [
 ] as const satisfies readonly {
   id: string;
   label: string;
-  quantity: 'count' | 'load' | 'duration';
+  quantity: 'count' | 'load' | 'duration' | 'distance';
   compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) => number;
 }[];
 export type WorkoutStatId = (typeof WORKOUT_STATS)[number]['id'];
+
+/**
+ * The one total that best says how much work a workout was: volume when anything was lifted,
+ * else distance, else time, else reps, else sets. A sled push logged as weight + distance has no
+ * reps, so its volume is 0; it leads with distance instead.
+ */
+export const HEADLINE_ORDER = ['volume', 'distance', 'time', 'reps', 'sets'] as const satisfies readonly WorkoutStatId[];
+export function headlineStat(values: Record<WorkoutStatId, number>): (typeof HEADLINE_ORDER)[number] {
+  return HEADLINE_ORDER.find((id) => values[id] > 0) ?? 'sets';
+}
 
 /**
  * Per-muscle stimulus from completed sets: volume split by the exercise's muscle shares.
@@ -208,25 +236,4 @@ export function stimulusByGroup(stim: Record<string, number>): MuscleGroupStimul
   const out = [...groups.values()].sort((a, b) => b.value - a.value);
   for (const g of out) g.muscles.sort((a, b) => b.value - a.value);
   return out;
-}
-
-const sameValues = (a: SetValues, b: SetValues) => {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof SetValues>;
-  return [...keys].every((k) => Math.abs((a[k] ?? NaN) - (b[k] ?? NaN)) < 1e-9 || (a[k] == null && b[k] == null));
-};
-
-/** Did the workout drift from its template (exercises, order, set count, types, rests or values)? */
-export function differsFromTemplate(w: Workout, t: WorkoutTemplate): boolean {
-  if (w.exercises.length !== t.exercises.length) return true;
-  return w.exercises.some((e, i) => {
-    const te = t.exercises[i]!;
-    return (
-      e.exerciseId !== te.exerciseId ||
-      e.sets.length !== te.sets.length ||
-      e.sets.some((s, j) => {
-        const ts = te.sets[j]!;
-        return s.type !== ts.type || s.restSec !== ts.restSec || !sameValues(s.values, ts.values);
-      })
-    );
-  });
 }

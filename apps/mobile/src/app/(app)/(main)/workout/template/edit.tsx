@@ -1,0 +1,210 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, usePreventRemove } from 'expo-router';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated from 'react-native-reanimated';
+import type { WorkoutExercise } from '@swole/shared';
+import { useProfile } from '../../../../../features/profile/data';
+import { planSummary } from '../../../../../features/templates/format';
+import { useTemplateEditor, useTemplateEditorActions } from '../../../../../features/templates/hooks';
+import { PlanCards, usePlanCards, useReorderRow } from '../../../../../features/workout/PlanCards';
+import { PlanEditorProvider, type PlanEditor } from '../../../../../features/workout/PlanContext';
+import { WorkoutTitleInput } from '../../../../../features/workout/WorkoutTitleInput';
+import { useTransitionReady } from '../../../../../lib/useTransitionReady';
+import { Glyph, useTheme } from '../../../../../theme/ThemeProvider';
+import { GhostButton } from '../../../../../ui/Button';
+import { Chip } from '../../../../../ui/Chip';
+import { useDialog } from '../../../../../ui/dialog/DialogHost';
+import { Dimmed, FocusDimProvider } from '../../../../../ui/focus/FocusDim';
+import { KeypadScrollView } from '../../../../../ui/keypad/KeypadScrollView';
+import { NoteField } from '../../../../../ui/NoteField';
+import { ReorderProvider } from '../../../../../ui/reorder/Reorder';
+import { Body, Display, Label } from '../../../../../ui/Text';
+import { useShake } from '../../../../../ui/useShake';
+
+const BAR_H = 38;
+const BACK_W = BAR_H - 8;
+const NO_EXERCISES: WorkoutExercise[] = [];
+
+type Issue = { reason: 'no-name' | 'empty' } | { reason: 'name-taken'; suggestion: string } | null;
+
+/**
+ * The template editor (ADR 0023): the same exercise cards and set rows as the active workout,
+ * without ticking. Edits go to a draft kept on the phone (a killed app comes back to it); Save
+ * writes the template. Leaving with unsaved changes asks first.
+ */
+export default function TemplateEditor() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const ready = useTransitionReady();
+  const current = useTemplateEditor((s) => s.draft);
+  // Keep showing the last draft while the screen leaves after Save or Throw away.
+  const last = useRef(current);
+  if (current) last.current = current;
+  const draft = last.current;
+  const dirty = useTemplateEditor((s) => s.dirty);
+  const actions = useTemplateEditorActions();
+  const { units } = useProfile();
+  const dialog = useDialog();
+  const { style: shakeStyle, shake } = useShake();
+  const [issue, setIssue] = useState<Issue>(null);
+  const exercises = draft?.exercises ?? NO_EXERCISES;
+  // A new template opens on its first card; a saved one opens closed, to see the whole plan.
+  const { openIds, toggle, hold } = usePlanCards(() => (draft?.isNew && draft.exercises[0] ? [draft.exercises[0].id] : []));
+  const keys = useMemo(() => exercises.map((e) => e.id), [exercises]);
+  const renderRow = useReorderRow(exercises, false);
+  const editor = useMemo<PlanEditor>(
+    () => ({
+      mode: 'plan',
+      actions,
+      replace: (id) => router.push({ pathname: '/workout/add', params: { replace: id, target: 'template' } }),
+    }),
+    [actions],
+  );
+
+  const allowLeave = usePreventRemove(dirty, ({ repeat }) => {
+    void dialog
+      .confirm({
+        title: 'Throw away changes?',
+        message: draft?.isNew ? 'This template has not been saved.' : `Your changes to ${draft?.name.trim() || 'this template'} are not saved.`,
+        confirmLabel: 'Throw away',
+        cancelLabel: 'Keep editing',
+        tone: 'danger',
+      })
+      .then((yes) => {
+        if (!yes) return;
+        actions.discard();
+        repeat();
+      });
+  });
+
+  // Leaving without changes forgets the draft, so the next Edit starts from the template as it is then.
+  useEffect(() => () => actions.close(), [actions]);
+
+  if (!draft) return <NothingOpen />;
+
+  const save = () => {
+    const r = actions.save();
+    if (!r.ok) {
+      setIssue(r.reason === 'name-taken' ? { reason: 'name-taken', suggestion: r.suggestion ?? '' } : { reason: r.reason });
+      if (r.reason !== 'empty') shake();
+      return;
+    }
+    allowLeave();
+    // A new template: its summary in place of the editor. An edit: back to where Edit was pressed
+    // (usually that summary), so the stack doesn't hold it twice.
+    if (draft.isNew || !router.canGoBack()) router.replace({ pathname: '/workout/template/[id]', params: { id: r.template.id } });
+    else router.back();
+  };
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/library/templates'));
+
+  return (
+    <PlanEditorProvider value={editor}>
+      <ReorderProvider keys={keys} renderRow={renderRow} onMove={actions.moveExercise} action="reorder">
+        <FocusDimProvider>
+          <View style={{ flex: 1, backgroundColor: t.colors.canvas, paddingTop: insets.top }}>
+            <View style={{ paddingHorizontal: t.space.md, paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line, gap: t.space.xs }}>
+              <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, height: BAR_H }}>
+                <Pressable
+                  onPress={back}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Back"
+                  style={({ pressed }) => ({
+                    width: BACK_W,
+                    height: BAR_H,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: t.radius.sm,
+                    backgroundColor: pressed ? t.colors.surface : 'transparent',
+                  })}
+                >
+                  <View style={{ transform: [{ rotate: '90deg' }] }}>
+                    <Glyph name="chevron.down" size={18} color={t.colors.ink} />
+                  </View>
+                </Pressable>
+                <Label style={{ flex: 1 }}>{draft.isNew ? 'New template' : 'Edit template'}</Label>
+                <GhostButton label="Save" tone="accent" solid={dirty || draft.isNew} onPress={save} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
+              </Dimmed>
+              <Dimmed owner="template-title" style={{ marginLeft: BACK_W + t.space.sm }}>
+                <Animated.View style={shakeStyle}>
+                  <WorkoutTitleInput
+                    value={draft.name}
+                    onChange={(n) => {
+                      actions.rename(n);
+                      if (issue && issue.reason !== 'empty') setIssue(null);
+                    }}
+                    invalid={issue?.reason === 'no-name' || issue?.reason === 'name-taken'}
+                    spotlight="template-title"
+                    placeholder="Name this template"
+                    label="Template name"
+                  />
+                </Animated.View>
+                {issue?.reason === 'name-taken' ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginTop: t.space.xs }}>
+                    <Body tone="danger" style={{ flex: 1 }}>
+                      You already have a template called {draft.name.trim()}.
+                    </Body>
+                    <Chip
+                      label={`Use ${issue.suggestion}`}
+                      onPress={() => {
+                        actions.rename(issue.suggestion);
+                        setIssue(null);
+                      }}
+                    />
+                  </View>
+                ) : null}
+              </Dimmed>
+            </View>
+
+            <KeypadScrollView
+              {...hold.scrollProps}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingTop: t.space.md, paddingBottom: insets.bottom + t.space.xl, gap: t.space.md }}
+            >
+              <Dimmed owner="template-note" style={{ paddingHorizontal: t.space.md, gap: t.space.xs }}>
+                <NoteField value={draft.note} onCommit={actions.setTemplateNote} placeholder="What it's for: push day, deload week…" spotlight="template-note" />
+              </Dimmed>
+              <Dimmed style={{ paddingHorizontal: t.space.md }}>
+                <Label>{planSummary(exercises)}</Label>
+              </Dimmed>
+              <PlanCards
+                exercises={exercises}
+                units={units}
+                openIds={openIds}
+                onToggle={toggle}
+                ready={ready}
+                empty="No exercises yet. Add the first one; its sets and weights become the plan."
+              />
+              <Dimmed style={{ gap: t.space.sm, paddingHorizontal: t.space.md }}>
+                {issue?.reason === 'empty' && exercises.length === 0 ? <Body tone="danger">Add at least one exercise to save the template.</Body> : null}
+                <GhostButton
+                  label="Add exercise"
+                  glyph="plus"
+                  onPress={() => {
+                    setIssue(null);
+                    router.push({ pathname: '/workout/add', params: { target: 'template' } });
+                  }}
+                />
+              </Dimmed>
+              {hold.spacer}
+            </KeypadScrollView>
+          </View>
+        </FocusDimProvider>
+      </ReorderProvider>
+    </PlanEditorProvider>
+  );
+}
+
+/** Reached with no draft open (a stale link, or it was saved elsewhere). */
+function NothingOpen() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, backgroundColor: t.colors.canvas, paddingTop: insets.top + t.space.xl, paddingHorizontal: t.space.lg, gap: t.space.md }}>
+      <Display size={28}>Nothing to edit</Display>
+      <Body tone="muted">This template was saved or closed.</Body>
+      <GhostButton label="Templates" onPress={() => router.replace('/library/templates')} />
+    </View>
+  );
+}
