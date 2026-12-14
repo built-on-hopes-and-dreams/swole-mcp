@@ -252,9 +252,12 @@ export function readQuery(text: string, dropped: (c: SuggestedChip) => boolean =
  * text the meaning layer embeds, so a left-out word never pulls its exercises up by meaning.
  */
 export function wantedText(text: string): string {
+  // Cut on the lowercased text, where `words` finds the same tokens (lowercasing can change
+  // lengths, as with "İ"). The embedding model is uncased, so nothing is lost.
+  const lower = text.toLowerCase();
   const cut = readQuery(text).named.length;
-  const tokens = [...text.matchAll(/[a-z0-9]+/gi)];
-  return cut < tokens.length ? text.slice(0, tokens[cut]!.index).trim() : text.trim();
+  const tokens = [...lower.matchAll(/[a-z0-9]+/g)];
+  return cut < tokens.length ? lower.slice(0, tokens[cut]!.index).trim() : lower.trim();
 }
 
 /** The chips the typed words suggest, in the order they read. */
@@ -555,8 +558,10 @@ function score(input: RankInput): Scored[] {
   const out: Scored[] = [];
   for (const e of items) {
     if (!passesFilters(e, filters, ctx)) continue;
-    if (all.length === 0 && chips.length === 0) {
-      out.push({ e, s: contextBoost(e, ctx), byName: 0 });
+    if (all.length === 0 && !wantChips) {
+      // Nothing asked for, maybe things to avoid ("no barbell" once the assistant answers): every
+      // exercise, with the avoided ones below.
+      out.push({ e, s: SUGGESTED_WEIGHT * suggestedFit(e, chips).fit + contextBoost(e, ctx), byName: 0 });
       continue;
     }
     const d = docOf(e);

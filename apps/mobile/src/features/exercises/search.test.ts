@@ -273,7 +273,8 @@ test('crossed-out chips: word chips follow their word, assistant chips stay out 
 });
 
 test('what the query asks for, without what it leaves out', () => {
-  assert.equal(wantedText('Squat no barbell'), 'Squat');
+  assert.equal(wantedText('Squat no barbell'), 'squat');
+  assert.equal(wantedText('İncline press no barbell'), 'i̇ncline press');
   assert.equal(wantedText('  squat, without a barbell or dumbbell'), 'squat,');
   assert.equal(wantedText('no barbell'), '');
   assert.equal(wantedText('squat no equipment'), 'squat no equipment');
@@ -286,4 +287,12 @@ test('a word chip crossed out before the assistant answers stays out of its answ
   const crossed = crossOutChip(db, chipsOf(readQuery('dumbbell')), [], none);
   // The word is deleted (the screen forgets the words' entry), then the assistant suggests it.
   assert.ok(!shownChips([], [db], NO_FILTERS, { ...crossed, words: new Set() }).some((c) => c.id === 'dumbbell'));
+});
+
+test('only things to avoid: every exercise is listed, the avoided ones below', () => {
+  const avoid: SuggestedChip = { kind: 'equipment', id: 'barbell', avoid: true };
+  const res = searchExercises(items, 'no barbell', NO_FILTERS, ctx, { suggested: [avoid] });
+  assert.equal(res.length, items.length);
+  const firstBarbell = res.findIndex((e) => e.equipment.includes('barbell'));
+  assert.ok(res.slice(firstBarbell).every((e) => e.equipment.includes('barbell')), 'nothing without a barbell comes after one with it');
 });
