@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The workout-in-progress notification is a foreground service of the "health" type: the
+       Android docs list exercise trackers as its use. Android 14+ also needs one of the type's
+       sensor permissions; HIGH_SAMPLING_RATE_SENSORS is a normal (install-time) one. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+  <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- Keeps the CPU awake during a rest only (released at its end), so "rest over" is on time. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <application>
+    <service
+      android:name="com.swolemcp.workoutsession.WorkoutSessionService"
+      android:exported="false"
+      android:foregroundServiceType="health" />
+  </application>
+</manifest>

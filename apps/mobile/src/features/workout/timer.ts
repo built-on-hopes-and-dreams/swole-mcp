@@ -39,6 +39,9 @@ timerStore.subscribe(({ run }, prev) => {
 });
 
 export const workoutTimer = {
+  /** The timer now, and changes to it (the workout notification follows it). */
+  get: () => timerStore.getState().run,
+  subscribe: (fn: (run: TimerRun | null) => void) => timerStore.subscribe((s, prev) => s.run !== prev.run && fn(s.run)),
   stopwatch: (workoutId: string) => timerStore.setState({ run: { workoutId, mode: 'stopwatch', since: Date.now() } }),
   countdown: (workoutId: string, sec: number, rest?: { exerciseId: string; setId: string }) =>
     timerStore.setState({ run: { workoutId, mode: 'countdown', endsAt: Date.now() + sec * 1000, total: sec, rest } }),

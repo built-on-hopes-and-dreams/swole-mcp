@@ -1,0 +1,24 @@
+# Routines
+
+**Status:** in progress
+**Owner area:** mobile + shared + db
+
+## What
+Library → Routines: plan templates on weekdays or as a rotation over a date range, choose what happens to a missed workout, get a reminder on workout days. Home offers today's routine workout as the main button. A routine's page shows what's coming, what happened and lets you start, end, delete or restore it.
+
+## Where
+- shared: `packages/shared/src/calendar.ts` (day keys in a zone), `routines.ts` (schema, `resolveRoutine`, `replanRoutine`, `routineOverview`, `nextWorkouts`, `planRoutineReminders`).
+- db: `supabase/migrations/20261214135720_workout_routines.sql`; local `routines` table in `data/local.ts`, pull in `data/pull.ts`.
+- mobile: `src/features/routines/` (`routines.ts` store, `form.ts` editor form, `hooks.ts`, `format.ts`, `useStart.ts`).
+- routes: `library/routines`, `routine/[id]`, `routine/edit`; Home card in `(tabs)/index.tsx`.
+
+## Decisions
+- ADR 0025. Occurrences are numbered; done-ness is derived from finished workouts (`workout.scheduled`).
+- Editing what decides placement keeps the past in `history` and replans from today; the running workout is re-pointed.
+- A new routine starts today and lasts 8 weeks, with the skip rule and no reminder.
+
+## Gotchas
+- Days are computed in the routine's own time zone; Home's "Today" label uses the device's.
+- `carry-extend` needs an end date; switching to open-ended turns it into `carry`.
+- A deleted template stays in the plan, shown as "Deleted template", with Start off and no reminder.
+- Store code stays RN-free so node tests can run it (`routines.test.ts`).

@@ -36,6 +36,22 @@ const setUser = (user: SessionUser | null) => {
   if (useSession.getState().user?.id !== user?.id) useSession.setState({ user });
 };
 
+const signOutListeners = new Set<() => void>();
+/** Runs on every sign-out (the button, or a dead session): drop what belongs to that user on the phone. */
+export function onSignOut(fn: () => void): () => void {
+  signOutListeners.add(fn);
+  return () => void signOutListeners.delete(fn);
+}
+function signedOut() {
+  signOutListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.warn('sign-out cleanup failed', e);
+    }
+  });
+}
+
 supabase.auth.onAuthStateChange((event, session) => {
   switch (event) {
     case 'SIGNED_IN':
@@ -45,6 +61,7 @@ supabase.auth.onAuthStateChange((event, session) => {
       break;
     case 'SIGNED_OUT':
       setUser(null);
+      signedOut();
       break;
     // INITIAL_SESSION is ignored on purpose: it reports null when offline (retryable refresh
     // failure) even though the session is kept. A dead session arrives as SIGNED_OUT instead.
@@ -57,5 +74,6 @@ export async function signOut() {
     await supabase.auth.signOut({ scope: 'local' });
   } finally {
     setUser(null); // even if the network call failed
+    signedOut();
   }
 }

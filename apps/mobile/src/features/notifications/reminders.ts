@@ -1,0 +1,135 @@
+import { AppState, Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { NOTIFICATION_CHANNELS, ROUTINE_REMINDER_PREFIX, notificationPath, planRoutineReminders, type DoneOccurrences, type ScheduledRef } from '@swole/shared';
+import type { LocalDb } from '../../data/local';
+import type { RoutineStore } from '../routines/routines';
+import type { TemplateStore } from '../templates/templates';
+import type { ActiveWorkoutStore } from '../workout/active';
+import { reminderDiff, reminderSig, staleShownReminders } from './reminderSync';
+
+/** Running syncs, so sign-out can stop them and wait before it clears what they scheduled. */
+const syncs = new Set<() => Promise<void>>();
+
+/**
+ * Routine reminders (ADR 0025): local notifications scheduled with expo-notifications for the
+ * next REMINDER_HORIZON_DAYS days, kept exactly in step with the routines. Re-planned when a
+ * routine, template or workout changes and each time the app comes to the front, so the window
+ * moves on and a workout done early or a deleted template drops its reminder. The OS keeps them
+ * across a restart of the phone.
+ */
+export function startReminderSync(o: { db: LocalDb; routines: RoutineStore; templates: TemplateStore; active: ActiveWorkoutStore }): {
+  stop: () => void;
+  sync: () => void;
+} {
+  let stopped = false;
+  let running: Promise<void> | null = null;
+  let again = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const run = async () => {
+    const live = o.routines.live();
+    const done = o.routines.doneByRoutine(live);
+    const inProgress = o.active.getState().workout?.scheduled ?? null;
+    const planned = planRoutineReminders({
+      routines: live,
+      done,
+      templateNames: new Map(o.templates.live().map((t) => [t.id, t.name])),
+      now: Date.now(),
+      inProgress,
+    });
+    await dismissStale(new Set(live.map((r) => r.id)), done, inProgress);
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const { cancel, schedule } = reminderDiff(
+      scheduled.map((n) => ({ id: n.identifier, sig: typeof n.content.data?.sig === 'string' ? n.content.data.sig : null })),
+      planned,
+    );
+    if (stopped) return;
+    await Promise.all(cancel.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
+    for (const r of schedule) {
+      if (stopped) return;
+      await Notifications.scheduleNotificationAsync({
+        identifier: r.id,
+        content: { title: r.title, body: r.body, data: { path: notificationPath({ kind: 'routine', id: r.routineId }), sig: reminderSig(r) } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.fireAt, channelId: NOTIFICATION_CHANNELS.reminders.id },
+      });
+    }
+  };
+  // One run at a time; changes during a run get one more run after it.
+  const sync = () => {
+    if (stopped) return;
+    if (running) {
+      again = true;
+      return;
+    }
+    running = run()
+      .catch((e) => console.warn('reminders: sync failed', e))
+      .finally(() => {
+        running = null;
+        if (again) {
+          again = false;
+          sync();
+        }
+      });
+  };
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(sync, 800);
+  };
+
+  void ensureReminderChannel().then(sync);
+  const subs = [
+    o.db.subscribe(['routines', 'templates', 'workouts'], soon),
+    AppState.addEventListener('change', (s) => s === 'active' && sync()),
+  ];
+  let inProgress = o.active.getState().workout?.scheduled ?? null;
+  const unsubActive = o.active.subscribe((s) => {
+    const next = s.workout?.scheduled ?? null;
+    if (JSON.stringify(next) !== JSON.stringify(inProgress)) {
+      inProgress = next;
+      soon();
+    }
+  });
+
+  const halt = () => {
+    stopped = true;
+    clearTimeout(timer);
+    subs.forEach((s) => (typeof s === 'function' ? s() : s.remove()));
+    unsubActive();
+    syncs.delete(halt);
+    return running ?? Promise.resolve();
+  };
+  syncs.add(halt);
+  return { sync, stop: () => void halt() };
+}
+
+/** Reminders on screen for a workout now done or started, or a routine gone, are taken down. */
+async function dismissStale(liveIds: ReadonlySet<string>, done: ReadonlyMap<string, DoneOccurrences>, inProgress: ScheduledRef | null) {
+  const shown = await Notifications.getPresentedNotificationsAsync();
+  const stale = staleShownReminders(shown.map((n) => n.request.identifier), liveIds, done, inProgress);
+  await Promise.all(stale.map((id) => Notifications.dismissNotificationAsync(id)));
+}
+
+/**
+ * Signing out: this user's reminders must not reach whoever signs in next. Stops the syncs first
+ * and waits for a run in flight, so nothing is scheduled after the clear.
+ */
+export async function signOutReminders() {
+  await Promise.all([...syncs].map((halt) => halt().catch(() => {})));
+  await clearRoutineReminders();
+}
+
+export async function clearRoutineReminders() {
+  const ours = (id: string) => id.startsWith(ROUTINE_REMINDER_PREFIX);
+  const [scheduled, shown] = await Promise.all([Notifications.getAllScheduledNotificationsAsync(), Notifications.getPresentedNotificationsAsync()]);
+  await Promise.all([
+    ...scheduled.filter((n) => ours(n.identifier)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
+    ...shown.filter((n) => ours(n.request.identifier)).map((n) => Notifications.dismissNotificationAsync(n.request.identifier)),
+  ]);
+}
+
+/** Android 8+ needs the channel before scheduling; Android 13 asks for permission only after one exists. */
+export async function ensureReminderChannel() {
+  if (Platform.OS !== 'android') return;
+  const c = NOTIFICATION_CHANNELS.reminders;
+  await Notifications.setNotificationChannelAsync(c.id, { name: c.name, importance: Notifications.AndroidImportance.DEFAULT });
+}

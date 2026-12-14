@@ -239,6 +239,35 @@ test('a workout done today moves the new plan to tomorrow; carried misses stay m
   assert.equal(again.history.length, 4);
 });
 
+test('a workout done early for a later day goes into history on the day it was done', () => {
+  // Tue 8 Dec: Wednesday's workout (occurrence 1) done early, then the plan is edited that evening.
+  const r = base();
+  const next = { ...r, schedule: { kind: 'weekly' as const, days: { thu: C, sat: A } } };
+  const early = done([0, '2026-12-07'], [1, '2026-12-08']);
+  const edited = replanRoutine(r, next, early, '2026-12-08');
+  assert.equal(edited.planFrom, '2026-12-09');
+  assert.deepEqual(
+    edited.history.map((h) => `${h.date}:${h.templateId === B ? 'B' : 'A'}:${h.status}`),
+    ['2026-12-07:A:done', '2026-12-08:B:done'],
+  );
+  // Its old number doesn't mark a workout of the new plan done.
+  const w = { startedAt: '2026-12-08T05:00:00Z', endedAt: '2026-12-08T06:00:00Z', scheduled: { routineId: r.id, occurrence: 1 } };
+  assert.equal(doneOccurrences(edited, [w]).size, 0);
+  // Edited the next day instead: the new plan still counts from that day.
+  const later = replanRoutine(r, next, early, '2026-12-09');
+  assert.equal(later.planFrom, '2026-12-09');
+  assert.ok(later.history.some((h) => h.date === '2026-12-08' && h.status === 'done'));
+});
+
+test('under carry only the first reminder names its workout', () => {
+  const now = Date.parse('2026-12-06T00:00:00Z');
+  const names = new Map([[A, 'Push'], [B, 'Pull'], [C, 'Legs']]);
+  const carry = planRoutineReminders({ routines: [base({ missedPolicy: 'carry', reminder: { time: '07:00' } })], done: new Map(), templateNames: names, now });
+  assert.deepEqual(carry.map((x) => x.title).slice(0, 3), ['Push today', 'Workout day', 'Workout day']);
+  const skip = planRoutineReminders({ routines: [base({ reminder: { time: '07:00' } })], done: new Map(), templateNames: names, now });
+  assert.deepEqual(skip.map((x) => x.title).slice(0, 3), ['Push today', 'Pull today', 'Legs today']);
+});
+
 test('an open routine keeps going and never drops a workout; an ended one has nothing ahead', () => {
   const open = base({ endDate: null, missedPolicy: 'carry' });
   const res = resolveRoutine(open, new Map(), '2026-12-14');

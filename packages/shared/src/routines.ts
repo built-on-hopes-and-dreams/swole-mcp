@@ -133,7 +133,7 @@ export type DoneOccurrences = ReadonlyMap<number, DateKey>;
 
 /** How far an open routine (no end date) is laid out past today. */
 export const OPEN_HORIZON_DAYS = 120;
-/** carry-extend stops looking this many days past today, whatever is left. */
+/** carry-extend stops looking this many days (about three years) past today, whatever is left. */
 const EXTEND_LIMIT_DAYS = 1100;
 
 /** The day the current plan counts from: its start, or the day an edit took effect. */
@@ -280,16 +280,27 @@ export function replanRoutine(prev: Routine | null, next: Routine, done: DoneOcc
   if (routinePlanKey(prev) === routinePlanKey(next) || today < planStart(prev)) return kept;
 
   const resolved = resolveRoutine(prev, done, today);
+  const from = planStart(prev);
+  const templateOf = new Map(resolved.occurrences.map((o) => [o.occurrence, o.templateId]));
   const past: RoutineHistoryEntry[] = [];
+  // Done workouts go in on the day they were done, wherever they were planned (one done early
+  // for a later day counts too, or the new plan would credit its number to another workout).
+  let lastDone: DateKey | null = null;
+  for (const [occurrence, day] of done) {
+    const templateId = templateOf.get(occurrence);
+    if (day < from || templateId == null) continue;
+    past.push({ date: day, templateId, status: 'done' });
+    if (lastDone == null || day > lastDone) lastDone = day;
+  }
   for (const o of resolved.occurrences) {
-    if (o.date == null || o.date > today) continue;
-    if (o.status === 'done') past.push({ date: o.date, templateId: o.templateId, status: 'done' });
-    else if (o.status === 'missed') past.push({ date: o.date, templateId: o.templateId, status: 'skipped' });
+    if (o.status === 'missed' && o.date != null) past.push({ date: o.date, templateId: o.templateId, status: 'skipped' });
   }
   for (const m of resolved.missed) past.push({ date: m.date, templateId: m.templateId, status: 'missed' });
   const history = [...prev.history, ...past].sort((a, b) => a.date.localeCompare(b.date) || a.templateId.localeCompare(b.templateId));
-  const doneToday = past.some((h) => h.status === 'done' && h.date === today);
-  return { ...next, planFrom: doneToday ? addDays(today, 1) : today, history: history.slice(-3000) };
+  // Counts from today, or from the day after the last workout done under the old plan (so a
+  // workout done today isn't counted again under the new numbering).
+  const planFrom = lastDone != null && lastDone >= today ? addDays(lastDone, 1) : today;
+  return { ...next, planFrom, history: history.slice(-3000) };
 }
 
 // ── what a screen shows ───────────────────────────────────────────────────────
@@ -388,6 +399,10 @@ export const routineReminderId = (routineId: string, occurrence: number) => `${R
  * Reminders for workouts due or coming in the next REMINDER_HORIZON_DAYS days, at each routine's
  * reminder time in its zone. Leaves out routines without a reminder, workouts done or in progress
  * (`inProgress`), times already past, and templates that no longer exist.
+ *
+ * Under carry, a day missed while the app stays closed moves every later workout, and scheduled
+ * reminders can't follow. So only a carry routine's first reminder names its workout (nothing can
+ * be missed before it); later ones say it is a workout day, and the routine page shows which.
  */
 export function planRoutineReminders(o: {
   routines: readonly Routine[];
@@ -402,6 +417,8 @@ export function planRoutineReminders(o: {
     const today = dateKeyAt(o.now, r.timeZone);
     const horizon = addDays(today, REMINDER_HORIZON_DAYS);
     const minute = minuteOfDay(r.reminder.time);
+    const carries = r.missedPolicy !== 'skip';
+    let named = false;
     for (const occ of resolveRoutine(r, o.done.get(r.id) ?? new Map(), today).occurrences) {
       if ((occ.status !== 'due' && occ.status !== 'upcoming') || occ.date == null || occ.date > horizon) continue;
       if (o.inProgress?.routineId === r.id && o.inProgress.occurrence === occ.occurrence) continue;
@@ -409,7 +426,9 @@ export function planRoutineReminders(o: {
       if (name == null) continue;
       const fireAt = epochAt(occ.date, minute, r.timeZone);
       if (fireAt <= o.now) continue;
-      out.push({ id: routineReminderId(r.id, occ.occurrence), fireAt, routineId: r.id, occurrence: occ.occurrence, title: `${name} today`, body: r.name });
+      const title = carries && named ? 'Workout day' : `${name} today`;
+      named = true;
+      out.push({ id: routineReminderId(r.id, occ.occurrence), fireAt, routineId: r.id, occurrence: occ.occurrence, title, body: r.name });
     }
   }
   return out.sort((a, b) => a.fireAt - b.fireAt || a.id.localeCompare(b.id)).slice(0, REMINDER_LIMIT);

@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { MISSED_POLICIES, WEEKDAYS, type MissedPolicy, type Weekday } from '@swole/shared';
+import { askForNotifications, notificationsAllowed } from '../../../../features/notifications/permission';
 import { useRoutine } from '../../../../features/routines/hooks';
 import {
   deviceTimeZone,
@@ -71,6 +72,12 @@ export default function RoutineEditor() {
   const [form, setForm] = useState<RoutineForm>(initial);
   const [problem, setProblem] = useState<FormProblem | null>(null);
   const newId = useRef(Crypto.randomUUID());
+  // A reminder needs notifications: asked when it is turned on, and said plainly when they are off.
+  const [allowed, setAllowed] = useState(true);
+  const wantsReminder = form.reminder != null;
+  useEffect(() => {
+    if (wantsReminder) void notificationsAllowed().then(setAllowed);
+  }, [wantsReminder]);
   const set = (patch: Partial<RoutineForm>) => {
     setForm((f) => ({ ...f, ...patch }));
     setProblem(null);
@@ -167,9 +174,13 @@ export default function RoutineEditor() {
             label="Reminder"
             options={REMINDER_CHOICES}
             value={form.reminder ? 'on' : 'off'}
-            onChange={(v) => set({ reminder: v === 'on' ? (form.reminder ?? '07:00') : null })}
+            onChange={(v) => {
+              set({ reminder: v === 'on' ? (form.reminder ?? '07:00') : null });
+              if (v === 'on') void askForNotifications().then(setAllowed);
+            }}
           />
           {form.reminder ? <SelectField label="At" value={form.reminder} options={TIME_OPTIONS} onChange={(reminder) => set({ reminder })} /> : null}
+          {form.reminder && !allowed ? <Body tone="muted">Notifications are off for Swole, so reminders won't show. You can turn them on in your phone's settings.</Body> : null}
         </View>
 
         <Field label="Note (optional)" value={form.note} onChangeText={(note) => set({ note })} multiline maxLength={500} placeholder="What this block is for" />

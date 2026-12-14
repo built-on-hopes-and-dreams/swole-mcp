@@ -1,0 +1,51 @@
+import { setType, type Workout } from '@swole/shared';
+import type { TimerRun } from '../workout/timer';
+
+/**
+ * What the workout notification says (ADR 0025), from the workout and the timer. Pure, so the
+ * wording is tested in Node; `session.ts` sends it to the native side when it changes.
+ */
+export interface SessionView {
+  title: string;
+  text: string;
+  startedAtMs: number;
+  /** 0 = not resting. */
+  restEndsAtMs: number;
+  restTotalMs: number;
+  restText: string;
+  restDoneText: string;
+}
+
+const counted = (w: Workout) => w.exercises.flatMap((e) => e.sets.filter((s) => setType(s.type).counts));
+
+/** The first set not done yet, after the one just ticked when there is one. */
+function nextSet(w: Workout, after?: { exerciseId: string; setId: string }) {
+  const flat = w.exercises.flatMap((e) => e.sets.map((s, i) => ({ e, s, i })));
+  const from = after ? flat.findIndex((x) => x.e.id === after.exerciseId && x.s.id === after.setId) + 1 : 0;
+  return [...flat.slice(from), ...flat.slice(0, from)].find((x) => !x.s.doneAt) ?? null;
+}
+
+export function sessionView(w: Workout, run: TimerRun | null): SessionView {
+  const sets = counted(w);
+  const done = sets.filter((s) => s.doneAt).length;
+  const title = w.name.trim() || 'Workout';
+  const text = sets.length ? `${done} of ${sets.length} sets done` : 'Workout in progress';
+  const base = { title, text, startedAtMs: Date.parse(w.startedAt), restEndsAtMs: 0, restTotalMs: 0, restText: '', restDoneText: '' };
+  if (run?.mode !== 'countdown' || run.workoutId !== w.id) return base;
+
+  const rested = run.rest ? w.exercises.find((e) => e.id === run.rest!.exerciseId) : undefined;
+  const next = nextSet(w, run.rest);
+  const nextText = !next
+    ? 'All sets done. Finish when you are ready.'
+    : `Next: ${next.e.name}, set ${next.i + 1} of ${next.e.sets.length}`;
+  return {
+    ...base,
+    restEndsAtMs: run.endsAt,
+    restTotalMs: Math.round(run.total * 1000),
+    restText: run.rest ? `Resting${rested ? ` after ${rested.name}` : ''}` : 'Timer running',
+    restDoneText: run.rest ? nextText : 'Your timer is done.',
+  };
+}
+
+/** Same notification? (Only a change is sent; the native side redraws the seconds itself.) */
+export const sameView = (a: SessionView | null, b: SessionView | null) => JSON.stringify(a) === JSON.stringify(b);

@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
 import { ActiveWorkoutBar, useWorkoutBarSpace } from '../../../features/workout/ActiveWorkoutBar';
+import { NotificationsHost } from '../../../features/notifications/NotificationsHost';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { DRAWER_SCREEN } from '../../../ui/drawer/Drawer';
 import { OverlayInsetProvider } from '../../../ui/overlayInset';
@@ -35,6 +36,7 @@ export default function MainLayout() {
       {/* Lets the user roam the app mid-workout; always one tap back in. */}
       <ActiveWorkoutBar />
       <LiveBodyMass />
+      <NotificationsHost />
     </View>
   );
 }

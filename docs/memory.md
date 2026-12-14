@@ -55,3 +55,7 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-14: Use `db.write(fn)` for local writes, never `sql.withTransactionSync` (it can't nest). Writes nest into one transaction, and readers hear `changed` only after the outermost commit.
 - Never start a sync push (or any side effect that reads the DB or announces state) inside `db.write`: it sees rows that may still roll back. Use `db.afterCommit(fn)`; stores do this for `kick`. Nested writes are savepoints.
 - 2026-12-14: `[perf]` timing lines also run in production JS when `EXPO_PUBLIC_PERF=1` (`npm run dev:prod` sets it), but `PerfProfiler` render lines are dev-only: React's Profiler does nothing in a production bundle.
+- 2026-12-14: An expo-modules v2 `@JS` function takes at most 8 arguments (compile error otherwise); split extra settings into another call (`workout-session` `setAccent`).
+- 2026-12-14: New expo-router routes need typed-route regeneration before `tsc` passes: in apps/mobile run `CI=1 EXPO_NO_TELEMETRY=1 timeout 60 npx expo start --offline`.
+- 2026-12-14: `npx expo install` fails where api.expo.dev is unreachable; install the SDK-matched version with `npm install -w apps/mobile <pkg>@~<version>` instead.
+- 2026-12-14: expo-router `+native-intent` `redirectSystemPath`: `null` on a warm link means no navigation; on the initial link `null` or `/` opens the root. Hand the real target to a store and open it once `useRootNavigationState()?.key` is set.
