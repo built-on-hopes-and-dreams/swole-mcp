@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import {
   BODY_SHARES,
@@ -31,7 +31,7 @@ import { useExerciseFill } from '../../../../features/exercises/AssistantSearch'
 import { useEmbedOnSave, useMeaningTools } from '../../../../features/exercises/MeaningSearch';
 import { useAssistant } from '../../../../features/exercises/useAssistant';
 import type { CustomExerciseSuggestion } from '../../../../features/exercises/assistant';
-import { NO_FILL, fillFields, undoFill, type FormFill } from '../../../../features/exercises/formFill';
+import { useFormFill } from '../../../../features/exercises/useFormFill';
 import { SelectField } from '../../../../ui/SelectField';
 import { Label } from '../../../../ui/Text';
 import { useExercise, useExercises } from '../../../../features/exercises/catalog';
@@ -70,7 +70,6 @@ function metricOptions(body: BodyShareId, ticked: readonly CustomMetricId[]) {
   }));
 }
 
-type FillKey = 'metrics' | 'equipment' | 'pattern' | 'muscles' | 'categories';
 /** The form fields the assistant can fill; muscles go together (main, also works, exact shares). */
 type FillForm = {
   metrics: CustomMetricId[];
@@ -150,13 +149,6 @@ export default function EditExercise() {
   // arrives, except the ones the user set; Undo puts back what the assistant changed.
   const fill = useExerciseFill(useAssistant(), own ? '' : name, { items: all, ...useMeaningTools() });
   const embedOnSave = useEmbedOnSave();
-  const [touched, setTouched] = useState<ReadonlySet<FillKey>>(new Set());
-  const touch = (k: FillKey) => setTouched((t) => (t.has(k) ? t : new Set([...t, k])));
-  const [filled, setFilled] = useState<FormFill<FillForm>>(NO_FILL);
-  // After Undo, the name those fields came from isn't filled again (a new name is). Lowercased.
-  const [undoneFor, setUndoneFor] = useState<string | null>(null);
-  // The name (lowercased) the fields in `filled` came from: a new name's answer replaces them.
-  const [filledFor, setFilledFor] = useState<string | null>(null);
   const formNow = (): FillForm => ({ metrics, equipment, pattern, categories, muscles: { primary, secondary, exact } });
   const setForm = (v: FillForm) => {
     setMetrics(v.metrics);
@@ -167,37 +159,7 @@ export default function EditExercise() {
     setSecondary(v.muscles.secondary);
     setExact(v.muscles.exact);
   };
-  useEffect(() => {
-    const forName = fill?.name.toLowerCase();
-    if (!fill || own || undoneFor === forName) return;
-    const fresh = filledFor === forName;
-    if (fill.failed) {
-      // Design: an answer that fails its check is ignored and the screen stays as it was, so
-      // whatever of this answer streamed in comes back out (fields the user changed since stay).
-      // An earlier name's fields aren't this answer's: they stay until a good answer replaces them.
-      if (fresh) {
-        setForm(undoFill(formNow(), filled));
-        setFilled(NO_FILL);
-        setFilledFor(null);
-      }
-      return;
-    }
-    const start = fresh ? formNow() : undoFill(formNow(), filled);
-    const r = fillFields(start, touched, fillFieldsOf(fill.fields), fresh ? filled : NO_FILL);
-    setForm(r.form);
-    setFilled(r.fill);
-    setFilledFor(forName ?? null);
-    // Runs on each new part of the answer; the form values it reads are this render's.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fill]);
-  const undoFilled = () => {
-    setForm(undoFill(formNow(), filled));
-    setFilled(NO_FILL);
-    // Undo is for the name these fields came from (maybe an earlier one), so a new name still fills.
-    setUndoneFor(filledFor);
-    setFilledFor(null);
-  };
-  const filledAny = Object.keys(filled.applied).length > 0;
+  const { touch, undo: undoFilled, filledAny, applied } = useFormFill<FillForm>({ fill, enabled: !own, read: formNow, write: setForm, fieldsOf: fillFieldsOf });
   // A second "Sled push" splits its history in two: point at the one that's there before a copy is made.
   const twin = useMemo(() => sameNamed(all, name, own?.id)[0], [all, name, own?.id]);
   const useTwin = () => {
@@ -277,7 +239,7 @@ export default function EditExercise() {
             <View style={{ gap: t.space.xs, marginTop: t.space.xs }}>
               <Label>
                 {!fill ? 'Filled in from the earlier name' : !fill.done ? 'Filling in from the name…' : 'Filled in from the name'}
-                {fill?.fields.muscles && 'muscles' in filled.applied ? `, muscles like ${fill.fields.muscles.from.name}` : ''}
+                {fill?.fields.muscles && 'muscles' in applied ? `, muscles like ${fill.fields.muscles.from.name}` : ''}
               </Label>
               <View style={{ alignSelf: 'flex-start' }}>
                 <TextButton label="Undo" tone="muted" onPress={undoFilled} />
