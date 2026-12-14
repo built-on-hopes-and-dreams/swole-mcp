@@ -10,6 +10,8 @@ export interface ChartPoint {
   label: string;
   /** A ring in this colour marks the point (a medal, say). */
   ring?: string;
+  /** Not final yet (the workout still running): drawn hollow, joined to the point before by a dotted line. Only the last point may be pending. */
+  pending?: boolean;
 }
 
 const PAD_X = 10;
@@ -22,7 +24,8 @@ const AXIS_W = 56;
  * dot per point, the selected one larger and filled. The whole plot is one tap target: a tap picks
  * the nearest point, so a thumb never has to hit the dot itself. Screen readers get one adjustable
  * element (adjust it to move between points). Two quiet labels give the range (`format`
- * writes them); the lowest-is-best metrics flip with `invert`, so up always means better.
+ * writes them); the lowest-is-best metrics flip with `invert`, so up always means better. A
+ * `pending` point (one that can still change) hangs off the line by a dotted segment.
  */
 export function LineChart({
   points,
@@ -57,6 +60,8 @@ export function LineChart({
   };
   const xy = points.map((p, i) => [xOf(i), yOf(p.value)] as const);
   const at = points.findIndex((p) => p.key === selected);
+  // The solid line runs through the final points only; any pending point joins by a dotted segment.
+  const solid = xy.filter((_, i) => !points[i]!.pending);
   const nearest = (x: number) => {
     let best = 0;
     for (let i = 1; i < n; i++) if (Math.abs(xy[i]![0] - x) < Math.abs(xy[best]![0] - x)) best = i;
@@ -75,9 +80,14 @@ export function LineChart({
         <Svg width={plotW} height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Line x1={0} x2={plotW} y1={PAD_Y} y2={PAD_Y} stroke={t.colors.line} strokeWidth={1} />
           <Line x1={0} x2={plotW} y1={height - PAD_Y} y2={height - PAD_Y} stroke={t.colors.line} strokeWidth={1} />
-          {n >= 2 ? (
-            <Polyline points={xy.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke={t.colors.accent} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          {solid.length >= 2 ? (
+            <Polyline points={solid.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke={t.colors.accent} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           ) : null}
+          {points.map((p, i) =>
+            i > 0 && (p.pending || points[i - 1]!.pending) ? (
+              <Line key={`dot-${p.key}`} x1={xy[i - 1]![0]} y1={xy[i - 1]![1]} x2={xy[i]![0]} y2={xy[i]![1]} stroke={t.colors.accent} strokeWidth={2} strokeDasharray="0 5" strokeLinecap="round" />
+            ) : null,
+          )}
           {points.map((p, i) => {
             const [x, y] = xy[i]!;
             const on = p.key === selected;
@@ -90,6 +100,7 @@ export function LineChart({
                 fill={on ? t.colors.accent : t.colors.canvas}
                 stroke={p.ring ?? t.colors.accent}
                 strokeWidth={p.ring ? 2.5 : 2}
+                strokeDasharray={p.pending && !on ? '3 2' : undefined}
               />
             );
           })}

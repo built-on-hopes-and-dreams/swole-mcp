@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -99,12 +99,30 @@ function Stats({ exercise, ready }: { exercise: CatalogExercise; ready: boolean 
   const t = useTheme();
   const { units } = useProfile();
   const s = useExerciseStats().get(exercise.id);
-  if (!s) return <Body tone="muted">No finished sets yet. Log it once and your numbers start here.</Body>;
+  const drawer = useDrawer();
+  const navigation = useNavigation();
+  // Back to the running workout from the chart: slide the drawer down, then go back to the workout
+  // if it's in the stack under this page, or open it if this page came from somewhere else.
+  const resume = () => {
+    const under = navigation.getState()?.routes.some((r) => r.name === 'workout/active');
+    drawer.close(() => (under ? router.dismissTo('/workout/active') : router.push('/workout/active')));
+  };
+  // No finished sets yet: a workout in progress can still put its first point on the chart.
+  if (!s)
+    return (
+      <View style={{ gap: t.space.lg }}>
+        {ready ? (
+          <PerformanceStats exerciseId={exercise.id} onResume={resume} empty={<Body tone="muted">No finished sets yet. Log it once and your numbers start here.</Body>} />
+        ) : (
+          <Body tone="muted">No finished sets yet. Log it once and your numbers start here.</Body>
+        )}
+      </View>
+    );
   const medals = s.medals.gold + s.medals.silver + s.medals.bronze;
   return (
     <View style={{ gap: t.space.lg }}>
       {/* Records (ADR 0024): every chartable metric, tappable sessions, current, best and top 3. */}
-      {ready ? <PerformanceStats exerciseId={exercise.id} /> : <Skeleton width="100%" height={260} />}
+      {ready ? <PerformanceStats exerciseId={exercise.id} onResume={resume} /> : <Skeleton width="100%" height={260} />}
       {medals ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.lg }}>
           <Label>Medals</Label>

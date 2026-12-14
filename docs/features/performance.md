@@ -4,7 +4,7 @@
 **Owner area:** shared, mobile
 
 ## What
-Every completed set is measured on the numbers its exercise's columns allow (e1RM, heaviest, volume, reps at a weight, distance, pace, …) and ranked against the lifter's log. A top-3 result earns a gold, silver or bronze medal: live as sets are ticked (with a notice), kept when the workout finishes. The exercise page charts each metric with tappable sessions, current, best and top 3.
+Every completed set is measured on the numbers its exercise's columns allow (e1RM, heaviest, volume, reps at a weight, distance, pace, …) and ranked against the lifter's log. A top-3 result earns a gold, silver or bronze medal: live as sets are ticked (with a notice), kept when the workout finishes. The exercise page charts each metric with tappable sessions, current, best and top 3; a running workout shows as a last dotted point until it's finished.
 
 ## Where
 - shared: `packages/shared/src/performance.ts` (metrics, `Board`, `rankWorkout`, `exerciseSeries`), `workout.ts` (`workout.records`), `exercise-stats.ts` (medal counts)
@@ -25,4 +25,5 @@ Every completed set is measured on the numbers its exercise's columns allow (e1R
 - Sheets render at the app root (outside UserScope): pass ranks and units in as props.
 - `liveRecords.update` ignores sync pulls and weigh-ins for news: only the lifter's own change to done sets notifies.
 - The active screen keeps showing the finished workout until the recap opens, so the "No workout running" screen never flashes in between.
+- The chart's live point (`liveSeries.ts`) redraws only when that exercise's done sets change (`liveSignature`), never on ticks elsewhere.
 - Set rows read their medal from the live store by id (`useStore(..., s => s.bySet[id])`), so a medal redraws only its row.
