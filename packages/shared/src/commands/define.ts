@@ -42,7 +42,7 @@ export const SCOPE_LABELS: Record<AgentScope, { label: string; detail: string }>
 // ── errors and notices ────────────────────────────────────────────────────────
 
 /**
- * Why a command failed. Nothing was written when any of these is returned.
+ * Why a command failed. Nothing was written when any of these but `internal` is returned.
  * - invalid: the input breaks a rule (the path says where).
  * - not_found: a document it names doesn't exist (or was deleted).
  * - stale: the document changed since the version the agent read; read it again.
@@ -50,8 +50,10 @@ export const SCOPE_LABELS: Record<AgentScope, { label: string; detail: string }>
  * - forbidden: the agent wasn't given the permission this needs.
  * - in_progress: the workout is running on the phone; it can be changed once it's finished.
  * - integrity: what was stored differs from what was sent; nothing was kept.
+ * - internal: Swole failed. A write may or may not have been kept: retry with the same
+ *   idempotency key (it never writes twice), or read the document to see.
  */
-export const COMMAND_ERROR_CODES = ['invalid', 'not_found', 'stale', 'conflict', 'forbidden', 'in_progress', 'integrity'] as const;
+export const COMMAND_ERROR_CODES = ['invalid', 'not_found', 'stale', 'conflict', 'forbidden', 'in_progress', 'integrity', 'internal'] as const;
 export type CommandErrorCode = (typeof COMMAND_ERROR_CODES)[number];
 
 export interface CommandErrorDetail {
@@ -123,6 +125,14 @@ export interface WorkoutQuery {
   limit?: number | null;
 }
 
+/** A page of the audit log: newest first, strictly older than `before` (time, then id). */
+export interface ChangesQuery {
+  limit: number;
+  before?: { at: string; id: string } | null;
+  /** Only this agent's changes. */
+  clientId?: string | null;
+}
+
 /** One audit row: a committed command and every document before and after it. */
 export interface AgentChange {
   id: string;
@@ -166,7 +176,7 @@ export interface CommandContext {
   catalog(): Promise<readonly Exercise[]>;
   profile(): Promise<CommandProfile>;
   /** The audit log, newest first. */
-  changes(q: { limit: number; before?: string | null }): Promise<AgentChange[]>;
+  changes(q: ChangesQuery): Promise<AgentChange[]>;
   change(id: string): Promise<AgentChange | null>;
   /** Stage a document write. `expect` is the version it replaces, or null for a new document. */
   put<E extends SyncEntity>(entity: E, doc: DocOf[E], expect: string | null): void;

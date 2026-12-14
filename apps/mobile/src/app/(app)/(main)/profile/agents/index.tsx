@@ -40,7 +40,7 @@ export default function AgentsScreen() {
             <NavRow
               key={a.clientId}
               label={`${a.name} · used ${agoLabel(a.lastUsedAt, now)}`}
-              value={scopeSummary(a.scopes)}
+              value={scopeSummary(a.scopes, a.permissionsSet)}
               onPress={() => router.push({ pathname: '/profile/agents/[clientId]', params: { clientId: a.clientId } })}
             />
           ))}

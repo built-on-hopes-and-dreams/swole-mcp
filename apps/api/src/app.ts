@@ -40,7 +40,7 @@ const defaultDeps = (): AppDeps => ({
 export function buildApp(deps: Partial<AppDeps> = {}) {
   const d = { ...defaultDeps(), ...deps };
   const app = Fastify({ logger: true });
-  const resolve = principals(d.commands);
+  const resolve = principals(d.commands, { onTouchError: (err) => app.log.warn({ err }, "couldn't record when an agent was last used") });
 
   // Public
   app.register(healthRoutes);

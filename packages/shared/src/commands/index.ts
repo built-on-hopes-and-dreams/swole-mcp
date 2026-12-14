@@ -11,7 +11,7 @@ import { TEMPLATE_COMMANDS } from './templates.ts';
 import { WORKOUT_COMMANDS } from './workouts.ts';
 
 export * from './define.ts';
-export { CHANGE_ACTIONS, changeSummary, changeSummarySchema, type ChangeSummary } from './account.ts';
+export { CHANGE_ACTIONS, changeSummary, changeSummarySchema, changesCursor, type ChangeSummary } from './account.ts';
 
 export const COMMANDS: readonly CommandDef[] = [
   ...EXERCISE_COMMANDS,

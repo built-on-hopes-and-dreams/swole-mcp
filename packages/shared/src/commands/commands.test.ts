@@ -101,7 +101,11 @@ function store(nowStart = '2026-12-14T10:00:00.000Z') {
         return profile;
       },
       async changes(q) {
-        return log.filter((c) => !q.before || c.createdAt < q.before).slice(0, q.limit);
+        const b = q.before;
+        return log
+          .filter((c) => !b || c.createdAt < b.at || (c.createdAt === b.at && c.id < b.id))
+          .filter((c) => !q.clientId || c.clientId === q.clientId)
+          .slice(0, q.limit);
       },
       async change(id) {
         return log.find((c) => c.id === id) ?? null;
@@ -249,6 +253,33 @@ test('update_exercise needs the current version, keeps the rest, and drops start
   assert.throws(() => commandByName('update_exercise')!.input.parse({ exerciseId: 'cat-bench-press', version: 'x' }));
 });
 
+test('update_exercise keeps exactly what it was not sent, including what the form has no field for', async () => {
+  const s = store();
+  const made = (await s.run('create_exercise', { name: 'Step-up', muscles: [{ slug: 'quads', share: 1 }], bodyFraction: 1, metrics: ['load', 'reps'], oneSideAtATime: true })).out.exercise;
+  // As a copy of a catalogue move would be: a column, set types and a starting value the form can't make.
+  const row = s.rows.get(`exercise:${made.id}`)!;
+  const doc = row.doc as any;
+  Object.assign(doc, { metrics: ['added_load', 'reps', 'body_mass'], setTypes: ['main', 'left', 'right'], defaults: { reps: 8, body_mass: 80 }, categories: ['strength', 'bodyweight', 'compound'] });
+  const v1 = (await s.run('update_exercise', { exerciseId: made.id, version: made.version, name: 'Box step-up' })).out.exercise;
+  const after1 = s.rows.get(`exercise:${made.id}`)!.doc as any;
+  assert.equal(after1.name, 'Box step-up');
+  assert.deepEqual(after1.metrics, ['added_load', 'reps', 'body_mass']);
+  assert.deepEqual(after1.setTypes, ['main', 'left', 'right']);
+  assert.deepEqual(after1.defaults, { reps: 8, body_mass: 80 });
+  assert.deepEqual(after1.categories, ['strength', 'bodyweight', 'compound']);
+  // Changing the side choice changes the set types and nothing else.
+  await s.run('update_exercise', { exerciseId: made.id, version: v1.version, oneSideAtATime: false });
+  const after2 = s.rows.get(`exercise:${made.id}`)!.doc as any;
+  assert.deepEqual(after2.setTypes, ['warmup', 'main', 'cooldown']);
+  assert.deepEqual(after2.metrics, ['added_load', 'reps', 'body_mass']);
+  // New form columns: the column the form can't name stays, with its starting value.
+  const v3 = (s.rows.get(`exercise:${made.id}`)!).version;
+  await s.run('update_exercise', { exerciseId: made.id, version: v3, metrics: ['load', 'reps', 'duration'] });
+  const after3 = s.rows.get(`exercise:${made.id}`)!.doc as any;
+  assert.deepEqual(after3.metrics, ['added_load', 'reps', 'duration', 'body_mass']);
+  assert.equal(after3.defaults.body_mass, 80);
+});
+
 test('set_exercise_preference uses null for a first preference and the version after that', async () => {
   const s = store();
   await s.fails('set_exercise_preference', { exerciseId: 'cat-nope', version: null, favorite: true }, 'not_found');
@@ -261,7 +292,7 @@ test('set_exercise_preference uses null for a first preference and the version a
 
 // ── templates and workouts ───────────────────────────────────────────────────
 
-test('create_template refuses columns and set types the exercise does not have, and renames a duplicate', async () => {
+test('create_template refuses columns and set types the exercise does not have, and keeps a duplicate name as sent', async () => {
   const s = store();
   const ok = { name: 'Push', exercises: [{ exerciseId: 'cat-bench-press', sets: [{ values: { load: 60, reps: 8 }, restSec: 120 }] }] };
   await s.fails('create_template', { ...ok, exercises: [{ exerciseId: 'cat-nope', sets: [] }] }, 'not_found');
@@ -270,8 +301,10 @@ test('create_template refuses columns and set types the exercise does not have, 
   await s.fails('create_template', { ...ok, exercises: [{ exerciseId: 'cat-bench-press', display: { load: 'km' }, sets: [] }] }, 'invalid', 'display');
   const a = (await s.run('create_template', ok)).out.template;
   const b = await s.run('create_template', ok);
-  assert.equal(b.out.template.name, 'Push 2');
-  assert.equal(b.notices[0]!.code, 'renamed');
+  assert.equal(b.out.template.name, 'Push');
+  assert.equal(b.notices[0]!.code, 'same_name');
+  // Only the exact name counts: a different case is a different name, with no notice.
+  assert.equal((await s.run('create_template', { ...ok, name: 'push' })).notices.length, 0);
   // An update keeps instance and set ids that are sent back.
   const ex = a.exercises[0];
   const u = (
@@ -311,6 +344,29 @@ test('log_workout checks its times and gives medals against earlier workouts onl
   assert.ok(h.series.length > 0);
   const g = (await s.run('get_exercise', { exerciseId: 'cat-bench-press' })).out;
   assert.equal((g.history as any).sessions, 3);
+});
+
+test('update_workout keeps the time a kept set was done unless it is sent', async () => {
+  const s = store();
+  const w = (
+    await s.run('log_workout', {
+      name: 'A',
+      startedAt: '2026-12-10T10:00:00Z',
+      endedAt: '2026-12-10T11:00:00Z',
+      exercises: [{ exerciseId: 'cat-bench-press', sets: [{ values: { load: 60, reps: 5 }, doneAt: '2026-12-10T10:20:00Z' }] }],
+    })
+  ).out.workout;
+  const ex = w.exercises[0];
+  const set = ex.sets[0];
+  const u = (
+    await s.run('update_workout', {
+      workoutId: w.id,
+      version: w.version,
+      exercises: [{ id: ex.id, exerciseId: ex.exerciseId, sets: [{ id: set.id, values: { load: 62.5, reps: 5 } }, { values: { load: 62.5, reps: 4 } }] }],
+    })
+  ).out.workout;
+  assert.equal(u.exercises[0].sets[0].doneAt, '2026-12-10T10:20:00.000Z');
+  assert.equal(u.exercises[0].sets[1].doneAt, '2026-12-10T11:00:00.000Z');
 });
 
 test('update_workout and delete_workout leave a workout running on the phone alone', async () => {
@@ -364,4 +420,30 @@ test('undo_change puts every document back, once, and refuses when something cha
   const del = (await s.run('list_changes', { limit: 1 })).out.changes[0];
   await s.run('undo_change', { changeId: del.id });
   assert.equal((await s.run('get_template', { templateId: t.id })).out.deleted, false);
+});
+
+test('list_changes pages with its cursor and filters by agent; a made-up cursor is invalid', async () => {
+  const s = store();
+  for (const name of ['A', 'B', 'C']) await s.run('create_template', { name, exercises: [bench(60, 5)] });
+  const p1 = (await s.run('list_changes', { limit: 2 })).out;
+  assert.equal(p1.changes.length, 2);
+  assert.ok(p1.next);
+  const p2 = (await s.run('list_changes', { limit: 2, cursor: p1.next })).out;
+  assert.equal(p2.changes.length, 1);
+  assert.equal(p2.next, null);
+  assert.equal(new Set([...p1.changes, ...p2.changes].map((c: any) => c.id)).size, 3);
+  assert.equal((await s.run('list_changes', { clientId: 'c-1' })).out.changes.length, 3);
+  assert.equal((await s.run('list_changes', { clientId: 'someone-else' })).out.changes.length, 0);
+  await s.fails('list_changes', { cursor: 'yesterday' }, 'invalid');
+});
+
+test('undo_change refuses, writing nothing, when the old copy no longer fits the schema', async () => {
+  const s = store();
+  const t = (await s.run('create_template', { name: 'Legs', exercises: [bench(60, 5)] })).out.template;
+  await s.run('update_template', { templateId: t.id, version: t.version, name: 'Leg day' });
+  const [rename] = (await s.run('list_changes', { limit: 1 })).out.changes as any[];
+  // As if the template was stored years ago in a shape today's schema refuses.
+  s.log.find((c: any) => c.id === rename.id)!.changes[0]!.before = { id: t.id, name: '' };
+  await s.fails('undo_change', { changeId: rename.id }, 'conflict');
+  assert.equal((await s.run('get_template', { templateId: t.id })).out.template.name, 'Leg day');
 });

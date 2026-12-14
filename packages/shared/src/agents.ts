@@ -27,7 +27,14 @@ export const connectedAgentSchema = z.object({
   /** The agent's website, when it registered one. */
   uri: z.string().nullable(),
   logoUri: z.string().nullable(),
+  /** Empty until the user has chosen (permissionsSet false): it can't use Swole until then. */
   scopes: z.array(agentScopeSchema),
+  /**
+   * False for an agent the user approved at sign-in whose choice of permissions never reached us
+   * (the approval finished without our consent page saving it). It gets nothing until the user
+   * picks its permissions in the app.
+   */
+  permissionsSet: z.boolean(),
   connectedAt: z.string(),
   lastUsedAt: z.string().nullable(),
   /** Its newest changes, newest first. */

@@ -354,8 +354,7 @@ const ownView = (x: CustomExercise, version: string) => ({ ...exerciseView({ exe
 
 async function sameNameNotice(ctx: CommandContext, name: string, own?: string) {
   const library = await loadLibrary(ctx);
-  const n = name.trim().toLowerCase();
-  const clash = [...library.values()].find((e) => !e.deleted && e.exercise.id !== own && e.exercise.name.trim().toLowerCase() === n);
+  const clash = [...library.values()].find((e) => !e.deleted && e.exercise.id !== own && e.exercise.name === name);
   if (clash)
     ctx.notice({
       code: 'same_name',
@@ -394,7 +393,7 @@ export const updateExercise = defineCommand({
   name: 'update_exercise',
   title: 'Change an exercise',
   description:
-    "Changes one of your own exercises (catalogue exercises can't be changed; make your own instead). Send only what changes. Past workouts keep the name and columns they were logged with; muscles and body fraction apply to all of them, so stats and medals use the new values.",
+    "Changes one of your own exercises (catalogue exercises can't be changed; make your own instead). Send only what changes; what you leave out stays exactly as it is. Past workouts keep the name and columns they were logged with; muscles and body fraction apply to all of them, so stats and medals use the new values.",
   scopes: ['write:exercises'],
   input: z.strictObject({
     exerciseId: z.uuid().describe('One of your own exercises.'),
@@ -417,12 +416,14 @@ export const updateExercise = defineCommand({
   async run(input, ctx) {
     const cur = live(await ctx.get('exercise', input.exerciseId), 'exercise', input.exerciseId, ['exerciseId']);
     sameVersion(cur, input.version, 'exercise');
-    const was = fieldsOf(cur.doc);
+    const old = cur.doc;
+    const was = fieldsOf(old);
     const pick = <K extends keyof typeof was>(k: K) => (input[k] === undefined ? was[k] : input[k]) as (typeof was)[K];
     const metrics = pick('metrics');
     // Starting values for columns that are gone go with them.
     const defaults = input.defaults ?? Object.fromEntries(Object.entries(was.defaults).filter(([m]) => metrics.includes(m as (typeof metrics)[number])));
-    const doc = ownExercise(
+    // The form's rules and what it works out (categories, added weight), from the fields it has.
+    const formed = ownExercise(
       {
         name: pick('name'),
         aliases: pick('aliases'),
@@ -436,10 +437,23 @@ export const updateExercise = defineCommand({
         defaults,
         description: pick('description'),
       },
-      cur.doc,
+      old,
       cur.id,
       ctx.now,
     );
+    // Only what was sent changes. What it doesn't touch stays exactly as stored, including what
+    // the form has no field for (a copied catalogue move's other columns, set types and values).
+    const columnsChange = input.metrics !== undefined || (old.bodyFraction > 0) !== (formed.bodyFraction > 0);
+    const notForm = (m: MetricId) => !(CUSTOM_METRICS as readonly string[]).includes(m) && m !== 'added_load';
+    const extra = old.metrics.filter(notForm);
+    const extraDefaults = Object.fromEntries(Object.entries(old.defaults).filter(([m]) => notForm(m as MetricId)));
+    const doc = customExerciseSchema.parse({
+      ...formed,
+      metrics: columnsChange ? [...formed.metrics, ...extra] : old.metrics,
+      categories: columnsChange ? formed.categories : old.categories,
+      defaults: columnsChange || input.defaults !== undefined ? { ...extraDefaults, ...formed.defaults } : old.defaults,
+      setTypes: input.oneSideAtATime === undefined ? old.setTypes : structuralSetTypes(input.oneSideAtATime),
+    });
     if (input.name !== undefined) await sameNameNotice(ctx, doc.name, cur.id);
     ctx.put('exercise', doc, cur.version);
     return { exercise: ownView(doc, ctx.now), notices: [] };

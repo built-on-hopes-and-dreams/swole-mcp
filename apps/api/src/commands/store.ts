@@ -6,6 +6,7 @@ import {
   unitPrefsSchema,
   type AgentChange,
   type AgentScope,
+  type ChangesQuery,
   type CommandProfile,
   type Exercise,
   type Loaded,
@@ -29,6 +30,13 @@ export interface CommitPayload {
   changes: { entity: SyncEntity; id: string; op: 'put' | 'delete'; expect: string | null; doc?: unknown }[];
 }
 
+/** What command_commit answers: the output, and (unless replayed) every written record as stored now. */
+export interface CommitResult {
+  replayed: boolean;
+  output: unknown;
+  stored?: { entity: SyncEntity; id: string; doc: unknown; deleted: boolean; version: string }[];
+}
+
 export interface AgentAccess {
   clientId: string;
   clientName: string;
@@ -47,12 +55,13 @@ export interface CommandStore {
   workouts(user: string, q: WorkoutQuery): Promise<Loaded<'workout'>[]>;
   catalog(): Promise<readonly Exercise[]>;
   profile(user: string): Promise<CommandProfile>;
-  /** Newest first; only one agent's when clientId is given. */
-  changes(user: string, q: { limit: number; before?: string | null; clientId?: string }): Promise<AgentChange[]>;
+  /** Newest first (time, then id); only one agent's when clientId is given. */
+  changes(user: string, q: ChangesQuery): Promise<AgentChange[]>;
   change(user: string, id: string): Promise<AgentChange | null>;
-  changeByKey(user: string, key: string): Promise<(AgentChange & { output: unknown }) | null>;
+  /** The change this caller (an agent, or the app when clientId is null) made with this key. */
+  changeByKey(user: string, clientId: string | null, key: string): Promise<(AgentChange & { output: unknown }) | null>;
   /** Throws CommandError (stale, conflict, invalid, integrity) when the database refuses it. */
-  commit(p: CommitPayload): Promise<{ replayed: boolean; output: unknown }>;
+  commit(p: CommitPayload): Promise<CommitResult>;
   access(user: string, clientId: string): Promise<AgentAccess | null>;
   accessList(user: string): Promise<AgentAccess[]>;
   setAccess(user: string, a: { clientId: string; clientName: string; scopes: AgentScope[] }): Promise<void>;
@@ -215,8 +224,15 @@ export function supabaseCommandStore(): CommandStore {
       return profileOf(r as ProfileRow | null);
     },
     async changes(user, q) {
-      let query = db().from('agent_changes').select(CHANGE_COLUMNS).eq('user_id', user).order('created_at', { ascending: false }).limit(q.limit);
-      if (q.before) query = query.lt('created_at', q.before);
+      let query = db()
+        .from('agent_changes')
+        .select(CHANGE_COLUMNS)
+        .eq('user_id', user)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(q.limit);
+      // Strictly older than the cursor: an earlier time, or the same time and a lower id.
+      if (q.before) query = query.or(`created_at.lt."${q.before.at}",and(created_at.eq."${q.before.at}",id.lt."${q.before.id}")`);
       if (q.clientId) query = query.eq('client_id', q.clientId);
       return (check(await query) as ChangeRow[]).map(changeOf);
     },
@@ -224,14 +240,16 @@ export function supabaseCommandStore(): CommandStore {
       const r = check(await db().from('agent_changes').select(CHANGE_COLUMNS).eq('user_id', user).eq('id', id).maybeSingle());
       return r ? changeOf(r as ChangeRow) : null;
     },
-    async changeByKey(user, key) {
-      const r = check(await db().from('agent_changes').select(CHANGE_COLUMNS).eq('user_id', user).eq('idempotency_key', key).maybeSingle());
+    async changeByKey(user, clientId, key) {
+      let query = db().from('agent_changes').select(CHANGE_COLUMNS).eq('user_id', user).eq('idempotency_key', key);
+      query = clientId == null ? query.is('client_id', null) : query.eq('client_id', clientId);
+      const r = check(await query.maybeSingle());
       return r ? changeOf(r as ChangeRow) : null;
     },
     async commit(p) {
       const { data, error } = await db().rpc('command_commit', { p });
       if (error) throw commitError(error.message, (error as { details?: string }).details) ?? new Error(error.message);
-      return data as { replayed: boolean; output: unknown };
+      return data as CommitResult;
     },
     async access(user, clientId) {
       const r = check(await db().from('agent_access').select(ACCESS_COLUMNS).eq('user_id', user).eq('client_id', clientId).maybeSingle());

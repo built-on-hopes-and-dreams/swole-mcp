@@ -22,7 +22,7 @@ const at = (iso: string) => () => Date.parse(iso);
 describe('command runner', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
   let pg: Pg;
   let store: CommandStore;
-  const run = (name: string, who: Principal, input: unknown, clock?: () => number) => runCommand(store, commandByName(name)!, who, input, clock);
+  const run = (name: string, who: Principal, input: unknown, clock?: () => number) => runCommand(store, commandByName(name)!, who, input, { clock });
   const count = (table: string, where = `user_id = '${A}'`) => Number(pg.sql(`select count(*) from public.${table} where ${where};`));
 
   before(async () => {
@@ -171,6 +171,48 @@ describe('command runner', { skip: PG_BIN ? false : 'no Postgres binaries (set P
     const twice = await run('undo_change', agent(['write:templates']), { changeId: change!.id }, at('2026-12-14T10:04:00.000Z'));
     assert.ok(!twice.ok);
     assert.equal(twice.body.error, 'conflict');
+  });
+
+  test('a key is the caller’s own: another agent with the same key makes its own change', async () => {
+    const make = (who: Principal, name: string) =>
+      run('create_template', who, { name, exercises: [bench(20, 10)], idempotencyKey: 'shared-key' }, at('2026-12-14T11:00:00.000Z'));
+    const a = await make(agent(['write:templates']), 'Mine');
+    const b = await make({ ...agent(['write:templates']), clientId: 'other-agent', clientName: 'Other' }, 'Theirs');
+    const again = await make(agent(['write:templates']), 'Mine');
+    assert.ok(a.ok && b.ok && again.ok);
+    assert.equal(b.replayed, false);
+    assert.equal(again.replayed, true);
+    assert.notEqual((a.output as any).template.id, (b.output as any).template.id);
+    assert.deepEqual(again.output, a.output);
+  });
+
+  test('the answer is checked against what the database says it stored', async () => {
+    const lying: CommandStore = {
+      ...store,
+      async commit(p) {
+        const r = await store.commit(p);
+        return { ...r, stored: r.stored?.map((x) => ({ ...x, doc: { ...(x.doc as object), name: 'Something else' } })) };
+      },
+    };
+    const r = await runCommand(lying, commandByName('create_template')!, agent(['write:templates']), { name: 'Checked', exercises: [bench(20, 10)] }, { clock: at('2026-12-14T11:10:00.000Z') });
+    assert.ok(!r.ok);
+    assert.equal(r.body.error, 'integrity');
+  });
+
+  test('an unexpected failure is logged and answered as internal, without its message', async () => {
+    const reported: unknown[] = [];
+    const broken: CommandStore = {
+      ...store,
+      async load() {
+        throw new Error('connection to db.internal:5432 refused');
+      },
+    };
+    const r = await runCommand(broken, commandByName('list_templates')!, agent(['read']), {}, { report: (e) => reported.push(e) });
+    assert.ok(!r.ok);
+    assert.equal(r.status, 500);
+    assert.equal(r.body.error, 'internal');
+    assert.ok(!JSON.stringify(r.body).includes('5432'));
+    assert.equal(reported.length, 1);
   });
 });
 

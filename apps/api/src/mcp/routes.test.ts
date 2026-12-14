@@ -286,12 +286,27 @@ describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }
     assert.equal(list.statusCode, 200, list.body);
     const { agents } = agentsResponseSchema.parse(list.json());
     // Cursor was approved in the consent test but has no grant in the fake, so it doesn't show.
-    assert.deepEqual(agents.map((a) => a.clientId), ['claude']);
+    assert.deepEqual(agents.map((a) => a.clientId), gw.grants.map((g) => g.client.id));
+    assert.ok(agents.every((a) => a.permissionsSet));
     assert.equal(agents[0]!.recentChanges[0]?.command, 'log_workout');
     assert.equal(agents[0]!.recentChanges.length, 1, "the app's own change isn't an agent's");
 
     assert.equal((await app.inject({ method: 'PATCH', url: '/v1/agents/nobody', headers: { authorization: `Bearer ${own}` }, payload: { scopes: [] } })).statusCode, 404);
     assert.equal((await app.inject({ method: 'PATCH', url: '/v1/agents/claude', headers: { authorization: `Bearer ${own}` }, payload: { scopes: ['nope'] } })).statusCode, 400);
+
+    // Approved at sign-in but its permissions never saved: it shows, with none, and gets nothing
+    // until the user picks them here.
+    gw.grants.push({ client: { id: 'orphan', name: 'Orphan', uri: null, logoUri: null }, scopes: [], grantedAt: '2026-12-14T12:00:00.000Z' });
+    const listed = agentsResponseSchema.parse((await app.inject({ method: 'GET', url: '/v1/agents', headers: { authorization: `Bearer ${own}` } })).json()).agents;
+    const orphan = listed.find((a) => a.clientId === 'orphan')!;
+    assert.deepEqual([orphan.permissionsSet, orphan.scopes, orphan.name], [false, [], 'Orphan']);
+    assert.equal((await rpc(await sign(A, 'orphan'), 'tools/list')).status, 401);
+    const set = await app.inject({ method: 'PATCH', url: '/v1/agents/orphan', headers: { authorization: `Bearer ${own}` }, payload: { scopes: ['write:templates'] } });
+    assert.equal(set.statusCode, 204);
+    assert.deepEqual((await store.access(A, 'orphan'))?.scopes, ['read', 'write:templates']);
+    assert.equal((await rpc(await sign(A, 'orphan'), 'tools/list')).status, 200);
+    gw.grants.splice(gw.grants.findIndex((g) => g.client.id === 'orphan'), 1);
+    await store.removeAccess(A, 'orphan');
 
     const del = await app.inject({ method: 'DELETE', url: '/v1/agents/claude', headers: { authorization: `Bearer ${own}` } });
     assert.equal(del.statusCode, 204);

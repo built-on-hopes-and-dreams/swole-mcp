@@ -97,8 +97,8 @@ function exercisesOf(input: readonly WorkoutExerciseInput[], prev: Workout['exer
   input.forEach((e, i) => {
     if (e.sets.length === 0) throw new CommandError('invalid', 'A finished workout keeps only done sets: give each exercise at least one set, or leave it out', { path: ['exercises', i, 'sets'] });
   });
-  return buildExercises(input, prev, library, ctx, (s, path) => {
-    const at = s.doneAt ?? endedAt;
+  return buildExercises(input, prev, library, ctx, (s, path, kept) => {
+    const at = s.doneAt ?? kept?.doneAt ?? endedAt;
     if (Date.parse(at) < Date.parse(startedAt) || Date.parse(at) > Date.parse(endedAt))
       throw new CommandError('invalid', `doneAt must be within the workout (${startedAt} to ${endedAt})`, { path: [...path, 'doneAt'] });
     return new Date(Date.parse(at)).toISOString();

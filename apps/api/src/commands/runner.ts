@@ -34,6 +34,7 @@ export const STATUS_OF_ERROR: Record<CommandErrorBody['error'], number> = {
   conflict: 409,
   in_progress: 409,
   integrity: 500,
+  internal: 500,
 };
 
 const fail = (e: CommandError): RunResult => ({
@@ -88,8 +89,9 @@ export async function runCommand(
   def: CommandDef,
   principal: Principal,
   raw: unknown,
-  clock: () => number = Date.now,
+  o: { clock?: () => number; report?: (e: unknown) => void } = {},
 ): Promise<RunResult> {
+  const clock = o.clock ?? Date.now;
   try {
     if (!principal.firstParty && !def.scopes.some((s) => principal.scopes.includes(s)))
       throw new CommandError('forbidden', `This agent wasn't given permission for ${def.name}. The user can grant it in the app under Profile, Connected agents.`, {
@@ -109,7 +111,7 @@ export async function runCommand(
 
     // A retry of a call that already committed: same answer, nothing written again.
     if (key) {
-      const prior = await store.changeByKey(principal.userId, key);
+      const prior = await store.changeByKey(principal.userId, principal.clientId, key);
       if (prior) {
         if (prior.command !== def.name || !sameJson(prior.input, input))
           throw new CommandError('conflict', 'This idempotency key was already used for a different call. Use a new key for a new call.', { changeId: prior.id });
@@ -145,10 +147,32 @@ export async function runCommand(
       changes: attempt.staged,
     };
     const committed = await store.commit(payload);
+    if (!committed.replayed) checkStored(attempt.staged, committed.stored ?? [], stamp);
     return { ok: true, output: committed.output, replayed: committed.replayed };
   } catch (e) {
     if (e instanceof CommandError) return fail(e);
-    throw e;
+    // A bug or an outage: logged in full, and the agent gets a typed answer with no internals.
+    o.report?.(e);
+    return fail(
+      new CommandError(
+        'internal',
+        "Something went wrong in Swole. A write may or may not have been kept: retry with the same idempotencyKey (it never writes twice), or read the document to see.",
+      ),
+    );
+  }
+}
+
+/**
+ * The database's own copy of every record written, as it answered after the commit: the answer
+ * was built from the staged documents, so they must be what is stored (command_commit compares
+ * them too). A difference means the answer can't be trusted, and is reported as integrity.
+ */
+function checkStored(staged: Staged[], stored: NonNullable<Awaited<ReturnType<CommandStore['commit']>>['stored']>, stamp: string): void {
+  for (const s of staged) {
+    const row = stored.find((r) => r.entity === s.entity && r.id === s.id);
+    const same = row && row.version === stamp && (s.op === 'put' ? !row.deleted && sameJson(row.doc, s.doc) : row.deleted);
+    if (!same)
+      throw new CommandError('integrity', 'What is stored differs from what was sent. Read it again before relying on it.', { entity: s.entity, id: s.id });
   }
 }
 

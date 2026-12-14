@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { McpServer, createMcpHandler, type AuthInfo, type StandardSchemaWithJSON } from '@modelcontextprotocol/server';
-import { COMMANDS, type ApiError } from '@swole/shared';
+import { COMMANDS, SET_TYPES, type ApiError } from '@swole/shared';
 import { bearer, isAgentToken } from '../auth/plugin.js';
 import type { TokenVerifier } from '../auth/verify.js';
 import type { ResolvePrincipal } from '../commands/principal.js';
@@ -15,6 +15,8 @@ You make every training decision (exercises, sets, weights, reps, rests, progres
 Units: every value is SI. Load and body mass in kg, distance in m, duration and rest in s, height in m. Convert from and to the user's own units (get_profile gives them) when you talk to them.
 
 Exercises: refer to them by id (find_exercises, get_exercise). Each exercise has metric columns (e.g. load and reps); a set gives a value for its columns only. get_reference lists muscles, equipment, movement patterns, set types and metrics.
+
+Set types: each set has one, from the exercise's own setTypes. ${SET_TYPES.map((t) => `${t.id} (${t.label.toLowerCase()}: ${t.counts ? 'counts toward sets, volume and records' : 'not in totals or records'}${'needs' in t ? `; offered only where the exercise records ${t.needs.map((n) => n.replace('|', ' or ')).join(' and ')}` : ''})`).join('; ')}. A left and a right set in a row are one set done one side at a time.
 
 Versions: every document you read has a version. Send it back when you change or delete that document. If the user changed it on their phone since, the call fails with "stale" and the current version; read it again, check what changed, and retry.
 
@@ -46,7 +48,7 @@ const listedOnly = (schema: unknown): StandardSchemaWithJSON => {
 };
 
 /** A fresh MCP server for one request, holding only the tools this agent may use. */
-export function mcpServerFor(principal: Principal, store: CommandStore): McpServer {
+export function mcpServerFor(principal: Principal, store: CommandStore, report: (e: unknown) => void = () => {}): McpServer {
   const server = new McpServer({ name: 'swole', version: '1.0.0' }, { instructions: MCP_INSTRUCTIONS });
   for (const def of COMMANDS) {
     if (!def.scopes.some((s) => principal.scopes.includes(s))) continue;
@@ -60,7 +62,7 @@ export function mcpServerFor(principal: Principal, store: CommandStore): McpServ
         annotations: { title: def.title, ...def.annotations, openWorldHint: false },
       },
       (async (args: unknown) => {
-        const r = await runCommand(store, def, principal, args);
+        const r = await runCommand(store, def, principal, args, { report });
         if (!r.ok) return { isError: true, content: [{ type: 'text' as const, text: JSON.stringify(r.body) }] };
         return { content: [{ type: 'text' as const, text: JSON.stringify(r.output) }], structuredContent: r.output as Record<string, unknown> };
       }) as never,
@@ -93,7 +95,8 @@ export const mcpRoutes =
     app.get('/.well-known/oauth-protected-resource/mcp', async () => metadata());
     app.get('/.well-known/oauth-protected-resource', async () => metadata());
 
-    const handler = createMcpHandler(({ authInfo }) => mcpServerFor(authInfo!.extra!.principal as Principal, o.store), {
+    const report = (err: unknown) => app.log.error({ err }, 'mcp command failed');
+    const handler = createMcpHandler(({ authInfo }) => mcpServerFor(authInfo!.extra!.principal as Principal, o.store, report), {
       legacy: 'stateless',
       onerror: (err) => app.log.warn({ err: err.message }, 'mcp'),
     });

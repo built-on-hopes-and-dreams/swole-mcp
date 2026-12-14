@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ChangeSummary } from '@swole/shared';
-import { agoLabel, changeLine, scopeSummary, undoErrorMessage } from './present.ts';
+import { AGENT_RECENT_CHANGES } from '@swole/shared';
+import { agoLabel, changeLine, mayHaveOlder, scopeSummary, undoErrorMessage } from './present.ts';
 
 const NOW = Date.parse('2026-12-14T12:00:00.000Z');
 
@@ -18,6 +19,7 @@ test('ago labels step from minutes to days to a date', () => {
 
 test('scope summary lists write permissions in consent order', () => {
   assert.equal(scopeSummary(['read']), 'Read only');
+  assert.match(scopeSummary([], false), /choose what it may do/);
   assert.equal(scopeSummary(['write:routines', 'read', 'write:workouts']), 'Read · log and edit workouts · manage routines');
 });
 
@@ -48,4 +50,12 @@ test('undo errors read as plain words', () => {
   assert.match(undoErrorMessage('conflict', 'x'), /edited again/);
   assert.match(undoErrorMessage('in_progress', 'x'), /running/);
   assert.equal(undoErrorMessage(undefined, 'Offline'), 'Offline');
+  assert.match(undoErrorMessage('internal', 'x'), /try again/);
+});
+
+test('older changes are offered only when the recent list may have been cut', () => {
+  assert.equal(mayHaveOlder(AGENT_RECENT_CHANGES - 1, null), false);
+  assert.equal(mayHaveOlder(AGENT_RECENT_CHANGES, null), true);
+  assert.equal(mayHaveOlder(AGENT_RECENT_CHANGES, true), true);
+  assert.equal(mayHaveOlder(AGENT_RECENT_CHANGES, false), false);
 });

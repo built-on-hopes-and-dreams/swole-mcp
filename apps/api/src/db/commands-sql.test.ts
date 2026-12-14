@@ -31,21 +31,33 @@ let n = 0;
 const changeId = () => `aaaaaaaa-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 
 type Change = { entity: string; id: string; op: 'put' | 'delete'; expect: string | null; doc?: unknown };
-function commit(pg: Pg, p: { changes: Change[]; now: string; idempotencyKey?: string; undo?: string; input?: unknown; output?: unknown; user?: string; id?: string }, as: As = server) {
-  const body = {
-    changeId: p.id ?? changeId(),
-    user: p.user ?? A,
-    clientId: 'c-1',
-    clientName: 'Test agent',
-    command: 'test',
-    input: p.input ?? {},
-    output: p.output ?? { ok: true },
-    idempotencyKey: p.idempotencyKey ?? null,
-    undo: p.undo ?? null,
-    now: p.now,
-    changes: p.changes,
-  };
-  return pg.json<{ replayed: boolean; output: unknown }>(`select public.command_commit(${q(body)}::jsonb);`, as);
+type CommitArgs = { changes: Change[]; now: string; idempotencyKey?: string; undo?: string; input?: unknown; output?: unknown; user?: string; id?: string; clientId?: string | null };
+const commitBody = (p: CommitArgs) => ({
+  changeId: p.id ?? changeId(),
+  user: p.user ?? A,
+  clientId: p.clientId === undefined ? 'c-1' : p.clientId,
+  clientName: 'Test agent',
+  command: 'test',
+  input: p.input ?? {},
+  output: p.output ?? { ok: true },
+  idempotencyKey: p.idempotencyKey ?? null,
+  undo: p.undo ?? null,
+  now: p.now,
+  changes: p.changes,
+});
+/** Waits until another connection is inside its held transaction (its pg_sleep), so a race starts on time. */
+async function holding(pg: Pg) {
+  for (let i = 0; i < 100; i++) {
+    const n = pg.sql(`select count(*) from pg_stat_activity where state = 'active' and query like '%pg_sleep(1)%' and pid <> pg_backend_pid();`);
+    if (n !== '0') return;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  throw new Error('the held transaction never started');
+}
+
+function commit(pg: Pg, p: CommitArgs, as: As = server) {
+  const body = commitBody(p);
+  return pg.json<{ replayed: boolean; output: unknown; stored?: unknown[] }>(`select public.command_commit(${q(body)}::jsonb);`, as);
 }
 function load(pg: Pg, entities: string[], withDeleted = false) {
   return pg.json<{ entity: string; id: string; doc: Record<string, unknown>; version: string; deleted: boolean }[]>(
@@ -68,7 +80,13 @@ describe('MCP command SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set 
 
   test('an agent token reads own rows but cannot write any of them directly', () => {
     pg.sql(`insert into public.workouts (user_id, id, doc, started_at, updated_at) values ('${A}', '${W1}', ${q(workout(W1, '2026-12-01T11:00:00.000Z'))}, '2026-12-01T10:00:00Z', '2026-12-01T11:00:00Z');`, phone);
+    // Not connected (no permissions row): its token reads nothing.
+    assert.equal(pg.sql(`select count(*) from public.workouts;`, agent), '0');
+    pg.sql(`insert into public.agent_access (user_id, client_id, scopes) values ('${A}', 'c-1', '{read,write:workouts}');`, server);
     assert.equal(pg.sql(`select count(*) from public.workouts;`, agent), '1');
+    // Another agent of the same user, never connected, still reads nothing; the phone reads all.
+    assert.equal(pg.sql(`select count(*) from public.workouts;`, { ...agent, claims: { client_id: 'c-9' } }), '0');
+    assert.equal(pg.sql(`select count(*) from public.workouts;`, phone), '1');
     assert.throws(() => pg.sql(`insert into public.workouts (user_id, id, doc, started_at, updated_at) values ('${A}', '${W2}', ${q(workout(W2, '2026-12-01T11:00:00.000Z'))}, now(), now());`, agent), /row-level security/);
     assert.equal(pg.sql(`update public.workouts set doc = doc || '{"note":"x"}' returning 1;`, agent), '');
     let pushed: string;
@@ -90,7 +108,6 @@ describe('MCP command SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set 
       assert.throws(() => pg.sql(`select public.command_load('${A}', array['workout']);`, who), /permission denied/);
     }
     assert.throws(() => pg.sql(`insert into public.agent_access (user_id, client_id) values ('${A}', 'x');`, phone), /permission denied/);
-    pg.sql(`insert into public.agent_access (user_id, client_id, scopes) values ('${A}', 'c-1', '{read,write:workouts}');`, server);
     assert.equal(pg.sql(`select count(*) from public.agent_access;`, phone), '1');
     assert.equal(pg.sql(`select count(*) from public.agent_access;`, agent), '0');
     assert.equal(pg.sql(`select count(*) from public.agent_access;`, { role: 'authenticated', uid: B }), '0');
@@ -106,8 +123,10 @@ describe('MCP command SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set 
     // An edit against an older version is stale and writes nothing.
     throwsCode(() => commit(pg, { now: '2026-12-02T00:00:00.000Z', changes: [{ entity: 'workout', id: W1, op: 'put', expect: '2026-12-01T10:59:00.000Z', doc: workout(W1, '2026-12-02T00:00:00.000Z', 'x') }] }), 'stale');
     assert.equal(load(pg, ['workout'])[0]!.doc.note, '');
-    const r = commit(pg, { now: '2026-12-02T00:00:00.000Z', output: { done: 1 }, changes: [{ entity: 'workout', id: W1, op: 'put', expect: w!.version, doc: workout(W1, '2026-12-02T00:00:00.000Z', 'edited') }] });
-    assert.deepEqual(r, { replayed: false, output: { done: 1 } });
+    const doc = workout(W1, '2026-12-02T00:00:00.000Z', 'edited');
+    const r = commit(pg, { now: '2026-12-02T00:00:00.000Z', output: { done: 1 }, changes: [{ entity: 'workout', id: W1, op: 'put', expect: w!.version, doc }] });
+    // The answer carries what is stored now, read back from the table.
+    assert.deepEqual(r, { replayed: false, output: { done: 1 }, stored: [{ entity: 'workout', id: W1, doc, deleted: false, version: '2026-12-02T00:00:00.000Z' }] });
     const [after1] = load(pg, ['workout']);
     assert.equal(after1!.doc.note, 'edited');
     assert.equal(after1!.version, '2026-12-02T00:00:00.000Z');
@@ -147,11 +166,56 @@ describe('MCP command SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set 
   test('idempotency: the same key returns the first answer; reused for another call it conflicts', () => {
     const doc = { id: T1, name: 'Pull', updatedAt: '2026-12-04T00:00:00.000Z' };
     const first = commit(pg, { now: '2026-12-04T00:00:00.000Z', idempotencyKey: 'k1', input: { name: 'Pull' }, output: { templateId: T1 }, changes: [{ entity: 'template', id: T1, op: 'put', expect: null, doc }] });
-    assert.deepEqual(first, { replayed: false, output: { templateId: T1 } });
+    assert.equal(first.replayed, false);
+    assert.deepEqual(first.output, { templateId: T1 });
     const again = commit(pg, { now: '2026-12-04T00:00:01.000Z', idempotencyKey: 'k1', input: { name: 'Pull' }, output: { other: 1 }, changes: [{ entity: 'template', id: T1, op: 'put', expect: null, doc }] });
     assert.deepEqual(again, { replayed: true, output: { templateId: T1 } });
     throwsCode(() => commit(pg, { now: '2026-12-04T00:00:02.000Z', idempotencyKey: 'k1', input: { name: 'Legs' }, changes: [] }), 'conflict');
     assert.equal(pg.sql(`select count(*) from public.agent_changes where idempotency_key = 'k1';`, server), '1');
+    // The key is the caller's own: another agent, or the app, may use the same one.
+    const T2 = '33333333-3333-4333-8333-000000000002';
+    const T3 = '33333333-3333-4333-8333-000000000003';
+    const other = commit(pg, { clientId: 'c-2', now: '2026-12-04T00:00:03.000Z', idempotencyKey: 'k1', input: { name: 'Legs' }, output: { templateId: T2 }, changes: [{ entity: 'template', id: T2, op: 'put', expect: null, doc: { id: T2, name: 'Legs', updatedAt: '2026-12-04T00:00:03.000Z' } }] });
+    assert.equal(other.replayed, false);
+    const app = commit(pg, { clientId: null, now: '2026-12-04T00:00:04.000Z', idempotencyKey: 'k1', input: { name: 'Arms' }, output: { templateId: T3 }, changes: [{ entity: 'template', id: T3, op: 'put', expect: null, doc: { id: T3, name: 'Arms', updatedAt: '2026-12-04T00:00:04.000Z' } }] });
+    assert.equal(app.replayed, false);
+    assert.equal(pg.sql(`select count(*) from public.agent_changes where idempotency_key = 'k1';`, server), '3');
+    for (const id of [T2, T3]) pg.sql(`delete from public.workout_templates where id = '${id}';`, server);
+  });
+
+  test('two calls with the same key at once: the second waits and replays the first', async () => {
+    const T4 = '33333333-3333-4333-8333-000000000004';
+    const T5 = '33333333-3333-4333-8333-000000000005';
+    const call = (id: string) =>
+      `select public.command_commit(${q(commitBody({ now: '2026-12-04T01:00:00.000Z', idempotencyKey: 'race', input: { name: 'Race' }, output: { templateId: id }, changes: [{ entity: 'template', id, op: 'put', expect: null, doc: { id, name: 'Race', updatedAt: '2026-12-04T01:00:00.000Z' } }] }))}::jsonb);`;
+    const first = pg.sqlAsync(`begin;\n${call(T4)}\nselect pg_sleep(1) \\g /dev/null\ncommit;`, server);
+    await holding(pg);
+    const second = pg.sqlAsync(call(T5), server);
+    const [a, b] = await Promise.all([first, second]);
+    assert.equal(JSON.parse(a).replayed, false);
+    assert.deepEqual(JSON.parse(b), { replayed: true, output: { templateId: T4 } });
+    assert.equal(pg.sql(`select count(*) from public.workout_templates where id in ('${T4}', '${T5}');`, server), '1');
+    assert.equal(pg.sql(`select count(*) from public.agent_changes where idempotency_key = 'race';`, server), '1');
+    pg.sql(`delete from public.workout_templates where id = '${T4}';`, server);
+  });
+
+  test('a new record the phone wrote a moment before is stale, not overwritten', async () => {
+    const W3 = '77777777-7777-4777-8777-777777777777';
+    // The phone's insert is not committed yet when the command looks, so there is nothing to lock.
+    const phoneWrite = pg.sqlAsync(
+      `begin;\ninsert into public.workouts (user_id, id, doc, started_at, updated_at) values ('${A}', '${W3}', ${q(workout(W3, '2026-12-08T00:00:00.000Z', 'phone'))}, '2026-12-01T10:00:00Z', '2026-12-08T00:00:00Z');\nselect pg_sleep(1) \\g /dev/null\ncommit;`,
+      phone,
+    );
+    await holding(pg);
+    const agentWrite = pg.sqlAsync(
+      `select public.command_commit(${q(commitBody({ now: '2026-12-08T00:00:01.000Z', changes: [{ entity: 'workout', id: W3, op: 'put', expect: null, doc: workout(W3, '2026-12-08T00:00:01.000Z', 'agent') }] }))}::jsonb);`,
+      server,
+    );
+    const refused = assert.rejects(agentWrite, (e: Error & { stderr?: string }) => /command:stale/.test(String(e.stderr)));
+    await phoneWrite;
+    await refused;
+    assert.equal(pg.sql(`select doc ->> 'note' from public.workouts where id = '${W3}';`, server), 'phone');
+    pg.sql(`delete from public.workouts where id = '${W3}';`, server);
   });
 
   test('the log keeps each document before and after; a delete keeps the document', () => {

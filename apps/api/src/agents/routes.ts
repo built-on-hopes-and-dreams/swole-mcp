@@ -14,33 +14,37 @@ export const agentRoutes =
     app.get('/v1/agents', async (req) => {
       const user = req.auth.claims.sub;
       const [grants, access] = await Promise.all([gateway.grants(req.auth.token), store.accessList(user)]);
-      const byId = new Map(grants.map((g) => [g.client.id, g]));
-      const agents: ConnectedAgent[] = [];
-      // An agent shows while it has a grant; permissions without one are left from a disconnect.
-      for (const a of access) {
-        const g = byId.get(a.clientId);
-        if (!g) continue;
-        const changes = await store.changes(user, { limit: AGENT_RECENT_CHANGES, clientId: a.clientId });
-        agents.push({
-          clientId: a.clientId,
-          name: g.client.name || a.clientName,
-          uri: g.client.uri,
-          logoUri: g.client.logoUri,
-          scopes: a.scopes,
-          connectedAt: g.grantedAt ?? a.createdAt,
-          lastUsedAt: a.lastUsedAt,
-          recentChanges: changes.map(changeSummary),
-        });
-      }
+      const accessById = new Map(access.map((a) => [a.clientId, a]));
+      // Every agent with a grant shows, with or without permissions on record (permissionsSet
+      // says which); permissions without a grant are left from a disconnect and don't.
+      const agents: ConnectedAgent[] = await Promise.all(
+        grants.map(async (g) => {
+          const a = accessById.get(g.client.id);
+          const changes = await store.changes(user, { limit: AGENT_RECENT_CHANGES, clientId: g.client.id });
+          return {
+            clientId: g.client.id,
+            name: g.client.name || a?.clientName || 'Unnamed agent',
+            uri: g.client.uri,
+            logoUri: g.client.logoUri,
+            scopes: a?.scopes ?? [],
+            permissionsSet: a != null,
+            connectedAt: g.grantedAt,
+            lastUsedAt: a?.lastUsedAt ?? null,
+            recentChanges: changes.map(changeSummary),
+          };
+        }),
+      );
       return { agents };
     });
 
     app.patch<{ Params: { clientId: string } }>('/v1/agents/:clientId', async (req, reply) => {
       const body = agentUpdateSchema.safeParse(req.body);
       if (!body.success) return reply.code(400).send({ error: 'bad_request', message: body.error.issues[0]?.message ?? 'Bad request' } satisfies ApiError);
+      // Only an agent the user approved (it has a grant) can be given permissions.
+      const grant = (await gateway.grants(req.auth.token)).find((g) => g.client.id === req.params.clientId);
+      if (!grant) return reply.code(404).send({ error: 'not_found', message: 'No such connected agent' } satisfies ApiError);
       const cur = await store.access(req.auth.claims.sub, req.params.clientId);
-      if (!cur) return reply.code(404).send({ error: 'not_found', message: 'No such connected agent' } satisfies ApiError);
-      await store.setAccess(req.auth.claims.sub, { clientId: cur.clientId, clientName: cur.clientName, scopes: body.data.scopes });
+      await store.setAccess(req.auth.claims.sub, { clientId: grant.client.id, clientName: grant.client.name || cur?.clientName || '', scopes: body.data.scopes });
       return reply.code(204).send();
     });
 

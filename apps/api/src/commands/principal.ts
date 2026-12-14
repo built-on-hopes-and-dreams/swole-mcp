@@ -12,7 +12,8 @@ const TOUCH_EVERY_MS = 60_000;
  * the user granted it on consent, looked up on every request, so a change or a disconnect counts
  * at once; with no grant on record it gets nothing (null).
  */
-export function principals(store: CommandStore, clock: () => number = Date.now) {
+export function principals(store: CommandStore, o: { clock?: () => number; onTouchError?: (e: unknown) => void } = {}) {
+  const clock = o.clock ?? Date.now;
   const touched = new Map<string, number>();
   return async (claims: AuthClaims): Promise<Principal | null> => {
     if (!isAgentToken(claims)) return { userId: claims.sub, clientId: null, clientName: 'Swole app', scopes: AGENT_SCOPES, firstParty: true };
@@ -23,8 +24,11 @@ export function principals(store: CommandStore, clock: () => number = Date.now) 
     const now = clock();
     if (now - (touched.get(key) ?? 0) > TOUCH_EVERY_MS) {
       touched.set(key, now);
-      // Best effort: a failed write here must not fail the agent's call.
-      store.touchAccess(claims.sub, clientId, new Date(now).toISOString()).catch(() => touched.delete(key));
+      // Best effort: a failed write here must not fail the agent's call, but it is logged.
+      store.touchAccess(claims.sub, clientId, new Date(now).toISOString()).catch((e: unknown) => {
+        touched.delete(key);
+        o.onTouchError?.(e);
+      });
     }
     return {
       userId: claims.sub,

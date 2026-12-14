@@ -32,7 +32,7 @@ export const workoutSetInput = z.strictObject({
   ...setFields,
   doneAt: isoTime
     .optional()
-    .describe("When the set was done (ISO time with offset), between the workout's start and end. Defaults to the workout's end. Order matters for records: sets count in the order they were done."),
+    .describe("When the set was done (ISO time with offset), between the workout's start and end. Left out: a set kept by its id keeps its time; a new set gets the workout's end. Order matters for records: sets count in the order they were done."),
 });
 
 const exerciseFields = {
@@ -77,7 +77,7 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
   prev: readonly WorkoutExercise[] | null,
   library: ReadonlyMap<string, LibraryEntry>,
   ctx: Pick<CommandContext, 'uuid'>,
-  doneAt: (s: S, path: (string | number)[]) => string | null,
+  doneAt: (s: S, path: (string | number)[], kept: WorkoutSet | undefined) => string | null,
   root: (string | number)[] = ['exercises'],
 ): WorkoutExercise[] {
   const prevById = new Map((prev ?? []).map((e) => [e.id, e]));
@@ -120,7 +120,7 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
       for (const m of Object.keys(s.values) as MetricId[])
         if (!snapshot.metrics.includes(m))
           throw new CommandError('invalid', `${snapshot.name} records ${snapshot.metrics.join(', ')}, not ${m}`, { path: [...sp, 'values', m] });
-      return { id: s.id ?? ctx.uuid(), type: s.type, values: { ...s.values }, restSec: s.restSec, note: s.note, doneAt: doneAt(s, sp) };
+      return { id: s.id ?? ctx.uuid(), type: s.type, values: { ...s.values }, restSec: s.restSec, note: s.note, doneAt: doneAt(s, sp, s.id ? prevSets.get(s.id) : undefined) };
     });
     return {
       id: x.id ?? ctx.uuid(),

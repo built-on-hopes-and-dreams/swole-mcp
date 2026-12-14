@@ -25,11 +25,16 @@ Handlers reuse the domain functions the phone already uses (`replanRoutine`, `re
 1. **Nothing is dropped.** Inputs are parsed strictly: an unknown or misspelt field anywhere (e.g. `rest_seconds` for `restSec`) fails the call and names the path. A set value for a column the exercise doesn't have, or a set type it doesn't offer, fails too.
 2. **All or nothing.** A command's writes commit in one Postgres transaction (`command_commit`), or none do.
 3. **No stale overwrites.** Updates carry the `version` the agent read; if the phone (or another agent) changed the document since, the call fails with `stale` and the current version.
-4. **Retries are safe.** Every write takes an optional `idempotencyKey`; a repeat returns the first result and writes nothing.
-5. **Read-back.** Every write returns the stored documents as read back from the database after the commit, and the runner checks them against what the handler staged.
+4. **Retries are safe.** Every write takes an optional `idempotencyKey`, unique per (user, agent): a repeat returns the first result and writes nothing, and two calls with the same key at once queue on a transaction lock, so the second replays the first. Another agent (or the app) using the same key gets its own change.
+5. **Read-back.** `command_commit` returns each stored document (doc, deleted, version) from inside its transaction, and the runner checks every one against what the handler staged; any difference fails with `integrity`. Creating a document that someone else created a moment before fails with `stale`, never overwrites it.
 6. **Every document is schema-valid.** Staged documents are parsed with the same `SYNC_ENTITIES` schemas the phone and sync use.
 7. **Audit and undo.** Each commit writes an audit row (agent, command, input, each document before and after). `undo_change` restores the "before" documents, but only if nothing changed them since (same version check).
-8. **The database only takes writes through the runner.** The runner writes with the server key, after it has checked who is calling and what they may do; every query names the user. Agents' own Supabase tokens are refused write access by restrictive RLS policies (`is_first_party()`), so a token used straight against Supabase's REST API can only read that user's rows. The app's own session keeps its RLS rights for its outbox sync (ADR 0008).
+8. **Disconnected agents read nothing.** Restrictive SELECT policies (`may_read_own_data()`) let an agent's token read the user's rows only while that agent has an `agent_access` row, so an unexpired token kept after a disconnect reads nothing.
+9. **The database only takes writes through the runner.** The runner writes with the server key, after it has checked who is calling and what they may do; every query names the user. Agents' own Supabase tokens are refused write access by restrictive RLS policies (`is_first_party()`), so a token used straight against Supabase's REST API can only read that user's rows. The app's own session keeps its RLS rights for its outbox sync (ADR 0008).
+
+Errors are typed (`invalid` 400, `forbidden` 403, `not_found` 404, `stale`/`conflict`/`in_progress` 409, `integrity`/`internal` 500). An unexpected failure is logged and answers `internal`, which tells the agent to retry with the same key or read the document; its own message never reaches the agent.
+
+`list_changes` pages by an opaque cursor (time + id, so changes made in the same millisecond never skip) and filters by agent; the app uses it to show older changes. `undo_change` refuses (`conflict`) a "before" document that no longer fits the current schemas instead of writing it.
 
 Notices: a result may carry `notices` (typed: `{ code, message, path? }`) for things the agent should know but that aren't errors, such as "this template is used by routine X". Notices never block; blocking is always an error.
 
@@ -43,7 +48,7 @@ The phone keeps writing offline through its outbox (ADR 0008). Its documents mee
 - **Server instructions** at connect explain units (all values SI: kg, m, s), set types, how versions and idempotency keys work, and that undo exists.
 
 ### 4. Connected agents in the app
-Profile → Connected agents lists each agent (Supabase's grant list, joined with `agent_access`): its permissions, when it last acted and its recent changes. The user can change permissions, disconnect it (revokes its tokens at Supabase) or undo a change.
+Profile → Connected agents lists every agent the user approved at Supabase (its grant list, joined with `agent_access`): its permissions, when it last acted and its recent changes, with older ones a page at a time. An approved agent with no permissions row (consent finished at Supabase but our save failed) is listed as "No access yet" and can be given permissions there; until then it can't call anything. The user can change permissions, disconnect it (revokes its tokens at Supabase) or undo a change.
 
 ## Why not
 - **Hard-coded training rules** (e.g. "warm-ups must be lighter"): the user wants the agent's judgement, not the app's. Only data-integrity checks stay.

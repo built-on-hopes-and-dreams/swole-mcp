@@ -1,7 +1,7 @@
 /** Template commands. A template is a plan: exercises, sets, values and rests, never done. */
 import { z } from 'zod';
 import { routineTemplateIds } from '../routines.ts';
-import { templateSchema, uniqueTemplateName, type Template } from '../templates.ts';
+import { templateSchema, type Template } from '../templates.ts';
 import { CommandError, defineCommand, idempotencyKeySchema, live, noticeSchema, sameVersion, versionSchema, type CommandContext } from './define.ts';
 import { buildExercises, loadLibrary, planOut, templateExerciseInput } from './plan.ts';
 
@@ -16,15 +16,15 @@ const templateOut = z.object({
 const templateView = (t: Template, version: string) => ({ id: t.id, version, name: t.name, note: t.note, createdAt: t.createdAt, exercises: planOut(t.exercises) });
 const writeOut = z.object({ template: templateOut, notices: z.array(noticeSchema) });
 
-const name = z.string().trim().min(1).max(80).describe('Template name. If another template already has it, " 2", " 3"… is added (a notice says so).');
+const name = z.string().trim().min(1).max(80).describe('Template name, stored as you send it. If another template has exactly this name too, a notice says so.');
 const note = z.string().max(2000).describe('A note on the whole template.');
 
-/** A name no other live template has, with a notice when it changed. */
-async function freeName(ctx: CommandContext, wanted: string, own?: string): Promise<string> {
-  const others = (await ctx.list('template')).map((t) => ({ id: t.id, name: t.doc.name }));
-  const out = uniqueTemplateName(wanted, others, own);
-  if (out !== wanted.trim()) ctx.notice({ code: 'renamed', message: `Another template is called "${wanted.trim()}", so this one is "${out}".`, path: ['name'] });
-  return out;
+/** The name as sent; a notice when another live template has exactly the same one. */
+async function named(ctx: CommandContext, wanted: string, own?: string): Promise<string> {
+  const same = (await ctx.list('template')).filter((t) => t.id !== own && t.doc.name === wanted);
+  if (same.length)
+    ctx.notice({ code: 'same_name', message: `Template ${same.map((t) => t.id).join(', ')} is also called "${wanted}". Both are kept.`, path: ['name'] });
+  return wanted;
 }
 
 async function routinesUsing(ctx: CommandContext, templateId: string) {
@@ -78,7 +78,7 @@ export const createTemplate = defineCommand({
   async run(input, ctx) {
     const library = await loadLibrary(ctx);
     const exercises = buildExercises(input.exercises, null, library, ctx, () => null);
-    const doc = templateSchema.parse({ id: ctx.uuid(), name: await freeName(ctx, input.name), note: input.note, exercises, createdAt: ctx.now, updatedAt: ctx.now });
+    const doc = templateSchema.parse({ id: ctx.uuid(), name: await named(ctx, input.name), note: input.note, exercises, createdAt: ctx.now, updatedAt: ctx.now });
     ctx.put('template', doc, null);
     return { template: templateView(doc, ctx.now), notices: [] };
   },
@@ -106,7 +106,7 @@ export const updateTemplate = defineCommand({
     const exercises = input.exercises ? buildExercises(input.exercises, cur.doc.exercises, await loadLibrary(ctx), ctx, () => null) : cur.doc.exercises;
     const doc = templateSchema.parse({
       ...cur.doc,
-      name: input.name === undefined ? cur.doc.name : await freeName(ctx, input.name, cur.id),
+      name: input.name === undefined ? cur.doc.name : await named(ctx, input.name, cur.id),
       note: input.note ?? cur.doc.note,
       exercises,
       updatedAt: ctx.now,

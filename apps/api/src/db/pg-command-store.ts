@@ -66,16 +66,19 @@ export function pgCommandStore(pg: Pg, catalog: readonly Exercise[] = TEST_CATAL
       return profileOf(rows<never>(`select body_mass_kg, stature_m, sex, birth_date, units from public.profiles where id = ${lit(user)}`)[0] ?? null);
     },
     async changes(user, c) {
+      const before = c.before ? `and (created_at < ${lit(c.before.at)} or (created_at = ${lit(c.before.at)} and id < ${lit(c.before.id)}))` : '';
       return rows<ChangeRow>(
-        `select ${CHANGE_COLUMNS} from public.agent_changes where user_id = ${lit(user)} ${c.before ? `and created_at < ${lit(c.before)}` : ''} ${c.clientId ? `and client_id = ${lit(c.clientId)}` : ''} order by created_at desc limit ${c.limit}`,
+        `select ${CHANGE_COLUMNS} from public.agent_changes where user_id = ${lit(user)} ${before} ${c.clientId ? `and client_id = ${lit(c.clientId)}` : ''} order by created_at desc, id desc limit ${c.limit}`,
       ).map(changeOf);
     },
     async change(user, id) {
       const [r] = rows<ChangeRow>(`select ${CHANGE_COLUMNS} from public.agent_changes where user_id = ${lit(user)} and id = ${lit(id)}`);
       return r ? changeOf(r) : null;
     },
-    async changeByKey(user, key) {
-      const [r] = rows<ChangeRow>(`select ${CHANGE_COLUMNS} from public.agent_changes where user_id = ${lit(user)} and idempotency_key = ${lit(key)}`);
+    async changeByKey(user, clientId, key) {
+      const [r] = rows<ChangeRow>(
+        `select ${CHANGE_COLUMNS} from public.agent_changes where user_id = ${lit(user)} and client_id is not distinct from ${lit(clientId)} and idempotency_key = ${lit(key)}`,
+      );
       return r ? changeOf(r) : null;
     },
     async commit(p) {

@@ -36,7 +36,7 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 ## Configuration
 
 **GitHub** → repo Settings → Environments → `preview`
-- Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SECRET_KEY`, `EXPO_TOKEN`, `API_DEPLOY_HOOK_URL`
+- Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SECRET_KEY`, `EXPO_TOKEN`, `API_DEPLOY_HOOK_URL`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` (`deploy:db` refuses to run without these two and `API_PUBLIC_URL`)
 - Variables: `SUPABASE_PROJECT_ID`, `SUPABASE_URL`, `API_PUBLIC_URL` (the Render URL; becomes Supabase's Site URL)
 
 **EAS** (Expo) → project → Environment variables → `preview` (plain text; used by builds and updates):

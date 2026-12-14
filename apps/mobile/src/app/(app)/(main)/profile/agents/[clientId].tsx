@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { AGENT_SCOPES, SCOPE_LABELS, type AgentScope } from '@swole/shared';
 import { ApiError } from '../../../../../api/client';
 import { ChangeList } from '../../../../../features/agents/ChangeList';
-import { useAgents, useDisconnectAgent, useSetAgentScopes, useUndoChange } from '../../../../../features/agents/data';
+import { useAgents, useDisconnectAgent, useOlderChanges, useSetAgentScopes, useUndoChange } from '../../../../../features/agents/data';
 import { agoLabel, undoErrorMessage } from '../../../../../features/agents/present';
 import { useNow } from '../../../../../lib/useNow';
 import { useTheme } from '../../../../../theme/ThemeProvider';
@@ -30,6 +30,7 @@ export default function AgentScreen() {
   const setScopes = useSetAgentScopes(clientId);
   const disconnect = useDisconnectAgent(clientId);
   const undo = useUndoChange();
+  const older = useOlderChanges(clientId, agent?.recentChanges ?? []);
 
   if (!agent) {
     return (
@@ -89,11 +90,20 @@ export default function AgentScreen() {
         </Body>
       ) : null}
 
+      {agent.permissionsSet ? null : (
+        <Body tone="danger" style={{ marginBottom: t.space.md }}>
+          You approved it, but what it may do wasn't saved, so it can't use Swole yet. Pick below; reading is always on once you do.
+        </Body>
+      )}
       <Label style={{ marginBottom: t.space.sm }}>What it may do</Label>
       <NavList>
         {AGENT_SCOPES.map((s) =>
           s === 'read' ? (
-            <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked locked="Always" />
+            agent.permissionsSet ? (
+              <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked locked="Always" />
+            ) : (
+              <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={false} onToggle={() => setScopes.mutate(['read'])} />
+            )
           ) : (
             <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={agent.scopes.includes(s)} onToggle={() => toggle(s)} />
           ),
@@ -107,7 +117,13 @@ export default function AgentScreen() {
         ) : undo.isSuccess ? (
           <Body tone="success" accessibilityLiveRegion="polite">Undone.</Body>
         ) : null}
-        <ChangeList changes={agent.recentChanges} onUndo={confirmUndo} undoing={undo.isPending ? (undo.variables ?? null) : null} now={now} />
+        <ChangeList changes={[...agent.recentChanges, ...older.changes]} onUndo={confirmUndo} undoing={undo.isPending ? (undo.variables ?? null) : null} now={now} />
+        {older.error ? (
+          <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load older changes. {older.error.message}</Body>
+        ) : null}
+        {older.mayHaveMore ? (
+          <GhostButton label={older.loading ? 'Loading…' : 'Show older'} disabled={older.loading} onPress={() => void older.loadMore()} style={{ alignSelf: 'flex-start' }} />
+        ) : null}
       </View>
 
       <View style={{ marginTop: t.space.xl }}>

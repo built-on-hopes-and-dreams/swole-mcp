@@ -1,7 +1,7 @@
 // Throwaway Postgres for SQL tests: initdb into a temp dir, listen on a unix socket only, stub the
 // parts of Supabase our migrations touch (auth.uid(), auth.users, storage, the API roles). Tests skip when no
 // Postgres binaries are found (set PG_BIN to point at them), so laptops without Postgres still pass.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { chownSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,6 +55,8 @@ export interface Pg {
   sql(text: string, as?: As): string;
   /** Run SQL and parse its single JSON value. */
   json<T>(text: string, as?: As): T;
+  /** Like sql, on its own connection, without waiting: for tests of two sessions at once. */
+  sqlAsync(text: string, as?: As): Promise<string>;
   stop(): Promise<void>;
 }
 
@@ -78,14 +80,22 @@ export async function startPg(): Promise<Pg> {
     return execFileSync(c, a, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
   };
   psql(AUTH_STUB);
-  const sql: Pg['sql'] = (text, as) => {
-    const pre = as?.role
+  const pre = (as?: As) =>
+    as?.role
       ? `set role ${as.role};\nselect set_config('request.jwt.claims', '${JSON.stringify({ ...(as.uid ? { sub: as.uid } : {}), role: as.role, ...as.claims }).replace(/'/g, "''")}', false) \\g /dev/null\n`
       : '';
-    return psql(pre + text).trim();
-  };
+  const sql: Pg['sql'] = (text, as) => psql(pre(as) + text).trim();
+  const sqlAsync: Pg['sqlAsync'] = (text, as) =>
+    new Promise((resolve, reject) => {
+      const [c, a] = wrap(join(PG_BIN!, 'psql'), ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-h', dir, '-U', 'postgres', 'postgres']);
+      const child = execFile(c, a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) =>
+        err ? reject(Object.assign(err, { stderr })) : resolve(stdout.trim()),
+      );
+      child.stdin!.end(pre(as) + text);
+    });
   return {
     sql,
+    sqlAsync,
     json: <T>(text: string, as?: Parameters<Pg['sql']>[1]) => JSON.parse(sql(text, as)) as T,
     async stop() {
       try {

@@ -1,6 +1,6 @@
 /** Your profile, and the log of every change agents made, with undo. */
 import { z } from 'zod';
-import type { SyncEntity } from '../sync.ts';
+import { SYNC_ENTITIES, type SyncEntity } from '../sync.ts';
 import { CommandError, WRITE_SCOPES, defineCommand, idempotencyKeySchema, noticeSchema, type AgentChange, type DocOf } from './define.ts';
 
 export const getProfile = defineCommand({
@@ -63,21 +63,33 @@ function nameOf(doc: unknown): string | null {
   return null;
 }
 
+/** Where the next page of the log starts: after this change (its time and id). Opaque to agents. */
+export const changesCursor = (c: { at: string; id: string }) => `${c.at}_${c.id}`;
+function readCursor(cursor: string): { at: string; id: string } {
+  const [at, id] = cursor.split('_');
+  if (!at || !id || !z.iso.datetime({ offset: true }).safeParse(at).success || !z.uuid().safeParse(id).success)
+    throw new CommandError('invalid', 'That cursor is not one list_changes gave. Pass its `next` back as it is.', { path: ['cursor'] });
+  return { at, id };
+}
+
 export const listChanges = defineCommand({
   name: 'list_changes',
   title: 'List changes made by agents',
   description:
-    'Every change any agent made to your training, newest first: which tool, which agent, when, which documents it created, changed or deleted, and whether it was undone. Use the id with undo_change. Page back with `before` = the oldest `at` you got.',
+    'Every change any agent (or the app, through these same tools) made to your training, newest first: which tool, which agent, when, which documents it created, changed or deleted, and whether it was undone. Use the id with undo_change. For older ones pass `next` back as `cursor`; it is null at the end.',
   scopes: ['read'],
   input: z.strictObject({
     limit: z.number().int().min(1).max(100).default(20),
-    before: z.iso.datetime({ offset: true }).optional(),
+    cursor: z.string().max(200).optional().describe('The `next` of the page before.'),
+    clientId: z.string().min(1).max(200).optional().describe("Only this agent's changes (each change's clientId)."),
   }),
-  output: z.object({ changes: z.array(changeSummarySchema), more: z.boolean() }),
+  output: z.object({ changes: z.array(changeSummarySchema), next: z.string().nullable() }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
   async run(input, ctx) {
-    const rows = await ctx.changes({ limit: input.limit + 1, before: input.before ?? null });
-    return { changes: rows.slice(0, input.limit).map(changeSummary), more: rows.length > input.limit };
+    const rows = await ctx.changes({ limit: input.limit + 1, before: input.cursor ? readCursor(input.cursor) : null, clientId: input.clientId ?? null });
+    const page = rows.slice(0, input.limit);
+    const last = page.at(-1);
+    return { changes: page.map(changeSummary), next: rows.length > input.limit && last ? changesCursor({ at: last.createdAt, id: last.id }) : null };
   },
 });
 
@@ -108,7 +120,14 @@ export const undoChange = defineCommand({
         // It didn't exist (or was deleted) before: delete it again.
         if (!cur.deleted) ctx.remove(entity, d.id, cur.version);
       } else {
-        ctx.put(entity, { ...(d.before as DocOf[typeof entity]), updatedAt: ctx.now } as DocOf[typeof entity], cur.version);
+        // The old copy was stored in the shape of its day; it goes back only if it still fits today's.
+        const old = SYNC_ENTITIES[entity].safeParse({ ...(d.before as object), updatedAt: ctx.now });
+        if (!old.success)
+          throw new CommandError('conflict', `The old ${entity.replace('_', ' ')} ${d.id} no longer fits how Swole stores it, so it can't be put back. Change it by hand instead.`, {
+            entity,
+            id: d.id,
+          });
+        ctx.put(entity, old.data as DocOf[typeof entity], cur.version);
       }
     }
     ctx.undoes(change.id);

@@ -1,4 +1,4 @@
-import { AGENT_SCOPES, SCOPE_LABELS, commandByName, type AgentScope, type ChangeSummary, type SyncEntity } from '@swole/shared';
+import { AGENT_RECENT_CHANGES, AGENT_SCOPES, SCOPE_LABELS, commandByName, type AgentScope, type ChangeSummary, type SyncEntity } from '@swole/shared';
 
 /** What each kind of document is called in a change line. */
 const ENTITY_NAMES: Record<SyncEntity, string> = {
@@ -38,7 +38,8 @@ export function agoLabel(iso: string | null, now = Date.now()): string {
 }
 
 /** The write permissions it holds, in the order the consent page shows them; read is implied. */
-export function scopeSummary(scopes: readonly AgentScope[]): string {
+export function scopeSummary(scopes: readonly AgentScope[], permissionsSet = true): string {
+  if (!permissionsSet) return 'No access yet: choose what it may do';
   const writes = AGENT_SCOPES.filter((s) => s !== 'read' && scopes.includes(s));
   if (writes.length === 0) return 'Read only';
   return `Read · ${writes.map((s) => SCOPE_LABELS[s].label.toLowerCase()).join(' · ')}`;
@@ -69,6 +70,15 @@ export function changeLine(c: ChangeSummary): ChangeLine {
 }
 
 /** Plain words for why an undo didn't go through (the API's command errors, ADR 0026). */
+/**
+ * Whether to offer older changes. The agents list brings at most AGENT_RECENT_CHANGES, so fewer
+ * means that's all of them; once a page is loaded, its cursor says (`hasNext`, null before).
+ */
+export function mayHaveOlder(recentCount: number, hasNext: boolean | null): boolean {
+  if (recentCount < AGENT_RECENT_CHANGES) return false;
+  return hasNext ?? true;
+}
+
 export function undoErrorMessage(code: string | undefined, fallback: string): string {
   switch (code) {
     case 'conflict':
@@ -77,6 +87,8 @@ export function undoErrorMessage(code: string | undefined, fallback: string): st
       return 'That workout is running on this phone. Finish it first, then undo.';
     case 'not_found':
       return 'That change is no longer on record.';
+    case 'internal':
+      return "Swole couldn't finish the undo. If the change below doesn't show as undone, try again.";
     default:
       return fallback;
   }
