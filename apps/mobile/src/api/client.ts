@@ -67,6 +67,6 @@ export const json = (method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', body: unknown)
   body: JSON.stringify(body),
 });
 
-/** Runs one command (ADR 0026) as the app: `command('undo_change', { changeId })`. */
+/** Runs one command (ADR 0026) as the app: `command('undo_change', { changeId, idempotencyKey })`. */
 export const command = <N extends CommandName>(name: N, input: CommandInput<N>): Promise<CommandOutput<N>> =>
   api(commandPath(name), commandOutputSchema(name), json('POST', input)) as Promise<CommandOutput<N>>;

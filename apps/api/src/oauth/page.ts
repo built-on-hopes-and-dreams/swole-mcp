@@ -131,8 +131,9 @@ export const CONSENT_JS = `(() => {
     try {
       a = await auth('/oauth/authorizations/' + encodeURIComponent(authId), { headers: { Authorization: 'Bearer ' + token } });
     } catch (e) {
-      // A token Supabase no longer accepts (expired or signed out): sign in again.
-      if (e.status === 401 || e.status === 403) { store.removeItem('swole.token'); return start(); }
+      // A token Supabase no longer accepts (expired or signed out): sign in again. Anything else
+      // (such as a request that belongs to another account) is shown as it is.
+      if (e.status === 401) { store.removeItem('swole.token'); return start(); }
       throw e;
     }
     if (!a.authorization_id && a.redirect_url) return window.location.assign(a.redirect_url);

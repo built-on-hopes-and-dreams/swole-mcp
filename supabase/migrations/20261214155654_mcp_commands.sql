@@ -195,26 +195,40 @@ create function public.command_workouts(
   p_limit integer default null
 )
 returns jsonb
-language sql
+language plpgsql
 stable
 security invoker
 set search_path = ''
 as $$
-  select coalesce(jsonb_agg(jsonb_build_object('entity', 'workout', 'id', x.id, 'doc', x.doc, 'version', public.doc_version(x.updated_at), 'deleted', false)
-                            order by x.started_at desc, x.id desc), '[]'::jsonb)
-  from (
-    select w.id::text as id, w.doc, w.updated_at, w.started_at
-    from public.workouts w
-    where w.user_id = p_user
-      and w.deleted_at is null
-      and (p_before is null or w.started_at < p_before)
-      and (p_after is null or w.started_at >= p_after)
-      and (p_exercise is null or w.doc -> 'exercises' @> jsonb_build_array(jsonb_build_object('exerciseId', p_exercise)))
-      and (p_routine is null or w.doc -> 'scheduled' ->> 'routineId' = p_routine)
-      and (not p_finished_only or w.doc ->> 'endedAt' is not null)
-    order by w.started_at desc, w.id desc
-    limit p_limit
-  ) x;
+declare
+  out jsonb;
+begin
+  -- Built per call (EXECUTE), so each filter is only in the query when it is given: a generic
+  -- plan for "p_exercise is null or …" can't use the exercises index (workouts_exercises).
+  execute format(
+    $q$
+    select coalesce(jsonb_agg(jsonb_build_object('entity', 'workout', 'id', x.id, 'doc', x.doc, 'version', public.doc_version(x.updated_at), 'deleted', false)
+                              order by x.started_at desc, x.id desc), '[]'::jsonb)
+    from (
+      select w.id::text as id, w.doc, w.updated_at, w.started_at
+      from public.workouts w
+      where w.user_id = $1
+        and w.deleted_at is null
+        %s %s %s %s %s
+      order by w.started_at desc, w.id desc
+      limit $7
+    ) x
+    $q$,
+    case when p_before is not null then 'and w.started_at < $2' end,
+    case when p_after is not null then 'and w.started_at >= $3' end,
+    case when p_exercise is not null then $c$and w.doc -> 'exercises' @> jsonb_build_array(jsonb_build_object('exerciseId', $4::text))$c$ end,
+    case when p_routine is not null then $c$and w.doc -> 'scheduled' ->> 'routineId' = $5$c$ end,
+    case when p_finished_only then $c$and w.doc ->> 'endedAt' is not null$c$ end
+  )
+  into out
+  using p_user, p_before, p_after, p_exercise, p_routine, p_finished_only, p_limit;
+  return out;
+end;
 $$;
 
 revoke execute on function public.command_workouts(uuid, timestamptz, timestamptz, text, text, boolean, integer) from public, anon, authenticated;

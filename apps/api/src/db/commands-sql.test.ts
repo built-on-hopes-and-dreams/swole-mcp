@@ -249,13 +249,24 @@ describe('MCP command SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set 
     assert.equal(p!.doc.favorite, true);
   });
 
-  test("finding the workouts that hold an exercise can use the exercises index, not a scan of every workout", () => {
-    // The planner picks per data size; this shows the index fits the query's own expression.
-    const plan = pg.sql(
-      // With the start-time index out of the way (it wins on a near-empty table) and no scans.
-      `begin; drop index public.workouts_user_started; set local enable_seqscan = off;\nexplain select id from public.workouts w where w.deleted_at is null and w.doc -> 'exercises' @> jsonb_build_array(jsonb_build_object('exerciseId', 'cat-bench-press'));\nrollback;`,
+  test('command_workouts finds the workouts that hold an exercise through the exercises index', () => {
+    // On a near-empty table the planner prefers another index or a scan, so they are taken away
+    // for this one transaction; the count says whether the function's own query used this one.
+    const scans = pg.sql(
+      `begin;
+do $d$ declare r record; begin
+  for r in select i.indexrelid::regclass as ix, c.conname from pg_index i left join pg_constraint c on c.conindid = i.indexrelid
+           where i.indrelid = 'public.workouts'::regclass and i.indexrelid <> 'public.workouts_exercises'::regclass loop
+    if r.conname is not null then execute format('alter table public.workouts drop constraint %I cascade', r.conname);
+    else execute format('drop index %s', r.ix); end if;
+  end loop;
+end $d$;
+set local enable_seqscan = off;
+select public.command_workouts('${A}', p_exercise => 'cat-bench-press') \\g /dev/null
+select pg_stat_get_xact_numscans('public.workouts_exercises'::regclass);
+rollback;`,
     );
-    assert.match(plan, /workouts_exercises/);
+    assert.ok(Number(scans) > 0, `index scans: ${scans}`);
   });
 
   test('command_workouts filters and orders the log as the phone does, for the server key only', () => {

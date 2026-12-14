@@ -57,7 +57,11 @@ export const oauthRoutes =
         } catch (e) {
           // Supabase didn't record the approval: put the permissions back as they were, so no
           // agent holds permissions without a grant the user can see in Connected agents.
-          await (had ? o.store.setAccess(b.claims.sub, had) : o.store.removeAccess(b.claims.sub, a.client.id));
+          try {
+            await (had ? o.store.setAccess(b.claims.sub, had) : o.store.removeAccess(b.claims.sub, a.client.id));
+          } catch (restoreErr) {
+            req.log.error({ err: restoreErr, clientId: a.client.id }, "couldn't put an agent's permissions back after a failed approval");
+          }
           throw e;
         }
       } catch (e) {

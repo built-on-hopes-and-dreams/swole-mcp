@@ -18,9 +18,9 @@ Exercises: refer to them by id (find_exercises, get_exercise). Each exercise has
 
 Set types: each set has one, from the exercise's own setTypes. ${SET_TYPES.map((t) => `${t.id} (${t.label.toLowerCase()}: ${t.counts ? 'counts toward sets, volume and records' : 'not in totals or records'}${'needs' in t ? `; offered only where the exercise records ${t.needs.map((n) => n.replace('|', ' or ')).join(' and ')}` : ''})`).join('; ')}. A left and a right set in a row are one set done one side at a time.
 
-Versions: every document you read has a version. Send it back when you change or delete that document. If the user changed it on their phone since, the call fails with "stale" and the current version; read it again, check what changed, and retry.
+Versions: every document you read has a version. Send it back when you change or delete that document. If the user changed it on their phone since, the call fails with "stale" (with the current version when one document is named); read it again, check what changed, and retry.
 
-Retries: every write takes an idempotencyKey. Send one with every write: use a new key per intended change; retrying with the same key returns the first result and never writes twice. Without a key, a retry after an unclear failure can write the change twice.
+Retries: every write requires an idempotencyKey. Use a new key per intended change; retrying with the same key returns the first result and never writes twice.
 
 Errors: invalid (the input breaks a rule; detail.path says where), not_found, stale, conflict, forbidden (you weren't given that permission; the user can grant it in the app under Profile, Connected agents), in_progress (a workout running on the phone can't be changed until it's finished), integrity (what was stored differs from what was sent: nothing was kept, unless detail.kept is true, which means the change was saved and you should read it again), internal (Swole failed: the write may or may not have been kept, so retry with the same idempotencyKey or read the document). With every other error nothing is written.
 

@@ -36,7 +36,7 @@ Errors are typed (`invalid` 400, `forbidden` 403, `not_found` 404, `stale`/`conf
 
 `list_changes` pages by an opaque cursor (time + id, so changes made in the same millisecond never skip) and filters by agent; the app uses it to show older changes. `undo_change` refuses (`conflict`) a "before" document that today's schemas would refuse or change (a dropped or filled-in field) instead of writing it.
 
-A set or exercise kept by its id keeps every field the update leaves out (type, values, rest, note, time done; note and display units); a sent field replaces. Names are stored as sent, with spaces at either end removed, and duplicates are allowed with a `same_name` notice. The consent page shows where the access goes (the redirect's host), not the site an agent says it is.
+A set or exercise kept by its id keeps every field the update leaves out (type, values, rest, note, time done; note and display units); a sent field replaces. Names are stored as sent, with spaces at either end removed; a template or exercise named exactly like another of the user's is kept, with a `same_name` notice. The consent page shows where the access goes (the redirect's host), not the site an agent says it is.
 
 Notices: a result may carry `notices` (typed: `{ code, message, path? }`) for things the agent should know but that aren't errors, such as "this template is used by routine X". Notices never block; blocking is always an error.
 
