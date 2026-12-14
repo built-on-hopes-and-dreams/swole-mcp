@@ -232,6 +232,15 @@ export function columnsFromPick(pick: CustomColumnsPick): {
   return { metrics, bodyFraction: share.fraction, defaults, categories };
 }
 
+/**
+ * What a pick asks to log that its body choice can't keep: assistance with no body weight lifted.
+ * A save must refuse such a pick rather than lose the column (columnsFromPick leaves it out).
+ */
+export function droppedMetrics(pick: CustomColumnsPick): CustomMetricId[] {
+  const lifted = BODY_SHARES.find((b) => b.id === pick.body)!.fraction > 0;
+  return pick.metrics.filter((m) => m === 'assistance' && !lifted);
+}
+
 /** The pick an exercise's columns stand for: what the edit form opens with. */
 export function pickFromColumns(e: Pick<Exercise, 'metrics' | 'bodyFraction'>): CustomColumnsPick {
   const ms = e.metrics.map((m) => (m === 'added_load' ? 'load' : m));

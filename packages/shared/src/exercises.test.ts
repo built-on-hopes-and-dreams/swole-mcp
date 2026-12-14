@@ -5,6 +5,7 @@ import {
   CUSTOM_METRICS,
   columnsFromPick,
   customExerciseSchema,
+  droppedMetrics,
   exerciseFromCatalogSource,
   mainMuscleGroup,
   pickFromColumns,
@@ -43,6 +44,10 @@ test('custom columns: any mix of metrics, in a fixed order, and back again', () 
   assert.deepEqual(pullup.categories, ['strength', 'bodyweight']);
   // Assistance only means something when the body is lifted.
   assert.deepEqual(columnsFromPick({ metrics: ['assistance', 'reps'], body: 'none' }).metrics, ['reps']);
+  // ...and the pick says so, so a save can refuse it instead of losing the column.
+  assert.deepEqual(droppedMetrics({ metrics: ['assistance', 'reps'], body: 'none' }), ['assistance']);
+  assert.deepEqual(droppedMetrics({ metrics: ['assistance', 'reps'], body: 'part' }), []);
+  assert.deepEqual(droppedMetrics({ metrics: ['load', 'reps'], body: 'none' }), []);
   const plank = columnsFromPick({ metrics: ['duration'], body: 'none' });
   assert.deepEqual([plank.defaults, plank.categories], [{ duration: 30 }, ['isometric']]);
   const bike = columnsFromPick({ metrics: ['calories', 'duration', 'level', 'distance'], body: 'none' });

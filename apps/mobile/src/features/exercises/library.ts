@@ -1,11 +1,13 @@
 import {
   bodyShareOf,
   columnsFromPick,
+  droppedMetrics,
   customExerciseSchema,
   exercisePrefSchema,
   exerciseSchema,
   sharesFromPick,
   structuralSetTypes,
+  type CategoryId,
   type CustomColumnsPick,
   type CustomExercise,
   type EquipmentId,
@@ -50,6 +52,8 @@ export interface CustomExerciseInput {
    * exercise the assistant matched (ADR 0027), used only while the user keeps its muscle choice.
    */
   muscles?: MuscleAllocation;
+  /** The categories the user (or the assistant's fill) set; left out, what is logged decides them. */
+  categories?: readonly CategoryId[];
 }
 
 export interface ExerciseLibrary {
@@ -121,6 +125,9 @@ export function createExerciseLibrary(
     prefs: () => current().prefs,
 
     saveCustom: (input) => {
+      // A column the body choice can't keep is refused, never dropped without a word.
+      const dropped = droppedMetrics(input.columns);
+      if (dropped.length) throw new Error(`${dropped.join(', ')} can't be logged unless the exercise lifts your body weight`);
       const cols = columnsFromPick(input.columns);
       const old = input.id ? getOwn(input.id) : null;
       const t = now();
@@ -136,7 +143,7 @@ export function createExerciseLibrary(
         movementPattern: input.movementPattern ?? old?.movementPattern ?? 'other',
         // An exact share (a fork of a catalogue move) survives an edit that keeps the same choice.
         bodyFraction: old && bodyShareOf(old.bodyFraction) === input.columns.body ? old.bodyFraction : cols.bodyFraction,
-        categories: cols.categories,
+        categories: input.categories ? [...input.categories] : cols.categories,
         equipment: [...input.equipment],
         metrics: cols.metrics,
         setTypes: structuralSetTypes(input.oneSideAtATime),

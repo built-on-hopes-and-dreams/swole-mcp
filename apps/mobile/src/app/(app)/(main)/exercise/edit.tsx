@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import {
   BODY_SHARES,
+  CATEGORIES,
   CUSTOM_METRICS,
   EQUIPMENT,
   MOVEMENT_PATTERNS,
@@ -10,6 +11,7 @@ import {
   equipmentLabel,
   movementPatternLabel,
   columnsFromPick,
+  droppedMetrics,
   isMuscleGroupId,
   isMuscleSlug,
   metric,
@@ -18,6 +20,7 @@ import {
   pickFromShares,
   topLevelGroupIdOf,
   type BodyShareId,
+  type CategoryId,
   type CustomMetricId,
   type EquipmentId,
   type MovementPatternId,
@@ -46,6 +49,7 @@ import { useDialog } from '../../../../ui/dialog/DialogHost';
 
 const MUSCLES = MUSCLE_TOP_LEVEL_GROUP_IDS.map((id) => ({ value: id, label: muscleGroup(id).label }));
 const EQUIPMENT_OPTIONS = EQUIPMENT.map((e) => ({ value: e.id, label: e.label }));
+const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.label }));
 const BODY = BODY_SHARES.map((b) => ({ value: b.id, label: b.label }));
 const PATTERNS = MOVEMENT_PATTERNS.map((p) => ({ value: p.id, label: p.label }));
 const SIDES = [
@@ -53,21 +57,27 @@ const SIDES = [
   { value: 'one', label: 'One side at a time' },
 ] as const;
 
-/** The columns the user can tick. Load reads as added weight when the move lifts the body; assistance only then. */
-function metricOptions(body: BodyShareId) {
+/**
+ * The columns the user can tick. Load reads as added weight when the move lifts the body;
+ * assistance is offered only then, but stays shown while ticked (say, filled from the name) so
+ * the form can ask for a body-weight choice instead of losing it.
+ */
+function metricOptions(body: BodyShareId, ticked: readonly CustomMetricId[]) {
   const lifted = body !== 'none';
-  return CUSTOM_METRICS.filter((m) => m !== 'assistance' || lifted).map((m) => ({
+  return CUSTOM_METRICS.filter((m) => m !== 'assistance' || lifted || ticked.includes(m)).map((m) => ({
     value: m,
     label: m === 'load' && lifted ? metric('added_load').label : metric(m).label,
   }));
 }
 
-type FillKey = 'metrics' | 'equipment' | 'pattern' | 'muscles';
+type FillKey = 'metrics' | 'equipment' | 'pattern' | 'muscles' | 'categories';
 /** The form fields the assistant can fill; muscles go together (main, also works, exact shares). */
 type FillForm = {
   metrics: CustomMetricId[];
   equipment: EquipmentId[];
   pattern: MovementPatternId;
+  /** Null: what is logged decides them (columnsFromPick), until the user or the assistant sets them. */
+  categories: CategoryId[] | null;
   muscles: { primary: MuscleGroupId[]; secondary: MuscleGroupId[]; exact: MuscleAllocation | null };
 };
 
@@ -80,6 +90,7 @@ function fillFieldsOf(f: Partial<CustomExerciseSuggestion>): Partial<FillForm> {
   if (f.equipment) out.equipment = [...f.equipment];
   if (f.movementPattern) out.pattern = f.movementPattern;
   if (f.metrics) out.metrics = [...f.metrics];
+  if (f.categories) out.categories = [...f.categories];
   if (f.muscles) {
     const pick = pickFromShares(f.muscles.shares);
     const primary = asGroups(pick.primary);
@@ -87,6 +98,8 @@ function fillFieldsOf(f: Partial<CustomExerciseSuggestion>): Partial<FillForm> {
   }
   return out;
 }
+
+const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /** Muscle slugs (leaves or groups) as the top-level groups the form offers. */
 function asGroups(slugs: readonly string[]): MuscleGroupId[] {
@@ -125,6 +138,10 @@ export default function EditExercise() {
   // Exact shares kept while the muscle choice is unchanged: the exercise's own, or the ones the
   // assistant copied from a catalogue exercise. Changing the muscles goes back to the 2:1 split.
   const [exact, setExact] = useState<MuscleAllocation | null>(own ? own.muscles : null);
+  // An own exercise whose categories are still what its columns stand for keeps following them.
+  const [categories, setCategories] = useState<CategoryId[] | null>(() =>
+    own && !sameList(own.categories, columnsFromPick(start).categories) ? [...own.categories] : null,
+  );
   const [description, setDescription] = useState(own?.description ?? '');
   const [tried, setTried] = useState(false);
 
@@ -140,11 +157,12 @@ export default function EditExercise() {
   const [undoneFor, setUndoneFor] = useState<string | null>(null);
   // The name (lowercased) the fields in `filled` came from: a new name's answer replaces them.
   const [filledFor, setFilledFor] = useState<string | null>(null);
-  const formNow = (): FillForm => ({ metrics, equipment, pattern, muscles: { primary, secondary, exact } });
+  const formNow = (): FillForm => ({ metrics, equipment, pattern, categories, muscles: { primary, secondary, exact } });
   const setForm = (v: FillForm) => {
     setMetrics(v.metrics);
     setEquipment(v.equipment);
     setPattern(v.pattern);
+    setCategories(v.categories);
     setPrimary(v.muscles.primary);
     setSecondary(v.muscles.secondary);
     setExact(v.muscles.exact);
@@ -192,7 +210,13 @@ export default function EditExercise() {
   const nameError = !name.trim() ? 'Give it a name' : null;
   const muscleError = primary.length === 0 ? 'Pick at least one main muscle' : null;
   const columns = metrics.length ? columnsFromPick({ metrics, body }).metrics : [];
-  const metricsError = columns.length === 0 ? 'Pick at least one thing to log' : null;
+  const metricsError =
+    droppedMetrics({ metrics, body }).length > 0
+      ? 'Assistance needs the exercise to lift your body weight: pick how much above, or untick it'
+      : columns.length === 0
+        ? 'Pick at least one thing to log'
+        : null;
+  const shownCategories = categories ?? columnsFromPick({ metrics, body }).categories;
   const bodyHint = BODY_SHARES.find((b) => b.id === body)!.detail;
   const into = params.replace ? 'Save and replace' : params.add ? 'Save and add' : 'Save';
 
@@ -210,6 +234,7 @@ export default function EditExercise() {
       description,
       movementPattern: pattern,
       muscles: exact ?? undefined,
+      categories: categories ?? undefined,
     });
     const ex = library.get(saved.id);
     if (ex) embedOnSave(ex);
@@ -275,7 +300,7 @@ export default function EditExercise() {
         />
         <ChipSelect
           label="What you log"
-          options={metricOptions(body)}
+          options={metricOptions(body, metrics)}
           value={metrics}
           onChange={(v) => {
             touch('metrics');
@@ -306,6 +331,13 @@ export default function EditExercise() {
             setSecondary(v);
             setExact(null);
           }}
+        />
+        <ChipSelect
+          label="Category"
+          options={CATEGORY_OPTIONS}
+          value={shownCategories}
+          onChange={(v) => (touch('categories'), setCategories(v))}
+          hint={categories ? undefined : 'Set from what you log until you change it.'}
         />
         <ChipSelect label="Equipment" options={EQUIPMENT_OPTIONS} value={equipment} onChange={(v) => (touch('equipment'), setEquipment(v))} />
         <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} hint="Helps search find it next to similar exercises." />

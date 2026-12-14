@@ -197,3 +197,23 @@ test('own exercises keep a movement pattern and exact shares when given', () => 
   assert.deepEqual(edited.muscles.map((m) => m.slug), ['chest', 'triceps']);
   assert.ok(Math.abs(edited.muscles[0]!.share - 2 / 3) < 0.01);
 });
+
+test('own exercises save the categories set on the form, or the ones what is logged stands for', () => {
+  const { library } = setup();
+  const base = { columns: { metrics: ['load', 'reps'], body: 'none' } as const, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: [], description: '' };
+  assert.deepEqual(library.saveCustom({ name: 'Floor press', ...base }).categories, ['strength']);
+  assert.deepEqual(library.saveCustom({ name: 'Floor press 2', ...base, categories: ['compound', 'powerlifting'] }).categories, ['compound', 'powerlifting']);
+});
+
+test('assistance with no body weight lifted is refused, not dropped', () => {
+  const { library } = setup();
+  const before = library.all().length;
+  assert.throws(
+    () => library.saveCustom({ name: 'Ring dip', columns: { metrics: ['assistance', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: [], description: '' }),
+    /assistance/,
+  );
+  assert.equal(library.all().length, before);
+  // With the body lifted it is kept.
+  const dip = library.saveCustom({ name: 'Ring dip', columns: { metrics: ['assistance', 'reps'], body: 'full' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: [], description: '' });
+  assert.ok(dip.metrics.includes('assistance'));
+});
