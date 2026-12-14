@@ -14,13 +14,13 @@ import { useFormFill } from './useFormFill';
 type Form = { equipment: string[]; pattern: string };
 const START: Form = { equipment: [], pattern: 'other' };
 
-function harness() {
+function harness(enabled = true) {
   const seen: { form: Form; hook: ReturnType<typeof useFormFill<Form>>; set: (f: Form) => void } = {} as never;
   function Form({ fill }: { fill: ExerciseFill | null }) {
     const [form, setForm] = useState<Form>(START);
     const hook = useFormFill<Form>({
       fill,
-      enabled: true,
+      enabled,
       read: () => form,
       write: setForm,
       fieldsOf: (f) => ({ ...(f.equipment ? { equipment: [...f.equipment] } : {}), ...(f.movementPattern ? { pattern: f.movementPattern } : {}) }),
@@ -92,4 +92,20 @@ test('Undo keeps a field the user changed after the fill', async () => {
   await act(async () => seen.set({ ...seen.form, pattern: 'lunge' }));
   await act(async () => seen.hook.undo());
   assert.deepEqual(seen.form, { equipment: [], pattern: 'lunge' });
+});
+
+test('a failed answer keeps a streamed field the user has changed since', async () => {
+  const { seen, show } = harness();
+  await show(part('Sled push', { equipment: ['sled'], movementPattern: 'carry' }));
+  await act(async () => seen.set({ ...seen.form, pattern: 'lunge' }));
+  await show(failed('Sled push'));
+  assert.deepEqual(seen.form, { equipment: [], pattern: 'lunge' });
+});
+
+test('an existing exercise is never filled', async () => {
+  const { seen, show } = harness(false);
+  await show(done('Sled push', { equipment: ['sled'] }));
+  assert.deepEqual(seen.form, START);
+  assert.equal(seen.hook.filledAny, false);
+  assert.deepEqual(seen.hook.applied, {});
 });
