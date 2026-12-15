@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { muscleAllocationSchema } from './muscles/types.ts';
 import { MUSCLE_TOP_LEVEL_GROUP_IDS, leavesOfShareSlug, topLevelGroupIdOf, type MuscleGroupId } from './muscles/taxonomy.ts';
 import { setTypeIdSchema, type SetTypeId } from './set-types.ts';
-import { metricIdSchema, setValuesSchema } from './workout.ts';
+import { REST_MAX_SEC, metricIdSchema, setValuesSchema } from './workout.ts';
 import { metric, type MetricId } from './metrics.ts';
 import { QUANTITIES } from './units.ts';
 
@@ -192,9 +192,6 @@ export function unitChoicesFor(m: MetricId): readonly string[] {
  * `units` and `restSec` are what the exercise starts with when it is added to a workout or a
  * template: the plan copies them, so changing them later never changes a logged workout.
  */
-/** Longest rest after a set the app offers (the rest dials stop here). */
-export const REST_MAX_SEC = 15 * 60;
-
 export const exercisePrefSchema = z.object({
   exerciseId: z.string().min(1).max(80),
   favorite: z.boolean().default(false),

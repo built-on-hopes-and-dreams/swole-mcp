@@ -315,6 +315,10 @@ test('set_exercise_preference keeps units and rest per exercise, checked against
   assert.deepEqual([read.units, read.restSec, read.version], [{ load: 'lb' }, 150, second.version]);
   const cleared = (await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: second.version, units: {}, restSec: null })).out.preference;
   assert.deepEqual([cleared.units, cleared.restSec], [{}, null]);
+  // A saved rest goes up to an hour, like a set's own rest, and no further.
+  const hour = (await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: cleared.version, restSec: 3600 })).out.preference;
+  assert.equal(hour.restSec, 3600);
+  await assert.rejects(s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: hour.version, restSec: 3601 }), /restSec|3600/);
 });
 
 // ── templates and workouts ───────────────────────────────────────────────────

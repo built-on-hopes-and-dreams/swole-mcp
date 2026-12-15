@@ -12,7 +12,6 @@ import {
   EQUIPMENT,
   MAX_DEFAULT_SET_COUNT,
   MOVEMENT_PATTERNS,
-  REST_MAX_SEC,
   bodyShareOf,
   categoryIdSchema,
   columnsFromPick,
@@ -32,7 +31,7 @@ import { muscleAllocationSchema } from '../muscles/types.ts';
 import { exerciseSeries } from '../performance.ts';
 import { SET_TYPES } from '../set-types.ts';
 import { QUANTITIES } from '../units.ts';
-import { metricIdSchema } from '../workout.ts';
+import { REST_MAX_SEC, metricIdSchema } from '../workout.ts';
 import { routineTemplateIds } from '../routines.ts';
 import { CommandError, defineCommand, idempotencyKeySchema, live, noticeSchema, sameVersion, versionSchema, type CommandContext } from './define.ts';
 import { loadLibrary, offeredSetTypes, type LibraryEntry } from './plan.ts';
