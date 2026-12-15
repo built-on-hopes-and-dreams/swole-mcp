@@ -7,9 +7,8 @@
 // status`); remote ones go through `supabase storage cp --remote`, which signs in with the CLI's
 // login, so no cloud key is needed on the laptop.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXERCISE_IMAGE_BUCKET, exerciseImagePath, type CatalogSourceRow } from '@swole/shared';
 
@@ -131,20 +130,24 @@ function supabase(args: string[]): Promise<string> {
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (err += d));
     child.on('error', reject);
-    child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`supabase ${args.slice(0, 2).join(' ')} exited ${code}: ${err.trim().slice(-300)}`))));
+    child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`supabase ${args.slice(0, 2).join(' ')} exited ${code}: ${(out.trim() || err.trim()).slice(-300)}`))));
   });
 }
 
 /** The linked cloud project, through the CLI (its login, no keys). One file per call, so each lands at an exact path. */
 function remoteTarget(): Target {
-  const dir = mkdtempSync(join(tmpdir(), 'swole-images-'));
+  // Inside the repo (git-ignored node_modules), and passed to the CLI as a relative path: it reads a
+  // Windows drive letter ("C:\...") as a remote scheme and refuses the copy.
+  const cache = join(root, 'node_modules', '.cache');
+  mkdirSync(cache, { recursive: true });
+  const dir = mkdtempSync(join(cache, 'swole-images-'));
   return {
-    list: () => supabase(['storage', 'ls', `ss:///${EXERCISE_IMAGE_BUCKET}/`, '--remote']),
+    list: () => supabase(['storage', 'ls', `ss:///${EXERCISE_IMAGE_BUCKET}/`, '--remote', '--experimental']),
     upload: async (name, bytes) => {
       const file = join(dir, name);
       try {
         writeFileSync(file, bytes);
-        await supabase(['storage', 'cp', file, `ss:///${EXERCISE_IMAGE_BUCKET}/${name}`, '--content-type', TYPES[ext(name)]!, '--cache-control', 'max-age=31536000', '--remote', '--yes']);
+        await supabase(['storage', 'cp', relative(root, file).replaceAll('\\', '/'), `ss:///${EXERCISE_IMAGE_BUCKET}/${name}`, '--content-type', TYPES[ext(name)]!, '--cache-control', 'max-age=31536000', '--remote', '--experimental', '--yes']);
       } finally {
         try {
           unlinkSync(file);
