@@ -71,7 +71,7 @@ test('an empty or oversized download is refused rather than uploaded', async () 
   assert.equal(result.unavailable.length, 2);
 });
 
-test('an upload the bucket refuses is a failed copy, and a source error that isn't a gone photo is tried again', async () => {
+test('an upload the bucket refuses is a failed copy, and a source error that is not a gone photo is tried again', async () => {
   const calls: string[] = [];
   globalThis.fetch = (async (url: string) => {
     calls.push(url);
