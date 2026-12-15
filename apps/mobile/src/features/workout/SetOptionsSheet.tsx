@@ -9,7 +9,7 @@ import { useDialog } from '../../ui/dialog/DialogHost';
 import { NoteField } from '../../ui/NoteField';
 import { Body, Display, Label } from '../../ui/Text';
 import type { PlanActions } from './planEdits';
-import { DEFAULT_REST_SEC, REST_MAX_SEC, REST_PRESETS, formatRest } from './format';
+import { REST_MAX_SEC, REST_PRESETS, formatRest } from './format';
 import { DurationInput } from '../../ui/duration/DurationInput';
 
 /**
@@ -24,6 +24,7 @@ export function SetOptionsSheet({
   actions: a,
   performance,
   close,
+  restDefault,
 }: {
   exercise: WorkoutExercise;
   set: WorkoutSet;
@@ -32,6 +33,8 @@ export function SetOptionsSheet({
   /** A completed set's ranks (ADR 0024), and the units to show them in. */
   performance?: { ranks: readonly PerfRank[]; units: ResolvedUnits };
   close: (after?: () => void) => void;
+  /** Rest that "Add rest" sets: the exercise's saved default, else the app's. */
+  restDefault: number;
 }) {
   const t = useTheme();
   const dialog = useDialog();
@@ -80,7 +83,7 @@ export function SetOptionsSheet({
             label={rest == null ? 'Add rest' : 'Off'}
             glyph={rest == null ? 'timer' : undefined}
             onPress={() => {
-              const next = rest == null ? DEFAULT_REST_SEC : null;
+              const next = rest == null ? restDefault : null;
               setRest(next);
               a.setRest(e.id, s.id, next);
             }}

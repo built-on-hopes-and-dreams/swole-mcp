@@ -5,7 +5,11 @@ import {
   CUSTOM_METRICS,
   columnsFromPick,
   customExerciseSchema,
+  droppedMetrics,
   exerciseFromCatalogSource,
+  exercisePrefSchema,
+  newUnitProblem,
+  usableUnits,
   mainMuscleGroup,
   pickFromColumns,
   pickFromShares,
@@ -43,6 +47,10 @@ test('custom columns: any mix of metrics, in a fixed order, and back again', () 
   assert.deepEqual(pullup.categories, ['strength', 'bodyweight']);
   // Assistance only means something when the body is lifted.
   assert.deepEqual(columnsFromPick({ metrics: ['assistance', 'reps'], body: 'none' }).metrics, ['reps']);
+  // ...and the pick says so, so a save can refuse it instead of losing the column.
+  assert.deepEqual(droppedMetrics({ metrics: ['assistance', 'reps'], body: 'none' }), ['assistance']);
+  assert.deepEqual(droppedMetrics({ metrics: ['assistance', 'reps'], body: 'part' }), []);
+  assert.deepEqual(droppedMetrics({ metrics: ['load', 'reps'], body: 'none' }), []);
   const plank = columnsFromPick({ metrics: ['duration'], body: 'none' });
   assert.deepEqual([plank.defaults, plank.categories], [{ duration: 30 }, ['isometric']]);
   const bike = columnsFromPick({ metrics: ['calories', 'duration', 'level', 'distance'], body: 'none' });
@@ -90,4 +98,18 @@ test('custom columns: holds are isometric with or without weight; level is cardi
   assert.ok(columnsFromPick({ metrics: ['duration'], body: 'full' }).categories.includes('isometric'));
   assert.ok(columnsFromPick({ metrics: ['load', 'duration'], body: 'none' }).categories.includes('isometric'));
   assert.deepEqual(columnsFromPick({ metrics: ['level', 'duration'], body: 'none' }).categories, ['cardio']);
+});
+
+test('a saved unit that is no longer offered keeps the row readable and is skipped where units are used', () => {
+  const stored = { exerciseId: 'cat-bench', favorite: true, note: 'Wide grip', units: { load: 'stone', distance: 'mi', gone_metric: 'x' }, restSec: 120, updatedAt: '2026-12-15T00:00:00.000Z' };
+  const pref = exercisePrefSchema.parse(stored);
+  // Nothing is dropped: the favourite, note, rest and every saved unit stay as stored.
+  assert.deepEqual(pref, stored);
+  assert.deepEqual(usableUnits(pref.units, ['load', 'reps']), {});
+  assert.deepEqual(usableUnits({ load: 'lb', distance: 'mi' }, ['load', 'reps']), { load: 'lb' });
+  assert.deepEqual(usableUnits({ load: 'lb', distance: 'mi' }, ['distance', 'duration']), { distance: 'mi' });
+  // Only a new pick is checked: the old unit can stay beside a new one.
+  assert.equal(newUnitProblem({ load: 'stone', distance: 'km' }, pref.units), null);
+  assert.deepEqual(newUnitProblem({ load: 'km' }, pref.units), { metric: 'load', unit: 'km' });
+  assert.deepEqual(newUnitProblem({ nope: 'kg' }), { metric: 'nope', unit: 'kg' });
 });

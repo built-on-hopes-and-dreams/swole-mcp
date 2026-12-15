@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDialCapture, toCommit, valueAtOffset } from './dialCapture';
+import { createDialCapture, toCommit, valueAtOffset, wheelsBackTo } from './dialCapture';
 
 // Wheels as the picker builds them: 1 blank row each end, step 5 for seconds.
 const minutes = ['', ...Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')), ''];
@@ -62,4 +62,14 @@ test('what gets saved on close', () => {
   assert.equal(toCommit({ before: undefined, shown: 60, cleared: false }), 60); // first value
   assert.equal(toCommit({ before: 60, shown: 0, cleared: false }), null); // zero is not a duration
   assert.equal(toCommit({ before: 60, shown: 40, cleared: true }), null); // "No rest" pressed
+});
+
+test('wheels that settle past a 1-hour max go back to 1:00:00; within it they stay', () => {
+  assert.deepEqual(wheelsBackTo({ hours: 1, minutes: 45, seconds: 0 }, 3600), { hours: 1, minutes: 0, seconds: 0 });
+  assert.deepEqual(wheelsBackTo({ hours: 1, minutes: 0, seconds: 5 }, 3600), { hours: 1, minutes: 0, seconds: 0 });
+  assert.equal(wheelsBackTo({ hours: 1, minutes: 0, seconds: 0 }, 3600), null);
+  assert.equal(wheelsBackTo({ hours: 0, minutes: 59, seconds: 55 }, 3600), null);
+  const d = createDialCapture({ start: 3000, maxSec: 3600 });
+  d.settled({ hours: 1, minutes: 30, seconds: 0 });
+  assert.equal(d.freeze(), 3600, 'what is saved never passes the max');
 });

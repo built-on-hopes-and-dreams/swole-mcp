@@ -81,6 +81,10 @@ jobs:
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       SUPABASE_PROJECT_ID: ${{ vars.SUPABASE_PROJECT_ID }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      # Auth config push (Site URL = the API, for agents' sign-in, ADR 0026); deploy:db stops if any is unset.
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID }}
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET }}
+      API_PUBLIC_URL: ${{ vars.API_PUBLIC_URL }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

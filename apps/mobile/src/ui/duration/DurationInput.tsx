@@ -5,7 +5,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../Chip';
 import { formatDuration } from './format';
 import { haptic } from '../../lib/haptics';
-import { createDialCapture, splitSec } from './dialCapture';
+import { createDialCapture, splitSec, wheelsBackTo } from './dialCapture';
 import { captureFlatList } from './captureFlatList';
 
 const ROW = 52;
@@ -77,7 +77,11 @@ export function DurationInput({
           hourLabel="h"
           minuteLabel="min"
           secondLabel="sec"
-          onDurationChange={(d) => dial.settled({ hours: d.hours, minutes: d.minutes, seconds: d.seconds })}
+          onDurationChange={(d) => {
+            dial.settled({ hours: d.hours, minutes: d.minutes, seconds: d.seconds });
+            const back = wheelsBackTo(d, maxSec);
+            if (back) ref.current?.setValue(back, { animated: true });
+          }}
           styles={{
             theme: 'dark',
             backgroundColor: bg,

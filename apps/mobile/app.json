@@ -43,6 +43,7 @@
     "plugins": [
       "expo-router",
       "./plugins/withScreenTransitions",
+      "./plugins/withOnDeviceModels",
       "expo-web-browser",
       "expo-secure-store",
       "expo-sqlite",

@@ -24,6 +24,7 @@ export default function ExercisesPage() {
     <Screen scroll={false}>
       <PageHeader eyebrow="Library" title="Exercises" sub={sub} />
       <ExerciseList
+        mode="browse"
         padded={false}
         showStar={{ toggle: (ex, on) => library.setFavorite(ex.id, on) }}
         onSelect={(ex) => router.push({ pathname: '/exercise/[id]', params: { id: ex.id } })}

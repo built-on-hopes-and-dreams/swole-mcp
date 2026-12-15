@@ -184,3 +184,84 @@ test('the bundled snapshot is the generated catalogue and every row is a valid e
   const lib = createExerciseLibrary(testDb(), { base: snap, uuid: randomUUID, kick: () => {} });
   assert.equal(lib.all().length, 868);
 });
+
+test('own exercises keep a movement pattern and exact shares when given', () => {
+  const { library } = setup();
+  const shares = [{ slug: 'chest', share: 0.7 }, { slug: 'triceps', share: 0.3 }];
+  const mine = library.saveCustom({ name: 'Floor press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: ['triceps'], equipment: ['dumbbell'], description: '', movementPattern: 'horizontal-press', muscles: shares });
+  assert.equal(mine.movementPattern, 'horizontal-press');
+  assert.deepEqual(mine.muscles, shares);
+  // An edit that leaves both out keeps the pattern and goes back to the 2:1 split.
+  const edited = library.saveCustom({ id: mine.id, name: 'Floor press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: ['triceps'], equipment: ['dumbbell'], description: '' });
+  assert.equal(edited.movementPattern, 'horizontal-press');
+  assert.deepEqual(edited.muscles.map((m) => m.slug), ['chest', 'triceps']);
+  assert.ok(Math.abs(edited.muscles[0]!.share - 2 / 3) < 0.01);
+});
+
+test('own exercises save the categories set on the form, or the ones what is logged stands for', () => {
+  const { library } = setup();
+  const base = { columns: { metrics: ['load', 'reps'], body: 'none' } as const, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: [], description: '' };
+  assert.deepEqual(library.saveCustom({ name: 'Floor press', ...base }).categories, ['strength']);
+  assert.deepEqual(library.saveCustom({ name: 'Floor press 2', ...base, categories: ['compound', 'powerlifting'] }).categories, ['compound', 'powerlifting']);
+});
+
+test('assistance with no body weight lifted is refused, not dropped', () => {
+  const { library } = setup();
+  const before = library.all().length;
+  assert.throws(
+    () => library.saveCustom({ name: 'Ring dip', columns: { metrics: ['assistance', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: [], description: '' }),
+    /assistance/,
+  );
+  assert.equal(library.all().length, before);
+  // With the body lifted it is kept.
+  const dip = library.saveCustom({ name: 'Ring dip', columns: { metrics: ['assistance', 'reps'], body: 'full' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: [], description: '' });
+  assert.ok(dip.metrics.includes('assistance'));
+});
+
+test('saved units and rest start an added exercise; the pinned note and favourite stay as they were', async () => {
+  const { db, library } = setup();
+  library.setFavorite('cat-bench', true);
+  library.setPref('cat-bench', { units: { load: 'lb' }, restSec: 120, note: 'Wide grip' });
+  const pref = library.prefs().get('cat-bench')!;
+  assert.deepEqual([pref.favorite, pref.note, pref.units, pref.restSec], [true, 'Wide grip', { load: 'lb' }, 120]);
+  assert.throws(() => library.setPref('cat-bench', { units: { load: 'km' } }), 'a unit the column cannot show is refused');
+  // A unit saved by an older version and no longer offered: the row still loads and saves, and plans skip it.
+  db.sql.runSync(`UPDATE exercise_prefs SET doc = json_set(doc, '$.units', json('{"load":"stone"}')) WHERE exercise_id = 'cat-bench'`);
+  db.changed('exercise_prefs');
+  const old = library.prefs().get('cat-bench')!;
+  assert.deepEqual([old.favorite, old.note, old.units], [true, 'Wide grip', { load: 'stone' }]);
+  library.setPref('cat-bench', { note: 'Wide grip' });
+  assert.deepEqual(library.prefs().get('cat-bench')!.units, { load: 'stone' }, 'saving the note keeps the old unit');
+  library.setPref('cat-bench', { units: { load: 'lb' } });
+  const outbox = db.sql.getAllSync<{ entity: string }>('SELECT entity FROM outbox').map((o) => o.entity);
+  assert.deepEqual(outbox, ['exercise_pref'], 'one pending upload per exercise');
+
+  const { createActiveWorkoutStore } = await import('../workout/active');
+  const { createTemplateStore } = await import('../templates/templates');
+  const active = createActiveWorkoutStore(db, { kick: () => {} }, library, { uuid: randomUUID, now: tick });
+  active.actions.start();
+  active.actions.addExercise(library.get('cat-bench')!);
+  active.actions.addExercise(library.get('cat-plank')!);
+  const [bench, plank] = active.getState().workout!.exercises;
+  assert.deepEqual(bench!.display, { load: 'lb' });
+  assert.ok(bench!.sets.length > 0 && bench!.sets.every((s) => s.restSec === 120));
+  assert.deepEqual(plank!.display, {});
+  assert.ok(plank!.sets.every((s) => s.restSec === null));
+  // Changing the settings later never rewrites a plan that already has the exercise.
+  library.setPref('cat-bench', { units: {}, restSec: null });
+  assert.deepEqual(active.getState().workout!.exercises[0]!.display, { load: 'lb' });
+
+  const templates = createTemplateStore(db, { uuid: randomUUID, kick: () => {}, now: tick, prefs: (id) => library.prefs().get(id) });
+  library.setPref('cat-pullup', { restSec: 180 });
+  templates.editor.actions.open(null, { name: 'Pull', note: '', exercises: [] });
+  templates.editor.actions.addExercise(library.get('cat-pullup')!);
+  assert.ok(templates.editor.getState().draft!.exercises[0]!.sets.every((s) => s.restSec === 180));
+
+  // Swapping in: a set's own rest stays; a set with none takes the new exercise's saved rest.
+  active.actions.setRest(plank!.id, plank!.sets[0]!.id, 45);
+  library.setPref('cat-bench', { units: { load: 'lb' }, restSec: 150 });
+  active.actions.replaceExercise(plank!.id, library.get('cat-bench')!);
+  const swapped = active.getState().workout!.exercises[1]!;
+  assert.deepEqual(swapped.display, { load: 'lb' });
+  assert.deepEqual(swapped.sets.map((s) => s.restSec), [45, ...swapped.sets.slice(1).map(() => 150)]);
+});

@@ -130,6 +130,7 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 - [Profile + onboarding](docs/features/profile.md)
 - [Workout (start + active)](docs/features/workout.md)
 - [Exercise info drawer](docs/features/exercise-info.md)
+- [Agents (MCP) and Connected agents](docs/features/mcp.md)
 - [Performance records (PRs, medals, charts)](docs/features/performance.md)
 - [Exercise library (search, picker, own exercises, stats)](docs/features/exercise-library.md)
 - [Bottom tabs (control pane)](docs/features/tabs.md)
@@ -148,5 +149,5 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 
 
-0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI (superseded) · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (superseded) · 0011 keypad write-through · 0012 explicit DB grants · 0013 typing buffer · 0014 keypad controller · 0015 keypad owns pad + spotlight · 0016 native keypad field · 0017 calm UI · 0018 bottom control pane · 0019 screen transitions · 0020 haptics · 0021 exercise library · 0022 own exercises choose columns · 0023 templates and history · 0024 performance records · 0025 routines + notifications (see `docs/decisions/`).
+0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI (superseded) · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (superseded) · 0011 keypad write-through · 0012 explicit DB grants · 0013 typing buffer · 0014 keypad controller · 0015 keypad owns pad + spotlight · 0016 native keypad field · 0017 calm UI · 0018 bottom control pane · 0019 screen transitions · 0020 haptics · 0021 exercise library · 0022 own exercises choose columns · 0023 templates and history · 0024 performance records · 0025 routines + notifications · 0026 MCP-first commands · 0027 smart search · 0028 catalogue photos, vectors, exercise settings (see `docs/decisions/`).
 

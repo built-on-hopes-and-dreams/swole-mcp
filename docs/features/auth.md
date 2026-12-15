@@ -10,7 +10,7 @@ Users sign in or create an account with Google or email/password. A returning us
 - mobile: `src/auth/*` (client, session store, OAuth, password), `src/api/client.ts` (401 → sign out), `src/user/UserScope.tsx` (per-user storage + query cache), `src/app/_layout.tsx` (guards), `src/app/sign-in.tsx`
 - api: `src/auth/verify.ts` (JWKS), `src/auth/plugin.ts` (protected scope); `/me` is in `src/profile/routes.ts`
 - db: `supabase/migrations/*_profiles.sql` (profile row created by a trigger, RLS)
-- config: `supabase/config.toml` `[auth]` (redirect `swole://**`, email confirm off, Google). Pushed by `npm run deploy:db`.
+- config: `supabase/config.toml` `[auth]` (redirect `swole://**`, email confirm off, Google, OAuth server for agents). Pushed by `npm run deploy:db`, which sets the hosted Site URL to `API_PUBLIC_URL` (agents' consent page, docs/features/mcp.md); the app always passes its own `swole://` redirect.
 
 ## Add a provider
 1. Enable `[auth.external.<id>]` in `supabase/config.toml` (secrets via `env()` in `.env.deploy`).

@@ -39,6 +39,11 @@ export function useExercisePrefs(): ReadonlyMap<string, ExercisePref> {
   return useMemo(() => library.prefs(), [library, v]);
 }
 
+/** The user's settings for one exercise (favourite, pinned note, units, default rest), if any. */
+export function useExercisePref(id: string): ExercisePref | undefined {
+  return useExercisePrefs().get(id);
+}
+
 /** Ids the user starred. */
 export function useFavorites(): ReadonlySet<string> {
   const prefs = useExercisePrefs();

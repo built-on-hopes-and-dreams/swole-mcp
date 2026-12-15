@@ -4,6 +4,8 @@ import { View } from 'react-native';
 import { ageOn, formatSI } from '@swole/shared';
 import { signOut } from '../../../../auth/session';
 import { profileMutationKey, useProfile } from '../../../../features/profile/data';
+import { useAgents } from '../../../../features/agents/data';
+import { useModel } from '../../../../features/models/registry';
 import { AvatarEditor } from '../../../../features/profile/forms';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../../../ui/NavRow';
@@ -32,6 +34,9 @@ export default function ProfileHub() {
   };
   const t = useTheme();
   const { me, profile, units } = useProfile();
+  const agents = useAgents().data;
+  const assistant = useModel('assistant').state.status;
+  const searchLine = assistant === 'ready' ? 'Assistant on' : assistant === 'downloading' || assistant === 'waiting' ? 'Assistant downloading' : 'Assistant off';
   // Edit screens navigate back before the save lands (ADR 0003); a failure is reported here.
   const last = useMutationState({ filters: { mutationKey: profileMutationKey }, select: (m) => m.state }).at(-1);
 
@@ -58,6 +63,12 @@ export default function ProfileHub() {
         <NavRow label="Account" value={profile.displayName ?? '—'} onPress={() => router.push('/profile/account')} />
         <NavRow label="Body" value={body || '—'} onPress={() => router.push('/profile/body')} />
         <NavRow label="Units" value={SYSTEM_LABEL[profile.units?.system ?? 'metric']} onPress={() => router.push('/profile/units')} />
+        <NavRow label="Search" value={searchLine} onPress={() => router.push('/profile/search')} />
+        <NavRow
+          label="Connected agents"
+          value={agents === undefined ? '—' : agents.length === 0 ? 'None' : agents.map((a) => a.name).join(', ')}
+          onPress={() => router.push('/profile/agents')}
+        />
       </NavList>
       <View style={{ marginTop: t.space.xl }}>
         <NavList>

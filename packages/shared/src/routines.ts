@@ -80,7 +80,9 @@ export const scheduledRefSchema = z.object({ routineId: z.uuid(), occurrence: z.
 export type ScheduledRef = z.infer<typeof scheduledRefSchema>;
 
 /** Why a routine can't be saved yet, or null. */
-export function routineProblem(r: Pick<Routine, 'name' | 'schedule' | 'startDate' | 'endDate'>): 'no-name' | 'no-days' | 'no-templates' | 'ends-before-start' | null {
+export function routineProblem(
+  r: Pick<Routine, 'name' | 'schedule' | 'startDate' | 'endDate'> & { missedPolicy?: MissedPolicy },
+): 'no-name' | 'no-days' | 'no-templates' | 'ends-before-start' | 'open-carry-extend' | null {
   if (!r.name.trim()) return 'no-name';
   if (r.schedule.kind === 'weekly' && Object.values(r.schedule.days).filter(Boolean).length === 0) return 'no-days';
   if (r.schedule.kind === 'rotation') {
@@ -88,6 +90,8 @@ export function routineProblem(r: Pick<Routine, 'name' | 'schedule' | 'startDate
     if (r.schedule.sequence.length === 0) return 'no-templates';
   }
   if (r.endDate != null && r.endDate < r.startDate) return 'ends-before-start';
+  // Pushing the end date back needs an end date to push.
+  if (r.missedPolicy === 'carry-extend' && r.endDate == null) return 'open-carry-extend';
   return null;
 }
 

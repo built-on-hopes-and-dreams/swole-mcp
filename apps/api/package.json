@@ -12,6 +12,7 @@
     "test": "node --conditions=@swole/source --import tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.5.0",
     "@supabase/supabase-js": "^2.120.0",
     "@swole/shared": "*",
     "fastify": "^5.12.9",

@@ -14,7 +14,7 @@ const facts = { name: 'Bench', metrics: ['load', 'reps'], bodyFraction: 0, setTy
 
 function setup() {
   const db = testDb();
-  const library = { get: (id: string) => (id === 'cat-bench' ? (facts as never) : undefined) };
+  const library = { get: (id: string) => (id === 'cat-bench' ? (facts as never) : undefined), prefs: () => new Map() };
   const templates = createTemplateStore(db, { uuid: randomUUID, kick: () => {}, now: tick });
   const active = createActiveWorkoutStore(db, { kick: () => {} }, library, { uuid: randomUUID, now: tick });
   const live = createLiveRecords(db, library);
@@ -101,7 +101,7 @@ test('live medals: a tick makes news, a reset clears it, finishing keeps the med
 test('live medals: finishing through the live boards stores what a fresh ranking gives, body mass included', () => {
   const dipFacts = { name: 'Dip', metrics: ['added_load', 'reps'], bodyFraction: 0.9, setTypes: ['main'], defaults: {} };
   const db = testDb();
-  const library = { get: (id: string) => (id === 'cat-dip' ? (dipFacts as never) : undefined) };
+  const library = { get: (id: string) => (id === 'cat-dip' ? (dipFacts as never) : undefined), prefs: () => new Map() };
   const templates = createTemplateStore(db, { uuid: randomUUID, kick: () => {}, now: tick });
   const live = createLiveRecords(db, library);
   const active = createActiveWorkoutStore(db, { kick: () => {} }, library, { uuid: randomUUID, now: tick, rank: live.ranksFor });

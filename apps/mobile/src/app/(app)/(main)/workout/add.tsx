@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo } from 'react';
 import { View } from 'react-native';
 import { ExerciseList } from '../../../../features/exercises/ExerciseList';
-import { useExercise } from '../../../../features/exercises/catalog';
+import { useExercise, useExercises } from '../../../../features/exercises/catalog';
+import { sessionContext } from '../../../../features/exercises/search';
 import { planTargetOf, usePlanTarget, type PlanTarget } from '../../../../features/workout/planTarget';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
@@ -44,10 +46,23 @@ function Picker({
   replacing?: Parameters<typeof ExerciseList>[0]['replacing'];
   target: PlanTarget;
 }) {
-  const { actions } = usePlanTarget(target);
+  const { actions, exercises } = usePlanTarget(target);
+  const all = useExercises();
   const drawer = useDrawer();
+  // What the workout or template already holds: muscles worked, gear in use (warm-ups don't count).
+  const session = useMemo(() => {
+    const byId = new Map(all.map((e) => [e.id, e]));
+    return sessionContext(
+      exercises.flatMap((we) => {
+        const exercise = byId.get(we.exerciseId);
+        return exercise ? [{ exercise, sets: we.sets.filter((s) => s.type !== 'warmup').length }] : [];
+      }),
+    );
+  }, [all, exercises]);
   return (
     <ExerciseList
+      mode={replace ? 'replace' : 'add'}
+      session={session}
       replacing={replacing}
       onSelect={(ex) => {
         // Change the plan now; the card is there as the drawer slides away.

@@ -36,6 +36,8 @@ interface OutboxRow {
 export interface SyncEngine {
   /** Run soon (after a write, on foreground, when back online). Safe to call often. */
   kick: () => void;
+  /** Run now and pull too, however recently it last pulled (after a change made on the server). */
+  refresh: () => void;
   /** Attach to app state + network and run. Returns stop. Mounted by UserScope. */
   start: () => () => void;
 }
@@ -135,6 +137,10 @@ export function createSync(db: LocalDb): SyncEngine {
   return {
     // Never push from inside a write: the push would read rows that may still roll back.
     kick: () => db.afterCommit(kick),
+    refresh: () => {
+      lastPullAt = 0;
+      kick();
+    },
     start: () => {
       stopped = false;
       const appSub = AppState.addEventListener('change', (s) => s === 'active' && kick());

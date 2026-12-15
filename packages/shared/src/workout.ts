@@ -21,8 +21,11 @@ const isoTime = z.iso.datetime({ offset: true });
 export const setValuesSchema = z.partialRecord(metricIdSchema, z.number().finite());
 export type SetValues = z.infer<typeof setValuesSchema>;
 
+/** Longest rest after a set: a set's own rest, an exercise's saved rest and the rest dials (60 minutes). */
+export const REST_MAX_SEC = 60 * 60;
+
 /** Rest after a set, in seconds; null = no rest planned. */
-const restSec = z.number().int().min(0).max(3600).nullable().default(null);
+const restSec = z.number().int().min(0).max(REST_MAX_SEC).nullable().default(null);
 
 export const workoutSetSchema = z.object({
   id,

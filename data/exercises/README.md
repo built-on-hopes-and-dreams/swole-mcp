@@ -12,5 +12,5 @@
 - Muscle shares / movement patterns: researched in swole-gpt (citations per exercise in `sources`).
 
 ## Notes
-- `imageUrl` hotlinks GitHub raw. Mirror images to Supabase Storage before launch.
+- `imageUrl` is only where the photo comes from. `npm run catalog:images` copies each one into the public `exercise-images` bucket as `<id>.<ext>` (dev and deploy run it), and the app reads it from there by the exercise's `imagePath`.
 - Validated by `apps/api/src/seed/exercises.test.ts` (every muscle slug exists in `@swole/shared`).

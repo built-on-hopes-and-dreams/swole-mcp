@@ -9,8 +9,9 @@ import { z } from 'zod';
 import { muscleAllocationSchema } from './muscles/types.ts';
 import { MUSCLE_TOP_LEVEL_GROUP_IDS, leavesOfShareSlug, topLevelGroupIdOf, type MuscleGroupId } from './muscles/taxonomy.ts';
 import { setTypeIdSchema, type SetTypeId } from './set-types.ts';
-import { metricIdSchema, setValuesSchema } from './workout.ts';
-import type { MetricId } from './metrics.ts';
+import { REST_MAX_SEC, metricIdSchema, setValuesSchema } from './workout.ts';
+import { metric, type MetricId } from './metrics.ts';
+import { QUANTITIES } from './units.ts';
 
 // ── vocabularies ──────────────────────────────────────────────────────────────
 
@@ -121,6 +122,19 @@ export const isCatalogId = (id: string) => CATALOG_ID_PATTERN.test(id);
 
 // ── documents ─────────────────────────────────────────────────────────────────
 
+/** Storage bucket the catalogue photos are mirrored into (scripts/catalog/images.ts). Public read. */
+export const EXERCISE_IMAGE_BUCKET = 'exercise-images';
+const EXERCISE_IMAGE_PATH = /^cat-[a-z0-9-]+\.(jpg|jpeg|png|webp)$/;
+
+/** A catalogue photo's name in the bucket: the exercise id and the source file's type ("cat-bench-press.jpg"). */
+export function exerciseImagePath(id: string, sourceUrl: string): string {
+  // The path's last part, without a query or fragment (the shared lib has no URL class).
+  const file = sourceUrl.split(/[?#]/)[0]!;
+  const ext = /\.(jpe?g|png|webp)$/i.exec(file)?.[1]?.toLowerCase();
+  if (!ext) throw new Error(`${id}: photo ${sourceUrl} is not a jpg, png or webp`);
+  return `${id}.${ext}`;
+}
+
 export const MAX_DEFAULT_SET_COUNT = 20;
 
 /** An exercise as every screen and stat reads it. All values SI. */
@@ -143,27 +157,82 @@ export const exerciseSchema = z.object({
   /** Values a new set starts with. */
   defaults: setValuesSchema.default({}),
   description: z.string().max(4000).default(''),
-  imageUrl: z.url({ protocol: /^https$/ }).nullable().default(null),
+  /** The photo's name in the public `exercise-images` storage bucket (`exerciseImagePath`); null = none. */
+  imagePath: z.string().regex(EXERCISE_IMAGE_PATH).nullable().default(null),
   /** The exercise this one was copied from (a friend's, when forking a template). */
   forkedFromId: z.string().nullable().default(null),
+  /**
+   * Only on a catalogue exercise that left the catalogue: the one that took its place (design doc:
+   * slugs are never renamed, a retired one gets replaced_by). Set from data/exercises/replacements.json.
+   */
+  replacedBy: z.string().regex(CATALOG_ID_PATTERN).optional(),
 });
 export type Exercise = z.infer<typeof exerciseSchema>;
 
 /** A user's own exercise: device-made UUID and a last-write-wins stamp (ADR 0008). */
-export const customExerciseSchema = exerciseSchema.extend({
+/** Your own exercise: never a catalogue photo or a catalogue replacement link. */
+export const customExerciseSchema = exerciseSchema.omit({ replacedBy: true }).extend({
   id: z.uuid(),
+  imagePath: z.null().default(null),
   updatedAt: z.iso.datetime({ offset: true }),
 });
 export type CustomExercise = z.infer<typeof customExerciseSchema>;
 
-/** "My settings for this exercise": works for catalogue and own exercises alike. Synced per (user, exercise). */
+/** Units a metric's column can show in (empty for counts and one-unit quantities like time). */
+export function unitChoicesFor(m: MetricId): readonly string[] {
+  const q = metric(m).quantity;
+  if (q === 'count') return [];
+  const units: readonly string[] = QUANTITIES.find((x) => x.id === q)?.units ?? [];
+  return units.length > 1 ? units : [];
+}
+
+/**
+ * "My settings for this exercise": works for catalogue and own exercises alike. Synced per (user,
+ * exercise); the whole row is the unit of last-write-wins (design doc, exercise_prefs).
+ * `units` and `restSec` are what the exercise starts with when it is added to a workout or a
+ * template: the plan copies them, so changing them later never changes a logged workout.
+ */
 export const exercisePrefSchema = z.object({
   exerciseId: z.string().min(1).max(80),
   favorite: z.boolean().default(false),
+  /** Pinned note: shown on the exercise in every workout. */
   note: z.string().max(2000).default(''),
+  /**
+   * Unit per column, e.g. {"load":"lb"}: display only, values stay SI. A column left out shows the
+   * profile's unit. Stored as written: a unit or column a later version no longer offers stays in
+   * the row, so the row (favourite, note, rest) still loads, and is skipped where units are used
+   * (`usableUnits`). New choices are checked where they are made.
+   */
+  units: z.record(z.string().max(40), z.string().max(40)).default({}),
+  /** Rest after each set when the exercise is added; null = none set (sets start with no rest). */
+  restSec: z.number().int().min(0).max(REST_MAX_SEC).nullable().default(null),
   updatedAt: z.iso.datetime({ offset: true }),
 });
 export type ExercisePref = z.infer<typeof exercisePrefSchema>;
+
+/**
+ * The first unit in `next` that is a new choice (not already saved in `before`) and not a unit its
+ * column offers, or null. A unit saved earlier stays allowed, so an old setting never blocks
+ * saving the rest of the row.
+ */
+export function newUnitProblem(next: Readonly<Record<string, string>>, before: Readonly<Record<string, string>> = {}): { metric: string; unit: string } | null {
+  for (const [m, u] of Object.entries(next)) {
+    if (before[m] === u) continue;
+    const ok = metricIdSchema.safeParse(m).success && unitChoicesFor(m as MetricId).includes(u);
+    if (!ok) return { metric: m, unit: u };
+  }
+  return null;
+}
+
+/** The saved units that still apply to these columns: a unit no longer offered, or for a column the exercise doesn't have, is skipped. */
+export function usableUnits(units: Readonly<Record<string, string>>, metrics: readonly MetricId[]): Partial<Record<MetricId, string>> {
+  const out: Partial<Record<MetricId, string>> = {};
+  for (const m of metrics) {
+    const u = units[m];
+    if (u && unitChoicesFor(m).includes(u)) out[m] = u;
+  }
+  return out;
+}
 
 /**
  * GET /exercises?since=<version>. Each `doc` is checked on the phone one by one with
@@ -171,7 +240,14 @@ export type ExercisePref = z.infer<typeof exercisePrefSchema>;
  */
 export const catalogPullResponseSchema = z.object({
   version: z.number().int().min(0),
-  exercises: z.array(z.object({ doc: z.unknown(), deleted: z.boolean() })),
+  exercises: z.array(
+    z.object({
+      doc: z.unknown(),
+      deleted: z.boolean(),
+      /** The server's meaning-search vector for this row (catalogVectorSchema), checked on the phone; null when none was made. */
+      vector: z.unknown().optional(),
+    }),
+  ),
 });
 export type CatalogPullResponse = z.infer<typeof catalogPullResponseSchema>;
 
@@ -232,6 +308,15 @@ export function columnsFromPick(pick: CustomColumnsPick): {
   return { metrics, bodyFraction: share.fraction, defaults, categories };
 }
 
+/**
+ * What a pick asks to log that its body choice can't keep: assistance with no body weight lifted.
+ * A save must refuse such a pick rather than lose the column (columnsFromPick leaves it out).
+ */
+export function droppedMetrics(pick: CustomColumnsPick): CustomMetricId[] {
+  const kept = new Set<string>(columnsFromPick(pick).metrics);
+  return pick.metrics.filter((m) => !kept.has(m) && !(m === 'load' && kept.has('added_load')));
+}
+
 /** The pick an exercise's columns stand for: what the edit form opens with. */
 export function pickFromColumns(e: Pick<Exercise, 'metrics' | 'bodyFraction'>): CustomColumnsPick {
   const ms = e.metrics.map((m) => (m === 'added_load' ? 'load' : m));
@@ -284,6 +369,7 @@ export interface CatalogSourceRow {
   defaultSetCount: number;
   defaultValues: Record<string, number | null>;
   description?: string;
+  /** Where the photo comes from; the catalogue build turns it into `imagePath` and the mirror script copies it. */
   imageUrl?: string;
 }
 
@@ -322,7 +408,7 @@ export function exerciseFromCatalogSource(row: CatalogSourceRow): Exercise {
     defaultSetCount: row.defaultSetCount,
     defaults,
     description: row.description ?? '',
-    imageUrl: row.imageUrl ?? null,
+    imagePath: row.imageUrl ? exerciseImagePath(row.id, row.imageUrl) : null,
     forkedFromId: null,
   });
 }

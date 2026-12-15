@@ -1,16 +1,21 @@
 import {
   bodyShareOf,
   columnsFromPick,
+  droppedMetrics,
   customExerciseSchema,
   exercisePrefSchema,
   exerciseSchema,
+  newUnitProblem,
   sharesFromPick,
   structuralSetTypes,
+  type CategoryId,
   type CustomColumnsPick,
   type CustomExercise,
   type EquipmentId,
   type Exercise,
   type ExercisePref,
+  type MovementPatternId,
+  type MuscleAllocation,
   type StatContext,
 } from '@swole/shared';
 import type { LocalDb, Table } from '../../data/local';
@@ -41,6 +46,15 @@ export interface CustomExerciseInput {
   secondary: readonly string[];
   equipment: readonly EquipmentId[];
   description: string;
+  /** Which joint moves and how (kept as it was when left out). */
+  movementPattern?: MovementPatternId;
+  /**
+   * Exact muscle shares to save instead of the primary/secondary split: those of the catalogue
+   * exercise the assistant matched (ADR 0027), used only while the user keeps its muscle choice.
+   */
+  muscles?: MuscleAllocation;
+  /** The categories the user (or the assistant's fill) set; left out, what is logged decides them. */
+  categories?: readonly CategoryId[];
 }
 
 export interface ExerciseLibrary {
@@ -56,7 +70,11 @@ export interface ExerciseLibrary {
   saveCustom: (input: CustomExerciseInput) => CustomExercise;
   deleteCustom: (id: string) => void;
   setFavorite: (exerciseId: string, favorite: boolean) => void;
+  /** Changes the user's settings for an exercise: only the fields given. */
+  setPref: (exerciseId: string, patch: PrefPatch) => void;
 }
+
+export type PrefPatch = Partial<Pick<ExercisePref, 'favorite' | 'note' | 'units' | 'restSec'>>;
 
 const TABLES: readonly Table[] = ['catalog_rows', 'exercises', 'exercise_prefs'];
 
@@ -112,6 +130,9 @@ export function createExerciseLibrary(
     prefs: () => current().prefs,
 
     saveCustom: (input) => {
+      // A column the body choice can't keep is refused, never dropped without a word.
+      const dropped = droppedMetrics(input.columns);
+      if (dropped.length) throw new Error(`${dropped.join(', ')} can't be logged unless the exercise lifts your body weight`);
       const cols = columnsFromPick(input.columns);
       const old = input.id ? getOwn(input.id) : null;
       const t = now();
@@ -123,10 +144,11 @@ export function createExerciseLibrary(
         ...(old ?? {}),
         id: old?.id ?? opts.uuid(),
         name: input.name,
-        muscles: sharesFromPick(input.primary, input.secondary),
+        muscles: input.muscles ?? sharesFromPick(input.primary, input.secondary),
+        movementPattern: input.movementPattern ?? old?.movementPattern ?? 'other',
         // An exact share (a fork of a catalogue move) survives an edit that keeps the same choice.
         bodyFraction: old && bodyShareOf(old.bodyFraction) === input.columns.body ? old.bodyFraction : cols.bodyFraction,
-        categories: cols.categories,
+        categories: input.categories ? [...input.categories] : cols.categories,
         equipment: [...input.equipment],
         metrics: cols.metrics,
         setTypes: structuralSetTypes(input.oneSideAtATime),
@@ -162,23 +184,30 @@ export function createExerciseLibrary(
       db.afterCommit(opts.kick);
     },
 
-    setFavorite: (exerciseId, favorite) => {
-      const t = now();
-      const doc = exercisePrefSchema.parse({ ...(current().prefs.get(exerciseId) ?? { exerciseId }), favorite, updatedAt: t });
-      db.write(() => {
-        db.sql.runSync(
-          `INSERT INTO exercise_prefs (exercise_id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
-           ON CONFLICT (exercise_id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
-          exerciseId,
-          JSON.stringify(doc),
-          t,
-        );
-        enqueue(db, { entity: 'exercise_pref', id: exerciseId, op: 'upsert', doc, updatedAt: t });
-      });
-      db.changed('exercise_prefs', 'outbox');
-      db.afterCommit(opts.kick);
-    },
+    setFavorite: (exerciseId, favorite) => setPref(exerciseId, { favorite }),
+    setPref: (exerciseId, patch) => setPref(exerciseId, patch),
   };
+
+  function setPref(exerciseId: string, patch: PrefPatch) {
+    const t = now();
+    const was = current().prefs.get(exerciseId);
+    // A newly picked unit must be one its column offers; one saved earlier is kept as it is.
+    const bad = patch.units ? newUnitProblem(patch.units, was?.units) : null;
+    if (bad) throw new Error(`${bad.unit} is not a unit for ${bad.metric}`);
+    const doc = exercisePrefSchema.parse({ ...(was ?? { exerciseId }), ...patch, updatedAt: t });
+    db.write(() => {
+      db.sql.runSync(
+        `INSERT INTO exercise_prefs (exercise_id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
+         ON CONFLICT (exercise_id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
+        exerciseId,
+        JSON.stringify(doc),
+        t,
+      );
+      enqueue(db, { entity: 'exercise_pref', id: exerciseId, op: 'upsert', doc, updatedAt: t });
+    });
+    db.changed('exercise_prefs', 'outbox');
+    db.afterCommit(opts.kick);
+  }
 }
 
 /** The catalogue snapshot built into the app (scripts/catalog/build.ts). Read once, on first use. */

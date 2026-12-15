@@ -1,4 +1,3 @@
-import { formatDuration } from '../../ui/duration/format';
 import {
   QUANTITIES,
   UNITS,
@@ -104,7 +103,13 @@ export function setCountLine(e: { sets: readonly { values: Partial<Record<Metric
 /** Quick picks under the rest wheels, seconds. Any other value is one wheel-turn away. */
 export const REST_PRESETS = [30, 60, 90, 120, 180, 300] as const;
 /** Longest rest the wheels offer. */
-export const REST_MAX_SEC = 15 * 60;
+export { REST_MAX_SEC } from '@swole/shared';
 export const DEFAULT_REST_SEC = 90;
 
-export const formatRest = (sec: number | null) => (sec == null || sec === 0 ? 'Off' : formatDuration(sec));
+/** Minutes and seconds with no hours ("60:00" for an hour), so a rest or its countdown fits the set column. */
+export function formatRestClock(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+/** A saved rest: "Off" for none, otherwise the rest clock. */
+export const formatRest = (sec: number | null) => (sec == null || sec === 0 ? 'Off' : formatRestClock(sec));
