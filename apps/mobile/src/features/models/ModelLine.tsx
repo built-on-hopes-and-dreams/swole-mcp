@@ -3,10 +3,9 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { Body, Label } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
-import type { DownloadState } from './download';
-import { MODEL_SIZE_MB, useModel, type ModelKind } from './registry';
+import { MODEL_SIZE_MB, useModel, type ModelKind, type ModelState } from './registry';
 
-export function stateLine(state: DownloadState, sizeMb: number, idle: string): string {
+export function stateLine(state: ModelState, sizeMb: number, idle: string): string {
   switch (state.status) {
     case 'absent':
       return idle;
@@ -18,6 +17,8 @@ export function stateLine(state: DownloadState, sizeMb: number, idle: string): s
       return `On this phone (about ${sizeMb} MB)`;
     case 'failed':
       return `Download stopped at ${Math.round(state.progress * 100)}%: ${state.error}`;
+    case 'unusable':
+      return "Downloaded, but it couldn't be opened. Trying again downloads it anew.";
   }
 }
 
@@ -35,8 +36,8 @@ export function ModelLine({ kind, title, about, idle, startLabel }: { kind: Mode
       {s.status === 'downloading' || s.status === 'waiting' ? <ProgressBar value={s.progress} accessibilityLabel={`${title} download`} /> : null}
       {m.available ? (
         <View style={{ flexDirection: 'row', gap: t.space.lg }}>
-          {startLabel && (s.status === 'absent' || s.status === 'failed') ? (
-            <TextButton label={s.status === 'failed' ? 'Try again' : startLabel} glyph="plus" onPress={m.start} />
+          {s.status === 'unusable' || (startLabel && (s.status === 'absent' || s.status === 'failed')) ? (
+            <TextButton label={s.status === 'absent' && startLabel ? startLabel : 'Try again'} glyph="plus" onPress={m.start} />
           ) : null}
           {s.status !== 'absent' ? <TextButton label="Remove" tone="muted" glyph="close" onPress={() => void m.remove()} /> : null}
         </View>

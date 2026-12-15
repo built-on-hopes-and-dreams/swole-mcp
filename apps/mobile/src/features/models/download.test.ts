@@ -249,3 +249,25 @@ test('with no change, a "no" is checked once, not again and again', async () => 
   assert.equal(calls, 1);
   assert.equal(m.getState().status, 'waiting');
 });
+
+test('remove deletes the files only once the stopped transfer has settled', async () => {
+  const net = fakeConditions(true);
+  const removed: string[] = [];
+  let settle!: () => void;
+  const d: Downloader = {
+    isDownloaded: async () => false,
+    // Like the real one, the abort takes a moment to let go of the partial file.
+    download: (_url, { signal }) => new Promise<void>((_, reject) => signal.addEventListener('abort', () => (settle = () => reject(new Error('aborted'))))),
+    remove: async (url) => void removed.push(url),
+  };
+  const m = createModelDownload(files, d, net.c);
+  m.start();
+  await flush();
+  const removing = m.remove();
+  await flush();
+  assert.deepEqual(removed, []);
+  settle();
+  await removing;
+  assert.deepEqual(removed, ['a.pte', 'tok.json']);
+  assert.equal(m.getState().status, 'absent');
+});

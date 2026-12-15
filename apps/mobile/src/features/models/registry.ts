@@ -58,10 +58,42 @@ function downloadOf(kind: ModelKind): ModelDownload | null {
 
 const NONE: DownloadState = { status: 'absent' };
 
+/**
+ * Where a model stands for the settings line: its download, or `unusable` when the files are on
+ * the phone but the model failed to load from them (a damaged file). Trying again downloads it anew.
+ */
+export type ModelState = DownloadState | { status: 'unusable' };
+
+const loadFailures = new Map<ModelKind, string>();
+const failureListeners = new Set<() => void>();
+/** Called by `loaded.ts` when a ready model fails to load (or with null once it is gone again). */
+export function reportLoadFailure(kind: ModelKind, error: string | null): void {
+  if (error === null ? !loadFailures.delete(kind) : loadFailures.get(kind) === error) return;
+  if (error !== null) loadFailures.set(kind, error);
+  failureListeners.forEach((f) => f());
+}
+
+const snapshots = new Map<ModelKind, { base: DownloadState; failed: boolean; state: ModelState }>();
+function stateOf(kind: ModelKind, d: ModelDownload | null): ModelState {
+  const base = d?.getState() ?? NONE;
+  const failed = base.status === 'ready' && loadFailures.has(kind);
+  const cached = snapshots.get(kind);
+  if (cached && cached.base === base && cached.failed === failed) return cached.state;
+  const state: ModelState = failed ? { status: 'unusable' } : base;
+  snapshots.set(kind, { base, failed, state });
+  return state;
+}
+
+/** Whether a model's files are on the phone, for `loaded.ts`; null when this build has no models. */
+export function modelFiles(kind: ModelKind): { isReady: () => boolean; subscribe: (fn: () => void) => () => void } | null {
+  const d = downloadOf(kind);
+  return d && { isReady: () => d.getState().status === 'ready', subscribe: (fn) => d.subscribe(() => fn()) };
+}
+
 export interface ModelControl {
   /** False when this build has no on-device models. */
   available: boolean;
-  state: DownloadState;
+  state: ModelState;
   start: () => void;
   /** The meaning model's first-search download: skipped once the user has removed it. */
   startUnlessRemoved: () => void;
@@ -71,8 +103,15 @@ export interface ModelControl {
 export function useModel(kind: ModelKind): ModelControl {
   const d = downloadOf(kind);
   const state = useSyncExternalStore(
-    (fn) => d?.subscribe(fn) ?? (() => {}),
-    () => d?.getState() ?? NONE,
+    (fn) => {
+      const off = d?.subscribe(fn);
+      failureListeners.add(fn);
+      return () => {
+        off?.();
+        failureListeners.delete(fn);
+      };
+    },
+    () => stateOf(kind, d),
   );
   return {
     available: d !== null,
@@ -81,7 +120,9 @@ export function useModel(kind: ModelKind): ModelControl {
       if (!d) return;
       Storage.removeItemSync(removedKey(kind));
       Storage.setItemSync(wantedKey(kind), '1');
-      d.start();
+      // Files on the phone that failed to load: download them anew.
+      if (stateOf(kind, d).status === 'unusable') void d.remove().then(() => d.start(), () => d.start());
+      else d.start();
     },
     startUnlessRemoved: () => {
       if (!d || Storage.getItemSync(removedKey(kind)) === '1') return;

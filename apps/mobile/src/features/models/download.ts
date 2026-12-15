@@ -57,6 +57,8 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
 
   let wanted = false;
   let running: AbortController | null = null;
+  /** The file transfer under way, so `remove` deletes only once a stopped transfer has let go of its files. */
+  let transfer: Promise<void> | null = null;
   let unsubscribe: (() => void) | null = null;
   // Counts Wi-Fi and app changes, so a run whose check answered for an older moment can tell.
   let changes = 0;
@@ -100,13 +102,19 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
           done.add(f.url);
           continue;
         }
-        await downloader.download(f.url, {
+        const t = downloader.download(f.url, {
           signal: ac.signal,
           onProgress: (p) => {
             fraction.set(f.url, Math.max(0, Math.min(1, p)));
             if (!ac.signal.aborted && running === ac) set({ status: 'downloading', progress: progress() });
           },
         });
+        transfer = t;
+        try {
+          await t;
+        } finally {
+          if (transfer === t) transfer = null;
+        }
         if (ac.signal.aborted) throw new Error('aborted');
         done.add(f.url);
       }
@@ -164,8 +172,11 @@ export function createModelDownload(files: readonly ModelFile[], downloader: Dow
     remove: async () => {
       wanted = false;
       stopWatching();
+      const stopping = transfer;
       running?.abort();
       running = null;
+      // A stopped transfer may still write its partial file once more while it settles.
+      await stopping?.catch(() => {});
       for (const f of files) await downloader.remove(f.url);
       done.clear();
       fraction.clear();

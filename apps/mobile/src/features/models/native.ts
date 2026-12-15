@@ -2,8 +2,9 @@ import RNBlobUtil from 'react-native-blob-util';
 import { download, getResourceCachePath, setTelemetryEnabled } from 'react-native-executorch';
 import type { Downloader } from './download';
 
-// react-native-executorch sends an anonymous event per model download by default; Swole sends
-// nothing about what is downloaded.
+// react-native-executorch posts an anonymous event (model name, country) to Software Mansion per
+// download unless turned off; Swole turns it off. The library still sends one HEAD request for the
+// repo's config.json to huggingface.co, the host the files come from, which counts the download there.
 setTelemetryEnabled(false);
 
 /** Where a model file lives on the phone once downloaded (the library's own cache path). */

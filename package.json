@@ -42,9 +42,8 @@
   },
   "packageManager": "npm@11.4.2",
   "react-native-executorch": {
-    "features": [
-      "textEmbeddings",
-      "llm"
+    "backends": [
+      "xnnpack"
     ]
   }
 }
