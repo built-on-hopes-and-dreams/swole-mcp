@@ -7,18 +7,34 @@ all-ones attention mask, both int64 [1, L]; pooling and normalisation are inside
 Needs: pip install executorch tokenizers   (executorch brings torch)
 Run:   python3 -I scripts/catalog/embed.py <texts.json> <model.pte> <tokenizer.json> <out.json>
 """
+import ctypes
 import json
+import os
 import sys
 from pathlib import Path
 
+import executorch
 import torch
 from executorch.runtime import Runtime
 from tokenizers import Tokenizer
 
 
+def load_quantized_kernels() -> None:
+    # The pip runtime does not link the quantized kernels (the model's embedding_byte op); loading
+    # the shipped library registers them. It sits in executorch/lib beside executorch.dll.
+    lib_dir = Path(list(executorch.__path__)[0]) / "lib"
+    libs = [p for p in lib_dir.glob("*executorch_kernels_quantized.*") if p.suffix in (".dll", ".so", ".dylib")]
+    if len(libs) != 1:
+        raise RuntimeError(f"expected one executorch_kernels_quantized library in {lib_dir}, found {len(libs)}")
+    if sys.platform == "win32":
+        os.add_dll_directory(str(lib_dir))
+    ctypes.CDLL(str(libs[0]))
+
+
 def main(texts_path: str, pte_path: str, tokenizer_path: str, out_path: str) -> None:
     spec = json.loads(Path(texts_path).read_text(encoding="utf-8"))
     tokenizer = Tokenizer.from_file(tokenizer_path)
+    load_quantized_kernels()
     method = Runtime.get().load_program(Path(pte_path)).load_method("forward")
     # The phone truncates to the model's largest sequence length; read it from the method's input.
     max_len = method.metadata.input_tensor_meta(0).sizes()[1]
