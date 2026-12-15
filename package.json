@@ -40,5 +40,11 @@
     "turbo": "^2.11.14",
     "typescript": "~6.0.3"
   },
-  "packageManager": "npm@11.4.2"
+  "packageManager": "npm@11.4.2",
+  "react-native-executorch": {
+    "features": [
+      "textEmbeddings",
+      "llm"
+    ]
+  }
 }

@@ -1,13 +1,20 @@
-import type { Embedder } from './meaning';
+import { EMBEDDING_MODEL } from '@swole/shared';
+import { createTextEmbedder } from 'react-native-executorch';
+import { useLoadedModel } from '../models/loaded';
+import { localPath } from '../models/native';
+import { serialEmbedder, type Embedder } from './meaning';
+
+/** MiniLM on the phone (react-native-executorch), one call at a time (it refuses a second call while busy). */
+async function loadEmbedder(): Promise<Embedder & { dispose: () => void }> {
+  const e = await createTextEmbedder({ modelPath: localPath(EMBEDDING_MODEL.modelUrl), tokenizerPath: localPath(EMBEDDING_MODEL.tokenizerUrl) });
+  const serial = serialEmbedder({ model: EMBEDDING_MODEL.id, embed: (text) => e.embed(text) });
+  return { ...serial, dispose: e.dispose };
+}
 
 /**
- * The on-device MiniLM embedder (ADR 0027), or null when there is none.
- *
- * NOT BUILT YET: it runs on react-native-executorch, which is waiting for the user's yes to add
- * (with react-native-blob-util). Until then this returns null and search uses words, chips and
- * context only. Replace the body with `useTextEmbedder` over `EMBEDDING_MODEL` (@swole/shared), wrapped once in
- * `serialEmbedder` so the query box and background embedding never call the model at the same time.
+ * The on-device MiniLM embedder (ADR 0027), or null until its files are on the phone and loaded.
+ * The app layout checks it against the catalogue's probe vectors before search uses it.
  */
 export function useEmbedder(): Embedder | null {
-  return null;
+  return useLoadedModel('meaning', loadEmbedder);
 }
