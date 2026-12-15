@@ -42,7 +42,7 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 **EAS** (Expo) → project → Environment variables → `preview` (plain text; used by builds and updates):
 `EXPO_PUBLIC_API_BASE_URL` (Render URL), `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-**Render** (API host): defined in `render.yaml` (Blueprint, validated against Render's schema). Create once: Render → **New → Blueprint** → connect `swole-mcp` → **Deploy Blueprint**, enter `SUPABASE_SECRET_KEY` (required: agents and Connected agents write with it, ADR 0026). Then copy the service's **Deploy Hook** to `API_DEPLOY_HOOK_URL`.
+**Render** (API host): defined in `render.yaml` (Blueprint, validated against Render's schema). Create once: Render → **New → Blueprint** → connect `swole-mcp` → **Deploy Blueprint**, enter `SUPABASE_SECRET_KEY` (required: agents, Connected agents and friends write with it, ADR 0026 and 0029; without it /v1/social returns 500). Then copy the service's **Deploy Hook** to `API_DEPLOY_HOOK_URL`.
 
 ## One-time setup (not automatable)
 1. Expo robot token: org **swole-mcp** → Access tokens → Add robot → role **Developer** → `EXPO_TOKEN`.
