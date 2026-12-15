@@ -6,7 +6,8 @@
  * - frees it as soon as the files go (Remove), whether or not a screen is open;
  * - a load that finishes after its files went is freed at once, and a new load waits for an older
  *   one to finish, so two copies are never in memory together;
- * - a failed load is reported and not retried until the files change (downloaded again).
+ * - a failed load is reported and not retried by itself until the files change (downloaded
+ *   again); `retry` tries the same files once more (the settings line's Try again).
  */
 export interface LoadSource {
   isReady: () => boolean;
@@ -18,6 +19,8 @@ export interface LoadedModel<T> {
   subscribe: (fn: () => void) => () => void;
   /** Marks that a screen wants the model; returns the release. */
   want: () => () => void;
+  /** After a failed load, loads the same files again (if something wants the model). */
+  retry: () => void;
 }
 
 export function keepLoaded<T extends { dispose: () => void }>(
@@ -73,6 +76,11 @@ export function keepLoaded<T extends { dispose: () => void }>(
     subscribe: (fn) => {
       listeners.add(fn);
       return () => listeners.delete(fn);
+    },
+    retry: () => {
+      if (failedGeneration !== generation) return;
+      failedGeneration = -1;
+      sync();
     },
     want: () => {
       wanted += 1;

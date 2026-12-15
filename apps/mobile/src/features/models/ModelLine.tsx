@@ -18,7 +18,7 @@ export function stateLine(state: ModelState, sizeMb: number, idle: string): stri
     case 'failed':
       return `Download stopped at ${Math.round(state.progress * 100)}%: ${state.error}`;
     case 'unusable':
-      return "Downloaded, but it couldn't be opened. Trying again downloads it anew.";
+      return "Downloaded, but it couldn't be opened.";
   }
 }
 

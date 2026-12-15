@@ -118,3 +118,22 @@ test('a failed load is reported once and tried again only after the files change
   await flush();
   assert.equal(m.get()?.id, 1);
 });
+
+test('retry loads the same files again after a failure', async () => {
+  const f = files(true);
+  const l = loader();
+  const m = keepLoaded(f.source, l.load, () => {});
+  m.want();
+  await flush();
+  m.retry();
+  await flush();
+  assert.equal(l.pending.length, 1, 'nothing to retry before a failure');
+  l.pending[0]!.reject(new Error('out of memory'));
+  await flush();
+  m.retry();
+  await flush();
+  assert.equal(l.pending.length, 2);
+  l.pending[1]!.resolve();
+  await flush();
+  assert.equal(m.get()?.id, 1);
+});

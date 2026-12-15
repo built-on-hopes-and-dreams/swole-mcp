@@ -147,3 +147,21 @@ test('a save and the background pass at the same moment embed the new exercise o
   assert.equal(Number(a) + b, 1);
   assert.equal(embedder.calls.length, 1);
 });
+
+test('serialEmbedder close waits for the call under way and refuses new ones', async () => {
+  let finish!: (v: Float32Array) => void;
+  const inner: Embedder = { model: 'm', embed: () => new Promise<Float32Array>((r) => (finish = r)) };
+  const e = serialEmbedder(inner);
+  const running = e.embed('squat');
+  await new Promise((r) => setTimeout(r, 0));
+  let closed = false;
+  const closing = e.close().then(() => (closed = true));
+  const late = e.embed('row');
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(closed, false, 'not freed under a running call');
+  finish(Float32Array.of(1, 2));
+  assert.deepEqual(Array.from(await running), [1, 2]);
+  await closing;
+  assert.equal(closed, true);
+  await assert.rejects(late);
+});

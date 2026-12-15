@@ -8,7 +8,8 @@ import { serialEmbedder, type Embedder } from './meaning';
 async function loadEmbedder(): Promise<Embedder & { dispose: () => void }> {
   const e = await createTextEmbedder({ modelPath: localPath(EMBEDDING_MODEL.modelUrl), tokenizerPath: localPath(EMBEDDING_MODEL.tokenizerUrl) });
   const serial = serialEmbedder({ model: EMBEDDING_MODEL.id, embed: (text) => e.embed(text) });
-  return { ...serial, dispose: e.dispose };
+  // Freed once the embedding under way has finished, never under it.
+  return { model: serial.model, embed: serial.embed, dispose: () => void serial.close().then(e.dispose) };
 }
 
 /**

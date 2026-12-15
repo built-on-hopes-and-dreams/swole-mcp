@@ -64,12 +64,20 @@ const NONE: DownloadState = { status: 'absent' };
  */
 export type ModelState = DownloadState | { status: 'unusable' };
 
-const loadFailures = new Map<ModelKind, string>();
+/** Failed loads on the files now on the phone: the first Try again loads them again, the next downloads them anew. */
+const loadFailures = new Map<ModelKind, { error: string; count: number }>();
+const redownloading = new Set<ModelKind>();
+const loadRetries = new Map<ModelKind, () => void>();
+/** `loaded.ts` registers how to load a model's files again. */
+export function setLoadRetry(kind: ModelKind, retry: () => void): void {
+  loadRetries.set(kind, retry);
+}
 const failureListeners = new Set<() => void>();
 /** Called by `loaded.ts` when a ready model fails to load (or with null once it is gone again). */
 export function reportLoadFailure(kind: ModelKind, error: string | null): void {
-  if (error === null ? !loadFailures.delete(kind) : loadFailures.get(kind) === error) return;
-  if (error !== null) loadFailures.set(kind, error);
+  if (error === null) {
+    if (!loadFailures.delete(kind)) return;
+  } else loadFailures.set(kind, { error, count: (loadFailures.get(kind)?.count ?? 0) + 1 });
   failureListeners.forEach((f) => f());
 }
 
@@ -120,9 +128,19 @@ export function useModel(kind: ModelKind): ModelControl {
       if (!d) return;
       Storage.removeItemSync(removedKey(kind));
       Storage.setItemSync(wantedKey(kind), '1');
-      // Files on the phone that failed to load: download them anew.
-      if (stateOf(kind, d).status === 'unusable') void d.remove().then(() => d.start(), () => d.start());
-      else d.start();
+      // Files on the phone that failed to load: load them again first (the failure may have been
+      // memory), and download them anew only after a second failure (once, however often tapped).
+      if (stateOf(kind, d).status === 'unusable') {
+        const retry = loadRetries.get(kind);
+        if ((loadFailures.get(kind)?.count ?? 0) < 2 && retry) return retry();
+        if (redownloading.has(kind)) return;
+        redownloading.add(kind);
+        const again = () => {
+          redownloading.delete(kind);
+          d.start();
+        };
+        void d.remove().then(again, again);
+      } else d.start();
     },
     startUnlessRemoved: () => {
       if (!d || Storage.getItemSync(removedKey(kind)) === '1') return;

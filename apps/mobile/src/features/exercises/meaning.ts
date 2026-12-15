@@ -31,14 +31,23 @@ export interface Embedder {
  * the background embedding of own exercises both call it; this queues their calls in order. A failed
  * call fails only its caller.
  */
-export function serialEmbedder(inner: Embedder): Embedder {
+export function serialEmbedder(inner: Embedder): Embedder & { close: () => Promise<void> } {
   let tail: Promise<unknown> = Promise.resolve();
+  let closed = false;
   return {
     model: inner.model,
     embed: (text) => {
-      const next = tail.then(() => inner.embed(text));
+      const next = tail.then(() => {
+        if (closed) throw new Error('The meaning model was removed');
+        return inner.embed(text);
+      });
       tail = next.catch(() => undefined);
       return next;
+    },
+    /** Refuses new calls and resolves once the call under way has finished, so the model can be freed. */
+    close: () => {
+      closed = true;
+      return tail.then(() => undefined);
     },
   };
 }
