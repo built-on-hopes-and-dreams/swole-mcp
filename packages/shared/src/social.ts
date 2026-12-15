@@ -10,7 +10,7 @@ import { z } from 'zod';
 import { metric, type MetricId } from './metrics.ts';
 import { perfMetric } from './performance.ts';
 import { USERNAME_PATTERN } from './profile.ts';
-import { metricIdSchema, workoutRecordSchema, type Workout, type WorkoutRecord } from './workout.ts';
+import { COMPANIONS_MAX, metricIdSchema, workoutRecordSchema, type Workout, type WorkoutRecord } from './workout.ts';
 import { setTypeIdSchema } from './set-types.ts';
 import { setType } from './set-types.ts';
 
@@ -29,9 +29,17 @@ export const SOCIAL_LIMITS = {
   feedPage: 30,
   /** At most one push per post per this many minutes for cheers and comments. */
   pushGroupMinutes: 60,
-  companionsMax: 10,
+  companionsMax: COMPANIONS_MAX,
   reportNoteMax: 500,
   adultAge: 18,
+  /** Notifications listed at once, and ids marked read in one call. */
+  notificationsPage: 100,
+  /** Reports listed at once in the admin queue. */
+  adminReportsPage: 200,
+  /** Weeks in a profile's stats summary. */
+  statsWeeks: 8,
+  /** Longest search text sent to the database (a username is at most 30). */
+  searchMaxChars: 40,
 } as const;
 
 // ── audiences and settings ────────────────────────────────────────────────────
@@ -172,6 +180,8 @@ export const shareSchema = z
     audience: z.enum(['friends', 'everyone']),
     includeNote: z.boolean().default(false),
     hideWeights: z.boolean().default(false),
+    /** shareContentKey of the workout when shared: a different key now reads as "edited". */
+    contentKey: z.string().max(40).default(''),
     createdAt: z.iso.datetime({ offset: true }),
     updatedAt: z.iso.datetime({ offset: true }),
   })
@@ -202,7 +212,8 @@ export const sharedWorkoutSchema = z.object({
   /** Only when the owner chose to include it on this share. */
   note: z.string().nullable(),
   exercises: z.array(sharedExerciseSchema),
-  records: z.array(workoutRecordSchema),
+  /** The medals the owner earned; value is null where it carries body weight the viewer may not see. */
+  records: z.array(workoutRecordSchema.extend({ value: z.number().finite().nullable() })),
   /** Weight columns were removed (S8). */
   weightsHidden: z.boolean(),
   /** Body-derived figures were removed (privacy model). */
@@ -232,13 +243,13 @@ const isWeightColumn = (m: MetricId) => metric(m).quantity === 'load';
  * visible to this viewer.
  */
 export function viewerCopy(w: Workout, o: CopyOptions): SharedWorkout {
-  const hidden = (r: WorkoutRecord): boolean => {
+  // Weight medals go with the weight columns; a body-derived figure keeps its medal and loses its number.
+  const dropped = (r: WorkoutRecord): boolean => {
     const def = perfMetric(r.kind);
-    if (!def || !o.showRecords) return true;
-    if (o.hideWeights && (isWeightColumn(def.unit) || def.usesBodyMass)) return true;
-    return !o.showBody && def.usesBodyMass && o.bodyFraction(r.exerciseId) > 0;
+    return !def || !o.showRecords || (o.hideWeights && (isWeightColumn(def.unit) || def.usesBodyMass));
   };
-  const records = w.records.filter((r) => !hidden(r));
+  const masked = (r: WorkoutRecord): boolean => !o.showBody && !!perfMetric(r.kind)?.usesBodyMass && o.bodyFraction(r.exerciseId) > 0;
+  const records = w.records.filter((r) => !dropped(r)).map((r) => (masked(r) ? { ...r, value: null } : r));
   return {
     id: w.id,
     name: w.name,
@@ -246,12 +257,13 @@ export function viewerCopy(w: Workout, o: CopyOptions): SharedWorkout {
     endedAt: w.endedAt,
     note: o.includeNote && w.note.trim() ? w.note : null,
     exercises: w.exercises.map((e) => {
+      // A weight-only exercise keeps no columns at all: its sets show as done, without numbers.
       const metrics = o.hideWeights ? e.metrics.filter((m) => !isWeightColumn(m)) : [...e.metrics];
       return {
         id: e.id,
         exerciseId: e.exerciseId,
         name: e.name,
-        metrics: metrics.length ? metrics : [...e.metrics],
+        metrics,
         sets: e.sets.map((s) => ({
           id: s.id,
           type: s.type,
@@ -262,19 +274,40 @@ export function viewerCopy(w: Workout, o: CopyOptions): SharedWorkout {
     }),
     records,
     weightsHidden: o.hideWeights && w.exercises.some((e) => e.metrics.some(isWeightColumn)),
-    bodyFiguresHidden: !o.showBody && o.showRecords && !o.hideWeights && records.length !== w.records.length,
+    bodyFiguresHidden: records.some((r) => r.value == null),
     updatedAt: w.updatedAt,
   };
 }
 
+/**
+ * What a share's "edited" mark compares: the share as friends see it, through the same viewerCopy
+ * and scopeCopy (with the share's own note and hide-weights choices, and everything else visible).
+ * Audience, tags, timestamps, hidden weights and the parts the share leaves out don't count, so
+ * changing any of them never marks it edited.
+ */
+export function shareContentKey(w: Workout, share: Pick<Share, 'kind' | 'exerciseInstanceId' | 'setId' | 'includeNote' | 'hideWeights'>): string {
+  const copy = viewerCopy(w, { includeNote: share.kind === 'workout' && share.includeNote, hideWeights: share.hideWeights, showBody: true, showRecords: true, bodyFraction: () => 0 });
+  const part = scopeCopy(copy, share);
+  if (!part) return '';
+  const content = JSON.stringify([part.name, part.note, part.exercises, part.records]);
+  // FNV-1a, 32-bit: a change detector, not a security check.
+  let h = 0x811c9dc5;
+  for (let i = 0; i < content.length; i++) {
+    h ^= content.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
 /** Cuts a copy down to what a set or exercise share points at. Null when that part is gone. */
-export function scopeCopy(c: SharedWorkout, s: Pick<Share, 'kind' | 'exerciseInstanceId' | 'setId'>): SharedWorkout | null {
+type Scopable = { exercises: readonly { id: string; sets: readonly { id: string }[] }[]; records: readonly { exerciseInstanceId: string; setId: string | null }[] };
+export function scopeCopy<C extends Scopable>(c: C, s: Pick<Share, 'kind' | 'exerciseInstanceId' | 'setId'>): C | null {
   if (s.kind === 'workout') return c;
   const ex = c.exercises.find((e) => e.id === s.exerciseInstanceId);
   if (!ex) return null;
   const sets = s.kind === 'set' ? ex.sets.filter((x) => x.id === s.setId) : ex.sets;
   if (!sets.length) return null;
-  const keep = (r: WorkoutRecord) => r.exerciseInstanceId === ex.id && (s.kind === 'exercise' || r.setId === s.setId);
+  const keep = (r: C['records'][number]) => r.exerciseInstanceId === ex.id && (s.kind === 'exercise' || r.setId === s.setId);
   return { ...c, exercises: [{ ...ex, sets }], records: c.records.filter(keep) };
 }
 
@@ -300,7 +333,7 @@ export function recordsBoard(workouts: readonly SharedWorkout[]): RecordBest[] {
   for (const w of ordered) {
     for (const r of w.records) {
       const def = perfMetric(r.kind);
-      if (!def) continue;
+      if (!def || r.value == null) continue;
       const key = `${r.exerciseId}|${r.kind}`;
       const cur = best.get(key);
       const better = !cur || (def.better === 'higher' ? r.value > cur.value : r.value < cur.value);
@@ -311,6 +344,19 @@ export function recordsBoard(workouts: readonly SharedWorkout[]): RecordBest[] {
     }
   }
   return [...best.values()].sort((a, b) => a.exerciseName.localeCompare(b.exerciseName) || a.kind.localeCompare(b.kind));
+}
+
+/** A PR event on one exercise: what was set, and when. */
+export type RecordEvent = { kind: string; value: number; at: string };
+
+/**
+ * Every PR set on one exercise across the copies, oldest first (S10's charts). A figure the viewer
+ * may not see (value null) has no point to draw, so it is left out.
+ */
+export function recordEvents(workouts: readonly SharedWorkout[], exerciseId: string): RecordEvent[] {
+  return workouts
+    .flatMap((w) => w.records.flatMap((r) => (r.exerciseId === exerciseId && r.value != null ? [{ kind: r.kind, value: r.value, at: w.startedAt }] : [])))
+    .sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /** Monday 00:00 of the week holding `at`, in a fixed UTC offset (minutes east). */
@@ -498,6 +544,22 @@ export const leaderboardResponseSchema = z.object({
   joined: z.boolean(),
 });
 export type LeaderboardResponse = z.infer<typeof leaderboardResponseSchema>;
+/** S14: rank by sessions or by volume (`?by=`). */
+export const LEADERBOARD_BY = ['sessions', 'volume'] as const;
+export type LeaderboardBy = (typeof LEADERBOARD_BY)[number];
+export const LEADERBOARD_BY_LABELS: Record<LeaderboardBy, string> = { sessions: 'Sessions', volume: 'Volume' };
+
+/** S7: see your own profile as a friend or as the public would (`?as=`). */
+export const VIEW_AS = ['friend', 'public'] as const;
+export type ViewAs = (typeof VIEW_AS)[number];
+export const VIEW_AS_LABELS: Record<ViewAs, string> = { friend: 'As a friend', public: 'As the public' };
+/**
+ * The stand-in viewer ids an S7 preview reads with. Never real users; the SQL returns the same ids
+ * from social_preview_friend() and social_preview_public() (a test checks they match).
+ */
+export const PREVIEW_VIEWER: Record<ViewAs, string> = { friend: '00000000-0000-0000-0000-00000000f001', public: '00000000-0000-0000-0000-000000000000' };
+
+export const cheerersResponseSchema = z.object({ users: z.array(userCardSchema) });
 
 /** A friend's visible PRs for one exercise and their record events over time (S10). */
 export const compareResponseSchema = z.object({

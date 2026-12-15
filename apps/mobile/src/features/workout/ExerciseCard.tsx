@@ -451,6 +451,8 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
         <View style={{ width: INDEX_W, height: CELL_H }}>
           <Pressable
             onPress={openOptions}
+            // Long-press goes straight to sharing a finished set of your own (sharing a set, from your request).
+            onLongPress={share}
             disabled={!opens}
             // Two targets share 36 dp: each reaches past the column on the sides and into the gap.
             hitSlop={s.restSec ? { top: 4, left: 8, right: 4 } : { top: 4, bottom: 4, left: 8, right: 4 }}

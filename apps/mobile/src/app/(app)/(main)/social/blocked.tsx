@@ -1,7 +1,7 @@
 import { useBlocks, useUnblock } from '../../../../features/social/data';
 import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { PageHeader } from '../../../../ui/PageHeader';
-import { Screen } from '../../../../ui/Screen';
+import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
 import { Body } from '../../../../ui/Text';
 
@@ -10,7 +10,7 @@ export default function Blocked() {
   const r = useBlocks();
   const unblock = useUnblock();
   return (
-    <Screen>
+    <SocialScreen>
       <PageHeader eyebrow="Privacy" title="Blocked" sub="Blocked people can't find you, see anything of yours or send you requests." />
       {r.data === undefined ? (
         r.isError ? <Body tone="danger">Couldn't load. {r.error.message}</Body> : <UserRowsSkeleton />
@@ -19,6 +19,6 @@ export default function Blocked() {
       ) : (
         r.data.map((b) => <UserRow key={b.id} user={b} onPress={() => {}} right={<TextButton label="Unblock" disabled={unblock.isPending} onPress={() => unblock.mutate(b.id)} />} />)
       )}
-    </Screen>
+    </SocialScreen>
   );
 }

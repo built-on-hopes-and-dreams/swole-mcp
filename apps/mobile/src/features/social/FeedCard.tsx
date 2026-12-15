@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout } from '@swole/shared';
+import { perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Avatar } from '../../ui/Avatar';
 import { IconAction } from '../../ui/IconAction';
@@ -9,6 +9,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { Body, Label } from '../../ui/Text';
 import { agoLabel } from '../agents/present';
 import { lengthOf } from '../workout/format';
+import { medalWords, perfValueText } from '../performance/present';
 import { countOf, nameOf, postLine, setLine, setTypePrefix } from './present';
 
 /**
@@ -17,7 +18,7 @@ import { countOf, nameOf, postLine, setLine, setTypePrefix } from './present';
  */
 export function PostBody({ workout: w, units, whole }: { workout: SharedWorkout; units: ResolvedUnits; whole: boolean }) {
   const t = useTheme();
-  const prs = recordAchievements(w.records).length;
+  const prs = recordAchievements(w.records);
   return (
     <View style={{ gap: t.space.sm }}>
       {w.exercises.map((e) => (
@@ -36,8 +37,21 @@ export function PostBody({ workout: w, units, whole }: { workout: SharedWorkout;
         </View>
       ))}
       {w.note ? <Body tone="muted">{w.note}</Body> : null}
+      {prs.map((a) => {
+        // The PRs the owner made visible (the feed lists them with their workout). A figure that
+        // carries body weight the viewer may not see keeps its medal without its number.
+        const ex = w.exercises.find((e) => e.id === a.exerciseInstanceId);
+        const top = a.records[0]!;
+        const def = perfMetric(top.kind);
+        return (
+          <Label key={a.key}>
+            {medalWords(a.rank)} · {ex?.name ?? 'Exercise'} · {def?.label ?? top.kind}
+            {top.value != null ? `: ${perfValueText(top.kind, top.value, units)}` : ''}
+          </Label>
+        );
+      })}
       <Label>
-        {[whole && w.endedAt ? lengthOf(w) : null, prs ? countOf(prs, 'PR') : null, w.weightsHidden ? 'Weights hidden' : null, w.bodyFiguresHidden ? 'Some figures hidden' : null]
+        {[whole && w.endedAt ? lengthOf(w) : null, prs.length ? countOf(prs.length, 'PR') : null, w.weightsHidden ? 'Weights hidden' : null, w.bodyFiguresHidden ? 'Some figures hidden' : null]
           .filter(Boolean)
           .join(' · ')}
       </Label>

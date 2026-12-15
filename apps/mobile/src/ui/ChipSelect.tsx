@@ -53,7 +53,8 @@ export function ChipChoice<V extends string>({
 }: {
   label: string;
   hint?: string;
-  options: readonly { value: V; label: string }[];
+  /** A disabled option stays visible, greyed out (it explains a rule better than hiding it). */
+  options: readonly { value: V; label: string; disabled?: boolean }[];
   value: V;
   onChange: (value: V) => void;
 }) {
@@ -70,7 +71,8 @@ export function ChipChoice<V extends string>({
               label={o.label}
               active={on}
               accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
+              accessibilityState={{ selected: on, disabled: !!o.disabled }}
+              disabled={o.disabled}
               onPress={() => onChange(o.value)}
             />
           );

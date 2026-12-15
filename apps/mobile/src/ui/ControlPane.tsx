@@ -49,12 +49,14 @@ type PaneButtonProps = Omit<ComponentProps<typeof Pressable>, 'children' | 'styl
   label: string;
   glyph: GlyphSlot;
   raised?: boolean;
+  /** Count of things waiting in this section; 0 shows nothing. */
+  badge?: number;
   /** Set by expo-router's TabTrigger (asChild). */
   isFocused?: boolean;
 };
 
 /** One button in the ControlPane. Accepts the props TabTrigger passes with `asChild`. */
-export function PaneButton({ label, glyph, raised = false, isFocused = false, ...props }: PaneButtonProps & { href?: string; style?: unknown }) {
+export function PaneButton({ label, glyph, raised = false, badge = 0, isFocused = false, ...props }: PaneButtonProps & { href?: string; style?: unknown }) {
   // TabTrigger also hands over its own style and a web href; the pane sets its own layout.
   const { href: _href, style: _style, ...press } = props;
   const t = useTheme();
@@ -62,7 +64,7 @@ export function PaneButton({ label, glyph, raised = false, isFocused = false, ..
   return (
     <Pressable
       accessibilityRole="tab"
-      accessibilityLabel={label}
+      accessibilityLabel={badge ? `${label}, ${badge} new` : label}
       accessibilityState={{ selected: isFocused }}
       {...press}
       style={{ flex: 1, height: raised ? CONTROL_PANE_HEIGHT + LIFT : CONTROL_PANE_HEIGHT, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: t.space.sm }}
@@ -98,6 +100,7 @@ export function PaneButton({ label, glyph, raised = false, isFocused = false, ..
               }}
             >
               <Glyph name={glyph} size={22} color={tint} />
+              {badge ? <Dot count={badge} /> : null}
             </View>
           )}
           <Label tone={isFocused ? 'accent' : 'muted'} numberOfLines={1}>
@@ -106,5 +109,28 @@ export function PaneButton({ label, glyph, raised = false, isFocused = false, ..
         </>
       )}
     </Pressable>
+  );
+}
+
+/** The count on a section's button, capped so it stays one small pill. */
+function Dot({ count }: { count: number }) {
+  const t = useTheme();
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        top: -2,
+        right: 2,
+        minWidth: 18,
+        height: 18,
+        paddingHorizontal: 4,
+        borderRadius: 9,
+        backgroundColor: t.colors.accent,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Label style={{ color: t.colors.onAccent, fontSize: 11, lineHeight: 14 }}>{count > 99 ? '99+' : String(count)}</Label>
+    </View>
   );
 }

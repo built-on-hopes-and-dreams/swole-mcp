@@ -8,7 +8,7 @@ import { agoLabel } from '../../../../features/agents/present';
 import { useNow } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PageHeader } from '../../../../ui/PageHeader';
-import { Screen } from '../../../../ui/Screen';
+import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Tabs } from '../../../../ui/Tabs';
 import { TextButton } from '../../../../ui/TextButton';
 import { Body, Label } from '../../../../ui/Text';
@@ -25,7 +25,7 @@ export default function AdminReports() {
   const set = useSetReportStatus();
 
   return (
-    <Screen>
+    <SocialScreen>
       <PageHeader eyebrow="Admin" title="Reports" />
       <Tabs tabs={REPORT_STATUSES.map((s) => ({ key: s, label: STATUS_LABELS[s] }))} value={status} onChange={setStatus} />
       <View style={{ marginTop: t.space.md }}>
@@ -55,6 +55,6 @@ export default function AdminReports() {
           ))
         )}
       </View>
-    </Screen>
+    </SocialScreen>
   );
 }

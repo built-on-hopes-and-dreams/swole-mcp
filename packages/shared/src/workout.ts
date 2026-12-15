@@ -11,6 +11,9 @@ import { isMuscleSlug, leavesOfShareSlug, muscleSlugLabel, topLevelGroupIdOf } f
 import { setType, setTypeIdSchema } from './set-types.ts';
 import { scheduledRefSchema } from './routines.ts';
 
+/** Friends one workout can tag as trained together (S11); SOCIAL_LIMITS.companionsMax. */
+export const COMPANIONS_MAX = 10;
+
 export const METRIC_IDS = METRICS.map((m) => m.id) as [MetricId, ...MetricId[]];
 export const metricIdSchema = z.enum(METRIC_IDS);
 
@@ -80,8 +83,15 @@ export type WorkoutRecord = z.infer<typeof workoutRecordSchema>;
  * One achievement per set (or session total) that holds a medal, with its best medal: what a
  * lifter counts as "a PR". A set that beat e1RM, heaviest and volume at once is one, not three.
  */
-export function recordAchievements(records: readonly WorkoutRecord[]): { key: string; exerciseInstanceId: string; setId: string | null; exerciseId: string; rank: 1 | 2 | 3; records: WorkoutRecord[] }[] {
-  const by = new Map<string, { key: string; exerciseInstanceId: string; setId: string | null; exerciseId: string; rank: 1 | 2 | 3; records: WorkoutRecord[] }>();
+/**
+ * One achievement per set (or session total) that holds a medal, with its best medal: what a
+ * lifter counts as "a PR". A set that beat e1RM, heaviest and volume at once is one, not three.
+ * Also takes a viewer copy's records, whose value may be hidden (null).
+ */
+type MedalRecord = Omit<WorkoutRecord, 'value'> & { value: number | null };
+type Achievement<R> = { key: string; exerciseInstanceId: string; setId: string | null; exerciseId: string; rank: 1 | 2 | 3; records: R[] };
+export function recordAchievements<R extends MedalRecord = WorkoutRecord>(records: readonly R[]): Achievement<R>[] {
+  const by = new Map<string, Achievement<R>>();
   for (const r of records) {
     const key = r.setId ?? `session:${r.exerciseInstanceId}`;
     const a = by.get(key) ?? by.set(key, { key, exerciseInstanceId: r.exerciseInstanceId, setId: r.setId, exerciseId: r.exerciseId, rank: r.rank as 1 | 2 | 3, records: [] }).get(key)!;
@@ -118,7 +128,7 @@ export const workoutSchema = z.object({
    */
   audience: z.enum(['default', 'only_me', 'friends', 'everyone']).default('default'),
   /** Friends tagged as having trained together (user ids). Each must accept before it shows on their profile. */
-  companions: z.array(z.uuid()).max(10).default([]),
+  companions: z.array(z.uuid()).max(COMPANIONS_MAX).default([]),
   /** Last local edit; last-write-wins key for sync. */
   updatedAt: isoTime,
 });

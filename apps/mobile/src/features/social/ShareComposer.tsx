@@ -43,6 +43,7 @@ export function ShareComposer({
   scope,
   settings,
   minor,
+  provisional = false,
   ownerName,
   shares,
   units,
@@ -53,6 +54,8 @@ export function ShareComposer({
   scope: ShareScope;
   settings: PrivacySettings;
   minor: boolean;
+  /** The privacy settings haven't loaded: the preview uses the defaults. */
+  provisional?: boolean;
   ownerName: string;
   shares: ShareStore;
   units: ResolvedUnits;
@@ -69,13 +72,14 @@ export function ShareComposer({
   const [imageBusy, setImageBusy] = useState(false);
   const card = useRef<ComponentRef<typeof View>>(null);
 
-  // As a friend sees it: body figures and PRs follow the owner's own settings for friends.
+  // As a friend sees it: body figures and PRs follow the owner's own settings for friends, and a
+  // workout kept to Only me never shows its PRs (the same rule the server reads by).
   const preview = useMemo(() => {
     const copy = viewerCopy(w, {
       includeNote: scope.kind === 'workout' && includeNote,
       hideWeights,
       showBody: allows(settings.audiences.body, 'friend'),
-      showRecords: allows(settings.audiences.records, 'friend'),
+      showRecords: allows(settings.audiences.records, 'friend') && w.audience !== 'only_me',
       bodyFraction,
     });
     return scopeCopy(copy, scope);
@@ -127,7 +131,7 @@ export function ShareComposer({
       ) : (
         <Body tone="danger">This part of the workout is no longer there.</Body>
       )}
-      <Label>How friends see it</Label>
+      <Label>{provisional ? "How friends see it with the default privacy settings (yours haven't loaded yet)" : 'How friends see it'}</Label>
 
       <ChipChoice
         label="Who sees it"

@@ -6,11 +6,11 @@ import { SOCIAL_LIMITS, parseItemKey, type Comment, type FeedItem } from '@swole
 import { agoLabel } from '../../../../../features/agents/present';
 import { useProfile } from '../../../../../features/profile/data';
 import { planFromShared } from '../../../../../features/social/copy';
-import { fetchCopySource, useAddComment, useCheer, useComments, useDeleteComment, useItem, useReport } from '../../../../../features/social/data';
+import { fetchCopySource, useAddComment, useCheer, useCheerers, useComments, useDeleteComment, useItem, useRemoveCheer, useReport } from '../../../../../features/social/data';
 import { FeedCard, FeedSkeleton } from '../../../../../features/social/FeedCard';
 import { countOf, nameOf } from '../../../../../features/social/present';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';
-import { UserRow } from '../../../../../features/social/UserRow';
+import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
 import { useNow } from '../../../../../lib/useNow';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../../user/UserScope';
@@ -18,7 +18,7 @@ import { GhostButton } from '../../../../../ui/Button';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
 import { Field } from '../../../../../ui/Field';
 import { PageHeader } from '../../../../../ui/PageHeader';
-import { Screen } from '../../../../../ui/Screen';
+import { SocialScreen } from '../../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../../ui/TextButton';
 import { Body, Label } from '../../../../../ui/Text';
 
@@ -30,18 +30,18 @@ export default function Post() {
   if (!parseItemKey(key ?? '')) return <Missing />;
   if (q.data === undefined)
     return (
-      <Screen>
+      <SocialScreen>
         {q.isError ? <Body tone="danger" style={{ marginTop: t.space.xl }}>This post isn't available. It may have been removed or its owner changed who can see it.</Body> : <FeedSkeleton />}
-      </Screen>
+      </SocialScreen>
     );
   return <PostBodyScreen item={q.data} />;
 }
 
 function Missing() {
   return (
-    <Screen>
+    <SocialScreen>
       <PageHeader eyebrow="Network" title="Not found" sub="This link doesn't point to a post." />
-    </Screen>
+    </SocialScreen>
   );
 }
 
@@ -103,7 +103,7 @@ function PostBodyScreen({ item }: { item: FeedItem }) {
     ));
 
   return (
-    <Screen>
+    <SocialScreen>
       <View style={{ marginTop: t.space.lg }}>
         <FeedCard item={item} units={units} now={now} open={false} onCheer={(on) => cheer.mutate({ key: item.key, on })} />
       </View>
@@ -125,6 +125,7 @@ function PostBodyScreen({ item }: { item: FeedItem }) {
         {!mine ? <TextButton label="Report" tone="muted" onPress={() => reportThis()} /> : null}
       </View>
       {copy.error ? <Body tone="danger">{copy.error}</Body> : null}
+      {item.cheers > 0 ? <Cheerers itemKey={item.key} count={item.cheers} owner={mine} /> : null}
 
       <View style={{ marginTop: t.space.lg, gap: t.space.sm }}>
         <Label>{comments.data ? countOf(comments.data.length, 'comment') : 'Comments'}</Label>
@@ -145,6 +146,34 @@ function PostBodyScreen({ item }: { item: FeedItem }) {
         <Field label="Add a comment" value={text} onChangeText={setText} maxLength={SOCIAL_LIMITS.commentMax} multiline error={add.isError ? add.error.message : null} />
         <GhostButton label={add.isPending ? 'Posting…' : 'Post comment'} disabled={!text.trim() || add.isPending} onPress={send} />
       </View>
-    </Screen>
+    </SocialScreen>
+  );
+}
+
+/**
+ * Who cheered, opened on request. The owner can take a cheer off (cheers stay after unfriending
+ * unless you remove them).
+ */
+function Cheerers({ itemKey, count, owner }: { itemKey: string; count: number; owner: boolean }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  const q = useCheerers(itemKey, open);
+  const remove = useRemoveCheer(itemKey);
+  if (!open) return <TextButton label={`See who cheered (${count})`} glyph="cheer" onPress={() => setOpen(true)} />;
+  return (
+    <View style={{ marginTop: t.space.md }}>
+      <Label>Cheers</Label>
+      {q.data === undefined ? (
+        q.isError ? <Body tone="danger">Couldn't load cheers.</Body> : <UserRowsSkeleton rows={Math.min(count, 3)} />
+      ) : (
+        q.data.map((u) => (
+          <UserRow
+            key={u.id}
+            user={u}
+            right={owner ? <TextButton label="Remove" tone="muted" disabled={remove.isPending} onPress={() => remove.mutate(u.id)} /> : undefined}
+          />
+        ))
+      )}
+    </View>
   );
 }

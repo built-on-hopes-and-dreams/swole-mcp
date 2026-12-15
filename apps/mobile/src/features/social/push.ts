@@ -1,3 +1,4 @@
+import { askForNotifications } from '../notifications/permission';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
@@ -43,3 +44,8 @@ beforeSignOut(async () => {
   current = null;
   if (token) await api('/v1/social/push-token', ok, json('DELETE', { token }));
 });
+
+/** Asks for notifications (once, when they start to matter) and, once allowed, sends the token straight away. */
+export async function askForFriendPushes(): Promise<void> {
+  if (await askForNotifications()) await registerForFriendPushes();
+}

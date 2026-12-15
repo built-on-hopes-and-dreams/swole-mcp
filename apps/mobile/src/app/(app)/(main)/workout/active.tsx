@@ -10,6 +10,7 @@ import { useExerciseFacts } from '../../../../features/exercises/catalog';
 import { useProfile } from '../../../../features/profile/data';
 import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
 import { PlanCards, usePlanCards, useReorderRow } from '../../../../features/workout/PlanCards';
+import { AudienceChoice } from '../../../../features/social/WorkoutSharing';
 import { PlanEditorProvider, type PlanEditor } from '../../../../features/workout/PlanContext';
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
@@ -176,6 +177,7 @@ export default function ActiveWorkout() {
             />
             <Dimmed style={{ gap: t.space.lg, paddingHorizontal: t.space.md }}>
               <GhostButton label="Add exercise" glyph="plus" onPress={() => router.push('/workout/add')} />
+              <AudienceChoice workout={w} onChange={(audience) => actions.setSharing(w.id, { audience })} />
               <WorkoutOptions />
             </Dimmed>
             {hold.spacer}

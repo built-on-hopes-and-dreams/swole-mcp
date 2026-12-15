@@ -10,7 +10,7 @@ import { useNow } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
 import { PageHeader } from '../../../../ui/PageHeader';
-import { Screen } from '../../../../ui/Screen';
+import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
 import { Body, Label } from '../../../../ui/Text';
 
@@ -34,7 +34,7 @@ export default function Notifications() {
   };
 
   return (
-    <Screen>
+    <SocialScreen>
       <PageHeader eyebrow="Network" title="Notifications" />
       {q.data === undefined ? (
         q.isError ? <Body tone="danger">Couldn't load notifications. {q.error.message}</Body> : <UserRowsSkeleton rows={4} />
@@ -61,6 +61,6 @@ export default function Notifications() {
           </View>
         ))
       )}
-    </Screen>
+    </SocialScreen>
   );
 }

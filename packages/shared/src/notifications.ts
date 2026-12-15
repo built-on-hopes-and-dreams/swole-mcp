@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { USERNAME_PATTERN } from './profile.ts';
 
 /**
  * Where a tapped notification takes you, and the Android channels notifications go out on
@@ -24,7 +25,7 @@ export const notificationRouteSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('routine'), id: z.uuid() }),
   z.object({ kind: z.literal('home') }),
   // Friends (ADR 0029).
-  z.object({ kind: z.literal('profile'), username: z.string().regex(/^[a-z][a-z0-9_]{2,19}$/) }),
+  z.object({ kind: z.literal('profile'), username: z.string().regex(USERNAME_PATTERN) }),
   z.object({ kind: z.literal('requests') }),
   z.object({ kind: z.literal('item'), key: z.string().regex(/^(share|workout)\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/) }),
   z.object({ kind: z.literal('notifications') }),
@@ -34,23 +35,20 @@ export type NotificationRoute = z.infer<typeof notificationRouteSchema>;
 /** The deep-link path a native notification opens: swole://notification/<…>. */
 export const NOTIFICATION_PATH_PREFIX = 'notification/';
 
+/** The one argument each route carries in its path, after the kind (none: the kind alone). */
+const ROUTE_ARG = {
+  'active-workout': null,
+  routine: 'id',
+  home: null,
+  profile: 'username',
+  requests: null,
+  item: 'key',
+  notifications: null,
+} as const satisfies { [K in NotificationRoute['kind']]: Exclude<keyof Extract<NotificationRoute, { kind: K }>, 'kind'> | null };
+
 export function notificationPath(r: NotificationRoute): string {
-  switch (r.kind) {
-    case 'active-workout':
-      return `${NOTIFICATION_PATH_PREFIX}active-workout`;
-    case 'routine':
-      return `${NOTIFICATION_PATH_PREFIX}routine/${r.id}`;
-    case 'home':
-      return `${NOTIFICATION_PATH_PREFIX}home`;
-    case 'profile':
-      return `${NOTIFICATION_PATH_PREFIX}profile/${r.username}`;
-    case 'requests':
-      return `${NOTIFICATION_PATH_PREFIX}requests`;
-    case 'item':
-      return `${NOTIFICATION_PATH_PREFIX}item/${r.key}`;
-    case 'notifications':
-      return `${NOTIFICATION_PATH_PREFIX}notifications`;
-  }
+  const arg = ROUTE_ARG[r.kind];
+  return `${NOTIFICATION_PATH_PREFIX}${r.kind}${arg ? `/${(r as Record<string, string>)[arg]}` : ''}`;
 }
 
 /**
@@ -61,8 +59,8 @@ export function notificationPath(r: NotificationRoute): string {
 export function parseNotificationPath(raw: string): NotificationRoute | null {
   const path = raw.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^\/+/, '').split(/[?#]/)[0]!;
   if (!path.startsWith(NOTIFICATION_PATH_PREFIX)) return null;
-  const [kind, id] = path.slice(NOTIFICATION_PATH_PREFIX.length).split('/');
-  const arg = kind === 'routine' ? { id } : kind === 'profile' ? { username: id } : kind === 'item' ? { key: id } : {};
-  const r = notificationRouteSchema.safeParse({ kind, ...arg });
+  const [kind = '', value] = path.slice(NOTIFICATION_PATH_PREFIX.length).split('/');
+  const arg = Object.hasOwn(ROUTE_ARG, kind) ? ROUTE_ARG[kind as NotificationRoute['kind']] : null;
+  const r = notificationRouteSchema.safeParse({ kind, ...(arg ? { [arg]: value } : {}) });
   return r.success ? r.data : { kind: 'home' };
 }

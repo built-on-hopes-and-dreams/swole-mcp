@@ -1,4 +1,4 @@
-import { shareSchema, type Share, type ShareKind } from '@swole/shared';
+import { shareContentKey, shareSchema, workoutSchema, type Share, type ShareKind } from '@swole/shared';
 import { useLocal } from '../../data/db';
 import type { LocalDb } from '../../data/local';
 import { enqueue } from '../../data/outbox';
@@ -45,7 +45,11 @@ export function createShareStore(db: LocalDb, o: { uuid: () => string; kick: () 
   return {
     create(input) {
       const t = now();
-      const share = shareSchema.parse({ ...input, id: o.uuid(), createdAt: t, updatedAt: t });
+      // What friends see of the workout now; a later edit changes it and marks the share "edited".
+      const row = db.sql.getFirstSync<{ doc: string }>('SELECT doc FROM workouts WHERE id = ?', input.workoutId);
+      const source = row ? workoutSchema.safeParse(JSON.parse(row.doc)).data : undefined;
+      const base = shareSchema.parse({ ...input, id: o.uuid(), createdAt: t, updatedAt: t });
+      const share = { ...base, contentKey: source ? shareContentKey(source, base) : '' };
       db.write(() => {
         db.sql.runSync(
           'INSERT INTO shares (id, workout_id, doc, updated_at, deleted_at) VALUES (?, ?, ?, ?, NULL)',

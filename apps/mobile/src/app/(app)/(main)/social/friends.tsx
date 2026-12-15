@@ -1,26 +1,32 @@
+import { useState } from 'react';
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { useFriends, useMuteFriend, useRemoveFriend } from '../../../../features/social/data';
+import { useBlock, useFriends, useMuteFriend, useRemoveFriend } from '../../../../features/social/data';
 import { nameOf } from '../../../../features/social/present';
 import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { GhostButton } from '../../../../ui/Button';
 import { PageHeader } from '../../../../ui/PageHeader';
-import { Screen } from '../../../../ui/Screen';
+import { SearchField } from '../../../../ui/SearchField';
+import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
 import { Body } from '../../../../ui/Text';
 
-/** Your friends: mute one's posts (S4), or unfriend, quietly. */
+/** Your friends, searchable: mute one's posts (S3), unfriend quietly, or block (S4). */
 export default function Friends() {
   const t = useTheme();
   const dialog = useDialog();
   const r = useFriends();
   const mute = useMuteFriend();
   const remove = useRemoveFriend();
+  const block = useBlock();
+  const [q, setQ] = useState('');
+  const term = q.trim().toLowerCase();
+  const shown = r.data?.filter((f) => !term || f.username.includes(term) || (f.displayName ?? '').toLowerCase().includes(term));
 
   return (
-    <Screen>
+    <SocialScreen>
       <PageHeader eyebrow="Network" title="Friends" sub={r.data ? `${r.data.length} ${r.data.length === 1 ? 'friend' : 'friends'}` : undefined} />
       {r.data === undefined ? (
         r.isError ? <Body tone="danger">Couldn't load friends. {r.error.message}</Body> : <UserRowsSkeleton />
@@ -30,7 +36,10 @@ export default function Friends() {
           <GhostButton label="Find people" glyph="search" onPress={() => router.push('/social/search')} />
         </View>
       ) : (
-        r.data.map((f) => (
+        <View style={{ gap: t.space.sm }}>
+        <SearchField value={q} onChangeText={setQ} placeholder="Search your friends" accessibilityLabel="Search your friends" />
+        {shown!.length === 0 ? <Body tone="muted">No friend matches "{q.trim()}".</Body> : null}
+        {shown!.map((f) => (
           <UserRow
             key={f.id}
             user={f}
@@ -45,11 +54,20 @@ export default function Friends() {
                     if (await dialog.confirm({ title: `Unfriend ${nameOf(f)}?`, message: "They aren't told.", confirmLabel: 'Unfriend', tone: 'danger' })) remove.mutate(f.id);
                   }}
                 />
+                <TextButton
+                  label="Block"
+                  tone="muted"
+                  onPress={async () => {
+                    if (await dialog.confirm({ title: `Block ${nameOf(f)}?`, message: "You stop being friends and can't find each other. They aren't told.", confirmLabel: 'Block', tone: 'danger' }))
+                      block.mutate(f.id);
+                  }}
+                />
               </View>
             }
           />
-        ))
+        ))}
+        </View>
       )}
-    </Screen>
+    </SocialScreen>
   );
 }

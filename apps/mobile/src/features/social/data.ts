@@ -18,7 +18,11 @@ import {
   requestsResponseSchema,
   searchResponseSchema,
   SOCIAL_LIMITS,
+  cheerersResponseSchema,
   type FeedItem,
+  type LeaderboardBy,
+  type Relationship,
+  type ViewAs,
   type FeedPage,
   type MyPrivacyResponse,
   type PrivacyPatch,
@@ -36,19 +40,21 @@ const k = {
   me: ['social', 'me'] as const,
   feed: ['social', 'feed'] as const,
   search: (q: string) => ['social', 'search', q] as const,
-  profile: (u: string) => ['social', 'profile', u] as const,
-  items: (u: string) => ['social', 'profile', u, 'items'] as const,
-  records: (u: string) => ['social', 'profile', u, 'records'] as const,
-  achievements: (u: string) => ['social', 'profile', u, 'achievements'] as const,
-  friendsOf: (u: string) => ['social', 'profile', u, 'friends'] as const,
-  compare: (u: string, ex: string) => ['social', 'profile', u, 'compare', ex] as const,
+  // `as` is the S7 preview of your own profile (null: as yourself).
+  profile: (u: string, as: ViewAs | null = null) => ['social', 'profile', u, as] as const,
+  items: (u: string, as: ViewAs | null = null) => ['social', 'profile', u, as, 'items'] as const,
+  records: (u: string, as: ViewAs | null = null) => ['social', 'profile', u, as, 'records'] as const,
+  achievements: (u: string, as: ViewAs | null = null) => ['social', 'profile', u, as, 'achievements'] as const,
+  friendsOf: (u: string, as: ViewAs | null = null) => ['social', 'profile', u, as, 'friends'] as const,
+  compare: (u: string, ex: string) => ['social', 'profile', u, null, 'compare', ex] as const,
   requests: ['social', 'requests'] as const,
   friends: ['social', 'friends'] as const,
   blocks: ['social', 'blocks'] as const,
   item: (key: string) => ['social', 'item', key] as const,
   comments: (key: string) => ['social', 'item', key, 'comments'] as const,
+  cheerers: (key: string) => ['social', 'item', key, 'cheerers'] as const,
   notifications: ['social', 'notifications'] as const,
-  leaderboard: ['social', 'leaderboard'] as const,
+  leaderboard: (by: LeaderboardBy) => ['social', 'leaderboard', by] as const,
   adminReports: (status: string) => ['social', 'admin', 'reports', status] as const,
 };
 export const socialKeys = k;
@@ -64,6 +70,14 @@ const checked =
     schema.safeParse(data).success ? (data as z.infer<S>) : undefined;
 
 const fresh = { refetchOnMount: 'always' as const };
+/** `?as=` for an S7 preview, joined to a path's own query. */
+const asQuery = (path: string, as: ViewAs | null | undefined) => (as ? `${path}${path.includes('?') ? '&' : '?'}as=${as}` : path);
+
+/** Pull-down refresh: refetch the social data on screen. */
+export function useSocialRefresh() {
+  const qc = useQueryClient();
+  return () => qc.refetchQueries({ queryKey: k.all, type: 'active' });
+}
 
 // ── me ─────────────────────────────────────────────────────────────────────────
 
@@ -110,10 +124,10 @@ export const useSearch = (q: string) =>
     staleTime: 10_000,
   });
 
-export const useProfileView = (username: string) =>
+export const useProfileView = (username: string, as: ViewAs | null = null) =>
   useQuery({
-    queryKey: k.profile(username),
-    queryFn: () => api(`/v1/social/users/${enc(username)}?tz=${tzOffset()}`, profileViewSchema),
+    queryKey: k.profile(username, as),
+    queryFn: () => api(asQuery(`/v1/social/users/${enc(username)}?tz=${tzOffset()}`, as), profileViewSchema),
     select: checked(profileViewSchema),
     ...fresh,
   });
@@ -129,14 +143,25 @@ const feedPages = (queryKey: QueryKey, path: string, enabled = true) =>
   }) as const;
 
 export const useFeed = () => useInfiniteQuery(feedPages(k.feed, '/v1/social/feed'));
-export const useProfileItems = (username: string, enabled: boolean) => useInfiniteQuery(feedPages(k.items(username), `/v1/social/users/${enc(username)}/items`, enabled));
+export const useProfileItems = (username: string, enabled: boolean, as: ViewAs | null = null) =>
+  useInfiniteQuery({
+    ...feedPages(k.items(username, as), `/v1/social/users/${enc(username)}/items`, enabled),
+    queryFn: ({ pageParam }: { pageParam: string | null }) =>
+      api(asQuery(pageParam ? `/v1/social/users/${enc(username)}/items?cursor=${enc(pageParam)}` : `/v1/social/users/${enc(username)}/items`, as), feedPageSchema),
+  });
 
-export const useProfileRecords = (username: string, enabled: boolean) =>
-  useQuery({ queryKey: k.records(username), enabled, queryFn: () => api(`/v1/social/users/${enc(username)}/records`, recordsResponseSchema), select: (d) => d.records, ...fresh });
-export const useProfileAchievements = (username: string, enabled: boolean) =>
-  useQuery({ queryKey: k.achievements(username), enabled, queryFn: () => api(`/v1/social/users/${enc(username)}/achievements`, achievementsResponseSchema), select: (d) => d.achievements, ...fresh });
-export const useFriendsOf = (username: string, enabled: boolean) =>
-  useQuery({ queryKey: k.friendsOf(username), enabled, queryFn: () => api(`/v1/social/users/${enc(username)}/friends`, friendsResponseSchema), select: (d) => d.friends, ...fresh });
+export const useProfileRecords = (username: string, enabled: boolean, as: ViewAs | null = null) =>
+  useQuery({ queryKey: k.records(username, as), enabled, queryFn: () => api(asQuery(`/v1/social/users/${enc(username)}/records`, as), recordsResponseSchema), select: (d) => d.records, ...fresh });
+export const useProfileAchievements = (username: string, enabled: boolean, as: ViewAs | null = null) =>
+  useQuery({
+    queryKey: k.achievements(username, as),
+    enabled,
+    queryFn: () => api(asQuery(`/v1/social/users/${enc(username)}/achievements`, as), achievementsResponseSchema),
+    select: (d) => d.achievements,
+    ...fresh,
+  });
+export const useFriendsOf = (username: string, enabled: boolean, as: ViewAs | null = null) =>
+  useQuery({ queryKey: k.friendsOf(username, as), enabled, queryFn: () => api(asQuery(`/v1/social/users/${enc(username)}/friends`, as), friendsResponseSchema), select: (d) => d.friends, ...fresh });
 export const useCompare = (username: string, exerciseId: string) =>
   useQuery({ queryKey: k.compare(username, exerciseId), queryFn: () => api(`/v1/social/users/${enc(username)}/compare/${enc(exerciseId)}`, compareResponseSchema), ...fresh });
 
@@ -145,24 +170,60 @@ export const useFriends = () => useQuery({ queryKey: k.friends, queryFn: () => a
 export const useBlocks = () => useQuery({ queryKey: k.blocks, queryFn: () => api('/v1/social/blocks', blocksResponseSchema), select: (d) => d.blocked, ...fresh });
 
 /**
- * Every relationship change touches the same few lists (a profile, search, requests, friends, the
- * feed), so they share one mutation that refreshes them all instead of each patching its own.
+ * Sets one person's relationship on every cached card (search, profiles, lists, posts), so a
+ * button shows its new state at once (design: an optimistic button). Walks the cached data
+ * rather than knowing each list's shape.
  */
-function useRelation<V>(name: string, call: (v: V) => Promise<unknown>) {
+function setRelationEverywhere(data: unknown, userId: string, relationship: Relationship): unknown {
+  if (Array.isArray(data)) return data.map((x) => setRelationEverywhere(x, userId, relationship));
+  if (!data || typeof data !== 'object') return data;
+  const o = data as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(o)) out[key] = setRelationEverywhere(v, userId, relationship);
+  if (o.id === userId && 'relationship' in o) {
+    out.relationship = relationship;
+    if (relationship === 'friends' || relationship === 'none') out.requestId = null;
+  }
+  return out;
+}
+
+/**
+ * Every relationship change touches the same few lists (a profile, search, requests, friends, the
+ * feed), so they share one mutation: it shows the new relationship at once, then refreshes them
+ * all instead of each patching its own. These need a connection (they depend on the other
+ * person's state), so they never queue offline: the buttons say so instead (useOnline).
+ */
+function useRelation<V>(name: string, call: (v: V) => Promise<unknown>, optimistic?: (v: V) => { userId: string; relationship: Relationship } | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: ['social', 'relation', name],
     scope: { id: 'social-relation' },
+    networkMode: 'always',
     mutationFn: call,
+    onMutate: (v) => {
+      const next = optimistic?.(v);
+      if (next) qc.setQueriesData({ queryKey: k.all, predicate: (q) => q.queryKey[1] !== 'me' }, (d: unknown) => setRelationEverywhere(d, next.userId, next.relationship));
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: k.all, predicate: (q) => q.queryKey[1] !== 'me' && q.queryKey[1] !== 'admin' }),
   });
 }
 
-export const useSendRequest = () => useRelation('request', (username: string) => api('/v1/social/requests', ok, json('POST', { username })));
+export const useSendRequest = () =>
+  useRelation('request', ({ username }: { username: string; userId?: string }) => api('/v1/social/requests', ok, json('POST', { username })), (v) =>
+    v.userId ? { userId: v.userId, relationship: 'requested' } : null,
+  );
 export const useAnswerRequest = () =>
-  useRelation('answer', ({ id, accept }: { id: string; accept: boolean }) => api(`/v1/social/requests/${enc(id)}/${accept ? 'accept' : 'decline'}`, ok, { method: 'POST' }));
-export const useCancelRequest = () => useRelation('cancel', (id: string) => api(`/v1/social/requests/${enc(id)}`, ok, { method: 'DELETE' }));
-export const useRemoveFriend = () => useRelation('remove', (id: string) => api(`/v1/social/friends/${enc(id)}`, ok, { method: 'DELETE' }));
+  useRelation(
+    'answer',
+    ({ id, accept }: { id: string; accept: boolean; userId?: string }) => api(`/v1/social/requests/${enc(id)}/${accept ? 'accept' : 'decline'}`, ok, { method: 'POST' }),
+    (v) => (v.userId ? { userId: v.userId, relationship: v.accept ? 'friends' : 'none' } : null),
+  );
+export const useCancelRequest = () =>
+  useRelation('cancel', ({ id }: { id: string; userId?: string }) => api(`/v1/social/requests/${enc(id)}`, ok, { method: 'DELETE' }), (v) =>
+    v.userId ? { userId: v.userId, relationship: 'none' } : null,
+  );
+export const useRemoveFriend = () =>
+  useRelation('remove', (id: string) => api(`/v1/social/friends/${enc(id)}`, ok, { method: 'DELETE' }), (id) => ({ userId: id, relationship: 'none' }));
 export const useMuteFriend = () => useRelation('mute', ({ id, muted }: { id: string; muted: boolean }) => api(`/v1/social/friends/${enc(id)}/mute`, ok, json('PUT', { muted })));
 export const useBlock = () => useRelation('block', (id: string) => api(`/v1/social/blocks/${enc(id)}`, ok, { method: 'PUT' }));
 export const useUnblock = () => useRelation('unblock', (id: string) => api(`/v1/social/blocks/${enc(id)}`, ok, { method: 'DELETE' }));
@@ -237,6 +298,21 @@ export function useDeleteComment(key: string) {
   });
 }
 
+export const useCheerers = (key: string, enabled: boolean) =>
+  useQuery({ queryKey: k.cheerers(key), enabled, queryFn: () => api(`/v1/social/items/${enc(key)}/cheers`, cheerersResponseSchema), select: (d) => d.users, ...fresh });
+
+/** The owner takes someone's cheer off their own post. */
+export function useRemoveCheer(key: string) {
+  const qc = useQueryClient();
+  const edit = useEditItem();
+  return useMutation({
+    mutationKey: ['social', 'uncheer', key],
+    mutationFn: (userId: string) => api(`/v1/social/items/${enc(key)}/cheers/${enc(userId)}`, ok, { method: 'DELETE' }),
+    onSuccess: () => edit(key, (i) => ({ ...i, cheers: Math.max(0, i.cheers - 1) })),
+    onSettled: () => qc.invalidateQueries({ queryKey: k.cheerers(key) }),
+  });
+}
+
 /** S9: what a friend's workout copies as (fetched when the user asks to copy). */
 export const fetchCopySource = (key: string) => api(`/v1/social/items/${enc(key)}/copy`, copySourceSchema);
 
@@ -254,6 +330,9 @@ export function useAnswerTag() {
 export const useNotifications = () =>
   useQuery({ queryKey: k.notifications, queryFn: () => api('/v1/social/notifications', notificationsResponseSchema), select: checked(notificationsResponseSchema), ...fresh, refetchInterval: 120_000 });
 
+/** Unread notifications (friend requests are notifications too), for the Network tab's count. */
+export const useUnreadSocial = () => useNotifications().data?.unread ?? 0;
+
 export function useMarkRead() {
   const qc = useQueryClient();
   return useMutation({
@@ -263,8 +342,8 @@ export function useMarkRead() {
   });
 }
 
-export const useLeaderboard = () =>
-  useQuery({ queryKey: k.leaderboard, queryFn: () => api(`/v1/social/leaderboard?tz=${tzOffset()}`, leaderboardResponseSchema), select: checked(leaderboardResponseSchema), ...fresh });
+export const useLeaderboard = (by: LeaderboardBy) =>
+  useQuery({ queryKey: k.leaderboard(by), queryFn: () => api(`/v1/social/leaderboard?tz=${tzOffset()}&by=${by}`, leaderboardResponseSchema), select: checked(leaderboardResponseSchema), ...fresh });
 
 export const useAdminReports = (status: string) =>
   useQuery({ queryKey: k.adminReports(status), queryFn: () => api(`/v1/admin/reports?status=${enc(status)}`, adminReportsResponseSchema), select: (d) => d.reports, retry: false });

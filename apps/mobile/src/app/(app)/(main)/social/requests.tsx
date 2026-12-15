@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
+import { askForFriendPushes } from '../../../../features/social/push';
 import { useAnswerRequest, useCancelRequest, useRequests } from '../../../../features/social/data';
 import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { agoLabel } from '../../../../features/agents/present';
@@ -7,7 +8,7 @@ import { useNow } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageHeader } from '../../../../ui/PageHeader';
-import { Screen } from '../../../../ui/Screen';
+import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
 import { Body, Label } from '../../../../ui/Text';
 
@@ -21,7 +22,7 @@ export default function Requests() {
   const d = r.data;
 
   return (
-    <Screen>
+    <SocialScreen>
       <PageHeader eyebrow="Network" title="Friend requests" sub="Requests expire after 30 days." />
       {d === undefined ? (
         r.isError ? <Body tone="danger">Couldn't load requests. {r.error.message}</Body> : <UserRowsSkeleton />
@@ -37,8 +38,8 @@ export default function Requests() {
                   detail={`@${x.from.username} · ${agoLabel(x.at, now)}`}
                   right={
                     <View style={{ flexDirection: 'row', gap: t.space.sm }}>
-                      <TextButton label="Accept" disabled={answer.isPending} onPress={() => answer.mutate({ id: x.id, accept: true })} />
-                      <TextButton label="Decline" tone="muted" disabled={answer.isPending} onPress={() => answer.mutate({ id: x.id, accept: false })} />
+                      <TextButton label="Accept" disabled={answer.isPending} onPress={() => answer.mutate({ id: x.id, accept: true, userId: x.from.id }, { onSuccess: () => void askForFriendPushes() })} />
+                      <TextButton label="Decline" tone="muted" disabled={answer.isPending} onPress={() => answer.mutate({ id: x.id, accept: false, userId: x.from.id })} />
                     </View>
                   }
                 />
@@ -51,7 +52,7 @@ export default function Requests() {
             <Label>Sent</Label>
             {d.sent.length ? (
               d.sent.map((x) => (
-                <UserRow key={x.id} user={x.to} detail={`@${x.to.username} · ${agoLabel(x.at, now)}`} right={<TextButton label="Cancel" tone="muted" disabled={cancel.isPending} onPress={() => cancel.mutate(x.id)} />} />
+                <UserRow key={x.id} user={x.to} detail={`@${x.to.username} · ${agoLabel(x.at, now)}`} right={<TextButton label="Cancel" tone="muted" disabled={cancel.isPending} onPress={() => cancel.mutate({ id: x.id, userId: x.to.id })} />} />
               ))
             ) : (
               <Body tone="muted">You have no requests waiting on others.</Body>
@@ -63,6 +64,6 @@ export default function Requests() {
           </NavList>
         </View>
       )}
-    </Screen>
+    </SocialScreen>
   );
 }

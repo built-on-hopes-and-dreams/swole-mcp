@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
-import { perfMetric, recordsBoard, viewerCopy, type RecordBest } from '@swole/shared';
+import { View, useWindowDimensions } from 'react-native';
+import { perfMetric, recordEvents, recordsBoard, viewerCopy, type RecordBest, type RecordEvent } from '@swole/shared';
 import { useLocal } from '../../../../data/db';
 import { STATS_TABLES, workoutsWith } from '../../../../features/exercises/stats';
 import { perfValueText } from '../../../../features/performance/present';
@@ -11,8 +12,10 @@ import { UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
 import { PageHeader } from '../../../../ui/PageHeader';
-import { Screen } from '../../../../ui/Screen';
+import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Body, Label } from '../../../../ui/Text';
+import { ChipChoice } from '../../../../ui/ChipSelect';
+import { LineChart } from '../../../../ui/LineChart';
 
 /**
  * Your PRs beside a friend's on one exercise (S10). Theirs come from what they let you see; yours
@@ -31,17 +34,21 @@ export default function Compare() {
       const copies = workoutsWith(db, exerciseId).map((w) =>
         viewerCopy(w, { includeNote: false, hideWeights: false, showBody: true, showRecords: true, bodyFraction: (id) => library.get(id)?.bodyFraction ?? 0 }),
       );
-      return recordsBoard(copies).filter((r) => r.exerciseId === exerciseId);
+      return { board: recordsBoard(copies).filter((r) => r.exerciseId === exerciseId), events: recordEvents(copies, exerciseId) };
     },
     [exerciseId, library],
   );
   const d = q.data;
   const name = library.get(exerciseId)?.name ?? d?.records[0]?.exerciseName ?? 'Exercise';
-  const kinds = [...new Set([...(d?.records ?? []), ...mine].map((r) => r.kind))];
+  const kinds = [...new Set([...(d?.records ?? []), ...mine.board].map((r) => r.kind))];
+  // The chart shows one PR at a time, picked from those either of you has that draw a line.
+  const charted = kinds.filter((k) => perfMetric(k)?.chart);
+  const [picked, setPicked] = useState<string | null>(null);
+  const kind = picked && charted.includes(picked) ? picked : (charted[0] ?? null);
   const best = (list: readonly RecordBest[], kind: string) => list.find((r) => r.kind === kind);
 
   return (
-    <Screen>
+    <SocialScreen>
       <PageHeader eyebrow="Compare" title={name} sub={d ? `You and ${nameOf(d.friend)}` : undefined} />
       {d === undefined ? (
         q.isError ? <Body tone="danger">Couldn't load their PRs. {q.error.message}</Body> : <UserRowsSkeleton />
@@ -56,7 +63,7 @@ export default function Compare() {
               <Label style={{ flex: 2 }}>{nameOf(d.friend)}</Label>
             </View>
             {kinds.map((k) => {
-              const a = best(mine, k);
+              const a = best(mine.board, k);
               const b = best(d.records, k);
               return (
                 <View key={k} style={{ flexDirection: 'row', paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
@@ -71,21 +78,53 @@ export default function Compare() {
               );
             })}
           </View>
-          {d.events.length ? (
-            <View style={{ gap: t.space.xs }}>
-              <Label>Their PRs over time</Label>
-              {[...d.events]
-                .sort((x, y) => y.at.localeCompare(x.at))
-                .slice(0, 12)
-                .map((e, i) => (
-                  <Body key={i}>
-                    {new Date(e.at).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' })} · {perfMetric(e.kind)?.short ?? e.kind} {perfValueText(e.kind, e.value, units)}
-                  </Body>
-                ))}
+          {kind ? (
+            <View style={{ gap: t.space.md }}>
+              {charted.length > 1 ? (
+                <ChipChoice label="Chart" options={charted.map((k) => ({ value: k, label: perfMetric(k)?.short ?? k }))} value={kind} onChange={setPicked} />
+              ) : null}
+              <PrChart title="You" events={mine.events} kind={kind} />
+              <PrChart title={nameOf(d.friend)} events={d.events} kind={kind} />
             </View>
           ) : null}
         </View>
       )}
-    </Screen>
+    </SocialScreen>
+  );
+}
+
+/** One person's PRs of one kind over time, as the exercise screen draws them (ADR 0024 charts). */
+function PrChart({ title, events, kind }: { title: string; events: readonly RecordEvent[]; kind: string }) {
+  const t = useTheme();
+  const { units } = useProfile();
+  const { width } = useWindowDimensions();
+  const [selected, setSelected] = useState<string | undefined>(undefined);
+  const def = perfMetric(kind);
+  const points = events
+    .filter((e) => e.kind === kind)
+    .map((e, i) => {
+      const day = new Date(e.at).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' });
+      return { key: `${i}`, value: e.value, label: `${day}, ${perfValueText(kind, e.value, units)}`, day };
+    });
+  const shown = points.find((p) => p.key === selected) ?? points[points.length - 1];
+  return (
+    <View style={{ gap: t.space.xs }}>
+      <Label>
+        {title}
+        {shown ? ` · ${shown.label}` : ''}
+      </Label>
+      {points.length ? (
+        <LineChart
+          points={points}
+          width={width - 2 * t.space.lg}
+          selected={shown?.key}
+          onSelect={setSelected}
+          format={(v) => perfValueText(kind, v, units)}
+          invert={def?.better === 'lower'}
+        />
+      ) : (
+        <Body tone="muted">No {def?.short ?? 'PR'} yet.</Body>
+      )}
+    </View>
   );
 }

@@ -17,7 +17,7 @@ import { ChipChoice } from '../../../../ui/ChipSelect';
 import { Field } from '../../../../ui/Field';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageHeader } from '../../../../ui/PageHeader';
-import { Screen } from '../../../../ui/Screen';
+import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { Body, Label } from '../../../../ui/Text';
@@ -40,7 +40,7 @@ export default function Privacy() {
 
   if (!d)
     return (
-      <Screen>
+      <SocialScreen>
         <PageHeader eyebrow="Network" title="Privacy" />
         {q.isError ? (
           <Body tone="danger">Couldn't load your settings. {q.error.message}</Body>
@@ -51,7 +51,7 @@ export default function Privacy() {
             <Skeleton width="90%" height={44} />
           </View>
         )}
-      </Screen>
+      </SocialScreen>
     );
 
   const s = d.settings;
@@ -59,7 +59,7 @@ export default function Privacy() {
   const publicOk = s.account === 'public' && !d.minor;
 
   return (
-    <Screen>
+    <SocialScreen>
       <PageHeader eyebrow="Network" title="Privacy" sub="Who sees what you train. Each change saves straight away." />
       {save.isError ? <Body tone="danger">Couldn't save: {save.error.message}</Body> : null}
 
@@ -79,10 +79,12 @@ export default function Privacy() {
         />
 
         <View>
-          <ToggleRow label="Show me in search" detail="Off: people find you only by your exact username, your QR code or an invite link." checked={s.discoverable} onToggle={() => set({ discoverable: !s.discoverable })} />
+          <ToggleRow label="Show me in search" detail="Off: you don't show in search at all. People can still add you from your QR code or an invite link." checked={s.discoverable} onToggle={() => set({ discoverable: !s.discoverable })} />
           <ToggleRow label="Let friends copy my workouts" detail="They get the exercises and sets as a template of their own." checked={s.allowCopy} onToggle={() => set({ allowCopy: !s.allowCopy })} />
           <ToggleRow label="Hide weights on new posts" detail="You can still change it on each post." checked={s.hideWeightsByDefault} onToggle={() => set({ hideWeightsByDefault: !s.hideWeightsByDefault })} />
-          <ToggleRow label="Weekly friends board" detail="Your sessions, sets and volume this week, beside your friends'." checked={s.leaderboard} onToggle={() => set({ leaderboard: !s.leaderboard })} />
+          {d.minor ? null : (
+            <ToggleRow label="Weekly friends board" detail="Your sessions, sets and volume this week, beside your friends'." checked={s.leaderboard} onToggle={() => set({ leaderboard: !s.leaderboard })} />
+          )}
         </View>
 
         <Field
@@ -105,11 +107,14 @@ export default function Privacy() {
               hint={
                 k === 'body'
                   ? 'Also decides whether friends see figures worked out from your weight, like e1RM on pull-ups.'
-                  : !publicOk && PRIVACY_KIND_AUDIENCES[k].includes('everyone') && s.audiences[k] === 'everyone'
-                    ? 'Shows to friends only while your account is private.'
+                  : !publicOk && PRIVACY_KIND_AUDIENCES[k].includes('everyone')
+                    ? s.audiences[k] === 'everyone'
+                      ? 'Shows to friends only while your account is private.'
+                      : 'Everyone opens up once your account is public.'
                     : undefined
               }
-              options={PRIVACY_KIND_AUDIENCES[k].map((a) => ({ value: a, label: AUDIENCE_LABELS[a] }))}
+              // Everyone is greyed out while the account is private, and always for under-18 accounts.
+              options={PRIVACY_KIND_AUDIENCES[k].map((a) => ({ value: a, label: AUDIENCE_LABELS[a], disabled: a === 'everyone' && !publicOk && s.audiences[k] !== 'everyone' }))}
               value={s.audiences[k]}
               onChange={(a) => set({ audiences: { [k]: a } })}
             />
@@ -124,12 +129,18 @@ export default function Privacy() {
           <Label style={{ marginTop: t.space.sm }}>These are pushes to your phone. Everything still shows in Notifications.</Label>
         </View>
 
+        <View style={{ gap: t.space.xs }}>
+          <Label>Connected agents</Label>
+          <Body tone="muted">Agents you connect read only your own training. They never see your friends' data, and they can't post or share for you.</Body>
+        </View>
+
         <NavList>
           <NavRow label="Friends" onPress={() => router.push('/social/friends')} />
+          <NavRow label="Connected agents" onPress={() => router.push('/profile/agents')} />
           <NavRow label="Blocked" onPress={() => router.push('/social/blocked')} />
           {admin.data ? <NavRow label="Reports to review" value={String(admin.data.length)} onPress={() => router.push('/social/admin')} /> : null}
         </NavList>
       </View>
-    </Screen>
+    </SocialScreen>
   );
 }

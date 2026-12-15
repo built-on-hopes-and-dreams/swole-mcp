@@ -20,6 +20,36 @@ as $$
     "notify":{"friend_request":true,"friend_accept":true,"cheer":true,"comment":true,"friend_record":false,"tag":true,"tag_accept":true}}'::jsonb
 $$;
 
+-- The limits in packages/shared SOCIAL_LIMITS, for SQL (social-sql.test.ts checks they match).
+create function public.social_limit(k text)
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  select (jsonb_build_object(
+    'requestsPerDay', 30, 'pendingRequests', 100, 'requestExpiryDays', 30, 'searchResults', 20, 'searchMinChars', 2,
+    'captionMax', 280, 'commentMax', 500, 'bioMax', 160, 'feedPage', 30, 'pushGroupMinutes', 60, 'companionsMax', 10,
+    'reportNoteMax', 500, 'adultAge', 18, 'notificationsPage', 100) ->> k)::integer
+$$;
+
+-- The viewer id that previews your own profile as a friend sees it (S7). Never a real user: ids
+-- come from auth.users (random v4), and only the API passes it, for the caller's own profile.
+create function public.social_preview_friend()
+returns uuid
+language sql
+immutable
+set search_path = ''
+as $$ select '00000000-0000-0000-0000-00000000f001'::uuid $$;
+
+-- The viewer id that previews your own profile as a stranger sees it (S7). Never a real user.
+create function public.social_preview_public()
+returns uuid
+language sql
+immutable
+set search_path = ''
+as $$ select '00000000-0000-0000-0000-000000000000'::uuid $$;
+
 create table public.social_settings (
   user_id    uuid primary key references auth.users (id) on delete cascade,
   -- Validated by the API (privacySettingsSchema) before it is stored.
@@ -27,7 +57,7 @@ create table public.social_settings (
   bio        text not null default '',
   updated_at timestamptz not null default now(),
   constraint social_settings_shape check (jsonb_typeof(settings) = 'object'),
-  constraint social_settings_bio check (char_length(bio) <= 160)
+  constraint social_settings_bio check (char_length(bio) <= public.social_limit('bioMax'))
 );
 alter table public.social_settings enable row level security;
 create policy "social_settings: read own" on public.social_settings
@@ -60,7 +90,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce((select p.birth_date > (current_date - interval '18 years') from public.profiles p where p.id = uid), true)
+  select coalesce((select p.birth_date > (current_date - make_interval(years => public.social_limit('adultAge'))) from public.profiles p where p.id = uid), true)
 $$;
 
 -- ── relationships ────────────────────────────────────────────────────────────
@@ -72,7 +102,7 @@ create table public.friend_requests (
   status      text not null default 'pending',
   created_at  timestamptz not null default now(),
   answered_at timestamptz,
-  constraint friend_requests_status check (status in ('pending', 'accepted', 'declined', 'cancelled')),
+  constraint friend_requests_status check (status in ('pending', 'accepted', 'declined', 'cancelled', 'expired')),
   constraint friend_requests_not_self check (from_id <> to_id)
 );
 create unique index friend_requests_open on public.friend_requests (from_id, to_id) where status in ('pending', 'declined');
@@ -170,13 +200,14 @@ create table public.comments (
   created_at timestamptz not null default now(),
   deleted_at timestamptz,
   constraint comments_kind check (item_kind in ('share', 'workout')),
-  constraint comments_body check (char_length(btrim(body)) between 1 and 500)
+  constraint comments_body check (char_length(btrim(body)) between 1 and public.social_limit('commentMax'))
 );
 create index comments_item on public.comments (item_kind, owner_id, item_id, created_at);
 
 create table public.reports (
   id          uuid primary key default gen_random_uuid(),
-  reporter_id uuid references auth.users (id) on delete set null,
+  -- Deleting an account removes the reports it filed (design: privacy model).
+  reporter_id uuid not null references auth.users (id) on delete cascade,
   target_id   uuid not null references auth.users (id) on delete cascade,
   item_kind   text,
   item_owner  uuid,
@@ -189,7 +220,7 @@ create table public.reports (
   reviewed_at timestamptz,
   constraint reports_reason check (reason in ('spam', 'harassment', 'inappropriate', 'impersonation', 'other')),
   constraint reports_status check (status in ('open', 'actioned', 'dismissed')),
-  constraint reports_note check (char_length(note) <= 500)
+  constraint reports_note check (char_length(note) <= public.social_limit('reportNoteMax'))
 );
 create index reports_status on public.reports (status, created_at desc);
 
@@ -202,7 +233,9 @@ create table public.social_notifications (
   tag_id       uuid references public.workout_tags (id) on delete cascade,
   created_at   timestamptz not null default now(),
   read_at      timestamptz,
+  -- When a push last went out for it, and whether the latest event still owes one.
   pushed_at    timestamptz,
+  push_due     boolean not null default true,
   constraint social_notifications_kind check (kind in ('friend_request', 'friend_accept', 'cheer', 'comment', 'friend_record', 'tag', 'tag_accept')),
   -- One per (recipient, kind, actor, item): a repeat event refreshes it instead of stacking.
   unique (recipient_id, kind, actor_id, item_key)
@@ -271,6 +304,28 @@ as $$
                  where (b.blocker_id = x and b.blocked_id = y) or (b.blocker_id = y and b.blocked_id = x))
 $$;
 
+-- Who reads `owner`'s data while `viewer` looks at `subject`'s profile: the viewer, except that
+-- the S7 stand-in friend is a friend of the previewed profile only and a stranger to everyone else.
+create function public.social_reader(viewer uuid, owner uuid, subject uuid)
+returns uuid
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when viewer = public.social_preview_friend() and owner is distinct from subject
+    then public.social_preview_public() else viewer end
+$$;
+
+-- A workout set to Only me by hand. It stays out of everything others see: its PRs, stats and the
+-- leaderboard. A workout that is Only me through the account's default keeps counting there,
+-- because those have their own audiences (records, stats, leaderboard).
+create function public.social_kept_private(doc jsonb)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$ select coalesce(doc ->> 'audience', 'default') = 'only_me' $$;
+
 -- self, friend, other, or blocked (either way).
 create function public.social_tier(viewer uuid, owner uuid)
 returns text
@@ -281,6 +336,7 @@ set search_path = ''
 as $$
   select case
     when viewer = owner then 'self'
+    when viewer = public.social_preview_friend() then 'friend'
     when public.social_blocked(viewer, owner) then 'blocked'
     when public.social_are_friends(viewer, owner) then 'friend'
     else 'other' end
@@ -332,12 +388,12 @@ as $$
     when viewer = uid then jsonb_build_object('relationship', 'self', 'requestId', null)
     when public.social_are_friends(viewer, uid) then jsonb_build_object('relationship', 'friends', 'requestId', null)
     when exists (select 1 from public.friend_requests r where r.from_id = uid and r.to_id = viewer and r.status = 'pending'
-                   and r.created_at > now() - interval '30 days')
+                   and r.created_at > now() - make_interval(days => public.social_limit('requestExpiryDays')))
       then jsonb_build_object('relationship', 'incoming', 'requestId',
              (select r.id from public.friend_requests r where r.from_id = uid and r.to_id = viewer and r.status = 'pending' order by r.created_at desc limit 1))
     -- A decline is never announced: the sender keeps seeing Requested until the request expires.
     when exists (select 1 from public.friend_requests r where r.from_id = viewer and r.to_id = uid and r.status in ('pending', 'declined')
-                   and r.created_at > now() - interval '30 days')
+                   and r.created_at > now() - make_interval(days => public.social_limit('requestExpiryDays')))
       then jsonb_build_object('relationship', 'requested', 'requestId',
              (select r.id from public.friend_requests r where r.from_id = viewer and r.to_id = uid and r.status in ('pending', 'declined') order by r.created_at desc limit 1))
     else jsonb_build_object('relationship', 'none', 'requestId', null) end
@@ -364,24 +420,28 @@ stable
 security definer
 set search_path = ''
 as $$
-  with term as (select lower(btrim(q)) as t)
+  with term as (
+    select lower(btrim(q)) as t,
+           replace(replace(replace(lower(btrim(q)), '\', '\\'), '%', '\%'), '_', '\_') as pat
+  )
   select coalesce(jsonb_agg(public.social_card(viewer, x.id) order by x.exact desc, x.username), '[]'::jsonb)
   from (
     select p.id, p.username, p.username = (select t from term) as exact
     from public.profiles p
     where p.username is not null and p.onboarded_at is not null and p.id <> viewer
       and not public.social_blocked(viewer, p.id)
+      -- Switched off (S6): not found at all; a QR code or invite link still opens the profile.
+      and (public.social_settings_of(p.id) ->> 'discoverable')::boolean
       and (
         p.username = (select t from term)
         or (
-          (public.social_settings_of(p.id) ->> 'discoverable')::boolean
-          and not public.social_is_minor(p.id)
-          and (p.username like replace(replace((select t from term), '%', ''), '_', '\_') || '%'
-               or lower(p.display_name) like '%' || replace((select t from term), '%', '') || '%')
+          not public.social_is_minor(p.id)
+          and (p.username like (select pat from term) || '%'
+               or lower(p.display_name) like '%' || (select pat from term) || '%')
         )
       )
     order by (p.username = (select t from term)) desc, p.username
-    limit least(greatest(max_rows, 1), 50)
+    limit least(greatest(max_rows, 1), public.social_limit('searchResults'))
   ) x
 $$;
 
@@ -458,21 +518,21 @@ begin
   end if;
   if public.social_are_friends(viewer, target) then return jsonb_build_object('result', 'already_friends'); end if;
   select r.id into theirs from public.friend_requests r
-    where r.from_id = target and r.to_id = viewer and r.status = 'pending' and r.created_at > now() - interval '30 days'
+    where r.from_id = target and r.to_id = viewer and r.status = 'pending' and r.created_at > now() - make_interval(days => public.social_limit('requestExpiryDays'))
     order by r.created_at desc limit 1;
   if theirs is not null then
     return public.social_answer_request(viewer, theirs, true);
   end if;
-  -- Expired ones (30 days) free the pair for a new request.
-  update public.friend_requests set status = 'cancelled', answered_at = now()
-    where from_id = viewer and to_id = target and status in ('pending', 'declined') and created_at <= now() - interval '30 days';
+  -- Expired ones free the pair for a new request.
+  update public.friend_requests set status = 'expired', answered_at = now()
+    where from_id = viewer and to_id = target and status in ('pending', 'declined') and created_at <= now() - make_interval(days => public.social_limit('requestExpiryDays'));
   if exists (select 1 from public.friend_requests r where r.from_id = viewer and r.to_id = target and r.status in ('pending', 'declined')) then
     return jsonb_build_object('result', 'already_requested');
   end if;
-  if (select count(*) from public.friend_requests r where r.from_id = viewer and r.created_at > now() - interval '1 day') >= 30 then
+  if (select count(*) from public.friend_requests r where r.from_id = viewer and r.created_at > now() - interval '1 day') >= public.social_limit('requestsPerDay') then
     return jsonb_build_object('result', 'rate_limited');
   end if;
-  if (select count(*) from public.friend_requests r where r.from_id = viewer and r.status = 'pending' and r.created_at > now() - interval '30 days') >= 100 then
+  if (select count(*) from public.friend_requests r where r.from_id = viewer and r.status = 'pending' and r.created_at > now() - make_interval(days => public.social_limit('requestExpiryDays'))) >= public.social_limit('pendingRequests') then
     return jsonb_build_object('result', 'too_many_pending');
   end if;
   insert into public.friend_requests (from_id, to_id) values (viewer, target);
@@ -495,12 +555,13 @@ begin
   select * into r from public.friend_requests where id = request_id and to_id = viewer and status = 'pending' for update;
   if not found or public.social_blocked(viewer, r.from_id) then return jsonb_build_object('result', 'not_found'); end if;
   update public.friend_requests set status = case when accept then 'accepted' else 'declined' end, answered_at = now() where id = r.id;
+  -- Answered either way, so it no longer waits in the notifications (or the Network tab's count).
+  delete from public.social_notifications where recipient_id = viewer and kind = 'friend_request' and actor_id = r.from_id;
   if not accept then return jsonb_build_object('result', 'declined'); end if;
   insert into public.friendships (user_a, user_b) values (least(viewer, r.from_id), greatest(viewer, r.from_id)) on conflict do nothing;
   -- Their open request the other way (if any) is settled too.
   update public.friend_requests set status = 'accepted', answered_at = now()
     where from_id = viewer and to_id = r.from_id and status in ('pending', 'declined');
-  delete from public.social_notifications where recipient_id = viewer and kind = 'friend_request' and actor_id = r.from_id;
   n := public.social_notify(r.from_id, 'friend_accept', viewer, '', null);
   return jsonb_build_object('result', 'accepted', 'notification', n);
 end;
@@ -594,11 +655,11 @@ as $$
   select jsonb_build_object(
     'incoming', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'from', public.social_card(viewer, r.from_id), 'at', r.created_at) order by r.created_at desc)
                  from public.friend_requests r
-                 where r.to_id = viewer and r.status = 'pending' and r.created_at > now() - interval '30 days'
+                 where r.to_id = viewer and r.status = 'pending' and r.created_at > now() - make_interval(days => public.social_limit('requestExpiryDays'))
                    and not public.social_blocked(viewer, r.from_id)), '[]'::jsonb),
     'sent', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'to', public.social_card(viewer, r.to_id), 'at', r.created_at) order by r.created_at desc)
                  from public.friend_requests r
-                 where r.from_id = viewer and r.status in ('pending', 'declined') and r.created_at > now() - interval '30 days'), '[]'::jsonb),
+                 where r.from_id = viewer and r.status in ('pending', 'declined') and r.created_at > now() - make_interval(days => public.social_limit('requestExpiryDays'))), '[]'::jsonb),
     'friends', coalesce((select jsonb_agg(public.social_card(viewer, x.other) || jsonb_build_object('muted', x.muted))
                  from (select case when f.user_a = viewer then f.user_b else f.user_a end as other,
                               case when f.user_a = viewer then f.muted_by_a else f.muted_by_b end as muted
@@ -629,7 +690,8 @@ $$;
 -- Workouts and shares this viewer may see, newest first, as raw rows the API turns into viewer
 -- copies (packages/shared social.ts viewerCopy). `owners` null = the feed (self + unmuted
 -- friends); else one profile's activity, plus workouts it was tagged in and accepted.
-create function public.social_items(viewer uuid, profile_owner uuid, before_at timestamptz, before_key text, max_rows integer)
+create function public.social_items(viewer uuid, profile_owner uuid, before_at timestamptz, before_key text, max_rows integer,
+                                     only_kind text default null, only_id uuid default null)
 returns jsonb
 language sql
 stable
@@ -649,38 +711,43 @@ as $$
   ),
   share_items as (
     select 'share' as kind, s.user_id as owner_id, s.id as item_id, (s.doc ->> 'createdAt')::timestamptz as at, s.doc as share, w.doc as workout,
-           w.updated_at > (s.doc ->> 'createdAt')::timestamptz as edited
+           viewer as reader
     from public.shares s
     join people pe on pe.uid = s.user_id
     join public.workouts w on w.user_id = s.user_id and w.id = s.workout_id and w.deleted_at is null
     where s.deleted_at is null
+      and (only_id is null or (only_kind = 'share' and s.id = only_id))
       and public.social_allows(viewer, s.user_id, s.doc ->> 'audience')
   ),
   workout_items as (
-    select 'workout' as kind, w.user_id as owner_id, w.id as item_id, w.started_at as at, null::jsonb as share, w.doc as workout, false as edited
+    select 'workout' as kind, w.user_id as owner_id, w.id as item_id, w.started_at as at, null::jsonb as share, w.doc as workout,
+           viewer as reader
     from public.workouts w
     join people pe on pe.uid = w.user_id
     where w.deleted_at is null and w.doc ->> 'endedAt' is not null
+      and (only_id is null or (only_kind = 'workout' and w.id = only_id))
       and public.social_allows(viewer, w.user_id, public.social_workout_audience(w.doc, public.social_settings_of(w.user_id)))
       -- A whole-workout share already shows it.
       and not exists (select 1 from share_items si where si.owner_id = w.user_id and si.share ->> 'workoutId' = w.id::text and si.share ->> 'kind' = 'workout')
     union all
-    -- On a profile: workouts others tagged this person in, once accepted.
-    select 'workout', w.user_id, w.id, w.started_at, null::jsonb, w.doc, false
+    -- On a profile: workouts others tagged this person in, once accepted. Read by the stand-in
+    -- reader (social_reader), so a preview only counts as a friend of the profile it previews.
+    select 'workout', w.user_id, w.id, w.started_at, null::jsonb, w.doc, public.social_reader(viewer, w.user_id, profile_owner)
     from public.workout_tags t
     join public.workouts w on w.user_id = t.owner_id and w.id = t.workout_id and w.deleted_at is null
-    where profile_owner is not null and t.user_id = profile_owner and t.status = 'accepted'
-      and public.social_allows(viewer, w.user_id, public.social_workout_audience(w.doc, public.social_settings_of(w.user_id)))
+    where profile_owner is not null and t.user_id = profile_owner and t.status = 'accepted' and only_id is null
+      and public.social_allows(public.social_reader(viewer, w.user_id, profile_owner), w.user_id,
+                               public.social_workout_audience(w.doc, public.social_settings_of(w.user_id)))
   ),
   everything as (
     select * from share_items union all select * from workout_items
   )
   select coalesce(jsonb_agg(jsonb_build_object(
-      'kind', e.kind, 'ownerId', e.owner_id, 'id', e.item_id, 'at', e.at, 'share', e.share, 'workout', e.workout, 'edited', e.edited,
+      'kind', e.kind, 'ownerId', e.owner_id, 'id', e.item_id, 'at', e.at, 'share', e.share, 'workout', e.workout,
       'key', e.kind || '.' || e.owner_id || '.' || e.item_id,
-      'showBody', public.social_allows(viewer, e.owner_id, public.social_settings_of(e.owner_id) -> 'audiences' ->> 'body'),
-      'showRecords', public.social_allows(viewer, e.owner_id, public.social_settings_of(e.owner_id) -> 'audiences' ->> 'records')
-                     and coalesce(e.workout ->> 'audience', 'default') <> 'only_me',
+      'showBody', public.social_allows(e.reader, e.owner_id, public.social_settings_of(e.owner_id) -> 'audiences' ->> 'body'),
+      'showRecords', public.social_allows(e.reader, e.owner_id, public.social_settings_of(e.owner_id) -> 'audiences' ->> 'records')
+                     and not public.social_kept_private(e.workout),
       'hideWeights', e.owner_id <> viewer and (public.social_settings_of(e.owner_id) ->> 'hideWeightsByDefault')::boolean,
       'cheers', (select count(*) from public.cheers c where c.item_kind = e.kind and c.owner_id = e.owner_id and c.item_id = e.item_id
                    and not public.social_blocked(viewer, c.user_id)),
@@ -695,7 +762,7 @@ as $$
     select * from everything
     where before_at is null or (at, kind || '.' || owner_id || '.' || item_id) < (before_at, before_key)
     order by at desc, kind || '.' || owner_id || '.' || item_id desc
-    limit least(greatest(max_rows, 1), 100)
+    limit least(greatest(max_rows, 1), public.social_limit('feedPage'))
   ) e
 $$;
 
@@ -707,8 +774,8 @@ stable
 security definer
 set search_path = ''
 as $$
-  select r from jsonb_array_elements(public.social_items(viewer, owner, null, null, 100000)) r
-  where r ->> 'kind' = item_kind and r ->> 'id' = item::text
+  select r from jsonb_array_elements(public.social_items(viewer, owner, null, null, 1, item_kind, item)) r
+  where (r ->> 'ownerId')::uuid = owner
   limit 1
 $$;
 
@@ -724,7 +791,7 @@ as $$
     coalesce((select jsonb_agg(w.doc order by w.started_at)
       from public.workouts w
       where w.user_id = owner and w.deleted_at is null and w.doc ->> 'endedAt' is not null
-        and coalesce(w.doc ->> 'audience', 'default') <> 'only_me'
+        and not public.social_kept_private(w.doc)
         and jsonb_array_length(coalesce(w.doc -> 'records', '[]'::jsonb)) > 0), '[]'::jsonb) end
 $$;
 
@@ -740,7 +807,8 @@ as $$
   select case when public.social_allows(viewer, owner, public.social_settings_of(owner) -> 'audiences' ->> 'stats') then
     coalesce((select jsonb_agg(jsonb_build_object('startedAt', w.doc -> 'startedAt', 'endedAt', w.doc -> 'endedAt', 'exercises', w.doc -> 'exercises'))
       from public.workouts w
-      where w.user_id = owner and w.deleted_at is null and w.started_at >= since and w.doc ->> 'endedAt' is not null), '[]'::jsonb) end
+      where w.user_id = owner and w.deleted_at is null and w.started_at >= since and w.doc ->> 'endedAt' is not null
+        and not public.social_kept_private(w.doc)), '[]'::jsonb) end
 $$;
 
 -- Weekly leaderboard (S14): the viewer and friends who opted in. Their finished workouts since `since`.
@@ -753,7 +821,8 @@ set search_path = ''
 as $$
   select coalesce(jsonb_agg(jsonb_build_object('user', public.social_card(viewer, x.uid), 'workouts',
            coalesce((select jsonb_agg(jsonb_build_object('startedAt', w.doc -> 'startedAt', 'endedAt', w.doc -> 'endedAt', 'exercises', w.doc -> 'exercises'))
-                     from public.workouts w where w.user_id = x.uid and w.deleted_at is null and w.started_at >= since and w.doc ->> 'endedAt' is not null), '[]'::jsonb))), '[]'::jsonb)
+                     from public.workouts w where w.user_id = x.uid and w.deleted_at is null and w.started_at >= since and w.doc ->> 'endedAt' is not null
+                       and not public.social_kept_private(w.doc)), '[]'::jsonb))), '[]'::jsonb)
   from (
     select viewer as uid where (public.social_settings_of(viewer) ->> 'leaderboard')::boolean and not public.social_is_minor(viewer)
     union
@@ -774,7 +843,7 @@ security definer
 set search_path = ''
 as $$
   select jsonb_build_object('workout', w.doc, 'exercises',
-           coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'doc', e.doc))
+           coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'doc', e.doc || '{"imagePath": null}'::jsonb))
                      from public.exercises e
                      where e.owner_id = owner and e.id in (select x ->> 'exerciseId' from jsonb_array_elements(w.doc -> 'exercises') x)), '[]'::jsonb))
   from public.workouts w
@@ -830,6 +899,34 @@ begin
     delete from public.cheers where item_kind = social_cheer.item_kind and owner_id = owner and item_id = item and user_id = viewer;
   end if;
   return jsonb_build_object('result', 'ok', 'notification', n);
+end;
+$$;
+
+-- Who cheered an item the viewer may see.
+create function public.social_cheerers(viewer uuid, item_kind text, owner uuid, item uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when public.social_item(viewer, item_kind, owner, item) is not null then
+    coalesce((select jsonb_agg(public.social_card(viewer, c.user_id) order by c.created_at desc)
+      from public.cheers c
+      where c.item_kind = social_cheerers.item_kind and c.owner_id = owner and c.item_id = item
+        and not public.social_blocked(viewer, c.user_id)), '[]'::jsonb) end
+$$;
+
+-- The owner removes someone's cheer from their own item.
+create function public.social_remove_cheer(viewer uuid, item_kind text, item uuid, cheerer uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.cheers c where c.item_kind = social_remove_cheer.item_kind and c.owner_id = viewer and c.item_id = item and c.user_id = cheerer;
+  return found;
 end;
 $$;
 
@@ -914,7 +1011,7 @@ begin
     t := null;
   end loop;
   if w.doc ->> 'endedAt' is not null and jsonb_array_length(coalesce(w.doc -> 'records', '[]'::jsonb)) > 0
-     and coalesce(w.doc ->> 'audience', 'default') <> 'only_me' then
+     and not public.social_kept_private(w.doc) then
     for friend in
       select case when f.user_a = owner then f.user_b else f.user_a end
       from public.friendships f where f.user_a = owner or f.user_b = owner
@@ -962,7 +1059,7 @@ as $$
   insert into public.social_notifications (recipient_id, kind, actor_id, item_key, tag_id)
   values (recipient, kind, actor, coalesce(item_key, ''), tag)
   on conflict (recipient_id, kind, actor_id, item_key) do update
-    set created_at = now(), read_at = null, tag_id = excluded.tag_id
+    set created_at = now(), read_at = null, push_due = true, tag_id = excluded.tag_id
   returning id
 $$;
 
@@ -980,7 +1077,7 @@ as $$
                  'at', n.created_at, 'read', n.read_at is not null) order by n.created_at desc)
                from (select * from public.social_notifications n
                      where n.recipient_id = viewer and not public.social_blocked(viewer, n.actor_id)
-                     order by n.created_at desc limit least(greatest(max_rows, 1), 200)) n), '[]'::jsonb),
+                     order by n.created_at desc limit least(greatest(max_rows, 1), public.social_limit('notificationsPage'))) n), '[]'::jsonb),
     'unread', (select count(*) from public.social_notifications n where n.recipient_id = viewer and n.read_at is null
                  and not public.social_blocked(viewer, n.actor_id))
   )
@@ -994,17 +1091,23 @@ language sql
 security definer
 set search_path = ''
 as $$
-  with picked as (
-    select n.* from public.social_notifications n
-    where n.id = any (ids) and n.pushed_at is null
+  -- Cheers and comments on one post share one push per pushGroupMinutes, counting pushes already
+  -- sent (this row's own included) and allowing one from this batch.
+  with due as (
+    select n.*, case when n.kind in ('cheer', 'comment') then n.recipient_id::text || '|' || n.item_key else n.id::text end as push_group
+    from public.social_notifications n
+    where n.id = any (ids) and n.push_due
       and (public.social_settings_of(n.recipient_id) -> 'notify' ->> n.kind)::boolean
       and not (n.kind in ('cheer', 'comment') and exists (
         select 1 from public.social_notifications o
         where o.recipient_id = n.recipient_id and o.item_key = n.item_key and o.kind in ('cheer', 'comment')
-          and o.id <> n.id and o.pushed_at > now() - interval '60 minutes'))
+          and o.pushed_at > now() - make_interval(mins => public.social_limit('pushGroupMinutes'))))
+  ),
+  picked as (
+    select distinct on (push_group) * from due order by push_group, created_at
   ),
   marked as (
-    update public.social_notifications n set pushed_at = now() from picked p where n.id = p.id returning n.id
+    update public.social_notifications n set pushed_at = now(), push_due = false from picked p where n.id = p.id returning n.id
   )
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', p.id, 'kind', p.kind, 'item', nullif(p.item_key, ''),

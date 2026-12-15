@@ -44,8 +44,9 @@ export interface ActiveWorkoutActions extends PlanActions {
   /** Links the last finished workout to a template made from it (save as template). */
   linkTemplate: (workoutId: string, templateId: string, templateUpdatedAt: string) => void;
   /**
-   * Changes a finished workout's sharing: who may see it and which friends trained with it (ADR
-   * 0029). Saved and queued like any edit; the server tags the friends when it arrives.
+   * Changes a workout's sharing: who may see it and which friends trained with it (ADR 0029).
+   * The live workout takes it like any edit; a finished one is saved and queued, and the server
+   * tags the friends when it arrives.
    */
   setSharing: (workoutId: string, sharing: Partial<Pick<Workout, 'audience' | 'companions'>>) => void;
 }
@@ -207,7 +208,8 @@ export function createActiveWorkoutStore(
       return done;
     },
     linkTemplate: (workoutId, templateId, templateUpdatedAt) => editSaved(workoutId, { templateId, templateUpdatedAt }),
-    setSharing: (workoutId, sharing) => editSaved(workoutId, sharing),
+    setSharing: (workoutId, sharing) =>
+      store.getState().workout?.id === workoutId ? live(() => edit((w) => ({ ...w, ...sharing }))) : editSaved(workoutId, sharing),
   };
 
   return Object.assign(store, { actions });

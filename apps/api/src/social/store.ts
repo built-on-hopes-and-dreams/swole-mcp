@@ -1,4 +1,4 @@
-import type { AdminReport, PrivacySettings, ReportRequest } from '@swole/shared';
+import { SOCIAL_LIMITS, type AdminReport, type PrivacySettings, type ReportRequest } from '@swole/shared';
 import { supabaseAdmin } from '../supabase.js';
 
 /**
@@ -49,6 +49,8 @@ export type SocialFn =
   | 'social_body_fractions'
   | 'social_view_flags'
   | 'social_cheer'
+  | 'social_cheerers'
+  | 'social_remove_cheer'
   | 'social_comments'
   | 'social_comment'
   | 'social_delete_comment'
@@ -107,7 +109,7 @@ export const supabaseSocialStore = (avatarUrl: (path: string) => string): Social
         .select('id, reporter_id, target_id, item_kind, item_owner, item_id, comment_id, reason, note, status, created_at, comments(body)')
         .eq('status', status)
         .order('created_at', { ascending: false })
-        .limit(200),
+        .limit(SOCIAL_LIMITS.adminReportsPage),
     ) as unknown as (Omit<RawReport, 'comment'> & { comments: { body: string } | { body: string }[] | null })[];
     return rows.map(({ comments, ...r }) => ({ ...r, comment: (Array.isArray(comments) ? comments[0]?.body : comments?.body) ?? null }));
   },

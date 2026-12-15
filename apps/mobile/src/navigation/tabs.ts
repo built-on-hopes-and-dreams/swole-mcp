@@ -14,3 +14,5 @@ export const TABS = [
 
 /** True on a screen that shows the control pane. */
 export const isTabPath = (path: string) => TABS.some((tab) => tab.href === path);
+
+export type TabName = (typeof TABS)[number]['name'];

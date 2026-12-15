@@ -9,7 +9,7 @@ import { useDebounced } from '../../../../lib/useDebounced';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { TextButton } from '../../../../ui/TextButton';
 import { PageHeader } from '../../../../ui/PageHeader';
-import { Screen } from '../../../../ui/Screen';
+import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { SearchField } from '../../../../ui/SearchField';
 import { Body, Label } from '../../../../ui/Text';
 
@@ -22,7 +22,7 @@ export default function SearchPeople() {
   const short = query.trim().length < SOCIAL_LIMITS.searchMinChars;
 
   return (
-    <Screen>
+    <SocialScreen>
       <PageHeader eyebrow="Network" title="Find people" sub="Search by username or name." />
       <SearchField value={q} onChangeText={setQ} placeholder="Username or name" accessibilityLabel="Search people" autoFocus />
       <View style={{ marginTop: t.space.md }}>
@@ -39,6 +39,6 @@ export default function SearchPeople() {
           r.data.map((u) => <UserRow key={u.id} user={u} right={<RelationButton user={u} compact />} />)
         )}
       </View>
-    </Screen>
+    </SocialScreen>
   );
 }

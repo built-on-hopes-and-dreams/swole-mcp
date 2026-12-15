@@ -6,7 +6,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_PRIVACY } from '@swole/shared';
+import { DEFAULT_PRIVACY, PREVIEW_VIEWER, SOCIAL_LIMITS } from '@swole/shared';
 import { PG_BIN, startPg, type As, type Pg } from './pg-harness.ts';
 
 const root = join(import.meta.dirname, '../../../..');
@@ -44,7 +44,7 @@ describe('social SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BI
   const pushAs = (uid: string, changes: unknown[]) =>
     pg.json<{ status: string; error?: string }[]>(`select public.sync_push(${q(changes)}::jsonb);`, as(uid));
   const items = (viewer: string, owner: string | null) =>
-    j<{ kind: string; id: string; ownerId: string; edited: boolean; showBody: boolean; cheers: number }[]>(
+    j<{ kind: string; id: string; ownerId: string; showBody: boolean; showRecords: boolean; cheers: number }[]>(
       `public.social_items('${viewer}', ${owner ? `'${owner}'` : 'null'}, null, null, 50)`,
     );
 
@@ -88,6 +88,7 @@ describe('social SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BI
     assert.equal(request(C, 'dave').result, 'sent');
     const r = pg.sql(`select id from public.friend_requests where from_id = '${C}' and to_id = '${D}';`);
     assert.equal(j<{ result: string }>(`public.social_answer_request('${D}', '${r}', false)`).result, 'declined');
+    assert.equal(pg.sql(`select count(*) from public.social_notifications where recipient_id = '${D}' and kind = 'friend_request';`), '0', 'an answered request stops counting as unread');
     assert.equal(rel(C, D), 'requested');
     assert.equal(j<{ requestId: string | null }>(`public.social_relationship('${C}', '${D}')`).requestId, r, 'the sender can still withdraw a declined request');
     assert.equal(rel(D, C), 'none');
@@ -102,14 +103,15 @@ describe('social SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BI
     pg.sql(`delete from public.friend_requests where from_id = '${D}';`);
   });
 
-  test('search: prefix and name for discoverable adults, exact username for the rest, never blocked', () => {
+  test('search: prefix and name for discoverable adults, exact username for minors, never the switched-off or blocked', () => {
     const names = (viewer: string, term: string) => j<{ username: string }[]>(`public.social_search('${viewer}', '${term}', 20)`).map((u) => u.username);
     assert.deepEqual(names(C, 'al'), ['alice']);
     assert.deepEqual(names(C, 'kid'), [], 'a minor is found by exact username only');
     assert.deepEqual(names(C, 'kiddo'), ['kiddo']);
     setSettings(D, { discoverable: false });
     assert.deepEqual(names(C, 'da'), []);
-    assert.deepEqual(names(C, 'dave'), ['dave']);
+    assert.deepEqual(names(C, 'dave'), [], 'S6 off: not even by exact username');
+    assert.deepEqual(names(C, 'a_'), [], '_ is a letter, not a wildcard');
     pg.sql(`delete from public.social_settings where user_id = '${D}';`);
     assert.equal(j<boolean>(`public.social_block('${A}', '${C}')`), true);
     assert.deepEqual(names(C, 'alice'), []);
@@ -155,14 +157,13 @@ describe('social SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BI
     j(`public.social_mute('${B}', '${A}', false)`);
   });
 
-  test('shares: synced as the owner, a whole-workout share replaces the workout card, edits mark it, unshare hides it', () => {
+  test('shares: synced as the owner, a whole-workout share replaces the workout card, unshare hides it', () => {
     const share = { id: S1, kind: 'workout', workoutId: W1, caption: 'Leg day', audience: 'friends', includeNote: false, hideWeights: false, createdAt: '2026-12-10T12:00:00.000Z', updatedAt: '2026-12-10T12:00:00.000Z' };
     assert.equal(pushAs(A, [{ seq: 1, entity: 'share', id: S1, op: 'upsert', updatedAt: share.updatedAt, doc: share }])[0]!.status, 'ok');
-    let feed = items(B, null);
-    assert.deepEqual(feed.map((i) => `${i.kind}:${i.id}`), [`share:${S1}`]);
-    assert.equal(feed[0]!.edited, false);
+    assert.deepEqual(items(B, null).map((i) => `${i.kind}:${i.id}`), [`share:${S1}`]);
+    // The share follows edits to the workout (the API marks it edited from its content key).
     pushAs(A, [{ seq: 1, entity: 'workout', id: W1, op: 'upsert', updatedAt: '2026-12-10T13:00:00Z', doc: workout(W1, { note: 'x' }) }]);
-    assert.equal(items(B, null)[0]!.edited, true);
+    assert.deepEqual(items(B, null).map((i) => i.kind), ['share']);
     // Agents can't write shares.
     assert.equal(pg.json<{ status: string }[]>(`select public.sync_push(${q([{ seq: 1, entity: 'share', id: W2, op: 'upsert', updatedAt: share.updatedAt, doc: { ...share, id: W2 } }])}::jsonb);`,
       { role: 'authenticated', uid: A, claims: { client_id: 'c-1' } })[0]!.status, 'rejected');
@@ -191,13 +192,14 @@ describe('social SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BI
   });
 
   test('push claims: switched-off kinds skipped, one cheer or comment push per post per hour', () => {
-    pg.sql(`update public.social_notifications set pushed_at = null; insert into public.push_tokens values ('tok-a', '${A}', 'android', now());`);
+    pg.sql(`update public.social_notifications set pushed_at = null, push_due = true; insert into public.push_tokens values ('tok-a', '${A}', 'android', now());`);
     const ids = pg.sql(`select string_agg(id::text, ',') from public.social_notifications where recipient_id = '${A}' and kind in ('cheer', 'comment');`).split(',');
     const first = j<{ tokens: string[] }[]>(`public.social_claim_pushes(array[${ids.map((x) => `'${x}'`).join(',')}]::uuid[])`);
-    assert.equal(first.length, 2, 'both claimed in one go (the hour rule sees pushes before this batch)');
+    assert.equal(first.length, 1, 'a cheer and a comment on one post: one push');
     assert.deepEqual(first[0]!.tokens, ['tok-a']);
-    pg.sql(`update public.social_notifications set pushed_at = null where id = '${ids[0]}';`);
-    assert.equal(j<unknown[]>(`public.social_claim_pushes(array['${ids[0]}']::uuid[])`).length, 0, 'a push on that post went out within the hour');
+    // The same cheer again (off and on): it owes a push, but the post had one this hour.
+    const again = j<string>(`public.social_notify('${A}', 'cheer', '${B}', 'workout.${A}.${W1}', null)`);
+    assert.equal(j<unknown[]>(`public.social_claim_pushes(array['${again}']::uuid[])`).length, 0, 'a push on that post went out within the hour');
     setSettings(A, { account: 'public', audiences: { workouts: 'everyone' }, notify: { cheer: false } });
     const n = j<{ notification: string }>(`public.social_cheer('${C}', 'workout', '${A}', '${W1}', true)`).notification;
     assert.equal(j<unknown[]>(`public.social_claim_pushes(array['${n}']::uuid[])`).length, 0);
@@ -241,5 +243,73 @@ describe('social SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BI
     assert.deepEqual(items(B, null).filter((i) => i.ownerId === A), []);
     assert.equal(befriend(C, A, 'alice').result, 'accepted');
     assert.equal(rel(C, A), 'friends');
+  });
+  test('limits: the SQL reads the same numbers as SOCIAL_LIMITS', () => {
+    const inSql = ['requestsPerDay', 'pendingRequests', 'requestExpiryDays', 'searchResults', 'searchMinChars', 'captionMax', 'commentMax', 'bioMax', 'feedPage',
+      'pushGroupMinutes', 'companionsMax', 'reportNoteMax', 'adultAge', 'notificationsPage'] as const;
+    for (const k of inSql) assert.equal(j<number>(`public.social_limit('${k}')`), SOCIAL_LIMITS[k], k);
+    // Any other limit is the API's alone; the SQL must not hold a second copy of it.
+    for (const k of Object.keys(SOCIAL_LIMITS).filter((x) => !(inSql as readonly string[]).includes(x))) assert.equal(j(`public.social_limit('${k}')`), null, k);
+  });
+
+  test('requests: old ones expire and free the pair; 100 pending at most', () => {
+    pg.sql(`insert into public.friend_requests (from_id, to_id, status, created_at) values ('${D}', '${KID}', 'pending', now() - interval '31 days');`);
+    assert.equal(request(D, 'kiddo').result, 'sent');
+    assert.equal(pg.sql(`select string_agg(status, ',' order by created_at) from public.friend_requests where from_id = '${D}' and to_id = '${KID}';`), 'expired,pending');
+    pg.sql(`delete from public.friend_requests where from_id = '${D}';
+      insert into auth.users (id) select gen_random_uuid() from generate_series(1, 100);
+      insert into public.friend_requests (from_id, to_id, status, created_at)
+        select '${D}', u.id, 'pending', now() - interval '2 days' from auth.users u where u.id not in ('${A}', '${B}', '${C}', '${D}', '${KID}');`);
+    assert.equal(request(D, 'kiddo').result, 'too_many_pending');
+    pg.sql(`delete from public.friend_requests where from_id = '${D}';
+      delete from auth.users where id not in ('${A}', '${B}', '${C}', '${D}', '${KID}');`);
+  });
+
+  test('see as (S7): the preview ids read as a friend and as a stranger, and are a friend of that profile only', () => {
+    assert.equal(j(`public.social_preview_friend()`), PREVIEW_VIEWER.friend);
+    assert.equal(j(`public.social_preview_public()`), PREVIEW_VIEWER.public);
+    // Carol is tagged in a friends-only workout of Dave's: her friend preview must not show it.
+    pushAs(D, [{ seq: 1, entity: 'workout', id: W2, op: 'upsert', updatedAt: '2026-12-12T10:00:00Z', doc: workout(W2, { audience: 'friends' }) }]);
+    pg.sql(`insert into public.workout_tags (owner_id, workout_id, user_id, status) values ('${D}', '${W2}', '${C}', 'accepted');`);
+    const tagged = (viewer: string) => j<{ id: string; ownerId: string }[]>(`public.social_items(${viewer}, '${C}', null, null, 50)`).filter((i) => i.ownerId === D);
+    assert.deepEqual(tagged('public.social_preview_friend()'), []);
+    pg.sql(`delete from public.workout_tags where owner_id = '${D}';`);
+    setSettings(A, {});
+    const asFriend = j<{ open: boolean; can: Record<string, boolean> }>(`public.social_profile(public.social_preview_friend(), 'alice')`);
+    assert.equal(asFriend.open, true);
+    assert.equal(asFriend.can.workouts, true);
+    const asPublic = j<{ open: boolean; can: Record<string, boolean> }>(`public.social_profile('00000000-0000-0000-0000-000000000000', 'alice')`);
+    assert.equal(asPublic.open, false);
+    assert.equal(asPublic.can.workouts, false);
+  });
+
+  test('privacy rows: body, stats, friends list and achievements open to friends when set so; stats skip only-me workouts', () => {
+    setSettings(A, { audiences: { body: 'friends', stats: 'friends', friends_list: 'friends', achievements: 'friends' } });
+    const f = j<{ can: Record<string, boolean>; body: unknown }>(`public.social_profile('${C}', 'alice')`);
+    assert.deepEqual([f.can.body, f.can.stats, f.can.friendsList, f.can.achievements], [true, true, true, true]);
+    assert.ok(f.body);
+    const ws = j<unknown[]>(`public.social_stat_workouts('${C}', '${A}', '2026-12-01')`);
+    assert.equal(ws.length, 1, 'the only-me workout is left out');
+    assert.equal(j(`public.social_stat_workouts('${D}', '${A}', '2026-12-01')`), null, 'a stranger sees no stats');
+    setSettings(A, {});
+  });
+
+  test('one item opens however old it is', () => {
+    const ws = Array.from({ length: 101 }, (_, i) => {
+      const wid = `44444444-4444-4444-8444-${String(i).padStart(12, '0')}`;
+      const at = new Date(Date.UTC(2026, 0, 1) + i * 86_400_000).toISOString();
+      return { seq: i + 1, entity: 'workout', id: wid, op: 'upsert', updatedAt: at, doc: workout(wid, { startedAt: at, endedAt: at }) };
+    });
+    pushAs(D, ws);
+    const oldest = ws[0]!.id;
+    assert.equal(j<{ id: string }>(`public.social_item('${D}', 'workout', '${D}', '${oldest}')`)?.id, oldest);
+  });
+
+  test('a repeated notification can push again', () => {
+    const n = j<string>(`public.social_notify('${A}', 'cheer', '${C}', 'k', null)`);
+    pg.sql(`update public.social_notifications set pushed_at = now() - interval '2 hours', push_due = false, read_at = now() where id = '${n}';`);
+    assert.equal(j<string>(`public.social_notify('${A}', 'cheer', '${C}', 'k', null)`), n);
+    assert.equal(pg.sql(`select (push_due and read_at is null)::text from public.social_notifications where id = '${n}';`), 'true');
+    assert.equal(j<unknown[]>(`public.social_claim_pushes(array['${n}']::uuid[])`).length, 1, 'more than an hour later it pushes again');
   });
 });

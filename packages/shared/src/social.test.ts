@@ -15,6 +15,7 @@ import {
   weekStart,
   weeklyTotals,
   workoutAudience,
+  shareContentKey,
   type CopyOptions,
 } from './social.ts';
 
@@ -69,10 +70,37 @@ test('viewerCopy drops notes and keeps everything else when nothing is hidden', 
   assert.equal(viewerCopy(w, { ...open, includeNote: true }).note, 'felt strong');
 });
 
-test('viewerCopy hides body-derived figures on bodyweight moves unless body data is visible', () => {
+test('viewerCopy keeps the medal but drops the number of body-derived figures unless body data is visible', () => {
   const c = viewerCopy(w, { ...open, showBody: false });
-  assert.deepEqual(c.records.map((r) => r.kind), ['heaviest', 'reps_at_weight']);
+  assert.deepEqual(c.records.map((r) => [r.kind, r.value]), [['heaviest', 100], ['reps_at_weight', 5], ['e1rm', null]]);
   assert.equal(c.bodyFiguresHidden, true);
+  // The board skips a figure with no number.
+  assert.deepEqual(recordsBoard([c]).map((r) => r.kind).sort(), ['heaviest', 'reps_at_weight']);
+});
+
+test('hide weights leaves a weight-only exercise with its sets and no columns', () => {
+  const only = workoutSchema.parse({ ...w, exercises: [{ ...w.exercises[0]!, metrics: ['load'], sets: [{ ...w.exercises[0]!.sets[1]!, values: { load: 100 } }] }], records: [] });
+  const c = viewerCopy(only, { ...open, hideWeights: true });
+  assert.deepEqual(c.exercises[0]!.metrics, []);
+  assert.equal(c.exercises[0]!.sets.length, 1);
+});
+
+test('the content key changes with what a share shows, not with who may see it or the rest of the workout', () => {
+  const whole = { kind: 'workout', exerciseInstanceId: null, setId: null, includeNote: true, hideWeights: false } as const;
+  const k = shareContentKey(w, whole);
+  assert.match(k, /^[0-9a-f]{8}$/);
+  assert.equal(shareContentKey({ ...w, audience: 'only_me', companions: [S1] } as Workout, whole), k);
+  assert.notEqual(shareContentKey({ ...w, note: 'new note' }, whole), k);
+  assert.notEqual(shareContentKey({ ...w, records: w.records.slice(1) }, whole), k);
+  assert.equal(shareContentKey({ ...w, note: 'new note' }, { ...whole, includeNote: false }), shareContentKey(w, { ...whole, includeNote: false }), 'a note left out of the share');
+  const set = { kind: 'set', exerciseInstanceId: BENCH, setId: S2, includeNote: false, hideWeights: false } as const;
+  const pull = w.exercises[1]!;
+  const changedPull = { ...w, exercises: [w.exercises[0]!, { ...pull, sets: [{ ...pull.sets[0]!, values: { added_load: 20, reps: 8 } }] }] };
+  assert.equal(shareContentKey(changedPull, set), shareContentKey(w, set), 'another exercise changed');
+  const bench = w.exercises[0]!;
+  const heavier = { ...w, exercises: [{ ...bench, sets: [bench.sets[0]!, { ...bench.sets[1]!, values: { load: 105, reps: 5 } }] }, w.exercises[1]!] };
+  assert.notEqual(shareContentKey(heavier, set), shareContentKey(w, set), 'the shared weight changed');
+  assert.equal(shareContentKey(heavier, { ...set, hideWeights: true }), shareContentKey(w, { ...set, hideWeights: true }), 'a weight friends cannot see');
 });
 
 test('viewerCopy removes weight columns and weight records when weights are hidden', () => {

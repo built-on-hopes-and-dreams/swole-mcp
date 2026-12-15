@@ -8,6 +8,7 @@ import {
   privacySettingsSchema,
   pushTokenRequestSchema,
   recordsBoard,
+  recordEvents,
   reportRequestSchema,
   scopeCopy,
   shareSchema,
@@ -17,6 +18,11 @@ import {
   weekStart,
   weeklyTotals,
   workoutSchema,
+  shareContentKey,
+  PREVIEW_VIEWER,
+  LEADERBOARD_BY,
+  VIEW_AS,
+  type LeaderboardBy,
   REPORT_STATUSES,
   type AdminReport,
   type ApiError,
@@ -54,6 +60,13 @@ interface RawCard {
   at?: string;
 }
 
+type BoardRow = { sessions: number; sets: number; volumeKg: number };
+/** S14: the chosen figure first; the other two break ties. */
+const LEADERBOARD_ORDER: Record<LeaderboardBy, (a: BoardRow, b: BoardRow) => number> = {
+  sessions: (a, b) => b.sessions - a.sessions || b.sets - a.sets || b.volumeKg - a.volumeKg,
+  volume: (a, b) => b.volumeKg - a.volumeKg || b.sessions - a.sessions || b.sets - a.sets,
+};
+
 /** A visible workout or share as the SQL returns it (social_items). */
 interface RawItem {
   kind: 'share' | 'workout';
@@ -63,7 +76,6 @@ interface RawItem {
   at: string;
   share: unknown;
   workout: unknown;
-  edited: boolean;
   showBody: boolean;
   showRecords: boolean;
   hideWeights: boolean;
@@ -180,6 +192,9 @@ export const socialRoutes =
       });
       const workout = full && share ? scopeCopy(full, share) : full;
       if (!workout) return null;
+      // "edited": what a friend can see of the workout changed since it was shared (not its audience or tags).
+      const source = share?.contentKey ? workoutSchema.safeParse(raw.workout).data : undefined;
+      const edited = !!source && shareContentKey(source, share!) !== share!.contentKey;
       const companions = (await Promise.all(raw.companions.map(cardOf))).filter((c): c is UserCard => c != null);
       return {
         key: raw.key,
@@ -188,7 +203,7 @@ export const socialRoutes =
         at: new Date(raw.at).toISOString(),
         share: share ? { kind: share.kind, caption: share.caption } : null,
         workout,
-        edited: raw.edited,
+        edited,
         companions,
         cheers: raw.cheers,
         cheered: raw.cheered,
@@ -218,6 +233,18 @@ export const socialRoutes =
       store.call<Omit<ProfileView, 'user' | 'stats'> & { user: RawCard; ownerId: string }>('social_profile', { viewer, uname: username });
 
     const itemRef = (key: string): ItemRef | null => parseItemKey(key);
+
+    /**
+     * Who reads a profile: the caller, or on their own profile with `?as=friend|public` (S7), a
+     * stand-in viewer that the SQL treats as a friend (social_preview_friend) or as a stranger.
+     */
+    const viewerOf = async (req: { auth: { claims: { sub: string } }; query: unknown }, username: string): Promise<string> => {
+      const caller = req.auth.claims.sub;
+      const as = z.enum(VIEW_AS).safeParse((req.query as { as?: string }).as).data;
+      if (!as) return caller;
+      const own = await profileOf(caller, username);
+      return own?.user.relationship === 'self' ? PREVIEW_VIEWER[as] : caller;
+    };
 
     // ── my privacy ────────────────────────────────────────────────────────────
 
@@ -250,32 +277,33 @@ export const socialRoutes =
     // ── people ────────────────────────────────────────────────────────────────
 
     app.get('/v1/social/search', async (req, reply) => {
-      const q = String((req.query as { q?: string }).q ?? '').trim().toLowerCase();
+      const q = String((req.query as { q?: string }).q ?? '').trim().toLowerCase().slice(0, SOCIAL_LIMITS.searchMaxChars);
       if (q.length < SOCIAL_LIMITS.searchMinChars) return bad(reply, `Type at least ${SOCIAL_LIMITS.searchMinChars} characters`);
-      const raw = (await store.call<RawCard[]>('social_search', { viewer: req.auth.claims.sub, q: q.slice(0, 40), max_rows: SOCIAL_LIMITS.searchResults })) ?? [];
+      const raw = (await store.call<RawCard[]>('social_search', { viewer: req.auth.claims.sub, q, max_rows: SOCIAL_LIMITS.searchResults })) ?? [];
       return { users: raw.filter(Boolean).map(card) };
     });
 
     app.get<{ Params: { username: string } }>('/v1/social/users/:username', async (req, reply): Promise<ProfileView | void> => {
-      const viewer = req.auth.claims.sub;
+      const viewer = await viewerOf(req, req.params.username);
       const p = await profileOf(viewer, req.params.username);
       if (!p) return notFound(reply);
       let stats: ProfileView['stats'] = null;
       if (p.can.stats) {
         const tz = tzOf(req.query);
-        const since = new Date(weekStart(now(), tz).getTime() - 7 * 7 * 86_400_000);
+        const since = new Date(weekStart(now(), tz).getTime() - (SOCIAL_LIMITS.statsWeeks - 1) * 7 * 86_400_000);
         const rows = (await store.call<Parameters<typeof weeklyTotals>[0][number][]>('social_stat_workouts', { viewer, owner: p.ownerId, since: since.toISOString() })) ?? [];
-        stats = weeklyTotals(rows, now(), tz, 8);
+        stats = weeklyTotals(rows, now(), tz, SOCIAL_LIMITS.statsWeeks);
       }
       const { ownerId: _ownerId, user, ...rest } = p;
       return { ...rest, user: card(user), stats };
     });
 
     app.get<{ Params: { username: string }; Querystring: { cursor?: string } }>('/v1/social/users/:username/items', async (req, reply) => {
-      const viewer = req.auth.claims.sub;
+      const viewer = await viewerOf(req, req.params.username);
       const p = await profileOf(viewer, req.params.username);
       if (!p) return notFound(reply);
-      if (!p.can.workouts) return { items: [], cursor: null };
+      // Each share and workout carries its own audience; the SQL checks it per item.
+      if (!p.open) return { items: [], cursor: null };
       return page(viewer, p.ownerId, req.query.cursor, reply);
     });
 
@@ -289,7 +317,7 @@ export const socialRoutes =
     };
 
     app.get<{ Params: { username: string } }>('/v1/social/users/:username/records', async (req, reply) => {
-      const viewer = req.auth.claims.sub;
+      const viewer = await viewerOf(req, req.params.username);
       const p = await profileOf(viewer, req.params.username);
       if (!p) return notFound(reply);
       const copies = p.can.records ? await recordCopies(viewer, p.ownerId) : null;
@@ -298,13 +326,13 @@ export const socialRoutes =
 
     // Achievements are not built yet (design doc): the switch exists and the list is empty.
     app.get<{ Params: { username: string } }>('/v1/social/users/:username/achievements', async (req, reply) => {
-      const p = await profileOf(req.auth.claims.sub, req.params.username);
+      const p = await profileOf(await viewerOf(req, req.params.username), req.params.username);
       if (!p) return notFound(reply);
       return { achievements: [] };
     });
 
     app.get<{ Params: { username: string } }>('/v1/social/users/:username/friends', async (req, reply) => {
-      const viewer = req.auth.claims.sub;
+      const viewer = await viewerOf(req, req.params.username);
       const p = await profileOf(viewer, req.params.username);
       if (!p) return notFound(reply);
       const raw = p.can.friendsList ? await store.call<RawCard[]>('social_friends_of', { viewer, owner: p.ownerId }) : null;
@@ -319,10 +347,7 @@ export const socialRoutes =
       if (!p) return notFound(reply);
       const copies = p.can.records ? ((await recordCopies(viewer, p.ownerId)) ?? []) : [];
       const ex = req.params.exerciseId;
-      const events = copies
-        .flatMap((w) => w.records.filter((r) => r.exerciseId === ex).map((r) => ({ kind: r.kind, value: r.value, at: w.startedAt })))
-        .sort((a, b) => a.at.localeCompare(b.at));
-      return { friend: card(p.user), records: recordsBoard(copies).filter((r) => r.exerciseId === ex), events };
+      return { friend: card(p.user), records: recordsBoard(copies).filter((r) => r.exerciseId === ex), events: recordEvents(copies, ex) };
     });
 
     // ── requests and friends ──────────────────────────────────────────────────
@@ -419,6 +444,21 @@ export const socialRoutes =
       return { cheered: on };
     };
     app.put<{ Params: { key: string } }>('/v1/social/items/:key/cheer', (req, reply) => cheer(true)(req, reply));
+
+    app.get<{ Params: { key: string } }>('/v1/social/items/:key/cheers', async (req, reply) => {
+      const ref = itemRef(req.params.key);
+      if (!ref) return notFound(reply);
+      const raw = await store.call<RawCard[]>('social_cheerers', { viewer: req.auth.claims.sub, item_kind: ref.kind, owner: ref.ownerId, item: ref.id });
+      return raw ? { users: raw.filter(Boolean).map(card) } : notFound(reply);
+    });
+
+    // The owner removes someone's cheer (reactions stay after unfriending unless you remove them).
+    app.delete<{ Params: { key: string; userId: string } }>('/v1/social/items/:key/cheers/:userId', async (req, reply) => {
+      const ref = itemRef(req.params.key);
+      if (!ref || ref.ownerId !== req.auth.claims.sub || !uuid.safeParse(req.params.userId).success) return notFound(reply);
+      const ok = await store.call<boolean>('social_remove_cheer', { viewer: ref.ownerId, item_kind: ref.kind, item: ref.id, cheerer: req.params.userId });
+      return ok ? { result: 'removed' } : notFound(reply);
+    });
     app.delete<{ Params: { key: string } }>('/v1/social/items/:key/cheer', (req, reply) => cheer(false)(req, reply));
 
     app.get<{ Params: { key: string } }>('/v1/social/items/:key/comments', async (req, reply) => {
@@ -491,13 +531,13 @@ export const socialRoutes =
     app.get('/v1/social/notifications', async (req) => {
       const r = (await store.call<{ items: (Omit<NotificationItem, 'actor'> & { actor: RawCard })[]; unread: number }>('social_notifications_of', {
         viewer: req.auth.claims.sub,
-        max_rows: 100,
+        max_rows: SOCIAL_LIMITS.notificationsPage,
       }))!;
       return { items: r.items.filter((n) => n.actor).map((n) => ({ ...n, actor: card(n.actor), at: new Date(n.at).toISOString() })), unread: r.unread };
     });
 
     app.post('/v1/social/notifications/read', async (req, reply) => {
-      const parsed = z.object({ ids: z.array(z.uuid()).max(200).optional() }).safeParse(req.body ?? {});
+      const parsed = z.object({ ids: z.array(z.uuid()).max(SOCIAL_LIMITS.notificationsPage).optional() }).safeParse(req.body ?? {});
       if (!parsed.success) return bad(reply, 'ids must be a list');
       await store.markRead(req.auth.claims.sub, parsed.data.ids ?? null);
       return { result: 'ok' };
@@ -522,11 +562,12 @@ export const socialRoutes =
       const viewer = req.auth.claims.sub;
       const tz = tzOf(req.query);
       const start = weekStart(now(), tz);
+      const by = z.enum(LEADERBOARD_BY).catch('sessions').parse((req.query as { by?: string }).by);
       const raw = (await store.call<{ user: RawCard; workouts: Parameters<typeof weeklyTotals>[0][number][] }[]>('social_leaderboard', { viewer, since: start.toISOString() })) ?? [];
       const rows = raw
         .map((r) => ({ user: card(r.user), ...weeklyTotals(r.workouts, now(), tz, 1)[0]! }))
         .map(({ weekStart: _w, ...r }) => r)
-        .sort((a, b) => b.sessions - a.sessions || b.sets - a.sets || b.volumeKg - a.volumeKg || a.user.username.localeCompare(b.user.username));
+        .sort((a, b) => LEADERBOARD_ORDER[by](a, b) || a.user.username.localeCompare(b.user.username));
       return { weekStart: start.toISOString(), rows, joined: rows.some((r) => r.user.id === viewer) };
     });
 
