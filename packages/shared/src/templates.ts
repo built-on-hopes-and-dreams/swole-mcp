@@ -184,6 +184,8 @@ export function workoutFromTemplate(
     name: t.name,
     templateId: t.id,
     templateUpdatedAt: t.updatedAt,
+    audience: 'default',
+    companions: [],
     scheduled: o.scheduled ?? null,
     startedAt: o.now,
     endedAt: null,

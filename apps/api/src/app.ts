@@ -14,6 +14,9 @@ import { mcpRoutes } from './mcp/routes.js';
 import { supabaseOAuthGateway, type OAuthGateway } from './oauth/gateway.js';
 import { oauthRoutes } from './oauth/routes.js';
 import { agentRoutes } from './agents/routes.js';
+import { afterWorkoutsPushed, socialRoutes } from './social/routes.js';
+import { supabaseSocialStore, type SocialStore } from './social/store.js';
+import { expoPushSender, type PushSender } from './social/push.js';
 
 export interface AppDeps {
   verifyToken: TokenVerifier;
@@ -21,6 +24,9 @@ export interface AppDeps {
   library: LibraryStore;
   commands: CommandStore;
   oauth: OAuthGateway;
+  social: SocialStore;
+  push: PushSender;
+  admins: ReadonlySet<string>;
   publicUrl: string;
   supabaseUrl: string;
   publishableKey: string;
@@ -32,6 +38,9 @@ const defaultDeps = (): AppDeps => ({
   library: supabaseLibraryStore,
   commands: supabaseCommandStore(),
   oauth: supabaseOAuthGateway(),
+  social: supabaseSocialStore(supabaseProfileStore.avatarUrl),
+  push: expoPushSender(fetch, env.expoAccessToken),
+  admins: env.adminUserIds,
   publicUrl: env.publicUrl,
   supabaseUrl: env.supabaseUrl,
   publishableKey: env.supabasePublishableKey,
@@ -54,8 +63,9 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
   // Protected by default: add new user-facing routes here. Agents' tokens are refused.
   const userRoutes: FastifyPluginAsync = async (scope) => {
     await scope.register(profileRoutes(d.profiles));
-    await scope.register(libraryRoutes(d.library));
+    await scope.register(libraryRoutes(d.library, { afterWorkouts: afterWorkoutsPushed(d.social, d.push) }));
     await scope.register(agentRoutes(d.commands, d.oauth));
+    await scope.register(socialRoutes({ store: d.social, push: d.push, admins: d.admins }));
   };
   app.register(protectedScope(d.verifyToken, userRoutes));
 

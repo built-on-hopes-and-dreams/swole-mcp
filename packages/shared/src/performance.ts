@@ -56,6 +56,11 @@ export interface PerfMetricDef {
   unit: MetricId;
   /** Drawn as a chart on the exercise page (a grouped board like reps-at-a-weight is not). */
   chart: boolean;
+  /**
+   * Its value is computed from effective load, which counts body mass on a bodyweight exercise
+   * (ADR 0024). Social copies hide it there unless the viewer may see the owner's body data (ADR 0029).
+   */
+  usesBodyMass: boolean;
   applies: (f: PerfFacts) => boolean;
 }
 
@@ -66,23 +71,23 @@ const weighted = (f: PerfFacts) => has(f, 'reps') && (hasLoadColumn(f) || f.body
 
 /** In display order: the most telling first. Add one here and charts, ranks and toasts pick it up. */
 export const PERF_METRICS: readonly PerfMetricDef[] = [
-  { id: 'e1rm', label: 'Estimated 1-rep max', short: 'e1RM', scope: 'set', better: 'higher', unit: 'load', chart: true, applies: weighted },
-  { id: 'heaviest', label: 'Heaviest weight', short: 'Heaviest', scope: 'set', better: 'higher', unit: 'load', chart: true, applies: (f) => has(f, 'load') || has(f, 'added_load') },
-  { id: 'least_assistance', label: 'Least assistance', short: 'Assistance', scope: 'set', better: 'lower', unit: 'assistance', chart: true, applies: (f) => has(f, 'assistance') },
-  { id: 'set_volume', label: 'Best set volume', short: 'Set volume', scope: 'set', better: 'higher', unit: 'load', chart: true, applies: weighted },
-  { id: 'reps_at_weight', label: 'Most reps at this weight', short: 'Reps at weight', scope: 'set', better: 'higher', unit: 'reps', chart: false, applies: (f) => has(f, 'reps') && hasLoadColumn(f) },
-  { id: 'reps', label: 'Most reps in a set', short: 'Reps', scope: 'set', better: 'higher', unit: 'reps', chart: true, applies: (f) => has(f, 'reps') && !hasLoadColumn(f) },
-  { id: 'distance', label: 'Longest distance', short: 'Distance', scope: 'set', better: 'higher', unit: 'distance', chart: true, applies: (f) => has(f, 'distance') },
-  { id: 'duration', label: 'Longest time', short: 'Time', scope: 'set', better: 'higher', unit: 'duration', chart: true, applies: (f) => has(f, 'duration') },
-  { id: 'pace', label: 'Fastest pace', short: 'Pace', scope: 'set', better: 'lower', unit: 'pace', chart: true, applies: (f) => has(f, 'pace') || (has(f, 'distance') && has(f, 'duration')) },
-  { id: 'speed', label: 'Top speed', short: 'Speed', scope: 'set', better: 'higher', unit: 'speed', chart: true, applies: (f) => has(f, 'speed') },
-  { id: 'height', label: 'Highest', short: 'Height', scope: 'set', better: 'higher', unit: 'height', chart: true, applies: (f) => has(f, 'height') },
-  { id: 'level', label: 'Highest level', short: 'Level', scope: 'set', better: 'higher', unit: 'level', chart: true, applies: (f) => has(f, 'level') },
-  { id: 'calories', label: 'Most calories in a set', short: 'Calories', scope: 'set', better: 'higher', unit: 'calories', chart: true, applies: (f) => has(f, 'calories') },
-  { id: 'session_volume', label: 'Session volume', short: 'Session volume', scope: 'session', better: 'higher', unit: 'load', chart: true, applies: weighted },
-  { id: 'session_reps', label: 'Reps in a session', short: 'Session reps', scope: 'session', better: 'higher', unit: 'reps', chart: true, applies: (f) => has(f, 'reps') && !hasLoadColumn(f) },
-  { id: 'session_distance', label: 'Distance in a session', short: 'Session distance', scope: 'session', better: 'higher', unit: 'distance', chart: true, applies: (f) => has(f, 'distance') },
-  { id: 'session_time', label: 'Time in a session', short: 'Session time', scope: 'session', better: 'higher', unit: 'duration', chart: true, applies: (f) => has(f, 'duration') },
+  { id: 'e1rm', label: 'Estimated 1-rep max', short: 'e1RM', scope: 'set', better: 'higher', unit: 'load', chart: true, usesBodyMass: true, applies: weighted },
+  { id: 'heaviest', label: 'Heaviest weight', short: 'Heaviest', scope: 'set', better: 'higher', unit: 'load', chart: true, usesBodyMass: false, applies: (f) => has(f, 'load') || has(f, 'added_load') },
+  { id: 'least_assistance', label: 'Least assistance', short: 'Assistance', scope: 'set', better: 'lower', unit: 'assistance', chart: true, usesBodyMass: false, applies: (f) => has(f, 'assistance') },
+  { id: 'set_volume', label: 'Best set volume', short: 'Set volume', scope: 'set', better: 'higher', unit: 'load', chart: true, usesBodyMass: true, applies: weighted },
+  { id: 'reps_at_weight', label: 'Most reps at this weight', short: 'Reps at weight', scope: 'set', better: 'higher', unit: 'reps', chart: false, usesBodyMass: false, applies: (f) => has(f, 'reps') && hasLoadColumn(f) },
+  { id: 'reps', label: 'Most reps in a set', short: 'Reps', scope: 'set', better: 'higher', unit: 'reps', chart: true, usesBodyMass: false, applies: (f) => has(f, 'reps') && !hasLoadColumn(f) },
+  { id: 'distance', label: 'Longest distance', short: 'Distance', scope: 'set', better: 'higher', unit: 'distance', chart: true, usesBodyMass: false, applies: (f) => has(f, 'distance') },
+  { id: 'duration', label: 'Longest time', short: 'Time', scope: 'set', better: 'higher', unit: 'duration', chart: true, usesBodyMass: false, applies: (f) => has(f, 'duration') },
+  { id: 'pace', label: 'Fastest pace', short: 'Pace', scope: 'set', better: 'lower', unit: 'pace', chart: true, usesBodyMass: false, applies: (f) => has(f, 'pace') || (has(f, 'distance') && has(f, 'duration')) },
+  { id: 'speed', label: 'Top speed', short: 'Speed', scope: 'set', better: 'higher', unit: 'speed', chart: true, usesBodyMass: false, applies: (f) => has(f, 'speed') },
+  { id: 'height', label: 'Highest', short: 'Height', scope: 'set', better: 'higher', unit: 'height', chart: true, usesBodyMass: false, applies: (f) => has(f, 'height') },
+  { id: 'level', label: 'Highest level', short: 'Level', scope: 'set', better: 'higher', unit: 'level', chart: true, usesBodyMass: false, applies: (f) => has(f, 'level') },
+  { id: 'calories', label: 'Most calories in a set', short: 'Calories', scope: 'set', better: 'higher', unit: 'calories', chart: true, usesBodyMass: false, applies: (f) => has(f, 'calories') },
+  { id: 'session_volume', label: 'Session volume', short: 'Session volume', scope: 'session', better: 'higher', unit: 'load', chart: true, usesBodyMass: true, applies: weighted },
+  { id: 'session_reps', label: 'Reps in a session', short: 'Session reps', scope: 'session', better: 'higher', unit: 'reps', chart: true, usesBodyMass: false, applies: (f) => has(f, 'reps') && !hasLoadColumn(f) },
+  { id: 'session_distance', label: 'Distance in a session', short: 'Session distance', scope: 'session', better: 'higher', unit: 'distance', chart: true, usesBodyMass: false, applies: (f) => has(f, 'distance') },
+  { id: 'session_time', label: 'Time in a session', short: 'Session time', scope: 'session', better: 'higher', unit: 'duration', chart: true, usesBodyMass: false, applies: (f) => has(f, 'duration') },
 ];
 
 const DEFS = new Map(PERF_METRICS.map((d) => [d.id, d]));

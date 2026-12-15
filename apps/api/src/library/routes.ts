@@ -1,4 +1,4 @@
-import type { FastifyPluginAsync, FastifyReply } from 'fastify';
+import type { FastifyBaseLogger, FastifyPluginAsync, FastifyReply } from 'fastify';
 import {
   SYNC_ENTITIES,
   SYNC_PULL_LIMIT,
@@ -30,8 +30,16 @@ export function decodeCursor(text: string): PullCursor | null {
  *   entity's schema here; the database applies the valid ones with last-write-wins.
  * GET /sync/pull?cursor=: the caller's own records changed after the cursor.
  */
+export interface LibraryHooks {
+  /**
+   * Workouts the caller's push just stored (or deleted). Friends features hang off this: tags and
+   * record notifications (ADR 0029). Runs after the reply; a failure only loses a notification.
+   */
+  afterWorkouts?: (userId: string, workoutIds: string[], log: FastifyBaseLogger) => Promise<void>;
+}
+
 export const libraryRoutes =
-  (store: LibraryStore): FastifyPluginAsync =>
+  (store: LibraryStore, hooks: LibraryHooks = {}): FastifyPluginAsync =>
   async (app) => {
     app.get('/exercises', async (req, reply): Promise<CatalogPullResponse | void> => {
       const raw = (req.query as { since?: string }).since ?? '0';
@@ -67,6 +75,11 @@ export const libraryRoutes =
         }
       }
       if (valid.length) results.push(...(await store.push(req.auth.token, valid)));
+      const stored = new Set(results.filter((r) => r.status === 'ok').map((r) => r.seq));
+      const workouts = [...new Set(valid.filter((c) => c.entity === 'workout' && stored.has(c.seq)).map((c) => c.id))];
+      if (workouts.length && hooks.afterWorkouts) {
+        hooks.afterWorkouts(req.auth.claims.sub, workouts, req.log).catch((err: unknown) => req.log.warn({ err }, 'after-push hook failed'));
+      }
       return { results: results.sort((a, b) => a.seq - b.seq) };
     });
 

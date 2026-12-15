@@ -231,7 +231,9 @@ async function checkStaged(store: CommandStore, def: CommandDef, principal: Prin
   if (def.annotations.readOnlyHint && staged.length) throw new Error(`${def.name} is read-only but staged writes`);
   for (const s of staged) {
     const scope = SCOPE_OF_ENTITY[s.entity];
-    if (!principal.firstParty && !principal.scopes.includes(scope))
+    if (scope == null && !principal.firstParty)
+      throw new CommandError('forbidden', `Agents can't change a ${s.entity}: it speaks for you to other people.`, { entity: s.entity, id: s.id });
+    if (scope != null && !principal.firstParty && !principal.scopes.includes(scope))
       throw new CommandError('forbidden', `This changes a ${s.entity.replace('_', ' ')}, which needs ${scope}.`, { needs: [scope], entity: s.entity, id: s.id });
     if (s.op === 'put') {
       const res = SYNC_ENTITIES[s.entity].safeParse(s.doc);

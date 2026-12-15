@@ -13,6 +13,7 @@ import type { SyncEntity } from '../sync.ts';
 import type { Template } from '../templates.ts';
 import type { UnitPrefs } from '../units.ts';
 import type { Workout } from '../workout.ts';
+import type { Share } from '../social.ts';
 
 // ── permissions ───────────────────────────────────────────────────────────────
 
@@ -22,13 +23,18 @@ export type AgentScope = (typeof AGENT_SCOPES)[number];
 export const agentScopeSchema = z.enum(AGENT_SCOPES);
 export const WRITE_SCOPES = AGENT_SCOPES.filter((s) => s !== 'read') as Exclude<AgentScope, 'read'>[];
 
-/** The write permission each kind of document needs. The runner checks every staged write against it. */
-export const SCOPE_OF_ENTITY: Record<SyncEntity, Exclude<AgentScope, 'read'>> = {
+/**
+ * The write permission each kind of document needs. The runner checks every staged write against
+ * it. Null: no agent may ever write it, whatever it was granted (a share speaks to other people,
+ * ADR 0029).
+ */
+export const SCOPE_OF_ENTITY: Record<SyncEntity, Exclude<AgentScope, 'read'> | null> = {
   workout: 'write:workouts',
   template: 'write:templates',
   routine: 'write:routines',
   exercise: 'write:exercises',
   exercise_pref: 'write:exercises',
+  share: null,
 };
 
 export const SCOPE_LABELS: Record<AgentScope, { label: string; detail: string }> = {
@@ -105,6 +111,7 @@ export interface DocOf {
   exercise_pref: ExercisePref;
   template: Template;
   routine: Routine;
+  share: Share;
 }
 
 /** A stored document with its version (its `updatedAt` to the millisecond, as stored). */

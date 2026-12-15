@@ -112,6 +112,13 @@ export const workoutSchema = z.object({
   exercises: z.array(workoutExerciseSchema),
   /** Medals earned in this workout, written when it finishes (see workoutRecordSchema). */
   records: z.array(workoutRecordSchema).max(5000).default([]),
+  /**
+   * Who may see this workout (ADR 0029): `default` follows the owner's Workouts setting; the
+   * others override it for this workout alone. `only_me` also keeps its PRs off the profile.
+   */
+  audience: z.enum(['default', 'only_me', 'friends', 'everyone']).default('default'),
+  /** Friends tagged as having trained together (user ids). Each must accept before it shows on their profile. */
+  companions: z.array(z.uuid()).max(10).default([]),
   /** Last local edit; last-write-wins key for sync. */
   updatedAt: isoTime,
 });

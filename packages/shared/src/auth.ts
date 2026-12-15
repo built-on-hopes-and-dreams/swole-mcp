@@ -36,7 +36,7 @@ export type Credentials = z.infer<typeof credentialsSchema>;
 
 /** Body of every non-2xx API response. A 401 always means "session is invalid: sign out". */
 export const apiErrorSchema = z.object({
-  error: z.enum(['unauthorized', 'forbidden', 'not_found', 'bad_request', 'conflict', 'internal']),
+  error: z.enum(['unauthorized', 'forbidden', 'not_found', 'bad_request', 'conflict', 'rate_limited', 'internal']),
   /** Machine-readable reason, e.g. 'username_taken', 'username_locked', 'profile_incomplete'. */
   code: z.string().optional(),
   message: z.string(),

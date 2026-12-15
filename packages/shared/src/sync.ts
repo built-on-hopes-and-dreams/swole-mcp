@@ -9,6 +9,7 @@ import { customExerciseSchema, exercisePrefSchema } from './exercises.ts';
 import { routineSchema } from './routines.ts';
 import { templateSchema } from './templates.ts';
 import { workoutSchema } from './workout.ts';
+import { shareSchema } from './social.ts';
 
 /**
  * Every syncable entity: its name on the wire and the schema of its document. The record id is
@@ -20,6 +21,7 @@ export const SYNC_ENTITIES = {
   exercise_pref: exercisePrefSchema,
   template: templateSchema,
   routine: routineSchema,
+  share: shareSchema,
 } as const;
 export type SyncEntity = keyof typeof SYNC_ENTITIES;
 export const syncEntitySchema = z.enum(Object.keys(SYNC_ENTITIES) as [SyncEntity, ...SyncEntity[]]);

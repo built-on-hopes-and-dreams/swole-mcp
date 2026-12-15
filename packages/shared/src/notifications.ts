@@ -23,6 +23,11 @@ export const notificationRouteSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('active-workout') }),
   z.object({ kind: z.literal('routine'), id: z.uuid() }),
   z.object({ kind: z.literal('home') }),
+  // Friends (ADR 0029).
+  z.object({ kind: z.literal('profile'), username: z.string().regex(/^[a-z][a-z0-9_]{2,19}$/) }),
+  z.object({ kind: z.literal('requests') }),
+  z.object({ kind: z.literal('item'), key: z.string().regex(/^(share|workout)\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/) }),
+  z.object({ kind: z.literal('notifications') }),
 ]);
 export type NotificationRoute = z.infer<typeof notificationRouteSchema>;
 
@@ -37,6 +42,14 @@ export function notificationPath(r: NotificationRoute): string {
       return `${NOTIFICATION_PATH_PREFIX}routine/${r.id}`;
     case 'home':
       return `${NOTIFICATION_PATH_PREFIX}home`;
+    case 'profile':
+      return `${NOTIFICATION_PATH_PREFIX}profile/${r.username}`;
+    case 'requests':
+      return `${NOTIFICATION_PATH_PREFIX}requests`;
+    case 'item':
+      return `${NOTIFICATION_PATH_PREFIX}item/${r.key}`;
+    case 'notifications':
+      return `${NOTIFICATION_PATH_PREFIX}notifications`;
   }
 }
 
@@ -49,6 +62,7 @@ export function parseNotificationPath(raw: string): NotificationRoute | null {
   const path = raw.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^\/+/, '').split(/[?#]/)[0]!;
   if (!path.startsWith(NOTIFICATION_PATH_PREFIX)) return null;
   const [kind, id] = path.slice(NOTIFICATION_PATH_PREFIX.length).split('/');
-  const r = notificationRouteSchema.safeParse(kind === 'routine' ? { kind, id } : { kind });
+  const arg = kind === 'routine' ? { id } : kind === 'profile' ? { username: id } : kind === 'item' ? { key: id } : {};
+  const r = notificationRouteSchema.safeParse({ kind, ...arg });
   return r.success ? r.data : { kind: 'home' };
 }
