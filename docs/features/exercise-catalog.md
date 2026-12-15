@@ -13,7 +13,7 @@
 - Validation test: `apps/api/src/seed/exercises.test.ts`.
 
 - Generated from it: `supabase/seeds/exercises-v<N>.sql`, `apps/mobile/src/features/exercises/catalog-snapshot.json`, `data/exercises/catalog-version.json` (`npm run catalog:build`; `npm test` checks they're current).
-- Photos: `npm run catalog:images` copies them to the `exercise-images` bucket (dev and deploy run it). Retired ids map to their replacement in `data/exercises/replacements.json`. ADR 0028.
+- Photos: `npm run catalog:images` copies them to the `exercise-images` bucket (dev and deploy run it; a photo its source says is gone only warns, any other miss fails so a re-run finishes it). Retired ids map to their replacement in `data/exercises/replacements.json`. ADR 0028.
 - How the app uses it: [exercise library](exercise-library.md), ADR 0021.
 
 ## Next

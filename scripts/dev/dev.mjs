@@ -29,7 +29,7 @@ if (migrate.status !== 0) {
 }
 
 // Exercise photos for the local bucket: copied once, then only new ones. The app runs without them,
-// so a failure (e.g. offline) only warns.
+// so a failure (offline, the local bucket unreachable) only warns.
 const images = spawnSync('npm', ['run', 'catalog:images'], { cwd: root, stdio: 'inherit', shell: win });
 if (images.status !== 0) console.warn('Exercise photos were not copied to the local bucket (see above); the app shows none until `npm run catalog:images` works.');
 

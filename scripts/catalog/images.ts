@@ -40,30 +40,34 @@ async function pool<T>(items: readonly T[], n: number, fn: (item: T) => Promise<
   }));
 }
 
-/** The photo's source can't give a usable file (gone, refused, empty or too big): not our bucket's fault. */
-class SourceError extends Error {}
+/** The source says the photo isn't there or isn't usable (404/410, empty, too big): re-running won't help. */
+class DeadSource extends Error {}
 
-/** One photo, 30 s at most per try, tried twice (a slow or dropped download never stalls a deploy). */
+/**
+ * One photo, 30 s at most per try. Anything but a dead source (rate limits, timeouts, server or
+ * network errors, a body cut off) is tried once more a second later, then counts as a failed copy,
+ * which a re-run can fix.
+ */
 async function download(url: string): Promise<Uint8Array<ArrayBuffer>> {
-  let last: Error | undefined;
+  let last: Error = new Error(`${url}: not tried`);
   for (let attempt = 0; attempt < 2; attempt++) {
-    let res: Response;
+    if (attempt > 0) await new Promise((done) => setTimeout(done, 1000));
     try {
-      res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+      const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) {
+        await res.body?.cancel();
+        if (res.status === 404 || res.status === 410) throw new DeadSource(`${url}: HTTP ${res.status}`);
+        throw new Error(`${url}: HTTP ${res.status}`);
+      }
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > MAX_BYTES) throw new DeadSource(`${url}: ${bytes.length} bytes`);
+      return bytes;
     } catch (e) {
-      last = new SourceError(`${url}: ${(e as Error).message}`);
-      continue;
+      if (e instanceof DeadSource) throw e;
+      last = new Error(`${url}: ${(e as Error).message}`);
     }
-    if (!res.ok) {
-      last = new SourceError(`${url}: HTTP ${res.status}`);
-      if (res.status < 500) break; // gone or refused: a retry won't help
-      continue;
-    }
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (bytes.length === 0 || bytes.length > MAX_BYTES) throw new SourceError(`${url}: ${bytes.length} bytes`);
-    return bytes;
   }
-  throw last!;
+  throw last;
 }
 
 const ext = (name: string) => name.slice(name.lastIndexOf('.') + 1);
@@ -138,21 +142,27 @@ function remoteTarget(): Target {
     list: () => supabase(['storage', 'ls', `ss:///${EXERCISE_IMAGE_BUCKET}/`, '--remote']),
     upload: async (name, bytes) => {
       const file = join(dir, name);
-      writeFileSync(file, bytes);
       try {
+        writeFileSync(file, bytes);
         await supabase(['storage', 'cp', file, `ss:///${EXERCISE_IMAGE_BUCKET}/${name}`, '--content-type', TYPES[ext(name)]!, '--cache-control', 'max-age=31536000', '--remote', '--yes']);
       } finally {
-        unlinkSync(file);
+        try {
+          unlinkSync(file);
+        } catch {} // a leftover temp file must not hide the copy's own result
       }
     },
-    finish: () => rmdirSync(dir),
+    finish: () => {
+      try {
+        rmdirSync(dir);
+      } catch {} // only an empty temp folder: never worth failing the run
+    },
   };
 }
 
 /**
- * Copies what the bucket lacks. `unavailable`: photos whose source gave no usable file (re-running
- * won't fix those; the exercise shows no photo). `failed`: photos that downloaded but didn't reach
- * the bucket (re-running copies them).
+ * Copies what the bucket lacks. `unavailable`: photos the source says are gone or unusable
+ * (re-running won't fix those; the exercise shows no photo). `failed`: everything else that didn't
+ * reach the bucket, a slow or down source included (re-running copies them).
  */
 export async function mirror(
   target: Target,
@@ -172,7 +182,7 @@ export async function mirror(
     try {
       bytes = await download(wanted.get(name)!);
     } catch (e) {
-      unavailable.push(`${name}: ${(e as Error).message}`);
+      (e instanceof DeadSource ? unavailable : failed).push(`${name}: ${(e as Error).message}`);
       return;
     }
     try {
@@ -195,7 +205,7 @@ async function main() {
   const target = remote ? remoteTarget() : localTarget();
   const { uploaded, unavailable, failed } = await mirror(target, rows).finally(() => target.finish?.());
   if (unavailable.length) {
-    console.warn(`${unavailable.length} photos could not be downloaded from their source; those exercises show no photo:\n  ${unavailable.slice(0, 20).join('\n  ')}`);
+    console.warn(`${unavailable.length} photos are gone from their source (re-running won't bring them back); those exercises show no photo:\n  ${unavailable.slice(0, 20).join('\n  ')}`);
   }
   if (failed.length) throw new Error(`${failed.length} photos were not copied (run it again):\n  ${failed.slice(0, 20).join('\n  ')}`);
   console.log(`Exercise photos are in the bucket (${uploaded} copied now).`);

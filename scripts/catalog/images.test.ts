@@ -93,3 +93,12 @@ test('an upload the bucket refuses is a failed copy, and a source error is retri
   assert.deepEqual(result.unavailable, []);
   assert.equal(calls.filter((c) => c.includes('busy')).length, 2, 'a 503 is tried again');
 });
+
+test('a source that is rate limited or down is a failed copy (re-runnable), not a dead photo', async () => {
+  globalThis.fetch = (async (url: string) => (url.includes('limit') ? new Response('', { status: 429 }) : Promise.reject(new Error('socket hang up')))) as typeof fetch;
+  const result = await mirror({ list: async () => '', upload: async () => {} }, [row('cat-a', 'https://x.test/limit.jpg'), row('cat-b', 'https://x.test/down.jpg')], () => {});
+  assert.deepEqual(result.unavailable, []);
+  assert.equal(result.failed.length, 2);
+  assert.match(result.failed.find((f) => f.startsWith('cat-a'))!, /HTTP 429/);
+  assert.match(result.failed.find((f) => f.startsWith('cat-b'))!, /socket hang up/);
+});

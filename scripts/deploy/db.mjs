@@ -37,4 +37,5 @@ else console.log('No db:seed script yet.');
 // Last, so a failed photo copy never holds back the auth settings or functions above: exercise
 // photos live in the public exercise-images bucket (the migration makes it). Copies only the ones
 // the bucket doesn't have yet; a failure stops here with the list, and re-running copies the rest.
+// A photo its source says is gone (404) only warns: that exercise shows no photo.
 run('npm run catalog:images -- --remote');

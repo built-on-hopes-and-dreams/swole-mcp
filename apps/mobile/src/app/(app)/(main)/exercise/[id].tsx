@@ -282,6 +282,11 @@ function RestSetting({ exerciseId, saved }: { exerciseId: string; saved: number 
     if (p) library.setPref(exerciseId, { restSec: p.value != null && p.value > 0 ? p.value : null });
   }, [library, exerciseId]);
   useEffect(() => flush, [flush]);
+  // A change made elsewhere (another device, an agent) shows here unless a turn of the dial waits
+  // to be saved; a dial left at 0:00 stays open though it saves as no rest.
+  useEffect(() => {
+    if (!pending.current) setRest((shown) => (saved == null && shown === 0 ? shown : saved));
+  }, [saved]);
   const save = (value: number | null, now: boolean) => {
     pending.current = { value };
     clearTimeout(timer.current);
