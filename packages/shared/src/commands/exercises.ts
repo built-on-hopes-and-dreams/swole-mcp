@@ -18,6 +18,7 @@ import {
   customExerciseSchema,
   equipmentIdSchema,
   exercisePrefSchema,
+  usableUnits,
   mainMuscleGroup,
   movementPatternSchema,
   structuralSetTypes,
@@ -80,10 +81,6 @@ function exerciseView(e: LibraryEntry, version: string | null, favorite: boolean
     defaults: x.defaults as Record<string, number>,
     favorite,
   };
-}
-
-async function prefsById(ctx: CommandContext) {
-  return new Map((await ctx.list('exercise_pref')).map((p) => [p.id, p]));
 }
 
 /** The library entry for an id, with its version when it's your own. */
@@ -159,14 +156,14 @@ export const findExercises = defineCommand({
   output: z.object({ total: z.number(), exercises: z.array(exerciseOut) }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
   async run(input, ctx) {
-    const [library, own, prefs] = await Promise.all([loadLibrary(ctx), ctx.list('exercise'), prefsById(ctx)]);
+    const [library, own] = await Promise.all([loadLibrary(ctx), ctx.list('exercise')]);
     const versions = new Map(own.map((e) => [e.id, e.version]));
     const words = input.query.toLowerCase().split(/\s+/).filter(Boolean);
     const leaves = input.muscle ? new Set<string>(leavesOfShareSlug(input.muscle)) : null;
     const hits = [...library.values()].filter((e) => {
       if (e.deleted) return false;
       const x = e.exercise;
-      const favorite = prefs.get(x.id)?.doc.favorite ?? false;
+      const favorite = e.pref?.favorite ?? false;
       if (input.mine && !e.own) return false;
       if (input.favorites && !favorite) return false;
       if (input.category && !x.categories.includes(input.category)) return false;
@@ -184,7 +181,7 @@ export const findExercises = defineCommand({
       total: hits.length,
       exercises: hits
         .slice(input.offset, input.offset + input.limit)
-        .map((e) => exerciseView(e, versions.get(e.exercise.id) ?? null, prefs.get(e.exercise.id)?.doc.favorite ?? false)),
+        .map((e) => exerciseView(e, versions.get(e.exercise.id) ?? null, e.pref?.favorite ?? false)),
     };
   },
 });
@@ -197,7 +194,7 @@ export const getExercise = defineCommand({
   name: 'get_exercise',
   title: 'Get an exercise',
   description:
-    "One exercise in full (also a deleted one of yours, for old workouts): what it works, its columns and set types, its description, your settings for it (favourite, pinned note, the unit each column shows in, rest after each set; with their `version` for set_exercise_preference; the phone copies units and rest into a plan when the user adds the exercise, so use them for `display` and `restSec` when you add it), and a summary of your history with it: sessions, sets, reps, volume, medals and best progress value (SI; e1rm = estimated one-rep max in kg).",
+    "One exercise in full (also a deleted one of yours, for old workouts): what it works, its columns and set types, its description, your settings for it (favourite, pinned note, the unit each column shows in, rest after each set; with their `version` for set_exercise_preference; an exercise you add to a template or workout starts with these units and this rest unless you send `display` or a set's `restSec` yourself, as on the phone), and a summary of your history with it: sessions, sets, reps, volume, medals and best progress value (SI; e1rm = estimated one-rep max in kg).",
   scopes: ['read'],
   input: z.strictObject({ exerciseId }),
   output: z.object({
@@ -222,7 +219,7 @@ export const getExercise = defineCommand({
       preference: {
         favorite: pref?.doc.favorite ?? false,
         note: pref?.doc.note ?? '',
-        units: { ...(pref?.doc.units ?? {}) },
+        units: usableUnits(pref?.doc.units ?? {}, entry.exercise.metrics),
         restSec: pref?.doc.restSec ?? null,
         version: pref?.version ?? null,
       },
@@ -547,7 +544,7 @@ export const setExercisePreference = defineCommand({
     });
     // A deleted row is replaced in place: its stored version is what the write must match.
     ctx.put('exercise_pref', doc, cur ? cur.version : null);
-    return { preference: { exerciseId: doc.exerciseId, favorite: doc.favorite, note: doc.note, units: { ...doc.units }, restSec: doc.restSec, version: ctx.now }, notices: [] };
+    return { preference: { exerciseId: doc.exerciseId, favorite: doc.favorite, note: doc.note, units: usableUnits(doc.units, entry.exercise.metrics), restSec: doc.restSec, version: ctx.now }, notices: [] };
   },
 });
 

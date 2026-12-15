@@ -1,11 +1,12 @@
 /**
  * Turning an agent's plan (exercises, sets, values, rests) into the exercises of a template or a
  * workout. The agent says what it decided; this fills in what the phone fills in (ids, the name
- * snapshot, columns, set types), keeps the ids of what it already had, and refuses anything the
- * exercise can't record: a value for a column it doesn't have, a set type it doesn't offer.
+ * snapshot, columns, set types, and for an exercise it adds the user's saved units and rest where
+ * the agent sent none), keeps the ids of what it already had, and refuses anything the exercise
+ * can't record: a value for a column it doesn't have, a set type it doesn't offer.
  */
 import { z } from 'zod';
-import type { Exercise } from '../exercises.ts';
+import { usableUnits, type Exercise, type ExercisePref } from '../exercises.ts';
 import { metric, type MetricId } from '../metrics.ts';
 import { setTypeIdSchema, setTypesFor, type SetTypeId } from '../set-types.ts';
 import { quantity, type QuantityId } from '../units.ts';
@@ -33,7 +34,7 @@ const setFields = {
     .max(REST_MAX_SEC)
     .nullable()
     .optional()
-    .describe('Rest after this set, in seconds. Null = no rest timer. Left out: a kept set keeps its rest; a new set has none.'),
+    .describe("Rest after this set, in seconds. Null = no rest timer. Left out: a kept set keeps its rest; a new set in an exercise you add gets the user's saved rest for that exercise (get_exercise `preference.restSec`), as on the phone; any other new set has none."),
   note: z.string().max(500).optional().describe('A note on this set. Left out: a kept set keeps its note; a new set has none.'),
 };
 
@@ -55,7 +56,7 @@ const exerciseFields = {
   display: z
     .partialRecord(metricIdSchema, z.string())
     .optional()
-    .describe('Optional unit to show a column in on this exercise, e.g. {"load":"lb"}. Display only: values stay SI. When sent, this is the whole map. Left out: a kept exercise keeps its units; a new one shows the user\'s own.'),
+    .describe('Optional unit to show a column in on this exercise, e.g. {"load":"lb"}. Display only: values stay SI. When sent, this is the whole map. Left out: a kept exercise keeps its units; a new one gets the units the user saved for that exercise (get_exercise `preference.units`), as on the phone, and otherwise shows the user\'s own.'),
 };
 
 export const templateExerciseInput = z.strictObject({ ...exerciseFields, sets: z.array(templateSetInput).max(50) });
@@ -67,14 +68,17 @@ export interface LibraryEntry {
   exercise: Exercise;
   own: boolean;
   deleted: boolean;
+  /** The user's settings for it, when loaded: an added exercise starts with their units and rest. */
+  pref?: ExercisePref;
 }
 
-/** Every exercise an id can point at: the catalogue and the user's own (deleted ones too, for old documents). */
+/** Every exercise an id can point at: the catalogue and the user's own (deleted ones too, for old documents), with the user's settings. */
 export async function loadLibrary(ctx: CommandContext): Promise<Map<string, LibraryEntry>> {
-  const [catalog, own] = await Promise.all([ctx.catalog(), ctx.list('exercise', { withDeleted: true })]);
+  const [catalog, own, prefs] = await Promise.all([ctx.catalog(), ctx.list('exercise', { withDeleted: true }), ctx.list('exercise_pref')]);
+  const prefOf = new Map(prefs.map((p) => [p.id, p.doc]));
   const out = new Map<string, LibraryEntry>();
-  for (const e of catalog) out.set(e.id, { exercise: e, own: false, deleted: false });
-  for (const e of own) out.set(e.id, { exercise: e.doc, own: true, deleted: e.deleted });
+  for (const e of catalog) out.set(e.id, { exercise: e, own: false, deleted: false, pref: prefOf.get(e.id) });
+  for (const e of own) out.set(e.id, { exercise: e.doc, own: true, deleted: e.deleted, pref: prefOf.get(e.id) });
   return out;
 }
 
@@ -103,6 +107,8 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
     const at = [...root, i];
     let snapshot: Pick<WorkoutExercise, 'name' | 'metrics' | 'setTypes'>;
     let kept: WorkoutExercise | undefined;
+    // An added exercise starts with the user's saved units and rest, as on the phone; what the agent sends wins.
+    let pref: LibraryEntry['pref'];
     if (x.id) {
       once(x.id, [...at, 'id']);
       kept = prevById.get(x.id);
@@ -114,8 +120,9 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
       const found = library.get(x.exerciseId);
       if (!found || found.deleted) throw new CommandError('not_found', `No exercise with id ${x.exerciseId}. Use find_exercises to get ids.`, { path: [...at, 'exerciseId'], entity: 'exercise', id: x.exerciseId });
       snapshot = { name: found.exercise.name, metrics: [...found.exercise.metrics], setTypes: offeredSetTypes(found.exercise) };
+      pref = found.pref;
     }
-    const display = x.display ?? kept?.display ?? {};
+    const display = x.display ?? kept?.display ?? (pref ? usableUnits(pref.units, snapshot.metrics) : {});
     for (const [m, unit] of Object.entries(display) as [MetricId, string][]) {
       const def = metric(m);
       if (!snapshot.metrics.includes(m)) throw new CommandError('invalid', `${snapshot.name} has no ${m} column`, { path: [...at, 'display', m] });
@@ -131,7 +138,7 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
         was = prevSets.get(s.id);
         if (!was) throw new CommandError('invalid', `No set with id ${s.id} in this exercise. Omit id for a new set.`, { path: [...sp, 'id'] });
       }
-      // A field left out keeps what the kept set had; a new set starts empty, as on the phone.
+      // A field left out keeps what the kept set had; a new set starts empty (the agent sends what it wants), except for the saved rest of an exercise it adds.
       const type = s.type ?? was?.type ?? 'main';
       const values = s.values ?? was?.values ?? {};
       if (!snapshot.setTypes.includes(type))
@@ -143,7 +150,7 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
         id: s.id ?? ctx.uuid(),
         type,
         values: { ...values },
-        restSec: s.restSec !== undefined ? s.restSec : (was?.restSec ?? null),
+        restSec: s.restSec !== undefined ? s.restSec : was ? was.restSec : (pref?.restSec ?? null),
         note: s.note ?? was?.note ?? '',
         doneAt: doneAt(s, sp, was),
       };

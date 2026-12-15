@@ -2,7 +2,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { UNITS, equipmentLabel, formatSI, metric, muscleSlugLabel, unitChoicesFor, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
+import { UNITS, equipmentLabel, formatSI, metric, muscleSlugLabel, unitChoicesFor, usableUnits, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
 import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
 import { exerciseImageUrl } from '../../../../features/exercises/images';
 import { shortDate } from '../../../../features/exercises/present';
@@ -239,7 +239,8 @@ function Settings({ ex }: { ex: CatalogExercise }) {
         placeholder="Pinned note: shows on this exercise in every workout"
       />
       {columns.map((m) => {
-        const own = (pref?.units[m] as UnitId | undefined) ?? null;
+        // A saved unit no longer offered reads as "your usual unit" (it stays saved until another is picked).
+        const own = (usableUnits(pref?.units ?? {}, [m])[m] as UnitId | undefined) ?? null;
         const profile = units[metric(m).quantity as keyof ResolvedUnits];
         return (
           <SelectField<string>

@@ -225,6 +225,14 @@ test('saved units and rest start an added exercise; the pinned note and favourit
   const pref = library.prefs().get('cat-bench')!;
   assert.deepEqual([pref.favorite, pref.note, pref.units, pref.restSec], [true, 'Wide grip', { load: 'lb' }, 120]);
   assert.throws(() => library.setPref('cat-bench', { units: { load: 'km' } }), 'a unit the column cannot show is refused');
+  // A unit saved by an older version and no longer offered: the row still loads and saves, and plans skip it.
+  db.sql.runSync(`UPDATE exercise_prefs SET doc = json_set(doc, '$.units', json('{"load":"stone"}')) WHERE exercise_id = 'cat-bench'`);
+  db.changed('exercise_prefs');
+  const old = library.prefs().get('cat-bench')!;
+  assert.deepEqual([old.favorite, old.note, old.units], [true, 'Wide grip', { load: 'stone' }]);
+  library.setPref('cat-bench', { note: 'Wide grip' });
+  assert.deepEqual(library.prefs().get('cat-bench')!.units, { load: 'stone' }, 'saving the note keeps the old unit');
+  library.setPref('cat-bench', { units: { load: 'lb' } });
   const outbox = db.sql.getAllSync<{ entity: string }>('SELECT entity FROM outbox').map((o) => o.entity);
   assert.deepEqual(outbox, ['exercise_pref'], 'one pending upload per exercise');
 

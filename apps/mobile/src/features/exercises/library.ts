@@ -5,6 +5,7 @@ import {
   customExerciseSchema,
   exercisePrefSchema,
   exerciseSchema,
+  newUnitProblem,
   sharesFromPick,
   structuralSetTypes,
   type CategoryId,
@@ -189,7 +190,11 @@ export function createExerciseLibrary(
 
   function setPref(exerciseId: string, patch: PrefPatch) {
     const t = now();
-    const doc = exercisePrefSchema.parse({ ...(current().prefs.get(exerciseId) ?? { exerciseId }), ...patch, updatedAt: t });
+    const was = current().prefs.get(exerciseId);
+    // A newly picked unit must be one its column offers; one saved earlier is kept as it is.
+    const bad = patch.units ? newUnitProblem(patch.units, was?.units) : null;
+    if (bad) throw new Error(`${bad.unit} is not a unit for ${bad.metric}`);
+    const doc = exercisePrefSchema.parse({ ...(was ?? { exerciseId }), ...patch, updatedAt: t });
     db.write(() => {
       db.sql.runSync(
         `INSERT INTO exercise_prefs (exercise_id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)

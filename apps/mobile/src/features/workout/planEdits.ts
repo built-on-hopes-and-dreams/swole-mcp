@@ -1,4 +1,4 @@
-import { setTypesFor, type ExercisePref, type MetricId, type SetTypeId, type SetValues, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { setTypesFor, usableUnits, type ExercisePref, type MetricId, type SetTypeId, type SetValues, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import type { CatalogExercise } from '../exercises/types';
 import { createTypingBuffer } from './typingBuffer';
 
@@ -48,9 +48,7 @@ export type PrefLookup = (exerciseId: string) => Pick<ExercisePref, 'units' | 'r
 
 /** Units the user saved for this exercise's columns: copied into the plan, so a logged workout keeps what it showed. */
 export function preferredDisplay(ex: Pick<CatalogExercise, 'metrics'>, pref: ReturnType<PrefLookup>): WorkoutExercise['display'] {
-  const out: WorkoutExercise['display'] = {};
-  for (const m of ex.metrics) if (pref?.units[m]) out[m] = pref.units[m];
-  return out;
+  return pref ? usableUnits(pref.units, ex.metrics) : {};
 }
 
 export function exerciseFromCatalog(uuid: () => string, ex: CatalogExercise, pref?: ReturnType<PrefLookup>): WorkoutExercise {

@@ -73,3 +73,4 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-15: Seed files run in name order and once each (`db push --include-seed`): the vectors seed is named `exercises-v<N>.vectors-<sha8>.sql` so it sorts after `exercises-v<N>.sql` (`.s` < `.v`) and a new hash makes a new file.
 - 2026-12-15: The outbox keeps one row per (kind, id): several pref writes in a row push once; tests count 1, not one per write.
 - 2026-12-15: `supabase storage cp` uploads one file with overwrite off (a second copy errors); `storage ls` pages by itself. `catalog:images` lists first and copies only what is missing.
+- Saved exercise units (exercise_prefs.units) are stored as written and filtered with `usableUnits` where used; a strict schema there made a whole pref row (favourite, note, rest) vanish once a unit stopped being offered. Builds older than 931369e's successor still parse strictly.
