@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "825687332795",
+    "project_id": "swolemcp-99fba",
+    "storage_bucket": "swolemcp-99fba.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:825687332795:android:b388401a89ab2d56ad169e",
+        "android_client_info": {
+          "package_name": "com.swolemcp.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDMN1AFw6XuKZ6uG4Ge_2ZGx-6S1LpC7fM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
