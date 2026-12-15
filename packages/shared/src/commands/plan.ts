@@ -9,7 +9,7 @@ import type { Exercise } from '../exercises.ts';
 import { metric, type MetricId } from '../metrics.ts';
 import { setTypeIdSchema, setTypesFor, type SetTypeId } from '../set-types.ts';
 import { quantity, type QuantityId } from '../units.ts';
-import { metricIdSchema, type WorkoutExercise, type WorkoutSet } from '../workout.ts';
+import { REST_MAX_SEC, metricIdSchema, type WorkoutExercise, type WorkoutSet } from '../workout.ts';
 import { CommandError, type CommandContext } from './define.ts';
 
 const isoTime = z.iso.datetime({ offset: true });
@@ -30,7 +30,7 @@ const setFields = {
     .number()
     .int()
     .min(0)
-    .max(3600)
+    .max(REST_MAX_SEC)
     .nullable()
     .optional()
     .describe('Rest after this set, in seconds. Null = no rest timer. Left out: a kept set keeps its rest; a new set has none.'),

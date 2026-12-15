@@ -22,6 +22,16 @@ export function valueAtOffset(data: readonly string[], y: number, rowH: number, 
   return Number.isNaN(v) ? null : v;
 }
 
+/**
+ * Where the wheels go back to when they settle past the longest allowed duration (an hours wheel
+ * can show 1:59:55 under a 1-hour max): the max itself, so the wheels show what will be saved.
+ * Null when they are within it.
+ */
+export function wheelsBackTo(d: Hms, maxSec: number): Hms | null {
+  const total = d.hours * SEC.hours + d.minutes * SEC.minutes + d.seconds;
+  return total > maxSec ? splitSec(maxSec) : null;
+}
+
 /** The value to save when the dial closes, or null to save nothing. */
 export function toCommit({ before, shown, cleared }: { before: number | undefined; shown: number; cleared: boolean }): number | null {
   if (cleared || shown <= 0) return null;

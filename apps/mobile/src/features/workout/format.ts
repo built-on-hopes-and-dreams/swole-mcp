@@ -107,4 +107,6 @@ export const REST_PRESETS = [30, 60, 90, 120, 180, 300] as const;
 export { REST_MAX_SEC } from '@swole/shared';
 export const DEFAULT_REST_SEC = 90;
 
-export const formatRest = (sec: number | null) => (sec == null || sec === 0 ? 'Off' : formatDuration(sec));
+/** A rest as minutes and seconds, an hour as "60:00", so it fits the set column like "15:00" did. */
+export const formatRest = (sec: number | null) =>
+  sec == null || sec === 0 ? 'Off' : sec >= 3600 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : formatDuration(sec);

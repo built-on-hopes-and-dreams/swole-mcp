@@ -1,11 +1,11 @@
 import { useRef, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
-import { TimerPicker } from 'react-native-timer-picker';
+import { TimerPicker, type TimerPickerRef } from 'react-native-timer-picker';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useOpenPopover } from '../picker/PickerHost';
 import { Label } from '../Text';
 import { haptic } from '../../lib/haptics';
-import { createDialCapture, splitSec, toCommit } from './dialCapture';
+import { createDialCapture, splitSec, toCommit, wheelsBackTo } from './dialCapture';
 import { captureFlatList } from './captureFlatList';
 
 const ROW = 44; // = a set cell's height, so the selected row covers the cell exactly
@@ -46,6 +46,7 @@ export function useDurationPopover() {
       const dial = createDialCapture({ start, maxSec: o.maxSec });
       const Wheel = captureFlatList(dial, ROW, PAD);
       let cleared = false;
+      let picker: TimerPickerRef | null = null;
       const panelW = hours ? 264 : 188;
       const wheelsH = ROW * (PAD * 2 + 1);
       popover({
@@ -63,6 +64,9 @@ export function useDurationPopover() {
             <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: ROW * PAD, height: ROW, backgroundColor: t.colors.canvas }} />
             <View style={{ alignItems: 'center', justifyContent: 'center', height: wheelsH, width: panelW - BORDER * 2 }}>
               <TimerPicker
+                ref={(p) => {
+                  picker = p;
+                }}
                 FlatList={Wheel}
                 initialValue={splitSec(start)}
                 pickerFeedback={dialTick}
@@ -79,7 +83,11 @@ export function useDurationPopover() {
                 hourLabel="h"
                 minuteLabel="m"
                 secondLabel="s"
-                onDurationChange={(d) => dial.settled({ hours: d.hours, minutes: d.minutes, seconds: d.seconds })}
+                onDurationChange={(d) => {
+                  dial.settled({ hours: d.hours, minutes: d.minutes, seconds: d.seconds });
+                  const back = wheelsBackTo(d, o.maxSec);
+                  if (back) picker?.setValue(back, { animated: true });
+                }}
                 styles={{
                   theme: 'dark',
                   backgroundColor: 'transparent',
