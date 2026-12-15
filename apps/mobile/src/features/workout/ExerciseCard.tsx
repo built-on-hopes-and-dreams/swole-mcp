@@ -21,10 +21,9 @@ import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
 import { Body, Label } from '../../ui/Text';
 import { Skeleton } from '../../ui/Skeleton';
 import { usePlanEditor } from './PlanContext';
-import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, columnTitle, formatRest, unitChoices, unitFor } from './format';
+import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, columnTitle, formatRest, formatRestClock, unitChoices, unitFor } from './format';
 import { useExercisePref } from '../exercises/catalog';
 import { useDurationPopover } from '../../ui/duration/DurationPopover';
-import { formatDuration } from '../../ui/duration/format';
 import { useNow } from '../../lib/useNow';
 import { perfLap, perfStart } from '../../lib/perf';
 import { useRestAfter, workoutTimer } from './timer';
@@ -554,7 +553,7 @@ function RestTag({ exerciseId, set: s, restDefault }: { exerciseId: string; set:
   return (
     <Pressable
       accessibilityRole={a ? 'button' : 'text'}
-      accessibilityLabel={resting ? `Resting, ${formatDuration(left)} left. Change rest` : `Rest ${formatRest(s.restSec)}${a ? '. Change' : ''}`}
+      accessibilityLabel={resting ? `Resting, ${formatRestClock(left)} left. Change rest` : `Rest ${formatRest(s.restSec)}${a ? '. Change' : ''}`}
       ref={picker.ref}
       disabled={!a}
       hitSlop={{ bottom: 4, left: 8, right: 4 }}
@@ -579,7 +578,7 @@ function RestTag({ exerciseId, set: s, restDefault }: { exerciseId: string; set:
       })}
     >
       <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} style={{ fontSize: 11, lineHeight: 12, fontVariant: ['tabular-nums'] }}>
-        {resting ? formatDuration(left) : formatRest(s.restSec)}
+        {resting ? formatRestClock(left) : formatRest(s.restSec)}
       </Label>
       {resting ? (
         // Live rest: the accent bar empties as time runs out.

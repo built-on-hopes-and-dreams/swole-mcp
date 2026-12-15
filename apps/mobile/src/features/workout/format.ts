@@ -1,4 +1,3 @@
-import { formatDuration } from '../../ui/duration/format';
 import {
   QUANTITIES,
   UNITS,
@@ -107,6 +106,10 @@ export const REST_PRESETS = [30, 60, 90, 120, 180, 300] as const;
 export { REST_MAX_SEC } from '@swole/shared';
 export const DEFAULT_REST_SEC = 90;
 
-/** A rest as minutes and seconds, an hour as "60:00", so it fits the set column like "15:00" did. */
-export const formatRest = (sec: number | null) =>
-  sec == null || sec === 0 ? 'Off' : sec >= 3600 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` : formatDuration(sec);
+/** Minutes and seconds with no hours ("60:00" for an hour), so a rest or its countdown fits the set column. */
+export function formatRestClock(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+/** A saved rest: "Off" for none, otherwise the rest clock. */
+export const formatRest = (sec: number | null) => (sec == null || sec === 0 ? 'Off' : formatRestClock(sec));
