@@ -47,8 +47,9 @@ test('only missing photos are copied, a failed download is reported, and the buc
   );
   assert.deepEqual(uploads, ['cat-row.jpg']);
   assert.equal(result.uploaded, 1);
-  assert.equal(result.failed.length, 1);
-  assert.match(result.failed[0]!, /^cat-lunge\.jpg: .*HTTP 404/);
+  assert.deepEqual(result.failed, [], 'a dead source is not a failed copy: re-running would not fix it');
+  assert.equal(result.unavailable.length, 1);
+  assert.match(result.unavailable[0]!, /^cat-lunge\.jpg: .*HTTP 404/);
 });
 
 test('an upload that never shows up in the bucket is a failure', async () => {
@@ -67,5 +68,28 @@ test('an empty or oversized download is refused rather than uploaded', async () 
     () => {},
   );
   assert.deepEqual(uploads, []);
-  assert.equal(result.failed.length, 2);
+  assert.equal(result.unavailable.length, 2);
+});
+
+test('an upload the bucket refuses is a failed copy, and a source error is retried once only when it may pass', async () => {
+  const calls: string[] = [];
+  globalThis.fetch = (async (url: string) => {
+    calls.push(url);
+    return url.includes('busy') && calls.filter((c) => c === url).length === 1 ? new Response('', { status: 503 }) : new Response(new Uint8Array([1]));
+  }) as typeof fetch;
+  const bucket: string[] = [];
+  const result = await mirror(
+    {
+      list: async () => bucket.join('\n'),
+      upload: async (n) => {
+        if (n === 'cat-a.jpg') throw new Error('HTTP 403');
+        bucket.push(n);
+      },
+    },
+    [row('cat-a', 'https://x.test/a.jpg'), row('cat-b', 'https://x.test/busy.jpg')],
+    () => {},
+  );
+  assert.deepEqual(result.failed, ['cat-a.jpg: HTTP 403']);
+  assert.deepEqual(result.unavailable, []);
+  assert.equal(calls.filter((c) => c.includes('busy')).length, 2, 'a 503 is tried again');
 });

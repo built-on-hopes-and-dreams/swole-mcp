@@ -7,7 +7,7 @@
 // status`); remote ones go through `supabase storage cp --remote`, which signs in with the CLI's
 // login, so no cloud key is needed on the laptop.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,20 +40,28 @@ async function pool<T>(items: readonly T[], n: number, fn: (item: T) => Promise<
   }));
 }
 
+/** The photo's source can't give a usable file (gone, refused, empty or too big): not our bucket's fault. */
+class SourceError extends Error {}
+
 /** One photo, 30 s at most per try, tried twice (a slow or dropped download never stalls a deploy). */
 async function download(url: string): Promise<Uint8Array<ArrayBuffer>> {
   let last: Error | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
+    let res: Response;
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-      if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      if (bytes.length === 0 || bytes.length > MAX_BYTES) throw new Error(`${url}: ${bytes.length} bytes`);
-      return bytes;
+      res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
     } catch (e) {
-      last = e as Error;
-      if (/ bytes$/.test(last.message)) break; // the file itself is wrong: a retry won't help
+      last = new SourceError(`${url}: ${(e as Error).message}`);
+      continue;
     }
+    if (!res.ok) {
+      last = new SourceError(`${url}: HTTP ${res.status}`);
+      if (res.status < 500) break; // gone or refused: a retry won't help
+      continue;
+    }
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > MAX_BYTES) throw new SourceError(`${url}: ${bytes.length} bytes`);
+    return bytes;
   }
   throw last!;
 }
@@ -63,6 +71,8 @@ const ext = (name: string) => name.slice(name.lastIndexOf('.') + 1);
 interface Target {
   list: () => Promise<string>;
   upload: (name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<void>;
+  /** Cleans up after the run (the remote target's empty temp folder). */
+  finish?: () => void;
 }
 
 /** The local stack: its Storage API, with the secret key the CLI prints for it. */
@@ -135,35 +145,59 @@ function remoteTarget(): Target {
         unlinkSync(file);
       }
     },
+    finish: () => rmdirSync(dir),
   };
 }
 
-export async function mirror(target: Target, rows: readonly CatalogSourceRow[], log = console.log): Promise<{ uploaded: number; failed: string[] }> {
+/**
+ * Copies what the bucket lacks. `unavailable`: photos whose source gave no usable file (re-running
+ * won't fix those; the exercise shows no photo). `failed`: photos that downloaded but didn't reach
+ * the bucket (re-running copies them).
+ */
+export async function mirror(
+  target: Target,
+  rows: readonly CatalogSourceRow[],
+  log = console.log,
+): Promise<{ uploaded: number; unavailable: string[]; failed: string[] }> {
   const wanted = wantedImages(rows);
   const have = namesIn(await target.list(), wanted.keys());
   const missing = [...wanted.keys()].filter((n) => !have.has(n));
   log(`Exercise photos: ${wanted.size} in the catalogue, ${have.size} already in the bucket, ${missing.length} to copy.`);
   const failed: string[] = [];
+  const unavailable: string[] = [];
+  const done = new Set<string>();
   let uploaded = 0;
   await pool(missing, 8, async (name) => {
+    let bytes: Uint8Array<ArrayBuffer>;
     try {
-      await target.upload(name, await download(wanted.get(name)!));
+      bytes = await download(wanted.get(name)!);
+    } catch (e) {
+      unavailable.push(`${name}: ${(e as Error).message}`);
+      return;
+    }
+    try {
+      await target.upload(name, bytes);
+      done.add(name);
       if (++uploaded % 100 === 0) log(`  ${uploaded} copied`);
     } catch (e) {
       failed.push(`${name}: ${(e as Error).message}`);
     }
   });
   // Check the bucket itself, so a run that seemed to work but put files elsewhere fails here.
-  const after = namesIn(await target.list(), missing);
-  for (const n of missing) if (!after.has(n) && !failed.some((f) => f.startsWith(`${n}:`))) failed.push(`${n}: not in the bucket after upload`);
-  return { uploaded, failed };
+  const after = namesIn(await target.list(), done);
+  for (const n of done) if (!after.has(n)) failed.push(`${n}: not in the bucket after upload`);
+  return { uploaded, unavailable, failed };
 }
 
 async function main() {
   const remote = process.argv.includes('--remote');
   const rows = (JSON.parse(readFileSync(SOURCE, 'utf8')) as { exercises: CatalogSourceRow[] }).exercises;
-  const { uploaded, failed } = await mirror(remote ? remoteTarget() : localTarget(), rows);
-  if (failed.length) throw new Error(`${failed.length} photos were not copied:\n  ${failed.slice(0, 20).join('\n  ')}`);
+  const target = remote ? remoteTarget() : localTarget();
+  const { uploaded, unavailable, failed } = await mirror(target, rows).finally(() => target.finish?.());
+  if (unavailable.length) {
+    console.warn(`${unavailable.length} photos could not be downloaded from their source; those exercises show no photo:\n  ${unavailable.slice(0, 20).join('\n  ')}`);
+  }
+  if (failed.length) throw new Error(`${failed.length} photos were not copied (run it again):\n  ${failed.slice(0, 20).join('\n  ')}`);
   console.log(`Exercise photos are in the bucket (${uploaded} copied now).`);
 }
 

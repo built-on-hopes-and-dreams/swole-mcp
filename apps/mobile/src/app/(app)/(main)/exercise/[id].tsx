@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Image } from 'expo-image';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { UNITS, equipmentLabel, formatSI, metric, muscleSlugLabel, unitChoicesFor, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
 import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
@@ -259,22 +259,63 @@ function Settings({ ex }: { ex: CatalogExercise }) {
           />
         );
       })}
-      <View style={{ gap: t.space.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Label>Rest after each set · {formatRest(rest)}</Label>
-          <Chip
-            label={rest == null ? 'Add rest' : 'Off'}
-            glyph={rest == null ? 'timer' : undefined}
-            onPress={() => library.setPref(ex.id, { restSec: rest == null ? DEFAULT_REST_SEC : null })}
-          />
-        </View>
-        {rest != null ? (
-          <DurationInput value={rest} maxSec={REST_MAX_SEC} presets={REST_PRESETS} onChange={(sec) => library.setPref(ex.id, { restSec: sec > 0 ? sec : null })} />
-        ) : null}
-        <Body tone="muted" style={{ fontSize: 13 }}>
-          Used when you add this exercise to a workout or template.
-        </Body>
+      <RestSetting exerciseId={ex.id} saved={rest} />
+    </View>
+  );
+}
+
+/**
+ * The rest saved for an exercise, on the same dial as a set's rest. The dial turns freely (0:00
+ * included, as in the set sheet); the setting is saved once the dial has been still for a moment,
+ * at once for Add rest / Off, and when the screen closes, so turning it never writes per step.
+ */
+function RestSetting({ exerciseId, saved }: { exerciseId: string; saved: number | null }) {
+  const t = useTheme();
+  const { library } = useUserScope();
+  const [rest, setRest] = useState<number | null>(saved);
+  const pending = useRef<{ value: number | null } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    const p = pending.current;
+    pending.current = null;
+    if (p) library.setPref(exerciseId, { restSec: p.value != null && p.value > 0 ? p.value : null });
+  }, [library, exerciseId]);
+  useEffect(() => flush, [flush]);
+  const save = (value: number | null, now: boolean) => {
+    pending.current = { value };
+    clearTimeout(timer.current);
+    if (now) flush();
+    else timer.current = setTimeout(flush, 800);
+  };
+  return (
+    <View style={{ gap: t.space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Label>Rest after each set · {formatRest(rest)}</Label>
+        <Chip
+          label={rest == null ? 'Add rest' : 'Off'}
+          glyph={rest == null ? 'timer' : undefined}
+          onPress={() => {
+            const next = rest == null ? DEFAULT_REST_SEC : null;
+            setRest(next);
+            save(next, true);
+          }}
+        />
       </View>
+      {rest != null ? (
+        <DurationInput
+          value={rest}
+          maxSec={REST_MAX_SEC}
+          presets={REST_PRESETS}
+          onChange={(sec) => {
+            setRest(sec);
+            save(sec, false);
+          }}
+        />
+      ) : null}
+      <Body tone="muted" style={{ fontSize: 13 }}>
+        Used when you add this exercise to a workout or template.
+      </Body>
     </View>
   );
 }
