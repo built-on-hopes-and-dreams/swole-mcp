@@ -1,0 +1,161 @@
+// Mirrors the catalogue photos into the public `exercise-images` storage bucket (design doc:
+// "images move to Supabase Storage"), where the phone reads them by each exercise's `imagePath`.
+// Only photos the bucket doesn't have yet are fetched and uploaded, so a re-run is quick.
+//   npm run catalog:images              the local stack (npm run dev runs it; a failure only warns)
+//   npm run catalog:images -- --remote  the linked cloud project (npm run deploy runs it)
+// Local uploads go to the Storage API with the local stack's own secret key (from `supabase
+// status`); remote ones go through `supabase storage cp --remote`, which signs in with the CLI's
+// login, so no cloud key is needed on the laptop.
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { EXERCISE_IMAGE_BUCKET, exerciseImagePath, type CatalogSourceRow } from '@swole/shared';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SOURCE = join(root, 'data/exercises/exercises.json');
+/** The bucket's own limit (migration 20261215012640): a bigger file would be refused anyway. */
+const MAX_BYTES = 2 * 1024 * 1024;
+const TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+/** Every photo the catalogue names: bucket path → where it comes from. */
+export function wantedImages(rows: readonly Pick<CatalogSourceRow, 'id' | 'imageUrl'>[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const r of rows) if (r.imageUrl) out.set(exerciseImagePath(r.id, r.imageUrl), r.imageUrl);
+  return out;
+}
+
+/** The wanted names a listing mentions (any output shape: a name counts wherever it appears). */
+export function namesIn(listing: string, wanted: Iterable<string>): Set<string> {
+  const tokens = new Set(listing.split(/[\s"',/\\[\]{}:]+/));
+  return new Set([...wanted].filter((n) => tokens.has(n)));
+}
+
+/** Runs `fn` over `items`, `n` at a time. */
+async function pool<T>(items: readonly T[], n: number, fn: (item: T) => Promise<void>) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (next < items.length) await fn(items[next++]!);
+  }));
+}
+
+async function download(url: string): Promise<Uint8Array<ArrayBuffer>> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > MAX_BYTES) throw new Error(`${url}: ${bytes.length} bytes`);
+  return bytes;
+}
+
+const ext = (name: string) => name.slice(name.lastIndexOf('.') + 1);
+
+interface Target {
+  list: () => Promise<string>;
+  upload: (name: string, bytes: Uint8Array<ArrayBuffer>) => Promise<void>;
+}
+
+/** The local stack: its Storage API, with the secret key the CLI prints for it. */
+function localTarget(): Target {
+  const status = spawnSync(
+    process.execPath,
+    [join(root, 'scripts/dev/supabase-local.mjs'), 'status', '-o', 'env', '--override-name', 'api.url=SWOLE_API_URL,auth.secret_key=SWOLE_SECRET_KEY'],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  const value = (k: string) => new RegExp(`^${k}="?([^"\\r\\n]+)"?`, 'm').exec(status.stdout ?? '')?.[1];
+  const api = value('SWOLE_API_URL');
+  const key = value('SWOLE_SECRET_KEY');
+  if (status.status !== 0 || !api || !key) throw new Error('could not read the local stack (is it running? npm run db:start)');
+  const headers = { apikey: key, authorization: `Bearer ${key}` };
+  return {
+    // Page by page (1000 at a time), as `supabase storage ls` does.
+    list: async () => {
+      let all = '';
+      for (let offset = 0; ; offset += 1000) {
+        const res = await fetch(`${api}/storage/v1/object/list/${EXERCISE_IMAGE_BUCKET}`, {
+          method: 'POST',
+          headers: { ...headers, 'content-type': 'application/json' },
+          body: JSON.stringify({ prefix: '', limit: 1000, offset }),
+        });
+        if (!res.ok) throw new Error(`listing the bucket: HTTP ${res.status} ${await res.text()}`);
+        const page = (await res.json()) as { name: string }[];
+        all += page.map((o) => o.name).join('\n') + '\n';
+        if (page.length < 1000) return all;
+      }
+    },
+    upload: async (name, bytes) => {
+      const res = await fetch(`${api}/storage/v1/object/${EXERCISE_IMAGE_BUCKET}/${encodeURIComponent(name)}`, {
+        method: 'POST',
+        headers: { ...headers, 'content-type': TYPES[ext(name)]!, 'x-upsert': 'true', 'cache-control': 'max-age=31536000' },
+        body: bytes,
+      });
+      if (!res.ok) throw new Error(`uploading ${name}: HTTP ${res.status} ${await res.text()}`);
+    },
+  };
+}
+
+/** Runs the Supabase CLI (the repo's pinned copy) and resolves with its output. */
+function supabase(args: string[]): Promise<string> {
+  return new Promise((resolve, reject) => {
+    // Windows needs a shell to run npx, and the shell splits on spaces (a temp folder under a user
+    // name with a space), so quote those arguments there.
+    const win = process.platform === 'win32';
+    const argv = win ? args.map((a) => (/\s/.test(a) ? `"${a}"` : a)) : args;
+    const child = spawn('npx', ['supabase', ...argv], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], shell: win });
+    let out = '';
+    let err = '';
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (err += d));
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(`supabase ${args.slice(0, 2).join(' ')} exited ${code}: ${err.trim().slice(-300)}`))));
+  });
+}
+
+/** The linked cloud project, through the CLI (its login, no keys). One file per call, so each lands at an exact path. */
+function remoteTarget(): Target {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-images-'));
+  return {
+    list: () => supabase(['storage', 'ls', `ss:///${EXERCISE_IMAGE_BUCKET}/`, '--remote']),
+    upload: async (name, bytes) => {
+      const file = join(dir, name);
+      writeFileSync(file, bytes);
+      await supabase(['storage', 'cp', file, `ss:///${EXERCISE_IMAGE_BUCKET}/${name}`, '--content-type', TYPES[ext(name)]!, '--cache-control', 'max-age=31536000', '--remote']);
+    },
+  };
+}
+
+export async function mirror(target: Target, rows: readonly CatalogSourceRow[], log = console.log): Promise<{ uploaded: number; failed: string[] }> {
+  const wanted = wantedImages(rows);
+  const have = namesIn(await target.list(), wanted.keys());
+  const missing = [...wanted.keys()].filter((n) => !have.has(n));
+  log(`Exercise photos: ${wanted.size} in the catalogue, ${have.size} already in the bucket, ${missing.length} to copy.`);
+  const failed: string[] = [];
+  let uploaded = 0;
+  await pool(missing, 8, async (name) => {
+    try {
+      await target.upload(name, await download(wanted.get(name)!));
+      if (++uploaded % 100 === 0) log(`  ${uploaded} copied`);
+    } catch (e) {
+      failed.push(`${name}: ${(e as Error).message}`);
+    }
+  });
+  // Check the bucket itself, so a run that seemed to work but put files elsewhere fails here.
+  const after = namesIn(await target.list(), missing);
+  for (const n of missing) if (!after.has(n) && !failed.some((f) => f.startsWith(`${n}:`))) failed.push(`${n}: not in the bucket after upload`);
+  return { uploaded, failed };
+}
+
+async function main() {
+  const remote = process.argv.includes('--remote');
+  const rows = (JSON.parse(readFileSync(SOURCE, 'utf8')) as { exercises: CatalogSourceRow[] }).exercises;
+  const { uploaded, failed } = await mirror(remote ? remoteTarget() : localTarget(), rows);
+  if (failed.length) throw new Error(`${failed.length} photos were not copied:\n  ${failed.slice(0, 20).join('\n  ')}`);
+  console.log(`Exercise photos are in the bucket (${uploaded} copied now).`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  main().catch((e: Error) => {
+    console.error(`Copying exercise photos failed: ${e.message}`);
+    process.exit(1);
+  });
+}

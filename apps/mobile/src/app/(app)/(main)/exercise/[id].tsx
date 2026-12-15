@@ -2,13 +2,15 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { equipmentLabel, formatSI, metric, muscleSlugLabel, type MetricId, type ResolvedUnits, type Workout } from '@swole/shared';
-import { useExercise, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
+import { UNITS, equipmentLabel, formatSI, metric, muscleSlugLabel, unitChoicesFor, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
+import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
+import { exerciseImageUrl } from '../../../../features/exercises/images';
 import { shortDate } from '../../../../features/exercises/present';
 import type { CatalogExercise } from '../../../../features/exercises/types';
 import { useProfile } from '../../../../features/profile/data';
-import { unitFor } from '../../../../features/workout/format';
+import { REST_PRESETS, formatRest, unitFor } from '../../../../features/workout/format';
 import { useExerciseHistory } from '../../../../features/workout/history';
+import { env } from '../../../../lib/env';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
@@ -20,6 +22,9 @@ import { Skeleton } from '../../../../ui/Skeleton';
 import { Tabs } from '../../../../ui/Tabs';
 import { Body, Display, Label } from '../../../../ui/Text';
 import { Medal } from '../../../../ui/Medal';
+import { NavRow } from '../../../../ui/NavRow';
+import { NoteField } from '../../../../ui/NoteField';
+import { SelectField } from '../../../../ui/SelectField';
 import { PerformanceStats } from '../../../../features/performance/PerformanceStats';
 
 type Tab = 'about' | 'stats' | 'history';
@@ -80,7 +85,10 @@ export default function ExerciseInfo() {
         {!ex ? (
           <Body tone="muted">This exercise is not in your library.</Body>
         ) : tab === 'about' ? (
-          <About ex={ex} />
+          <>
+            <About ex={ex} />
+            {mine && !ex.deleted ? <Settings ex={ex} /> : null}
+          </>
         ) : !mine ? (
           <Body tone="muted">Other lifters' stats and history come with friends.</Body>
         ) : tab === 'stats' ? (
@@ -155,11 +163,17 @@ function Stats({ exercise, ready }: { exercise: CatalogExercise; ready: boolean 
 function About({ ex }: { ex: CatalogExercise }) {
   const t = useTheme();
   const drawer = useDrawer();
-  const photo = useLoadedImage(ex.imageUrl);
+  const photo = useLoadedImage(exerciseImageUrl(ex.imagePath, env.supabaseUrl));
+  const { library } = useUserScope();
+  const replacement = ex.deleted && ex.replacedBy ? library.get(ex.replacedBy) : undefined;
   const top = [...ex.muscles].sort((a, b) => b.share - a.share);
   const max = top[0]?.share ?? 1;
   return (
     <>
+      {replacement ? (
+        // A retired catalogue exercise names the one that took its place (design doc: replaced_by).
+        <NavRow label={`Replaced by ${replacement.name}`} onPress={() => router.replace({ pathname: '/exercise/[id]', params: { id: replacement.id } })} />
+      ) : null}
       {ex.custom && !ex.deleted ? (
         <View style={{ alignItems: 'flex-start' }}>
           <TextButton label="Edit exercise" glyph="note" onPress={() => drawer.close(() => router.push({ pathname: '/exercise/edit', params: { id: ex.id } }))} />
@@ -197,6 +211,59 @@ function About({ ex }: { ex: CatalogExercise }) {
         />
       ) : null}
     </>
+  );
+}
+
+/**
+ * "Your settings" for this exercise (design doc, exercise_prefs): a pinned note shown on it in every
+ * workout, the unit each column starts in and the rest after each set. Units and rest are copied
+ * into a workout or template when the exercise is added, so changing them never rewrites history.
+ */
+function Settings({ ex }: { ex: CatalogExercise }) {
+  const t = useTheme();
+  const { library } = useUserScope();
+  const { units } = useProfile();
+  const pref = useExercisePref(ex.id);
+  const columns = ex.metrics.filter((m) => unitChoicesFor(m).length > 0);
+  const rest = pref?.restSec ?? null;
+  const rests = rest != null && !(REST_PRESETS as readonly number[]).includes(rest) ? [...REST_PRESETS, rest].sort((a, b) => a - b) : REST_PRESETS;
+  return (
+    <View style={{ gap: t.space.md, borderTopWidth: 1, borderColor: t.colors.line, paddingTop: t.space.lg }}>
+      <Label>Your settings</Label>
+      <NoteField
+        value={pref?.note ?? ''}
+        onCommit={(note) => note !== (pref?.note ?? '') && library.setPref(ex.id, { note })}
+        placeholder="Pinned note: shows on this exercise in every workout"
+      />
+      {columns.map((m) => {
+        const own = (pref?.units[m] as UnitId | undefined) ?? null;
+        const profile = units[metric(m).quantity as keyof ResolvedUnits];
+        return (
+          <SelectField<string>
+            key={m}
+            label={`${metric(m).label} in`}
+            value={own ?? ''}
+            options={[
+              { value: '', label: 'Your usual unit', detail: UNITS[profile as UnitId].symbol },
+              ...unitChoicesFor(m).map((u) => ({ value: u, label: UNITS[u as UnitId].label, detail: UNITS[u as UnitId].symbol })),
+            ]}
+            onChange={(u) => {
+              const next = { ...pref?.units };
+              if (u) next[m] = u;
+              else delete next[m];
+              library.setPref(ex.id, { units: next });
+            }}
+          />
+        );
+      })}
+      <SelectField<string>
+        label="Rest after each set"
+        value={rest == null ? '' : String(rest)}
+        options={[{ value: '', label: 'None' }, ...rests.map((r) => ({ value: String(r), label: formatRest(r) }))]}
+        onChange={(v) => library.setPref(ex.id, { restSec: v ? Number(v) : null })}
+        hint="Used when you add this exercise to a workout or template."
+      />
+    </View>
   );
 }
 

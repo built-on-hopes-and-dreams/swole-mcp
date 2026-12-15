@@ -11,6 +11,7 @@ const root = join(import.meta.dirname, '../../../..');
 const migration = readFileSync(join(root, 'supabase/migrations/20261214072621_exercise_library.sql'), 'utf8');
 const templatesMigration = readFileSync(join(root, 'supabase/migrations/20261214102919_workout_templates.sql'), 'utf8');
 const routinesMigration = readFileSync(join(root, 'supabase/migrations/20261214135720_workout_routines.sql'), 'utf8');
+const catalogExtrasMigration = readFileSync(join(root, 'supabase/migrations/20261215012640_catalog_vectors_images.sql'), 'utf8');
 const seedDir = join(root, 'supabase/seeds');
 const seedFile = readdirSync(seedDir).find((f) => /^exercises-v\d+\.sql$/.test(f))!;
 const seed = readFileSync(join(seedDir, seedFile), 'utf8');
@@ -59,6 +60,7 @@ describe('exercise library SQL', { skip: PG_BIN ? false : 'no Postgres binaries 
     pg.sql(migration);
     pg.sql(templatesMigration);
     pg.sql(routinesMigration);
+    pg.sql(catalogExtrasMigration);
     pg.sql(seed);
   });
   after(() => pg?.stop());

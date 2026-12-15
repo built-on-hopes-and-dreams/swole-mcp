@@ -2,6 +2,9 @@
 //   data/exercises/catalog-version.json        {version, hash}: version bumps when content changes
 //   supabase/seeds/exercises-v<N>.sql          full upsert + tombstones, stamped rev = N
 //   apps/mobile/src/features/exercises/catalog-snapshot.json   bundled base the phone starts from
+// data/exercises/replacements.json ({retired id: id that replaces it}) stamps `replacedBy` on
+// exercises that left the catalogue (design doc: slugs are never renamed, a retired one gets
+// replaced_by); the seed writes it into the retired row, which every phone pulls.
 // Run: npm run catalog:build   (check: npm run catalog:check, also covered by npm test)
 // Seed files get a new name per version because `supabase db push --include-seed` never re-runs
 // a seed file it has already applied, even when its contents change (docs/memory.md).
@@ -13,6 +16,7 @@ import { exerciseFromCatalogSource, type CatalogSourceRow, type Exercise } from 
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SOURCE = join(root, 'data/exercises/exercises.json');
+const REPLACEMENTS = join(root, 'data/exercises/replacements.json');
 const VERSION_FILE = join(root, 'data/exercises/catalog-version.json');
 const SEED_DIR = join(root, 'supabase/seeds');
 const SNAPSHOT = join(root, 'apps/mobile/src/features/exercises/catalog-snapshot.json');
@@ -27,18 +31,32 @@ export interface CatalogBuild {
 }
 
 /** Stable JSON: keys in insertion order from the schema parse, rows sorted by id. */
-function canonical(docs: Exercise[]): string {
-  return JSON.stringify(docs);
+function canonical(docs: Exercise[], replacements: Record<string, string>): string {
+  // No replacements: the same text as before they existed, so adding the file alone bumps nothing.
+  return Object.keys(replacements).length ? JSON.stringify({ docs, replacements }) : JSON.stringify(docs);
+}
+
+/** Retired id → the current exercise that replaces it, checked against the catalogue. */
+function readReplacements(current: Set<string>, retired: Set<string>): Record<string, string> {
+  return existsSync(REPLACEMENTS) ? checkReplacements(JSON.parse(readFileSync(REPLACEMENTS, 'utf8')) as unknown, current, retired) : {};
+}
+
+export function checkReplacements(raw: unknown, current: Set<string>, retired: Set<string>): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('replacements.json must be an object {retiredId: currentId}');
+  const out: Record<string, string> = {};
+  for (const [from, to] of Object.entries(raw as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (typeof to !== 'string') throw new Error(`replacements.json: ${from} must map to an exercise id`);
+    if (current.has(from)) throw new Error(`replacements.json: ${from} is still in the catalogue; only a retired exercise is replaced`);
+    if (!retired.has(from)) throw new Error(`replacements.json: ${from} was never in the catalogue`);
+    if (!current.has(to)) throw new Error(`replacements.json: ${from} → ${to}, which is not in the catalogue`);
+    out[from] = to;
+  }
+  return out;
 }
 
 export function buildCatalog(): CatalogBuild {
   const src = JSON.parse(readFileSync(SOURCE, 'utf8')) as { exercises: CatalogSourceRow[] };
   const docs = src.exercises.map(exerciseFromCatalogSource).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const hash = createHash('sha256').update(canonical(docs)).digest('hex').slice(0, 16);
-  const prev = existsSync(VERSION_FILE)
-    ? (JSON.parse(readFileSync(VERSION_FILE, 'utf8')) as { version: number; hash: string })
-    : { version: 0, hash: '' };
-  const version = prev.hash === hash ? prev.version : prev.version + 1;
   // Everything the last snapshot shipped (current or retired) that the source no longer has.
   const last = existsSync(SNAPSHOT)
     ? (JSON.parse(readFileSync(SNAPSHOT, 'utf8')) as { exercises: Exercise[]; retired?: Exercise[] })
@@ -46,18 +64,30 @@ export function buildCatalog(): CatalogBuild {
   const current = new Set(docs.map((d) => d.id));
   const retired = new Map<string, Exercise>();
   for (const d of [...(last.retired ?? []), ...last.exercises]) if (!current.has(d.id)) retired.set(d.id, d);
-  const retiredDocs = [...retired.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const replacements = readReplacements(current, new Set(retired.keys()));
+  const retiredDocs = [...retired.values()]
+    .map((d) => {
+      const { replacedBy: _, ...rest } = d;
+      return replacements[d.id] ? { ...rest, replacedBy: replacements[d.id] } : rest;
+    })
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const hash = createHash('sha256').update(canonical(docs, replacements)).digest('hex').slice(0, 16);
+  const prev = existsSync(VERSION_FILE)
+    ? (JSON.parse(readFileSync(VERSION_FILE, 'utf8')) as { version: number; hash: string })
+    : { version: 0, hash: '' };
+  const version = prev.hash === hash ? prev.version : prev.version + 1;
 
   const files: Record<string, string> = {};
   files[VERSION_FILE] = `${JSON.stringify({ version, hash }, null, 2)}\n`;
-  files[join(SEED_DIR, `exercises-v${version}.sql`)] = seedSql(version, docs);
+  files[join(SEED_DIR, `exercises-v${version}.sql`)] = seedSql(version, docs, retiredDocs);
   files[SNAPSHOT] = `${JSON.stringify({ version, exercises: docs, retired: retiredDocs })}\n`;
   return { version, hash, docs, retired: retiredDocs, files };
 }
 
-function seedSql(version: number, docs: Exercise[]): string {
+export function seedSql(version: number, docs: Exercise[], retired: Exercise[]): string {
   const body = JSON.stringify(docs);
-  if (body.includes('$catalog$')) throw new Error('catalogue text contains the dollar-quote tag');
+  const gone = JSON.stringify(retired);
+  if (body.includes('$catalog$') || gone.includes('$catalog$')) throw new Error('catalogue text contains the dollar-quote tag');
   return `-- GENERATED by scripts/catalog/build.ts from data/exercises/exercises.json. Do not edit.
 -- Catalogue version ${version}: upserts every row whose doc changed (rev = ${version}) and tombstones
 -- catalogue rows that left the source. Safe to run any number of times.
@@ -72,6 +102,14 @@ on conflict (id) do update
   set doc = excluded.doc, rev = excluded.rev, updated_at = now(), deleted_at = null
   where public.exercises.owner_id is null
     and (public.exercises.doc is distinct from excluded.doc or public.exercises.deleted_at is not null);
+
+-- Retired rows get their doc as the snapshot has it (with replacedBy when one took their place), so phones pull a change.
+update public.exercises e
+  set doc = r.d, deleted_at = coalesce(e.deleted_at, now()), updated_at = now(), rev = ${version}
+  from jsonb_array_elements($catalog$${gone}$catalog$::jsonb) as r(d)
+  where e.id = r.d->>'id' and e.owner_id is null
+    and not exists (select 1 from catalog_seed s where s.id = e.id)
+    and (e.doc is distinct from r.d or e.deleted_at is null);
 
 update public.exercises e
   set deleted_at = now(), updated_at = now(), rev = ${version}

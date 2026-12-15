@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AGREEMENT_PROBES, EMBEDDING_MODEL, exerciseSchema, exerciseSearchText, packVector, textHash, type Exercise, type VectorPack } from '@swole/shared';
 import { testDb } from '../../../test/node-sqlite';
+import { applyCatalogPull } from '../../data/pull';
 import { createExerciseLibrary } from './library';
 import { checkAgreement, createMeaningStore, embedOwnExercises, embedSaved, serialEmbedder, type Embedder } from './meaning';
 
@@ -53,6 +54,32 @@ test('a pack from another model gives nothing', () => {
   const other = createMeaningStore(db, { ...pack, model: 'other-model' });
   assert.equal(other.index(library.all()).size, 0);
   assert.equal(createMeaningStore(db, null).index(library.all()).size, 0);
+});
+
+test('a catalogue row changed after install is found by the vector the server sent with it', () => {
+  const { db, library, store } = setup([ex('cat-bench', { name: 'Bench' })]);
+  const changed = ex('cat-bench', { name: 'Flat Bench Press' });
+  const added = ex('cat-new', { name: 'Landmine Press' });
+  const sent = (e: Exercise, model: string = EMBEDDING_MODEL.id, text = exerciseSearchText(e)) => ({
+    model,
+    ...packVector(fakeVector(text)),
+    textHash: textHash(text),
+  });
+  applyCatalogPull(db, {
+    version: 2,
+    exercises: [
+      { doc: changed, deleted: false, vector: sent(changed) },
+      { doc: added, deleted: false, vector: sent(added, 'other-model') },
+      { doc: ex('cat-old'), deleted: false, vector: sent(ex('cat-old'), EMBEDDING_MODEL.id, 'a text it is not') },
+      { doc: ex('cat-gone'), deleted: true, vector: sent(ex('cat-gone')) },
+      { doc: ex('cat-junk'), deleted: false, vector: { scale: 'x' } },
+    ],
+  });
+  const index = store.index(library.all());
+  // Only the bench row has a vector from this model made from its current text.
+  assert.equal(index.size, 1);
+  assert.ok(index.scores(fakeVector(exerciseSearchText(changed))).get('cat-bench')! > 0.99);
+  assert.equal(db.sql.getAllSync('SELECT exercise_id FROM exercise_vectors').length, 1);
 });
 
 test('own exercises are embedded on the phone once, and again after a rename', async () => {

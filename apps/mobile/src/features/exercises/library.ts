@@ -69,7 +69,11 @@ export interface ExerciseLibrary {
   saveCustom: (input: CustomExerciseInput) => CustomExercise;
   deleteCustom: (id: string) => void;
   setFavorite: (exerciseId: string, favorite: boolean) => void;
+  /** Changes the user's settings for an exercise: only the fields given. */
+  setPref: (exerciseId: string, patch: PrefPatch) => void;
 }
+
+export type PrefPatch = Partial<Pick<ExercisePref, 'favorite' | 'note' | 'units' | 'restSec'>>;
 
 const TABLES: readonly Table[] = ['catalog_rows', 'exercises', 'exercise_prefs'];
 
@@ -179,23 +183,26 @@ export function createExerciseLibrary(
       db.afterCommit(opts.kick);
     },
 
-    setFavorite: (exerciseId, favorite) => {
-      const t = now();
-      const doc = exercisePrefSchema.parse({ ...(current().prefs.get(exerciseId) ?? { exerciseId }), favorite, updatedAt: t });
-      db.write(() => {
-        db.sql.runSync(
-          `INSERT INTO exercise_prefs (exercise_id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
-           ON CONFLICT (exercise_id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
-          exerciseId,
-          JSON.stringify(doc),
-          t,
-        );
-        enqueue(db, { entity: 'exercise_pref', id: exerciseId, op: 'upsert', doc, updatedAt: t });
-      });
-      db.changed('exercise_prefs', 'outbox');
-      db.afterCommit(opts.kick);
-    },
+    setFavorite: (exerciseId, favorite) => setPref(exerciseId, { favorite }),
+    setPref: (exerciseId, patch) => setPref(exerciseId, patch),
   };
+
+  function setPref(exerciseId: string, patch: PrefPatch) {
+    const t = now();
+    const doc = exercisePrefSchema.parse({ ...(current().prefs.get(exerciseId) ?? { exerciseId }), ...patch, updatedAt: t });
+    db.write(() => {
+      db.sql.runSync(
+        `INSERT INTO exercise_prefs (exercise_id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
+         ON CONFLICT (exercise_id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
+        exerciseId,
+        JSON.stringify(doc),
+        t,
+      );
+      enqueue(db, { entity: 'exercise_pref', id: exerciseId, op: 'upsert', doc, updatedAt: t });
+    });
+    db.changed('exercise_prefs', 'outbox');
+    db.afterCommit(opts.kick);
+  }
 }
 
 /** The catalogue snapshot built into the app (scripts/catalog/build.ts). Read once, on first use. */

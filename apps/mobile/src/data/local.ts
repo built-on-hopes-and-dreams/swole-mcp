@@ -96,8 +96,9 @@ const MIGRATIONS: readonly string[] = [
    END;`,
   // Workout routines (ADR 0025). Deleted ones keep their doc: workouts done for them still name them.
   `CREATE TABLE routines (id TEXT PRIMARY KEY NOT NULL, doc TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);`,
-  // Meaning-search vectors made on this phone (ADR 0027): own exercises, keyed to the model and the
-  // text they were made from, so a renamed exercise or a new model is embedded again.
+  // Meaning-search vectors (ADR 0027): own exercises embedded on this phone, and catalogue rows that
+  // changed after the app was built, as the server sent them. Keyed to the model and the text they
+  // were made from, so a renamed exercise or a new model is never matched with an old vector.
   `CREATE TABLE exercise_vectors (exercise_id TEXT PRIMARY KEY NOT NULL, model TEXT NOT NULL, text_hash TEXT NOT NULL, vector TEXT NOT NULL);`,
 ];
 

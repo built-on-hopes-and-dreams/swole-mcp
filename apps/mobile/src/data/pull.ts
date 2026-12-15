@@ -1,5 +1,8 @@
 import {
+  EMBEDDING_MODEL,
+  catalogVectorSchema,
   customExerciseSchema,
+  exerciseSearchText,
   exercisePrefSchema,
   exerciseSchema,
   routineSchema,
@@ -8,6 +11,7 @@ import {
   type CatalogPullResponse,
   type Exercise,
   type SyncRecord,
+  textHash,
 } from '@swole/shared';
 import type { LocalDb, Table } from './local';
 
@@ -49,10 +53,16 @@ export const catalogSince = (db: LocalDb): number | null => {
   return v == null ? null : Number(v);
 };
 
-/** Stores catalogue rows newer than what the device has. A row this app can't read is skipped. */
+/**
+ * Stores catalogue rows newer than what the device has. A row this app can't read is skipped.
+ * A row's meaning-search vector (made on the server with the phone's own model) is kept when it
+ * was made from this very text, so a row changed after the app was built is found by meaning at
+ * once; the app's bundled pack only knows the rows of its own snapshot (ADR 0027).
+ */
 export function applyCatalogPull(db: LocalDb, res: CatalogPullResponse): boolean {
   const since = catalogSince(db) ?? 0;
   if (res.version <= since && res.exercises.length === 0) return false;
+  let vectors = false;
   db.write(() => {
     for (const row of res.exercises) {
       const parsed = exerciseSchema.safeParse(row.doc);
@@ -66,10 +76,23 @@ export function applyCatalogPull(db: LocalDb, res: CatalogPullResponse): boolean
         JSON.stringify(parsed.success ? parsed.data : row.doc),
         row.deleted ? 1 : 0,
       );
+      const v = row.deleted || !parsed.success ? null : catalogVectorSchema.safeParse(row.vector).data;
+      if (v && v.model === EMBEDDING_MODEL.id && v.textHash === textHash(exerciseSearchText(parsed.data!))) {
+        db.sql.runSync(
+          `INSERT INTO exercise_vectors (exercise_id, model, text_hash, vector) VALUES (?, ?, ?, ?)
+           ON CONFLICT (exercise_id) DO UPDATE SET model = excluded.model, text_hash = excluded.text_hash, vector = excluded.vector`,
+          id,
+          v.model,
+          v.textHash,
+          JSON.stringify({ scale: v.scale, data: v.data }),
+        );
+        vectors = true;
+      }
     }
     setMeta(db, 'catalog_version', String(Math.max(since, res.version)));
   });
-  db.changed('catalog_rows', 'meta');
+  if (vectors) db.changed('catalog_rows', 'meta', 'exercise_vectors');
+  else db.changed('catalog_rows', 'meta');
   return true;
 }
 

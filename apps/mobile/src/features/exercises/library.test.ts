@@ -217,3 +217,35 @@ test('assistance with no body weight lifted is refused, not dropped', () => {
   const dip = library.saveCustom({ name: 'Ring dip', columns: { metrics: ['assistance', 'reps'], body: 'full' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: [], description: '' });
   assert.ok(dip.metrics.includes('assistance'));
 });
+
+test('saved units and rest start an added exercise; the pinned note and favourite stay as they were', async () => {
+  const { db, library } = setup();
+  library.setFavorite('cat-bench', true);
+  library.setPref('cat-bench', { units: { load: 'lb' }, restSec: 120, note: 'Wide grip' });
+  const pref = library.prefs().get('cat-bench')!;
+  assert.deepEqual([pref.favorite, pref.note, pref.units, pref.restSec], [true, 'Wide grip', { load: 'lb' }, 120]);
+  assert.throws(() => library.setPref('cat-bench', { units: { load: 'km' } }), 'a unit the column cannot show is refused');
+  const outbox = db.sql.getAllSync<{ entity: string }>('SELECT entity FROM outbox').map((o) => o.entity);
+  assert.deepEqual(outbox, ['exercise_pref'], 'one pending upload per exercise');
+
+  const { createActiveWorkoutStore } = await import('../workout/active');
+  const { createTemplateStore } = await import('../templates/templates');
+  const active = createActiveWorkoutStore(db, { kick: () => {} }, library, { uuid: randomUUID, now: tick });
+  active.actions.start();
+  active.actions.addExercise(library.get('cat-bench')!);
+  active.actions.addExercise(library.get('cat-plank')!);
+  const [bench, plank] = active.getState().workout!.exercises;
+  assert.deepEqual(bench!.display, { load: 'lb' });
+  assert.ok(bench!.sets.length > 0 && bench!.sets.every((s) => s.restSec === 120));
+  assert.deepEqual(plank!.display, {});
+  assert.ok(plank!.sets.every((s) => s.restSec === null));
+  // Changing the settings later never rewrites a plan that already has the exercise.
+  library.setPref('cat-bench', { units: {}, restSec: null });
+  assert.deepEqual(active.getState().workout!.exercises[0]!.display, { load: 'lb' });
+
+  const templates = createTemplateStore(db, { uuid: randomUUID, kick: () => {}, now: tick, prefs: (id) => library.prefs().get(id) });
+  library.setPref('cat-pullup', { restSec: 180 });
+  templates.editor.actions.open(null, { name: 'Pull', note: '', exercises: [] });
+  templates.editor.actions.addExercise(library.get('cat-pullup')!);
+  assert.ok(templates.editor.getState().draft!.exercises[0]!.sets.every((s) => s.restSec === 180));
+});

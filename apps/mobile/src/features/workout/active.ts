@@ -54,7 +54,7 @@ export type ActiveWorkoutStore = StoreApi<ActiveWorkoutState> & { actions: Activ
 export function createActiveWorkoutStore(
   db: LocalDb,
   sync: { kick: () => void },
-  library: Pick<ExerciseLibrary, 'get'>,
+  library: Pick<ExerciseLibrary, 'get' | 'prefs'>,
   o: {
     uuid: () => string;
     onBackground?: (fn: () => void) => void;
@@ -102,6 +102,7 @@ export function createActiveWorkoutStore(
   const plan = createPlanActions<Workout>({
     edit,
     uuid,
+    prefs: (id) => library.prefs().get(id),
     idleMs: TYPING_IDLE_MS,
     // A killed app keeps what was typed, without re-rendering the screen mid-typing.
     onIdle: (run) => {

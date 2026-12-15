@@ -3,7 +3,7 @@ import { applyPlan, copyTemplate, templateFromPlan, templateSchema, uniqueTempla
 import type { LocalDb } from '../../data/local';
 import { getMeta, setMeta } from '../../data/pull';
 import { enqueue } from '../../data/outbox';
-import { createPlanActions, type PlanActions } from '../workout/planEdits';
+import { createPlanActions, type PlanActions, type PrefLookup } from '../workout/planEdits';
 
 /**
  * Workout templates on the phone (ADR 0023): the `templates` table, written locally first and
@@ -75,7 +75,10 @@ const parse = (doc: string): Template | null => {
   return r.success ? r.data : null;
 };
 
-export function createTemplateStore(db: LocalDb, o: { uuid: () => string; kick: () => void; now?: () => string }): TemplateStore {
+export function createTemplateStore(
+  db: LocalDb,
+  o: { uuid: () => string; kick: () => void; now?: () => string; /** Saved units and rest for an exercise added to a template. */ prefs?: PrefLookup },
+): TemplateStore {
   const now = o.now ?? (() => new Date().toISOString());
 
   const get = (id: string): StoredTemplate | null => {
@@ -143,7 +146,7 @@ export function createTemplateStore(db: LocalDb, o: { uuid: () => string; kick: 
       return save(applyPlan(cur.template, plan, now()));
     },
   };
-  const editor = createTemplateEditor(db, store, o.uuid, now);
+  const editor = createTemplateEditor(db, store, o.uuid, now, o.prefs);
   return {
     ...store,
     remove: (id) => {
@@ -154,7 +157,7 @@ export function createTemplateStore(db: LocalDb, o: { uuid: () => string; kick: 
   };
 }
 
-function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'editor'>, uuid: () => string, now: () => string): TemplateEditorStore {
+function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'editor'>, uuid: () => string, now: () => string, prefs?: PrefLookup): TemplateEditorStore {
   const restored = (() => {
     const raw = getMeta(db, DRAFT_KEY);
     if (!raw) return null;
@@ -188,7 +191,7 @@ function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'edito
     const d = store.getState().draft;
     if (d) store.setState({ draft: fn(d), dirty: true });
   };
-  const plan = createPlanActions<TemplateDraft>({ edit, uuid, onIdle: (run) => {
+  const plan = createPlanActions<TemplateDraft>({ edit, uuid, prefs, onIdle: (run) => {
     const d = store.getState().draft;
     if (d) write(run(d));
   } });

@@ -21,6 +21,7 @@ import {
   mainMuscleGroup,
   movementPatternSchema,
   structuralSetTypes,
+  unitChoicesFor,
   type CustomExercise,
   type Exercise,
 } from '../exercises.ts';
@@ -30,6 +31,7 @@ import { muscleAllocationSchema } from '../muscles/types.ts';
 import { exerciseSeries } from '../performance.ts';
 import { SET_TYPES } from '../set-types.ts';
 import { QUANTITIES } from '../units.ts';
+import { metricIdSchema } from '../workout.ts';
 import { routineTemplateIds } from '../routines.ts';
 import { CommandError, defineCommand, idempotencyKeySchema, live, noticeSchema, sameVersion, versionSchema, type CommandContext } from './define.ts';
 import { loadLibrary, offeredSetTypes, type LibraryEntry } from './plan.ts';
@@ -195,12 +197,12 @@ export const getExercise = defineCommand({
   name: 'get_exercise',
   title: 'Get an exercise',
   description:
-    "One exercise in full (also a deleted one of yours, for old workouts): what it works, its columns and set types, its description, your favourite and note (with the note's `version` for set_exercise_preference), and a summary of your history with it: sessions, sets, reps, volume, medals and best progress value (SI; e1rm = estimated one-rep max in kg).",
+    "One exercise in full (also a deleted one of yours, for old workouts): what it works, its columns and set types, its description, your settings for it (favourite, pinned note, the unit each column shows in, rest after each set; with their `version` for set_exercise_preference; the phone copies units and rest into a plan when the user adds the exercise, so use them for `display` and `restSec` when you add it), and a summary of your history with it: sessions, sets, reps, volume, medals and best progress value (SI; e1rm = estimated one-rep max in kg).",
   scopes: ['read'],
   input: z.strictObject({ exerciseId }),
   output: z.object({
     exercise: exerciseOut.extend({ description: z.string() }),
-    preference: z.object({ favorite: z.boolean(), note: z.string(), version: z.string().nullable() }),
+    preference: z.object({ favorite: z.boolean(), note: z.string(), units: z.record(z.string(), z.string()), restSec: z.number().nullable(), version: z.string().nullable() }),
     history: z.unknown(),
   }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
@@ -217,7 +219,13 @@ export const getExercise = defineCommand({
     );
     return {
       exercise: { ...exerciseView(entry, version, pref?.doc.favorite ?? false), description: entry.exercise.description },
-      preference: { favorite: pref?.doc.favorite ?? false, note: pref?.doc.note ?? '', version: pref?.version ?? null },
+      preference: {
+        favorite: pref?.doc.favorite ?? false,
+        note: pref?.doc.note ?? '',
+        units: { ...(pref?.doc.units ?? {}) },
+        restSec: pref?.doc.restSec ?? null,
+        version: pref?.version ?? null,
+      },
       history,
     };
   },
@@ -491,18 +499,26 @@ export const deleteExercise = defineCommand({
 
 export const setExercisePreference = defineCommand({
   name: 'set_exercise_preference',
-  title: 'Set favourite or note',
+  title: 'Set exercise settings',
   description:
-    "Marks any exercise (catalogue or your own) as a favourite or not, and sets your note on it. Send only what changes. `version` is the preference's version from get_exercise; null when it has none yet.",
+    "Your settings for any exercise (catalogue or your own): favourite, pinned note (shown on it in every workout), the unit each column starts in and the rest after each set when it is added to a workout or template. Send only what changes. `version` is the preference's version from get_exercise; null when it has none yet.",
   scopes: ['write:exercises'],
   input: z.strictObject({
     exerciseId,
     version: versionSchema.nullable(),
     favorite: z.boolean().optional(),
     note: z.string().max(2000).optional(),
+    units: z
+      .partialRecord(metricIdSchema, z.string())
+      .optional()
+      .describe('Unit per column, e.g. {"load":"lb"}: display only, values stay SI. When sent, this is the whole map; a column left out shows the user\'s own unit. Units per metric: get_reference.'),
+    restSec: z.number().int().min(0).max(3600).nullable().optional().describe('Rest after each set, in seconds, when the exercise is added. Null = none.'),
     idempotencyKey: idempotencyKeySchema,
   }),
-  output: z.object({ preference: z.object({ exerciseId: z.string(), favorite: z.boolean(), note: z.string(), version: z.string() }), notices: z.array(noticeSchema) }),
+  output: z.object({
+    preference: z.object({ exerciseId: z.string(), favorite: z.boolean(), note: z.string(), units: z.record(z.string(), z.string()), restSec: z.number().nullable(), version: z.string() }),
+    notices: z.array(noticeSchema),
+  }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   async run(input, ctx) {
     const { entry } = await entryOf(ctx, input.exerciseId, ['exerciseId']);
@@ -516,15 +532,22 @@ export const setExercisePreference = defineCommand({
         { entity: 'exercise_pref', id: input.exerciseId, version: current?.version ?? null, path: ['version'] },
       );
     }
+    for (const [m, u] of Object.entries(input.units ?? {}) as [MetricId, string][]) {
+      if (!entry.exercise.metrics.includes(m)) throw new CommandError('invalid', `${entry.exercise.name} has no ${m} column`, { path: ['units', m] });
+      const choices = unitChoicesFor(m);
+      if (!choices.includes(u)) throw new CommandError('invalid', `${u} is not a unit for ${m}. Use one of: ${choices.join(', ') || 'none (one unit only)'}`, { path: ['units', m] });
+    }
     const doc = exercisePrefSchema.parse({
       ...(current?.doc ?? { exerciseId: input.exerciseId }),
       favorite: input.favorite ?? current?.doc.favorite ?? false,
       note: input.note ?? current?.doc.note ?? '',
+      units: input.units ?? current?.doc.units ?? {},
+      restSec: input.restSec !== undefined ? input.restSec : (current?.doc.restSec ?? null),
       updatedAt: ctx.now,
     });
     // A deleted row is replaced in place: its stored version is what the write must match.
     ctx.put('exercise_pref', doc, cur ? cur.version : null);
-    return { preference: { exerciseId: doc.exerciseId, favorite: doc.favorite, note: doc.note, version: ctx.now }, notices: [] };
+    return { preference: { exerciseId: doc.exerciseId, favorite: doc.favorite, note: doc.note, units: { ...doc.units }, restSec: doc.restSec, version: ctx.now }, notices: [] };
   },
 });
 

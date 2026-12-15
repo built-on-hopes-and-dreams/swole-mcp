@@ -28,6 +28,11 @@ if (migrate.status !== 0) {
   process.exit(migrate.status ?? 1);
 }
 
+// Exercise photos for the local bucket: copied once, then only new ones. The app runs without them,
+// so a failure (e.g. offline) only warns.
+const images = spawnSync('npm', ['run', 'catalog:images'], { cwd: root, stdio: 'inherit', shell: win });
+if (images.status !== 0) console.warn('Exercise photos were not copied to the local bucket (see above); the app shows none until `npm run catalog:images` works.');
+
 // `--prod` (npm run dev:prod): Metro serves production JavaScript to the same dev build (scripts/dev/metro.mjs).
 const env = { ...process.env, ...(process.argv.includes('--prod') ? { SWOLE_PROD_JS: '1' } : {}) };
 const turbo = spawn('npx', ['turbo', 'run', 'dev'], { cwd: root, stdio: 'inherit', shell: win, env });

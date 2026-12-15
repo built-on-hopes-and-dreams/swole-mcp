@@ -1,4 +1,4 @@
-import { setTypesFor, type MetricId, type SetTypeId, type SetValues, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { setTypesFor, type ExercisePref, type MetricId, type SetTypeId, type SetValues, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import type { CatalogExercise } from '../exercises/types';
 import { createTypingBuffer } from './typingBuffer';
 
@@ -43,16 +43,26 @@ export function newSet(uuid: () => string, values: SetValues, from?: Pick<Workou
   return { id: uuid(), type: from?.type ?? 'main', values: { ...values }, restSec: from?.restSec ?? null, note: '', doneAt: null };
 }
 
-export function exerciseFromCatalog(uuid: () => string, ex: CatalogExercise): WorkoutExercise {
+/** The user's settings for an exercise, if any (favourite, pinned note, units, default rest). */
+export type PrefLookup = (exerciseId: string) => Pick<ExercisePref, 'units' | 'restSec'> | undefined;
+
+/** Units the user saved for this exercise's columns: copied into the plan, so a logged workout keeps what it showed. */
+export function preferredDisplay(ex: Pick<CatalogExercise, 'metrics'>, pref: ReturnType<PrefLookup>): WorkoutExercise['display'] {
+  const out: WorkoutExercise['display'] = {};
+  for (const m of ex.metrics) if (pref?.units[m]) out[m] = pref.units[m];
+  return out;
+}
+
+export function exerciseFromCatalog(uuid: () => string, ex: CatalogExercise, pref?: ReturnType<PrefLookup>): WorkoutExercise {
   return {
     id: uuid(),
     exerciseId: ex.id,
     name: ex.name,
     metrics: [...ex.metrics],
     setTypes: setTypesFor(ex.setTypes, ex.metrics),
-    display: {},
+    display: preferredDisplay(ex, pref),
     note: '',
-    sets: Array.from({ length: ex.defaultSetCount }, () => newSet(uuid, ex.defaults)),
+    sets: Array.from({ length: ex.defaultSetCount }, () => newSet(uuid, ex.defaults, { type: 'main', restSec: pref?.restSec ?? null })),
   };
 }
 
@@ -77,11 +87,14 @@ const withValue = (metric: MetricId, si: number | null) => (s: WorkoutSet): Work
 export function createPlanActions<D extends PlanDoc>({
   edit,
   uuid,
+  prefs = () => undefined,
   onIdle,
   idleMs = 500,
 }: {
   edit: (fn: (d: D) => D) => void;
   uuid: () => string;
+  /** The user's saved units and default rest for an exercise, used when one is added or swapped in. */
+  prefs?: PrefLookup;
   /** Typing paused: save `run(doc)` to disk without showing it. */
   onIdle?: (run: (d: D) => D) => void;
   idleMs?: number;
@@ -101,12 +114,13 @@ export function createPlanActions<D extends PlanDoc>({
     edit(fn);
   };
   return {
-    addExercise: (c) => doc((d) => ({ ...d, exercises: [...d.exercises, exerciseFromCatalog(uuid, c)] })),
+    addExercise: (c) => doc((d) => ({ ...d, exercises: [...d.exercises, exerciseFromCatalog(uuid, c, prefs(c.id))] })),
     replaceExercise: (instanceId, c) =>
       ex(instanceId, (e) => {
-        const fresh = exerciseFromCatalog(uuid, c);
+        const fresh = exerciseFromCatalog(uuid, c, prefs(c.id));
         // Keep the instance and the set ids (a template still knows them), the count, types the new
         // exercise offers and rests; values reset to the new exercise's defaults (columns may differ).
+        // Units come from the new exercise's saved settings (its columns may differ).
         const keep = (t: SetTypeId) => (fresh.setTypes.includes(t) ? t : 'main');
         return {
           ...fresh,

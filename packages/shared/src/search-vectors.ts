@@ -75,6 +75,16 @@ export const packedVectorSchema = z.object({
 });
 export type PackedVector = z.infer<typeof packedVectorSchema>;
 
+/**
+ * A catalogue row's vector as the server stores it (`exercises.search_vector`) and sends it with
+ * GET /exercises?since=: the phone keeps it only when the model and the text it was made from match.
+ */
+export const catalogVectorSchema = packedVectorSchema.extend({
+  model: z.string().min(1),
+  textHash: z.string().length(8),
+});
+export type CatalogVector = z.infer<typeof catalogVectorSchema>;
+
 export const vectorPackSchema = z.object({
   model: z.string().min(1),
   dims: z.number().int().positive(),

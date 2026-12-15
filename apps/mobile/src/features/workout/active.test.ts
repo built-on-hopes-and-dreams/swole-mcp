@@ -27,7 +27,7 @@ function setup() {
   const kicks: number[][] = [];
   const kick = () => kicks.push(db.sql.getAllSync<{ seq: number }>('SELECT seq FROM outbox ORDER BY seq').map((r) => r.seq));
   const templates = createTemplateStore(db, { uuid: randomUUID, kick, now: tick });
-  const active = createActiveWorkoutStore(db, { kick }, { get: () => undefined }, { uuid: randomUUID, now: tick });
+  const active = createActiveWorkoutStore(db, { kick }, { get: () => undefined, prefs: () => new Map() }, { uuid: randomUUID, now: tick });
   templates.editor.actions.open(null, { name: 'Push', note: '', exercises: [exercise('cat-bench', 'Bench'), exercise('cat-ohp', 'OHP')] });
   const saved = templates.editor.actions.save();
   assert.ok(saved.ok);

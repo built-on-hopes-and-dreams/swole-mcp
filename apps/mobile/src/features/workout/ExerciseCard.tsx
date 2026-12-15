@@ -22,6 +22,7 @@ import { Body, Label } from '../../ui/Text';
 import { Skeleton } from '../../ui/Skeleton';
 import { usePlanEditor } from './PlanContext';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, columnTitle, formatRest, unitChoices, unitFor } from './format';
+import { useExercisePref } from '../exercises/catalog';
 import { useDurationPopover } from '../../ui/duration/DurationPopover';
 import { formatDuration } from '../../ui/duration/format';
 import { useNow } from '../../lib/useNow';
@@ -128,6 +129,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   const live = ed.mode === 'live';
   const dialog = useDialog();
   const restAll = useDurationPopover();
+  const pref = useExercisePref(e.exerciseId);
   // One rest shared by every set shows on the Rest chip; mixed or none shows plain "Rest".
   const allRest = e.sets.length > 0 && e.sets.every((s) => s.restSec != null && s.restSec === e.sets[0]!.restSec) ? e.sets[0]!.restSec : null;
   const [noteOpen, setNoteOpen] = useState(e.note.length > 0);
@@ -208,7 +210,7 @@ export const ExerciseCard = memo(function ExerciseCard({
                   onPress={() =>
                     restAll.open({
                       value: allRest ?? undefined,
-                      fallback: e.sets.find((s) => s.restSec)?.restSec ?? DEFAULT_REST_SEC,
+                      fallback: e.sets.find((s) => s.restSec)?.restSec ?? pref?.restSec ?? DEFAULT_REST_SEC,
                       maxSec: REST_MAX_SEC,
                       secondStep: 5,
                       onCommit: (sec) => a.setRestAll(e.id, sec),
@@ -224,6 +226,15 @@ export const ExerciseCard = memo(function ExerciseCard({
             </Dimmed>
           ) : null}
 
+          {pref?.note ? (
+            // The pinned note from the exercise's settings: the same in every workout and template.
+            <View style={{ flexDirection: 'row', gap: ROW_GAP }} accessibilityLabel={`Pinned note: ${pref.note}`}>
+              <Label style={{ width: INDEX_W, textAlign: 'center' }}>Pin</Label>
+              <Body tone="muted" style={{ flex: 1 }}>
+                {pref.note}
+              </Body>
+            </View>
+          ) : null}
           {a && noteOpen ? (
             <Dimmed owner={`note:${e.id}`}>
               <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" spotlight={`note:${e.id}`} />
@@ -367,6 +378,7 @@ interface SetRowProps {
 }
 
 const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, hidden, last, endColumn, onDone }: SetRowProps) {
+  const restDefault = useExercisePref(e.exerciseId)?.restSec ?? DEFAULT_REST_SEC;
   const t = useTheme();
   const ed = usePlanEditor();
   const a = ed.actions;
@@ -409,7 +421,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
   const openOptions = () => {
     const ranks = s.doneAt ? (live ? live.records.getState().ranks?.sets.get(s.id) : viewRanks) : undefined;
     const performance = ranks ? { ranks, units } : undefined;
-    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} label={label} actions={a} performance={performance} close={close} />);
+    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} label={label} actions={a} performance={performance} close={close} restDefault={restDefault} />);
     else if (performance) dialog.sheet((close) => <SetPerformanceSheet exercise={e} label={label} {...performance} close={close} />);
   };
   const opens = !!a || !!viewRanks;
@@ -451,7 +463,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
               </View>
             ) : null}
           </Pressable>
-          {s.restSec ? <RestTag exerciseId={e.id} set={s} /> : null}
+          {s.restSec ? <RestTag exerciseId={e.id} set={s} restDefault={restDefault} /> : null}
         </View>
         {e.metrics.map((m, mi) => {
           const unit = unitFor(m, e, units);
@@ -525,7 +537,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
  * in the accent with a bar that empties. Tap to change it (the duration dial opens on it).
  */
 const REST_H = 14;
-function RestTag({ exerciseId, set: s }: { exerciseId: string; set: WorkoutSet }) {
+function RestTag({ exerciseId, set: s, restDefault }: { exerciseId: string; set: WorkoutSet; /** Where the dial opens when the set has no rest. */ restDefault: number }) {
   const t = useTheme();
   const ed = usePlanEditor();
   const a = ed.actions;
@@ -546,7 +558,7 @@ function RestTag({ exerciseId, set: s }: { exerciseId: string; set: WorkoutSet }
         a &&
         picker.open({
           value: s.restSec ?? undefined,
-          fallback: DEFAULT_REST_SEC,
+          fallback: restDefault,
           maxSec: REST_MAX_SEC,
           secondStep: 5,
           onCommit: (sec) => a.setRest(exerciseId, s.id, sec),

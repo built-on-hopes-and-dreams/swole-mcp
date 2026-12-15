@@ -302,6 +302,21 @@ test('set_exercise_preference uses null for a first preference and the version a
   assert.deepEqual((await s.run('find_exercises', { favorites: true })).out.exercises.map((e: any) => e.id), ['cat-bench-press']);
 });
 
+test('set_exercise_preference keeps units and rest per exercise, checked against its columns', async () => {
+  const s = store();
+  await s.fails('set_exercise_preference', { exerciseId: 'cat-bench-press', version: null, units: { load: 'km' } }, 'invalid', 'units');
+  await s.fails('set_exercise_preference', { exerciseId: 'cat-bench-press', version: null, units: { distance: 'mi' } }, 'invalid', 'units');
+  const first = (await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: null, units: { load: 'lb' }, restSec: 150 })).out.preference;
+  assert.deepEqual([first.units, first.restSec, first.favorite], [{ load: 'lb' }, 150, false]);
+  // Sending only the note keeps units and rest.
+  const second = (await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: first.version, note: 'Wide grip' })).out.preference;
+  assert.deepEqual([second.units, second.restSec, second.note], [{ load: 'lb' }, 150, 'Wide grip']);
+  const read = (await s.run('get_exercise', { exerciseId: 'cat-bench-press' })).out.preference;
+  assert.deepEqual([read.units, read.restSec, read.version], [{ load: 'lb' }, 150, second.version]);
+  const cleared = (await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: second.version, units: {}, restSec: null })).out.preference;
+  assert.deepEqual([cleared.units, cleared.restSec], [{}, null]);
+});
+
 // ── templates and workouts ───────────────────────────────────────────────────
 
 test('create_template refuses columns and set types the exercise does not have, and keeps a duplicate name as sent', async () => {

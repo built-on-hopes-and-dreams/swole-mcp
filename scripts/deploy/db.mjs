@@ -24,6 +24,9 @@ if (!site.startsWith('https://') || origin !== site) {
 
 run(`npx supabase link --project-ref ${process.env.SUPABASE_PROJECT_ID}`);
 run('npx supabase db push --remote --include-seed --yes');
+// Exercise photos live in the public exercise-images bucket (the migration makes it); copies only
+// the ones it doesn't have yet.
+run('npm run catalog:images -- --remote');
 run('npx supabase config push --yes', { env: { ...process.env, SUPABASE_AUTH_SITE_URL: site } });
 
 const fnDir = 'supabase/functions';

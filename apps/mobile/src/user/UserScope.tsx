@@ -61,7 +61,7 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
     // Finishing reuses the live ranks' cached boards: the medals stored are the ones it showed.
     rank: liveRecords.ranksFor,
   });
-  const templates = createTemplateStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick() });
+  const templates = createTemplateStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick(), prefs: (id) => library.prefs().get(id) });
   const routines = createRoutineStore(db, {
     kick: () => sync.kick(),
     running: {
