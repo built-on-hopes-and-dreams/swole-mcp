@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { keepLoaded, type LoadedModel } from './keepLoaded';
 import { modelFiles, reportLoadFailure, setLoadRetry, type ModelKind } from './registry';
+import { clearTimings, recordLoad, timed } from './timing';
 
 /**
  * A model loaded into memory once its files are on the phone, shared by every screen
@@ -21,11 +22,15 @@ function modelOf<T extends { dispose: () => void }>(kind: ModelKind, load: () =>
       subscribe: (fn) =>
         files.subscribe(() => {
           // New or removed files: an earlier failure no longer applies.
-          if (!files.isReady()) reportLoadFailure(kind, null);
+          if (!files.isReady()) {
+            reportLoadFailure(kind, null);
+            clearTimings(kind);
+          }
           fn();
         }),
     },
-    load,
+    // Timed for the settings line (timing.ts).
+    () => timed(load, (ms) => recordLoad(kind, ms)),
     (e) => {
       console.warn(`[models] loading the ${kind} model failed:`, e);
       reportLoadFailure(kind, e instanceof Error ? e.message : String(e));

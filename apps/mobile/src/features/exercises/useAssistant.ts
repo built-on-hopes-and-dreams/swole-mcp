@@ -4,6 +4,7 @@ import { llm, wrapAsync } from 'react-native-executorch';
 import { createSynchronizable, createWorkletRuntime, scheduleOnRN, type WorkletRuntime } from 'react-native-worklets';
 import { useLoadedModel } from '../models/loaded';
 import { localPath } from '../models/native';
+import { recordRun } from '../models/timing';
 import type { Assistant } from './assistant';
 
 /**
@@ -51,9 +52,10 @@ async function loadAssistant(): Promise<Assistant & { dispose: () => void }> {
   // Set before an answer starts and on abort. The library clears its own stop flag when `generate`
   // begins, so a stop that comes before then would be lost; the token callback checks this one.
   const cancelled = createSynchronizable(false);
-  const run = wrapAsync((prompt: llm.Prompt, genConfig: llm.LLMGenerationConfig, onToken: (t: string) => void): string => {
+  const run = wrapAsync((prompt: llm.Prompt, genConfig: llm.LLMGenerationConfig, onToken: (t: string) => void): { text: string; tokens: number } => {
     'worklet';
     let text = '';
+    let tokens = 0;
     runner.generate(prompt, genConfig, (token) => {
       if (cancelled.getBlocking()) {
         runner.stop();
@@ -61,9 +63,10 @@ async function loadAssistant(): Promise<Assistant & { dispose: () => void }> {
       }
       if (stopTokens.includes(token)) return;
       text += token;
+      tokens += 1;
       scheduleOnRN(onToken, token);
     });
-    return text;
+    return { text, tokens };
   }, runtime());
 
   let tail: Promise<unknown> = Promise.resolve();
@@ -85,13 +88,18 @@ async function loadAssistant(): Promise<Assistant & { dispose: () => void }> {
         runner.reset();
         const prompt = chat.process(messages, messages.length, { addGenPrompt: true });
         let soFar = '';
+        // Timed from here (the schema is compiled already) for the settings line (timing.ts).
+        const start = performance.now();
+        let firstTokenMs: number | undefined;
         // Greedy: the same name gives the same answer.
-        const text = await run(prompt, { temperature: 0, topK: 1, maxNewTokens: MAX_ANSWER_TOKENS, constraints }, (token) => {
+        const { text, tokens } = await run(prompt, { temperature: 0, topK: 1, maxNewTokens: MAX_ANSWER_TOKENS, constraints }, (token) => {
           soFar += token;
+          firstTokenMs ??= performance.now() - start;
           if (!stopped()) onText?.(soFar);
         });
         // Stopped part-way (aborted, or the model is being freed): never a finished answer.
         if (stopped()) throw new Error('aborted');
+        recordRun('assistant', { ms: performance.now() - start, firstTokenMs, tokens });
         return text;
       } finally {
         signal?.removeEventListener('abort', stop);

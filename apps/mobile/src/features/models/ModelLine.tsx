@@ -4,6 +4,7 @@ import { ProgressBar } from '../../ui/ProgressBar';
 import { Body, Label } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
 import { MODEL_SIZE_MB, useModel, type ModelKind, type ModelState } from './registry';
+import { timingLine, useModelTimings } from './timing';
 
 export function stateLine(state: ModelState, sizeMb: number, idle: string): string {
   switch (state.status) {
@@ -28,11 +29,14 @@ export function ModelLine({ kind, title, about, idle, startLabel }: { kind: Mode
   const m = useModel(kind);
   const size = MODEL_SIZE_MB[kind];
   const s = m.state;
+  const timings = useModelTimings(kind);
+  const timing = s.status === 'ready' ? timingLine(kind, timings) : null;
   return (
     <View style={{ gap: t.space.xs, paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line }}>
       <Label>{title}</Label>
       <Body tone="muted">{about}</Body>
       <Body accessibilityLiveRegion="polite">{m.available ? stateLine(s, size, idle) : 'Not in this version of the app yet.'}</Body>
+      {timing ? <Body tone="muted">{timing}</Body> : null}
       {s.status === 'downloading' || s.status === 'waiting' ? <ProgressBar value={s.progress} accessibilityLabel={`${title} download`} /> : null}
       {m.available ? (
         <View style={{ flexDirection: 'row', gap: t.space.lg }}>
