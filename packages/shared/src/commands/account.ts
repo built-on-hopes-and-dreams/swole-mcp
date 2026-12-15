@@ -1,6 +1,7 @@
 /** Your profile, and the log of every change agents made, with undo. */
 import { z } from 'zod';
 import { sameJson } from '../json.ts';
+import { privacySettingsSchema } from '../social.ts';
 import { SYNC_ENTITIES, type SyncEntity } from '../sync.ts';
 import { CommandError, WRITE_SCOPES, defineCommand, idempotencyKeySchema, noticeSchema, type AgentChange, type DocOf } from './define.ts';
 
@@ -8,7 +9,7 @@ export const getProfile = defineCommand({
   name: 'get_profile',
   title: 'Get your profile',
   description:
-    'Your body weight (kg), height (m), sex, birth date and preferred units. Body weight is what bodyweight moves count when a workout has none of its own. Show values to the user in their units.',
+    'Your body weight (kg), height (m), sex, birth date and preferred units, and your own privacy and sharing settings (read only). Body weight is what bodyweight moves count when a workout has none of its own. Show values to the user in their units.',
   scopes: ['read'],
   input: z.strictObject({}),
   output: z.object({
@@ -17,6 +18,7 @@ export const getProfile = defineCommand({
     sex: z.string().nullable(),
     birthDate: z.string().nullable(),
     units: z.unknown(),
+    privacy: privacySettingsSchema,
   }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
   async run(_, ctx) {

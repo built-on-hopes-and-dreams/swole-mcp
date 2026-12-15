@@ -15,6 +15,8 @@ const w: Workout = {
   endedAt: null,
   note: '',
   bodyMassKg: null,
+  audience: 'default',
+  companions: [],
   updatedAt: now,
   exercises: [
     {

@@ -7,6 +7,7 @@ const ENTITY_NAMES: Record<SyncEntity, string> = {
   routine: 'routine',
   exercise: 'exercise',
   exercise_pref: 'exercise settings',
+  share: 'share',
 };
 /** The same, when the change kept no name for it. */
 const UNNAMED: Record<SyncEntity, string> = {
@@ -15,6 +16,7 @@ const UNNAMED: Record<SyncEntity, string> = {
   routine: 'a routine',
   exercise: 'an exercise',
   exercise_pref: 'exercise settings',
+  share: 'a share',
 };
 const ACTION_NAMES = { created: 'Added', changed: 'Changed', deleted: 'Deleted', restored: 'Restored' } as const;
 

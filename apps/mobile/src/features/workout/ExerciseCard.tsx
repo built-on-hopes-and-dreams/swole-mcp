@@ -225,6 +225,10 @@ export const ExerciseCard = memo(function ExerciseCard({
               {ed.replace ? <IconAction glyph="swap" label="Replace exercise" onPress={() => ed.replace!(e.id)} /> : null}
               <IconAction glyph="trash" label="Remove exercise" tone="danger" onPress={remove} />
             </Dimmed>
+          ) : ed.share ? (
+            <View style={{ flexDirection: 'row', gap: t.space.sm, paddingLeft: INDEX_W + ROW_GAP, zIndex: 1 }}>
+              <IconAction glyph="share" label="Share this exercise" onPress={() => ed.share!.exercise(e.id)} />
+            </View>
           ) : null}
 
           {pref?.note ? (
@@ -425,9 +429,12 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
     const ranks = s.doneAt ? (live ? live.records.getState().ranks?.sets.get(s.id) : viewRanks) : undefined;
     const performance = ranks ? { ranks, units } : undefined;
     if (a) dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} label={label} actions={a} performance={performance} close={close} restDefault={restDefault} />);
-    else if (performance) dialog.sheet((close) => <SetPerformanceSheet exercise={e} label={label} {...performance} close={close} />);
+    else if (performance || share)
+      dialog.sheet((close) => <SetPerformanceSheet exercise={e} label={label} ranks={ranks ?? []} units={units} close={close} onShare={share && (() => close(share))} />);
   };
-  const opens = !!a || !!viewRanks;
+  // Your own finished set can be shared from its detail, ranked or not (ADR 0029).
+  const share = ed.mode === 'view' && s.doneAt && ed.share ? () => ed.share!.set(e.id, s.id) : undefined;
+  const opens = !!a || !!viewRanks || !!share;
 
   const row = (
     <Dimmed owner={s.id}>

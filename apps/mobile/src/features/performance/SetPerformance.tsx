@@ -46,12 +46,15 @@ export function SetPerformanceSheet({
   ranks,
   units,
   close,
+  onShare,
 }: {
   exercise: Pick<WorkoutExercise, 'name' | 'display'>;
   label: string;
   ranks: readonly PerfRank[];
   units: ResolvedUnits;
-  close: () => void;
+  close: (after?: () => void) => void;
+  /** Your own finished set: share it with friends (ADR 0029). */
+  onShare?: () => void;
 }) {
   const t = useTheme();
   return (
@@ -60,7 +63,8 @@ export function SetPerformanceSheet({
         <Display size={24}>Set {label}</Display>
         <Label numberOfLines={1}>{e.name}</Label>
       </View>
-      <SetPerformance ranks={ranks} exercise={e} units={units} />
+      {ranks.length ? <SetPerformance ranks={ranks} exercise={e} units={units} /> : null}
+      {onShare ? <GhostButton label="Share this set" glyph="share" onPress={onShare} /> : null}
       <GhostButton label="Done" tone="accent" solid onPress={() => close()} style={{ marginTop: t.space.sm }} />
     </View>
   );

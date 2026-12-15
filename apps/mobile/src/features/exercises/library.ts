@@ -68,6 +68,8 @@ export interface ExerciseLibrary {
   facts: StatContext['facts'];
   prefs: () => ReadonlyMap<string, ExercisePref>;
   saveCustom: (input: CustomExerciseInput) => CustomExercise;
+  /** A copy of someone else's own exercise as one of the user's, with a new id (copying a friend's workout, S9). */
+  adoptCustom: (source: CustomExercise) => CustomExercise;
   deleteCustom: (id: string) => void;
   setFavorite: (exerciseId: string, favorite: boolean) => void;
   /** Changes the user's settings for an exercise: only the fields given. */
@@ -121,6 +123,22 @@ export function createExerciseLibrary(
     return doc?.success ? doc.data : null;
   };
 
+  /** Stores one of the user's own exercises and queues it for sync. */
+  const put = (doc: CustomExercise) => {
+    db.write(() => {
+      db.sql.runSync(
+        `INSERT INTO exercises (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
+         ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
+        doc.id,
+        JSON.stringify(doc),
+        doc.updatedAt,
+      );
+      enqueue(db, { entity: 'exercise', id: doc.id, op: 'upsert', doc, updatedAt: doc.updatedAt });
+    });
+    db.changed('exercises', 'outbox');
+    db.afterCommit(opts.kick);
+  };
+
   return {
     subscribe: (fn) => db.subscribe(TABLES, fn),
     version: () => db.version(TABLES),
@@ -156,18 +174,13 @@ export function createExerciseLibrary(
         description: input.description.trim(),
         updatedAt: t,
       });
-      db.write(() => {
-        db.sql.runSync(
-          `INSERT INTO exercises (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
-           ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
-          doc.id,
-          JSON.stringify(doc),
-          t,
-        );
-        enqueue(db, { entity: 'exercise', id: doc.id, op: 'upsert', doc, updatedAt: t });
-      });
-      db.changed('exercises', 'outbox');
-      db.afterCommit(opts.kick);
+      put(doc);
+      return doc;
+    },
+
+    adoptCustom: (source) => {
+      const doc = customExerciseSchema.parse({ ...source, id: opts.uuid(), imagePath: null, updatedAt: now() });
+      put(doc);
       return doc;
     },
 

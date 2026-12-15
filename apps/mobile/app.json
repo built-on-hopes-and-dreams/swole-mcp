@@ -116,13 +116,22 @@
       ],
       "expo-image",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Swole uses the camera to scan a friend's QR code.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
           "color": "#FF5B1F",
           "defaultChannel": "reminders"
         }
-      ]
+      ],
+      "./plugins/withFirebaseMessaging"
     ],
     "experiments": {
       "typedRoutes": true

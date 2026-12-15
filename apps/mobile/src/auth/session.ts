@@ -52,6 +52,19 @@ function signedOut() {
   });
 }
 
+const beforeSignOutTasks = new Set<() => Promise<unknown>>();
+/**
+ * Runs while the session still works, before a sign-out the app starts (the button or a 401):
+ * tell the server to stop sending this phone that user's pushes. At most a few seconds, so a dead
+ * network never holds the sign-out; a 401 inside one doesn't start these again.
+ */
+export function beforeSignOut(fn: () => Promise<unknown>): () => void {
+  beforeSignOutTasks.add(fn);
+  return () => void beforeSignOutTasks.delete(fn);
+}
+let leaving = false;
+const BEFORE_SIGN_OUT_MS = 3000;
+
 supabase.auth.onAuthStateChange((event, session) => {
   switch (event) {
     case 'SIGNED_IN':
@@ -70,6 +83,14 @@ supabase.auth.onAuthStateChange((event, session) => {
 
 /** User-initiated logout, and the reaction to any 401. Local data stays in that user's own store. */
 export async function signOut() {
+  if (!leaving && beforeSignOutTasks.size) {
+    leaving = true;
+    try {
+      await Promise.race([Promise.allSettled([...beforeSignOutTasks].map((fn) => fn())), new Promise((r) => setTimeout(r, BEFORE_SIGN_OUT_MS))]);
+    } finally {
+      leaving = false;
+    }
+  }
   try {
     await supabase.auth.signOut({ scope: 'local' });
   } finally {

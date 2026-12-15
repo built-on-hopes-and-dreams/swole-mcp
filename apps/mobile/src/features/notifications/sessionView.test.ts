@@ -25,6 +25,8 @@ const workout = (exercises: WorkoutExercise[], name = 'Push'): Workout => ({
   note: '',
   bodyMassKg: null,
   records: [],
+  audience: 'default',
+  companions: [],
   updatedAt: '2026-12-14T10:00:00.000Z',
   exercises,
 });

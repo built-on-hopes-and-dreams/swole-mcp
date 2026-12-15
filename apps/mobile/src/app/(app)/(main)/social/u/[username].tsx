@@ -1,0 +1,265 @@
+import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
+import { SEX_LABELS, formatSI, fromSI, perfMetric, UNITS, type ProfileView, type Sex } from '@swole/shared';
+import { useProfile } from '../../../../../features/profile/data';
+import { perfValueText } from '../../../../../features/performance/present';
+import {
+  useBlock,
+  useCheer,
+  useFriendsOf,
+  useMuteFriend,
+  useProfileAchievements,
+  useProfileItems,
+  useProfileRecords,
+  useProfileView,
+  useReport,
+} from '../../../../../features/social/data';
+import { FeedCard, FeedSkeleton } from '../../../../../features/social/FeedCard';
+import { RelationButton } from '../../../../../features/social/RelationButton';
+import { ReportSheet } from '../../../../../features/social/ReportSheet';
+import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
+import { nameOf } from '../../../../../features/social/present';
+import { useNow } from '../../../../../lib/useNow';
+import { useTheme } from '../../../../../theme/ThemeProvider';
+import { Avatar } from '../../../../../ui/Avatar';
+import { GhostButton } from '../../../../../ui/Button';
+import { useDialog } from '../../../../../ui/dialog/DialogHost';
+import { IconAction } from '../../../../../ui/IconAction';
+import { Screen } from '../../../../../ui/Screen';
+import { Skeleton } from '../../../../../ui/Skeleton';
+import { Tabs } from '../../../../../ui/Tabs';
+import { TextButton } from '../../../../../ui/TextButton';
+import { Body, Display, Label } from '../../../../../ui/Text';
+
+type Tab = 'activity' | 'records' | 'achievements' | 'friends';
+
+/**
+ * Someone's profile (S3): who they are, what they let you see, and what you can do with them.
+ * A private account shows only its header to people who aren't friends. Your own shows as others
+ * see it, with a way to the privacy settings.
+ */
+export default function UserProfile() {
+  const t = useTheme();
+  const { username } = useLocalSearchParams<{ username: string }>();
+  const q = useProfileView(username);
+  const p = q.data;
+
+  if (p === undefined)
+    return (
+      <Screen>
+        {q.isError ? (
+          <Body tone="danger" style={{ marginTop: t.space.xl }}>
+            {q.error.message === 'Not found' || ('status' in q.error && q.error.status === 404) ? 'No one has that username.' : `Couldn't load this profile. ${q.error.message}`}
+          </Body>
+        ) : (
+          <View accessibilityLabel="Loading profile" style={{ gap: t.space.md, marginTop: t.space.xl }}>
+            <Skeleton width={72} height={72} style={{ borderRadius: 36 }} />
+            <Skeleton width="50%" height={28} />
+            <Skeleton width="35%" height={16} />
+            <FeedSkeleton />
+          </View>
+        )}
+      </Screen>
+    );
+  return <ProfileBody p={p} />;
+}
+
+function ProfileBody({ p }: { p: ProfileView }) {
+  const t = useTheme();
+  const dialog = useDialog();
+  const { units } = useProfile();
+  const u = p.user;
+  const self = u.relationship === 'self';
+  const tabs = (
+    [
+      p.can.workouts && { key: 'activity', label: 'Activity' },
+      p.can.records && { key: 'records', label: 'PRs' },
+      p.can.achievements && { key: 'achievements', label: 'Achievements' },
+      p.can.friendsList && { key: 'friends', label: 'Friends' },
+    ] as const
+  ).filter((x): x is { key: Tab; label: string } => !!x);
+  const [tab, setTab] = useState<Tab | null>(null);
+  const current = tab && tabs.some((x) => x.key === tab) ? tab : (tabs[0]?.key ?? null);
+  const mute = useMuteFriend();
+  const block = useBlock();
+  const report = useReport();
+
+  const more = () =>
+    dialog.sheet((close) => (
+      <View style={{ gap: t.space.md }}>
+        <Display size={24}>{nameOf(u)}</Display>
+        {u.relationship === 'friends' ? (
+          <GhostButton label={p.muted ? 'Show their posts in your feed' : 'Mute their posts'} onPress={() => close(() => mute.mutate({ id: u.id, muted: !p.muted }))} />
+        ) : null}
+        <GhostButton
+          label="Block"
+          tone="danger"
+          onPress={() =>
+            close(async () => {
+              const yes = await dialog.confirm({
+                title: `Block ${nameOf(u)}?`,
+                message: "You won't see each other anywhere in Swole, and you stop being friends. They aren't told.",
+                confirmLabel: 'Block',
+                tone: 'danger',
+              });
+              if (yes) block.mutate(u.id, { onSuccess: () => router.back() });
+            })
+          }
+        />
+        <GhostButton
+          label="Report"
+          tone="danger"
+          onPress={() =>
+            close(() =>
+              dialog.sheet((c) => <ReportSheet who={nameOf(u)} what={nameOf(u)} onSend={(r) => report.mutateAsync({ userId: u.id, item: null, commentId: null, ...r })} close={c} />),
+            )
+          }
+        />
+        <GhostButton label="Cancel" onPress={() => close()} />
+      </View>
+    ));
+
+  return (
+    <Screen>
+      <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
+          <Avatar uri={u.avatarUrl} size={72} />
+          <View style={{ flex: 1 }}>
+            <Display size={28} numberOfLines={2}>
+              {nameOf(u)}
+            </Display>
+            <Label>
+              @{u.username} · {p.account === 'private' ? 'Private' : 'Public'} · {p.friendsCount} {p.friendsCount === 1 ? 'friend' : 'friends'}
+            </Label>
+          </View>
+          {self ? null : <IconAction glyph="more" label="More" onPress={more} />}
+        </View>
+        {p.bio ? <Body>{p.bio}</Body> : null}
+        {self ? (
+          <TextButton label="Privacy and who sees what" glyph="lock" onPress={() => router.push('/social/privacy')} />
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
+            <RelationButton user={u} />
+            {p.muted ? <Label>Muted</Label> : null}
+          </View>
+        )}
+        {p.body ? (
+          <Label>
+            {[
+              p.body.bodyMassKg != null ? formatSI(units.body_mass, p.body.bodyMassKg) : null,
+              p.body.statureM != null ? formatSI(units.stature, p.body.statureM) : null,
+              p.body.sex ? SEX_LABELS[p.body.sex as Sex] : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Label>
+        ) : null}
+        {p.stats?.length ? <WeekStats stats={p.stats} /> : null}
+      </View>
+
+      {!p.open ? (
+        <Body tone="muted" style={{ marginTop: t.space.xl }}>
+          This account is private. Once you're friends you'll see what they share with friends.
+        </Body>
+      ) : current ? (
+        <View style={{ marginTop: t.space.lg, gap: t.space.md }}>
+          {tabs.length > 1 ? <Tabs tabs={tabs} value={current} onChange={setTab} /> : null}
+          {current === 'activity' ? <Activity username={u.username} /> : null}
+          {current === 'records' ? <Records p={p} /> : null}
+          {current === 'achievements' ? <Achievements username={u.username} /> : null}
+          {current === 'friends' ? <Friends username={u.username} /> : null}
+        </View>
+      ) : (
+        <Body tone="muted" style={{ marginTop: t.space.xl }}>
+          {self ? "You don't share anything on your profile yet." : "They don't share anything with you yet."}
+        </Body>
+      )}
+    </Screen>
+  );
+
+  function WeekStats({ stats }: { stats: NonNullable<ProfileView['stats']> }) {
+    const last = stats[stats.length - 1]!;
+    const loadUnit = units.load;
+    return (
+      <Label>
+        This week: {last.sessions} {last.sessions === 1 ? 'workout' : 'workouts'} · {last.sets} sets · {Math.round(fromSI(loadUnit, last.volumeKg)).toLocaleString('en')} {UNITS[loadUnit].symbol}
+      </Label>
+    );
+  }
+}
+
+function Activity({ username }: { username: string }) {
+  const t = useTheme();
+  const now = useNow(60_000);
+  const { units } = useProfile();
+  const items = useProfileItems(username, true);
+  const cheer = useCheer();
+  const list = items.data?.pages.flatMap((x) => x.items) ?? [];
+  if (items.data === undefined) return items.isError ? <Body tone="danger">Couldn't load workouts. {items.error.message}</Body> : <FeedSkeleton />;
+  if (!list.length) return <Body tone="muted">No workouts to show yet.</Body>;
+  return (
+    <View>
+      {list.map((i) => (
+        <FeedCard key={i.key} item={i} units={units} now={now} onCheer={(on) => cheer.mutate({ key: i.key, on })} />
+      ))}
+      {items.hasNextPage ? (
+        <GhostButton label={items.isFetchingNextPage ? 'Loading…' : 'Show older'} disabled={items.isFetchingNextPage} onPress={() => void items.fetchNextPage()} style={{ marginTop: t.space.md }} />
+      ) : null}
+    </View>
+  );
+}
+
+function Records({ p }: { p: ProfileView }) {
+  const t = useTheme();
+  const { units } = useProfile();
+  const r = useProfileRecords(p.user.username, true);
+  if (r.data === undefined) return r.isError ? <Body tone="danger">Couldn't load PRs. {r.error.message}</Body> : <UserRowsSkeleton />;
+  if (!r.data.length) return <Body tone="muted">No PRs to show yet.</Body>;
+  // One row per exercise, its records on a line; tap to compare with yours (S10) when you're friends.
+  const byExercise = new Map<string, { name: string; lines: string[] }>();
+  for (const b of r.data) {
+    const row = byExercise.get(b.exerciseId) ?? byExercise.set(b.exerciseId, { name: b.exerciseName, lines: [] }).get(b.exerciseId)!;
+    row.lines.push(`${perfMetric(b.kind)?.short ?? b.kind} ${perfValueText(b.kind, b.value, units)}`);
+  }
+  const compare = p.user.relationship === 'friends';
+  return (
+    <View style={{ gap: t.space.sm }}>
+      {[...byExercise].map(([id, row]) => (
+        <View key={id} style={{ paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line, gap: 2 }}>
+          <Body weight="700">{row.name}</Body>
+          <Label>{row.lines.join(' · ')}</Label>
+          {compare ? (
+            <TextButton label="Compare with mine" glyph="arrow.forward" onPress={() => router.push({ pathname: '/social/compare', params: { username: p.user.username, exerciseId: id } })} />
+          ) : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Achievements({ username }: { username: string }) {
+  const r = useProfileAchievements(username, true);
+  if (r.data === undefined) return r.isError ? <Body tone="danger">Couldn't load achievements.</Body> : <UserRowsSkeleton rows={1} />;
+  if (!r.data.length) return <Body tone="muted">No achievements yet. They arrive with the achievements feature.</Body>;
+  return (
+    <View>
+      {r.data.map((a) => (
+        <Body key={a.id}>{a.title}</Body>
+      ))}
+    </View>
+  );
+}
+
+function Friends({ username }: { username: string }) {
+  const r = useFriendsOf(username, true);
+  if (r.data === undefined) return r.isError ? <Body tone="danger">Couldn't load friends.</Body> : <UserRowsSkeleton />;
+  if (!r.data.length) return <Body tone="muted">No friends to show.</Body>;
+  return (
+    <View>
+      {r.data.map((f) => (
+        <UserRow key={f.id} user={f} />
+      ))}
+    </View>
+  );
+}

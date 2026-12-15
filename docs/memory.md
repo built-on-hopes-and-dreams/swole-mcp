@@ -74,3 +74,4 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-15: The outbox keeps one row per (kind, id): several pref writes in a row push once; tests count 1, not one per write.
 - 2026-12-15: `supabase storage cp` uploads one file with overwrite off (a second copy errors); `storage ls` pages by itself. `catalog:images` lists first and copies only what is missing.
 - Saved exercise units (exercise_prefs.units) are stored as written and filtered with `usableUnits` where used; a strict schema there made a whole pref row (favourite, note, rest) vanish once a unit stopped being offered. Builds made before 1e9ed94 still parse strictly.
+- 2026-12-15: `npx expo install` needs api.expo.dev; offline, take versions from `node_modules/expo/bundledNativeModules.json` and `npm install -w apps/mobile`. Sheets (`useDialog().sheet`) render outside the QueryClient, so social sheets take data and callbacks as props.

@@ -30,6 +30,8 @@ export interface PlanEditor {
   medal?: (setId: string) => Medal | undefined;
   /** View only: how a completed set ranked, metric by metric (the set detail). */
   ranks?: (setId: string) => readonly PerfRank[] | undefined;
+  /** View only, the user's own finished workout: share an exercise or a done set with friends (ADR 0029). */
+  share?: { exercise: (instanceId: string) => void; set: (instanceId: string, setId: string) => void };
 }
 
 const Ctx = createContext<PlanEditor | null>(null);

@@ -369,7 +369,7 @@ export const userCardSchema = z.object({
   displayName: z.string().nullable(),
   avatarUrl: z.string().nullable(),
   relationship: z.enum(RELATIONSHIPS),
-  /** Incoming request's id, to accept or decline from the card. */
+  /** The open request between you: theirs to accept or decline (incoming), or yours to cancel (requested). */
   requestId: z.uuid().nullable(),
 });
 export type UserCard = z.infer<typeof userCardSchema>;
@@ -481,6 +481,8 @@ export const notificationItemSchema = z.object({
   item: z.string().nullable(),
   /** Tag id, to accept or decline a tag (S11). */
   tagId: z.uuid().nullable(),
+  /** Where that tag stands: answer it while pending. */
+  tagStatus: z.enum(['pending', 'accepted', 'declined']).nullable().default(null),
   at: z.string(),
   read: z.boolean(),
 });

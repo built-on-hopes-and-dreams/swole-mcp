@@ -17,6 +17,8 @@ export interface SocialStore {
   markRead(userId: string, ids: string[] | null): Promise<void>;
   savePushToken(userId: string, token: string, platform: 'android' | 'ios'): Promise<void>;
   dropPushTokens(tokens: string[]): Promise<void>;
+  /** The phone signed this user out: stop sending it their pushes. */
+  dropPushToken(userId: string, token: string): Promise<void>;
   bio(userId: string): Promise<string>;
   isMinor(userId: string): Promise<boolean>;
   /** Avatar path or provider picture → URL (profile store's rule). */
@@ -120,6 +122,9 @@ export const supabaseSocialStore = (avatarUrl: (path: string) => string): Social
   },
   async savePushToken(userId, token, platform) {
     check(await supabaseAdmin().from('push_tokens').upsert({ token, user_id: userId, platform, updated_at: new Date().toISOString() }, { onConflict: 'token' }));
+  },
+  async dropPushToken(userId, token) {
+    check(await supabaseAdmin().from('push_tokens').delete().eq('user_id', userId).eq('token', token));
   },
   async dropPushTokens(tokens) {
     if (tokens.length) check(await supabaseAdmin().from('push_tokens').delete().in('token', tokens));

@@ -13,7 +13,7 @@ import type { SyncEntity } from '../sync.ts';
 import type { Template } from '../templates.ts';
 import type { UnitPrefs } from '../units.ts';
 import type { Workout } from '../workout.ts';
-import type { Share } from '../social.ts';
+import type { PrivacySettings, Share } from '../social.ts';
 
 // ── permissions ───────────────────────────────────────────────────────────────
 
@@ -173,6 +173,8 @@ export interface CommandProfile {
   sex: string | null;
   birthDate: string | null;
   units: UnitPrefs | null;
+  /** Your own privacy and sharing settings (read only: agents never change them or see friends' data). */
+  privacy: PrivacySettings;
 }
 
 /** What a handler can do. Reads go to the database; writes are only staged. */

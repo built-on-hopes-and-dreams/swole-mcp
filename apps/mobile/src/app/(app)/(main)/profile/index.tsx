@@ -64,6 +64,8 @@ export default function ProfileHub() {
         <NavRow label="Body" value={body || '—'} onPress={() => router.push('/profile/body')} />
         <NavRow label="Units" value={SYSTEM_LABEL[profile.units?.system ?? 'metric']} onPress={() => router.push('/profile/units')} />
         <NavRow label="Search" value={searchLine} onPress={() => router.push('/profile/search')} />
+        <NavRow label="Privacy and friends" value="Who sees what" onPress={() => router.push('/social/privacy')} />
+        <NavRow label="Your public profile" value={profile.username ? `@${profile.username}` : '—'} onPress={() => profile.username && router.push({ pathname: '/social/u/[username]', params: { username: profile.username } })} />
         <NavRow
           label="Connected agents"
           value={agents === undefined ? '—' : agents.length === 0 ? 'None' : agents.map((a) => a.name).join(', ')}

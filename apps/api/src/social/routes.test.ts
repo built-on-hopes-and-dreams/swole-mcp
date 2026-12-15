@@ -55,6 +55,7 @@ function fakeStore(answers: Partial<Record<SocialFn, (args: Record<string, unkno
     markRead: async () => {},
     savePushToken: async () => {},
     dropPushTokens: async () => {},
+    dropPushToken: async () => {},
     bio: async () => '',
     isMinor: async () => false,
     avatarUrl: (p) => `${SUPABASE_URL}/storage/v1/object/public/avatars/${p}`,
@@ -89,7 +90,7 @@ const settle = () => new Promise((r) => setTimeout(r, 20));
 
 test("agents' tokens never reach friends' data", async () => {
   const { app, call, sign, calls } = await setup({ social_items: () => [rawItem()] });
-  const res = await call('GET', '/social/feed', undefined, await sign({ client_id: 'agent-1' }));
+  const res = await call('GET', '/v1/social/feed', undefined, await sign({ client_id: 'agent-1' }));
   assert.equal(res.statusCode, 403);
   assert.equal(calls.length, 0);
   await app.close();
@@ -97,7 +98,7 @@ test("agents' tokens never reach friends' data", async () => {
 
 test("feed: friends get a viewer copy (no weigh-in, set or exercise notes, units, or body-derived figures)", async () => {
   const { app, call, calls } = await setup({ social_items: () => [rawItem()] });
-  const res = await call('GET', '/social/feed');
+  const res = await call('GET', '/v1/social/feed');
   assert.equal(res.statusCode, 200);
   const page = feedPageSchema.parse(res.json());
   const w = page.items[0]!.workout;
@@ -114,7 +115,7 @@ test("feed: friends get a viewer copy (no weigh-in, set or exercise notes, units
 test('a set share shows that set only, with weights hidden when the owner chose so', async () => {
   const share = { id: S1, kind: 'set', workoutId: W1, exerciseInstanceId: EX, setId: SET2, caption: 'PR!', audience: 'friends', includeNote: true, hideWeights: true, createdAt: t, updatedAt: t };
   const { app, call } = await setup({ social_items: () => [rawItem({ kind: 'share', id: S1, key: `share.${FRIEND}.${S1}`, share, showBody: true })] });
-  const page = feedPageSchema.parse((await call('GET', '/social/feed')).json());
+  const page = feedPageSchema.parse((await call('GET', '/v1/social/feed')).json());
   const item = page.items[0]!;
   assert.deepEqual(item.share, { kind: 'set', caption: 'PR!' });
   assert.equal(item.workout.note, 'felt tired');
@@ -127,7 +128,7 @@ test('a set share shows that set only, with weights hidden when the owner chose 
 
 test('privacy: nested settings merge, and body data can never be public', async () => {
   const { app, call, saved } = await setup({ social_settings_of: () => DEFAULT_PRIVACY });
-  const ok = await call('PATCH', '/social/me', { account: 'public', audiences: { workouts: 'everyone' }, bio: 'Lifting' });
+  const ok = await call('PATCH', '/v1/social/me', { account: 'public', audiences: { workouts: 'everyone' }, bio: 'Lifting' });
   assert.equal(ok.statusCode, 200);
   myPrivacyResponseSchema.parse(ok.json());
   const s = (saved[0] as { s: typeof DEFAULT_PRIVACY; bio: string });
@@ -135,7 +136,7 @@ test('privacy: nested settings merge, and body data can never be public', async 
   assert.equal(s.s.audiences.workouts, 'everyone');
   assert.equal(s.s.audiences.records, 'friends');
   assert.equal(s.bio, 'Lifting');
-  assert.equal((await call('PATCH', '/social/me', { audiences: { body: 'everyone' } })).statusCode, 400);
+  assert.equal((await call('PATCH', '/v1/social/me', { audiences: { body: 'everyone' } })).statusCode, 400);
   await app.close();
 });
 
@@ -146,23 +147,23 @@ test('requests: limits answer 429, an accepted request pushes to the requester',
     social_answer_request: () => ({ result: 'accepted', notification: 'aaaaaaaa-0000-4000-8000-0000000000ff' }),
     social_claim_pushes: () => [{ id: 'n', kind: 'friend_accept', item: null, actor: { username: 'me', displayName: 'Me' }, tokens: ['ExponentPushToken[x]'] }],
   });
-  assert.equal((await call('POST', '/social/requests', { username: 'bob' })).statusCode, 429);
+  assert.equal((await call('POST', '/v1/social/requests', { username: 'bob' })).statusCode, 429);
   result = 'sent';
-  assert.equal((await call('POST', '/social/requests', { username: 'bob' })).statusCode, 200);
-  assert.equal((await call('POST', `/social/requests/${S1}/accept`)).statusCode, 200);
+  assert.equal((await call('POST', '/v1/social/requests', { username: 'bob' })).statusCode, 200);
+  assert.equal((await call('POST', `/v1/social/requests/${S1}/accept`)).statusCode, 200);
   await settle();
   assert.equal(pushed.length, 1);
   assert.equal(pushed[0]!.body, 'Me accepted your friend request');
-  assert.equal(pushed[0]!.data.url, 'swole://notification/profile/me');
+  assert.equal(pushed[0]!.data.path, 'notification/profile/me');
   assert.equal(pushed[0]!.channelId, 'social');
   await app.close();
 });
 
 test('search needs two characters; reports admin is hidden from everyone else', async () => {
   const { app, call } = await setup({ social_search: () => [friendCard] });
-  assert.equal((await call('GET', '/social/search?q=b')).statusCode, 400);
-  assert.equal((await call('GET', '/social/search?q=bo')).json().users[0].username, 'bob');
-  assert.equal((await call('GET', '/admin/reports')).statusCode, 404);
+  assert.equal((await call('GET', '/v1/social/search?q=b')).statusCode, 400);
+  assert.equal((await call('GET', '/v1/social/search?q=bo')).json().users[0].username, 'bob');
+  assert.equal((await call('GET', '/v1/admin/reports')).statusCode, 404);
   await app.close();
 });
 

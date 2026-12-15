@@ -76,6 +76,11 @@ describe('social SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BI
     assert.equal(request(A, 'bob').result, 'sent');
     assert.equal(rel(A, B), 'requested');
     assert.equal(rel(B, A), 'incoming');
+    // Both sides get the request's id: the sender to cancel it, the receiver to answer it.
+    const open = pg.sql(`select id from public.friend_requests where from_id = '${A}' and to_id = '${B}' and status = 'pending';`);
+    const reqId = (v: string, u: string) => j<{ requestId: string | null }>(`public.social_relationship('${v}', '${u}')`).requestId;
+    assert.equal(reqId(A, B), open);
+    assert.equal(reqId(B, A), open);
     assert.equal(request(A, 'bob').result, 'already_requested');
     assert.equal(request(B, 'alice').result, 'accepted', 'asking back accepts');
     assert.equal(rel(A, B), 'friends');
@@ -84,6 +89,7 @@ describe('social SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BI
     const r = pg.sql(`select id from public.friend_requests where from_id = '${C}' and to_id = '${D}';`);
     assert.equal(j<{ result: string }>(`public.social_answer_request('${D}', '${r}', false)`).result, 'declined');
     assert.equal(rel(C, D), 'requested');
+    assert.equal(j<{ requestId: string | null }>(`public.social_relationship('${C}', '${D}')`).requestId, r, 'the sender can still withdraw a declined request');
     assert.equal(rel(D, C), 'none');
     assert.equal(request(C, 'dave').result, 'already_requested');
     assert.equal(request(A, 'nobody').result, 'not_found');

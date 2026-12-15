@@ -1,15 +1,14 @@
+import type { z } from 'zod';
 import {
   EMBEDDING_MODEL,
+  SYNC_ENTITIES,
   catalogVectorSchema,
-  customExerciseSchema,
   exerciseSearchText,
-  exercisePrefSchema,
   exerciseSchema,
-  routineSchema,
-  templateSchema,
-  workoutSchema,
+  syncIdOf,
   type CatalogPullResponse,
   type Exercise,
+  type SyncEntity,
   type SyncRecord,
   textHash,
 } from '@swole/shared';
@@ -97,84 +96,44 @@ export function applyCatalogPull(db: LocalDb, res: CatalogPullResponse): boolean
 }
 
 /**
+ * Where each synced entity lives on the phone: its table, its key column, and any column besides
+ * the document that queries read (a workout's dates, a share's workout). One registry, so a new
+ * synced entity is a row here, not another branch (ADR 0029 replaced the per-entity if-chain).
+ */
+const OWN_TABLES: { [E in SyncEntity]: { table: Table; key: string; columns?: (doc: SyncDoc<E>) => Record<string, string | null> } } = {
+  workout: { table: 'workouts', key: 'id', columns: (w) => ({ started_at: w.startedAt, ended_at: w.endedAt }) },
+  exercise: { table: 'exercises', key: 'id' },
+  exercise_pref: { table: 'exercise_prefs', key: 'exercise_id' },
+  template: { table: 'templates', key: 'id' },
+  routine: { table: 'routines', key: 'id' },
+  share: { table: 'shares', key: 'id', columns: (s) => ({ workout_id: s.workoutId }) },
+};
+type SyncDoc<E extends SyncEntity> = z.infer<(typeof SYNC_ENTITIES)[E]>;
+
+/**
  * Applies the user's own records from another device, with the server's rule: the later
  * `updatedAt` wins. A local change not pushed yet stays if it is newer; its push makes it the
- * server's too. Returns the tables that changed (call db.changed with them).
+ * server's too. A record this app can't read is skipped. Returns the tables that changed (call
+ * db.changed with them).
  */
 export function applyOwnRecords(db: LocalDb, records: readonly SyncRecord[], cursor: string | null): Table[] {
   const changed = new Set<Table>(['meta']);
   db.write(() => {
     for (const r of records) {
-      const deletedAt = r.deleted ? r.updatedAt : null;
-      if (r.entity === 'workout') {
-        if (isLocalNewer(db, 'SELECT updated_at AS t FROM workouts WHERE id = ?', r.id, r.updatedAt)) continue;
-        const w = workoutSchema.safeParse(r.doc);
-        if (!w.success || w.data.id !== r.id) continue;
-        db.sql.runSync(
-          `INSERT INTO workouts (id, started_at, ended_at, doc, updated_at, deleted_at) VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT (id) DO UPDATE SET started_at = excluded.started_at, ended_at = excluded.ended_at, doc = excluded.doc,
-             updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-          r.id,
-          w.data.startedAt,
-          w.data.endedAt,
-          JSON.stringify(w.data),
-          r.updatedAt,
-          deletedAt,
-        );
-        changed.add('workouts');
-      } else if (r.entity === 'exercise') {
-        if (isLocalNewer(db, 'SELECT updated_at AS t FROM exercises WHERE id = ?', r.id, r.updatedAt)) continue;
-        const e = customExerciseSchema.safeParse(r.doc);
-        if (!e.success || e.data.id !== r.id) continue;
-        db.sql.runSync(
-          `INSERT INTO exercises (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, ?)
-           ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-          r.id,
-          JSON.stringify(e.data),
-          r.updatedAt,
-          deletedAt,
-        );
-        changed.add('exercises');
-      } else if (r.entity === 'exercise_pref') {
-        if (isLocalNewer(db, 'SELECT updated_at AS t FROM exercise_prefs WHERE exercise_id = ?', r.id, r.updatedAt)) continue;
-        const p = exercisePrefSchema.safeParse(r.doc);
-        if (!p.success || p.data.exerciseId !== r.id) continue;
-        db.sql.runSync(
-          `INSERT INTO exercise_prefs (exercise_id, doc, updated_at, deleted_at) VALUES (?, ?, ?, ?)
-           ON CONFLICT (exercise_id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-          r.id,
-          JSON.stringify(p.data),
-          r.updatedAt,
-          deletedAt,
-        );
-        changed.add('exercise_prefs');
-      } else if (r.entity === 'template') {
-        if (isLocalNewer(db, 'SELECT updated_at AS t FROM templates WHERE id = ?', r.id, r.updatedAt)) continue;
-        const t = templateSchema.safeParse(r.doc);
-        if (!t.success || t.data.id !== r.id) continue;
-        db.sql.runSync(
-          `INSERT INTO templates (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, ?)
-           ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-          r.id,
-          JSON.stringify(t.data),
-          r.updatedAt,
-          deletedAt,
-        );
-        changed.add('templates');
-      } else if (r.entity === 'routine') {
-        if (isLocalNewer(db, 'SELECT updated_at AS t FROM routines WHERE id = ?', r.id, r.updatedAt)) continue;
-        const x = routineSchema.safeParse(r.doc);
-        if (!x.success || x.data.id !== r.id) continue;
-        db.sql.runSync(
-          `INSERT INTO routines (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, ?)
-           ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-          r.id,
-          JSON.stringify(x.data),
-          r.updatedAt,
-          deletedAt,
-        );
-        changed.add('routines');
-      }
+      const spec = OWN_TABLES[r.entity];
+      if (!spec) continue;
+      if (isLocalNewer(db, `SELECT updated_at AS t FROM ${spec.table} WHERE ${spec.key} = ?`, r.id, r.updatedAt)) continue;
+      const parsed = SYNC_ENTITIES[r.entity].safeParse(r.doc);
+      if (!parsed.success || syncIdOf(r.entity, parsed.data as { id?: string; exerciseId?: string }) !== r.id) continue;
+      const extra = (spec.columns as ((d: unknown) => Record<string, string | null>) | undefined)?.(parsed.data) ?? {};
+      const cols = [spec.key, ...Object.keys(extra), 'doc', 'updated_at', 'deleted_at'];
+      const values = [r.id, ...Object.values(extra), JSON.stringify(parsed.data), r.updatedAt, r.deleted ? r.updatedAt : null];
+      db.sql.runSync(
+        `INSERT INTO ${spec.table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})
+         ON CONFLICT (${spec.key}) DO UPDATE SET ${cols.slice(1).map((c) => `${c} = excluded.${c}`).join(', ')}`,
+        ...values,
+      );
+      changed.add(spec.table);
     }
     if (cursor) setMeta(db, 'pull_cursor', cursor);
   });

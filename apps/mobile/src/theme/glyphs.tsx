@@ -143,6 +143,54 @@ export const ironGlyphs: GlyphSet = {
       <Circle cx="12" cy="15.5" r="6" fill={color} />
     </Svg>
   ),
+  // A box with an arrow leaving it.
+  share: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 3v12M7 8l5-5 5 5" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+      <Path d="M5 12v8.5h14V12" stroke={color} strokeWidth={1.8} fill="none" />
+    </Svg>
+  ),
+  // A raised fist's flame: a cheer.
+  cheer: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.6 3-5.5 3.5-9 2 1.3 3 3 3 5 1-.6 1.7-1.7 2-3 2.3 1.8 4.5 4.3 4.5 7 0 3.4-2.5 6-6.5 6z" stroke={color} strokeWidth={1.8} fill="none" />
+    </Svg>
+  ),
+  'cheer.filled': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.6 3-5.5 3.5-9 2 1.3 3 3 3 5 1-.6 1.7-1.7 2-3 2.3 1.8 4.5 4.3 4.5 7 0 3.4-2.5 6-6.5 6z" stroke={color} strokeWidth={1.8} fill={color} />
+    </Svg>
+  ),
+  comment: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3.5 4.5h17v12h-9l-5 4v-4h-3z" stroke={color} strokeWidth={1.8} fill="none" />
+    </Svg>
+  ),
+  bell: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M6 17V11a6 6 0 0112 0v6l1.5 1.5h-15z" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M10 21h4" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  qr: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="3.5" y="3.5" width="6.5" height="6.5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="14" y="3.5" width="6.5" height="6.5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="3.5" y="14" width="6.5" height="6.5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M14 14h3v3h-3zM17.5 17.5h3v3h-3z" fill={color} />
+    </Svg>
+  ),
+  'person.add': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="9.5" cy="8" r="3.5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M3 20c.6-3.8 3.1-6 6.5-6s5.9 2.2 6.5 6M19 8v6M16 11h6" stroke={color} strokeWidth={1.8} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  trophy: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M7 3.5h10v5a5 5 0 01-10 0zM7 5.5H3.5c0 3 1.5 4.5 3.8 4.8M17 5.5h3.5c0 3-1.5 4.5-3.8 4.8M12 13.5v4M8 20.5h8" stroke={color} strokeWidth={1.8} fill="none" />
+    </Svg>
+  ),
   'tab.network': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Circle cx="8.5" cy="8.5" r="3" stroke={color} strokeWidth={1.8} fill="none" />

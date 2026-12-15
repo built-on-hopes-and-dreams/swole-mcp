@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { exerciseSchema, type Exercise } from '../exercises.ts';
 import type { SyncEntity } from '../sync.ts';
+import { DEFAULT_PRIVACY } from '../social.ts';
 import {
   AGENT_SCOPES,
   COMMANDS,
@@ -59,7 +60,7 @@ function store(nowStart = '2026-12-14T10:00:00.000Z') {
   const log: AgentChange[] = [];
   let clock = Date.parse(nowStart);
   const key = (e: SyncEntity, id: string) => `${e}:${id}`;
-  const profile: CommandProfile = { bodyMassKg: 80, statureM: 1.8, sex: null, birthDate: null, units: null };
+  const profile: CommandProfile = { bodyMassKg: 80, statureM: 1.8, sex: null, birthDate: null, units: null, privacy: DEFAULT_PRIVACY };
   const loaded = <E extends SyncEntity>(e: E, id: string, r: Row): Loaded<E> => ({ id, doc: structuredClone(r.doc) as DocOf[E], version: r.version, deleted: r.deleted });
   const entries = <E extends SyncEntity>(e: E) =>
     [...rows.entries()].filter(([k]) => k.startsWith(`${e}:`)).map(([k, r]) => loaded(e, k.slice(e.length + 1), r));

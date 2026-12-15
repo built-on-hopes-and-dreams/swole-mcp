@@ -10,6 +10,7 @@ import { useUserScope } from '../../user/UserScope';
 import { askForNotifications } from './permission';
 import { signOutReminders, startReminderSync } from './reminders';
 import { pendingRoute } from './route';
+import { registerForFriendPushes } from '../social/push';
 import { startWorkoutSession } from './session';
 
 // A reminder that comes while the app is open still shows (quietly): it may be for another routine.
@@ -41,6 +42,9 @@ export function NotificationsHost() {
     const r = startReminderSync({ db, routines, templates, active: activeWorkout });
     return () => r.stop();
   }, [db, routines, templates, activeWorkout]);
+
+  // Friend pushes (ADR 0029): this phone's token, each time the app opens with notifications on.
+  useEffect(() => void registerForFriendPushes(), []);
 
   // The first workout is when the notification starts to matter: ask then, once.
   useEffect(() => {
@@ -83,9 +87,22 @@ export function NotificationsHost() {
 
 /** Goes to a notification's screen; already there, stays. A finished workout's tap goes Home. */
 function open(route: NotificationRoute, pathname: string, workoutRunning: boolean) {
-  if (route.kind === 'routine') {
-    if (pathname !== `/routine/${route.id}`) router.push({ pathname: '/routine/[id]', params: { id: route.id } });
-  } else if (route.kind === 'active-workout' && workoutRunning) {
-    if (pathname !== '/workout/active') router.push('/workout/active');
-  } else if (pathname !== '/') router.dismissTo('/');
+  const at = (path: string, go: () => void) => pathname !== path && go();
+  switch (route.kind) {
+    case 'routine':
+      return at(`/routine/${route.id}`, () => router.push({ pathname: '/routine/[id]', params: { id: route.id } }));
+    case 'active-workout':
+      if (workoutRunning) return at('/workout/active', () => router.push('/workout/active'));
+      return at('/', () => router.dismissTo('/'));
+    case 'profile':
+      return at(`/social/u/${route.username}`, () => router.push({ pathname: '/social/u/[username]', params: { username: route.username } }));
+    case 'requests':
+      return at('/social/requests', () => router.push('/social/requests'));
+    case 'item':
+      return at(`/social/post/${route.key}`, () => router.push({ pathname: '/social/post/[key]', params: { key: route.key } }));
+    case 'notifications':
+      return at('/social/notifications', () => router.push('/social/notifications'));
+    case 'home':
+      return at('/', () => router.dismissTo('/'));
+  }
 }

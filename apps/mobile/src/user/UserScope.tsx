@@ -13,6 +13,7 @@ import { createExerciseLibrary, loadBundledCatalog, type ExerciseLibrary } from 
 import { createTemplateStore, type TemplateStore } from '../features/templates/templates';
 import { createLiveRecords, type LiveRecords } from '../features/performance/live';
 import { createRoutineStore, type RoutineStore } from '../features/routines/routines';
+import { createShareStore, type ShareStore } from '../features/social/shares';
 
 /**
  * "Row-level security" for on-device data: every user gets their own database file and their
@@ -38,6 +39,8 @@ export interface UserScope {
   liveRecords: LiveRecords;
   /** Workout routines: a plan of templates over the week (ADR 0025). */
   routines: RoutineStore;
+  /** The user's posts to friends (ADR 0029). */
+  shares: ShareStore;
 }
 
 const UserScopeContext = createContext<UserScope | null>(null);
@@ -77,7 +80,8 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   db.subscribe(['workouts', 'catalog_rows', 'exercises'], () => liveRecords.update(activeWorkout.getState().workout));
   // A restored workout's ranks, off the first frame: they make no news.
   setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
-  return { userId, storage, queryClient, persister, db, sync, library, activeWorkout, templates, liveRecords, routines };
+  const shares = createShareStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick() });
+  return { userId, storage, queryClient, persister, db, sync, library, activeWorkout, templates, liveRecords, routines, shares };
 }
 
 export function UserScopeProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {

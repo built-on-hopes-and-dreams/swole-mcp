@@ -73,6 +73,15 @@ export const GLYPH_SLOTS = [
   'star.filled',
   // Records: a medal on a set, a notice, a list (coloured by rank).
   'medal',
+  // Friends (ADR 0029): share, cheer off / on, comments, notifications, a QR code, add a friend, the leaderboard.
+  'share',
+  'cheer',
+  'cheer.filled',
+  'comment',
+  'bell',
+  'qr',
+  'person.add',
+  'trophy',
   // Bottom control pane (one per tab).
   'tab.network',
   'tab.lifestyle',

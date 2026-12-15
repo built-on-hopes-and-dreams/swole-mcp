@@ -10,7 +10,7 @@ const set = (values: Record<string, number>, done = true, type = 'main') => ({
 function workout(day: number, exerciseId: string, metrics: string[], sets: ReturnType<typeof set>[], bodyMassKg: number | null = null): Workout {
   const at = `2026-11-${String(day).padStart(2, '0')}T10:00:00.000Z`;
   return {
-    id: crypto.randomUUID(), name: 'W', templateId: null, templateUpdatedAt: null, scheduled: null, records: [], startedAt: at, endedAt: at, note: '', bodyMassKg, updatedAt: at,
+    id: crypto.randomUUID(), name: 'W', templateId: null, templateUpdatedAt: null, scheduled: null, records: [], startedAt: at, endedAt: at, note: '', bodyMassKg, audience: 'default', companions: [], updatedAt: at,
     exercises: [{ id: crypto.randomUUID(), exerciseId, name: exerciseId, metrics, setTypes: ['main'], display: {}, note: '', sets } as unknown as Workout['exercises'][number]],
   };
 }

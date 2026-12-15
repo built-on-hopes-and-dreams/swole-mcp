@@ -3,6 +3,8 @@ import {
   CommandError,
   SYNC_ENTITIES,
   exerciseSchema,
+  DEFAULT_PRIVACY,
+  privacySettingsSchema,
   unitPrefsSchema,
   type AgentChange,
   type AgentScope,
@@ -10,6 +12,7 @@ import {
   type CommandProfile,
   type Exercise,
   type Loaded,
+  type PrivacySettings,
   type SyncEntity,
   type WorkoutQuery,
 } from '@swole/shared';
@@ -121,13 +124,17 @@ export interface ProfileRow {
   birth_date: string | null;
   units: unknown;
 }
-export const profileOf = (r: ProfileRow | null): CommandProfile => ({
+/** Stored settings already have defaults filled in (social_settings_of); anything that no longer parses reads as the default. */
+export const privacyOf = (s: unknown): PrivacySettings => privacySettingsSchema.safeParse(s).data ?? DEFAULT_PRIVACY;
+
+export const profileOf = (r: ProfileRow | null, privacy: unknown): CommandProfile => ({
   bodyMassKg: r?.body_mass_kg ?? null,
   statureM: r?.stature_m ?? null,
   sex: r?.sex ?? null,
   birthDate: r?.birth_date ?? null,
   // Stored prefs may predate new quantities: re-validate, as the profile route does.
   units: r?.units ? (unitPrefsSchema.safeParse(r.units).data ?? null) : null,
+  privacy: privacyOf(privacy),
 });
 
 /** A loaded row whose document no longer parses is skipped, as the phone skips it. */
@@ -220,8 +227,11 @@ export function supabaseCommandStore(): CommandStore {
     },
     catalog,
     async profile(user) {
-      const r = check(await db().from('profiles').select('body_mass_kg, stature_m, sex, birth_date, units').eq('id', user).maybeSingle());
-      return profileOf(r as ProfileRow | null);
+      const [r, privacy] = await Promise.all([
+        db().from('profiles').select('body_mass_kg, stature_m, sex, birth_date, units').eq('id', user).maybeSingle().then(check),
+        db().rpc('social_settings_of', { uid: user }).then(check),
+      ]);
+      return profileOf(r as ProfileRow | null, privacy);
     },
     async changes(user, q) {
       let query = db()

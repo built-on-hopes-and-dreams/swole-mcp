@@ -21,6 +21,7 @@ import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../../ui/Text';
 
+import { WorkoutSharing, useShareComposer } from '../../../../../features/social/WorkoutSharing';
 /**
  * After a workout: a short "wrapped" of the session, cards dropping in one by one, then what to do
  * with its plan (update the template, or keep a blank workout as one). Every set of it is on the
@@ -33,6 +34,7 @@ export default function Recap() {
   const { profile, units } = useProfile();
   const facts = useExerciseFacts();
   const lastPlan = useActiveWorkout((s) => s.lastPlan);
+  const share = useShareComposer(w);
 
   if (!w) {
     return (
@@ -127,6 +129,7 @@ export default function Recap() {
           )
         : null}
       {card(<MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} />)}
+      {card(<WorkoutSharing workout={w} onShare={share} />)}
       {card(<TextButton label="Every set of this workout" glyph="arrow.forward" onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })} />)}
       {isFresh ? <Label style={{ marginTop: t.space.md }}>Saved on this phone · syncs when online</Label> : null}
     </Screen>

@@ -43,6 +43,11 @@ export interface ActiveWorkoutActions extends PlanActions {
   finish: (bodyMassKg?: number | null) => Workout | null;
   /** Links the last finished workout to a template made from it (save as template). */
   linkTemplate: (workoutId: string, templateId: string, templateUpdatedAt: string) => void;
+  /**
+   * Changes a finished workout's sharing: who may see it and which friends trained with it (ADR
+   * 0029). Saved and queued like any edit; the server tags the friends when it arrives.
+   */
+  setSharing: (workoutId: string, sharing: Partial<Pick<Workout, 'audience' | 'companions'>>) => void;
 }
 
 export type ActiveWorkoutStore = StoreApi<ActiveWorkoutState> & { actions: ActiveWorkoutActions };
@@ -131,6 +136,20 @@ export function createActiveWorkoutStore(
     enqueue(db, { entity: 'workout', id: w.id, op: 'upsert', doc: w, updatedAt: w.updatedAt });
   };
 
+  /** One edit to a finished workout: saved, queued, and mirrored in the last plan if it is that one. */
+  const editSaved = (workoutId: string, patch: Partial<Workout>) => {
+    const row = db.sql.getFirstSync<{ doc: string }>('SELECT doc FROM workouts WHERE id = ?', workoutId);
+    if (!row) return;
+    const w: Workout = { ...(JSON.parse(row.doc) as Workout), ...patch, updatedAt: now() };
+    db.write(() => saveWorkout(w));
+    db.afterCommit(() => {
+      const last = store.getState().lastPlan;
+      if (last?.id === workoutId) store.setState({ lastPlan: { ...last, ...patch } });
+    });
+    db.changed('workouts', 'outbox');
+    db.afterCommit(sync.kick);
+  };
+
   const actions: ActiveWorkoutActions = {
     ...plan,
     start: (template, scheduled) =>
@@ -147,7 +166,7 @@ export function createActiveWorkoutStore(
                 return ex && { name: ex.name, metrics: ex.metrics, setTypes: setTypesFor(ex.setTypes, ex.metrics), defaults: ex.defaults };
               },
             })
-          : { id: uuid(), name: '', templateId: null, templateUpdatedAt: null, scheduled: null, startedAt: t, endedAt: null, note: '', bodyMassKg: null, records: [], updatedAt: t, exercises: [] };
+          : { id: uuid(), name: '', templateId: null, templateUpdatedAt: null, scheduled: null, startedAt: t, endedAt: null, note: '', bodyMassKg: null, records: [], audience: 'default', companions: [], updatedAt: t, exercises: [] };
         store.setState({ workout });
         flush(); // a just-started workout must survive an immediate kill
       }),
@@ -187,19 +206,8 @@ export function createActiveWorkoutStore(
       db.afterCommit(sync.kick);
       return done;
     },
-    linkTemplate: (workoutId, templateId, templateUpdatedAt) => {
-      const row = db.sql.getFirstSync<{ doc: string }>('SELECT doc FROM workouts WHERE id = ?', workoutId);
-      if (!row) return;
-      const t = now();
-      const w: Workout = { ...(JSON.parse(row.doc) as Workout), templateId, templateUpdatedAt, updatedAt: t };
-      db.write(() => saveWorkout(w));
-      db.afterCommit(() => {
-        const last = store.getState().lastPlan;
-        if (last?.id === workoutId) store.setState({ lastPlan: { ...last, templateId, templateUpdatedAt } });
-      });
-      db.changed('workouts', 'outbox');
-      db.afterCommit(sync.kick);
-    },
+    linkTemplate: (workoutId, templateId, templateUpdatedAt) => editSaved(workoutId, { templateId, templateUpdatedAt }),
+    setSharing: (workoutId, sharing) => editSaved(workoutId, sharing),
   };
 
   return Object.assign(store, { actions });

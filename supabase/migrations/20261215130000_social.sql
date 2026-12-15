@@ -338,7 +338,8 @@ as $$
     -- A decline is never announced: the sender keeps seeing Requested until the request expires.
     when exists (select 1 from public.friend_requests r where r.from_id = viewer and r.to_id = uid and r.status in ('pending', 'declined')
                    and r.created_at > now() - interval '30 days')
-      then jsonb_build_object('relationship', 'requested', 'requestId', null)
+      then jsonb_build_object('relationship', 'requested', 'requestId',
+             (select r.id from public.friend_requests r where r.from_id = viewer and r.to_id = uid and r.status in ('pending', 'declined') order by r.created_at desc limit 1))
     else jsonb_build_object('relationship', 'none', 'requestId', null) end
 $$;
 
@@ -974,7 +975,9 @@ set search_path = ''
 as $$
   select jsonb_build_object(
     'items', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'kind', n.kind, 'actor', public.social_card(viewer, n.actor_id),
-                 'item', nullif(n.item_key, ''), 'tagId', n.tag_id, 'at', n.created_at, 'read', n.read_at is not null) order by n.created_at desc)
+                 'item', nullif(n.item_key, ''), 'tagId', n.tag_id,
+                 'tagStatus', (select t.status from public.workout_tags t where t.id = n.tag_id),
+                 'at', n.created_at, 'read', n.read_at is not null) order by n.created_at desc)
                from (select * from public.social_notifications n
                      where n.recipient_id = viewer and not public.social_blocked(viewer, n.actor_id)
                      order by n.created_at desc limit least(greatest(max_rows, 1), 200)) n), '[]'::jsonb),

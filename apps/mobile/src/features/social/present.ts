@@ -1,0 +1,60 @@
+import { formatSI, metric, setType, type MetricId, type SetTypeId, type NotificationItem, type Relationship, type ResolvedUnits, type SharedWorkout, type ShareKind, type UserCard } from '@swole/shared';
+import { unitFor } from '../workout/format';
+
+/** How a person is named on a card: their display name, else their username. */
+export const nameOf = (u: Pick<UserCard, 'displayName' | 'username'>) => u.displayName?.trim() || `@${u.username}`;
+
+/** A shared set's values in the viewer's own units (S16): "80 kg × 5". */
+export function setLine(values: Partial<Record<MetricId, number>>, metrics: readonly MetricId[], units: ResolvedUnits): string {
+  return metrics
+    .flatMap((m) => {
+      const v = values[m];
+      if (v == null) return [];
+      const u = unitFor(m, { display: {} }, units);
+      return [u == null ? `${v} ${metric(m).label.toLowerCase()}` : formatSI(u, v)];
+    })
+    .join(' × ');
+}
+
+/** "Warm-up" before a set's values, nothing for a working set. */
+export const setTypePrefix = (type: string) => (type === 'main' ? '' : `${setType(type as SetTypeId).label} · `);
+
+/** What a post shows, in a few words: "Shared a set", "Shared a workout". */
+export const SHARE_KIND_LINES: Record<ShareKind, string> = { set: 'Shared a set', exercise: 'Shared an exercise', workout: 'Shared a workout' };
+
+/** The line under a post's owner: what it is and the workout it came from. */
+export function postLine(share: { kind: ShareKind } | null, w: Pick<SharedWorkout, 'name'>): string {
+  return share ? `${SHARE_KIND_LINES[share.kind]} from ${w.name}` : `Trained ${w.name}`;
+}
+
+/** The one action a profile or search row offers for a relationship. */
+export const RELATION_ACTION: Record<Relationship, { label: string; action: 'request' | 'accept' | 'cancel' | 'remove' | null }> = {
+  self: { label: '', action: null },
+  none: { label: 'Add friend', action: 'request' },
+  requested: { label: 'Requested', action: 'cancel' },
+  incoming: { label: 'Accept', action: 'accept' },
+  friends: { label: 'Friends', action: 'remove' },
+};
+
+const NOTIFICATION_ACTION: Record<NotificationItem['kind'], string> = {
+  friend_request: 'sent you a friend request',
+  friend_accept: 'accepted your friend request',
+  cheer: 'cheered your post',
+  comment: 'commented on your post',
+  friend_record: 'set a new PR',
+  tag: 'tagged you in a workout',
+  tag_accept: 'accepted your tag',
+};
+
+/** "Asha cheered your post". */
+export const notificationText = (n: Pick<NotificationItem, 'kind' | 'actor'>) => `${nameOf(n.actor)} ${NOTIFICATION_ACTION[n.kind]}`;
+
+/** Where tapping a notification goes. */
+export function notificationTarget(n: Pick<NotificationItem, 'kind' | 'actor' | 'item'>): { kind: 'profile'; username: string } | { kind: 'item'; key: string } | { kind: 'requests' } {
+  if (n.kind === 'friend_request') return { kind: 'requests' };
+  if (n.item && n.kind !== 'friend_accept') return { kind: 'item', key: n.item };
+  return { kind: 'profile', username: n.actor.username };
+}
+
+/** A count with its noun: "1 cheer", "3 comments". */
+export const countOf = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

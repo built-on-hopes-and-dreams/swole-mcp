@@ -227,9 +227,9 @@ export const socialRoutes =
       return { settings, bio: await store.bio(uid), minor: await store.isMinor(uid) };
     };
 
-    app.get('/social/me', async (req): Promise<MyPrivacyResponse> => mine(req.auth.claims.sub));
+    app.get('/v1/social/me', async (req): Promise<MyPrivacyResponse> => mine(req.auth.claims.sub));
 
-    app.patch('/social/me', async (req, reply): Promise<MyPrivacyResponse | void> => {
+    app.patch('/v1/social/me', async (req, reply): Promise<MyPrivacyResponse | void> => {
       const parsed = privacyPatchSchema.safeParse(req.body ?? {});
       if (!parsed.success) return bad(reply, parsed.error.issues[0]?.message ?? 'Invalid settings');
       const uid = req.auth.claims.sub;
@@ -249,14 +249,14 @@ export const socialRoutes =
 
     // ── people ────────────────────────────────────────────────────────────────
 
-    app.get('/social/search', async (req, reply) => {
+    app.get('/v1/social/search', async (req, reply) => {
       const q = String((req.query as { q?: string }).q ?? '').trim().toLowerCase();
       if (q.length < SOCIAL_LIMITS.searchMinChars) return bad(reply, `Type at least ${SOCIAL_LIMITS.searchMinChars} characters`);
       const raw = (await store.call<RawCard[]>('social_search', { viewer: req.auth.claims.sub, q: q.slice(0, 40), max_rows: SOCIAL_LIMITS.searchResults })) ?? [];
       return { users: raw.filter(Boolean).map(card) };
     });
 
-    app.get<{ Params: { username: string } }>('/social/users/:username', async (req, reply): Promise<ProfileView | void> => {
+    app.get<{ Params: { username: string } }>('/v1/social/users/:username', async (req, reply): Promise<ProfileView | void> => {
       const viewer = req.auth.claims.sub;
       const p = await profileOf(viewer, req.params.username);
       if (!p) return notFound(reply);
@@ -271,7 +271,7 @@ export const socialRoutes =
       return { ...rest, user: card(user), stats };
     });
 
-    app.get<{ Params: { username: string }; Querystring: { cursor?: string } }>('/social/users/:username/items', async (req, reply) => {
+    app.get<{ Params: { username: string }; Querystring: { cursor?: string } }>('/v1/social/users/:username/items', async (req, reply) => {
       const viewer = req.auth.claims.sub;
       const p = await profileOf(viewer, req.params.username);
       if (!p) return notFound(reply);
@@ -288,7 +288,7 @@ export const socialRoutes =
       return copies.filter((c): c is SharedWorkout => c != null);
     };
 
-    app.get<{ Params: { username: string } }>('/social/users/:username/records', async (req, reply) => {
+    app.get<{ Params: { username: string } }>('/v1/social/users/:username/records', async (req, reply) => {
       const viewer = req.auth.claims.sub;
       const p = await profileOf(viewer, req.params.username);
       if (!p) return notFound(reply);
@@ -297,13 +297,13 @@ export const socialRoutes =
     });
 
     // Achievements are not built yet (design doc): the switch exists and the list is empty.
-    app.get<{ Params: { username: string } }>('/social/users/:username/achievements', async (req, reply) => {
+    app.get<{ Params: { username: string } }>('/v1/social/users/:username/achievements', async (req, reply) => {
       const p = await profileOf(req.auth.claims.sub, req.params.username);
       if (!p) return notFound(reply);
       return { achievements: [] };
     });
 
-    app.get<{ Params: { username: string } }>('/social/users/:username/friends', async (req, reply) => {
+    app.get<{ Params: { username: string } }>('/v1/social/users/:username/friends', async (req, reply) => {
       const viewer = req.auth.claims.sub;
       const p = await profileOf(viewer, req.params.username);
       if (!p) return notFound(reply);
@@ -313,7 +313,7 @@ export const socialRoutes =
     });
 
     // S10: compare a lift with a friend.
-    app.get<{ Params: { username: string; exerciseId: string } }>('/social/users/:username/compare/:exerciseId', async (req, reply) => {
+    app.get<{ Params: { username: string; exerciseId: string } }>('/v1/social/users/:username/compare/:exerciseId', async (req, reply) => {
       const viewer = req.auth.claims.sub;
       const p = await profileOf(viewer, req.params.username);
       if (!p) return notFound(reply);
@@ -327,7 +327,7 @@ export const socialRoutes =
 
     // ── requests and friends ──────────────────────────────────────────────────
 
-    app.get('/social/requests', async (req): Promise<RequestsResponse> => {
+    app.get('/v1/social/requests', async (req): Promise<RequestsResponse> => {
       const viewer = req.auth.claims.sub;
       const l = (await store.call<{ incoming: { id: string; from: RawCard; at: string }[]; sent: { id: string; to: RawCard; at: string }[] }>('social_lists', { viewer }))!;
       return {
@@ -336,7 +336,7 @@ export const socialRoutes =
       };
     });
 
-    app.post('/social/requests', async (req, reply) => {
+    app.post('/v1/social/requests', async (req, reply) => {
       const parsed = z.object({ username: usernameSchema }).safeParse(req.body ?? {});
       if (!parsed.success) return bad(reply, 'Username required');
       const r = (await store.call<{ result: string; notification?: string }>('social_request', { viewer: req.auth.claims.sub, uname: parsed.data.username }))!;
@@ -349,7 +349,7 @@ export const socialRoutes =
     });
 
     for (const [action, accept] of [['accept', true], ['decline', false]] as const) {
-      app.post<{ Params: { id: string } }>(`/social/requests/:id/${action}`, async (req, reply) => {
+      app.post<{ Params: { id: string } }>(`/v1/social/requests/:id/${action}`, async (req, reply) => {
         if (!uuid.safeParse(req.params.id).success) return notFound(reply);
         const r = (await store.call<{ result: string; notification?: string }>('social_answer_request', { viewer: req.auth.claims.sub, request_id: req.params.id, accept }))!;
         if (r.result === 'not_found') return notFound(reply);
@@ -358,23 +358,23 @@ export const socialRoutes =
       });
     }
 
-    app.delete<{ Params: { id: string } }>('/social/requests/:id', async (req, reply) => {
+    app.delete<{ Params: { id: string } }>('/v1/social/requests/:id', async (req, reply) => {
       if (!uuid.safeParse(req.params.id).success) return notFound(reply);
       const ok = await store.call<boolean>('social_cancel_request', { viewer: req.auth.claims.sub, request_id: req.params.id });
       return ok ? { result: 'cancelled' } : notFound(reply);
     });
 
-    app.get('/social/friends', async (req) => {
+    app.get('/v1/social/friends', async (req) => {
       const l = (await store.call<{ friends: RawCard[] }>('social_lists', { viewer: req.auth.claims.sub }))!;
       return { friends: l.friends.map((c) => ({ ...card(c), muted: c.muted ?? false })).sort((a, b) => a.username.localeCompare(b.username)) };
     });
 
-    app.delete<{ Params: { id: string } }>('/social/friends/:id', async (req, reply) => {
+    app.delete<{ Params: { id: string } }>('/v1/social/friends/:id', async (req, reply) => {
       if (!uuid.safeParse(req.params.id).success) return notFound(reply);
       return (await store.call<boolean>('social_remove_friend', { viewer: req.auth.claims.sub, other: req.params.id })) ? { result: 'removed' } : notFound(reply);
     });
 
-    app.put<{ Params: { id: string } }>('/social/friends/:id/mute', async (req, reply) => {
+    app.put<{ Params: { id: string } }>('/v1/social/friends/:id/mute', async (req, reply) => {
       const parsed = z.object({ muted: z.boolean() }).safeParse(req.body ?? {});
       if (!parsed.success || !uuid.safeParse(req.params.id).success) return bad(reply, 'muted required');
       return (await store.call<boolean>('social_mute', { viewer: req.auth.claims.sub, other: req.params.id, muted: parsed.data.muted }))
@@ -382,26 +382,26 @@ export const socialRoutes =
         : notFound(reply);
     });
 
-    app.get('/social/blocks', async (req) => {
+    app.get('/v1/social/blocks', async (req) => {
       const l = (await store.call<{ blocked: RawCard[] }>('social_lists', { viewer: req.auth.claims.sub }))!;
       return { blocked: l.blocked.map((c) => ({ id: c.id, username: c.username, displayName: c.displayName, avatarUrl: avatar(c), at: new Date(c.at!).toISOString() })) };
     });
 
-    app.put<{ Params: { id: string } }>('/social/blocks/:id', async (req, reply) => {
+    app.put<{ Params: { id: string } }>('/v1/social/blocks/:id', async (req, reply) => {
       if (!uuid.safeParse(req.params.id).success) return notFound(reply);
       return (await store.call<boolean>('social_block', { viewer: req.auth.claims.sub, other: req.params.id })) ? { result: 'blocked' } : notFound(reply);
     });
 
-    app.delete<{ Params: { id: string } }>('/social/blocks/:id', async (req, reply) => {
+    app.delete<{ Params: { id: string } }>('/v1/social/blocks/:id', async (req, reply) => {
       if (!uuid.safeParse(req.params.id).success) return notFound(reply);
       return (await store.call<boolean>('social_unblock', { viewer: req.auth.claims.sub, other: req.params.id })) ? { result: 'unblocked' } : notFound(reply);
     });
 
     // ── feed, items, cheers, comments, copy ───────────────────────────────────
 
-    app.get<{ Querystring: { cursor?: string } }>('/social/feed', async (req, reply) => page(req.auth.claims.sub, null, req.query.cursor, reply));
+    app.get<{ Querystring: { cursor?: string } }>('/v1/social/feed', async (req, reply) => page(req.auth.claims.sub, null, req.query.cursor, reply));
 
-    app.get<{ Params: { key: string } }>('/social/items/:key', async (req, reply) => {
+    app.get<{ Params: { key: string } }>('/v1/social/items/:key', async (req, reply) => {
       const ref = itemRef(req.params.key);
       if (!ref) return notFound(reply);
       const viewer = req.auth.claims.sub;
@@ -418,10 +418,10 @@ export const socialRoutes =
       deliver([r.notification]);
       return { cheered: on };
     };
-    app.put<{ Params: { key: string } }>('/social/items/:key/cheer', (req, reply) => cheer(true)(req, reply));
-    app.delete<{ Params: { key: string } }>('/social/items/:key/cheer', (req, reply) => cheer(false)(req, reply));
+    app.put<{ Params: { key: string } }>('/v1/social/items/:key/cheer', (req, reply) => cheer(true)(req, reply));
+    app.delete<{ Params: { key: string } }>('/v1/social/items/:key/cheer', (req, reply) => cheer(false)(req, reply));
 
-    app.get<{ Params: { key: string } }>('/social/items/:key/comments', async (req, reply) => {
+    app.get<{ Params: { key: string } }>('/v1/social/items/:key/comments', async (req, reply) => {
       const ref = itemRef(req.params.key);
       if (!ref) return notFound(reply);
       const raw = await store.call<{ id: string; author: RawCard; body: string; at: string; mine: boolean }[]>('social_comments', {
@@ -434,7 +434,7 @@ export const socialRoutes =
       return { comments: raw.map((c) => ({ ...c, author: card(c.author), at: new Date(c.at).toISOString() })) };
     });
 
-    app.post<{ Params: { key: string } }>('/social/items/:key/comments', async (req, reply) => {
+    app.post<{ Params: { key: string } }>('/v1/social/items/:key/comments', async (req, reply) => {
       const ref = itemRef(req.params.key);
       if (!ref) return notFound(reply);
       const parsed = commentRequestSchema.safeParse(req.body ?? {});
@@ -451,13 +451,13 @@ export const socialRoutes =
       return { id: r.id };
     });
 
-    app.delete<{ Params: { id: string } }>('/social/comments/:id', async (req, reply) => {
+    app.delete<{ Params: { id: string } }>('/v1/social/comments/:id', async (req, reply) => {
       if (!uuid.safeParse(req.params.id).success) return notFound(reply);
       return (await store.call<boolean>('social_delete_comment', { viewer: req.auth.claims.sub, comment_id: req.params.id })) ? { result: 'deleted' } : notFound(reply);
     });
 
     // S9: copy a friend's workout as a template (the app builds the template from this).
-    app.get<{ Params: { key: string } }>('/social/items/:key/copy', async (req, reply) => {
+    app.get<{ Params: { key: string } }>('/v1/social/items/:key/copy', async (req, reply) => {
       const ref = itemRef(req.params.key);
       if (!ref) return notFound(reply);
       const viewer = req.auth.claims.sub;
@@ -479,7 +479,7 @@ export const socialRoutes =
 
     // ── tags, notifications, push ─────────────────────────────────────────────
 
-    app.post<{ Params: { id: string } }>('/social/tags/:id', async (req, reply) => {
+    app.post<{ Params: { id: string } }>('/v1/social/tags/:id', async (req, reply) => {
       const parsed = tagAnswerSchema.safeParse(req.body ?? {});
       if (!parsed.success || !uuid.safeParse(req.params.id).success) return bad(reply, 'accept required');
       const r = (await store.call<{ result: string; notification?: string }>('social_answer_tag', { viewer: req.auth.claims.sub, tag: req.params.id, accept: parsed.data.accept }))!;
@@ -488,7 +488,7 @@ export const socialRoutes =
       return { result: parsed.data.accept ? 'accepted' : 'declined' };
     });
 
-    app.get('/social/notifications', async (req) => {
+    app.get('/v1/social/notifications', async (req) => {
       const r = (await store.call<{ items: (Omit<NotificationItem, 'actor'> & { actor: RawCard })[]; unread: number }>('social_notifications_of', {
         viewer: req.auth.claims.sub,
         max_rows: 100,
@@ -496,22 +496,29 @@ export const socialRoutes =
       return { items: r.items.filter((n) => n.actor).map((n) => ({ ...n, actor: card(n.actor), at: new Date(n.at).toISOString() })), unread: r.unread };
     });
 
-    app.post('/social/notifications/read', async (req, reply) => {
+    app.post('/v1/social/notifications/read', async (req, reply) => {
       const parsed = z.object({ ids: z.array(z.uuid()).max(200).optional() }).safeParse(req.body ?? {});
       if (!parsed.success) return bad(reply, 'ids must be a list');
       await store.markRead(req.auth.claims.sub, parsed.data.ids ?? null);
       return { result: 'ok' };
     });
 
-    app.put('/social/push-token', async (req, reply) => {
+    app.put('/v1/social/push-token', async (req, reply) => {
       const parsed = pushTokenRequestSchema.safeParse(req.body ?? {});
       if (!parsed.success) return bad(reply, 'token and platform required');
       await store.savePushToken(req.auth.claims.sub, parsed.data.token, parsed.data.platform);
       return { result: 'ok' };
     });
 
+    app.delete('/v1/social/push-token', async (req, reply) => {
+      const parsed = pushTokenRequestSchema.pick({ token: true }).safeParse(req.body ?? {});
+      if (!parsed.success) return bad(reply, 'token required');
+      await store.dropPushToken(req.auth.claims.sub, parsed.data.token);
+      return { result: 'ok' };
+    });
+
     // S14: weekly friends leaderboard, opt-in.
-    app.get('/social/leaderboard', async (req): Promise<LeaderboardResponse> => {
+    app.get('/v1/social/leaderboard', async (req): Promise<LeaderboardResponse> => {
       const viewer = req.auth.claims.sub;
       const tz = tzOf(req.query);
       const start = weekStart(now(), tz);
@@ -525,7 +532,7 @@ export const socialRoutes =
 
     // ── reports ───────────────────────────────────────────────────────────────
 
-    app.post('/social/reports', async (req, reply) => {
+    app.post('/v1/social/reports', async (req, reply) => {
       const parsed = reportRequestSchema.safeParse(req.body ?? {});
       if (!parsed.success) return bad(reply, parsed.error.issues[0]?.message ?? 'Invalid report');
       const viewer = req.auth.claims.sub;
@@ -537,7 +544,7 @@ export const socialRoutes =
 
     const isAdmin = (uid: string) => admins.has(uid);
 
-    app.get('/admin/reports', async (req, reply) => {
+    app.get('/v1/admin/reports', async (req, reply) => {
       if (!isAdmin(req.auth.claims.sub)) return notFound(reply);
       const status = z.enum(REPORT_STATUSES).catch('open').parse((req.query as { status?: string }).status);
       const rows = await store.adminReports(status);
@@ -563,7 +570,7 @@ export const socialRoutes =
       return { reports };
     });
 
-    app.patch<{ Params: { id: string } }>('/admin/reports/:id', async (req, reply) => {
+    app.patch<{ Params: { id: string } }>('/v1/admin/reports/:id', async (req, reply) => {
       if (!isAdmin(req.auth.claims.sub)) return notFound(reply);
       const parsed = z.object({ status: z.enum(REPORT_STATUSES) }).safeParse(req.body ?? {});
       if (!parsed.success || !uuid.safeParse(req.params.id).success) return bad(reply, 'status required');

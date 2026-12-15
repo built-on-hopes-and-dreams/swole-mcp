@@ -63,7 +63,8 @@ export function pgCommandStore(pg: Pg, catalog: readonly Exercise[] = TEST_CATAL
       return catalog;
     },
     async profile(user) {
-      return profileOf(rows<never>(`select body_mass_kg, stature_m, sex, birth_date, units from public.profiles where id = ${lit(user)}`)[0] ?? null);
+      const [privacy] = rows<{ s: unknown }>(`select public.social_settings_of(${lit(user)}) as s`);
+      return profileOf(rows<never>(`select body_mass_kg, stature_m, sex, birth_date, units from public.profiles where id = ${lit(user)}`)[0] ?? null, privacy?.s);
     },
     async changes(user, c) {
       const before = c.before ? `and (created_at < ${lit(c.before.at)} or (created_at = ${lit(c.before.at)} and id < ${lit(c.before.id)}))` : '';

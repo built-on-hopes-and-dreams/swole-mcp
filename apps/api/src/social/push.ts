@@ -14,7 +14,8 @@ export interface PushMessage {
   title: string;
   body: string;
   channelId: string;
-  data: { url: string };
+  /** The app's notification path (swole://notification/…), read as `data.path` like the reminders. */
+  data: { path: string };
 }
 
 const ACTION: Record<SocialNotificationKind, string> = {
@@ -44,8 +45,8 @@ function routeOf(c: PushClaim): NotificationRoute {
 export function pushMessages(claims: readonly PushClaim[]): PushMessage[] {
   return claims.flatMap((c) => {
     const who = c.actor?.displayName || c.actor?.username || 'A friend';
-    const url = `swole://${notificationPath(routeOf(c))}`;
-    return c.tokens.map((to) => ({ to, title: 'Swole', body: `${who} ${ACTION[c.kind]}`, channelId: NOTIFICATION_CHANNELS.social.id, data: { url } }));
+    const path = notificationPath(routeOf(c));
+    return c.tokens.map((to) => ({ to, title: 'Swole', body: `${who} ${ACTION[c.kind]}`, channelId: NOTIFICATION_CHANNELS.social.id, data: { path } }));
   });
 }
 

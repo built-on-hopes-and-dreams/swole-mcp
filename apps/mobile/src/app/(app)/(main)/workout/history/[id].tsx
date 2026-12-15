@@ -25,6 +25,7 @@ import { Body, Display, Label } from '../../../../../ui/Text';
 import type { Medal } from '@swole/shared';
 import { rankAgainstLog } from '../../../../../features/performance/records';
 import { RecordList, prCount } from '../../../../../features/performance/RecordList';
+import { WorkoutSharing, useShareComposer } from '../../../../../features/social/WorkoutSharing';
 
 /**
  * One finished workout (ADR 0023): every exercise and set in the same cards as the active
@@ -44,6 +45,7 @@ export default function WorkoutDetail() {
   const actions = useWorkoutActions();
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
   const [failed, setFailed] = useState(false);
+  const share = useShareComposer(w);
   const { openIds, toggle } = usePlanCards(() => w?.exercises.map((e) => e.id) ?? []);
   // Medals are the ones stored when it finished (records are events); the set detail is ranked
   // against the log now, after the screen has slid in (ADR 0003).
@@ -57,8 +59,12 @@ export default function WorkoutDetail() {
       actions: null,
       medal: (setId: string) => medals.get(setId),
       ranks: ranks ? (setId: string) => ranks.sets.get(setId) : undefined,
+      share: share && {
+        exercise: (exerciseInstanceId: string) => share({ kind: 'exercise', exerciseInstanceId, setId: null }),
+        set: (exerciseInstanceId: string, setId: string) => share({ kind: 'set', exerciseInstanceId, setId }),
+      },
     };
-  }, [w, ranks]);
+  }, [w, ranks, share]);
 
   if (!w) {
     return (
@@ -118,6 +124,10 @@ export default function WorkoutDetail() {
 
       <View style={{ marginTop: t.space.xl }}>
         {ready ? <MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} defaultOpen={false} /> : <Skeleton width="100%" height={44} />}
+      </View>
+
+      <View style={{ marginTop: t.space.xl }}>
+        <WorkoutSharing workout={w} onShare={share} />
       </View>
 
       {!from || from.deleted ? (

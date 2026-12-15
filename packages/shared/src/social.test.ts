@@ -1,0 +1,164 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { workoutSchema, type Workout } from './workout.ts';
+import {
+  DEFAULT_PRIVACY,
+  allows,
+  effectiveAudience,
+  notificationItemSchema,
+  parseInvite,
+  inviteLink,
+  privacySettingsSchema,
+  recordsBoard,
+  scopeCopy,
+  viewerCopy,
+  weekStart,
+  weeklyTotals,
+  workoutAudience,
+  type CopyOptions,
+} from './social.ts';
+
+const at = '2026-12-14T10:00:00.000Z'; // a Monday
+const BENCH = '1b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69';
+const PULL = '4b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69';
+const S1 = '2b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69';
+const S2 = '3b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69';
+const S3 = '5b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69';
+
+const w: Workout = workoutSchema.parse({
+  id: '0b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69',
+  name: 'Push',
+  templateId: null,
+  templateUpdatedAt: null,
+  scheduled: null,
+  startedAt: at,
+  endedAt: '2026-12-14T11:00:00.000Z',
+  note: 'felt strong',
+  bodyMassKg: 80,
+  updatedAt: at,
+  exercises: [
+    {
+      id: BENCH, exerciseId: 'bench', name: 'Bench', metrics: ['load', 'reps'], setTypes: ['warmup', 'main'], display: {}, note: 'elbows in',
+      sets: [
+        { id: S1, type: 'warmup', values: { load: 60, reps: 8 }, restSec: null, note: '', doneAt: at },
+        { id: S2, type: 'main', values: { load: 100, reps: 5 }, restSec: null, note: 'grind', doneAt: at },
+      ],
+    },
+    {
+      id: PULL, exerciseId: 'pullup', name: 'Pull-up', metrics: ['added_load', 'reps'], setTypes: ['main'], display: {}, note: '',
+      sets: [{ id: S3, type: 'main', values: { added_load: 10, reps: 8 }, restSec: null, note: '', doneAt: at }],
+    },
+  ],
+  records: [
+    { exerciseInstanceId: BENCH, setId: S2, exerciseId: 'bench', kind: 'heaviest', value: 100 },
+    { exerciseInstanceId: BENCH, setId: S2, exerciseId: 'bench', kind: 'reps_at_weight', value: 5 },
+    { exerciseInstanceId: PULL, setId: S3, exerciseId: 'pullup', kind: 'e1rm', value: 113 },
+  ],
+});
+
+const open: CopyOptions = { includeNote: false, hideWeights: false, showBody: true, showRecords: true, bodyFraction: (id) => (id === 'pullup' ? 1 : 0) };
+
+test('viewerCopy drops notes and keeps everything else when nothing is hidden', () => {
+  const c = viewerCopy(w, open);
+  assert.equal(c.note, null);
+  assert.equal(c.records.length, 3);
+  assert.equal(c.weightsHidden, false);
+  assert.equal(c.bodyFiguresHidden, false);
+  assert.deepEqual(c.exercises[0]!.sets[1], { id: S2, type: 'main', values: { load: 100, reps: 5 }, done: true });
+  assert.ok(!('note' in c.exercises[0]!));
+  assert.equal(viewerCopy(w, { ...open, includeNote: true }).note, 'felt strong');
+});
+
+test('viewerCopy hides body-derived figures on bodyweight moves unless body data is visible', () => {
+  const c = viewerCopy(w, { ...open, showBody: false });
+  assert.deepEqual(c.records.map((r) => r.kind), ['heaviest', 'reps_at_weight']);
+  assert.equal(c.bodyFiguresHidden, true);
+});
+
+test('viewerCopy removes weight columns and weight records when weights are hidden', () => {
+  const c = viewerCopy(w, { ...open, hideWeights: true });
+  assert.deepEqual(c.exercises[0]!.metrics, ['reps']);
+  assert.deepEqual(c.exercises[0]!.sets[1]!.values, { reps: 5 });
+  assert.deepEqual(c.records.map((r) => r.kind), ['reps_at_weight']);
+  assert.equal(c.weightsHidden, true);
+  assert.equal(c.bodyFiguresHidden, false);
+});
+
+test('viewerCopy shows no records when the Records audience excludes the viewer', () => {
+  const c = viewerCopy(w, { ...open, showRecords: false });
+  assert.equal(c.records.length, 0);
+  assert.equal(c.bodyFiguresHidden, false);
+});
+
+test('scopeCopy cuts a copy to one exercise or one set, and null when it is gone', () => {
+  const c = viewerCopy(w, open);
+  assert.equal(scopeCopy(c, { kind: 'workout', exerciseInstanceId: null, setId: null }), c);
+  const ex = scopeCopy(c, { kind: 'exercise', exerciseInstanceId: BENCH, setId: null })!;
+  assert.deepEqual(ex.exercises.map((e) => e.id), [BENCH]);
+  assert.equal(ex.records.length, 2);
+  const set = scopeCopy(c, { kind: 'set', exerciseInstanceId: BENCH, setId: S1 })!;
+  assert.deepEqual(set.exercises[0]!.sets.map((s) => s.id), [S1]);
+  assert.equal(set.records.length, 0);
+  assert.equal(scopeCopy(c, { kind: 'set', exerciseInstanceId: BENCH, setId: 'gone' }), null);
+  assert.equal(scopeCopy(c, { kind: 'exercise', exerciseInstanceId: 'gone', setId: null }), null);
+});
+
+test('recordsBoard keeps the best value per exercise and kind, earliest on a tie', () => {
+  const a = viewerCopy(w, open);
+  const later = { ...a, id: '9b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', startedAt: '2026-12-15T10:00:00.000Z', records: a.records.map((r) => (r.kind === 'heaviest' ? { ...r, value: 105 } : r)) };
+  const board = recordsBoard([later, a]);
+  const heaviest = board.find((r) => r.kind === 'heaviest')!;
+  assert.equal(heaviest.value, 105);
+  assert.equal(heaviest.workoutId, later.id);
+  const reps = board.find((r) => r.kind === 'reps_at_weight')!;
+  assert.equal(reps.workoutId, a.id);
+  assert.equal(board.length, 3);
+});
+
+test('weeklyTotals counts finished sessions and working sets in the viewer week', () => {
+  const ist = 330;
+  assert.equal(weekStart(new Date(at), ist).toISOString(), '2026-12-13T18:30:00.000Z');
+  const [week, prev] = weeklyTotals([w, { ...w, endedAt: null }], new Date('2026-12-16T00:00:00.000Z'), ist, 2);
+  assert.equal(week!.sessions, 1);
+  assert.equal(week!.sets, 2); // the warm-up does not count
+  assert.equal(week!.volumeKg, 500 + 80); // logged weight only, never body mass
+  assert.equal(prev!.sessions, 0);
+});
+
+test('audiences: Everyone counts as Friends while private or a minor', () => {
+  assert.equal(effectiveAudience('everyone', { account: 'private', minor: false }), 'friends');
+  assert.equal(effectiveAudience('everyone', { account: 'public', minor: true }), 'friends');
+  assert.equal(effectiveAudience('everyone', { account: 'public', minor: false }), 'everyone');
+  assert.equal(allows('friends', 'other'), false);
+  assert.equal(allows('friends', 'friend'), true);
+  assert.equal(allows('only_me', 'self'), true);
+  assert.equal(workoutAudience({ audience: 'default' }, DEFAULT_PRIVACY), DEFAULT_PRIVACY.audiences.workouts);
+  assert.equal(workoutAudience({ audience: 'only_me' }, DEFAULT_PRIVACY), 'only_me');
+});
+
+test('defaults are private, and body data and stats are only for you', () => {
+  assert.equal(privacySettingsSchema.parse(DEFAULT_PRIVACY).account, 'private');
+  assert.equal(DEFAULT_PRIVACY.audiences.body, 'only_me');
+  assert.equal(DEFAULT_PRIVACY.audiences.stats, 'only_me');
+  assert.equal(privacySettingsSchema.safeParse({ ...DEFAULT_PRIVACY, audiences: { ...DEFAULT_PRIVACY.audiences, body: 'everyone' } }).success, false);
+});
+
+test('invite links round trip, and anything else is not an invite', () => {
+  assert.equal(parseInvite(inviteLink('swole_boi')), 'swole_boi');
+  assert.equal(parseInvite('/u/Swole_Boi?ref=qr'), 'swole_boi');
+  assert.equal(parseInvite('swole://workout/123'), null);
+  assert.equal(parseInvite('swole://u/'), null);
+});
+
+test('a notification without a tag reads tagStatus as null', () => {
+  const n = notificationItemSchema.parse({
+    id: '6b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69',
+    kind: 'cheer',
+    actor: { id: '7b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', username: 'sam', displayName: 'Sam', avatarUrl: null, relationship: 'friends', requestId: null },
+    item: null,
+    tagId: null,
+    at,
+    read: false,
+  });
+  assert.equal(n.tagStatus, null);
+});

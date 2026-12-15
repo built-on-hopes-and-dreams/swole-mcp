@@ -100,6 +100,10 @@ const MIGRATIONS: readonly string[] = [
   // changed after the app was built, as the server sent them. Keyed to the model and the text they
   // were made from, so a renamed exercise or a new model is never matched with an old vector.
   `CREATE TABLE exercise_vectors (exercise_id TEXT PRIMARY KEY NOT NULL, model TEXT NOT NULL, text_hash TEXT NOT NULL, vector TEXT NOT NULL);`,
+  // Shares (ADR 0029): the user's posts of a workout, an exercise or a set. Unsharing keeps a
+  // tombstone until the server has it, like every synced record.
+  `CREATE TABLE shares (id TEXT PRIMARY KEY NOT NULL, workout_id TEXT NOT NULL, doc TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);
+   CREATE INDEX shares_workout ON shares (workout_id);`,
 ];
 
 export type Table =
@@ -113,7 +117,8 @@ export type Table =
   | 'exercise_stats'
   | 'templates'
   | 'routines'
-  | 'exercise_vectors';
+  | 'exercise_vectors'
+  | 'shares';
 
 export interface LocalDb {
   sql: SQLiteDatabase;
