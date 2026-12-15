@@ -55,9 +55,9 @@ async function download(url: string): Promise<Uint8Array<ArrayBuffer>> {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
       if (!res.ok) {
-        await res.body?.cancel();
+        await res.body?.cancel().catch(() => {});
         if (res.status === 404 || res.status === 410) throw new DeadSource(`${url}: HTTP ${res.status}`);
-        throw new Error(`${url}: HTTP ${res.status}`);
+        throw new Error(`HTTP ${res.status}`);
       }
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (bytes.length === 0 || bytes.length > MAX_BYTES) throw new DeadSource(`${url}: ${bytes.length} bytes`);
