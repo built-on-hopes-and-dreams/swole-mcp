@@ -12,6 +12,7 @@ import {
   EQUIPMENT,
   MAX_DEFAULT_SET_COUNT,
   MOVEMENT_PATTERNS,
+  REST_MAX_SEC,
   bodyShareOf,
   categoryIdSchema,
   columnsFromPick,
@@ -512,7 +513,7 @@ export const setExercisePreference = defineCommand({
       .partialRecord(metricIdSchema, z.string())
       .optional()
       .describe('Unit per column, e.g. {"load":"lb"}: display only, values stay SI. When sent, this is the whole map; a column left out shows the user\'s own unit. Units per metric: get_reference.'),
-    restSec: z.number().int().min(0).max(3600).nullable().optional().describe('Rest after each set, in seconds, when the exercise is added. Null = none.'),
+    restSec: z.number().int().min(0).max(REST_MAX_SEC).nullable().optional().describe('Rest after each set, in seconds, when the exercise is added. Null = none.'),
     idempotencyKey: idempotencyKeySchema,
   }),
   output: z.object({

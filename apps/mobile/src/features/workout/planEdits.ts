@@ -120,13 +120,15 @@ export function createPlanActions<D extends PlanDoc>({
         const fresh = exerciseFromCatalog(uuid, c, prefs(c.id));
         // Keep the instance and the set ids (a template still knows them), the count, types the new
         // exercise offers and rests; values reset to the new exercise's defaults (columns may differ).
-        // Units come from the new exercise's saved settings (its columns may differ).
+        // Units come from the new exercise's saved settings (its columns may differ), and so does the
+        // rest of a set that had none: a rest the set already had stays.
+        const savedRest = prefs(c.id)?.restSec ?? null;
         const keep = (t: SetTypeId) => (fresh.setTypes.includes(t) ? t : 'main');
         return {
           ...fresh,
           id: e.id,
           note: e.note,
-          sets: e.sets.map((s) => ({ ...newSet(uuid, c.defaults, { type: keep(s.type), restSec: s.restSec }), id: s.id, note: s.note })),
+          sets: e.sets.map((s) => ({ ...newSet(uuid, c.defaults, { type: keep(s.type), restSec: s.restSec ?? savedRest }), id: s.id, note: s.note })),
         };
       }),
     removeExercise: (instanceId) => doc((d) => ({ ...d, exercises: d.exercises.filter((e) => e.id !== instanceId) })),

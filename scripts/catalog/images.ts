@@ -7,7 +7,7 @@
 // status`); remote ones go through `supabase storage cp --remote`, which signs in with the CLI's
 // login, so no cloud key is needed on the laptop.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,12 +40,22 @@ async function pool<T>(items: readonly T[], n: number, fn: (item: T) => Promise<
   }));
 }
 
+/** One photo, 30 s at most per try, tried twice (a slow or dropped download never stalls a deploy). */
 async function download(url: string): Promise<Uint8Array<ArrayBuffer>> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  if (bytes.length === 0 || bytes.length > MAX_BYTES) throw new Error(`${url}: ${bytes.length} bytes`);
-  return bytes;
+  let last: Error | undefined;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+      if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length === 0 || bytes.length > MAX_BYTES) throw new Error(`${url}: ${bytes.length} bytes`);
+      return bytes;
+    } catch (e) {
+      last = e as Error;
+      if (/ bytes$/.test(last.message)) break; // the file itself is wrong: a retry won't help
+    }
+  }
+  throw last!;
 }
 
 const ext = (name: string) => name.slice(name.lastIndexOf('.') + 1);
@@ -119,7 +129,11 @@ function remoteTarget(): Target {
     upload: async (name, bytes) => {
       const file = join(dir, name);
       writeFileSync(file, bytes);
-      await supabase(['storage', 'cp', file, `ss:///${EXERCISE_IMAGE_BUCKET}/${name}`, '--content-type', TYPES[ext(name)]!, '--cache-control', 'max-age=31536000', '--remote']);
+      try {
+        await supabase(['storage', 'cp', file, `ss:///${EXERCISE_IMAGE_BUCKET}/${name}`, '--content-type', TYPES[ext(name)]!, '--cache-control', 'max-age=31536000', '--remote', '--yes']);
+      } finally {
+        unlinkSync(file);
+      }
     },
   };
 }

@@ -170,8 +170,10 @@ export const exerciseSchema = z.object({
 export type Exercise = z.infer<typeof exerciseSchema>;
 
 /** A user's own exercise: device-made UUID and a last-write-wins stamp (ADR 0008). */
-export const customExerciseSchema = exerciseSchema.extend({
+/** Your own exercise: never a catalogue photo or a catalogue replacement link. */
+export const customExerciseSchema = exerciseSchema.omit({ replacedBy: true }).extend({
   id: z.uuid(),
+  imagePath: z.null().default(null),
   updatedAt: z.iso.datetime({ offset: true }),
 });
 export type CustomExercise = z.infer<typeof customExerciseSchema>;
@@ -190,6 +192,9 @@ export function unitChoicesFor(m: MetricId): readonly string[] {
  * `units` and `restSec` are what the exercise starts with when it is added to a workout or a
  * template: the plan copies them, so changing them later never changes a logged workout.
  */
+/** Longest rest after a set the app offers (the rest dials stop here). */
+export const REST_MAX_SEC = 15 * 60;
+
 export const exercisePrefSchema = z.object({
   exerciseId: z.string().min(1).max(80),
   favorite: z.boolean().default(false),
@@ -205,7 +210,7 @@ export const exercisePrefSchema = z.object({
       }
     }),
   /** Rest after each set when the exercise is added; null = none set (sets start with no rest). */
-  restSec: z.number().int().min(0).max(3600).nullable().default(null),
+  restSec: z.number().int().min(0).max(REST_MAX_SEC).nullable().default(null),
   updatedAt: z.iso.datetime({ offset: true }),
 });
 export type ExercisePref = z.infer<typeof exercisePrefSchema>;

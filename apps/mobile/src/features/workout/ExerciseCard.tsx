@@ -130,6 +130,8 @@ export const ExerciseCard = memo(function ExerciseCard({
   const dialog = useDialog();
   const restAll = useDurationPopover();
   const pref = useExercisePref(e.exerciseId);
+  // Where a rest dial opens for a set with no rest: the exercise's saved rest, else the app's.
+  const restDefault = pref?.restSec ?? DEFAULT_REST_SEC;
   // One rest shared by every set shows on the Rest chip; mixed or none shows plain "Rest".
   const allRest = e.sets.length > 0 && e.sets.every((s) => s.restSec != null && s.restSec === e.sets[0]!.restSec) ? e.sets[0]!.restSec : null;
   const [noteOpen, setNoteOpen] = useState(e.note.length > 0);
@@ -210,7 +212,7 @@ export const ExerciseCard = memo(function ExerciseCard({
                   onPress={() =>
                     restAll.open({
                       value: allRest ?? undefined,
-                      fallback: e.sets.find((s) => s.restSec)?.restSec ?? pref?.restSec ?? DEFAULT_REST_SEC,
+                      fallback: e.sets.find((s) => s.restSec)?.restSec ?? restDefault,
                       maxSec: REST_MAX_SEC,
                       secondStep: 5,
                       onCommit: (sec) => a.setRestAll(e.id, sec),
@@ -265,7 +267,7 @@ export const ExerciseCard = memo(function ExerciseCard({
             <LayoutAnimationConfig skipEntering>
               {e.sets.map((s, i) => (
                 <Animated.View key={s.id} entering={FadeIn.duration(220)} exiting={FadeOut.duration(140)}>
-                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} hidden={!open} last={i === e.sets.length - 1} endColumn={endColumn} onDone={setDone} />
+                  <SetRow label={labels[i]!} set={s} exercise={e} units={units} order={(index * 1000 + i) * 10} hidden={!open} last={i === e.sets.length - 1} endColumn={endColumn} onDone={setDone} restDefault={restDefault} />
                 </Animated.View>
               ))}
             </LayoutAnimationConfig>
@@ -354,6 +356,7 @@ const sameRow = (a: SetRowProps, b: SetRowProps) =>
   a.last === b.last &&
   a.endColumn === b.endColumn &&
   a.onDone === b.onDone &&
+  a.restDefault === b.restDefault &&
   a.exercise.id === b.exercise.id &&
   a.exercise.name === b.exercise.name &&
   a.exercise.metrics === b.exercise.metrics &&
@@ -375,10 +378,11 @@ interface SetRowProps {
   endColumn: boolean;
   /** Live: called right after this set is ticked (auto-advance decides what follows). */
   onDone: () => void;
+  /** Where the rest dial opens when the set has no rest (the exercise's saved rest, else the app's). */
+  restDefault: number;
 }
 
-const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, hidden, last, endColumn, onDone }: SetRowProps) {
-  const restDefault = useExercisePref(e.exerciseId)?.restSec ?? DEFAULT_REST_SEC;
+const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, hidden, last, endColumn, onDone, restDefault }: SetRowProps) {
   const t = useTheme();
   const ed = usePlanEditor();
   const a = ed.actions;

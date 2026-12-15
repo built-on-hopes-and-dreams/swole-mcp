@@ -8,7 +8,7 @@ import { exerciseImageUrl } from '../../../../features/exercises/images';
 import { shortDate } from '../../../../features/exercises/present';
 import type { CatalogExercise } from '../../../../features/exercises/types';
 import { useProfile } from '../../../../features/profile/data';
-import { REST_PRESETS, formatRest, unitFor } from '../../../../features/workout/format';
+import { DEFAULT_REST_SEC, REST_MAX_SEC, REST_PRESETS, formatRest, unitFor } from '../../../../features/workout/format';
 import { useExerciseHistory } from '../../../../features/workout/history';
 import { env } from '../../../../lib/env';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
@@ -25,6 +25,8 @@ import { Medal } from '../../../../ui/Medal';
 import { NavRow } from '../../../../ui/NavRow';
 import { NoteField } from '../../../../ui/NoteField';
 import { SelectField } from '../../../../ui/SelectField';
+import { Chip } from '../../../../ui/Chip';
+import { DurationInput } from '../../../../ui/duration/DurationInput';
 import { PerformanceStats } from '../../../../features/performance/PerformanceStats';
 
 type Tab = 'about' | 'stats' | 'history';
@@ -226,12 +228,13 @@ function Settings({ ex }: { ex: CatalogExercise }) {
   const pref = useExercisePref(ex.id);
   const columns = ex.metrics.filter((m) => unitChoicesFor(m).length > 0);
   const rest = pref?.restSec ?? null;
-  const rests = rest != null && !(REST_PRESETS as readonly number[]).includes(rest) ? [...REST_PRESETS, rest].sort((a, b) => a - b) : REST_PRESETS;
   return (
-    <View style={{ gap: t.space.md, borderTopWidth: 1, borderColor: t.colors.line, paddingTop: t.space.lg }}>
+    <View style={{ gap: t.space.md }}>
       <Label>Your settings</Label>
       <NoteField
         value={pref?.note ?? ''}
+        // Typing stays in the field; the note is saved once, when the field closes.
+        onType={() => {}}
         onCommit={(note) => note !== (pref?.note ?? '') && library.setPref(ex.id, { note })}
         placeholder="Pinned note: shows on this exercise in every workout"
       />
@@ -256,13 +259,22 @@ function Settings({ ex }: { ex: CatalogExercise }) {
           />
         );
       })}
-      <SelectField<string>
-        label="Rest after each set"
-        value={rest == null ? '' : String(rest)}
-        options={[{ value: '', label: 'None' }, ...rests.map((r) => ({ value: String(r), label: formatRest(r) }))]}
-        onChange={(v) => library.setPref(ex.id, { restSec: v ? Number(v) : null })}
-        hint="Used when you add this exercise to a workout or template."
-      />
+      <View style={{ gap: t.space.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Label>Rest after each set · {formatRest(rest)}</Label>
+          <Chip
+            label={rest == null ? 'Add rest' : 'Off'}
+            glyph={rest == null ? 'timer' : undefined}
+            onPress={() => library.setPref(ex.id, { restSec: rest == null ? DEFAULT_REST_SEC : null })}
+          />
+        </View>
+        {rest != null ? (
+          <DurationInput value={rest} maxSec={REST_MAX_SEC} presets={REST_PRESETS} onChange={(sec) => library.setPref(ex.id, { restSec: sec > 0 ? sec : null })} />
+        ) : null}
+        <Body tone="muted" style={{ fontSize: 13 }}>
+          Used when you add this exercise to a workout or template.
+        </Body>
+      </View>
     </View>
   );
 }

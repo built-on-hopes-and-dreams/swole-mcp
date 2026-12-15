@@ -248,4 +248,12 @@ test('saved units and rest start an added exercise; the pinned note and favourit
   templates.editor.actions.open(null, { name: 'Pull', note: '', exercises: [] });
   templates.editor.actions.addExercise(library.get('cat-pullup')!);
   assert.ok(templates.editor.getState().draft!.exercises[0]!.sets.every((s) => s.restSec === 180));
+
+  // Swapping in: a set's own rest stays; a set with none takes the new exercise's saved rest.
+  active.actions.setRest(plank!.id, plank!.sets[0]!.id, 45);
+  library.setPref('cat-bench', { units: { load: 'lb' }, restSec: 150 });
+  active.actions.replaceExercise(plank!.id, library.get('cat-bench')!);
+  const swapped = active.getState().workout!.exercises[1]!;
+  assert.deepEqual(swapped.display, { load: 'lb' });
+  assert.deepEqual(swapped.sets.map((s) => s.restSec), [45, ...swapped.sets.slice(1).map(() => 150)]);
 });

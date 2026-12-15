@@ -104,7 +104,7 @@ export function setCountLine(e: { sets: readonly { values: Partial<Record<Metric
 /** Quick picks under the rest wheels, seconds. Any other value is one wheel-turn away. */
 export const REST_PRESETS = [30, 60, 90, 120, 180, 300] as const;
 /** Longest rest the wheels offer. */
-export const REST_MAX_SEC = 15 * 60;
+export { REST_MAX_SEC } from '@swole/shared';
 export const DEFAULT_REST_SEC = 90;
 
 export const formatRest = (sec: number | null) => (sec == null || sec === 0 ? 'Off' : formatDuration(sec));

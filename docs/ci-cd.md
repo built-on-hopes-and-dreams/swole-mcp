@@ -10,7 +10,7 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 
 | Part | Script | Does |
 |---|---|---|
-| database | `npm run deploy:db` | `supabase link` → `db push --remote --include-seed` → edge functions (`--use-api`) → `npm run db:seed` once it exists |
+| database | `npm run deploy:db` | `supabase link` → `db push --remote --include-seed` → `config push` → edge functions (`--use-api`) → `npm run db:seed` once it exists → `npm run catalog:images -- --remote` (copies exercise photos the bucket lacks, about 865 the first time; fails if any can't be copied, re-run to finish) |
 | api | `npm run deploy:api` | POST Render deploy hook → Render builds `apps/api/Dockerfile` from the latest commit on `main` |
 | mobile | `npm run deploy:mobile` | native fingerprint unchanged → OTA update only; changed → EAS cloud build (APK) + OTA update. Channel/env `preview` |
 
