@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useTheme } from '../../theme/ThemeProvider';
 import type { TimerRun } from './timer';
 
 const LAP_MS = 60_000;
@@ -8,12 +9,15 @@ const LAP_MS = 60_000;
  * Ring values for a running timer, computed every frame on the UI thread (no JS re-renders).
  * - Stopwatch: fills once a minute, then starts over; after the first lap a faint full ring
  *   (`lapped`) stays under it.
- * - Countdown: fills once, from start to zero.
+ * - Countdown: starts full and empties once, down to zero, like the time it shows.
  *
- * +/- seconds keep the countdown's start (endsAt − total) fixed and change only its length, so the
- * fraction changes. The ring eases to the new fraction instead of jumping.
+ * A countdown that starts, is replaced, or gets +/- seconds (which keep its start, endsAt − total,
+ * fixed and change only its length) eases from what the ring shows to the new reading over
+ * `motion.slow`: a new countdown fills up, then empties. When it reaches zero a faint full ring
+ * (`lapped`) in the finished colour marks it done.
  */
 export function useTimerRing(run: TimerRun | null) {
+  const slow = useTheme().motion.slow;
   const progress = useSharedValue(0);
   const lapped = useSharedValue(0);
   const mode = useSharedValue(0); // 0 idle · 1 stopwatch · 2 countdown
@@ -21,11 +25,8 @@ export function useTimerRing(run: TimerRun | null) {
   const totalMs = useSharedValue(1);
   const ease = useSharedValue(0);
   const pausedAt = useSharedValue(0); // 0 = running
-  const prev = useRef<TimerRun | null>(null);
 
   useEffect(() => {
-    const was = prev.current;
-    prev.current = run;
     ease.value = 0;
     if (!run) {
       mode.value = 0;
@@ -37,19 +38,17 @@ export function useTimerRing(run: TimerRun | null) {
       pausedAt.value = run.pausedAt ?? 0;
       return;
     }
+    // A new countdown, a replaced one or +/- seconds: the ring eases from what it shows now to the
+    // new reading, so a countdown visibly fills up first and then empties, and never jumps.
     const s = run.endsAt - run.total * 1000;
-    const adjusted = was?.mode === 'countdown' && was.endsAt - was.total * 1000 === s && was.total !== run.total;
-    if (adjusted) {
-      const now = Date.now();
-      const before = Math.min(1, (now - s) / (was.total * 1000));
-      const after = Math.min(1, (now - s) / (run.total * 1000));
-      ease.value = before - after;
-      ease.value = withTiming(0, { duration: 450 });
-    }
+    const shown = mode.value === 2 ? progress.value : 0;
+    const passed = Math.min(1, Math.max(0, (Date.now() - s) / (run.total * 1000)));
+    ease.value = 1 - shown - passed;
+    ease.value = withTiming(0, { duration: slow });
     mode.value = 2;
     start.value = s;
     totalMs.value = run.total * 1000;
-  }, [run, ease, mode, start, totalMs, pausedAt]);
+  }, [run, ease, mode, start, totalMs, pausedAt, progress, slow]);
 
   useFrameCallback(() => {
     'worklet';
@@ -59,8 +58,11 @@ export function useTimerRing(run: TimerRun | null) {
       progress.value = (el % LAP_MS) / LAP_MS;
       lapped.value = el >= LAP_MS ? 1 : 0;
     } else if (mode.value === 2) {
-      progress.value = Math.min(1, Math.max(0, (now - start.value) / totalMs.value + ease.value));
-      lapped.value = 0;
+      // What is left, not what has passed: the ring is full at the start and empty at zero.
+      const passed = (now - start.value) / totalMs.value;
+      progress.value = 1 - Math.min(1, Math.max(0, passed + ease.value));
+      // Done: a faint full ring in the finished colour, the ring's own "time's up".
+      lapped.value = passed >= 1 ? 1 : 0;
     } else {
       progress.value = 0;
       lapped.value = 0;

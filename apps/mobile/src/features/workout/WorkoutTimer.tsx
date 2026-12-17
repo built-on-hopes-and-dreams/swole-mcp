@@ -19,8 +19,8 @@ const COUNTDOWN_MAX = 2 * 3600;
 
 /**
  * Header timer. Idle: tap to choose stopwatch or countdown (any length, on the duration wheels).
- * Running: a ring around the button tracks it (countdown: one turn to zero; stopwatch: one turn
- * a minute); tap opens the live timer (big readout, +/- seconds, stop). Ticking a set with a rest
+ * Running: a ring around the button tracks it (countdown: full at the start, empty at zero;
+ * stopwatch: fills once a minute); tap opens the live timer (big readout, +/- seconds, stop). Ticking a set with a rest
  * starts the same timer.
  *
  * Transitions (ADR 0037): the button's width follows the *shape* of its text (digits counted as

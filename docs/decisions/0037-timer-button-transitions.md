@@ -31,5 +31,15 @@ the size changes etc, make it predictable and elegant instead of glitchy". Two c
 - **State changes fade the content in.** Idle, running, stopped and done are each their own view,
   which fades in (`motion.base`) from its first frame, so the new text never shows at full strength
   before the fade starts. The state the screen opens on appears at once.
-- **Ring colour** still changes at once with the state; at those moments the ring is either empty
-  (starting) or the content is fading in (done), so the change reads with the fade.
+- **Ring colour** still changes at once with the state, while the content fades in; a new
+  countdown's ring is filling up from empty at that moment (below), so the change reads with it.
+- **Countdowns empty.** The user: "the countdown timer everywhere should be fill then empty instead
+  of the current empty to fill". Every countdown shows what is left:
+  - the header ring and the live timer's ring (`useTimerRing`): a new or replaced countdown, and
+    +/- seconds, ease from what the ring shows to the new reading over `motion.slow` (450 ms), so a
+    new countdown fills up and then empties; at zero a faint full ring in the finished colour marks
+    it done;
+  - the rest bar under a set already emptied;
+  - the workout notification's progress bar (native change in `modules/workout-session`);
+  - the hold-to-confirm pill (`HoldRing`), which counts its seconds down, now empties too.
+  A stopwatch still fills once a minute: it has no end to empty to.

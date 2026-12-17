@@ -82,10 +82,11 @@ internal object Notifications {
     } else b.setCategory(Notification.CATEGORY_PROGRESS)
     if (s.resting(now)) {
       val left = s.restEndsAtMs - now
-      val done = ((s.restTotalMs - left).toDouble() / s.restTotalMs * PROGRESS_MAX).toInt().coerceIn(0, PROGRESS_MAX)
+      // The bar shows the rest that is left: full when it starts, empty at zero, like the app's timers.
+      val remaining = (left.toDouble() / s.restTotalMs * PROGRESS_MAX).toInt().coerceIn(0, PROGRESS_MAX)
       b.setContentText(s.restText)
         .setWhen(s.restEndsAtMs)
-        .setProgress(PROGRESS_MAX, done, false)
+        .setProgress(PROGRESS_MAX, remaining, false)
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) b.setChronometerCountDown(true)
     } else {
       b.setContentText(s.text).setWhen(s.startedAtMs)

@@ -94,6 +94,8 @@ export interface ThemeTokens {
   motion: {
     fast: number;
     base: number;
+    /** A reading easing to a new value: a timer ring filling up as a countdown starts, or after +/- seconds. */
+    slow: number;
     /** Expand/collapse and other physical moves. Near-critical damping = stiff, no bounce. */
     spring: { stiffness: number; damping: number; mass: number };
     /** A pressed control springing back on release: a little overshoot, for life. */

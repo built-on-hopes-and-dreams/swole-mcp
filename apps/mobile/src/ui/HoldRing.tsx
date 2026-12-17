@@ -14,7 +14,8 @@ const R = (SIZE - STROKE) / 2;
 const C = 2 * Math.PI * R;
 
 /**
- * "Hold 2 more seconds to <action>" pill with a ring that fills as the hold runs. Purely visual:
+ * "Hold 2 more seconds to <action>" pill with a ring that starts full and empties as the hold runs
+ * down, like every countdown in the app (ADR 0037). Purely visual:
  * whoever owns the gesture drives `progress` (0 → 1). Hidden while progress is 0.
  */
 export function HoldRing({ progress, seconds, action }: { progress: SharedValue<number>; seconds: number; action: string }) {
@@ -26,7 +27,7 @@ export function HoldRing({ progress, seconds, action }: { progress: SharedValue<
       if (n !== prev) scheduleOnRN(setLeft, n);
     },
   );
-  const ring = useAnimatedProps(() => ({ strokeDashoffset: C * (1 - progress.value) }));
+  const ring = useAnimatedProps(() => ({ strokeDashoffset: C * progress.value }));
   const pill = useAnimatedStyle(() => {
     const shown = progress.value > 0 ? 1 : 0;
     return { opacity: shown, transform: [{ scale: 0.9 + 0.1 * shown }] };

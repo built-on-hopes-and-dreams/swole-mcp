@@ -23,6 +23,7 @@ export const volt = defineTheme({
   motion: {
     fast: 110,
     base: 200,
+    slow: 450,
     spring: { stiffness: 600, damping: 48, mass: 1 },
     pop: { stiffness: 520, damping: 14, mass: 0.6 },
     pressScale: 0.96,

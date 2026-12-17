@@ -7,7 +7,7 @@ import { scheduleAlert } from './timerAlert';
  * workout it belongs to, so a timer left over from a finished workout never shows on the next one.
  *
  * Countdown: the last 3 s beep + vibrate (timerAlert.ts); "Done" shows for DONE_MS, then clears.
- * `total` moves with +/- adjustments, so progress = 1 - remaining / total stays continuous.
+ * `total` moves with +/- adjustments, so the ring (remaining / total) stays continuous.
  */
 export type TimerRun =
   /** Elapsed = (pausedAt ?? now) − since. Stop pauses (time kept); resume shifts `since`; reset clears. */
