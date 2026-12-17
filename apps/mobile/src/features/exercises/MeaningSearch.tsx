@@ -9,13 +9,12 @@ import { wantedText } from './search';
 /** Typing pause before the query is embedded (design: ~150 ms). */
 export const MEANING_DEBOUNCE_MS = 150;
 
-/** The catalogue vectors built into the app (scripts/catalog/vectors.ts). Read once, on first use. */
-let bundled: VectorPack | null | undefined;
-export function loadBundledVectors(): VectorPack | null {
+/** The catalogue vectors built into the app (scripts/catalog/vectors.ts). Read once, on first use; a bad pack throws. */
+let bundled: VectorPack | undefined;
+export function loadBundledVectors(): VectorPack {
   if (bundled === undefined) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const parsed = vectorPackSchema.safeParse(require('./catalog-vectors.json'));
-    bundled = parsed.success ? parsed.data : null;
+    bundled = vectorPackSchema.parse(require('./catalog-vectors.json'));
   }
   return bundled;
 }

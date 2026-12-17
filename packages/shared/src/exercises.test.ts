@@ -78,7 +78,7 @@ test('main muscle group is the group of the biggest single muscle', () => {
     { slug: 'latissimus-dorsi', share: 0.35 },
     { slug: 'biceps-long-head', share: 0.18 },
     { slug: 'biceps-short-head', share: 0.12 },
-    { slug: 'lower-trapezius', share: 0.1 },
+    { slug: 'lower-traps', share: 0.1 },
     { slug: 'brachialis', share: 0.08 },
     { slug: 'infraspinatus', share: 0.07 },
     { slug: 'teres-major', share: 0.05 },

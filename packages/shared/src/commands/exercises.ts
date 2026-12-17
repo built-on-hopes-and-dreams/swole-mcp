@@ -27,7 +27,7 @@ import {
   type Exercise,
 } from '../exercises.ts';
 import { METRICS, type MetricId } from '../metrics.ts';
-import { MUSCLE_TREE, leavesOfShareSlug, type MuscleTreeNode } from '../muscles/taxonomy.ts';
+import { MUSCLE_TREE, isMuscleShareSlug, leavesOfShareSlug, type MuscleTreeNode } from '../muscles/taxonomy.ts';
 import { muscleAllocationSchema } from '../muscles/types.ts';
 import { exerciseSeries } from '../performance.ts';
 import { SET_TYPES } from '../set-types.ts';
@@ -133,7 +133,7 @@ export const getReference = defineCommand({
 
 const muscleFilter = z
   .string()
-  .refine((s) => leavesOfShareSlug(s).length > 0, { message: 'unknown muscle or group; see get_reference' })
+  .refine(isMuscleShareSlug, { message: 'unknown muscle or group; see get_reference' })
   .describe('A muscle or muscle group id from get_reference. Matches exercises that put any share of the work on it.');
 
 export const findExercises = defineCommand({
@@ -464,6 +464,16 @@ export const updateExercise = defineCommand({
     });
     if (input.name !== undefined) await sameNameNotice(ctx, doc.name, cur.id);
     ctx.put('exercise', doc, cur.version);
+    // Units saved for columns it no longer has go with them, in the same change (ADR 0031).
+    if (columnsChange) {
+      const pref = await ctx.get('exercise_pref', cur.id);
+      if (pref) {
+        const units = usableUnits(pref.doc.units, doc.metrics);
+        if (Object.keys(units).length !== Object.keys(pref.doc.units).length) {
+          ctx.put('exercise_pref', exercisePrefSchema.parse({ ...pref.doc, units, updatedAt: ctx.now }), pref.version);
+        }
+      }
+    }
     return { exercise: ownView(doc, ctx.now), notices: [] };
   },
 });

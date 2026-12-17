@@ -248,7 +248,7 @@ export function leavesOfShareSlug(slug: string): MuscleSlug[] {
   if (isMuscleGroupId(slug)) {
     return leavesOfGroup(slug);
   }
-  return [];
+  throw new Error(`unknown muscle or group ${slug}`);
 }
 
 export function topLevelGroupIdOf(slug: MuscleSlug): MuscleGroupId {

@@ -136,8 +136,8 @@ export const UNIT_SYSTEMS = ['metric', 'imperial', 'custom'] as const;
 export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
 
 /**
- * Stored on the profile. `custom` only holds overrides; anything missing falls back to metric,
- * so quantities added later get a sane unit without a data migration.
+ * Stored on the profile. With `system: 'custom'`, `custom` names a unit for every quantity: a
+ * quantity added later needs a migration that fills it in on stored profiles (ADR 0031).
  */
 export const unitPrefsSchema = z
   .object({
@@ -145,6 +145,11 @@ export const unitPrefsSchema = z
     custom: z.partialRecord(z.enum(QUANTITY_IDS), z.string()).default({}),
   })
   .superRefine((p, ctx) => {
+    if (p.system === 'custom') {
+      for (const qid of QUANTITY_IDS) {
+        if (!(qid in p.custom)) ctx.addIssue({ code: 'custom', path: ['custom', qid], message: `custom units name no unit for ${qid}` });
+      }
+    }
     for (const [qid, uid] of Object.entries(p.custom)) {
       if (!(quantity(qid as QuantityId).units as readonly string[]).includes(uid as string)) {
         ctx.addIssue({ code: 'custom', path: ['custom', qid], message: `${uid} is not a unit of ${qid}` });
@@ -160,7 +165,7 @@ export function resolveUnits(prefs: UnitPrefs | null | undefined): ResolvedUnits
   return Object.fromEntries(
     QUANTITIES.map((qt) => {
       const unit: UnitId =
-        system === 'imperial' ? qt.imperial : system === 'custom' ? ((prefs?.custom[qt.id] as UnitId | undefined) ?? qt.metric) : qt.metric;
+        system === 'imperial' ? qt.imperial : system === 'custom' ? (prefs!.custom[qt.id] as UnitId) : qt.metric;
       return [qt.id, unit];
     }),
   ) as ResolvedUnits;

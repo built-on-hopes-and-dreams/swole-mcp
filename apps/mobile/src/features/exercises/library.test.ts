@@ -104,6 +104,14 @@ test('exercises retired from the catalogue stay known, as deleted', () => {
   assert.ok(!library.all().some((e) => e.id === 'cat-old'));
 });
 
+test('removing a column from your own exercise removes its saved unit', () => {
+  const { library } = setup();
+  const mine = library.saveCustom({ name: 'Sled', columns: { metrics: ['load', 'distance'], body: 'none' }, oneSideAtATime: false, primary: ['quads'], secondary: [], equipment: [], description: '' });
+  library.setPref(mine.id, { units: { load: 'lb', distance: 'mi' } });
+  library.saveCustom({ id: mine.id, name: 'Sled', columns: { metrics: ['distance'], body: 'none' }, oneSideAtATime: false, primary: ['quads'], secondary: [], equipment: [], description: '' });
+  assert.deepEqual(library.prefs().get(mine.id)?.units, { distance: 'mi' });
+});
+
 test('deleting your own exercise sends its last doc with the delete', () => {
   const { db, library } = setup();
   const mine = library.saveCustom({ name: 'Landmine press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: ['barbell'], description: '' });

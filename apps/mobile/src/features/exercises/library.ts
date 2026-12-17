@@ -7,6 +7,7 @@ import {
   exerciseSchema,
   sharesFromPick,
   structuralSetTypes,
+  usableUnits,
   type CategoryId,
   type CustomColumnsPick,
   type CustomExercise,
@@ -174,6 +175,11 @@ export function createExerciseLibrary(
         updatedAt: t,
       });
       put(doc);
+      // Units saved for columns it no longer has go with them, never kept and hidden (ADR 0031).
+      const pref = old ? current().prefs.get(doc.id) : undefined;
+      if (pref && Object.keys(usableUnits(pref.units, doc.metrics)).length !== Object.keys(pref.units).length) {
+        setPref(doc.id, { units: usableUnits(pref.units, doc.metrics) });
+      }
       return doc;
     },
 

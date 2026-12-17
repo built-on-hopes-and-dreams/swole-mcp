@@ -3,10 +3,10 @@ export const env = {
   host: process.env.HOST ?? '0.0.0.0',
   /**
    * Where agents and browsers reach this API (no trailing slash). The MCP endpoint, its sign-in
-   * metadata and the consent page are built from it. Render sets RENDER_EXTERNAL_URL itself;
-   * locally .env sets PUBLIC_URL. Required (`requireEnv`).
+   * metadata and the consent page are built from it. One source: PUBLIC_URL (.env locally, the
+   * Render Dashboard in prod). Required (`requireEnv`).
    */
-  publicUrl: (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, ''),
+  publicUrl: (process.env.PUBLIC_URL ?? '').replace(/\/+$/, ''),
   supabaseUrl: process.env.SUPABASE_URL ?? '',
   /** Public key; per-request clients use it + the caller's JWT so Postgres RLS applies. */
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? '',
@@ -30,7 +30,7 @@ export function requireEnv(): void {
     ['SUPABASE_URL', env.supabaseUrl],
     ['SUPABASE_PUBLISHABLE_KEY', env.supabasePublishableKey],
     ['SUPABASE_SECRET_KEY', env.supabaseSecretKey],
-    ['PUBLIC_URL (or Render\'s RENDER_EXTERNAL_URL)', env.publicUrl],
+    ['PUBLIC_URL', env.publicUrl],
   ]
     .filter(([, v]) => !v)
     .map(([k]) => k);

@@ -27,19 +27,19 @@ const ANDROID: Record<HapticKind, [Haptics.AndroidHaptics, number, Haptics.Andro
 const play = (kind: HapticKind) => {
   if (Platform.OS === 'android') {
     const [want, api, older] = ANDROID[kind];
-    Haptics.performAndroidHapticsAsync((Platform.Version as number) >= api ? want : older).catch(() => {});
+    void Haptics.performAndroidHapticsAsync((Platform.Version as number) >= api ? want : older);
     return;
   }
   if (Platform.OS !== 'ios') return;
-  const run =
+  void (
     kind === 'tick'
       ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       : kind === 'card'
         ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft)
         : kind === 'key'
           ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-          : Haptics.selectionAsync();
-  run.catch(() => {});
+          : Haptics.selectionAsync()
+  );
 };
 
 /** Play a haptic. Dial and slot ticks are paced (35 ms) so a fast fling never buzzes. */

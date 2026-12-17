@@ -322,6 +322,16 @@ test('set_exercise_preference keeps units and rest per exercise, checked against
   await assert.rejects(s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: hour.version, restSec: 3601 }), /restSec|3600/);
 });
 
+test('removing a column removes its saved unit in the same change', async () => {
+  const s = store();
+  const made = (
+    await s.run('create_exercise', { name: 'Sled push', muscles: [{ slug: 'quads', share: 1 }], bodyFraction: 0, metrics: ['load', 'distance', 'duration'], oneSideAtATime: false })
+  ).out.exercise;
+  await s.run('set_exercise_preference', { exerciseId: made.id, version: null, units: { load: 'lb', distance: 'mi' } });
+  await s.run('update_exercise', { exerciseId: made.id, version: made.version, metrics: ['distance', 'duration'] });
+  assert.deepEqual((s.rows.get(`exercise_pref:${made.id}`)!.doc as any).units, { distance: 'mi' });
+});
+
 test('a saved unit the column does not offer is refused, never stored', async () => {
   const s = store();
   const first = (await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: null, favorite: true, units: { load: 'lb' } })).out.preference;

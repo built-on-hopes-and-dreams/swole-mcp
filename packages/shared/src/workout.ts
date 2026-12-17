@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { METRICS, effectiveLoadKg, type MetricId } from './metrics.ts';
 import type { MuscleShare } from './muscles/types.ts';
-import { isMuscleSlug, leavesOfShareSlug, muscleSlugLabel, topLevelGroupIdOf } from './muscles/slugs.ts';
+import { leavesOfShareSlug, muscleSlugLabel, topLevelGroupIdOf, type MuscleSlug } from './muscles/slugs.ts';
 import { setType, setTypeIdSchema } from './set-types.ts';
 import { scheduledRefSchema } from './routines.ts';
 
@@ -261,14 +261,13 @@ export type MuscleGroupStimulus = {
  * tagged on a group is split evenly over its leaf muscles first.
  */
 export function stimulusByGroup(stim: Record<string, number>): MuscleGroupStimulus[] {
-  const leaves = new Map<string, number>();
+  const leaves = new Map<MuscleSlug, number>();
   for (const [slug, v] of Object.entries(stim)) {
     const ids = leavesOfShareSlug(slug);
     for (const id of ids) leaves.set(id, (leaves.get(id) ?? 0) + v / ids.length);
   }
   const groups = new Map<string, MuscleGroupStimulus>();
   for (const [slug, value] of leaves) {
-    if (!isMuscleSlug(slug)) continue;
     const id = topLevelGroupIdOf(slug);
     const g = groups.get(id) ?? { groupId: id, label: muscleSlugLabel(id), value: 0, muscles: [] };
     g.value += value;

@@ -77,7 +77,7 @@ public class KeypadEditText extends EditText {
     setIncludeFontPadding(false);
     setSelectAllOnFocus(true);
     setSaveEnabled(false);
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+    setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
     setOnEditorActionListener((v, actionId, event) -> {
       blurField(); // hardware Enter
       return true;

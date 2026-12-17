@@ -19,3 +19,5 @@ services:
         value: sb_publishable_8fWPLCfP8afKxOS6YuYFYA_E6N6-8Ia
       - key: SUPABASE_SECRET_KEY
         sync: false # entered in the Render Dashboard
+      - key: PUBLIC_URL
+        sync: false # entered in the Render Dashboard: the same https origin as API_PUBLIC_URL

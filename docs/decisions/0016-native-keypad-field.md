@@ -1,6 +1,6 @@
 # 0016 — Keypad fields are native Android fields; the platform owns focus, highlight, selection and edits
 
-**Date:** 2026-12-13 · **Status:** accepted · Supersedes 0014 (controller-owned text and active field) and the field parts of 0015; keeps 0015's derived pad and spotlight and 0013's typing buffer
+**Date:** 2026-12-13 · **Status:** accepted; the iOS "falls back" wording is a platform branch under 0031 · Supersedes 0014 (controller-owned text and active field) and the field parts of 0015; keeps 0015's derived pad and spotlight and 0013's typing buffer
 
 ## Context
 On the emulator the field highlight came after the selection, not with the tap. Every visible part of a keypad field went through JavaScript: React Native focuses a `TextInput` only from JS (`Pressability.onPress` → `focus()`, after the finger lifts), and our border was React state rendered after the controller activated the field. 0014 and 0015 fixed which field gets the keys by moving more state into a JS controller (text, selection, active field, a native-selection mirror with a settle window), which made the lag structural: nothing could appear before a JS round trip and a render.
