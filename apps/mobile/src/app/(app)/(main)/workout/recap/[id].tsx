@@ -1,35 +1,41 @@
 import type { ReactNode } from 'react';
+import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { formatSI, muscleSlugLabel, muscleStimulus, setVolumeKg, type Workout } from '@swole/shared';
+import { bestMedal, formatSI, muscleSlugLabel, muscleStimulus, recordAchievements, setVolumeKg, type Workout } from '@swole/shared';
 import { useExerciseFacts } from '../../../../../features/exercises/catalog';
 import { useProfile } from '../../../../../features/profile/data';
 import { durationOf, headlineOf, supportingStats, unitFor, workoutStats } from '../../../../../features/workout/format';
 import { useActiveWorkout } from '../../../../../features/workout/hooks';
 import { useWorkout } from '../../../../../features/workout/history';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
+import { ExerciseRail, ScorePanel } from '../../../../../features/workout/WorkoutSummary';
+import { BlockHead, ExerciseBreakdown, Fact, Headline, RecapBlock, STAT_GLYPH } from '../../../../../features/workout/RecapParts';
+import { changeFrom, changeText, exerciseLines } from '../../../../../features/workout/recap';
 import { TemplateOffer } from '../../../../../features/templates/TemplateOffer';
-import { TextButton } from '../../../../../ui/TextButton';
+import { usePreviousTemplateWorkout } from '../../../../../features/templates/hooks';
 import { RecordList, prCount } from '../../../../../features/performance/RecordList';
-import { Medal } from '../../../../../ui/Medal';
-import { bestMedal } from '@swole/shared';
+import { WorkoutSharing, useShareComposer } from '../../../../../features/social/WorkoutSharing';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../../user/UserScope';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAgentEditView } from '../../../../../data/useAgentEdits';
 import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../../ui/Button';
-import { Masthead } from '../../../../../ui/Masthead';
+import { Medal, MEDAL_NAMES } from '../../../../../ui/Medal';
 import { Screen } from '../../../../../ui/Screen';
-import { StatStrip } from '../../../../../ui/StatStrip';
-import { Body, Display, Kicker, Label } from '../../../../../ui/Text';
+import { StatCell, type Stat } from '../../../../../ui/StatStrip';
+import { TabHeader } from '../../../../../ui/TabHeader';
+import { TextButton } from '../../../../../ui/TextButton';
+import { Label } from '../../../../../ui/Text';
 
-import { WorkoutSharing, useShareComposer } from '../../../../../features/social/WorkoutSharing';
 /**
- * After a workout: a short "wrapped" of the session, cards dropping in one by one, then what to do
- * with its plan (update the template, or keep a blank workout as one). Every set of it is on the
- * workout's own page (workout/history/[id]).
+ * After a workout (ADR 0040): the same scoreboard as the running workout, now final. The headline
+ * number with how it moved since the last workout of the same template, time and records beside it,
+ * the rail of exercises and the muscles worked. Then the heaviest set and the muscle worked hardest
+ * side by side, the medals, where the effort went exercise by exercise, and who sees it. On a fresh finish the blocks drop in one by one, and what
+ * to do with the plan (update the template, or keep a blank workout as one) comes first. Every
+ * block follows the stored workout, so an agent's change through MCP shows here as it syncs.
  */
 export default function Recap() {
   const t = useTheme();
@@ -42,107 +48,128 @@ export default function Recap() {
   const { agentEdits } = useUserScope();
   const insets = useSafeAreaInsets();
   const agent = useAgentEditView(agentEdits, 'workout', id);
+  const prev = usePreviousTemplateWorkout(w);
+  const bodyMassKg = w?.bodyMassKg ?? profile.bodyMassKg;
+  const lines = useMemo(() => (w ? exerciseLines(w, { facts, bodyMassKg }) : []), [w, facts, bodyMassKg]);
 
   if (!w) {
     return (
       <Screen footer={<PrimaryButton label="Home" onPress={() => router.dismissTo('/')} />}>
-        <Masthead />
-        <Display size={28} style={{ marginTop: t.space.xl }}>Workout not found</Display>
+        <TabHeader kicker="Workout" title="Workout not found" />
       </Screen>
     );
   }
 
   // The weigh-in saved with the workout, if any: old workouts keep the numbers they had.
-  const ctx = { facts, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg };
+  const ctx = { facts, bodyMassKg };
   const stats = workoutStats(w, ctx, units);
+  const head = headlineOf(stats);
+  const moved = prev ? changeFrom(head.value, workoutStats(prev, { facts, bodyMassKg: prev.bodyMassKg ?? profile.bodyMassKg }, units)[head.id].value) : null;
   const top = Object.entries(muscleStimulus(w, ctx)).sort((a, b) => b[1] - a[1])[0];
   const best = bestSet(w, ctx);
-  const head = headlineOf(stats);
+  const medals = recordAchievements(w.records).length;
+  const medal = bestMedal(w.records);
   const isFresh = fresh === '1';
   // The plan as it was in the workout (skipped sets too): only right after finishing. Once an agent
   // has changed the saved workout (another version), the offer works from what it saved.
   const plan = isFresh && lastPlan?.id === w.id ? (lastPlan.updatedAt === w.updatedAt ? lastPlan : w) : null;
 
   let i = 0;
-  const card = (children: ReactNode) => (
-    <Animated.View
-      entering={isFresh ? FadeInDown.delay(150 + 140 * i++).duration(380) : undefined}
-      style={{ borderTopWidth: 1, borderColor: t.colors.line, paddingVertical: t.space.lg, gap: t.space.xs }}
-    >
+  const block = (children: ReactNode, framed = true) => (
+    <RecapBlock index={i++} fresh={isFresh} framed={framed}>
       {children}
-    </Animated.View>
+    </RecapBlock>
   );
+
+  const side: Stat[] = [
+    { label: 'Time', value: durationOf(w), icon: 'timer' },
+    ...supportingStats(stats, 1).map(({ id, ...s }) => ({ ...s, icon: STAT_GLYPH[id] })),
+    {
+      label: 'PRs',
+      value: String(medals),
+      icon: 'trophy',
+      tone: medals > 0 ? 'accent' : 'ink',
+      lead: medal ? { mark: <Medal rank={medal} />, label: `best ${MEDAL_NAMES[medal].toLowerCase()} medal` } : undefined,
+    },
+  ];
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="workout" inset={insets.top} style={{ flex: 1 }}>
-      <Screen
-        footer={
-            <PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />
-        }
-      >
-        <Masthead right={isFresh ? 'Saved' : shortDate(w.startedAt)} />
-        <LiveMark path="name" style={{ marginTop: t.space.xl, marginBottom: t.space.lg, gap: t.space.sm }}>
-          <Kicker>{isFresh ? 'Workout done' : 'Workout'}</Kicker>
-          <Display size={32} numberOfLines={2}>{w.name}</Display>
+      <Screen footer={<PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />}>
+        <LiveMark path="name">
+          <TabHeader kicker={isFresh ? 'Workout done · saved' : `Workout · ${shortDate(w.startedAt)}`} title={w.name} lines={2} />
         </LiveMark>
 
-        {/* The one thing here that asks something: first, never under the Continue button. */}
-        {plan ? <TemplateOffer workout={w} plan={plan} waitFor={agent.editing} wrap={card} /> : null}
+        <View style={{ gap: t.space.md }}>
+          {/* The one thing here that asks something: first, never under the Continue button. */}
+          {plan ? <TemplateOffer workout={w} plan={plan} waitFor={agent.editing} wrap={(c) => block(c)} /> : null}
 
-        {card(
-          <LiveMark path={['startedAt', 'endedAt']} style={{ gap: t.space.xs }}>
-            <Label>Time under the bar</Label>
-            <Display size={32}>{durationOf(w)}</Display>
-          </LiveMark>,
-        )}
-        {card(
-          <LiveMark path={['exercises', 'bodyMassKg']} style={{ gap: t.space.xs }}>
-            <Label>{head.label}</Label>
-            <Display size={32} tone="accent">{head.text}</Display>
-          </LiveMark>,
-        )}
-        {card(
-          <LiveMark path={['exercises', 'bodyMassKg']}>
-            <StatStrip stats={supportingStats(stats)} />
-          </LiveMark>,
-        )}
-        {w.records.length
-          ? card(
-              <LiveMark path="records" style={{ gap: t.space.xs }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-                  <Medal rank={bestMedal(w.records)!} size={18} />
-                  <Label>{prCount(w)}</Label>
+          {block(
+            <LiveMark path={['exercises', 'bodyMassKg', 'startedAt', 'endedAt', 'records']}>
+              <ScorePanel rounded>
+                <View style={{ flexDirection: 'row', paddingTop: t.space.sm }}>
+                  <View style={{ flex: 1, paddingHorizontal: t.space.md, justifyContent: 'center' }}>
+                    <Headline
+                      glyph={STAT_GLYPH[head.id]}
+                      label={head.label}
+                      value={head.text}
+                      change={prev && moved != null ? { text: changeText(moved), up: changeText(moved) === 'Same' ? null : moved > 0, when: shortDate(prev.startedAt) } : null}
+                    />
+                  </View>
+                  <View style={{ flex: 1, borderLeftWidth: 1, borderColor: t.colors.line }}>
+                    {side.map((s, n) => (
+                      <StatCell
+                        key={s.label}
+                        stat={s}
+                        style={{ paddingHorizontal: t.space.md, paddingTop: n === 0 ? 0 : t.space.xs, paddingBottom: t.space.xs, borderTopWidth: n === 0 ? 0 : 1, borderColor: t.colors.line }}
+                      />
+                    ))}
+                  </View>
                 </View>
-                <RecordList workout={w} units={units} limit={5} onOpen={(id) => router.push({ pathname: '/exercise/[id]', params: { id } })} />
-              </LiveMark>,
-            )
-          : null}
-        {best
-          ? card(
-              <>
-                <Label>Heaviest set</Label>
-                <Display size={22}>{best.name}</Display>
-                <Body tone="muted">
-                  {(() => {
-                    const u = unitFor('load', { display: {} }, units)!;
-                    return `${formatSI(u, best.load)} × ${best.reps}`;
-                  })()}
-                </Body>
-              </>,
-            )
-          : null}
-        {top
-          ? card(
-              <>
-                <Label>Worked hardest</Label>
-                <Display size={24}>{muscleSlugLabel(top[0])}</Display>
-              </>,
-            )
-          : null}
-        {card(<MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} />)}
-        {card(<WorkoutSharing workout={w} onShare={share} waitFor={agent.editing} />)}
-        {card(<TextButton label="Every set of this workout" glyph="arrow.forward" onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })} />)}
-        {isFresh ? <Label style={{ marginTop: t.space.md }}>Saved on this phone · syncs when online</Label> : null}
+                <ExerciseRail exercises={w.exercises} finished />
+                <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
+                  <MuscleSummary workout={w} bodyMassKg={bodyMassKg} framed={false} />
+                </View>
+              </ScorePanel>
+            </LiveMark>,
+            false,
+          )}
+
+          {best || top
+            ? block(
+                <View style={{ flexDirection: 'row', gap: t.space.md }}>
+                  {best ? <Fact glyph="dumbbell" label="Heaviest set" value={best.name} line={`${formatSI(unitFor('load', { display: {} }, units)!, best.load)} × ${best.reps}`} /> : null}
+                  {top ? <Fact glyph="muscle" label="Worked hardest" value={muscleSlugLabel(top[0])} /> : null}
+                </View>,
+                false,
+              )
+            : null}
+
+          {w.records.length
+            ? block(
+                <LiveMark path="records" style={{ gap: t.space.sm }}>
+                  <BlockHead glyph="trophy" text={prCount(w)} aside={medal ? <Medal rank={medal} size={18} /> : null} />
+                  <RecordList workout={w} units={units} limit={5} onOpen={(exerciseId) => router.push({ pathname: '/exercise/[id]', params: { id: exerciseId } })} />
+                </LiveMark>,
+              )
+            : null}
+
+          {lines.length
+            ? block(
+                <LiveMark path="exercises" style={{ gap: t.space.xs }}>
+                  <BlockHead glyph="layers" text={`${lines.length} ${lines.length === 1 ? 'exercise' : 'exercises'}`} />
+                  <ExerciseBreakdown lines={lines} units={units} onOpen={(exerciseId) => router.push({ pathname: '/exercise/[id]', params: { id: exerciseId } })} />
+                </LiveMark>,
+              )
+            : null}
+
+          {block(<WorkoutSharing workout={w} onShare={share} waitFor={agent.editing} />)}
+          {block(
+            <TextButton label="Every set of this workout" glyph="arrow.forward" onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })} />,
+            false,
+          )}
+          {isFresh ? <Label>Saved on this phone · syncs when online</Label> : null}
+        </View>
       </Screen>
     </AgentEditScope>
   );

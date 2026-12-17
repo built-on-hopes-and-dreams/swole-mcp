@@ -33,6 +33,8 @@ export interface LibraryExercise extends Exercise {
   custom: boolean;
   /** Removed (own: deleted by the user; catalogue: retired). Still found by id for history. */
   deleted: boolean;
+  /** When your own exercise was last saved (by you or an agent); null for the catalogue's. */
+  changedAt: string | null;
 }
 
 export interface CustomExerciseInput {
@@ -92,11 +94,11 @@ export function createExerciseLibrary(
     const key = db.version(TABLES);
     if (cache?.key === key) return cache;
     const byId = new Map<string, LibraryExercise>();
-    for (const e of opts.base.retired ?? []) byId.set(e.id, { ...e, custom: false, deleted: true });
-    for (const e of opts.base.exercises) byId.set(e.id, { ...e, custom: false, deleted: false });
+    for (const e of opts.base.retired ?? []) byId.set(e.id, { ...e, custom: false, deleted: true, changedAt: null });
+    for (const e of opts.base.exercises) byId.set(e.id, { ...e, custom: false, deleted: false, changedAt: null });
     for (const r of db.sql.getAllSync<{ doc: string; deleted: number }>('SELECT doc, deleted FROM catalog_rows')) {
       const doc = exerciseSchema.safeParse(JSON.parse(r.doc));
-      if (doc.success) byId.set(doc.data.id, { ...doc.data, custom: false, deleted: r.deleted === 1 });
+      if (doc.success) byId.set(doc.data.id, { ...doc.data, custom: false, deleted: r.deleted === 1, changedAt: null });
       else if (r.deleted === 1) {
         const id = (JSON.parse(r.doc) as { id?: string }).id;
         const old = id ? byId.get(id) : undefined;
@@ -105,7 +107,7 @@ export function createExerciseLibrary(
     }
     for (const r of db.sql.getAllSync<{ doc: string; deleted_at: string | null }>('SELECT doc, deleted_at FROM exercises')) {
       const doc = customExerciseSchema.safeParse(JSON.parse(r.doc));
-      if (doc.success) byId.set(doc.data.id, { ...doc.data, custom: true, deleted: r.deleted_at != null });
+      if (doc.success) byId.set(doc.data.id, { ...doc.data, custom: true, deleted: r.deleted_at != null, changedAt: doc.data.updatedAt });
     }
     const list = [...byId.values()].filter((e) => !e.deleted).sort((a, b) => a.name.localeCompare(b.name));
     const prefs = new Map<string, ExercisePref>();

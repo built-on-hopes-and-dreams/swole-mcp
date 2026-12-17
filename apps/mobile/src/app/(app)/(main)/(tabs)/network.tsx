@@ -7,7 +7,7 @@ import { useNow } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { IconAction } from '../../../../ui/IconAction';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { TabHeader } from '../../../../ui/TabHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Body } from '../../../../ui/Text';
 
@@ -27,7 +27,7 @@ export default function Network() {
 
   return (
     <SocialScreen>
-      <PageHeader eyebrow="Network" title="Friends" sub="See how your friends are training, and cheer them on." />
+      <TabHeader kicker="Network" title="Friends" sub="See how your friends are training, and cheer them on." />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, marginBottom: t.space.md }}>
         <IconAction glyph="search" label="Find people" onPress={() => router.push('/social/search')} />
         <IconAction glyph="person.add" label="Friend requests" badge={incoming ? String(incoming) : undefined} onPress={() => router.push('/social/requests')} />

@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { muscleStimulus, stimulusByGroup, type MuscleGroupStimulus, type Workout } from '@swole/shared';
+import { muscleStimulus, stimulusByGroup, type MuscleGroupStimulus, type MuscleShare, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { accentFill } from '../../ui/energy';
 import { Collapsible } from '../../ui/Collapsible';
@@ -14,7 +14,9 @@ const PAGES = ['Muscles', 'Body'] as const;
 const SPRING = { damping: 26, stiffness: 260, overshootClamping: true };
 
 /**
- * Where the work went. Two pages in the box itself, swiped sideways:
+ * Where the work went, or for one exercise (`muscles`, its catalogue shares: the exercise screen,
+ * ADR 0040) where it goes, each group with its share of the whole. Two pages in the box itself,
+ * swiped sideways:
  * 1. muscle groups (Chest, Back, …); tap a group for its muscles,
  * 2. the body view: the slot for the 3D body (docs/features/body-3d.md), not built yet.
  * The header folds the whole box; its title is in the kicker style, like stat labels. Framed (the
@@ -29,14 +31,16 @@ const SPRING = { damping: 26, stiffness: 260, overshootClamping: true };
  */
 export function MuscleSummary({
   workout,
-  bodyMassKg,
+  muscles,
+  bodyMassKg = null,
   defaultOpen = true,
   title = 'Muscles worked',
   framed = true,
   ready = true,
-}: {
-  workout: Pick<Workout, 'exercises'>;
-  bodyMassKg: number | null;
+}: (
+  | { workout: Pick<Workout, 'exercises'>; muscles?: never; bodyMassKg: number | null }
+  | { muscles: readonly MuscleShare[]; workout?: never; bodyMassKg?: never }
+) & {
   defaultOpen?: boolean;
   /** First page's name: "Muscles it trains" for a template. */
   title?: string;
@@ -51,7 +55,17 @@ export function MuscleSummary({
   const [page, setPage] = useState(0);
   const facts = useExerciseFacts();
   // Recomputed only when the exercises change, not on every render of the screen around it.
-  const groups = useMemo(() => (ready ? stimulusByGroup(muscleStimulus(workout, { facts, bodyMassKg })) : []), [ready, workout.exercises, facts, bodyMassKg]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => {
+    if (!ready) return [];
+    if (muscles) {
+      const shares: Record<string, number> = {};
+      for (const m of muscles) shares[m.slug] = (shares[m.slug] ?? 0) + m.share;
+      return stimulusByGroup(shares);
+    }
+    return stimulusByGroup(muscleStimulus(workout, { facts, bodyMassKg }));
+  }, [ready, muscles, workout?.exercises, facts, bodyMassKg]); // eslint-disable-line react-hooks/exhaustive-deps
+  // An exercise's groups read as shares of the whole ("Chest 62%"); a workout's only as bars.
+  const total = muscles ? groups.reduce((n, g) => n + g.value, 0) : 0;
   const x = useSharedValue(0); // offset of the page strip
   const w = useSharedValue(0);
   const at = useSharedValue(0); // page index, UI thread copy
@@ -130,10 +144,10 @@ export function MuscleSummary({
               <View onLayout={measured(0)} style={{ width, paddingHorizontal: t.space.md, paddingBottom: t.space.sm }}>
                 {groups.length === 0 ? (
                   <Body tone="muted" style={{ fontSize: 14, paddingVertical: t.space.xs }}>
-                    Finish a set and the muscles it hit show here
+                    {muscles ? 'No muscles set.' : 'Finish a set and the muscles it hit show here'}
                   </Body>
                 ) : (
-                  groups.map((g) => <GroupRow key={g.groupId} group={g} max={groups[0]!.value} />)
+                  groups.map((g) => <GroupRow key={g.groupId} group={g} max={groups[0]!.value} total={total} />)
                 )}
               </View>
               <View onLayout={measured(1)} style={{ width, minHeight: 160, alignItems: 'center', justifyContent: 'center', padding: t.space.md }}>
@@ -160,8 +174,11 @@ function Dots({ page }: { page: number }) {
   );
 }
 
-/** One group: name + bar; tap to show its muscles, each with its own bar. */
-function GroupRow({ group: g, max }: { group: MuscleGroupStimulus; max: number }) {
+/** "62%" of `total`, or nothing when there is no total (a workout's groups). */
+const shareText = (v: number, total: number) => (total > 0 ? `${Math.round((v / total) * 100)}%` : null);
+
+/** One group: name + bar; tap to show its muscles, each with its own bar. With a `total`, each also shows its share. */
+function GroupRow({ group: g, max, total }: { group: MuscleGroupStimulus; max: number; total: number }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
   return (
@@ -170,13 +187,14 @@ function GroupRow({ group: g, max }: { group: MuscleGroupStimulus; max: number }
         onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${g.label}, ${g.muscles.length} muscles`}
+        accessibilityLabel={[g.label, shareText(g.value, total), `${g.muscles.length} muscles`].filter(Boolean).join(', ')}
         style={({ pressed }) => ({ paddingVertical: 6, gap: 4, opacity: pressed ? 0.6 : 1 })}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
           <Body weight="700" style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>
             {g.label}
           </Body>
+          {total > 0 ? <Label tone="ink">{shareText(g.value, total)}</Label> : null}
           <Chevron open={open} small />
         </View>
         <Bar pct={max > 0 ? g.value / max : 0} />
@@ -185,9 +203,12 @@ function GroupRow({ group: g, max }: { group: MuscleGroupStimulus; max: number }
         <View style={{ paddingLeft: t.space.md, paddingBottom: 4, gap: 6 }}>
           {g.muscles.map((m) => (
             <View key={m.slug} style={{ gap: 3 }}>
-              <Body tone="muted" style={{ fontSize: 13 }} numberOfLines={1}>
-                {m.label}
-              </Body>
+              <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+                <Body tone="muted" style={{ flex: 1, fontSize: 13 }} numberOfLines={1}>
+                  {m.label}
+                </Body>
+                {total > 0 ? <Label>{shareText(m.value, total)}</Label> : null}
+              </View>
               <Bar pct={max > 0 ? m.value / max : 0} thin />
             </View>
           ))}

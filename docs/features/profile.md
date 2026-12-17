@@ -9,14 +9,14 @@ New accounts are gated into a 3-step onboarding before the app opens:
 2. **Units**: Metric / Imperial / Custom, with every quantity listed (fixed for the presets, pickable for Custom).
 3. **Body**: height, weight, date of birth, sex.
 
-Afterwards, Profile (avatar in the Home masthead) edits the same fields.
+Afterwards, Profile (avatar at the right of the Home title) edits the same fields.
 
 ## Where
 - shared: `profile.ts` (schemas, `onboardingStep()`), `units.ts`, `metrics.ts` (ADR 0007)
 - db: `supabase/migrations/*_profile_onboarding.sql`: columns, check constraints, `profiles_guard` trigger, `username_available()`, `avatars` bucket and policies
 - api: `src/profile/routes.ts` (`GET /me`, `PATCH /me/profile`, `GET /usernames/:u`), `src/profile/store.ts`
 - mobile: gate in `app/(app)/_layout.tsx`; steps in `app/(app)/onboarding/`; `app/(app)/(main)/profile/` (hub `index` → `account`, `body`, `units`, each its own Save; kit `ui/NavRow`, `ui/PageHeader`); sections in `features/profile/forms.tsx`; data in `features/profile/data.ts`
-- UI kit reused by all of it: `ui/FieldFrame`, `Field`, `SelectField` + `ui/picker/PickerHost`, `QuantityField`, `DateField`, `ChoiceGroup`, `Avatar`, `StepHeader`, `Screen`, `Masthead`, `TextButton`
+- UI kit reused by all of it: `ui/FieldFrame`, `Field`, `SelectField` + `ui/picker/PickerHost`, `QuantityField`, `DateField`, `ChoiceGroup`, `Avatar`, `StepHeader`, `Screen`, `Masthead` (sign-in, onboarding and the profile gate only), `TabHeader` and `PageHeader` (a tab page's and a pushed page's title row, ADR 0040), `TextButton`
 
 ## Decisions
 - **Invariants live in Postgres** (username format, uniqueness and immutability; ranges; "onboarded ⇒ complete"; avatar path in your own folder; age ≥ 13). The API and app validate the same rules for UX, but the DB is the guard.

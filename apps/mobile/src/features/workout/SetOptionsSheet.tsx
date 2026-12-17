@@ -7,12 +7,13 @@ import { GhostButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { NoteField } from '../../ui/NoteField';
-import { Display, Label } from '../../ui/Text';
+import { Label } from '../../ui/Text';
 import type { PlanActions } from './planEdits';
 import { REST_MAX_SEC, REST_PRESETS, formatRest } from './format';
 import { DurationInput } from '../../ui/duration/DurationInput';
 import { SelectField } from '../../ui/SelectField';
-import { setTypeMark } from '../../ui/SetMark';
+import { SetMark, setTypeMark } from '../../ui/SetMark';
+import { SheetTitle } from '../../ui/SheetTitle';
 
 /**
  * Options for one set: how it performed (once done), type (only the ones this exercise offers),
@@ -56,10 +57,7 @@ export function SetOptionsSheet({
 
   return (
     <View style={{ gap: t.space.md }}>
-      <View>
-        <Display size={24}>Set {label}</Display>
-        <Label numberOfLines={1}>{e.name}</Label>
-      </View>
+      <SheetTitle kicker={e.name} glyph="dumbbell" title={`Set ${label}`} lead={<SetMark mark={setTypeMark(type)} color={t.colors.setType[type]} />} />
 
       {performance ? (
         <View style={{ gap: t.space.sm }}>

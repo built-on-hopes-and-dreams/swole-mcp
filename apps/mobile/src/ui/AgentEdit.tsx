@@ -154,11 +154,17 @@ export function LiveMark({
 }
 
 /** A row that stands for a whole document in a list (a template, a routine): lights up as one. */
-export function LiveRow({ editing, shown, style, children }: PropsWithChildren<{ editing: string | null; shown: AgentEdit | null; style?: StyleProp<ViewStyle> }>) {
+export function LiveRow({
+  editing,
+  shown,
+  style,
+  radius,
+  children,
+}: PropsWithChildren<{ editing: string | null; shown: AgentEdit | null; style?: StyleProp<ViewStyle>; /** Corner radius of the glow: the row's own (a card's), `radius.sm` when left out. */ radius?: number }>) {
   return (
     <View style={style}>
       {children}
-      <Glow on={!!shown} change={shown?.key ?? 0} />
+      <Glow on={!!shown} change={shown?.key ?? 0} radius={radius} />
       {editing ? <Shimmer /> : null}
       {editing ? <Tag text={`${editing} is editing`} live /> : shown ? <Tag text={didWhat(shown)} /> : null}
     </View>
@@ -191,7 +197,7 @@ export function AddingRow({ by, thing, announce }: { by: string; thing: string; 
   );
 }
 
-function Glow({ on, change }: { on: boolean; change: number }) {
+function Glow({ on, change, radius }: { on: boolean; change: number; radius?: number }) {
   const t = useTheme();
   const reduce = useReducedMotion();
   // The lit overlay's opacity: 0 off, 1 fully lit.
@@ -232,7 +238,7 @@ function Glow({ on, change }: { on: boolean; change: number }) {
           backgroundColor: t.colors.accentSoft,
           borderWidth: t.effects.stroke,
           borderColor: t.colors.accent,
-          borderRadius: t.radius.sm,
+          borderRadius: radius ?? t.radius.sm,
           ...glow(t, 'md'),
         },
         style,

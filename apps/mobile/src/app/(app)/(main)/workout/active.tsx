@@ -13,6 +13,7 @@ import { PlanCards, usePlanCards, useReorderRow } from '../../../../features/wor
 import { AudienceChoice } from '../../../../features/social/WorkoutSharing';
 import { usePrivacy } from '../../../../features/social/data';
 import { useLiveValue } from '../../../../lib/useLiveValue';
+import { SheetTitle } from '../../../../ui/SheetTitle';
 import { PlanEditorProvider, type PlanEditor } from '../../../../features/workout/PlanContext';
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
@@ -385,7 +386,7 @@ function EndSheet({
 
   return (
     <View style={{ gap: t.space.md }}>
-      <Label>End workout</Label>
+      <SheetTitle kicker="End workout" glyph="check" />
       <Animated.View style={shakeStyle}>
         <WorkoutTitleInput
           ref={titleRef}

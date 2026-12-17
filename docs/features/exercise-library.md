@@ -15,6 +15,7 @@ Pick from the full catalogue while training, search with gym words ("db chest", 
 - shared: `search-vectors.ts` (search text, vector pack, probes), `assistant.ts` (answer schemas, prompts). Scripts: `scripts/catalog/vectors.ts`, `embed.py` (`npm run catalog:vectors`).
 - photos: `features/exercises/images.ts` (bucket URL), `scripts/catalog/images.ts` (`npm run catalog:images`).
 - routes: `workout/add` (picker), `exercise/[id]` (info), `exercise/edit` (create/edit own), `library/exercises`, Library tab.
+- Library tab (ADR 0040): `features/library` `Shelf` rows for Exercises, Templates and Routines (cards, See all, a New card at the end); `picks.ts` chooses the 12 exercise cards (last trained or changed first, then favourites, then the rest). The info screen's muscles are `MuscleSummary` with the exercise's shares.
 - kit: `ui/SearchField`, `ui/FilterChip` (+ `ToggleChip`), `ui/SuggestionChip`, `ui/ChipSelect` (+ `ChipChoice`), `ui/Sparkline`, `ui/overlayInset`; glyphs `search`, `star`, `star.filled`.
 
 ## Decisions

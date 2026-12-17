@@ -9,6 +9,7 @@ Every finished workout: list (Home "Recent", Library → Workouts, a template's 
 ## Where
 - mobile: `features/workout/WorkoutList.tsx`, `history.ts` (`useWorkoutCount`), `format.ts` (`headlineOf`, `supportingStats`).
 - routes: `library/workouts` (50 at a time), `workout/history/[id]`, recap links to it.
+- Recap (ADR 0040): the scoreboard's frame (`ScorePanel`, `ExerciseRail` with `finished`), the headline's change against the last workout of the same template, heaviest set and hardest-worked muscle, medals, and an exercise breakdown (`features/workout/recap.ts`, `RecapParts.tsx`).
 
 ## Decisions
 - Detail reuses `PlanCards` in view mode; PRs will show in the card's `mark` slot from `workout.records` (ADR 0023).

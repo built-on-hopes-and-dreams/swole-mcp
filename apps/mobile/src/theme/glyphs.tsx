@@ -245,6 +245,22 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M7 3.5h10v5a5 5 0 01-10 0zM7 5.5H3.5c0 3 1.5 4.5 3.8 4.8M17 5.5h3.5c0 3-1.5 4.5-3.8 4.8M12 13.5v4M8 20.5h8" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
+  // A clipboard with two lines: a saved plan (a template).
+  template: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="5" y="5" width="14" height="16" stroke={color} strokeWidth={2.2} fill="none" />
+      <Rect x="9" y="3" width="6" height="4" fill={color} />
+      <Path d="M8.5 11.5h7M8.5 15.5h4.5" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // A month page with one day filled: a routine's weeks.
+  calendar: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="3.5" y="5.5" width="17" height="15" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M3.5 10h17M8 3v4M16 3v4" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+      <Rect x="13" y="13.5" width="4" height="4" fill={color} />
+    </Svg>
+  ),
   'tab.network': (p) => twoLifters(p),
   // Crescent and a leaf stem: sleep, food, the rest of the day.
   'tab.lifestyle': ({ size = 20, color }) => (

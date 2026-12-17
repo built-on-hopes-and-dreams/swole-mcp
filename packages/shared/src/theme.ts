@@ -70,12 +70,14 @@ export interface ThemeTokens {
     /** Width of a bold outline: active chips, lit panels, the agent-edit frame. */
     stroke: number;
     /**
-     * A set box in its set type's colour (ADR 0039): the colour's opacity (0–1) for its fill, its
-     * border, and its fill while pressed.
+     * A set type's mark in its colour (ADR 0039): the colour's opacity (0–1) for its fill and
+     * border in menus and lists, and for a hold-menu option under the finger.
      */
     typeBox: { fill: number; border: number; pressed: number };
     /** Thickness of a progress rail: the active workout's exercise rail. */
     rail: number;
+    /** A done set row's tint: the success colour at this share. */
+    doneTint: number;
     /** Opacity of what fades back while a field elsewhere is being typed in (the spotlight, ui/focus/FocusDim). */
     focusDim: number;
     /** A panel's accent wash (`colors.wash`): how far down it reaches before it is gone, as a share (%) of the panel's height. */
@@ -167,6 +169,9 @@ export const GLYPH_SLOTS = [
   'plate',
   'dumbbell',
   'muscle',
+  // Library shelves (ADR 0040): a saved plan, a calendar month (routines).
+  'template',
+  'calendar',
   // Bottom control pane (one per tab).
   'tab.network',
   'tab.lifestyle',

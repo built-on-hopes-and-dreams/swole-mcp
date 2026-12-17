@@ -6,7 +6,7 @@ import type { LibraryExercise } from './library';
 import { GOLDEN_CASES, runGolden } from './golden';
 
 const snapshot = JSON.parse(readFileSync(new URL('./catalog-snapshot.json', import.meta.url), 'utf8')) as { exercises: unknown[] };
-const items: LibraryExercise[] = snapshot.exercises.map((d) => ({ ...exerciseSchema.parse(d), custom: false, deleted: false }));
+const items: LibraryExercise[] = snapshot.exercises.map((d) => ({ ...exerciseSchema.parse(d), custom: false, deleted: false, changedAt: null }));
 
 // A one-hot vector per exercise id; a query "means" the exercises it should find.
 const ids = items.map((e) => e.id);

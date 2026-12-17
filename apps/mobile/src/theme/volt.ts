@@ -18,7 +18,7 @@ export const volt = defineTheme({
   }),
   space: { xs: 4, sm: 8, md: 16, lg: 24, xl: 40, xxl: 64 },
   radius: { sm: 8, md: 16, pill: 999 },
-  effects: { gradientAngle: 115, glow: { sm: 8, md: 14, lg: 22 }, stroke: 1.5, typeBox: { fill: 0.12, border: 0.3, pressed: 0.24 }, rail: 4, focusDim: 0.55, wash: 60, slash: { height: 14, strength: 0.5 } },
+  effects: { gradientAngle: 115, glow: { sm: 8, md: 14, lg: 22 }, stroke: 1.5, typeBox: { fill: 0.12, border: 0.3, pressed: 0.24 }, rail: 4, focusDim: 0.55, doneTint: 0.08, wash: 60, slash: { height: 14, strength: 0.5 } },
   type: { posterMin: 20, posterTracking: 0.02, posterLeading: 1.06, boldLeading: 1.18, stat: 26, hero: 40, kicker: { size: 12, tracking: 1.6 }, kickerGlyph: 14, caps: { size: 15, tracking: 0.8 } },
   motion: {
     fast: 110,

@@ -20,13 +20,14 @@ export function AgentRow({
   only,
   drawnAt,
   style,
+  radius,
   children,
-}: PropsWithChildren<{ entity: SyncEntity; id: string | null; only?: readonly string[]; drawnAt?: number; style?: StyleProp<ViewStyle> }>) {
-  const row = { entity, id, only, style, children };
+}: PropsWithChildren<{ entity: SyncEntity; id: string | null; only?: readonly string[]; drawnAt?: number; style?: StyleProp<ViewStyle>; /** The glow's corners: a card's radius. */ radius?: number }>) {
+  const row = { entity, id, only, style, radius, children };
   return drawnAt === undefined ? <PhoneRow {...row} /> : <ServerRow {...row} drawnAt={drawnAt} />;
 }
 
-type RowProps = PropsWithChildren<{ entity: SyncEntity; id: string | null; only?: readonly string[]; style?: StyleProp<ViewStyle> }>;
+type RowProps = PropsWithChildren<{ entity: SyncEntity; id: string | null; only?: readonly string[]; style?: StyleProp<ViewStyle>; radius?: number }>;
 
 function PhoneRow(p: RowProps) {
   const { agentEdits } = useUserScope();
@@ -38,10 +39,10 @@ function ServerRow({ drawnAt, ...p }: RowProps & { drawnAt: number }) {
   return <Row {...p} agent={useServerDrawnEditView(agentEdits, p.entity, p.id, drawnAt)} />;
 }
 
-function Row({ only, style, children, agent }: RowProps & { agent: { editing: string | null; shown: AgentEdit | null } }) {
+function Row({ only, style, radius, children, agent }: RowProps & { agent: { editing: string | null; shown: AgentEdit | null } }) {
   const shown = agent.shown && (!only || agent.shown.paths.some((p) => only.some((m) => touches(m, p)))) ? agent.shown : null;
   return (
-    <LiveRow editing={agent.editing} shown={shown} style={style}>
+    <LiveRow editing={agent.editing} shown={shown} style={style} radius={radius}>
       {children}
     </LiveRow>
   );

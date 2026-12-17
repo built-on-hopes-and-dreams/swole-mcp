@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type PropsWithChildren } from 'react';
 import { View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, Line, LinearGradient, Polygon, Stop } from 'react-native-svg';
@@ -37,57 +37,71 @@ export function WorkoutSummary({
   const done = workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.doneAt).length, 0);
   const lit = done > 0;
   return (
+    <ScorePanel>
+      <View style={{ flexDirection: 'row', paddingTop: t.space.sm }}>
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={`${done} of ${total} sets ticked`}
+          accessibilityValue={{ min: 0, max: total, now: done }}
+          style={{ flex: 1, paddingHorizontal: t.space.md, gap: t.space.xs, justifyContent: 'center' }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+            <Glyph name="layers" size={t.type.kickerGlyph} color={t.colors.accent} />
+            <Kicker>Progress</Kicker>
+          </View>
+          {/* Done and the total share one baseline. */}
+          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+            <Display size={t.type.hero} tone={lit ? 'accent' : 'ink'} style={lit ? textGlow(t, 'sm') : undefined}>
+              {String(done)}
+            </Display>
+            <Display size={t.type.stat} tone="muted">
+              {` / ${total}`}
+            </Display>
+          </View>
+        </View>
+        <View style={{ flex: 1, borderLeftWidth: 1, borderColor: t.colors.line }}>
+          {stats.map((s, i) => (
+            <StatCell
+              key={s.label}
+              stat={s}
+              style={{
+                paddingHorizontal: t.space.md,
+                paddingTop: i === 0 ? 0 : t.space.xs,
+                paddingBottom: t.space.xs,
+                borderTopWidth: i === 0 ? 0 : 1,
+                borderColor: t.colors.line,
+              }}
+            />
+          ))}
+        </View>
+      </View>
+      <ExerciseRail exercises={workout.exercises} />
+      <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
+        <MuscleSummary workout={workout} bodyMassKg={bodyMassKg} defaultOpen={false} framed={false} ready={ready} />
+      </View>
+    </ScorePanel>
+  );
+}
+
+/**
+ * The scoreboard's frame, shared by the running workout and its recap (ADR 0040): the surface with
+ * a faint accent tint falling from the top, ending in the slash.
+ */
+export function ScorePanel({ children, rounded = false }: PropsWithChildren<{ /** Top corners like the cards around it (the recap), the slash below left whole; the workout's header runs edge to edge. */ rounded?: boolean }>) {
+  const t = useTheme();
+  return (
     <View>
       <View
         style={{
+          ...(rounded ? { borderTopLeftRadius: t.radius.md, borderTopRightRadius: t.radius.md, overflow: 'hidden' } : null),
           backgroundColor: t.colors.surface,
           // The header's lime tint carries on from the top and is gone before the bottom edge, so
           // the panel meets the slash (plain surface) without a seam.
           backgroundImage: `linear-gradient(180deg, ${t.colors.wash} 0%, transparent ${t.effects.wash}%)`,
         }}
       >
-        <View style={{ flexDirection: 'row', paddingTop: t.space.sm }}>
-          <View
-            accessible
-            accessibilityRole="progressbar"
-            accessibilityLabel={`${done} of ${total} sets ticked`}
-            accessibilityValue={{ min: 0, max: total, now: done }}
-            style={{ flex: 1, paddingHorizontal: t.space.md, gap: t.space.xs, justifyContent: 'center' }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-              <Glyph name="layers" size={t.type.kickerGlyph} color={t.colors.accent} />
-              <Kicker>Progress</Kicker>
-            </View>
-            {/* Done and the total share one baseline. */}
-            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-              <Display size={t.type.hero} tone={lit ? 'accent' : 'ink'} style={lit ? textGlow(t, 'sm') : undefined}>
-                {String(done)}
-              </Display>
-              <Display size={t.type.stat} tone="muted">
-                {` / ${total}`}
-              </Display>
-            </View>
-          </View>
-          <View style={{ flex: 1, borderLeftWidth: 1, borderColor: t.colors.line }}>
-            {stats.map((s, i) => (
-              <StatCell
-                key={s.label}
-                stat={s}
-                style={{
-                  paddingHorizontal: t.space.md,
-                  paddingTop: i === 0 ? 0 : t.space.xs,
-                  paddingBottom: t.space.xs,
-                  borderTopWidth: i === 0 ? 0 : 1,
-                  borderColor: t.colors.line,
-                }}
-              />
-            ))}
-          </View>
-        </View>
-        <ExerciseRail exercises={workout.exercises} />
-        <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
-          <MuscleSummary workout={workout} bodyMassKg={bodyMassKg} defaultOpen={false} framed={false} ready={ready} />
-        </View>
+        {children}
       </View>
       <Slash />
     </View>
@@ -97,11 +111,12 @@ export function WorkoutSummary({
 /**
  * One segment per exercise, as wide as its share of the planned sets, filled by its done sets. The
  * first exercise with sets left is the one in progress: its track lightens and its fill glows.
+ * `finished`: a workout that has ended (its recap), where nothing is in progress.
  */
-function ExerciseRail({ exercises }: { exercises: Exercises }) {
+export function ExerciseRail({ exercises, finished = false }: { exercises: Exercises; finished?: boolean }) {
   const t = useTheme();
   if (exercises.length === 0) return null;
-  const current = exercises.findIndex((e) => e.sets.some((s) => !s.doneAt));
+  const current = finished ? -1 : exercises.findIndex((e) => e.sets.some((s) => !s.doneAt));
   return (
     <View
       importantForAccessibility="no-hide-descendants"

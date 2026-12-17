@@ -2,7 +2,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { UNITS, equipmentLabel, formatSI, metric, muscleSlugLabel, unitChoicesFor, usableUnits, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
+import { UNITS, equipmentLabel, formatSI, metric, unitChoicesFor, usableUnits, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
 import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
 import { exerciseImageUrl } from '../../../../features/exercises/images';
 import { shortDate } from '../../../../features/exercises/present';
@@ -31,6 +31,7 @@ import { NoteField } from '../../../../ui/NoteField';
 import { SelectField } from '../../../../ui/SelectField';
 import { Chip } from '../../../../ui/Chip';
 import { DurationInput } from '../../../../ui/duration/DurationInput';
+import { MuscleSummary } from '../../../../features/workout/MuscleSummary';
 import { PerformanceStats } from '../../../../features/performance/PerformanceStats';
 
 type Tab = 'about' | 'stats' | 'history';
@@ -199,8 +200,6 @@ function About({ ex }: { ex: CatalogExercise }) {
   const photo = useLoadedImage(exerciseImageUrl(ex.imagePath, env.supabaseUrl));
   const { library } = useUserScope();
   const replacement = ex.deleted && ex.replacedBy ? library.get(ex.replacedBy) : undefined;
-  const top = [...ex.muscles].sort((a, b) => b.share - a.share);
-  const max = top[0]?.share ?? 1;
   return (
     <>
       {replacement ? (
@@ -212,20 +211,8 @@ function About({ ex }: { ex: CatalogExercise }) {
           <TextButton label="Edit exercise" glyph="note" onPress={() => drawer.close(() => router.push({ pathname: '/exercise/edit', params: { id: ex.id } }))} />
         </View>
       ) : null}
-      <LiveMark path="muscles" style={{ gap: t.space.sm }}>
-        <Label>Target muscles</Label>
-        {top.map((m) => (
-          <View key={m.slug} style={{ gap: 4 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Body style={{ fontSize: 14 }}>{muscleSlugLabel(m.slug)}</Body>
-              <Label>{Math.round(m.share * 100)}%</Label>
-            </View>
-            <View style={{ height: 6, backgroundColor: t.colors.skeleton }}>
-              <View style={{ height: 6, width: `${Math.max(4, (m.share / max) * 100)}%`, backgroundColor: t.colors.accent, opacity: 0.35 + 0.65 * (m.share / max) }} />
-            </View>
-          </View>
-        ))}
-        {top.length === 0 ? <Body tone="muted">No muscles set.</Body> : null}
+      <LiveMark path="muscles">
+        <MuscleSummary muscles={ex.muscles} title="Muscles it works" />
       </LiveMark>
       {ex.description ? (
         <LiveMark path="description" style={{ gap: t.space.sm }}>

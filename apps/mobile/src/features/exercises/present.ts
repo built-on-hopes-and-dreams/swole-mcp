@@ -13,10 +13,10 @@ import type { LibraryExercise } from './library';
 /** The group of the muscle that does most of the work ("Lats" for a pull-up), for the line under a name. */
 export const mainGroup = (e: Pick<LibraryExercise, 'muscles'>): MuscleGroupId | null => mainMuscleGroup(e.muscles);
 
-/** "Dumbbell · Chest" */
-export function exerciseLine(e: LibraryExercise): string {
+/** "Dumbbell · Chest", then "Yours" for one of your own unless `owner` is false (a card that marks it already). */
+export function exerciseLine(e: LibraryExercise, owner = true): string {
   const g = mainGroup(e);
-  return [e.equipment[0] ? equipmentLabel(e.equipment[0]) : null, g ? muscleGroup(g).label : null, e.custom ? 'Yours' : null].filter(Boolean).join(' · ');
+  return [e.equipment[0] ? equipmentLabel(e.equipment[0]) : null, g ? muscleGroup(g).label : null, owner && e.custom ? 'Yours' : null].filter(Boolean).join(' · ');
 }
 
 const PROGRESS_LABEL: Partial<Record<string, string>> = {

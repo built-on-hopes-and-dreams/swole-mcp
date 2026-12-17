@@ -10,6 +10,7 @@ import { useDialog } from '../../ui/dialog/DialogHost';
 import { DurationInput } from '../../ui/duration/DurationInput';
 import { formatDuration } from '../../ui/duration/format';
 import { Display, Label } from '../../ui/Text';
+import { SheetTitle } from '../../ui/SheetTitle';
 import { ProgressFrame } from '../../ui/ProgressFrame';
 import { useWorkoutTimer, workoutTimer, type TimerRun } from './timer';
 import { useTimerRing } from './useTimerRing';
@@ -189,7 +190,9 @@ function LiveTimerSheet({ workoutId, onClose }: { workoutId: string; onClose: ()
 
   return (
     <View style={{ gap: t.space.lg, alignItems: 'center' }}>
-      <Label style={{ alignSelf: 'flex-start' }}>{title}</Label>
+      <View style={{ alignSelf: 'stretch' }}>
+        <SheetTitle kicker={title} glyph="timer" />
+      </View>
       <ProgressFrame progress={ring.progress} base={ring.lapped} color={v.color} trackColor={t.colors.line} radius={110} stroke={6} gap={0}>
         <View style={{ width: 220, height: 220, alignItems: 'center', justifyContent: 'center' }}>
           <Display size={v.text.length > 8 ? 36 : v.text.length > 5 ? 44 : 56} tabular style={{ color: v.finished ? v.color : t.colors.ink }}>
@@ -239,10 +242,7 @@ function TimerSheet({ initial, onStart }: { initial: number; onStart: (choice: '
   const [sec, setSec] = useState(initial);
   return (
     <View style={{ gap: t.space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-        <Label>Timer</Label>
-        <Display size={24} tabular>{mode === 'countdown' ? formatDuration(sec) : '0:00'}</Display>
-      </View>
+      <SheetTitle kicker="Timer" glyph="timer" aside={<Display size={24} tabular>{mode === 'countdown' ? formatDuration(sec) : '0:00'}</Display>} />
       <View style={{ flexDirection: 'row', gap: t.space.sm }}>
         <Chip label="Countdown" active={mode === 'countdown'} accessibilityState={{ selected: mode === 'countdown' }} onPress={() => setMode('countdown')} />
         <Chip label="Stopwatch" active={mode === 'stopwatch'} accessibilityState={{ selected: mode === 'stopwatch' }} onPress={() => setMode('stopwatch')} />

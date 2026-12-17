@@ -1,6 +1,6 @@
 # 0039 — Set types in colour, one set button, and the workout's controls
 
-**Date:** 2026-12-17 · **Status:** accepted · **Builds on:** 0015, 0016, 0020, 0029, 0032, 0037, 0038
+**Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0040 (the set box is plain again; Add set is full width) · **Builds on:** 0015, 0016, 0020, 0029, 0032, 0037, 0038
 
 ## Context
 The user's ten layout points for the active workout: a quieter Add set, done values that look done

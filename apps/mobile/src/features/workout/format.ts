@@ -76,7 +76,7 @@ export function supportingStats(stats: WorkoutStatsView, max = 3) {
   return (['sets', 'reps', 'distance', 'time', 'volume', 'exercises'] as const)
     .filter((id) => id !== head && stats[id].value > 0)
     .slice(0, max)
-    .map((id) => ({ label: stats[id].label, value: stats[id].text }));
+    .map((id) => ({ id, label: stats[id].label, value: stats[id].text }));
 }
 
 export const durationOf = (w: Pick<Workout, 'startedAt' | 'endedAt'>, now = Date.now()) =>

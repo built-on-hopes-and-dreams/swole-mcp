@@ -3,7 +3,8 @@ import { perfMetric, type PerfRank, type ResolvedUnits, type WorkoutExercise } f
 import { useTheme } from '../../theme/ThemeProvider';
 import { Medal } from '../../ui/Medal';
 import { GhostButton } from '../../ui/Button';
-import { Body, Display, Label } from '../../ui/Text';
+import { Body, Label } from '../../ui/Text';
+import { SheetTitle } from '../../ui/SheetTitle';
 import { perfValueText, rankWords } from './present';
 
 /**
@@ -59,10 +60,7 @@ export function SetPerformanceSheet({
   const t = useTheme();
   return (
     <View style={{ gap: t.space.md }}>
-      <View>
-        <Display size={24}>Set {label}</Display>
-        <Label numberOfLines={1}>{e.name}</Label>
-      </View>
+      <SheetTitle kicker={e.name} glyph="trophy" title={`Set ${label}`} />
       {ranks.length ? <SetPerformance ranks={ranks} exercise={e} units={units} /> : null}
       {onShare ? <GhostButton label="Share this set" glyph="share" onPress={onShare} /> : null}
       <GhostButton label="Done" tone="accent" solid onPress={() => close()} style={{ marginTop: t.space.sm }} />

@@ -282,20 +282,17 @@ export const ExerciseCard = memo(function ExerciseCard({
 
           {a ? (
             <Dimmed>
-              {/* A quiet outline button: the sets are what the card is about, not adding one. */}
+              {/* A quiet outline button across the card: the sets are what the card is about, not adding one. */}
               <Pressable
                 onPress={() => a.addSet(e.id)}
                 accessibilityRole="button"
-                hitSlop={{ top: t.space.xs, bottom: t.space.xs }}
                 style={({ pressed }) => ({
-                  alignSelf: 'center',
-                  height: CELL_H - t.space.sm,
-                  paddingHorizontal: t.space.md,
+                  height: CELL_H,
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: t.space.xs,
-                  borderRadius: t.radius.pill,
+                  borderRadius: t.radius.sm,
                   borderWidth: t.effects.stroke,
                   borderColor: t.colors.edge,
                   backgroundColor: pressed ? t.colors.raised : 'transparent',
@@ -460,12 +457,13 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
             flexDirection: 'row',
             alignItems: 'center',
             gap: ROW_GAP,
-            backgroundColor: locked ? `${t.colors.success}14` : 'transparent',
+            backgroundColor: locked ? withAlpha(t.colors.success, t.effects.doneTint) : 'transparent',
           }}
         >
-          {/* Set box (ADR 0039): one button holding the set's number or letter in its type's
-              colour and, under it, the rest after the set. Tap for the set's options (type, rest,
-              note); hold and slide for its type. */}
+          {/* Set box (ADR 0039, look restored in 0040): one plain button, as the set number always
+              looked, holding the set's number or letter in its type's colour and, under it, the
+              rest after the set. Tap for the set's options (type, rest, note); hold and slide for
+              its type. */}
           <View style={{ width: INDEX_W, height: CELL_H }}>
             <HoldMenuTrigger items={typeItems} value={s.type} title={`Set ${label} type`} onSelect={pickType} enabled={!!a && typeItems.length > 1}>
               <Pressable
@@ -482,9 +480,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderRadius: t.radius.sm,
-                  borderWidth: t.effects.stroke,
-                  borderColor: withAlpha(typeColor, t.effects.typeBox.border),
-                  backgroundColor: withAlpha(typeColor, pressed ? t.effects.typeBox.pressed : t.effects.typeBox.fill),
+                  backgroundColor: pressed ? t.colors.raised : 'transparent',
                 })}
               >
                 <Body weight="700" style={{ color: typeColor, fontSize: 15, lineHeight: 18 }}>
@@ -492,7 +488,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
                 </Body>
                 {s.restSec ? <RestLine workoutId={ed.mode === 'live' ? ed.live?.workoutId : undefined} set={s} /> : null}
                 {medal ? (
-                  <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: -4, right: -4 }}>
+                  <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, right: 0 }}>
                     <Medal rank={medal} size={12} />
                   </View>
                 ) : null}

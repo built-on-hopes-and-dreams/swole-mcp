@@ -50,6 +50,30 @@ export function useTemplate(id: string | null | undefined): { template: Template
   );
 }
 
+/**
+ * The last finished workout of the same template that started before `w` (a recap's comparison,
+ * ADR 0040), or null. No workout, or one with no template: nothing is read.
+ */
+export function usePreviousTemplateWorkout(w: Pick<Workout, 'templateId' | 'startedAt'> | null): Workout | null {
+  const templateId = w?.templateId ?? null;
+  const before = w?.startedAt ?? null;
+  const { db } = useUserScope();
+  return useLocal(
+    db,
+    ['workouts'],
+    (sql) => {
+      if (!templateId || !before) return null;
+      const r = sql.getFirstSync<{ doc: string }>(
+        `SELECT doc FROM workouts WHERE deleted_at IS NULL AND ended_at IS NOT NULL AND json_extract(doc, '$.templateId') = ? AND started_at < ? ORDER BY started_at DESC LIMIT 1`,
+        templateId,
+        before,
+      );
+      return r ? parseWorkout(r.doc) : null;
+    },
+    [templateId, before],
+  );
+}
+
 /** Finished workouts done from a template, newest first. */
 export function useTemplateWorkouts(templateId: string, limit = 10): Workout[] {
   const { db } = useUserScope();

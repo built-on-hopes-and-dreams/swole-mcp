@@ -5,7 +5,7 @@ import { Body } from './Text';
 
 /**
  * A small box with a mark in a colour: how a set type shows in menus, pickers and lists (ADR 0039).
- * Fill and border are the type colour at the theme's typeBox shares, as on the set box itself.
+ * Fill and border are the type colour at the theme's typeBox shares.
  */
 export function SetMark({ mark, color, size = 28, style }: { mark: string; color: string; size?: number; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
