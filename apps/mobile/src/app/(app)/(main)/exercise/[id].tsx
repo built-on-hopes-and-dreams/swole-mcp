@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { UNITS, equipmentLabel, formatSI, metric, muscleSlugLabel, unitChoicesFor, usableUnits, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
 import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
 import { exerciseImageUrl } from '../../../../features/exercises/images';
@@ -14,6 +14,9 @@ import { env } from '../../../../lib/env';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
+import { useAgentEditView } from '../../../../data/useAgentEdits';
+import { tagHolder } from '../../../../data/agentEdits';
+import { AgentEditScope, AgentEditTop, LiveMark } from '../../../../ui/AgentEdit';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { IconButton } from '../../../../ui/IconButton';
 import { StatStrip } from '../../../../ui/StatStrip';
@@ -42,66 +45,93 @@ type Tab = 'about' | 'stats' | 'history';
 export default function ExerciseInfo() {
   const t = useTheme();
   const { id, user } = useLocalSearchParams<{ id: string; user?: string }>();
-  const { userId, library } = useUserScope();
+  const { userId, library, agentEdits } = useUserScope();
   const { me } = useProfile();
   const ex = useExercise(id);
+  // An agent's change shows live: on your own exercise (the document) and on your settings for it.
+  const agent = useAgentEditView(agentEdits, 'exercise', ex?.custom ? id : null);
+  const prefAgent = useAgentEditView(agentEdits, 'exercise_pref', id);
   const favorite = useFavorites().has(id);
   const [tab, setTab] = useState<Tab>('about');
   const ready = useTransitionReady(400);
   const mine = !user || user === userId;
   const owner = mine ? 'Your' : 'Their';
+  // Your settings for this exercise show in full only on About. On the other tabs only the star
+  // shows them, so a change to the rest goes in the header's bar.
+  const star = !!ex && mine && !ex.deleted;
+  const prefLine =
+    tab === 'about' || !mine
+      ? []
+      : [
+          {
+            editing: prefAgent.editing,
+            edited: prefAgent.shown && tagHolder(star ? ['favorite'] : [], prefAgent.shown.paths) === null ? prefAgent.shown.by : null,
+          },
+        ];
 
   return (
-    <Drawer
-      header={
-        <View style={{ gap: t.space.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
-            <View style={{ flex: 1, gap: t.space.sm }}>
-              <Label>{ex ? [...ex.equipment.map(equipmentLabel), ex.custom ? 'Yours' : null, ex.deleted ? 'Deleted' : null].filter(Boolean).join(' · ') || 'Exercise' : 'Exercise'}</Label>
-              <Display size={24} numberOfLines={2}>
-                {ex?.name ?? 'Unknown exercise'}
-              </Display>
+    <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" bar={false} style={StyleSheet.absoluteFill}>
+      <Drawer
+        header={
+          <View style={{ gap: t.space.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
+              <LiveMark path={['name', 'equipment']} style={{ flex: 1, gap: t.space.sm }}>
+                <Label>{ex ? [...ex.equipment.map(equipmentLabel), ex.custom ? 'Yours' : null, ex.deleted ? 'Deleted' : null].filter(Boolean).join(' · ') || 'Exercise' : 'Exercise'}</Label>
+                <Display size={24} numberOfLines={2}>
+                  {ex?.name ?? 'Unknown exercise'}
+                </Display>
+              </LiveMark>
+              {star ? (
+                <AgentEditScope editing={prefAgent.editing} shown={prefAgent.shown} what="exercise" bar={false} announce={tab !== 'about'}>
+                  <LiveMark path="favorite">
+                    <IconButton
+                      glyph={favorite ? 'star.filled' : 'star'}
+                      accessibilityLabel={favorite ? 'Remove from favourites' : 'Add to favourites'}
+                      accessibilityState={{ selected: favorite }}
+                      onPress={() => library.setFavorite(ex.id, !favorite)}
+                    />
+                  </LiveMark>
+                </AgentEditScope>
+              ) : null}
             </View>
-            {ex && mine && !ex.deleted ? (
-              <IconButton
-                glyph={favorite ? 'star.filled' : 'star'}
-                accessibilityLabel={favorite ? 'Remove from favourites' : 'Add to favourites'}
-                accessibilityState={{ selected: favorite }}
-                onPress={() => library.setFavorite(ex.id, !favorite)}
-              />
-            ) : null}
+            <Tabs
+              tabs={[
+                { key: 'about', label: 'About' },
+                { key: 'stats', label: `${owner} stats` },
+                { key: 'history', label: `${owner} history` },
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
+            <AgentEditTop also={prefLine} />
           </View>
-          <Tabs
-            tabs={[
-              { key: 'about', label: 'About' },
-              { key: 'stats', label: `${owner} stats` },
-              { key: 'history', label: `${owner} history` },
-            ]}
-            value={tab}
-            onChange={setTab}
-          />
-        </View>
-      }
-    >
-      <ScrollView contentContainerStyle={{ padding: t.space.lg, gap: t.space.lg }}>
-        {!ex ? (
-          <Body tone="muted">This exercise is not in your library.</Body>
-        ) : tab === 'about' ? (
-          <>
-            <About ex={ex} />
-            {mine && !ex.deleted ? <Settings ex={ex} /> : null}
-          </>
-        ) : !mine ? (
-          <Body tone="muted">Other lifters' stats and history come with friends.</Body>
-        ) : tab === 'stats' ? (
-          <Stats exercise={ex} ready={ready} />
-        ) : ready ? (
-          <History exercise={ex} who={me.profile.username ?? 'you'} />
-        ) : (
-          <Skeleton width="100%" height={120} />
-        )}
-      </ScrollView>
-    </Drawer>
+        }
+      >
+        <ScrollView contentContainerStyle={{ padding: t.space.lg, gap: t.space.lg }}>
+          {!ex ? (
+            <Body tone="muted">This exercise is not in your library.</Body>
+          ) : tab === 'about' ? (
+            <>
+              <About ex={ex} />
+              {mine && !ex.deleted ? (
+                // Your settings are a document of their own (exercise_pref); the star above shows `favorite`.
+                <AgentEditScope editing={prefAgent.editing} shown={prefAgent.shown} what="exercise" placed={['favorite']}>
+                  <Settings ex={ex} />
+                </AgentEditScope>
+              ) : null}
+            </>
+          ) : !mine ? (
+            <Body tone="muted">Other lifters' stats and history come with friends.</Body>
+          ) : tab === 'stats' ? (
+            <Stats exercise={ex} ready={ready} />
+          ) : ready ? (
+            <History exercise={ex} who={me.profile.username ?? 'you'} />
+          ) : (
+            <Skeleton width="100%" height={120} />
+          )}
+        </ScrollView>
+      </Drawer>
+    </AgentEditScope>
   );
 }
 
@@ -181,7 +211,7 @@ function About({ ex }: { ex: CatalogExercise }) {
           <TextButton label="Edit exercise" glyph="note" onPress={() => drawer.close(() => router.push({ pathname: '/exercise/edit', params: { id: ex.id } }))} />
         </View>
       ) : null}
-      <View style={{ gap: t.space.sm }}>
+      <LiveMark path="muscles" style={{ gap: t.space.sm }}>
         <Label>Target muscles</Label>
         {top.map((m) => (
           <View key={m.slug} style={{ gap: 4 }}>
@@ -195,12 +225,12 @@ function About({ ex }: { ex: CatalogExercise }) {
           </View>
         ))}
         {top.length === 0 ? <Body tone="muted">No muscles set.</Body> : null}
-      </View>
+      </LiveMark>
       {ex.description ? (
-        <View style={{ gap: t.space.sm }}>
+        <LiveMark path="description" style={{ gap: t.space.sm }}>
           <Label>How to</Label>
           <Body>{ex.description}</Body>
-        </View>
+        </LiveMark>
       ) : null}
       {photo ? (
         <Image
@@ -231,36 +261,41 @@ function Settings({ ex }: { ex: CatalogExercise }) {
   return (
     <View style={{ gap: t.space.md }}>
       <Label>Your settings</Label>
-      <NoteField
-        value={pref?.note ?? ''}
-        // Typing stays in the field; the note is saved once, when the field closes.
-        onType={() => {}}
-        onCommit={(note) => note !== (pref?.note ?? '') && library.setPref(ex.id, { note })}
-        placeholder="Pinned note: shows on this exercise in every workout"
-      />
+      <LiveMark path="note">
+        <NoteField
+          value={pref?.note ?? ''}
+          // Typing stays in the field; the note is saved once, when the field closes.
+          onType={() => {}}
+          onCommit={(note) => note !== (pref?.note ?? '') && library.setPref(ex.id, { note })}
+          placeholder="Pinned note: shows on this exercise in every workout"
+        />
+      </LiveMark>
       {columns.map((m) => {
         // A saved unit no longer offered reads as "your usual unit" (it stays saved until another is picked).
         const own = (usableUnits(pref?.units ?? {}, [m])[m] as UnitId | undefined) ?? null;
         const profile = units[metric(m).quantity as keyof ResolvedUnits];
         return (
-          <SelectField<string>
-            key={m}
-            label={`${metric(m).label} in`}
-            value={own ?? ''}
-            options={[
-              { value: '', label: 'Your usual unit', detail: UNITS[profile as UnitId].symbol },
-              ...unitChoicesFor(m).map((u) => ({ value: u, label: UNITS[u as UnitId].label, detail: UNITS[u as UnitId].symbol })),
-            ]}
-            onChange={(u) => {
-              const next = { ...pref?.units };
-              if (u) next[m] = u;
-              else delete next[m];
-              library.setPref(ex.id, { units: next });
-            }}
-          />
+          <LiveMark key={m} path={`units/${m}`}>
+            <SelectField<string>
+              label={`${metric(m).label} in`}
+              value={own ?? ''}
+              options={[
+                { value: '', label: 'Your usual unit', detail: UNITS[profile as UnitId].symbol },
+                ...unitChoicesFor(m).map((u) => ({ value: u, label: UNITS[u as UnitId].label, detail: UNITS[u as UnitId].symbol })),
+              ]}
+              onChange={(u) => {
+                const next = { ...pref?.units };
+                if (u) next[m] = u;
+                else delete next[m];
+                library.setPref(ex.id, { units: next });
+              }}
+            />
+          </LiveMark>
         );
       })}
-      <RestSetting exerciseId={ex.id} saved={rest} />
+      <LiveMark path="restSec">
+        <RestSetting exerciseId={ex.id} saved={rest} />
+      </LiveMark>
     </View>
   );
 }

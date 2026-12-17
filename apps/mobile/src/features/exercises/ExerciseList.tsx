@@ -1,4 +1,6 @@
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
+import { AgentField } from '../live/AgentField';
+import { AgentRow } from '../live/AgentRow';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import {
@@ -209,14 +211,16 @@ export function ExerciseList({
       item.kind === 'header' ? (
         <Label style={{ marginTop: t.space.lg, marginBottom: t.space.xs }}>{item.title}</Label>
       ) : (
-        <ExerciseRow
-          ex={item.ex}
-          summary={stats.get(item.ex.id)}
-          favorite={favorites.has(item.ex.id)}
-          onPress={onSelect}
-          onInfo={onInfo}
-          onStar={showStar?.toggle}
-        />
+        <AgentRow entity="exercise" id={item.ex.id}>
+          <ExerciseRow
+            ex={item.ex}
+            summary={stats.get(item.ex.id)}
+            favorite={favorites.has(item.ex.id)}
+            onPress={onSelect}
+            onInfo={onInfo}
+            onStar={showStar?.toggle}
+          />
+        </AgentRow>
       ),
     [t, stats, favorites, onSelect, onInfo, showStar?.toggle],
   );
@@ -334,7 +338,11 @@ const ExerciseRow = memo(function ExerciseRow({
             <Body weight="700" style={{ fontSize: 17, flexShrink: 1 }} numberOfLines={1}>
               {ex.name}
             </Body>
-            {favorite && !onStar ? <Glyph name="star.filled" size={12} color={t.colors.inkMuted} /> : null}
+            {favorite && !onStar ? (
+              <AgentField entity="exercise_pref" id={ex.id} path="favorite">
+                <Glyph name="star.filled" size={12} color={t.colors.inkMuted} />
+              </AgentField>
+            ) : null}
             {/* A record in its latest session (ADR 0024). */}
             {summary?.lastMedal ? <Medal rank={summary.lastMedal} size={13} /> : null}
           </View>
@@ -343,7 +351,9 @@ const ExerciseRow = memo(function ExerciseRow({
         {points.length >= 2 ? <Sparkline values={points} /> : null}
       </Pressable>
       {onStar ? (
-        <IconButton glyph={favorite ? 'star.filled' : 'star'} size={18} accessibilityLabel={favorite ? `Unfavourite ${ex.name}` : `Favourite ${ex.name}`} onPress={() => onStar(ex, !favorite)} />
+        <AgentField entity="exercise_pref" id={ex.id} path="favorite">
+          <IconButton glyph={favorite ? 'star.filled' : 'star'} size={18} accessibilityLabel={favorite ? `Unfavourite ${ex.name}` : `Favourite ${ex.name}`} onPress={() => onStar(ex, !favorite)} />
+        </AgentField>
       ) : null}
       {onInfo ? <IconButton glyph="info" size={18} accessibilityLabel={`About ${ex.name}`} onPress={() => onInfo(ex)} /> : null}
     </View>

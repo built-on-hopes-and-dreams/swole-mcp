@@ -72,7 +72,6 @@ test('a catalogue row changed after install is found by the vector the server se
       { doc: added, deleted: false, vector: sent(added, 'other-model') },
       { doc: ex('cat-old'), deleted: false, vector: sent(ex('cat-old'), EMBEDDING_MODEL.id, 'a text it is not') },
       { doc: ex('cat-gone'), deleted: true, vector: sent(ex('cat-gone')) },
-      { doc: ex('cat-junk'), deleted: false, vector: { scale: 'x' } },
     ],
   });
   const index = store.index(library.all());
@@ -80,6 +79,9 @@ test('a catalogue row changed after install is found by the vector the server se
   assert.equal(index.size, 1);
   assert.ok(index.scores(fakeVector(exerciseSearchText(changed))).get('cat-bench')! > 0.99);
   assert.equal(db.sql.getAllSync('SELECT exercise_id FROM exercise_vectors').length, 1);
+  // A vector this app can't read fails the pull and keeps nothing of it (ADR 0031).
+  assert.throws(() => applyCatalogPull(db, { version: 3, exercises: [{ doc: ex('cat-junk'), deleted: false, vector: { scale: 'x' } }] }));
+  assert.equal(db.sql.getFirstSync("SELECT id FROM catalog_rows WHERE id = 'cat-junk'"), null);
 });
 
 test('own exercises are embedded on the phone once, and again after a rename', async () => {

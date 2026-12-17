@@ -9,6 +9,7 @@ import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
+import { AgentRow } from '../../../../features/live/AgentRow';
 
 /** Pick how to train: blank, or from a template (summary first). Routines will add "Today" on top. */
 export default function StartWorkout() {
@@ -49,12 +50,13 @@ export default function StartWorkout() {
             ) : (
               <NavList>
                 {templates.map(({ template: tpl }) => (
-                  <NavRow
-                    key={tpl.id}
-                    label={planSummary(tpl.exercises)}
-                    value={tpl.name}
-                    onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
-                  />
+                  <AgentRow key={tpl.id} entity="template" id={tpl.id}>
+                    <NavRow
+                      label={planSummary(tpl.exercises)}
+                      value={tpl.name}
+                      onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
+                    />
+                  </AgentRow>
                 ))}
               </NavList>
             )}

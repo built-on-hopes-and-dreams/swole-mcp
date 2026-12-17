@@ -20,9 +20,12 @@ import {
 } from '../../../../features/routines/form';
 import { useTemplates } from '../../../../features/templates/hooks';
 import { useUserScope } from '../../../../user/UserScope';
-import { ownRowVersion } from '../../../../data/pull';
+import { storedVersion } from '../../../../data/pull';
 import { useLiveDraft } from '../../../../data/useLiveDraft';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAgentEditView } from '../../../../data/useAgentEdits';
+import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { ChipChoice, ChipSelect } from '../../../../ui/ChipSelect';
@@ -71,13 +74,14 @@ export default function RoutineEditor() {
   const kept = useRef(own);
   if (own) kept.current = own;
   const shown = own ?? kept.current;
-  const { routines, db } = useUserScope();
+  const { routines, db, agentEdits } = useUserScope();
+  const insets = useSafeAreaInsets();
   const templates = useTemplates();
   const dialog = useDialog();
   const today = useMemo(() => todayHere(), []);
   // What the form was filled from: the routine as stored then, and its stored version, so a change
   // made elsewhere while the screen is open (an agent, another phone) can be told apart (ADR 0030).
-  const seedOf = () => ({ form: formFromRoutine(own, today), version: own ? (ownRowVersion(db, 'routine', own.id)?.version ?? null) : null });
+  const seedOf = () => ({ form: formFromRoutine(own, today), version: own ? storedVersion(db, 'routine', own.id) : null });
   const [seed, setSeed] = useState(seedOf);
   const [form, setForm] = useState<RoutineForm>(seed.form);
   const [problem, setProblem] = useState<FormProblem | null>(null);
@@ -108,6 +112,8 @@ export default function RoutineEditor() {
     setProblem(null);
   };
   const live = useLiveDraft(db, { entity: 'routine', id: id ?? null, base: seed.version, dirty, reload });
+  // An agent's work on this routine: "is editing", then what it changed (held while the form has changes).
+  const agent = useAgentEditView(agentEdits, 'routine', id ?? null, dirty);
   const started = shown != null && today >= shown.startDate && shown.endedAt == null;
 
   const allowLeave = usePreventRemove(dirty, ({ repeat }) => {
@@ -125,7 +131,7 @@ export default function RoutineEditor() {
     }
     const saved = routines.save(r.routine);
     // Its own save is not a change made elsewhere.
-    setSeed({ form, version: ownRowVersion(db, 'routine', saved.id)?.version ?? null });
+    setSeed({ form, version: storedVersion(db, 'routine', saved.id) });
     allowLeave();
     if (!own || !router.canGoBack()) router.replace({ pathname: '/routine/[id]', params: { id: saved.id } });
     else router.back();
@@ -133,91 +139,109 @@ export default function RoutineEditor() {
   const err = (...p: FormProblem[]) => (problem && p.includes(problem) ? PROBLEM_TEXT[problem] : null);
 
   return (
-    <Screen footer={<PrimaryButton label="Save routine" onPress={save} />}>
-      <PageHeader eyebrow={shown ? 'Routine' : 'New routine'} title={shown ? 'Edit' : 'Plan your weeks'} sub={started ? 'Changes to days or dates count from today. What you did so far stays.' : undefined} />
-      <View style={{ gap: t.space.xl }}>
-        {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
-          <ChangedElsewhere
-            kind={live.state.kind}
-            what="routine"
-            onLoad={reload}
-            onKeep={live.keep}
-            onDiscard={() => {
-              allowLeave();
-              if (router.canGoBack()) router.back();
-              else router.replace('/library/routines');
-            }}
-          />
-        ) : null}
-        <Field label="Name" value={form.name} onChangeText={(name) => set({ name })} placeholder="e.g. Push pull legs" maxLength={80} error={err('no-name')} autoFocus={!shown} />
+    <AgentEditScope editing={agent.editing} shown={agent.shown} what="routine" inset={insets.top} style={{ flex: 1 }}>
+      <Screen footer={<PrimaryButton label="Save routine" onPress={save} />}>
+        <PageHeader eyebrow={shown ? 'Routine' : 'New routine'} title={shown ? 'Edit' : 'Plan your weeks'} sub={started ? 'Changes to days or dates count from today. What you did so far stays.' : undefined} />
+        <View style={{ gap: t.space.xl }}>
+          {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
+            <ChangedElsewhere
+              kind={live.state.kind}
+              what="routine"
+              by={agent.latestBy}
+              onLoad={() => {
+                agent.replay();
+                reload();
+              }}
+              onKeep={live.keep}
+              onDiscard={() => {
+                allowLeave();
+                if (router.canGoBack()) router.back();
+                else router.replace('/library/routines');
+              }}
+            />
+          ) : null}
+          <LiveMark path="name">
+            <Field label="Name" value={form.name} onChangeText={(name) => set({ name })} placeholder="e.g. Push pull legs" maxLength={80} error={err('no-name')} autoFocus={!shown} />
+          </LiveMark>
 
-        <ChipChoice label="How it runs" options={KINDS} value={form.kind} onChange={(kind) => set({ kind })} />
+          <LiveMark path="schedule" style={{ gap: t.space.xl }}>
+            <ChipChoice label="How it runs" options={KINDS} value={form.kind} onChange={(kind) => set({ kind })} />
 
-        {form.kind === 'weekly' ? (
-          <View style={{ gap: t.space.md }}>
-            {WEEKDAYS.map((d: Weekday) => (
-              <SelectField
-                key={d}
-                label={WEEKDAY_LABEL[d]}
-                value={form.weekly[d] ?? REST}
-                options={[{ value: REST, label: 'Rest' }, ...options(form.weekly[d])]}
-                onChange={(v) => set({ weekly: { ...form.weekly, [d]: v === REST ? undefined : v } })}
-              />
-            ))}
-            {err('no-days') ? <Label tone="danger">{err('no-days')}</Label> : null}
-          </View>
-        ) : (
-          <View style={{ gap: t.space.md }}>
-            <ChipSelect label="Training days" options={DAY_OPTIONS} value={form.rotationDays} onChange={(rotationDays) => set({ rotationDays })} error={err('no-days')} />
-            <View style={{ gap: t.space.sm }}>
-              <Label>In turn</Label>
-              {form.sequence.length === 0 ? <Body tone="muted">Add templates in the order you do them. After the last, it starts over.</Body> : null}
-              {form.sequence.map((tid, i) => (
-                <View key={`${tid}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <Body>{`${i + 1}. ${names.get(tid) ?? 'Deleted template'}`}</Body>
-                  <TextButton label="Remove" onPress={() => set({ sequence: form.sequence.filter((_, j) => j !== i) })} />
+            {form.kind === 'weekly' ? (
+              <View style={{ gap: t.space.md }}>
+                {WEEKDAYS.map((d: Weekday) => (
+                  <SelectField
+                    key={d}
+                    label={WEEKDAY_LABEL[d]}
+                    value={form.weekly[d] ?? REST}
+                    options={[{ value: REST, label: 'Rest' }, ...options(form.weekly[d])]}
+                    onChange={(v) => set({ weekly: { ...form.weekly, [d]: v === REST ? undefined : v } })}
+                  />
+                ))}
+                {err('no-days') ? <Label tone="danger">{err('no-days')}</Label> : null}
+              </View>
+            ) : (
+              <View style={{ gap: t.space.md }}>
+                <ChipSelect label="Training days" options={DAY_OPTIONS} value={form.rotationDays} onChange={(rotationDays) => set({ rotationDays })} error={err('no-days')} />
+                <View style={{ gap: t.space.sm }}>
+                  <Label>In turn</Label>
+                  {form.sequence.length === 0 ? <Body tone="muted">Add templates in the order you do them. After the last, it starts over.</Body> : null}
+                  {form.sequence.map((tid, i) => (
+                    <View key={`${tid}-${i}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Body>{`${i + 1}. ${names.get(tid) ?? 'Deleted template'}`}</Body>
+                      <TextButton label="Remove" onPress={() => set({ sequence: form.sequence.filter((_, j) => j !== i) })} />
+                    </View>
+                  ))}
+                  <SelectField
+                    label={form.sequence.length ? 'Add another' : 'Add a template'}
+                    value={null}
+                    placeholder="Pick a template"
+                    options={options(undefined)}
+                    onChange={(v) => form.sequence.length < 30 && set({ sequence: [...form.sequence, v] })}
+                    error={err('no-templates')}
+                  />
                 </View>
-              ))}
-              <SelectField
-                label={form.sequence.length ? 'Add another' : 'Add a template'}
-                value={null}
-                placeholder="Pick a template"
-                options={options(undefined)}
-                onChange={(v) => form.sequence.length < 30 && set({ sequence: [...form.sequence, v] })}
-                error={err('no-templates')}
-              />
-            </View>
-          </View>
-        )}
+              </View>
+            )}
+          </LiveMark>
 
-        <DateField label="Starts" value={form.startDate} onChange={(startDate) => set({ startDate })} error={err('no-start')} />
-        <ChipChoice label="Ends" options={ENDS} value={form.ends} onChange={(ends) => set({ ends, missedPolicy: ends === 'open' && form.missedPolicy === 'carry-extend' ? 'carry' : form.missedPolicy })} />
-        {form.ends === 'date' ? <DateField label="Last day" value={form.endDate} onChange={(endDate) => set({ endDate })} error={err('no-end', 'ends-before-start')} /> : null}
+          <LiveMark path="startDate">
+            <DateField label="Starts" value={form.startDate} onChange={(startDate) => set({ startDate })} error={err('no-start')} />
+          </LiveMark>
+          <LiveMark path="endDate" style={{ gap: t.space.xl }}>
+            <ChipChoice label="Ends" options={ENDS} value={form.ends} onChange={(ends) => set({ ends, missedPolicy: ends === 'open' && form.missedPolicy === 'carry-extend' ? 'carry' : form.missedPolicy })} />
+            {form.ends === 'date' ? <DateField label="Last day" value={form.endDate} onChange={(endDate) => set({ endDate })} error={err('no-end', 'ends-before-start')} /> : null}
+          </LiveMark>
 
-        <ChoiceGroup
-          label="If you miss a workout"
-          value={form.missedPolicy}
-          choices={MISSED_POLICIES.filter((p) => p !== 'carry-extend' || form.ends === 'date').map((p) => ({ value: p, label: POLICIES[p].label, detail: POLICIES[p].detail }))}
-          onChange={(missedPolicy) => set({ missedPolicy })}
-        />
-        {err('open-carry-extend') ? <Label tone="danger">{err('open-carry-extend')}</Label> : null}
+          <LiveMark path="missedPolicy">
+            <ChoiceGroup
+              label="If you miss a workout"
+              value={form.missedPolicy}
+              choices={MISSED_POLICIES.filter((p) => p !== 'carry-extend' || form.ends === 'date').map((p) => ({ value: p, label: POLICIES[p].label, detail: POLICIES[p].detail }))}
+              onChange={(missedPolicy) => set({ missedPolicy })}
+            />
+          </LiveMark>
+          {err('open-carry-extend') ? <Label tone="danger">{err('open-carry-extend')}</Label> : null}
 
-        <View style={{ gap: t.space.md }}>
-          <ChipChoice
-            label="Reminder"
-            options={REMINDER_CHOICES}
-            value={form.reminder ? 'on' : 'off'}
-            onChange={(v) => {
-              set({ reminder: v === 'on' ? (form.reminder ?? '07:00') : null });
-              if (v === 'on') void askForNotifications().then(setAllowed);
-            }}
-          />
-          {form.reminder ? <SelectField label="At" value={form.reminder} options={TIME_OPTIONS} onChange={(reminder) => set({ reminder })} /> : null}
-          {form.reminder && !allowed ? <Body tone="muted">Notifications are off for Swole, so reminders won't show. You can turn them on in your phone's settings.</Body> : null}
+          <LiveMark path="reminder" style={{ gap: t.space.md }}>
+            <ChipChoice
+              label="Reminder"
+              options={REMINDER_CHOICES}
+              value={form.reminder ? 'on' : 'off'}
+              onChange={(v) => {
+                set({ reminder: v === 'on' ? (form.reminder ?? '07:00') : null });
+                if (v === 'on') void askForNotifications().then(setAllowed);
+              }}
+            />
+            {form.reminder ? <SelectField label="At" value={form.reminder} options={TIME_OPTIONS} onChange={(reminder) => set({ reminder })} /> : null}
+            {form.reminder && !allowed ? <Body tone="muted">Notifications are off for Swole, so reminders won't show. You can turn them on in your phone's settings.</Body> : null}
+          </LiveMark>
+
+          <LiveMark path="note">
+            <Field label="Note (optional)" value={form.note} onChangeText={(note) => set({ note })} multiline maxLength={500} placeholder="What this block is for" />
+          </LiveMark>
         </View>
-
-        <Field label="Note (optional)" value={form.note} onChangeText={(note) => set({ note })} multiline maxLength={500} placeholder="What this block is for" />
-      </View>
-    </Screen>
+      </Screen>
+    </AgentEditScope>
   );
 }

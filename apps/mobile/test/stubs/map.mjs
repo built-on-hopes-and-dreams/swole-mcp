@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = (name) => fileURLToPath(new URL(`./${name}`, import.meta.url));
 
-export const byPackage = { 'react-native': here('react-native.tsx') };
+export const byPackage = { 'react-native': here('react-native.tsx'), 'react-native-reanimated': here('reanimated.tsx') };
 
 const bySuffix = [
   ['/src/theme/ThemeProvider.tsx', here('theme.tsx')],

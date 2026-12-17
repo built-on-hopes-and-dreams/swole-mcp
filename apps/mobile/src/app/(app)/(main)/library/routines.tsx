@@ -6,6 +6,7 @@ import { useTemplates } from '../../../../features/templates/hooks';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
+import { AgentRow } from '../../../../features/live/AgentRow';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
@@ -25,12 +26,13 @@ export default function RoutinesPage() {
   const list = (items: RoutineRow[]) => (
     <NavList>
       {items.map(({ routine, overview }) => (
-        <NavRow
-          key={routine.id}
-          label={nextLabel(overview, names)}
-          value={routine.name}
-          onPress={() => router.push({ pathname: '/routine/[id]', params: { id: routine.id } })}
-        />
+        <AgentRow key={routine.id} entity="routine" id={routine.id}>
+          <NavRow
+            label={nextLabel(overview, names)}
+            value={routine.name}
+            onPress={() => router.push({ pathname: '/routine/[id]', params: { id: routine.id } })}
+          />
+        </AgentRow>
       ))}
     </NavList>
   );

@@ -49,10 +49,8 @@ export interface RoutineStore {
   restore: (id: string) => Routine | null;
 }
 
-const parse = (doc: string): Routine | null => {
-  const r = routineSchema.safeParse(JSON.parse(doc));
-  return r.success ? r.data : null;
-};
+// Stored rows were checked when they were pulled or saved; one that doesn't read now throws (ADR 0031).
+const parse = (doc: string): Routine => routineSchema.parse(JSON.parse(doc));
 
 export function createRoutineStore(
   db: LocalDb,
@@ -68,8 +66,7 @@ export function createRoutineStore(
   const live = () =>
     db.sql
       .getAllSync<{ doc: string }>('SELECT doc FROM routines WHERE deleted_at IS NULL ORDER BY updated_at DESC')
-      .map((r) => parse(r.doc))
-      .filter((x): x is Routine => x !== null);
+      .map((r) => parse(r.doc));
   const workoutsFor = (routineId: string): ScheduledWorkout[] =>
     db.sql
       .getAllSync<{ started_at: string; ended_at: string | null; occurrence: number | null }>(

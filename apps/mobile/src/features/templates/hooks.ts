@@ -11,14 +11,9 @@ export interface TemplateRow {
   uses: number;
 }
 
-const parseTemplate = (doc: string): Template | null => {
-  const r = templateSchema.safeParse(JSON.parse(doc));
-  return r.success ? r.data : null;
-};
-const parseWorkout = (doc: string): Workout | null => {
-  const r = workoutSchema.safeParse(JSON.parse(doc));
-  return r.success ? r.data : null;
-};
+// Stored rows were checked when they were pulled or saved; one that doesn't read now throws (ADR 0031).
+const parseTemplate = (doc: string): Template => templateSchema.parse(JSON.parse(doc));
+const parseWorkout = (doc: string): Workout => workoutSchema.parse(JSON.parse(doc));
 
 /** The user's templates, the last used first, then the newest. Local db: instant. */
 export function useTemplates(): TemplateRow[] {
@@ -35,10 +30,7 @@ export function useTemplates(): TemplateRow[] {
          WHERE t.deleted_at IS NULL
          ORDER BY u.last_used IS NULL, u.last_used DESC, t.updated_at DESC`,
       )
-      .flatMap((r) => {
-        const template = parseTemplate(r.doc);
-        return template ? [{ template, lastUsed: r.last_used, uses: r.uses }] : [];
-      }),
+      .map((r) => ({ template: parseTemplate(r.doc), lastUsed: r.last_used, uses: r.uses })),
   );
 }
 
@@ -71,8 +63,7 @@ export function useTemplateWorkouts(templateId: string, limit = 10): Workout[] {
           templateId,
           limit,
         )
-        .map((r) => parseWorkout(r.doc))
-        .filter((w): w is Workout => w !== null),
+        .map((r) => parseWorkout(r.doc)),
     [templateId, limit],
   );
 }

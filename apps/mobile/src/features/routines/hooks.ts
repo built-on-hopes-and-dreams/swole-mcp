@@ -16,10 +16,8 @@ import { useLocal } from '../../data/db';
 import { useNow } from '../../lib/useNow';
 import { useUserScope } from '../../user/UserScope';
 
-const parse = (doc: string): Routine | null => {
-  const r = routineSchema.safeParse(JSON.parse(doc));
-  return r.success ? r.data : null;
-};
+// Stored rows were checked when they were pulled or saved; one that doesn't read now throws (ADR 0031).
+const parse = (doc: string): Routine => routineSchema.parse(JSON.parse(doc));
 
 /** Workouts done for any routine, by routine id. One read for every routine on a screen. */
 function readScheduled(sql: Parameters<Parameters<typeof useLocal>[2]>[0]): Map<string, ScheduledWorkout[]> {
@@ -53,8 +51,7 @@ export function useRoutines(): RoutineRow[] {
   const data = useLocal(db, ['routines', 'workouts'], (sql) => ({
     routines: sql
       .getAllSync<{ doc: string }>('SELECT doc FROM routines WHERE deleted_at IS NULL ORDER BY updated_at DESC')
-      .map((r) => parse(r.doc))
-      .filter((r): r is Routine => r !== null),
+      .map((r) => parse(r.doc)),
     scheduled: readScheduled(sql),
   }));
   return useMemo(() => {
@@ -99,8 +96,7 @@ export function useNextRoutineWorkouts(): DueWorkout[] {
   const data = useLocal(db, ['routines', 'workouts'], (sql) => ({
     routines: sql
       .getAllSync<{ doc: string }>('SELECT doc FROM routines WHERE deleted_at IS NULL')
-      .map((r) => parse(r.doc))
-      .filter((r): r is Routine => r !== null),
+      .map((r) => parse(r.doc)),
     scheduled: readScheduled(sql),
   }));
   return useMemo(() => nextWorkouts(data.routines, doneFor(data.routines, data.scheduled), now), [data, now]);

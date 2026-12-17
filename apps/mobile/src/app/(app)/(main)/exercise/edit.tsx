@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import {
   BODY_SHARES,
@@ -46,6 +46,12 @@ import { Field } from '../../../../ui/Field';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
+import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
+import { storedVersion } from '../../../../data/pull';
+import { useLiveDraft } from '../../../../data/useLiveDraft';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAgentEditView } from '../../../../data/useAgentEdits';
+import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 
 const MUSCLES = MUSCLE_TOP_LEVEL_GROUP_IDS.map((id) => ({ value: id, label: muscleGroup(id).label }));
 const EQUIPMENT_OPTIONS = EQUIPMENT.map((e) => ({ value: e.id, label: e.label }));
@@ -118,30 +124,74 @@ function asGroups(slugs: readonly string[]): MuscleGroupId[] {
 export default function EditExercise() {
   const t = useTheme();
   const params = useLocalSearchParams<{ id?: string; name?: string; add?: string; replace?: string; target?: string }>();
-  const { library } = useUserScope();
+  const { library, db, agentEdits } = useUserScope();
+  const insets = useSafeAreaInsets();
   const { actions } = usePlanTarget(planTargetOf(params.target));
   const dialog = useDialog();
   const existing = useExercise(params.id ?? '');
-  const own = existing?.custom ? existing : undefined;
-  const picked = own ? pickFromShares(own.muscles) : { primary: [], secondary: [] };
+  const ownNow = existing?.custom ? existing : undefined;
+  // Deleted elsewhere while open: "keep mine" then Save brings it back under the same id.
+  const kept = useRef(ownNow);
+  if (ownNow) kept.current = ownNow;
+  const own = ownNow ?? (params.id ? kept.current : undefined);
 
-  const [name, setName] = useState(own?.name ?? params.name ?? '');
-  const start = own ? pickFromColumns(own) : { metrics: ['load', 'reps'] as CustomMetricId[], body: 'none' as BodyShareId };
-  const [metrics, setMetrics] = useState<CustomMetricId[]>([...start.metrics]);
-  const [body, setBody] = useState<BodyShareId>(start.body);
-  const [sides, setSides] = useState<'both' | 'one'>(own?.setTypes.includes('left') ? 'one' : 'both');
-  const [primary, setPrimary] = useState<MuscleGroupId[]>(asGroups(picked.primary));
-  const [secondary, setSecondary] = useState<MuscleGroupId[]>(asGroups(picked.secondary).filter((g) => !asGroups(picked.primary).includes(g)));
-  const [equipment, setEquipment] = useState<EquipmentId[]>(own ? [...own.equipment] : []);
-  const [pattern, setPattern] = useState<MovementPatternId>(own?.movementPattern ?? 'other');
-  // Exact shares kept while the muscle choice is unchanged: the exercise's own, or the ones the
-  // assistant copied from a catalogue exercise. Changing the muscles goes back to the 2:1 split.
-  const [exact, setExact] = useState<MuscleAllocation | null>(own ? own.muscles : null);
-  // An own exercise whose categories are still what its columns stand for keeps following them.
-  const [categories, setCategories] = useState<CategoryId[] | null>(() =>
-    own && !sameList(own.categories, columnsFromPick(start).categories) ? [...own.categories] : null,
-  );
-  const [description, setDescription] = useState(own?.description ?? '');
+  // Every field, as the stored exercise fills them, with the stored version it was read at: a
+  // change made elsewhere while this is open (an agent, another phone) reloads or asks (ADR 0030).
+  const formOf = (x: typeof ownNow) => {
+    const picked = x ? pickFromShares(x.muscles) : { primary: [], secondary: [] };
+    const start = x ? pickFromColumns(x) : { metrics: ['load', 'reps'] as CustomMetricId[], body: 'none' as BodyShareId };
+    return {
+      name: x?.name ?? params.name ?? '',
+      metrics: [...start.metrics] as CustomMetricId[],
+      body: start.body as BodyShareId,
+      sides: (x?.setTypes.includes('left') ? 'one' : 'both') as 'both' | 'one',
+      primary: asGroups(picked.primary),
+      secondary: asGroups(picked.secondary).filter((g) => !asGroups(picked.primary).includes(g)),
+      equipment: x ? [...x.equipment] : ([] as EquipmentId[]),
+      pattern: (x?.movementPattern ?? 'other') as MovementPatternId,
+      // Exact shares kept while the muscle choice is unchanged: the exercise's own, or the ones the
+      // assistant copied from a catalogue exercise. Changing the muscles goes back to the 2:1 split.
+      exact: (x ? x.muscles : null) as MuscleAllocation | null,
+      // An own exercise whose categories are still what its columns stand for keeps following them.
+      categories: (x && !sameList(x.categories, columnsFromPick(start).categories) ? [...x.categories] : null) as CategoryId[] | null,
+      description: x?.description ?? '',
+    };
+  };
+  const seedOf = () => ({ form: formOf(ownNow), version: ownNow ? storedVersion(db, 'exercise', ownNow.id) : null });
+  const [seed, setSeed] = useState(seedOf);
+  const [name, setName] = useState(seed.form.name);
+  const [metrics, setMetrics] = useState<CustomMetricId[]>(seed.form.metrics);
+  const [body, setBody] = useState<BodyShareId>(seed.form.body);
+  const [sides, setSides] = useState<'both' | 'one'>(seed.form.sides);
+  const [primary, setPrimary] = useState<MuscleGroupId[]>(seed.form.primary);
+  const [secondary, setSecondary] = useState<MuscleGroupId[]>(seed.form.secondary);
+  const [equipment, setEquipment] = useState<EquipmentId[]>(seed.form.equipment);
+  const [pattern, setPattern] = useState<MovementPatternId>(seed.form.pattern);
+  const [exact, setExact] = useState<MuscleAllocation | null>(seed.form.exact);
+  const [categories, setCategories] = useState<CategoryId[] | null>(seed.form.categories);
+  const [description, setDescription] = useState(seed.form.description);
+  const formState = { name, metrics, body, sides, primary, secondary, equipment, pattern, exact, categories, description };
+  const dirty = JSON.stringify(formState) !== JSON.stringify(seed.form);
+  const reload = () => {
+    const next = seedOf();
+    setSeed(next);
+    const f = next.form;
+    setName(f.name);
+    setMetrics(f.metrics);
+    setBody(f.body);
+    setSides(f.sides);
+    setPrimary(f.primary);
+    setSecondary(f.secondary);
+    setEquipment(f.equipment);
+    setPattern(f.pattern);
+    setExact(f.exact);
+    setCategories(f.categories);
+    setDescription(f.description);
+  };
+  const liveId = params.id && own ? own.id : null;
+  const live = useLiveDraft(db, { entity: 'exercise', id: liveId, base: seed.version, dirty, reload });
+  // An agent's work on this exercise: "is editing", then what it changed (held while the form has changes).
+  const agent = useAgentEditView(agentEdits, 'exercise', liveId, dirty);
   const [tried, setTried] = useState(false);
 
   const all = useExercises();
@@ -195,6 +245,8 @@ export default function EditExercise() {
       muscles: exact ?? undefined,
       categories: categories ?? undefined,
     });
+    // Its own save is not a change made elsewhere.
+    setSeed({ form: formState, version: storedVersion(db, 'exercise', saved.id) });
     const ex = library.get(saved.id);
     if (ex) embedOnSave(ex);
     if (ex && params.replace) actions.replaceExercise(params.replace, ex);
@@ -216,90 +268,121 @@ export default function EditExercise() {
   };
 
   return (
-    <Screen footer={<PrimaryButton label={into} onPress={save} />}>
-      <PageHeader eyebrow={own ? 'Your exercise' : 'New exercise'} title={own ? 'Edit' : 'Create'} sub="Only you see it." />
-      <View style={{ gap: t.space.xl }}>
-        <View style={{ gap: t.space.xs }}>
-          <Field
-            label="Name"
-            value={name}
-            onChangeText={setName}
-            placeholder="e.g. Landmine press"
-            maxLength={80}
-            error={tried ? nameError : null}
-            hint={twin ? `${twin.name} is already in the library` : undefined}
-            autoFocus={!own && !name}
-          />
-          {twin ? (
-            <View style={{ alignSelf: 'flex-start' }}>
-              <TextButton label={params.replace ? `Use ${twin.name} instead` : params.add ? `Add ${twin.name} instead` : `Open ${twin.name}`} onPress={useTwin} />
-            </View>
+    <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" inset={insets.top} style={{ flex: 1 }}>
+      <Screen footer={<PrimaryButton label={into} onPress={save} />}>
+        <PageHeader eyebrow={own ? 'Your exercise' : 'New exercise'} title={own ? 'Edit' : 'Create'} sub="Only you see it." />
+        <View style={{ gap: t.space.xl }}>
+          {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
+            <ChangedElsewhere
+              kind={live.state.kind}
+              what="exercise"
+              by={agent.latestBy}
+              onLoad={() => {
+                agent.replay();
+                reload();
+              }}
+              onKeep={live.keep}
+              onDiscard={() => router.back()}
+            />
           ) : null}
-          {filledAny ? (
-            <View style={{ gap: t.space.xs, marginTop: t.space.xs }}>
-              <Label>
-                {!fill ? 'Filled in from the earlier name' : !fill.done ? 'Filling in from the name…' : 'Filled in from the name'}
-                {fill?.fields.muscles && 'muscles' in applied ? `, muscles like ${fill.fields.muscles.from.name}` : ''}
-              </Label>
+          <LiveMark path="name" style={{ gap: t.space.xs }}>
+            <Field
+              label="Name"
+              value={name}
+              onChangeText={setName}
+              placeholder="e.g. Landmine press"
+              maxLength={80}
+              error={tried ? nameError : null}
+              hint={twin ? `${twin.name} is already in the library` : undefined}
+              autoFocus={!own && !name}
+            />
+            {twin ? (
               <View style={{ alignSelf: 'flex-start' }}>
-                <TextButton label="Undo" tone="muted" onPress={undoFilled} />
+                <TextButton label={params.replace ? `Use ${twin.name} instead` : params.add ? `Add ${twin.name} instead` : `Open ${twin.name}`} onPress={useTwin} />
               </View>
-            </View>
-          ) : null}
+            ) : null}
+            {filledAny ? (
+              <View style={{ gap: t.space.xs, marginTop: t.space.xs }}>
+                <Label>
+                  {!fill ? 'Filled in from the earlier name' : !fill.done ? 'Filling in from the name…' : 'Filled in from the name'}
+                  {fill?.fields.muscles && 'muscles' in applied ? `, muscles like ${fill.fields.muscles.from.name}` : ''}
+                </Label>
+                <View style={{ alignSelf: 'flex-start' }}>
+                  <TextButton label="Undo" tone="muted" onPress={undoFilled} />
+                </View>
+              </View>
+            ) : null}
+          </LiveMark>
+          <LiveMark path="bodyFraction">
+            <ChipChoice
+              label="Lifts your body weight"
+              hint={`Like ${bodyHint.toLowerCase()}`}
+              options={BODY}
+              value={body}
+              onChange={setBody}
+            />
+          </LiveMark>
+          <LiveMark path={['metrics', 'defaults']}>
+            <ChipSelect
+              label="What you log"
+              options={metricOptions(body, metrics)}
+              value={metrics}
+              onChange={(v) => {
+                touch('metrics');
+                setMetrics(v);
+              }}
+              hint={columns.length ? `Each set: ${columns.map((c) => metric(c).label).join(' · ')}` : undefined}
+              error={droppedError ?? (tried ? metricsError : null)}
+            />
+          </LiveMark>
+          <LiveMark path="setTypes">
+            <ChipChoice label="Sides" options={SIDES} value={sides} onChange={setSides} />
+          </LiveMark>
+          <LiveMark path="muscles" style={{ gap: t.space.xl }}>
+            <ChipSelect
+              label="Main muscles"
+              options={MUSCLES}
+              value={primary}
+              onChange={(v) => {
+                touch('muscles');
+                setPrimary(v);
+                setSecondary((s) => s.filter((g) => !v.includes(g)));
+                setExact(null);
+              }}
+              error={tried ? muscleError : null}
+            />
+            <ChipSelect
+              label="Also works"
+              options={MUSCLES.filter((m) => !primary.includes(m.value))}
+              value={secondary}
+              onChange={(v) => {
+                touch('muscles');
+                setSecondary(v);
+                setExact(null);
+              }}
+            />
+          </LiveMark>
+          <LiveMark path="categories">
+            <ChipSelect
+              label="Category"
+              options={CATEGORY_OPTIONS}
+              value={shownCategories}
+              onChange={(v) => (touch('categories'), setCategories(v))}
+              hint={categories ? undefined : 'Set from what you log until you change it.'}
+            />
+          </LiveMark>
+          <LiveMark path="equipment">
+            <ChipSelect label="Equipment" options={EQUIPMENT_OPTIONS} value={equipment} onChange={(v) => (touch('equipment'), setEquipment(v))} />
+          </LiveMark>
+          <LiveMark path="movementPattern">
+            <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} hint="Helps search find it next to similar exercises." />
+          </LiveMark>
+          <LiveMark path="description">
+            <Field label="How to (optional)" value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder="Cues, setup, anything you want to remember" />
+          </LiveMark>
+          {own ? <GhostButton label="Delete exercise" tone="danger" glyph="trash" onPress={remove} /> : null}
         </View>
-        <ChipChoice
-          label="Lifts your body weight"
-          hint={`Like ${bodyHint.toLowerCase()}`}
-          options={BODY}
-          value={body}
-          onChange={setBody}
-        />
-        <ChipSelect
-          label="What you log"
-          options={metricOptions(body, metrics)}
-          value={metrics}
-          onChange={(v) => {
-            touch('metrics');
-            setMetrics(v);
-          }}
-          hint={columns.length ? `Each set: ${columns.map((c) => metric(c).label).join(' · ')}` : undefined}
-          error={droppedError ?? (tried ? metricsError : null)}
-        />
-        <ChipChoice label="Sides" options={SIDES} value={sides} onChange={setSides} />
-        <ChipSelect
-          label="Main muscles"
-          options={MUSCLES}
-          value={primary}
-          onChange={(v) => {
-            touch('muscles');
-            setPrimary(v);
-            setSecondary((s) => s.filter((g) => !v.includes(g)));
-            setExact(null);
-          }}
-          error={tried ? muscleError : null}
-        />
-        <ChipSelect
-          label="Also works"
-          options={MUSCLES.filter((m) => !primary.includes(m.value))}
-          value={secondary}
-          onChange={(v) => {
-            touch('muscles');
-            setSecondary(v);
-            setExact(null);
-          }}
-        />
-        <ChipSelect
-          label="Category"
-          options={CATEGORY_OPTIONS}
-          value={shownCategories}
-          onChange={(v) => (touch('categories'), setCategories(v))}
-          hint={categories ? undefined : 'Set from what you log until you change it.'}
-        />
-        <ChipSelect label="Equipment" options={EQUIPMENT_OPTIONS} value={equipment} onChange={(v) => (touch('equipment'), setEquipment(v))} />
-        <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} hint="Helps search find it next to similar exercises." />
-        <Field label="How to (optional)" value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder="Cues, setup, anything you want to remember" />
-        {own ? <GhostButton label="Delete exercise" tone="danger" glyph="trash" onPress={remove} /> : null}
-      </View>
-    </Screen>
+      </Screen>
+    </AgentEditScope>
   );
 }

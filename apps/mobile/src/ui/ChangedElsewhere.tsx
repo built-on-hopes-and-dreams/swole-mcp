@@ -10,12 +10,15 @@ import { TextButton } from './TextButton';
 export function ChangedElsewhere({
   kind,
   what,
+  by,
   onLoad,
   onKeep,
   onDiscard,
 }: {
   kind: 'changed' | 'deleted';
   what: string;
+  /** The agent that changed it, when an agent did (SyncRecord.by). */
+  by: string | null;
   /** Changed: take the new version, losing the unsaved changes. */
   onLoad: () => void;
   /** Keep the draft; saving it replaces the other version (or brings the record back). */
@@ -24,7 +27,8 @@ export function ChangedElsewhere({
   onDiscard: () => void;
 }) {
   const t = useTheme();
-  const text = kind === 'changed' ? `This ${what} changed elsewhere. Your changes are not saved yet.` : `This ${what} was deleted elsewhere.`;
+  const who = by ? `${by} ${kind === 'changed' ? 'changed' : 'deleted'} this ${what}` : `This ${what} ${kind === 'changed' ? 'changed' : 'was deleted'} elsewhere`;
+  const text = kind === 'changed' ? `${who}. Your changes are not saved yet.` : `${who}.`;
   return (
     <View
       accessibilityLiveRegion="polite"

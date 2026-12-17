@@ -27,7 +27,7 @@ describe('instant sync SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set
     pg.json<{ status: string }[]>(`select public.sync_push(${q(changes)}::jsonb);`, as(uid));
   const pull = (uid: string, after: { seq: number; key: string } | null = null, max = 100) =>
     pg.json<Row[]>(
-      `select coalesce(json_agg(r), '[]') from public.sync_pull(${after ? `${after.seq}::bigint, ${lit(after.key)}` : 'null::bigint, null'}, ${max}) r;`,
+      `select coalesce(json_agg(r), '[]') from public.sync_pull(${after ? `${after.seq}, ${lit(after.key)}` : 'null, null'}, ${max}) r;`,
       as(uid),
     );
   const signals = (uid: string) =>
@@ -81,6 +81,18 @@ describe('instant sync SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set
     pg.sql(`insert into public.workout_templates (user_id, id, doc, updated_at) values ('${A}', '${tid(9)}', ${q(tpl(tid(9), 'Agent'))}::jsonb, now());`, server);
     assert.equal(signals(A).length, before + 1);
     assert.ok(pull(A).some((r) => r.id === tid(9)));
+  });
+
+  test("the pull says which agent wrote a version, and nobody for the user's own push", () => {
+    pg.sql(
+      `begin; select set_config('swole.sync_by', 'Claude', true);
+       insert into public.workout_templates (user_id, id, doc, updated_at) values ('${A}', '${tid(41)}', ${q(tpl(tid(41), 'By agent'))}::jsonb, now()); commit;`,
+      server,
+    );
+    push(A, [upsert(1, tid(42), 'By me')]);
+    const rows = pull(A) as (Row & { by: string | null })[];
+    assert.equal(rows.find((r) => r.id === tid(41))!.by, 'Claude');
+    assert.equal(rows.find((r) => r.id === tid(42))!.by, null);
   });
 
   test('a failing signal never fails the write', () => {

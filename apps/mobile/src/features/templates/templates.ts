@@ -1,7 +1,8 @@
 import { createStore, type StoreApi } from 'zustand';
-import { applyPlan, copyTemplate, templateFromPlan, templateSchema, uniqueTemplateName, type Plan, type Template, type WorkoutExercise } from '@swole/shared';
+import { z } from 'zod';
+import { applyPlan, copyTemplate, templateFromPlan, templateSchema, uniqueTemplateName, workoutExerciseSchema, type Plan, type Template } from '@swole/shared';
 import type { LocalDb } from '../../data/local';
-import { getMeta, ownRowVersion, setMeta } from '../../data/pull';
+import { getMeta, setMeta, storedVersion } from '../../data/pull';
 import { enqueue } from '../../data/outbox';
 import { createPlanActions, type PlanActions, type PrefLookup } from '../workout/planEdits';
 
@@ -17,21 +18,21 @@ export interface StoredTemplate {
 }
 
 /** The template being edited. Kept on disk, so a killed app reopens the editor where it was. */
-export interface TemplateDraft {
-  id: string;
-  name: string;
-  note: string;
-  exercises: WorkoutExercise[];
-  createdAt: string;
+const templateDraftSchema = z.object({
+  id: z.string().min(1),
+  name: z.string(),
+  note: z.string(),
+  exercises: z.array(workoutExerciseSchema),
+  createdAt: z.string(),
   /** Not saved yet: Save creates it. */
-  isNew: boolean;
+  isNew: z.boolean(),
   /**
-   * The saved template's `updatedAt` this draft was copied from (ADR 0030): a newer one means the
-   * template changed elsewhere while it was open. Null for a new template; missing in drafts kept
-   * by an older app.
+   * The stored row's `updated_at` this draft was copied from (ADR 0030): a newer one means the
+   * template changed elsewhere while it was open. Null for a new template.
    */
-  baseVersion?: string | null;
-}
+  baseVersion: z.string().nullable(),
+});
+export type TemplateDraft = z.infer<typeof templateDraftSchema>;
 
 export type SaveResult = { ok: true; template: Template } | { ok: false; reason: 'no-name' | 'empty' | 'name-taken'; suggestion?: string };
 
@@ -80,20 +81,20 @@ export interface TemplateStore {
 }
 
 const DRAFT_KEY = 'template_draft';
-const draftOf = (t: Template, version: string | undefined): TemplateDraft => ({
+const draftOf = (t: Template, version: string | null): TemplateDraft => ({
   id: t.id,
   name: t.name,
   note: t.note,
   exercises: structuredClone(t.exercises),
   createdAt: t.createdAt,
   isNew: false,
-  baseVersion: version ?? t.updatedAt,
+  baseVersion: version,
 });
 const SAVE_DEBOUNCE_MS = 300;
 
-const parse = (doc: string): Template | null => {
-  const r = templateSchema.safeParse(JSON.parse(doc));
-  return r.success ? r.data : null;
+/** A stored template. One this app can't read throws (ADR 0031): it is never left out quietly. */
+const parse = (doc: string): Template => {
+  return templateSchema.parse(JSON.parse(doc));
 };
 
 export function createTemplateStore(
@@ -104,14 +105,12 @@ export function createTemplateStore(
 
   const get = (id: string): StoredTemplate | null => {
     const r = db.sql.getFirstSync<{ doc: string; deleted_at: string | null }>('SELECT doc, deleted_at FROM templates WHERE id = ?', id);
-    const t = r ? parse(r.doc) : null;
-    return t ? { template: t, deleted: r!.deleted_at != null } : null;
+    return r ? { template: parse(r.doc), deleted: r.deleted_at != null } : null;
   };
   const live = () =>
     db.sql
       .getAllSync<{ doc: string }>('SELECT doc FROM templates WHERE deleted_at IS NULL ORDER BY updated_at DESC')
-      .map((r) => parse(r.doc))
-      .filter((t): t is Template => t !== null);
+      .map((r) => parse(r.doc));
   const uniqueName = (name: string, own?: string) => uniqueTemplateName(name, live(), own);
 
   const save = (input: Template): Template => {
@@ -179,15 +178,10 @@ export function createTemplateStore(
 }
 
 function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'editor'>, uuid: () => string, now: () => string, prefs?: PrefLookup): TemplateEditorStore {
-  const restored = (() => {
-    const raw = getMeta(db, DRAFT_KEY);
-    if (!raw) return null;
-    try {
-      return JSON.parse(raw) as TemplateDraft;
-    } catch {
-      return null;
-    }
-  })();
+  // A saved draft must read as a draft, or this throws (ADR 0031); drafts kept by older apps are
+  // brought up to this shape by a local migration (data/local.ts).
+  const raw = getMeta(db, DRAFT_KEY);
+  const restored = raw ? templateDraftSchema.parse(JSON.parse(raw)) : null;
   const store = createStore<TemplateEditorState>(() => ({ draft: restored, dirty: restored != null }));
 
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -236,7 +230,7 @@ function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'edito
       const saved = id ? templates.get(id) : null;
       const base = saved && !saved.deleted ? saved.template : null;
       const draft: TemplateDraft = base
-        ? draftOf(base, ownRowVersion(db, 'template', base.id)?.version)
+        ? draftOf(base, storedVersion(db, 'template', base.id))
         : {
             id: uuid(),
             name: from ? templates.uniqueName(from.name) : '',
@@ -286,7 +280,7 @@ function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'edito
       if (!draft || draft.isNew || (dirty && !force)) return false;
       const saved = templates.get(draft.id);
       if (!saved || saved.deleted) return false;
-      store.setState({ draft: draftOf(saved.template, ownRowVersion(db, 'template', draft.id)?.version), dirty: false });
+      store.setState({ draft: draftOf(saved.template, storedVersion(db, 'template', draft.id)), dirty: false });
       flush();
       return true;
     },

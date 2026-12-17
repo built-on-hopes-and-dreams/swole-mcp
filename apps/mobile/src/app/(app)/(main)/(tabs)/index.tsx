@@ -20,6 +20,7 @@ import { Screen } from '../../../../ui/Screen';
 import { TextButton } from '../../../../ui/TextButton';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../ui/Text';
+import { AgentRow } from '../../../../features/live/AgentRow';
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 
@@ -93,12 +94,13 @@ export default function Dashboard() {
           <Label>Routines</Label>
           <NavList>
             {listed.slice(0, 3).map((p) => (
-              <NavRow
-                key={`${p.routine.id}-${p.occurrence}`}
-                label={`${p.routine.name} · ${dayLabel(p.date)}`}
-                value={templateName(names, p.templateId)}
-                onPress={() => router.push({ pathname: '/routine/[id]', params: { id: p.routine.id } })}
-              />
+              <AgentRow key={`${p.routine.id}-${p.occurrence}`} entity="routine" id={p.routine.id}>
+                <NavRow
+                  label={`${p.routine.name} · ${dayLabel(p.date)}`}
+                  value={templateName(names, p.templateId)}
+                  onPress={() => router.push({ pathname: '/routine/[id]', params: { id: p.routine.id } })}
+                />
+              </AgentRow>
             ))}
           </NavList>
         </View>

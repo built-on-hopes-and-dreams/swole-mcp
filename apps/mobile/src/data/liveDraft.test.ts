@@ -16,7 +16,6 @@ test('live draft: nothing to do while the stored version is the one copied', () 
 
 test('live draft: a record not saved yet has nothing elsewhere to follow', () => {
   assert.deepEqual(liveDraftState({ base: null, kept: null, stored: row(V2), dirty: true }), { kind: 'current' });
-  assert.deepEqual(liveDraftState({ base: undefined, kept: null, stored: null, dirty: false }), { kind: 'current' });
 });
 
 test('live draft: changed elsewhere reloads a draft with no changes and asks about one with changes', () => {

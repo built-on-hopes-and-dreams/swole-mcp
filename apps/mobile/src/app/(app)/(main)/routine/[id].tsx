@@ -1,6 +1,9 @@
 import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAgentEditView } from '../../../../data/useAgentEdits';
+import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 import { useRoutine } from '../../../../features/routines/hooks';
 import { dayLabel, STATUS_TEXT, templateName } from '../../../../features/routines/format';
 import { reminderLabel, todayHere, WEEKDAY_SHORT } from '../../../../features/routines/form';
@@ -32,7 +35,9 @@ export default function RoutineOverviewScreen() {
   const found = useRoutine(id);
   const templates = useTemplates();
   const names = useMemo(() => new Map(templates.map((r) => [r.template.id, r.template.name])), [templates]);
-  const { routines } = useUserScope();
+  const { routines, agentEdits } = useUserScope();
+  const agent = useAgentEditView(agentEdits, 'routine', id);
+  const insets = useSafeAreaInsets();
   const running = useRunningWorkout();
   const startWorkout = useStartRoutineWorkout();
   const dialog = useDialog();
@@ -109,59 +114,65 @@ export default function RoutineOverviewScreen() {
 
   const eyebrow = deleted ? 'Deleted routine' : r.endedAt ? 'Ended routine' : o.state === 'finished' ? 'Finished routine' : 'Routine';
   return (
-    <Screen footer={footer}>
-      <PageHeader eyebrow={eyebrow} title={r.name} sub={r.note || schedule} />
-      <StatStrip
-        stats={[
-          { label: 'Done', value: String(o.counts.done) },
-          { label: 'Missed', value: String(o.counts.missed + o.counts.skipped) },
-          { label: 'To go', value: r.endDate || r.endedAt ? String(o.counts.ahead) : 'Open' },
-        ]}
-      />
-      {deleted ? null : (
-        <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.md }}>
-          <GhostButton label="Edit" glyph="note" onPress={() => router.push({ pathname: '/routine/edit', params: { id: r.id } })} style={{ flex: 1 }} />
-          <View ref={more.ref} collapsable={false} style={{ flex: 1 }}>
-            <GhostButton
-              label="More"
-              glyph="more"
-              onPress={() =>
-                more.open<'end' | 'delete'>({
-                  label: 'Routine',
-                  options: r.endedAt ? [{ value: 'delete', label: 'Delete' }] : [{ value: 'end', label: 'End today' }, { value: 'delete', label: 'Delete' }],
-                  tone: { delete: 'danger', end: 'danger' },
-                  onSelect: (v) => void (v === 'delete' ? remove() : end()),
-                })
-              }
-            />
+    <AgentEditScope editing={agent.editing} shown={agent.shown} what="routine" inset={insets.top} style={{ flex: 1 }}>
+      <Screen footer={footer}>
+        <LiveMark path={['name', 'note', 'schedule']}>
+          <PageHeader eyebrow={eyebrow} title={r.name} sub={r.note || schedule} />
+        </LiveMark>
+        <LiveMark path={['history', 'endedAt']}>
+          <StatStrip
+            stats={[
+              { label: 'Done', value: String(o.counts.done) },
+              { label: 'Missed', value: String(o.counts.missed + o.counts.skipped) },
+              { label: 'To go', value: r.endDate || r.endedAt ? String(o.counts.ahead) : 'Open' },
+            ]}
+          />
+        </LiveMark>
+        {deleted ? null : (
+          <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.md }}>
+            <GhostButton label="Edit" glyph="note" onPress={() => router.push({ pathname: '/routine/edit', params: { id: r.id } })} style={{ flex: 1 }} />
+            <View ref={more.ref} collapsable={false} style={{ flex: 1 }}>
+              <GhostButton
+                label="More"
+                glyph="more"
+                onPress={() =>
+                  more.open<'end' | 'delete'>({
+                    label: 'Routine',
+                    options: r.endedAt ? [{ value: 'delete', label: 'Delete' }] : [{ value: 'end', label: 'End today' }, { value: 'delete', label: 'Delete' }],
+                    tone: { delete: 'danger', end: 'danger' },
+                    onSelect: (v) => void (v === 'delete' ? remove() : end()),
+                  })
+                }
+              />
+            </View>
           </View>
-        </View>
-      )}
+        )}
 
-      {ahead.length > 0 ? (
-        <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-          <Label>Coming up</Label>
-          {rows(ahead)}
-        </View>
-      ) : null}
-      {past.length > 0 ? (
-        <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-          <Label>So far</Label>
-          {rows(past)}
-        </View>
-      ) : null}
+        {ahead.length > 0 ? (
+          <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
+            <Label>Coming up</Label>
+            {rows(ahead)}
+          </View>
+        ) : null}
+        {past.length > 0 ? (
+          <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
+            <Label>So far</Label>
+            {rows(past)}
+          </View>
+        ) : null}
 
-      <View style={{ marginTop: t.space.xl, gap: t.space.xs }}>
-        <Label>How it runs</Label>
-        <Body tone="muted">
-          {[
-            `${dayLabel(r.startDate, today)} to ${r.endDate ? dayLabel(r.endDate, today) : 'no end date'}`,
-            POLICY_TEXT[r.missedPolicy],
-            r.reminder ? `Reminder at ${reminderLabel(r.reminder.time)} on workout days` : 'No reminder',
-          ].join('. ')}
-          .
-        </Body>
-      </View>
-    </Screen>
+        <LiveMark path={['startDate', 'endDate', 'missedPolicy', 'reminder']} style={{ marginTop: t.space.xl, gap: t.space.xs }}>
+          <Label>How it runs</Label>
+          <Body tone="muted">
+            {[
+              `${dayLabel(r.startDate, today)} to ${r.endDate ? dayLabel(r.endDate, today) : 'no end date'}`,
+              POLICY_TEXT[r.missedPolicy],
+              r.reminder ? `Reminder at ${reminderLabel(r.reminder.time)} on workout days` : 'No reminder',
+            ].join('. ')}
+            .
+          </Body>
+        </LiveMark>
+      </Screen>
+    </AgentEditScope>
   );
 }

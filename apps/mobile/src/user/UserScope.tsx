@@ -7,6 +7,8 @@ import { API_CONTRACT_VERSION } from '@swole/shared';
 import { openLocalDb, type LocalDb } from '../data/db';
 import { createSync, type SyncEngine } from '../data/sync';
 import { createLive, type Live } from '../data/live';
+import { createAgentEdits, type AgentEdits } from '../data/agentEdits';
+import { ownRowVersion } from '../data/pull';
 import { appForeground, supabaseLiveTransport } from '../data/liveSupabase';
 import { supabase } from '../auth/supabase';
 import * as Crypto from 'expo-crypto';
@@ -35,6 +37,8 @@ export interface UserScope {
   sync: SyncEngine;
   /** The user's live channel (ADR 0030): a hint the moment their data changes elsewhere. */
   live: Live;
+  /** What agents are editing and just changed, for the screens that show it (ADR 0030). */
+  agentEdits: AgentEdits;
   /** Catalogue + the user's own exercises (ADR 0021). */
   library: ExerciseLibrary;
   activeWorkout: ActiveWorkoutStore;
@@ -61,11 +65,13 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   const db = openLocalDb(userId);
   // The library first: it lines the stored catalogue up with this app's snapshot before sync pulls.
   const library = createExerciseLibrary(db, { base: loadBundledCatalog(), uuid: Crypto.randomUUID, kick: () => sync.kick() });
-  const sync = createSync(db);
+  const agentEdits = createAgentEdits({ versionOf: (entity, id) => ownRowVersion(db, entity, id)?.version ?? null });
+  const sync = createSync(db, agentEdits.applied);
   // Live: a change made elsewhere (an agent over MCP, another phone) pulls at once, and so does a
   // (re)join of the channel, which may follow missed hints. Editors follow the local db (useLiveDraft).
   const live = createLive(userId, { transport: supabaseLiveTransport(supabase), foreground: appForeground });
   live.on('sync', () => sync.refresh());
+  live.on('editing', agentEdits.hint);
   live.onCatchUp(() => sync.refresh());
   const liveRecords = createLiveRecords(db, library);
   const activeWorkout = createActiveWorkoutStore(db, sync, library, {
@@ -91,7 +97,7 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   // A restored workout's ranks, off the first frame: they make no news.
   setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
   const shares = createShareStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick() });
-  return { userId, storage, queryClient, persister, db, sync, live, library, activeWorkout, templates, liveRecords, routines, shares };
+  return { userId, storage, queryClient, persister, db, sync, live, agentEdits, library, activeWorkout, templates, liveRecords, routines, shares };
 }
 
 export function UserScopeProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {

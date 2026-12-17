@@ -1,9 +1,9 @@
 import { AppState } from 'react-native';
 import { onlineManager } from '@tanstack/react-query';
-import { catalogPullResponseSchema, syncPullResponseSchema, syncPushResponseSchema, type SyncChange, type SyncEntity } from '@swole/shared';
+import { catalogPullResponseSchema, syncPullResponseSchema, syncPushResponseSchema, type SyncChange, type SyncEntity, type SyncRecord } from '@swole/shared';
 import { api, ApiError, json } from '../api/client';
 import type { LocalDb } from './db';
-import { applyCatalogPull, applyOwnRecords, catalogSince, getMeta } from './pull';
+import { applyCatalogPull, applyOwnRecords, catalogSince, getMeta, setMeta } from './pull';
 
 export { enqueue } from './outbox';
 
@@ -46,7 +46,11 @@ export interface SyncEngine {
   start: () => () => void;
 }
 
-export function createSync(db: LocalDb): SyncEngine {
+export function createSync(
+  db: LocalDb,
+  /** Each pulled record stored, with the document it replaced (applyOwnRecords). */
+  onApplied: (record: SyncRecord, before: unknown) => void,
+): SyncEngine {
   let running = false;
   let again = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -55,12 +59,20 @@ export function createSync(db: LocalDb): SyncEngine {
   let pullWanted = false;
 
   async function pull() {
-    for (let page = 0; page < 50; page++) {
+    // A first pull (a new phone, or after the cursor was reset) brings every record the user has,
+    // agents' old work included. Those are not edits happening now, so they show no agent effects.
+    // Marked done by its own key: an account with nothing synced yet keeps no cursor.
+    const first = getMeta(db, 'first_pull_done') == null;
+    const applied = first ? () => {} : onApplied;
+    let more = true;
+    for (let page = 0; page < 50 && more; page++) {
       const cursor = getMeta(db, 'pull_cursor');
       const res = await api(`/sync/pull${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, syncPullResponseSchema);
-      db.changed(...applyOwnRecords(db, res.records, res.cursor));
-      if (!res.more) break;
+      db.changed(...applyOwnRecords(db, res.records, res.cursor, applied));
+      more = res.more;
     }
+    // Done only once it has caught up: a first pull longer than one run goes on as a first pull.
+    if (first && !more) db.write(() => setMeta(db, 'first_pull_done', '1'));
     const since = catalogSince(db);
     if (since != null) applyCatalogPull(db, await api(`/exercises?since=${since}`, catalogPullResponseSchema));
     lastPullAt = Date.now();

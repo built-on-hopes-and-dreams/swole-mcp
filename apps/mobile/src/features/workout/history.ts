@@ -3,10 +3,8 @@ import { useLocal } from '../../data/db';
 import { outboxStatus } from '../../data/sync';
 import { useUserScope } from '../../user/UserScope';
 
-const parse = (doc: string): Workout | null => {
-  const r = workoutSchema.safeParse(JSON.parse(doc));
-  return r.success ? r.data : null;
-};
+// Stored rows were checked when they were pulled or saved; one that doesn't read now throws (ADR 0031).
+const parse = (doc: string): Workout => workoutSchema.parse(JSON.parse(doc));
 
 /** Finished workouts, newest first (local db, instant). */
 export function useWorkoutHistory(limit = 20): Workout[] {
@@ -17,8 +15,7 @@ export function useWorkoutHistory(limit = 20): Workout[] {
     (sql) =>
       sql
         .getAllSync<{ doc: string }>('SELECT doc FROM workouts WHERE deleted_at IS NULL ORDER BY started_at DESC LIMIT ?', limit)
-        .map((r) => parse(r.doc))
-        .filter((w): w is Workout => w !== null),
+        .map((r) => parse(r.doc)),
     [limit],
   );
 }
@@ -50,8 +47,7 @@ export function useExerciseHistory(exerciseId: string, limit = 30): Workout[] {
           exerciseId,
           limit,
         )
-        .map((r) => parse(r.doc))
-        .filter((w): w is Workout => w !== null),
+        .map((r) => parse(r.doc)),
     [exerciseId, limit],
   );
 }

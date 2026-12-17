@@ -81,7 +81,7 @@ test('push validates every document and passes only valid ones on', async () => 
 
 test('pull pages through with an opaque cursor of change numbers', async () => {
   const rows: PullRow[] = Array.from({ length: SYNC_PULL_LIMIT + 5 }, (_, i) => ({
-    entity: 'exercise_pref', id: `cat-${i}`, doc: { exerciseId: `cat-${i}` }, updated_at: T, deleted: false,
+    entity: 'exercise_pref', id: `cat-${i}`, doc: { exerciseId: `cat-${i}` }, updated_at: T, deleted: false, by: null,
     seq: i === SYNC_PULL_LIMIT - 1 ? '9007199254740993' : i, key: `exercise_pref:cat-${i}`,
   }));
   const { app, call, pulls } = await setup(rows);
@@ -98,12 +98,10 @@ test('pull pages through with an opaque cursor of change numbers', async () => {
   await app.close();
 });
 
-test('a cursor from before change numbers starts the pull over', async () => {
-  const { app, call, pulls } = await setup([]);
+test('a cursor from before change numbers is refused, not read', async () => {
+  const { app, call } = await setup([]);
   const old = Buffer.from(JSON.stringify({ at: '2026-12-01 10:00:00.123456+00', key: 'workout:x' })).toString('base64url');
-  const res = syncPullResponseSchema.parse((await call('GET', `/sync/pull?cursor=${old}`)).json());
-  assert.equal(pulls[0], null);
-  assert.equal(res.cursor, null, 'the old cursor is not handed back');
+  assert.equal((await call('GET', `/sync/pull?cursor=${old}`)).statusCode, 400);
   await app.close();
 });
 
@@ -113,5 +111,5 @@ test('cursor round-trips and rejects junk', () => {
   assert.equal(decodeCursor(Buffer.from('{"v":2,"seq":"1.5","key":"k"}').toString('base64url')), null);
   assert.equal(decodeCursor(Buffer.from('{"v":2,"seq":"9223372036854775808","key":"k"}').toString('base64url')), null, 'past bigint');
   assert.equal(decodeCursor(Buffer.from('{"at":"nope","key":"k"}').toString('base64url')), null);
-  assert.equal(decodeCursor(Buffer.from('{"at":"2026-12-01T10:00:00Z","key":"k"}').toString('base64url')), 'restart');
+  assert.equal(decodeCursor(Buffer.from('{"at":"2026-12-01T10:00:00Z","key":"k"}').toString('base64url')), null, 'a timestamp cursor');
 });

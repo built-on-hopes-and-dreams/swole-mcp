@@ -15,6 +15,10 @@ import { RecordList, prCount } from '../../../../../features/performance/RecordL
 import { Medal } from '../../../../../ui/Medal';
 import { bestMedal } from '@swole/shared';
 import { useTheme } from '../../../../../theme/ThemeProvider';
+import { useUserScope } from '../../../../../user/UserScope';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAgentEditView } from '../../../../../data/useAgentEdits';
+import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../../ui/Button';
 import { Masthead } from '../../../../../ui/Masthead';
 import { Screen } from '../../../../../ui/Screen';
@@ -35,6 +39,9 @@ export default function Recap() {
   const facts = useExerciseFacts();
   const lastPlan = useActiveWorkout((s) => s.lastPlan);
   const share = useShareComposer(w);
+  const { agentEdits } = useUserScope();
+  const insets = useSafeAreaInsets();
+  const agent = useAgentEditView(agentEdits, 'workout', id);
 
   if (!w) {
     return (
@@ -66,73 +73,77 @@ export default function Recap() {
   );
 
   return (
-    <Screen
-      footer={
-          <PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />
-      }
-    >
-      <Masthead right={isFresh ? 'Saved' : shortDate(w.startedAt)} />
-      <View style={{ marginTop: t.space.xl, marginBottom: t.space.lg, gap: t.space.sm }}>
-        <Label tone="accent">{isFresh ? 'Workout done' : 'Workout'}</Label>
-        <Display size={32} numberOfLines={2}>{w.name}</Display>
-      </View>
+    <AgentEditScope editing={agent.editing} shown={agent.shown} what="workout" inset={insets.top} style={{ flex: 1 }}>
+      <Screen
+        footer={
+            <PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />
+        }
+      >
+        <Masthead right={isFresh ? 'Saved' : shortDate(w.startedAt)} />
+        <LiveMark path="name" style={{ marginTop: t.space.xl, marginBottom: t.space.lg, gap: t.space.sm }}>
+          <Label tone="accent">{isFresh ? 'Workout done' : 'Workout'}</Label>
+          <Display size={32} numberOfLines={2}>{w.name}</Display>
+        </LiveMark>
 
-      {/* The one thing here that asks something: first, never under the Continue button. */}
-      {plan ? <TemplateOffer workout={w} plan={plan} wrap={card} /> : null}
+        {/* The one thing here that asks something: first, never under the Continue button. */}
+        {plan ? <TemplateOffer workout={w} plan={plan} wrap={card} /> : null}
 
-      {card(
-        <>
-          <Label>Time under the bar</Label>
-          <Display size={32} style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w)}</Display>
-        </>,
-      )}
-      {card(
-        <>
-          <Label>{head.label}</Label>
-          <Display size={32} tone="accent">{head.text}</Display>
-        </>,
-      )}
-      {card(
-        <StatStrip stats={supportingStats(stats)} />,
-      )}
-      {w.records.length
-        ? card(
-            <>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-                <Medal rank={bestMedal(w.records)!} size={18} />
-                <Label>{prCount(w)}</Label>
-              </View>
-              <RecordList workout={w} units={units} limit={5} onOpen={(id) => router.push({ pathname: '/exercise/[id]', params: { id } })} />
-            </>,
-          )
-        : null}
-      {best
-        ? card(
-            <>
-              <Label>Heaviest set</Label>
-              <Body weight="700" style={{ fontSize: 22, lineHeight: 28 }}>{best.name}</Body>
-              <Body tone="muted">
-                {(() => {
-                  const u = unitFor('load', { display: {} }, units)!;
-                  return `${formatSI(u, best.load)} × ${best.reps}`;
-                })()}
-              </Body>
-            </>,
-          )
-        : null}
-      {top
-        ? card(
-            <>
-              <Label>Worked hardest</Label>
-              <Display size={24}>{muscleSlugLabel(top[0])}</Display>
-            </>,
-          )
-        : null}
-      {card(<MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} />)}
-      {card(<WorkoutSharing workout={w} onShare={share} />)}
-      {card(<TextButton label="Every set of this workout" glyph="arrow.forward" onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })} />)}
-      {isFresh ? <Label style={{ marginTop: t.space.md }}>Saved on this phone · syncs when online</Label> : null}
-    </Screen>
+        {card(
+          <LiveMark path={['startedAt', 'endedAt']} style={{ gap: t.space.xs }}>
+            <Label>Time under the bar</Label>
+            <Display size={32} style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w)}</Display>
+          </LiveMark>,
+        )}
+        {card(
+          <LiveMark path={['exercises', 'bodyMassKg']} style={{ gap: t.space.xs }}>
+            <Label>{head.label}</Label>
+            <Display size={32} tone="accent">{head.text}</Display>
+          </LiveMark>,
+        )}
+        {card(
+          <LiveMark path={['exercises', 'bodyMassKg']}>
+            <StatStrip stats={supportingStats(stats)} />
+          </LiveMark>,
+        )}
+        {w.records.length
+          ? card(
+              <LiveMark path="records" style={{ gap: t.space.xs }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+                  <Medal rank={bestMedal(w.records)!} size={18} />
+                  <Label>{prCount(w)}</Label>
+                </View>
+                <RecordList workout={w} units={units} limit={5} onOpen={(id) => router.push({ pathname: '/exercise/[id]', params: { id } })} />
+              </LiveMark>,
+            )
+          : null}
+        {best
+          ? card(
+              <>
+                <Label>Heaviest set</Label>
+                <Body weight="700" style={{ fontSize: 22, lineHeight: 28 }}>{best.name}</Body>
+                <Body tone="muted">
+                  {(() => {
+                    const u = unitFor('load', { display: {} }, units)!;
+                    return `${formatSI(u, best.load)} × ${best.reps}`;
+                  })()}
+                </Body>
+              </>,
+            )
+          : null}
+        {top
+          ? card(
+              <>
+                <Label>Worked hardest</Label>
+                <Display size={24}>{muscleSlugLabel(top[0])}</Display>
+              </>,
+            )
+          : null}
+        {card(<MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} />)}
+        {card(<WorkoutSharing workout={w} onShare={share} />)}
+        {card(<TextButton label="Every set of this workout" glyph="arrow.forward" onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })} />)}
+        {isFresh ? <Label style={{ marginTop: t.space.md }}>Saved on this phone · syncs when online</Label> : null}
+      </Screen>
+    </AgentEditScope>
   );
 }
 

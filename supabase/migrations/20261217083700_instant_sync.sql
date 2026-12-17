@@ -73,8 +73,11 @@ $$;
 revoke execute on function public.sync_next_seq(uuid) from public, anon, authenticated;
 grant execute on function public.sync_next_seq(uuid) to service_role;
 
--- ── stamp: server clock + the user's change number ──────────────────────────
+-- ── stamp: the user's change number and who wrote it ─────────────────────────
 -- tg_argv[0] names the owner column; a row with no owner (a catalogue exercise) gets no number.
+-- sync_by is the agent that wrote this version (the name agent_changes records), from the
+-- transaction-local swole.sync_by that command_commit sets for an agent's call; null when the
+-- user's own app wrote it. The app shows "<agent> edited" from it.
 create function public.sync_stamp()
 returns trigger
 language plpgsql
@@ -86,20 +89,26 @@ declare
 begin
   -- Read the named column directly (no to_jsonb of the whole row and its document on every write).
   if tg_argv[0] = 'owner_id' then owner := new.owner_id; else owner := new.user_id; end if;
-  new.changed_at := clock_timestamp();
   if owner is not null then
     new.sync_seq := public.sync_next_seq(owner);
+    new.sync_by := nullif(current_setting('swole.sync_by', true), '');
   end if;
   return new;
 end;
 $$;
 
 alter table public.workouts          add column sync_seq bigint not null default 0;
+alter table public.workouts          add column sync_by text;
 alter table public.exercises         add column sync_seq bigint not null default 0;
+alter table public.exercises         add column sync_by text;
 alter table public.exercise_prefs    add column sync_seq bigint not null default 0;
+alter table public.exercise_prefs    add column sync_by text;
 alter table public.workout_templates add column sync_seq bigint not null default 0;
+alter table public.workout_templates add column sync_by text;
 alter table public.workout_routines  add column sync_seq bigint not null default 0;
+alter table public.workout_routines  add column sync_by text;
 alter table public.shares            add column sync_seq bigint not null default 0;
+alter table public.shares            add column sync_by text;
 
 create index workouts_user_seq          on public.workouts (user_id, sync_seq);
 create index exercises_owner_seq        on public.exercises (owner_id, sync_seq) where owner_id is not null;
@@ -130,13 +139,20 @@ create trigger shares_sync_stamp before insert or update on public.shares
   for each row execute function public.sync_stamp('user_id');
 
 -- ── pull: by change number, no horizon ──────────────────────────────────────
--- Rows written before this migration keep number 0: a pull from the start (no cursor) has them,
--- and the API sends a phone holding an old timestamp cursor back to the start.
--- The old sync_pull(after_at timestamptz, …) stays until the next migration: the database deploys
--- before the API (deploy.yml), and the API still running calls it in between. changed_at is still
--- stamped, so it keeps working. Drop it once this API is live (docs/memory.md).
+-- Rows written before this migration keep number 0: a pull from the start (no cursor) has them.
+-- The API refuses an old timestamp cursor, and the new app deletes its own before its first pull.
+-- The time-based pull and its change stamp go: the change number replaces them. The API still
+-- running calls the old pull until the new API is live, so deploy the database and the API
+-- together (docs/ci-cd.md).
+drop function public.sync_pull(timestamptz, text, integer);
+alter table public.workouts          drop column changed_at;
+alter table public.exercises         drop column changed_at;
+alter table public.exercise_prefs    drop column changed_at;
+alter table public.workout_templates drop column changed_at;
+alter table public.workout_routines  drop column changed_at;
+alter table public.shares            drop column changed_at;
 create function public.sync_pull(after_seq bigint, after_key text, max_rows integer)
-returns table (entity text, id text, doc jsonb, updated_at timestamptz, deleted boolean, seq bigint, key text)
+returns table (entity text, id text, doc jsonb, updated_at timestamptz, deleted boolean, seq bigint, key text, by text)
 language sql
 stable
 security invoker
@@ -144,25 +160,25 @@ set search_path = ''
 as $$
   -- Each branch filters on its (user, sync_seq) index; the exact (seq, key) cut is below.
   with mine as (
-    select 'workout' as entity, w.id::text as id, w.doc, w.updated_at, w.deleted_at is not null as deleted, w.sync_seq as seq
+    select 'workout' as entity, w.id::text as id, w.doc, w.updated_at, w.deleted_at is not null as deleted, w.sync_seq as seq, w.sync_by as by
       from public.workouts w where w.user_id = (select auth.uid()) and w.sync_seq >= coalesce(after_seq, 0)
     union all
-    select 'exercise', e.id, e.doc, e.updated_at, e.deleted_at is not null, e.sync_seq
+    select 'exercise', e.id, e.doc, e.updated_at, e.deleted_at is not null, e.sync_seq, e.sync_by
       from public.exercises e where e.owner_id = (select auth.uid()) and e.sync_seq >= coalesce(after_seq, 0)
     union all
-    select 'exercise_pref', p.exercise_id, p.doc, p.updated_at, p.deleted_at is not null, p.sync_seq
+    select 'exercise_pref', p.exercise_id, p.doc, p.updated_at, p.deleted_at is not null, p.sync_seq, p.sync_by
       from public.exercise_prefs p where p.user_id = (select auth.uid()) and p.sync_seq >= coalesce(after_seq, 0)
     union all
-    select 'template', t.id::text, t.doc, t.updated_at, t.deleted_at is not null, t.sync_seq
+    select 'template', t.id::text, t.doc, t.updated_at, t.deleted_at is not null, t.sync_seq, t.sync_by
       from public.workout_templates t where t.user_id = (select auth.uid()) and t.sync_seq >= coalesce(after_seq, 0)
     union all
-    select 'routine', r.id::text, r.doc, r.updated_at, r.deleted_at is not null, r.sync_seq
+    select 'routine', r.id::text, r.doc, r.updated_at, r.deleted_at is not null, r.sync_seq, r.sync_by
       from public.workout_routines r where r.user_id = (select auth.uid()) and r.sync_seq >= coalesce(after_seq, 0)
     union all
-    select 'share', s.id::text, s.doc, s.updated_at, s.deleted_at is not null, s.sync_seq
+    select 'share', s.id::text, s.doc, s.updated_at, s.deleted_at is not null, s.sync_seq, s.sync_by
       from public.shares s where s.user_id = (select auth.uid()) and s.sync_seq >= coalesce(after_seq, 0)
   )
-  select m.entity, m.id, m.doc, m.updated_at, m.deleted, m.seq, m.entity || ':' || m.id as key
+  select m.entity, m.id, m.doc, m.updated_at, m.deleted, m.seq, m.entity || ':' || m.id as key, m.by
   from mine m
   where after_seq is null or (m.seq, m.entity || ':' || m.id) > (after_seq, coalesce(after_key, ''))
   order by m.seq, key
@@ -229,6 +245,15 @@ set search_path = ''
 as $$
 begin
   perform public.sync_lock(nullif(p ->> 'user', '')::uuid);
+  -- An agent's call (a client id) names the versions it writes; the app's own calls don't. The
+  -- API gives every agent a name (an agent registered without one is UNNAMED_AGENT, shared), the
+  -- same one its change log stores.
+  if nullif(p ->> 'clientId', '') is not null then
+    if nullif(p ->> 'clientName', '') is null then
+      raise exception 'command_commit: an agent call needs clientName';
+    end if;
+    perform set_config('swole.sync_by', p ->> 'clientName', true);
+  end if;
   return public.command_commit_rows(p);
 end;
 $$;

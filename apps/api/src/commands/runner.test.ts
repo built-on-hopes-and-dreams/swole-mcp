@@ -3,6 +3,7 @@
 // running workouts, undo, and a change that lands between a command's read and its commit.
 // Skips without Postgres binaries (db/pg-harness.ts).
 import { after, before, describe, test } from 'node:test';
+import { UNNAMED_AGENT } from '@swole/shared';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AGENT_SCOPES, commandByName } from '@swole/shared';
@@ -239,6 +240,79 @@ describe('command runner', { skip: PG_BIN ? false : 'no Postgres binaries (set P
     assert.ok(!r.ok);
     assert.equal(r.body.error, 'integrity');
     assert.equal(r.body.detail.kept, true);
+  });
+
+  test("an agent's write names itself on every version it writes; the app's writes name nobody", async () => {
+    const r = await runCommand(store, commandByName('create_template')!, agent(['write:templates']), keyed('create_template', { name: 'Named', exercises: [bench(20, 10)] }), { clock: at('2026-12-14T11:20:00.000Z') });
+    assert.ok(r.ok, JSON.stringify(r));
+    const id = (r.output as any).template.id;
+    assert.equal(pg.sql(`select sync_by from public.workout_templates where id = '${id}';`), 'Claude', 'the name the change log keeps');
+    assert.equal(pg.sql(`select client_name from public.agent_changes where (changes -> 0 ->> 'id') = '${id}';`), 'Claude');
+    const mine = await runCommand(store, commandByName('create_template')!, phone, keyed('create_template', { name: 'Mine', exercises: [bench(20, 10)] }), { clock: at('2026-12-14T11:21:00.000Z') });
+    assert.ok(mine.ok, JSON.stringify(mine));
+    assert.equal(pg.sql(`select coalesce(sync_by, 'none') from public.workout_templates where id = '${(mine.output as any).template.id}';`), 'none');
+  });
+
+  test("an agent's write tells the user's apps it is editing before it commits, and only agents do", async () => {
+    const order: string[] = [];
+    const watching: CommandStore = {
+      ...store,
+      async signal(user, event, payload) {
+        order.push(`signal:${event}`);
+        assert.equal(user, A);
+        assert.deepEqual(Object.keys(payload as object).sort(), ['by', 'docs']);
+        assert.equal((payload as any).by, 'Claude');
+        assert.equal((payload as any).docs[0].entity, 'template');
+        assert.equal((payload as any).docs[0].base, null, 'a new document has no version yet');
+      },
+      async commit(p) {
+        order.push('commit');
+        return store.commit(p);
+      },
+    };
+    const r = await runCommand(watching, commandByName('create_template')!, agent(['write:templates']), keyed('create_template', { name: 'Watched', exercises: [bench(20, 10)] }), { clock: at('2026-12-14T11:30:00.000Z') });
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.deepEqual(order, ['signal:editing', 'commit']);
+    order.length = 0;
+    const mine = await runCommand(watching, commandByName('create_template')!, phone, keyed('create_template', { name: 'Quiet', exercises: [bench(20, 10)] }), { clock: at('2026-12-14T11:31:00.000Z') });
+    assert.ok(mine.ok);
+    assert.deepEqual(order, ['commit'], 'the app knows what it is doing');
+  });
+
+  test('an agent named "Unnamed agent" carries that name on its versions, its change log and its editing hint; a nameless call is refused', async () => {
+    const said: unknown[] = [];
+    const watching: CommandStore = { ...store, signal: async (_u, _e, payload) => void said.push(payload) };
+    const nameless: Principal = { ...agent(['write:templates']), clientId: 'anon-client', clientName: UNNAMED_AGENT };
+    const r = await runCommand(watching, commandByName('create_template')!, nameless, keyed('create_template', { name: 'Nameless', exercises: [bench(20, 10)] }), { clock: at('2026-12-14T11:35:00.000Z') });
+    assert.ok(r.ok, JSON.stringify(r));
+    const id = (r.output as any).template.id;
+    assert.equal(pg.sql(`select sync_by from public.workout_templates where id = '${id}';`), UNNAMED_AGENT);
+    assert.equal(pg.sql(`select client_name from public.agent_changes where client_id = 'anon-client' limit 1;`), UNNAMED_AGENT);
+    assert.equal((said[0] as any).by, UNNAMED_AGENT);
+    const empty: Principal = { ...nameless, clientName: '' };
+    const refused = await runCommand(store, commandByName('create_template')!, empty, keyed('create_template', { name: 'No name', exercises: [bench(20, 10)] }), { clock: at('2026-12-14T11:36:00.000Z') });
+    assert.equal(refused.ok, false, 'the database refuses an agent call with no name');
+  });
+
+  test('a failing or hanging editing hint never fails or holds up the write', async () => {
+    const reported: unknown[] = [];
+    const failing: CommandStore = { ...store, signal: () => Promise.reject(new Error('realtime down')) };
+    const throwing: CommandStore = {
+      ...store,
+      signal: () => {
+        throw new Error('no client');
+      },
+    };
+    const hanging: CommandStore = { ...store, signal: () => new Promise<void>(() => {}) };
+    for (const [i, s] of [failing, throwing, hanging].entries()) {
+      const r = await runCommand(s, commandByName('create_template')!, agent(['write:templates']), keyed('create_template', { name: `Hint ${i}`, exercises: [bench(20, 10)] }), {
+        clock: at(`2026-12-14T11:4${i}:00.000Z`),
+        report: (e) => reported.push(e),
+      });
+      assert.ok(r.ok, JSON.stringify(r));
+    }
+    await new Promise((r) => setImmediate(r));
+    assert.equal(reported.length, 2, 'the failures are logged');
   });
 
   test('an unexpected failure is logged and answered as internal, without its message', async () => {

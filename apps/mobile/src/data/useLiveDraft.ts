@@ -11,11 +11,11 @@ import { ownRowVersion, ownTableOf } from './pull';
  */
 export function useLiveDraft(
   db: LocalDb,
-  opts: { entity: SyncEntity; id: string | null | undefined; base: string | null | undefined; dirty: boolean; reload: () => void },
+  opts: { entity: SyncEntity; id: string | null | undefined; base: string | null; dirty: boolean; reload: () => void },
 ): { state: LiveDraftState; keep: () => void } {
   const { entity, id, base, dirty, reload } = opts;
   const stored = useLocal(db, [ownTableOf(entity)], () => (id ? ownRowVersion(db, entity, id) : null), [entity, id]);
-  const [kept, setKept] = useState<{ base: string | null | undefined; version: string | null }>({ base, version: null });
+  const [kept, setKept] = useState<{ base: string | null; version: string | null }>({ base, version: null });
   // A new base (reloaded, saved, another record) forgets what was kept over the old one.
   const keptVersion = kept.base === base ? kept.version : null;
   const state = liveDraftState({ base, kept: keptVersion, stored, dirty });

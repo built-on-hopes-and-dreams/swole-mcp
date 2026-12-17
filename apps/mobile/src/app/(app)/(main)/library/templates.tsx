@@ -9,6 +9,7 @@ import { workoutDate } from '../../../../features/workout/WorkoutList';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
+import { AgentRow } from '../../../../features/live/AgentRow';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
@@ -44,12 +45,13 @@ export default function TemplatesPage() {
         <View style={{ marginTop: t.space.xl }}>
           <NavList>
             {rows.map(({ template: tpl, lastUsed }) => (
-              <NavRow
-                key={tpl.id}
-                label={`${planSummary(tpl.exercises)} · ${lastUsed ? `last ${workoutDate(lastUsed)}` : 'not used yet'}`}
-                value={tpl.name}
-                onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
-              />
+              <AgentRow key={tpl.id} entity="template" id={tpl.id}>
+                <NavRow
+                  label={`${planSummary(tpl.exercises)} · ${lastUsed ? `last ${workoutDate(lastUsed)}` : 'not used yet'}`}
+                  value={tpl.name}
+                  onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
+                />
+              </AgentRow>
             ))}
           </NavList>
           <Body tone="muted" style={{ marginTop: t.space.md }}>

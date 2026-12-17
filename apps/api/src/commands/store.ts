@@ -70,6 +70,8 @@ export interface CommandStore {
   setAccess(user: string, a: { clientId: string; clientName: string; scopes: AgentScope[] }): Promise<void>;
   removeAccess(user: string, clientId: string): Promise<void>;
   touchAccess(user: string, clientId: string, at: string): Promise<void>;
+  /** Sends a live hint to the user's open apps (ADR 0030, public.live_signal). Never awaited by a write. */
+  signal(user: string, event: string, payload: unknown): Promise<void>;
 }
 
 // ── row mapping (shared with the test store) ───────────────────────────────────
@@ -280,6 +282,9 @@ export function supabaseCommandStore(): CommandStore {
     },
     async touchAccess(user, clientId, at) {
       check(await db().from('agent_access').update({ last_used_at: at }).eq('user_id', user).eq('client_id', clientId));
+    },
+    async signal(user, event, payload) {
+      check(await db().rpc('live_signal', { uid: user, event, payload }));
     },
   };
 }

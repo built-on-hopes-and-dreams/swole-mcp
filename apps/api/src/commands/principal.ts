@@ -1,4 +1,4 @@
-import { AGENT_SCOPES } from '@swole/shared';
+import { AGENT_SCOPES, UNNAMED_AGENT } from '@swole/shared';
 import type { AuthClaims } from '../auth/verify.js';
 import { isAgentToken } from '../auth/plugin.js';
 import type { Principal } from './runner.js';
@@ -33,7 +33,8 @@ export function principals(store: CommandStore, o: { clock?: () => number; onTou
     return {
       userId: claims.sub,
       clientId,
-      clientName: access.clientName,
+      // The name every record of this agent's work carries: its change log, its versions (sync_by) and the app's live tags.
+      clientName: access.clientName || UNNAMED_AGENT,
       scopes: access.scopes.includes('read') ? access.scopes : ['read', ...access.scopes],
       firstParty: false,
     };

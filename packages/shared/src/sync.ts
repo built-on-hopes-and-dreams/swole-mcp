@@ -67,6 +67,8 @@ export const syncRecordSchema = z.object({
   doc: z.unknown().nullable(),
   updatedAt: isoTime,
   deleted: z.boolean(),
+  /** The agent that wrote this version, by the name the agent change log shows; null when the user's own app did. */
+  by: z.string().nullable(),
 });
 export type SyncRecord = z.infer<typeof syncRecordSchema>;
 

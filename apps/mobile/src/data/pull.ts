@@ -53,7 +53,8 @@ export const catalogSince = (db: LocalDb): number | null => {
 };
 
 /**
- * Stores catalogue rows newer than what the device has. A row this app can't read is skipped.
+ * Stores catalogue rows newer than what the device has. A row this app can't read throws: nothing
+ * of the page is kept and the pull fails, so a schema change can never drop rows quietly (ADR 0031).
  * A row's meaning-search vector (made on the server with the phone's own model) is kept when it
  * was made from this very text, so a row changed after the app was built is found by meaning at
  * once; the app's bundled pack only knows the rows of its own snapshot (ADR 0027).
@@ -64,19 +65,17 @@ export function applyCatalogPull(db: LocalDb, res: CatalogPullResponse): boolean
   let vectors = false;
   db.write(() => {
     for (const row of res.exercises) {
-      const parsed = exerciseSchema.safeParse(row.doc);
-      const id = parsed.success ? parsed.data.id : (row.doc as { id?: unknown } | null)?.id;
-      if (typeof id !== 'string') continue;
-      if (!parsed.success && !row.deleted) continue;
+      const doc = exerciseSchema.parse(row.doc);
+      const id = doc.id;
       db.sql.runSync(
         `INSERT INTO catalog_rows (id, doc, deleted) VALUES (?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, deleted = excluded.deleted`,
         id,
-        JSON.stringify(parsed.success ? parsed.data : row.doc),
+        JSON.stringify(doc),
         row.deleted ? 1 : 0,
       );
-      const v = row.deleted || !parsed.success ? null : catalogVectorSchema.safeParse(row.vector).data;
-      if (v && v.model === EMBEDDING_MODEL.id && v.textHash === textHash(exerciseSearchText(parsed.data!))) {
+      const v = row.deleted || row.vector == null ? null : catalogVectorSchema.parse(row.vector);
+      if (v && v.model === EMBEDDING_MODEL.id && v.textHash === textHash(exerciseSearchText(doc))) {
         db.sql.runSync(
           `INSERT INTO exercise_vectors (exercise_id, model, text_hash, vector) VALUES (?, ?, ?, ?)
            ON CONFLICT (exercise_id) DO UPDATE SET model = excluded.model, text_hash = excluded.text_hash, vector = excluded.vector`,
@@ -124,39 +123,52 @@ export function ownRowVersion(db: LocalDb, entity: SyncEntity, id: string): { ve
   return r ? { version: r.t, deleted: r.d != null } : null;
 }
 
+/** The stored version of a record that must be on the phone (one just read or saved). Throws when it isn't. */
+export function storedVersion(db: LocalDb, entity: SyncEntity, id: string): string {
+  const v = ownRowVersion(db, entity, id);
+  if (!v) throw new Error(`[sync] ${entity} ${id} is not stored on this phone`);
+  return v.version;
+}
+
 /**
  * Applies the user's own records from another device, with the server's rule: the later
  * `updatedAt` wins. A local change not pushed yet stays if it is newer; its push makes it the
  * server's too. A record the phone already holds at the same `updatedAt` is that same version
  * (every server-side change takes a new stamp), so it is left alone: the echo of the phone's own
- * push changes nothing and redraws nothing. A record this app can't read is skipped. Returns the
- * tables that changed (call db.changed with them).
+ * push changes nothing and redraws nothing. A record this app can't read throws: the page is not
+ * kept and the pull fails, so nothing is dropped quietly (ADR 0031). Returns the tables that
+ * changed (call db.changed with them).
  */
-export function applyOwnRecords(db: LocalDb, records: readonly SyncRecord[], cursor: string | null): Table[] {
+export function applyOwnRecords(
+  db: LocalDb,
+  records: readonly SyncRecord[],
+  cursor: string | null,
+  /** Each record stored (its document as parsed and stored), with the document it replaced (null for none or a deleted one), once the write has committed. */
+  onApplied: (record: SyncRecord, before: unknown) => void,
+): Table[] {
   const changed = new Set<Table>(['meta']);
+  const applied: [SyncRecord, unknown][] = [];
   db.write(() => {
     for (const r of records) {
       const spec = OWN_TABLES[r.entity];
-      if (!spec) continue;
-      if (isLocalSameOrNewer(db, `SELECT updated_at AS t FROM ${spec.table} WHERE ${spec.key} = ?`, r.id, r.updatedAt)) continue;
-      const parsed = SYNC_ENTITIES[r.entity].safeParse(r.doc);
-      if (!parsed.success || syncIdOf(r.entity, parsed.data as { id?: string; exerciseId?: string }) !== r.id) continue;
-      const extra = (spec.columns as ((d: unknown) => Record<string, string | null>) | undefined)?.(parsed.data) ?? {};
+      const local = db.sql.getFirstSync<{ t: string; doc: string; d: string | null }>(`SELECT updated_at AS t, doc, deleted_at AS d FROM ${spec.table} WHERE ${spec.key} = ?`, r.id);
+      if (local && Date.parse(local.t) >= Date.parse(r.updatedAt)) continue;
+      const doc = SYNC_ENTITIES[r.entity].parse(r.doc);
+      const docId = syncIdOf(r.entity, doc as { id?: string; exerciseId?: string });
+      if (docId !== r.id) throw new Error(`[sync] pulled ${r.entity} ${r.id} holds the document of ${String(docId)}`);
+      const extra = (spec.columns as ((d: unknown) => Record<string, string | null>) | undefined)?.(doc) ?? {};
       const cols = [spec.key, ...Object.keys(extra), 'doc', 'updated_at', 'deleted_at'];
-      const values = [r.id, ...Object.values(extra), JSON.stringify(parsed.data), r.updatedAt, r.deleted ? r.updatedAt : null];
+      const values = [r.id, ...Object.values(extra), JSON.stringify(doc), r.updatedAt, r.deleted ? r.updatedAt : null];
       db.sql.runSync(
         `INSERT INTO ${spec.table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})
          ON CONFLICT (${spec.key}) DO UPDATE SET ${cols.slice(1).map((c) => `${c} = excluded.${c}`).join(', ')}`,
         ...values,
       );
       changed.add(spec.table);
+      applied.push([{ ...r, doc }, local && local.d == null ? (JSON.parse(local.doc) as unknown) : null]);
     }
     if (cursor) setMeta(db, 'pull_cursor', cursor);
   });
+  db.afterCommit(() => applied.forEach(([r, before]) => onApplied(r, before)));
   return [...changed];
-}
-
-function isLocalSameOrNewer(db: LocalDb, query: string, id: string, remoteAt: string): boolean {
-  const local = db.sql.getFirstSync<{ t: string }>(query, id)?.t;
-  return local != null && Date.parse(local) >= Date.parse(remoteAt);
 }

@@ -112,6 +112,9 @@ export function pgCommandStore(pg: Pg, catalog: readonly Exercise[] = TEST_CATAL
     async touchAccess(user, clientId, at) {
       pg.sql(`update public.agent_access set last_used_at = ${lit(at)} where user_id = ${lit(user)} and client_id = ${lit(clientId)};`, server);
     },
+    async signal(user, event, payload) {
+      pg.sql(`select public.live_signal(${lit(user)}, ${lit(event)}, ${q(payload)});`, server);
+    },
   };
 }
 

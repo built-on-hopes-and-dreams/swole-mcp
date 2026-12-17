@@ -25,15 +25,31 @@ export type LiveDraftState =
   /** Deleted elsewhere: ask. */
   | { kind: 'deleted'; version: string | null };
 
-const same = (a: string, b: string) => a === b || Date.parse(a) === Date.parse(b);
+/**
+ * One stored version as [epoch milliseconds, the digits below a millisecond], however it is written:
+ * the phone's own ISO stamp (`…:05.123Z`) or the server's (`… 05.123456+00:00`). The parts are read
+ * by hand, so no engine's Date.parse ever has to read six fraction digits. Throws on anything else.
+ */
+function versionKey(v: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}(?::?\d{2})?)$/.exec(v);
+  if (!m) throw new Error(`[sync] not a stored version: ${v}`);
+  const frac = (m[3] ?? '').padEnd(6, '0');
+  const zone = m[4] === 'Z' ? 'Z' : m[4]!.length === 3 ? `${m[4]}:00` : `${m[4]!.slice(0, 3)}:${m[4]!.slice(-2)}`;
+  const ms = Date.parse(`${m[1]}T${m[2]}.${frac.slice(0, 3)}${zone}`);
+  return `${ms}.${frac.slice(3)}`;
+}
+
+/** Whether two stored versions are the same instant (ADR 0030); null is "none". */
+export const sameVersion = (a: string | null, b: string | null): boolean => a === b || (a !== null && b !== null && versionKey(a) === versionKey(b));
+const same = (a: string, b: string) => sameVersion(a, b);
 
 /**
- * @param base the stored version the draft was copied from; null for a record not saved yet (or
- *   a draft whose base is unknown), which nothing elsewhere can change.
+ * @param base the stored version the draft was copied from; null for a record not saved yet, which
+ *   nothing elsewhere can change.
  * @param kept a newer stored version the user chose to keep their draft over: it stays quiet until
  *   the record changes again.
  */
-export function liveDraftState(input: { base: string | null | undefined; kept: string | null; stored: StoredVersion | null; dirty: boolean }): LiveDraftState {
+export function liveDraftState(input: { base: string | null; kept: string | null; stored: StoredVersion | null; dirty: boolean }): LiveDraftState {
   const { base, kept, stored, dirty } = input;
   if (base == null) return { kind: 'current' };
   if (stored == null) return kept === '' ? { kind: 'current' } : { kind: 'deleted', version: null };

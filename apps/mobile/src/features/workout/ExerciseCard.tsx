@@ -20,6 +20,8 @@ import { useRevealAbovePad } from '../../ui/keypad/KeypadScrollView';
 import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
 import { Body, Label } from '../../ui/Text';
 import { Skeleton } from '../../ui/Skeleton';
+import { LiveMark } from '../../ui/AgentEdit';
+import { AgentField } from '../live/AgentField';
 import { usePlanEditor } from './PlanContext';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, columnTitle, formatRest, formatRestClock, unitChoices, unitFor } from './format';
 import { useExercisePref } from '../exercises/catalog';
@@ -195,7 +197,10 @@ export const ExerciseCard = memo(function ExerciseCard({
 
   return (
     <View ref={card} collapsable={false} style={{ borderBottomWidth: 1, borderColor: t.colors.line }}>
-      <Dimmed>{a ? <ReorderHandle id={e.id}>{header}</ReorderHandle> : header}</Dimmed>
+      {/* An agent's change anywhere in this exercise lights its title, so a closed card shows it too. */}
+      <LiveMark path={`exercises/${e.id}`}>
+        <Dimmed>{a ? <ReorderHandle id={e.id}>{header}</ReorderHandle> : header}</Dimmed>
+      </LiveMark>
 
       <Collapsible open={open} height={bodyH}>
         <View style={{ paddingHorizontal: t.space.sm, paddingBottom: t.space.sm, gap: t.space.sm }}>
@@ -233,22 +238,28 @@ export const ExerciseCard = memo(function ExerciseCard({
 
           {pref?.note ? (
             // The pinned note from the exercise's settings: the same in every workout and template.
-            <View style={{ flexDirection: 'row', gap: ROW_GAP }} accessibilityLabel={`Pinned note: ${pref.note}`}>
-              <Label style={{ width: INDEX_W, textAlign: 'center' }}>Pin</Label>
-              <Body tone="muted" style={{ flex: 1 }}>
-                {pref.note}
-              </Body>
-            </View>
+            <AgentField entity="exercise_pref" id={e.exerciseId} path="note">
+              <View style={{ flexDirection: 'row', gap: ROW_GAP }} accessibilityLabel={`Pinned note: ${pref.note}`}>
+                <Label style={{ width: INDEX_W, textAlign: 'center' }}>Pin</Label>
+                <Body tone="muted" style={{ flex: 1 }}>
+                  {pref.note}
+                </Body>
+              </View>
+            </AgentField>
           ) : null}
           {a && noteOpen ? (
-            <Dimmed owner={`note:${e.id}`}>
-              <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" spotlight={`note:${e.id}`} />
-            </Dimmed>
+            <LiveMark path={`exercises/${e.id}/note`} active={open}>
+              <Dimmed owner={`note:${e.id}`}>
+                <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" spotlight={`note:${e.id}`} />
+              </Dimmed>
+            </LiveMark>
           ) : null}
           {!a && e.note ? (
-            <Body tone="muted" style={{ paddingLeft: INDEX_W + ROW_GAP, fontStyle: 'italic' }}>
-              {e.note}
-            </Body>
+            <LiveMark path={`exercises/${e.id}/note`} active={open}>
+              <Body tone="muted" style={{ paddingLeft: INDEX_W + ROW_GAP, fontStyle: 'italic' }}>
+                {e.note}
+              </Body>
+            </LiveMark>
           ) : null}
 
           <View>
@@ -437,86 +448,88 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
   const opens = !!a || !!viewRanks || !!share;
 
   const row = (
-    <Dimmed owner={s.id}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: ROW_GAP,
-          backgroundColor: locked ? `${t.colors.success}14` : 'transparent',
-        }}
-      >
-        {/* Set column: the number, and under it the rest after this set (when it has one), both in
-            the row's own height so every row is the same height with or without rest. */}
-        <View style={{ width: INDEX_W, height: CELL_H }}>
-          <Pressable
-            onPress={openOptions}
-            // Long-press goes straight to sharing a finished set of your own (sharing a set, from your request).
-            onLongPress={share}
-            disabled={!opens}
-            // Two targets share 36 dp: each reaches past the column on the sides and into the gap.
-            hitSlop={s.restSec ? { top: 4, left: 8, right: 4 } : { top: 4, bottom: 4, left: 8, right: 4 }}
-            accessibilityRole={opens ? 'button' : 'text'}
-            accessibilityLabel={`Set ${label}, ${setType(s.type).label}${medal ? `, ${MEDAL_NAMES[medal]} medal` : ''}${a ? '. Options' : opens ? '. Performance' : ''}`}
-            style={({ pressed }) => ({
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: t.radius.sm,
-              backgroundColor: pressed ? t.colors.surface : 'transparent',
-            })}
-          >
-            <Body weight="700" tone={locked ? 'success' : lettered ? 'accent' : 'muted'} style={{ fontSize: 15, lineHeight: 18 }}>
-              {label}
-            </Body>
-            {medal ? (
-              <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, right: 0 }}>
-                <Medal rank={medal} size={12} />
-              </View>
-            ) : null}
-          </Pressable>
-          {s.restSec ? <RestTag exerciseId={e.id} set={s} restDefault={restDefault} /> : null}
-        </View>
-        {e.metrics.map((m, mi) => {
-          const unit = unitFor(m, e, units);
-          if (!a)
-            return (
-              <View key={m} style={{ flex: 1, height: CELL_H, alignItems: 'center', justifyContent: 'center' }}>
-                <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
-                  {s.values[m] == null ? '–' : cellText(s.values[m], unit)}
-                </Body>
-              </View>
-            );
-          return (
-            <NumberCell
-              key={`${m}:${unit}`}
-              si={s.values[m]}
-              unit={unit}
-              locked={locked}
-              placeholder="–"
-              label={`Set ${label} · ${columnTitle(m, unit)}`}
-              group={s.id}
-              order={order + mi}
-              hidden={hidden}
-              onType={(v) => a.typeValue(e.id, s.id, m, v)}
-              onCommit={(v) => a.setValue(e.id, s.id, m, v)}
-            />
-          );
-        })}
-        {live ? (
-          <View style={{ width: CHECK_W }}>
-            <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} size={CELL_H} />
+    <LiveMark path={`exercises/${e.id}/sets/${s.id}`} active={!hidden}>
+      <Dimmed owner={s.id}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: ROW_GAP,
+            backgroundColor: locked ? `${t.colors.success}14` : 'transparent',
+          }}
+        >
+          {/* Set column: the number, and under it the rest after this set (when it has one), both in
+              the row's own height so every row is the same height with or without rest. */}
+          <View style={{ width: INDEX_W, height: CELL_H }}>
+            <Pressable
+              onPress={openOptions}
+              // Long-press goes straight to sharing a finished set of your own (sharing a set, from your request).
+              onLongPress={share}
+              disabled={!opens}
+              // Two targets share 36 dp: each reaches past the column on the sides and into the gap.
+              hitSlop={s.restSec ? { top: 4, left: 8, right: 4 } : { top: 4, bottom: 4, left: 8, right: 4 }}
+              accessibilityRole={opens ? 'button' : 'text'}
+              accessibilityLabel={`Set ${label}, ${setType(s.type).label}${medal ? `, ${MEDAL_NAMES[medal]} medal` : ''}${a ? '. Options' : opens ? '. Performance' : ''}`}
+              style={({ pressed }) => ({
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: t.radius.sm,
+                backgroundColor: pressed ? t.colors.surface : 'transparent',
+              })}
+            >
+              <Body weight="700" tone={locked ? 'success' : lettered ? 'accent' : 'muted'} style={{ fontSize: 15, lineHeight: 18 }}>
+                {label}
+              </Body>
+              {medal ? (
+                <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, right: 0 }}>
+                  <Medal rank={medal} size={12} />
+                </View>
+              ) : null}
+            </Pressable>
+            {s.restSec ? <RestTag exerciseId={e.id} set={s} restDefault={restDefault} /> : null}
           </View>
+          {e.metrics.map((m, mi) => {
+            const unit = unitFor(m, e, units);
+            if (!a)
+              return (
+                <View key={m} style={{ flex: 1, height: CELL_H, alignItems: 'center', justifyContent: 'center' }}>
+                  <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+                    {s.values[m] == null ? '–' : cellText(s.values[m], unit)}
+                  </Body>
+                </View>
+              );
+            return (
+              <NumberCell
+                key={`${m}:${unit}`}
+                si={s.values[m]}
+                unit={unit}
+                locked={locked}
+                placeholder="–"
+                label={`Set ${label} · ${columnTitle(m, unit)}`}
+                group={s.id}
+                order={order + mi}
+                hidden={hidden}
+                onType={(v) => a.typeValue(e.id, s.id, m, v)}
+                onCommit={(v) => a.setValue(e.id, s.id, m, v)}
+              />
+            );
+          })}
+          {live ? (
+            <View style={{ width: CHECK_W }}>
+              <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} size={CELL_H} />
+            </View>
+          ) : null}
+        </View>
+        {s.note ? (
+          <Pressable onPress={openOptions} disabled={!opens} style={{ paddingLeft: INDEX_W + ROW_GAP, paddingBottom: 4 }}>
+            <Body tone="muted" style={{ fontSize: 14, fontStyle: 'italic' }} numberOfLines={2}>
+              {s.note}
+            </Body>
+          </Pressable>
         ) : null}
-      </View>
-      {s.note ? (
-        <Pressable onPress={openOptions} disabled={!opens} style={{ paddingLeft: INDEX_W + ROW_GAP, paddingBottom: 4 }}>
-          <Body tone="muted" style={{ fontSize: 14, fontStyle: 'italic' }} numberOfLines={2}>
-            {s.note}
-          </Body>
-        </Pressable>
-      ) : null}
-    </Dimmed>
+      </Dimmed>
+    </LiveMark>
   );
 
   return (

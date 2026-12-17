@@ -24,6 +24,8 @@ export interface PullRow {
   deleted: boolean;
   seq: number | string;
   key: string;
+  /** The agent that wrote this version (agent_changes' name for it); null when the user's own app did. */
+  by: string | null;
 }
 /** Where the last pull stopped: the user's change number (as a decimal string) and the row key. */
 export interface PullCursor {
