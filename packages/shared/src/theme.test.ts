@@ -41,4 +41,10 @@ for (const theme of BUNDLED) {
       for (const fg of [c.ink, c.inkMuted, c.accent, c.danger, c.success, ...Object.values(c.setType)]) assert.ok(contrastRatio(fg, bg) >= 4.5, `${fg} on ${bg}`);
     }
   });
+
+  test(`${theme.id}: a ticked set's tick clears 4.5:1 and its box 3:1 on surface`, () => {
+    const c = themeColors(theme.colors, theme.tint);
+    assert.ok(contrastRatio(c.onDone, c.done) >= 4.5, `${c.onDone} on ${c.done}`);
+    assert.ok(contrastRatio(c.done, c.surface) >= 3, `${c.done} on ${c.surface}`);
+  });
 }

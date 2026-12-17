@@ -1,6 +1,6 @@
 # 0032 — Bold, high-energy UI ("Volt")
 
-**Date:** 2026-12-17 · **Status:** accepted · **Supersedes:** 0017 (and 0004's "no glow, no gradients")
+**Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0042 (the selected tab's pill) · **Supersedes:** 0017 (and 0004's "no glow, no gradients")
 
 ## Context
 The user found the calm look from 0017 (warm cream on brown-black, one orange used on one button,

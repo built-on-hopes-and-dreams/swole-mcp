@@ -6,6 +6,7 @@
     "@expo-google-fonts/barlow": "^0.4.1",
     "@expo-google-fonts/big-shoulders": "^0.4.1",
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@react-native-masked-view/masked-view": "0.3.2",
     "@supabase/supabase-js": "^2.120.0",
     "@swole/shared": "*",
     "@tanstack/query-async-storage-persister": "^5.108.7",

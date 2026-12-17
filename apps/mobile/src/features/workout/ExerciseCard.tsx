@@ -457,7 +457,10 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
             flexDirection: 'row',
             alignItems: 'center',
             gap: ROW_GAP,
-            backgroundColor: locked ? withAlpha(t.colors.success, t.effects.doneTint) : 'transparent',
+            // A done row is green, faint under the set number and deepest at the checkbox (ADR 0042).
+            backgroundImage: locked
+              ? `linear-gradient(90deg, ${withAlpha(t.colors.done, t.effects.doneTint.from)}, ${withAlpha(t.colors.done, t.effects.doneTint.to)})`
+              : undefined,
           }}
         >
           {/* Set box (ADR 0039, look restored in 0040): one plain button, as the set number always
@@ -523,7 +526,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
           })}
           {live ? (
             <View style={{ width: CHECK_W }}>
-              <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} size={CELL_H} />
+              <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} size={CELL_H} tone="done" />
             </View>
           ) : null}
         </View>

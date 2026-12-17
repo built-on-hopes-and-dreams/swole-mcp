@@ -8,7 +8,8 @@ import { perfLap, perfStart } from '../lib/perf';
 const UNCONFIRMED_MS = 5000;
 
 /**
- * Square tick box. Checked = solid success fill. Big hit area for sweaty thumbs.
+ * Square tick box. Checked = solid fill in its tone: `success`, or `done` (green) for a finished set
+ * (ADR 0042). Big hit area for sweaty thumbs.
  *
  * Ticking draws on the UI thread the moment the finger lifts: the fill and the popping tick are
  * animated values, set before the screen re-renders for the change. A busy JS thread (a long list
@@ -16,8 +17,22 @@ const UNCONFIRMED_MS = 5000;
  * truth: when it changes the box follows it, and a press that never turns into `checked` is undone.
  * Unticking is never drawn early, since it usually asks first.
  */
-export function Checkbox({ checked, onPress, label, size = 32 }: { checked: boolean; onPress: () => void; label: string; size?: number }) {
+export function Checkbox({
+  checked,
+  onPress,
+  label,
+  size = 32,
+  tone = 'success',
+}: {
+  checked: boolean;
+  onPress: () => void;
+  label: string;
+  size?: number;
+  tone?: 'success' | 'done';
+}) {
   const t = useTheme();
+  const fillColor = tone === 'done' ? t.colors.done : t.colors.success;
+  const tickColor = tone === 'done' ? t.colors.onDone : t.colors.onSuccess;
   const on = useSharedValue(checked ? 1 : 0);
   const scale = useSharedValue(1);
   const was = useRef(checked);
@@ -73,19 +88,19 @@ export function Checkbox({ checked, onPress, label, size = 32 }: { checked: bool
         borderRadius: t.radius.sm,
         borderWidth: t.effects.stroke,
         // Once confirmed, the border matches the fill, so no grey hairline shows at the corners.
-        borderColor: checked ? t.colors.success : pressed ? t.colors.ink : t.colors.edge,
+        borderColor: checked ? fillColor : pressed ? t.colors.ink : t.colors.edge,
         backgroundColor: pressed ? t.colors.raised : 'transparent',
         alignItems: 'center',
         justifyContent: 'center',
       })}
     >
-      {/* The checked look, over the unchecked box: fill and border in the success color. */}
+      {/* The checked look, over the unchecked box: fill and border in the tone's colour. */}
       <Animated.View
         pointerEvents="none"
-        style={[{ position: 'absolute', top: -t.effects.stroke, left: -t.effects.stroke, right: -t.effects.stroke, bottom: -t.effects.stroke, borderRadius: t.radius.sm, backgroundColor: t.colors.success }, fill]}
+        style={[{ position: 'absolute', top: -t.effects.stroke, left: -t.effects.stroke, right: -t.effects.stroke, bottom: -t.effects.stroke, borderRadius: t.radius.sm, backgroundColor: fillColor }, fill]}
       />
       <Animated.View pointerEvents="none" style={tick}>
-        <Glyph name="check" size={size * 0.62} color={t.colors.onSuccess} />
+        <Glyph name="check" size={size * 0.62} color={tickColor} />
       </Animated.View>
     </Pressable>
   );

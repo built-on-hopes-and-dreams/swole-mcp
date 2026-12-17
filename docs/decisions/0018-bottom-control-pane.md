@@ -27,7 +27,7 @@ https://docs.expo.dev/router/advanced/native-tabs/, https://docs.expo.dev/router
 - No new native code: only JavaScript and react-native-screens, which the app already has.
 
 ## Consequences
-- Selected tab is lit in the accent, others muted (0032).
+- Selected tab is lit in the accent, others muted (0032; a sliding spotlight since 0042).
 
 **Amended 2026-12-13:** at the user's request the selected tab uses the accent (raised button:
 accent fill with an `onAccent` glyph). An exception to 0017's accent rule for navigation state.

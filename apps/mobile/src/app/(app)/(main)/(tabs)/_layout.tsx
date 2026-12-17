@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { TabList, TabTrigger, Tabs } from 'expo-router/ui';
 import { SwipeTabSlot } from '../../../../navigation/SwipeTabSlot';
 import { TABS } from '../../../../navigation/tabs';
+import { TabProgressProvider } from '../../../../navigation/tabProgress';
 import { useTabBadges } from '../../../../navigation/useTabBadges';
 import { ControlPane, PaneButton } from '../../../../ui/ControlPane';
 
@@ -18,18 +19,20 @@ export default function TabsLayout() {
   const badges = useTabBadges();
   return (
     <Tabs style={{ flex: 1 }}>
-      <View style={{ flex: 1 }}>
-        <SwipeTabSlot />
-      </View>
-      <TabList asChild>
-        <ControlPane>
-          {TABS.map((tab) => (
-            <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
-              <PaneButton label={tab.label} glyph={tab.glyph} raised={'raised' in tab && tab.raised} badge={badges[tab.name] ?? 0} />
-            </TabTrigger>
-          ))}
-        </ControlPane>
-      </TabList>
+      <TabProgressProvider initial={TABS.findIndex((tab) => tab.name === unstable_settings.initialRouteName)}>
+        <View style={{ flex: 1 }}>
+          <SwipeTabSlot />
+        </View>
+        <TabList asChild>
+          <ControlPane>
+            {TABS.map((tab, i) => (
+              <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
+                <PaneButton index={i} label={tab.label} glyph={tab.glyph} raised={'raised' in tab && tab.raised} badge={badges[tab.name] ?? 0} />
+              </TabTrigger>
+            ))}
+          </ControlPane>
+        </TabList>
+      </TabProgressProvider>
     </Tabs>
   );
 }

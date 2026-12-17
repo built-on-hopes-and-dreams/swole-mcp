@@ -38,6 +38,10 @@ export interface ThemeTokens {
     /** Done / complete (finished sets, all-sets badge). */
     success: string;
     onSuccess: string;
+    /** A finished set in the workout (ADR 0042): its row's gradient and its ticked checkbox. Green. */
+    done: string;
+    /** The tick on a `done` checkbox. */
+    onDone: string;
     /** Medals for records (ADR 0024): 1st, 2nd and 3rd. */
     gold: string;
     silver: string;
@@ -76,8 +80,11 @@ export interface ThemeTokens {
     typeBox: { fill: number; border: number; pressed: number };
     /** Thickness of a progress rail: the active workout's exercise rail. */
     rail: number;
-    /** A done set row's tint: the success colour at this share. */
-    doneTint: number;
+    /**
+     * A done set row's gradient (ADR 0042): `colors.done` at the `from` share (0–1) under the set
+     * number, rising to the `to` share at the checkbox.
+     */
+    doneTint: { from: number; to: number };
     /** Opacity of what fades back while a field elsewhere is being typed in (the spotlight, ui/focus/FocusDim). */
     focusDim: number;
     /** A panel's accent wash (`colors.wash`): how far down it reaches before it is gone, as a share (%) of the panel's height. */

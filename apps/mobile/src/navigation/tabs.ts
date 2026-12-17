@@ -21,3 +21,12 @@ export type TabName = (typeof TABS)[number]['name'];
 export function tabsToRender(index: number, count: number): number[] {
   return [index - 1, index, index + 1].filter((i) => i >= 0 && i < count);
 }
+
+/**
+ * How lit tab `index` is with the pager at `progress` (the page under the finger, fractional mid-swipe):
+ * 1 on it, falling to 0 a whole tab away (ADR 0042).
+ */
+export function litShare(progress: number, index: number): number {
+  'worklet';
+  return Math.max(0, 1 - Math.abs(progress - index));
+}

@@ -3,7 +3,7 @@ import type { ThemeSourceColors, ThemeTint } from './theme.ts';
 /**
  * Volt's colours (ADR 0032, 0038), shared so the app's bundled theme and the API's web pages (the
  * agent sign-in page) use one palette: near-black with a cool cast, crisp white type, electric volt
- * for action and live state, cyan for done. Every text colour clears WCAG AA on canvas, surface and
+ * for action and live state, cyan for done, green for a finished set. Every text colour clears WCAG AA on canvas, surface and
  * raised.
  */
 export const VOLT_COLORS: ThemeSourceColors = {
@@ -20,6 +20,8 @@ export const VOLT_COLORS: ThemeSourceColors = {
   danger: '#FF6B78',
   success: '#2EE6FF',
   onSuccess: '#08090B',
+  done: '#22D36B',
+  onDone: '#08090B',
   gold: '#FFD23F',
   silver: '#CFD8E3',
   bronze: '#F08A4B',
