@@ -16,3 +16,8 @@ export const TABS = [
 export const isTabPath = (path: string) => TABS.some((tab) => tab.href === path);
 
 export type TabName = (typeof TABS)[number]['name'];
+
+/** The tabs the pager draws with tab `index` open: it and its neighbours, so a swipe finds the next one drawn. */
+export function tabsToRender(index: number, count: number): number[] {
+  return [index - 1, index, index + 1].filter((i) => i >= 0 && i < count);
+}

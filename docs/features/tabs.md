@@ -5,12 +5,15 @@
 
 ## What
 Five tabs in a bottom control pane: Network, Lifestyle, Dashboard, Progress, Library. The app
-opens on Dashboard, the raised button in the middle. The other tabs say what they will hold.
+opens on Dashboard, the raised button in the middle. Swipe left or right to the next tab, or tap
+its button (ADR 0041). Dashboard shows a month of training as a calendar: tap a day for what was
+done on it, then a workout to open it. The other tabs say what they will hold.
 
 ## Where
 - mobile: `apps/mobile/src/app/(app)/(main)/(tabs)/` (layout + one file per tab; Dashboard is `index.tsx`)
 - mobile: `apps/mobile/src/navigation/tabs.ts` (order, labels, glyphs, raised)
 - mobile: `apps/mobile/src/ui/ControlPane.tsx`, `ui/PlannedList.tsx`, `features/tabs/TabPlaceholder.tsx`
+- mobile: `apps/mobile/src/navigation/SwipeTabSlot.tsx` (the pager), `features/calendar/` (Home's calendar, month by arrows)
 - shared: `packages/shared/src/theme.ts` (glyph slots `tab.*`); art in `apps/mobile/src/theme/glyphs.tsx`
 
 ## Planned per tab
@@ -21,7 +24,7 @@ opens on Dashboard, the raised button in the middle. The other tabs say what the
 - Library: templates, routines, exercises.
 
 ## Decisions
-- Headless `expo-router/ui` tabs with our own pane (ADR 0018).
+- Headless `expo-router/ui` tabs with our own pane (ADR 0018); the screens sit in a native pager for swiping (`react-native-pager-view`, ADR 0041).
 - Selected tab uses the theme accent on a soft accent pill; the raised Dashboard button fills with the accent gradient and glows. Switching section plays the `go` haptic (ADR 0032).
 - Pushed screens (workout, profile, exercise) live in the `(main)` stack above the tabs and cover the pane.
 
@@ -29,4 +32,5 @@ opens on Dashboard, the raised button in the middle. The other tabs say what the
 - The pane's outer view is taller than its surface so the raised button stays inside its parent's
   bounds; Android drops touches outside a parent's bounds.
 - Anything docked to the bottom of a tab screen must sit above `CONTROL_PANE_HEIGHT`.
+- A sideways scroll inside a tab (a Library shelf) takes the swipe before the pager does.
 - A new tab needs a route file, an entry in `navigation/tabs.ts` and a `tab.*` glyph in every theme.

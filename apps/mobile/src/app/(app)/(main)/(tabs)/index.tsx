@@ -9,7 +9,7 @@ import { useStartRoutineWorkout } from '../../../../features/routines/useStart';
 import { useTemplates } from '../../../../features/templates/hooks';
 import { useRunningWorkout } from '../../../../features/workout/hooks';
 import { workoutStats } from '../../../../features/workout/format';
-import { WorkoutList } from '../../../../features/workout/WorkoutList';
+import { TrainingCalendar } from '../../../../features/calendar/TrainingCalendar';
 import { useOutboxStatus, useWorkoutHistory } from '../../../../features/workout/history';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
@@ -19,7 +19,7 @@ import { TabHeader } from '../../../../ui/TabHeader';
 import { Screen } from '../../../../ui/Screen';
 import { TextButton } from '../../../../ui/TextButton';
 import { StatStrip } from '../../../../ui/StatStrip';
-import { Body, Label } from '../../../../ui/Text';
+import { Label } from '../../../../ui/Text';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useAgentAdding } from '../../../../data/useAgentEdits';
@@ -29,7 +29,7 @@ const WEEK_MS = 7 * 24 * 3600 * 1000;
 
 /**
  * Home: one focal action (resume, today's routine workout, or start), what routines have next,
- * this week at a glance, recent sessions.
+ * this week at a glance, and the month of training as a calendar (ADR 0041).
  */
 export default function Dashboard() {
   const t = useTheme();
@@ -116,18 +116,8 @@ export default function Dashboard() {
         <StatStrip stats={week} />
       </View>
 
-      <View style={{ marginTop: t.space.xl, gap: t.space.sm, paddingBottom: active ? 80 : 0 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Label>Recent</Label>
-          {history.length > 8 ? <TextButton label="All workouts" onPress={() => router.push('/library/workouts')} /> : null}
-          {sync.pending > 0 ? <Label>{sync.pending} waiting to sync</Label> : null}
-        </View>
-        <AgentAdding entity="workout" thing="a workout" />
-        {history.length === 0 ? (
-          <Body tone="muted">Nothing logged yet. Your finished workouts land here.</Body>
-        ) : (
-          <WorkoutList workouts={history.slice(0, 8)} />
-        )}
+      <View style={{ marginTop: t.space.xl, paddingBottom: active ? 80 : 0 }}>
+        <TrainingCalendar pendingSync={sync.pending} />
       </View>
     </Screen>
   );
