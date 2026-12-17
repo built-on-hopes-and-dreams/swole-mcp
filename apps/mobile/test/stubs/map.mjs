@@ -4,12 +4,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = (name) => fileURLToPath(new URL(`./${name}`, import.meta.url));
 
-export const byPackage = { 'react-native': here('react-native.tsx') };
+export const byPackage = { 'react-native': here('react-native.tsx'), 'react-native-reanimated': here('reanimated.tsx') };
 
 const bySuffix = [
   ['/src/theme/ThemeProvider.tsx', here('theme.tsx')],
   ['/src/ui/duration/DurationCell.tsx', here('duration-cell.tsx')],
   ['/src/ui/keypad/KeypadScrollView.tsx', here('keypad-scroll-view.tsx')],
+  ['/src/lib/haptics.ts', here('haptics.ts')],
   ['/modules/keypad-field/index.ts', here('keypad-field.tsx')],
 ];
 

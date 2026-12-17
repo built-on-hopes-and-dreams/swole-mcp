@@ -7,8 +7,17 @@ export interface GlyphProps {
 }
 export type GlyphSet = Record<GlyphSlot, (p: GlyphProps) => React.ReactElement>;
 
-/** Iron theme glyphs. Google's "G" keeps its brand colours (Google sign-in branding rules). */
-export const ironGlyphs: GlyphSet = {
+/** Two lifters side by side: your people (the Network tab, and Friends as an audience). */
+const twoLifters = ({ size = 20, color }: GlyphProps) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="8.5" cy="8.5" r="3" stroke={color} strokeWidth={2.2} fill="none" />
+      <Circle cx="16.5" cy="9.5" r="2.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M3 19.5c.6-3.4 2.8-5.5 5.5-5.5s4.9 2.1 5.5 5.5M14.5 14.6c.6-.3 1.3-.4 2-.4 2.3 0 4 1.7 4.5 4.8" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+);
+
+/** Volt theme glyphs: heavy 2.2 strokes, square ends. Google's "G" keeps its brand colours (Google sign-in branding rules). */
+export const voltGlyphs: GlyphSet = {
   'provider.google': ({ size = 20 }) => (
     <Svg width={size} height={size} viewBox="0 0 48 48">
       <Path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
@@ -19,62 +28,69 @@ export const ironGlyphs: GlyphSet = {
   ),
   'provider.email': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Rect x="2.5" y="5" width="19" height="14" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M3 6l9 7 9-7" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="2.5" y="5" width="19" height="14" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M3 6l9 7 9-7" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
   'arrow.forward': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M3 12h16M13 5l7 7-7 7" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+      <Path d="M3 12h16M13 5l7 7-7 7" stroke={color} strokeWidth={2.8} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   'arrow.back': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M21 12H5M11 5l-7 7 7 7" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+      <Path d="M21 12H5M11 5l-7 7 7 7" stroke={color} strokeWidth={2.8} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   'chevron.down': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M5 9l7 7 7-7" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+      <Path d="M5 9l7 7 7-7" stroke={color} strokeWidth={2.8} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   check: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M4 12.5l5 5L20 6.5" stroke={color} strokeWidth={2.6} fill="none" strokeLinecap="square" />
+      <Path d="M4 12.5l5 5L20 6.5" stroke={color} strokeWidth={3} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   // Padlock drawn as a collar clip: square body, round shackle.
   lock: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Rect x="5" y="10.5" width="14" height="10" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M8 10.5V7.5a4 4 0 018 0v3" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="5" y="10.5" width="14" height="10" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M8 10.5V7.5a4 4 0 018 0v3" stroke={color} strokeWidth={2.2} fill="none" />
       <Rect x="11" y="14" width="2" height="3" fill={color} />
+    </Svg>
+  ),
+  // Who sees a workout (ADR 0039): two lifters for Friends, a globe for Everyone; Only me is the lock.
+  friends: (p) => twoLifters(p),
+  globe: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="12" cy="12" r="8.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M3.5 12h17M12 3.5c-2.6 2.6-3.6 5.4-3.6 8.5s1 5.9 3.6 8.5M12 3.5c2.6 2.6 3.6 5.4 3.6 8.5s-1 5.9-3.6 8.5" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
   // Empty avatar: a plate with no lifter on it yet.
   'avatar.empty': ({ size = 64, color }) => (
     <Svg width={size} height={size} viewBox="0 0 64 64">
-      <Circle cx="32" cy="24" r="10" stroke={color} strokeWidth={2.5} fill="none" />
-      <Path d="M12 56c2-11 10-17 20-17s18 6 20 17" stroke={color} strokeWidth={2.5} fill="none" />
+      <Circle cx="32" cy="24" r="10" stroke={color} strokeWidth={3} fill="none" />
+      <Path d="M12 56c2-11 10-17 20-17s18 6 20 17" stroke={color} strokeWidth={3} fill="none" />
     </Svg>
   ),
   camera: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M3 8h4l2-3h6l2 3h4v12H3z" stroke={color} strokeWidth={1.8} fill="none" strokeLinejoin="miter" />
-      <Circle cx="12" cy="13.5" r="3.5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M3 8h4l2-3h6l2 3h4v12H3z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Circle cx="12" cy="13.5" r="3.5" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
-  // A 20 kg plate, seen edge-on-ish: the brand mark for this theme.
+  // A plate ring with a lightning bolt through it: the brand mark for this theme.
   'brand.mark': ({ size = 28, color }) => (
     <Svg width={size} height={size} viewBox="0 0 32 32">
-      <Circle cx="16" cy="16" r="14" stroke={color} strokeWidth={3} fill="none" />
-      <Circle cx="16" cy="16" r="7" stroke={color} strokeWidth={1.5} fill="none" />
-      <Circle cx="16" cy="16" r="2.5" fill={color} />
+      <Circle cx="16" cy="16" r="13.5" stroke={color} strokeWidth={3.5} fill="none" />
+      <Path d="M18 5.5L9.5 17.5h6l-2 9 9-12.5h-6.2z" fill={color} />
     </Svg>
   ),
   plus: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M12 4v16M4 12h16" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+      <Path d="M12 4v16M4 12h16" stroke={color} strokeWidth={2.8} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   // Three plates on a bar, end-on.
@@ -87,137 +103,185 @@ export const ironGlyphs: GlyphSet = {
   ),
   info: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Circle cx="12" cy="12" r="8.5" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M12 11v6M12 7.2v.1" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+      <Circle cx="12" cy="12" r="8.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M12 11v6M12 7.2v.1" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   timer: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Circle cx="12" cy="13.5" r="7.5" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M12 13.5V9M9.5 3h5M18.5 6.5l1.5-1.5" stroke={color} strokeWidth={1.8} fill="none" strokeLinecap="square" />
+      <Circle cx="12" cy="13.5" r="7.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M12 13.5V9M9.5 3h5M18.5 6.5l1.5-1.5" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   note: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M5 3.5h10l4 4v13H5z" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M8.5 11h7M8.5 14.5h7M8.5 18h4" stroke={color} strokeWidth={1.6} fill="none" />
+      <Path d="M5 3.5h10l4 4v13H5z" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M8.5 11h7M8.5 14.5h7M8.5 18h4" stroke={color} strokeWidth={2} fill="none" />
     </Svg>
   ),
   swap: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+      <Path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   trash: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M4 6.5h16M9 6.5V3.5h6v3M6.5 6.5l1 14h9l1-14" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M4 6.5h16M9 6.5V3.5h6v3M6.5 6.5l1 14h9l1-14" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
   close: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M5 5l14 14M19 5L5 19" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+      <Path d="M5 5l14 14M19 5L5 19" stroke={color} strokeWidth={2.8} fill="none" strokeLinecap="square" />
     </Svg>
   ),
-  // Bottom control pane. Same weight as the rest of the set: 1.8 strokes, square ends.
+  // Bottom control pane. Same weight as the rest of the set: 2.2 strokes, square ends.
   // Two lifters side by side: your people.
   search: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Circle cx="10.5" cy="10.5" r="6.5" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M15.5 15.5l5 5" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+      <Circle cx="10.5" cy="10.5" r="6.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M15.5 15.5l5 5" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   star: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z" stroke={color} strokeWidth={1.8} fill="none" strokeLinejoin="miter" />
+      <Path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
     </Svg>
   ),
   'star.filled': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z" stroke={color} strokeWidth={1.8} fill={color} strokeLinejoin="miter" />
+      <Path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z" stroke={color} strokeWidth={2.2} fill={color} strokeLinejoin="miter" />
+    </Svg>
+  ),
+  // Sets: three stacked layers.
+  layers: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 3.5l9 4.5-9 4.5L3 8z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Path d="M3 12.5l9 4.5 9-4.5M3 17l9 4.5 9-4.5" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // Volume: a weight plate with its hole and grip slot.
+  plate: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2.2} fill="none" />
+      <Circle cx="12" cy="12" r="2.6" fill={color} />
+      <Path d="M8.2 5.8a7 7 0 017.6 0" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
+  // An exercise: a dumbbell, square plates.
+  dumbbell: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="2.5" y="8" width="3" height="8" fill={color} />
+      <Rect x="18.5" y="8" width="3" height="8" fill={color} />
+      <Rect x="5.5" y="5.5" width="3" height="13" fill={color} />
+      <Rect x="15.5" y="5.5" width="3" height="13" fill={color} />
+      <Path d="M8.5 12h7" stroke={color} strokeWidth={2.6} fill="none" />
+    </Svg>
+  ),
+  // Muscles worked: a flexed arm.
+  muscle: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M4 20.5c.4-4.6 2.6-7.9 6.6-9.4L9 7.4l1.6-3.9 3.4.6-.6 2.5 1.4 2.9c3.4-.5 6.4 1.6 6.7 5 .3 3.4-2.4 6-6.6 6H4z"
+        stroke={color}
+        strokeWidth={2.2}
+        fill="none"
+        strokeLinejoin="round"
+      />
+      <Path d="M10.6 14.6c1.6-1.6 3.6-2 5.6-1.4" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
   // A medal on its ribbon: two straps meeting at a disc.
   medal: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M7.5 2.5l3.2 7M16.5 2.5l-3.2 7" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+      <Path d="M7.5 2.5l3.2 7M16.5 2.5l-3.2 7" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
       <Circle cx="12" cy="15.5" r="6" fill={color} />
     </Svg>
   ),
   // A box with an arrow leaving it.
   share: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M12 3v12M7 8l5-5 5 5" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
-      <Path d="M5 12v8.5h14V12" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M12 3v12M7 8l5-5 5 5" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+      <Path d="M5 12v8.5h14V12" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
   // A raised fist's flame: a cheer.
   cheer: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.6 3-5.5 3.5-9 2 1.3 3 3 3 5 1-.6 1.7-1.7 2-3 2.3 1.8 4.5 4.3 4.5 7 0 3.4-2.5 6-6.5 6z" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.6 3-5.5 3.5-9 2 1.3 3 3 3 5 1-.6 1.7-1.7 2-3 2.3 1.8 4.5 4.3 4.5 7 0 3.4-2.5 6-6.5 6z" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
   'cheer.filled': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.6 3-5.5 3.5-9 2 1.3 3 3 3 5 1-.6 1.7-1.7 2-3 2.3 1.8 4.5 4.3 4.5 7 0 3.4-2.5 6-6.5 6z" stroke={color} strokeWidth={1.8} fill={color} />
+      <Path d="M12 21c-4 0-6.5-2.6-6.5-6 0-3.6 3-5.5 3.5-9 2 1.3 3 3 3 5 1-.6 1.7-1.7 2-3 2.3 1.8 4.5 4.3 4.5 7 0 3.4-2.5 6-6.5 6z" stroke={color} strokeWidth={2.2} fill={color} />
     </Svg>
   ),
   comment: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M3.5 4.5h17v12h-9l-5 4v-4h-3z" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M3.5 4.5h17v12h-9l-5 4v-4h-3z" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
   bell: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M6 17V11a6 6 0 0112 0v6l1.5 1.5h-15z" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M10 21h4" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
+      <Path d="M6 17V11a6 6 0 0112 0v6l1.5 1.5h-15z" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M10 21h4" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   qr: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Rect x="3.5" y="3.5" width="6.5" height="6.5" stroke={color} strokeWidth={1.8} fill="none" />
-      <Rect x="14" y="3.5" width="6.5" height="6.5" stroke={color} strokeWidth={1.8} fill="none" />
-      <Rect x="3.5" y="14" width="6.5" height="6.5" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="3.5" y="3.5" width="6.5" height="6.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Rect x="14" y="3.5" width="6.5" height="6.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Rect x="3.5" y="14" width="6.5" height="6.5" stroke={color} strokeWidth={2.2} fill="none" />
       <Path d="M14 14h3v3h-3zM17.5 17.5h3v3h-3z" fill={color} />
     </Svg>
   ),
   'person.add': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Circle cx="9.5" cy="8" r="3.5" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M3 20c.6-3.8 3.1-6 6.5-6s5.9 2.2 6.5 6M19 8v6M16 11h6" stroke={color} strokeWidth={1.8} fill="none" strokeLinecap="square" />
+      <Circle cx="9.5" cy="8" r="3.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M3 20c.6-3.8 3.1-6 6.5-6s5.9 2.2 6.5 6M19 8v6M16 11h6" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   trophy: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M7 3.5h10v5a5 5 0 01-10 0zM7 5.5H3.5c0 3 1.5 4.5 3.8 4.8M17 5.5h3.5c0 3-1.5 4.5-3.8 4.8M12 13.5v4M8 20.5h8" stroke={color} strokeWidth={1.8} fill="none" />
+      <Path d="M7 3.5h10v5a5 5 0 01-10 0zM7 5.5H3.5c0 3 1.5 4.5 3.8 4.8M17 5.5h3.5c0 3-1.5 4.5-3.8 4.8M12 13.5v4M8 20.5h8" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
-  'tab.network': ({ size = 20, color }) => (
+  // A clipboard with two lines: a saved plan (a template).
+  template: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Circle cx="8.5" cy="8.5" r="3" stroke={color} strokeWidth={1.8} fill="none" />
-      <Circle cx="16.5" cy="9.5" r="2.5" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M3 19.5c.6-3.4 2.8-5.5 5.5-5.5s4.9 2.1 5.5 5.5M14.5 14.6c.6-.3 1.3-.4 2-.4 2.3 0 4 1.7 4.5 4.8" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="5" y="5" width="14" height="16" stroke={color} strokeWidth={2.2} fill="none" />
+      <Rect x="9" y="3" width="6" height="4" fill={color} />
+      <Path d="M8.5 11.5h7M8.5 15.5h4.5" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
     </Svg>
   ),
+  // A month page with one day filled: a routine's weeks.
+  calendar: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="3.5" y="5.5" width="17" height="15" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M3.5 10h17M8 3v4M16 3v4" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+      <Rect x="13" y="13.5" width="4" height="4" fill={color} />
+    </Svg>
+  ),
+  'tab.network': (p) => twoLifters(p),
   // Crescent and a leaf stem: sleep, food, the rest of the day.
   'tab.lifestyle': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M15.5 4.2A8 8 0 1019.8 15 6.5 6.5 0 0115.5 4.2z" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M9 15.5c2.5-.2 4-1.7 4.2-4.2-2.5.2-4 1.7-4.2 4.2zM9 15.5l-1.5 1.5" stroke={color} strokeWidth={1.6} fill="none" strokeLinecap="square" />
+      <Path d="M15.5 4.2A8 8 0 1019.8 15 6.5 6.5 0 0115.5 4.2z" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M9 15.5c2.5-.2 4-1.7 4.2-4.2-2.5.2-4 1.7-4.2 4.2zM9 15.5l-1.5 1.5" stroke={color} strokeWidth={2} fill="none" strokeLinecap="square" />
     </Svg>
   ),
   // Four blocks, one filled: today at a glance.
   'tab.dashboard': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Rect x="4" y="4" width="7" height="9" fill={color} />
-      <Rect x="13" y="4" width="7" height="5" stroke={color} strokeWidth={1.8} fill="none" />
-      <Rect x="4" y="15" width="7" height="5" stroke={color} strokeWidth={1.8} fill="none" />
-      <Rect x="13" y="11" width="7" height="9" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="13" y="4" width="7" height="5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Rect x="4" y="15" width="7" height="5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Rect x="13" y="11" width="7" height="9" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
   // Rising bars on a baseline.
   'tab.progress': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M3.5 20.5h17" stroke={color} strokeWidth={1.8} fill="none" strokeLinecap="square" />
+      <Path d="M3.5 20.5h17" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
       <Rect x="5" y="14" width="3" height="4" fill={color} />
       <Rect x="10.5" y="10" width="3" height="8" fill={color} />
       <Rect x="16" y="5" width="3" height="13" fill={color} />
@@ -226,9 +290,9 @@ export const ironGlyphs: GlyphSet = {
   // Two books upright, one leaning: templates, routines, exercises.
   'tab.library': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Rect x="4" y="4" width="4" height="16" stroke={color} strokeWidth={1.8} fill="none" />
-      <Rect x="10" y="4" width="4" height="16" stroke={color} strokeWidth={1.8} fill="none" />
-      <Path d="M15.5 5.2l3.6-.9 2.9 14.9-3.6.9z" stroke={color} strokeWidth={1.8} fill="none" />
+      <Rect x="4" y="4" width="4" height="16" stroke={color} strokeWidth={2.2} fill="none" />
+      <Rect x="10" y="4" width="4" height="16" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M15.5 5.2l3.6-.9 2.9 14.9-3.6.9z" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
 };

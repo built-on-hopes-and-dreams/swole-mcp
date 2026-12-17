@@ -62,8 +62,8 @@ let bundled: Map<string, LibraryExercise> | null = null;
 export function bundledExercise(id: string): LibraryExercise | undefined {
   const base = loadBundledCatalog();
   bundled ??= new Map([
-    ...(base.retired ?? []).map((e): [string, LibraryExercise] => [e.id, { ...e, custom: false, deleted: true }]),
-    ...base.exercises.map((e): [string, LibraryExercise] => [e.id, { ...e, custom: false, deleted: false }]),
+    ...(base.retired ?? []).map((e): [string, LibraryExercise] => [e.id, { ...e, custom: false, deleted: true, changedAt: null }]),
+    ...base.exercises.map((e): [string, LibraryExercise] => [e.id, { ...e, custom: false, deleted: false, changedAt: null }]),
   ]);
   return bundled.get(id);
 }

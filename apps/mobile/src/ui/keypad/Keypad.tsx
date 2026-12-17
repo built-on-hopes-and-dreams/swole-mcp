@@ -9,6 +9,7 @@ import { claimTouch } from '../focus/BlurOutside';
 import { haptic } from '../../lib/haptics';
 import { keypad } from './keypadState';
 import type { KeypadKey } from './fields';
+import { accentFill, glow } from '../energy';
 import { Display, Label } from '../Text';
 
 /**
@@ -100,6 +101,7 @@ export function KeypadHost({ children }: { children: ReactNode }) {
             backgroundColor: t.colors.canvas,
             borderTopWidth: 2,
             borderColor: t.colors.accent,
+            ...glow(t, 'md'),
           },
           slide,
         ]}
@@ -110,9 +112,15 @@ export function KeypadHost({ children }: { children: ReactNode }) {
   );
 }
 
+/** Next field (the bar's Next), on into the next set at the end of one. */
 const move = (dir: 1 | -1) => {
   haptic('key');
   keypad.move(dir);
+};
+/** The arrows: the same column in the next or previous set (ADR 0039). */
+const moveSet = (dir: 1 | -1) => {
+  haptic('key');
+  keypad.moveSet(dir);
 };
 
 function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | null; step: number }) {
@@ -121,19 +129,20 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
   return (
     <View style={{ flex: 1, paddingHorizontal: GAP, gap: GAP }}>
       <View style={{ height: BAR, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <BarButton glyph="chevron.down" flip label="Previous field" onPress={() => move(-1)} />
-        <BarButton glyph="chevron.down" label="Next field" onPress={() => move(1)} />
+        <BarButton glyph="chevron.down" flip label="Previous set" onPress={() => moveSet(-1)} />
+        <BarButton glyph="chevron.down" label="Next set" onPress={() => moveSet(1)} />
         <Label tone="accent" style={{ flex: 1, marginLeft: t.space.sm }} numberOfLines={1}>
           {label}
         </Label>
         <Pressable
           accessibilityRole="button"
-          onPress={closePad}
+          accessibilityLabel="Next field"
+          onPress={() => move(1)}
           hitSlop={8}
           style={{ paddingHorizontal: t.space.md, height: BAR, justifyContent: 'center' }}
         >
           <Label tone="accent" style={{ fontSize: 13 }}>
-            Done
+            Next
           </Label>
         </Pressable>
       </View>
@@ -162,12 +171,12 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
         <Key k="0" label="0" />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Next field"
-          onPressIn={() => move(1)}
-          style={({ pressed }) => ({ flex: 2, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? t.colors.ink : t.colors.accent })}
+          accessibilityLabel="Done"
+          onPress={closePad}
+          style={({ pressed }) => ({ flex: 2, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md') })}
         >
-          <Display size={16} style={{ color: t.colors.onAccent }}>
-            Next
+          <Display size={24} tone="onAccent">
+            Done
           </Display>
         </Pressable>
       </View>
@@ -223,10 +232,10 @@ function Key({
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={() => pressKey(k)}
-        style={{ flex: 1, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: t.colors.surface }}
+        style={{ flex: 1, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: t.colors.raised }}
       >
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.line }, highlight]} />
-        {children ?? <Display size={small ? 18 : 24} style={{ color: t.colors.ink, fontVariant: ['tabular-nums'] }}>{label}</Display>}
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.accentSoft, borderWidth: t.effects.stroke, borderColor: t.colors.accent, borderRadius: t.radius.sm }, highlight]} />
+        {children ?? <Display size={small ? 18 : 24} tabular style={{ color: t.colors.ink }}>{label}</Display>}
       </View>
     </GestureDetector>
   );
@@ -235,7 +244,7 @@ function Key({
 function BarButton({ glyph, flip, label, onPress }: { glyph: 'chevron.down'; flip?: boolean; label: string; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={({ pressed }) => ({ width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.sm, backgroundColor: pressed ? t.colors.surface : 'transparent' })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={({ pressed }) => ({ width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.sm, backgroundColor: pressed ? t.colors.raised : 'transparent' })}>
       <View style={flip ? { transform: [{ rotate: '180deg' }] } : undefined}>
         <Glyph name={glyph} size={18} color={t.colors.ink} />
       </View>

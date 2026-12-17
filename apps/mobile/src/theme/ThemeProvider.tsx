@@ -1,14 +1,14 @@
 import { createContext, use, useEffect, useMemo, type PropsWithChildren } from 'react';
 import * as SystemUI from 'expo-system-ui';
 import type { GlyphSlot, ThemeTokens } from '@swole/shared';
-import { iron } from './iron';
-import { ironGlyphs, type GlyphProps, type GlyphSet } from './glyphs';
+import { volt } from './volt';
+import { voltGlyphs, type GlyphProps, type GlyphSet } from './glyphs';
 
 export interface Theme extends ThemeTokens {
   glyphs: GlyphSet;
 }
 
-const bundledDefault: Theme = { ...iron, glyphs: ironGlyphs };
+const bundledDefault: Theme = { ...volt, glyphs: voltGlyphs };
 const ThemeContext = createContext<Theme>(bundledDefault);
 
 /**

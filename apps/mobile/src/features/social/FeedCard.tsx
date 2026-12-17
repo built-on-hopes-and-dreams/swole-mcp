@@ -70,7 +70,7 @@ export const FeedCard = memo(function FeedCard({ item, units, now, onCheer, open
         onPress={() => router.push({ pathname: '/social/u/[username]', params: { username: item.owner.username } })}
         accessibilityRole="button"
         accessibilityLabel={`${nameOf(item.owner)}, open profile`}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, opacity: pressed ? 0.7 : 1 })}
       >
         <Avatar uri={item.owner.avatarUrl} size={36} />
         <View style={{ flex: 1 }}>
@@ -83,7 +83,7 @@ export const FeedCard = memo(function FeedCard({ item, units, now, onCheer, open
           </Label>
         </View>
       </Pressable>
-      <Pressable onPress={open ? go : undefined} disabled={!open} accessibilityRole={open ? 'button' : undefined} accessibilityLabel={open ? 'Open post' : undefined} style={{ gap: t.space.sm }}>
+      <Pressable onPress={open ? go : undefined} disabled={!open} accessibilityRole={open ? 'button' : undefined} accessibilityLabel={open ? 'Open post' : undefined} style={({ pressed }) => ({ gap: t.space.sm, opacity: pressed ? 0.7 : 1 })}>
         {item.share?.caption ? <Body>{item.share.caption}</Body> : null}
         <PostBody workout={item.workout} units={units} whole={whole} />
         {item.companions.length ? <Label>With {item.companions.map(nameOf).join(', ')}</Label> : null}

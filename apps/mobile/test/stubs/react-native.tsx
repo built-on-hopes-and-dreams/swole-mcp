@@ -44,3 +44,17 @@ export const View = ({ children, ...props }: { children?: ReactNode } & Record<s
 export const Text = View;
 /** Colors stay strings in tests: the fake native field compares them as given. */
 export const processColor = (c: string) => c;
+/** Screen-reader announcements, kept so a test can read them. */
+export const AccessibilityInfo = {
+  announced: [] as string[],
+  announceForAccessibility(text: string) {
+    this.announced.push(text);
+  },
+};
+
+/** Render tests run as Android, the app's first platform. */
+export const Platform = {
+  OS: 'android' as const,
+  Version: 34,
+  select: <T,>(o: { android?: T; default?: T }) => (o.android ?? o.default) as T,
+};

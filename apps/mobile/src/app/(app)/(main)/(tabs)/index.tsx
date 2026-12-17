@@ -9,25 +9,54 @@ import { useStartRoutineWorkout } from '../../../../features/routines/useStart';
 import { useTemplates } from '../../../../features/templates/hooks';
 import { useRunningWorkout } from '../../../../features/workout/hooks';
 import { workoutStats } from '../../../../features/workout/format';
-import { WorkoutList } from '../../../../features/workout/WorkoutList';
+import { TrainingCalendar } from '../../../../features/calendar/TrainingCalendar';
 import { useOutboxStatus, useWorkoutHistory } from '../../../../features/workout/history';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
 import { PrimaryButton } from '../../../../ui/Button';
-import { Masthead } from '../../../../ui/Masthead';
 import { NavList, NavRow } from '../../../../ui/NavRow';
+import { TabHeader } from '../../../../ui/TabHeader';
 import { Screen } from '../../../../ui/Screen';
+import { TabBody } from '../../../../ui/TabSkeleton';
 import { TextButton } from '../../../../ui/TextButton';
 import { StatStrip } from '../../../../ui/StatStrip';
-import { Body, Display, Label } from '../../../../ui/Text';
+import { Label } from '../../../../ui/Text';
+import { AgentRow } from '../../../../features/live/AgentRow';
+import { AgentAdding } from '../../../../features/live/AgentAdding';
+import { useAgentAdding } from '../../../../data/useAgentEdits';
+import { useUserScope } from '../../../../user/UserScope';
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 
 /**
  * Home: one focal action (resume, today's routine workout, or start), what routines have next,
- * this week at a glance, recent sessions.
+ * this week at a glance, and the month of training as a calendar (ADR 0041).
  */
 export default function Dashboard() {
+  const { profile } = useProfile();
+  return (
+    <Screen>
+      <TabHeader
+        kicker={greeting()}
+        title={profile.displayName ?? ''}
+        lines={2}
+        right={
+          <Link href="/profile" asChild>
+            <Pressable accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={8}>
+              <Avatar uri={profile.avatarUrl} size={36} />
+            </Pressable>
+          </Link>
+        }
+      />
+      <TabBody tab="index">
+        <Home />
+      </TabBody>
+    </Screen>
+  );
+}
+
+/** Everything under the greeting. */
+function Home() {
   const t = useTheme();
   const { profile, units } = useProfile();
   const active = useRunningWorkout();
@@ -41,6 +70,8 @@ export default function Dashboard() {
   // Today's first routine workout takes the focal button; the rest are listed under it.
   const focal = active ? null : (planned.find((p) => p.status === 'due' && names.has(p.templateId)) ?? null);
   const listed = planned.filter((p) => p !== focal);
+  // A routine an agent is making shows here before it has a day to list.
+  const addingRoutines = useAgentAdding(useUserScope().agentEdits, 'routine');
 
   const week = useMemo(() => {
     const since = Date.now() - WEEK_MS;
@@ -54,22 +85,8 @@ export default function Dashboard() {
   }, [history, facts, profile.bodyMassKg, units]);
 
   return (
-    <Screen>
-      <Masthead
-        right={
-          <Link href="/profile" asChild>
-            <Pressable accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={8}>
-              <Avatar uri={profile.avatarUrl} size={36} />
-            </Pressable>
-          </Link>
-        }
-      />
-      <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-        <Label>{greeting()}</Label>
-        <Display size={32} numberOfLines={2}>{profile.displayName}</Display>
-      </View>
-
-      <View style={{ marginTop: t.space.xl }}>
+    <>
+      <View>
         {active ? (
           <PrimaryButton label="Resume workout" onPress={() => router.push('/workout/active')} />
         ) : focal ? (
@@ -88,17 +105,19 @@ export default function Dashboard() {
         )}
       </View>
 
-      {listed.length > 0 ? (
+      {listed.length > 0 || addingRoutines.length > 0 ? (
         <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
           <Label>Routines</Label>
+          <AgentAdding entity="routine" thing="a routine" />
           <NavList>
             {listed.slice(0, 3).map((p) => (
-              <NavRow
-                key={`${p.routine.id}-${p.occurrence}`}
-                label={`${p.routine.name} · ${dayLabel(p.date)}`}
-                value={templateName(names, p.templateId)}
-                onPress={() => router.push({ pathname: '/routine/[id]', params: { id: p.routine.id } })}
-              />
+              <AgentRow key={`${p.routine.id}-${p.occurrence}`} entity="routine" id={p.routine.id}>
+                <NavRow
+                  label={`${p.routine.name} · ${dayLabel(p.date)}`}
+                  value={templateName(names, p.templateId)}
+                  onPress={() => router.push({ pathname: '/routine/[id]', params: { id: p.routine.id } })}
+                />
+              </AgentRow>
             ))}
           </NavList>
         </View>
@@ -109,19 +128,10 @@ export default function Dashboard() {
         <StatStrip stats={week} />
       </View>
 
-      <View style={{ marginTop: t.space.xl, gap: t.space.sm, paddingBottom: active ? 80 : 0 }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Label>Recent</Label>
-          {history.length > 8 ? <TextButton label="All workouts" onPress={() => router.push('/library/workouts')} /> : null}
-          {sync.pending > 0 ? <Label>{sync.pending} waiting to sync</Label> : null}
-        </View>
-        {history.length === 0 ? (
-          <Body tone="muted">Nothing logged yet. Your finished workouts land here.</Body>
-        ) : (
-          <WorkoutList workouts={history.slice(0, 8)} />
-        )}
+      <View style={{ marginTop: t.space.xl, paddingBottom: active ? 80 : 0 }}>
+        <TrainingCalendar pendingSync={sync.pending} />
       </View>
-    </Screen>
+    </>
   );
 }
 

@@ -61,7 +61,7 @@ export function useDurationPopover() {
         render: (close) => (
           <View>
             {/* The selected row's band, under the transparent wheels. */}
-            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: ROW * PAD, height: ROW, backgroundColor: t.colors.canvas }} />
+            <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: ROW * PAD, height: ROW, backgroundColor: t.colors.accentSoft }} />
             <View style={{ alignItems: 'center', justifyContent: 'center', height: wheelsH, width: panelW - BORDER * 2 }}>
               <TimerPicker
                 ref={(p) => {
@@ -94,9 +94,9 @@ export function useDurationPopover() {
                   pickerContainer: { backgroundColor: 'transparent', paddingLeft: 16 },
                   pickerItemContainer: { height: ROW },
                   // Same face as the set cells, so the numbers read as the field's own text.
-                  pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.inkMuted },
+                  pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: 18, color: t.colors.inkMuted },
                   selectedPickerItem: { color: t.colors.ink },
-                  pickerLabel: { fontFamily: t.fonts.mono, fontSize: 11, color: t.colors.inkMuted },
+                  pickerLabel: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.kicker.size, letterSpacing: t.type.kicker.tracking, textTransform: 'uppercase', color: t.colors.inkMuted },
                   pickerLabelGap: 4,
                   pickerColumnWidth: hours ? 76 : 80,
                 }}
@@ -109,7 +109,7 @@ export function useDurationPopover() {
                   cleared = true;
                   close(o.onClear);
                 }}
-                style={({ pressed }) => ({ height: FOOT, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderColor: t.colors.line, backgroundColor: pressed ? t.colors.line : 'transparent' })}
+                style={({ pressed }) => ({ height: FOOT, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderColor: t.colors.line, backgroundColor: pressed ? t.colors.raised : 'transparent' })}
               >
                 <Label tone="danger">{o.clearLabel ?? 'Clear'}</Label>
               </Pressable>

@@ -9,7 +9,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
  */
 
 /** Append-only. Each entry runs once, in order; `PRAGMA user_version` remembers where we are. */
-const MIGRATIONS: readonly string[] = [
+export const MIGRATIONS: readonly string[] = [
   `CREATE TABLE workouts (
      id TEXT PRIMARY KEY NOT NULL,
      started_at TEXT NOT NULL,
@@ -104,6 +104,18 @@ const MIGRATIONS: readonly string[] = [
   // tombstone until the server has it, like every synced record.
   `CREATE TABLE shares (id TEXT PRIMARY KEY NOT NULL, workout_id TEXT NOT NULL, doc TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT);
    CREATE INDEX shares_workout ON shares (workout_id);`,
+  // Instant sync (ADR 0030): the server pulls by change number now and refuses a timestamp cursor,
+  // so the one this phone holds goes; the next pull starts from the beginning (last write wins).
+  `DELETE FROM meta WHERE key = 'pull_cursor';`,
+  // Live editors (ADR 0030): a template draft names the stored version it was copied from. A draft
+  // kept by an older app has none: it takes the stored template's version now (null for a template
+  // never saved), so the editor reads it strictly and follows changes from here on. A draft of a
+  // saved template this phone no longer has, or holds only as deleted, is a new template again:
+  // saving it brings it back.
+  `UPDATE meta SET value = json_set(value,
+     '$.baseVersion', (SELECT t.updated_at FROM templates t WHERE t.id = json_extract(meta.value, '$.id') AND t.deleted_at IS NULL AND NOT json_extract(meta.value, '$.isNew')),
+     '$.isNew', json(CASE WHEN json_extract(value, '$.isNew') OR NOT EXISTS (SELECT 1 FROM templates t WHERE t.id = json_extract(meta.value, '$.id') AND t.deleted_at IS NULL) THEN 'true' ELSE 'false' END))
+   WHERE key = 'template_draft' AND json_type(value, '$.baseVersion') IS NULL;`,
 ];
 
 export type Table =

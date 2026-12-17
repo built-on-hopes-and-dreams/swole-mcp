@@ -2,7 +2,8 @@
  * Sync contract (ADR 0008). The device pushes its outbox; the server upserts by client id with
  * last-write-wins on `updatedAt` and acks each change. Pushing the same change twice is harmless.
  * Pull returns the caller's own records changed after a cursor, so a second phone or a reinstall
- * gets everything back.
+ * gets everything back. The cursor follows the user's change numbers (ADR 0030), so a change is
+ * pullable the moment it commits; a live signal (live.ts) says when to pull.
  */
 import { z } from 'zod';
 import { customExerciseSchema, exercisePrefSchema } from './exercises.ts';
@@ -66,6 +67,8 @@ export const syncRecordSchema = z.object({
   doc: z.unknown().nullable(),
   updatedAt: isoTime,
   deleted: z.boolean(),
+  /** The agent that wrote this version, by the name the agent change log shows; null when the user's own app did. */
+  by: z.string().nullable(),
 });
 export type SyncRecord = z.infer<typeof syncRecordSchema>;
 

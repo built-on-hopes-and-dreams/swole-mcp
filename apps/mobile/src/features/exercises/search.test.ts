@@ -7,7 +7,7 @@ import { exerciseLine } from './present';
 import { NO_FILTERS, NO_SESSION, COMPLEMENTARY_MUSCLES, chipsOf, emptyBox, openChips, readQuery, sessionContext, tapChip, firstOf, shownChips, crossOutChip, wantedText, type SuggestedChip, sameNamed, searchExercises, words, type SearchContext } from './search';
 
 const snapshot = JSON.parse(readFileSync(new URL('./catalog-snapshot.json', import.meta.url), 'utf8')) as { exercises: unknown[] };
-const items: LibraryExercise[] = snapshot.exercises.map((d) => ({ ...exerciseSchema.parse(d), custom: false, deleted: false }));
+const items: LibraryExercise[] = snapshot.exercises.map((d) => ({ ...exerciseSchema.parse(d), custom: false, deleted: false, changedAt: null }));
 const ctx: SearchContext = { mode: 'browse', favorites: new Set(), sessions: new Map(), lastDone: new Map(), session: NO_SESSION, now: Date.parse('2026-12-14T12:00:00Z') };
 const top = (q: string, n = 5, c = ctx, f = NO_FILTERS) => searchExercises(items, q, f, c).slice(0, n);
 const byId = (id: string) => items.find((e) => e.id === id)!;

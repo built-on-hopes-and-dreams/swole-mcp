@@ -3,7 +3,8 @@ import { PanResponder, View, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
-import { Display } from './Text';
+import { accentFill } from './energy';
+import { Caps } from './Text';
 
 const KNOB = 64;
 const THRESHOLD = 0.88;
@@ -74,15 +75,15 @@ export function SlideToConfirm({
       accessibilityLabel={label}
       accessibilityActions={[{ name: 'activate', label }]}
       onAccessibilityAction={() => (canConfirm && !canConfirm() ? onBlocked?.() : onConfirm())}
-      style={{ height: KNOB, borderRadius: t.radius.sm, borderWidth: 1.5, borderColor: color, justifyContent: 'center', overflow: 'hidden' }}
+      style={{ height: KNOB, borderRadius: t.radius.sm, borderWidth: t.effects.stroke, borderColor: color, justifyContent: 'center', overflow: 'hidden' }}
     >
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: color, opacity: 0.18 }, fill]} />
       <Animated.View style={[{ position: 'absolute', left: KNOB + t.space.md, right: t.space.md }, hint]} pointerEvents="none">
-        <Display size={16} style={{ color }}>{label}</Display>
+        <Caps style={{ color }}>{label}</Caps>
       </Animated.View>
       <Animated.View
         {...responder.panHandlers}
-        style={[{ width: KNOB, height: KNOB - 3, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }, knob]}
+        style={[{ width: KNOB, height: KNOB - 2 * t.effects.stroke, borderRadius: t.radius.sm - t.effects.stroke, ...(tone === 'danger' ? { backgroundColor: color } : accentFill(t)), alignItems: 'center', justifyContent: 'center' }, knob]}
       >
         <Glyph name="arrow.forward" size={26} color={tone === 'danger' ? t.colors.canvas : t.colors.onAccent} />
       </Animated.View>

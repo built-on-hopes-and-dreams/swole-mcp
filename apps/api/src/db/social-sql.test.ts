@@ -168,7 +168,6 @@ describe('social SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BI
     assert.equal(pg.json<{ status: string }[]>(`select public.sync_push(${q([{ seq: 1, entity: 'share', id: W2, op: 'upsert', updatedAt: share.updatedAt, doc: { ...share, id: W2 } }])}::jsonb);`,
       { role: 'authenticated', uid: A, claims: { client_id: 'c-1' } })[0]!.status, 'rejected');
     // Pull returns it to the owner's phones.
-    pg.sql(`set session_replication_role = replica; update public.shares set changed_at = changed_at - interval '1 minute';`);
     const pulled = pg.json<{ entity: string }[]>(`select coalesce(json_agg(r), '[]') from public.sync_pull(null, null, 100) r;`, as(A));
     assert.ok(pulled.some((r) => r.entity === 'share'));
     pushAs(A, [{ seq: 1, entity: 'share', id: S1, op: 'delete', updatedAt: '2026-12-10T14:00:00Z' }]);

@@ -41,7 +41,7 @@ export function ToggleRow({
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
-      style={({ pressed }) => [row, { backgroundColor: pressed ? t.colors.surface : 'transparent' }]}
+      style={({ pressed }) => [row, { backgroundColor: pressed ? t.colors.raised : 'transparent' }]}
     >
       {body}
       {/* The row is the one control screen readers see; the box is its tick. */}

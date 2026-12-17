@@ -1,7 +1,8 @@
-export const useTheme = () => ({
-  colors: { ink: '#fff', inkMuted: '#888', surface: '#222', accent: '#f60', line: '#333', canvas: '#111', onAccent: '#000' },
-  fonts: { body: 'body' },
-  radius: { sm: 4 },
-  space: { xs: 2, sm: 4, md: 8, lg: 16 },
-  motion: { fast: 100, base: 200 },
-});
+// Stands in for src/theme/ThemeProvider.tsx in render tests: the bundled theme's real tokens,
+// without the provider (which loads fonts and fetches theme manifests). Glyphs draw as a plain
+// element carrying their props.
+import { createElement } from 'react';
+import { volt } from '../../src/theme/volt';
+
+export const useTheme = () => volt;
+export const Glyph = (props: Record<string, unknown>) => createElement('Glyph', props);

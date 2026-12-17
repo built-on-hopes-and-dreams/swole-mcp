@@ -9,6 +9,8 @@ import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
+import { AgentRow } from '../../../../features/live/AgentRow';
+import { AgentAdding } from '../../../../features/live/AgentAdding';
 
 /** Pick how to train: blank, or from a template (summary first). Routines will add "Today" on top. */
 export default function StartWorkout() {
@@ -44,17 +46,19 @@ export default function StartWorkout() {
               <Label>Templates</Label>
               <TextButton label={templates.length ? 'Manage' : 'New template'} onPress={() => router.push('/library/templates')} />
             </View>
+            <AgentAdding entity="template" thing="a template" />
             {templates.length === 0 ? (
               <Body tone="muted">No templates yet. Make one in Library, or finish this workout and keep it as one.</Body>
             ) : (
               <NavList>
                 {templates.map(({ template: tpl }) => (
-                  <NavRow
-                    key={tpl.id}
-                    label={planSummary(tpl.exercises)}
-                    value={tpl.name}
-                    onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
-                  />
+                  <AgentRow key={tpl.id} entity="template" id={tpl.id}>
+                    <NavRow
+                      label={planSummary(tpl.exercises)}
+                      value={tpl.name}
+                      onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
+                    />
+                  </AgentRow>
                 ))}
               </NavList>
             )}

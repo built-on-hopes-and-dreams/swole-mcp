@@ -51,3 +51,4 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 ## Rules
 - Anything repeatable (migrations, seeds, catalog imports, builds) goes in a deploy script, not manual steps.
 - Seeds must be idempotent (upsert by stable id) — they run on every DB deploy.
+- No compatibility layer for the API still running: a migration may drop what the old API calls (instant sync, ADR 0030, drops the time-based `sync_pull`). Deploy the database and the API in one run (`deploy.yml` on main, or `npm run deploy`); between the two steps the phones' pulls fail and are retried.

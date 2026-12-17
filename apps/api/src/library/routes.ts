@@ -13,12 +13,15 @@ import type { LibraryStore, PullCursor, PushChange } from './store.js';
 
 const fail = (reply: FastifyReply, status: number, body: ApiError) => reply.code(status).send(body);
 
-export const encodeCursor = (c: PullCursor) => Buffer.from(JSON.stringify(c)).toString('base64url');
+export const encodeCursor = (c: PullCursor) => Buffer.from(JSON.stringify({ v: 2, ...c })).toString('base64url');
+/** Postgres bigint's largest value: a bigger change number is junk (400), not a database error. */
+const MAX_SEQ = 9223372036854775807n;
+/** A cursor this API made: the change number and key to continue after (ADR 0030). Null for anything else. */
 export function decodeCursor(text: string): PullCursor | null {
   try {
-    const c = JSON.parse(Buffer.from(text, 'base64url').toString('utf8')) as Partial<PullCursor>;
-    if (typeof c.at !== 'string' || typeof c.key !== 'string' || Number.isNaN(Date.parse(c.at))) return null;
-    return { at: c.at, key: c.key };
+    const c = JSON.parse(Buffer.from(text, 'base64url').toString('utf8')) as { v?: unknown; seq?: unknown; key?: unknown };
+    if (c.v === 2 && typeof c.seq === 'string' && /^\d{1,19}$/.test(c.seq) && BigInt(c.seq) <= MAX_SEQ && typeof c.key === 'string') return { seq: c.seq, key: c.key };
+    return null;
   } catch {
     return null;
   }
@@ -96,8 +99,9 @@ export const libraryRoutes =
           doc: r.doc,
           updatedAt: new Date(r.updated_at).toISOString(),
           deleted: r.deleted,
+          by: r.by,
         })),
-        cursor: last ? encodeCursor({ at: last.changed_at, key: last.key }) : (raw ?? null),
+        cursor: last ? encodeCursor({ seq: String(last.seq), key: last.key }) : (raw ?? null),
         more: rows.length === SYNC_PULL_LIMIT,
       };
     });

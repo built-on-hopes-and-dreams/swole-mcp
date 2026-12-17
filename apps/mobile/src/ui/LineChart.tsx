@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import Svg, { Circle, Line, Polyline } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Polygon, Polyline, Stop } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
 import { Label } from './Text';
 
@@ -18,10 +18,15 @@ const PAD_X = 10;
 const PAD_Y = 12;
 /** Width kept for the value labels on the left. */
 const AXIS_W = 56;
+/** How strong the fill under the line is where it meets the line; it fades to nothing at the bottom. */
+const AREA_TOP = 0.28;
+/** Radius of the soft halo round the selected point. */
+const HALO_R = 14;
 
 /**
- * One series over time, oldest first (ADR 0024 charts). A 2 px line in the accent colour, an 8 px
- * dot per point, the selected one larger and filled. The whole plot is one tap target: a tap picks
+ * One series over time, oldest first (ADR 0024 charts). A 3 px line in the accent gradient over
+ * a fill that fades down from it (ADR 0032), an 8 px dot per point, the selected one larger,
+ * filled and haloed. The whole plot is one tap target: a tap picks
  * the nearest point, so a thumb never has to hit the dot itself. Screen readers get one adjustable
  * element (adjust it to move between points). Two quiet labels give the range (`format`
  * writes them); the lowest-is-best metrics flip with `invert`, so up always means better. A
@@ -80,8 +85,25 @@ export function LineChart({
         <Svg width={plotW} height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Line x1={0} x2={plotW} y1={PAD_Y} y2={PAD_Y} stroke={t.colors.line} strokeWidth={1} />
           <Line x1={0} x2={plotW} y1={height - PAD_Y} y2={height - PAD_Y} stroke={t.colors.line} strokeWidth={1} />
+          <Defs>
+            {/* In plot units, not the line's own box: a flat series has a box of no height, and a gradient on that is not drawn. */}
+            <LinearGradient id="chart-line" gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={plotW} y2={0}>
+              <Stop offset="0" stopColor={t.colors.accentEnd} />
+              <Stop offset="1" stopColor={t.colors.accent} />
+            </LinearGradient>
+            <LinearGradient id="chart-area" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={t.colors.accent} stopOpacity={AREA_TOP} />
+              <Stop offset="1" stopColor={t.colors.accent} stopOpacity={0} />
+            </LinearGradient>
+          </Defs>
           {solid.length >= 2 ? (
-            <Polyline points={solid.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke={t.colors.accent} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <Polygon
+              points={[...solid.map(([x, y]) => `${x},${y}`), `${solid[solid.length - 1]![0]},${height - PAD_Y}`, `${solid[0]![0]},${height - PAD_Y}`].join(' ')}
+              fill="url(#chart-area)"
+            />
+          ) : null}
+          {solid.length >= 2 ? (
+            <Polyline points={solid.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke="url(#chart-line)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
           ) : null}
           {points.map((p, i) =>
             i > 0 && (p.pending || points[i - 1]!.pending) ? (
@@ -91,7 +113,8 @@ export function LineChart({
           {points.map((p, i) => {
             const [x, y] = xy[i]!;
             const on = p.key === selected;
-            return (
+            return [
+              on ? <Circle key={`halo-${p.key}`} cx={x} cy={y} r={HALO_R} fill={t.colors.accentSoft} /> : null,
               <Circle
                 key={p.key}
                 cx={x}
@@ -101,8 +124,8 @@ export function LineChart({
                 stroke={p.ring ?? t.colors.accent}
                 strokeWidth={p.ring ? 2.5 : 2}
                 strokeDasharray={p.pending && !on ? '3 2' : undefined}
-              />
-            );
+              />,
+            ];
           })}
           {at >= 0 ? <Line x1={xy[at]![0]} x2={xy[at]![0]} y1={PAD_Y} y2={height - PAD_Y} stroke={t.colors.inkMuted} strokeWidth={1} strokeDasharray="3 3" /> : null}
         </Svg>

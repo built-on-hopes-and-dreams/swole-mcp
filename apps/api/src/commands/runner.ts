@@ -128,6 +128,7 @@ export async function runCommand(
     const output = finishOutput(def, attempt.output, attempt.notices);
 
     if (attempt.staged.length === 0 && !attempt.undo) return { ok: true, output, replayed: false };
+    announceEditing(store, principal, attempt.staged, o.report);
 
     const payload: CommitPayload = {
       changeId: randomUUID(),
@@ -155,6 +156,25 @@ export async function runCommand(
         "Something went wrong in Swole. A write may or may not have been kept: retry with the same idempotencyKey (it never writes twice), or read the document to see.",
       ),
     );
+  }
+}
+
+/**
+ * Tells the user's open apps that an agent is about to change these documents (ADR 0030): an open
+ * editor or viewer shows "<agent> is editing" until the change lands. Sent just before the commit,
+ * the first moment the documents are known. Not awaited and never thrown: a hint can't slow or
+ * fail a write. `by` is the name the commit stores with each version (command_commit), so the
+ * app matches the two. `base` is each document's version before the change: a late hint for a
+ * change the app already has is ignored there. The app's own calls send nothing.
+ */
+function announceEditing(store: CommandStore, principal: Principal, staged: readonly Staged[], report?: (e: unknown) => void): void {
+  // An undo whose items are all gone already changes nothing: there is nothing to announce.
+  if (principal.firstParty || !principal.clientId || staged.length === 0) return;
+  const payload = { by: principal.clientName, docs: staged.map((s) => ({ entity: s.entity, id: s.id, base: s.expect })) };
+  try {
+    store.signal(principal.userId, 'editing', payload).catch((e: unknown) => report?.(e));
+  } catch (e) {
+    report?.(e);
   }
 }
 

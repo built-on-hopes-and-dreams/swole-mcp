@@ -3,6 +3,7 @@ import { TabPlaceholder } from '../../../../features/tabs/TabPlaceholder';
 export default function Lifestyle() {
   return (
     <TabPlaceholder
+      tab="lifestyle"
       title="Lifestyle"
       sub="What happens between sessions."
       planned={[

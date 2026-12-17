@@ -69,10 +69,21 @@ test('library merges snapshot, pulled catalogue rows and own exercises', () => {
       { doc: ex('cat-bench', { name: 'Bench press' }), deleted: false },
       { doc: ex('cat-plank'), deleted: true },
       { doc: ex('cat-new'), deleted: false },
-      { doc: { id: 'cat-future', metrics: ['laser'] }, deleted: false },
     ],
   });
   assert.equal(catalogSince(db), 2);
+  // A row this app can't read fails the whole page: nothing of it is kept (no fallbacks, ADR 0031).
+  assert.throws(() =>
+    applyCatalogPull(db, {
+      version: 3,
+      exercises: [
+        { doc: ex('cat-later'), deleted: false },
+        { doc: { id: 'cat-future', metrics: ['laser'] }, deleted: false },
+      ],
+    }),
+  );
+  assert.equal(catalogSince(db), 2);
+  assert.equal(library.get('cat-later'), undefined);
   const mine = library.saveCustom({ name: 'Cable fly', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: ['cable'], description: '' });
   assert.deepEqual(library.all().map((e) => e.name), ['Bench press', 'Cable fly', 'cat-new', 'cat-pullup']);
   assert.equal(library.get('cat-plank')?.deleted, true, 'retired exercise still resolves for history');
@@ -117,11 +128,11 @@ test('deleting your own exercise sends its last doc with the delete', () => {
 test('pull applies the later write and keeps a newer local change', () => {
   const { db, library } = setup();
   const mine = library.saveCustom({ name: 'Mine', columns: { metrics: ['reps'], body: 'none' }, oneSideAtATime: false, primary: [], secondary: [], equipment: [], description: '' });
-  const older: SyncRecord = { entity: 'exercise', id: mine.id, doc: { ...mine, name: 'Older' }, updatedAt: '2020-01-01T00:00:00.000Z', deleted: false };
-  applyOwnRecords(db, [older], 'c1');
+  const older: SyncRecord = { entity: 'exercise', id: mine.id, doc: { ...mine, name: 'Older' }, updatedAt: '2020-01-01T00:00:00.000Z', deleted: false, by: null };
+  applyOwnRecords(db, [older], 'c1', () => {});
   assert.equal(library.get(mine.id)?.name, 'Mine');
   const newer: SyncRecord = { ...older, doc: { ...mine, name: 'Newer' }, updatedAt: '2030-01-01T00:00:00.000Z' };
-  db.changed(...applyOwnRecords(db, [newer], 'c2'));
+  db.changed(...applyOwnRecords(db, [newer], 'c2', () => {}));
   assert.equal(library.get(mine.id)?.name, 'Newer');
   assert.equal(db.sql.getFirstSync<{ value: string }>("SELECT value FROM meta WHERE key = 'pull_cursor'")?.value, 'c2');
 });
@@ -149,7 +160,7 @@ test('stats stay equal to a full rebuild through every way the facts or workouts
 
   // 3. The same exercise edited on another phone, arriving by sync pull.
   const edited = { ...library.get(mine.id)!, metrics: ['added_load', 'reps'], bodyFraction: 0.9, updatedAt: '2030-01-01T00:00:00.000Z' };
-  db.changed(...applyOwnRecords(db, [{ entity: 'exercise', id: mine.id, doc: edited, updatedAt: edited.updatedAt, deleted: false }], 'c1'));
+  db.changed(...applyOwnRecords(db, [{ entity: 'exercise', id: mine.id, doc: edited, updatedAt: edited.updatedAt, deleted: false, by: null }], 'c1', () => {}));
   assertFresh(db, library, mass, 'after sync pull of the exercise');
 
   // 4. Body mass changes (old workouts without their own weigh-in use it).
@@ -157,10 +168,10 @@ test('stats stay equal to a full rebuild through every way the facts or workouts
   assertFresh(db, library, mass, 'after body mass change');
 
   // 5. Workouts change by sync pull: one deleted on another phone, one new.
-  db.changed(...applyOwnRecords(db, [{ entity: 'workout', id: w2.id, doc: w2, updatedAt: '2030-01-02T00:00:00.000Z', deleted: true }], 'c2'));
+  db.changed(...applyOwnRecords(db, [{ entity: 'workout', id: w2.id, doc: w2, updatedAt: '2030-01-02T00:00:00.000Z', deleted: true, by: null }], 'c2', () => {}));
   assertFresh(db, library, mass, 'after a workout deleted elsewhere');
   const w3 = workoutSchema.parse({ ...w2, id: randomUUID(), exercises: [{ ...w2.exercises[0]!, exerciseId: 'cat-bench', metrics: ['load', 'reps'], sets: [{ ...w2.exercises[0]!.sets[0]!, values: { load: 120, reps: 3 } }] }] });
-  db.changed(...applyOwnRecords(db, [{ entity: 'workout', id: w3.id, doc: w3, updatedAt: '2030-01-03T00:00:00.000Z', deleted: false }], 'c3'));
+  db.changed(...applyOwnRecords(db, [{ entity: 'workout', id: w3.id, doc: w3, updatedAt: '2030-01-03T00:00:00.000Z', deleted: false, by: null }], 'c3', () => {}));
   assertFresh(db, library, mass, 'after a workout pulled from elsewhere');
 
   // 6. A workout edited in place changes which exercises it holds.

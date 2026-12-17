@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { AppState, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStore } from 'zustand';
-import type { ResolvedUnits, StatContext, Workout } from '@swole/shared';
+import { useStore, type StoreApi } from 'zustand';
+import type { MyPrivacyResponse, ResolvedUnits, StatContext, Workout } from '@swole/shared';
 import type { ActiveWorkoutStore } from '../../../../features/workout/active';
 import { useUserScope } from '../../../../user/UserScope';
 import { useExerciseFacts } from '../../../../features/exercises/catalog';
@@ -11,10 +11,14 @@ import { useProfile } from '../../../../features/profile/data';
 import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
 import { PlanCards, usePlanCards, useReorderRow } from '../../../../features/workout/PlanCards';
 import { AudienceChoice } from '../../../../features/social/WorkoutSharing';
+import { usePrivacy } from '../../../../features/social/data';
+import { useLiveValue } from '../../../../lib/useLiveValue';
+import { SheetTitle } from '../../../../ui/SheetTitle';
 import { PlanEditorProvider, type PlanEditor } from '../../../../features/workout/PlanContext';
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
 import { keypad } from '../../../../ui/keypad/keypadState';
+import { INDEX_W, ROW_GAP } from '../../../../features/workout/ExerciseCard';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
 import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
 import { useShake } from '../../../../ui/useShake';
@@ -22,10 +26,9 @@ import Animated from 'react-native-reanimated';
 import type { ComponentRef } from 'react';
 import type { TextInput } from 'react-native';
 import { durationOf, workoutStats } from '../../../../features/workout/format';
-import { MuscleSummary } from '../../../../features/workout/MuscleSummary';
+import { WorkoutSummary } from '../../../../features/workout/WorkoutSummary';
 import { useNow } from '../../../../lib/useNow';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
-import { Skeleton } from '../../../../ui/Skeleton';
 import { KeypadScrollView } from '../../../../ui/keypad/KeypadScrollView';
 import { Dimmed, FocusDimProvider } from '../../../../ui/focus/FocusDim';
 
@@ -36,8 +39,9 @@ import { useAnchoredPicker } from '../../../../ui/picker/useAnchoredPicker';
 import { SlideToConfirm } from '../../../../ui/SlideToConfirm';
 import { ReorderProvider } from '../../../../ui/reorder/Reorder';
 import { StatStrip } from '../../../../ui/StatStrip';
-import { Body, Display, Label } from '../../../../ui/Text';
-import { Medal } from '../../../../ui/Medal';
+import { glow } from '../../../../ui/energy';
+import { Body, Display, Kicker, Label } from '../../../../ui/Text';
+import { MEDAL_NAMES, Medal } from '../../../../ui/Medal';
 import { useLiveRecordCount } from '../../../../features/performance/hooks';
 import { useRecordNotices } from '../../../../features/performance/useRecordNotices';
 
@@ -137,33 +141,44 @@ export default function ActiveWorkout() {
           style={{
             flex: 1,
             backgroundColor: t.colors.canvas,
-            paddingTop: insets.top,
           }}
         >
-          <Header workout={w} units={units} />
+          <Header workout={w} units={units} topInset={insets.top} />
           {/* Set inputs use the app keypad; this keeps the focused one above it. */}
           <KeypadScrollView
             {...hold.scrollProps}
             keyboardShouldPersistTaps="handled"
             // Cards run edge to edge (they pad themselves narrowly); the rest keeps a margin.
             contentContainerStyle={{
-              paddingTop: t.space.md,
+              // The summary sits flush under the header.
               paddingBottom: insets.bottom + t.space.xl,
               gap: t.space.md,
             }}
           >
-            <Dimmed style={{ paddingHorizontal: t.space.md }}>
-              <StatStrip
+            <Dimmed>
+              <WorkoutSummary
+                workout={w}
                 stats={[
-                  { label: 'Sets', value: stats.sets.text },
-                  { label: 'Volume', value: stats.volume.text },
-                  { label: 'PRs', value: String(records.count), lead: records.best ? <Medal rank={records.best} size={16} /> : undefined },
+                  { label: 'Volume', value: stats.volume.text, icon: 'plate' },
+                  {
+                    label: 'PRs',
+                    value: String(records.count),
+                    icon: 'trophy',
+                    tone: records.count > 0 ? 'accent' : 'ink',
+                    lead: records.best
+                      ? { mark: <Medal rank={records.best} />, label: `best ${MEDAL_NAMES[records.best].toLowerCase()} medal` }
+                      : undefined,
+                  },
                 ]}
+                bodyMassKg={profile.bodyMassKg}
+                ready={ready}
               />
             </Dimmed>
-            {/* Heavy part mounts after the slide-in, so the screen opens instantly (ADR 0003). */}
-            <Dimmed style={{ paddingHorizontal: t.space.md }}>
-              {ready ? <MuscleSummary workout={w} bodyMassKg={profile.bodyMassKg} defaultOpen={false} /> : <Skeleton width="100%" height={48} />}
+            {/* The list's heading sits under the summary's slash (ADR 0034, 0036). */}
+            <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: t.space.md }}>
+              <Glyph name="dumbbell" size={t.type.kickerGlyph} color={t.colors.accent} />
+              <Kicker style={{ flex: 1 }}>Exercises</Kicker>
+              <Kicker tone="muted">{String(w.exercises.length)}</Kicker>
             </Dimmed>
             <PlanCards
               exercises={w.exercises}
@@ -177,7 +192,6 @@ export default function ActiveWorkout() {
             />
             <Dimmed style={{ gap: t.space.lg, paddingHorizontal: t.space.md }}>
               <GhostButton label="Add exercise" glyph="plus" onPress={() => router.push('/workout/add')} />
-              <AudienceChoice workout={w} onChange={(audience) => actions.setSharing(w.id, { audience })} />
               <WorkoutOptions />
             </Dimmed>
             {hold.spacer}
@@ -194,10 +208,15 @@ const NO_EXERCISES: Workout['exercises'] = [];
 
 /** Height of every control in the header row. */
 const BAR_H = 38;
-/** Width of the back button; the session time starts BACK_W + gap in, and the name lines up under it. */
-const BACK_W = BAR_H - 8;
+/**
+ * The header's left side copies an exercise card's row (ADR 0033): a sm inset, the back button as
+ * wide as the card's info column with the same 20 px glyph box starting on the screen margin, and
+ * the session time and the name starting where the card titles do.
+ */
+const BACK_W = INDEX_W;
 
-function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits }) {
+/** `topInset`: the status bar's height; the panel's surface runs up under it. */
+function Header({ workout: w, units, topInset }: { workout: Workout; units: ResolvedUnits; topInset: number }) {
   const t = useTheme();
   const now = useNow(1000);
   const dialog = useDialog();
@@ -205,6 +224,8 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
   const facts = useExerciseFacts();
   const scope = useUserScope();
   const actions = useWorkoutActions();
+  // The end sheet stays open while privacy loads: it reads it live.
+  const privacy = useLiveValue(usePrivacy().data);
   // Outline while any set is open; solid once every set is done (then End is the next step).
   const done = allSetsDone(w);
 
@@ -216,6 +237,7 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
         units={units}
         bodyMassKg={profile.bodyMassKg}
         facts={facts}
+        privacy={privacy}
         onKeepGoing={() => close()}
         onEnded={(finish) =>
           close(() => {
@@ -235,16 +257,20 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
   return (
     <View
       style={{
-        paddingHorizontal: t.space.md,
-        paddingTop: t.space.sm,
+        paddingLeft: t.space.sm,
+        paddingRight: t.space.md,
+        paddingTop: topInset + t.space.sm,
         paddingBottom: t.space.sm,
+        // The top panel's upper half: surface with the lime tint the scoreboard's wash falls from (ADR 0036).
+        backgroundColor: t.colors.surface,
+        backgroundImage: `linear-gradient(${t.colors.wash}, ${t.colors.wash})`,
         borderBottomWidth: 1,
         borderColor: t.colors.line,
         gap: t.space.xs,
       }}
     >
       {/* One fixed-height row: back, session time, timer, End. Nothing in it changes height. */}
-      <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, height: BAR_H }}>
+      <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, height: BAR_H }}>
         <Pressable
           onPress={back}
           hitSlop={8}
@@ -256,23 +282,27 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: t.radius.sm,
-            backgroundColor: pressed ? t.colors.surface : 'transparent',
+            backgroundColor: pressed ? t.colors.raised : 'transparent',
           })}
         >
           {/* The theme's down chevron, turned to point left. */}
           <View style={{ transform: [{ rotate: '90deg' }] }}>
-            <Glyph name="chevron.down" size={18} color={t.colors.ink} />
+            <Glyph name="chevron.down" size={20} color={t.colors.ink} />
           </View>
         </Pressable>
-        <Display size={24} style={{ flex: 1, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
-          {durationOf(w, now)}
-        </Display>
+        {/* The session clock on the title line, a small accent dot after it: the session is live. */}
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+          <Display size={t.type.stat} tabular numberOfLines={1}>
+            {durationOf(w, now)}
+          </Display>
+          <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent, ...glow(t, 'sm') }} />
+        </View>
         <WorkoutTimer workoutId={w.id} height={BAR_H} />
         <GhostButton label="End" tone="accent" solid={done} onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
       </Dimmed>
       {/* The name darkens on its own, so it stays lit while it's being edited. Its left edge lines
           up with the session time above it. */}
-      <Dimmed owner="workout-title" style={{ marginLeft: BACK_W + t.space.sm }}>
+      <Dimmed owner="workout-title" style={{ marginLeft: BACK_W + ROW_GAP }}>
         <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" />
       </Dimmed>
     </View>
@@ -322,6 +352,7 @@ function EndSheet({
   units,
   bodyMassKg,
   facts,
+  privacy: privacyStore,
   onKeepGoing,
   onEnded,
 }: {
@@ -331,6 +362,8 @@ function EndSheet({
   units: ResolvedUnits;
   bodyMassKg: number | null;
   facts: StatContext['facts'];
+  /** The account's privacy settings, for who sees the workout (undefined while they load). */
+  privacy: StoreApi<{ value: MyPrivacyResponse | undefined }>;
   onKeepGoing: () => void;
   onEnded: (finish: () => Workout | null) => void;
 }) {
@@ -342,6 +375,7 @@ function EndSheet({
   const w = last.current;
   const actions = store.actions;
   const now = useNow(1000, live !== null);
+  const privacy = useStore(privacyStore, (s) => s.value);
   const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const { style: shakeStyle, shake } = useShake();
   const [missing, setMissing] = useState(false);
@@ -352,7 +386,7 @@ function EndSheet({
 
   return (
     <View style={{ gap: t.space.md }}>
-      <Label>End workout</Label>
+      <SheetTitle kicker="End workout" glyph="check" />
       <Animated.View style={shakeStyle}>
         <WorkoutTitleInput
           ref={titleRef}
@@ -365,7 +399,7 @@ function EndSheet({
           }}
         />
       </Animated.View>
-      <Display size={32} style={{ fontVariant: ['tabular-nums'] }}>
+      <Display size={32} tabular>
         {durationOf(w, now)}
       </Display>
       <StatStrip
@@ -380,6 +414,9 @@ function EndSheet({
           {left} unfinished {left === 1 ? 'set is' : 'sets are'} left out of the log.
         </Body>
       ) : null}
+      {/* Who sees it is chosen here, as the workout is saved (ADR 0039). */}
+      <AudienceChoice workout={w} privacy={privacy} onChange={(audience) => actions.setSharing(w.id, { audience })} />
+      {!privacy && w.audience === 'default' ? <Label>Your Workouts privacy setting applies unless you pick one here.</Label> : null}
       <SlideToConfirm
         label="Slide to finish"
         // No name, no save: shake the field and put the cursor in it.

@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { createServerViews } from './serverViews';
+
+const ME = '11111111-1111-4111-8111-111111111111';
+const THEM = '22222222-2222-4222-8222-222222222222';
+const POST = '33333333-3333-4333-8333-333333333333';
+const mine = `workout.${ME}.${POST}`;
+const theirs = `workout.${THEM}.${POST}`;
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+/** A client with one cached query per key, and the keys each changed() marks for reading again. */
+function setup() {
+  const qc = new QueryClient();
+  const keys = [['agents'], ['agents', 'changes', 'c1'], ['social', 'feed'], ['social', 'profile', 'me', null, 'items'], ['social', 'item', mine], ['social', 'item', mine, 'comments'], ['social', 'item', theirs], ['social', 'requests']];
+  for (const k of keys) qc.setQueryData(k, 1);
+  const stale = () => keys.filter((k) => qc.getQueryState(k)?.isInvalidated).map((k) => k.join('/'));
+  return { qc, stale, views: createServerViews(qc, ME) };
+}
+
+test('a change to any kind reads the agents and their changes again; a workout or share also your posts', async () => {
+  const a = setup();
+  a.views.changed('template');
+  a.views.changed('exercise');
+  assert.deepEqual(a.stale(), [], 'read once, after the whole page');
+  await settle();
+  assert.deepEqual(a.stale(), ['agents', 'agents/changes/c1']);
+  const b = setup();
+  b.views.changed('template');
+  b.views.changed('workout');
+  await settle();
+  assert.deepEqual(
+    b.stale(),
+    ['agents', 'agents/changes/c1', 'social/feed', 'social/profile/me//items', `social/item/${mine}`, `social/item/${mine}/comments`],
+    "someone else's post, friend requests and the like stay",
+  );
+});
+
+test("while the user's own change to an agent is on its way, the list is left to its answer", async () => {
+  const { qc, stale, views } = setup();
+  let finish = () => {};
+  const gate = new Promise<void>((r) => (finish = r));
+  const m = qc.getMutationCache().build(qc, { mutationKey: ['agents', 'scopes', 'c1'], mutationFn: () => gate });
+  const done = m.execute(undefined);
+  views.changed('template');
+  await settle();
+  assert.deepEqual(stale(), []);
+  finish();
+  await done;
+});
+
+test('a first read still loading when the change lands is started over, so it brings the new version', async () => {
+  const qc = new QueryClient();
+  let server = 'old';
+  const reads: string[] = [];
+  const answers: Array<() => void> = [];
+  const observer = new QueryObserver(qc, {
+    queryKey: ['agents'],
+    queryFn: () => {
+      const seen = server; // what the server had when this read started
+      return new Promise<string>((r) => answers.push(() => (reads.push(seen), r(seen))));
+    },
+  });
+  const off = observer.subscribe(() => {});
+  await settle();
+  server = 'new';
+  createServerViews(qc, ME).changed('template');
+  await settle();
+  answers.forEach((a) => a());
+  await settle();
+  assert.equal(qc.getQueryData(['agents']), 'new');
+  off();
+});

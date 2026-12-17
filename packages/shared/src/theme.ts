@@ -1,3 +1,5 @@
+import type { SetTypeId } from './set-types.ts';
+
 /**
  * Theme contract (ADR 0002). The API will serve manifests of this shape; the app bundles a default.
  * Components read semantic tokens only — never raw palette values.
@@ -8,18 +10,38 @@ export interface ThemeTokens {
   colors: {
     /** Screen background. */
     canvas: string;
-    /** Raised surfaces (sheets, inputs on focus). */
+    /** Raised surfaces (sheets, cards, the control pane). */
     surface: string;
-    /** Hairlines, input underlines, dividers. */
+    /** A step above surface: keys, cells, chips, pressed rows. */
+    raised: string;
+    /** Hairlines and dividers between content: `surface` with the theme's accent mixed in (`defineTheme`, ADR 0038). */
     line: string;
+    /**
+     * The outline of an interactive control (chip, outlined button, input underline): at least 3:1 on canvas.
+     * A neutral grey with the theme's accent mixed in (`defineTheme`, ADR 0038).
+     */
+    edge: string;
     ink: string;
     inkMuted: string;
+    /** The theme's energy colour: actions, live state, selection, progress, records being chased. */
     accent: string;
+    /** Second stop of the accent gradient on primary actions, progress fills and chart areas. */
+    accentEnd: string;
+    /** The accent at low strength: selected chips, tinted fills behind active things. Derived (ADR 0038). */
+    accentSoft: string;
+    /** The faint accent tint on a hero panel: its header, and the wash that falls from it. Well under `accentSoft`: a tint, not a fill. Derived (ADR 0038). */
+    wash: string;
+    /** Colour of the light thrown by lit things: primary actions, agent edits, the focused cell. Derived (ADR 0038). */
+    glow: string;
     onAccent: string;
     danger: string;
     /** Done / complete (finished sets, all-sets badge). */
     success: string;
     onSuccess: string;
+    /** A finished set in the workout (ADR 0042): its row's gradient and its ticked checkbox. Green. */
+    done: string;
+    /** The tick on a `done` checkbox. */
+    onDone: string;
     /** Medals for records (ADR 0024): 1st, 2nd and 3rd. */
     gold: string;
     silver: string;
@@ -28,16 +50,81 @@ export interface ThemeTokens {
     skeleton: string;
     /** Tint laid over blurred content behind popovers (include alpha). */
     scrim: string;
+    /**
+     * One colour per set type (ADR 0039): the set's number or letter, its box, the type menus. A set
+     * keeps its type's colour when done. Each clears 4.5:1 on surface and raised.
+     */
+    setType: Record<SetTypeId, string>;
   };
-  /** Platform font family names (bundled via the expo-font config plugin). */
+  /**
+   * Platform font family names (bundled via the expo-font config plugin). `display` is the heavy
+   * poster face for titles and hero numbers; `body` everything else, and any figures that must
+   * keep their width (running timers, keys).
+   */
   fonts: { display: string; body: string; mono: string };
   space: { xs: number; sm: number; md: number; lg: number; xl: number; xxl: number };
-  radius: { sm: number; md: number };
+  /** sm: keys, cells, chips, buttons. md: cards, sheets. pill: tags and counts. */
+  radius: { sm: number; md: number; pill: number };
+  /** How lit things are drawn (ADR 0032). */
+  effects: {
+    /** Angle of the accent gradient, in degrees (CSS: 0 = upward, 90 = to the right). */
+    gradientAngle: number;
+    /** Blur radius, in px, of the light a lit thing throws: sm for small marks, md for controls and tags, lg for primary actions and sheets. */
+    glow: { sm: number; md: number; lg: number };
+    /** Width of a bold outline: active chips, lit panels, the agent-edit frame. */
+    stroke: number;
+    /**
+     * A set type's mark in its colour (ADR 0039): the colour's opacity (0–1) for its fill and
+     * border in menus and lists, and for a hold-menu option under the finger.
+     */
+    typeBox: { fill: number; border: number; pressed: number };
+    /** Thickness of a progress rail: the active workout's exercise rail. */
+    rail: number;
+    /**
+     * A done set row's gradient (ADR 0042): `colors.done` at the `from` share (0–1) under the set
+     * number, rising to the `to` share at the checkbox.
+     */
+    doneTint: { from: number; to: number };
+    /** Opacity of what fades back while a field elsewhere is being typed in (the spotlight, ui/focus/FocusDim). */
+    focusDim: number;
+    /** A panel's accent wash (`colors.wash`): how far down it reaches before it is gone, as a share (%) of the panel's height. */
+    wash: number;
+    /**
+     * The diagonal cut that ends a hero panel (ADR 0034, 0036): its height, px, and how strong the line
+     * that traces it (`stroke` wide) starts on the left (0–1) before it fades out to the right.
+     */
+    slash: { height: number; strength: number };
+  };
+  /** Type rules (ADR 0032). Sizes are px. */
+  type: {
+    /** From this size up, Display is set in the poster face, in caps. */
+    posterMin: number;
+    /** Poster face: tracking and line height, each as a share of the size. */
+    posterTracking: number;
+    posterLeading: number;
+    /** Bold body face (Display below posterMin, or tabular): line height as a share of the size. */
+    boldLeading: number;
+    /** Values in a row of stats (workout totals, dashboard numbers), in the poster face. */
+    stat: number;
+    /** The one number a screen is about: sets ticked on the active workout. */
+    hero: number;
+    /** Kicker over a title, and the caps label on compact buttons and slides: size and tracking. */
+    kicker: { size: number; tracking: number };
+    /** A glyph that leads a Kicker label (a stat's label, a section heading), px. */
+    kickerGlyph: number;
+    caps: { size: number; tracking: number };
+  };
   motion: {
     fast: number;
     base: number;
+    /** A reading easing to a new value: a timer ring filling up as a countdown starts, or after +/- seconds. */
+    slow: number;
     /** Expand/collapse and other physical moves. Near-critical damping = stiff, no bounce. */
     spring: { stiffness: number; damping: number; mass: number };
+    /** A pressed control springing back on release: a little overshoot, for life. */
+    pop: { stiffness: number; damping: number; mass: number };
+    /** How far a pressed control sinks: its scale while held (1 = not at all). */
+    pressScale: number;
   };
   /** Optional time box for seasonal/event themes (ISO dates). */
   startsAt?: string;
@@ -57,6 +144,8 @@ export const GLYPH_SLOTS = [
   'chevron.down',
   'check',
   'lock',
+  'friends',
+  'globe',
   'avatar.empty',
   'camera',
   'plus',
@@ -82,6 +171,14 @@ export const GLYPH_SLOTS = [
   'qr',
   'person.add',
   'trophy',
+  // Workout stats and sections (ADR 0034): sets done, volume, an exercise, muscles worked.
+  'layers',
+  'plate',
+  'dumbbell',
+  'muscle',
+  // Library shelves (ADR 0040): a saved plan, a calendar month (routines).
+  'template',
+  'calendar',
   // Bottom control pane (one per tab).
   'tab.network',
   'tab.lifestyle',
@@ -90,3 +187,80 @@ export const GLYPH_SLOTS = [
   'tab.library',
 ] as const;
 export type GlyphSlot = (typeof GLYPH_SLOTS)[number];
+
+/** The colours the framework works out from a theme's accent (ADR 0038); a source does not write them. */
+export type DerivedColor = 'line' | 'accentSoft' | 'wash' | 'glow';
+
+/**
+ * What a theme author writes (ADR 0038). Colours that should carry the accent are not chosen
+ * freely: the framework mixes the theme's accent into them, so every theme's gridlines, tints and
+ * glow take its own hue and a new theme can't end up with grey lines against a coloured accent.
+ * - `colors.edge` here is the neutral outline grey before the accent goes in.
+ * - `line` is `surface` with `tint.line` of the accent mixed in; `edge` is the neutral edge with
+ *   `tint.edge` of it.
+ * - `accentSoft`, `wash` and `glow` are the accent at `tint.soft`, `tint.wash` and `tint.glow` opacity.
+ */
+export type ThemeSourceColors = Omit<ThemeTokens['colors'], DerivedColor>;
+export interface ThemeTint {
+  line: number;
+  edge: number;
+  soft: number;
+  wash: number;
+  glow: number;
+}
+export type ThemeSource = Omit<ThemeTokens, 'colors'> & { colors: ThemeSourceColors; tint: ThemeTint };
+
+/** A theme's tokens from its source (ADR 0038). Throws on a colour that is not #RRGGBB. */
+export function defineTheme({ tint, colors, ...rest }: ThemeSource): ThemeTokens {
+  return { ...rest, colors: themeColors(colors, tint) };
+}
+
+/** The full palette from a source's colours: lines, outlines, tints and glow take the accent. */
+export function themeColors(colors: ThemeSourceColors, tint: ThemeTint): ThemeTokens['colors'] {
+  return {
+    ...colors,
+    line: mixColor(colors.surface, colors.accent, tint.line),
+    edge: mixColor(colors.edge, colors.accent, tint.edge),
+    accentSoft: withAlpha(colors.accent, tint.soft),
+    wash: withAlpha(colors.accent, tint.wash),
+    glow: withAlpha(colors.accent, tint.glow),
+  };
+}
+
+/** `from` moved `amount` (0–1) of the way to `to`, per channel. Both must be #RRGGBB. */
+export function mixColor(from: string, to: string, amount: number): string {
+  const a = rgb(from);
+  const b = rgb(to);
+  share(amount);
+  return '#' + a.map((v, i) => Math.round(v + (b[i]! - v) * amount).toString(16).padStart(2, '0').toUpperCase()).join('');
+}
+
+/** A #RRGGBB colour at `alpha` (0–1) opacity, as rgba(). */
+export function withAlpha(hex: string, alpha: number): string {
+  const [r, g, b] = rgb(hex);
+  share(alpha);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+/** WCAG contrast ratio between two #RRGGBB colours (1–21). */
+export function contrastRatio(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, b] = rgb(hex).map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function share(n: number) {
+  if (!(n >= 0 && n <= 1)) throw new Error(`theme: share ${n} is outside 0–1`);
+}
+
+function rgb(hex: string): [number, number, number] {
+  const m = /^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/.exec(hex);
+  if (!m) throw new Error(`theme: ${hex} is not #RRGGBB`);
+  return [parseInt(m[1]!, 16), parseInt(m[2]!, 16), parseInt(m[3]!, 16)];
+}

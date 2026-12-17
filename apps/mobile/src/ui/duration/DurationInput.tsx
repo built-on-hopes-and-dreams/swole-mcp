@@ -88,9 +88,9 @@ export function DurationInput({
             // Labels hang right of each column; pad the left by one label so the wheels look centred.
             pickerContainer: { backgroundColor: bg, paddingLeft: 44 },
             pickerItemContainer: { height: ROW },
-            pickerItem: { fontFamily: t.fonts.display, fontSize: 44, color: t.colors.inkMuted },
+            pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: 44, color: t.colors.inkMuted },
             selectedPickerItem: { color: t.colors.ink },
-            pickerLabel: { fontFamily: t.fonts.mono, fontSize: 11, letterSpacing: 1.4, textTransform: 'uppercase', color: t.colors.inkMuted },
+            pickerLabel: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.kicker.size, letterSpacing: t.type.kicker.tracking, textTransform: 'uppercase', color: t.colors.inkMuted },
             pickerLabelGap: 8,
             pickerColumnWidth: 96,
           }}

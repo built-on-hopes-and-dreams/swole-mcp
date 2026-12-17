@@ -23,6 +23,11 @@ import { NoteField } from '../../../../../ui/NoteField';
 import { ReorderProvider } from '../../../../../ui/reorder/Reorder';
 import { Body, Display, Label } from '../../../../../ui/Text';
 import { useShake } from '../../../../../ui/useShake';
+import { ChangedElsewhere } from '../../../../../ui/ChangedElsewhere';
+import { useLiveDraft } from '../../../../../data/useLiveDraft';
+import { useAgentEditView } from '../../../../../data/useAgentEdits';
+import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
+import { useUserScope } from '../../../../../user/UserScope';
 
 const BAR_H = 38;
 const BACK_W = BAR_H - 8;
@@ -52,6 +57,19 @@ export default function TemplateEditor() {
   const draft = last.current;
   const dirty = useTemplateEditor((s) => s.dirty);
   const actions = useTemplateEditorActions();
+  // Live (ADR 0030): a change made elsewhere (an agent, another phone) reloads a draft with no
+  // changes, or asks when the draft has some. Keyed on the open draft, so it goes quiet on leave.
+  const { db, agentEdits } = useUserScope();
+  const savedId = current && !current.isNew ? current.id : null;
+  // An agent's work on this template: "is editing", then what it changed (held while the draft has changes).
+  const agent = useAgentEditView(agentEdits, 'template', savedId, dirty);
+  const live = useLiveDraft(db, {
+    entity: 'template',
+    id: savedId,
+    base: current?.baseVersion ?? null,
+    dirty,
+    reload: () => actions.reload(),
+  });
   const { units } = useProfile();
   const dialog = useDialog();
   const { style: shakeStyle, shake } = useShake();
@@ -116,106 +134,132 @@ export default function TemplateEditor() {
       <ReorderProvider keys={keys} renderRow={renderRow} onMove={actions.moveExercise} action="reorder">
         <FocusDimProvider>
           <View style={{ flex: 1, backgroundColor: t.colors.canvas, paddingTop: insets.top }}>
-            <View style={{ paddingHorizontal: t.space.md, paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line, gap: t.space.xs }}>
-              <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, height: BAR_H }}>
-                <Pressable
-                  onPress={back}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Back"
-                  style={({ pressed }) => ({
-                    width: BACK_W,
-                    height: BAR_H,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: t.radius.sm,
-                    backgroundColor: pressed ? t.colors.surface : 'transparent',
-                  })}
-                >
-                  <View style={{ transform: [{ rotate: '90deg' }] }}>
-                    <Glyph name="chevron.down" size={18} color={t.colors.ink} />
-                  </View>
-                </Pressable>
-                <Label style={{ flex: 1 }}>{draft.isNew ? 'New template' : 'Edit template'}</Label>
-                {/* Solid only when a press would save. Before that it stays pressable, and a press says what's
-                    missing (the name shakes, or a line asks for an exercise), rather than doing nothing. */}
-                <GhostButton
-                  label="Save"
-                  tone="accent"
-                  solid={(dirty || draft.isNew) && draft.name.trim() !== '' && exercises.length > 0}
-                  onPress={save}
-                  accessibilityHint={draft.name.trim() === '' ? 'Name the template first' : exercises.length === 0 ? 'Add an exercise first' : undefined}
-                  style={{ height: BAR_H, paddingHorizontal: t.space.md }}
-                />
-              </Dimmed>
-              <Dimmed owner="template-title" style={{ marginLeft: BACK_W + t.space.sm }}>
-                <Animated.View style={shakeStyle}>
-                  <WorkoutTitleInput
-                    value={draft.name}
-                    onChange={(n) => {
-                      actions.rename(n);
-                      if (issue && issue.reason !== 'empty') setIssue(null);
-                    }}
-                    invalid={issue?.reason === 'no-name' || issue?.reason === 'name-taken'}
-                    spotlight="template-title"
-                    placeholder="Name this template"
-                    label="Template name"
+            <AgentEditScope editing={agent.editing} shown={agent.shown} what="template" style={{ flex: 1 }}>
+              <View style={{ paddingHorizontal: t.space.md, paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line, gap: t.space.xs }}>
+                <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, height: BAR_H }}>
+                  <Pressable
+                    onPress={back}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Back"
+                    style={({ pressed }) => ({
+                      width: BACK_W,
+                      height: BAR_H,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: t.radius.sm,
+                      backgroundColor: pressed ? t.colors.raised : 'transparent',
+                    })}
+                  >
+                    <View style={{ transform: [{ rotate: '90deg' }] }}>
+                      <Glyph name="chevron.down" size={18} color={t.colors.ink} />
+                    </View>
+                  </Pressable>
+                  <Label style={{ flex: 1 }}>{draft.isNew ? 'New template' : 'Edit template'}</Label>
+                  {/* Solid only when a press would save. Before that it stays pressable, and a press says what's
+                      missing (the name shakes, or a line asks for an exercise), rather than doing nothing. */}
+                  <GhostButton
+                    label="Save"
+                    tone="accent"
+                    solid={(dirty || draft.isNew) && draft.name.trim() !== '' && exercises.length > 0}
+                    onPress={save}
+                    accessibilityHint={draft.name.trim() === '' ? 'Name the template first' : exercises.length === 0 ? 'Add an exercise first' : undefined}
+                    style={{ height: BAR_H, paddingHorizontal: t.space.md }}
                   />
-                </Animated.View>
-                {issue?.reason === 'no-name' ? (
-                  <Body tone="danger" style={{ marginTop: t.space.xs }}>
-                    Name the template to save it.
-                  </Body>
-                ) : null}
-                {issue?.reason === 'name-taken' ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginTop: t.space.xs }}>
-                    <Body tone="danger" style={{ flex: 1 }}>
-                      You already have a template called {draft.name.trim()}.
+                </Dimmed>
+                <Dimmed owner="template-title" style={{ marginLeft: BACK_W + t.space.sm }}>
+                  <LiveMark path="name">
+                    <Animated.View style={shakeStyle}>
+                      <WorkoutTitleInput
+                        value={draft.name}
+                        onChange={(n) => {
+                          actions.rename(n);
+                          if (issue && issue.reason !== 'empty') setIssue(null);
+                        }}
+                        invalid={issue?.reason === 'no-name' || issue?.reason === 'name-taken'}
+                        spotlight="template-title"
+                        placeholder="Name this template"
+                        label="Template name"
+                      />
+                    </Animated.View>
+                  </LiveMark>
+                  {issue?.reason === 'no-name' ? (
+                    <Body tone="danger" style={{ marginTop: t.space.xs }}>
+                      Name the template to save it.
                     </Body>
-                    <Chip
-                      label={`Use ${issue.suggestion}`}
-                      onPress={() => {
-                        actions.rename(issue.suggestion);
-                        setIssue(null);
-                      }}
-                    />
-                  </View>
-                ) : null}
-              </Dimmed>
-            </View>
+                  ) : null}
+                  {issue?.reason === 'name-taken' ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginTop: t.space.xs }}>
+                      <Body tone="danger" style={{ flex: 1 }}>
+                        You already have a template called {draft.name.trim()}.
+                      </Body>
+                      <Chip
+                        label={`Use ${issue.suggestion}`}
+                        onPress={() => {
+                          actions.rename(issue.suggestion);
+                          setIssue(null);
+                        }}
+                      />
+                    </View>
+                  ) : null}
+                </Dimmed>
+              </View>
 
-            <KeypadScrollView
-              {...hold.scrollProps}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingTop: t.space.md, paddingBottom: insets.bottom + t.space.xl, gap: t.space.md }}
-            >
-              <Dimmed owner="template-note" style={{ paddingHorizontal: t.space.md, gap: t.space.xs }}>
-                <NoteField value={draft.note} onCommit={actions.setTemplateNote} placeholder="What it's for: push day, deload week…" spotlight="template-note" />
-              </Dimmed>
-              <Dimmed style={{ paddingHorizontal: t.space.md }}>
-                <Label>{planSummary(exercises)}</Label>
-              </Dimmed>
-              <PlanCards
-                exercises={exercises}
-                units={units}
-                openIds={openIds}
-                onToggle={toggle}
-                ready={ready}
-                empty="No exercises yet. Add the first one; its sets and weights become the plan."
-              />
-              <Dimmed style={{ gap: t.space.sm, paddingHorizontal: t.space.md }}>
-                {issue?.reason === 'empty' && exercises.length === 0 ? <Body tone="danger">Add at least one exercise to save the template.</Body> : null}
-                <GhostButton
-                  label="Add exercise"
-                  glyph="plus"
-                  onPress={() => {
-                    setIssue(null);
-                    router.push({ pathname: '/workout/add', params: { target: 'template' } });
-                  }}
+              {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
+                <View style={{ paddingHorizontal: t.space.md, paddingTop: t.space.sm }}>
+                  <ChangedElsewhere
+                    kind={live.state.kind}
+                    what="template"
+                    by={agent.latestBy}
+                    onLoad={() => {
+                      agent.replay();
+                      actions.reload(true);
+                    }}
+                    onKeep={live.keep}
+                    onDiscard={() => {
+                      actions.discard();
+                      allowLeave();
+                      back();
+                    }}
+                  />
+                </View>
+              ) : null}
+
+              <KeypadScrollView
+                {...hold.scrollProps}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={{ paddingTop: t.space.md, paddingBottom: insets.bottom + t.space.xl, gap: t.space.md }}
+              >
+                <Dimmed owner="template-note" style={{ paddingHorizontal: t.space.md, gap: t.space.xs }}>
+                  <LiveMark path="note">
+                    <NoteField value={draft.note} onCommit={actions.setTemplateNote} placeholder="What it's for: push day, deload week…" spotlight="template-note" />
+                  </LiveMark>
+                </Dimmed>
+                <Dimmed style={{ paddingHorizontal: t.space.md }}>
+                  <Label>{planSummary(exercises)}</Label>
+                </Dimmed>
+                <PlanCards
+                  exercises={exercises}
+                  units={units}
+                  openIds={openIds}
+                  onToggle={toggle}
+                  ready={ready}
+                  empty="No exercises yet. Add the first one; its sets and weights become the plan."
                 />
-              </Dimmed>
-              {hold.spacer}
-            </KeypadScrollView>
+                <Dimmed style={{ gap: t.space.sm, paddingHorizontal: t.space.md }}>
+                  {issue?.reason === 'empty' && exercises.length === 0 ? <Body tone="danger">Add at least one exercise to save the template.</Body> : null}
+                  <GhostButton
+                    label="Add exercise"
+                    glyph="plus"
+                    onPress={() => {
+                      setIssue(null);
+                      router.push({ pathname: '/workout/add', params: { target: 'template' } });
+                    }}
+                  />
+                </Dimmed>
+                {hold.spacer}
+              </KeypadScrollView>
+            </AgentEditScope>
           </View>
         </FocusDimProvider>
       </ReorderProvider>

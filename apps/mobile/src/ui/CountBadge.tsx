@@ -28,7 +28,7 @@ export function CountBadge({ done = 0, total = 0, label, open }: { done?: number
         paddingLeft: 10,
         paddingRight: 6,
         height: CELL_H, // same as the info button and card actions beside it
-        borderRadius: t.radius.sm,
+        borderRadius: t.radius.pill,
       }}
     >
       <Label style={{ color: fg, fontVariant: ['tabular-nums'] }}>

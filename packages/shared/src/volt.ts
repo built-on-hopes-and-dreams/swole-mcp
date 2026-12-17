@@ -1,0 +1,46 @@
+import type { ThemeSourceColors, ThemeTint } from './theme.ts';
+
+/**
+ * Volt's colours (ADR 0032, 0038), shared so the app's bundled theme and the API's web pages (the
+ * agent sign-in page) use one palette: near-black with a cool cast, crisp white type, electric volt
+ * for action and live state, cyan for done, green for a finished set. Every text colour clears WCAG AA on canvas, surface and
+ * raised.
+ */
+export const VOLT_COLORS: ThemeSourceColors = {
+  canvas: '#08090B',
+  surface: '#14171C',
+  raised: '#1E2229',
+  // Neutral outline grey before the accent goes in (VOLT_TINT.edge).
+  edge: '#545C6A',
+  ink: '#F4F7FB',
+  inkMuted: '#939CAB',
+  accent: '#CCFF00',
+  accentEnd: '#8CFF2E',
+  onAccent: '#08090B',
+  danger: '#FF6B78',
+  success: '#2EE6FF',
+  onSuccess: '#08090B',
+  done: '#22D36B',
+  onDone: '#08090B',
+  gold: '#FFD23F',
+  silver: '#CFD8E3',
+  bronze: '#F08A4B',
+  skeleton: '#1A1D23',
+  scrim: 'rgba(8,9,11,0.6)',
+  // Warm before, cool after; the two sides a blue and violet pair; technique sets hot (ADR 0039).
+  setType: {
+    warmup: '#FFB020',
+    main: '#F4F7FB',
+    left: '#5AA9FF',
+    right: '#B394FF',
+    drop: '#FF62C0',
+    failure: '#FF5A4E',
+    cooldown: '#4BE08A',
+  },
+};
+
+/**
+ * How much of the accent goes into Volt's derived colours. Line and edge keep the contrast the old
+ * greys had (line about 1.4:1 on surface, edge about 4:1 on canvas), so they change hue, not weight.
+ */
+export const VOLT_TINT: ThemeTint = { line: 0.12, edge: 0.15, soft: 0.14, wash: 0.08, glow: 0.45 };

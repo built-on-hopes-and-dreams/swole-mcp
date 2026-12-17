@@ -15,6 +15,7 @@ Pick from the full catalogue while training, search with gym words ("db chest", 
 - shared: `search-vectors.ts` (search text, vector pack, probes), `assistant.ts` (answer schemas, prompts). Scripts: `scripts/catalog/vectors.ts`, `embed.py` (`npm run catalog:vectors`).
 - photos: `features/exercises/images.ts` (bucket URL), `scripts/catalog/images.ts` (`npm run catalog:images`).
 - routes: `workout/add` (picker), `exercise/[id]` (info), `exercise/edit` (create/edit own), `library/exercises`, Library tab.
+- Library tab (ADR 0040): `features/library` `Shelf` rows for Exercises, Templates and Routines (cards, See all, a New card at the end); `picks.ts` chooses the 12 exercise cards (last trained or changed first, then favourites, then the rest). The info screen's muscles are `MuscleSummary` with the exercise's shares.
 - kit: `ui/SearchField`, `ui/FilterChip` (+ `ToggleChip`), `ui/SuggestionChip`, `ui/ChipSelect` (+ `ChipChoice`), `ui/Sparkline`, `ui/overlayInset`; glyphs `search`, `star`, `star.filled`.
 
 ## Decisions
@@ -24,7 +25,7 @@ Pick from the full catalogue while training, search with gym words ("db chest", 
 - Creating an exercise whose name reads like one in the library ("Push sled", "Pull ups") shows it with a way to use that one instead (`sameNamed`).
 - Empty search: adding → Suggested for this workout, Favourites, Recent, then A–Z; replacing → Similar, then A–Z. Adding lowers muscles the workout already trains and lifts complementary ones.
 - A custom exercise is created from a short form: name, whether it lifts your body weight, what you log (any mix of columns, ADR 0022), sides, main/other muscle groups, category (follows what you log until you or the assistant set it), equipment, movement, how-to. Assistance with no body weight lifted is refused on save, never dropped. With the assistant on, the form fills in from the name as the model writes (equipment, category, movement, logs, then muscles copied from the nearest catalogue exercise), never over a field you set; one Undo puts back what it changed (`useFormFill`, render-tested). Saving embeds the exercise for meaning search at once (`useEmbedOnSave`). From the picker it goes straight into the workout.
-- "New exercise" sits in the row under the filters, always in view (it reads `Create "<query>"` when nothing matches). Filter chips wrap instead of scrolling sideways.
+- "New exercise" sits in the row under the filters, always in view (it reads `Create "<query>"` when nothing matches). Filters sit on one line and applied or suggested tags on one more, each scrolling sideways (`ui/ChipRow`, ADR 0039).
 - Per exercise you can set a unit per column, a rest after each set and a pinned note (About > Your settings). Adding or swapping the exercise into a workout or template copies the units and rest in (a swapped set keeps a rest it already had); the pinned note shows on its card. An exercise an agent adds gets the same units and rest unless the agent sends its own. A saved unit that is no longer offered is kept in the row and skipped, never an error. A rest is 60 minutes at most, the same for a set's own rest, a saved rest and the dials (`REST_MAX_SEC`).
 - The line under a name shows the first equipment and the group of the single biggest muscle (the drawer's top bar), so Pullups reads Lats, not Biceps.
 

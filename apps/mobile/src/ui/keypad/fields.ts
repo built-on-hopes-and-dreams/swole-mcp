@@ -81,6 +81,12 @@ export function createKeypad({ native, later = setTimeout, cancel = clearTimeout
     settle = null;
   };
 
+  /** Reachable fields (and the focused one) in Next order. */
+  const ordered = () =>
+    [...fields.entries()]
+      .filter(([id, f]) => f.reachable || id === focused)
+      .sort(([, a], [, b]) => (a.order ?? Infinity) - (b.order ?? Infinity));
+
   const keypad = {
     /** Add or update a field (call on every render: cheap, and keeps the pad's label current). */
     register(id: string, info: FieldInfo) {
@@ -131,16 +137,40 @@ export function createKeypad({ native, later = setTimeout, cancel = clearTimeout
     tapAt(x: number, y: number) {
       native?.tapAt(x, y);
     },
-    /** Next (1) or previous (-1) reachable field. Next on the last one closes; previous on the first stays. */
+    /**
+     * Next (1) or previous (-1) reachable field, across sets: the pad's Next key. Next on the last
+     * one closes; previous on the first stays.
+     */
     move(dir: 1 | -1) {
       if (focused === null) return;
-      const list = [...fields.entries()]
-        .filter(([id, f]) => f.reachable || id === focused)
-        .sort(([, a], [, b]) => (a.order ?? Infinity) - (b.order ?? Infinity));
+      const list = ordered();
       const at = list.findIndex(([id]) => id === focused);
       const next = list[at + dir];
       if (next) next[1].focus();
       else if (dir === 1) keypad.close();
+    },
+    /**
+     * The same column in the next (1) or previous (-1) set with a reachable field: the pad's arrows
+     * (ADR 0039). A set with fewer columns takes its last one. At the first or last set it stays.
+     */
+    moveSet(dir: 1 | -1) {
+      if (focused === null) return;
+      const rows: string[][] = [];
+      const rowOf = new Map<string, number>();
+      for (const [id, f] of ordered()) {
+        const key = f.group ?? id;
+        let r = rowOf.get(key);
+        if (r === undefined) {
+          r = rows.push([]) - 1;
+          rowOf.set(key, r);
+        }
+        rows[r]!.push(id);
+      }
+      const row = rows.findIndex((ids) => ids.includes(focused!));
+      const column = rows[row]!.indexOf(focused);
+      const target = rows[row + dir];
+      if (!target) return;
+      fields.get(target[Math.min(column, target.length - 1)]!)?.focus();
     },
     pad: () => pad,
     subscribePad(fn: () => void) {

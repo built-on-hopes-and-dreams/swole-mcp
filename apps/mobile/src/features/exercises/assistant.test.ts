@@ -9,6 +9,7 @@ const lib = (id: string, over: Partial<Exercise> = {}, custom = false): LibraryE
   ...exerciseSchema.parse({ id, name: id, metrics: ['load', 'reps'], muscles: [{ slug: 'chest', share: 1 }], ...over }),
   custom,
   deleted: false,
+  changedAt: null,
 });
 const answering = (raw: string): Assistant & { asked: ChatMessage[][] } => {
   const asked: ChatMessage[][] = [];

@@ -2,7 +2,7 @@
 
 - No hard-coded colors, fonts, icons or assets: use the theme hook (ADR 0002).
 - Every screen renders instantly; async data shows a theme-aware skeleton (ADR 0003).
-- Check ADR 0004 before designing any screen.
+- Check ADR 0032 (bold, high-energy UI) before designing any screen; lit effects come from `src/ui/energy.ts`.
 - Native code goes in `modules/` as local Expo modules.
 
 ---

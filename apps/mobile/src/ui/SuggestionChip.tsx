@@ -15,9 +15,9 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
         alignItems: 'center',
         height: 32,
         borderRadius: t.radius.sm,
-        borderWidth: 1,
+        borderWidth: t.effects.stroke,
         borderStyle: 'dashed',
-        borderColor: t.colors.line,
+        borderColor: t.colors.edge,
       }}
     >
       <Pressable
@@ -34,11 +34,11 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
           paddingRight: 4,
           borderTopLeftRadius: t.radius.sm,
           borderBottomLeftRadius: t.radius.sm,
-          backgroundColor: pressed ? t.colors.surface : 'transparent',
+          backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >
         <Glyph name="plus" size={12} color={t.colors.inkMuted} />
-        <Label style={{ color: t.colors.inkMuted, letterSpacing: 1 }}>{label}</Label>
+        <Label style={{ color: t.colors.inkMuted, letterSpacing: 1, fontWeight: '700' }}>{label}</Label>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -52,7 +52,7 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
           paddingRight: 8,
           borderTopRightRadius: t.radius.sm,
           borderBottomRightRadius: t.radius.sm,
-          backgroundColor: pressed ? t.colors.surface : 'transparent',
+          backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >
         <Glyph name="close" size={12} color={t.colors.inkMuted} />

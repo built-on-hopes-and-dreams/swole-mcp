@@ -145,7 +145,7 @@ export function createActiveWorkoutStore(
     db.write(() => saveWorkout(w));
     db.afterCommit(() => {
       const last = store.getState().lastPlan;
-      if (last?.id === workoutId) store.setState({ lastPlan: { ...last, ...patch } });
+      if (last?.id === workoutId) store.setState({ lastPlan: { ...last, ...patch, updatedAt: w.updatedAt } });
     });
     db.changed('workouts', 'outbox');
     db.afterCommit(sync.kick);
@@ -202,7 +202,8 @@ export function createActiveWorkoutStore(
       });
       if (timer) clearTimeout(timer);
       timer = null;
-      store.setState({ workout: null, lastPlan: { ...w, endedAt: t } });
+      // The plan carries the saved version, so the recap can tell when an agent has changed it since.
+      store.setState({ workout: null, lastPlan: { ...w, endedAt: t, updatedAt: t } });
       db.changed('workouts', 'outbox', 'active_workout');
       db.afterCommit(sync.kick);
       return done;

@@ -20,7 +20,7 @@ Private or public accounts, mutual friends by request, per-kind privacy audience
 - Limits live in `SOCIAL_LIMITS`; the SQL reads the same numbers through `public.social_limit(key)`, checked by a test.
 - Your own profile previews as a friend or as the public (S7) via `?as=`; the API swaps in a stand-in viewer.
 - A share is marked edited by comparing its `contentKey` with the workout now.
-- The Network tab shows the unread count; long-press a finished set to share it; the live workout has its audience chip.
+- The Network tab shows the unread count; long-press a finished set to share it; who sees a workout is chosen in the end-workout sheet (radio tiles, ADR 0039) and on the recap.
 
 ## Gotchas
 - Sheets render outside the QueryClient: pass data and callbacks in, run mutations in the screen.

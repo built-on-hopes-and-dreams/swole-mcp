@@ -1,4 +1,7 @@
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
+import { AgentAdding } from '../live/AgentAdding';
+import { AgentField } from '../live/AgentField';
+import { AgentRow } from '../live/AgentRow';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import {
@@ -18,6 +21,7 @@ import {
 } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
+import { ChipRow } from '../../ui/ChipRow';
 import { FilterChip, ToggleChip } from '../../ui/FilterChip';
 import { IconButton } from '../../ui/IconButton';
 import { SearchField } from '../../ui/SearchField';
@@ -209,32 +213,36 @@ export function ExerciseList({
       item.kind === 'header' ? (
         <Label style={{ marginTop: t.space.lg, marginBottom: t.space.xs }}>{item.title}</Label>
       ) : (
-        <ExerciseRow
-          ex={item.ex}
-          summary={stats.get(item.ex.id)}
-          favorite={favorites.has(item.ex.id)}
-          onPress={onSelect}
-          onInfo={onInfo}
-          onStar={showStar?.toggle}
-        />
+        <AgentRow entity="exercise" id={item.ex.id}>
+          <ExerciseRow
+            ex={item.ex}
+            summary={stats.get(item.ex.id)}
+            favorite={favorites.has(item.ex.id)}
+            onPress={onSelect}
+            onInfo={onInfo}
+            onStar={showStar?.toggle}
+          />
+        </AgentRow>
       ),
     [t, stats, favorites, onSelect, onInfo, showStar?.toggle],
   );
 
+  const bleed = padded ? t.space.lg : 0;
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: padded ? t.space.lg : 0, gap: t.space.sm }}>
+      <View style={{ paddingHorizontal: bleed, gap: t.space.sm }}>
         <SearchField value={query} onChangeText={setQuery} placeholder="Name, muscle, equipment…" accessibilityLabel="Search exercises" />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        {/* Filters on one line and suggestions on one more, each scrolling sideways (ADR 0039). */}
+        <ChipRow bleed={bleed} accessibilityLabel="Filters">
           <ToggleChip label="Favourites" glyph="star" on={filters.favorites} onChange={(v) => set('favorites', v)} />
           <ToggleChip label="Yours" on={filters.mine} onChange={(v) => set('mine', v)} />
           <FilterChip<MuscleGroupId> label="Muscle" value={filters.muscles[0] ?? null} options={MUSCLE_OPTIONS} onChange={(v) => set('muscles', firstOf(filters.muscles, v))} />
           <FilterChip<EquipmentId> label="Equipment" value={filters.equipment[0] ?? null} options={EQUIPMENT_OPTIONS} onChange={(v) => set('equipment', firstOf(filters.equipment, v))} />
           <FilterChip<CategoryId> label="Type" value={filters.categories[0] ?? null} options={CATEGORY_OPTIONS} onChange={(v) => set('categories', firstOf(filters.categories, v))} />
           <FilterChip<MovementPatternId> label="Movement" value={filters.patterns[0] ?? null} options={PATTERN_OPTIONS} onChange={(v) => set('patterns', firstOf(filters.patterns, v))} />
-        </View>
+        </ChipRow>
         {extras.length + suggested.length > 0 ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Suggested filters">
+          <ChipRow bleed={bleed} accessibilityLabel="Suggested filters">
             {extras.map((x) => (
               <Chip key={`x-${x.label}`} label={x.label} glyph="close" active accessibilityLabel={`Remove filter ${x.label}`} onPress={() => setFilters(x.remove)} />
             ))}
@@ -246,7 +254,7 @@ export function ExerciseList({
                 onRemove={() => crossOut(c)}
               />
             ))}
-          </View>
+          </ChipRow>
         ) : null}
         {/* Always in view, whatever the list shows: how many matched, and the way to add your own. */}
         <View
@@ -283,6 +291,7 @@ export function ExerciseList({
         style={{ opacity: stale ? 0.4 : 1 }}
         contentContainerStyle={{ paddingHorizontal: padded ? t.space.lg : 0, paddingBottom: t.space.xl + overlay }}
         renderItem={renderItem}
+        ListHeaderComponent={<AgentAdding entity="exercise" thing="an exercise" />}
         ListEmptyComponent={
           <View style={{ paddingVertical: t.space.xl, gap: t.space.sm }}>
             <Body tone="muted">No exercise matches {typed ? `“${typed}”` : 'these filters'}.</Body>
@@ -326,7 +335,7 @@ const ExerciseRow = memo(function ExerciseRow({
           paddingHorizontal: t.space.sm,
           marginHorizontal: -t.space.sm,
           borderRadius: t.radius.sm,
-          backgroundColor: pressed ? t.colors.surface : 'transparent',
+          backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >
         <View style={{ flex: 1, gap: 2 }}>
@@ -334,7 +343,11 @@ const ExerciseRow = memo(function ExerciseRow({
             <Body weight="700" style={{ fontSize: 17, flexShrink: 1 }} numberOfLines={1}>
               {ex.name}
             </Body>
-            {favorite && !onStar ? <Glyph name="star.filled" size={12} color={t.colors.inkMuted} /> : null}
+            {favorite && !onStar ? (
+              <AgentField entity="exercise_pref" id={ex.id} path="favorite">
+                <Glyph name="star.filled" size={12} color={t.colors.inkMuted} />
+              </AgentField>
+            ) : null}
             {/* A record in its latest session (ADR 0024). */}
             {summary?.lastMedal ? <Medal rank={summary.lastMedal} size={13} /> : null}
           </View>
@@ -343,7 +356,9 @@ const ExerciseRow = memo(function ExerciseRow({
         {points.length >= 2 ? <Sparkline values={points} /> : null}
       </Pressable>
       {onStar ? (
-        <IconButton glyph={favorite ? 'star.filled' : 'star'} size={18} accessibilityLabel={favorite ? `Unfavourite ${ex.name}` : `Favourite ${ex.name}`} onPress={() => onStar(ex, !favorite)} />
+        <AgentField entity="exercise_pref" id={ex.id} path="favorite">
+          <IconButton glyph={favorite ? 'star.filled' : 'star'} size={18} accessibilityLabel={favorite ? `Unfavourite ${ex.name}` : `Favourite ${ex.name}`} onPress={() => onStar(ex, !favorite)} />
+        </AgentField>
       ) : null}
       {onInfo ? <IconButton glyph="info" size={18} accessibilityLabel={`About ${ex.name}`} onPress={() => onInfo(ex)} /> : null}
     </View>

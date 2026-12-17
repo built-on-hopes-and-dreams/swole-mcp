@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, useSharedValue } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, FadeIn, FadeOut, LayoutAnimationConfig, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { UNITS, setLabels, setType, type MetricId, type ResolvedUnits, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { UNITS, setLabels, setType, withAlpha, type MetricId, type ResolvedUnits, type SetTypeId, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Checkbox } from '../../ui/Checkbox';
 import { IconAction } from '../../ui/IconAction';
@@ -20,10 +20,14 @@ import { useRevealAbovePad } from '../../ui/keypad/KeypadScrollView';
 import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
 import { Body, Label } from '../../ui/Text';
 import { Skeleton } from '../../ui/Skeleton';
+import { LiveMark } from '../../ui/AgentEdit';
+import { AgentField } from '../live/AgentField';
 import { usePlanEditor } from './PlanContext';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, columnTitle, formatRest, formatRestClock, unitChoices, unitFor } from './format';
 import { useExercisePref } from '../exercises/catalog';
 import { useDurationPopover } from '../../ui/duration/DurationPopover';
+import { HoldMenuTrigger, holdMenuActions } from '../../ui/holdmenu/HoldMenu';
+import { setTypeMark } from '../../ui/SetMark';
 import { useNow } from '../../lib/useNow';
 import { perfLap, perfStart } from '../../lib/perf';
 import { useRestAfter, workoutTimer } from './timer';
@@ -36,9 +40,9 @@ import { NO_LIVE_RECORDS } from '../performance/live';
 import { SetPerformanceSheet } from '../performance/SetPerformance';
 
 /** Set number and checkbox are squares the height of a cell; one gap between everything in a row. */
-const INDEX_W = CELL_H;
+export const INDEX_W = CELL_H;
 const CHECK_W = CELL_H;
-const ROW_GAP = 8;
+export const ROW_GAP = 8;
 
 /**
  * Stand-in for a card while the screen opens (ADR 0003): the same header row as the real card
@@ -70,16 +74,7 @@ export function ExerciseCardSkeleton({ exercise: e, open }: { exercise: WorkoutE
             <View style={{ height: 19 }} />
             {e.sets.map((s, i) => (
               <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, marginTop: i === 0 ? 0 : t.space.sm }}>
-                <View style={{ width: INDEX_W, height: CELL_H }}>
-                  <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                    <Skeleton width={16} height={14} />
-                  </View>
-                  {s.restSec ? (
-                    <View style={{ height: REST_H, alignItems: 'center', justifyContent: 'center' }}>
-                      <Skeleton width={28} height={8} />
-                    </View>
-                  ) : null}
-                </View>
+                <Skeleton width={INDEX_W} height={CELL_H} />
                 {e.metrics.map((m) => (
                   <View key={m} style={{ flex: 1 }}>
                     <Skeleton width="100%" height={CELL_H} />
@@ -176,7 +171,7 @@ export const ExerciseCard = memo(function ExerciseCard({
         paddingVertical: t.space.sm,
         // Full-width press highlight. Info sits in the set-number column, the title over the first input.
         paddingHorizontal: t.space.sm,
-        backgroundColor: pressed ? t.colors.surface : 'transparent',
+        backgroundColor: pressed ? t.colors.raised : 'transparent',
       })}
     >
       <View style={{ width: INDEX_W, alignItems: 'center' }}>
@@ -195,7 +190,10 @@ export const ExerciseCard = memo(function ExerciseCard({
 
   return (
     <View ref={card} collapsable={false} style={{ borderBottomWidth: 1, borderColor: t.colors.line }}>
-      <Dimmed>{a ? <ReorderHandle id={e.id}>{header}</ReorderHandle> : header}</Dimmed>
+      {/* An agent's change anywhere in this exercise lights its title, so a closed card shows it too. */}
+      <LiveMark path={`exercises/${e.id}`}>
+        <Dimmed>{a ? <ReorderHandle id={e.id}>{header}</ReorderHandle> : header}</Dimmed>
+      </LiveMark>
 
       <Collapsible open={open} height={bodyH}>
         <View style={{ paddingHorizontal: t.space.sm, paddingBottom: t.space.sm, gap: t.space.sm }}>
@@ -233,22 +231,28 @@ export const ExerciseCard = memo(function ExerciseCard({
 
           {pref?.note ? (
             // The pinned note from the exercise's settings: the same in every workout and template.
-            <View style={{ flexDirection: 'row', gap: ROW_GAP }} accessibilityLabel={`Pinned note: ${pref.note}`}>
-              <Label style={{ width: INDEX_W, textAlign: 'center' }}>Pin</Label>
-              <Body tone="muted" style={{ flex: 1 }}>
-                {pref.note}
-              </Body>
-            </View>
+            <AgentField entity="exercise_pref" id={e.exerciseId} path="note">
+              <View style={{ flexDirection: 'row', gap: ROW_GAP }} accessibilityLabel={`Pinned note: ${pref.note}`}>
+                <Label style={{ width: INDEX_W, textAlign: 'center' }}>Pin</Label>
+                <Body tone="muted" style={{ flex: 1 }}>
+                  {pref.note}
+                </Body>
+              </View>
+            </AgentField>
           ) : null}
           {a && noteOpen ? (
-            <Dimmed owner={`note:${e.id}`}>
-              <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" spotlight={`note:${e.id}`} />
-            </Dimmed>
+            <LiveMark path={`exercises/${e.id}/note`} active={open}>
+              <Dimmed owner={`note:${e.id}`}>
+                <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" spotlight={`note:${e.id}`} />
+              </Dimmed>
+            </LiveMark>
           ) : null}
           {!a && e.note ? (
-            <Body tone="muted" style={{ paddingLeft: INDEX_W + ROW_GAP, fontStyle: 'italic' }}>
-              {e.note}
-            </Body>
+            <LiveMark path={`exercises/${e.id}/note`} active={open}>
+              <Body tone="muted" style={{ paddingLeft: INDEX_W + ROW_GAP, fontStyle: 'italic' }}>
+                {e.note}
+              </Body>
+            </LiveMark>
           ) : null}
 
           <View>
@@ -278,6 +282,7 @@ export const ExerciseCard = memo(function ExerciseCard({
 
           {a ? (
             <Dimmed>
+              {/* A quiet outline button across the card: the sets are what the card is about, not adding one. */}
               <Pressable
                 onPress={() => a.addSet(e.id)}
                 accessibilityRole="button"
@@ -286,13 +291,15 @@ export const ExerciseCard = memo(function ExerciseCard({
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: t.space.sm,
+                  gap: t.space.xs,
                   borderRadius: t.radius.sm,
-                  backgroundColor: pressed ? t.colors.line : t.colors.surface,
+                  borderWidth: t.effects.stroke,
+                  borderColor: t.colors.edge,
+                  backgroundColor: pressed ? t.colors.raised : 'transparent',
                 })}
               >
-                <Glyph name="plus" size={14} color={t.colors.ink} />
-                <Label tone="ink">Add set</Label>
+                <Glyph name="plus" size={12} color={t.colors.inkMuted} />
+                <Label tone="muted">Add set</Label>
               </Pressable>
             </Dimmed>
           ) : null}
@@ -392,7 +399,13 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
   const dialog = useDialog();
   const live = ed.mode === 'live' ? ed.live : undefined;
   const locked = s.doneAt !== null && ed.mode === 'live';
-  const lettered = setType(s.type).short !== null && s.type !== 'left' && s.type !== 'right';
+  // The type's colour marks the set box, done or not (ADR 0039).
+  const typeColor = t.colors.setType[s.type];
+  const typeItems = useMemo(
+    () => e.setTypes.map((id) => ({ value: id, label: setType(id).label, mark: setTypeMark(id), color: t.colors.setType[id] })),
+    [e.setTypes, t.colors.setType],
+  );
+  const pickType = (type: SetTypeId) => a?.setSetType(e.id, s.id, type);
   // Live: this row re-renders when its own medal changes; view: the finished workout's medal.
   const liveMedal = useStore(live?.records ?? NO_LIVE_RECORDS, (r) => r.bySet[s.id]);
   const medal = live ? liveMedal : ed.mode === 'view' ? ed.medal?.(s.id) : undefined;
@@ -437,86 +450,97 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
   const opens = !!a || !!viewRanks || !!share;
 
   const row = (
-    <Dimmed owner={s.id}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: ROW_GAP,
-          backgroundColor: locked ? `${t.colors.success}14` : 'transparent',
-        }}
-      >
-        {/* Set column: the number, and under it the rest after this set (when it has one), both in
-            the row's own height so every row is the same height with or without rest. */}
-        <View style={{ width: INDEX_W, height: CELL_H }}>
-          <Pressable
-            onPress={openOptions}
-            // Long-press goes straight to sharing a finished set of your own (sharing a set, from your request).
-            onLongPress={share}
-            disabled={!opens}
-            // Two targets share 36 dp: each reaches past the column on the sides and into the gap.
-            hitSlop={s.restSec ? { top: 4, left: 8, right: 4 } : { top: 4, bottom: 4, left: 8, right: 4 }}
-            accessibilityRole={opens ? 'button' : 'text'}
-            accessibilityLabel={`Set ${label}, ${setType(s.type).label}${medal ? `, ${MEDAL_NAMES[medal]} medal` : ''}${a ? '. Options' : opens ? '. Performance' : ''}`}
-            style={({ pressed }) => ({
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: t.radius.sm,
-              backgroundColor: pressed ? t.colors.surface : 'transparent',
-            })}
-          >
-            <Body weight="700" tone={locked ? 'success' : lettered ? 'accent' : 'muted'} style={{ fontSize: 15, lineHeight: 18 }}>
-              {label}
-            </Body>
-            {medal ? (
-              <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, right: 0 }}>
-                <Medal rank={medal} size={12} />
-              </View>
-            ) : null}
-          </Pressable>
-          {s.restSec ? <RestTag exerciseId={e.id} set={s} restDefault={restDefault} /> : null}
-        </View>
-        {e.metrics.map((m, mi) => {
-          const unit = unitFor(m, e, units);
-          if (!a)
-            return (
-              <View key={m} style={{ flex: 1, height: CELL_H, alignItems: 'center', justifyContent: 'center' }}>
-                <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
-                  {s.values[m] == null ? '–' : cellText(s.values[m], unit)}
+    <LiveMark path={`exercises/${e.id}/sets/${s.id}`} active={!hidden}>
+      <Dimmed owner={s.id}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: ROW_GAP,
+            // A done row is green, faint under the set number and deepest at the checkbox, its
+            // corners rounded as the checkbox's are (ADR 0042).
+            borderRadius: t.radius.sm,
+            backgroundImage: locked
+              ? `linear-gradient(90deg, ${withAlpha(t.colors.done, t.effects.doneTint.from)}, ${withAlpha(t.colors.done, t.effects.doneTint.to)})`
+              : undefined,
+          }}
+        >
+          {/* Set box (ADR 0039, look restored in 0040): one plain button, as the set number always
+              looked, holding the set's number or letter in its type's colour and, under it, the
+              rest after the set. Tap for the set's options (type, rest, note); hold and slide for
+              its type. */}
+          <View style={{ width: INDEX_W, height: CELL_H }}>
+            <HoldMenuTrigger items={typeItems} value={s.type} title={`Set ${label} type`} onSelect={pickType} enabled={!!a && typeItems.length > 1}>
+              <Pressable
+                onPress={openOptions}
+                // In a finished workout, a hold goes straight to sharing a set of your own (ADR 0029).
+                onLongPress={share}
+                disabled={!opens}
+                hitSlop={{ top: 4, bottom: 4, left: 8, right: 4 }}
+                accessibilityRole={opens ? 'button' : 'text'}
+                accessibilityLabel={`Set ${label}, ${setType(s.type).label}${medal ? `, ${MEDAL_NAMES[medal]} medal` : ''}${s.restSec ? `, rest ${formatRest(s.restSec)}` : ''}${a ? '. Options' : opens ? '. Performance' : ''}`}
+                {...(a && typeItems.length > 1 ? holdMenuActions(typeItems, pickType) : {})}
+                style={({ pressed }) => ({
+                  height: CELL_H,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: t.radius.sm,
+                  backgroundColor: pressed ? t.colors.raised : 'transparent',
+                })}
+              >
+                <Body weight="700" style={{ color: typeColor, fontSize: 15, lineHeight: 18 }}>
+                  {label}
                 </Body>
-              </View>
-            );
-          return (
-            <NumberCell
-              key={`${m}:${unit}`}
-              si={s.values[m]}
-              unit={unit}
-              locked={locked}
-              placeholder="–"
-              label={`Set ${label} · ${columnTitle(m, unit)}`}
-              group={s.id}
-              order={order + mi}
-              hidden={hidden}
-              onType={(v) => a.typeValue(e.id, s.id, m, v)}
-              onCommit={(v) => a.setValue(e.id, s.id, m, v)}
-            />
-          );
-        })}
-        {live ? (
-          <View style={{ width: CHECK_W }}>
-            <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} size={CELL_H} />
+                {s.restSec ? <RestLine workoutId={ed.mode === 'live' ? ed.live?.workoutId : undefined} set={s} /> : null}
+                {medal ? (
+                  <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, right: 0 }}>
+                    <Medal rank={medal} size={12} />
+                  </View>
+                ) : null}
+              </Pressable>
+            </HoldMenuTrigger>
           </View>
+          {e.metrics.map((m, mi) => {
+            const unit = unitFor(m, e, units);
+            if (!a)
+              return (
+                <View key={m} style={{ flex: 1, height: CELL_H, alignItems: 'center', justifyContent: 'center' }}>
+                  <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+                    {s.values[m] == null ? '–' : cellText(s.values[m], unit)}
+                  </Body>
+                </View>
+              );
+            return (
+              <NumberCell
+                key={`${m}:${unit}`}
+                si={s.values[m]}
+                unit={unit}
+                locked={locked}
+                placeholder="–"
+                label={`Set ${label} · ${columnTitle(m, unit)}`}
+                group={s.id}
+                order={order + mi}
+                hidden={hidden}
+                onType={(v) => a.typeValue(e.id, s.id, m, v)}
+                onCommit={(v) => a.setValue(e.id, s.id, m, v)}
+              />
+            );
+          })}
+          {live ? (
+            <View style={{ width: CHECK_W }}>
+              <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} size={CELL_H} tone="done" />
+            </View>
+          ) : null}
+        </View>
+        {s.note ? (
+          <Pressable onPress={openOptions} disabled={!opens} style={{ paddingLeft: INDEX_W + ROW_GAP, paddingBottom: 4 }}>
+            <Body tone="muted" style={{ fontSize: 14, fontStyle: 'italic' }} numberOfLines={2}>
+              {s.note}
+            </Body>
+          </Pressable>
         ) : null}
-      </View>
-      {s.note ? (
-        <Pressable onPress={openOptions} disabled={!opens} style={{ paddingLeft: INDEX_W + ROW_GAP, paddingBottom: 4 }}>
-          <Body tone="muted" style={{ fontSize: 14, fontStyle: 'italic' }} numberOfLines={2}>
-            {s.note}
-          </Body>
-        </Pressable>
-      ) : null}
-    </Dimmed>
+      </Dimmed>
+    </LiveMark>
   );
 
   return (
@@ -545,56 +569,52 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
 }, sameRow);
 
 /**
- * The rest after a set, under its number: the planned time, or while resting (live) the time left
- * in the accent with a bar that empties. Tap to change it (the duration dial opens on it).
+ * The rest after a set, under its number in the set box: the planned time, or while resting (live)
+ * the time left in the accent with a bar that empties. Part of the set box; the rest is changed in
+ * the set's options.
  */
-const REST_H = 14;
-function RestTag({ exerciseId, set: s, restDefault }: { exerciseId: string; set: WorkoutSet; /** Where the dial opens when the set has no rest. */ restDefault: number }) {
+function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: WorkoutSet }) {
   const t = useTheme();
-  const ed = usePlanEditor();
-  const a = ed.actions;
-  const picker = useDurationPopover();
   // Only the live workout has a running rest (a template shares its set ids with workouts from it).
-  const live = useRestAfter(ed.mode === 'live' ? ed.live?.workoutId : undefined, s.id);
+  const live = useRestAfter(workoutId, s.id);
   const now = useNow(250, live !== null);
   const left = live ? Math.max(0, (live.endsAt - now) / 1000) : 0;
   const resting = live !== null && left > 0;
   return (
-    <Pressable
-      accessibilityRole={a ? 'button' : 'text'}
-      accessibilityLabel={resting ? `Resting, ${formatRestClock(left)} left. Change rest` : `Rest ${formatRest(s.restSec)}${a ? '. Change' : ''}`}
-      ref={picker.ref}
-      disabled={!a}
-      hitSlop={{ bottom: 4, left: 8, right: 4 }}
-      onPress={() =>
-        a &&
-        picker.open({
-          value: s.restSec ?? undefined,
-          fallback: restDefault,
-          maxSec: REST_MAX_SEC,
-          secondStep: 5,
-          onCommit: (sec) => a.setRest(exerciseId, s.id, sec),
-          onClear: s.restSec ? () => a.setRest(exerciseId, s.id, null) : undefined,
-          clearLabel: 'No rest',
-        })
-      }
-      style={({ pressed }) => ({
-        height: REST_H,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: t.radius.sm,
-        backgroundColor: pressed ? t.colors.surface : 'transparent',
-      })}
-    >
+    <View pointerEvents="none" style={{ alignSelf: 'stretch', alignItems: 'center' }}>
       <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} style={{ fontSize: 11, lineHeight: 12, fontVariant: ['tabular-nums'] }}>
         {resting ? formatRestClock(left) : formatRest(s.restSec)}
       </Label>
-      {resting ? (
-        // Live rest: the accent bar empties as time runs out.
-        <View style={{ alignSelf: 'stretch', marginHorizontal: 4, height: 2, backgroundColor: t.colors.line }}>
-          <View style={{ width: `${(left / live!.total) * 100}%`, height: 2, backgroundColor: t.colors.accent }} />
-        </View>
-      ) : null}
-    </Pressable>
+      {resting ? <RestBar endsAt={live!.endsAt} totalSec={live!.total} /> : null}
+    </View>
+  );
+}
+
+/**
+ * A live rest's bar, like every countdown (ADR 0037): a rest that has just started fills up over
+ * `motion.slow`, then empties smoothly to zero on the UI thread, timed from the rest's end, so it
+ * never steps with the clock's text. Shown again mid-rest (a card reopened), it starts at what is
+ * left; +/- seconds (a new end or length) ease from what it shows. The emptying is information,
+ * not decoration, so it runs with the system's reduced motion on too.
+ */
+function RestBar({ endsAt, totalSec }: { endsAt: number; totalSec: number }) {
+  const t = useTheme();
+  const left = (now: number) => Math.max(0, Math.min(1, (endsAt - now) / (totalSec * 1000)));
+  const shown = useSharedValue(left(Date.now()) < 1 - t.motion.slow / (totalSec * 1000) ? left(Date.now()) : 0);
+  useEffect(() => {
+    const now = Date.now();
+    const total = totalSec * 1000;
+    const slow = Math.max(0, Math.min(t.motion.slow, endsAt - now));
+    const after = Math.max(0, (endsAt - now - slow) / total);
+    shown.value = withSequence(
+      withTiming(after, { duration: slow, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }),
+      withTiming(0, { duration: Math.max(0, endsAt - now - slow), easing: Easing.linear, reduceMotion: ReduceMotion.Never }),
+    );
+  }, [endsAt, totalSec, shown, t.motion.slow]);
+  const bar = useAnimatedStyle(() => ({ width: `${Math.min(1, shown.value) * 100}%` }));
+  return (
+    <View style={{ alignSelf: 'stretch', marginHorizontal: t.space.xs, height: t.effects.rail / 2, backgroundColor: t.colors.line }}>
+      <Animated.View style={[{ height: '100%', backgroundColor: t.colors.accent }, bar]} />
+    </View>
   );
 }

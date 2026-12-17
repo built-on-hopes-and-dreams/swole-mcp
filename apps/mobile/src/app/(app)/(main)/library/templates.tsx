@@ -9,9 +9,11 @@ import { workoutDate } from '../../../../features/workout/WorkoutList';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
+import { AgentRow } from '../../../../features/live/AgentRow';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
+import { AgentAdding } from '../../../../features/live/AgentAdding';
 
 /**
  * Library > Templates (ADR 0023): your saved plans, the last used first. Tap one for its summary;
@@ -39,17 +41,19 @@ export default function TemplatesPage() {
         </View>
       ) : null}
       <GhostButton label="New template" glyph="plus" onPress={() => void openEditor(null)} />
+      <AgentAdding entity="template" thing="a template" />
 
       {rows.length > 0 ? (
         <View style={{ marginTop: t.space.xl }}>
           <NavList>
             {rows.map(({ template: tpl, lastUsed }) => (
-              <NavRow
-                key={tpl.id}
-                label={`${planSummary(tpl.exercises)} · ${lastUsed ? `last ${workoutDate(lastUsed)}` : 'not used yet'}`}
-                value={tpl.name}
-                onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
-              />
+              <AgentRow key={tpl.id} entity="template" id={tpl.id}>
+                <NavRow
+                  label={`${planSummary(tpl.exercises)} · ${lastUsed ? `last ${workoutDate(lastUsed)}` : 'not used yet'}`}
+                  value={tpl.name}
+                  onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
+                />
+              </AgentRow>
             ))}
           </NavList>
           <Body tone="muted" style={{ marginTop: t.space.md }}>

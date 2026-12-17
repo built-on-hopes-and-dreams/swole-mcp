@@ -1,4 +1,5 @@
 import { env } from '../env.js';
+import { UNNAMED_AGENT } from '@swole/shared';
 
 /** An OAuth client (an agent) as Supabase's OAuth server describes it. */
 export interface OAuthClientInfo {
@@ -41,7 +42,7 @@ export class GatewayError extends Error {
 type RawClient = { id?: string; client_id?: string; name?: string; client_name?: string; uri?: string | null; client_uri?: string | null; logo_uri?: string | null };
 const clientOf = (c: RawClient): OAuthClientInfo => ({
   id: String(c.id ?? c.client_id ?? ''),
-  name: c.name ?? c.client_name ?? 'Unnamed agent',
+  name: c.name ?? c.client_name ?? UNNAMED_AGENT,
   uri: c.uri ?? c.client_uri ?? null,
   logoUri: c.logo_uri ?? null,
 });

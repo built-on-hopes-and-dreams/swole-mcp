@@ -4,8 +4,10 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { glow } from '../energy';
 import { Body, Label } from '../Text';
 import { Backdrop } from '../backdrop/Backdrop';
+import { SetMark } from '../SetMark';
 
 export interface Rect {
   x: number;
@@ -19,6 +21,8 @@ export interface PickerOption<V extends string = string> {
   label: string;
   /** Secondary text on the right (unit symbol, short hint). */
   detail?: string;
+  /** A coloured mark before the label (a set type's W, D, …). */
+  mark?: { text: string; color: string };
 }
 
 export interface PickerRequest<V extends string = string> {
@@ -140,7 +144,7 @@ function PopoverLayer({ request, onGone }: { request: PopoverRequest; onGone: ()
       <Backdrop progress={progress} dim onPress={() => close()} closeOnPressIn />
       <Animated.View
         style={[
-          { position: 'absolute', left, top, width, height, transformOrigin: `50% ${centerAt}px`, backgroundColor: t.colors.surface, borderRadius: t.radius.sm, borderWidth: 1.5, borderColor: t.colors.accent, overflow: 'hidden' },
+          { position: 'absolute', left, top, width, height, transformOrigin: `50% ${centerAt}px`, backgroundColor: t.colors.surface, borderRadius: t.radius.sm, borderWidth: t.effects.stroke, borderColor: t.colors.accent, overflow: 'hidden', ...glow(t, 'md') },
           panel,
         ]}
       >
@@ -203,11 +207,12 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
             width,
             height: panelHeight,
             backgroundColor: t.colors.surface,
-            borderWidth: 1.5,
+            borderWidth: t.effects.stroke,
             borderColor: t.colors.accent,
             borderRadius: t.radius.sm,
             transformOrigin: 'top',
             overflow: 'hidden',
+            ...glow(t, 'md'),
           },
           panel,
         ]}
@@ -227,10 +232,11 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
                   alignItems: 'center',
                   gap: t.space.sm,
                   paddingRight: t.space.md,
-                  backgroundColor: pressed ? t.colors.line : selected ? t.colors.canvas : 'transparent',
+                  backgroundColor: pressed ? t.colors.raised : selected ? t.colors.accentSoft : 'transparent',
                 })}
               >
                 <View style={{ width: 3, alignSelf: 'stretch', backgroundColor: selected ? t.colors.accent : 'transparent' }} />
+                {o.mark ? <SetMark mark={o.mark.text} color={o.mark.color} size={24} style={{ marginLeft: t.space.sm }} /> : null}
                 <Body
                   weight={selected ? '700' : '400'}
                   tone={(request.tone as Record<string, 'danger'> | undefined)?.[o.value] ?? 'ink'}

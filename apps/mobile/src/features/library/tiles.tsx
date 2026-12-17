@@ -1,0 +1,127 @@
+import { Image } from 'expo-image';
+import { StyleSheet, View } from 'react-native';
+import type { ExerciseSummary, RoutineOverview, WorkoutExercise } from '@swole/shared';
+import { env } from '../../lib/env';
+import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { ProgressBar } from '../../ui/ProgressBar';
+import { Body, Display, Kicker, Label } from '../../ui/Text';
+import { exerciseImageUrl } from '../exercises/images';
+import { AgentField } from '../live/AgentField';
+import type { LibraryExercise } from '../exercises/library';
+import { exerciseLine, historyLine } from '../exercises/present';
+import { exerciseNames, planSummary } from '../templates/format';
+import { workoutDate } from '../workout/WorkoutList';
+import { Tile } from './Shelf';
+
+/**
+ * An exercise on the Library shelf: its catalogue photo over a plate of its kind (an exercise of
+ * your own has no photo, and the plate shows while a photo loads or offline), the name, what it
+ * uses and works, and your last session with it. A star marks a favourite.
+ */
+export function ExerciseTile({ exercise: e, stats, favorite, width, onPress }: { exercise: LibraryExercise; stats: ExerciseSummary | undefined; favorite: boolean; width: number; onPress: () => void }) {
+  const t = useTheme();
+  const url = exerciseImageUrl(e.imagePath, env.supabaseUrl);
+  const history = historyLine(stats);
+  const art = Math.round(width * 0.72);
+  return (
+    <Tile width={width} onPress={onPress} accessibilityLabel={[e.name, exerciseLine(e), history, favorite ? 'Favourite' : null].filter(Boolean).join(', ')}>
+      <View style={{ height: art, backgroundColor: t.colors.raised, alignItems: 'center', justifyContent: 'center' }}>
+        <Glyph name="dumbbell" size={art / 3} color={t.colors.edge} />
+        {url ? <Image source={url} cachePolicy="memory-disk" contentFit="cover" transition={t.motion.base} style={StyleSheet.absoluteFill} /> : null}
+        {favorite || e.custom ? (
+          <View style={{ position: 'absolute', top: t.space.sm, left: t.space.sm, right: t.space.sm, flexDirection: 'row', justifyContent: 'space-between' }}>
+            {e.custom ? <Badge text="Yours" /> : <View />}
+            {favorite ? (
+              // An agent's change to the favourite (through MCP) lights the star, as on the list's rows.
+              <AgentField entity="exercise_pref" id={e.id} path="favorite">
+                <View style={{ padding: t.space.xs, borderRadius: t.radius.pill, backgroundColor: t.colors.canvas }}>
+                  <Glyph name="star.filled" size={t.type.kickerGlyph} color={t.colors.accent} />
+                </View>
+              </AgentField>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+      <View style={{ padding: t.space.sm, gap: t.space.xs, flex: 1 }}>
+        <Body style={{ fontWeight: '700' }} numberOfLines={2}>
+          {e.name}
+        </Body>
+        <Label tone="muted" numberOfLines={1}>
+          {exerciseLine(e, false)}
+        </Label>
+        {history ? (
+          <Label tone="accent" numberOfLines={1}>
+            {history}
+          </Label>
+        ) : null}
+      </View>
+    </Tile>
+  );
+}
+
+/** A small label on a photo: a solid chip so it reads on any picture. */
+function Badge({ text }: { text: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ paddingHorizontal: t.space.sm, paddingVertical: 2, borderRadius: t.radius.pill, backgroundColor: t.colors.canvas }}>
+      <Kicker>{text}</Kicker>
+    </View>
+  );
+}
+
+/** A template on the shelf: how big it is, its name, the exercises in it, and when you last trained it. `draft`: your unsaved edit. */
+export function TemplateTile({ template, lastUsed, draft = false, width, onPress }: { template: { name: string; exercises: readonly Pick<WorkoutExercise, 'name' | 'sets'>[] }; lastUsed: string | null; draft?: boolean; width: number; onPress: () => void }) {
+  const t = useTheme();
+  const name = template.name.trim() || 'New template';
+  const when = draft ? 'Not saved yet · continue editing' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
+  return (
+    <Tile width={width} accent={draft} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`} style={{ padding: t.space.md, gap: t.space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        <Glyph name="template" size={t.type.kickerGlyph} color={t.colors.accent} />
+        <Kicker numberOfLines={1} style={{ flex: 1 }}>
+          {planSummary(template.exercises)}
+        </Kicker>
+      </View>
+      <Display size={22} numberOfLines={2}>
+        {name}
+      </Display>
+      <Body tone="muted" numberOfLines={2} style={{ flex: 1 }}>
+        {exerciseNames(template.exercises, 3) || 'Add exercises to it in the editor.'}
+      </Body>
+      <Label tone={draft ? 'accent' : 'muted'} numberOfLines={1}>
+        {when}
+      </Label>
+    </Tile>
+  );
+}
+
+const STATE_TEXT: Record<RoutineOverview['state'], string> = { 'not-started': 'Starts soon', running: 'On the go', finished: 'Finished' };
+
+/** A routine on the shelf: where it stands, its name, what's next, and how far through it you are. */
+export function RoutineTile({ name, overview, next, width, onPress }: { name: string; overview: RoutineOverview; next: string; width: number; onPress: () => void }) {
+  const t = useTheme();
+  const { done, missed, skipped, ahead } = overview.counts;
+  const total = done + missed + skipped + ahead;
+  const share = total ? done / total : 0;
+  const live = overview.state === 'running';
+  return (
+    <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${STATE_TEXT[overview.state]}, ${next}, ${done} of ${total} done`} style={{ padding: t.space.md, gap: t.space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        <Glyph name="calendar" size={t.type.kickerGlyph} color={live ? t.colors.accent : t.colors.inkMuted} />
+        <Kicker tone={live ? 'accent' : 'muted'} numberOfLines={1} style={{ flex: 1 }}>
+          {STATE_TEXT[overview.state]}
+        </Kicker>
+      </View>
+      <Display size={22} numberOfLines={2}>
+        {name}
+      </Display>
+      <Body tone="muted" numberOfLines={2} style={{ flex: 1 }}>
+        {next}
+      </Body>
+      <View style={{ gap: t.space.xs }}>
+        <ProgressBar value={share} accessibilityLabel={`${done} of ${total} workouts done`} />
+        <Label tone="muted">{`${done} of ${total} done`}</Label>
+      </View>
+    </Tile>
+  );
+}

@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { AGENT_RECENT_CHANGES, agentUpdateSchema, changeSummary, type ApiError, type ConnectedAgent } from '@swole/shared';
+import { AGENT_RECENT_CHANGES, UNNAMED_AGENT, agentUpdateSchema, changeSummary, type ApiError, type ConnectedAgent } from '@swole/shared';
 import type { CommandStore } from '../commands/store.js';
 import { GatewayError, type OAuthGateway } from '../oauth/gateway.js';
 
@@ -23,7 +23,7 @@ export const agentRoutes =
           const changes = await store.changes(user, { limit: AGENT_RECENT_CHANGES, clientId: g.client.id });
           return {
             clientId: g.client.id,
-            name: g.client.name || a?.clientName || 'Unnamed agent',
+            name: g.client.name || a?.clientName || UNNAMED_AGENT,
             uri: g.client.uri,
             logoUri: g.client.logoUri,
             scopes: a?.scopes ?? [],

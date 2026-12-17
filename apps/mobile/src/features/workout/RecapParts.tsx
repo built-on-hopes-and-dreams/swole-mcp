@@ -1,0 +1,145 @@
+import type { PropsWithChildren, ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { formatSI, type GlyphSlot, type ResolvedUnits } from '@swole/shared';
+import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { accentFill, textGlow } from '../../ui/energy';
+import { Medal } from '../../ui/Medal';
+import { Body, Display, Kicker, Label } from '../../ui/Text';
+import type { ExerciseLine } from './recap';
+import type { WorkoutStatsView } from './format';
+
+/** A block of the recap that drops in after the one before it on a fresh finish (`index` sets the order). */
+export function RecapBlock({ index, fresh, framed = true, children }: PropsWithChildren<{ index: number; fresh: boolean; framed?: boolean }>) {
+  const t = useTheme();
+  return (
+    <Animated.View
+      entering={fresh ? FadeInDown.delay(t.motion.base + t.motion.fast * index).duration(t.motion.slow) : undefined}
+      style={framed ? { backgroundColor: t.colors.surface, borderRadius: t.radius.md, borderWidth: t.effects.stroke, borderColor: t.colors.line, padding: t.space.md, gap: t.space.sm } : undefined}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** A glyph and a kicker over a block's content, the same heading the scoreboard's stats use. */
+export function BlockHead({ glyph, text, aside }: { glyph: GlyphSlot; text: string; aside?: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+      <Glyph name={glyph} size={t.type.kickerGlyph} color={t.colors.accent} />
+      <Kicker style={{ flex: 1 }} numberOfLines={1}>
+        {text}
+      </Kicker>
+      {aside}
+    </View>
+  );
+}
+
+/** The mark beside each workout figure: the headline and the stats beside it. */
+export const STAT_GLYPH = {
+  sets: 'layers',
+  reps: 'layers',
+  volume: 'plate',
+  exercises: 'dumbbell',
+  time: 'timer',
+  distance: 'arrow.forward',
+} as const satisfies Record<keyof WorkoutStatsView, GlyphSlot>;
+
+/**
+ * The recap's headline: the one number the workout is about, lit, with how it moved since the last
+ * workout of the same template ("+12% vs 3 Dec"), up in the accent, down or the same plain.
+ */
+export function Headline({
+  glyph,
+  label,
+  value,
+  change,
+}: {
+  glyph: GlyphSlot;
+  label: string;
+  value: string;
+  /** `up` null: the same as last time, shown plain. */
+  change: { text: string; up: boolean | null; when: string } | null;
+}) {
+  const t = useTheme();
+  return (
+    <View accessible accessibilityLabel={[label, value, change ? `${change.text} versus ${change.when}` : null].filter(Boolean).join(', ')} style={{ gap: t.space.xs }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        <Glyph name={glyph} size={t.type.kickerGlyph} color={t.colors.accent} />
+        <Kicker numberOfLines={1}>{label}</Kicker>
+      </View>
+      <Display size={t.type.hero} tone="accent" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={textGlow(t, 'sm')}>
+        {value}
+      </Display>
+      {change ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+          <View style={{ paddingHorizontal: t.space.sm, paddingVertical: 2, borderRadius: t.radius.pill, ...(change.up ? accentFill(t) : { backgroundColor: t.colors.line }) }}>
+            <Label tone={change.up ? 'onAccent' : 'ink'} style={{ fontWeight: '700' }}>
+              {change.text}
+            </Label>
+          </View>
+          <Label numberOfLines={1} style={{ flexShrink: 1 }}>{`vs ${change.when}`}</Label>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** A small framed fact beside another: the heaviest set, the muscle worked hardest. */
+export function Fact({ glyph, label, value, line }: { glyph: GlyphSlot; label: string; value: string; line?: string }) {
+  const t = useTheme();
+  return (
+    <View
+      accessible
+      accessibilityLabel={[label, value, line].filter(Boolean).join(', ')}
+      style={{ flex: 1, backgroundColor: t.colors.surface, borderRadius: t.radius.md, borderWidth: t.effects.stroke, borderColor: t.colors.line, padding: t.space.md, gap: t.space.xs }}
+    >
+      <BlockHead glyph={glyph} text={label} />
+      <Display size={22} numberOfLines={2}>
+        {value}
+      </Display>
+      {line ? (
+        <Body tone="muted" numberOfLines={1}>
+          {line}
+        </Body>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Where the effort went, one row per exercise: its name and medal, its sets and volume, and a bar as
+ * long as its sets against the busiest exercise. Rows open the exercise's page.
+ */
+export function ExerciseBreakdown({ lines, units, onOpen }: { lines: readonly ExerciseLine[]; units: ResolvedUnits; onOpen: (exerciseId: string) => void }) {
+  const t = useTheme();
+  return (
+    <View>
+      {lines.map((l, i) => {
+        const facts = [`${l.sets} ${l.sets === 1 ? 'set' : 'sets'}`, l.volumeKg ? formatSI(units.load, l.volumeKg) : null].filter(Boolean).join(' · ');
+        return (
+          <Pressable
+            key={l.id}
+            accessibilityRole="button"
+            accessibilityLabel={[l.name, facts, l.medal ? 'earned a medal' : null].filter(Boolean).join(', ')}
+            onPress={() => onOpen(l.exerciseId)}
+            style={({ pressed }) => ({ paddingVertical: t.space.sm, gap: t.space.xs, borderTopWidth: i === 0 ? 0 : 1, borderColor: t.colors.line, opacity: pressed ? 0.6 : 1 })}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+              {l.medal ? <Medal rank={l.medal} size={16} /> : null}
+              <Body weight="700" numberOfLines={1} style={{ flex: 1 }}>
+                {l.name}
+              </Body>
+              <Label numberOfLines={1}>{facts}</Label>
+            </View>
+            {/* The fill is as long as its sets against the busiest exercise's, on a track in the theme's line. */}
+            <View style={{ height: t.effects.rail, borderRadius: t.radius.pill, backgroundColor: t.colors.line }}>
+              <View style={{ height: t.effects.rail, borderRadius: t.radius.pill, width: `${l.weight * 100}%`, backgroundColor: t.colors.accent }} />
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}

@@ -40,7 +40,7 @@ export function NavRow({
         paddingVertical: t.space.md,
         borderBottomWidth: 1,
         borderColor: t.colors.line,
-        backgroundColor: pressed ? t.colors.surface : 'transparent',
+        backgroundColor: pressed ? t.colors.raised : 'transparent',
       })}
     >
       <View style={{ flex: 1, gap: 4 }}>

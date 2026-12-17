@@ -12,4 +12,5 @@
 
 ## Rules
 - A bundled default theme always ships in the app; remote themes are cached locally and never block render (fall back to default/cached).
+- Themes are written as a `ThemeSource` and built with `defineTheme`; lines, outlines, tints and glow are worked out from the accent (ADR 0038).
 - Components get semantic tokens (`surface`, `accent`, `glyph.rest`) — never raw palette names.

@@ -10,6 +10,7 @@ import { BlurOutside } from '../ui/focus/BlurOutside';
 import { KeypadHost } from '../ui/keypad/Keypad';
 import { NoticeHost } from '../ui/notice/NoticeHost';
 import { PickerHost } from '../ui/picker/PickerHost';
+import { FloatHost } from '../ui/float/FloatHost';
 
 /**
  * Auth gate = two guards derived from one piece of state. The session is read synchronously from
@@ -38,14 +39,16 @@ export default function RootLayout() {
         <ThemeProvider>
           <StatusBar style="light" />
           <BlurOutside>
-            <PickerHost>
-              <DialogHost>
-                <KeypadHost>
-                  <RootNavigator />
-                </KeypadHost>
-                <NoticeHost />
-              </DialogHost>
-            </PickerHost>
+            <FloatHost>
+              <PickerHost>
+                <DialogHost>
+                  <KeypadHost>
+                    <RootNavigator />
+                  </KeypadHost>
+                  <NoticeHost />
+                </DialogHost>
+              </PickerHost>
+            </FloatHost>
           </BlurOutside>
         </ThemeProvider>
       </KeyboardProvider>

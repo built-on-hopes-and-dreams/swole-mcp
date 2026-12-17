@@ -95,11 +95,11 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 
 
-1. **Themes** — every element styles itself from the theme provider; themes include glyphs/assets, not just colors, and can be seasonal and backend-delivered. See `docs/decisions/0002-theming.md`.
+1. **Themes** — every element styles itself from the theme provider; themes include glyphs/assets, not just colors, and can be seasonal and backend-delivered. See `docs/decisions/0002-theming.md`. Themes are written as a `ThemeSource` and built with `defineTheme`, which mixes the accent into lines and outlines (`docs/decisions/0038-accent-tinted-lines.md`).
 
 2. **Zero-lag navigation** — never await before navigating; render cached data or a skeleton instantly. See `docs/decisions/0003-zero-lag-navigation.md`.
 
-3. **Calm, glanceable UI** — follow `docs/decisions/0017-calm-ui.md`: one typeface, sentence case, accent only for the primary action, few lines.
+3. **Bold, high-energy UI** — follow `docs/decisions/0032-bold-high-energy-ui.md`: volt accent for action, live state, selection and data; gradient and glow from `ui/energy.ts`; poster face in caps for titles and hero numbers; layouts stay glanceable. Screen grid, hairlines and stat cells: `docs/decisions/0033-screen-grid-and-summary-band.md`. Active workout scoreboard, progress rail and stat icons: `docs/decisions/0034-workout-scoreboard-and-stat-icons.md`, toned down in `docs/decisions/0036-scoreboard-toned-down.md`; header from `0035-calm-top-panel.md`.
 
 
 
@@ -139,6 +139,7 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 - [Routines](docs/features/routines.md)
 - [Notifications](docs/features/notifications.md)
 - [Friends and sharing](docs/features/social.md)
+- [Sync and live updates](docs/features/sync.md)
 
 
 
@@ -150,5 +151,5 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 
 
-0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI (superseded) · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (superseded) · 0011 keypad write-through · 0012 explicit DB grants · 0013 typing buffer · 0014 keypad controller · 0015 keypad owns pad + spotlight · 0016 native keypad field · 0017 calm UI · 0018 bottom control pane · 0019 screen transitions · 0020 haptics · 0021 exercise library · 0022 own exercises choose columns · 0023 templates and history · 0024 performance records · 0025 routines + notifications · 0026 MCP-first commands · 0027 smart search · 0028 catalogue photos, vectors, exercise settings · 0029 friends and sharing (see `docs/decisions/`).
+0001 monorepo + stack · 0002 theming · 0003 zero-lag navigation · 0004 no generic AI UI (superseded) · 0005 single-stage CI/CD · 0006 auth · 0007 units + metrics · 0008 local-first data + outbox sync · 0009 native timer alert · 0010 custom keypad (superseded) · 0011 keypad write-through · 0012 explicit DB grants · 0013 typing buffer · 0014 keypad controller · 0015 keypad owns pad + spotlight · 0016 native keypad field · 0017 calm UI (superseded) · 0018 bottom control pane · 0019 screen transitions · 0020 haptics · 0021 exercise library · 0022 own exercises choose columns · 0023 templates and history · 0024 performance records · 0025 routines + notifications · 0026 MCP-first commands · 0027 smart search · 0028 catalogue photos, vectors, exercise settings · 0029 friends and sharing · 0030 instant sync + live editors · 0032 bold, high-energy UI · 0033 screen grid + summary band · 0034 workout scoreboard + stat icons · 0035 calm top panel (summary superseded) · 0036 scoreboard toned down · 0037 timer button transitions · 0038 accent-tinted lines · 0039 set-type colours, set button, hold menu, sheets, pad, audience · 0040 design audit, page titles, Library shelves, grouped muscles, recap scoreboard · 0041 Home training calendar + swipe between tabs · 0042 Back as a text button, green done sets, tab skeletons, sliding tab spotlight · 0043 tabs on Expo Router's swipeable tabs · 0044 tab titles over preloaded skeletons (see `docs/decisions/`).
 

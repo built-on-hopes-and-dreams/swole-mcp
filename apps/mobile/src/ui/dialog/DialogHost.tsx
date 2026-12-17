@@ -1,14 +1,16 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../Button';
+import { glow } from '../energy';
 import { Body, Display } from '../Text';
 import { Backdrop, type BlurTarget } from '../backdrop/Backdrop';
+import { GrabBar, useSheetMotion } from '../sheet/sheetMotion';
 
 export interface ConfirmOptions {
   title: string;
@@ -45,7 +47,10 @@ interface Request {
   onDismiss?: () => void;
 }
 
-/** One sheet layer for the app (mounted once in the root layout), like the picker layer. */
+/**
+ * One sheet layer for the app (mounted once in the root layout), like the picker layer. Every sheet
+ * moves like a drawer (ui/sheet/sheetMotion): drag the grab bar down or tap outside to close.
+ */
 export function DialogHost({ children }: PropsWithChildren) {
   const target = useRef<ComponentRef<typeof View>>(null);
   const [request, setRequest] = useState<Request | null>(null);
@@ -94,49 +99,39 @@ function ConfirmBody({ o, onAnswer }: { o: ConfirmOptions; onAnswer: (yes: boole
 function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTarget: BlurTarget; onGone: () => void }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const progress = useSharedValue(0);
-  const closing = useRef(false);
-
-  useEffect(() => {
-    progress.value = withTiming(1, { duration: t.motion.base, easing: Easing.out(Easing.cubic) });
-  }, [progress, t.motion.base]);
-
-  const close = useCallback(
-    (after?: () => void, dismissed = false) => {
-      if (closing.current) return;
-      closing.current = true;
-      const finish = () => {
-        onGone();
-        if (dismissed) request.onDismiss?.();
-        after?.();
-      };
-      progress.value = withTiming(0, { duration: t.motion.fast, easing: Easing.in(Easing.quad) }, (done) => {
-        if (done) scheduleOnRN(finish);
-      });
-    },
-    [onGone, progress, request, t.motion.fast],
-  );
+  const dismissed = useRef(false);
+  const gone = useCallback(() => {
+    onGone();
+    if (dismissed.current) request.onDismiss?.();
+  }, [onGone, request]);
+  const m = useSheetMotion({ dismissable: request.dismissable, onClosed: gone });
+  const { close } = m;
+  const dismiss = useCallback(() => {
+    if (!request.dismissable) return;
+    dismissed.current = true;
+    close();
+  }, [close, request.dismissable]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (request.dismissable) close(undefined, true);
+      dismiss();
       return true;
     });
     return () => sub.remove();
-  }, [close, request.dismissable]);
+  }, [dismiss]);
 
   // Ride up with the keyboard, frame by frame (react-native-keyboard-controller); the safe-area
   // padding is under the keyboard then, so don't lift by it twice.
   const kb = useReanimatedKeyboardAnimation();
   const panel = useAnimatedStyle(() => ({
-    transform: [{ translateY: (1 - progress.value) * 60 + kb.height.value + insets.bottom * kb.progress.value }],
-    opacity: progress.value,
+    transform: [{ translateY: m.off.value + kb.height.value + insets.bottom * kb.progress.value }],
   }));
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-      <Backdrop progress={progress} dim blurTarget={blurTarget} onPress={() => request.dismissable && close(undefined, true)} />
+      <Backdrop progress={m.shown} dim blurTarget={blurTarget} onPress={dismiss} />
       <Animated.View
+        onLayout={m.onLayout}
         style={[
           {
             position: 'absolute',
@@ -146,13 +141,20 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
             backgroundColor: t.colors.surface,
             borderTopWidth: 3,
             borderColor: t.colors.accent,
+            borderTopLeftRadius: t.radius.md,
+            borderTopRightRadius: t.radius.md,
+            ...glow(t, 'lg'),
             paddingHorizontal: t.space.lg,
-            paddingTop: t.space.lg,
             paddingBottom: insets.bottom + t.space.lg,
           },
           panel,
         ]}
       >
+        <GestureDetector gesture={m.drag}>
+          <View style={{ paddingBottom: t.space.sm }}>
+            <GrabBar />
+          </View>
+        </GestureDetector>
         {request.render((after) => close(after))}
       </Animated.View>
     </View>

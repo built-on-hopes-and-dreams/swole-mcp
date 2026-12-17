@@ -7,7 +7,8 @@ import { useTextSpotlight } from './focus/textSpotlight';
  * Free-text note with an accent rule (exercise notes, set notes). Each keystroke goes to `onType`
  * (the store's typing buffer, ADR 0013: renders nothing, applied before any other action), so
  * ticking a set or closing a sheet mid-typing never loses text. Blur and unmount store the trimmed
- * text via `onCommit`. Inside a KeypadScrollView it stays above the keyboard.
+ * text via `onCommit`. A new `value` from outside replaces what is shown while the user hasn't typed. Inside a KeypadScrollView it
+ * stays above the keyboard.
  */
 export function NoteField({
   value,
@@ -40,6 +41,22 @@ export function NoteField({
     latest.current.onType(d);
   };
   useEffect(() => commit, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Live (ADR 0030): a note changed from outside (an agent, another phone, an editor reloading
+  // its draft) shows at once, unless the user has typed in the field since its text last matched
+  // the note. Then their text stays, and saving it replaces the other change (the last save wins,
+  // as everywhere in sync). The field's own commits come back equal and settle that.
+  const base = useRef(value);
+  useEffect(() => {
+    const { draft: d } = latest.current;
+    if (value === d.trim()) {
+      base.current = value;
+      return;
+    }
+    if (d.trim() !== base.current) return; // typed since: keep it
+    base.current = value;
+    setDraft(value);
+    latest.current = { ...latest.current, draft: value };
+  }, [value]);
   const focus = useTextSpotlight(spotlight, { onBlur: commit });
 
   return (

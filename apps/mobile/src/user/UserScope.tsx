@@ -6,6 +6,12 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { API_CONTRACT_VERSION } from '@swole/shared';
 import { openLocalDb, type LocalDb } from '../data/db';
 import { createSync, type SyncEngine } from '../data/sync';
+import { createLive, type Live } from '../data/live';
+import { createAgentEdits, type AgentEdits } from '../data/agentEdits';
+import { createServerViews } from '../features/live/serverViews';
+import { ownRowVersion } from '../data/pull';
+import { appForeground, supabaseLiveTransport } from '../data/liveSupabase';
+import { supabase } from '../auth/supabase';
 import * as Crypto from 'expo-crypto';
 import { AppState } from 'react-native';
 import { createActiveWorkoutStore, type ActiveWorkoutStore } from '../features/workout/active';
@@ -30,6 +36,10 @@ export interface UserScope {
   /** Local-first data the user creates, in `user-<id>.data.db` (ADR 0008). */
   db: LocalDb;
   sync: SyncEngine;
+  /** The user's live channel (ADR 0030): a hint the moment their data changes elsewhere. */
+  live: Live;
+  /** What agents are editing and just changed, for the screens that show it (ADR 0030). */
+  agentEdits: AgentEdits;
   /** Catalogue + the user's own exercises (ADR 0021). */
   library: ExerciseLibrary;
   activeWorkout: ActiveWorkoutStore;
@@ -56,7 +66,22 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   const db = openLocalDb(userId);
   // The library first: it lines the stored catalogue up with this app's snapshot before sync pulls.
   const library = createExerciseLibrary(db, { base: loadBundledCatalog(), uuid: Crypto.randomUUID, kick: () => sync.kick() });
-  const sync = createSync(db);
+  const agentEdits = createAgentEdits({ versionOf: (entity, id) => ownRowVersion(db, entity, id)?.version ?? null });
+  const serverViews = createServerViews(queryClient, userId);
+  const sync = createSync(db, {
+    // A first pull (quiet) brings old versions: no screen opened before it has anything to read again.
+    applied: (record, before, quiet) => {
+      if (!quiet) serverViews.changed(record.entity);
+      agentEdits.applied(record, before, quiet);
+    },
+    pushed: (entities) => entities.forEach(serverViews.changed),
+  });
+  // Live: a change made elsewhere (an agent over MCP, another phone) pulls at once, and so does a
+  // (re)join of the channel, which may follow missed hints. Editors follow the local db (useLiveDraft).
+  const live = createLive(userId, { transport: supabaseLiveTransport(supabase), foreground: appForeground });
+  live.on('sync', () => sync.refresh());
+  live.on('editing', agentEdits.hint);
+  live.onCatchUp(() => sync.refresh());
   const liveRecords = createLiveRecords(db, library);
   const activeWorkout = createActiveWorkoutStore(db, sync, library, {
     uuid: Crypto.randomUUID,
@@ -81,14 +106,22 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   // A restored workout's ranks, off the first frame: they make no news.
   setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
   const shares = createShareStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick() });
-  return { userId, storage, queryClient, persister, db, sync, library, activeWorkout, templates, liveRecords, routines, shares };
+  return { userId, storage, queryClient, persister, db, sync, live, agentEdits, library, activeWorkout, templates, liveRecords, routines, shares };
 }
 
 export function UserScopeProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {
   const scope = useMemo(() => createUserScope(userId), [userId]);
   // No close-on-unmount: StrictMode remounts would reuse a closed db. Unmounted scopes are GC'd;
   // the sync loop is stopped on sign-out so it can't push with the next user's token.
-  useEffect(() => scope.sync.start(), [scope]);
+  // The live channel likewise closes on sign-out, so it can't hold the last user's token.
+  useEffect(() => {
+    const stopSync = scope.sync.start();
+    const stopLive = scope.live.start();
+    return () => {
+      stopLive();
+      stopSync();
+    };
+  }, [scope]);
 
   return (
     <UserScopeContext value={scope}>

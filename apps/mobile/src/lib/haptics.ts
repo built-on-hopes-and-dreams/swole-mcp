@@ -10,7 +10,7 @@ import { createHapticPace } from './hapticPace';
  * Fire and forget: nothing awaits the native call.
  * https://docs.expo.dev/versions/latest/sdk/haptics/
  */
-export type HapticKind = 'key' | 'tick' | 'card' | 'dial' | 'slot';
+export type HapticKind = 'key' | 'tick' | 'card' | 'dial' | 'slot' | 'go';
 
 const A = Haptics.AndroidHaptics;
 /** [preferred, its minimum Android API level, fallback available everywhere]. */
@@ -20,6 +20,8 @@ const ANDROID: Record<HapticKind, [Haptics.AndroidHaptics, number, Haptics.Andro
   card: [A.Context_Click, 0, A.Context_Click],
   dial: [A.Clock_Tick, 0, A.Clock_Tick],
   slot: [A.Segment_Tick, 34, A.Clock_Tick],
+  // A firm click for the screen's primary action and switching sections (ADR 0032).
+  go: [A.Virtual_Key, 0, A.Virtual_Key],
 };
 
 const play = (kind: HapticKind) => {
@@ -42,9 +44,11 @@ const playNow = (kind: HapticKind) => {
       ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
       : kind === 'card'
         ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft)
-        : kind === 'key'
-          ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-          : Haptics.selectionAsync();
+        : kind === 'go'
+          ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+          : kind === 'key'
+            ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+            : Haptics.selectionAsync();
   run.catch(() => {});
 };
 

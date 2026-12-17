@@ -51,7 +51,6 @@ export const AUDIENCE_LABELS: Record<Audience, string> = { only_me: 'Only me', f
 
 /** A workout's own audience: `default` follows the Workouts setting. */
 export type WorkoutAudience = Workout['audience'];
-export const WORKOUT_AUDIENCE_LABELS: Record<WorkoutAudience, string> = { default: 'Default', ...AUDIENCE_LABELS };
 
 /** What each privacy row covers. Body data can't go beyond Friends; birth date is never shown. */
 export const PRIVACY_KINDS = ['bio', 'workouts', 'records', 'achievements', 'stats', 'body', 'friends_list'] as const;

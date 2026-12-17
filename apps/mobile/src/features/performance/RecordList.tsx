@@ -57,7 +57,7 @@ export function RecordList({
               gap: t.space.md,
               minHeight: 48,
               borderRadius: t.radius.sm,
-              backgroundColor: pressed ? t.colors.surface : 'transparent',
+              backgroundColor: pressed ? t.colors.raised : 'transparent',
             })}
           >
             <Medal rank={a.rank} size={22} />

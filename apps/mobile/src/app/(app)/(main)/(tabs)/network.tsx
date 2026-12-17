@@ -7,7 +7,8 @@ import { useNow } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { IconAction } from '../../../../ui/IconAction';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { TabHeader } from '../../../../ui/TabHeader';
+import { TabBody } from '../../../../ui/TabSkeleton';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Body } from '../../../../ui/Text';
 
@@ -16,6 +17,18 @@ import { Body } from '../../../../ui/Text';
  * finding people, requests, notifications, the QR code, the weekly board and privacy.
  */
 export default function Network() {
+  return (
+    <SocialScreen>
+      <TabHeader kicker="Network" title="Friends" sub="See how your friends are training, and cheer them on." />
+      <TabBody tab="network">
+        <Feed />
+      </TabBody>
+    </SocialScreen>
+  );
+}
+
+/** The ways in to everything social, then the feed. */
+function Feed() {
   const t = useTheme();
   const now = useNow(60_000);
   const { units } = useProfile();
@@ -26,8 +39,7 @@ export default function Network() {
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Network" title="Friends" sub="See how your friends are training, and cheer them on." />
+    <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, marginBottom: t.space.md }}>
         <IconAction glyph="search" label="Find people" onPress={() => router.push('/social/search')} />
         <IconAction glyph="person.add" label="Friend requests" badge={incoming ? String(incoming) : undefined} onPress={() => router.push('/social/requests')} />
@@ -59,6 +71,6 @@ export default function Network() {
           ) : null}
         </View>
       )}
-    </SocialScreen>
+    </>
   );
 }

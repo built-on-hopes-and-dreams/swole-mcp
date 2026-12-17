@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
 import { useOpenPicker, type PickerOption } from './picker/PickerHost';
+import { SetMark } from './SetMark';
 import { Body, Label } from './Text';
 
 /**
@@ -63,6 +64,7 @@ export function SelectField<V extends string>({
         accessibilityState={{ disabled: !!disabled, expanded: isOpen }}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
+        {current?.mark ? <SetMark mark={current.mark.text} color={current.mark.color} size={24} /> : null}
         <Body style={[fieldTextStyle(t), { flex: 1 }, !current && { color: t.colors.inkMuted }]} numberOfLines={1}>
           {current?.label ?? placeholder}
         </Body>

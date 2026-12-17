@@ -1,6 +1,6 @@
 // The consent page agents' sign-in lands on (ADR 0026). Plain HTML, CSS and JS served by the API:
-// no build step, no third-party scripts. Colours are the Iron theme's (apps/mobile/src/theme/iron.ts).
-import { AGENT_SCOPES, SCOPE_LABELS } from '@swole/shared';
+// no build step, no third-party scripts. Colours and type follow the app's Volt theme (VOLT_COLORS in packages/shared, ADR 0032, 0038).
+import { AGENT_SCOPES, SCOPE_LABELS, VOLT_COLORS, VOLT_TINT, themeColors } from '@swole/shared';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -59,19 +59,25 @@ export function consentHtml(cfg: { supabaseUrl: string; publishableKey: string; 
 </html>`;
 }
 
-export const CONSENT_CSS = `:root{--canvas:#12110F;--surface:#1C1B18;--line:#3A3731;--ink:#F1ECE0;--muted:#8F897C;--accent:#FF5B1F;--on-accent:#12110F;--danger:#FF8A7A}
+/** Volt's palette, lines and glow from the shared theme framework (ADR 0038). */
+const C = themeColors(VOLT_COLORS, VOLT_TINT);
+
+export const CONSENT_CSS = `:root{--canvas:${C.canvas};--surface:${C.surface};--raised:${C.raised};--line:${C.line};--edge:${C.edge};--ink:${C.ink};--muted:${C.inkMuted};--accent:${C.accent};--accent-end:${C.accentEnd};--glow:${C.glow};--gradient:115deg;--glow-sm:8px;--glow-md:14px;--glow-lg:22px;--stroke:1.5px;--on-accent:${C.onAccent};--danger:${C.danger}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",Roboto,system-ui,sans-serif}
 main{max-width:440px;margin:0 auto;padding:40px 24px 64px}
-.brand{font:700 13px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.3em;color:var(--accent);margin:0 0 40px}
-.kicker{font:600 12px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
-h1{font-size:30px;line-height:1.1;margin:0 0 8px;font-weight:700}
+.brand{font:900 22px/1 Barlow,"Segoe UI",Roboto,system-ui,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--accent);margin:0 0 40px}
+.kicker{font:700 12px/1 Barlow,"Segoe UI",Roboto,system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+h1{font-size:32px;line-height:1.06;margin:0 0 8px;font-weight:900;text-transform:uppercase;letter-spacing:.02em}
 .muted{color:var(--muted)}.small{font-size:13px}
 label{display:block;margin:0 0 16px;font-size:14px;color:var(--muted)}
-input[type=email],input[type=password]{display:block;width:100%;margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:2px;background:var(--surface);color:var(--ink);font:inherit}
-button{display:block;width:100%;padding:14px;border:0;border-radius:2px;background:var(--accent);color:var(--on-accent);font:700 16px/1 inherit;cursor:pointer}
-button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button:disabled{opacity:.5;cursor:default}
+input[type=email],input[type=password]{display:block;width:100%;margin-top:6px;padding:12px;border:var(--stroke) solid var(--edge);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+input[type=email]:focus,input[type=password]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 var(--glow-md) var(--glow)}
+button{display:block;width:100%;padding:16px;border:0;border-radius:8px;background:linear-gradient(var(--gradient),var(--accent),var(--accent-end));box-shadow:0 0 var(--glow-lg) var(--glow);color:var(--on-accent);font:700 15px/1 inherit;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+button:active{background:var(--accent-end);box-shadow:0 0 var(--glow-sm) var(--glow)}
+button.secondary{background:transparent;box-shadow:none;color:var(--ink);border:var(--stroke) solid var(--edge)}
+button.secondary:active{background:var(--raised);border-color:var(--ink)}
+button:disabled{opacity:.45;box-shadow:none;cursor:default}
 #google{margin:24px 0}
 .scope{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line);margin:0;color:var(--ink)}
 .scope input{margin-top:4px;accent-color:var(--accent);width:18px;height:18px}

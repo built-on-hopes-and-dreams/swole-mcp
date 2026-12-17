@@ -15,18 +15,21 @@ export interface PushResult {
   status: 'ok' | 'rejected';
   error?: string;
 }
-/** A row of public.sync_pull. Timestamps stay strings: the cursor needs Postgres' microseconds. */
+/** A row of public.sync_pull. `seq` is the user's change number (ADR 0030); bigint may come as a string. */
 export interface PullRow {
   entity: SyncEntity;
   id: string;
   doc: unknown;
   updated_at: string;
   deleted: boolean;
-  changed_at: string;
+  seq: number | string;
   key: string;
+  /** The agent that wrote this version (agent_changes' name for it); null when the user's own app did. */
+  by: string | null;
 }
+/** Where the last pull stopped: the user's change number (as a decimal string) and the row key. */
 export interface PullCursor {
-  at: string;
+  seq: string;
   key: string;
 }
 
@@ -50,7 +53,7 @@ export const supabaseLibraryStore: LibraryStore = {
   },
   async pull(token, after, limit) {
     const { data, error } = await supabaseAsUser(token).rpc('sync_pull', {
-      after_at: after?.at ?? null,
+      after_seq: after?.seq ?? null,
       after_key: after?.key ?? null,
       max_rows: limit,
     });
