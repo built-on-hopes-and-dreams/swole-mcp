@@ -12,9 +12,12 @@ export interface ThemeTokens {
     surface: string;
     /** A step above surface: keys, cells, chips, pressed rows. */
     raised: string;
-    /** Hairlines and dividers between content. */
+    /** Hairlines and dividers between content: `surface` with the theme's accent mixed in (`defineTheme`, ADR 0038). */
     line: string;
-    /** The outline of an interactive control (chip, outlined button, input underline): at least 3:1 on canvas. */
+    /**
+     * The outline of an interactive control (chip, outlined button, input underline): at least 3:1 on canvas.
+     * A neutral grey with the theme's accent mixed in (`defineTheme`, ADR 0038).
+     */
     edge: string;
     ink: string;
     inkMuted: string;
@@ -22,11 +25,11 @@ export interface ThemeTokens {
     accent: string;
     /** Second stop of the accent gradient on primary actions, progress fills and chart areas. */
     accentEnd: string;
-    /** The accent at low strength (include alpha): selected chips, tinted fills behind active things. */
+    /** The accent at low strength: selected chips, tinted fills behind active things. Derived (ADR 0038). */
     accentSoft: string;
-    /** The faint accent tint on a hero panel: its header, and the wash that falls from it. Well under `accentSoft`: a tint, not a fill. */
+    /** The faint accent tint on a hero panel: its header, and the wash that falls from it. Well under `accentSoft`: a tint, not a fill. Derived (ADR 0038). */
     wash: string;
-    /** Colour of the light thrown by lit things (include alpha): primary actions, agent edits, the focused cell. */
+    /** Colour of the light thrown by lit things: primary actions, agent edits, the focused cell. Derived (ADR 0038). */
     glow: string;
     onAccent: string;
     danger: string;
@@ -154,3 +157,80 @@ export const GLYPH_SLOTS = [
   'tab.library',
 ] as const;
 export type GlyphSlot = (typeof GLYPH_SLOTS)[number];
+
+/** The colours the framework works out from a theme's accent (ADR 0038); a source does not write them. */
+export type DerivedColor = 'line' | 'accentSoft' | 'wash' | 'glow';
+
+/**
+ * What a theme author writes (ADR 0038). Colours that should carry the accent are not chosen
+ * freely: the framework mixes the theme's accent into them, so every theme's gridlines, tints and
+ * glow take its own hue and a new theme can't end up with grey lines against a coloured accent.
+ * - `colors.edge` here is the neutral outline grey before the accent goes in.
+ * - `line` is `surface` with `tint.line` of the accent mixed in; `edge` is the neutral edge with
+ *   `tint.edge` of it.
+ * - `accentSoft`, `wash` and `glow` are the accent at `tint.soft`, `tint.wash` and `tint.glow` opacity.
+ */
+export type ThemeSourceColors = Omit<ThemeTokens['colors'], DerivedColor>;
+export interface ThemeTint {
+  line: number;
+  edge: number;
+  soft: number;
+  wash: number;
+  glow: number;
+}
+export type ThemeSource = Omit<ThemeTokens, 'colors'> & { colors: ThemeSourceColors; tint: ThemeTint };
+
+/** A theme's tokens from its source (ADR 0038). Throws on a colour that is not #RRGGBB. */
+export function defineTheme({ tint, colors, ...rest }: ThemeSource): ThemeTokens {
+  return { ...rest, colors: themeColors(colors, tint) };
+}
+
+/** The full palette from a source's colours: lines, outlines, tints and glow take the accent. */
+export function themeColors(colors: ThemeSourceColors, tint: ThemeTint): ThemeTokens['colors'] {
+  return {
+    ...colors,
+    line: mixColor(colors.surface, colors.accent, tint.line),
+    edge: mixColor(colors.edge, colors.accent, tint.edge),
+    accentSoft: withAlpha(colors.accent, tint.soft),
+    wash: withAlpha(colors.accent, tint.wash),
+    glow: withAlpha(colors.accent, tint.glow),
+  };
+}
+
+/** `from` moved `amount` (0–1) of the way to `to`, per channel. Both must be #RRGGBB. */
+export function mixColor(from: string, to: string, amount: number): string {
+  const a = rgb(from);
+  const b = rgb(to);
+  share(amount);
+  return '#' + a.map((v, i) => Math.round(v + (b[i]! - v) * amount).toString(16).padStart(2, '0').toUpperCase()).join('');
+}
+
+/** A #RRGGBB colour at `alpha` (0–1) opacity, as rgba(). */
+export function withAlpha(hex: string, alpha: number): string {
+  const [r, g, b] = rgb(hex);
+  share(alpha);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+/** WCAG contrast ratio between two #RRGGBB colours (1–21). */
+export function contrastRatio(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, b] = rgb(hex).map((v) => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    }) as [number, number, number];
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function share(n: number) {
+  if (!(n >= 0 && n <= 1)) throw new Error(`theme: share ${n} is outside 0–1`);
+}
+
+function rgb(hex: string): [number, number, number] {
+  const m = /^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/.exec(hex);
+  if (!m) throw new Error(`theme: ${hex} is not #RRGGBB`);
+  return [parseInt(m[1]!, 16), parseInt(m[2]!, 16), parseInt(m[3]!, 16)];
+}

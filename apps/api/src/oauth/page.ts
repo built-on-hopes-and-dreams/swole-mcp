@@ -1,6 +1,6 @@
 // The consent page agents' sign-in lands on (ADR 0026). Plain HTML, CSS and JS served by the API:
-// no build step, no third-party scripts. Colours and type follow the app's Volt theme (apps/mobile/src/theme/volt.ts, ADR 0032).
-import { AGENT_SCOPES, SCOPE_LABELS } from '@swole/shared';
+// no build step, no third-party scripts. Colours and type follow the app's Volt theme (VOLT_COLORS in packages/shared, ADR 0032, 0038).
+import { AGENT_SCOPES, SCOPE_LABELS, VOLT_COLORS, VOLT_TINT, themeColors } from '@swole/shared';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -59,7 +59,10 @@ export function consentHtml(cfg: { supabaseUrl: string; publishableKey: string; 
 </html>`;
 }
 
-export const CONSENT_CSS = `:root{--canvas:#08090B;--surface:#14171C;--raised:#1E2229;--line:#2C313A;--edge:#666F7E;--ink:#F4F7FB;--muted:#939CAB;--accent:#CCFF00;--accent-end:#8CFF2E;--glow:rgba(204,255,0,.45);--gradient:115deg;--glow-sm:8px;--glow-md:14px;--glow-lg:22px;--stroke:1.5px;--on-accent:#08090B;--danger:#FF6B78}
+/** Volt's palette, lines and glow from the shared theme framework (ADR 0038). */
+const C = themeColors(VOLT_COLORS, VOLT_TINT);
+
+export const CONSENT_CSS = `:root{--canvas:${C.canvas};--surface:${C.surface};--raised:${C.raised};--line:${C.line};--edge:${C.edge};--ink:${C.ink};--muted:${C.inkMuted};--accent:${C.accent};--accent-end:${C.accentEnd};--glow:${C.glow};--gradient:115deg;--glow-sm:8px;--glow-md:14px;--glow-lg:22px;--stroke:1.5px;--on-accent:${C.onAccent};--danger:${C.danger}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",Roboto,system-ui,sans-serif}
 main{max-width:440px;margin:0 auto;padding:40px 24px 64px}

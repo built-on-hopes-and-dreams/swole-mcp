@@ -4,6 +4,7 @@ export * from './constants.ts';
 export * from './api.ts';
 export * from './auth.ts';
 export * from './theme.ts';
+export * from './volt.ts';
 export * from './units.ts';
 export * from './metrics.ts';
 export * from './profile.ts';
