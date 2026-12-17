@@ -27,7 +27,7 @@ describe('instant sync SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set
     pg.json<{ status: string }[]>(`select public.sync_push(${q(changes)}::jsonb);`, as(uid));
   const pull = (uid: string, after: { seq: number; key: string } | null = null, max = 100) =>
     pg.json<Row[]>(
-      `select coalesce(json_agg(r), '[]') from public.sync_pull(${after ? `${after.seq}, ${lit(after.key)}` : 'null, null'}, ${max}) r;`,
+      `select coalesce(json_agg(r), '[]') from public.sync_pull(${after ? `${after.seq}::bigint, ${lit(after.key)}` : 'null::bigint, null'}, ${max}) r;`,
       as(uid),
     );
   const signals = (uid: string) =>

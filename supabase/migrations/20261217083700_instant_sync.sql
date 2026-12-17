@@ -82,8 +82,10 @@ security definer
 set search_path = ''
 as $$
 declare
-  owner uuid := (to_jsonb(new) ->> tg_argv[0])::uuid;
+  owner uuid;
 begin
+  -- Read the named column directly (no to_jsonb of the whole row and its document on every write).
+  if tg_argv[0] = 'owner_id' then owner := new.owner_id; else owner := new.user_id; end if;
   new.changed_at := clock_timestamp();
   if owner is not null then
     new.sync_seq := public.sync_next_seq(owner);
@@ -130,7 +132,9 @@ create trigger shares_sync_stamp before insert or update on public.shares
 -- ── pull: by change number, no horizon ──────────────────────────────────────
 -- Rows written before this migration keep number 0: a pull from the start (no cursor) has them,
 -- and the API sends a phone holding an old timestamp cursor back to the start.
-drop function public.sync_pull(timestamptz, text, integer);
+-- The old sync_pull(after_at timestamptz, …) stays until the next migration: the database deploys
+-- before the API (deploy.yml), and the API still running calls it in between. changed_at is still
+-- stamped, so it keeps working. Drop it once this API is live (docs/memory.md).
 create function public.sync_pull(after_seq bigint, after_key text, max_rows integer)
 returns table (entity text, id text, doc jsonb, updated_at timestamptz, deleted boolean, seq bigint, key text)
 language sql

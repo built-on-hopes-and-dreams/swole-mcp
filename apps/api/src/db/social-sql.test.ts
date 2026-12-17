@@ -169,7 +169,7 @@ describe('social SQL', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BI
       { role: 'authenticated', uid: A, claims: { client_id: 'c-1' } })[0]!.status, 'rejected');
     // Pull returns it to the owner's phones.
     pg.sql(`set session_replication_role = replica; update public.shares set changed_at = changed_at - interval '1 minute';`);
-    const pulled = pg.json<{ entity: string }[]>(`select coalesce(json_agg(r), '[]') from public.sync_pull(null, null, 100) r;`, as(A));
+    const pulled = pg.json<{ entity: string }[]>(`select coalesce(json_agg(r), '[]') from public.sync_pull(null::bigint, null, 100) r;`, as(A));
     assert.ok(pulled.some((r) => r.entity === 'share'));
     pushAs(A, [{ seq: 1, entity: 'share', id: S1, op: 'delete', updatedAt: '2026-12-10T14:00:00Z' }]);
     assert.deepEqual(items(B, null).map((i) => i.kind), ['workout'], 'unshared: the workout card is back');

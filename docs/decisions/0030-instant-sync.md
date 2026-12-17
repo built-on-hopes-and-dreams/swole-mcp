@@ -9,7 +9,7 @@
 - **Phone: one generic live layer** (`data/live.ts`): opens the user's channel only while the app is in front, validates payloads against `LIVE_EVENTS` (shared), dispatches by event, and fires `onCatchUp` on coming to the front and on every (re)join. UserScope wires `sync` and catch-up to `sync.refresh()` (pull now, whatever the minute throttle). A feature adds an event to `LIVE_EVENTS` and calls `live.on` (`social` is reserved for the friends feed).
 - **Live editors, generic.** `liveDraftState` (pure) + `useLiveDraft` (hook): an editor gives the stored version it copied, its dirty flag and a reload; the hook follows the local row. No changes: reloads by itself. Changes: the `ChangedElsewhere` line ("Load it" / "Keep mine"). Deleted elsewhere: "Throw away" / "Keep mine" (saving brings it back). Used by the template and routine editors.
 - **Lock order.** `sync_push` and `command_commit` take the user's counter lock (`sync_lock`) before touching any row, so an agent and the phone writing the same record at once wait for each other instead of deadlocking. A user's writes run one after another.
-- **No backup timer.** Pulls on foreground, (re)join and the signal; writes still pull at most once a minute.
+- **No backup timer.** Pulls on foreground, (re)join and the signal. A write's own pull after its push stays throttled to once a minute, but the push's own signal comes back to the same phone and pulls once more (it carries no device id).
 
 ## Why
 - The delay was two things: the phone pulled only when nudged (at most once a minute), and the server hid the last 30 s of changes. A signal fixes the first; change numbers fix the second without a hold-back.
@@ -18,4 +18,5 @@
 ## Consequences
 - Prod: Realtime "Allow public access" must be off for private channels (Realtime settings in the dashboard).
 - supabase-js already includes Realtime: no new dependency, no native rebuild.
+- Deploy overlap: the old `sync_pull(timestamptz, …)` stays for the API still running while the database deploys first; drop it in a later migration.
 - Echo of the phone's own push: `applyOwnRecords` skips a record at an equal `updatedAt`, so editors see no change.
