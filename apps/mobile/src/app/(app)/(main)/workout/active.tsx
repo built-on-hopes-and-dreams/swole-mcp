@@ -137,10 +137,9 @@ export default function ActiveWorkout() {
           style={{
             flex: 1,
             backgroundColor: t.colors.canvas,
-            paddingTop: insets.top,
           }}
         >
-          <Header workout={w} units={units} />
+          <Header workout={w} units={units} topInset={insets.top} />
           {/* Set inputs use the app keypad; this keeps the focused one above it. */}
           <KeypadScrollView
             {...hold.scrollProps}
@@ -155,23 +154,22 @@ export default function ActiveWorkout() {
             <Dimmed>
               <WorkoutSummary
                 workout={w}
-                stats={[
-                  { label: 'Volume', value: stats.volume.text, icon: 'plate' },
+                figures={[
+                  { icon: 'plate', value: stats.volume.text, label: `Volume ${stats.volume.text}` },
                   {
-                    label: 'PRs',
-                    value: String(records.count),
                     icon: 'trophy',
-                    tone: records.count > 0 ? 'accent' : 'ink',
-                    lead: records.best
-                      ? { mark: <Medal rank={records.best} />, label: `best ${MEDAL_NAMES[records.best].toLowerCase()} medal` }
-                      : undefined,
+                    value: String(records.count),
+                    unit: records.count === 1 ? 'PR' : 'PRs',
+                    label: `${records.count} ${records.count === 1 ? 'record' : 'records'}${records.best ? `, best ${MEDAL_NAMES[records.best].toLowerCase()} medal` : ''}`,
+                    lit: records.count > 0,
+                    trailing: records.best ? <Medal rank={records.best} /> : undefined,
                   },
                 ]}
                 bodyMassKg={profile.bodyMassKg}
                 ready={ready}
               />
             </Dimmed>
-            {/* The list's heading sits under the summary's slash (ADR 0034). */}
+            {/* The list's heading, one margin under the top panel (ADR 0035). */}
             <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: t.space.md }}>
               <Glyph name="dumbbell" size={t.type.kickerGlyph} color={t.colors.accent} />
               <Kicker style={{ flex: 1 }}>Exercises</Kicker>
@@ -213,7 +211,8 @@ const BAR_H = 38;
  */
 const BACK_W = INDEX_W;
 
-function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits }) {
+/** `topInset`: the status bar's height; the panel's surface runs up under it. */
+function Header({ workout: w, units, topInset }: { workout: Workout; units: ResolvedUnits; topInset: number }) {
   const t = useTheme();
   const now = useNow(1000);
   const dialog = useDialog();
@@ -253,8 +252,10 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
       style={{
         paddingLeft: t.space.sm,
         paddingRight: t.space.md,
-        paddingTop: t.space.sm,
+        paddingTop: topInset + t.space.sm,
         paddingBottom: t.space.sm,
+        // The top panel's upper half: the summary continues the same surface under it (ADR 0035).
+        backgroundColor: t.colors.surface,
         borderBottomWidth: 1,
         borderColor: t.colors.line,
         gap: t.space.xs,
@@ -281,9 +282,13 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
             <Glyph name="chevron.down" size={20} color={t.colors.ink} />
           </View>
         </Pressable>
-        <Display size={24} tabular style={{ flex: 1 }} numberOfLines={1}>
-          {durationOf(w, now)}
-        </Display>
+        {/* The session clock on the title line, a small accent dot after it: the session is live. */}
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+          <Display size={t.type.stat} tabular numberOfLines={1}>
+            {durationOf(w, now)}
+          </Display>
+          <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent }} />
+        </View>
         <WorkoutTimer workoutId={w.id} height={BAR_H} />
         <GhostButton label="End" tone="accent" solid={done} onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
       </Dimmed>

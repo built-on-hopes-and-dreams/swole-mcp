@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pressable, type GestureResponderEvent, type PressableProps, type TextStyle, type ViewStyle } from 'react-native';
+import { Pressable, type GestureResponderEvent, type PressableProps, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import type { Theme } from '../theme/ThemeProvider';
 
@@ -24,13 +24,6 @@ export const accentFill = (t: Theme, pressed = false): ViewStyle =>
 
 /** Light thrown around a lit thing, in the theme's glow colour, at one of the theme's glow sizes. */
 export const glow = (t: Theme, size: keyof Theme['effects']['glow']): ViewStyle => ({ boxShadow: `0 0 ${t.effects.glow[size]}px ${t.colors.glow}` });
-
-/** The same light thrown by text: a lit hero number. */
-export const textGlow = (t: Theme, size: keyof Theme['effects']['glow']): TextStyle => ({
-  textShadowColor: t.colors.glow,
-  textShadowRadius: t.effects.glow[size],
-  textShadowOffset: { width: 0, height: 0 },
-});
 
 /** The spring itself: down on touch, back with a little overshoot on release; still with reduced motion. */
 function usePressPop(t: Theme) {
