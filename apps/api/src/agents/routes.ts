@@ -23,7 +23,7 @@ export const agentRoutes =
           const changes = await store.changes(user, { limit: AGENT_RECENT_CHANGES, clientId: g.client.id });
           return {
             clientId: g.client.id,
-            name: g.client.name || a?.clientName || 'Unnamed agent',
+            name: g.client.name,
             uri: g.client.uri,
             logoUri: g.client.logoUri,
             scopes: a?.scopes ?? [],

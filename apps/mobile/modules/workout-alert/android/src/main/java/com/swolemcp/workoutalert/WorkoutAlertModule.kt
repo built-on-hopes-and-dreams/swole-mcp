@@ -157,7 +157,7 @@ class WorkoutAlertModule : Module() {
         VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)
       )
     } else {
-      // Android 8 to 12 (minSdk 26): VibrationAttributes does not exist yet. A platform branch.
+      // Android 8 to 12 (minSdk 26): this vibrate(effect, VibrationAttributes) overload is API 33+. A platform branch.
       @Suppress("DEPRECATION")
       v.vibrate(
         VibrationEffect.createWaveform(timings.toLongArray(), -1),

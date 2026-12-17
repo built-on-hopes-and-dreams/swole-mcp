@@ -60,9 +60,15 @@ export function supabaseOAuthGateway(supabaseUrl = env.supabaseUrl, apiKey = env
       headers: { apikey: apiKey, Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : null) },
       body: body ? JSON.stringify(body) : undefined,
     });
-    const data: unknown = res.status === 204 ? null : await res.json().catch(() => {
-      throw new GatewayError(502, `Supabase Auth answered ${res.status} with a body that is not JSON`);
-    });
+    const raw = await res.text();
+    let data: unknown = null;
+    if (raw) {
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        throw new GatewayError(502, `Supabase Auth answered ${res.status} with a body that is not JSON`);
+      }
+    }
     if (!res.ok) {
       const msg = (data as { msg?: string; message?: string; error_description?: string } | null) ?? {};
       throw new GatewayError(res.status, msg.msg ?? msg.message ?? msg.error_description ?? `Supabase Auth answered ${res.status}`);

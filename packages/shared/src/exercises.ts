@@ -216,7 +216,7 @@ export const exercisePrefSchema = z.object({
 });
 export type ExercisePref = z.infer<typeof exercisePrefSchema>;
 
-/** The saved units of these columns. A unit saved for a column an own exercise no longer has (its columns were edited) is left out. */
+/** The saved units of these columns (a plan names its own columns). Units of removed columns are deleted when the columns change (ADR 0031), never kept and hidden. */
 export function usableUnits(units: Readonly<Partial<Record<MetricId, string>>>, metrics: readonly MetricId[]): Partial<Record<MetricId, string>> {
   const out: Partial<Record<MetricId, string>> = {};
   for (const m of metrics) {

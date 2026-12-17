@@ -1,4 +1,5 @@
 export const env = {
+  /** Local default 3000; a set value must be a port number (`requireEnv`). */
   port: Number(process.env.PORT ?? 3000),
   host: process.env.HOST ?? '0.0.0.0',
   /**
@@ -34,5 +35,6 @@ export function requireEnv(): void {
   ]
     .filter(([, v]) => !v)
     .map(([k]) => k);
+  if (!Number.isInteger(env.port) || env.port <= 0) throw new Error(`PORT must be a port number (got "${process.env.PORT}")`);
   if (missing.length) throw new Error(`Missing environment: ${missing.join(', ')}. Local: see apps/api/.env.example; the secret is printed by \`npm run db:status\` as "Secret".`);
 }
