@@ -135,6 +135,44 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M12 3.6l2.5 5.3 5.8.7-4.3 4 1.1 5.8L12 16.6l-5.1 2.8 1.1-5.8-4.3-4 5.8-.7z" stroke={color} strokeWidth={2.2} fill={color} strokeLinejoin="miter" />
     </Svg>
   ),
+  // Sets: three stacked layers.
+  layers: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 3.5l9 4.5-9 4.5L3 8z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Path d="M3 12.5l9 4.5 9-4.5M3 17l9 4.5 9-4.5" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // Volume: a weight plate with its hole and grip slot.
+  plate: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={2.2} fill="none" />
+      <Circle cx="12" cy="12" r="2.6" fill={color} />
+      <Path d="M8.2 5.8a7 7 0 017.6 0" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
+  // An exercise: a dumbbell, square plates.
+  dumbbell: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="2.5" y="8" width="3" height="8" fill={color} />
+      <Rect x="18.5" y="8" width="3" height="8" fill={color} />
+      <Rect x="5.5" y="5.5" width="3" height="13" fill={color} />
+      <Rect x="15.5" y="5.5" width="3" height="13" fill={color} />
+      <Path d="M8.5 12h7" stroke={color} strokeWidth={2.6} fill="none" />
+    </Svg>
+  ),
+  // Muscles worked: a flexed arm.
+  muscle: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path
+        d="M4 20.5c.4-4.6 2.6-7.9 6.6-9.4L9 7.4l1.6-3.9 3.4.6-.6 2.5 1.4 2.9c3.4-.5 6.4 1.6 6.7 5 .3 3.4-2.4 6-6.6 6H4z"
+        stroke={color}
+        strokeWidth={2.2}
+        fill="none"
+        strokeLinejoin="round"
+      />
+      <Path d="M10.6 14.6c1.6-1.6 3.6-2 5.6-1.4" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
   // A medal on its ribbon: two straps meeting at a disc.
   medal: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">

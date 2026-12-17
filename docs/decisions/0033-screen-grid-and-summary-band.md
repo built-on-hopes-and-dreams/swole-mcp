@@ -1,6 +1,6 @@
 # 0033 — Screen grid and the active workout's summary band
 
-**Date:** 2026-12-17 · **Status:** accepted · **Builds on:** 0032 · **Supersedes:** 0032's "labels stay in sentence case" for stat labels and the muscles box title
+**Date:** 2026-12-17 · **Status:** accepted; its Summary band and Section break are superseded by 0034 · **Builds on:** 0032 · **Supersedes:** 0032's "labels stay in sentence case" for stat labels and the muscles box title
 
 ## Context
 The user found the active workout's summary "doesn't look good. the layout, alignment, visual grid

@@ -57,6 +57,12 @@ export interface ThemeTokens {
     glow: { sm: number; md: number; lg: number };
     /** Width of a bold outline: active chips, lit panels, the agent-edit frame. */
     stroke: number;
+    /** Thickness of a progress rail: the active workout's exercise rail. */
+    rail: number;
+    /** A panel's accent wash: how far down it reaches before it is gone, as a share (%) of the panel's height. */
+    wash: number;
+    /** The diagonal cut that ends a hero panel (ADR 0034): its height and the width of the line that traces it, px. */
+    slash: { height: number; stroke: number };
   };
   /** Type rules (ADR 0032). Sizes are px. */
   type: {
@@ -69,8 +75,12 @@ export interface ThemeTokens {
     boldLeading: number;
     /** Values in a row of stats (workout totals, dashboard numbers), in the poster face. */
     stat: number;
+    /** The one number a screen is about: sets ticked on the active workout. */
+    hero: number;
     /** Kicker over a title, and the caps label on compact buttons and slides: size and tracking. */
     kicker: { size: number; tracking: number };
+    /** A glyph that leads a Kicker label (a stat's label, a section heading), px. */
+    kickerGlyph: number;
     caps: { size: number; tracking: number };
   };
   motion: {
@@ -126,6 +136,11 @@ export const GLYPH_SLOTS = [
   'qr',
   'person.add',
   'trophy',
+  // Workout stats and sections (ADR 0034): sets done, volume, an exercise, muscles worked.
+  'layers',
+  'plate',
+  'dumbbell',
+  'muscle',
   // Bottom control pane (one per tab).
   'tab.network',
   'tab.lifestyle',

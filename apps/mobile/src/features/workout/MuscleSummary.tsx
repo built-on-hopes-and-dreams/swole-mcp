@@ -114,6 +114,7 @@ export function MuscleSummary({
           backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >
+        <Glyph name="muscle" size={t.type.kickerGlyph} color={t.colors.inkMuted} />
         <Kicker tone="muted" style={{ flex: 1 }} numberOfLines={1}>
           {page === 0 ? title : 'Body'}
         </Kicker>

@@ -147,32 +147,35 @@ export default function ActiveWorkout() {
             keyboardShouldPersistTaps="handled"
             // Cards run edge to edge (they pad themselves narrowly); the rest keeps a margin.
             contentContainerStyle={{
-              paddingTop: t.space.md,
+              // The summary sits flush under the header.
               paddingBottom: insets.bottom + t.space.xl,
               gap: t.space.md,
             }}
           >
             <Dimmed>
               <WorkoutSummary
+                workout={w}
                 stats={[
-                  { label: 'Sets', value: stats.sets.text },
-                  { label: 'Volume', value: stats.volume.text },
+                  { label: 'Volume', value: stats.volume.text, icon: 'plate' },
                   {
                     label: 'PRs',
                     value: String(records.count),
+                    icon: 'trophy',
+                    tone: records.count > 0 ? 'accent' : 'ink',
                     lead: records.best
                       ? { mark: <Medal rank={records.best} />, label: `best ${MEDAL_NAMES[records.best].toLowerCase()} medal` }
                       : undefined,
                   },
                 ]}
-                workout={w}
                 bodyMassKg={profile.bodyMassKg}
                 ready={ready}
               />
             </Dimmed>
-            {/* The list's own heading, two margins below the summary band (ADR 0033). */}
-            <Dimmed style={{ paddingHorizontal: t.space.md, paddingTop: t.space.md }}>
-              <Kicker>Exercises</Kicker>
+            {/* The list's heading sits under the summary's slash (ADR 0034). */}
+            <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: t.space.md }}>
+              <Glyph name="dumbbell" size={t.type.kickerGlyph} color={t.colors.accent} />
+              <Kicker style={{ flex: 1 }}>Exercises</Kicker>
+              <Kicker tone="muted">{String(w.exercises.length)}</Kicker>
             </Dimmed>
             <PlanCards
               exercises={w.exercises}
