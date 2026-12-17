@@ -7,6 +7,7 @@ import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { glow } from '../energy';
 import { Body, Label } from '../Text';
 import { Backdrop } from '../backdrop/Backdrop';
+import { SetMark } from '../SetMark';
 
 export interface Rect {
   x: number;
@@ -20,6 +21,8 @@ export interface PickerOption<V extends string = string> {
   label: string;
   /** Secondary text on the right (unit symbol, short hint). */
   detail?: string;
+  /** A coloured mark before the label (a set type's W, D, …). */
+  mark?: { text: string; color: string };
 }
 
 export interface PickerRequest<V extends string = string> {
@@ -233,6 +236,7 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
                 })}
               >
                 <View style={{ width: 3, alignSelf: 'stretch', backgroundColor: selected ? t.colors.accent : 'transparent' }} />
+                {o.mark ? <SetMark mark={o.mark.text} color={o.mark.color} size={24} style={{ marginLeft: t.space.sm }} /> : null}
                 <Body
                   weight={selected ? '700' : '400'}
                   tone={(request.tone as Record<string, 'danger'> | undefined)?.[o.value] ?? 'ink'}

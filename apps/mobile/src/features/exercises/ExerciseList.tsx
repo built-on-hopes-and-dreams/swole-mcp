@@ -21,6 +21,7 @@ import {
 } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
+import { ChipRow } from '../../ui/ChipRow';
 import { FilterChip, ToggleChip } from '../../ui/FilterChip';
 import { IconButton } from '../../ui/IconButton';
 import { SearchField } from '../../ui/SearchField';
@@ -226,20 +227,22 @@ export function ExerciseList({
     [t, stats, favorites, onSelect, onInfo, showStar?.toggle],
   );
 
+  const bleed = padded ? t.space.lg : 0;
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: padded ? t.space.lg : 0, gap: t.space.sm }}>
+      <View style={{ paddingHorizontal: bleed, gap: t.space.sm }}>
         <SearchField value={query} onChangeText={setQuery} placeholder="Name, muscle, equipment…" accessibilityLabel="Search exercises" />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        {/* Filters on one line and suggestions on one more, each scrolling sideways (ADR 0039). */}
+        <ChipRow bleed={bleed} accessibilityLabel="Filters">
           <ToggleChip label="Favourites" glyph="star" on={filters.favorites} onChange={(v) => set('favorites', v)} />
           <ToggleChip label="Yours" on={filters.mine} onChange={(v) => set('mine', v)} />
           <FilterChip<MuscleGroupId> label="Muscle" value={filters.muscles[0] ?? null} options={MUSCLE_OPTIONS} onChange={(v) => set('muscles', firstOf(filters.muscles, v))} />
           <FilterChip<EquipmentId> label="Equipment" value={filters.equipment[0] ?? null} options={EQUIPMENT_OPTIONS} onChange={(v) => set('equipment', firstOf(filters.equipment, v))} />
           <FilterChip<CategoryId> label="Type" value={filters.categories[0] ?? null} options={CATEGORY_OPTIONS} onChange={(v) => set('categories', firstOf(filters.categories, v))} />
           <FilterChip<MovementPatternId> label="Movement" value={filters.patterns[0] ?? null} options={PATTERN_OPTIONS} onChange={(v) => set('patterns', firstOf(filters.patterns, v))} />
-        </View>
+        </ChipRow>
         {extras.length + suggested.length > 0 ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Suggested filters">
+          <ChipRow bleed={bleed} accessibilityLabel="Suggested filters">
             {extras.map((x) => (
               <Chip key={`x-${x.label}`} label={x.label} glyph="close" active accessibilityLabel={`Remove filter ${x.label}`} onPress={() => setFilters(x.remove)} />
             ))}
@@ -251,7 +254,7 @@ export function ExerciseList({
                 onRemove={() => crossOut(c)}
               />
             ))}
-          </View>
+          </ChipRow>
         ) : null}
         {/* Always in view, whatever the list shows: how many matched, and the way to add your own. */}
         <View

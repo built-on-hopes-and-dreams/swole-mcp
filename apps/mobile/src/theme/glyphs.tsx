@@ -7,6 +7,15 @@ export interface GlyphProps {
 }
 export type GlyphSet = Record<GlyphSlot, (p: GlyphProps) => React.ReactElement>;
 
+/** Two lifters side by side: your people (the Network tab, and Friends as an audience). */
+const twoLifters = ({ size = 20, color }: GlyphProps) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="8.5" cy="8.5" r="3" stroke={color} strokeWidth={2.2} fill="none" />
+      <Circle cx="16.5" cy="9.5" r="2.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M3 19.5c.6-3.4 2.8-5.5 5.5-5.5s4.9 2.1 5.5 5.5M14.5 14.6c.6-.3 1.3-.4 2-.4 2.3 0 4 1.7 4.5 4.8" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+);
+
 /** Volt theme glyphs: heavy 2.2 strokes, square ends. Google's "G" keeps its brand colours (Google sign-in branding rules). */
 export const voltGlyphs: GlyphSet = {
   'provider.google': ({ size = 20 }) => (
@@ -49,6 +58,14 @@ export const voltGlyphs: GlyphSet = {
       <Rect x="5" y="10.5" width="14" height="10" stroke={color} strokeWidth={2.2} fill="none" />
       <Path d="M8 10.5V7.5a4 4 0 018 0v3" stroke={color} strokeWidth={2.2} fill="none" />
       <Rect x="11" y="14" width="2" height="3" fill={color} />
+    </Svg>
+  ),
+  // Who sees a workout (ADR 0039): two lifters for Friends, a globe for Everyone; Only me is the lock.
+  friends: (p) => twoLifters(p),
+  globe: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="12" cy="12" r="8.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M3.5 12h17M12 3.5c-2.6 2.6-3.6 5.4-3.6 8.5s1 5.9 3.6 8.5M12 3.5c2.6 2.6 3.6 5.4 3.6 8.5s-1 5.9-3.6 8.5" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
   // Empty avatar: a plate with no lifter on it yet.
@@ -228,13 +245,7 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M7 3.5h10v5a5 5 0 01-10 0zM7 5.5H3.5c0 3 1.5 4.5 3.8 4.8M17 5.5h3.5c0 3-1.5 4.5-3.8 4.8M12 13.5v4M8 20.5h8" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
-  'tab.network': ({ size = 20, color }) => (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Circle cx="8.5" cy="8.5" r="3" stroke={color} strokeWidth={2.2} fill="none" />
-      <Circle cx="16.5" cy="9.5" r="2.5" stroke={color} strokeWidth={2.2} fill="none" />
-      <Path d="M3 19.5c.6-3.4 2.8-5.5 5.5-5.5s4.9 2.1 5.5 5.5M14.5 14.6c.6-.3 1.3-.4 2-.4 2.3 0 4 1.7 4.5 4.8" stroke={color} strokeWidth={2.2} fill="none" />
-    </Svg>
-  ),
+  'tab.network': (p) => twoLifters(p),
   // Crescent and a leaf stem: sleep, food, the rest of the day.
   'tab.lifestyle': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">

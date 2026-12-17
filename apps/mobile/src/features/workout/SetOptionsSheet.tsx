@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { setType, type PerfRank, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { setType, type PerfRank, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { SetPerformance } from '../performance/SetPerformance';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { NoteField } from '../../ui/NoteField';
-import { Body, Display, Label } from '../../ui/Text';
+import { Display, Label } from '../../ui/Text';
 import type { PlanActions } from './planEdits';
 import { REST_MAX_SEC, REST_PRESETS, formatRest } from './format';
 import { DurationInput } from '../../ui/duration/DurationInput';
+import { SelectField } from '../../ui/SelectField';
+import { setTypeMark } from '../../ui/SetMark';
 
 /**
  * Options for one set: how it performed (once done), type (only the ones this exercise offers),
@@ -40,6 +42,12 @@ export function SetOptionsSheet({
   const dialog = useDialog();
   const [type, setTypeState] = useState(s.type);
   const [rest, setRest] = useState(s.restSec);
+  // A dropdown, each type with its colour mark (ADR 0039).
+  const typeOptions = e.setTypes.map((id) => ({
+    value: id,
+    label: setType(id).label,
+    mark: { text: setTypeMark(id), color: t.colors.setType[id] },
+  }));
 
   const remove = () =>
     close(async () => {
@@ -60,21 +68,16 @@ export function SetOptionsSheet({
         </View>
       ) : null}
 
-      <Section title="Type">
-        {e.setTypes.map((id) => (
-          <Chip
-            key={id}
-            label={setType(id).label}
-            active={id === type}
-            accessibilityState={{ selected: id === type }}
-            onPress={() => {
-              setTypeState(id);
-              a.setSetType(e.id, s.id, id);
-            }}
-          />
-        ))}
-      </Section>
-      <Body tone="muted" style={{ marginTop: -t.space.sm }}>{setType(type).detail}</Body>
+      <SelectField<SetTypeId>
+        label="Type"
+        value={type}
+        options={typeOptions}
+        hint={setType(type).detail}
+        onChange={(id) => {
+          setTypeState(id);
+          a.setSetType(e.id, s.id, id);
+        }}
+      />
 
       <View style={{ gap: t.space.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -116,12 +119,3 @@ export function SetOptionsSheet({
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const t = useTheme();
-  return (
-    <View style={{ gap: t.space.sm }}>
-      <Label>{title}</Label>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>{children}</View>
-    </View>
-  );
-}

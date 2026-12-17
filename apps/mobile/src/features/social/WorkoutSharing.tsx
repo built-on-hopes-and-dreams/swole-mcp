@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { AUDIENCE_LABELS, DEFAULT_PRIVACY, SOCIAL_LIMITS, WORKOUT_AUDIENCE_LABELS, effectiveAudience, type UserCard, type Workout, type WorkoutAudience } from '@swole/shared';
+import { AUDIENCE_LABELS, DEFAULT_PRIVACY, SOCIAL_LIMITS, effectiveAudience, type Audience, type GlyphSlot, type MyPrivacyResponse, type UserCard, type Workout, type WorkoutAudience } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useUserScope } from '../../user/UserScope';
 import { GhostButton } from '../../ui/Button';
-import { ChipChoice, ChipSelect } from '../../ui/ChipSelect';
+import { ChipSelect } from '../../ui/ChipSelect';
+import { ChoiceGroup } from '../../ui/ChoiceGroup';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { TextButton } from '../../ui/TextButton';
 import { Body, Display, Label } from '../../ui/Text';
@@ -57,6 +58,7 @@ export function WorkoutSharing({ workout: w, onShare, waitFor }: { workout: Work
   const { shares: store } = useUserScope();
   const friends = useFriends().data;
   const posts = useSharesOf(w.id);
+  const privacy = usePrivacy().data;
   const [error, setError] = useState<string | null>(null);
 
   const byId = new Map<string, UserCard>((friends ?? []).map((f) => [f.id, f]));
@@ -96,7 +98,7 @@ export function WorkoutSharing({ workout: w, onShare, waitFor }: { workout: Work
     <View style={{ gap: t.space.md }}>
       <Label>Sharing</Label>
       {waitFor ? <Label tone="accent">{waitLine(waitFor)}</Label> : null}
-      <AudienceChoice workout={w} disabled={!!waitFor} onChange={(audience) => set({ audience })} />
+      <AudienceChoice workout={w} privacy={privacy} disabled={!!waitFor} onChange={(audience) => set({ audience })} />
       <View style={{ gap: t.space.xs }}>
         <Body weight="700">Trained with</Body>
         <Label>
@@ -127,17 +129,50 @@ export function WorkoutSharing({ workout: w, onShare, waitFor }: { workout: Work
   );
 }
 
+/** What each audience means, said plainly where a workout is saved (ADR 0039). */
+const AUDIENCE_CHOICES: Record<Audience, { glyph: GlyphSlot; detail: string }> = {
+  only_me: { glyph: 'lock', detail: 'Private. Nobody else can see it.' },
+  friends: { glyph: 'friends', detail: 'Only your friends can see it.' },
+  everyone: { glyph: 'globe', detail: 'Public. Anyone on Swole can see it.' },
+};
+
 /**
- * Who sees one workout: Default (the account's setting, named), Only me, Friends, and Everyone
- * where the account may share with everyone. In the live workout's editor and on the recap.
+ * Who sees one workout, as radio tiles: Only me, Friends, and Everyone where the account may share
+ * with everyone. A workout on `default` shows the account's Workouts setting as chosen, tagged
+ * "Your default"; picking a tile sets the workout's own audience. In the end-workout sheet and on
+ * the recap. `privacy` is the account's settings: sheets render outside the
+ * user scope, so it comes in as a prop.
  */
-export function AudienceChoice({ workout: w, disabled = false, onChange }: { workout: Workout; disabled?: boolean; onChange: (a: WorkoutAudience) => void }) {
-  const privacy = usePrivacy().data;
+export function AudienceChoice({
+  workout: w,
+  privacy,
+  disabled = false,
+  onChange,
+}: {
+  workout: Workout;
+  privacy: MyPrivacyResponse | null | undefined;
+  disabled?: boolean;
+  onChange: (a: WorkoutAudience) => void;
+}) {
   const settings = privacy?.settings;
   const everyone = settings ? effectiveAudience('everyone', { account: settings.account, minor: privacy.minor }) === 'everyone' : false;
-  const audiences: WorkoutAudience[] = ['default', 'only_me', 'friends', ...(everyone || w.audience === 'everyone' ? (['everyone'] as const) : [])];
-  const label = (a: WorkoutAudience) => (a === 'default' && settings ? `Default (${AUDIENCE_LABELS[settings.audiences.workouts]})` : WORKOUT_AUDIENCE_LABELS[a]);
-  return <ChipChoice label="Who sees this workout" options={audiences.map((a) => ({ value: a, label: label(a), disabled }))} value={w.audience} onChange={onChange} />;
+  const audiences: Audience[] = ['only_me', 'friends', ...(everyone || w.audience === 'everyone' ? (['everyone'] as const) : [])];
+  const fallsBack = settings?.audiences.workouts ?? null;
+  const chosen = w.audience === 'default' ? fallsBack : w.audience;
+  return (
+    <ChoiceGroup<Audience>
+      label="Who sees this workout"
+      value={chosen}
+      choices={audiences.map((a) => ({
+        value: a,
+        label: AUDIENCE_LABELS[a],
+        ...AUDIENCE_CHOICES[a],
+        tag: a === fallsBack ? 'Your default' : undefined,
+      }))}
+      disabled={disabled}
+      onChange={(a) => a !== chosen && onChange(a)}
+    />
+  );
 }
 
 function TagSheet({ friends, value, onDone, onCancel }: { friends: readonly UserCard[]; value: readonly string[]; onDone: (ids: string[]) => void; onCancel: () => void }) {

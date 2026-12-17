@@ -123,6 +123,45 @@ test('next on the last field closes the pad', () => {
   assert.equal(s.kp.pad().open, false);
 });
 
+test('the arrows move to the same column in the next or previous set, past sets that can’t take focus', () => {
+  const s = setup();
+  // Set rows by group: s1 (load, reps), s2 done, s3 (load, reps), s4 (time only).
+  s.field('a1', { order: 0, group: 's1' });
+  s.field('b1', { order: 1, group: 's1' });
+  s.field('a2', { order: 10, group: 's2', reachable: false });
+  s.field('b2', { order: 11, group: 's2', reachable: false });
+  s.field('a3', { order: 20, group: 's3' });
+  s.field('b3', { order: 21, group: 's3' });
+  s.field('c4', { order: 30, group: 's4' });
+  s.focus('b1');
+  s.kp.moveSet(1);
+  assert.equal(s.current(), 'b3');
+  s.kp.moveSet(1); // fewer columns: its last
+  assert.equal(s.current(), 'c4');
+  s.kp.moveSet(1); // last set: stays, pad stays up
+  s.flush();
+  assert.equal(s.current(), 'c4');
+  assert.equal(s.kp.pad().open, true);
+  s.kp.moveSet(-1);
+  assert.equal(s.current(), 'a3');
+  s.kp.moveSet(-1);
+  assert.equal(s.current(), 'a1');
+  s.kp.moveSet(-1); // first set: stays
+  assert.equal(s.current(), 'a1');
+});
+
+test('next goes through every field of a set, then on to the next set', () => {
+  const s = setup();
+  s.field('a1', { order: 0, group: 's1' });
+  s.field('b1', { order: 1, group: 's1' });
+  s.field('a2', { order: 10, group: 's2' });
+  s.focus('a1');
+  s.kp.move(1);
+  assert.equal(s.current(), 'b1');
+  s.kp.move(1);
+  assert.equal(s.current(), 'a2');
+});
+
 test('the focused field going away (row deleted, screen left) closes the pad', () => {
   const s = setup();
   s.field('a1');

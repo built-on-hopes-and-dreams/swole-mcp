@@ -52,7 +52,8 @@ export function DurationCell({
         backgroundColor: locked ? 'transparent' : pressed ? t.colors.line : t.colors.raised,
       })}
     >
-      <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'], color: locked ? t.colors.inkMuted : empty ? t.colors.inkMuted : t.colors.ink }}>
+      {/* Locked (a done set) keeps full ink: it is finished, not disabled. */}
+      <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'], color: empty ? t.colors.inkMuted : t.colors.ink }}>
         {empty ? placeholder : formatDuration(sec)}
       </Body>
     </Pressable>

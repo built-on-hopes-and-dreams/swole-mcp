@@ -1,3 +1,5 @@
+import type { SetTypeId } from './set-types.ts';
+
 /**
  * Theme contract (ADR 0002). The API will serve manifests of this shape; the app bundles a default.
  * Components read semantic tokens only — never raw palette values.
@@ -44,6 +46,11 @@ export interface ThemeTokens {
     skeleton: string;
     /** Tint laid over blurred content behind popovers (include alpha). */
     scrim: string;
+    /**
+     * One colour per set type (ADR 0039): the set's number or letter, its box, the type menus. A set
+     * keeps its type's colour when done. Each clears 4.5:1 on surface and raised.
+     */
+    setType: Record<SetTypeId, string>;
   };
   /**
    * Platform font family names (bundled via the expo-font config plugin). `display` is the heavy
@@ -62,8 +69,15 @@ export interface ThemeTokens {
     glow: { sm: number; md: number; lg: number };
     /** Width of a bold outline: active chips, lit panels, the agent-edit frame. */
     stroke: number;
+    /**
+     * A set box in its set type's colour (ADR 0039): the colour's opacity (0–1) for its fill, its
+     * border, and its fill while pressed.
+     */
+    typeBox: { fill: number; border: number; pressed: number };
     /** Thickness of a progress rail: the active workout's exercise rail. */
     rail: number;
+    /** Opacity of what fades back while a field elsewhere is being typed in (the spotlight, ui/focus/FocusDim). */
+    focusDim: number;
     /** A panel's accent wash (`colors.wash`): how far down it reaches before it is gone, as a share (%) of the panel's height. */
     wash: number;
     /**
@@ -121,6 +135,8 @@ export const GLYPH_SLOTS = [
   'chevron.down',
   'check',
   'lock',
+  'friends',
+  'globe',
   'avatar.empty',
   'camera',
   'plus',

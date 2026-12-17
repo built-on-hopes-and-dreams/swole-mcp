@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { AppState, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useStore } from 'zustand';
-import type { ResolvedUnits, StatContext, Workout } from '@swole/shared';
+import { useStore, type StoreApi } from 'zustand';
+import type { MyPrivacyResponse, ResolvedUnits, StatContext, Workout } from '@swole/shared';
 import type { ActiveWorkoutStore } from '../../../../features/workout/active';
 import { useUserScope } from '../../../../user/UserScope';
 import { useExerciseFacts } from '../../../../features/exercises/catalog';
@@ -11,6 +11,8 @@ import { useProfile } from '../../../../features/profile/data';
 import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
 import { PlanCards, usePlanCards, useReorderRow } from '../../../../features/workout/PlanCards';
 import { AudienceChoice } from '../../../../features/social/WorkoutSharing';
+import { usePrivacy } from '../../../../features/social/data';
+import { useLiveValue } from '../../../../lib/useLiveValue';
 import { PlanEditorProvider, type PlanEditor } from '../../../../features/workout/PlanContext';
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
@@ -189,7 +191,6 @@ export default function ActiveWorkout() {
             />
             <Dimmed style={{ gap: t.space.lg, paddingHorizontal: t.space.md }}>
               <GhostButton label="Add exercise" glyph="plus" onPress={() => router.push('/workout/add')} />
-              <AudienceChoice workout={w} onChange={(audience) => actions.setSharing(w.id, { audience })} />
               <WorkoutOptions />
             </Dimmed>
             {hold.spacer}
@@ -222,6 +223,8 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
   const facts = useExerciseFacts();
   const scope = useUserScope();
   const actions = useWorkoutActions();
+  // The end sheet stays open while privacy loads: it reads it live.
+  const privacy = useLiveValue(usePrivacy().data);
   // Outline while any set is open; solid once every set is done (then End is the next step).
   const done = allSetsDone(w);
 
@@ -233,6 +236,7 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
         units={units}
         bodyMassKg={profile.bodyMassKg}
         facts={facts}
+        privacy={privacy}
         onKeepGoing={() => close()}
         onEnded={(finish) =>
           close(() => {
@@ -347,6 +351,7 @@ function EndSheet({
   units,
   bodyMassKg,
   facts,
+  privacy: privacyStore,
   onKeepGoing,
   onEnded,
 }: {
@@ -356,6 +361,8 @@ function EndSheet({
   units: ResolvedUnits;
   bodyMassKg: number | null;
   facts: StatContext['facts'];
+  /** The account's privacy settings, for who sees the workout (undefined while they load). */
+  privacy: StoreApi<{ value: MyPrivacyResponse | undefined }>;
   onKeepGoing: () => void;
   onEnded: (finish: () => Workout | null) => void;
 }) {
@@ -367,6 +374,7 @@ function EndSheet({
   const w = last.current;
   const actions = store.actions;
   const now = useNow(1000, live !== null);
+  const privacy = useStore(privacyStore, (s) => s.value);
   const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const { style: shakeStyle, shake } = useShake();
   const [missing, setMissing] = useState(false);
@@ -405,6 +413,9 @@ function EndSheet({
           {left} unfinished {left === 1 ? 'set is' : 'sets are'} left out of the log.
         </Body>
       ) : null}
+      {/* Who sees it is chosen here, as the workout is saved (ADR 0039). */}
+      <AudienceChoice workout={w} privacy={privacy} onChange={(audience) => actions.setSharing(w.id, { audience })} />
+      {!privacy && w.audience === 'default' ? <Label>Your Workouts privacy setting applies unless you pick one here.</Label> : null}
       <SlideToConfirm
         label="Slide to finish"
         // No name, no save: shake the field and put the cursor in it.

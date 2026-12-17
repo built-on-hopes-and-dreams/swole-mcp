@@ -45,7 +45,7 @@ export function Dimmed({ owner, style, children }: { owner?: string; style?: Vie
   const key = c ?? fallback;
   const dim = useAnimatedStyle(() => {
     const lit = key.value === '' || (owner !== undefined && key.value === owner);
-    return { opacity: withTiming(lit ? 1 : 0.28, { duration: t.motion.base }) };
+    return { opacity: withTiming(lit ? 1 : t.effects.focusDim, { duration: t.motion.base }) };
   });
   return <Animated.View style={[style, dim]}>{children}</Animated.View>;
 }

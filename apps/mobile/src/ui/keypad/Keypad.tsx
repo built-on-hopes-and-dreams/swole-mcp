@@ -112,9 +112,15 @@ export function KeypadHost({ children }: { children: ReactNode }) {
   );
 }
 
+/** Next field (the bar's Next), on into the next set at the end of one. */
 const move = (dir: 1 | -1) => {
   haptic('key');
   keypad.move(dir);
+};
+/** The arrows: the same column in the next or previous set (ADR 0039). */
+const moveSet = (dir: 1 | -1) => {
+  haptic('key');
+  keypad.moveSet(dir);
 };
 
 function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | null; step: number }) {
@@ -123,19 +129,20 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
   return (
     <View style={{ flex: 1, paddingHorizontal: GAP, gap: GAP }}>
       <View style={{ height: BAR, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <BarButton glyph="chevron.down" flip label="Previous field" onPress={() => move(-1)} />
-        <BarButton glyph="chevron.down" label="Next field" onPress={() => move(1)} />
+        <BarButton glyph="chevron.down" flip label="Previous set" onPress={() => moveSet(-1)} />
+        <BarButton glyph="chevron.down" label="Next set" onPress={() => moveSet(1)} />
         <Label tone="accent" style={{ flex: 1, marginLeft: t.space.sm }} numberOfLines={1}>
           {label}
         </Label>
         <Pressable
           accessibilityRole="button"
-          onPress={closePad}
+          accessibilityLabel="Next field"
+          onPress={() => move(1)}
           hitSlop={8}
           style={{ paddingHorizontal: t.space.md, height: BAR, justifyContent: 'center' }}
         >
           <Label tone="accent" style={{ fontSize: 13 }}>
-            Done
+            Next
           </Label>
         </Pressable>
       </View>
@@ -164,12 +171,12 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
         <Key k="0" label="0" />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Next field"
-          onPressIn={() => move(1)}
+          accessibilityLabel="Done"
+          onPress={closePad}
           style={({ pressed }) => ({ flex: 2, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md') })}
         >
           <Display size={24} tone="onAccent">
-            Next
+            Done
           </Display>
         </Pressable>
       </View>

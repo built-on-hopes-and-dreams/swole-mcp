@@ -25,6 +25,16 @@ export const VOLT_COLORS: ThemeSourceColors = {
   bronze: '#F08A4B',
   skeleton: '#1A1D23',
   scrim: 'rgba(8,9,11,0.6)',
+  // Warm before, cool after; the two sides a blue and violet pair; technique sets hot (ADR 0039).
+  setType: {
+    warmup: '#FFB020',
+    main: '#F4F7FB',
+    left: '#5AA9FF',
+    right: '#B394FF',
+    drop: '#FF62C0',
+    failure: '#FF5A4E',
+    cooldown: '#4BE08A',
+  },
 };
 
 /**
