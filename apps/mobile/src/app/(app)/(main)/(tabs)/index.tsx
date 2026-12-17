@@ -17,6 +17,7 @@ import { PrimaryButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { TabHeader } from '../../../../ui/TabHeader';
 import { Screen } from '../../../../ui/Screen';
+import { TabBody } from '../../../../ui/TabSkeleton';
 import { TextButton } from '../../../../ui/TextButton';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { Label } from '../../../../ui/Text';
@@ -32,6 +33,30 @@ const WEEK_MS = 7 * 24 * 3600 * 1000;
  * this week at a glance, and the month of training as a calendar (ADR 0041).
  */
 export default function Dashboard() {
+  const { profile } = useProfile();
+  return (
+    <Screen>
+      <TabHeader
+        kicker={greeting()}
+        title={profile.displayName ?? ''}
+        lines={2}
+        right={
+          <Link href="/profile" asChild>
+            <Pressable accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={8}>
+              <Avatar uri={profile.avatarUrl} size={36} />
+            </Pressable>
+          </Link>
+        }
+      />
+      <TabBody tab="index">
+        <Home />
+      </TabBody>
+    </Screen>
+  );
+}
+
+/** Everything under the greeting. */
+function Home() {
   const t = useTheme();
   const { profile, units } = useProfile();
   const active = useRunningWorkout();
@@ -60,20 +85,7 @@ export default function Dashboard() {
   }, [history, facts, profile.bodyMassKg, units]);
 
   return (
-    <Screen>
-      <TabHeader
-        kicker={greeting()}
-        title={profile.displayName ?? ''}
-        lines={2}
-        right={
-          <Link href="/profile" asChild>
-            <Pressable accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={8}>
-              <Avatar uri={profile.avatarUrl} size={36} />
-            </Pressable>
-          </Link>
-        }
-      />
-
+    <>
       <View>
         {active ? (
           <PrimaryButton label="Resume workout" onPress={() => router.push('/workout/active')} />
@@ -119,7 +131,7 @@ export default function Dashboard() {
       <View style={{ marginTop: t.space.xl, paddingBottom: active ? 80 : 0 }}>
         <TrainingCalendar pendingSync={sync.pending} />
       </View>
-    </Screen>
+    </>
   );
 }
 

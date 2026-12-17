@@ -3,18 +3,22 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { PlannedList, type PlannedItem } from '../../ui/PlannedList';
 import { Screen } from '../../ui/Screen';
 import { TabHeader } from '../../ui/TabHeader';
+import { TabBody } from '../../ui/TabSkeleton';
+import type { TabName } from '../../navigation/tabs';
 import { Label } from '../../ui/Text';
 
 /** A tab whose features aren't built yet: says what it will hold, nothing to press. */
-export function TabPlaceholder({ title, sub, planned }: { title: string; sub: string; planned: readonly PlannedItem[] }) {
+export function TabPlaceholder({ tab, title, sub, planned }: { tab: TabName; title: string; sub: string; planned: readonly PlannedItem[] }) {
   const t = useTheme();
   return (
     <Screen>
       <TabHeader title={title} sub={sub} />
-      <View style={{ gap: t.space.sm }}>
-        <Label>Coming to this tab</Label>
-        <PlannedList items={planned} />
-      </View>
+      <TabBody tab={tab}>
+        <View style={{ gap: t.space.sm }}>
+          <Label>Coming to this tab</Label>
+          <PlannedList items={planned} />
+        </View>
+      </TabBody>
     </Screen>
   );
 }

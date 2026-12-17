@@ -1,9 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View, type DimensionValue } from 'react-native';
 import Animated, { Easing, cancelAnimation, makeMutable, useAnimatedStyle, withRepeat, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { usePathname } from 'expo-router';
-import { TABS } from '../navigation/tabs';
+import { useIsFocused, useNavigation, usePathname, useRoute } from 'expo-router';
+import { besideOpenTab, tabLabel, type TabName } from '../navigation/tabs';
 import { useTheme } from '../theme/ThemeProvider';
 
 /** One pulse, there and back: dim to full. */
@@ -15,18 +14,38 @@ const pulse = makeMutable(DIM);
 let pulsing = 0;
 
 /**
- * Stands in for a tab page not opened yet, while it slides in on a swipe (ADR 0042): the page's
- * frame (safe area, `Screen`'s padding), a title, a sub-line and a few cards in `colors.skeleton`,
- * pulsing. Cheap by design: plain views, and one pulse for every skeleton and every block in it, on
- * the UI thread. The tab view keeps a skeleton for every tab not visited yet; only those beside the
- * open tab can slide into view, so only they pulse, and the pulse stops when none does. The real
- * page replaces it once opened.
+ * A tab page's content (ADR 0044). Every tab is drawn at launch with its own header (its real
+ * title) and this in place of its content, so a swipe always lands on the page's title over a
+ * skeleton, never a blank page. The content draws a frame after the tab is first focused (the frame
+ * lets the switch itself paint before the content mounts) and stays drawn. The tab selected at
+ * launch draws its content straight away, even under a screen opened on top of it.
  */
-export function TabSkeleton({ label, index }: { label: string; index: number }) {
+export function TabBody({ tab, children }: { tab: TabName; children: ReactNode }) {
+  const focused = useIsFocused();
+  const navigation = useNavigation();
+  const route = useRoute();
+  const [ready, setReady] = useState(() => {
+    const tabs = navigation.getState();
+    if (!tabs) throw new Error('TabBody belongs in a tab page');
+    return focused || tabs.routes[tabs.index].key === route.key;
+  });
+  useEffect(() => {
+    if (ready || !focused) return;
+    const frame = requestAnimationFrame(() => setReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, [focused, ready]);
+  return ready ? children : <TabSkeleton tab={tab} />;
+}
+
+/**
+ * The content of a tab page not opened yet, laid out as that page's content is, in
+ * `colors.skeleton` and pulsing (ADR 0003, 0044). Cheap by design: plain views, and one pulse for
+ * every skeleton, on the UI thread. Only the skeletons beside the open tab can slide into view, so
+ * only they pulse, and the pulse stops when none does.
+ */
+function TabSkeleton({ tab }: { tab: TabName }) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
-  const open = TABS.findIndex((tab) => tab.href === usePathname());
-  const beside = open >= 0 && Math.abs(open - index) <= 1;
+  const beside = besideOpenTab(usePathname(), tab);
   useEffect(() => {
     if (!beside) return;
     if (pulsing++ === 0) pulse.value = withRepeat(withTiming(1, { duration: PULSE_MS, easing: Easing.inOut(Easing.quad) }), -1, true);
@@ -38,26 +57,57 @@ export function TabSkeleton({ label, index }: { label: string; index: number }) 
     };
   }, [beside]);
   const style = useAnimatedStyle(() => ({ opacity: pulse.value }));
-
-  const block = (width: DimensionValue, height: number, radius = t.radius.sm) => ({ width, height, borderRadius: radius, backgroundColor: t.colors.skeleton });
+  const block = (width: DimensionValue, height: number, radius = t.radius.md) => <View style={{ width, height, borderRadius: radius, backgroundColor: t.colors.skeleton }} />;
+  const label = <View style={{ width: '35%', height: 14, borderRadius: t.radius.sm, backgroundColor: t.colors.skeleton }} />;
+  const section = (children: ReactNode, top = true) => <View style={{ gap: t.space.sm, marginTop: top ? t.space.xl : 0 }}>{children}</View>;
 
   return (
-    <View
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel={`Loading ${label}`}
-      style={{ flex: 1, backgroundColor: t.colors.canvas, paddingTop: insets.top + t.space.md, paddingHorizontal: t.space.lg }}
-    >
-      <Animated.View style={[{ gap: t.space.md }, style]}>
-        {/* TabHeader: title, then a sub-line. */}
-        <View style={{ gap: t.space.sm, marginBottom: t.space.sm }}>
-          <View style={block('55%', 36)} />
-          <View style={block('80%', 16)} />
+    <Animated.View accessible accessibilityRole="progressbar" accessibilityLabel={`Loading ${tabLabel(tab)}`} style={style}>
+      {tab === 'index' ? (
+        <>
+          {block('100%', 56)}
+          {section(
+            <>
+              {label}
+              {block('100%', 72)}
+            </>,
+          )}
+          {section(<View style={{ width: '100%', aspectRatio: 1, borderRadius: t.radius.md, backgroundColor: t.colors.skeleton }} />)}
+        </>
+      ) : tab === 'library' ? (
+        <View style={{ gap: t.space.xl }}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={{ gap: t.space.sm }}>
+              {label}
+              <View style={{ flexDirection: 'row', gap: t.space.md, overflow: 'hidden' }}>
+                {block('43%', 150)}
+                {block('43%', 150)}
+                {block('43%', 150)}
+              </View>
+            </View>
+          ))}
         </View>
-        <View style={block('100%', 140, t.radius.md)} />
-        <View style={block('100%', 96, t.radius.md)} />
-        <View style={block('100%', 96, t.radius.md)} />
-      </Animated.View>
-    </View>
+      ) : tab === 'network' ? (
+        <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, marginBottom: t.space.md }}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <View key={i}>{block(36, 36, t.radius.sm)}</View>
+            ))}
+          </View>
+          <View style={{ gap: t.space.md }}>
+            {block('100%', 180)}
+            {block('100%', 180)}
+          </View>
+        </>
+      ) : (
+        section(
+          <>
+            {label}
+            {block('100%', 192)}
+          </>,
+          false,
+        )
+      )}
+    </Animated.View>
   );
 }

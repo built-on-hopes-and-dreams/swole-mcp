@@ -1,6 +1,6 @@
 # 0043 — The tabs on Expo Router's swipeable tabs
 
-**Date:** 2026-12-17 · **Status:** accepted · **Builds on:** 0018, 0032, 0042 · **Supersedes:** 0041 on swiping between tabs (`SwipeTabSlot`); 0018 on headless `expo-router/ui` tabs; 0042 on how the skeleton and the spotlight get the pager's state
+**Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0044 (the skeleton) · **Builds on:** 0018, 0032, 0042 · **Supersedes:** 0041 on swiping between tabs (`SwipeTabSlot`); 0018 on headless `expo-router/ui` tabs; 0042 on how the skeleton and the spotlight get the pager's state
 
 ## Context
 Swiping between tabs (0041) was our own code: headless `expo-router/ui` tabs, a `PagerView` beside

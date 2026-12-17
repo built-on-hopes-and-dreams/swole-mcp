@@ -1,6 +1,6 @@
 # 0042 — Back as a text button, green done sets, tab skeletons and a sliding tab spotlight
 
-**Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0043 (the spotlight and skeleton read the tab view, not our pager) · **Builds on:** 0032, 0038, 0039 · **Supersedes:** 0040 on Back as a round icon button and on the done row's flat `success` tint; 0041 on an unopened tab sliding in empty and on the pane lighting only when a swipe settles; 0032 on the selected tab's accent pill
+**Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0043 (the spotlight and skeleton read the tab view, not our pager) and by 0044 (the skeleton's contents) · **Builds on:** 0032, 0038, 0039 · **Supersedes:** 0040 on Back as a round icon button and on the done row's flat `success` tint; 0041 on an unopened tab sliding in empty and on the pane lighting only when a swipe settles; 0032 on the selected tab's accent pill
 
 ## Context
 The user asked that Back be a text button, and that a completed set's highlight be a green
