@@ -6,7 +6,8 @@ import { useNow } from '../../lib/useNow';
 import { isTabPath } from '../../navigation/tabs';
 import { CONTROL_PANE_HEIGHT, CONTROL_PANE_LIFT } from '../../ui/ControlPane';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
-import { Body, Label } from '../../ui/Text';
+import { glow } from '../../ui/energy';
+import { Body, Kicker, Label } from '../../ui/Text';
 import { useActiveWorkout } from './hooks';
 import { durationOf } from './format';
 
@@ -71,7 +72,11 @@ export function ActiveWorkoutBar() {
         bottom: barBottom(path, insets.bottom, t.space.md),
         height: BAR_HEIGHT,
         borderRadius: t.radius.sm,
-        backgroundColor: pressed ? t.colors.line : t.colors.surface,
+        backgroundColor: pressed ? t.colors.raised : t.colors.surface,
+        // A running workout is live state: outlined in the accent with its glow (ADR 0032).
+        borderWidth: t.effects.stroke,
+        borderColor: t.colors.accent,
+        ...glow(t, 'md'),
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: t.space.md,
@@ -79,14 +84,14 @@ export function ActiveWorkoutBar() {
       })}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <Label>In progress</Label>
+        <Kicker>In progress</Kicker>
         <Body weight="700" numberOfLines={1}>{w.name}</Body>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Body weight="700" style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w, now)}</Body>
+        <Body weight="700" tone="accent" style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w, now)}</Body>
         <Label>{done}/{total} sets</Label>
       </View>
-      <Glyph name="arrow.forward" size={18} color={t.colors.inkMuted} />
+      <Glyph name="arrow.forward" size={18} color={t.colors.accent} />
     </Pressable>
   );
 }

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../Button';
+import { glow } from '../energy';
 import { Body, Display } from '../Text';
 import { Backdrop, type BlurTarget } from '../backdrop/Backdrop';
 
@@ -146,6 +147,9 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
             backgroundColor: t.colors.surface,
             borderTopWidth: 3,
             borderColor: t.colors.accent,
+            borderTopLeftRadius: t.radius.md,
+            borderTopRightRadius: t.radius.md,
+            ...glow(t, 'lg'),
             paddingHorizontal: t.space.lg,
             paddingTop: t.space.lg,
             paddingBottom: insets.bottom + t.space.lg,

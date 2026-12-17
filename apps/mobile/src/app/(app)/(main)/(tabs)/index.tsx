@@ -19,7 +19,7 @@ import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Screen } from '../../../../ui/Screen';
 import { TextButton } from '../../../../ui/TextButton';
 import { StatStrip } from '../../../../ui/StatStrip';
-import { Body, Display, Label } from '../../../../ui/Text';
+import { Body, Display, Kicker, Label } from '../../../../ui/Text';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useAgentAdding } from '../../../../data/useAgentEdits';
@@ -71,7 +71,7 @@ export default function Dashboard() {
         }
       />
       <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-        <Label>{greeting()}</Label>
+        <Kicker>{greeting()}</Kicker>
         <Display size={32} numberOfLines={2}>{profile.displayName}</Display>
       </View>
 

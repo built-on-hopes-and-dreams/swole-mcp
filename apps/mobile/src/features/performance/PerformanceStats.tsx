@@ -237,7 +237,7 @@ function TopRow({ medal, title, sub, onPress }: { medal: 1 | 2 | 3; title: strin
         gap: t.space.md,
         minHeight: 48,
         borderRadius: t.radius.sm,
-        backgroundColor: pressed ? t.colors.surface : 'transparent',
+        backgroundColor: pressed ? t.colors.raised : 'transparent',
       })}
     >
       <Medal rank={medal} size={20} />

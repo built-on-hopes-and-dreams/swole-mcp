@@ -171,7 +171,7 @@ function TypedCell({
         placeholderTextColor={t.colors.inkMuted}
         selectTextOnFocus
         accessibilityLabel={label}
-        style={{ flex: 1, height: CELL_H, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: locked ? t.colors.inkMuted : t.colors.ink, backgroundColor: locked ? 'transparent' : t.colors.surface, borderRadius: t.radius.sm }}
+        style={{ flex: 1, height: CELL_H, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: locked ? t.colors.inkMuted : t.colors.ink, backgroundColor: locked ? 'transparent' : t.colors.raised, borderRadius: t.radius.sm }}
       />
     );
   }
@@ -189,10 +189,10 @@ function TypedCell({
         disabled={!!hidden}
         textColor={color(locked ? t.colors.inkMuted : t.colors.ink)}
         placeholderColor={color(t.colors.inkMuted)}
-        fillColor={color(locked ? 'transparent' : t.colors.surface)}
+        fillColor={color(locked ? 'transparent' : t.colors.raised)}
         accentColor={color(t.colors.accent)}
         radius={t.radius.sm}
-        borderWidth={1.5}
+        borderWidth={t.effects.stroke}
         fontFamily={t.fonts.body}
         fontWeight={700}
         fontSize={18}

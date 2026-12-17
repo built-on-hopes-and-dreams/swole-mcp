@@ -15,7 +15,7 @@ react-native-timer-picker has a `pickerFeedback` callback for exactly this, fire
 
 ## Decision
 - `lib/haptics.ts` exposes `haptic(kind)` with meanings, not effects: `key`, `tick`, `card`,
-  `dial`, `slot`. Each maps to an Android constant, with a fallback where the constant is newer
+  `dial`, `slot`, and `go` (the primary action and switching section, added by 0032). Each maps to an Android constant, with a fallback where the constant is newer
   than the phone (CONFIRM is Android 11, SEGMENT_TICK 14), and to an iOS generator.
 - Fire and forget: nothing awaits the native call; a build without the module plays nothing.
 - Stream kinds (`dial`, `slot`) are paced to one every 35 ms (`lib/hapticPace.ts`, tested): a slow

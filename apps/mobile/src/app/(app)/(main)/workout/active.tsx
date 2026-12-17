@@ -256,7 +256,7 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
             alignItems: 'center',
             justifyContent: 'center',
             borderRadius: t.radius.sm,
-            backgroundColor: pressed ? t.colors.surface : 'transparent',
+            backgroundColor: pressed ? t.colors.raised : 'transparent',
           })}
         >
           {/* The theme's down chevron, turned to point left. */}
@@ -264,7 +264,7 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
             <Glyph name="chevron.down" size={18} color={t.colors.ink} />
           </View>
         </Pressable>
-        <Display size={24} style={{ flex: 1, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+        <Display size={24} tabular style={{ flex: 1 }} numberOfLines={1}>
           {durationOf(w, now)}
         </Display>
         <WorkoutTimer workoutId={w.id} height={BAR_H} />
@@ -365,7 +365,7 @@ function EndSheet({
           }}
         />
       </Animated.View>
-      <Display size={32} style={{ fontVariant: ['tabular-nums'] }}>
+      <Display size={32} tabular>
         {durationOf(w, now)}
       </Display>
       <StatStrip

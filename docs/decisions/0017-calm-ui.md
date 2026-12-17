@@ -1,6 +1,6 @@
 # 0017 — Calm, glanceable UI
 
-**Date:** 2026-12-13 · **Status:** accepted · **Supersedes:** 0004
+**Date:** 2026-12-13 · **Status:** superseded by 0032 · **Supersedes:** 0004
 
 ## Context
 The poster look from 0004 (condensed all-caps display type, monospace all-caps labels, outlines on

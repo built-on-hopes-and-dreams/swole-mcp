@@ -49,7 +49,7 @@ export function DurationCell({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: t.radius.sm,
-        backgroundColor: locked ? 'transparent' : pressed ? t.colors.line : t.colors.surface,
+        backgroundColor: locked ? 'transparent' : pressed ? t.colors.line : t.colors.raised,
       })}
     >
       <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'], color: locked ? t.colors.inkMuted : empty ? t.colors.inkMuted : t.colors.ink }}>

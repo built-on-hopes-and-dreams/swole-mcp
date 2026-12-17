@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { Body, Label, type Tone } from './Text';
+import { Display, Label, type Tone } from './Text';
 
 export interface Stat {
   label: string;
@@ -11,8 +11,8 @@ export interface Stat {
   lead?: ReactNode;
 }
 
-/** A row of label/value cells, grouped by space only (ADR 0017). Dashboard numbers, workout totals. */
-export function StatStrip({ stats, size = 18 }: { stats: readonly Stat[]; size?: number }) {
+/** A row of label/value cells, grouped by space only. Values in the poster face (ADR 0032): dashboard numbers, workout totals. */
+export function StatStrip({ stats, size = 26 }: { stats: readonly Stat[]; size?: number }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: t.space.md }}>
@@ -24,9 +24,9 @@ export function StatStrip({ stats, size = 18 }: { stats: readonly Stat[]; size?:
           <Label>{s.label}</Label>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
             {s.lead}
-            <Body weight="700" tone={s.tone ?? 'ink'} style={{ flexShrink: 1, fontSize: size, lineHeight: size * 1.25 }} numberOfLines={1} adjustsFontSizeToFit>
+            <Display size={size} tone={s.tone ?? 'ink'} style={{ flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit>
               {s.value}
-            </Body>
+            </Display>
           </View>
         </View>
       ))}

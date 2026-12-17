@@ -4,6 +4,7 @@ import Animated, { useAnimatedProps, useAnimatedReaction, useAnimatedStyle, type
 import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
+import { glow } from './energy';
 import { Body, Label } from './Text';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -44,9 +45,10 @@ export function HoldRing({ progress, seconds, action }: { progress: SharedValue<
           paddingRight: t.space.md,
           paddingVertical: 6,
           borderRadius: SIZE,
-          backgroundColor: t.colors.surface,
-          borderWidth: 1,
-          borderColor: t.colors.line,
+          backgroundColor: t.colors.raised,
+          borderWidth: t.effects.stroke,
+          borderColor: t.colors.accent,
+          ...glow(t, 'md'),
         },
         pill,
       ]}

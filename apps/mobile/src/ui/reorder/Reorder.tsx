@@ -20,6 +20,7 @@ import { keypad } from '../keypad/keypadState';
 import { HoldRing } from '../HoldRing';
 import { haptic } from '../../lib/haptics';
 import { Backdrop } from '../backdrop/Backdrop';
+import { glow } from '../energy';
 
 const slotTick = () => haptic('slot');
 
@@ -241,8 +242,6 @@ function Lifted({
   const style = useAnimatedStyle(() => ({
     opacity: Math.min(1, lift.value * 3),
     transform: [{ translateY: fingerY.value - originY.value - ROW / 2 }, { scale: 1 + 0.03 * lift.value }],
-    elevation: 12 * lift.value,
-    shadowOpacity: 0.35 * lift.value,
   }));
   return (
     <Animated.View
@@ -250,11 +249,9 @@ function Lifted({
         rowBase(t),
         {
           backgroundColor: t.colors.surface,
-          borderWidth: 1.5,
+          borderWidth: t.effects.stroke,
           borderColor: t.colors.accent,
-          shadowColor: '#000',
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
+          ...glow(t, 'lg'),
         },
         style,
       ]}

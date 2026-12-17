@@ -60,7 +60,7 @@ export function WorkoutTitleInput({
         color: t.colors.ink,
         paddingVertical: 4,
         paddingHorizontal: 0,
-        borderBottomWidth: 1.5,
+        borderBottomWidth: t.effects.stroke,
         borderColor: invalid ? t.colors.danger : focused ? t.colors.accent : 'transparent',
       }}
     />

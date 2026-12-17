@@ -56,7 +56,7 @@ export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean; 
   gap: t.space.sm,
   minHeight: 48,
   borderBottomWidth: s.active ? 2 : 1,
-  borderBottomColor: s.error ? t.colors.danger : s.active ? t.colors.accent : t.colors.line,
+  borderBottomColor: s.error ? t.colors.danger : s.active ? t.colors.accent : t.colors.edge,
   opacity: s.disabled ? 0.6 : 1,
 });
 

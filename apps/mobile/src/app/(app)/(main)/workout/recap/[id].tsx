@@ -23,7 +23,7 @@ import { PrimaryButton } from '../../../../../ui/Button';
 import { Masthead } from '../../../../../ui/Masthead';
 import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
-import { Body, Display, Label } from '../../../../../ui/Text';
+import { Body, Display, Kicker, Label } from '../../../../../ui/Text';
 
 import { WorkoutSharing, useShareComposer } from '../../../../../features/social/WorkoutSharing';
 /**
@@ -82,7 +82,7 @@ export default function Recap() {
       >
         <Masthead right={isFresh ? 'Saved' : shortDate(w.startedAt)} />
         <LiveMark path="name" style={{ marginTop: t.space.xl, marginBottom: t.space.lg, gap: t.space.sm }}>
-          <Label tone="accent">{isFresh ? 'Workout done' : 'Workout'}</Label>
+          <Kicker>{isFresh ? 'Workout done' : 'Workout'}</Kicker>
           <Display size={32} numberOfLines={2}>{w.name}</Display>
         </LiveMark>
 
@@ -92,7 +92,7 @@ export default function Recap() {
         {card(
           <LiveMark path={['startedAt', 'endedAt']} style={{ gap: t.space.xs }}>
             <Label>Time under the bar</Label>
-            <Display size={32} style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w)}</Display>
+            <Display size={32}>{durationOf(w)}</Display>
           </LiveMark>,
         )}
         {card(
@@ -121,7 +121,7 @@ export default function Recap() {
           ? card(
               <>
                 <Label>Heaviest set</Label>
-                <Body weight="700" style={{ fontSize: 22, lineHeight: 28 }}>{best.name}</Body>
+                <Display size={22}>{best.name}</Display>
                 <Body tone="muted">
                   {(() => {
                     const u = unitFor('load', { display: {} }, units)!;

@@ -5,6 +5,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { glow } from '../energy';
 import { useTheme } from '../../theme/ThemeProvider';
 
 /**
@@ -94,6 +95,9 @@ export function Drawer({ header, children, heightRatio = 0.86 }: { header?: Reac
               backgroundColor: t.colors.canvas,
               borderTopWidth: 3,
               borderColor: t.colors.accent,
+              borderTopLeftRadius: t.radius.md,
+              borderTopRightRadius: t.radius.md,
+              ...glow(t, 'lg'),
               paddingBottom: insets.bottom,
             },
             sheet,

@@ -148,7 +148,7 @@ export default function TemplateEditor() {
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderRadius: t.radius.sm,
-                      backgroundColor: pressed ? t.colors.surface : 'transparent',
+                      backgroundColor: pressed ? t.colors.raised : 'transparent',
                     })}
                   >
                     <View style={{ transform: [{ rotate: '90deg' }] }}>

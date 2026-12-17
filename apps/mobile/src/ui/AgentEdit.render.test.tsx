@@ -9,7 +9,7 @@ import { AccessibilityInfo } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { FLASH_MS, TAG_MS, type AgentEdit, type AgentEdits, type AgentEditView } from '../data/agentEdits';
 import { useServerDrawnEditView } from '../data/useAgentEdits';
-import { AddingRow, AgentEditScope, AgentEditTop, GLOW, LiveMark, LiveRow } from './AgentEdit';
+import { AddingRow, AgentEditScope, AgentEditTop, LiveMark, LiveRow } from './AgentEdit';
 import { NoteField } from './NoteField';
 import { motion } from '../../test/stubs/reanimated';
 
@@ -143,7 +143,7 @@ test('after saving text with spaces at the end, a note from elsewhere still show
 
 test('with reduced motion the editing line stands still; otherwise a part sweeps along it', () => {
   const sweeping = (r: ReactTestRenderer) => {
-    const line = r.root.find((n) => (n.type as unknown) === 'View' && (n.props.style as { height?: number } | undefined)?.height === 2);
+    const line = r.root.find((n) => (n.type as unknown) === 'View' && (n.props.style as { height?: number } | undefined)?.height === 3);
     return line.findAll((n) => (n.type as unknown) === 'Animated.View').length;
   };
   for (const reduce of [false, true]) {
@@ -167,10 +167,10 @@ test('with reduced motion the glow shows still at full strength for the flash, t
         .map((n) => (n.props.style as [unknown, { opacity: number }])[1].opacity);
     act(() => control.setShown!(edit(['name'], 9)));
     act(() => control.setItems!(['a'])); // draw again: the test's styles are read when drawn
-    assert.deepEqual(glow(), [GLOW, 0], 'the changed part glows, the other does not');
+    assert.deepEqual(glow(), [1, 0], 'the changed part glows, the other does not');
     act(() => mock.timers.tick(FLASH_MS - 1));
     act(() => control.setItems!(['a']));
-    assert.deepEqual(glow(), [GLOW, 0], 'still, for the whole flash');
+    assert.deepEqual(glow(), [1, 0], 'still, for the whole flash');
     act(() => mock.timers.tick(1));
     act(() => control.setItems!(['a']));
     assert.deepEqual(glow(), [0, 0]);

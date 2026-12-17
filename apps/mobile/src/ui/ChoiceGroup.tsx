@@ -42,9 +42,9 @@ export function ChoiceGroup<V extends string>({
               gap: t.space.md,
               paddingVertical: t.space.md,
               paddingHorizontal: t.space.md,
-              borderWidth: selected ? 2 : 1,
-              borderColor: selected ? t.colors.accent : t.colors.line,
-              backgroundColor: pressed ? t.colors.surface : selected ? t.colors.surface : 'transparent',
+              borderWidth: t.effects.stroke,
+              borderColor: selected ? t.colors.accent : t.colors.edge,
+              backgroundColor: pressed ? t.colors.raised : selected ? t.colors.accentSoft : 'transparent',
               borderRadius: t.radius.sm,
             })}
           >

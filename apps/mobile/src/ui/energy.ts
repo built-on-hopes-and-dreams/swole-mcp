@@ -1,0 +1,71 @@
+import { useCallback, useState } from 'react';
+import { Pressable, type GestureResponderEvent, type PressableProps, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import type { Theme } from '../theme/ThemeProvider';
+
+/**
+ * The kit's shared energy effects (ADR 0032), so every lit thing looks the same: the accent
+ * gradient, the glow it throws, and the spring a pressed control gives. Built on React Native's
+ * own `backgroundImage` gradients and `boxShadow` (new architecture), so nothing native is added.
+ */
+
+/**
+ * A solid accent fill swept into accentEnd at the theme's gradient angle: primary actions, the
+ * selected section, progress fills. `pressed` flattens it to accentEnd, so a press shows even
+ * with reduced motion, when nothing moves.
+ */
+export const accentFill = (t: Theme, pressed = false): ViewStyle =>
+  pressed
+    ? { backgroundColor: t.colors.accentEnd }
+    : {
+        backgroundColor: t.colors.accent,
+        backgroundImage: `linear-gradient(${t.effects.gradientAngle}deg, ${t.colors.accent}, ${t.colors.accentEnd})`,
+      };
+
+/** Light thrown around a lit thing, in the theme's glow colour, at one of the theme's glow sizes. */
+export const glow = (t: Theme, size: keyof Theme['effects']['glow']): ViewStyle => ({ boxShadow: `0 0 ${t.effects.glow[size]}px ${t.colors.glow}` });
+
+/** The spring itself: down on touch, back with a little overshoot on release; still with reduced motion. */
+function usePressPop(t: Theme) {
+  const reduce = useReducedMotion();
+  const scale = useSharedValue(1);
+  const onPressIn = useCallback(() => {
+    if (!reduce) scale.value = withTiming(t.motion.pressScale, { duration: t.motion.fast });
+  }, [reduce, scale, t.motion.pressScale, t.motion.fast]);
+  // Always comes back to full size, even if reduced motion was turned on while it was held.
+  const onPressOut = useCallback(() => {
+    scale.value = reduce ? 1 : withSpring(1, t.motion.pop);
+  }, [reduce, scale, t.motion.pop]);
+  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return { onPressIn, onPressOut, style };
+}
+
+/** A Pressable whose face can carry usePressed's spring style. */
+export const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/**
+ * A press that gives, for an AnimatedPressable: the control springs down on touch and back on
+ * release (still with reduced motion, when its pressed colour is what shows). Returns the
+ * pressed state to colour it by, handlers that keep the caller's onPressIn and onPressOut, and the
+ * spring style to put last in its style array.
+ */
+export function usePressed(t: Theme, { onPressIn, onPressOut }: Pick<PressableProps, 'onPressIn' | 'onPressOut'>) {
+  const pop = usePressPop(t);
+  const [pressed, setPressed] = useState(false);
+  return {
+    pressed,
+    style: pop.style,
+    handlers: {
+      onPressIn: (e: GestureResponderEvent) => {
+        setPressed(true);
+        pop.onPressIn();
+        onPressIn?.(e);
+      },
+      onPressOut: (e: GestureResponderEvent) => {
+        setPressed(false);
+        pop.onPressOut();
+        onPressOut?.(e);
+      },
+    },
+  };
+}

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, View, type PressableProps } from 'react-native';
+import { View, type PressableProps } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
+import { AnimatedPressable, usePressed } from './energy';
 import { Label } from './Text';
 
 /**
@@ -21,38 +22,45 @@ export function IconAction({
 }: Omit<PressableProps, 'style' | 'children'> & { glyph: GlyphSlot; label: string; badge?: string; tone?: 'ink' | 'danger'; active?: boolean; size?: number }) {
   const t = useTheme();
   const [tip, setTip] = useState(false);
-  // Neutral even when active (ADR 0017: accent is for the primary action); the badge shows state.
-  const color = tone === 'danger' ? t.colors.danger : t.colors.ink;
+  const press = usePressed(t, {
+    onPressIn: p.onPressIn,
+    onPressOut: (e) => {
+      setTip(false);
+      p.onPressOut?.(e);
+    },
+  });
+  // Active (a rest time set, a note written) lights in the accent (ADR 0032).
+  const color = tone === 'danger' ? t.colors.danger : active ? t.colors.accent : t.colors.ink;
   return (
     // zIndex: the tooltip draws over the rows below this one.
     <View style={{ zIndex: tip ? 10 : 0 }}>
-      <Pressable
+      <AnimatedPressable
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ selected: !!active }}
         hitSlop={4}
         delayLongPress={350}
         {...p}
+        {...press.handlers}
         onLongPress={() => setTip(true)}
-        onPressOut={(e) => {
-          setTip(false);
-          p.onPressOut?.(e);
-        }}
-        style={({ pressed }) => ({
-          height: size,
-          minWidth: size,
-          paddingHorizontal: badge ? 8 : 0,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 6,
-          borderRadius: t.radius.sm,
-          backgroundColor: pressed ? t.colors.line : t.colors.surface,
-        })}
+        style={[
+          {
+            height: size,
+            minWidth: size,
+            paddingHorizontal: badge ? 8 : 0,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            borderRadius: t.radius.sm,
+            backgroundColor: press.pressed ? t.colors.line : active && tone !== 'danger' ? t.colors.accentSoft : t.colors.raised,
+          },
+          press.style,
+        ]}
       >
         <Glyph name={glyph} size={16} color={color} />
         {badge ? <Label style={{ color, fontVariant: ['tabular-nums'] }}>{badge}</Label> : null}
-      </Pressable>
+      </AnimatedPressable>
       {tip ? (
         // Wide transparent box so the label sizes to its text, not to the 36 px button.
         <Animated.View

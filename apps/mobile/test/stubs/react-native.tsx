@@ -51,3 +51,10 @@ export const AccessibilityInfo = {
     this.announced.push(text);
   },
 };
+
+/** Render tests run as Android, the app's first platform. */
+export const Platform = {
+  OS: 'android' as const,
+  Version: 34,
+  select: <T,>(o: { android?: T; default?: T }) => (o.android ?? o.default) as T,
+};

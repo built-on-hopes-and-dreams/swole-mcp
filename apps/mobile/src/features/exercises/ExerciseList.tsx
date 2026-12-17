@@ -332,7 +332,7 @@ const ExerciseRow = memo(function ExerciseRow({
           paddingHorizontal: t.space.sm,
           marginHorizontal: -t.space.sm,
           borderRadius: t.radius.sm,
-          backgroundColor: pressed ? t.colors.surface : 'transparent',
+          backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >
         <View style={{ flex: 1, gap: 2 }}>

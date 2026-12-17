@@ -24,7 +24,7 @@ import { StatStrip } from '../../../../ui/StatStrip';
 import { TextButton } from '../../../../ui/TextButton';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Tabs } from '../../../../ui/Tabs';
-import { Body, Display, Label } from '../../../../ui/Text';
+import { Body, Display, Kicker, Label } from '../../../../ui/Text';
 import { Medal } from '../../../../ui/Medal';
 import { NavRow } from '../../../../ui/NavRow';
 import { NoteField } from '../../../../ui/NoteField';
@@ -77,7 +77,7 @@ export default function ExerciseInfo() {
           <View style={{ gap: t.space.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
               <LiveMark path={['name', 'equipment']} style={{ flex: 1, gap: t.space.sm }}>
-                <Label>{ex ? [...ex.equipment.map(equipmentLabel), ex.custom ? 'Yours' : null, ex.deleted ? 'Deleted' : null].filter(Boolean).join(' · ') || 'Exercise' : 'Exercise'}</Label>
+                <Kicker tone="muted">{ex ? [...ex.equipment.map(equipmentLabel), ex.custom ? 'Yours' : null, ex.deleted ? 'Deleted' : null].filter(Boolean).join(' · ') || 'Exercise' : 'Exercise'}</Kicker>
                 <Display size={24} numberOfLines={2}>
                   {ex?.name ?? 'Unknown exercise'}
                 </Display>

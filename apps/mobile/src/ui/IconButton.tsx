@@ -17,7 +17,7 @@ export function IconButton({ glyph, size = 20, accessibilityLabel, ...p }: Omit<
         borderRadius: (size + 16) / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: pressed ? t.colors.surface : 'transparent',
+        backgroundColor: pressed ? t.colors.raised : 'transparent',
       })}
     >
       <Glyph name={glyph} size={size} color={t.colors.inkMuted} />

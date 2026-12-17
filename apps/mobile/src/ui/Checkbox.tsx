@@ -71,10 +71,10 @@ export function Checkbox({ checked, onPress, label, size = 32 }: { checked: bool
         width: size,
         height: size,
         borderRadius: t.radius.sm,
-        borderWidth: 1.5,
+        borderWidth: t.effects.stroke,
         // Once confirmed, the border matches the fill, so no grey hairline shows at the corners.
-        borderColor: checked ? t.colors.success : pressed ? t.colors.ink : t.colors.line,
-        backgroundColor: pressed ? t.colors.surface : 'transparent',
+        borderColor: checked ? t.colors.success : pressed ? t.colors.ink : t.colors.edge,
+        backgroundColor: pressed ? t.colors.raised : 'transparent',
         alignItems: 'center',
         justifyContent: 'center',
       })}
@@ -82,7 +82,7 @@ export function Checkbox({ checked, onPress, label, size = 32 }: { checked: bool
       {/* The checked look, over the unchecked box: fill and border in the success color. */}
       <Animated.View
         pointerEvents="none"
-        style={[{ position: 'absolute', top: -1.5, left: -1.5, right: -1.5, bottom: -1.5, borderRadius: t.radius.sm, backgroundColor: t.colors.success }, fill]}
+        style={[{ position: 'absolute', top: -t.effects.stroke, left: -t.effects.stroke, right: -t.effects.stroke, bottom: -t.effects.stroke, borderRadius: t.radius.sm, backgroundColor: t.colors.success }, fill]}
       />
       <Animated.View pointerEvents="none" style={tick}>
         <Glyph name="check" size={size * 0.62} color={t.colors.onSuccess} />

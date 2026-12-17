@@ -1,6 +1,6 @@
 # 0004 — No generic "AI-generated" UI
 
-**Date:** 2026-12-12 · **Status:** superseded by 0017
+**Date:** 2026-12-12 · **Status:** superseded by 0017, which is superseded by 0032
 
 ## Decision
 UI must look intentionally designed for this app, not like a default template.

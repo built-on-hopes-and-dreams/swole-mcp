@@ -6,7 +6,7 @@
 The app grows from one home screen into five sections: Network, Lifestyle, Dashboard, Progress,
 Library. Dashboard is the home screen and must open first even though it sits in the middle, with
 its button raised so the bar reads as a control pane. Every element must take its look and glyphs
-from the theme (0002) and follow the calm UI rules (0017).
+from the theme (0002) and follow the UI rules (now 0032, bold and high-energy).
 
 Expo Router 58 offers three tab layouts (https://docs.expo.dev/router/advanced/tabs/,
 https://docs.expo.dev/router/advanced/native-tabs/, https://docs.expo.dev/router/advanced/custom-tabs/):
@@ -27,8 +27,11 @@ https://docs.expo.dev/router/advanced/native-tabs/, https://docs.expo.dev/router
 - No new native code: only JavaScript and react-native-screens, which the app already has.
 
 ## Consequences
-- Selected tab is ink, others muted; accent stays for each screen's primary action (0017).
+- Selected tab is lit in the accent, others muted (0032).
 
 **Amended 2026-12-13:** at the user's request the selected tab uses the accent (raised button:
 accent fill with an `onAccent` glyph). An exception to 0017's accent rule for navigation state.
 - Overlays docked to the bottom on a tab screen (the active workout bar) add `CONTROL_PANE_HEIGHT`.
+
+**Amended 2026-12-17 (0032):** the raised button is the accent gradient with its glow; switching
+section plays the `go` haptic.

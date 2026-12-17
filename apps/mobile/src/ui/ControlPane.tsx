@@ -3,6 +3,8 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
+import { haptic } from '../lib/haptics';
+import { accentFill, glow } from './energy';
 import { Label } from './Text';
 
 /** Height of the pane above the bottom safe area. Overlays docked above it add this. */
@@ -16,7 +18,8 @@ const RAISED = 56;
 /**
  * Bottom control pane: a solid surface docked to the bottom edge holding the app's sections.
  * One button can stand raised in the middle, set into a canvas-coloured notch. The selected tab
- * takes the theme's accent (on the raised button: accent fill, onAccent glyph); others are muted.
+ * takes the theme's accent on a soft accent pill (on the raised button: the accent gradient with
+ * its glow, onAccent glyph); others are muted. Switching section gives a firm haptic (ADR 0032).
  *
  * The outer view is LIFT taller than the surface and transparent on top, so the raised button
  * sits inside its parent's bounds: Android doesn't deliver touches outside a parent's bounds.
@@ -58,7 +61,7 @@ type PaneButtonProps = Omit<ComponentProps<typeof Pressable>, 'children' | 'styl
 /** One button in the ControlPane. Accepts the props TabTrigger passes with `asChild`. */
 export function PaneButton({ label, glyph, raised = false, badge = 0, isFocused = false, ...props }: PaneButtonProps & { href?: string; style?: unknown }) {
   // TabTrigger also hands over its own style and a web href; the pane sets its own layout.
-  const { href: _href, style: _style, ...press } = props;
+  const { href: _href, style: _style, onPress, ...press } = props;
   const t = useTheme();
   const tint = isFocused ? t.colors.accent : t.colors.inkMuted;
   return (
@@ -67,6 +70,10 @@ export function PaneButton({ label, glyph, raised = false, badge = 0, isFocused 
       accessibilityLabel={badge ? `${label}, ${badge} new` : label}
       accessibilityState={{ selected: isFocused }}
       {...press}
+      onPress={(e) => {
+        if (!isFocused) haptic('go');
+        onPress?.(e);
+      }}
       style={{ flex: 1, height: raised ? CONTROL_PANE_HEIGHT + LIFT : CONTROL_PANE_HEIGHT, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: t.space.sm }}
     >
       {({ pressed }) => (
@@ -79,7 +86,8 @@ export function PaneButton({ label, glyph, raised = false, badge = 0, isFocused 
                 borderRadius: t.radius.md + 4,
                 borderWidth: 4,
                 borderColor: t.colors.canvas,
-                backgroundColor: pressed ? t.colors.line : isFocused ? t.colors.accent : t.colors.surface,
+                backgroundColor: pressed ? t.colors.line : t.colors.raised,
+                ...(isFocused ? { ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md') } : null),
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginBottom: 1,
@@ -92,8 +100,8 @@ export function PaneButton({ label, glyph, raised = false, badge = 0, isFocused 
               style={{
                 width: 44,
                 height: 30,
-                borderRadius: t.radius.md,
-                backgroundColor: pressed ? t.colors.line : 'transparent',
+                borderRadius: t.radius.pill,
+                backgroundColor: pressed ? t.colors.raised : isFocused ? t.colors.accentSoft : 'transparent',
                 alignItems: 'center',
                 justifyContent: 'center',
                 marginBottom: 4,
@@ -103,7 +111,7 @@ export function PaneButton({ label, glyph, raised = false, badge = 0, isFocused 
               {badge ? <Dot count={badge} /> : null}
             </View>
           )}
-          <Label tone={isFocused ? 'accent' : 'muted'} numberOfLines={1}>
+          <Label tone={isFocused ? 'accent' : 'muted'} numberOfLines={1} style={{ fontWeight: '700' }}>
             {label}
           </Label>
         </>
@@ -124,13 +132,13 @@ function Dot({ count }: { count: number }) {
         minWidth: 18,
         height: 18,
         paddingHorizontal: 4,
-        borderRadius: 9,
+        borderRadius: t.radius.pill,
         backgroundColor: t.colors.accent,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Label style={{ color: t.colors.onAccent, fontSize: 11, lineHeight: 14 }}>{count > 99 ? '99+' : String(count)}</Label>
+      <Label style={{ color: t.colors.onAccent, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{count > 99 ? '99+' : String(count)}</Label>
     </View>
   );
 }

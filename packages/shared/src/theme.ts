@@ -8,13 +8,24 @@ export interface ThemeTokens {
   colors: {
     /** Screen background. */
     canvas: string;
-    /** Raised surfaces (sheets, inputs on focus). */
+    /** Raised surfaces (sheets, cards, the control pane). */
     surface: string;
-    /** Hairlines, input underlines, dividers. */
+    /** A step above surface: keys, cells, chips, pressed rows. */
+    raised: string;
+    /** Hairlines and dividers between content. */
     line: string;
+    /** The outline of an interactive control (chip, outlined button, input underline): at least 3:1 on canvas. */
+    edge: string;
     ink: string;
     inkMuted: string;
+    /** The theme's energy colour: actions, live state, selection, progress, records being chased. */
     accent: string;
+    /** Second stop of the accent gradient on primary actions, progress fills and chart areas. */
+    accentEnd: string;
+    /** The accent at low strength (include alpha): selected chips, tinted fills behind active things. */
+    accentSoft: string;
+    /** Colour of the light thrown by lit things (include alpha): primary actions, agent edits, the focused cell. */
+    glow: string;
     onAccent: string;
     danger: string;
     /** Done / complete (finished sets, all-sets badge). */
@@ -29,15 +40,46 @@ export interface ThemeTokens {
     /** Tint laid over blurred content behind popovers (include alpha). */
     scrim: string;
   };
-  /** Platform font family names (bundled via the expo-font config plugin). */
+  /**
+   * Platform font family names (bundled via the expo-font config plugin). `display` is the heavy
+   * poster face for titles and hero numbers; `body` everything else, and any figures that must
+   * keep their width (running timers, keys).
+   */
   fonts: { display: string; body: string; mono: string };
   space: { xs: number; sm: number; md: number; lg: number; xl: number; xxl: number };
-  radius: { sm: number; md: number };
+  /** sm: keys, cells, chips, buttons. md: cards, sheets. pill: tags and counts. */
+  radius: { sm: number; md: number; pill: number };
+  /** How lit things are drawn (ADR 0032). */
+  effects: {
+    /** Angle of the accent gradient, in degrees (CSS: 0 = upward, 90 = to the right). */
+    gradientAngle: number;
+    /** Blur radius, in px, of the light a lit thing throws: sm for small marks, md for controls and tags, lg for primary actions and sheets. */
+    glow: { sm: number; md: number; lg: number };
+    /** Width of a bold outline: active chips, lit panels, the agent-edit frame. */
+    stroke: number;
+  };
+  /** Type rules (ADR 0032). Sizes are px. */
+  type: {
+    /** From this size up, Display is set in the poster face, in caps. */
+    posterMin: number;
+    /** Poster face: tracking and line height, each as a share of the size. */
+    posterTracking: number;
+    posterLeading: number;
+    /** Bold body face (Display below posterMin, or tabular): line height as a share of the size. */
+    boldLeading: number;
+    /** Kicker over a title, and the caps label on compact buttons and slides: size and tracking. */
+    kicker: { size: number; tracking: number };
+    caps: { size: number; tracking: number };
+  };
   motion: {
     fast: number;
     base: number;
     /** Expand/collapse and other physical moves. Near-critical damping = stiff, no bounce. */
     spring: { stiffness: number; damping: number; mass: number };
+    /** A pressed control springing back on release: a little overshoot, for life. */
+    pop: { stiffness: number; damping: number; mass: number };
+    /** How far a pressed control sinks: its scale while held (1 = not at all). */
+    pressScale: number;
   };
   /** Optional time box for seasonal/event themes (ISO dates). */
   startsAt?: string;

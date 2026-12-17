@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore } from 'zustand';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Body, Label } from '../Text';
+import { glow } from '../energy';
 import { NOTICE_MS, notices } from './notices';
 
 /**
@@ -41,9 +42,10 @@ export function NoticeHost() {
               paddingVertical: t.space.md,
               paddingHorizontal: t.space.md,
               borderRadius: t.radius.md,
-              borderWidth: 1,
-              borderColor: t.colors.line,
-              backgroundColor: pressed ? t.colors.canvas : t.colors.surface,
+              borderWidth: t.effects.stroke,
+              borderColor: t.colors.accent,
+              backgroundColor: pressed ? t.colors.raised : t.colors.surface,
+              ...glow(t, 'md'),
             })}
           >
             {n.lead ? <View>{n.lead}</View> : null}

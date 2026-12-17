@@ -32,7 +32,7 @@ export function ChangedElsewhere({
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={{ gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.md, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.line }}
+      style={{ gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.md, backgroundColor: t.colors.surface, borderWidth: t.effects.stroke, borderColor: t.colors.edge }}
     >
       <Body>{text}</Body>
       <View style={{ flexDirection: 'row', gap: t.space.lg }}>

@@ -178,7 +178,7 @@ export const ExerciseCard = memo(function ExerciseCard({
         paddingVertical: t.space.sm,
         // Full-width press highlight. Info sits in the set-number column, the title over the first input.
         paddingHorizontal: t.space.sm,
-        backgroundColor: pressed ? t.colors.surface : 'transparent',
+        backgroundColor: pressed ? t.colors.raised : 'transparent',
       })}
     >
       <View style={{ width: INDEX_W, alignItems: 'center' }}>
@@ -299,7 +299,7 @@ export const ExerciseCard = memo(function ExerciseCard({
                   justifyContent: 'center',
                   gap: t.space.sm,
                   borderRadius: t.radius.sm,
-                  backgroundColor: pressed ? t.colors.line : t.colors.surface,
+                  backgroundColor: pressed ? t.colors.line : t.colors.raised,
                 })}
               >
                 <Glyph name="plus" size={14} color={t.colors.ink} />
@@ -475,7 +475,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderRadius: t.radius.sm,
-                backgroundColor: pressed ? t.colors.surface : 'transparent',
+                backgroundColor: pressed ? t.colors.raised : 'transparent',
               })}
             >
               <Body weight="700" tone={locked ? 'success' : lettered ? 'accent' : 'muted'} style={{ fontSize: 15, lineHeight: 18 }}>
@@ -596,7 +596,7 @@ function RestTag({ exerciseId, set: s, restDefault }: { exerciseId: string; set:
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: t.radius.sm,
-        backgroundColor: pressed ? t.colors.surface : 'transparent',
+        backgroundColor: pressed ? t.colors.raised : 'transparent',
       })}
     >
       <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} style={{ fontSize: 11, lineHeight: 12, fontVariant: ['tabular-nums'] }}>

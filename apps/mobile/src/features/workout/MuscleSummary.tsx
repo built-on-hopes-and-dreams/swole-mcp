@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { scheduleOnRN } from 'react-native-worklets';
 import { muscleStimulus, stimulusByGroup, type MuscleGroupStimulus, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { accentFill } from '../../ui/energy';
 import { Collapsible } from '../../ui/Collapsible';
 import { Body, Label } from '../../ui/Text';
 import { useExerciseFacts } from '../exercises/catalog';
@@ -99,7 +100,7 @@ export function MuscleSummary({
           gap: t.space.sm,
           paddingHorizontal: t.space.md,
           height: 44,
-          backgroundColor: pressed ? t.colors.line : 'transparent',
+          backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >
         <Label tone="ink" style={{ flex: 1 }}>
@@ -140,7 +141,7 @@ function Dots({ page }: { page: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`Page ${page + 1} of ${PAGES.length}, swipe for ${PAGES[1 - page]}`}>
       {PAGES.map((p, i) => (
-        <View key={p} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === page ? t.colors.ink : t.colors.line }} />
+        <View key={p} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === page ? t.colors.accent : t.colors.line }} />
       ))}
     </View>
   );
@@ -187,9 +188,9 @@ function Bar({ pct, thin }: { pct: number; thin?: boolean }) {
   const t = useTheme();
   const h = thin ? 4 : 6;
   return (
-    // Neutral bars (ADR 0017): accent is kept for actions.
-    <View style={{ height: h, borderRadius: h / 2, backgroundColor: t.colors.line }}>
-      <View style={{ height: h, borderRadius: h / 2, width: `${Math.max(4, pct * 100)}%`, backgroundColor: t.colors.ink, opacity: 0.45 + 0.55 * pct }} />
+    // Data bars take the accent gradient (ADR 0032); the more worked, the stronger.
+    <View style={{ height: h, borderRadius: h / 2, backgroundColor: t.colors.raised }}>
+      <View style={{ height: h, borderRadius: h / 2, width: `${Math.max(4, pct * 100)}%`, ...accentFill(t), opacity: 0.45 + 0.55 * pct }} />
     </View>
   );
 }

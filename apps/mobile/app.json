@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#12110F",
+    "backgroundColor": "#08090B",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.swolemcp.app"
@@ -50,7 +50,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#12110F"
+          "backgroundColor": "#08090B"
         }
       ],
       [
@@ -127,7 +127,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#FF5B1F",
+          "color": "#CCFF00",
           "defaultChannel": "reminders"
         }
       ],

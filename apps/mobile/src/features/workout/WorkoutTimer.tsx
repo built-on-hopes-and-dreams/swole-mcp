@@ -65,7 +65,7 @@ export function WorkoutTimer({ workoutId, height = 38 }: { workoutId: string; /*
           height: height - 2 * RING,
           paddingHorizontal: 10,
           borderRadius: t.radius.sm,
-          backgroundColor: pressed ? t.colors.surface : 'transparent',
+          backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >
         <Glyph name="timer" size={16} color={v.color} />
@@ -122,7 +122,7 @@ function LiveTimerSheet({ workoutId, onClose }: { workoutId: string; onClose: ()
       <Label style={{ alignSelf: 'flex-start' }}>{title}</Label>
       <ProgressFrame progress={ring.progress} base={ring.lapped} color={v.color} trackColor={t.colors.line} radius={110} stroke={6} gap={0}>
         <View style={{ width: 220, height: 220, alignItems: 'center', justifyContent: 'center' }}>
-          <Display size={v.text.length > 8 ? 36 : v.text.length > 5 ? 44 : 56} style={{ color: v.finished ? v.color : t.colors.ink, fontVariant: ['tabular-nums'] }}>
+          <Display size={v.text.length > 8 ? 36 : v.text.length > 5 ? 44 : 56} tabular style={{ color: v.finished ? v.color : t.colors.ink }}>
             {v.text}
           </Display>
           {v.paused ? <Label>Stopped</Label> : null}
@@ -171,7 +171,7 @@ function TimerSheet({ initial, onStart }: { initial: number; onStart: (choice: '
     <View style={{ gap: t.space.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <Label>Timer</Label>
-        <Display size={24} style={{ fontVariant: ['tabular-nums'] }}>{mode === 'countdown' ? formatDuration(sec) : '0:00'}</Display>
+        <Display size={24} tabular>{mode === 'countdown' ? formatDuration(sec) : '0:00'}</Display>
       </View>
       <View style={{ flexDirection: 'row', gap: t.space.sm }}>
         <Chip label="Countdown" active={mode === 'countdown'} accessibilityState={{ selected: mode === 'countdown' }} onPress={() => setMode('countdown')} />

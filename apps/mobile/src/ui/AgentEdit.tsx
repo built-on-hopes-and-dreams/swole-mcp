@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { FLASH_MS, tagHolder, touches, type AgentEdit } from '../data/agentEdits';
 import { useTheme } from '../theme/ThemeProvider';
+import { accentFill, glow } from './energy';
 import { Label } from './Text';
 
 /**
@@ -26,15 +27,12 @@ import { Label } from './Text';
  * shown still, for the same time.
  */
 
-/** How strongly a changed part is tinted with the theme's accent at the glow's height. */
-export const GLOW = 0.18;
-
 /** "Claude edited", or "Claude added" for a change that made the document. */
 const didWhat = (e: AgentEdit) => `${e.by} ${e.added ? 'added' : 'edited'}`;
 /** The glow holds at its height for this share of FLASH_MS, then fades over the rest. */
 const GLOW_HOLD = 1 / 3;
 /** The "is editing" bar: its height, and the share of its width the bright part takes. */
-const BAR_HEIGHT = 2;
+const BAR_HEIGHT = 3;
 const SWEEP = 1 / 3;
 /** One sweep along the bar. */
 const SWEEP_MS = FLASH_MS;
@@ -170,7 +168,7 @@ export function LiveRow({ editing, shown, style, children }: PropsWithChildren<{
 /**
  * Where a document an agent is creating will appear in a list, until it lands (then its own row
  * glows with "<agent> added"): the sweeping line and "<agent> is adding <thing>" in the live accent
- * (ADR 0017). `thing` names one with its article ("a template", "an exercise").
+ * (ADR 0032). `thing` names one with its article ("a template", "an exercise").
  */
 export function AddingRow({ by, thing, announce }: { by: string; thing: string; announce: boolean }) {
   const t = useTheme();
@@ -186,8 +184,8 @@ export function AddingRow({ by, thing, announce }: { by: string; thing: string; 
       style={{ paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line, alignItems: 'flex-start' }}
     >
       <Shimmer />
-      <View style={{ paddingHorizontal: t.space.sm, paddingVertical: TAG_PAD_Y, borderRadius: t.radius.sm, backgroundColor: t.colors.accent }}>
-        <Label tone="onAccent">{text}</Label>
+      <View style={{ paddingHorizontal: t.space.sm, paddingVertical: TAG_PAD_Y, borderRadius: t.radius.pill, ...accentFill(t), ...glow(t, 'md') }}>
+        <Label tone="onAccent" style={{ fontWeight: '700' }}>{text}</Label>
       </View>
     </Animated.View>
   );
@@ -196,6 +194,7 @@ export function AddingRow({ by, thing, announce }: { by: string; thing: string; 
 function Glow({ on, change }: { on: boolean; change: number }) {
   const t = useTheme();
   const reduce = useReducedMotion();
+  // The lit overlay's opacity: 0 off, 1 fully lit.
   const level = useSharedValue(0);
   const still = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Starts on each change it shows. It is not cut short when the change moves on (`on` false):
@@ -205,12 +204,12 @@ function Glow({ on, change }: { on: boolean; change: number }) {
     if (still.current) clearTimeout(still.current);
     cancelAnimation(level);
     if (reduce) {
-      level.value = GLOW;
+      level.value = 1;
       still.current = setTimeout(() => (level.value = 0), FLASH_MS);
       return;
     }
     const hold = FLASH_MS * GLOW_HOLD;
-    level.value = withSequence(withTiming(GLOW, { duration: t.motion.fast }), withDelay(hold, withTiming(0, { duration: FLASH_MS - hold - t.motion.fast })));
+    level.value = withSequence(withTiming(1, { duration: t.motion.fast }), withDelay(hold, withTiming(0, { duration: FLASH_MS - hold - t.motion.fast })));
   }, [on, change, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(
     () => () => {
@@ -223,14 +222,28 @@ function Glow({ on, change }: { on: boolean; change: number }) {
   return (
     <Animated.View
       pointerEvents="none"
-      style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.accent, borderRadius: t.radius.sm }, style]}
+      style={[
+        {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: t.colors.accentSoft,
+          borderWidth: t.effects.stroke,
+          borderColor: t.colors.accent,
+          borderRadius: t.radius.sm,
+          ...glow(t, 'md'),
+        },
+        style,
+      ]}
     />
   );
 }
 
 /**
- * A small label by a changed part. "<agent> is editing" is live state and takes the accent
- * (ADR 0017); "<agent> edited" says what happened and stays neutral.
+ * A small pill by a changed part (ADR 0032). "<agent> is editing" is live state: the accent
+ * gradient with its glow. "<agent> edited" says what happened: outlined in the accent.
  */
 function Tag({ text, live = false }: { text: string; live?: boolean }) {
   const t = useTheme();
@@ -245,14 +258,12 @@ function Tag({ text, live = false }: { text: string; live?: boolean }) {
         right: t.space.sm,
         paddingHorizontal: t.space.sm,
         paddingVertical: TAG_PAD_Y,
-        borderRadius: t.radius.sm,
-        backgroundColor: live ? t.colors.accent : t.colors.surface,
-        borderWidth: live ? 0 : 1,
-        borderColor: t.colors.line,
+        borderRadius: t.radius.pill,
+        ...(live ? { ...accentFill(t), ...glow(t, 'md') } : { backgroundColor: t.colors.raised, borderWidth: t.effects.stroke, borderColor: t.colors.accent }),
         zIndex: 2,
       }}
     >
-      <Label tone={live ? 'onAccent' : 'ink'} numberOfLines={1}>
+      <Label tone={live ? 'onAccent' : 'accent'} numberOfLines={1} style={{ fontWeight: '700' }}>
         {text}
       </Label>
     </Animated.View>
@@ -289,20 +300,18 @@ export function AgentEditTop({ top = 0, also = NONE_LINES }: { top?: number; als
             marginTop: i === 0 ? t.space.xs : 0,
             paddingHorizontal: t.space.md,
             paddingVertical: t.space.xs,
-            borderRadius: t.radius.md,
-            backgroundColor: l.editing ? t.colors.accent : t.colors.surface,
-            borderWidth: l.editing ? 0 : 1,
-            borderColor: t.colors.line,
+            borderRadius: t.radius.pill,
+            ...(l.editing ? { ...accentFill(t), ...glow(t, 'md') } : { backgroundColor: t.colors.raised, borderWidth: t.effects.stroke, borderColor: t.colors.accent }),
           }}
         >
-          <Label tone={l.editing ? 'onAccent' : 'ink'}>{l.editing ? `${l.editing} is editing` : didWhat(l.edited!)}</Label>
+          <Label tone={l.editing ? 'onAccent' : 'accent'} style={{ fontWeight: '700' }}>{l.editing ? `${l.editing} is editing` : didWhat(l.edited!)}</Label>
         </Animated.View>
       ))}
     </View>
   );
 }
 
-/** A thin bar with an accent part sweeping along it; with reduced motion, the whole bar stands still in the accent at STILL_BAR. */
+/** A thin bar with an accent gradient streak sweeping along it; with reduced motion, the whole bar stands still in the accent at STILL_BAR. */
 function Shimmer() {
   const t = useTheme();
   const reduce = useReducedMotion();
@@ -321,7 +330,7 @@ function Shimmer() {
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
       style={{ position: 'absolute', top: 0, left: 0, right: 0, height: BAR_HEIGHT, overflow: 'hidden', backgroundColor: reduce ? t.colors.accent : t.colors.line, opacity: reduce ? STILL_BAR : 1 }}
     >
-      {reduce ? null : <Animated.View style={[{ width: part, height: BAR_HEIGHT, backgroundColor: t.colors.accent }, sweep]} />}
+      {reduce ? null : <Animated.View style={[{ width: part, height: BAR_HEIGHT, borderRadius: t.radius.pill, ...accentFill(t) }, sweep]} />}
     </View>
   );
 }
