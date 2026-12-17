@@ -38,9 +38,9 @@ import { NO_LIVE_RECORDS } from '../performance/live';
 import { SetPerformanceSheet } from '../performance/SetPerformance';
 
 /** Set number and checkbox are squares the height of a cell; one gap between everything in a row. */
-const INDEX_W = CELL_H;
+export const INDEX_W = CELL_H;
 const CHECK_W = CELL_H;
-const ROW_GAP = 8;
+export const ROW_GAP = 8;
 
 /**
  * Stand-in for a card while the screen opens (ADR 0003): the same header row as the real card

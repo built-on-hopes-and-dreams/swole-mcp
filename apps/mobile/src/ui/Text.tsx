@@ -1,4 +1,5 @@
 import { Text, type TextProps, type TextStyle } from 'react-native';
+import type { ThemeTokens } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 
 type Tone = 'ink' | 'muted' | 'accent' | 'danger' | 'onAccent' | 'success';
@@ -7,6 +8,11 @@ export type { Tone };
 function useTone(tone: Tone) {
   const { colors } = useTheme();
   return { ink: colors.ink, muted: colors.inkMuted, accent: colors.accent, danger: colors.danger, onAccent: colors.onAccent, success: colors.success }[tone];
+}
+
+/** Line height of `Display` at a size: poster leading, or bold leading when it is in the body face (small sizes, `tabular`). */
+export function displayLineHeight(t: ThemeTokens, size: number, bodyFace = false) {
+  return Math.round(size * (size >= t.type.posterMin && !bodyFace ? t.type.posterLeading : t.type.boldLeading));
 }
 
 /**
@@ -25,9 +31,9 @@ export function Display({ size = 32, tone = 'ink', tabular = false, style, ...p 
         fontWeight: '900',
         textTransform: 'uppercase',
         letterSpacing: size * t.type.posterTracking,
-        lineHeight: Math.round(size * t.type.posterLeading),
+        lineHeight: displayLineHeight(t, size),
       }
-    : { fontFamily: t.fonts.body, fontWeight: '700', lineHeight: Math.round(size * t.type.boldLeading) };
+    : { fontFamily: t.fonts.body, fontWeight: '700', lineHeight: displayLineHeight(t, size, true) };
   return <Text {...p} style={[face, { fontSize: size, color, includeFontPadding: false }, tabular ? { fontVariant: ['tabular-nums'] } : null, style]} />;
 }
 

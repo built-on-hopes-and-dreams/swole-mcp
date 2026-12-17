@@ -7,7 +7,7 @@ import { muscleStimulus, stimulusByGroup, type MuscleGroupStimulus, type Workout
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { accentFill } from '../../ui/energy';
 import { Collapsible } from '../../ui/Collapsible';
-import { Body, Label } from '../../ui/Text';
+import { Body, Kicker, Label } from '../../ui/Text';
 import { useExerciseFacts } from '../exercises/catalog';
 
 const PAGES = ['Muscles', 'Body'] as const;
@@ -17,7 +17,11 @@ const SPRING = { damping: 26, stiffness: 260, overshootClamping: true };
  * Where the work went. Two pages in the box itself, swiped sideways:
  * 1. muscle groups (Chest, Back, …); tap a group for its muscles,
  * 2. the body view: the slot for the 3D body (docs/features/body-3d.md), not built yet.
- * The header folds the whole box.
+ * The header folds the whole box; its title is in the kicker style, like stat labels. Framed (the
+ * default), the box has its own fill and corners; unframed, it is a row of a band that gives the
+ * fill (the active workout's summary, ADR 0033).
+ * Until `ready`, only the header shows and nothing is worked out: the muscle sums are the heavy
+ * part, so a screen can hold them until its slide-in ends (ADR 0003).
  *
  * The pages slide on a gesture-handler pan that only claims horizontal drags (`activeOffsetX`,
  * `failOffsetY`), so a vertical scroll that starts on the box still scrolls the screen. Not a
@@ -28,12 +32,18 @@ export function MuscleSummary({
   bodyMassKg,
   defaultOpen = true,
   title = 'Muscles worked',
+  framed = true,
+  ready = true,
 }: {
   workout: Pick<Workout, 'exercises'>;
   bodyMassKg: number | null;
   defaultOpen?: boolean;
   /** First page's name: "Muscles it trains" for a template. */
   title?: string;
+  /** False: no fill or corners of its own, for a band that gives them. */
+  framed?: boolean;
+  /** False: the header only, nothing worked out yet. */
+  ready?: boolean;
 }) {
   const t = useTheme();
   const [open, setOpen] = useState(defaultOpen);
@@ -41,7 +51,7 @@ export function MuscleSummary({
   const [page, setPage] = useState(0);
   const facts = useExerciseFacts();
   // Recomputed only when the exercises change, not on every render of the screen around it.
-  const groups = useMemo(() => stimulusByGroup(muscleStimulus(workout, { facts, bodyMassKg })), [workout.exercises, facts, bodyMassKg]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => (ready ? stimulusByGroup(muscleStimulus(workout, { facts, bodyMassKg })) : []), [ready, workout.exercises, facts, bodyMassKg]); // eslint-disable-line react-hooks/exhaustive-deps
   const x = useSharedValue(0); // offset of the page strip
   const w = useSharedValue(0);
   const at = useSharedValue(0); // page index, UI thread copy
@@ -89,11 +99,12 @@ export function MuscleSummary({
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
-    <View style={{ backgroundColor: t.colors.surface, borderRadius: t.radius.md, overflow: 'hidden' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View style={[{ overflow: 'hidden' }, framed ? { backgroundColor: t.colors.surface, borderRadius: t.radius.md } : null]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <Pressable
         onPress={() => setOpen((v) => !v)}
+        disabled={!ready}
         accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
+        accessibilityState={{ expanded: open, disabled: !ready }}
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
@@ -103,11 +114,12 @@ export function MuscleSummary({
           backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >
-        <Label tone="ink" style={{ flex: 1 }}>
+        <Kicker tone="muted" style={{ flex: 1 }} numberOfLines={1}>
           {page === 0 ? title : 'Body'}
-        </Label>
+        </Kicker>
         {open ? <Dots page={page} /> : null}
-        <Chevron open={open} />
+        {/* Shown only once the box can open. */}
+        {ready ? <Chevron open={open} /> : null}
       </Pressable>
       <Collapsible open={open}>
         {width > 0 ? (

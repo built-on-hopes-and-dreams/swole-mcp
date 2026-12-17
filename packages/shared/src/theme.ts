@@ -67,6 +67,8 @@ export interface ThemeTokens {
     posterLeading: number;
     /** Bold body face (Display below posterMin, or tabular): line height as a share of the size. */
     boldLeading: number;
+    /** Values in a row of stats (workout totals, dashboard numbers), in the poster face. */
+    stat: number;
     /** Kicker over a title, and the caps label on compact buttons and slides: size and tracking. */
     kicker: { size: number; tracking: number };
     caps: { size: number; tracking: number };

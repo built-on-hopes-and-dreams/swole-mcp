@@ -15,6 +15,7 @@ import { PlanEditorProvider, type PlanEditor } from '../../../../features/workou
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
 import { keypad } from '../../../../ui/keypad/keypadState';
+import { INDEX_W, ROW_GAP } from '../../../../features/workout/ExerciseCard';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
 import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
 import { useShake } from '../../../../ui/useShake';
@@ -22,10 +23,9 @@ import Animated from 'react-native-reanimated';
 import type { ComponentRef } from 'react';
 import type { TextInput } from 'react-native';
 import { durationOf, workoutStats } from '../../../../features/workout/format';
-import { MuscleSummary } from '../../../../features/workout/MuscleSummary';
+import { WorkoutSummary } from '../../../../features/workout/WorkoutSummary';
 import { useNow } from '../../../../lib/useNow';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
-import { Skeleton } from '../../../../ui/Skeleton';
 import { KeypadScrollView } from '../../../../ui/keypad/KeypadScrollView';
 import { Dimmed, FocusDimProvider } from '../../../../ui/focus/FocusDim';
 
@@ -36,8 +36,8 @@ import { useAnchoredPicker } from '../../../../ui/picker/useAnchoredPicker';
 import { SlideToConfirm } from '../../../../ui/SlideToConfirm';
 import { ReorderProvider } from '../../../../ui/reorder/Reorder';
 import { StatStrip } from '../../../../ui/StatStrip';
-import { Body, Display, Label } from '../../../../ui/Text';
-import { Medal } from '../../../../ui/Medal';
+import { Body, Display, Kicker, Label } from '../../../../ui/Text';
+import { MEDAL_NAMES, Medal } from '../../../../ui/Medal';
 import { useLiveRecordCount } from '../../../../features/performance/hooks';
 import { useRecordNotices } from '../../../../features/performance/useRecordNotices';
 
@@ -152,18 +152,27 @@ export default function ActiveWorkout() {
               gap: t.space.md,
             }}
           >
-            <Dimmed style={{ paddingHorizontal: t.space.md }}>
-              <StatStrip
+            <Dimmed>
+              <WorkoutSummary
                 stats={[
                   { label: 'Sets', value: stats.sets.text },
                   { label: 'Volume', value: stats.volume.text },
-                  { label: 'PRs', value: String(records.count), lead: records.best ? <Medal rank={records.best} size={16} /> : undefined },
+                  {
+                    label: 'PRs',
+                    value: String(records.count),
+                    lead: records.best
+                      ? { mark: <Medal rank={records.best} />, label: `best ${MEDAL_NAMES[records.best].toLowerCase()} medal` }
+                      : undefined,
+                  },
                 ]}
+                workout={w}
+                bodyMassKg={profile.bodyMassKg}
+                ready={ready}
               />
             </Dimmed>
-            {/* Heavy part mounts after the slide-in, so the screen opens instantly (ADR 0003). */}
-            <Dimmed style={{ paddingHorizontal: t.space.md }}>
-              {ready ? <MuscleSummary workout={w} bodyMassKg={profile.bodyMassKg} defaultOpen={false} /> : <Skeleton width="100%" height={48} />}
+            {/* The list's own heading, two margins below the summary band (ADR 0033). */}
+            <Dimmed style={{ paddingHorizontal: t.space.md, paddingTop: t.space.md }}>
+              <Kicker>Exercises</Kicker>
             </Dimmed>
             <PlanCards
               exercises={w.exercises}
@@ -194,8 +203,12 @@ const NO_EXERCISES: Workout['exercises'] = [];
 
 /** Height of every control in the header row. */
 const BAR_H = 38;
-/** Width of the back button; the session time starts BACK_W + gap in, and the name lines up under it. */
-const BACK_W = BAR_H - 8;
+/**
+ * The header's left side copies an exercise card's row (ADR 0033): a sm inset, the back button as
+ * wide as the card's info column with the same 20 px glyph box starting on the screen margin, and
+ * the session time and the name starting where the card titles do.
+ */
+const BACK_W = INDEX_W;
 
 function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits }) {
   const t = useTheme();
@@ -235,7 +248,8 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
   return (
     <View
       style={{
-        paddingHorizontal: t.space.md,
+        paddingLeft: t.space.sm,
+        paddingRight: t.space.md,
         paddingTop: t.space.sm,
         paddingBottom: t.space.sm,
         borderBottomWidth: 1,
@@ -244,7 +258,7 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
       }}
     >
       {/* One fixed-height row: back, session time, timer, End. Nothing in it changes height. */}
-      <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, height: BAR_H }}>
+      <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, height: BAR_H }}>
         <Pressable
           onPress={back}
           hitSlop={8}
@@ -261,7 +275,7 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
         >
           {/* The theme's down chevron, turned to point left. */}
           <View style={{ transform: [{ rotate: '90deg' }] }}>
-            <Glyph name="chevron.down" size={18} color={t.colors.ink} />
+            <Glyph name="chevron.down" size={20} color={t.colors.ink} />
           </View>
         </Pressable>
         <Display size={24} tabular style={{ flex: 1 }} numberOfLines={1}>
@@ -272,7 +286,7 @@ function Header({ workout: w, units }: { workout: Workout; units: ResolvedUnits 
       </Dimmed>
       {/* The name darkens on its own, so it stays lit while it's being edited. Its left edge lines
           up with the session time above it. */}
-      <Dimmed owner="workout-title" style={{ marginLeft: BACK_W + t.space.sm }}>
+      <Dimmed owner="workout-title" style={{ marginLeft: BACK_W + ROW_GAP }}>
         <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" />
       </Dimmed>
     </View>

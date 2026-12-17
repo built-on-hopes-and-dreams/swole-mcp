@@ -22,7 +22,6 @@ import { GhostButton } from '../../../../../ui/Button';
 import { NavList, NavRow } from '../../../../../ui/NavRow';
 import { PageHeader } from '../../../../../ui/PageHeader';
 import { Screen } from '../../../../../ui/Screen';
-import { Skeleton } from '../../../../../ui/Skeleton';
 import { StatStrip } from '../../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../../ui/Text';
 import type { Medal } from '@swole/shared';
@@ -136,7 +135,7 @@ export default function WorkoutDetail() {
         </View>
 
         <View style={{ marginTop: t.space.xl }}>
-          {ready ? <MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} defaultOpen={false} /> : <Skeleton width="100%" height={44} />}
+          <MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} defaultOpen={false} ready={ready} />
         </View>
 
         <View style={{ marginTop: t.space.xl }}>

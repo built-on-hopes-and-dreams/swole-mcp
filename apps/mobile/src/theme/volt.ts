@@ -38,7 +38,7 @@ export const volt: ThemeTokens = {
   space: { xs: 4, sm: 8, md: 16, lg: 24, xl: 40, xxl: 64 },
   radius: { sm: 8, md: 16, pill: 999 },
   effects: { gradientAngle: 115, glow: { sm: 8, md: 14, lg: 22 }, stroke: 1.5 },
-  type: { posterMin: 20, posterTracking: 0.02, posterLeading: 1.06, boldLeading: 1.18, kicker: { size: 12, tracking: 1.6 }, caps: { size: 15, tracking: 0.8 } },
+  type: { posterMin: 20, posterTracking: 0.02, posterLeading: 1.06, boldLeading: 1.18, stat: 26, kicker: { size: 12, tracking: 1.6 }, caps: { size: 15, tracking: 0.8 } },
   motion: {
     fast: 110,
     base: 200,

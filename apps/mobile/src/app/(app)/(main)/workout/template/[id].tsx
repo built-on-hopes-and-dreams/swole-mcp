@@ -21,7 +21,6 @@ import { useDialog } from '../../../../../ui/dialog/DialogHost';
 import { PageHeader } from '../../../../../ui/PageHeader';
 import { useAnchoredPicker } from '../../../../../ui/picker/useAnchoredPicker';
 import { Screen } from '../../../../../ui/Screen';
-import { Skeleton } from '../../../../../ui/Skeleton';
 import { StatStrip } from '../../../../../ui/StatStrip';
 import { Body, Label } from '../../../../../ui/Text';
 
@@ -129,7 +128,7 @@ export default function TemplateSummary() {
 
         {/* Overview before the detail, as in a workout: the box sits high, never half under the Start bar. */}
         <View style={{ marginTop: t.space.xl }}>
-          {ready ? <MuscleSummary workout={planned} bodyMassKg={profile.bodyMassKg} defaultOpen={false} title="Muscles it trains" /> : <Skeleton width="100%" height={44} />}
+          <MuscleSummary workout={planned} bodyMassKg={profile.bodyMassKg} defaultOpen={false} title="Muscles it trains" ready={ready} />
         </View>
 
         <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
