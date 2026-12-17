@@ -457,7 +457,9 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
             flexDirection: 'row',
             alignItems: 'center',
             gap: ROW_GAP,
-            // A done row is green, faint under the set number and deepest at the checkbox (ADR 0042).
+            // A done row is green, faint under the set number and deepest at the checkbox, its
+            // corners rounded as the checkbox's are (ADR 0042).
+            borderRadius: t.radius.sm,
             backgroundImage: locked
               ? `linear-gradient(90deg, ${withAlpha(t.colors.done, t.effects.doneTint.from)}, ${withAlpha(t.colors.done, t.effects.doneTint.to)})`
               : undefined,

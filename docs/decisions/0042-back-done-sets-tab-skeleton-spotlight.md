@@ -1,6 +1,6 @@
 # 0042 — Back as a text button, green done sets, tab skeletons and a sliding tab spotlight
 
-**Date:** 2026-12-17 · **Status:** accepted · **Builds on:** 0032, 0038, 0039 · **Supersedes:** 0040 on Back as a round icon button and on the done row's flat `success` tint; 0041 on an unopened tab sliding in empty and on the pane lighting only when a swipe settles; 0032 on the selected tab's accent pill
+**Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0043 (the spotlight and skeleton read the tab view, not our pager) · **Builds on:** 0032, 0038, 0039 · **Supersedes:** 0040 on Back as a round icon button and on the done row's flat `success` tint; 0041 on an unopened tab sliding in empty and on the pane lighting only when a swipe settles; 0032 on the selected tab's accent pill
 
 ## Context
 The user asked that Back be a text button, and that a completed set's highlight be a green
@@ -20,7 +20,7 @@ mask), not a blob of light.
   4.5:1 on `done` and the box 3:1 on `surface`.
 - **Done row.** `effects.doneTint` becomes `{ from, to }`: the row is a left-to-right
   `linear-gradient` of `colors.done` from the `from` share under the set number to the `to` share
-  at the checkbox (Volt: 0.04 to 0.3). RN's own `backgroundImage`, nothing native.
+  at the checkbox (Volt: 0.04 to 0.3), with its corners rounded at `radius.sm`, as the checkbox's are. RN's own `backgroundImage`, nothing native.
 - **Checkbox.** `ui/Checkbox` takes `tone` (`success` by default, or `done`). The set row's box is
   `done`, so a ticked set's box is solid green with a dark tick; settings toggles keep `success`.
 

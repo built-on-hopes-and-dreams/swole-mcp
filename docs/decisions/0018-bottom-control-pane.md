@@ -1,6 +1,6 @@
 # 0018 — Bottom control pane with headless router tabs
 
-**Date:** 2026-12-13 · **Status:** accepted, partly superseded by 0041 (a native pager draws the tab screens in place of `TabSlot`)
+**Date:** 2026-12-13 · **Status:** accepted, partly superseded by 0041 (a native pager draws the tab screens in place of `TabSlot`), partly superseded by 0043 (swipeable tabs, not headless) 
 
 ## Context
 The app grows from one home screen into five sections: Network, Lifestyle, Dashboard, Progress,

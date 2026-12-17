@@ -1,38 +1,41 @@
-import { View } from 'react-native';
-import { TabList, TabTrigger, Tabs } from 'expo-router/ui';
-import { SwipeTabSlot } from '../../../../navigation/SwipeTabSlot';
+import TopTabs, { type MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
 import { TABS } from '../../../../navigation/tabs';
-import { TabProgressProvider } from '../../../../navigation/tabProgress';
 import { useTabBadges } from '../../../../navigation/useTabBadges';
-import { ControlPane, PaneButton } from '../../../../ui/ControlPane';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { ControlPane } from '../../../../ui/ControlPane';
+import { TabSkeleton } from '../../../../ui/TabSkeleton';
 
 // Open on Dashboard though it sits third; Back from another tab returns here (initialRoute).
 export const unstable_settings = { initialRouteName: 'index' };
 
 /**
- * The app's five sections behind a bottom control pane. Headless expo-router tabs (expo-router/ui)
- * so the pane is our own kit component and themeable (ADR 0018); the screens sit in a native pager,
- * so a sideways swipe goes to the next tab as a tap on the pane does (ADR 0041). Screens pushed
- * from a tab (workout, profile, …) live in the parent stack and cover the pane.
+ * The app's five sections, side by side: swipe left or right to the next one, as in Instagram, or
+ * tap its button in the control pane (ADR 0018, 0042). Expo Router's own swipeable tabs
+ * (`expo-router/js-top-tabs`: react-native-tab-view over react-native-pager-view) with the bar at
+ * the bottom and our `ControlPane` as the bar, so a swipe and a tap are one navigator's state. A tab
+ * not opened yet shows `TabSkeleton` until it draws. Screens pushed from a tab (workout, profile, …)
+ * live in the parent stack and cover the pane.
  */
 export default function TabsLayout() {
-  const badges = useTabBadges();
+  const t = useTheme();
   return (
-    <Tabs style={{ flex: 1 }}>
-      <TabProgressProvider initial={TABS.findIndex((tab) => tab.name === unstable_settings.initialRouteName)}>
-        <View style={{ flex: 1 }}>
-          <SwipeTabSlot />
-        </View>
-        <TabList asChild>
-          <ControlPane>
-            {TABS.map((tab, i) => (
-              <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
-                <PaneButton index={i} label={tab.label} glyph={tab.glyph} raised={'raised' in tab && tab.raised} badge={badges[tab.name] ?? 0} />
-              </TabTrigger>
-            ))}
-          </ControlPane>
-        </TabList>
-      </TabProgressProvider>
-    </Tabs>
+    <TopTabs
+      tabBarPosition="bottom"
+      // Back from another tab returns to Dashboard, the initial route, not to the first tab.
+      backBehavior="initialRoute"
+      tabBar={(props: MaterialTopTabBarProps) => <Bar {...props} />}
+      // Lazy: a tab draws when first visited, showing its skeleton until then.
+      screenOptions={{ lazy: true, sceneStyle: { backgroundColor: t.colors.canvas } }}
+    >
+      {TABS.map((tab, index) => (
+        <TopTabs.Screen key={tab.name} name={tab.name} options={{ lazyPlaceholder: () => <TabSkeleton label={tab.label} index={index} /> }} />
+      ))}
+    </TopTabs>
   );
+}
+
+/** The pane, with each section's waiting count. */
+function Bar(props: MaterialTopTabBarProps) {
+  const badges = useTabBadges();
+  return <ControlPane {...props} badges={badges} />;
 }

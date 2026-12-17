@@ -1,13 +1,11 @@
-import type { ComponentProps, ComponentType, ReactElement, ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type ViewProps } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import { Animated, Pressable, StyleSheet, View, type ViewProps } from 'react-native';
 import RNCMaskedView from '@react-native-masked-view/masked-view';
-import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
 import { withAlpha, type GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { haptic } from '../lib/haptics';
-import { litShare } from '../navigation/tabs';
-import { useTabProgress } from '../navigation/tabProgress';
+import { TABS, type TabName } from '../navigation/tabs';
 import { accentFill, glow } from './energy';
 import { Label } from './Text';
 
@@ -21,24 +19,50 @@ export const CONTROL_PANE_LIFT = 18;
 const LIFT = CONTROL_PANE_LIFT;
 /** Raised button size, including its 4 px notch ring. Fits LIFT + pane exactly with its label. */
 const RAISED = 56;
+/** How much of the spotlight's width, at each side, fades from nothing to the full accent (%). */
+const BAND_EDGE = 10;
 
 /**
- * Bottom control pane: a solid surface docked to the bottom edge holding the app's sections.
- * One button can stand raised in the middle, set into a canvas-coloured notch. Glyphs and labels
- * are muted; the selected tab is lit by a spotlight that only colours them: a band of the accent,
- * soft at its edges, seen through their shapes (a mask, not a patch of light), that slides with the
- * tab pager as a finger swipes, so mid-swipe it lights part of one tab and part of the next
- * (ADR 0042). The raised button's accent fill, its glow and its onAccent glyph fade in and out with
- * the same spotlight. Switching section gives a firm haptic (ADR 0032).
+ * Bottom control pane: the tab bar of the app's swipeable tabs (ADR 0018, 0042), a solid surface
+ * docked to the bottom edge holding the sections. One button can stand raised in the middle, set
+ * into a canvas-coloured notch.
+ *
+ * Glyphs and labels are muted; the selected tab is lit by a spotlight that only colours them: a band
+ * of the accent, soft at its edges, seen through their shapes (a mask, not a patch of light). The
+ * band is placed by the tab view's own `position` (the pager's page, fractional mid-swipe, driven
+ * natively), so it is always where the screen is: it slides with a swipe and moves with a tap, and
+ * mid-swipe lights part of one tab and part of the next. The raised button's accent fill, its glow
+ * and its onAccent glyph fade with the same position. Switching section gives a firm haptic (ADR 0032).
  *
  * The outer view is LIFT taller than the surface and transparent on top, so the raised button
  * sits inside its parent's bounds: Android doesn't deliver touches outside a parent's bounds.
  */
-export function ControlPane({ children, ...rest }: ComponentProps<typeof View>) {
+export function ControlPane({ state, emitter, position, jumpTo, insets, badges }: MaterialTopTabBarProps & { badges: Partial<Record<TabName, number>> }) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
+  // One button's width: the band is one button wide and moves a button per tab.
+  const [width, setWidth] = useState(0);
+
+  // Per button, built once per position and width: how lit it is, and how far the band is from it.
+  const count = state.routes.length;
+  const spot = useMemo(
+    () =>
+      Array.from({ length: count }, (_, index) => ({
+        lit: position.interpolate({ inputRange: [index - 1, index, index + 1], outputRange: [0, 1, 0], extrapolate: 'clamp' }),
+        band: width ? Animated.multiply(Animated.subtract(position, index), width) : null,
+      })),
+    [position, width, count],
+  );
+
+  // A swipe or a tap that lands on another section.
+  const shown = useRef(state.index);
+  useEffect(() => {
+    if (shown.current === state.index) return;
+    shown.current = state.index;
+    haptic('go');
+  }, [state.index]);
+
   return (
-    <View {...rest} style={{ height: CONTROL_PANE_HEIGHT + LIFT + insets.bottom, justifyContent: 'flex-end' }}>
+    <View style={{ height: CONTROL_PANE_HEIGHT + LIFT + insets.bottom, justifyContent: 'flex-end' }}>
       <View
         style={{
           position: 'absolute',
@@ -51,34 +75,67 @@ export function ControlPane({ children, ...rest }: ComponentProps<typeof View>) 
           borderTopRightRadius: t.radius.md,
         }}
       />
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'flex-end', paddingBottom: insets.bottom }}>
-        {children}
+      <View
+        accessibilityRole="tablist"
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width / state.routes.length)}
+        style={{ flexDirection: 'row', alignItems: 'flex-end', paddingBottom: insets.bottom }}
+      >
+        {state.routes.map((route, index) => {
+          const tab = TABS.find((x) => x.name === route.name);
+          if (!tab) throw new Error(`No pane button for tab route "${route.name}"; add it to navigation/tabs.ts.`);
+          return (
+            <PaneButton
+              key={route.name}
+              label={tab.label}
+              glyph={tab.glyph}
+              raised={'raised' in tab && tab.raised}
+              badge={badges[tab.name] ?? 0}
+              focused={state.index === index}
+              lit={spot[index]!.lit}
+              band={spot[index]!.band}
+              width={width}
+              onPress={() => {
+                const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                if (!event.defaultPrevented) jumpTo(route.key);
+              }}
+              onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+            />
+          );
+        })}
       </View>
     </View>
   );
 }
 
-type PaneButtonProps = Omit<ComponentProps<typeof Pressable>, 'children' | 'style'> & {
+/** One button in the ControlPane. */
+function PaneButton({
+  label,
+  glyph,
+  raised,
+  badge,
+  focused,
+  lit,
+  band,
+  width,
+  onPress,
+  onLongPress,
+}: {
   label: string;
   glyph: GlyphSlot;
-  /** The tab's place in the pane, left to right, as the pager counts it: where the spotlight lights it. */
-  index: number;
-  raised?: boolean;
+  raised: boolean;
   /** Count of things waiting in this section; 0 shows nothing. */
-  badge?: number;
-  /** Set by expo-router's TabTrigger (asChild). */
-  isFocused?: boolean;
-};
-
-/** One button in the ControlPane. Accepts the props TabTrigger passes with `asChild`. */
-export function PaneButton({ label, glyph, index, raised = false, badge = 0, isFocused = false, ...props }: PaneButtonProps & { href?: string; style?: unknown }) {
-  // TabTrigger also hands over its own style and a web href; the pane sets its own layout.
-  const { href: _href, style: _style, onPress, ...press } = props;
+  badge: number;
+  focused: boolean;
+  /** How lit this tab is: 1 under the pager, 0 a tab or more away. */
+  lit: Animated.AnimatedInterpolation<number>;
+  /** How far across the spotlight sits from this button (px), or null before the pane is measured. */
+  band: Animated.AnimatedInterpolation<number> | null;
+  width: number;
+  onPress: () => void;
+  onLongPress: () => void;
+}) {
   const t = useTheme();
-  const progress = useTabProgress();
-  const width = useSharedValue(0);
-  const lit = useAnimatedStyle(() => ({ opacity: litShare(progress.value, index) }));
-  const unlit = useAnimatedStyle(() => ({ opacity: 1 - litShare(progress.value, index) }));
+  const unlit = useMemo(() => Animated.subtract(1, lit), [lit]);
 
   /**
    * The button's face, laid out the same twice: in its own colours, and as the spotlight's mask
@@ -109,12 +166,12 @@ export function PaneButton({ label, glyph, index, raised = false, badge = 0, isF
               {/* Lit: the accent fill and its glow, and the glyph in onAccent, as the spotlight reaches it. */}
               <Animated.View
                 pointerEvents="none"
-                style={[{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: t.radius.md + 4, borderWidth: 4, borderColor: t.colors.canvas, ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md') }, lit]}
+                style={{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: t.radius.md + 4, borderWidth: 4, borderColor: t.colors.canvas, ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md'), opacity: lit }}
               />
-              <Animated.View style={unlit}>
+              <Animated.View style={{ opacity: unlit }}>
                 <Glyph name={glyph} size={26} color={t.colors.ink} />
               </Animated.View>
-              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }, lit]}>
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', opacity: lit }]}>
                 <Glyph name={glyph} size={26} color={t.colors.onAccent} />
               </Animated.View>
             </View>
@@ -146,21 +203,18 @@ export function PaneButton({ label, glyph, index, raised = false, badge = 0, isF
     <Pressable
       accessibilityRole="tab"
       accessibilityLabel={badge ? `${label}, ${badge} new` : label}
-      accessibilityState={{ selected: isFocused }}
-      {...press}
-      onPress={(e) => {
-        if (!isFocused) haptic('go');
-        onPress?.(e);
-      }}
-      onLayout={(e) => {
-        width.value = e.nativeEvent.layout.width;
-      }}
+      accessibilityState={{ selected: focused }}
+      onPress={onPress}
+      onLongPress={onLongPress}
       style={{ flex: 1, height: raised ? CONTROL_PANE_HEIGHT + LIFT : CONTROL_PANE_HEIGHT }}
     >
       {({ pressed }) => (
-        <Spotlight index={index} width={width} mask={<Column>{face(true, pressed)}</Column>}>
+        <View style={{ flex: 1 }}>
           <Column>{face(false, pressed)}</Column>
-        </Spotlight>
+          {band ? (
+            <Spotlight band={band} width={width} mask={<Column>{face(true, pressed)}</Column>} />
+          ) : null}
+        </View>
       )}
     </Pressable>
   );
@@ -173,45 +227,35 @@ function Column({ children }: { children: ReactNode }) {
 }
 
 /**
- * The accent band over a button's face, seen only through `mask`. The band is one button wide, solid
- * in the middle and fading out at its edges, and sits as far across as the pager is from this tab, so
- * at rest it covers its own tab whole and mid-swipe it is shared by two (ADR 0042). It moves on the UI
- * thread; nothing re-renders as it does.
+ * The accent band over a button's face, seen only through `mask`: one button wide, solid in the
+ * middle and fading out at its edges, `band` px across from the button (ADR 0042). Moved by the
+ * native animated driver with the pager; nothing re-renders as it does.
  */
-function Spotlight({ index, width, mask, children }: { index: number; width: SharedValue<number>; mask: ReactNode; children: ReactNode }) {
+function Spotlight({ band, width, mask }: { band: Animated.AnimatedInterpolation<number>; width: number; mask: ReactElement }) {
   const t = useTheme();
-  const progress = useTabProgress();
-  const band = useAnimatedStyle(() => ({ width: width.value, transform: [{ translateX: (progress.value - index) * width.value }] }));
   const edge = withAlpha(t.colors.accent, 0);
   return (
-    <View style={{ flex: 1 }}>
-      {children}
-      <MaskedView
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={StyleSheet.absoluteFill}
-        maskElement={<View style={{ flex: 1 }}>{mask}</View>}
-      >
-        <Animated.View
-          style={[
-            {
-              position: 'absolute',
-              top: 0,
-              bottom: 0,
-              left: 0,
-              backgroundImage: `linear-gradient(90deg, ${edge} 0%, ${t.colors.accent} ${BAND_EDGE}%, ${t.colors.accent} ${100 - BAND_EDGE}%, ${edge} 100%)`,
-            },
-            band,
-          ]}
-        />
-      </MaskedView>
-    </View>
+    <MaskedView
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={StyleSheet.absoluteFill}
+      maskElement={<View style={{ flex: 1 }}>{mask}</View>}
+    >
+      <Animated.View
+        style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          left: 0,
+          width,
+          backgroundImage: `linear-gradient(90deg, ${edge} 0%, ${t.colors.accent} ${BAND_EDGE}%, ${t.colors.accent} ${100 - BAND_EDGE}%, ${edge} 100%)`,
+          transform: [{ translateX: band }],
+        }}
+      />
+    </MaskedView>
   );
 }
-
-/** How much of the spotlight's width, at each side, fades from nothing to the full accent (%). */
-const BAND_EDGE = 10;
 
 /** The count on a section's button, capped so it stays one small pill. */
 function Dot({ count }: { count: number }) {
