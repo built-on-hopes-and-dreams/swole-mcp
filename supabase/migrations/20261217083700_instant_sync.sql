@@ -19,10 +19,14 @@ create table public.sync_state (
   user_id uuid primary key references auth.users (id) on delete cascade,
   seq     bigint not null default 0
 );
--- Only the stamp trigger (security definer) touches it.
+-- Only the stamp trigger and sync_lock (security definer) write it. A user may read their own
+-- number (explicit grants, ADR 0012); nothing else.
 alter table public.sync_state enable row level security;
 revoke all on table public.sync_state from public, anon, authenticated;
+grant select on table public.sync_state to authenticated;
 grant select, insert, update, delete on table public.sync_state to service_role;
+create policy "sync_state: read own" on public.sync_state
+  for select to authenticated using (user_id = (select auth.uid()));
 
 -- ── live signal (any feature may send one) ───────────────────────────────────
 -- Sends `event` with `payload` to the user's private topic. Never raises: a signal is a hint.
