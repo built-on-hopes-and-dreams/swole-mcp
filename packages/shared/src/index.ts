@@ -18,6 +18,7 @@ export * from './exercises.ts';
 export * from './exercise-stats.ts';
 export * from './performance.ts';
 export * from './sync.ts';
+export * from './live.ts';
 export * from './json.ts';
 export * from './commands/index.ts';
 export * from './agents.ts';

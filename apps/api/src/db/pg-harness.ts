@@ -41,6 +41,23 @@ create function storage.foldername(name text) returns text[] language sql immuta
 $$;
 grant usage on schema storage to anon, authenticated, service_role;
 grant select, insert, update, delete on storage.objects to authenticated, service_role;
+-- The parts of Supabase Realtime our migrations use: send() keeps each broadcast in
+-- realtime.messages (as Supabase does), topic() reads the topic a test sets.
+create schema realtime;
+create table realtime.messages (
+  id bigserial primary key, topic text not null, extension text not null, event text,
+  payload jsonb, private boolean, inserted_at timestamptz not null default clock_timestamp()
+);
+alter table realtime.messages enable row level security;
+create function realtime.topic() returns text language sql stable as $$
+  select nullif(current_setting('realtime.topic', true), '')
+$$;
+create function realtime.send(payload jsonb, event text, topic text, private boolean default true) returns void
+language sql as $$
+  insert into realtime.messages (topic, extension, event, payload, private) values (topic, 'broadcast', event, payload, private)
+$$;
+grant usage on schema realtime to anon, authenticated, service_role;
+grant select on realtime.messages to authenticated, service_role;
 `;
 
 /** Who runs the SQL: a role, the user's id, and any extra JWT claims (e.g. an agent's client_id). */

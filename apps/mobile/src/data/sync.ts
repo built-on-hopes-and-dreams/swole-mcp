@@ -15,6 +15,10 @@ export { enqueue } from './outbox';
  *   per row (5 s → 15 min) and never drop data.
  * - After pushing, it pulls (at most every PULL_EVERY_MS): the user's own records changed on
  *   other phones, then catalogue rows newer than the app's copy (data/pull.ts applies them).
+ * - `refresh` pulls on the next run whatever the time since the last pull: a live signal that the
+ *   server has news, or a catch-up after hints may have been missed (ADR 0030). A refresh asked
+ *   for while a pull is under way runs one more pull after it, so a change that commits mid-pull
+ *   is never lost.
  */
 
 const BATCH = 50;
@@ -36,7 +40,7 @@ interface OutboxRow {
 export interface SyncEngine {
   /** Run soon (after a write, on foreground, when back online). Safe to call often. */
   kick: () => void;
-  /** Run now and pull too, however recently it last pulled (after a change made on the server). */
+  /** Run now and pull too, however recently it last pulled (a live signal, a catch-up, a server change). */
   refresh: () => void;
   /** Attach to app state + network and run. Returns stop. Mounted by UserScope. */
   start: () => () => void;
@@ -48,6 +52,7 @@ export function createSync(db: LocalDb): SyncEngine {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopped = true;
   let lastPullAt = 0;
+  let pullWanted = false;
 
   async function pull() {
     for (let page = 0; page < 50; page++) {
@@ -98,10 +103,14 @@ export function createSync(db: LocalDb): SyncEngine {
         return;
       }
     }
-    if (stopped || !onlineManager.isOnline() || Date.now() - lastPullAt < PULL_EVERY_MS) return;
+    if (stopped || !onlineManager.isOnline()) return;
+    if (!pullWanted && Date.now() - lastPullAt < PULL_EVERY_MS) return;
+    // Cleared before the pull starts: a refresh during it sets it again and earns another pull.
+    pullWanted = false;
     try {
       await pull();
     } catch (e) {
+      pullWanted = true; // the next run (back online, next kick) tries again
       if (!(e instanceof ApiError) || e.status !== 0) console.warn('[sync] pull failed:', e instanceof Error ? e.message : e);
     }
   }
@@ -138,7 +147,7 @@ export function createSync(db: LocalDb): SyncEngine {
     // Never push from inside a write: the push would read rows that may still roll back.
     kick: () => db.afterCommit(kick),
     refresh: () => {
-      lastPullAt = 0;
+      pullWanted = true;
       kick();
     },
     start: () => {

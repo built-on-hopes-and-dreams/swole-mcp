@@ -13,12 +13,20 @@ import type { LibraryStore, PullCursor, PushChange } from './store.js';
 
 const fail = (reply: FastifyReply, status: number, body: ApiError) => reply.code(status).send(body);
 
-export const encodeCursor = (c: PullCursor) => Buffer.from(JSON.stringify(c)).toString('base64url');
-export function decodeCursor(text: string): PullCursor | null {
+export const encodeCursor = (c: PullCursor) => Buffer.from(JSON.stringify({ v: 2, ...c })).toString('base64url');
+/** Postgres bigint's largest value: a bigger change number is junk (400), not a database error. */
+const MAX_SEQ = 9223372036854775807n;
+/**
+ * A cursor this API made: the change number and key to continue after (ADR 0030). `restart` for a
+ * cursor from before change numbers (a timestamp): that phone pulls again from the start, which is
+ * safe (last write wins on the phone). Null for junk.
+ */
+export function decodeCursor(text: string): PullCursor | 'restart' | null {
   try {
-    const c = JSON.parse(Buffer.from(text, 'base64url').toString('utf8')) as Partial<PullCursor>;
-    if (typeof c.at !== 'string' || typeof c.key !== 'string' || Number.isNaN(Date.parse(c.at))) return null;
-    return { at: c.at, key: c.key };
+    const c = JSON.parse(Buffer.from(text, 'base64url').toString('utf8')) as { v?: unknown; seq?: unknown; key?: unknown; at?: unknown };
+    if (c.v === 2 && typeof c.seq === 'string' && /^\d{1,19}$/.test(c.seq) && BigInt(c.seq) <= MAX_SEQ && typeof c.key === 'string') return { seq: c.seq, key: c.key };
+    if (c.v === undefined && typeof c.at === 'string' && typeof c.key === 'string' && !Number.isNaN(Date.parse(c.at))) return 'restart';
+    return null;
   } catch {
     return null;
   }
@@ -85,8 +93,9 @@ export const libraryRoutes =
 
     app.get('/sync/pull', async (req, reply): Promise<SyncPullResponse | void> => {
       const raw = (req.query as { cursor?: string }).cursor;
-      const after = raw ? decodeCursor(raw) : null;
-      if (raw && !after) return fail(reply, 400, { error: 'bad_request', code: 'invalid', message: 'Bad cursor' });
+      const decoded = raw ? decodeCursor(raw) : null;
+      if (raw && !decoded) return fail(reply, 400, { error: 'bad_request', code: 'invalid', message: 'Bad cursor' });
+      const after = decoded === 'restart' ? null : decoded;
       const rows = await store.pull(req.auth.token, after, SYNC_PULL_LIMIT);
       const last = rows.at(-1);
       return {
@@ -97,7 +106,7 @@ export const libraryRoutes =
           updatedAt: new Date(r.updated_at).toISOString(),
           deleted: r.deleted,
         })),
-        cursor: last ? encodeCursor({ at: last.changed_at, key: last.key }) : (raw ?? null),
+        cursor: last ? encodeCursor({ seq: String(last.seq), key: last.key }) : decoded === 'restart' ? null : (raw ?? null),
         more: rows.length === SYNC_PULL_LIMIT,
       };
     });

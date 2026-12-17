@@ -110,11 +110,27 @@ const OWN_TABLES: { [E in SyncEntity]: { table: Table; key: string; columns?: (d
 };
 type SyncDoc<E extends SyncEntity> = z.infer<(typeof SYNC_ENTITIES)[E]>;
 
+/** Where a synced entity lives on the phone (for readers that work on any entity). */
+export const ownTableOf = (entity: SyncEntity): Table => OWN_TABLES[entity].table;
+
+/**
+ * The stored version of one of the user's records: its row `updated_at` (last write wins, so a
+ * change from anywhere takes a new one) and whether it is deleted. Null when the phone has none.
+ * Editors compare it with the version they copied (ADR 0030).
+ */
+export function ownRowVersion(db: LocalDb, entity: SyncEntity, id: string): { version: string; deleted: boolean } | null {
+  const spec = OWN_TABLES[entity];
+  const r = db.sql.getFirstSync<{ t: string; d: string | null }>(`SELECT updated_at AS t, deleted_at AS d FROM ${spec.table} WHERE ${spec.key} = ?`, id);
+  return r ? { version: r.t, deleted: r.d != null } : null;
+}
+
 /**
  * Applies the user's own records from another device, with the server's rule: the later
  * `updatedAt` wins. A local change not pushed yet stays if it is newer; its push makes it the
- * server's too. A record this app can't read is skipped. Returns the tables that changed (call
- * db.changed with them).
+ * server's too. A record the phone already holds at the same `updatedAt` is that same version
+ * (every server-side change takes a new stamp), so it is left alone: the echo of the phone's own
+ * push changes nothing and redraws nothing. A record this app can't read is skipped. Returns the
+ * tables that changed (call db.changed with them).
  */
 export function applyOwnRecords(db: LocalDb, records: readonly SyncRecord[], cursor: string | null): Table[] {
   const changed = new Set<Table>(['meta']);
@@ -122,7 +138,7 @@ export function applyOwnRecords(db: LocalDb, records: readonly SyncRecord[], cur
     for (const r of records) {
       const spec = OWN_TABLES[r.entity];
       if (!spec) continue;
-      if (isLocalNewer(db, `SELECT updated_at AS t FROM ${spec.table} WHERE ${spec.key} = ?`, r.id, r.updatedAt)) continue;
+      if (isLocalSameOrNewer(db, `SELECT updated_at AS t FROM ${spec.table} WHERE ${spec.key} = ?`, r.id, r.updatedAt)) continue;
       const parsed = SYNC_ENTITIES[r.entity].safeParse(r.doc);
       if (!parsed.success || syncIdOf(r.entity, parsed.data as { id?: string; exerciseId?: string }) !== r.id) continue;
       const extra = (spec.columns as ((d: unknown) => Record<string, string | null>) | undefined)?.(parsed.data) ?? {};
@@ -140,7 +156,7 @@ export function applyOwnRecords(db: LocalDb, records: readonly SyncRecord[], cur
   return [...changed];
 }
 
-function isLocalNewer(db: LocalDb, query: string, id: string, remoteAt: string): boolean {
+function isLocalSameOrNewer(db: LocalDb, query: string, id: string, remoteAt: string): boolean {
   const local = db.sql.getFirstSync<{ t: string }>(query, id)?.t;
-  return local != null && Date.parse(local) > Date.parse(remoteAt);
+  return local != null && Date.parse(local) >= Date.parse(remoteAt);
 }

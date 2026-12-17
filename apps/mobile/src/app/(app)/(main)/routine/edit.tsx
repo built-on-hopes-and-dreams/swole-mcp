@@ -20,6 +20,9 @@ import {
 } from '../../../../features/routines/form';
 import { useTemplates } from '../../../../features/templates/hooks';
 import { useUserScope } from '../../../../user/UserScope';
+import { ownRowVersion } from '../../../../data/pull';
+import { useLiveDraft } from '../../../../data/useLiveDraft';
+import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { ChipChoice, ChipSelect } from '../../../../ui/ChipSelect';
@@ -64,12 +67,19 @@ export default function RoutineEditor() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useRoutine(id ?? null);
   const own = existing && !existing.deleted ? existing.routine : null;
-  const { routines } = useUserScope();
+  // Deleted elsewhere while open: "keep mine" then Save brings it back under the same id.
+  const kept = useRef(own);
+  if (own) kept.current = own;
+  const shown = own ?? kept.current;
+  const { routines, db } = useUserScope();
   const templates = useTemplates();
   const dialog = useDialog();
   const today = useMemo(() => todayHere(), []);
-  const initial = useMemo(() => formFromRoutine(own, today), [own?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [form, setForm] = useState<RoutineForm>(initial);
+  // What the form was filled from: the routine as stored then, and its stored version, so a change
+  // made elsewhere while the screen is open (an agent, another phone) can be told apart (ADR 0030).
+  const seedOf = () => ({ form: formFromRoutine(own, today), version: own ? (ownRowVersion(db, 'routine', own.id)?.version ?? null) : null });
+  const [seed, setSeed] = useState(seedOf);
+  const [form, setForm] = useState<RoutineForm>(seed.form);
   const [problem, setProblem] = useState<FormProblem | null>(null);
   const newId = useRef(Crypto.randomUUID());
   // A reminder needs notifications: asked when it is turned on, and said plainly when they are off.
@@ -89,23 +99,33 @@ export default function RoutineEditor() {
     ...templates.map((r) => ({ value: r.template.id, label: r.template.name })),
     ...(picked && !names.has(picked) ? [{ value: picked, label: 'Deleted template' }] : []),
   ];
-  const dirty = JSON.stringify(form) !== JSON.stringify(initial);
-  const started = own != null && today >= own.startDate && own.endedAt == null;
+  const dirty = JSON.stringify(form) !== JSON.stringify(seed.form);
+  // Live: no changes here takes the new version by itself; changes here ask.
+  const reload = () => {
+    const next = seedOf();
+    setSeed(next);
+    setForm(next.form);
+    setProblem(null);
+  };
+  const live = useLiveDraft(db, { entity: 'routine', id: id ?? null, base: seed.version, dirty, reload });
+  const started = shown != null && today >= shown.startDate && shown.endedAt == null;
 
   const allowLeave = usePreventRemove(dirty, ({ repeat }) => {
     void dialog
-      .confirm({ title: 'Throw away changes?', message: own ? `Your changes to ${own.name} are not saved.` : 'This routine has not been saved.', confirmLabel: 'Throw away', cancelLabel: 'Keep editing', tone: 'danger' })
+      .confirm({ title: 'Throw away changes?', message: shown ? `Your changes to ${shown.name} are not saved.` : 'This routine has not been saved.', confirmLabel: 'Throw away', cancelLabel: 'Keep editing', tone: 'danger' })
       .then((yes) => yes && repeat());
   });
 
   const save = () => {
-    const base = own ?? { id: newId.current, timeZone: deviceTimeZone(), createdAt: new Date().toISOString() };
+    const base = own ?? kept.current ?? { id: newId.current, timeZone: deviceTimeZone(), createdAt: new Date().toISOString() };
     const r = routineFromForm(form, base, Date.now());
     if (!r.ok) {
       setProblem(r.problem);
       return;
     }
     const saved = routines.save(r.routine);
+    // Its own save is not a change made elsewhere.
+    setSeed({ form, version: ownRowVersion(db, 'routine', saved.id)?.version ?? null });
     allowLeave();
     if (!own || !router.canGoBack()) router.replace({ pathname: '/routine/[id]', params: { id: saved.id } });
     else router.back();
@@ -114,9 +134,22 @@ export default function RoutineEditor() {
 
   return (
     <Screen footer={<PrimaryButton label="Save routine" onPress={save} />}>
-      <PageHeader eyebrow={own ? 'Routine' : 'New routine'} title={own ? 'Edit' : 'Plan your weeks'} sub={started ? 'Changes to days or dates count from today. What you did so far stays.' : undefined} />
+      <PageHeader eyebrow={shown ? 'Routine' : 'New routine'} title={shown ? 'Edit' : 'Plan your weeks'} sub={started ? 'Changes to days or dates count from today. What you did so far stays.' : undefined} />
       <View style={{ gap: t.space.xl }}>
-        <Field label="Name" value={form.name} onChangeText={(name) => set({ name })} placeholder="e.g. Push pull legs" maxLength={80} error={err('no-name')} autoFocus={!own} />
+        {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
+          <ChangedElsewhere
+            kind={live.state.kind}
+            what="routine"
+            onLoad={reload}
+            onKeep={live.keep}
+            onDiscard={() => {
+              allowLeave();
+              if (router.canGoBack()) router.back();
+              else router.replace('/library/routines');
+            }}
+          />
+        ) : null}
+        <Field label="Name" value={form.name} onChangeText={(name) => set({ name })} placeholder="e.g. Push pull legs" maxLength={80} error={err('no-name')} autoFocus={!shown} />
 
         <ChipChoice label="How it runs" options={KINDS} value={form.kind} onChange={(kind) => set({ kind })} />
 

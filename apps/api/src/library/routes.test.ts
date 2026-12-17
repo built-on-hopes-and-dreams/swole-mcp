@@ -79,10 +79,10 @@ test('push validates every document and passes only valid ones on', async () => 
   await app.close();
 });
 
-test('pull pages through with an opaque cursor and keeps microseconds', async () => {
+test('pull pages through with an opaque cursor of change numbers', async () => {
   const rows: PullRow[] = Array.from({ length: SYNC_PULL_LIMIT + 5 }, (_, i) => ({
     entity: 'exercise_pref', id: `cat-${i}`, doc: { exerciseId: `cat-${i}` }, updated_at: T, deleted: false,
-    changed_at: `2026-12-01 10:00:00.${String(i).padStart(6, '0')}+00`, key: `exercise_pref:cat-${i}`,
+    seq: i === SYNC_PULL_LIMIT - 1 ? '9007199254740993' : i, key: `exercise_pref:cat-${i}`,
   }));
   const { app, call, pulls } = await setup(rows);
   const first = syncPullResponseSchema.parse((await call('GET', '/sync/pull')).json());
@@ -91,15 +91,27 @@ test('pull pages through with an opaque cursor and keeps microseconds', async ()
   const second = syncPullResponseSchema.parse((await call('GET', `/sync/pull?cursor=${first.cursor}`)).json());
   assert.equal(second.records.length, 5);
   assert.equal(second.more, false);
-  assert.equal(pulls[1]!.at, rows[SYNC_PULL_LIMIT - 1]!.changed_at);
+  assert.deepEqual(pulls[1], { seq: '9007199254740993', key: rows[SYNC_PULL_LIMIT - 1]!.key }, 'a big change number keeps every digit');
   const idle = syncPullResponseSchema.parse((await call('GET', `/sync/pull?cursor=${second.cursor}`)).json());
   assert.deepEqual([idle.records.length, idle.cursor], [0, second.cursor]);
   assert.equal((await call('GET', '/sync/pull?cursor=garbage')).statusCode, 400);
   await app.close();
 });
 
+test('a cursor from before change numbers starts the pull over', async () => {
+  const { app, call, pulls } = await setup([]);
+  const old = Buffer.from(JSON.stringify({ at: '2026-12-01 10:00:00.123456+00', key: 'workout:x' })).toString('base64url');
+  const res = syncPullResponseSchema.parse((await call('GET', `/sync/pull?cursor=${old}`)).json());
+  assert.equal(pulls[0], null);
+  assert.equal(res.cursor, null, 'the old cursor is not handed back');
+  await app.close();
+});
+
 test('cursor round-trips and rejects junk', () => {
-  const c = { at: '2026-12-01T10:00:00.123456+00:00', key: 'workout:x' };
+  const c = { seq: '12345678901234567', key: 'workout:x' };
   assert.deepEqual(decodeCursor(encodeCursor(c)), c);
+  assert.equal(decodeCursor(Buffer.from('{"v":2,"seq":"1.5","key":"k"}').toString('base64url')), null);
+  assert.equal(decodeCursor(Buffer.from('{"v":2,"seq":"9223372036854775808","key":"k"}').toString('base64url')), null, 'past bigint');
   assert.equal(decodeCursor(Buffer.from('{"at":"nope","key":"k"}').toString('base64url')), null);
+  assert.equal(decodeCursor(Buffer.from('{"at":"2026-12-01T10:00:00Z","key":"k"}').toString('base64url')), 'restart');
 });

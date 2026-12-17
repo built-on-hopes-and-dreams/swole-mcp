@@ -23,6 +23,9 @@ import { NoteField } from '../../../../../ui/NoteField';
 import { ReorderProvider } from '../../../../../ui/reorder/Reorder';
 import { Body, Display, Label } from '../../../../../ui/Text';
 import { useShake } from '../../../../../ui/useShake';
+import { ChangedElsewhere } from '../../../../../ui/ChangedElsewhere';
+import { useLiveDraft } from '../../../../../data/useLiveDraft';
+import { useUserScope } from '../../../../../user/UserScope';
 
 const BAR_H = 38;
 const BACK_W = BAR_H - 8;
@@ -52,6 +55,16 @@ export default function TemplateEditor() {
   const draft = last.current;
   const dirty = useTemplateEditor((s) => s.dirty);
   const actions = useTemplateEditorActions();
+  // Live (ADR 0030): a change made elsewhere (an agent, another phone) reloads a draft with no
+  // changes, or asks when the draft has some. Keyed on the open draft, so it goes quiet on leave.
+  const { db } = useUserScope();
+  const live = useLiveDraft(db, {
+    entity: 'template',
+    id: current && !current.isNew ? current.id : null,
+    base: current?.baseVersion,
+    dirty,
+    reload: () => actions.reload(),
+  });
   const { units } = useProfile();
   const dialog = useDialog();
   const { style: shakeStyle, shake } = useShake();
@@ -183,6 +196,22 @@ export default function TemplateEditor() {
                 ) : null}
               </Dimmed>
             </View>
+
+            {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
+              <View style={{ paddingHorizontal: t.space.md, paddingTop: t.space.sm }}>
+                <ChangedElsewhere
+                  kind={live.state.kind}
+                  what="template"
+                  onLoad={() => actions.reload(true)}
+                  onKeep={live.keep}
+                  onDiscard={() => {
+                    actions.discard();
+                    allowLeave();
+                    back();
+                  }}
+                />
+              </View>
+            ) : null}
 
             <KeypadScrollView
               {...hold.scrollProps}

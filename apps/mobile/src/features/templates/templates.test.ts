@@ -164,3 +164,50 @@ test('editor: a draft left without changes is dropped, so a later update to the 
   store.editor.actions.close();
   assert.equal(setup(db).store.editor.getState().draft, null);
 });
+
+test('live editor (ADR 0030): a clean draft reloads a change from elsewhere; one with changes waits unless forced', () => {
+  const { db, store } = setup();
+  const t = make(store, 'Push');
+  const a = store.editor.actions;
+  a.open(t.id);
+  const base = store.editor.getState().draft!.baseVersion;
+  assert.ok(base, 'the draft remembers the stored version it copied');
+  // An agent renames it.
+  const agent = { ...t, name: 'Push (agent)', updatedAt: tick() };
+  applyOwnRecords(db, [{ entity: 'template', id: t.id, doc: agent, updatedAt: agent.updatedAt, deleted: false }], 'c1');
+  assert.equal(a.reload(), true);
+  assert.equal(store.editor.getState().draft!.name, 'Push (agent)');
+  assert.equal(store.editor.getState().draft!.baseVersion, agent.updatedAt);
+  assert.equal(store.editor.getState().dirty, false);
+  // Changes here, then another change elsewhere: no reload without force.
+  a.rename('Mine');
+  const again = { ...agent, name: 'Push v3', updatedAt: tick() };
+  applyOwnRecords(db, [{ entity: 'template', id: t.id, doc: again, updatedAt: again.updatedAt, deleted: false }], 'c2');
+  assert.equal(a.reload(), false);
+  assert.equal(store.editor.getState().draft!.name, 'Mine');
+  assert.equal(a.reload(true), true);
+  assert.equal(store.editor.getState().draft!.name, 'Push v3');
+});
+
+test('live editor: deleted elsewhere is not reloaded; saving the kept draft brings it back', () => {
+  const { db, store } = setup();
+  const t = make(store, 'Legs');
+  const a = store.editor.actions;
+  a.open(t.id);
+  a.rename('Legs B');
+  const gone = { ...t, updatedAt: tick() };
+  applyOwnRecords(db, [{ entity: 'template', id: t.id, doc: gone, updatedAt: gone.updatedAt, deleted: true }], 'c1');
+  assert.equal(a.reload(true), false);
+  const r = a.save();
+  assert.ok(r.ok);
+  assert.equal(store.get(t.id)?.deleted, false);
+  assert.equal(store.get(t.id)?.template.name, 'Legs B');
+});
+
+test('pull: the echo of the phone\'s own push (same stamp) changes nothing', () => {
+  const { db, store } = setup();
+  const t = make(store, 'Pull');
+  const changed = applyOwnRecords(db, [{ entity: 'template', id: t.id, doc: { ...t, name: 'Echo' }, updatedAt: t.updatedAt, deleted: false }], 'c1');
+  assert.equal(store.get(t.id)?.template.name, 'Pull');
+  assert.ok(!changed.includes('templates'), 'editors see no change');
+});

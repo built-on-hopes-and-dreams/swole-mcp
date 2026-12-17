@@ -1,7 +1,7 @@
 import { createStore, type StoreApi } from 'zustand';
 import { applyPlan, copyTemplate, templateFromPlan, templateSchema, uniqueTemplateName, type Plan, type Template, type WorkoutExercise } from '@swole/shared';
 import type { LocalDb } from '../../data/local';
-import { getMeta, setMeta } from '../../data/pull';
+import { getMeta, ownRowVersion, setMeta } from '../../data/pull';
 import { enqueue } from '../../data/outbox';
 import { createPlanActions, type PlanActions, type PrefLookup } from '../workout/planEdits';
 
@@ -25,6 +25,12 @@ export interface TemplateDraft {
   createdAt: string;
   /** Not saved yet: Save creates it. */
   isNew: boolean;
+  /**
+   * The saved template's `updatedAt` this draft was copied from (ADR 0030): a newer one means the
+   * template changed elsewhere while it was open. Null for a new template; missing in drafts kept
+   * by an older app.
+   */
+  baseVersion?: string | null;
 }
 
 export type SaveResult = { ok: true; template: Template } | { ok: false; reason: 'no-name' | 'empty' | 'name-taken'; suggestion?: string };
@@ -42,6 +48,12 @@ export interface TemplateEditorActions extends PlanActions {
   setTemplateNote: (note: string) => void;
   save: () => SaveResult;
   discard: () => void;
+  /**
+   * Take the saved template again (ADR 0030: it changed elsewhere). `force` throws away unsaved
+   * changes; without it a draft that holds changes (typing included) is left alone. Returns
+   * whether it reloaded.
+   */
+  reload: (force?: boolean) => boolean;
   /** The editor screen went away: forget the draft unless it holds unsaved changes. */
   close: () => void;
 }
@@ -68,6 +80,15 @@ export interface TemplateStore {
 }
 
 const DRAFT_KEY = 'template_draft';
+const draftOf = (t: Template, version: string | undefined): TemplateDraft => ({
+  id: t.id,
+  name: t.name,
+  note: t.note,
+  exercises: structuredClone(t.exercises),
+  createdAt: t.createdAt,
+  isNew: false,
+  baseVersion: version ?? t.updatedAt,
+});
 const SAVE_DEBOUNCE_MS = 300;
 
 const parse = (doc: string): Template | null => {
@@ -215,7 +236,7 @@ function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'edito
       const saved = id ? templates.get(id) : null;
       const base = saved && !saved.deleted ? saved.template : null;
       const draft: TemplateDraft = base
-        ? { id: base.id, name: base.name, note: base.note, exercises: structuredClone(base.exercises), createdAt: base.createdAt, isNew: false }
+        ? draftOf(base, ownRowVersion(db, 'template', base.id)?.version)
         : {
             id: uuid(),
             name: from ? templates.uniqueName(from.name) : '',
@@ -223,6 +244,7 @@ function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'edito
             exercises: from ? structuredClone(from.exercises) : [],
             createdAt: now(),
             isNew: true,
+            baseVersion: null,
           };
       store.setState({ draft, dirty: false });
       flush();
@@ -258,6 +280,16 @@ function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'edito
       return { ok: true, template };
     },
     close,
+    reload: (force = false) => {
+      plan.commitTyped();
+      const { draft, dirty } = store.getState();
+      if (!draft || draft.isNew || (dirty && !force)) return false;
+      const saved = templates.get(draft.id);
+      if (!saved || saved.deleted) return false;
+      store.setState({ draft: draftOf(saved.template, ownRowVersion(db, 'template', draft.id)?.version), dirty: false });
+      flush();
+      return true;
+    },
     discard: () => {
       plan.commitTyped();
       store.setState({ draft: null, dirty: false });
