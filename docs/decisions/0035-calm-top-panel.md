@@ -1,6 +1,6 @@
 # 0035 — The active workout's top panel
 
-**Date:** 2026-12-17 · **Status:** accepted · **Builds on:** 0032, 0033 · **Supersedes:** 0034's scoreboard (hero number, lime wash, slash, rail glow); keeps its glyph slots
+**Date:** 2026-12-17 · **Status:** summary superseded by 0036 (the header stays) · **Builds on:** 0032, 0033 · **Supersedes:** 0034's scoreboard (hero number, lime wash, slash, rail glow); keeps its glyph slots
 
 ## Context
 The user found 0034's scoreboard too loud: "the gradient is extremely horrible, and bright slant

@@ -1,6 +1,6 @@
 # 0034 — The active workout's scoreboard and stat icons
 
-**Date:** 2026-12-17 · **Status:** superseded by 0035 (the scoreboard); its icons stay · **Builds on:** 0032, 0033 · **Supersedes:** 0033's "Summary band" and "Section break"
+**Date:** 2026-12-17 · **Status:** accepted, toned down by 0036, which overrides its wash, slash, hero size and glow, spacing and rail fill · **Builds on:** 0032, 0033 · **Supersedes:** 0033's "Summary band" and "Section break"
 
 ## Context
 0033's band fixed the grid, but the user found it flat: "i asked for a visual gap, i expected some

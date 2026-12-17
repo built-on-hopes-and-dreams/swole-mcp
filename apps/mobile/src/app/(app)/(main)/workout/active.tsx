@@ -36,6 +36,7 @@ import { useAnchoredPicker } from '../../../../ui/picker/useAnchoredPicker';
 import { SlideToConfirm } from '../../../../ui/SlideToConfirm';
 import { ReorderProvider } from '../../../../ui/reorder/Reorder';
 import { StatStrip } from '../../../../ui/StatStrip';
+import { glow } from '../../../../ui/energy';
 import { Body, Display, Kicker, Label } from '../../../../ui/Text';
 import { MEDAL_NAMES, Medal } from '../../../../ui/Medal';
 import { useLiveRecordCount } from '../../../../features/performance/hooks';
@@ -154,22 +155,23 @@ export default function ActiveWorkout() {
             <Dimmed>
               <WorkoutSummary
                 workout={w}
-                figures={[
-                  { icon: 'plate', value: stats.volume.text, label: `Volume ${stats.volume.text}` },
+                stats={[
+                  { label: 'Volume', value: stats.volume.text, icon: 'plate' },
                   {
-                    icon: 'trophy',
+                    label: 'PRs',
                     value: String(records.count),
-                    unit: records.count === 1 ? 'PR' : 'PRs',
-                    label: `${records.count} ${records.count === 1 ? 'record' : 'records'}${records.best ? `, best ${MEDAL_NAMES[records.best].toLowerCase()} medal` : ''}`,
-                    lit: records.count > 0,
-                    trailing: records.best ? <Medal rank={records.best} /> : undefined,
+                    icon: 'trophy',
+                    tone: records.count > 0 ? 'accent' : 'ink',
+                    lead: records.best
+                      ? { mark: <Medal rank={records.best} />, label: `best ${MEDAL_NAMES[records.best].toLowerCase()} medal` }
+                      : undefined,
                   },
                 ]}
                 bodyMassKg={profile.bodyMassKg}
                 ready={ready}
               />
             </Dimmed>
-            {/* The list's heading, one margin under the top panel (ADR 0035). */}
+            {/* The list's heading sits under the summary's slash (ADR 0034, 0036). */}
             <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: t.space.md }}>
               <Glyph name="dumbbell" size={t.type.kickerGlyph} color={t.colors.accent} />
               <Kicker style={{ flex: 1 }}>Exercises</Kicker>
@@ -254,8 +256,9 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
         paddingRight: t.space.md,
         paddingTop: topInset + t.space.sm,
         paddingBottom: t.space.sm,
-        // The top panel's upper half: the summary continues the same surface under it (ADR 0035).
+        // The top panel's upper half: surface with the lime tint the scoreboard's wash falls from (ADR 0036).
         backgroundColor: t.colors.surface,
+        backgroundImage: `linear-gradient(${t.colors.wash}, ${t.colors.wash})`,
         borderBottomWidth: 1,
         borderColor: t.colors.line,
         gap: t.space.xs,
@@ -287,7 +290,7 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
           <Display size={t.type.stat} tabular numberOfLines={1}>
             {durationOf(w, now)}
           </Display>
-          <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent }} />
+          <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent, ...glow(t, 'sm') }} />
         </View>
         <WorkoutTimer workoutId={w.id} height={BAR_H} />
         <GhostButton label="End" tone="accent" solid={done} onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />

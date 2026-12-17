@@ -24,6 +24,8 @@ export interface ThemeTokens {
     accentEnd: string;
     /** The accent at low strength (include alpha): selected chips, tinted fills behind active things. */
     accentSoft: string;
+    /** The faint accent tint on a hero panel: its header, and the wash that falls from it. Well under `accentSoft`: a tint, not a fill. */
+    wash: string;
     /** Colour of the light thrown by lit things (include alpha): primary actions, agent edits, the focused cell. */
     glow: string;
     onAccent: string;
@@ -59,6 +61,13 @@ export interface ThemeTokens {
     stroke: number;
     /** Thickness of a progress rail: the active workout's exercise rail. */
     rail: number;
+    /** A panel's accent wash (`colors.wash`): how far down it reaches before it is gone, as a share (%) of the panel's height. */
+    wash: number;
+    /**
+     * The diagonal cut that ends a hero panel (ADR 0034, 0036): its height, px, and how strong the line
+     * that traces it (`stroke` wide) starts on the left (0–1) before it fades out to the right.
+     */
+    slash: { height: number; strength: number };
   };
   /** Type rules (ADR 0032). Sizes are px. */
   type: {
@@ -71,6 +80,8 @@ export interface ThemeTokens {
     boldLeading: number;
     /** Values in a row of stats (workout totals, dashboard numbers), in the poster face. */
     stat: number;
+    /** The one number a screen is about: sets ticked on the active workout. */
+    hero: number;
     /** Kicker over a title, and the caps label on compact buttons and slides: size and tracking. */
     kicker: { size: number; tracking: number };
     /** A glyph that leads a Kicker label (a stat's label, a section heading), px. */
@@ -130,7 +141,7 @@ export const GLYPH_SLOTS = [
   'qr',
   'person.add',
   'trophy',
-  // Workout figures and sections (ADR 0034): progress, volume, an exercise, muscles worked.
+  // Workout stats and sections (ADR 0034): sets done, volume, an exercise, muscles worked.
   'layers',
   'plate',
   'dumbbell',
