@@ -29,6 +29,7 @@ import type { Medal } from '@swole/shared';
 import { rankAgainstLog } from '../../../../../features/performance/records';
 import { RecordList, prCount } from '../../../../../features/performance/RecordList';
 import { WorkoutSharing, useShareComposer } from '../../../../../features/social/WorkoutSharing';
+import { waitLine } from '../../../../../features/live/waitLine';
 
 /**
  * One finished workout (ADR 0023): every exercise and set in the same cards as the active
@@ -139,7 +140,7 @@ export default function WorkoutDetail() {
         </View>
 
         <View style={{ marginTop: t.space.xl }}>
-          <WorkoutSharing workout={w} onShare={share} />
+          <WorkoutSharing workout={w} onShare={share} waitFor={agent.editing} />
         </View>
 
         {!from || from.deleted ? (
@@ -153,7 +154,8 @@ export default function WorkoutDetail() {
                 <Body tone={failed ? 'danger' : 'muted'}>
                   {failed ? "Couldn't save the template. Nothing was changed." : 'Do this one again in one tap: keep it as a template.'}
                 </Body>
-                <GhostButton label={failed ? 'Try again' : 'Save as template'} glyph="plus" onPress={saveAsTemplate} />
+                <GhostButton label={failed ? 'Try again' : 'Save as template'} glyph="plus" disabled={!!agent.editing} onPress={saveAsTemplate} />
+                {agent.editing ? <Label>{waitLine(agent.editing)}</Label> : null}
               </>
             )}
           </View>

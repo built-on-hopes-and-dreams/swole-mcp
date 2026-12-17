@@ -10,6 +10,7 @@ import { AgentRow } from '../../../../features/live/AgentRow';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
+import { AgentAdding } from '../../../../features/live/AgentAdding';
 
 /**
  * Library > Routines (ADR 0025): plans of templates over the weeks, the ones on the go first.
@@ -44,6 +45,7 @@ export default function RoutinesPage() {
         title="Routines"
         sub={going.length ? `${going.length} on the go` : 'Plan which template you train on which day. Missed days are handled for you.'}
       />
+      <AgentAdding entity="routine" thing="a routine" />
       {templates.length === 0 ? (
         <View style={{ gap: t.space.sm }}>
           <Body tone="muted">A routine is built from templates. Save one first.</Body>

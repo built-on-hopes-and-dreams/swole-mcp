@@ -11,6 +11,7 @@ function clock() {
   const due: { at: number; fn: () => void; id: number }[] = [];
   let n = 0;
   return {
+    now: () => now,
     setTimeout: (fn: () => void, ms: number) => {
       const id = ++n;
       due.push({ at: now + ms, fn, id });
@@ -72,7 +73,7 @@ test('editing: shown from the hint until the change lands, then the change with 
   assert.equal(edits.get('template', 't2').editing, null);
   stored = V2;
   const before = tpl('Push', [{ id: 's1', reps: 5 }]);
-  edits.applied(rec(tpl('Push', [{ id: 's1', reps: 6 }]), 'Claude'), before);
+  edits.applied(rec(tpl('Push', [{ id: 's1', reps: 6 }]), 'Claude'), before, false);
   const v = edits.get('template', 't1');
   assert.equal(v.editing, null);
   assert.deepEqual([v.edit?.by, v.edit?.paths], ['Claude', ['exercises/e1/sets/s1/reps']]);
@@ -96,7 +97,7 @@ test("editing: a late hint is ignored, a refused write times out, and the user's
   c.advance(EDITING_TIMEOUT_MS);
   assert.equal(edits.get('template', 't1').editing, null);
   edits.hint({ by: 'Claude', docs: [{ entity: 'template', id: 't1', base: V2 }] });
-  edits.applied(rec(tpl('Mine', []), null), tpl('Push', []));
+  edits.applied(rec(tpl('Mine', []), null), tpl('Push', []), false);
   assert.deepEqual(edits.get('template', 't1'), { editing: null, edit: null, latestBy: null }, 'another phone of the user: no tag, and the version is not an agent\'s');
   const fresh = createAgentEdits({ versionOf: () => null, ...c });
   fresh.hint({ by: 'Claude', docs: [{ entity: 'template', id: 't9', base: null }] });
@@ -105,17 +106,18 @@ test("editing: a late hint is ignored, a refused write times out, and the user's
 
 test('editing: two changes in a row each get their own key; a delete is the whole document', () => {
   const edits = createAgentEdits({ versionOf: () => null, ...clock() });
-  edits.applied(rec(tpl('A', []), 'Claude'), tpl('B', []));
+  edits.applied(rec(tpl('A', []), 'Claude'), tpl('B', []), false);
   const first = edits.get('template', 't1').edit!.key;
-  edits.applied(rec(null, 'Claude', true), tpl('A', []));
+  edits.applied(rec(null, 'Claude', true), tpl('A', []), false);
   const second = edits.get('template', 't1').edit!;
   assert.notEqual(second.key, first);
   assert.deepEqual(second.paths, ['']);
+  assert.deepEqual([edits.get('template', 't1').edit!.added, second.added], [false, false], 'an edit and a delete are not adds');
 });
 
 test('a screen with unsaved changes holds the change until Load it, and drops it on keep', () => {
-  const e1 = { by: 'Claude', paths: ['name'], key: 1 };
-  const e2 = { by: 'Claude', paths: ['note'], key: 2 };
+  const e1 = { by: 'Claude', paths: ['name'], key: 1, added: false, at: 0 };
+  const e2 = { by: 'Claude', paths: ['note'], key: 2, added: false, at: 0 };
   let s = shownOnEdit(NO_SHOWN_EDIT, e1, false);
   assert.equal(s.shown, e1);
   assert.equal(shownOnEdit(s, e1, false), s, 'one change shows once');
@@ -124,4 +126,30 @@ test('a screen with unsaved changes holds the change until Load it, and drops it
   assert.deepEqual([shownReplay(s).shown, shownReplay(s).held], [e2, null], 'Load it shows it');
   assert.deepEqual([shownRelease(s).shown, shownRelease(s).held], [null, null], 'keep mine drops it');
   assert.equal(shownExpire(shownReplay(s), 1).shown, e2, 'only its own timer ends it');
+});
+
+test('adding: a new document shows in its list from the hint until it lands, or until the hint times out', () => {
+  const c = clock();
+  const edits = createAgentEdits({ versionOf: () => null, ...c });
+  let heard = 0;
+  edits.subscribeAdding('template', () => heard++);
+  edits.hint({ by: 'Claude', docs: [{ entity: 'template', id: 't1', base: null }, { entity: 'routine', id: 'r1', base: V1 }] });
+  assert.deepEqual(edits.adding('template'), [{ id: 't1', by: 'Claude' }]);
+  assert.deepEqual(edits.adding('routine'), [], 'a change to a document the phone holds is an edit, not an add');
+  edits.applied(rec(tpl('Push', []), 'Claude'), null, false);
+  assert.deepEqual(edits.adding('template'), []);
+  assert.equal(edits.get('template', 't1').edit?.added, true, 'its row says "added"');
+  assert.equal(heard, 2);
+  edits.hint({ by: 'Claude', docs: [{ entity: 'template', id: 't2', base: null }] });
+  c.advance(EDITING_TIMEOUT_MS);
+  assert.deepEqual(edits.adding('template'), [], 'a refused write stops showing');
+});
+
+test('a first pull (quiet) ends "is editing" and "is adding" at once and lights nothing', () => {
+  const c = clock();
+  const edits = createAgentEdits({ versionOf: () => null, ...c });
+  edits.hint({ by: 'Claude', docs: [{ entity: 'template', id: 't1', base: null }] });
+  edits.applied(rec(tpl('Push', []), 'Claude'), null, true);
+  assert.deepEqual(edits.adding('template'), []);
+  assert.deepEqual(edits.get('template', 't1'), { editing: null, edit: null, latestBy: null });
 });

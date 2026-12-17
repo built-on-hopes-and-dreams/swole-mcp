@@ -8,6 +8,7 @@ import { openLocalDb, type LocalDb } from '../data/db';
 import { createSync, type SyncEngine } from '../data/sync';
 import { createLive, type Live } from '../data/live';
 import { createAgentEdits, type AgentEdits } from '../data/agentEdits';
+import { createServerViews } from '../features/live/serverViews';
 import { ownRowVersion } from '../data/pull';
 import { appForeground, supabaseLiveTransport } from '../data/liveSupabase';
 import { supabase } from '../auth/supabase';
@@ -66,7 +67,15 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   // The library first: it lines the stored catalogue up with this app's snapshot before sync pulls.
   const library = createExerciseLibrary(db, { base: loadBundledCatalog(), uuid: Crypto.randomUUID, kick: () => sync.kick() });
   const agentEdits = createAgentEdits({ versionOf: (entity, id) => ownRowVersion(db, entity, id)?.version ?? null });
-  const sync = createSync(db, agentEdits.applied);
+  const serverViews = createServerViews(queryClient, userId);
+  const sync = createSync(db, {
+    // A first pull (quiet) brings old versions: no screen opened before it has anything to read again.
+    applied: (record, before, quiet) => {
+      if (!quiet) serverViews.changed(record.entity);
+      agentEdits.applied(record, before, quiet);
+    },
+    pushed: (entities) => entities.forEach(serverViews.changed),
+  });
   // Live: a change made elsewhere (an agent over MCP, another phone) pulls at once, and so does a
   // (re)join of the channel, which may follow missed hints. Editors follow the local db (useLiveDraft).
   const live = createLive(userId, { transport: supabaseLiveTransport(supabase), foreground: appForeground });

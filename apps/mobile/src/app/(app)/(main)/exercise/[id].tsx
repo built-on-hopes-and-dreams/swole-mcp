@@ -6,6 +6,7 @@ import { UNITS, equipmentLabel, formatSI, metric, muscleSlugLabel, unitChoicesFo
 import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
 import { exerciseImageUrl } from '../../../../features/exercises/images';
 import { shortDate } from '../../../../features/exercises/present';
+import { AgentRow } from '../../../../features/live/AgentRow';
 import type { CatalogExercise } from '../../../../features/exercises/types';
 import { useProfile } from '../../../../features/profile/data';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, REST_PRESETS, formatRest, unitFor } from '../../../../features/workout/format';
@@ -65,7 +66,7 @@ export default function ExerciseInfo() {
       : [
           {
             editing: prefAgent.editing,
-            edited: prefAgent.shown && tagHolder(star ? ['favorite'] : [], prefAgent.shown.paths) === null ? prefAgent.shown.by : null,
+            edited: prefAgent.shown && tagHolder(star ? ['favorite'] : [], prefAgent.shown.paths) === null ? prefAgent.shown : null,
           },
         ];
 
@@ -402,7 +403,7 @@ function Session({ workout: w, exerciseId, units }: { workout: Workout; exercise
   const date = new Date(w.startedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const entries = w.exercises.filter((e) => e.exerciseId === exerciseId);
   return (
-    <View style={{ gap: t.space.sm, borderTopWidth: 1, borderColor: t.colors.line, paddingTop: t.space.md }}>
+    <AgentRow entity="workout" id={w.id} only={['name', 'startedAt', ...entries.map((e) => `exercises/${e.id}`)]} style={{ gap: t.space.sm, borderTopWidth: 1, borderColor: t.colors.line, paddingTop: t.space.md }}>
       <Label>{date}</Label>
       <Body weight="700">{w.name}</Body>
       {entries.map((e) => {
@@ -419,7 +420,7 @@ function Session({ workout: w, exerciseId, units }: { workout: Workout; exercise
           </View>
         );
       })}
-    </View>
+    </AgentRow>
   );
 }
 

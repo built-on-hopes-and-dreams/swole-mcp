@@ -2,20 +2,21 @@
 // The agent effects (ADR 0030) rendered in Node with animations faked (test/stubs/reanimated.tsx):
 // which part carries "<agent> edited", when the top bar takes it, what is said to screen readers,
 // and that a note being typed isn't replaced by a change from elsewhere.
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { useState, type ReactElement } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import type { AgentEdit } from '../data/agentEdits';
-import { AgentEditScope, AgentEditTop, LiveMark } from './AgentEdit';
+import { FLASH_MS, TAG_MS, type AgentEdit, type AgentEdits, type AgentEditView } from '../data/agentEdits';
+import { useServerDrawnEditView } from '../data/useAgentEdits';
+import { AddingRow, AgentEditScope, AgentEditTop, GLOW, LiveMark, LiveRow } from './AgentEdit';
 import { NoteField } from './NoteField';
 import { motion } from '../../test/stubs/reanimated';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const announced = (AccessibilityInfo as unknown as { announced: string[] }).announced;
 
-const edit = (paths: string[], key = 1, by = 'Claude'): AgentEdit => ({ by, paths, key });
+const edit = (paths: string[], key = 1, by = 'Claude'): AgentEdit => ({ by, paths, key, added: false, at: 0 });
 
 /** Every text on screen, in order. */
 const texts = (r: ReactTestRenderer) => {
@@ -153,4 +154,108 @@ test('with reduced motion the editing line stands still; otherwise a part sweeps
     act(() => r.unmount());
   }
   motion.reduce = false;
+});
+
+test('with reduced motion the glow shows still at full strength for the flash, then goes', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  motion.reduce = true;
+  try {
+    const r = render(<Doc start={['a']} />);
+    const glow = () =>
+      r.root
+        .findAll((n) => (n.type as unknown) === 'Animated.View' && Array.isArray(n.props.style))
+        .map((n) => (n.props.style as [unknown, { opacity: number }])[1].opacity);
+    act(() => control.setShown!(edit(['name'], 9)));
+    act(() => control.setItems!(['a'])); // draw again: the test's styles are read when drawn
+    assert.deepEqual(glow(), [GLOW, 0], 'the changed part glows, the other does not');
+    act(() => mock.timers.tick(FLASH_MS - 1));
+    act(() => control.setItems!(['a']));
+    assert.deepEqual(glow(), [GLOW, 0], 'still, for the whole flash');
+    act(() => mock.timers.tick(1));
+    act(() => control.setItems!(['a']));
+    assert.deepEqual(glow(), [0, 0]);
+    act(() => r.unmount());
+  } finally {
+    motion.reduce = false;
+    mock.timers.reset();
+  }
+});
+
+test('a row says "added" for a new document; an adding row names the agent in the accent and is spoken', () => {
+  const r = render(<LiveRow editing={null} shown={{ ...edit(['']), added: true }}>{null}</LiveRow>);
+  assert.deepEqual(texts(r), ['Claude added']);
+  act(() => r.update(<LiveRow editing={null} shown={edit(['name'], 2)}>{null}</LiveRow>));
+  assert.deepEqual(texts(r), ['Claude edited']);
+  act(() => r.unmount());
+  announced.length = 0;
+  const a = render(<AddingRow by="Claude" thing="an exercise" announce />);
+  assert.deepEqual(texts(a), ['Claude is adding an exercise']);
+  assert.deepEqual(announced, ['Claude is adding an exercise']);
+  act(() => a.unmount());
+});
+
+test('a post drawn from a server read lights a change only once a newer read is drawn, and drops it if that read is late', () => {
+  let view: AgentEditView = { editing: null, edit: null, latestBy: null };
+  const fns = new Set<() => void>();
+  const store = { get: () => view, subscribe: (_e: unknown, _i: unknown, fn: () => void) => (fns.add(fn), () => fns.delete(fn)) } as unknown as AgentEdits;
+  const land = (e: AgentEdit | null) =>
+    act(() => {
+      view = { ...view, edit: e };
+      fns.forEach((fn) => fn());
+    });
+  let seen = null as AgentEdit | null;
+  function Post({ drawnAt }: { drawnAt: number }) {
+    seen = useServerDrawnEditView(store, 'workout', 'w1', drawnAt).shown;
+    return null;
+  }
+  const t0 = Date.now();
+  const r = render(<Post drawnAt={t0 - 1_000} />);
+  land({ ...edit(['name'], 7), at: t0 });
+  assert.equal(seen, null, 'the read on screen is older than the change');
+  land(null); // the store lets the change go (its tag time) while the read is still out
+  assert.equal(seen, null, 'still held: the old read is still on screen');
+  act(() => r.update(<Post drawnAt={Date.now() + 1} />));
+  assert.equal((seen as AgentEdit | null)?.key, 7, 'shown once a newer read is drawn');
+  act(() => r.unmount());
+
+  const late = render(<Post drawnAt={t0 - 10_000} />);
+  land({ ...edit(['name'], 8), at: t0 - TAG_MS - 1 });
+  assert.equal(seen, null);
+  act(() => late.update(<Post drawnAt={Date.now() + 1} />));
+  assert.equal(seen, null, 'a read that came back after the tag would have gone lights nothing');
+  act(() => late.unmount());
+
+  const opened = render(<Post drawnAt={Date.now() + 1} />);
+  assert.equal((seen as AgentEdit | null)?.key, 8, 'a page opened after the change, on a read that has it, shows it at once');
+  act(() => opened.unmount());
+});
+
+test('on the post page a read in flight holds a change until it lands, and a refetch never cuts a glow already showing', () => {
+  let view: AgentEditView = { editing: null, edit: null, latestBy: null };
+  const fns = new Set<() => void>();
+  const store = { get: () => view, subscribe: (_e: unknown, _i: unknown, fn: () => void) => (fns.add(fn), () => fns.delete(fn)) } as unknown as AgentEdits;
+  const land = (e: AgentEdit | null) =>
+    act(() => {
+      view = { ...view, edit: e };
+      fns.forEach((fn) => fn());
+    });
+  let seen = null as AgentEdit | null;
+  function Post({ drawnAt }: { drawnAt: number }) {
+    seen = useServerDrawnEditView(store, 'workout', 'w1', drawnAt).shown;
+    return null;
+  }
+  const t0 = Date.now();
+  // The page draws an old read, the change lands, the refresh starts (drawnAt 0), then the new read lands.
+  const r = render(<Post drawnAt={t0 - 1_000} />);
+  land({ ...edit(['name'], 9), at: t0 });
+  act(() => r.update(<Post drawnAt={0} />));
+  assert.equal(seen, null, 'held while the read is out');
+  act(() => r.update(<Post drawnAt={Date.now() + 1} />));
+  assert.equal((seen as AgentEdit | null)?.key, 9, 'shown once the new read is drawn');
+  // An unrelated refetch while the glow shows.
+  act(() => r.update(<Post drawnAt={0} />));
+  assert.equal((seen as AgentEdit | null)?.key, 9, 'a refetch leaves the glow showing');
+  act(() => r.update(<Post drawnAt={Date.now() + 2} />));
+  assert.equal((seen as AgentEdit | null)?.key, 9);
+  act(() => r.unmount());
 });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { useWorkoutHistory } from '../../../../features/workout/history';
 import { WorkoutList } from '../../../../features/workout/WorkoutList';
+import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -19,6 +20,7 @@ export default function WorkoutsPage() {
   return (
     <Screen>
       <PageHeader eyebrow="Library" title="Workouts" sub="Everything you finished, newest first." />
+      <AgentAdding entity="workout" thing="a workout" />
       {workouts.length === 0 ? (
         <Body tone="muted">Nothing logged yet. Finished workouts land here.</Body>
       ) : (

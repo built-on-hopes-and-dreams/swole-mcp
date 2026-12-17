@@ -59,8 +59,9 @@ export default function Recap() {
   const best = bestSet(w, ctx);
   const head = headlineOf(stats);
   const isFresh = fresh === '1';
-  // The plan as it was in the workout (skipped sets too): only right after finishing.
-  const plan = isFresh && lastPlan?.id === w.id ? lastPlan : null;
+  // The plan as it was in the workout (skipped sets too): only right after finishing. Once an agent
+  // has changed the saved workout (another version), the offer works from what it saved.
+  const plan = isFresh && lastPlan?.id === w.id ? (lastPlan.updatedAt === w.updatedAt ? lastPlan : w) : null;
 
   let i = 0;
   const card = (children: ReactNode) => (
@@ -86,7 +87,7 @@ export default function Recap() {
         </LiveMark>
 
         {/* The one thing here that asks something: first, never under the Continue button. */}
-        {plan ? <TemplateOffer workout={w} plan={plan} wrap={card} /> : null}
+        {plan ? <TemplateOffer workout={w} plan={plan} waitFor={agent.editing} wrap={card} /> : null}
 
         {card(
           <LiveMark path={['startedAt', 'endedAt']} style={{ gap: t.space.xs }}>
@@ -139,7 +140,7 @@ export default function Recap() {
             )
           : null}
         {card(<MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} />)}
-        {card(<WorkoutSharing workout={w} onShare={share} />)}
+        {card(<WorkoutSharing workout={w} onShare={share} waitFor={agent.editing} />)}
         {card(<TextButton label="Every set of this workout" glyph="arrow.forward" onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })} />)}
         {isFresh ? <Label style={{ marginTop: t.space.md }}>Saved on this phone · syncs when online</Label> : null}
       </Screen>

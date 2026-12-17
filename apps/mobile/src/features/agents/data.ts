@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { agentsResponseSchema, changesCursor, type AgentScope, type ChangeSummary, type ConnectedAgent } from '@swole/shared';
 import { api, command, json } from '../../api/client';
 import { useUserScope } from '../../user/UserScope';
+import { agentsQueryKey } from './keys';
 import { mayHaveOlder } from './present';
 
 /**
@@ -11,7 +12,7 @@ import { mayHaveOlder } from './present';
  * lives on the server (Supabase's grants joined with our permissions), cached per user like /me
  * so the screen draws at once (ADR 0003) and refreshes on open.
  */
-export const agentsQueryKey = ['agents'] as const;
+export { agentsQueryKey };
 
 export const useAgents = () =>
   useQuery({

@@ -8,6 +8,9 @@ import { useProfile } from '../../../../../features/profile/data';
 import { planFromShared } from '../../../../../features/social/copy';
 import { fetchCopySource, useAddComment, useCheer, useCheerers, useComments, useDeleteComment, useItem, useRemoveCheer, useReport } from '../../../../../features/social/data';
 import { FeedCard, FeedSkeleton } from '../../../../../features/social/FeedCard';
+import { useOwnPostWorkout } from '../../../../../features/social/ownPostWorkout';
+import { ApiError } from '../../../../../api/client';
+import { AgentRow } from '../../../../../features/live/AgentRow';
 import { countOf, nameOf } from '../../../../../features/social/present';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';
 import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
@@ -28,13 +31,17 @@ export default function Post() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const q = useItem(key);
   if (!parseItemKey(key ?? '')) return <Missing />;
-  if (q.data === undefined)
+  // The server saying it isn't there (or not for you) means the post is gone, even when the page
+  // still holds it: it was removed or hidden while open. Any other failed read keeps what it showed.
+  const refused = q.isError && q.error instanceof ApiError && (q.error.status === 403 || q.error.status === 404);
+  if (q.data === undefined || refused)
     return (
       <SocialScreen>
         {q.isError ? <Body tone="danger" style={{ marginTop: t.space.xl }}>This post isn't available. It may have been removed or its owner changed who can see it.</Body> : <FeedSkeleton />}
       </SocialScreen>
     );
-  return <PostBodyScreen item={q.data} />;
+  // While a read runs, what is on screen is older than any change that started it.
+  return <PostBodyScreen item={q.data} drawnAt={q.isFetching ? 0 : q.dataUpdatedAt} />;
 }
 
 function Missing() {
@@ -45,7 +52,7 @@ function Missing() {
   );
 }
 
-function PostBodyScreen({ item }: { item: FeedItem }) {
+function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) {
   const t = useTheme();
   const dialog = useDialog();
   const now = useNow(60_000);
@@ -59,6 +66,8 @@ function PostBodyScreen({ item }: { item: FeedItem }) {
   const [text, setText] = useState('');
   const [copy, setCopy] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const mine = item.owner.id === userId;
+  // Your own post: an agent's edit to what it shows lights it up, once the new version is drawn.
+  const own = useOwnPostWorkout(item.ref, mine);
 
   const send = () => {
     const body = text.trim();
@@ -105,7 +114,9 @@ function PostBodyScreen({ item }: { item: FeedItem }) {
   return (
     <SocialScreen>
       <View style={{ marginTop: t.space.lg }}>
-        <FeedCard item={item} units={units} now={now} open={false} onCheer={(on) => cheer.mutate({ key: item.key, on })} />
+        <AgentRow entity="workout" id={own?.id ?? null} only={own?.paths} drawnAt={drawnAt}>
+          <FeedCard item={item} units={units} now={now} open={false} onCheer={(on) => cheer.mutate({ key: item.key, on })} />
+        </AgentRow>
       </View>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md, marginTop: t.space.sm }}>

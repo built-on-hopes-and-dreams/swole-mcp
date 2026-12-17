@@ -22,6 +22,10 @@ export interface AgentEdit {
   paths: readonly string[];
   /** New for every change, so a screen can tell two changes by the same agent apart. */
   key: number;
+  /** The change made the document (the phone had no live version of it): "added", not "edited". */
+  added: boolean;
+  /** When the phone stored it (ms), so a view drawn from a server read can tell whether its read is newer. */
+  at: number;
 }
 export interface AgentEditView {
   /** The agent editing this document now, if any. */
@@ -36,11 +40,22 @@ export const NO_AGENT_EDIT: AgentEditView = Object.freeze({ editing: null, edit:
 export interface AgentEdits {
   /** The API's hint (live 'editing' event). */
   hint(p: LivePayload<'editing'>): void;
-  /** A pulled record was stored over `before` (applyOwnRecords' onApplied). */
-  applied(record: SyncRecord, before: unknown): void;
+  /**
+   * A pulled record was stored over `before` (applyOwnRecords' onApplied). `quiet` (a first pull:
+   * old versions, not edits happening now) ends "is editing" and "is adding" but lights nothing.
+   */
+  applied(record: SyncRecord, before: unknown, quiet: boolean): void;
   get(entity: SyncEntity, id: string): AgentEditView;
   subscribe(entity: SyncEntity, id: string, fn: () => void): () => void;
+  /** Documents of this kind an agent is creating now (no version on the phone yet), for a list to show. */
+  adding(entity: SyncEntity): readonly AgentAdding[];
+  subscribeAdding(entity: SyncEntity, fn: () => void): () => void;
 }
+export interface AgentAdding {
+  id: string;
+  by: string;
+}
+const NO_ADDING: readonly AgentAdding[] = Object.freeze([]);
 
 type Timer = ReturnType<typeof setTimeout>;
 
@@ -49,27 +64,42 @@ export function createAgentEdits(deps: {
   versionOf: (entity: SyncEntity, id: string) => string | null;
   setTimeout?: (fn: () => void, ms: number) => Timer;
   clearTimeout?: (t: Timer) => void;
+  now?: () => number;
 }): AgentEdits {
   const later = deps.setTimeout ?? setTimeout;
   const cancel = deps.clearTimeout ?? clearTimeout;
+  const now = deps.now ?? Date.now;
   const views = new Map<string, AgentEditView>();
   const timers = new Map<string, { editing?: Timer; edit?: Timer }>();
   const listeners = new Map<string, Set<() => void>>();
+  // New documents being made, by kind: the list a screen reads (a new array on each change).
+  const adds = new Map<SyncEntity, readonly AgentAdding[]>();
+  const addListeners = new Map<SyncEntity, Set<() => void>>();
   let next = 0;
 
   const keyOf = (entity: SyncEntity, id: string) => `${entity}:${id}`;
-  const set = (key: string, patch: Partial<AgentEditView>) => {
+  const setAdding = (entity: SyncEntity, id: string, by: string | null) => {
+    const now = adds.get(entity) ?? NO_ADDING;
+    if (by === null && !now.some((a) => a.id === id)) return;
+    const rest = now.filter((a) => a.id !== id);
+    adds.set(entity, by === null ? rest : [...rest, { id, by }]);
+    addListeners.get(entity)?.forEach((fn) => fn());
+  };
+  const set = (entity: SyncEntity, id: string, patch: Partial<AgentEditView>) => {
+    const key = keyOf(entity, id);
     const view = { ...(views.get(key) ?? NO_AGENT_EDIT), ...patch };
     if (!view.editing && !view.edit && !view.latestBy) views.delete(key);
     else views.set(key, view);
+    if (patch.editing === null) setAdding(entity, id, null);
     listeners.get(key)?.forEach((fn) => fn());
   };
-  const arm = (key: string, which: 'editing' | 'edit', ms: number) => {
+  const arm = (entity: SyncEntity, id: string, which: 'editing' | 'edit', ms: number) => {
+    const key = keyOf(entity, id);
     const t = timers.get(key) ?? {};
     if (t[which]) cancel(t[which]);
     t[which] = later(() => {
       delete t[which];
-      set(key, { [which]: null });
+      set(entity, id, { [which]: null });
     }, ms);
     timers.set(key, t);
   };
@@ -84,23 +114,38 @@ export function createAgentEdits(deps: {
       for (const d of p.docs) {
         // A hint that arrives after its change (or for a version the phone doesn't hold) is old news.
         if (!sameVersion(deps.versionOf(d.entity, d.id), d.base)) continue;
-        const key = keyOf(d.entity, d.id);
-        set(key, { editing: p.by });
-        arm(key, 'editing', EDITING_TIMEOUT_MS);
+        set(d.entity, d.id, { editing: p.by });
+        if (d.base === null) setAdding(d.entity, d.id, p.by);
+        arm(d.entity, d.id, 'editing', EDITING_TIMEOUT_MS);
       }
     },
-    applied(record, before) {
-      const key = keyOf(record.entity, record.id);
-      const view = views.get(key);
-      if (view?.editing) disarm(key, 'editing');
-      if (!record.by) {
-        set(key, { editing: null, latestBy: null });
+    applied(record, before, quiet) {
+      const { entity, id } = record;
+      if (views.get(keyOf(entity, id))?.editing) disarm(keyOf(entity, id), 'editing');
+      if (quiet) {
+        set(entity, id, { editing: null });
         return;
       }
-      set(key, { editing: null, latestBy: record.by, edit: { by: record.by, paths: diffPaths(before, record.deleted ? null : record.doc), key: ++next } });
-      arm(key, 'edit', TAG_MS);
+      if (!record.by) {
+        set(entity, id, { editing: null, latestBy: null });
+        return;
+      }
+      const after = record.deleted ? null : record.doc;
+      const edit = { by: record.by, paths: diffPaths(before, after), key: ++next, added: before == null && after != null, at: now() };
+      set(entity, id, { editing: null, latestBy: record.by, edit });
+      arm(entity, id, 'edit', TAG_MS);
     },
     get: (entity, id) => views.get(keyOf(entity, id)) ?? NO_AGENT_EDIT,
+    adding: (entity) => adds.get(entity) ?? NO_ADDING,
+    subscribeAdding(entity, fn) {
+      const fns = addListeners.get(entity) ?? new Set();
+      addListeners.set(entity, fns);
+      fns.add(fn);
+      return () => {
+        fns.delete(fn);
+        if (fns.size === 0) addListeners.delete(entity);
+      };
+    },
     subscribe(entity, id, fn) {
       const key = keyOf(entity, id);
       const set = listeners.get(key) ?? new Set();

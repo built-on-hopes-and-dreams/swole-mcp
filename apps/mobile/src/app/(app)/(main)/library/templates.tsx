@@ -13,6 +13,7 @@ import { AgentRow } from '../../../../features/live/AgentRow';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
+import { AgentAdding } from '../../../../features/live/AgentAdding';
 
 /**
  * Library > Templates (ADR 0023): your saved plans, the last used first. Tap one for its summary;
@@ -40,6 +41,7 @@ export default function TemplatesPage() {
         </View>
       ) : null}
       <GhostButton label="New template" glyph="plus" onPress={() => void openEditor(null)} />
+      <AgentAdding entity="template" thing="a template" />
 
       {rows.length > 0 ? (
         <View style={{ marginTop: t.space.xl }}>

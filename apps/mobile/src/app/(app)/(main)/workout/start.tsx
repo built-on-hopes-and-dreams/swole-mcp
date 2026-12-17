@@ -10,6 +10,7 @@ import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
 import { AgentRow } from '../../../../features/live/AgentRow';
+import { AgentAdding } from '../../../../features/live/AgentAdding';
 
 /** Pick how to train: blank, or from a template (summary first). Routines will add "Today" on top. */
 export default function StartWorkout() {
@@ -45,6 +46,7 @@ export default function StartWorkout() {
               <Label>Templates</Label>
               <TextButton label={templates.length ? 'Manage' : 'New template'} onPress={() => router.push('/library/templates')} />
             </View>
+            <AgentAdding entity="template" thing="a template" />
             {templates.length === 0 ? (
               <Body tone="muted">No templates yet. Make one in Library, or finish this workout and keep it as one.</Body>
             ) : (

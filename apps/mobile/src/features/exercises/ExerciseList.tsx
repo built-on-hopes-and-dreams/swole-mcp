@@ -1,4 +1,5 @@
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
+import { AgentAdding } from '../live/AgentAdding';
 import { AgentField } from '../live/AgentField';
 import { AgentRow } from '../live/AgentRow';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
@@ -287,6 +288,7 @@ export function ExerciseList({
         style={{ opacity: stale ? 0.4 : 1 }}
         contentContainerStyle={{ paddingHorizontal: padded ? t.space.lg : 0, paddingBottom: t.space.xl + overlay }}
         renderItem={renderItem}
+        ListHeaderComponent={<AgentAdding entity="exercise" thing="an exercise" />}
         ListEmptyComponent={
           <View style={{ paddingVertical: t.space.xl, gap: t.space.sm }}>
             <Body tone="muted">No exercise matches {typed ? `“${typed}”` : 'these filters'}.</Body>

@@ -9,6 +9,7 @@ import {
   type CatalogPullResponse,
   type Exercise,
   type SyncEntity,
+  type SyncPullResponse,
   type SyncRecord,
   textHash,
 } from '@swole/shared';
@@ -171,4 +172,31 @@ export function applyOwnRecords(
   });
   db.afterCommit(() => applied.forEach(([r, before]) => onApplied(r, before)));
   return [...changed];
+}
+
+/** Pages one run of the user's own pull goes through at most; the next run carries on. */
+const PULL_PAGES = 50;
+
+/**
+ * One run of the user's own pull: pages from the stored cursor until the server has no more.
+ * A first pull (a new phone, or after the cursor was reset) brings every record the user has,
+ * agents' old work included. Those are not edits happening now, so they reach `onApplied` as
+ * quiet: they end any "is editing" but light nothing.
+ * It is marked done by its own key (an account with nothing synced keeps no cursor), and only
+ * once it has caught up: a first pull longer than one run goes on as a first pull.
+ */
+export async function pullOwn(
+  db: LocalDb,
+  page: (cursor: string | null) => Promise<SyncPullResponse>,
+  onApplied: (record: SyncRecord, before: unknown, quiet: boolean) => void,
+): Promise<void> {
+  const first = getMeta(db, 'first_pull_done') == null;
+  const applied = (record: SyncRecord, before: unknown) => onApplied(record, before, first);
+  let more = true;
+  for (let n = 0; n < PULL_PAGES && more; n++) {
+    const res = await page(getMeta(db, 'pull_cursor'));
+    db.changed(...applyOwnRecords(db, res.records, res.cursor, applied));
+    more = res.more;
+  }
+  if (first && !more) db.write(() => setMeta(db, 'first_pull_done', '1'));
 }

@@ -5,6 +5,7 @@ import { templateChanges, type Workout } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { Body, Label } from '../../ui/Text';
+import { waitLine } from '../live/waitLine';
 import { TextButton } from '../../ui/TextButton';
 import { useUserScope } from '../../user/UserScope';
 import { useProfile } from '../profile/data';
@@ -28,10 +29,13 @@ type Outcome = { kind: 'updated' | 'saved'; id: string; name: string } | { kind:
 export function TemplateOffer({
   workout: w,
   plan,
+  waitFor,
   wrap = (c) => c,
 }: {
   workout: Workout;
   plan: Workout;
+  /** The agent changing this workout right now: saving waits for its change (waitLine). */
+  waitFor: string | null;
   /** Frames the offer (a recap card); not called when there is nothing to offer. */
   wrap?: (children: ReactNode) => ReactNode;
 }) {
@@ -102,9 +106,10 @@ export function TemplateOffer({
         {editedSince ? <Body tone="muted">You also edited this template after starting. Updating replaces those edits with this workout's plan.</Body> : null}
         <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.xs }}>
           <GhostButton label="Keep as is" onPress={keep} style={{ flex: 1 }} />
-          <GhostButton label="Update" tone="accent" solid onPress={update} style={{ flex: 1 }} />
+          <GhostButton label="Update" tone="accent" solid disabled={!!waitFor} onPress={update} style={{ flex: 1 }} />
         </View>
-        <TextButton label="Save as a new template instead" tone="muted" onPress={saveAsNew} />
+        <TextButton label="Save as a new template instead" tone="muted" disabled={!!waitFor} onPress={saveAsNew} />
+        {waitFor ? <Label>{waitLine(waitFor)}</Label> : null}
       </View>
     );
   }
@@ -121,8 +126,9 @@ export function TemplateOffer({
       </Body>
       <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.xs }}>
         <GhostButton label="Not now" onPress={keep} style={{ flex: 1 }} />
-        <GhostButton label="Save template" tone="accent" solid onPress={saveAsNew} style={{ flex: 1 }} />
+        <GhostButton label="Save template" tone="accent" solid disabled={!!waitFor} onPress={saveAsNew} style={{ flex: 1 }} />
       </View>
+      {waitFor ? <Label>{waitLine(waitFor)}</Label> : null}
     </View>
   );
 }

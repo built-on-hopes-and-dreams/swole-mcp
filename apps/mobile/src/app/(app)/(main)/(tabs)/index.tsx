@@ -21,6 +21,9 @@ import { TextButton } from '../../../../ui/TextButton';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../ui/Text';
 import { AgentRow } from '../../../../features/live/AgentRow';
+import { AgentAdding } from '../../../../features/live/AgentAdding';
+import { useAgentAdding } from '../../../../data/useAgentEdits';
+import { useUserScope } from '../../../../user/UserScope';
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 
@@ -42,6 +45,8 @@ export default function Dashboard() {
   // Today's first routine workout takes the focal button; the rest are listed under it.
   const focal = active ? null : (planned.find((p) => p.status === 'due' && names.has(p.templateId)) ?? null);
   const listed = planned.filter((p) => p !== focal);
+  // A routine an agent is making shows here before it has a day to list.
+  const addingRoutines = useAgentAdding(useUserScope().agentEdits, 'routine');
 
   const week = useMemo(() => {
     const since = Date.now() - WEEK_MS;
@@ -89,9 +94,10 @@ export default function Dashboard() {
         )}
       </View>
 
-      {listed.length > 0 ? (
+      {listed.length > 0 || addingRoutines.length > 0 ? (
         <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
           <Label>Routines</Label>
+          <AgentAdding entity="routine" thing="a routine" />
           <NavList>
             {listed.slice(0, 3).map((p) => (
               <AgentRow key={`${p.routine.id}-${p.occurrence}`} entity="routine" id={p.routine.id}>
@@ -117,6 +123,7 @@ export default function Dashboard() {
           {history.length > 8 ? <TextButton label="All workouts" onPress={() => router.push('/library/workouts')} /> : null}
           {sync.pending > 0 ? <Label>{sync.pending} waiting to sync</Label> : null}
         </View>
+        <AgentAdding entity="workout" thing="a workout" />
         {history.length === 0 ? (
           <Body tone="muted">Nothing logged yet. Your finished workouts land here.</Body>
         ) : (

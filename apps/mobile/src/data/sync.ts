@@ -3,7 +3,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { catalogPullResponseSchema, syncPullResponseSchema, syncPushResponseSchema, type SyncChange, type SyncEntity, type SyncRecord } from '@swole/shared';
 import { api, ApiError, json } from '../api/client';
 import type { LocalDb } from './db';
-import { applyCatalogPull, applyOwnRecords, catalogSince, getMeta, setMeta } from './pull';
+import { applyCatalogPull, catalogSince, pullOwn } from './pull';
 
 export { enqueue } from './outbox';
 
@@ -48,8 +48,12 @@ export interface SyncEngine {
 
 export function createSync(
   db: LocalDb,
-  /** Each pulled record stored, with the document it replaced (applyOwnRecords). */
-  onApplied: (record: SyncRecord, before: unknown) => void,
+  on: {
+    /** Each pulled record stored, with the document it replaced; quiet on a first pull (pullOwn). */
+    applied: (record: SyncRecord, before: unknown, quiet: boolean) => void;
+    /** Changes the server took, by kind: screens built from server reads read again (ADR 0030). */
+    pushed: (entities: SyncEntity[]) => void;
+  },
 ): SyncEngine {
   let running = false;
   let again = false;
@@ -59,20 +63,7 @@ export function createSync(
   let pullWanted = false;
 
   async function pull() {
-    // A first pull (a new phone, or after the cursor was reset) brings every record the user has,
-    // agents' old work included. Those are not edits happening now, so they show no agent effects.
-    // Marked done by its own key: an account with nothing synced yet keeps no cursor.
-    const first = getMeta(db, 'first_pull_done') == null;
-    const applied = first ? () => {} : onApplied;
-    let more = true;
-    for (let page = 0; page < 50 && more; page++) {
-      const cursor = getMeta(db, 'pull_cursor');
-      const res = await api(`/sync/pull${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, syncPullResponseSchema);
-      db.changed(...applyOwnRecords(db, res.records, res.cursor, applied));
-      more = res.more;
-    }
-    // Done only once it has caught up: a first pull longer than one run goes on as a first pull.
-    if (first && !more) db.write(() => setMeta(db, 'first_pull_done', '1'));
+    await pullOwn(db, (cursor) => api(`/sync/pull${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, syncPullResponseSchema), on.applied);
     const since = catalogSince(db);
     if (since != null) applyCatalogPull(db, await api(`/exercises?since=${since}`, catalogPullResponseSchema));
     lastPullAt = Date.now();
@@ -106,6 +97,8 @@ export function createSync(
           }
         });
         db.changed('outbox');
+        const took = new Set(results.filter((r) => r.status === 'ok').map((r) => r.seq));
+        on.pushed([...new Set(changes.filter((c) => took.has(c.seq)).map((c) => c.entity))]);
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         db.write(() => rows.forEach((r) => fail(r.seq, message, r.attempts + 1)));

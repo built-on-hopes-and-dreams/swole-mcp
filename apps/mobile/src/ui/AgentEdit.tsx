@@ -27,7 +27,10 @@ import { Label } from './Text';
  */
 
 /** How strongly a changed part is tinted with the theme's accent at the glow's height. */
-const GLOW = 0.18;
+export const GLOW = 0.18;
+
+/** "Claude edited", or "Claude added" for a change that made the document. */
+const didWhat = (e: AgentEdit) => `${e.by} ${e.added ? 'added' : 'edited'}`;
 /** The glow holds at its height for this share of FLASH_MS, then fades over the rest. */
 const GLOW_HOLD = 1 / 3;
 /** The "is editing" bar: its height, and the share of its width the bright part takes. */
@@ -104,7 +107,7 @@ export function AgentEditScope({
   const unplaced = !!shown && at === null;
   const value = useMemo(() => ({ shown, editing, holder, unplaced, marks }), [shown, editing, holder, unplaced, marks]);
   useEffect(() => {
-    if (shown && announce) AccessibilityInfo.announceForAccessibility(`${shown.by} edited this ${what}`);
+    if (shown && announce) AccessibilityInfo.announceForAccessibility(`${didWhat(shown)} this ${what}`);
   }, [shown?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (editing && announce) AccessibilityInfo.announceForAccessibility(`${editing} is editing this ${what}`);
@@ -147,7 +150,7 @@ export function LiveMark({
     <View style={style}>
       {children}
       <Glow on={lit} change={shown?.key ?? 0} />
-      {lit && holder === id.current ? <Tag text={`${shown!.by} edited`} /> : null}
+      {lit && holder === id.current ? <Tag text={didWhat(shown!)} /> : null}
     </View>
   );
 }
@@ -159,8 +162,34 @@ export function LiveRow({ editing, shown, style, children }: PropsWithChildren<{
       {children}
       <Glow on={!!shown} change={shown?.key ?? 0} />
       {editing ? <Shimmer /> : null}
-      {editing ? <Tag text={`${editing} is editing`} live /> : shown ? <Tag text={`${shown.by} edited`} /> : null}
+      {editing ? <Tag text={`${editing} is editing`} live /> : shown ? <Tag text={didWhat(shown)} /> : null}
     </View>
+  );
+}
+
+/**
+ * Where a document an agent is creating will appear in a list, until it lands (then its own row
+ * glows with "<agent> added"): the sweeping line and "<agent> is adding <thing>" in the live accent
+ * (ADR 0017). `thing` names one with its article ("a template", "an exercise").
+ */
+export function AddingRow({ by, thing, announce }: { by: string; thing: string; announce: boolean }) {
+  const t = useTheme();
+  const text = `${by} is adding ${thing}`;
+  // Said once, by the screen in front (a screen under it in the stack shows the row too).
+  useEffect(() => {
+    if (announce) AccessibilityInfo.announceForAccessibility(text);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Animated.View
+      entering={FadeIn.duration(t.motion.base)}
+      exiting={FadeOut.duration(t.motion.base)}
+      style={{ paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line, alignItems: 'flex-start' }}
+    >
+      <Shimmer />
+      <View style={{ paddingHorizontal: t.space.sm, paddingVertical: TAG_PAD_Y, borderRadius: t.radius.sm, backgroundColor: t.colors.accent }}>
+        <Label tone="onAccent">{text}</Label>
+      </View>
+    </Animated.View>
   );
 }
 
@@ -230,10 +259,10 @@ function Tag({ text, live = false }: { text: string; live?: boolean }) {
   );
 }
 
-/** What a top bar shows for one document: who is editing it, or who edited it where no part shows the change. */
+/** What a top bar shows for one document: who is editing it, or its last change where no part shows it. */
 export interface AgentBarLine {
   editing: string | null;
-  edited: string | null;
+  edited: AgentEdit | null;
 }
 const NONE_LINES: readonly AgentBarLine[] = Object.freeze([]);
 
@@ -246,7 +275,7 @@ const NONE_LINES: readonly AgentBarLine[] = Object.freeze([]);
 export function AgentEditTop({ top = 0, also = NONE_LINES }: { top?: number; also?: readonly AgentBarLine[] }) {
   const t = useTheme();
   const { editing, shown, unplaced } = use(AgentEditContext);
-  const lines = [{ editing, edited: unplaced && shown ? shown.by : null }, ...also].filter((l) => l.editing || l.edited);
+  const lines = [{ editing, edited: unplaced ? shown : null }, ...also].filter((l) => l.editing || l.edited);
   if (lines.length === 0) return null;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center', gap: t.space.xs, zIndex: 3 }}>
@@ -266,7 +295,7 @@ export function AgentEditTop({ top = 0, also = NONE_LINES }: { top?: number; als
             borderColor: t.colors.line,
           }}
         >
-          <Label tone={l.editing ? 'onAccent' : 'ink'}>{l.editing ? `${l.editing} is editing` : `${l.edited} edited`}</Label>
+          <Label tone={l.editing ? 'onAccent' : 'ink'}>{l.editing ? `${l.editing} is editing` : didWhat(l.edited!)}</Label>
         </Animated.View>
       ))}
     </View>

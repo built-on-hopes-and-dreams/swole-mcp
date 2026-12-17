@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { templateSchema, type Template, type TemplateExercise } from '@swole/shared';
 import { testDb } from '../../../test/node-sqlite';
-import { applyOwnRecords, setMeta } from '../../data/pull';
+import { applyOwnRecords, pullOwn, setMeta } from '../../data/pull';
 import { MIGRATIONS } from '../../data/local';
 import { createTemplateStore } from './templates';
 
@@ -259,4 +259,32 @@ test('editor: a draft kept by an older app takes the stored version; a draft tha
   assert.deepEqual([tomb?.isNew, tomb?.baseVersion], [true, null], 'one it holds only as deleted is new again too');
   setMeta(db, 'template_draft', JSON.stringify({ id: t.id, name: 'Broken' }));
   assert.throws(() => setup(db));
+});
+
+test('pull: a first pull shows no agent effects, later ones do; a first pull ends only once caught up', async () => {
+  const { db, store } = setup();
+  const t = make(store, 'Push');
+  const version = (n: number) => `2027-01-01T00:${String(n).padStart(2, '0')}:00.000Z`;
+  const page = (n: number, more: boolean) => ({
+    records: [{ entity: 'template' as const, id: t.id, doc: { ...t, name: `Push ${n}`, updatedAt: version(n) }, updatedAt: version(n), deleted: false, by: 'Claude' }],
+    cursor: `c${n}`,
+    more,
+  });
+  const heard: string[] = [];
+  const quiet: string[] = [];
+  // Every stored version reaches it (a first pull's ones quiet, to end any "is editing").
+  const onApplied = (r: { doc: unknown }, _before: unknown, q: boolean) => (q ? quiet : heard).push((r.doc as Template).name);
+  // An empty account: the server has nothing, keeps no cursor, and the first pull is still done.
+  const empty = testDb();
+  await pullOwn(empty, async () => ({ records: [], cursor: null, more: false }), onApplied);
+  assert.equal(empty.sql.getFirstSync<{ value: string }>("SELECT value FROM meta WHERE key = 'first_pull_done'")?.value, '1');
+  // A first pull longer than one run (50 pages): the second run is still a first pull.
+  let n = 0;
+  await pullOwn(db, async () => page(++n, true), onApplied);
+  assert.equal(n, 50);
+  await pullOwn(db, async () => page(++n, n < 52), onApplied);
+  assert.deepEqual(heard, [], 'old versions brought by a first pull show nothing');
+  assert.equal(quiet.length, 52, 'each still reaches the effects, as quiet');
+  await pullOwn(db, async () => page(++n, false), onApplied);
+  assert.deepEqual(heard, ['Push 53'], 'after it, an agent version shows, as stored');
 });
