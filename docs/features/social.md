@@ -25,5 +25,5 @@ Private or public accounts, mutual friends by request, per-kind privacy audience
 ## Gotchas
 - Sheets render outside the QueryClient: pass data and callbacks in, run mutations in the screen.
 - Push data carries `path` (what NotificationsHost opens), not a URL.
-- Every `/v1/social/*` route reads and writes through the secret key: an empty `SUPABASE_SECRET_KEY` in `apps/api/.env` (local) or Render's environment (prod) makes them all return 500 "supabaseKey is required".
+- Every `/v1/social/*` route reads and writes through the secret key: without `SUPABASE_SECRET_KEY` in `apps/api/.env` (local) or Render's environment (prod) the API refuses to start (ADR 0031).
 - `ADMIN_USER_IDS` (comma-separated) on the API decides who sees the report queue.

@@ -1,4 +1,5 @@
-import { requireOptionalNativeModule } from 'expo';
+import { requireNativeModule } from 'expo';
+import { Platform } from 'react-native';
 
 /** The workout-in-progress notification (android/…/WorkoutSessionModule.kt). Android only for now. */
 type WorkoutSessionModule = {
@@ -12,5 +13,5 @@ type WorkoutSessionModule = {
   dismissRestAlert(): void;
 };
 
-/** null where the native module is not built (iOS until it gets its Swift side, an old dev build). */
-export const WorkoutSession = requireOptionalNativeModule<WorkoutSessionModule>('WorkoutSession');
+/** Required on Android (a build without it fails at launch); null on iOS until it gets its Swift side. */
+export const WorkoutSession = Platform.OS === 'android' ? requireNativeModule<WorkoutSessionModule>('WorkoutSession') : null;

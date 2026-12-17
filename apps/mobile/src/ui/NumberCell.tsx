@@ -155,7 +155,7 @@ function TypedCell({
   );
 
   if (!KeypadFieldView) {
-    // No native field (iOS for now): a system number keyboard, saved on blur.
+    // iOS (no native field yet): a system number keyboard, saved on blur. The only path there.
     return (
       <TextInput
         key={saved}

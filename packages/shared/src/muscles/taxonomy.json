@@ -54,8 +54,7 @@
           "meshes": [
             "Clavicular head of pectoralis major muscle.r",
             "Clavicular head of pectoralis major muscle.l"
-          ],
-          "legacyGymSlug": "chest"
+          ]
         },
         {
           "id": "mid-chest",
@@ -68,8 +67,7 @@
           "meshes": [
             "Sternocostal head of pectoralis major muscle.r",
             "Sternocostal head of pectoralis major muscle.l"
-          ],
-          "legacyGymSlug": "chest"
+          ]
         },
         {
           "id": "lower-chest",
@@ -82,8 +80,7 @@
           "meshes": [
             "(Abdominal part of pectoralis major muscle).r",
             "(Abdominal part of pectoralis major muscle).l"
-          ],
-          "legacyGymSlug": "chest"
+          ]
         },
         {
           "id": "pec-minor",
@@ -96,8 +93,7 @@
           "meshes": [
             "Pectoralis minor muscle.r",
             "Pectoralis minor muscle.l"
-          ],
-          "legacyGymSlug": "chest"
+          ]
         },
         {
           "id": "serratus-anterior",
@@ -110,8 +106,7 @@
           "meshes": [
             "Serratus anterior muscle.r",
             "Serratus anterior muscle.l"
-          ],
-          "legacyGymSlug": "chest"
+          ]
         },
         {
           "id": "subclavius",
@@ -124,11 +119,9 @@
           "meshes": [
             "Subclavius muscle.r",
             "Subclavius muscle.l"
-          ],
-          "legacyGymSlug": "chest"
+          ]
         }
-      ],
-      "legacyGymSlug": "chest"
+      ]
     },
     {
       "id": "shoulders",
@@ -148,8 +141,7 @@
           "meshes": [
             "Clavicular part of deltoid muscle.r",
             "Clavicular part of deltoid muscle.l"
-          ],
-          "legacyGymSlug": "deltoids"
+          ]
         },
         {
           "id": "side-delt",
@@ -162,8 +154,7 @@
           "meshes": [
             "Acromial part of deltoid muscle.r",
             "Acromial part of deltoid muscle.l"
-          ],
-          "legacyGymSlug": "deltoids"
+          ]
         },
         {
           "id": "rear-delt",
@@ -176,8 +167,7 @@
           "meshes": [
             "Scapular spinal part of deltoid muscle.r",
             "Scapular spinal part of deltoid muscle.l"
-          ],
-          "legacyGymSlug": "deltoids"
+          ]
         },
         {
           "id": "rotator-cuff",
@@ -197,8 +187,7 @@
               "meshes": [
                 "Supraspinatus muscle.r",
                 "Supraspinatus muscle.l"
-              ],
-              "legacyGymSlug": "deltoids"
+              ]
             },
             {
               "id": "infraspinatus",
@@ -211,8 +200,7 @@
               "meshes": [
                 "Infraspinatus muscle.r",
                 "Infraspinatus muscle.l"
-              ],
-              "legacyGymSlug": "deltoids"
+              ]
             },
             {
               "id": "teres-minor",
@@ -225,8 +213,7 @@
               "meshes": [
                 "Teres minor muscle.r",
                 "Teres minor muscle.l"
-              ],
-              "legacyGymSlug": "deltoids"
+              ]
             },
             {
               "id": "subscapularis",
@@ -239,14 +226,11 @@
               "meshes": [
                 "Subscapularis muscle.r",
                 "Subscapularis muscle.l"
-              ],
-              "legacyGymSlug": "deltoids"
+              ]
             }
-          ],
-          "legacyGymSlug": "deltoids"
+          ]
         }
-      ],
-      "legacyGymSlug": "deltoids"
+      ]
     },
     {
       "id": "lats",
@@ -267,11 +251,9 @@
             "Latissimus dorsi muscle.r",
             "Latissimus dorsi muscle.l"
           ],
-          "legacyGymSlug": "upper-back",
           "notes": "Single Z-Anatomy belly. No upper/lower lat split is possible from this atlas."
         }
       ],
-      "legacyGymSlug": "upper-back",
       "notes": "Selecting Lats selects only latissimus dorsi, not rhomboids or teres major."
     },
     {
@@ -292,8 +274,7 @@
           "meshes": [
             "Rhomboid major muscle.r",
             "Rhomboid major muscle.l"
-          ],
-          "legacyGymSlug": "upper-back"
+          ]
         },
         {
           "id": "rhomboid-minor",
@@ -306,8 +287,7 @@
           "meshes": [
             "Rhomboid minor muscle.r",
             "Rhomboid minor muscle.l"
-          ],
-          "legacyGymSlug": "upper-back"
+          ]
         },
         {
           "id": "teres-major",
@@ -320,11 +300,9 @@
           "meshes": [
             "Teres major muscle.r",
             "Teres major muscle.l"
-          ],
-          "legacyGymSlug": "upper-back"
+          ]
         }
       ],
-      "legacyGymSlug": "upper-back",
       "notes": "Lats were moved out of this group."
     },
     {
@@ -346,7 +324,6 @@
             "Ascending part of trapezius muscle.r",
             "Ascending part of trapezius muscle.l"
           ],
-          "legacyGymSlug": "trapezius",
           "notes": "Z-Anatomy object 'Ascending part of trapezius' is the superior belly in this blend. TA2 descending = superior; gym upper-traps follows measured +Y, not that atlas label."
         },
         {
@@ -360,8 +337,7 @@
           "meshes": [
             "Transverse part of trapezius muscle.r",
             "Transverse part of trapezius muscle.l"
-          ],
-          "legacyGymSlug": "trapezius"
+          ]
         },
         {
           "id": "lower-traps",
@@ -375,7 +351,6 @@
             "Descending part of trapezius muscle.r",
             "Descending part of trapezius muscle.l"
           ],
-          "legacyGymSlug": "trapezius",
           "notes": "Z-Anatomy object 'Descending part of trapezius' is the inferior belly in this blend. TA2 ascending = inferior; gym lower-traps follows measured +Y, not that atlas label."
         },
         {
@@ -389,11 +364,9 @@
           "meshes": [
             "Levator scapulae.r",
             "Levator scapulae.l"
-          ],
-          "legacyGymSlug": "trapezius"
+          ]
         }
-      ],
-      "legacyGymSlug": "trapezius"
+      ]
     },
     {
       "id": "lower-back",
@@ -420,8 +393,7 @@
               "meshes": [
                 "Iliocostalis lumborum muscle.r",
                 "Iliocostalis lumborum muscle.l"
-              ],
-              "legacyGymSlug": "lower-back"
+              ]
             },
             {
               "id": "iliocostalis-thoracis",
@@ -434,8 +406,7 @@
               "meshes": [
                 "Iliocostalis thoracis muscle.r",
                 "Iliocostalis thoracis muscle.l"
-              ],
-              "legacyGymSlug": "lower-back"
+              ]
             },
             {
               "id": "longissimus-thoracis",
@@ -448,8 +419,7 @@
               "meshes": [
                 "Longissimus thoracis muscle.r",
                 "Longissimus thoracis muscle.l"
-              ],
-              "legacyGymSlug": "lower-back"
+              ]
             },
             {
               "id": "spinalis-thoracis",
@@ -462,8 +432,7 @@
               "meshes": [
                 "Spinalis thoracis muscle.r",
                 "Spinalis thoracis muscle.l"
-              ],
-              "legacyGymSlug": "lower-back"
+              ]
             }
           ]
         },
@@ -485,8 +454,7 @@
               "meshes": [
                 "Multifidus lumborum muscle.r",
                 "Multifidus lumborum muscle.l"
-              ],
-              "legacyGymSlug": "lower-back"
+              ]
             },
             {
               "id": "multifidus-thoracis",
@@ -499,8 +467,7 @@
               "meshes": [
                 "Multifidus thoracis muscle.r",
                 "Multifidus thoracis muscle.l"
-              ],
-              "legacyGymSlug": "lower-back"
+              ]
             },
             {
               "id": "semispinalis-thoracis",
@@ -513,8 +480,7 @@
               "meshes": [
                 "Semispinalis thoracis muscle.r",
                 "Semispinalis thoracis muscle.l"
-              ],
-              "legacyGymSlug": "lower-back"
+              ]
             }
           ]
         },
@@ -529,8 +495,7 @@
           "meshes": [
             "Quadratus lumborum muscle.r",
             "Quadratus lumborum muscle.l"
-          ],
-          "legacyGymSlug": "lower-back"
+          ]
         },
         {
           "id": "serratus-posterior-inferior",
@@ -543,11 +508,9 @@
           "meshes": [
             "Serratus posterior inferior muscle.r",
             "Serratus posterior inferior muscle.l"
-          ],
-          "legacyGymSlug": "lower-back"
+          ]
         }
-      ],
-      "legacyGymSlug": "lower-back"
+      ]
     },
     {
       "id": "biceps",
@@ -567,8 +530,7 @@
           "meshes": [
             "Long head of biceps brachii.r",
             "Long head of biceps brachii.l"
-          ],
-          "legacyGymSlug": "biceps"
+          ]
         },
         {
           "id": "biceps-short-head",
@@ -581,8 +543,7 @@
           "meshes": [
             "Short head of biceps brachii.r",
             "Short head of biceps brachii.l"
-          ],
-          "legacyGymSlug": "biceps"
+          ]
         },
         {
           "id": "brachialis",
@@ -595,8 +556,7 @@
           "meshes": [
             "Brachialis muscle.r",
             "Brachialis muscle.l"
-          ],
-          "legacyGymSlug": "biceps"
+          ]
         },
         {
           "id": "coracobrachialis",
@@ -609,11 +569,9 @@
           "meshes": [
             "Coracobrachialis muscle.r",
             "Coracobrachialis muscle.l"
-          ],
-          "legacyGymSlug": "biceps"
+          ]
         }
-      ],
-      "legacyGymSlug": "biceps"
+      ]
     },
     {
       "id": "triceps",
@@ -633,8 +591,7 @@
           "meshes": [
             "Long head of triceps brachii.r",
             "Long head of triceps brachii.l"
-          ],
-          "legacyGymSlug": "triceps"
+          ]
         },
         {
           "id": "triceps-lateral-head",
@@ -647,8 +604,7 @@
           "meshes": [
             "Lateral head of triceps brachii.r",
             "Lateral head of triceps brachii.l"
-          ],
-          "legacyGymSlug": "triceps"
+          ]
         },
         {
           "id": "triceps-medial-head",
@@ -661,8 +617,7 @@
           "meshes": [
             "Medial head of triceps brachii.r",
             "Medial head of triceps brachii.l"
-          ],
-          "legacyGymSlug": "triceps"
+          ]
         },
         {
           "id": "anconeus",
@@ -675,11 +630,9 @@
           "meshes": [
             "Anconeus muscle.r",
             "Anconeus muscle.l"
-          ],
-          "legacyGymSlug": "triceps"
+          ]
         }
-      ],
-      "legacyGymSlug": "triceps"
+      ]
     },
     {
       "id": "forearms",
@@ -699,8 +652,7 @@
           "meshes": [
             "Brachioradialis muscle.r",
             "Brachioradialis muscle.l"
-          ],
-          "legacyGymSlug": "forearm"
+          ]
         },
         {
           "id": "forearm-flexors",
@@ -727,8 +679,7 @@
                   "meshes": [
                     "Superficial head of pronator teres.r",
                     "Superficial head of pronator teres.l"
-                  ],
-                  "legacyGymSlug": "forearm"
+                  ]
                 },
                 {
                   "id": "pronator-teres-deep",
@@ -741,8 +692,7 @@
                   "meshes": [
                     "Deep head of pronator teres.r",
                     "Deep head of pronator teres.l"
-                  ],
-                  "legacyGymSlug": "forearm"
+                  ]
                 }
               ]
             },
@@ -757,8 +707,7 @@
               "meshes": [
                 "Flexor carpi radialis.r",
                 "Flexor carpi radialis.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "flexor-carpi-ulnaris",
@@ -778,8 +727,7 @@
                   "meshes": [
                     "Humeral head of flexor carpi ulnaris.r",
                     "Humeral head of flexor carpi ulnaris.l"
-                  ],
-                  "legacyGymSlug": "forearm"
+                  ]
                 },
                 {
                   "id": "flexor-carpi-ulnaris-ulnar",
@@ -792,8 +740,7 @@
                   "meshes": [
                     "Ulnar head of flexor carpi ulnaris.r",
                     "Ulnar head of flexor carpi ulnaris.l"
-                  ],
-                  "legacyGymSlug": "forearm"
+                  ]
                 }
               ]
             },
@@ -815,8 +762,7 @@
                   "meshes": [
                     "Humero-ulnar head of flexor digitorum superficialis.r",
                     "Humero-ulnar head of flexor digitorum superficialis.l"
-                  ],
-                  "legacyGymSlug": "forearm"
+                  ]
                 },
                 {
                   "id": "flexor-digitorum-superficialis-radial",
@@ -829,8 +775,7 @@
                   "meshes": [
                     "Radial head of flexor digitorum superficialis.r",
                     "Radial head of flexor digitorum superficialis.l"
-                  ],
-                  "legacyGymSlug": "forearm"
+                  ]
                 }
               ]
             },
@@ -845,8 +790,7 @@
               "meshes": [
                 "Flexor digitorum profundus.r",
                 "Flexor digitorum profundus.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "flexor-pollicis-longus",
@@ -859,8 +803,7 @@
               "meshes": [
                 "Flexor pollicis longus.r",
                 "Flexor pollicis longus.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "palmaris-longus",
@@ -873,8 +816,7 @@
               "meshes": [
                 "Palmaris longus muscle.r",
                 "Palmaris longus muscle.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "pronator-quadratus",
@@ -887,8 +829,7 @@
               "meshes": [
                 "Pronator quadratus.r",
                 "Pronator quadratus.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             }
           ]
         },
@@ -910,8 +851,7 @@
               "meshes": [
                 "Extensor carpi radialis longus.r",
                 "Extensor carpi radialis longus.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "extensor-carpi-radialis-brevis",
@@ -924,8 +864,7 @@
               "meshes": [
                 "Extensor carpi radialis brevis.r",
                 "Extensor carpi radialis brevis.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "extensor-carpi-ulnaris",
@@ -945,8 +884,7 @@
                   "meshes": [
                     "Ulnar head of extensor carpi ulnaris.r",
                     "Ulnar head of extensor carpi ulnaris.l"
-                  ],
-                  "legacyGymSlug": "forearm"
+                  ]
                 },
                 {
                   "id": "extensor-carpi-ulnaris-humeral",
@@ -959,8 +897,7 @@
                   "meshes": [
                     "Humeral head of extensor carpi ulnaris.r",
                     "Humeral head of extensor carpi ulnaris.l"
-                  ],
-                  "legacyGymSlug": "forearm"
+                  ]
                 }
               ]
             },
@@ -975,8 +912,7 @@
               "meshes": [
                 "Extensor digitorum.r",
                 "Extensor digitorum.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "extensor-digiti-minimi",
@@ -989,8 +925,7 @@
               "meshes": [
                 "Extensor digiti minimi.r",
                 "Extensor digiti minimi.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "extensor-indicis",
@@ -1003,8 +938,7 @@
               "meshes": [
                 "Extensor indicis.r",
                 "Extensor indicis.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "extensor-pollicis-longus",
@@ -1017,8 +951,7 @@
               "meshes": [
                 "Extensor pollicis longus.r",
                 "Extensor pollicis longus.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "abductor-pollicis-longus",
@@ -1031,8 +964,7 @@
               "meshes": [
                 "Abductor pollicis longus.r",
                 "Abductor pollicis longus.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             },
             {
               "id": "supinator",
@@ -1045,13 +977,11 @@
               "meshes": [
                 "Supinator.r",
                 "Supinator.l"
-              ],
-              "legacyGymSlug": "forearm"
+              ]
             }
           ]
         }
-      ],
-      "legacyGymSlug": "forearm"
+      ]
     },
     {
       "id": "abs",
@@ -1071,8 +1001,7 @@
           "meshes": [
             "Rectus abdominis muscle.r",
             "Rectus abdominis muscle.l"
-          ],
-          "legacyGymSlug": "abs"
+          ]
         },
         {
           "id": "pyramidalis",
@@ -1085,11 +1014,9 @@
           "meshes": [
             "Pyramidalis muscle.r",
             "Pyramidalis muscle.l"
-          ],
-          "legacyGymSlug": "abs"
+          ]
         }
-      ],
-      "legacyGymSlug": "abs"
+      ]
     },
     {
       "id": "obliques",
@@ -1109,8 +1036,7 @@
           "meshes": [
             "External abdominal oblique muscle.r",
             "External abdominal oblique muscle.l"
-          ],
-          "legacyGymSlug": "obliques"
+          ]
         },
         {
           "id": "internal-oblique",
@@ -1123,8 +1049,7 @@
           "meshes": [
             "Internal abdominal oblique muscle.r",
             "Internal abdominal oblique muscle.l"
-          ],
-          "legacyGymSlug": "obliques"
+          ]
         },
         {
           "id": "transversus-abdominis",
@@ -1137,11 +1062,9 @@
           "meshes": [
             "Transversus abdominis muscle.r",
             "Transversus abdominis muscle.l"
-          ],
-          "legacyGymSlug": "obliques"
+          ]
         }
-      ],
-      "legacyGymSlug": "obliques"
+      ]
     },
     {
       "id": "quads",
@@ -1161,8 +1084,7 @@
           "meshes": [
             "Rectus femoris muscle.r",
             "Rectus femoris muscle.l"
-          ],
-          "legacyGymSlug": "quadriceps"
+          ]
         },
         {
           "id": "vastus-lateralis",
@@ -1175,8 +1097,7 @@
           "meshes": [
             "Vastus lateralis muscle.r",
             "Vastus lateralis muscle.l"
-          ],
-          "legacyGymSlug": "quadriceps"
+          ]
         },
         {
           "id": "vastus-medialis",
@@ -1189,8 +1110,7 @@
           "meshes": [
             "Vastus medialis muscle.r",
             "Vastus medialis muscle.l"
-          ],
-          "legacyGymSlug": "quadriceps"
+          ]
         },
         {
           "id": "vastus-intermedius",
@@ -1203,8 +1123,7 @@
           "meshes": [
             "Vastus intermedius muscle.r",
             "Vastus intermedius muscle.l"
-          ],
-          "legacyGymSlug": "quadriceps"
+          ]
         },
         {
           "id": "sartorius",
@@ -1217,11 +1136,9 @@
           "meshes": [
             "Sartorius muscle.r",
             "Sartorius muscle.l"
-          ],
-          "legacyGymSlug": "quadriceps"
+          ]
         }
-      ],
-      "legacyGymSlug": "quadriceps"
+      ]
     },
     {
       "id": "hamstrings",
@@ -1241,8 +1158,7 @@
           "meshes": [
             "Long head of biceps femoris.r",
             "Long head of biceps femoris.l"
-          ],
-          "legacyGymSlug": "hamstring"
+          ]
         },
         {
           "id": "biceps-femoris-short-head",
@@ -1255,8 +1171,7 @@
           "meshes": [
             "Short head of biceps femoris.r",
             "Short head of biceps femoris.l"
-          ],
-          "legacyGymSlug": "hamstring"
+          ]
         },
         {
           "id": "semitendinosus",
@@ -1269,8 +1184,7 @@
           "meshes": [
             "Semitendinosus muscle.r",
             "Semitendinosus muscle.l"
-          ],
-          "legacyGymSlug": "hamstring"
+          ]
         },
         {
           "id": "semimembranosus",
@@ -1283,11 +1197,9 @@
           "meshes": [
             "Semimembranosus muscle.r",
             "Semimembranosus muscle.l"
-          ],
-          "legacyGymSlug": "hamstring"
+          ]
         }
-      ],
-      "legacyGymSlug": "hamstring"
+      ]
     },
     {
       "id": "glutes",
@@ -1307,11 +1219,9 @@
           "meshes": [
             "Gluteus maximus muscle.r",
             "Gluteus maximus muscle.l"
-          ],
-          "legacyGymSlug": "gluteal"
+          ]
         }
-      ],
-      "legacyGymSlug": "gluteal"
+      ]
     },
     {
       "id": "abductors",
@@ -1331,8 +1241,7 @@
           "meshes": [
             "Gluteus medius muscle.r",
             "Gluteus medius muscle.l"
-          ],
-          "legacyGymSlug": "abductors"
+          ]
         },
         {
           "id": "gluteus-minimus",
@@ -1345,8 +1254,7 @@
           "meshes": [
             "Gluteus minimus muscle.r",
             "Gluteus minimus muscle.l"
-          ],
-          "legacyGymSlug": "abductors"
+          ]
         },
         {
           "id": "tensor-fasciae-latae",
@@ -1359,11 +1267,9 @@
           "meshes": [
             "Tensor fasciae latae.r",
             "Tensor fasciae latae.l"
-          ],
-          "legacyGymSlug": "abductors"
+          ]
         }
-      ],
-      "legacyGymSlug": "abductors"
+      ]
     },
     {
       "id": "adductors",
@@ -1383,8 +1289,7 @@
           "meshes": [
             "Adductor magnus.r",
             "Adductor magnus.l"
-          ],
-          "legacyGymSlug": "adductors"
+          ]
         },
         {
           "id": "adductor-longus",
@@ -1397,8 +1302,7 @@
           "meshes": [
             "Adductor longus.r",
             "Adductor longus.l"
-          ],
-          "legacyGymSlug": "adductors"
+          ]
         },
         {
           "id": "adductor-brevis",
@@ -1411,8 +1315,7 @@
           "meshes": [
             "Adductor brevis.r",
             "Adductor brevis.l"
-          ],
-          "legacyGymSlug": "adductors"
+          ]
         },
         {
           "id": "adductor-minimus",
@@ -1425,8 +1328,7 @@
           "meshes": [
             "(Adductor minimus).r",
             "(Adductor minimus).l"
-          ],
-          "legacyGymSlug": "adductors"
+          ]
         },
         {
           "id": "pectineus",
@@ -1439,8 +1341,7 @@
           "meshes": [
             "Pectineus muscle.r",
             "Pectineus muscle.l"
-          ],
-          "legacyGymSlug": "adductors"
+          ]
         },
         {
           "id": "gracilis",
@@ -1453,11 +1354,9 @@
           "meshes": [
             "Gracilis muscle.r",
             "Gracilis muscle.l"
-          ],
-          "legacyGymSlug": "adductors"
+          ]
         }
-      ],
-      "legacyGymSlug": "adductors"
+      ]
     },
     {
       "id": "calves",
@@ -1484,8 +1383,7 @@
               "meshes": [
                 "Lateral head of gastrocnemius.r",
                 "Lateral head of gastrocnemius.l"
-              ],
-              "legacyGymSlug": "calves"
+              ]
             },
             {
               "id": "gastrocnemius-medial",
@@ -1498,8 +1396,7 @@
               "meshes": [
                 "Medial head of gastrocnemius.r",
                 "Medial head of gastrocnemius.l"
-              ],
-              "legacyGymSlug": "calves"
+              ]
             }
           ]
         },
@@ -1514,8 +1411,7 @@
           "meshes": [
             "Soleus muscle.r",
             "Soleus muscle.l"
-          ],
-          "legacyGymSlug": "calves"
+          ]
         },
         {
           "id": "fibularis",
@@ -1535,8 +1431,7 @@
               "meshes": [
                 "Fibularis longus muscle.r",
                 "Fibularis longus muscle.l"
-              ],
-              "legacyGymSlug": "calves"
+              ]
             },
             {
               "id": "fibularis-brevis",
@@ -1549,8 +1444,7 @@
               "meshes": [
                 "Fibularis brevis muscle.r",
                 "Fibularis brevis muscle.l"
-              ],
-              "legacyGymSlug": "calves"
+              ]
             },
             {
               "id": "fibularis-tertius",
@@ -1563,8 +1457,7 @@
               "meshes": [
                 "Fibularis tertius muscle.r",
                 "Fibularis tertius muscle.l"
-              ],
-              "legacyGymSlug": "calves"
+              ]
             }
           ]
         },
@@ -1586,8 +1479,7 @@
               "meshes": [
                 "Tibialis posterior muscle.r",
                 "Tibialis posterior muscle.l"
-              ],
-              "legacyGymSlug": "calves"
+              ]
             },
             {
               "id": "flexor-digitorum-longus",
@@ -1600,8 +1492,7 @@
               "meshes": [
                 "Flexor digitorum longus.r",
                 "Flexor digitorum longus.l"
-              ],
-              "legacyGymSlug": "calves"
+              ]
             },
             {
               "id": "flexor-hallucis-longus",
@@ -1614,13 +1505,11 @@
               "meshes": [
                 "Flexor hallucis longus.r",
                 "Flexor hallucis longus.l"
-              ],
-              "legacyGymSlug": "calves"
+              ]
             }
           ]
         }
-      ],
-      "legacyGymSlug": "calves"
+      ]
     },
     {
       "id": "shin",
@@ -1640,8 +1529,7 @@
           "meshes": [
             "Tibialis anterior muscle.r",
             "Tibialis anterior muscle.l"
-          ],
-          "legacyGymSlug": "tibialis"
+          ]
         },
         {
           "id": "extensor-digitorum-longus",
@@ -1654,8 +1542,7 @@
           "meshes": [
             "Extensor digitorum longus.r",
             "Extensor digitorum longus.l"
-          ],
-          "legacyGymSlug": "tibialis"
+          ]
         },
         {
           "id": "extensor-hallucis-longus",
@@ -1668,11 +1555,9 @@
           "meshes": [
             "Extensor hallucis longus.r",
             "Extensor hallucis longus.l"
-          ],
-          "legacyGymSlug": "tibialis"
+          ]
         }
-      ],
-      "legacyGymSlug": "tibialis"
+      ]
     }
   ]
 }

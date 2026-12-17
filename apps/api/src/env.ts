@@ -3,9 +3,10 @@ export const env = {
   host: process.env.HOST ?? '0.0.0.0',
   /**
    * Where agents and browsers reach this API (no trailing slash). The MCP endpoint, its sign-in
-   * metadata and the consent page are built from it. Render sets RENDER_EXTERNAL_URL itself.
+   * metadata and the consent page are built from it. Render sets RENDER_EXTERNAL_URL itself;
+   * locally .env sets PUBLIC_URL. Required (`requireEnv`).
    */
-  publicUrl: (process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? `http://localhost:${process.env.PORT ?? 3000}`).replace(/\/+$/, ''),
+  publicUrl: (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/+$/, ''),
   supabaseUrl: process.env.SUPABASE_URL ?? '',
   /** Public key; per-request clients use it + the caller's JWT so Postgres RLS applies. */
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? '',
@@ -19,3 +20,19 @@ export const env = {
   /** Optional: only if push security is turned on for the Expo project. */
   expoAccessToken: process.env.EXPO_ACCESS_TOKEN || undefined,
 };
+
+/**
+ * The server refuses to start without these (no degraded mode, AGENTS.md "No fallbacks"). Tests
+ * build the app with their own values and never call this.
+ */
+export function requireEnv(): void {
+  const missing = [
+    ['SUPABASE_URL', env.supabaseUrl],
+    ['SUPABASE_PUBLISHABLE_KEY', env.supabasePublishableKey],
+    ['SUPABASE_SECRET_KEY', env.supabaseSecretKey],
+    ['PUBLIC_URL (or Render\'s RENDER_EXTERNAL_URL)', env.publicUrl],
+  ]
+    .filter(([, v]) => !v)
+    .map(([k]) => k);
+  if (missing.length) throw new Error(`Missing environment: ${missing.join(', ')}. Local: see apps/api/.env.example; the secret is printed by \`npm run db:status\` as "Secret".`);
+}

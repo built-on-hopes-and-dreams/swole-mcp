@@ -258,7 +258,7 @@ export type MuscleGroupStimulus = {
 
 /**
  * `muscleStimulus` rolled up into top-level groups (Chest, Back, …), biggest first. A share
- * tagged on a group or a legacy region is split evenly over its leaf muscles first.
+ * tagged on a group is split evenly over its leaf muscles first.
  */
 export function stimulusByGroup(stim: Record<string, number>): MuscleGroupStimulus[] {
   const leaves = new Map<string, number>();

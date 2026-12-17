@@ -3,7 +3,6 @@ import {
   CommandError,
   SYNC_ENTITIES,
   exerciseSchema,
-  DEFAULT_PRIVACY,
   privacySettingsSchema,
   unitPrefsSchema,
   type AgentChange,
@@ -124,16 +123,15 @@ export interface ProfileRow {
   birth_date: string | null;
   units: unknown;
 }
-/** Stored settings already have defaults filled in (social_settings_of); anything that no longer parses reads as the default. */
-export const privacyOf = (s: unknown): PrivacySettings => privacySettingsSchema.safeParse(s).data ?? DEFAULT_PRIVACY;
+/** Stored settings already have defaults filled in (social_settings_of); a value that doesn't parse is an error. */
+export const privacyOf = (s: unknown): PrivacySettings => privacySettingsSchema.parse(s);
 
 export const profileOf = (r: ProfileRow | null, privacy: unknown): CommandProfile => ({
   bodyMassKg: r?.body_mass_kg ?? null,
   statureM: r?.stature_m ?? null,
   sex: r?.sex ?? null,
   birthDate: r?.birth_date ?? null,
-  // Stored prefs may predate new quantities: re-validate, as the profile route does.
-  units: r?.units ? (unitPrefsSchema.safeParse(r.units).data ?? null) : null,
+  units: r?.units ? unitPrefsSchema.parse(r.units) : null,
   privacy: privacyOf(privacy),
 });
 

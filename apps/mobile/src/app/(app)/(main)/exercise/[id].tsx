@@ -239,7 +239,6 @@ function Settings({ ex }: { ex: CatalogExercise }) {
         placeholder="Pinned note: shows on this exercise in every workout"
       />
       {columns.map((m) => {
-        // A saved unit no longer offered reads as "your usual unit" (it stays saved until another is picked).
         const own = (usableUnits(pref?.units ?? {}, [m])[m] as UnitId | undefined) ?? null;
         const profile = units[metric(m).quantity as keyof ResolvedUnits];
         return (

@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
-const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT;
+const sdk = process.env.ANDROID_HOME;
 const adb = sdk ? join(sdk, 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb') : 'adb';
 const ports = [8081, Number(process.env.API_PORT ?? 3000), 54321];
 

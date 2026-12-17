@@ -1,6 +1,5 @@
 import type { FastifyBaseLogger, FastifyPluginAsync, FastifyReply } from 'fastify';
 import {
-  DEFAULT_PRIVACY,
   SOCIAL_LIMITS,
   commentRequestSchema,
   parseItemKey,
@@ -250,7 +249,7 @@ export const socialRoutes =
 
     const mine = async (uid: string): Promise<MyPrivacyResponse> => {
       const raw = await store.call<unknown>('social_settings_of', { uid });
-      const settings = privacySettingsSchema.safeParse(raw).data ?? DEFAULT_PRIVACY;
+      const settings = privacySettingsSchema.parse(raw);
       return { settings, bio: await store.bio(uid), minor: await store.isMinor(uid) };
     };
 

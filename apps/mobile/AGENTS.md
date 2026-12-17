@@ -1,5 +1,6 @@
 # @swole/mobile — project rules (read first)
 
+- No fallbacks while in development: no legacy method, shim, old version kept beside a new one, old data format still accepted or silent default. Replace and migrate outright. Full rule in the root `AGENTS.md` (Rules); only the owner lifts it, by saying the project is live.
 - No hard-coded colors, fonts, icons or assets: use the theme hook (ADR 0002).
 - Every screen renders instantly; async data shows a theme-aware skeleton (ADR 0003).
 - Check ADR 0004 before designing any screen.

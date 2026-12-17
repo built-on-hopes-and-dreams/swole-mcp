@@ -86,7 +86,6 @@ export const toProfile = (row: ProfileRow | null, avatarUrl: (path: string) => s
   sex: row?.sex ?? null,
   statureM: row?.stature_m ?? null,
   bodyMassKg: row?.body_mass_kg ?? null,
-  // Stored prefs may predate new quantities/units: re-validate, drop to null if unusable.
-  units: row?.units ? (unitPrefsSchema.safeParse(row.units).data ?? null) : null,
+  units: row?.units ? unitPrefsSchema.parse(row.units) : null,
   onboardedAt: row?.onboarded_at ?? null,
 });

@@ -194,7 +194,7 @@ test('find_exercises matches every word literally and combines filters', async (
   const s = store();
   assert.deepEqual((await s.run('find_exercises', { query: 'barbell BENCH' })).out.exercises.map((e: any) => e.id), ['cat-bench-press']);
   assert.equal((await s.run('find_exercises', { query: 'bench row' })).out.total, 0);
-  // A group id finds a legacy share on it; a leaf of it does too.
+  // A group id finds a share on one of its muscles.
   assert.deepEqual((await s.run('find_exercises', { muscle: 'lats' })).out.exercises.map((e: any) => e.id), ['cat-pull-up']);
   assert.deepEqual((await s.run('find_exercises', { equipment: ['treadmill', 'bench'] })).out.total, 2);
   assert.deepEqual((await s.run('find_exercises', { movementPattern: 'cardio' })).out.exercises.map((e: any) => e.id), ['cat-run']);
@@ -322,21 +322,12 @@ test('set_exercise_preference keeps units and rest per exercise, checked against
   await assert.rejects(s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: hour.version, restSec: 3601 }), /restSec|3600/);
 });
 
-test('a saved unit that is no longer offered never breaks reading or saving the preference', async () => {
+test('a saved unit the column does not offer is refused, never stored', async () => {
   const s = store();
-  const first = (await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: null, favorite: true, note: 'Wide grip', restSec: 90 })).out.preference;
-  // An older version saved a unit this one no longer offers.
-  const row = s.rows.get('exercise_pref:cat-bench-press')!;
-  row.doc = { ...(row.doc as object), units: { load: 'stone' } };
-  const read = (await s.run('get_exercise', { exerciseId: 'cat-bench-press' })).out.preference;
-  assert.deepEqual([read.favorite, read.note, read.units, read.restSec], [true, 'Wide grip', {}, 90]);
-  // Changing something else keeps the stored unit as it was.
-  const next = (await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: first.version, note: 'Pause' })).out.preference;
-  assert.deepEqual([next.note, next.units], ['Pause', {}]);
-  assert.deepEqual((s.rows.get('exercise_pref:cat-bench-press')!.doc as any).units, { load: 'stone' });
-  // A plan skips it.
-  const t = (await s.run('create_template', { name: 'Push', exercises: [{ exerciseId: 'cat-bench-press', sets: [{}] }] })).out.template;
-  assert.deepEqual([t.exercises[0].display, t.exercises[0].sets[0].restSec], [{}, 90]);
+  const first = (await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: null, favorite: true, units: { load: 'lb' } })).out.preference;
+  assert.deepEqual(first.units, { load: 'lb' });
+  await assert.rejects(s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: first.version, units: { load: 'km' } }), /km is not a unit for load/);
+  assert.deepEqual((s.rows.get('exercise_pref:cat-bench-press')!.doc as any).units, { load: 'lb' });
 });
 
 test('an exercise an agent adds starts with the saved units and rest; what the agent sends wins', async () => {

@@ -199,37 +199,29 @@ export const exercisePrefSchema = z.object({
   note: z.string().max(2000).default(''),
   /**
    * Unit per column, e.g. {"load":"lb"}: display only, values stay SI. A column left out shows the
-   * profile's unit. Stored as written: a unit or column a later version no longer offers stays in
-   * the row, so the row (favourite, note, rest) still loads, and is skipped where units are used
-   * (`usableUnits`). New choices are checked where they are made.
+   * profile's unit. Every unit must be one its column offers (`unitChoicesFor`); a unit the app no
+   * longer offers is a parse error, fixed by a migration of the stored rows, never skipped.
    */
-  units: z.record(z.string().max(40), z.string().max(40)).default({}),
+  units: z
+    .partialRecord(metricIdSchema, z.string().max(40))
+    .superRefine((units, ctx) => {
+      for (const [m, u] of Object.entries(units) as [MetricId, string][]) {
+        if (!unitChoicesFor(m).includes(u)) ctx.addIssue({ code: 'custom', message: `${u} is not a unit for ${m}`, path: [m] });
+      }
+    })
+    .default({}),
   /** Rest after each set when the exercise is added; null = none set (sets start with no rest). */
   restSec: z.number().int().min(0).max(REST_MAX_SEC).nullable().default(null),
   updatedAt: z.iso.datetime({ offset: true }),
 });
 export type ExercisePref = z.infer<typeof exercisePrefSchema>;
 
-/**
- * The first unit in `next` that is a new choice (not already saved in `before`) and not a unit its
- * column offers, or null. A unit saved earlier stays allowed, so an old setting never blocks
- * saving the rest of the row.
- */
-export function newUnitProblem(next: Readonly<Record<string, string>>, before: Readonly<Record<string, string>> = {}): { metric: string; unit: string } | null {
-  for (const [m, u] of Object.entries(next)) {
-    if (before[m] === u) continue;
-    const ok = metricIdSchema.safeParse(m).success && unitChoicesFor(m as MetricId).includes(u);
-    if (!ok) return { metric: m, unit: u };
-  }
-  return null;
-}
-
-/** The saved units that still apply to these columns: a unit no longer offered, or for a column the exercise doesn't have, is skipped. */
-export function usableUnits(units: Readonly<Record<string, string>>, metrics: readonly MetricId[]): Partial<Record<MetricId, string>> {
+/** The saved units of these columns. A unit saved for a column an own exercise no longer has (its columns were edited) is left out. */
+export function usableUnits(units: Readonly<Partial<Record<MetricId, string>>>, metrics: readonly MetricId[]): Partial<Record<MetricId, string>> {
   const out: Partial<Record<MetricId, string>> = {};
   for (const m of metrics) {
     const u = units[m];
-    if (u && unitChoicesFor(m).includes(u)) out[m] = u;
+    if (u) out[m] = u;
   }
   return out;
 }
@@ -415,7 +407,7 @@ export function exerciseFromCatalogSource(row: CatalogSourceRow): Exercise {
 
 /**
  * How the work splits over the top-level muscle groups (Chest, Lats, …), for filters and search.
- * A share on a group or a legacy slug is spread evenly over its muscles first.
+ * A share on a group is spread evenly over its muscles first.
  */
 export function muscleGroupShares(muscles: readonly { slug: string; share: number }[]): Map<MuscleGroupId, number> {
   const out = new Map<MuscleGroupId, number>();

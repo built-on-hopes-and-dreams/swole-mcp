@@ -12,6 +12,4 @@ export const useMe = () =>
   useQuery({
     queryKey: meQueryKey,
     queryFn: () => api('/me', meResponseSchema),
-    // Restored cache is not re-validated by the fetcher; never let a malformed entry reach the UI.
-    select: (data) => (meResponseSchema.safeParse(data).success ? data : undefined),
   });
