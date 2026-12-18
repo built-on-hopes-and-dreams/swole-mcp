@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useFrameCallback, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 import { useTheme } from '../../theme/ThemeProvider';
 import type { TimerRun } from './timer';
 
@@ -50,9 +51,10 @@ export function useTimerRing(run: TimerRun | null) {
     totalMs.value = run.total * 1000;
   }, [run, ease, mode, start, totalMs, pausedAt, progress, slow]);
 
-  useFrameCallback(() => {
+  // The ring at `now`, on the UI thread. Stable, like the frame callback below: a new callback
+  // each render would re-register it on the UI thread every time the timer's text changes.
+  const draw = useCallback((now: number) => {
     'worklet';
-    const now = Date.now();
     if (mode.value === 1) {
       const el = Math.max(0, (pausedAt.value || now) - start.value);
       progress.value = (el % LAP_MS) / LAP_MS;
@@ -67,7 +69,21 @@ export function useTimerRing(run: TimerRun | null) {
       progress.value = 0;
       lapped.value = 0;
     }
-  });
+  }, [mode, pausedAt, start, progress, lapped, totalMs, ease]);
+  // Runs every frame only while the ring moves: a running stopwatch or a countdown (until "Done"
+  // clears it). Idle or stopped, the ring is drawn once and the frame callback is off.
+  const onFrame = useCallback(() => {
+    'worklet';
+    draw(Date.now());
+  }, [draw]);
+  const frame = useFrameCallback(onFrame, false);
+  const moving = run !== null && !(run.mode === 'stopwatch' && run.pausedAt != null);
+  const { setActive } = frame;
+  useEffect(() => {
+    setActive(moving);
+    // Held still: one drawing of where it stopped (or of nothing).
+    if (!moving) scheduleOnUI(draw, Date.now());
+  }, [moving, run, setActive, draw]);
 
   return { progress, lapped };
 }

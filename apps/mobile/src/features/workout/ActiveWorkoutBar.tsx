@@ -57,7 +57,7 @@ export function ActiveWorkoutBar() {
   const done = useActiveWorkout((s) => s.workout?.exercises.reduce((n, e) => n + e.sets.filter((x) => x.doneAt).length, 0) ?? 0);
   const total = useActiveWorkout((s) => s.workout?.exercises.reduce((n, e) => n + e.sets.length, 0) ?? 0);
   const hidden = barHidden(path, name !== null);
-  const now = useNow(1000, !hidden);
+  const now = useNow(1000, hidden || startedAt === null ? null : Date.parse(startedAt));
   if (hidden || name === null || startedAt === null) return null;
   const w = { name, startedAt, endedAt: null };
   return (

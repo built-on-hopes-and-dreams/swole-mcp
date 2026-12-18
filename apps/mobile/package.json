@@ -79,5 +79,11 @@
     "install:dev": "npx -y eas-cli@28.3.1 build:run --platform android --profile development --latest",
     "test": "node --import tsx --conditions=@swole/source --test \"src/**/*.test.ts\" \"test/**/*.test.mjs\" && node --import tsx --import ./test/stubs/register.mjs --conditions=@swole/source --test \"src/**/*.render.test.tsx\""
   },
-  "private": true
+  "private": true,
+  "reanimated": {
+    "staticFeatureFlags": {
+      "ANDROID_SYNCHRONOUSLY_UPDATE_UI_PROPS": true,
+      "IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS": true
+    }
+  }
 }

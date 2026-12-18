@@ -26,3 +26,12 @@ export function formatLength(ms: number): string {
   if (h === 0) return `${m} min`;
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
+
+/**
+ * The next moment after `now` on the grid `anchor + k × step`: when a clock counting from (or
+ * down to) `anchor` in whole steps shows its next value. A stopwatch's grid is its start; a
+ * countdown's is its end, since its seconds turn over at end − k s.
+ */
+export function nextTick(now: number, step: number, anchor: number): number {
+  return anchor + (Math.floor((now - anchor) / step) + 1) * step;
+}

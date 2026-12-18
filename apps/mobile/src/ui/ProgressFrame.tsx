@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { PixelRatio, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue, useSharedValue, type DerivedValue, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
@@ -63,11 +63,17 @@ export function ProgressFrame({
   // The outline and the dash are separate updates: progress moves every frame, the outline only
   // when the frame's size does, so the path isn't sent to native on every tick.
   const shape = useAnimatedProps(() => ({ d: geo.value?.d ?? 'M 0 0' }));
+  // The dash moves in whole device pixels: a timer's ring advances a few pixels a second, so most
+  // frames change nothing visible, and an unchanged value is not sent to native (an SVG prop goes
+  // through a full commit of the view tree, never the fast path). A long countdown then updates a
+  // few times a second instead of every frame.
+  const dp = PixelRatio.get();
   const dash = useAnimatedProps(() => {
     const p = Math.min(1, Math.max(0, progress.value));
     const g = geo.value;
+    const filled = Math.round(p * (g?.length ?? 0) * dp) / dp;
     // Nothing filled draws nothing: a zero-length dash would still show its round cap as a dot.
-    return { strokeDashoffset: DASH - p * (g?.length ?? 0), strokeOpacity: g && p > 0 ? 1 : 0 };
+    return { strokeDashoffset: DASH - filled, strokeOpacity: g && filled > 0 ? 1 : 0 };
   });
   return (
     <Animated.View

@@ -23,7 +23,7 @@ import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
 import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
 import { useShake } from '../../../../ui/useShake';
 import Animated from 'react-native-reanimated';
-import type { ComponentRef } from 'react';
+import type { ComponentProps, ComponentRef } from 'react';
 import type { TextInput } from 'react-native';
 import { durationOf, workoutStats } from '../../../../features/workout/format';
 import { WorkoutSummary } from '../../../../features/workout/WorkoutSummary';
@@ -222,7 +222,6 @@ const NAME_SIZE = 15;
 /** `topInset`: the status bar's height; the panel's surface runs up under it. */
 function Header({ workout: w, units, topInset }: { workout: Workout; units: ResolvedUnits; topInset: number }) {
   const t = useTheme();
-  const now = useNow(1000);
   const dialog = useDialog();
   const { profile } = useProfile();
   const facts = useExerciseFacts();
@@ -301,9 +300,7 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
         <View style={{ flex: 1, minWidth: 0 }}>
           {/* The session clock, a small accent dot after it: the session is live. */}
           <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-            <Display size={t.type.stat} tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flexShrink: 1 }}>
-              {durationOf(w, now)}
-            </Display>
+            <SessionClock workout={w} size={t.type.stat} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flexShrink: 1 }} />
             <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent, ...glow(t, 'sm') }} />
           </Dimmed>
           <Dimmed owner="workout-title">
@@ -316,6 +313,20 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
         </Dimmed>
       </View>
     </View>
+  );
+}
+
+/**
+ * The session's running time. Its own component, so the clock's tick each second re-renders this
+ * text alone, not the header or the end sheet around it. Ticks on the session's own second grid
+ * (from its start), and stops once the workout has ended.
+ */
+function SessionClock({ workout: w, ...display }: { workout: Pick<Workout, 'startedAt' | 'endedAt'> } & Omit<ComponentProps<typeof Display>, 'children' | 'tabular'>) {
+  const now = useNow(1000, w.endedAt ? null : Date.parse(w.startedAt));
+  return (
+    <Display tabular {...display}>
+      {durationOf(w, now)}
+    </Display>
   );
 }
 
@@ -384,7 +395,6 @@ function EndSheet({
   if (live) last.current = live;
   const w = last.current;
   const actions = store.actions;
-  const now = useNow(1000, live !== null);
   const privacy = useStore(privacyStore, (s) => s.value);
   const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const { style: shakeStyle, shake } = useShake();
@@ -409,9 +419,7 @@ function EndSheet({
           }}
         />
       </Animated.View>
-      <Display size={32} tabular>
-        {durationOf(w, now)}
-      </Display>
+      <SessionClock workout={w} size={32} />
       <StatStrip
         stats={[
           { label: 'Sets', value: `${stats.sets.text}/${total}` },

@@ -49,7 +49,7 @@ export function WorkoutTimer({ workoutId, height = 38 }: { workoutId: string; /*
   const dialog = useDialog();
   const run = useWorkoutTimer(workoutId);
   const [lastCountdown, setLastCountdown] = useState(90);
-  const now = useNow(250, ticking(run));
+  const now = useNow(1000, clockAnchor(run));
   const ring = useTimerRing(run);
   const v = timerView(run, now, t);
   const shown = v.finished ? v.text : v.prefix + v.text;
@@ -146,8 +146,11 @@ function useWidthMorph(duration: number) {
   return { width, measured };
 }
 
-/** A stopped stopwatch holds still: no re-renders. */
-const ticking = (run: TimerRun | null) => run !== null && !(run.mode === 'stopwatch' && run.pausedAt != null);
+/**
+ * Where the timer's seconds turn over: a running stopwatch's start, a countdown's end. A stopped
+ * stopwatch, or no timer, holds still: no re-renders.
+ */
+const clockAnchor = (run: TimerRun | null) => (!run ? null : run.mode === 'countdown' ? run.endsAt : run.pausedAt == null ? run.since : null);
 
 /** What a timer shows right now: text, colour, finished. Shared by the button and the live sheet. */
 function timerView(run: TimerRun | null, now: number, t: ReturnType<typeof useTheme>) {
@@ -174,7 +177,7 @@ const STEPS = [5, 10, 30] as const;
 function LiveTimerSheet({ workoutId, onClose }: { workoutId: string; onClose: () => void }) {
   const t = useTheme();
   const run = useWorkoutTimer(workoutId);
-  const now = useNow(250, ticking(run));
+  const now = useNow(1000, clockAnchor(run));
   const ring = useTimerRing(run);
   const v = timerView(run, now, t);
   const closed = useRef(false);

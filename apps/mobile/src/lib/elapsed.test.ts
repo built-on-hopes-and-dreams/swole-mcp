@@ -13,3 +13,15 @@ test('formatLength reads as a length, never as a clock time', () => {
   assert.equal(formatLength(18 * 3600 * s + 28 * 60 * s + 15 * s), '18 h 28 min');
   assert.equal(formatLength(-5 * s), '0 s');
 });
+
+test('nextTick lands on the next turn of the clock it serves', async () => {
+  const { nextTick } = await import('./elapsed');
+  // A session that started at 10 400 ms turns over at 11 400, 12 400, …
+  assert.equal(nextTick(10_400, 1000, 10_400), 11_400);
+  assert.equal(nextTick(11_399, 1000, 10_400), 11_400);
+  assert.equal(nextTick(11_400, 1000, 10_400), 12_400);
+  // A countdown ending at 95 250 shows its next second at 94 250 while running.
+  assert.equal(nextTick(93_900, 1000, 95_250), 94_250);
+  // Minute labels on the wall-clock grid.
+  assert.equal(nextTick(125_000, 60_000, 0), 180_000);
+});

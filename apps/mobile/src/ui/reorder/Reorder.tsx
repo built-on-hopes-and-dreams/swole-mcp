@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { createContext, use, useCallback, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -135,16 +135,13 @@ export function ReorderProvider({
     if (to !== d.from) latest.current.onMove(d.key, to);
   }, [finish, fingerY, lift, listTop, t.motion.base, t.motion.spring, target]);
 
-  const shared: Shared = {
-    progress,
-    anchorY,
-    fingerY,
-    dragging,
-    holdMs,
-    enabled: keys.length > 1,
-    begin,
-    drop,
-  };
+  // Every card header reads this, so it changes only when what it holds does: a new object on each
+  // render would re-render all the headers on every edit to the list, past their own memo.
+  const enabled = keys.length > 1;
+  const shared = useMemo<Shared>(
+    () => ({ progress, anchorY, fingerY, dragging, holdMs, enabled, begin, drop }),
+    [anchorY, begin, dragging, drop, enabled, fingerY, holdMs, progress],
+  );
 
   // Target slot follows the finger.
   useAnimatedReaction(

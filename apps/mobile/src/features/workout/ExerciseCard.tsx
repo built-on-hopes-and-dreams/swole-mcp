@@ -605,7 +605,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
 function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: WorkoutSet }) {
   // Only the live workout has a running rest (a template shares its set ids with workouts from it).
   const live = useRestAfter(workoutId, s.id);
-  const now = useNow(250, live !== null);
+  const now = useNow(1000, live?.endsAt ?? null);
   const left = live ? Math.max(0, (live.endsAt - now) / 1000) : 0;
   const resting = live !== null && left > 0;
   return (
@@ -639,10 +639,13 @@ function RestBar({ endsAt, totalSec }: { endsAt: number; totalSec: number }) {
       withTiming(0, { duration: Math.max(0, endsAt - now - slow), easing: Easing.linear, reduceMotion: ReduceMotion.Never }),
     );
   }, [endsAt, totalSec, shown, t.motion.slow]);
-  const bar = useAnimatedStyle(() => ({ width: `${Math.min(1, shown.value) * 100}%` }));
+  // Scaled from its left edge, not resized: a rest's bar moves on every frame for its whole length,
+  // and a transform is drawn by the view itself, where a width would lay out the screen each frame.
+  // The bar has square ends, so scaling never squashes a corner.
+  const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: Math.min(1, shown.value) }] }));
   return (
     <View style={{ alignSelf: 'stretch', marginHorizontal: t.space.xs, height: t.effects.rail / 2, backgroundColor: t.colors.line }}>
-      <Animated.View style={[{ height: '100%', backgroundColor: t.colors.accent }, bar]} />
+      <Animated.View style={[{ height: '100%', backgroundColor: t.colors.accent, transformOrigin: 'left' }, bar]} />
     </View>
   );
 }
