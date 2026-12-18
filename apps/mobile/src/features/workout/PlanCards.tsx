@@ -110,7 +110,7 @@ export function PlanCards({
   const shown = useCardsShown(exercises.length, ready);
   return (
     <PerfProfiler id="cards">
-    <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
+    <View style={{ gap: t.space.sm }}>
       {!ready ? (
         exercises.map((e) => <ExerciseCardSkeleton key={e.id} exercise={e} open={openIds.has(e.id)} />)
       ) : exercises.length === 0 ? (

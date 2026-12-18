@@ -73,15 +73,13 @@ export function SwipeToDelete({
     },
   });
 
-  const canvas = t.colors.canvas;
   const surface = t.colors.surface;
   const radius = t.radius.sm;
   const row = useAnimatedStyle(() => {
     const up = Math.max(hold.value, lifted.value);
     return {
       transform: [{ translateX: x.value }, { scale: 1 - 0.015 * hold.value - 0.02 * lifted.value }],
-      backgroundColor: up > 0 || x.value !== 0 ? surface : canvas,
-      borderRadius: radius * up,
+      backgroundColor: up > 0 || x.value !== 0 ? surface : 'transparent',
     };
   });
   const bin = useAnimatedStyle(() => {
@@ -103,14 +101,15 @@ export function SwipeToDelete({
       <Animated.View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.danger, alignItems: 'flex-end', justifyContent: 'center' }, underlay]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.danger, borderRadius: radius, overflow: 'hidden', alignItems: 'flex-end', justifyContent: 'center' }, underlay]}
       >
         <Animated.View style={[{ width: OPEN_W, alignItems: 'center' }, bin]}>
           <Glyph name="trash" size={22} color={t.colors.canvas} />
         </Animated.View>
       </Animated.View>
       <GestureDetector gesture={pan}>
-        <Animated.View style={row}>{children}</Animated.View>
+        {/* Rounded as a set row's checkbox is, lifted or not, so the row never shows a square corner. */}
+        <Animated.View style={[{ borderRadius: radius }, row]}>{children}</Animated.View>
       </GestureDetector>
     </View>
   );

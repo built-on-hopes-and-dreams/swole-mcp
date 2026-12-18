@@ -18,7 +18,7 @@ import { PlanEditorProvider, type PlanEditor } from '../../../../features/workou
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
 import { keypad } from '../../../../ui/keypad/keypadState';
-import { INDEX_W, ROW_GAP } from '../../../../features/workout/ExerciseCard';
+import { INDEX_W, ROW_GAP, cardContentInset } from '../../../../features/workout/ExerciseCard';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
 import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
 import { useShake } from '../../../../ui/useShake';
@@ -210,9 +210,9 @@ const NO_EXERCISES: Workout['exercises'] = [];
 /** Height of every control in the header row. */
 const BAR_H = 38;
 /**
- * The header's left side copies an exercise card's row (ADR 0033): a sm inset, the back button as
- * wide as the card's info column with the same 20 px glyph box starting on the screen margin, and
- * the session time and the name starting where the card titles do.
+ * The header's left side copies an exercise card's row (ADR 0033): inset as far as a card's content,
+ * the back button as wide as the card's info column, and the session time and the name starting
+ * where the card titles do.
  */
 const BACK_W = INDEX_W;
 /** The workout name under the clock: smaller than the clock, so the header stays one row. */
@@ -260,7 +260,8 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
   return (
     <View
       style={{
-        paddingLeft: t.space.sm,
+        // The back button sits over the cards' info column, the clock and name over their titles.
+        paddingLeft: cardContentInset(t),
         paddingRight: t.space.md,
         paddingTop: topInset + t.space.sm,
         paddingBottom: t.space.sm,

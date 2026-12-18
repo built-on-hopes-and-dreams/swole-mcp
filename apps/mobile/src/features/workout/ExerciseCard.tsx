@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import Animated, { Easing, ReduceMotion, FadeIn, FadeOut, LayoutAnimationConfig, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { UNITS, setLabels, setType, withAlpha, type MetricId, type ResolvedUnits, type SetTypeId, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
-import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { Glyph, useTheme, type Theme } from '../../theme/ThemeProvider';
 import { Checkbox } from '../../ui/Checkbox';
 import { IconAction } from '../../ui/IconAction';
 import { CELL_H } from '../../ui/cellSize';
@@ -45,6 +45,24 @@ const CHECK_W = CELL_H;
 export const ROW_GAP = 8;
 
 /**
+ * Each exercise is its own panel (ADR 0045): a rounded surface a little in from the screen edge, so
+ * cards read as cards and the gap between them separates exercises. The outline says where the card
+ * stands: quiet when closed, brighter when open, green once every set is done. Corners follow the
+ * set rows inside (row radius plus the padding around them).
+ */
+export function cardPanel(t: Theme, state: 'closed' | 'open' | 'complete'): ViewStyle {
+  return {
+    marginHorizontal: t.space.xs,
+    backgroundColor: t.colors.surface,
+    borderRadius: t.radius.sm + t.space.sm,
+    borderWidth: t.effects.stroke,
+    borderColor: state === 'complete' ? withAlpha(t.colors.done, t.effects.typeBox.border) : state === 'open' ? t.colors.edge : t.colors.line,
+  };
+}
+/** How far a card's content sits from the screen edge: its margin, outline and padding. Lines the header up with the cards (ADR 0033). */
+export const cardContentInset = (t: Theme) => t.space.xs + t.effects.stroke + t.space.sm;
+
+/**
  * Stand-in for a card while the screen opens (ADR 0003): the same header row as the real card
  * (info button, title, done/total badge) and, for the card that will open, the same body (actions,
  * column labels, one row per set with its rest under the number, Add set), with the real paddings,
@@ -53,7 +71,7 @@ export const ROW_GAP = 8;
 export function ExerciseCardSkeleton({ exercise: e, open }: { exercise: WorkoutExercise; open: boolean }) {
   const t = useTheme();
   return (
-    <View style={{ borderBottomWidth: 1, borderColor: t.colors.line }}>
+    <View style={cardPanel(t, open ? 'open' : 'closed')}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, paddingVertical: t.space.sm, paddingHorizontal: t.space.sm }}>
         <View style={{ width: INDEX_W, alignItems: 'center' }}>
           <Skeleton width={INDEX_W} height={INDEX_W} style={{ borderRadius: INDEX_W / 2 }} />
@@ -171,6 +189,11 @@ export const ExerciseCard = memo(function ExerciseCard({
         paddingVertical: t.space.sm,
         // Full-width press highlight. Info sits in the set-number column, the title over the first input.
         paddingHorizontal: t.space.sm,
+        // The press highlight keeps the card's top corners (and all four while it is closed).
+        borderTopLeftRadius: t.radius.sm + t.space.sm,
+        borderTopRightRadius: t.radius.sm + t.space.sm,
+        borderBottomLeftRadius: open ? 0 : t.radius.sm + t.space.sm,
+        borderBottomRightRadius: open ? 0 : t.radius.sm + t.space.sm,
         backgroundColor: pressed ? t.colors.raised : 'transparent',
       })}
     >
@@ -189,7 +212,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   );
 
   return (
-    <View ref={card} collapsable={false} style={{ borderBottomWidth: 1, borderColor: t.colors.line }}>
+    <View ref={card} collapsable={false} style={cardPanel(t, live && e.sets.length > 0 && done >= e.sets.length ? 'complete' : open ? 'open' : 'closed')}>
       {/* An agent's change anywhere in this exercise lights its title, so a closed card shows it too. */}
       <LiveMark path={`exercises/${e.id}`}>
         <Dimmed>{a ? <ReorderHandle id={e.id}>{header}</ReorderHandle> : header}</Dimmed>
@@ -452,19 +475,25 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
   const row = (
     <LiveMark path={`exercises/${e.id}/sets/${s.id}`} active={!hidden}>
       <Dimmed owner={s.id}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: ROW_GAP,
-            // A done row is green, faint under the set number and deepest at the checkbox, its
-            // corners rounded as the checkbox's are (ADR 0042).
-            borderRadius: t.radius.sm,
-            backgroundImage: locked
-              ? `linear-gradient(90deg, ${withAlpha(t.colors.done, t.effects.doneTint.from)}, ${withAlpha(t.colors.done, t.effects.doneTint.to)})`
-              : undefined,
-          }}
-        >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP }}>
+          {/* A done row is green, faint under the set number and deepest at the checkbox. The tint
+              is its own clipped layer, rounded as the checkbox is, so every done row has the same
+              corners whatever else the row draws (ADR 0042, 0045). */}
+          {locked ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                borderRadius: t.radius.sm,
+                overflow: 'hidden',
+                backgroundImage: `linear-gradient(90deg, ${withAlpha(t.colors.done, t.effects.doneTint.from)}, ${withAlpha(t.colors.done, t.effects.doneTint.to)})`,
+              }}
+            />
+          ) : null}
           {/* Set box (ADR 0039, look restored in 0040): one plain button, as the set number always
               looked, holding the set's number or letter in its type's colour and, under it, the
               rest after the set. Tap for the set's options (type, rest, note); hold and slide for
@@ -556,7 +585,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
           }
           onDelete={() => a.removeSet(e.id, s.id)}
         >
-          {/* Dimmed inside the swipe row: its opaque canvas keeps the red underlay hidden. */}
+          {/* Dimmed inside the swipe row, which turns opaque once it moves, over the red underlay. */}
           {row}
         </SwipeToDelete>
       ) : (
@@ -574,7 +603,6 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
  * the set's options.
  */
 function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: WorkoutSet }) {
-  const t = useTheme();
   // Only the live workout has a running rest (a template shares its set ids with workouts from it).
   const live = useRestAfter(workoutId, s.id);
   const now = useNow(250, live !== null);
