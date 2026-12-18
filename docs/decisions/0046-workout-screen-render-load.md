@@ -43,7 +43,7 @@ a workout is open:
   (`useDays`), so they work their plans out again at midnight, not every minute. `ui/Ago` (`Ago`,
   `useAgo`) does the same for every other "… ago" label: friend requests, notifications, reports,
   connected agents (list, page and change list) and a post's comments. A label reads the time at the
-  start of the current minute, so it can read up to a minute younger on first draw.
+  start of the current minute, so it can trail the true age by up to a minute.
 - **Only the clock re-renders.** The session time is its own component (`SessionClock`) in the
   header and the end sheet, so their other parts render only when the workout changes.
 - **The ring draws per frame only while it moves.** `useTimerRing` keeps one stable frame callback

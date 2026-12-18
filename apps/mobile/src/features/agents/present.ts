@@ -25,7 +25,7 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
 /** "just now", "5 min ago", "3 h ago", "yesterday", "4 days ago", then the date. */
-export function agoLabel(iso: string | null, now = Date.now()): string {
+export function agoLabel(iso: string | null, now: number): string {
   if (!iso) return 'never';
   const at = Date.parse(iso);
   const d = Math.max(0, now - at);
