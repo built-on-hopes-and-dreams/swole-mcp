@@ -32,6 +32,8 @@ Fitness app monorepo. Read this first, then the `AGENTS.md` nearest the code you
 
 | `docs/memory.md` | Running log of project-wide learnings and gotchas. |
 
+| `docs/design` | Design documents for large features: requirements, design, review, owner decisions. |
+
 
 
 ## Commands (run from repo root; npm workspaces)
