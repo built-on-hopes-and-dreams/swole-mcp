@@ -21,7 +21,6 @@ import { ReportSheet } from '../../../../../features/social/ReportSheet';
 import { AccountMark, ShareStatus } from '../../../../../features/social/ShareStatus';
 import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
 import { AUDIENCE_GLYPHS, VIEW_AS_GLYPHS, nameOf } from '../../../../../features/social/present';
-import { useNow } from '../../../../../lib/useNow';
 import { Glyph, useTheme } from '../../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../../ui/Avatar';
 import { GhostButton } from '../../../../../ui/Button';
@@ -233,7 +232,6 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
 
 function Activity({ username, as }: { username: string; as: ViewAs | null }) {
   const t = useTheme();
-  const now = useNow(60_000);
   const { units } = useProfile();
   const items = useProfileItems(username, true, as);
   const cheer = useCheer();
@@ -243,7 +241,7 @@ function Activity({ username, as }: { username: string; as: ViewAs | null }) {
   return (
     <View style={{ gap: t.space.md }}>
       {list.map((i) => (
-        <FeedCard key={i.key} item={i} units={units} now={now} onCheer={(on) => cheer.mutate({ key: i.key, on })} />
+        <FeedCard key={i.key} item={i} units={units} onCheer={(on) => cheer.mutate({ key: i.key, on })} />
       ))}
       {items.hasNextPage ? (
         <GhostButton label={items.isFetchingNextPage ? 'Loading…' : 'Show older'} disabled={items.isFetchingNextPage} onPress={() => void items.fetchNextPage()} />

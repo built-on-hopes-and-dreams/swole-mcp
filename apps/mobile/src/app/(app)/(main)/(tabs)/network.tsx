@@ -3,7 +3,6 @@ import { View } from 'react-native';
 import { useFeed, useNotifications, useRequests, useCheer } from '../../../../features/social/data';
 import { FeedCard, FeedSkeleton } from '../../../../features/social/FeedCard';
 import { useProfile } from '../../../../features/profile/data';
-import { useNow } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { IconAction } from '../../../../ui/IconAction';
@@ -30,7 +29,6 @@ export default function Network() {
 /** The ways in to everything social, then the feed. */
 function Feed() {
   const t = useTheme();
-  const now = useNow(60_000);
   const { units } = useProfile();
   const feed = useFeed();
   const incoming = useRequests().data?.incoming.length ?? 0;
@@ -64,7 +62,7 @@ function Feed() {
       ) : (
         <View style={{ gap: t.space.md }}>
           {items.map((i) => (
-            <FeedCard key={i.key} item={i} units={units} now={now} onCheer={(on) => cheer.mutate({ key: i.key, on })} />
+            <FeedCard key={i.key} item={i} units={units} onCheer={(on) => cheer.mutate({ key: i.key, on })} />
           ))}
           {feed.hasNextPage ? (
             <GhostButton label={feed.isFetchingNextPage ? 'Loading…' : 'Show older'} disabled={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()} />

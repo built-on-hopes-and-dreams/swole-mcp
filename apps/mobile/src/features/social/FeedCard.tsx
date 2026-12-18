@@ -12,6 +12,7 @@ import { Skeleton } from '../../ui/Skeleton';
 import { StatCell, type Stat } from '../../ui/StatStrip';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { agoLabel } from '../agents/present';
+import { useClockValue } from '../../lib/useNow';
 import { useExerciseLookup } from '../exercises/catalog';
 import type { LibraryExercise } from '../exercises/library';
 import { exerciseImageUrl } from '../exercises/images';
@@ -190,7 +191,9 @@ export function PostCover({ workout: w, units, whole, catalog }: { workout: Shar
  * One post in the feed or on a profile (ADR 0045): a card with who and when, the caption and the
  * cover, then cheer and comments. The card opens the post's own page, which has every set.
  */
-export const FeedCard = memo(function FeedCard({ item, units, now, onCheer, open = true }: { item: FeedItem; units: ResolvedUnits; now: number; onCheer: (on: boolean) => void; open?: boolean }) {
+export const FeedCard = memo(function FeedCard({ item, units, onCheer, open = true }: { item: FeedItem; units: ResolvedUnits; onCheer: (on: boolean) => void; open?: boolean }) {
+  // Only the label's own text re-renders the card, when it changes ("8 min ago" → "9 min ago").
+  const ago = useClockValue(60_000, (now) => agoLabel(item.at, now));
   const t = useTheme();
   const go = () => router.push({ pathname: '/social/post/[key]', params: { key: item.key } });
   const whole = !item.share || item.share.kind === 'workout';
@@ -209,7 +212,7 @@ export const FeedCard = memo(function FeedCard({ item, units, now, onCheer, open
             {nameOf(item.owner)}
           </Body>
           <Label numberOfLines={1}>
-            {postLine(item.share, item.workout)} · {agoLabel(item.at, now)}
+            {postLine(item.share, item.workout)} · {ago}
             {item.edited ? ' · edited' : ''}
           </Label>
         </View>

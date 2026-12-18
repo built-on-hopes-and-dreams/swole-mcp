@@ -57,7 +57,8 @@ Home → Start workout → empty or template (summary first) → active workout 
 - react-native-timer-picker repeats its lists even with `disableInfiniteScroll`: set `repeat*NumbersNTimes={1}` or wheels show "15" above "00".
 - Timers derive from timestamps (`useNow`), never from counting ticks.
 - Clocks render once per change of their text: `useNow(step, anchor)` wakes on the clock's own beat (`nextTick`), never by polling, and only the clock's own component re-renders (`SessionClock`). Animate transforms, never layout props, for anything that moves every frame; SVG props commit on every change, so round them to the pixel grid (ADR 0046).
-- Reanimated's static feature flags live in `apps/mobile/package.json` (`reanimated.staticFeatureFlags`) and need a native rebuild.
+- Reanimated's static feature flags live in `apps/mobile/package.json` (`reanimated.staticFeatureFlags`) and need a native rebuild; `fingerprint.config.js` hashes them so CI starts one.
+- A label that changes rarely ("8 min ago", today's date) uses `useClockValue`, which re-renders only when the label changes; never pass a ticking `now` down a list (ADR 0046).
 - `Dimmed` must sit inside `SwipeToDelete` (on the row content): dimming the whole swipe row shows its red underlay.
 - Saving a workout twice (Update/Save as template re-links it) must stay idempotent: the stats triggers insert only missing ids (local migration 5). `active.test.ts` covers Update, Keep and Save as new.
 - A done set's row is a green gradient (`colors.done` at `effects.doneTint.from` under the set number, rising to `.to` at the checkbox), its corners rounded at the checkbox's `radius.sm`, and its checkbox is solid `done` green with an `onDone` tick (ADR 0042).

@@ -13,7 +13,7 @@ import {
   type ScheduledWorkout,
 } from '@swole/shared';
 import { useLocal } from '../../data/db';
-import { useNow } from '../../lib/useNow';
+import { useClockValue } from '../../lib/useNow';
 import { useUserScope } from '../../user/UserScope';
 
 // Stored rows were checked when they were pulled or saved; one that doesn't read now throws (ADR 0031).
@@ -36,8 +36,12 @@ function readScheduled(sql: Parameters<Parameters<typeof useLocal>[2]>[0]): Map<
 const doneFor = (routines: readonly Routine[], scheduled: Map<string, ScheduledWorkout[]>): Map<string, DoneOccurrences> =>
   new Map(routines.map((r) => [r.id, doneOccurrences(r, scheduled.get(r.id) ?? [])]));
 
-/** Changes at midnight (checked each minute while the app is open), so "today" moves on. */
-const useMinute = () => Math.floor(useNow(60_000) / 60_000) * 60_000;
+/**
+ * Today's date in each routine's own zone, checked each minute while the app is open: re-renders
+ * only when a date changes (at midnight there), so "today" moves on without redrawing every minute.
+ */
+const NO_ROUTINES: readonly Routine[] = [];
+const useDays = (routines: readonly Routine[]) => useClockValue(60_000, (now) => routines.map((r) => dateKeyAt(now, r.timeZone)).join(','));
 
 export interface RoutineRow {
   routine: Routine;
@@ -47,14 +51,15 @@ export interface RoutineRow {
 /** The user's routines with where each stands; running ones first. Local db: instant. */
 export function useRoutines(): RoutineRow[] {
   const { db } = useUserScope();
-  const now = useMinute();
   const data = useLocal(db, ['routines', 'workouts'], (sql) => ({
     routines: sql
       .getAllSync<{ doc: string }>('SELECT doc FROM routines WHERE deleted_at IS NULL ORDER BY updated_at DESC')
       .map((r) => parse(r.doc)),
     scheduled: readScheduled(sql),
   }));
+  const days = useDays(data.routines);
   return useMemo(() => {
+    const now = Date.now();
     const done = doneFor(data.routines, data.scheduled);
     const rank = { running: 0, 'not-started': 1, finished: 2 } as const;
     return data.routines
@@ -63,13 +68,12 @@ export function useRoutines(): RoutineRow[] {
         return { routine, overview: routineOverview(routine, resolveRoutine(routine, done.get(routine.id)!, today), today) };
       })
       .sort((a, b) => rank[a.overview.state] - rank[b.overview.state]);
-  }, [data, now]);
+  }, [data, days]); // eslint-disable-line react-hooks/exhaustive-deps -- `days` is when "today" changes
 }
 
 /** One routine with its plan, deleted ones included. */
 export function useRoutine(id: string | null | undefined): (RoutineRow & { deleted: boolean }) | null {
   const { db } = useUserScope();
-  const now = useMinute();
   const data = useLocal(
     db,
     ['routines', 'workouts'],
@@ -81,23 +85,25 @@ export function useRoutine(id: string | null | undefined): (RoutineRow & { delet
     },
     [id],
   );
+  const days = useDays(data ? [data.routine] : NO_ROUTINES);
   return useMemo(() => {
     if (!data) return null;
-    const today = dateKeyAt(now, data.routine.timeZone);
+    const today = dateKeyAt(Date.now(), data.routine.timeZone);
     const overview = routineOverview(data.routine, resolveRoutine(data.routine, doneOccurrences(data.routine, data.scheduled), today), today);
     return { routine: data.routine, deleted: data.deleted, overview };
-  }, [data, now]);
+  }, [data, days]); // eslint-disable-line react-hooks/exhaustive-deps -- `days` is when "today" changes
 }
 
 /** What routines have for today (or next), across all of them, for Home. */
 export function useNextRoutineWorkouts(): DueWorkout[] {
   const { db } = useUserScope();
-  const now = useMinute();
   const data = useLocal(db, ['routines', 'workouts'], (sql) => ({
     routines: sql
       .getAllSync<{ doc: string }>('SELECT doc FROM routines WHERE deleted_at IS NULL')
       .map((r) => parse(r.doc)),
     scheduled: readScheduled(sql),
   }));
-  return useMemo(() => nextWorkouts(data.routines, doneFor(data.routines, data.scheduled), now), [data, now]);
+  const days = useDays(data.routines);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `days` is when "today" changes
+  return useMemo(() => nextWorkouts(data.routines, doneFor(data.routines, data.scheduled), Date.now()), [data, days]);
 }
