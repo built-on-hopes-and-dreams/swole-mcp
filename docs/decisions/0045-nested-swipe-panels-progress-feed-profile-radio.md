@@ -38,8 +38,9 @@ buttons looked like a demo; and the end-workout sheet's radio tiles overflowed t
   which share it) a rounded panel on `surface` with a stroke
   outline (`line` closed, `edge` open, `done` when every set is ticked); its inset is
   `cardContentInset`, which the Exercises heading and the workout header share. A done row's tint is its own clipped layer
-  with the checkbox's radius; the delete swipe row and its red underlay keep that radius always, and a lifted row turns
-  `raised`, one level above the panel.
+  with the checkbox's radius; the delete swipe row and its red underlay keep that radius always, and a held or swiped row
+  takes the panel's `surface` so it covers the underlay, and a lifted one adds `accentSoft` behind its content, so it
+  stands off the panel while its `raised` cells still show.
 - **History in Progress.** Finished workouts leave Library. The Progress tab opens with a Workouts
   shelf of the newest ten (`WorkoutTile`: date and medal, name, exercises, length and headline) and
   See all to `progress/workouts`.

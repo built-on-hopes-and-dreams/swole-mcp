@@ -21,8 +21,8 @@ export function Collapsible({ open, resize, height, children }: { open: boolean;
   const own = useSharedValue(0);
   const h = height ?? own;
   const progress = useSharedValue(open ? 1 : 0);
-  // 1 once fully open: the content is in the layout flow and the clip lets it be.
-  const inFlow = useSharedValue(open ? 1 : 0);
+  // 1 once fully open and resizing instantly: the content is in the layout flow and the clip lets it be.
+  const inFlow = useSharedValue(open && resize === 'instant' ? 1 : 0);
   const [mounted, setMounted] = useState(open);
 
   useEffect(() => {

@@ -81,6 +81,7 @@ export function ShareStatus() {
                 key={k}
                 style={{
                   paddingHorizontal: t.space.sm,
+                  paddingVertical: t.space.xs / 2,
                   borderRadius: t.radius.pill,
                   borderWidth: t.effects.stroke,
                   borderColor: t.colors.line,

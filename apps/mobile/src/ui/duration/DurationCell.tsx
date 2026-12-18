@@ -17,7 +17,7 @@ export function DurationCell({
   locked,
   placeholder = '–',
   title,
-  fallback = 60,
+  start = 60,
   maxSec = MAX_SEC,
   clearLabel,
   format = formatDuration,
@@ -29,7 +29,7 @@ export function DurationCell({
   /** Accessibility name ("Set 1 time"). */
   title: string;
   /** Where the wheels start on an empty cell. */
-  fallback?: number;
+  start?: number;
   maxSec?: number;
   /** The popover's clear button ("Off" for a rest). */
   clearLabel?: string;
@@ -45,11 +45,11 @@ export function DurationCell({
       ref={picker.ref}
       disabled={locked}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${empty ? placeholder : format(sec)}`}
+      accessibilityLabel={`${title}, ${empty ? (clearLabel ?? 'empty') : format(sec)}`}
       onPress={() =>
         picker.open({
           value: sec,
-          fallback,
+          fallback: start,
           maxSec,
           onCommit: (v) => onCommit(v),
           onClear: empty ? undefined : () => onCommit(null),

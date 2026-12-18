@@ -118,7 +118,7 @@ function RestPicker({ value, fallback, onChange }: { value: number | null; fallb
           locked={false}
           placeholder={formatRest(null)}
           title="Rest after"
-          fallback={fallback}
+          start={fallback}
           maxSec={REST_MAX_SEC}
           clearLabel="Off"
           format={formatRestClock}

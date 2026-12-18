@@ -73,16 +73,19 @@ export function SwipeToDelete({
     },
   });
 
-  // Lifted, the row takes the next level up from the card panel it sits on (ADR 0045).
-  const liftedFill = t.colors.raised;
+  // Held or swiped, the row is the card panel's own fill, so it covers the delete underlay. Lifted, it
+  // also takes the accent tint behind its content, which sets it off from the panel and leaves its
+  // raised input cells standing out (ADR 0045).
+  const panelFill = t.colors.surface;
   const radius = t.radius.sm;
   const row = useAnimatedStyle(() => {
     const up = Math.max(hold.value, lifted.value);
     return {
       transform: [{ translateX: x.value }, { scale: 1 - 0.015 * hold.value - 0.02 * lifted.value }],
-      backgroundColor: up > 0 || x.value !== 0 ? liftedFill : 'transparent',
+      backgroundColor: up > 0 || x.value !== 0 ? panelFill : 'transparent',
     };
   });
+  const liftTint = useAnimatedStyle(() => ({ opacity: lifted.value }));
   const bin = useAnimatedStyle(() => {
     const p = -x.value / OPEN_W;
     return {
@@ -110,7 +113,10 @@ export function SwipeToDelete({
       </Animated.View>
       <GestureDetector gesture={pan}>
         {/* Rounded as a set row's checkbox is, lifted or not, so the row never shows a square corner. */}
-        <Animated.View style={[{ borderRadius: radius }, row]}>{children}</Animated.View>
+        <Animated.View style={[{ borderRadius: radius }, row]}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.accentSoft, borderRadius: radius }, liftTint]} />
+          {children}
+        </Animated.View>
       </GestureDetector>
     </View>
   );
