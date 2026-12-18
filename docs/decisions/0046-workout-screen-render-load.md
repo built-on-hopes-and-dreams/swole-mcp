@@ -34,12 +34,16 @@ a workout is open:
   background and catches up on return. The workout clock, header timer, rest tags and the docked
   bar use a 1 s step anchored to their own start or end; minute clocks keep `useNow(60_000)`.
 - **A new clock reads the time in the render that starts it**, so a rest started minutes after the
-  screen opened never shows minutes too many for a frame. A non-finite anchor stands still.
+  screen opened never shows minutes too many for a frame, and its first turn is timed from that
+  reading (at once if a slow commit already passed it). A non-finite anchor stands still.
 - **Values that change rarely re-render only when they change.** `useClockValue(step, read)`
   re-renders a component only when `read(now)` gives a new value, checked each turn of the wall
   clock's `step`, with one shared timeout per step. The feed card's "8 min ago" reads it in the card
   itself (the feed no longer passes `now`), and the routine hooks read each routine's local date
-  (`useDays`), so they work their plans out again at midnight, not every minute.
+  (`useDays`), so they work their plans out again at midnight, not every minute. `ui/Ago` (`Ago`,
+  `useAgo`) does the same for every other "… ago" label: friend requests, notifications, reports,
+  connected agents and a post's comments. The one exception is a connected agent's own page, whose
+  change list takes `now` as a prop because it is tested in Node, where `useNow` can't load.
 - **Only the clock re-renders.** The session time is its own component (`SessionClock`) in the
   header and the end sheet, so their other parts render only when the workout changes.
 - **The ring draws per frame only while it moves.** `useTimerRing` keeps one stable frame callback

@@ -1,9 +1,9 @@
+import { useAgo } from '../../../../../ui/Ago';
 import { router } from 'expo-router';
 import { Share, View } from 'react-native';
 import { useAgents } from '../../../../../features/agents/data';
-import { agoLabel, scopeSummary } from '../../../../../features/agents/present';
+import { scopeSummary } from '../../../../../features/agents/present';
 import { env } from '../../../../../lib/env';
-import { useNow } from '../../../../../lib/useNow';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../../ui/Button';
 import { NavList, NavRow } from '../../../../../ui/NavRow';
@@ -15,7 +15,6 @@ import { Body, Label } from '../../../../../ui/Text';
 /** Profile > Connected agents: every AI agent the user let in, and how to add one (ADR 0026). */
 export default function AgentsScreen() {
   const t = useTheme();
-  const now = useNow(60_000);
   const q = useAgents();
   const agents = q.data;
   const url = `${env.apiBaseUrl}/mcp`;
@@ -37,12 +36,7 @@ export default function AgentsScreen() {
       ) : (
         <NavList>
           {agents.map((a) => (
-            <NavRow
-              key={a.clientId}
-              label={`${a.name} · used ${agoLabel(a.lastUsedAt, now)}`}
-              value={scopeSummary(a.scopes, a.permissionsSet)}
-              onPress={() => router.push({ pathname: '/profile/agents/[clientId]', params: { clientId: a.clientId } })}
-            />
+            <AgentRow key={a.clientId} agent={a} />
           ))}
         </NavList>
       )}
@@ -56,5 +50,16 @@ export default function AgentsScreen() {
         <GhostButton label="Share address" onPress={() => Share.share({ message: url })} style={{ alignSelf: 'flex-start' }} />
       </View>
     </Screen>
+  );
+}
+
+/** One agent; its "used … ago" keeps its own clock, so the list never redraws each minute. */
+function AgentRow({ agent: a }: { agent: NonNullable<ReturnType<typeof useAgents>['data']>[number] }) {
+  return (
+    <NavRow
+      label={`${a.name} · used ${useAgo(a.lastUsedAt)}`}
+      value={scopeSummary(a.scopes, a.permissionsSet)}
+      onPress={() => router.push({ pathname: '/profile/agents/[clientId]', params: { clientId: a.clientId } })}
+    />
   );
 }

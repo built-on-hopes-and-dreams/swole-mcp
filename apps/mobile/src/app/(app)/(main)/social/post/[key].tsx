@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useAgo } from '../../../../../ui/Ago';
+import { useMemo, useState, type ComponentProps } from 'react';
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { SOCIAL_LIMITS, parseItemKey, type Comment, type FeedItem } from '@swole/shared';
-import { agoLabel } from '../../../../../features/agents/present';
 import { useProfile } from '../../../../../features/profile/data';
 import { planFromShared } from '../../../../../features/social/copy';
 import { fetchCopySource, useAddComment, useCheer, useCheerers, useComments, useDeleteComment, useItem, useRemoveCheer, useReport } from '../../../../../features/social/data';
@@ -16,7 +16,6 @@ import { AgentRow } from '../../../../../features/live/AgentRow';
 import { countOf, nameOf, sharedPlan } from '../../../../../features/social/present';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';
 import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
-import { useNow } from '../../../../../lib/useNow';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../../user/UserScope';
 import { GhostButton } from '../../../../../ui/Button';
@@ -57,7 +56,6 @@ function Missing() {
 function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) {
   const t = useTheme();
   const dialog = useDialog();
-  const now = useNow(60_000);
   const { units } = useProfile();
   const { userId, shares, library, templates, db } = useUserScope();
   const cheer = useCheer();
@@ -158,7 +156,7 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
             : null
           : comments.data.map((c) => (
               <View key={c.id}>
-                <UserRow user={c.author} detail={`${agoLabel(c.at, now)}`} />
+                <CommentAuthor author={c.author} at={c.at} />
                 <Body style={{ marginTop: t.space.xs }}>{c.body}</Body>
                 <View style={{ flexDirection: 'row', gap: t.space.md }}>
                   {c.mine || mine ? <TextButton label="Delete" tone="muted" onPress={() => del.mutate(c.id)} /> : null}
@@ -199,4 +197,9 @@ function Cheerers({ itemKey, count, owner }: { itemKey: string; count: number; o
       )}
     </View>
   );
+}
+
+/** Who wrote a comment and when; the time keeps its own clock, so the post never redraws each minute. */
+function CommentAuthor({ author, at }: { author: ComponentProps<typeof UserRow>['user']; at: string }) {
+  return <UserRow user={author} detail={useAgo(at)} />;
 }

@@ -1,11 +1,10 @@
+import { Ago } from '../../../../ui/Ago';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { REPORT_REASON_LABELS, REPORT_STATUSES } from '@swole/shared';
 import { useAdminReports, useSetReportStatus } from '../../../../features/social/data';
 import { nameOf } from '../../../../features/social/present';
 import { UserRowsSkeleton } from '../../../../features/social/UserRow';
-import { agoLabel } from '../../../../features/agents/present';
-import { useNow } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
@@ -19,7 +18,6 @@ const STATUS_LABELS: Record<Status, string> = { open: 'Open', actioned: 'Actione
 /** Reports to review (S4), for the people who run Swole only (the server answers no one else). */
 export default function AdminReports() {
   const t = useTheme();
-  const now = useNow(60_000);
   const [status, setStatus] = useState<Status>('open');
   const q = useAdminReports(status);
   const set = useSetReportStatus();
@@ -40,7 +38,7 @@ export default function AdminReports() {
                 {nameOf(r.target)} · {REPORT_REASON_LABELS[r.reason]}
               </Body>
               <Label>
-                By {nameOf(r.reporter)} · {agoLabel(r.at, now)}
+                By {nameOf(r.reporter)} · <Ago at={r.at} />
                 {r.item ? ` · ${r.item.kind}` : ''}
               </Label>
               {r.comment ? <Body>“{r.comment}”</Body> : null}

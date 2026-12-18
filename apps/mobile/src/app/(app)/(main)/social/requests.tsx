@@ -1,10 +1,10 @@
+import type { ComponentProps, ReactNode } from 'react';
+import { useAgo } from '../../../../ui/Ago';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { askForFriendPushes } from '../../../../features/social/push';
 import { useAnswerRequest, useCancelRequest, useRequests } from '../../../../features/social/data';
 import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
-import { agoLabel } from '../../../../features/agents/present';
-import { useNow } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -15,7 +15,6 @@ import { Body, Label } from '../../../../ui/Text';
 /** Friend requests (S2): theirs to answer, yours still waiting. A decline is never announced. */
 export default function Requests() {
   const t = useTheme();
-  const now = useNow(60_000);
   const r = useRequests();
   const answer = useAnswerRequest();
   const cancel = useCancelRequest();
@@ -32,10 +31,10 @@ export default function Requests() {
             <Label>For you</Label>
             {d.incoming.length ? (
               d.incoming.map((x) => (
-                <UserRow
+                <RequestRow
                   key={x.id}
                   user={x.from}
-                  detail={`@${x.from.username} · ${agoLabel(x.at, now)}`}
+                  at={x.at}
                   right={
                     <View style={{ flexDirection: 'row', gap: t.space.sm }}>
                       <TextButton label="Accept" disabled={answer.isPending} onPress={() => answer.mutate({ id: x.id, accept: true, userId: x.from.id }, { onSuccess: () => void askForFriendPushes() })} />
@@ -52,7 +51,7 @@ export default function Requests() {
             <Label>Sent</Label>
             {d.sent.length ? (
               d.sent.map((x) => (
-                <UserRow key={x.id} user={x.to} detail={`@${x.to.username} · ${agoLabel(x.at, now)}`} right={<TextButton label="Cancel" tone="muted" disabled={cancel.isPending} onPress={() => cancel.mutate({ id: x.id, userId: x.to.id })} />} />
+                <RequestRow key={x.id} user={x.to} at={x.at} right={<TextButton label="Cancel" tone="muted" disabled={cancel.isPending} onPress={() => cancel.mutate({ id: x.id, userId: x.to.id })} />} />
               ))
             ) : (
               <Body tone="muted">You have no requests waiting on others.</Body>
@@ -66,4 +65,9 @@ export default function Requests() {
       )}
     </SocialScreen>
   );
+}
+
+/** One request: who, and how long ago (its own clock, so the list never redraws each minute). */
+function RequestRow({ user, at, right }: { user: ComponentProps<typeof UserRow>['user']; at: string; right: ReactNode }) {
+  return <UserRow user={user} detail={`@${user.username} · ${useAgo(at)}`} right={right} />;
 }

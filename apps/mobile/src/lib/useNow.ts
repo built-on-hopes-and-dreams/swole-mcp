@@ -13,7 +13,9 @@ import { nextTick } from './elapsed';
  * Timers derive from timestamps (start or end vs now), never from counting ticks, so they stay
  * right after backgrounding or a kill.
  */
-export function useNow(step: number, anchor: number | null = 0): number {
+export function useNow(step: number, given: number | null = 0): number {
+  // A NaN anchor would schedule at 0 ms forever (and never equal itself): such a clock stands still.
+  const anchor = given !== null && Number.isFinite(given) ? given : null;
   const [clock, setClock] = useState(() => ({ step, anchor, now: Date.now() }));
   // A new clock reads the time in the same render, so its first frame never shows an old reading
   // (a rest started minutes after mount would otherwise show minutes too many for a frame).
@@ -22,9 +24,9 @@ export function useNow(step: number, anchor: number | null = 0): number {
     current = { step, anchor, now: Date.now() };
     setClock(current);
   }
+  const started = current.now;
   useEffect(() => {
-    // A NaN anchor would schedule at 0 ms forever; a clock with no valid anchor stands still.
-    if (anchor === null || !Number.isFinite(anchor)) return;
+    if (anchor === null) return;
     let id: ReturnType<typeof setTimeout> | null = null;
     const schedule = (at: number) => {
       id = setTimeout(tick, nextTick(at, step, anchor) - at);
@@ -38,8 +40,9 @@ export function useNow(step: number, anchor: number | null = 0): number {
       if (id) clearTimeout(id);
       id = null;
     };
-    // This render already read the time; wait for the next turn of the clock.
-    schedule(Date.now());
+    // The render that started this clock read the time: wait for the turn after that reading, at
+    // once if it has already passed (a slow commit can take longer than a step).
+    id = setTimeout(tick, Math.max(0, nextTick(started, step, anchor) - Date.now()));
     const sub = AppState.addEventListener('change', (s) => {
       stop();
       if (s === 'active') tick();
@@ -48,7 +51,7 @@ export function useNow(step: number, anchor: number | null = 0): number {
       stop();
       sub.remove();
     };
-  }, [step, anchor]);
+  }, [step, anchor]); // eslint-disable-line react-hooks/exhaustive-deps -- `started` belongs to the render that set this clock
   return current.now;
 }
 

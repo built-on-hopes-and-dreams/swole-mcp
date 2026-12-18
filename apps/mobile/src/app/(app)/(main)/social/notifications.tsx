@@ -1,12 +1,11 @@
+import { Ago } from '../../../../ui/Ago';
 import { useEffect } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import type { NotificationItem } from '@swole/shared';
-import { agoLabel } from '../../../../features/agents/present';
 import { useAnswerTag, useMarkRead, useNotifications } from '../../../../features/social/data';
 import { notificationTarget, notificationText } from '../../../../features/social/present';
 import { UserRowsSkeleton } from '../../../../features/social/UserRow';
-import { useNow } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -17,7 +16,6 @@ import { Body, Label } from '../../../../ui/Text';
 /** Everything friends did that concerns you (S15), newest first. Opening the list marks it read. */
 export default function Notifications() {
   const t = useTheme();
-  const now = useNow(60_000);
   const q = useNotifications();
   const read = useMarkRead();
   const tag = useAnswerTag();
@@ -47,7 +45,9 @@ export default function Notifications() {
               <Avatar uri={n.actor.avatarUrl} size={36} />
               <View style={{ flex: 1 }}>
                 <Body weight={n.read ? '400' : '700'}>{notificationText(n)}</Body>
-                <Label>{agoLabel(n.at, now)}</Label>
+                <Label>
+                  <Ago at={n.at} />
+                </Label>
               </View>
             </Pressable>
             {n.kind === 'tag' && n.tagId && n.tagStatus === 'pending' ? (
