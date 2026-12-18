@@ -5,14 +5,13 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { bestMedal, perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout } from '@swole/shared';
 import { env } from '../../lib/env';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { useAgo } from '../../ui/Ago';
 import { Avatar } from '../../ui/Avatar';
 import { IconAction } from '../../ui/IconAction';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { Skeleton } from '../../ui/Skeleton';
 import { StatCell, type Stat } from '../../ui/StatStrip';
 import { Body, Kicker, Label } from '../../ui/Text';
-import { agoLabel } from '../agents/present';
-import { useClockValue } from '../../lib/useNow';
 import { useExerciseLookup } from '../exercises/catalog';
 import type { LibraryExercise } from '../exercises/library';
 import { exerciseImageUrl } from '../exercises/images';
@@ -193,7 +192,7 @@ export function PostCover({ workout: w, units, whole, catalog }: { workout: Shar
  */
 export const FeedCard = memo(function FeedCard({ item, units, onCheer, open = true }: { item: FeedItem; units: ResolvedUnits; onCheer: (on: boolean) => void; open?: boolean }) {
   // Only the label's own text re-renders the card, when it changes ("8 min ago" → "9 min ago").
-  const ago = useClockValue(60_000, (now) => agoLabel(item.at, now));
+  const ago = useAgo(item.at);
   const t = useTheme();
   const go = () => router.push({ pathname: '/social/post/[key]', params: { key: item.key } });
   const whole = !item.share || item.share.kind === 'workout';

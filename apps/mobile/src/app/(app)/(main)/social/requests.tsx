@@ -1,11 +1,11 @@
 import type { ComponentProps, ReactNode } from 'react';
-import { useAgo } from '../../../../ui/Ago';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { askForFriendPushes } from '../../../../features/social/push';
 import { useAnswerRequest, useCancelRequest, useRequests } from '../../../../features/social/data';
 import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useAgo } from '../../../../ui/Ago';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';

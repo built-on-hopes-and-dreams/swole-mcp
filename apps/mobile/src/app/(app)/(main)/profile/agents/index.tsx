@@ -1,10 +1,11 @@
-import { useAgo } from '../../../../../ui/Ago';
 import { router } from 'expo-router';
 import { Share, View } from 'react-native';
+import type { ConnectedAgent } from '@swole/shared';
 import { useAgents } from '../../../../../features/agents/data';
 import { scopeSummary } from '../../../../../features/agents/present';
 import { env } from '../../../../../lib/env';
 import { useTheme } from '../../../../../theme/ThemeProvider';
+import { useAgo } from '../../../../../ui/Ago';
 import { GhostButton } from '../../../../../ui/Button';
 import { NavList, NavRow } from '../../../../../ui/NavRow';
 import { PageHeader } from '../../../../../ui/PageHeader';
@@ -36,7 +37,7 @@ export default function AgentsScreen() {
       ) : (
         <NavList>
           {agents.map((a) => (
-            <AgentRow key={a.clientId} agent={a} />
+            <AgentLink key={a.clientId} agent={a} />
           ))}
         </NavList>
       )}
@@ -54,7 +55,7 @@ export default function AgentsScreen() {
 }
 
 /** One agent; its "used … ago" keeps its own clock, so the list never redraws each minute. */
-function AgentRow({ agent: a }: { agent: NonNullable<ReturnType<typeof useAgents>['data']>[number] }) {
+function AgentLink({ agent: a }: { agent: ConnectedAgent }) {
   return (
     <NavRow
       label={`${a.name} · used ${useAgo(a.lastUsedAt)}`}

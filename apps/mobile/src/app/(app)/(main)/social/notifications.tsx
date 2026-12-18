@@ -1,4 +1,3 @@
-import { Ago } from '../../../../ui/Ago';
 import { useEffect } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
@@ -7,6 +6,7 @@ import { useAnswerTag, useMarkRead, useNotifications } from '../../../../feature
 import { notificationTarget, notificationText } from '../../../../features/social/present';
 import { UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { Ago } from '../../../../ui/Ago';
 import { Avatar } from '../../../../ui/Avatar';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';

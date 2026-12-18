@@ -1,4 +1,3 @@
-import { Ago } from '../../../../ui/Ago';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { REPORT_REASON_LABELS, REPORT_STATUSES } from '@swole/shared';
@@ -6,6 +5,7 @@ import { useAdminReports, useSetReportStatus } from '../../../../features/social
 import { nameOf } from '../../../../features/social/present';
 import { UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { Ago } from '../../../../ui/Ago';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Tabs } from '../../../../ui/Tabs';

@@ -52,6 +52,11 @@ export const AccessibilityInfo = {
   },
 };
 
+/** App state never changes in tests: clocks keep their timers and nothing fires. */
+export const AppState = {
+  addEventListener: () => ({ remove: () => {} }),
+};
+
 /** Render tests run as Android, the app's first platform. */
 export const Platform = {
   OS: 'android' as const,

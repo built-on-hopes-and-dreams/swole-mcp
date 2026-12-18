@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { AGENT_SCOPES, SCOPE_LABELS, type AgentScope } from '@swole/shared';
+import { AGENT_SCOPES, SCOPE_LABELS, type AgentScope, type ConnectedAgent } from '@swole/shared';
 import { ApiError } from '../../../../../api/client';
 import { ChangeList } from '../../../../../features/agents/ChangeList';
 import { useAgents, useDisconnectAgent, useOlderChanges, useSetAgentScopes, useUndoChange } from '../../../../../features/agents/data';
-import { agoLabel, undoErrorMessage } from '../../../../../features/agents/present';
-import { useNow } from '../../../../../lib/useNow';
+import { undoErrorMessage } from '../../../../../features/agents/present';
 import { useTheme } from '../../../../../theme/ThemeProvider';
+import { useAgo } from '../../../../../ui/Ago';
 import { GhostButton } from '../../../../../ui/Button';
 import { NavList } from '../../../../../ui/NavRow';
 import { PageHeader } from '../../../../../ui/PageHeader';
@@ -23,7 +23,6 @@ import { useDialog } from '../../../../../ui/dialog/DialogHost';
 export default function AgentScreen() {
   const t = useTheme();
   const dialog = useDialog();
-  const now = useNow(60_000);
   const { clientId } = useLocalSearchParams<{ clientId: string }>();
   const q = useAgents();
   const agent = q.data?.find((a) => a.clientId === clientId);
@@ -83,7 +82,7 @@ export default function AgentScreen() {
 
   return (
     <Screen>
-      <PageHeader eyebrow="Connected agents" title={agent.name} sub={`Connected ${agoLabel(agent.connectedAt, now)} · last used ${agoLabel(agent.lastUsedAt, now)}`} />
+      <AgentHeader agent={agent} />
       {setScopes.isError ? (
         <Body tone="danger" accessibilityLiveRegion="polite" style={{ marginBottom: t.space.md }}>
           That permission change didn't save and was undone. {setScopes.error.message}
@@ -117,7 +116,7 @@ export default function AgentScreen() {
         ) : undo.isSuccess ? (
           <Body tone="success" accessibilityLiveRegion="polite">Undone.</Body>
         ) : null}
-        <ChangeList changes={[...agent.recentChanges, ...older.changes]} onUndo={confirmUndo} undoing={undo.isPending ? (undo.variables ?? null) : null} now={now} />
+        <ChangeList changes={[...agent.recentChanges, ...older.changes]} onUndo={confirmUndo} undoing={undo.isPending ? (undo.variables ?? null) : null} />
         {older.error ? (
           <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load older changes. {older.error.message}</Body>
         ) : null}
@@ -131,4 +130,9 @@ export default function AgentScreen() {
       </View>
     </Screen>
   );
+}
+
+/** The agent's name and times; the times keep their own clock, so the page never redraws each minute. */
+function AgentHeader({ agent }: { agent: ConnectedAgent }) {
+  return <PageHeader eyebrow="Connected agents" title={agent.name} sub={`Connected ${useAgo(agent.connectedAt)} · last used ${useAgo(agent.lastUsedAt)}`} />;
 }
