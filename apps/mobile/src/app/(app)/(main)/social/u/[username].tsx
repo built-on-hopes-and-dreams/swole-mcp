@@ -18,10 +18,11 @@ import {
 import { FeedCard, FeedSkeleton } from '../../../../../features/social/FeedCard';
 import { RelationButton } from '../../../../../features/social/RelationButton';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';
+import { AccountMark, ShareStatus } from '../../../../../features/social/ShareStatus';
 import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
 import { nameOf } from '../../../../../features/social/present';
 import { useNow } from '../../../../../lib/useNow';
-import { useTheme } from '../../../../../theme/ThemeProvider';
+import { Glyph, useTheme } from '../../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../../ui/Avatar';
 import { GhostButton } from '../../../../../ui/Button';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
@@ -29,7 +30,7 @@ import { IconAction } from '../../../../../ui/IconAction';
 import { SocialScreen } from '../../../../../features/social/SocialScreen';
 import { Skeleton } from '../../../../../ui/Skeleton';
 import { Tabs } from '../../../../../ui/Tabs';
-import { ChipChoice } from '../../../../../ui/ChipSelect';
+import { PageHeader } from '../../../../../ui/PageHeader';
 import { TextButton } from '../../../../../ui/TextButton';
 import { Body, Display, Label } from '../../../../../ui/Text';
 
@@ -37,8 +38,9 @@ type Tab = 'activity' | 'records' | 'achievements' | 'friends';
 
 /**
  * Someone's profile (S3): who they are, what they let you see, and what you can do with them.
- * A private account shows only its header to people who aren't friends. Your own shows as others
- * see it, with a way to the privacy settings.
+ * A private account shows only its header to people who aren't friends. It opens like every pushed
+ * screen, with Back at the top (ADR 0045). Your own shows its share status as each audience's mark
+ * and the sections it sees; the corner menu previews it as a friend or the public (S7).
  */
 export default function UserProfile() {
   const t = useTheme();
@@ -51,14 +53,13 @@ export default function UserProfile() {
   if (p === undefined)
     return (
       <SocialScreen>
+        <PageHeader eyebrow="Profile" title={`@${username}`} />
         {q.isError ? (
-          <Body tone="danger" style={{ marginTop: t.space.xl }}>
+          <Body tone="danger">
             {q.error.message === 'Not found' || ('status' in q.error && q.error.status === 404) ? 'No one has that username.' : `Couldn't load this profile. ${q.error.message}`}
           </Body>
         ) : (
-          <View accessibilityLabel="Loading profile" style={{ gap: t.space.md, marginTop: t.space.xl }}>
-            <Skeleton width={72} height={72} style={{ borderRadius: 36 }} />
-            <Skeleton width="50%" height={28} />
+          <View accessibilityLabel="Loading profile" style={{ gap: t.space.md }}>
             <Skeleton width="35%" height={16} />
             <FeedSkeleton />
           </View>
@@ -67,9 +68,6 @@ export default function UserProfile() {
     );
   return <ProfileBody p={p} as={as} setAs={setAs} />;
 }
-
-type Seeing = 'self' | ViewAs;
-const SEEING: readonly { value: Seeing; label: string }[] = [{ value: 'self', label: 'As you' }, ...VIEW_AS.map((v) => ({ value: v, label: VIEW_AS_LABELS[v] }))];
 
 function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setAs: (as: ViewAs | null) => void }) {
   const t = useTheme();
@@ -92,6 +90,19 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
   const mute = useMuteFriend();
   const block = useBlock();
   const report = useReport();
+
+  // On your own profile the same corner holds the S7 preview and the way to the settings.
+  const mine = () =>
+    dialog.sheet((close) => (
+      <View style={{ gap: t.space.md }}>
+        <Display size={24}>Your profile</Display>
+        {VIEW_AS.map((v) => (
+          <GhostButton key={v} label={`See it ${VIEW_AS_LABELS[v].toLowerCase()}`} glyph={v === 'friend' ? 'friends' : 'globe'} onPress={() => close(() => setAs(v))} />
+        ))}
+        <GhostButton label="Privacy and who sees what" glyph="lock" onPress={() => close(() => router.push('/social/privacy'))} />
+        <GhostButton label="Cancel" onPress={() => close()} />
+      </View>
+    ));
 
   const more = () =>
     dialog.sheet((close) => (
@@ -130,25 +141,45 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
 
   return (
     <SocialScreen>
-      <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-          <Avatar uri={u.avatarUrl} size={72} />
-          <View style={{ flex: 1 }}>
-            <Display size={28} numberOfLines={2}>
-              {nameOf(u)}
-            </Display>
-            <Label>
-              @{u.username} · {p.account === 'private' ? 'Private' : 'Public'} · {p.friendsCount} {p.friendsCount === 1 ? 'friend' : 'friends'}
-            </Label>
+      <PageHeader
+        eyebrow={own ? 'Your profile' : 'Profile'}
+        lead={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
+            <Avatar uri={u.avatarUrl} size={72} />
+            <View style={{ flex: 1 }} />
+            {as !== null ? null : own ? <IconAction glyph="more" label="Preview and privacy" onPress={mine} /> : <IconAction glyph="more" label="More" onPress={more} />}
           </View>
-          {own ? null : <IconAction glyph="more" label="More" onPress={more} />}
-        </View>
+        }
+        title={nameOf(u)}
+        meta={
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.space.sm }}>
+            <Label>@{u.username}</Label>
+            <AccountMark account={p.account} />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+              <Glyph name="friends" size={14} color={t.colors.inkMuted} />
+              <Label>
+                {p.friendsCount} {p.friendsCount === 1 ? 'friend' : 'friends'}
+              </Label>
+            </View>
+          </View>
+        }
+      />
+      <View style={{ gap: t.space.sm }}>
+        {as !== null ? (
+          <View
+            accessibilityLiveRegion="polite"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.sm, backgroundColor: t.colors.accentSoft }}
+          >
+            <Glyph name={as === 'friend' ? 'friends' : 'globe'} size={16} color={t.colors.accent} />
+            <Body weight="700" style={{ flex: 1 }}>
+              Seeing your profile {VIEW_AS_LABELS[as].toLowerCase()}
+            </Body>
+            <TextButton label="Back to you" onPress={() => setAs(null)} />
+          </View>
+        ) : null}
         {p.bio ? <Body>{p.bio}</Body> : null}
         {own ? (
-          <>
-            <ChipChoice label="See your profile" options={SEEING} value={as ?? 'self'} onChange={(v) => setAs(v === 'self' ? null : v)} />
-            <TextButton label="Privacy and who sees what" glyph="lock" onPress={() => router.push('/social/privacy')} />
-          </>
+          as === null ? <ShareStatus /> : null
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
             <RelationButton user={u} />
