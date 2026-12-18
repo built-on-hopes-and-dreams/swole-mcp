@@ -112,6 +112,8 @@ export interface ThemeTokens {
     kicker: { size: number; tracking: number };
     /** A glyph that leads a Kicker label (a stat's label, a section heading), px. */
     kickerGlyph: number;
+    /** A choice's marks, px (ADR 0045): the radio ring at its end and the glyph or number that leads it. */
+    mark: number;
     caps: { size: number; tracking: number };
   };
   motion: {

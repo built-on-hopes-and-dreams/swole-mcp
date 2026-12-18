@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
+import { Radio } from './Radio';
 import { Body, Display, Label } from './Text';
 
 export interface Choice<V extends string> {
@@ -15,9 +16,10 @@ export interface Choice<V extends string> {
 }
 
 /**
- * A few big, mutually exclusive tiles (radio group). The selected tile takes the accent rule and
- * a filled index marker; numbering keeps the poster look and reads well to screen readers. A choice
- * with a glyph shows it in place of its number. Each tile ends in a radio mark (ADR 0039).
+ * Mutually exclusive choices (radio group), one compact row each: the glyph or number that leads
+ * it, its label with an optional tag and one-line detail, and the radio mark at its end. Every
+ * mark is the theme's `type.mark`, so a list fits a phone's sheet beside long labels (ADR 0039,
+ * 0045). The chosen row takes the accent outline and soft fill.
  */
 export function ChoiceGroup<V extends string>({
   label,
@@ -49,8 +51,8 @@ export function ChoiceGroup<V extends string>({
               opacity: disabled ? 0.45 : 1,
               flexDirection: 'row',
               alignItems: 'center',
-              gap: t.space.md,
-              paddingVertical: t.space.md,
+              gap: t.space.sm,
+              paddingVertical: t.space.sm,
               paddingHorizontal: t.space.md,
               borderWidth: t.effects.stroke,
               borderColor: selected ? t.colors.accent : t.colors.edge,
@@ -58,18 +60,18 @@ export function ChoiceGroup<V extends string>({
               borderRadius: t.radius.sm,
             })}
           >
-            {c.glyph ? (
-              <View style={{ width: 40, alignItems: 'center' }}>
-                <Glyph name={c.glyph} size={24} color={selected ? t.colors.accent : t.colors.inkMuted} />
-              </View>
-            ) : (
-              <Display size={20} tone={selected ? 'accent' : 'muted'} style={{ width: 40 }}>
-                {String(i + 1).padStart(2, '0')}
-              </Display>
-            )}
-            <View style={{ flex: 1, gap: 2 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-                <Body weight="700" style={{ fontSize: 18 }}>{c.label}</Body>
+            <View style={{ minWidth: t.space.lg, alignItems: 'center' }}>
+              {c.glyph ? (
+                <Glyph name={c.glyph} size={t.type.mark} color={selected ? t.colors.accent : t.colors.inkMuted} />
+              ) : (
+                <Display size={t.type.mark} tone={selected ? 'accent' : 'muted'}>
+                  {String(i + 1).padStart(2, '0')}
+                </Display>
+              )}
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: t.space.sm }}>
+                <Body weight="700">{c.label}</Body>
                 {c.tag ? <Label tone={selected ? 'accent' : 'muted'}>{c.tag}</Label> : null}
               </View>
               {c.detail ? <Label tone={selected ? 'ink' : 'muted'}>{c.detail}</Label> : null}
@@ -78,17 +80,6 @@ export function ChoiceGroup<V extends string>({
           </Pressable>
         );
       })}
-    </View>
-  );
-}
-
-/** The round mark at a choice's end: a ring, filled at its centre when chosen. */
-function Radio({ on }: { on: boolean }) {
-  const t = useTheme();
-  const size = 22;
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: on ? t.colors.accent : t.colors.edge, alignItems: 'center', justifyContent: 'center' }}>
-      {on ? <View style={{ width: size / 2, height: size / 2, borderRadius: size / 4, backgroundColor: t.colors.accent }} /> : null}
     </View>
   );
 }
