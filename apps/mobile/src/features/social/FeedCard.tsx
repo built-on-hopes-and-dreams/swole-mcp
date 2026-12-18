@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { bestMedal, perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout } from '@swole/shared';
+import { bestMedal, perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout, type StatContext } from '@swole/shared';
 import { env } from '../../lib/env';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Avatar } from '../../ui/Avatar';
@@ -13,6 +13,7 @@ import { StatCell, type Stat } from '../../ui/StatStrip';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { agoLabel } from '../agents/present';
 import { useExerciseFacts, useExerciseLookup } from '../exercises/catalog';
+import type { LibraryExercise } from '../exercises/library';
 import { exerciseImageUrl } from '../exercises/images';
 import { exerciseNames } from '../templates/format';
 import { durationOf, headlineOf, supportingStats, workoutStats } from '../workout/format';
@@ -20,6 +21,23 @@ import { Headline, STAT_GLYPH } from '../workout/RecapParts';
 import { ExerciseRail, ScorePanel } from '../workout/WorkoutSummary';
 import { medalWords, perfValueText } from '../performance/present';
 import { nameOf, postLine, setLine, setTypePrefix, sharedPlan } from './present';
+
+/**
+ * What a cover reads from the user's exercise library: each exercise's facts for the scoreboard and
+ * its catalogue entry for the photo. Passed in, because the share preview is drawn in a sheet,
+ * outside the signed-in scope those hooks need.
+ */
+export interface PostCatalog {
+  facts: StatContext['facts'];
+  lookup: (exerciseId: string) => LibraryExercise | undefined;
+}
+
+/** The library a cover reads, live: call inside the signed-in scope and pass it down. */
+export function usePostCatalog(): PostCatalog {
+  const facts = useExerciseFacts();
+  const lookup = useExerciseLookup();
+  return useMemo(() => ({ facts, lookup }), [facts, lookup]);
+}
 
 /** Exercise photos a cover shows, the last one counting the rest ("+4"). */
 const COVER_PHOTOS = 3;
@@ -85,9 +103,8 @@ export function PostSets({ workout: w, units }: { workout: SharedWorkout; units:
  * Totals are worked out on this phone from what was shared, with no body data, so a hidden weight
  * or figure counts as nothing, never as a guess.
  */
-export function PostScore({ workout: w, units, whole }: { workout: SharedWorkout; units: ResolvedUnits; whole: boolean }) {
+export function PostScore({ workout: w, units, whole, facts }: { workout: SharedWorkout; units: ResolvedUnits; whole: boolean; facts: PostCatalog['facts'] }) {
   const t = useTheme();
-  const facts = useExerciseFacts();
   const plan = useMemo(() => sharedPlan(w), [w]);
   const stats = workoutStats(plan, { facts, bodyMassKg: null }, units);
   const head = headlineOf(stats);
@@ -129,16 +146,15 @@ export function PostScore({ workout: w, units, whole }: { workout: SharedWorkout
  * The exercises' catalogue photos in a row: the first few, the last one counting the rest. An
  * exercise with no photo (one of the owner's own) is left out; a post with none shows no row.
  */
-export function PostPhotos({ workout: w }: { workout: SharedWorkout }) {
+export function PostPhotos({ workout: w, lookup }: { workout: SharedWorkout; lookup: PostCatalog['lookup'] }) {
   const t = useTheme();
-  const lookup = useExerciseLookup();
   const photos = w.exercises.flatMap((e) => {
     const url = exerciseImageUrl(lookup(e.exerciseId)?.imagePath ?? null, env.supabaseUrl);
     return url ? [{ id: e.id, url }] : [];
   });
   if (photos.length === 0) return null;
   const shown = photos.slice(0, COVER_PHOTOS);
-  const more = w.exercises.length - shown.length;
+  const more = photos.length - shown.length;
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', gap: t.space.xs }}>
       {shown.map((p, i) => (
@@ -160,12 +176,12 @@ export function PostPhotos({ workout: w }: { workout: SharedWorkout }) {
  * shared set or exercise adds its sets, being small. The feed, a profile and the share preview
  * show this; the post's own page adds every set under it.
  */
-export function PostCover({ workout: w, units, whole }: { workout: SharedWorkout; units: ResolvedUnits; whole: boolean }) {
+export function PostCover({ workout: w, units, whole, catalog }: { workout: SharedWorkout; units: ResolvedUnits; whole: boolean; catalog: PostCatalog }) {
   const t = useTheme();
   return (
     <View style={{ gap: t.space.md }}>
-      <PostScore workout={w} units={units} whole={whole} />
-      <PostPhotos workout={w} />
+      <PostScore workout={w} units={units} whole={whole} facts={catalog.facts} />
+      <PostPhotos workout={w} lookup={catalog.lookup} />
       {whole ? (
         <Body tone="muted" numberOfLines={2}>
           {exerciseNames(w.exercises, 3) || 'No exercises'}
@@ -185,6 +201,7 @@ export const FeedCard = memo(function FeedCard({ item, units, now, onCheer, open
   const t = useTheme();
   const go = () => router.push({ pathname: '/social/post/[key]', params: { key: item.key } });
   const whole = !item.share || item.share.kind === 'workout';
+  const catalog = usePostCatalog();
   return (
     <View style={{ padding: t.space.md, gap: t.space.md, borderRadius: t.radius.md, borderWidth: t.effects.stroke, borderColor: t.colors.line, backgroundColor: t.colors.surface }}>
       <Pressable
@@ -206,7 +223,7 @@ export const FeedCard = memo(function FeedCard({ item, units, now, onCheer, open
       </Pressable>
       <Pressable onPress={open ? go : undefined} disabled={!open} accessibilityRole={open ? 'button' : undefined} accessibilityLabel={open ? 'Open post' : undefined} style={({ pressed }) => ({ gap: t.space.md, opacity: pressed ? 0.7 : 1 })}>
         {item.share?.caption ? <Body>{item.share.caption}</Body> : null}
-        <PostCover workout={item.workout} units={units} whole={whole} />
+        <PostCover workout={item.workout} units={units} whole={whole} catalog={catalog} />
         {item.companions.length ? <Label>With {item.companions.map(nameOf).join(', ')}</Label> : null}
       </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>

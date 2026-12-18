@@ -1,9 +1,10 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
-import { router, usePathname } from 'expo-router';
+import { router } from 'expo-router';
 import type { GlyphSlot } from '@swole/shared';
 import { NestedSwipeView } from '../../../modules/nested-swipe';
 import { tabBeside } from '../../navigation/tabs';
+import { usePageTab } from '../../ui/TabSkeleton';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { AnimatedPressable, usePressed } from '../../ui/energy';
 import { Body, Display, Label } from '../../ui/Text';
@@ -82,12 +83,12 @@ export function Shelf({
  */
 function ShelfRow({ children }: PropsWithChildren) {
   const t = useTheme();
-  const path = usePathname();
+  const tab = usePageTab();
   return (
     <NestedSwipeView
       onEdgeSwipe={(e) => {
-        const tab = tabBeside(path, e.nativeEvent.step);
-        if (tab) router.navigate(tab.href);
+        const next = tabBeside(tab, e.nativeEvent.step);
+        if (next) router.navigate(next.href);
       }}
       style={{ marginHorizontal: -t.space.lg, marginVertical: -t.space.sm }}
     >

@@ -218,7 +218,7 @@ export const ExerciseCard = memo(function ExerciseCard({
         <Dimmed>{a ? <ReorderHandle id={e.id}>{header}</ReorderHandle> : header}</Dimmed>
       </LiveMark>
 
-      <Collapsible open={open} height={bodyH}>
+      <Collapsible open={open} resize="spring" height={bodyH}>
         <View style={{ paddingHorizontal: t.space.sm, paddingBottom: t.space.sm, gap: t.space.sm }}>
           {a ? (
             // Icon-only actions, left to right from the title's left edge; hold one to see its name.

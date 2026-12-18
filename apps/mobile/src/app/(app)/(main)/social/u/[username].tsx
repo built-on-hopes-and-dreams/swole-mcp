@@ -20,7 +20,7 @@ import { RelationButton } from '../../../../../features/social/RelationButton';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';
 import { AccountMark, ShareStatus } from '../../../../../features/social/ShareStatus';
 import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
-import { nameOf } from '../../../../../features/social/present';
+import { AUDIENCE_GLYPHS, VIEW_AS_GLYPHS, nameOf } from '../../../../../features/social/present';
 import { useNow } from '../../../../../lib/useNow';
 import { Glyph, useTheme } from '../../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../../ui/Avatar';
@@ -97,7 +97,7 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
       <View style={{ gap: t.space.md }}>
         <Display size={24}>Your profile</Display>
         {VIEW_AS.map((v) => (
-          <GhostButton key={v} label={`See it ${VIEW_AS_LABELS[v].toLowerCase()}`} glyph={v === 'friend' ? 'friends' : 'globe'} onPress={() => close(() => setAs(v))} />
+          <GhostButton key={v} label={`See it ${VIEW_AS_LABELS[v].toLowerCase()}`} glyph={VIEW_AS_GLYPHS[v]} onPress={() => close(() => setAs(v))} />
         ))}
         <GhostButton label="Privacy and who sees what" glyph="lock" onPress={() => close(() => router.push('/social/privacy'))} />
         <GhostButton label="Cancel" onPress={() => close()} />
@@ -156,7 +156,7 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
             <Label>@{u.username}</Label>
             <AccountMark account={p.account} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-              <Glyph name="friends" size={14} color={t.colors.inkMuted} />
+              <Glyph name={AUDIENCE_GLYPHS.friends} size={t.type.kickerGlyph} color={t.colors.inkMuted} />
               <Label>
                 {p.friendsCount} {p.friendsCount === 1 ? 'friend' : 'friends'}
               </Label>
@@ -170,7 +170,7 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
             accessibilityLiveRegion="polite"
             style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.sm, backgroundColor: t.colors.accentSoft }}
           >
-            <Glyph name={as === 'friend' ? 'friends' : 'globe'} size={16} color={t.colors.accent} />
+            <Glyph name={VIEW_AS_GLYPHS[as]} size={t.type.kickerGlyph} color={t.colors.accent} />
             <Body weight="700" style={{ flex: 1 }}>
               Seeing your profile {VIEW_AS_LABELS[as].toLowerCase()}
             </Body>

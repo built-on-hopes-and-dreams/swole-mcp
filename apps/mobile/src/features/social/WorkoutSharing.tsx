@@ -13,7 +13,8 @@ import { useProfile } from '../profile/data';
 import { useWorkoutActions } from '../workout/hooks';
 import { waitLine } from '../live/waitLine';
 import { useFriends, usePrivacy } from './data';
-import { SHARE_KIND_LINES, nameOf } from './present';
+import { AUDIENCE_GLYPHS, SHARE_KIND_LINES, nameOf } from './present';
+import { usePostCatalog } from './FeedCard';
 import { ShareComposer, type ShareScope } from './ShareComposer';
 import { useSharesOf } from './shares';
 
@@ -31,6 +32,7 @@ export function useShareComposer(w: Workout | null | undefined): ((scope: ShareS
   const loaded = usePrivacy().data;
   const privacy = loaded ?? FALLBACK;
   const provisional = !loaded;
+  const catalog = usePostCatalog();
   const bodyFraction = useCallback((id: string) => library.get(id)?.bodyFraction ?? 0, [library]);
   const ownerName = profile.displayName?.trim() || `@${profile.username ?? ''}`;
   const unitsKey = JSON.stringify(units);
@@ -41,9 +43,9 @@ export function useShareComposer(w: Workout | null | undefined): ((scope: ShareS
         ? undefined
         : (scope: ShareScope) =>
             dialog.sheet((close) => (
-              <ShareComposer workout={w} scope={scope} settings={privacy.settings} minor={privacy.minor} provisional={provisional} ownerName={ownerName} shares={shares} units={units} bodyFraction={bodyFraction} close={close} />
+              <ShareComposer workout={w} scope={scope} settings={privacy.settings} minor={privacy.minor} provisional={provisional} ownerName={ownerName} shares={shares} units={units} bodyFraction={bodyFraction} catalog={catalog} close={close} />
             )),
-    [w, privacy, provisional, ownerName, shares, unitsKey, bodyFraction, dialog], // eslint-disable-line react-hooks/exhaustive-deps
+    [w, privacy, provisional, ownerName, shares, unitsKey, bodyFraction, catalog, dialog], // eslint-disable-line react-hooks/exhaustive-deps
   );
 }
 
@@ -131,9 +133,9 @@ export function WorkoutSharing({ workout: w, onShare, waitFor }: { workout: Work
 
 /** What each audience means, said plainly where a workout is saved (ADR 0039). */
 const AUDIENCE_CHOICES: Record<Audience, { glyph: GlyphSlot; detail: string }> = {
-  only_me: { glyph: 'lock', detail: 'Private. Nobody else can see it.' },
-  friends: { glyph: 'friends', detail: 'Only your friends can see it.' },
-  everyone: { glyph: 'globe', detail: 'Public. Anyone on Swole can see it.' },
+  only_me: { glyph: AUDIENCE_GLYPHS.only_me, detail: 'Private. Nobody else can see it.' },
+  friends: { glyph: AUDIENCE_GLYPHS.friends, detail: 'Only your friends can see it.' },
+  everyone: { glyph: AUDIENCE_GLYPHS.everyone, detail: 'Public. Anyone on Swole can see it.' },
 };
 
 /**

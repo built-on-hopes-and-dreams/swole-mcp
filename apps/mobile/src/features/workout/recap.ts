@@ -1,4 +1,4 @@
-import { recordAchievements, setType, setVolumeKg, type StatContext, type Workout, type WorkoutRecord } from '@swole/shared';
+import { recordAchievements, setType, setVolumeKg, type StatContext, type Workout } from '@swole/shared';
 
 /** How much the number moved since last time, as a share (0.12 = 12% more); null with nothing to compare. */
 export function changeFrom(now: number, before: number): number | null {
@@ -28,10 +28,7 @@ export interface ExerciseLine {
 }
 
 /** One line per exercise of a finished workout, in its order (ADR 0040, the recap's breakdown). */
-/** Records as a friend may see them: a figure that carries hidden body data has no value (S8). */
-type SeenRecord = Omit<WorkoutRecord, 'value'> & { value: number | null };
-
-export function exerciseLines(w: Pick<Workout, 'exercises'> & { records: readonly SeenRecord[] }, ctx: StatContext): ExerciseLine[] {
+export function exerciseLines(w: Pick<Workout, 'exercises' | 'records'>, ctx: StatContext): ExerciseLine[] {
   const medals = new Map<string, 1 | 2 | 3>();
   for (const a of recordAchievements(w.records)) {
     const had = medals.get(a.exerciseInstanceId);

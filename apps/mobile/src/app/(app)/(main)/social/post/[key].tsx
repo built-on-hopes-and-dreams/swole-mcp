@@ -29,7 +29,6 @@ import { Body, Label } from '../../../../../ui/Text';
 
 /** One post or workout (S2): cheers, comments, copy it as your template (S9), report it (S4). */
 export default function Post() {
-  const t = useTheme();
   const { key } = useLocalSearchParams<{ key: string }>();
   const q = useItem(key);
   if (!parseItemKey(key ?? '')) return <Missing />;
@@ -39,7 +38,8 @@ export default function Post() {
   if (q.data === undefined || refused)
     return (
       <SocialScreen>
-        {q.isError ? <Body tone="danger" style={{ marginTop: t.space.xl }}>This post isn't available. It may have been removed or its owner changed who can see it.</Body> : <FeedSkeleton />}
+        <PageHeader eyebrow="Network" title="Post" />
+        {q.isError ? <Body tone="danger">This post isn't available. It may have been removed or its owner changed who can see it.</Body> : <FeedSkeleton />}
       </SocialScreen>
     );
   // While a read runs, what is on screen is older than any change that started it.
@@ -117,9 +117,10 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
 
   return (
     <SocialScreen>
+      <PageHeader eyebrow="Network" title="Post" />
       {/* The cover as in the feed, then what the cover leaves out (ADR 0045): the muscles worked and,
           for a whole workout, every set. */}
-      <AgentRow entity="workout" id={own?.id ?? null} only={own?.paths} drawnAt={drawnAt} style={{ marginTop: t.space.lg, gap: t.space.md }}>
+      <AgentRow entity="workout" id={own?.id ?? null} only={own?.paths} drawnAt={drawnAt} style={{ gap: t.space.md }}>
         <FeedCard item={item} units={units} now={now} open={false} onCheer={(on) => cheer.mutate({ key: item.key, on })} />
         <MuscleSummary workout={plan} bodyMassKg={null} />
         {whole ? (

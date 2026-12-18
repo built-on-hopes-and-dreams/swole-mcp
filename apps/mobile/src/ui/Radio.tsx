@@ -8,7 +8,7 @@ import { useTheme } from '../theme/ThemeProvider';
 export function Radio({ on }: { on: boolean }) {
   const t = useTheme();
   const size = t.type.mark;
-  const dot = size - 4 * t.effects.stroke;
+  const dot = size / 2;
   return (
     <View
       style={{

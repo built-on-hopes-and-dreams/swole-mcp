@@ -175,8 +175,9 @@ export default function ActiveWorkout() {
                 ready={ready}
               />
             </Dimmed>
-            {/* The list's heading sits under the summary's slash (ADR 0034, 0036). */}
-            <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: t.space.md }}>
+            {/* The list's heading sits under the summary's slash (ADR 0034, 0036), its icon and Add
+                lined up with the cards' content (ADR 0045). */}
+            <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: cardContentInset(t) }}>
               <Glyph name="dumbbell" size={t.type.kickerGlyph} color={t.colors.accent} />
               <Kicker>Exercises</Kicker>
               <Kicker tone="muted" style={{ flex: 1 }}>{String(w.exercises.length)}</Kicker>
@@ -273,43 +274,47 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
       }}
     >
       {/* One row: back, the session (clock over name), timer, End. The clock shrinks to fit, so a
-          10-hour-plus session never pushes the buttons off the row. */}
-      <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP }}>
-        <Pressable
-          onPress={back}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Home"
-          style={({ pressed }) => ({
-            width: BACK_W,
-            height: BAR_H,
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: t.radius.sm,
-            backgroundColor: pressed ? t.colors.raised : 'transparent',
-          })}
-        >
-          {/* The theme's down chevron, turned to point left. */}
-          <View style={{ transform: [{ rotate: '90deg' }] }}>
-            <Glyph name="chevron.down" size={20} color={t.colors.ink} />
-          </View>
-        </Pressable>
+          10-hour-plus session never pushes the buttons off the row. Each part dims on its own, so
+          the name stays lit while it's being edited. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP }}>
+        <Dimmed>
+          <Pressable
+            onPress={back}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Home"
+            style={({ pressed }) => ({
+              width: BACK_W,
+              height: BAR_H,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: t.radius.sm,
+              backgroundColor: pressed ? t.colors.raised : 'transparent',
+            })}
+          >
+            {/* The theme's down chevron, turned to point left. */}
+            <View style={{ transform: [{ rotate: '90deg' }] }}>
+              <Glyph name="chevron.down" size={20} color={t.colors.ink} />
+            </View>
+          </Pressable>
+        </Dimmed>
         <View style={{ flex: 1, minWidth: 0 }}>
           {/* The session clock, a small accent dot after it: the session is live. */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+          <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
             <Display size={t.type.stat} tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flexShrink: 1 }}>
               {durationOf(w, now)}
             </Display>
             <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent, ...glow(t, 'sm') }} />
-          </View>
-          {/* The name darkens on its own, so it stays lit while it's being edited. */}
+          </Dimmed>
           <Dimmed owner="workout-title">
             <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" size={NAME_SIZE} compact />
           </Dimmed>
         </View>
-        <WorkoutTimer workoutId={w.id} height={BAR_H} />
-        <GhostButton label="End" tone="accent" solid={done} onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
-      </Dimmed>
+        <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP }}>
+          <WorkoutTimer workoutId={w.id} height={BAR_H} />
+          <GhostButton label="End" tone="accent" solid={done} onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
+        </Dimmed>
+      </View>
     </View>
   );
 }

@@ -8,14 +8,19 @@ import { formatDuration } from './format';
 const MAX_SEC = 4 * 3600;
 
 /**
- * A duration value in a set row (plank, carry, cardio). Looks like the other cells; tap opens the
- * duration wheels right on the cell (DurationPopover), instead of typing "1:30" on a keyboard.
+ * A duration value in a set row (plank, carry, cardio), or a set's rest in its options sheet
+ * (ADR 0045). Looks like the other cells; tap opens the duration wheels right on the cell
+ * (DurationPopover), instead of typing "1:30" on a keyboard.
  */
 export function DurationCell({
   sec,
   locked,
   placeholder = '–',
   title,
+  fallback = 60,
+  maxSec = MAX_SEC,
+  clearLabel,
+  format = formatDuration,
   onCommit,
 }: {
   sec: number | undefined;
@@ -23,6 +28,13 @@ export function DurationCell({
   placeholder?: string;
   /** Accessibility name ("Set 1 time"). */
   title: string;
+  /** Where the wheels start on an empty cell. */
+  fallback?: number;
+  maxSec?: number;
+  /** The popover's clear button ("Off" for a rest). */
+  clearLabel?: string;
+  /** How a value reads on the cell (a rest reads as its clock, "60:00"). */
+  format?: (sec: number) => string;
   onCommit: (sec: number | null) => void;
 }) {
   const t = useTheme();
@@ -33,14 +45,15 @@ export function DurationCell({
       ref={picker.ref}
       disabled={locked}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${empty ? 'empty' : formatDuration(sec)}`}
+      accessibilityLabel={`${title}, ${empty ? placeholder : format(sec)}`}
       onPress={() =>
         picker.open({
           value: sec,
-          fallback: 60,
-          maxSec: MAX_SEC,
+          fallback,
+          maxSec,
           onCommit: (v) => onCommit(v),
           onClear: empty ? undefined : () => onCommit(null),
+          clearLabel,
         })
       }
       style={({ pressed }) => ({
@@ -54,7 +67,7 @@ export function DurationCell({
     >
       {/* Locked (a done set) keeps full ink: it is finished, not disabled. */}
       <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'], color: empty ? t.colors.inkMuted : t.colors.ink }}>
-        {empty ? placeholder : formatDuration(sec)}
+        {empty ? placeholder : format(sec)}
       </Body>
     </Pressable>
   );

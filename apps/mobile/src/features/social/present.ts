@@ -1,4 +1,4 @@
-import { formatSI, metric, setType, type MetricId, type SetTypeId, type NotificationItem, type Relationship, type ResolvedUnits, type SharedWorkout, type ShareKind, type UserCard, type Workout } from '@swole/shared';
+import { formatSI, metric, setType, type MetricId, type SetTypeId, type NotificationItem, type Relationship, type ResolvedUnits, type SharedWorkout, type ShareKind, type UserCard, type Workout, type Audience, type GlyphSlot, type ViewAs } from '@swole/shared';
 import { unitFor } from '../workout/format';
 
 /** How a person is named on a card: their display name, else their username. */
@@ -79,3 +79,9 @@ export function sharedPlan(w: Pick<SharedWorkout, 'exercises' | 'startedAt' | 'e
     })),
   };
 }
+
+/** Each audience's mark (ADR 0039, 0045): wherever a workout's or a section's audience shows. */
+export const AUDIENCE_GLYPHS: Record<Audience, GlyphSlot> = { everyone: 'globe', friends: 'friends', only_me: 'lock' };
+
+/** An S7 preview's mark: the audience whose view it shows. */
+export const VIEW_AS_GLYPHS: Record<ViewAs, GlyphSlot> = { friend: AUDIENCE_GLYPHS.friends, public: AUDIENCE_GLYPHS.everyone };

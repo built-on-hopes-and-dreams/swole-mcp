@@ -22,7 +22,7 @@ import { Field } from '../../ui/Field';
 import { ToggleRow } from '../../ui/ToggleRow';
 import { Body, Display, Label } from '../../ui/Text';
 import { workoutDate } from '../workout/WorkoutList';
-import { PostCover } from './FeedCard';
+import { PostCover, type PostCatalog } from './FeedCard';
 import type { ShareStore } from './shares';
 
 export interface ShareScope {
@@ -48,6 +48,7 @@ export function ShareComposer({
   shares,
   units,
   bodyFraction,
+  catalog,
   close,
 }: {
   workout: Workout;
@@ -60,6 +61,8 @@ export function ShareComposer({
   shares: ShareStore;
   units: ResolvedUnits;
   bodyFraction: (exerciseId: string) => number;
+  /** The library the preview's cover reads (from the scope the sheet was opened in). */
+  catalog: PostCatalog;
   close: (after?: () => void) => void;
 }) {
   const t = useTheme();
@@ -126,7 +129,7 @@ export function ShareComposer({
             <Glyph name="brand.mark" size={20} color={t.colors.accent} />
           </View>
           {caption.trim() ? <Body>{caption.trim()}</Body> : null}
-          <PostCover workout={preview} units={units} whole={scope.kind === 'workout'} />
+          <PostCover workout={preview} units={units} whole={scope.kind === 'workout'} catalog={catalog} />
         </View>
       ) : (
         <Body tone="danger">This part of the workout is no longer there.</Body>

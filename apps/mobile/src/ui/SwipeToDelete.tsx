@@ -73,13 +73,14 @@ export function SwipeToDelete({
     },
   });
 
-  const surface = t.colors.surface;
+  // Lifted, the row takes the next level up from the card panel it sits on (ADR 0045).
+  const liftedFill = t.colors.raised;
   const radius = t.radius.sm;
   const row = useAnimatedStyle(() => {
     const up = Math.max(hold.value, lifted.value);
     return {
       transform: [{ translateX: x.value }, { scale: 1 - 0.015 * hold.value - 0.02 * lifted.value }],
-      backgroundColor: up > 0 || x.value !== 0 ? surface : 'transparent',
+      backgroundColor: up > 0 || x.value !== 0 ? liftedFill : 'transparent',
     };
   });
   const bin = useAnimatedStyle(() => {

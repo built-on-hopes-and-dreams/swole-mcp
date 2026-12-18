@@ -1,17 +1,16 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { setType, type PerfRank, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { SetPerformance } from '../performance/SetPerformance';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
-import { CELL_H } from '../../ui/cellSize';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { NoteField } from '../../ui/NoteField';
-import { Body, Label } from '../../ui/Text';
+import { Label } from '../../ui/Text';
 import type { PlanActions } from './planEdits';
-import { REST_MAX_SEC, REST_PRESETS, formatRest } from './format';
-import { useDurationPopover } from '../../ui/duration/DurationPopover';
+import { REST_MAX_SEC, REST_PRESETS, formatRest, formatRestClock } from './format';
+import { DurationCell } from '../../ui/duration/DurationCell';
 import { SelectField } from '../../ui/SelectField';
 import { SetMark, setTypeMark } from '../../ui/SetMark';
 import { SheetTitle } from '../../ui/SheetTitle';
@@ -37,7 +36,7 @@ export function SetOptionsSheet({
   /** A completed set's ranks (ADR 0024), and the units to show them in. */
   performance?: { ranks: readonly PerfRank[]; units: ResolvedUnits };
   close: (after?: () => void) => void;
-  /** Rest that "Add rest" sets: the exercise's saved default, else the app's. */
+  /** Where the rest wheels start when the set has none: the exercise's saved default, else the app's. */
   restDefault: number;
 }) {
   const t = useTheme();
@@ -110,36 +109,22 @@ export function SetOptionsSheet({
  */
 function RestPicker({ value, fallback, onChange }: { value: number | null; fallback: number; onChange: (sec: number | null) => void }) {
   const t = useTheme();
-  const picker = useDurationPopover();
   const off = value == null || value === 0;
   return (
     <View style={{ gap: t.space.xs }}>
-      <Pressable
-        ref={picker.ref}
-        accessibilityRole="button"
-        accessibilityLabel={`Rest after, ${formatRest(value)}`}
-        onPress={() =>
-          picker.open({
-            value: off ? undefined : value,
-            fallback,
-            maxSec: REST_MAX_SEC,
-            onCommit: (sec) => onChange(sec > 0 ? sec : null),
-            onClear: off ? undefined : () => onChange(null),
-            clearLabel: 'Off',
-          })
-        }
-        style={({ pressed }) => ({
-          height: CELL_H,
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: t.radius.sm,
-          backgroundColor: pressed ? t.colors.line : t.colors.raised,
-        })}
-      >
-        <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'], color: off ? t.colors.inkMuted : t.colors.ink }}>
-          {formatRest(value)}
-        </Body>
-      </Pressable>
+      <View style={{ flexDirection: 'row' }}>
+        <DurationCell
+          sec={off ? undefined : value}
+          locked={false}
+          placeholder={formatRest(null)}
+          title="Rest after"
+          fallback={fallback}
+          maxSec={REST_MAX_SEC}
+          clearLabel="Off"
+          format={formatRestClock}
+          onCommit={(sec) => onChange(sec && sec > 0 ? sec : null)}
+        />
+      </View>
       <View style={{ flexDirection: 'row', gap: t.space.xs }}>
         {REST_PRESETS.map((sec) => (
           <View key={sec} style={{ flex: 1 }}>

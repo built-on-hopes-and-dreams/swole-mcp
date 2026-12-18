@@ -61,8 +61,9 @@ class NestedSwipeView(context: Context, appContext: AppContext) : ExpoView(conte
     }
     // Finger moving right shows what's to the left: the scroller scrolls towards its start.
     val toward = if (dx > 0) -1 else 1
-    val scroller = findScroller(this) ?: error("NestedSwipe holds no horizontal scroller")
-    if (!scroller.canScrollHorizontally(toward)) {
+    // Nothing here scrolls that way (no scroller laid out yet, or one at that end): the drag is the page's.
+    val scroller = findScroller(this)
+    if (scroller == null || !scroller.canScrollHorizontally(toward)) {
       onEdgeSwipe(mapOf("step" to toward))
     }
   }

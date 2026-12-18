@@ -18,30 +18,38 @@ buttons looked like a demo; and the end-workout sheet's radio tiles overflowed t
   touch, so the Compose pager under the tabs can't steal a sideways drag from a shelf. A vertical
   move hands the touch back (the page scrolls). A sideways drag at the shelf's first or last card
   emits `onEdgeSwipe`, and the shelf moves to the tab beside (`tabBeside` in `navigation/tabs.ts`),
-  so the tabs still change from a shelf's end. Needs a native rebuild.
-- **In flow.** `ui/Collapsible` keeps an opened body at `height: 'auto'` once its spring settles,
-  and `MuscleSummary` keeps only the open page in the layout (the others absolute), so what is
-  around them moves in the same frame as the content.
+  so the tabs still change from a shelf's end; the shelf knows its tab from `TabBody`
+  (`usePageTab`). Needs a native rebuild. On iOS the module draws a plain View: the pager there is
+  a UIScrollView, which leaves an inner scroller its drags, and there is no edge hand-over yet.
+- **In flow.** `ui/Collapsible` takes `resize`: with `instant` an opened body is in the layout
+  flow (`height: 'auto'`) once its spring settles, so what is around it moves in the same frame as
+  the content; with `spring` a change of height while open springs, as before. The muscles box is
+  `instant`; an exercise card stays `spring`, so a set added still slides the cards below.
+  `MuscleSummary` keeps only the showing page in the layout (the other absolute), and after a swipe
+  the box eases between the two pages' heights.
 - **Exercises heading.** The heading is the dumbbell, "Exercises", the count, and an Add chip at its
   end; the Add exercise button under the list is gone.
-- **Rest after a set.** The set options sheet shows the rest as one field that opens the duration
-  popover (Off clears it), with the presets as one row of equal chips under it.
+- **Rest after a set.** The set options sheet shows the rest as the kit's `DurationCell` (which now
+  takes a start value, a maximum, a clear label and a format), opening the duration popover (Off
+  clears it), with the presets as one row of equal chips under it.
 - **Workout header.** One row: back, then the session clock (fits to its column, shrinking to 60%
   before it would overflow) over the workout name, then the timer and End.
-- **Card panels.** `cardPanel` makes each exercise card a rounded panel on `surface` with a stroke
+- **Card panels.** `cardPanel` makes each exercise card (in a workout and in the template editor,
+  which share it) a rounded panel on `surface` with a stroke
   outline (`line` closed, `edge` open, `done` when every set is ticked); its inset is
-  `cardContentInset`, which the Exercises heading shares. A done row's tint is its own clipped layer
-  with the checkbox's radius; the delete swipe row and its red underlay keep that radius always.
+  `cardContentInset`, which the Exercises heading and the workout header share. A done row's tint is its own clipped layer
+  with the checkbox's radius; the delete swipe row and its red underlay keep that radius always, and a lifted row turns
+  `raised`, one level above the panel.
 - **History in Progress.** Finished workouts leave Library. The Progress tab opens with a Workouts
   shelf of the newest ten (`WorkoutTile`: date and medal, name, exercises, length and headline) and
   See all to `progress/workouts`.
 - **Feed covers.** A feed post is a cover: the recap's scoreboard (`PostScore`), up to three
-  catalogue photos of its exercises (`PostPhotos`, "+N" on the last), and the exercise names; tap
+  catalogue photos of its exercises (`PostPhotos`, "+N" more photos on the last), and the exercise names; tap
   opens the post page, which adds the muscles and every set (`PostSets`). There are no photos of
   people on posts in the app, so the photos are the exercises' own.
 - **Profile navigation.** A profile opens like every pushed screen: `PageHeader` with Back, the
   avatar, the name, and a line with the username, the account's lock or globe and the friend count,
-  in its loading state too. The main stack keys the profile route by username (`getId`), so opening
+  in its loading state too; a post's page has Back too. The main stack keys the profile route by username (`getId`), so opening
   a profile that is already in the stack brings that one forward instead of stacking another copy.
 - **Share status.** Your own profile shows who sees what (`features/social/ShareStatus`): one line
   per audience with its mark (globe Everyone, friends Friends, lock Only me) and the sections it
@@ -58,4 +66,6 @@ buttons looked like a demo; and the end-workout sheet's radio tiles overflowed t
 - A new theme sets `type.mark`.
 - Reopening a profile from deeper in the stack moves it to the top; Back from it goes to the screen
   that was under it before.
+- What a cover reads from the library comes in as `PostCatalog`, because the share preview is drawn
+  in a sheet, outside the signed-in scope.
 - If posts later carry the user's own photos, `PostPhotos` takes them in place of the catalogue's.

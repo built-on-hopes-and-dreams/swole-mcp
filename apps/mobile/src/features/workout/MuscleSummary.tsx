@@ -69,6 +69,15 @@ export function MuscleSummary({
   const x = useSharedValue(0); // offset of the page strip
   const w = useSharedValue(0);
   const at = useSharedValue(0); // page index, UI thread copy
+  // Each page's height as last laid out, and the box's height while it eases from one page's to
+  // the other's after a swipe (-1 when the showing page sets it, in the flow).
+  const pageH = useSharedValue<number[]>([0, 0]);
+  const boxH = useSharedValue(-1);
+  const measure = (i: number) => (e: { nativeEvent: { layout: { height: number } } }) => {
+    const next = [...pageH.value];
+    next[i] = e.nativeEvent.layout.height;
+    pageH.value = next;
+  };
   useEffect(() => {
     w.value = width;
     x.value = -at.value * width;
@@ -90,12 +99,21 @@ export function MuscleSummary({
       const flick = Math.abs(e.velocityX) > 400 ? -Math.sign(e.velocityX) : 0;
       const dragged = Math.abs(e.translationX) > w.value / 3 ? -Math.sign(e.translationX) : 0;
       const target = Math.min(PAGES.length - 1, Math.max(0, at.value + (flick || dragged)));
+      if (target !== at.value) {
+        // The box eases from this page's height to the next one's, then the next one is in the flow.
+        boxH.value = pageH.value[at.value]!;
+        boxH.value = withSpring(pageH.value[target]!, SPRING, (finished) => {
+          'worklet';
+          if (finished) boxH.value = -1;
+        });
+      }
       at.value = target;
       x.value = withSpring(-target * w.value, SPRING);
       scheduleOnRN(setPage, target);
     },
   });
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const box = useAnimatedStyle(() => ({ height: boxH.value < 0 ? 'auto' : boxH.value }));
   // The page showing sits in the flow at its place in the strip; the other, out of the flow, at its.
   const placed = (i: number) => (i === page ? { marginLeft: width * i } : { position: 'absolute' as const, top: 0, left: width * i });
 
@@ -123,15 +141,16 @@ export function MuscleSummary({
         {/* Shown only once the box can open. */}
         {ready ? <Chevron open={open} /> : null}
       </Pressable>
-      <Collapsible open={open}>
+      <Collapsible open={open} resize="instant">
         {width > 0 ? (
           <GestureDetector gesture={pan}>
-            <View style={{ overflow: 'hidden' }}>
+            <Animated.View style={[{ overflow: 'hidden' }, box]}>
               {/* The page showing is in the layout flow and sets the box's height, so a group
                   opening inside it moves the page around it in the same frame (ADR 0045). The
-                  other page is placed beside it, out of the flow, until it's the one showing. */}
+                  other page is placed beside it, out of the flow, until it's the one showing; after
+                  a swipe the box eases between the two pages' heights. */}
               <Animated.View style={[{ width: width * PAGES.length, flexDirection: 'row', alignItems: 'flex-start' }, strip]}>
-                <View style={[{ width, paddingHorizontal: t.space.md, paddingBottom: t.space.sm }, placed(0)]}>
+                <View onLayout={measure(0)} style={[{ width, paddingHorizontal: t.space.md, paddingBottom: t.space.sm }, placed(0)]}>
                   {groups.length === 0 ? (
                     <Body tone="muted" style={{ fontSize: 14, paddingVertical: t.space.xs }}>
                       {muscles ? 'No muscles set.' : 'Finish a set and the muscles it hit show here'}
@@ -140,11 +159,11 @@ export function MuscleSummary({
                     groups.map((g) => <GroupRow key={g.groupId} group={g} max={groups[0]!.value} total={total} />)
                   )}
                 </View>
-                <View style={[{ width, minHeight: 160, alignItems: 'center', justifyContent: 'center', padding: t.space.md }, placed(1)]}>
+                <View onLayout={measure(1)} style={[{ width, minHeight: 160, alignItems: 'center', justifyContent: 'center', padding: t.space.md }, placed(1)]}>
                   <Label>3D body view not built yet</Label>
                 </View>
               </Animated.View>
-            </View>
+            </Animated.View>
           </GestureDetector>
         ) : null}
       </Collapsible>
@@ -189,7 +208,7 @@ function GroupRow({ group: g, max, total }: { group: MuscleGroupStimulus; max: n
         </View>
         <Bar pct={max > 0 ? g.value / max : 0} />
       </Pressable>
-      <Collapsible open={open}>
+      <Collapsible open={open} resize="instant">
         <View style={{ paddingLeft: t.space.md, paddingBottom: 4, gap: 6 }}>
           {g.muscles.map((m) => (
             <View key={m.slug} style={{ gap: 3 }}>

@@ -26,8 +26,8 @@ test('a tab is named as its button names it', () => {
 });
 
 test('the tab beside the open one, either way, stopping at the ends', () => {
-  assert.equal(tabBeside('/library', -1)?.name, 'progress');
-  assert.equal(tabBeside('/library', 1), null);
-  assert.equal(tabBeside('/network', -1), null);
-  assert.equal(tabBeside('/', 1)?.name, 'progress');
+  assert.equal(tabBeside('library', -1)?.name, 'progress');
+  assert.equal(tabBeside('library', 1), null);
+  assert.equal(tabBeside('network', -1), null);
+  assert.equal(tabBeside('index', 1)?.name, 'progress');
 });

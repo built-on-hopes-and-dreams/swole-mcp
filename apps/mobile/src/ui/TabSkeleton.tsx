@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { View, type DimensionValue } from 'react-native';
 import Animated, { Easing, cancelAnimation, makeMutable, useAnimatedStyle, withRepeat, withTiming } from 'react-native-reanimated';
 import { useIsFocused, useNavigation, usePathname, useRoute } from 'expo-router';
@@ -12,6 +12,15 @@ const DIM = 0.55;
 /** One pulse shared by every skeleton that can be seen, run on the UI thread while any can. */
 const pulse = makeMutable(DIM);
 let pulsing = 0;
+
+const PageTab = createContext<TabName | null>(null);
+
+/** The tab whose page this is drawn on, for content that acts on its tab (a shelf's edge swipe, ADR 0045). */
+export function usePageTab(): TabName {
+  const tab = useContext(PageTab);
+  if (!tab) throw new Error('usePageTab belongs inside a TabBody');
+  return tab;
+}
 
 /**
  * A tab page's content (ADR 0044). Every tab is drawn at launch with its own header (its real
@@ -34,7 +43,7 @@ export function TabBody({ tab, children }: { tab: TabName; children: ReactNode }
     const frame = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(frame);
   }, [focused, ready]);
-  return ready ? children : <TabSkeleton tab={tab} />;
+  return <PageTab.Provider value={tab}>{ready ? children : <TabSkeleton tab={tab} />}</PageTab.Provider>;
 }
 
 /**

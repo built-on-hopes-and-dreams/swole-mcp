@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { NativeSyntheticEvent, ViewProps } from 'react-native';
+import { Platform, View, type NativeSyntheticEvent, type ViewProps } from 'react-native';
 import { requireNativeView } from 'expo';
 
 /**
@@ -12,4 +12,9 @@ export interface NestedSwipeProps extends ViewProps {
   onEdgeSwipe: (e: NativeSyntheticEvent<{ step: -1 | 1 }>) => void;
 }
 
-export const NestedSwipeView: ComponentType<NestedSwipeProps> = requireNativeView<NestedSwipeProps>('NestedSwipe');
+/**
+ * Android only: there the tabs' pager is Compose, which takes a drag before a scroller inside it.
+ * The iOS pager is a UIScrollView, which leaves an inner scroller its own drags, so iOS draws a
+ * plain View (and has no edge hand-over yet).
+ */
+export const NestedSwipeView: ComponentType<NestedSwipeProps> = Platform.OS === 'android' ? requireNativeView<NestedSwipeProps>('NestedSwipe') : View;

@@ -8,14 +8,15 @@ import { useTheme } from '../theme/ThemeProvider';
  * slides with the animation. The content mounts on first open and stays mounted (instant re-open).
  *
  * While it opens or closes, the content lays out at full height behind a clip whose height
- * springs. Once fully open the content is back in the layout flow, clip gone, so anything that
- * changes its height (a group opened inside it, a set added) moves what's around it in the same
- * frame, never a beat later (ADR 0045).
+ * springs. `resize` says what a change of height while open does:
+ * - `spring`: the clip springs to the new height, so what is below slides (a set added to a card).
+ * - `instant`: once fully open the content is back in the layout flow, clip gone, so what is around
+ *   it moves in the same frame, never a beat later (a muscle group opened, ADR 0045).
  *
  * `height` (optional) receives the measured content height, so a parent can reserve scroll room
  * before a collapse.
  */
-export function Collapsible({ open, height, children }: { open: boolean; height?: SharedValue<number>; children: ReactNode }) {
+export function Collapsible({ open, resize, height, children }: { open: boolean; resize: 'spring' | 'instant'; height?: SharedValue<number>; children: ReactNode }) {
   const t = useTheme();
   const own = useSharedValue(0);
   const h = height ?? own;
@@ -29,9 +30,9 @@ export function Collapsible({ open, height, children }: { open: boolean; height?
     else inFlow.value = 0;
     progress.value = withSpring(open ? 1 : 0, { ...t.motion.spring, overshootClamping: true }, (finished) => {
       'worklet';
-      if (finished && open) inFlow.value = 1;
+      if (finished && open && resize === 'instant') inFlow.value = 1;
     });
-  }, [open, progress, inFlow, t.motion.spring]);
+  }, [open, resize, progress, inFlow, t.motion.spring]);
 
   const clip = useAnimatedStyle(() => ({ height: inFlow.value ? 'auto' : h.value * progress.value }));
   const content = useAnimatedStyle(() => ({ position: inFlow.value ? 'relative' : 'absolute' }));

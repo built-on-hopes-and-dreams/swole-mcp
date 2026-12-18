@@ -5,17 +5,15 @@ import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Skeleton } from '../../ui/Skeleton';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { usePrivacy } from './data';
-
-/** Each audience's mark, the same three the workout's own choice uses (ADR 0039). */
-export const AUDIENCE_GLYPHS: Record<Audience, GlyphSlot> = { everyone: 'globe', friends: 'friends', only_me: 'lock' };
+import { AUDIENCE_GLYPHS } from './present';
 
 /** The account's own mark and words: a private account shows its profile to friends only. */
 export function AccountMark({ account }: { account: 'private' | 'public' }) {
   const t = useTheme();
-  const glyph: GlyphSlot = account === 'private' ? 'lock' : 'globe';
+  const glyph: GlyphSlot = account === 'private' ? AUDIENCE_GLYPHS.only_me : AUDIENCE_GLYPHS.everyone;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }} accessibilityLabel={account === 'private' ? 'Private account' : 'Public account'}>
-      <Glyph name={glyph} size={14} color={t.colors.inkMuted} />
+      <Glyph name={glyph} size={t.type.kickerGlyph} color={t.colors.inkMuted} />
       <Label>{account === 'private' ? 'Private' : 'Public'}</Label>
     </View>
   );
@@ -54,7 +52,7 @@ export function ShareStatus() {
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
         <Kicker style={{ flex: 1 }}>Who sees what</Kicker>
-        <Glyph name="arrow.forward" size={16} color={t.colors.accent} />
+        <Glyph name="arrow.forward" size={t.type.kickerGlyph} color={t.colors.accent} />
       </View>
       {d === undefined ? (
         q.isError ? (
@@ -71,36 +69,30 @@ export function ShareStatus() {
             key={g.audience}
             accessible
             accessibilityLabel={`${AUDIENCE_LABELS[g.audience]}: ${g.kinds.map((k) => PRIVACY_KIND_LABELS[k]).join(', ')}`}
-            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}
+            style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space.xs }}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, width: AUDIENCE_COLUMN, paddingTop: TAG_PAD }}>
-              <Glyph name={AUDIENCE_GLYPHS[g.audience]} size={16} color={g.audience === 'only_me' ? t.colors.inkMuted : t.colors.accent} />
+            {/* The audience leads its line and its sections wrap after it, at any text size. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, marginRight: t.space.xs }}>
+              <Glyph name={AUDIENCE_GLYPHS[g.audience]} size={t.type.kickerGlyph} color={g.audience === 'only_me' ? t.colors.inkMuted : t.colors.accent} />
               <Label tone="ink">{AUDIENCE_LABELS[g.audience]}</Label>
             </View>
-            <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: t.space.xs }}>
-              {g.kinds.map((k) => (
-                <Label
-                  key={k}
-                  style={{
-                    paddingHorizontal: t.space.sm,
-                    paddingVertical: TAG_PAD,
-                    borderRadius: t.radius.pill,
-                    borderWidth: t.effects.stroke,
-                    borderColor: t.colors.line,
-                    overflow: 'hidden',
-                  }}
-                >
-                  {PRIVACY_KIND_LABELS[k]}
-                </Label>
-              ))}
-            </View>
+            {g.kinds.map((k) => (
+              <Label
+                key={k}
+                style={{
+                  paddingHorizontal: t.space.sm,
+                  borderRadius: t.radius.pill,
+                  borderWidth: t.effects.stroke,
+                  borderColor: t.colors.line,
+                  overflow: 'hidden',
+                }}
+              >
+                {PRIVACY_KIND_LABELS[k]}
+              </Label>
+            ))}
           </View>
         ))
       )}
     </Pressable>
   );
 }
-
-/** Wide enough for "Everyone" beside its mark, so the tags of every line start at one edge. */
-const AUDIENCE_COLUMN = 96;
-const TAG_PAD = 2;
