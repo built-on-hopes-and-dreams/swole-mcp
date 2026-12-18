@@ -29,3 +29,10 @@ export const tabLabel = (tab: TabName) => {
   if (!found) throw new Error(`No tab named ${tab}`);
   return found.label;
 };
+
+/** The tab `step` places from the one at `path` (-1 left, 1 right), or null past either end. */
+export const tabBeside = (path: string, step: -1 | 1) => {
+  const open = TABS.findIndex((x) => x.href === path);
+  if (open < 0) throw new Error(`${path} is not a tab`);
+  return TABS[open + step] ?? null;
+};

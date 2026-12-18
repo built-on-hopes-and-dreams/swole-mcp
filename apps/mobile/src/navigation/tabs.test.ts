@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TABS, besideOpenTab, isTabPath, tabLabel } from './tabs';
+import { TABS, besideOpenTab, isTabPath, tabBeside, tabLabel } from './tabs';
 
 test('five tabs in the agreed order with Dashboard raised in the middle', () => {
   assert.deepEqual(TABS.map((t) => t.label), ['Network', 'Lifestyle', 'Dashboard', 'Progress', 'Library']);
@@ -23,4 +23,11 @@ test('the tabs beside the open one are the ones a swipe can bring into view', ()
 test('a tab is named as its button names it', () => {
   assert.equal(tabLabel('index'), 'Dashboard');
   assert.equal(tabLabel('library'), 'Library');
+});
+
+test('the tab beside the open one, either way, stopping at the ends', () => {
+  assert.equal(tabBeside('/library', -1)?.name, 'progress');
+  assert.equal(tabBeside('/library', 1), null);
+  assert.equal(tabBeside('/network', -1), null);
+  assert.equal(tabBeside('/', 1)?.name, 'progress');
 });

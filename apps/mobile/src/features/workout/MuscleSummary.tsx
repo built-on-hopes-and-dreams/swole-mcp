@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { muscleStimulus, stimulusByGroup, type MuscleGroupStimulus, type MuscleShare, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
@@ -69,21 +69,6 @@ export function MuscleSummary({
   const x = useSharedValue(0); // offset of the page strip
   const w = useSharedValue(0);
   const at = useSharedValue(0); // page index, UI thread copy
-  // Each page's own height: the box is as tall as the page showing, never the tallest page
-  // (a short muscle list under a tall body page left an empty band at the bottom).
-  const [heights, setHeights] = useState<number[]>([]);
-  const boxH = useSharedValue(0);
-  const pageH = heights[page] ?? 0;
-  useEffect(() => {
-    if (!pageH) return;
-    boxH.value = boxH.value === 0 ? pageH : withTiming(pageH, { duration: t.motion.base });
-  }, [pageH, boxH, t.motion.base]);
-  const measured = (i: number) => (e: { nativeEvent: { layout: { height: number } } }) => {
-    const h = Math.round(e.nativeEvent.layout.height);
-    setHeights((cur) => (cur[i] === h ? cur : Object.assign([...cur], { [i]: h })));
-  };
-  const box = useAnimatedStyle(() => (boxH.value > 0 ? { height: boxH.value } : {}));
-
   useEffect(() => {
     w.value = width;
     x.value = -at.value * width;
@@ -111,6 +96,8 @@ export function MuscleSummary({
     },
   });
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  // The page showing sits in the flow at its place in the strip; the other, out of the flow, at its.
+  const placed = (i: number) => (i === page ? { marginLeft: width * i } : { position: 'absolute' as const, top: 0, left: width * i });
 
   return (
     <View style={[{ overflow: 'hidden' }, framed ? { backgroundColor: t.colors.surface, borderRadius: t.radius.md } : null]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -139,22 +126,25 @@ export function MuscleSummary({
       <Collapsible open={open}>
         {width > 0 ? (
           <GestureDetector gesture={pan}>
-            <Animated.View style={[{ overflow: 'hidden' }, box]}>
-            <Animated.View style={[{ flexDirection: 'row', alignItems: 'flex-start', width: width * PAGES.length }, strip]}>
-              <View onLayout={measured(0)} style={{ width, paddingHorizontal: t.space.md, paddingBottom: t.space.sm }}>
-                {groups.length === 0 ? (
-                  <Body tone="muted" style={{ fontSize: 14, paddingVertical: t.space.xs }}>
-                    {muscles ? 'No muscles set.' : 'Finish a set and the muscles it hit show here'}
-                  </Body>
-                ) : (
-                  groups.map((g) => <GroupRow key={g.groupId} group={g} max={groups[0]!.value} total={total} />)
-                )}
-              </View>
-              <View onLayout={measured(1)} style={{ width, minHeight: 160, alignItems: 'center', justifyContent: 'center', padding: t.space.md }}>
-                <Label>3D body view not built yet</Label>
-              </View>
-            </Animated.View>
-            </Animated.View>
+            <View style={{ overflow: 'hidden' }}>
+              {/* The page showing is in the layout flow and sets the box's height, so a group
+                  opening inside it moves the page around it in the same frame (ADR 0045). The
+                  other page is placed beside it, out of the flow, until it's the one showing. */}
+              <Animated.View style={[{ width: width * PAGES.length, flexDirection: 'row', alignItems: 'flex-start' }, strip]}>
+                <View style={[{ width, paddingHorizontal: t.space.md, paddingBottom: t.space.sm }, placed(0)]}>
+                  {groups.length === 0 ? (
+                    <Body tone="muted" style={{ fontSize: 14, paddingVertical: t.space.xs }}>
+                      {muscles ? 'No muscles set.' : 'Finish a set and the muscles it hit show here'}
+                    </Body>
+                  ) : (
+                    groups.map((g) => <GroupRow key={g.groupId} group={g} max={groups[0]!.value} total={total} />)
+                  )}
+                </View>
+                <View style={[{ width, minHeight: 160, alignItems: 'center', justifyContent: 'center', padding: t.space.md }, placed(1)]}>
+                  <Label>3D body view not built yet</Label>
+                </View>
+              </Animated.View>
+            </View>
           </GestureDetector>
         ) : null}
       </Collapsible>

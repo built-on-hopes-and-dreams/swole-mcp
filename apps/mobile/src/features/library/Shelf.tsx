@@ -1,6 +1,9 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { router, usePathname } from 'expo-router';
 import type { GlyphSlot } from '@swole/shared';
+import { NestedSwipeView } from '../../../modules/nested-swipe';
+import { tabBeside } from '../../navigation/tabs';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { AnimatedPressable, usePressed } from '../../ui/energy';
 import { Body, Display, Label } from '../../ui/Text';
@@ -67,17 +70,38 @@ export function Shelf({
         </Pressable>
       </View>
       {adding}
+      <ShelfRow>{children}</ShelfRow>
+    </View>
+  );
+}
+
+/**
+ * The shelf's cards, in a row that scrolls sideways under the page's edges. It sits on a tab page,
+ * which swipes sideways too: the row keeps a sideways drag, and one that starts at the row's end
+ * moves to the tab that way (ADR 0045).
+ */
+function ShelfRow({ children }: PropsWithChildren) {
+  const t = useTheme();
+  const path = usePathname();
+  return (
+    <NestedSwipeView
+      onEdgeSwipe={(e) => {
+        const tab = tabBeside(path, e.nativeEvent.step);
+        if (tab) router.navigate(tab.href);
+      }}
+      style={{ marginHorizontal: -t.space.lg, marginVertical: -t.space.sm }}
+    >
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         decelerationRate="fast"
         // Room above and below the cards for an agent's tag and glow, which sit just outside a card.
-        style={{ marginHorizontal: -t.space.lg, marginVertical: -t.space.sm, flexGrow: 0 }}
+        style={{ flexGrow: 0 }}
         contentContainerStyle={{ gap: t.space.md, paddingHorizontal: t.space.lg, paddingVertical: t.space.sm, alignItems: 'stretch' }}
       >
         {children}
       </ScrollView>
-    </View>
+    </NestedSwipeView>
   );
 }
 
