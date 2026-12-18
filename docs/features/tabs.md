@@ -20,7 +20,7 @@ done on it, then a workout to open it. The other tabs say what they will hold.
 - Network: friends.
 - Lifestyle: diet, sleep, body measurements.
 - Dashboard: summary, calendar, start workout, heatmap.
-- Progress: workout history, analysis.
+- Progress: a Workouts shelf (newest ten, See all; ADR 0045), analysis to come.
 - Library: templates, routines, exercises.
 
 ## Decisions
@@ -33,5 +33,5 @@ done on it, then a workout to open it. The other tabs say what they will hold.
 - The pane's outer view is taller than its surface so the raised button stays inside its parent's
   bounds; Android drops touches outside a parent's bounds.
 - Anything docked to the bottom of a tab screen must sit above `CONTROL_PANE_HEIGHT`.
-- A sideways scroll inside a tab (a Library shelf) takes the swipe before the pager does.
+- A sideways scroll inside a tab (a Library or Progress shelf) takes the swipe before the pager does (`modules/nested-swipe`, Android); at the shelf's first or last card the swipe moves to the tab beside (ADR 0045).
 - A new tab needs a route file, an entry in `navigation/tabs.ts` and a `tab.*` glyph in every theme.
