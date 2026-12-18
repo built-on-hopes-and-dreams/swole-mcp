@@ -16,6 +16,7 @@ export function WorkoutTitleInput({
   spotlight,
   placeholder = 'Name this workout',
   label = 'Workout name',
+  compact,
 }: {
   value: string;
   onChange: (name: string) => void;
@@ -28,6 +29,8 @@ export function WorkoutTitleInput({
   placeholder?: string;
   /** Read by screen readers. */
   label?: string;
+  /** Less padding above and below, for a name tucked under another line (the active workout header). */
+  compact?: boolean;
 }) {
   const t = useTheme();
   const [draft, setDraft] = useState(value);
@@ -58,7 +61,7 @@ export function WorkoutTitleInput({
         fontWeight: '700',
         fontSize: size,
         color: t.colors.ink,
-        paddingVertical: 4,
+        paddingVertical: compact ? 1 : 4,
         paddingHorizontal: 0,
         borderBottomWidth: t.effects.stroke,
         borderColor: invalid ? t.colors.danger : focused ? t.colors.accent : 'transparent',

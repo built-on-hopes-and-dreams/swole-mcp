@@ -19,6 +19,7 @@ export function Chip({ label, glyph, tone = 'ink', active, ...p }: Omit<Pressabl
         {
           flexDirection: 'row',
           alignItems: 'center',
+          justifyContent: 'center',
           gap: 6,
           height: 32,
           paddingHorizontal: 10,

@@ -34,6 +34,7 @@ import { Dimmed, FocusDimProvider } from '../../../../ui/focus/FocusDim';
 
 import { Glyph, useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
+import { Chip } from '../../../../ui/Chip';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useAnchoredPicker } from '../../../../ui/picker/useAnchoredPicker';
 import { SlideToConfirm } from '../../../../ui/SlideToConfirm';
@@ -177,8 +178,9 @@ export default function ActiveWorkout() {
             {/* The list's heading sits under the summary's slash (ADR 0034, 0036). */}
             <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: t.space.md }}>
               <Glyph name="dumbbell" size={t.type.kickerGlyph} color={t.colors.accent} />
-              <Kicker style={{ flex: 1 }}>Exercises</Kicker>
-              <Kicker tone="muted">{String(w.exercises.length)}</Kicker>
+              <Kicker>Exercises</Kicker>
+              <Kicker tone="muted" style={{ flex: 1 }}>{String(w.exercises.length)}</Kicker>
+              <Chip label="Add" glyph="plus" accessibilityLabel="Add exercise" onPress={() => router.push('/workout/add')} />
             </Dimmed>
             <PlanCards
               exercises={w.exercises}
@@ -191,7 +193,6 @@ export default function ActiveWorkout() {
               empty="Empty workout. Add your first exercise."
             />
             <Dimmed style={{ gap: t.space.lg, paddingHorizontal: t.space.md }}>
-              <GhostButton label="Add exercise" glyph="plus" onPress={() => router.push('/workout/add')} />
               <WorkoutOptions />
             </Dimmed>
             {hold.spacer}
@@ -214,6 +215,8 @@ const BAR_H = 38;
  * the session time and the name starting where the card titles do.
  */
 const BACK_W = INDEX_W;
+/** The workout name under the clock: smaller than the clock, so the header stays one row. */
+const NAME_SIZE = 15;
 
 /** `topInset`: the status bar's height; the panel's surface runs up under it. */
 function Header({ workout: w, units, topInset }: { workout: Workout; units: ResolvedUnits; topInset: number }) {
@@ -266,11 +269,11 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
         backgroundImage: `linear-gradient(${t.colors.wash}, ${t.colors.wash})`,
         borderBottomWidth: 1,
         borderColor: t.colors.line,
-        gap: t.space.xs,
       }}
     >
-      {/* One fixed-height row: back, session time, timer, End. Nothing in it changes height. */}
-      <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, height: BAR_H }}>
+      {/* One row: back, the session (clock over name), timer, End. The clock shrinks to fit, so a
+          10-hour-plus session never pushes the buttons off the row. */}
+      <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP }}>
         <Pressable
           onPress={back}
           hitSlop={8}
@@ -290,20 +293,21 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
             <Glyph name="chevron.down" size={20} color={t.colors.ink} />
           </View>
         </Pressable>
-        {/* The session clock on the title line, a small accent dot after it: the session is live. */}
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-          <Display size={t.type.stat} tabular numberOfLines={1}>
-            {durationOf(w, now)}
-          </Display>
-          <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent, ...glow(t, 'sm') }} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          {/* The session clock, a small accent dot after it: the session is live. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+            <Display size={t.type.stat} tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flexShrink: 1 }}>
+              {durationOf(w, now)}
+            </Display>
+            <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent, ...glow(t, 'sm') }} />
+          </View>
+          {/* The name darkens on its own, so it stays lit while it's being edited. */}
+          <Dimmed owner="workout-title">
+            <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" size={NAME_SIZE} compact />
+          </Dimmed>
         </View>
         <WorkoutTimer workoutId={w.id} height={BAR_H} />
         <GhostButton label="End" tone="accent" solid={done} onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
-      </Dimmed>
-      {/* The name darkens on its own, so it stays lit while it's being edited. Its left edge lines
-          up with the session time above it. */}
-      <Dimmed owner="workout-title" style={{ marginLeft: BACK_W + ROW_GAP }}>
-        <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" />
       </Dimmed>
     </View>
   );
