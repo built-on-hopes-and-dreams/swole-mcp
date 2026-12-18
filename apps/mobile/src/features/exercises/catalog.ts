@@ -26,6 +26,13 @@ export function useExercise(id: string): LibraryExercise | undefined {
   return useMemo(() => library.get(id), [library, id, v]);
 }
 
+/** Any exercise by id, read as the library changes (a shared post's photos). */
+export function useExerciseLookup(): (id: string) => LibraryExercise | undefined {
+  const { library } = useUserScope();
+  const v = useLibraryVersion();
+  return useMemo(() => (id: string) => library.get(id), [library, v]);
+}
+
 /** Facts lookup for stats; a new function whenever the library changes, so memos recompute. */
 export function useExerciseFacts(): StatContext['facts'] {
   const { library } = useUserScope();

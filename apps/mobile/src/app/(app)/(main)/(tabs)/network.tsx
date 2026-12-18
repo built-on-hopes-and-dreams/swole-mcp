@@ -62,12 +62,12 @@ function Feed() {
           <GhostButton label="Show my QR code" glyph="qr" onPress={() => router.push('/social/qr')} />
         </View>
       ) : (
-        <View>
+        <View style={{ gap: t.space.md }}>
           {items.map((i) => (
             <FeedCard key={i.key} item={i} units={units} now={now} onCheer={(on) => cheer.mutate({ key: i.key, on })} />
           ))}
           {feed.hasNextPage ? (
-            <GhostButton label={feed.isFetchingNextPage ? 'Loading…' : 'Show older'} disabled={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()} style={{ marginTop: t.space.md }} />
+            <GhostButton label={feed.isFetchingNextPage ? 'Loading…' : 'Show older'} disabled={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()} />
           ) : null}
         </View>
       )}

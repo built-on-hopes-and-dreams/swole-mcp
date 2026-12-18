@@ -22,7 +22,7 @@ import { Field } from '../../ui/Field';
 import { ToggleRow } from '../../ui/ToggleRow';
 import { Body, Display, Label } from '../../ui/Text';
 import { workoutDate } from '../workout/WorkoutList';
-import { PostBody } from './FeedCard';
+import { PostCover } from './FeedCard';
 import type { ShareStore } from './shares';
 
 export interface ShareScope {
@@ -113,7 +113,7 @@ export function ShareComposer({
     <View style={{ gap: t.space.md }}>
       <Display size={24}>{TITLES[scope.kind]}</Display>
       {preview ? (
-        <View ref={card} collapsable={false} style={{ backgroundColor: t.colors.surface, padding: t.space.md, gap: t.space.sm, borderRadius: t.radius.md }}>
+        <View ref={card} collapsable={false} style={{ backgroundColor: t.colors.surface, padding: t.space.md, gap: t.space.md, borderRadius: t.radius.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
               <Body weight="700" numberOfLines={1}>
@@ -126,7 +126,7 @@ export function ShareComposer({
             <Glyph name="brand.mark" size={20} color={t.colors.accent} />
           </View>
           {caption.trim() ? <Body>{caption.trim()}</Body> : null}
-          <PostBody workout={preview} units={units} whole={scope.kind === 'workout'} />
+          <PostCover workout={preview} units={units} whole={scope.kind === 'workout'} />
         </View>
       ) : (
         <Body tone="danger">This part of the workout is no longer there.</Body>

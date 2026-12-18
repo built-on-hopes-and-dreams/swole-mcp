@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
@@ -7,11 +7,13 @@ import { agoLabel } from '../../../../../features/agents/present';
 import { useProfile } from '../../../../../features/profile/data';
 import { planFromShared } from '../../../../../features/social/copy';
 import { fetchCopySource, useAddComment, useCheer, useCheerers, useComments, useDeleteComment, useItem, useRemoveCheer, useReport } from '../../../../../features/social/data';
-import { FeedCard, FeedSkeleton } from '../../../../../features/social/FeedCard';
+import { FeedCard, FeedSkeleton, PostSets } from '../../../../../features/social/FeedCard';
+import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
+import { BlockHead, RecapBlock } from '../../../../../features/workout/RecapParts';
 import { useOwnPostWorkout } from '../../../../../features/social/ownPostWorkout';
 import { ApiError } from '../../../../../api/client';
 import { AgentRow } from '../../../../../features/live/AgentRow';
-import { countOf, nameOf } from '../../../../../features/social/present';
+import { countOf, nameOf, sharedPlan } from '../../../../../features/social/present';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';
 import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
 import { useNow } from '../../../../../lib/useNow';
@@ -68,6 +70,8 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
   const mine = item.owner.id === userId;
   // Your own post: an agent's edit to what it shows lights it up, once the new version is drawn.
   const own = useOwnPostWorkout(item.ref, mine);
+  const plan = useMemo(() => sharedPlan(item.workout), [item.workout]);
+  const whole = !item.share || item.share.kind === 'workout';
 
   const send = () => {
     const body = text.trim();
@@ -113,11 +117,18 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
 
   return (
     <SocialScreen>
-      <View style={{ marginTop: t.space.lg }}>
-        <AgentRow entity="workout" id={own?.id ?? null} only={own?.paths} drawnAt={drawnAt}>
-          <FeedCard item={item} units={units} now={now} open={false} onCheer={(on) => cheer.mutate({ key: item.key, on })} />
-        </AgentRow>
-      </View>
+      {/* The cover as in the feed, then what the cover leaves out (ADR 0045): the muscles worked and,
+          for a whole workout, every set. */}
+      <AgentRow entity="workout" id={own?.id ?? null} only={own?.paths} drawnAt={drawnAt} style={{ marginTop: t.space.lg, gap: t.space.md }}>
+        <FeedCard item={item} units={units} now={now} open={false} onCheer={(on) => cheer.mutate({ key: item.key, on })} />
+        <MuscleSummary workout={plan} bodyMassKg={null} />
+        {whole ? (
+          <RecapBlock index={0} fresh={false}>
+            <BlockHead glyph="layers" text="Every set" />
+            <PostSets workout={item.workout} units={units} />
+          </RecapBlock>
+        ) : null}
+      </AgentRow>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md, marginTop: t.space.sm }}>
         {!mine ? <TextButton label={copy.busy ? 'Copying…' : 'Copy as my template'} glyph="plus" disabled={copy.busy} onPress={() => void copyAsTemplate()} /> : null}

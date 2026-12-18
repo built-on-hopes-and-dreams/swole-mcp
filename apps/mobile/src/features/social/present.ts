@@ -1,4 +1,4 @@
-import { formatSI, metric, setType, type MetricId, type SetTypeId, type NotificationItem, type Relationship, type ResolvedUnits, type SharedWorkout, type ShareKind, type UserCard } from '@swole/shared';
+import { formatSI, metric, setType, type MetricId, type SetTypeId, type NotificationItem, type Relationship, type ResolvedUnits, type SharedWorkout, type ShareKind, type UserCard, type Workout } from '@swole/shared';
 import { unitFor } from '../workout/format';
 
 /** How a person is named on a card: their display name, else their username. */
@@ -58,3 +58,24 @@ export function notificationTarget(n: Pick<NotificationItem, 'kind' | 'actor' | 
 
 /** A count with its noun: "1 cheer", "3 comments". */
 export const countOf = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * A shared workout's exercises in the shape the app's own totals and muscle sums read (ADR 0045):
+ * a done set counts as done when the workout ended. Nothing the owner hid comes back: the
+ * values are the shared ones, with no notes, units or rests.
+ */
+export function sharedPlan(w: Pick<SharedWorkout, 'exercises' | 'startedAt' | 'endedAt'>): Pick<Workout, 'exercises'> {
+  const at = w.endedAt ?? w.startedAt;
+  return {
+    exercises: w.exercises.map((e) => ({
+      id: e.id,
+      exerciseId: e.exerciseId,
+      name: e.name,
+      metrics: e.metrics,
+      setTypes: [...new Set(e.sets.map((s) => s.type))],
+      display: {},
+      note: '',
+      sets: e.sets.map((s) => ({ id: s.id, type: s.type, values: s.values, restSec: null, note: '', doneAt: s.done ? at : null })),
+    })),
+  };
+}

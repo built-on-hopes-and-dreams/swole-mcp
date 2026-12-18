@@ -210,12 +210,12 @@ function Activity({ username, as }: { username: string; as: ViewAs | null }) {
   if (items.data === undefined) return items.isError ? <Body tone="danger">Couldn't load workouts. {items.error.message}</Body> : <FeedSkeleton />;
   if (!list.length) return <Body tone="muted">No workouts to show yet.</Body>;
   return (
-    <View>
+    <View style={{ gap: t.space.md }}>
       {list.map((i) => (
         <FeedCard key={i.key} item={i} units={units} now={now} onCheer={(on) => cheer.mutate({ key: i.key, on })} />
       ))}
       {items.hasNextPage ? (
-        <GhostButton label={items.isFetchingNextPage ? 'Loading…' : 'Show older'} disabled={items.isFetchingNextPage} onPress={() => void items.fetchNextPage()} style={{ marginTop: t.space.md }} />
+        <GhostButton label={items.isFetchingNextPage ? 'Loading…' : 'Show older'} disabled={items.isFetchingNextPage} onPress={() => void items.fetchNextPage()} />
       ) : null}
     </View>
   );
