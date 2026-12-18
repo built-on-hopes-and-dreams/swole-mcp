@@ -87,6 +87,14 @@ function TabSkeleton({ tab }: { tab: TabName }) {
             </View>
           ))}
         </View>
+      ) : tab === 'progress' ? (
+        <View style={{ gap: t.space.sm }}>
+          {label}
+          <View style={{ flexDirection: 'row', gap: t.space.md, overflow: 'hidden' }}>
+            {block('78%', 170)}
+            {block('78%', 170)}
+          </View>
+        </View>
       ) : tab === 'network' ? (
         <>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, marginBottom: t.space.md }}>

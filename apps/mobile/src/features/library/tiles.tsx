@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
-import type { ExerciseSummary, RoutineOverview, WorkoutExercise } from '@swole/shared';
+import { bestMedal, recordAchievements, type ExerciseSummary, type RoutineOverview, type Workout, type WorkoutExercise } from '@swole/shared';
 import { env } from '../../lib/env';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { ProgressBar } from '../../ui/ProgressBar';
@@ -11,6 +11,10 @@ import type { LibraryExercise } from '../exercises/library';
 import { exerciseLine, historyLine } from '../exercises/present';
 import { exerciseNames, planSummary } from '../templates/format';
 import { workoutDate } from '../workout/WorkoutList';
+import { headlineOf, lengthOf, workoutStats } from '../workout/format';
+import { useExerciseFacts } from '../exercises/catalog';
+import { useProfile } from '../profile/data';
+import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { Tile } from './Shelf';
 
 /**
@@ -122,6 +126,46 @@ export function RoutineTile({ name, overview, next, width, onPress }: { name: st
         <ProgressBar value={share} accessibilityLabel={`${done} of ${total} workouts done`} />
         <Label tone="muted">{`${done} of ${total} done`}</Label>
       </View>
+    </Tile>
+  );
+}
+
+/**
+ * A finished workout on the Progress shelf (ADR 0045): when, its name, what was in it, how long it
+ * ran and its headline number; its best record medal sits on the date line.
+ */
+export function WorkoutTile({ workout: w, width, onPress }: { workout: Workout; width: number; onPress: () => void }) {
+  const t = useTheme();
+  const { profile, units } = useProfile();
+  const facts = useExerciseFacts();
+  const head = headlineOf(workoutStats(w, { facts, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }, units));
+  const headText = head.id === 'sets' ? `${head.text} sets` : head.text;
+  const medal = bestMedal(w.records);
+  const prs = medal ? recordAchievements(w.records).length : 0;
+  const name = w.name.trim() || 'Workout';
+  return (
+    <Tile
+      width={width}
+      onPress={onPress}
+      accessibilityLabel={[name, workoutDate(w.startedAt), lengthOf(w), headText, medal ? `${prs} ${prs === 1 ? 'PR' : 'PRs'}, best ${MEDAL_NAMES[medal].toLowerCase()}` : null].filter(Boolean).join(', ')}
+      style={{ padding: t.space.md, gap: t.space.sm }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        <Glyph name="calendar" size={t.type.kickerGlyph} color={t.colors.accent} />
+        <Kicker numberOfLines={1} style={{ flex: 1 }}>
+          {workoutDate(w.startedAt)}
+        </Kicker>
+        {medal ? <Medal rank={medal} size={16} count={prs} /> : null}
+      </View>
+      <Display size={22} numberOfLines={2}>
+        {name}
+      </Display>
+      <Body tone="muted" numberOfLines={2} style={{ flex: 1 }}>
+        {exerciseNames(w.exercises, 3) || 'No exercises logged.'}
+      </Body>
+      <Label tone="accent" numberOfLines={1}>
+        {`${lengthOf(w)} · ${headText}`}
+      </Label>
     </Tile>
   );
 }

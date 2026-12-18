@@ -11,7 +11,7 @@ import { Body } from '../../../../ui/Text';
 
 const PAGE = 50;
 
-/** Library > Workouts: every finished workout, newest first. Tap one for every set of it. */
+/** Progress > Workouts: every finished workout, newest first. Tap one for every set of it. */
 export default function WorkoutsPage() {
   const t = useTheme();
   const [limit, setLimit] = useState(PAGE);
@@ -19,7 +19,7 @@ export default function WorkoutsPage() {
   const more = workouts.length > limit;
   return (
     <Screen>
-      <PageHeader eyebrow="Library" title="Workouts" sub="Everything you finished, newest first." />
+      <PageHeader eyebrow="Progress" title="Workouts" sub="Everything you finished, newest first." />
       <AgentAdding entity="workout" thing="a workout" />
       {workouts.length === 0 ? (
         <Body tone="muted">Nothing logged yet. Finished workouts land here.</Body>
