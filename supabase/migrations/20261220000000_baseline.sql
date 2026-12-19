@@ -1810,6 +1810,26 @@ create policy own_app on app.access_grants for all to swole_api using (owner_id 
 create policy own_app on app.access_grant_scopes for all to swole_api using (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app')
   with check (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app');
 grant select, insert, update, delete on app.access_grants, app.access_grant_scopes to swole_api;
+-- A scope that requires another (app.agent_scopes.requires, from SCOPE_REQUIRES: every lifestyle write
+-- scope needs read:health) is granted only with it: checked at commit, so a grant's scopes may be
+-- written in any order, and dropping the required one while a dependent stays is refused too.
+create function app.check_grant_requires() returns trigger language plpgsql security definer set search_path = '' as $$
+declare o uuid := coalesce(new.owner_id, old.owner_id); k text := coalesce(new.principal_kind, old.principal_kind);
+        p text := coalesce(new.principal_id, old.principal_id); bad record;
+begin
+  select g.scope_id, s.requires into bad
+  from app.access_grant_scopes g join app.agent_scopes s on s.id = g.scope_id
+  where g.owner_id = o and g.principal_kind = k and g.principal_id = p and s.requires is not null
+    and not exists (select 1 from app.access_grant_scopes h where h.owner_id = o and h.principal_kind = k and h.principal_id = p and h.scope_id = s.requires)
+  limit 1;
+  if found then
+    raise exception '% is granted only with %', bad.scope_id, bad.requires
+      using errcode = 'check_violation', constraint = 'access_grant_scopes__scope_id__requires', detail = bad.scope_id || ' ' || bad.requires;
+  end if;
+  return null;
+end $$;
+create constraint trigger access_grant_scopes_requires after insert or update or delete on app.access_grant_scopes deferrable initially deferred
+  for each row execute function app.check_grant_requires();
 
 -- The agent principal: called before sync.begin to learn an agent's name and scopes.
 create function app.principal_of(p_owner uuid, p_client_id text) returns table (display_name text, scopes text)

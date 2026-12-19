@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { consentRequestSchema, type ApiError } from '@swole/shared';
 import { bearer, isAgentToken } from '../auth/plugin.js';
 import type { TokenVerifier } from '../auth/verify.js';
-import type { AccessStore } from '../agents/store.js';
+import { ScopeRequiresError, type AccessStore } from '../agents/store.js';
 import { GatewayError, type OAuthGateway } from './gateway.js';
 import { CONSENT_CSS, CONSENT_JS, consentHtml } from './page.js';
 
@@ -51,7 +51,12 @@ export const oauthRoutes =
         // Permissions are stored before Supabase issues a token, so the agent never runs without them.
         if (action !== 'approve') return await o.gateway.decide(b.token, authorizationId, action);
         const had = await o.store.access(b.claims.sub, a.client.id);
-        await o.store.setAccess(b.claims.sub, { clientId: a.client.id, clientName: a.client.name, scopes });
+        try {
+          await o.store.setAccess(b.claims.sub, { clientId: a.client.id, clientName: a.client.name, scopes });
+        } catch (e) {
+          if (e instanceof ScopeRequiresError) return reply.code(400).send({ error: 'bad_request', code: 'scope_requires', message: e.message } satisfies ApiError);
+          throw e;
+        }
         try {
           return await o.gateway.decide(b.token, authorizationId, action);
         } catch (e) {

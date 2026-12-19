@@ -5,7 +5,7 @@ import type { Db } from '../db/client.js';
 import { PgTx } from '../db/pg-tx.js';
 import { appActor, readUnit } from '../db/unit.js';
 import { GatewayError, type OAuthGateway } from '../oauth/gateway.js';
-import type { AccessStore } from './store.js';
+import { ScopeRequiresError, type AccessStore } from './store.js';
 
 /**
  * The app's Connected agents screen (first-party session only; registered in protectedScope).
@@ -54,7 +54,12 @@ export const agentRoutes =
       const grant = (await gateway.grants(req.auth.token)).find((g) => g.client.id === req.params.clientId);
       if (!grant) return reply.code(404).send({ error: 'not_found', message: 'No such connected agent' } satisfies ApiError);
       const cur = await store.access(req.auth.claims.sub, req.params.clientId);
-      await store.setAccess(req.auth.claims.sub, { clientId: grant.client.id, clientName: grant.client.name || cur?.clientName || '', scopes: body.data.scopes });
+      try {
+        await store.setAccess(req.auth.claims.sub, { clientId: grant.client.id, clientName: grant.client.name || cur?.clientName || '', scopes: body.data.scopes });
+      } catch (e) {
+        if (e instanceof ScopeRequiresError) return reply.code(400).send({ error: 'bad_request', code: 'scope_requires', message: e.message } satisfies ApiError);
+        throw e;
+      }
       return reply.code(204).send();
     });
 

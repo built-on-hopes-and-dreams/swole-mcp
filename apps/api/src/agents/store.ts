@@ -1,7 +1,7 @@
 // What each agent may do for a user (app.access_grants with its scopes, ADR 0026): written by the
 // user's own app (the consent page, Connected agents), read for every agent call through
 // app.principal_of. Postgres through the API's role, under RLS.
-import { AGENT_SCOPES, type AgentScope } from '@swole/shared';
+import { AGENT_SCOPES, SCOPE_LABELS, type AgentScope } from '@swole/shared';
 import type { Db } from '../db/client.js';
 import { appActor, begin, readUnit, type Sql } from '../db/unit.js';
 
@@ -17,13 +17,31 @@ export interface AccessStore {
   /** The agent's grant as its own calls see it (name and scopes), or null when it has none. */
   access(user: string, clientId: string): Promise<Pick<AgentAccess, 'clientId' | 'clientName' | 'scopes'> | null>;
   accessList(user: string): Promise<AgentAccess[]>;
-  /** Grants `scopes` (read is always included). */
+  /** Grants `scopes` (read is always included). Throws `ScopeRequiresError` when one lacks the scope it requires. */
   setAccess(user: string, a: { clientId: string; clientName: string; scopes: readonly AgentScope[] }): Promise<void>;
   removeAccess(user: string, clientId: string): Promise<void>;
   touchAccess(user: string, clientId: string): Promise<void>;
 }
 
 const known = (s: string): s is AgentScope => (AGENT_SCOPES as readonly string[]).includes(s);
+
+/** The scopes picked include one without the scope it requires (the database's rule, app.agent_scopes.requires). */
+export class ScopeRequiresError extends Error {
+  readonly scope: AgentScope;
+  readonly requires: AgentScope;
+  constructor(scope: AgentScope, requires: AgentScope) {
+    super(`${SCOPE_LABELS[scope].label} needs ${SCOPE_LABELS[requires].label} too.`);
+    this.scope = scope;
+    this.requires = requires;
+  }
+}
+
+function scopeRequires(e: unknown): ScopeRequiresError | null {
+  const pg = e as { code?: string; constraint_name?: string; detail?: string };
+  if (pg?.code !== '23514' || pg.constraint_name !== 'access_grant_scopes__scope_id__requires') return null;
+  const [scope, requires] = (pg.detail ?? '').split(' ');
+  return scope && requires && known(scope) && known(requires) ? new ScopeRequiresError(scope, requires) : null;
+}
 
 /** Grants are not change-logged (server-owned): the app's own unit, with no change set. */
 const asApp = <T>(db: Db, user: string, fn: (sql: Sql) => Promise<T>) =>
@@ -63,6 +81,8 @@ export const pgAccessStore = (db: () => Db): AccessStore => ({
       await sql`
         insert into app.access_grant_scopes (owner_id, principal_kind, principal_id, scope_id)
         select ${user}, 'agent', ${a.clientId}, unnest(${scopes}::text[]) on conflict do nothing`;
+    }).catch((e: unknown) => {
+      throw scopeRequires(e) ?? e;
     });
   },
   async removeAccess(user, clientId) {

@@ -114,6 +114,18 @@ describe('row-level security', { skip: PG_BIN ? false : 'no Postgres binaries (s
     assert.equal(n(agent(['read']), `select 1 from app.accounts where id <> ${q(A)}`), 0);
   });
 
+  test('a scope is granted only with the scope it requires, whichever order its rows come in (review 1, finding 7)', () => {
+    const grant = (scopes: string[]) =>
+      pg.api({ owner: A, kind: 'app' }, `insert into app.access_grants (owner_id, principal_kind, principal_id) values (${q(A)}, 'agent', 'needs') on conflict do nothing;
+        delete from app.access_grant_scopes where owner_id = ${q(A)} and principal_id = 'needs';
+        ${scopes.map((sc) => `insert into app.access_grant_scopes values (${q(A)}, 'agent', 'needs', ${q(sc)});`).join('\n')}`);
+    assert.throws(() => grant(['read', 'write:body']), /access_grant_scopes__scope_id__requires/);
+    grant(['read', 'write:body', 'read:health']);
+    assert.equal(pg.sql(`set role swole_api; select scopes from app.principal_of(${q(A)}, 'needs');`), 'read,read:health,write:body');
+    assert.throws(() => pg.api({ owner: A, kind: 'app' }, `delete from app.access_grant_scopes where owner_id = ${q(A)} and principal_id = 'needs' and scope_id = 'read:health';`), /requires|granted only with/);
+    pg.api({ owner: A, kind: 'app' }, `delete from app.access_grants where owner_id = ${q(A)} and principal_id = 'needs';`);
+  });
+
   test('a disconnected agent has no principal (the runner answers forbidden)', () => {
     assert.equal(pg.sql(`set role swole_api; select count(*) from app.principal_of(${q(A)}, 'claude-ai');`), '0');
     pg.api({ owner: A, kind: 'app' }, `insert into app.access_grants (owner_id, principal_kind, principal_id, display_name) values (${q(A)}, 'agent', 'claude-ai', 'Claude');

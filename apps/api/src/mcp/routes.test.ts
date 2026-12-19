@@ -314,6 +314,12 @@ describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }
 
     assert.equal((await app.inject({ method: 'PATCH', url: '/v1/agents/nobody', headers: { authorization: `Bearer ${own}` }, payload: { scopes: [] } })).statusCode, 404);
     assert.equal((await app.inject({ method: 'PATCH', url: '/v1/agents/claude', headers: { authorization: `Bearer ${own}` }, payload: { scopes: ['nope'] } })).statusCode, 400);
+    // A write scope is granted only with the read scope it requires (review 1, finding 7).
+    const before = (await store.access(A, 'claude'))?.scopes;
+    const lacking = await app.inject({ method: 'PATCH', url: '/v1/agents/claude', headers: { authorization: `Bearer ${own}` }, payload: { scopes: ['write:body'] } });
+    assert.equal(lacking.statusCode, 400);
+    assert.equal(lacking.json().code, 'scope_requires');
+    assert.deepEqual((await store.access(A, 'claude'))?.scopes, before, 'nothing changed');
 
     // Approved at sign-in but its permissions never saved: it shows, with none, and gets nothing
     // until the user picks them here.

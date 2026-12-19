@@ -1,13 +1,13 @@
 // The consent page agents' sign-in lands on (ADR 0026). Plain HTML, CSS and JS served by the API:
 // no build step, no third-party scripts. Colours and type follow the app's Volt theme (VOLT_COLORS in packages/shared, ADR 0032, 0038).
-import { AGENT_SCOPES, SCOPE_LABELS, VOLT_COLORS, VOLT_TINT, themeColors } from '@swole/shared';
+import { AGENT_SCOPES, SCOPE_LABELS, SCOPE_REQUIRES, VOLT_COLORS, VOLT_TINT, themeColors } from '@swole/shared';
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 export function consentHtml(cfg: { supabaseUrl: string; publishableKey: string; publicUrl: string }): string {
   const scopes = AGENT_SCOPES.map(
     (s) => `<label class="scope${s === 'read' ? ' fixed' : ''}">
-        <input type="checkbox" name="scope" value="${s}"${s === 'read' ? ' checked disabled' : ''}>
+        <input type="checkbox" name="scope" value="${s}"${s === 'read' ? ' checked disabled' : ''}${SCOPE_REQUIRES[s] ? ` data-requires="${SCOPE_REQUIRES[s]}"` : ''}>
         <span><b>${esc(SCOPE_LABELS[s].label)}</b><small>${esc(SCOPE_LABELS[s].detail)}</small></span>
       </label>`,
   ).join('\n      ');
@@ -151,6 +151,13 @@ export const CONSENT_JS = `(() => {
     $('client-site').textContent = site ? 'Access goes to ' + site : '';
     $('who').textContent = (a.user && a.user.email) || 'you';
     show('consent');
+    // A scope that needs another (data-requires) brings it along, and leaving the needed one drops those that need it.
+    const boxes = [...document.querySelectorAll('input[name=scope]')];
+    for (const box of boxes)
+      box.addEventListener('change', () => {
+        if (box.checked && box.dataset.requires) boxes.forEach((b) => { if (b.value === box.dataset.requires) b.checked = true; });
+        if (!box.checked) boxes.forEach((b) => { if (b.dataset.requires === box.value) b.checked = false; });
+      });
     const decide = async (action) => {
       $('allow').disabled = $('deny').disabled = true;
       $('error').hidden = true;
