@@ -78,7 +78,7 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
     await scope.register(catalogRoutes(d.catalog));
     await scope.register(syncRoutes(d.db, { report }));
     await scope.register(agentRoutes(d.db, d.access, d.oauth));
-    await scope.register(socialRoutes({ store: d.social, push: d.push, admins: d.admins }));
+    await scope.register(socialRoutes({ store: d.social, admins: d.admins }));
     await scope.register(accountRoutes(d.db, d.accounts));
   };
   app.register(protectedScope(d.verifyToken, userRoutes));

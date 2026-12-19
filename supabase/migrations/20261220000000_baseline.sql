@@ -1324,8 +1324,10 @@ create table private.jobs (                                   -- transactional o
   kind text not null check (kind in ('notify','push','delete_storage','friend_record','catalog_report')),
   payload jsonb not null,
   run_after timestamptz not null default now(),
-  attempts smallint not null default 0, done_at timestamptz, last_error text);
-create index jobs_due on private.jobs (run_after) where done_at is null;
+  attempts smallint not null default 0, done_at timestamptz, last_error text,
+  dead_at timestamptz,                                        -- failed its last allowed attempt (private.finish_job): kept with last_error for a person
+  check (done_at is null or dead_at is null));
+create index jobs_due on private.jobs (run_after) where done_at is null and dead_at is null;
 
 -- ════════════════════════════════════════════════════════════════════════════
 -- 14. Generic functions
@@ -1953,14 +1955,20 @@ end $$;
 
 -- ── requests and friends ─────────────────────────────────────────────────────
 
--- Adds (or refreshes) one notification and returns its id.
+-- Adds (or refreshes) one notification, queues its push as a job in the same transaction (the jobs
+-- worker sends it, with retries), and returns its id. The only place notifications are made.
 create function app.social_notify(recipient uuid, p_kind text, actor uuid, p_item_owner uuid, p_share uuid, p_workout uuid, p_companion uuid)
-returns uuid language sql security definer set search_path = '' as $$
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare n uuid;
+begin
   insert into app.notifications (id, recipient_id, kind, actor_id, item_owner_id, share_id, workout_id, companion_id)
   values (gen_random_uuid(), recipient, p_kind, actor, p_item_owner, p_share, p_workout, p_companion)
   on conflict (recipient_id, kind, actor_id, share_id, workout_id) do update
     set created_at = now(), read_at = null, push_due = true, companion_id = excluded.companion_id
-  returning id $$;
+  returning id into n;
+  insert into private.jobs (owner_id, kind, payload) values (recipient, 'push', jsonb_build_object('notificationIds', jsonb_build_array(n)));
+  return n;
+end $$;
 
 -- Accept or decline a request sent to the viewer. A decline is silent.
 create function app.social_answer_request(viewer uuid, request_id uuid, accept boolean, lim jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -2405,13 +2413,20 @@ grant select on sync.change_rows to swole_api;
 grant insert on private.jobs to swole_api;
 grant usage on schema private to swole_api;
 
--- Jobs worker doors (cross-owner by nature).
+-- Jobs worker doors (cross-owner by nature). The retry policy lives here, whole: a claimed job is due
+-- again after 30 s doubling to 8.5 h (in case the worker dies mid-job), and a job that fails its 12th
+-- attempt is dead. Twelve attempts span about 17 hours: a push or a friend's record later than that is
+-- stale, and a storage removal failing that long needs a person (a dead job keeps its last error).
 create function private.claim_jobs(n integer) returns setof private.jobs language sql security definer set search_path = '' as $$
   update private.jobs j set attempts = attempts + 1, run_after = now() + make_interval(secs => 30 * power(2, least(attempts, 10)))
-  where j.id in (select id from private.jobs where done_at is null and run_after <= now() order by run_after limit n for update skip locked)
+  where j.id in (select id from private.jobs where done_at is null and dead_at is null and run_after <= now() order by run_after limit n for update skip locked)
   returning j.* $$;
-create function private.finish_job(p_id uuid, p_error text) returns void language sql security definer set search_path = '' as $$
-  update private.jobs set done_at = case when p_error is null then now() end, last_error = p_error where id = p_id $$;
+-- Records a claimed job's outcome; true when this failure was its last allowed attempt.
+create function private.finish_job(p_id uuid, p_error text) returns boolean language sql security definer set search_path = '' as $$
+  update private.jobs set done_at = case when p_error is null then now() end,
+                          dead_at = case when p_error is not null and attempts >= 12 then now() end,
+                          last_error = p_error
+  where id = p_id returning dead_at is not null $$;
 revoke execute on function private.claim_jobs(integer), private.finish_job(uuid, text) from public;
 grant execute on function private.claim_jobs(integer), private.finish_job(uuid, text) to swole_api;
 

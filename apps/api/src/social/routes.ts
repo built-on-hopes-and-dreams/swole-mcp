@@ -1,4 +1,4 @@
-import type { FastifyBaseLogger, FastifyPluginAsync, FastifyReply } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import {
   SOCIAL_LIMITS,
   commentRequestSchema,
@@ -33,7 +33,6 @@ import {
   type Workout,
 } from '@swole/shared';
 import { z } from 'zod';
-import { pushMessages, type PushClaim, type PushSender } from './push.js';
 import { exerciseOf, shareOf, workoutOf, type RowSetJson, type SocialStore } from './store.js';
 
 const fail = (reply: FastifyReply, status: number, body: ApiError) => reply.code(status).send(body);
@@ -118,46 +117,18 @@ const tzOf = (q: unknown) => {
 
 export interface SocialDeps {
   store: SocialStore;
-  push: PushSender;
   /** Users who may review reports (env ADMIN_USER_IDS). */
   admins: ReadonlySet<string>;
   now?: () => Date;
 }
-
-/** Turns notification ids into pushes. Best effort: the in-app list is the record. */
-export function deliverer(store: SocialStore, push: PushSender, log: FastifyBaseLogger) {
-  return (ids: (string | null | undefined)[]) => {
-    const list = ids.filter((x): x is string => typeof x === 'string');
-    if (!list.length) return;
-    void (async () => {
-      const claims = (await store.call<PushClaim[]>('social_claim_pushes', { ids: list })) ?? [];
-      const messages = pushMessages(claims);
-      if (!messages.length) return;
-      const { deadTokens } = await push(messages);
-      await store.dropPushTokens(deadTokens);
-    })().catch((err: unknown) => log.warn({ err }, 'social push failed'));
-  };
-}
-
-/**
- * After a workout changed (a friend_record job, queued by the command in the same transaction): tell
- * the friends it tags and friends who asked about new records (social_after_workout), then push.
- */
-export const afterWorkout =
-  (store: SocialStore, push: PushSender) =>
-  async (owner: string, workoutId: string, log: FastifyBaseLogger): Promise<void> => {
-    const ids = (await store.call<string[]>('social_after_workout', { owner, workout: workoutId })) ?? [];
-    deliverer(store, push, log)(ids);
-  };
 
 /**
  * Friends, privacy and sharing (ADR 0029). Mounted in the protected scope, so agents' tokens never
  * reach it (design decision 7). The viewer is always the verified caller.
  */
 export const socialRoutes =
-  ({ store, push, admins, now = () => new Date() }: SocialDeps): FastifyPluginAsync =>
+  ({ store, admins, now = () => new Date() }: SocialDeps): FastifyPluginAsync =>
   async (app) => {
-    const deliver = deliverer(store, push, app.log);
     const avatar = (c: RawCard) => (c.avatarPath ? store.avatarUrl(c.avatarPath) : c.providerAvatarUrl);
     const card = (c: RawCard): UserCard => ({
       id: c.id,
@@ -348,7 +319,6 @@ export const socialRoutes =
       const parsed = z.object({ username: usernameSchema }).safeParse(req.body ?? {});
       if (!parsed.success) return bad(reply, 'Username required');
       const r = (await store.call<{ result: string; notification?: string }>('social_request', { viewer: req.auth.claims.sub, uname: parsed.data.username }))!;
-      deliver([r.notification]);
       if (r.result === 'not_found') return notFound(reply);
       if (r.result === 'rate_limited') return fail(reply, 429, { error: 'rate_limited', code: 'rate_limited', message: `You can send ${SOCIAL_LIMITS.requestsPerDay} requests a day` });
       if (r.result === 'too_many_pending')
@@ -361,7 +331,6 @@ export const socialRoutes =
         if (!uuid.safeParse(req.params.id).success) return notFound(reply);
         const r = (await store.call<{ result: string; notification?: string }>('social_answer_request', { viewer: req.auth.claims.sub, request_id: req.params.id, accept }))!;
         if (r.result === 'not_found') return notFound(reply);
-        deliver([r.notification]);
         return { result: r.result };
       });
     }
@@ -423,7 +392,6 @@ export const socialRoutes =
       if (!ref) return notFound(reply);
       const r = (await store.call<{ result: string; notification?: string }>('social_cheer', { viewer: req.auth.claims.sub, item_kind: ref.kind, owner: ref.ownerId, item: ref.id, cheer: on }))!;
       if (r.result === 'not_found') return notFound(reply);
-      deliver([r.notification]);
       return { cheered: on };
     };
     app.put<{ Params: { key: string } }>('/v1/social/items/:key/cheer', (req, reply) => cheer(true)(req, reply));
@@ -470,7 +438,6 @@ export const socialRoutes =
         body: parsed.data.body,
       }))!;
       if (r.result === 'not_found') return notFound(reply);
-      deliver([r.notification]);
       return { id: r.id };
     });
 
@@ -514,7 +481,6 @@ export const socialRoutes =
         accept: parsed.data.accept,
       }))!;
       if (r.result === 'not_found') return notFound(reply);
-      deliver([r.notification]);
       return { result: parsed.data.accept ? 'accepted' : 'declined' };
     });
 

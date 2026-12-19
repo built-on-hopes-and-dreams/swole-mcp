@@ -18,6 +18,7 @@ import type { Db } from '../db/client.js';
 import { PgTx } from '../db/pg-tx.js';
 import { appActor, readUnit } from '../db/unit.js';
 import { toWire } from '../db/wire.js';
+import type { PushClaim } from './push.js';
 
 /** Argument types of the social functions, by name (named-argument calls). */
 const ARG_TYPES: Record<string, string> = {
@@ -34,7 +35,7 @@ const ARG_TYPES: Record<string, string> = {
 const WITH_LIMITS = new Set([
   'social_card', 'social_search', 'social_profile', 'social_request', 'social_answer_request', 'social_lists', 'social_friends_of', 'social_items',
   'social_item', 'social_leaderboard', 'social_cheer', 'social_cheerers', 'social_comments', 'social_comment', 'social_notifications_of',
-  'social_claim_pushes', 'social_admin_reports',
+  'social_admin_reports',
 ]);
 
 export type SocialFn =
@@ -69,7 +70,6 @@ export type SocialFn =
   | 'social_answer_tag'
   | 'social_notifications_of'
   | 'social_mark_read'
-  | 'social_claim_pushes'
   | 'social_report'
   | 'social_admin_reports'
   | 'social_set_report_status';
@@ -80,6 +80,11 @@ export interface SocialStore {
   /** The viewer's own privacy settings and bio, and whether they are under 18 (S5). */
   mine(userId: string): Promise<{ settings: PrivacySettings; bio: string; minor: boolean }>;
   dropPushTokens(tokens: string[]): Promise<void>;
+  /**
+   * Claims the notifications' pushes (app.social_claim_pushes marks them pushed) and hands them to
+   * `send` in one transaction: if `send` throws, nothing is marked, so the push job's retry sends them.
+   */
+  claimPushes(ids: string[], send: (claims: PushClaim[]) => Promise<void>): Promise<void>;
   /** Avatar path → public URL. */
   avatarUrl(path: string): string;
 }
@@ -125,6 +130,12 @@ export const pgSocialStore = (db: () => Db, avatarUrl: (path: string) => string)
       const { bio, ...settings } = privacy;
       const minor = !profile?.birthDate || ageOn(profile.birthDate) < SOCIAL_LIMITS.adultAge;
       return { settings, bio, minor };
+    });
+  },
+  async claimPushes(ids, send) {
+    await db().begin(async (sql) => {
+      const [r] = await sql<{ r: PushClaim[] | null }[]>`select app.social_claim_pushes(${ids}::uuid[], ${sql.json(SOCIAL_LIMITS as never)}) as r`;
+      await send(r?.r ?? []);
     });
   },
   async dropPushTokens(tokens) {

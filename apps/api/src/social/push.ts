@@ -1,4 +1,5 @@
 import { NOTIFICATION_CHANNELS, notificationPath, type NotificationRoute, type SocialNotificationKind } from '@swole/shared';
+import type { SocialStore } from './store.js';
 
 /** A notification the database handed out for pushing (social_claim_pushes). */
 export interface PushClaim {
@@ -51,6 +52,21 @@ export function pushMessages(claims: readonly PushClaim[]): PushMessage[] {
 }
 
 export type PushSender = (messages: PushMessage[]) => Promise<{ deadTokens: string[] }>;
+
+/**
+ * Sends the pushes of these notifications (a `push` job, which app.social_notify queues with every
+ * notification). Throws when the send fails, so the job is retried with backoff and nothing was marked
+ * pushed; tokens Expo reports gone are dropped after.
+ */
+export async function deliverPushes(store: Pick<SocialStore, 'claimPushes' | 'dropPushTokens'>, push: PushSender, ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  let dead: string[] = [];
+  await store.claimPushes(ids, async (claims) => {
+    const messages = pushMessages(claims);
+    if (messages.length) dead = (await push(messages)).deadTokens;
+  });
+  await store.dropPushTokens(dead);
+}
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 

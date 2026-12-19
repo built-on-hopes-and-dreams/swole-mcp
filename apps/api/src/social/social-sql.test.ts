@@ -1,6 +1,7 @@
 // Friends, privacy and sharing on the new tables (ADR 0029, build spec §9 and §15 step 8), end to end
 // on the harness Postgres: the social routes over app.social_*, workouts and shares written by
-// commands, tags and record notifications through the jobs worker, and pushes. Skips without Postgres.
+// commands, tags and record notifications through the jobs worker, and pushes (every notification's push
+// is a job). Skips without Postgres.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -32,7 +33,6 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     return { deadTokens: [] };
   };
   const social = () => pgSocialStore(() => kit.db, (p) => `https://x/${p}`);
-  const settle = () => new Promise((r) => setTimeout(r, 150));
   const jobs = () => drain({ db: () => kit.db, social: social(), push, storage: async () => {}, log: app.log });
 
   const http = async (who: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown) => {
@@ -64,6 +64,7 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
   };
   const befriend = async (x: string, y: string) => {
     assert.equal((await http(x, 'POST', '/v1/social/requests', { username: NAMES[y] })).body.result, 'sent');
+    await jobs();
     const incoming = (await http(y, 'GET', '/v1/social/requests')).body.incoming;
     const req = incoming.find((r: { from: { id: string } }) => r.from.id === x);
     assert.equal((await http(y, 'POST', `/v1/social/requests/${req.id}/accept`)).body.result, 'accepted');
@@ -106,7 +107,7 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
 
   test('requests make friends and push to the other side; a decline stays silent', async () => {
     await befriend(A, B);
-    await settle();
+    await jobs();
     assert.ok(sent.some((m) => m.to.includes('alice') && m.body.includes('accepted your friend request')));
     assert.ok(sent.some((m) => m.to.includes('bobby') && m.body.includes('sent you a friend request')));
     assert.deepEqual((await http(A, 'GET', '/v1/social/friends')).body.friends.map((f: { username: string }) => f.username), ['bobby']);
@@ -147,7 +148,7 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     assert.equal((await http(A, 'PUT', `/v1/social/items/${key}/cheer`)).body.cheered, true);
     assert.equal((await http(A, 'PUT', `/v1/social/items/${key}/cheer`)).body.cheered, true);
     const posted = (await http(A, 'POST', `/v1/social/items/${key}/comments`, { body: 'Strong!' })).body;
-    await settle();
+    await jobs();
     const toBob = sent.filter((m) => m.to.includes('bobby'));
     assert.equal(toBob.length, 1, 'one push per post per hour for cheers and comments');
     const item = (await http(B, 'GET', `/v1/social/items/${key}`)).body;

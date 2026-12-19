@@ -1,11 +1,11 @@
 // The jobs worker (build spec §15 step 7): a loop in the API process. Commands queue their effects
 // as private.jobs rows in the same transaction as their writes (a transactional outbox); the worker
-// claims due jobs (private.claim_jobs: skip-locked, with backoff on failure), runs each, and records
+// claims due jobs (private.claim_jobs: skip-locked, with backoff), runs each to completion (a job that
+// throws is retried later, and dead after its last allowed attempt: private.finish_job), and records
 // the outcome. It also drops change sets past their keep date (sync.purge_expired).
 import type { FastifyBaseLogger } from 'fastify';
 import type { Db } from '../db/client.js';
-import { afterWorkout, deliverer } from '../social/routes.js';
-import type { PushSender } from '../social/push.js';
+import { deliverPushes, type PushSender } from '../social/push.js';
 import type { SocialStore } from '../social/store.js';
 
 export interface Job {
@@ -34,14 +34,15 @@ export async function runJob(job: Job, d: WorkerDeps): Promise<void> {
   const p = job.payload;
   switch (job.kind) {
     case 'friend_record':
-      await afterWorkout(d.social, d.push)(job.owner_id!, String(p.workoutId), d.log);
+      // Tells tagged friends and friends who asked about records; each notification queues its own push job.
+      await d.social.call<string[]>('social_after_workout', { owner: job.owner_id!, workout: String(p.workoutId) });
       return;
     case 'push':
-      deliverer(d.social, d.push, d.log)((p.notificationIds as string[] | undefined) ?? []);
+      await deliverPushes(d.social, d.push, (p.notificationIds as string[] | undefined) ?? []);
       return;
-    case 'notify': {
-      // One notification to create and push: { recipient, kind, actor, itemOwner?, shareId?, workoutId?, companionId? }.
-      const id = await d.social.call<string>('social_notify', {
+    case 'notify':
+      // One notification to create: { recipient, kind, actor, itemOwner?, shareId?, workoutId?, companionId? }. Its push is a job of its own.
+      await d.social.call<string>('social_notify', {
         recipient: p.recipient,
         p_kind: p.kind,
         actor: p.actor,
@@ -50,9 +51,7 @@ export async function runJob(job: Job, d: WorkerDeps): Promise<void> {
         p_workout: p.workoutId ?? null,
         p_companion: p.companionId ?? null,
       });
-      deliverer(d.social, d.push, d.log)([id]);
       return;
-    }
     case 'delete_storage':
       await d.storage(String(p.bucket), typeof p.path === 'string' ? { path: p.path } : { prefix: String(p.prefix) });
       return;
@@ -74,7 +73,8 @@ export async function drain(d: WorkerDeps): Promise<number> {
       error = e instanceof Error ? e.message : String(e);
       d.log.warn({ err: e, job: job.id, kind: job.kind }, 'job failed');
     }
-    await d.db()`select private.finish_job(${job.id}::uuid, ${error})`;
+    const [r] = await d.db()<{ dead: boolean }[]>`select private.finish_job(${job.id}::uuid, ${error}) as dead`;
+    if (r?.dead) d.log.error({ job: job.id, kind: job.kind, attempts: job.attempts, error }, 'job failed its last attempt; it is kept as dead');
   }
   return jobs.length;
 }
