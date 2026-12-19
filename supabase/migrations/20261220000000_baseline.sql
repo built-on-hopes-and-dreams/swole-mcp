@@ -2448,6 +2448,26 @@ create function app.social_admin_reports(p_status text, lim jsonb) returns jsonb
 create function app.social_set_report_status(p_id uuid, p_status text) returns boolean language sql security definer set search_path = '' as $$
   with u as (update app.reports set status = p_status, reviewed_at = now() where id = p_id returning 1) select exists (select 1 from u) $$;
 
+-- ── food reports (D-13) ─────────────────────────────────────────────────────
+
+-- A user reports a value of a food revision they can see (a catalogue food or their own); we review
+-- reports and fix the seed. Returns the report's id, or null when the food revision isn't theirs to see.
+create function app.report_food(reporter uuid, p_food_owner uuid, p_food text, p_revision integer, p_nutrient text,
+                                p_seen double precision, p_expected double precision, p_note text)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare made uuid := gen_random_uuid();
+begin
+  if p_food_owner not in (reporter, '00000000-0000-0000-0000-0000000000ca'::uuid)
+     or not exists (select 1 from app.food_revisions r where r.owner_id = p_food_owner and r.food_id = p_food and r.revision = p_revision) then
+    return null;
+  end if;
+  insert into app.food_reports (owner_id, id, food_owner_id, food_id, revision, nutrient_id, value_seen, value_expected, note)
+  values (reporter, made, p_food_owner, p_food, p_revision, p_nutrient, p_seen, p_expected, p_note);
+  return made;
+end $$;
+revoke execute on function app.report_food(uuid, uuid, text, integer, text, double precision, double precision, text) from public;
+grant execute on function app.report_food(uuid, uuid, text, integer, text, double precision, double precision, text) to swole_api;
+
 -- Only the API's role calls these.
 do $$
 declare f record;

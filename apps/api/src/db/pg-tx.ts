@@ -77,17 +77,19 @@ export class PgTx extends BaseTx {
     const words = q.split(/\s+/).filter(Boolean).map((w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
     const rows = await this.sql<{ id: string; rank: number }[]>`
       select id, rank from (
-        select distinct on (coalesce(f.family_id, f.id)) f.id,
-               greatest(extensions.similarity(r.name, ${q}), coalesce(max(extensions.similarity(a.alias, ${q})), 0))
-                 + case when bool_or(r.name ilike all (${words}::text[]) or a.alias ilike all (${words}::text[])) then 1 else 0 end
-                 + case when f.family_main then 0.05 else 0 end as rank
-        from app.foods f
-        join app.food_revisions r on r.owner_id = f.owner_id and r.food_id = f.id and r.revision = f.current_revision
-        left join app.food_aliases a on a.owner_id = f.owner_id and a.food_id = f.id
-        where f.owner_id = ${CATALOGUE_ACCOUNT}::uuid and f.archived_at is null
-          and (r.name ilike all (${words}::text[]) or a.alias ilike all (${words}::text[]) or r.name operator(extensions.%) ${q} or a.alias operator(extensions.%) ${q})
-        group by f.id, f.family_id, f.family_main, r.name
-        order by coalesce(f.family_id, f.id), rank desc
+        select distinct on (fam) id, max(rank) over (partition by fam) as rank from (
+          select f.id, coalesce(f.family_id, f.id) as fam, f.family_main,
+                 greatest(extensions.similarity(r.name, ${q}), coalesce(max(extensions.similarity(a.alias, ${q})), 0))
+                   + case when bool_or(r.name ilike all (${words}::text[]) or a.alias ilike all (${words}::text[])) then 1 else 0 end as rank
+          from app.foods f
+          join app.food_revisions r on r.owner_id = f.owner_id and r.food_id = f.id and r.revision = f.current_revision
+          left join app.food_aliases a on a.owner_id = f.owner_id and a.food_id = f.id
+          where f.owner_id = ${CATALOGUE_ACCOUNT}::uuid and f.archived_at is null
+            and (r.name ilike all (${words}::text[]) or a.alias ilike all (${words}::text[]) or r.name operator(extensions.%) ${q} or a.alias operator(extensions.%) ${q})
+          group by f.id, f.family_id, f.family_main, r.name
+        ) matched
+        -- One food per family: its main when the main matches, ranked by the family's best match.
+        order by fam, family_main desc, rank desc
       ) hits order by rank desc, id limit ${limit}`;
     return rows.map((r) => ({ id: r.id, rank: Number(r.rank) }));
   }

@@ -1,0 +1,48 @@
+{
+  "proximates": {
+    "Water (g)": "water_g",
+    "Protein (g)": "protein_g",
+    "Fat (g)": "fat_g",
+    "Carbohydrate (g)": "carbohydrate_g",
+    "Energy (kcal) (kcal)": "energy_kcal",
+    "Energy (kJ) (kJ)": "energy_kj",
+    "Total sugars (g)": "sugars_g",
+    "Alcohol (g)": "alcohol_g",
+    "AOAC fibre (g)": "fiber_g",
+    "Satd FA /100g fd (g)": "fat_saturated_g",
+    "Mono FA /100g food (g)": "fat_monounsaturated_g",
+    "Poly FA /100g food (g)": "fat_polyunsaturated_g",
+    "Trans FAs /100g food (g)": "fat_trans_g",
+    "Cholesterol (mg)": "cholesterol_mg",
+    "n-3 poly /100g food (g)": "omega3_g",
+    "n-6 poly /100g food (g)": "omega6_g"
+  },
+  "inorganics": {
+    "Sodium (mg)": "sodium_mg",
+    "Potassium (mg)": "potassium_mg",
+    "Calcium (mg)": "calcium_mg",
+    "Magnesium (mg)": "magnesium_mg",
+    "Phosphorus (mg)": "phosphorus_mg",
+    "Iron (mg)": "iron_mg",
+    "Copper (mg)": "copper_mg",
+    "Zinc (mg)": "zinc_mg",
+    "Manganese (mg)": "manganese_mg",
+    "Selenium (µg)": "selenium_ug",
+    "Iodine (µg)": "iodine_ug"
+  },
+  "vitamins": {
+    "Retinol Equivalent (µg)": "vitamin_a_rae_ug",
+    "Vitamin D (µg)": "vitamin_d_ug",
+    "Vitamin E (mg)": "vitamin_e_mg",
+    "Vitamin K1 (µg)": "vitamin_k_ug",
+    "Thiamin (mg)": "thiamin_mg",
+    "Riboflavin (mg)": "riboflavin_mg",
+    "Niacin (mg)": "niacin_mg",
+    "Vitamin B6 (mg)": "vitamin_b6_mg",
+    "Vitamin B12 (µg)": "vitamin_b12_ug",
+    "Folate (µg)": "folate_ug",
+    "Pantothenate (mg)": "pantothenic_acid_mg",
+    "Biotin (µg)": "biotin_ug",
+    "Vitamin C (mg)": "vitamin_c_mg"
+  }
+}

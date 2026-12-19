@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { Exercise } from '@swole/shared';
-import { bundledExerciseRelease, prepareCatalog, type BundledVectors, type CatalogRelease } from '../src/data/catalog';
+import { bundledExerciseRelease, prepareCatalog, type BundledVectors, type CatalogPack, type CatalogRelease } from '../src/data/catalog';
 import { createEngine, type Engine, type SyncTransport } from '../src/data/engine';
 import { prepareUserDb } from '../src/data/schema';
 import type { SqlDb, SqlValue } from '../src/data/sqlite';
@@ -28,12 +28,12 @@ export function nodeSqlite(path = ':memory:'): SqlDb {
  */
 export function testEngine(
   owner: string,
-  o: { catalog?: readonly CatalogRelease[]; now?: () => Date; transport?: Partial<SyncTransport> } = {},
+  o: { catalog?: readonly CatalogRelease[]; packs?: readonly CatalogPack[]; now?: () => Date; transport?: Partial<SyncTransport> } = {},
 ): { engine: Engine; sql: SqlDb } {
   const sql = nodeSqlite();
   sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
   prepareUserDb(sql);
-  prepareCatalog(sql, () => o.catalog ?? []);
+  prepareCatalog(sql, () => o.catalog ?? [], o.packs ?? []);
   const offline = () => Promise.reject(Object.assign(new Error('offline'), { status: 0 }));
   const engine = createEngine({
     sql,

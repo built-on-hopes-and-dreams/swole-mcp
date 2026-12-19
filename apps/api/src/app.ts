@@ -16,6 +16,7 @@ import { socialRoutes } from './social/routes.js';
 import { pgSocialStore, type SocialStore } from './social/store.js';
 import { expoPushSender, type PushSender } from './social/push.js';
 import { catalogRoutes } from './catalog/routes.js';
+import { foodRoutes } from './foods/routes.js';
 import { pgCatalogStore, type CatalogStore } from './catalog/store.js';
 import { syncRoutes } from './sync/routes.js';
 import { database, type Db } from './db/client.js';
@@ -76,6 +77,7 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
   const userRoutes: FastifyPluginAsync = async (scope) => {
     await scope.register(profileRoutes(d.profiles));
     await scope.register(catalogRoutes(d.catalog));
+    await scope.register(foodRoutes(d.db));
     await scope.register(syncRoutes(d.db, { report }));
     await scope.register(agentRoutes(d.db, d.access, d.oauth));
     await scope.register(socialRoutes({ store: d.social, admins: d.admins }));

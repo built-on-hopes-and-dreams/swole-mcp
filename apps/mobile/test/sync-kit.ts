@@ -19,6 +19,8 @@ import { prepareUserDb } from '../src/data/schema';
 import type { SqlDb } from '../src/data/sqlite';
 import { nodeSqlite } from './node-sqlite';
 
+const FOOD_PACK = join(import.meta.dirname, '../assets/foods/food-pack.db');
+
 export { PG_BIN };
 
 /** A transport failure as the app's API client throws one. */
@@ -82,7 +84,8 @@ export async function startSyncKit(users: string[]): Promise<SyncKit> {
       const sql = nodeSqlite(join(dir, `user-${randomUUID()}.rel.db`));
       sql.execSync(`ATTACH DATABASE '${join(dir, `catalog-${randomUUID()}.db`)}' AS cat`);
       prepareUserDb(sql);
-      prepareCatalog(sql, () => o.bundle ?? [loadSmallCatalog()]);
+      // The food pack the app bundles: the server's food release is the pack's, so nothing is downloaded.
+      prepareCatalog(sql, () => o.bundle ?? [loadSmallCatalog()], [{ path: FOOD_PACK }]);
       let mode: 'drop' | 'offline' | 'error' | null = null;
       let left = 0;
       let only: string | undefined;

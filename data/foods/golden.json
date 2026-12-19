@@ -1,0 +1,2417 @@
+{
+ "about": "Food golden set (lifestyle 2.5): queries with the foods a good search shows in its top 3. Dish queries use each dish's second alias (the 350-food list uses its name and first alias); the rest are everyday foods, ingredients, supplements, Hindi names and common misspellings, written by us before the blend weights were tuned. Expected ids are judgement: a query is met when any listed food is in the top 3.",
+ "queries": [
+  {
+   "q": "yellow dal",
+   "expect": [
+    "f-in-dal-tadka"
+   ]
+  },
+  {
+   "q": "dal fried",
+   "expect": [
+    "f-in-dal-fry"
+   ]
+  },
+  {
+   "q": "tuvar dal",
+   "expect": [
+    "f-in-toor-dal"
+   ]
+  },
+  {
+   "q": "lal masoor",
+   "expect": [
+    "f-in-masoor-dal"
+   ]
+  },
+  {
+   "q": "yellow moong dal",
+   "expect": [
+    "f-in-moong-dal"
+   ]
+  },
+  {
+   "q": "bengal gram dal",
+   "expect": [
+    "f-in-chana-dal"
+   ]
+  },
+  {
+   "q": "kali dal",
+   "expect": [
+    "f-in-urad-dal"
+   ]
+  },
+  {
+   "q": "spinach dal",
+   "expect": [
+    "f-in-dal-palak"
+   ]
+  },
+  {
+   "q": "mixed dal",
+   "expect": [
+    "f-in-panchmel-dal"
+   ]
+  },
+  {
+   "q": "maa ki dal makhani",
+   "expect": [
+    "f-in-dal-makhani-home"
+   ]
+  },
+  {
+   "q": "katachi amti",
+   "expect": [
+    "f-in-amti"
+   ]
+  },
+  {
+   "q": "hyderabadi khatti dal",
+   "expect": [
+    "f-in-khatti-dal"
+   ]
+  },
+  {
+   "q": "kidney bean curry",
+   "expect": [
+    "f-in-rajma"
+   ]
+  },
+  {
+   "q": "chhole",
+   "expect": [
+    "f-in-chole"
+   ]
+  },
+  {
+   "q": "kale chane",
+   "expect": [
+    "f-in-kala-chana"
+   ]
+  },
+  {
+   "q": "chawli",
+   "expect": [
+    "f-in-lobia"
+   ]
+  },
+  {
+   "q": "dried pea curry",
+   "expect": [
+    "f-in-matar-usal"
+   ]
+  },
+  {
+   "q": "matki usal",
+   "expect": [
+    "f-in-sprouts-usal"
+   ]
+  },
+  {
+   "q": "sambaar",
+   "expect": [
+    "f-in-sambar"
+   ]
+  },
+  {
+   "q": "tomato rasam",
+   "expect": [
+    "f-in-rasam"
+   ]
+  },
+  {
+   "q": "punjabi kadhi",
+   "expect": [
+    "f-in-kadhi"
+   ]
+  },
+  {
+   "q": "kondakadalai sundal",
+   "expect": [
+    "f-in-chana-sundal"
+   ]
+  },
+  {
+   "q": "ankurit moong",
+   "expect": [
+    "f-in-moong-sprouts-salad"
+   ]
+  },
+  {
+   "q": "kabuli chana chaat",
+   "expect": [
+    "f-in-chana-chaat"
+   ]
+  },
+  {
+   "q": "dal for baati",
+   "expect": [
+    "f-in-dal-baati-dal"
+   ]
+  },
+  {
+   "q": "gobi aloo",
+   "expect": [
+    "f-in-aloo-gobi"
+   ]
+  },
+  {
+   "q": "jeera aaloo",
+   "expect": [
+    "f-in-aloo-jeera"
+   ]
+  },
+  {
+   "q": "aloo mutter",
+   "expect": [
+    "f-in-aloo-matar"
+   ]
+  },
+  {
+   "q": "okra masala",
+   "expect": [
+    "f-in-bhindi-masala"
+   ]
+  },
+  {
+   "q": "fried okra",
+   "expect": [
+    "f-in-bhindi-fry"
+   ]
+  },
+  {
+   "q": "bharta",
+   "expect": [
+    "f-in-baingan-bharta"
+   ]
+  },
+  {
+   "q": "baingan ki sabzi",
+   "expect": [
+    "f-in-baingan-masala"
+   ]
+  },
+  {
+   "q": "potato brinjal",
+   "expect": [
+    "f-in-aloo-baingan"
+   ]
+  },
+  {
+   "q": "doodhi sabzi",
+   "expect": [
+    "f-in-lauki-sabzi"
+   ]
+  },
+  {
+   "q": "doodhi chana",
+   "expect": [
+    "f-in-lauki-chana-dal"
+   ]
+  },
+  {
+   "q": "bitter gourd fry",
+   "expect": [
+    "f-in-karela-fry"
+   ]
+  },
+  {
+   "q": "ridge gourd sabzi",
+   "expect": [
+    "f-in-tori-sabzi"
+   ]
+  },
+  {
+   "q": "pumpkin sabzi",
+   "expect": [
+    "f-in-kaddu-sabzi"
+   ]
+  },
+  {
+   "q": "band gobhi",
+   "expect": [
+    "f-in-patta-gobi"
+   ]
+  },
+  {
+   "q": "cabbage peas",
+   "expect": [
+    "f-in-cabbage-matar"
+   ]
+  },
+  {
+   "q": "matar gajar",
+   "expect": [
+    "f-in-gajar-matar"
+   ]
+  },
+  {
+   "q": "green beans sabzi",
+   "expect": [
+    "f-in-beans-sabzi"
+   ]
+  },
+  {
+   "q": "beans palya",
+   "expect": [
+    "f-in-beans-poriyal"
+   ]
+  },
+  {
+   "q": "muttaikose poriyal",
+   "expect": [
+    "f-in-cabbage-thoran"
+   ]
+  },
+  {
+   "q": "gajar poriyal",
+   "expect": [
+    "f-in-carrot-poriyal"
+   ]
+  },
+  {
+   "q": "chukandar sabzi",
+   "expect": [
+    "f-in-beetroot-poriyal"
+   ]
+  },
+  {
+   "q": "mixed veg curry",
+   "expect": [
+    "f-in-mix-veg"
+   ]
+  },
+  {
+   "q": "poricha kootu",
+   "expect": [
+    "f-in-kootu"
+   ]
+  },
+  {
+   "q": "potato tomato curry",
+   "expect": [
+    "f-in-aloo-tamatar"
+   ]
+  },
+  {
+   "q": "dum aaloo",
+   "expect": [
+    "f-in-dum-aloo"
+   ]
+  },
+  {
+   "q": "aloo ki sukhi sabzi",
+   "expect": [
+    "f-in-aloo-bhujia"
+   ]
+  },
+  {
+   "q": "shimla mirch aloo",
+   "expect": [
+    "f-in-aloo-shimla-mirch"
+   ]
+  },
+  {
+   "q": "bharwa shimla mirch dry",
+   "expect": [
+    "f-in-besan-shimla-mirch"
+   ]
+  },
+  {
+   "q": "bharli vangi",
+   "expect": [
+    "f-in-bharwa-baingan"
+   ]
+  },
+  {
+   "q": "bharli bhendi",
+   "expect": [
+    "f-in-bharwa-bhindi"
+   ]
+  },
+  {
+   "q": "khumb masala",
+   "expect": [
+    "f-in-mushroom-masala"
+   ]
+  },
+  {
+   "q": "peas mushroom",
+   "expect": [
+    "f-in-matar-mushroom"
+   ]
+  },
+  {
+   "q": "dry mushroom sabzi",
+   "expect": [
+    "f-in-mushroom-dry"
+   ]
+  },
+  {
+   "q": "matar gobhi",
+   "expect": [
+    "f-in-gobi-matar"
+   ]
+  },
+  {
+   "q": "phool gobi masala",
+   "expect": [
+    "f-in-gobi-masala"
+   ]
+  },
+  {
+   "q": "colocasia fry",
+   "expect": [
+    "f-in-arbi-fry"
+   ]
+  },
+  {
+   "q": "vazhakkai poriyal",
+   "expect": [
+    "f-in-kachche-kele-sabzi"
+   ]
+  },
+  {
+   "q": "kathal masala",
+   "expect": [
+    "f-in-kathal-sabzi"
+   ]
+  },
+  {
+   "q": "ratalu",
+   "expect": [
+    "f-in-shakarkandi-sabzi"
+   ]
+  },
+  {
+   "q": "chickpeas spinach",
+   "expect": [
+    "f-in-chana-palak"
+   ]
+  },
+  {
+   "q": "spinach potato",
+   "expect": [
+    "f-in-aloo-palak"
+   ]
+  },
+  {
+   "q": "sarson da saag",
+   "expect": [
+    "f-in-sarson-ka-saag"
+   ]
+  },
+  {
+   "q": "saag aloo palak",
+   "expect": [
+    "f-in-palak-saag"
+   ]
+  },
+  {
+   "q": "mooli ki bhurji",
+   "expect": [
+    "f-in-mooli-sabzi"
+   ]
+  },
+  {
+   "q": "doodhi kofta curry",
+   "expect": [
+    "f-in-kofta-lauki"
+   ]
+  },
+  {
+   "q": "veg kurma",
+   "expect": [
+    "f-in-veg-korma-home"
+   ]
+  },
+  {
+   "q": "meal maker curry",
+   "expect": [
+    "f-in-soya-chunks-curry"
+   ]
+  },
+  {
+   "q": "soya granules",
+   "expect": [
+    "f-in-soya-bhurji"
+   ]
+  },
+  {
+   "q": "sweet corn sabzi",
+   "expect": [
+    "f-in-corn-capsicum"
+   ]
+  },
+  {
+   "q": "potato gravy",
+   "expect": [
+    "f-in-aloo-rasila"
+   ]
+  },
+  {
+   "q": "kathirikai gothsu",
+   "expect": [
+    "f-in-brinjal-gojju"
+   ]
+  },
+  {
+   "q": "paneer palak",
+   "expect": [
+    "f-in-palak-paneer"
+   ]
+  },
+  {
+   "q": "paneer matar",
+   "expect": [
+    "f-in-matar-paneer"
+   ]
+  },
+  {
+   "q": "kadhai paneer",
+   "expect": [
+    "f-in-kadai-paneer-home"
+   ]
+  },
+  {
+   "q": "pbm",
+   "expect": [
+    "f-in-paneer-butter-masala-home"
+   ]
+  },
+  {
+   "q": "scrambled paneer",
+   "expect": [
+    "f-in-paneer-bhurji"
+   ]
+  },
+  {
+   "q": "paneer tikka dry",
+   "expect": [
+    "f-in-paneer-tikka-home"
+   ]
+  },
+  {
+   "q": "chilly paneer",
+   "expect": [
+    "f-in-chilli-paneer-home"
+   ]
+  },
+  {
+   "q": "paneer frankie",
+   "expect": [
+    "f-in-paneer-kathi-roll"
+   ]
+  },
+  {
+   "q": "chaap",
+   "expect": [
+    "f-in-soya-chaap"
+   ]
+  },
+  {
+   "q": "chicken gravy",
+   "expect": [
+    "f-in-chicken-curry"
+   ]
+  },
+  {
+   "q": "bhuna murgh",
+   "expect": [
+    "f-in-chicken-masala"
+   ]
+  },
+  {
+   "q": "chicken makhani",
+   "expect": [
+    "f-in-butter-chicken-home"
+   ]
+  },
+  {
+   "q": "chicken kadhai",
+   "expect": [
+    "f-in-chicken-kadai"
+   ]
+  },
+  {
+   "q": "saag chicken",
+   "expect": [
+    "f-in-chicken-saagwala"
+   ]
+  },
+  {
+   "q": "chicken ishtu",
+   "expect": [
+    "f-in-chicken-stew"
+   ]
+  },
+  {
+   "q": "chicken tandoori",
+   "expect": [
+    "f-in-tandoori-chicken-home"
+   ]
+  },
+  {
+   "q": "chicken tikka dry",
+   "expect": [
+    "f-in-chicken-tikka-home"
+   ]
+  },
+  {
+   "q": "chilly chicken",
+   "expect": [
+    "f-in-chilli-chicken-home"
+   ]
+  },
+  {
+   "q": "murgh shorba",
+   "expect": [
+    "f-in-chicken-soup"
+   ]
+  },
+  {
+   "q": "chicken frankie",
+   "expect": [
+    "f-in-chicken-kathi-roll"
+   ]
+  },
+  {
+   "q": "boiled chicken",
+   "expect": [
+    "f-in-grilled-chicken"
+   ]
+  },
+  {
+   "q": "mutton gravy",
+   "expect": [
+    "f-in-mutton-curry"
+   ]
+  },
+  {
+   "q": "kashmiri rogan josh",
+   "expect": [
+    "f-in-rogan-josh-home"
+   ]
+  },
+  {
+   "q": "keema mutter",
+   "expect": [
+    "f-in-keema-matar"
+   ]
+  },
+  {
+   "q": "kheema",
+   "expect": [
+    "f-in-mutton-keema"
+   ]
+  },
+  {
+   "q": "macher jhol",
+   "expect": [
+    "f-in-fish-curry"
+   ]
+  },
+  {
+   "q": "machli fry",
+   "expect": [
+    "f-in-fish-fry"
+   ]
+  },
+  {
+   "q": "mustard fish curry",
+   "expect": [
+    "f-in-mustard-fish"
+   ]
+  },
+  {
+   "q": "fish molee",
+   "expect": [
+    "f-in-fish-moilee"
+   ]
+  },
+  {
+   "q": "chingri malai",
+   "expect": [
+    "f-in-prawn-curry"
+   ]
+  },
+  {
+   "q": "prawns fry masala",
+   "expect": [
+    "f-in-prawn-masala-home"
+   ]
+  },
+  {
+   "q": "ubla anda",
+   "expect": [
+    "f-in-boiled-egg"
+   ]
+  },
+  {
+   "q": "plain omelette",
+   "expect": [
+    "f-in-omelette"
+   ]
+  },
+  {
+   "q": "desi omelette",
+   "expect": [
+    "f-in-masala-omelette"
+   ]
+  },
+  {
+   "q": "scrambled eggs indian",
+   "expect": [
+    "f-in-egg-bhurji"
+   ]
+  },
+  {
+   "q": "egg masala",
+   "expect": [
+    "f-in-egg-curry"
+   ]
+  },
+  {
+   "q": "kolkata egg roll",
+   "expect": [
+    "f-in-egg-roll"
+   ]
+  },
+  {
+   "q": "mughlai paratha home",
+   "expect": [
+    "f-in-anda-paratha"
+   ]
+  },
+  {
+   "q": "chapatti",
+   "expect": [
+    "f-in-roti"
+   ]
+  },
+  {
+   "q": "chupadi roti",
+   "expect": [
+    "f-in-ghee-roti"
+   ]
+  },
+  {
+   "q": "parantha",
+   "expect": [
+    "f-in-tawa-paratha"
+   ]
+  },
+  {
+   "q": "potato paratha",
+   "expect": [
+    "f-in-aloo-paratha"
+   ]
+  },
+  {
+   "q": "cauliflower paratha",
+   "expect": [
+    "f-in-gobi-paratha"
+   ]
+  },
+  {
+   "q": "pyaaz parantha",
+   "expect": [
+    "f-in-pyaz-paratha"
+   ]
+  },
+  {
+   "q": "lachedar paratha",
+   "expect": [
+    "f-in-lachha-paratha-home"
+   ]
+  },
+  {
+   "q": "luchi",
+   "expect": [
+    "f-in-puri"
+   ]
+  },
+  {
+   "q": "batura",
+   "expect": [
+    "f-in-bhatura-home"
+   ]
+  },
+  {
+   "q": "plain naan",
+   "expect": [
+    "f-in-naan-home"
+   ]
+  },
+  {
+   "q": "corn roti",
+   "expect": [
+    "f-in-makki-roti"
+   ]
+  },
+  {
+   "q": "bajra rotla",
+   "expect": [
+    "f-in-bajra-roti"
+   ]
+  },
+  {
+   "q": "jolada rotti",
+   "expect": [
+    "f-in-jowar-roti"
+   ]
+  },
+  {
+   "q": "methi thepla",
+   "expect": [
+    "f-in-thepla"
+   ]
+  },
+  {
+   "q": "amritsari kulcha home",
+   "expect": [
+    "f-in-kulcha"
+   ]
+  },
+  {
+   "q": "butter toast",
+   "expect": [
+    "f-in-bread-butter"
+   ]
+  },
+  {
+   "q": "double roti",
+   "expect": [
+    "f-in-bread-slice"
+   ]
+  },
+  {
+   "q": "pav bun",
+   "expect": [
+    "f-in-pav"
+   ]
+  },
+  {
+   "q": "poppadom",
+   "expect": [
+    "f-in-papad"
+   ]
+  },
+  {
+   "q": "bihari paratha",
+   "expect": [
+    "f-in-sattu-paratha"
+   ]
+  },
+  {
+   "q": "chana dal paratha",
+   "expect": [
+    "f-in-dal-paratha"
+   ]
+  },
+  {
+   "q": "steamed rice",
+   "expect": [
+    "f-in-plain-rice"
+   ]
+  },
+  {
+   "q": "cumin rice",
+   "expect": [
+    "f-in-jeera-rice-home"
+   ]
+  },
+  {
+   "q": "pulav",
+   "expect": [
+    "f-in-veg-pulao-home"
+   ]
+  },
+  {
+   "q": "green peas rice",
+   "expect": [
+    "f-in-matar-pulao"
+   ]
+  },
+  {
+   "q": "murgh biryani",
+   "expect": [
+    "f-in-chicken-biryani-home"
+   ]
+  },
+  {
+   "q": "mutton biriyani",
+   "expect": [
+    "f-in-mutton-biryani-home"
+   ]
+  },
+  {
+   "q": "veg biriyani",
+   "expect": [
+    "f-in-veg-biryani-home"
+   ]
+  },
+  {
+   "q": "egg biriyani",
+   "expect": [
+    "f-in-egg-biryani-home"
+   ]
+  },
+  {
+   "q": "khichri",
+   "expect": [
+    "f-in-khichdi"
+   ]
+  },
+  {
+   "q": "sambar rice karnataka",
+   "expect": [
+    "f-in-bisi-bele-bath"
+   ]
+  },
+  {
+   "q": "thayir sadam",
+   "expect": [
+    "f-in-curd-rice"
+   ]
+  },
+  {
+   "q": "elumichai sadam",
+   "expect": [
+    "f-in-lemon-rice"
+   ]
+  },
+  {
+   "q": "puliyodharai",
+   "expect": [
+    "f-in-tamarind-rice"
+   ]
+  },
+  {
+   "q": "kobbari annam",
+   "expect": [
+    "f-in-coconut-rice"
+   ]
+  },
+  {
+   "q": "tomato bath",
+   "expect": [
+    "f-in-tomato-rice"
+   ]
+  },
+  {
+   "q": "fried rice",
+   "expect": [
+    "f-in-veg-fried-rice-home"
+   ]
+  },
+  {
+   "q": "daal chawal",
+   "expect": [
+    "f-in-dal-chawal"
+   ]
+  },
+  {
+   "q": "chole rice",
+   "expect": [
+    "f-in-chole-chawal"
+   ]
+  },
+  {
+   "q": "sambar chawal",
+   "expect": [
+    "f-in-sambar-rice"
+   ]
+  },
+  {
+   "q": "khara pongal",
+   "expect": [
+    "f-in-pongal"
+   ]
+  },
+  {
+   "q": "aloo poha",
+   "expect": [
+    "f-in-poha"
+   ]
+  },
+  {
+   "q": "sooji upma",
+   "expect": [
+    "f-in-upma"
+   ]
+  },
+  {
+   "q": "rice idli",
+   "expect": [
+    "f-in-idli"
+   ]
+  },
+  {
+   "q": "dosai",
+   "expect": [
+    "f-in-plain-dosa"
+   ]
+  },
+  {
+   "q": "masale dose",
+   "expect": [
+    "f-in-masala-dosa-home"
+   ]
+  },
+  {
+   "q": "rava dosai",
+   "expect": [
+    "f-in-rava-dosa"
+   ]
+  },
+  {
+   "q": "oothappam",
+   "expect": [
+    "f-in-onion-uttapam"
+   ]
+  },
+  {
+   "q": "uddina vade",
+   "expect": [
+    "f-in-medu-vada"
+   ]
+  },
+  {
+   "q": "gram flour pancake",
+   "expect": [
+    "f-in-besan-cheela"
+   ]
+  },
+  {
+   "q": "pesarattu",
+   "expect": [
+    "f-in-moong-dal-cheela"
+   ]
+  },
+  {
+   "q": "khaman",
+   "expect": [
+    "f-in-dhokla"
+   ]
+  },
+  {
+   "q": "sago khichdi",
+   "expect": [
+    "f-in-sabudana-khichdi"
+   ]
+  },
+  {
+   "q": "daliya oats",
+   "expect": [
+    "f-in-oats-porridge"
+   ]
+  },
+  {
+   "q": "broken wheat porridge",
+   "expect": [
+    "f-in-dalia"
+   ]
+  },
+  {
+   "q": "sevai upma",
+   "expect": [
+    "f-in-vermicelli-upma"
+   ]
+  },
+  {
+   "q": "poori bhaji",
+   "expect": [
+    "f-in-aloo-puri"
+   ]
+  },
+  {
+   "q": "hoppers",
+   "expect": [
+    "f-in-appam"
+   ]
+  },
+  {
+   "q": "misal paav",
+   "expect": [
+    "f-in-misal-pav-home"
+   ]
+  },
+  {
+   "q": "bhaji pav",
+   "expect": [
+    "f-in-pav-bhaji-home"
+   ]
+  },
+  {
+   "q": "sabudana wada",
+   "expect": [
+    "f-in-sabudana-vada"
+   ]
+  },
+  {
+   "q": "samosa chaat samosa",
+   "expect": [
+    "f-in-samosa-home"
+   ]
+  },
+  {
+   "q": "dal kachori",
+   "expect": [
+    "f-in-kachori"
+   ]
+  },
+  {
+   "q": "kanda bhaji",
+   "expect": [
+    "f-in-onion-pakora"
+   ]
+  },
+  {
+   "q": "potato bhaji",
+   "expect": [
+    "f-in-aloo-pakora"
+   ]
+  },
+  {
+   "q": "mirchi vada",
+   "expect": [
+    "f-in-mirchi-bajji"
+   ]
+  },
+  {
+   "q": "batata vada pav",
+   "expect": [
+    "f-in-vada-pav-home"
+   ]
+  },
+  {
+   "q": "thayir vadai",
+   "expect": [
+    "f-in-dahi-vada"
+   ]
+  },
+  {
+   "q": "puchka",
+   "expect": [
+    "f-in-pani-puri"
+   ]
+  },
+  {
+   "q": "jhal muri bhel",
+   "expect": [
+    "f-in-bhel-puri"
+   ]
+  },
+  {
+   "q": "papri chaat",
+   "expect": [
+    "f-in-papdi-chaat"
+   ]
+  },
+  {
+   "q": "aloo patties",
+   "expect": [
+    "f-in-aloo-tikki"
+   ]
+  },
+  {
+   "q": "ragda pattice",
+   "expect": [
+    "f-in-aloo-tikki-chaat"
+   ]
+  },
+  {
+   "q": "bhutta chaat",
+   "expect": [
+    "f-in-sprout-bhel"
+   ]
+  },
+  {
+   "q": "phutana",
+   "expect": [
+    "f-in-roasted-chana"
+   ]
+  },
+  {
+   "q": "roasted peanuts",
+   "expect": [
+    "f-in-masala-peanuts"
+   ]
+  },
+  {
+   "q": "kurmura",
+   "expect": [
+    "f-in-murmura-chivda"
+   ]
+  },
+  {
+   "q": "chiwda",
+   "expect": [
+    "f-in-poha-chivda"
+   ]
+  },
+  {
+   "q": "mathiya",
+   "expect": [
+    "f-in-mathri"
+   ]
+  },
+  {
+   "q": "vegetable sandwich",
+   "expect": [
+    "f-in-veg-sandwich"
+   ]
+  },
+  {
+   "q": "instant noodles masala",
+   "expect": [
+    "f-in-maggi"
+   ]
+  },
+  {
+   "q": "vegetable dumplings",
+   "expect": [
+    "f-in-veg-momos-home"
+   ]
+  },
+  {
+   "q": "chicken dumplings",
+   "expect": [
+    "f-in-chicken-momos-home"
+   ]
+  },
+  {
+   "q": "veg kabab",
+   "expect": [
+    "f-in-hara-bhara-kabab"
+   ]
+  },
+  {
+   "q": "gujarati handvo",
+   "expect": [
+    "f-in-dhokla-snack-handvo"
+   ]
+  },
+  {
+   "q": "suralichi vadi",
+   "expect": [
+    "f-in-khandvi"
+   ]
+  },
+  {
+   "q": "nendran chips",
+   "expect": [
+    "f-in-banana-chips"
+   ]
+  },
+  {
+   "q": "payasam",
+   "expect": [
+    "f-in-kheer"
+   ]
+  },
+  {
+   "q": "vermicelli kheer",
+   "expect": [
+    "f-in-seviyan-kheer"
+   ]
+  },
+  {
+   "q": "suji ka halwa",
+   "expect": [
+    "f-in-sooji-halwa"
+   ]
+  },
+  {
+   "q": "carrot halwa",
+   "expect": [
+    "f-in-gajar-halwa"
+   ]
+  },
+  {
+   "q": "kada prasad",
+   "expect": [
+    "f-in-aate-ka-halwa"
+   ]
+  },
+  {
+   "q": "besan ke laddoo",
+   "expect": [
+    "f-in-besan-ladoo"
+   ]
+  },
+  {
+   "q": "motichur laddu",
+   "expect": [
+    "f-in-motichoor-ladoo"
+   ]
+  },
+  {
+   "q": "thengai laddu",
+   "expect": [
+    "f-in-coconut-ladoo"
+   ]
+  },
+  {
+   "q": "jamun",
+   "expect": [
+    "f-in-gulab-jamun-home"
+   ]
+  },
+  {
+   "q": "jalabi",
+   "expect": [
+    "f-in-jalebi"
+   ]
+  },
+  {
+   "q": "rasagola",
+   "expect": [
+    "f-in-rasgulla"
+   ]
+  },
+  {
+   "q": "kaju katri",
+   "expect": [
+    "f-in-kaju-katli"
+   ]
+  },
+  {
+   "q": "khoa barfi",
+   "expect": [
+    "f-in-milk-barfi"
+   ]
+  },
+  {
+   "q": "mathura peda",
+   "expect": [
+    "f-in-peda"
+   ]
+  },
+  {
+   "q": "matho",
+   "expect": [
+    "f-in-shrikhand"
+   ]
+  },
+  {
+   "q": "matka kulfi",
+   "expect": [
+    "f-in-kulfi-home"
+   ]
+  },
+  {
+   "q": "gur chikki",
+   "expect": [
+    "f-in-chikki"
+   ]
+  },
+  {
+   "q": "ellu urundai",
+   "expect": [
+    "f-in-til-ladoo"
+   ]
+  },
+  {
+   "q": "basundi",
+   "expect": [
+    "f-in-rabri"
+   ]
+  },
+  {
+   "q": "kozhukattai",
+   "expect": [
+    "f-in-modak"
+   ]
+  },
+  {
+   "q": "obbattu",
+   "expect": [
+    "f-in-puran-poli"
+   ]
+  },
+  {
+   "q": "satyanarayan sheera",
+   "expect": [
+    "f-in-banana-sheera"
+   ]
+  },
+  {
+   "q": "ground rice pudding",
+   "expect": [
+    "f-in-phirni"
+   ]
+  },
+  {
+   "q": "khajur pak",
+   "expect": [
+    "f-in-dry-fruit-ladoo"
+   ]
+  },
+  {
+   "q": "dahi boondi",
+   "expect": [
+    "f-in-boondi-raita"
+   ]
+  },
+  {
+   "q": "kakdi raita",
+   "expect": [
+    "f-in-cucumber-raita"
+   ]
+  },
+  {
+   "q": "kachumber raita",
+   "expect": [
+    "f-in-onion-raita"
+   ]
+  },
+  {
+   "q": "yogurt",
+   "expect": [
+    "f-in-plain-curd"
+   ]
+  },
+  {
+   "q": "mattha",
+   "expect": [
+    "f-in-chaas"
+   ]
+  },
+  {
+   "q": "pudina chutney",
+   "expect": [
+    "f-in-green-chutney"
+   ]
+  },
+  {
+   "q": "thengai chutney",
+   "expect": [
+    "f-in-coconut-chutney"
+   ]
+  },
+  {
+   "q": "tamatar chutney",
+   "expect": [
+    "f-in-tomato-chutney"
+   ]
+  },
+  {
+   "q": "saunth",
+   "expect": [
+    "f-in-imli-chutney"
+   ]
+  },
+  {
+   "q": "groundnut chutney",
+   "expect": [
+    "f-in-peanut-chutney"
+   ]
+  },
+  {
+   "q": "salad",
+   "expect": [
+    "f-in-kachumber"
+   ]
+  },
+  {
+   "q": "achar",
+   "expect": [
+    "f-in-nimbu-achar"
+   ]
+  },
+  {
+   "q": "raw mango drink",
+   "expect": [
+    "f-in-aam-panna"
+   ]
+  },
+  {
+   "q": "phal chaat",
+   "expect": [
+    "f-in-fruit-chaat"
+   ]
+  },
+  {
+   "q": "tea with milk",
+   "expect": [
+    "f-in-chai"
+   ]
+  },
+  {
+   "q": "pheeki chai",
+   "expect": [
+    "f-in-chai-no-sugar"
+   ]
+  },
+  {
+   "q": "south indian coffee",
+   "expect": [
+    "f-in-filter-coffee"
+   ]
+  },
+  {
+   "q": "nescafe with milk",
+   "expect": [
+    "f-in-milk-coffee"
+   ]
+  },
+  {
+   "q": "golden milk",
+   "expect": [
+    "f-in-haldi-doodh"
+   ]
+  },
+  {
+   "q": "meethi lassi",
+   "expect": [
+    "f-in-sweet-lassi"
+   ]
+  },
+  {
+   "q": "chaach lassi",
+   "expect": [
+    "f-in-salted-lassi"
+   ]
+  },
+  {
+   "q": "lemonade",
+   "expect": [
+    "f-in-nimbu-pani"
+   ]
+  },
+  {
+   "q": "tender coconut",
+   "expect": [
+    "f-in-coconut-water"
+   ]
+  },
+  {
+   "q": "almond milk drink",
+   "expect": [
+    "f-in-badam-milk"
+   ]
+  },
+  {
+   "q": "kela shake",
+   "expect": [
+    "f-in-banana-shake"
+   ]
+  },
+  {
+   "q": "aam shake",
+   "expect": [
+    "f-in-mango-shake"
+   ]
+  },
+  {
+   "q": "sattu ka sharbat",
+   "expect": [
+    "f-in-sattu-drink"
+   ]
+  },
+  {
+   "q": "buckwheat puri",
+   "expect": [
+    "f-in-kuttu-puri"
+   ]
+  },
+  {
+   "q": "kuttu paratha",
+   "expect": [
+    "f-in-kuttu-roti"
+   ]
+  },
+  {
+   "q": "water chestnut flour puri",
+   "expect": [
+    "f-in-singhara-puri"
+   ]
+  },
+  {
+   "q": "singhara atta halwa",
+   "expect": [
+    "f-in-singhara-halwa"
+   ]
+  },
+  {
+   "q": "upvas batata",
+   "expect": [
+    "f-in-vrat-aloo"
+   ]
+  },
+  {
+   "q": "javvarisi payasam",
+   "expect": [
+    "f-in-sabudana-kheer"
+   ]
+  },
+  {
+   "q": "vrat ke chawal",
+   "expect": [
+    "f-in-vrat-rice-samak"
+   ]
+  },
+  {
+   "q": "farali namkeen",
+   "expect": [
+    "f-in-farali-chivda"
+   ]
+  },
+  {
+   "q": "upvas tikki",
+   "expect": [
+    "f-in-aloo-tikki-vrat"
+   ]
+  },
+  {
+   "q": "ghiya kheer",
+   "expect": [
+    "f-in-lauki-kheer"
+   ]
+  },
+  {
+   "q": "shakarkand chaat",
+   "expect": [
+    "f-in-shakarkandi-chaat-vrat"
+   ]
+  },
+  {
+   "q": "iftar dates milk",
+   "expect": [
+    "f-in-dates-milk"
+   ]
+  },
+  {
+   "q": "arbi fry vrat",
+   "expect": [
+    "f-in-arbi-vrat"
+   ]
+  },
+  {
+   "q": "buckwheat cheela",
+   "expect": [
+    "f-in-kuttu-cheela"
+   ]
+  },
+  {
+   "q": "kela",
+   "expect": [
+    "f-in-banana"
+   ]
+  },
+  {
+   "q": "aam",
+   "expect": [
+    "f-in-mango"
+   ]
+  },
+  {
+   "q": "seb",
+   "expect": [
+    "f-in-apple"
+   ]
+  },
+  {
+   "q": "papita",
+   "expect": [
+    "f-in-papaya"
+   ]
+  },
+  {
+   "q": "amrud",
+   "expect": [
+    "f-in-guava"
+   ]
+  },
+  {
+   "q": "tarbuj",
+   "expect": [
+    "f-in-watermelon"
+   ]
+  },
+  {
+   "q": "murgh makhani",
+   "expect": [
+    "f-in-butter-chicken-restaurant"
+   ]
+  },
+  {
+   "q": "ctm",
+   "expect": [
+    "f-in-chicken-tikka-masala-restaurant"
+   ]
+  },
+  {
+   "q": "black dal",
+   "expect": [
+    "f-in-dal-makhani-restaurant"
+   ]
+  },
+  {
+   "q": "amritsari chole",
+   "expect": [
+    "f-in-chole-restaurant"
+   ]
+  },
+  {
+   "q": "chole bhatura",
+   "expect": [
+    "f-in-chole-bhature-restaurant"
+   ]
+  },
+  {
+   "q": "matar kulcha",
+   "expect": [
+    "f-in-chole-kulche-restaurant"
+   ]
+  },
+  {
+   "q": "dum biryani",
+   "expect": [
+    "f-in-chicken-biryani-restaurant"
+   ]
+  },
+  {
+   "q": "gosht biryani",
+   "expect": [
+    "f-in-hyderabadi-mutton-biryani-restaurant"
+   ]
+  },
+  {
+   "q": "schezwan fried rice",
+   "expect": [
+    "f-in-veg-fried-rice-restaurant"
+   ]
+  },
+  {
+   "q": "chowmein",
+   "expect": [
+    "f-in-hakka-noodles-restaurant"
+   ]
+  },
+  {
+   "q": "chilli chicken gravy",
+   "expect": [
+    "f-in-chilli-chicken-restaurant"
+   ]
+  },
+  {
+   "q": "cauliflower manchurian",
+   "expect": [
+    "f-in-gobi-manchurian-restaurant"
+   ]
+  },
+  {
+   "q": "veg manchurian dry",
+   "expect": [
+    "f-in-veg-manchurian-restaurant"
+   ]
+  },
+  {
+   "q": "momos",
+   "expect": [
+    "f-in-veg-momos-restaurant"
+   ]
+  },
+  {
+   "q": "tandoori murgh",
+   "expect": [
+    "f-in-tandoori-chicken-restaurant"
+   ]
+  },
+  {
+   "q": "goan fish curry",
+   "expect": [
+    "f-in-fish-curry-restaurant"
+   ]
+  },
+  {
+   "q": "jhinga masala",
+   "expect": [
+    "f-in-prawn-masala-restaurant"
+   ]
+  },
+  {
+   "q": "idli plate",
+   "expect": [
+    "f-in-idli-sambar-restaurant"
+   ]
+  },
+  {
+   "q": "butter pav bhaji",
+   "expect": [
+    "f-in-pav-bhaji-restaurant"
+   ]
+  },
+  {
+   "q": "punjabi samosa",
+   "expect": [
+    "f-in-samosa-restaurant"
+   ]
+  },
+  {
+   "q": "veg meals",
+   "expect": [
+    "f-in-veg-thali-restaurant"
+   ]
+  },
+  {
+   "q": "non veg meals",
+   "expect": [
+    "f-in-non-veg-thali-restaurant"
+   ]
+  },
+  {
+   "q": "butter nan",
+   "expect": [
+    "f-in-butter-naan-restaurant"
+   ]
+  },
+  {
+   "q": "milk",
+   "expect": [
+    "f-usda-sr-171265"
+   ]
+  },
+  {
+   "q": "doodh",
+   "expect": [
+    "f-usda-sr-171265"
+   ]
+  },
+  {
+   "q": "toned milk",
+   "expect": [
+    "f-usda-sr-171267"
+   ]
+  },
+  {
+   "q": "dahi",
+   "expect": [
+    "f-in-plain-curd",
+    "f-usda-sr-171284"
+   ]
+  },
+  {
+   "q": "curd",
+   "expect": [
+    "f-in-plain-curd",
+    "f-usda-sr-171284"
+   ]
+  },
+  {
+   "q": "anda",
+   "expect": [
+    "f-usda-sr-171287",
+    "f-usda-sr-173424",
+    "f-in-boiled-egg"
+   ]
+  },
+  {
+   "q": "boiled egg",
+   "expect": [
+    "f-in-boiled-egg",
+    "f-usda-sr-173424"
+   ]
+  },
+  {
+   "q": "egg",
+   "expect": [
+    "f-in-boiled-egg",
+    "f-usda-sr-171287",
+    "f-usda-sr-173424"
+   ]
+  },
+  {
+   "q": "banana",
+   "expect": [
+    "f-in-banana",
+    "f-usda-sr-173944"
+   ]
+  },
+  {
+   "q": "apple",
+   "expect": [
+    "f-in-apple",
+    "f-usda-sr-171688"
+   ]
+  },
+  {
+   "q": "mango",
+   "expect": [
+    "f-in-mango",
+    "f-usda-sr-169910"
+   ]
+  },
+  {
+   "q": "papaya",
+   "expect": [
+    "f-in-papaya",
+    "f-cnf-1628"
+   ]
+  },
+  {
+   "q": "amrood",
+   "expect": [
+    "f-in-guava",
+    "f-usda-sr-173044"
+   ]
+  },
+  {
+   "q": "watermelon",
+   "expect": [
+    "f-in-watermelon",
+    "f-usda-sr-167765"
+   ]
+  },
+  {
+   "q": "tarbooz",
+   "expect": [
+    "f-in-watermelon",
+    "f-usda-sr-167765"
+   ]
+  },
+  {
+   "q": "orange",
+   "expect": [
+    "f-usda-sr-169097"
+   ]
+  },
+  {
+   "q": "anar",
+   "expect": [
+    "f-usda-sr-169134"
+   ]
+  },
+  {
+   "q": "rice",
+   "expect": [
+    "f-in-plain-rice",
+    "f-usda-sr-169757"
+   ]
+  },
+  {
+   "q": "chawal",
+   "expect": [
+    "f-in-plain-rice",
+    "f-usda-sr-169757"
+   ]
+  },
+  {
+   "q": "roti",
+   "expect": [
+    "f-in-roti"
+   ]
+  },
+  {
+   "q": "chapati",
+   "expect": [
+    "f-in-roti",
+    "f-cnf-7250"
+   ]
+  },
+  {
+   "q": "phulka",
+   "expect": [
+    "f-in-roti",
+    "f-cnf-7250"
+   ]
+  },
+  {
+   "q": "paratha",
+   "expect": [
+    "f-in-tawa-paratha",
+    "f-cnf-7251"
+   ]
+  },
+  {
+   "q": "paneer",
+   "expect": [
+    "f-cofid-12-495"
+   ]
+  },
+  {
+   "q": "ghee",
+   "expect": [
+    "f-cnf-7829"
+   ]
+  },
+  {
+   "q": "butter",
+   "expect": [
+    "f-usda-sr-173410"
+   ]
+  },
+  {
+   "q": "badam",
+   "expect": [
+    "f-usda-sr-170567"
+   ]
+  },
+  {
+   "q": "almonds",
+   "expect": [
+    "f-usda-sr-170567"
+   ]
+  },
+  {
+   "q": "kaju",
+   "expect": [
+    "f-usda-sr-170162"
+   ]
+  },
+  {
+   "q": "moongphali",
+   "expect": [
+    "f-usda-sr-173806",
+    "f-in-masala-peanuts"
+   ]
+  },
+  {
+   "q": "peanuts",
+   "expect": [
+    "f-usda-sr-173806",
+    "f-in-masala-peanuts"
+   ]
+  },
+  {
+   "q": "oats",
+   "expect": [
+    "f-usda-sr-173904",
+    "f-in-oats-porridge"
+   ]
+  },
+  {
+   "q": "bread",
+   "expect": [
+    "f-in-bread-slice",
+    "f-usda-sr-174924"
+   ]
+  },
+  {
+   "q": "whey",
+   "expect": [
+    "f-supp-whey-protein-concentrate",
+    "f-supp-whey-protein-isolate"
+   ]
+  },
+  {
+   "q": "whey protein",
+   "expect": [
+    "f-supp-whey-protein-concentrate",
+    "f-supp-whey-protein-isolate"
+   ]
+  },
+  {
+   "q": "creatine",
+   "expect": [
+    "f-supp-creatine-monohydrate"
+   ]
+  },
+  {
+   "q": "fish oil",
+   "expect": [
+    "f-supp-fish-oil-1000"
+   ]
+  },
+  {
+   "q": "vitamin d",
+   "expect": [
+    "f-supp-vitamin-d3-1000",
+    "f-supp-vitamin-d3-60000",
+    "f-supp-vitamin-d3-2000"
+   ]
+  },
+  {
+   "q": "b12",
+   "expect": [
+    "f-supp-vitamin-b12-500",
+    "f-supp-vitamin-b12-1500"
+   ]
+  },
+  {
+   "q": "chai",
+   "expect": [
+    "f-in-chai"
+   ]
+  },
+  {
+   "q": "tea",
+   "expect": [
+    "f-in-chai",
+    "f-usda-sr-173227"
+   ]
+  },
+  {
+   "q": "coffee",
+   "expect": [
+    "f-in-filter-coffee",
+    "f-in-milk-coffee",
+    "f-usda-sr-171890"
+   ]
+  },
+  {
+   "q": "sugar",
+   "expect": [
+    "f-usda-sr-169655"
+   ]
+  },
+  {
+   "q": "cheeni",
+   "expect": [
+    "f-usda-sr-169655"
+   ]
+  },
+  {
+   "q": "gud",
+   "expect": [
+    "f-usda-sr-168833"
+   ]
+  },
+  {
+   "q": "poha",
+   "expect": [
+    "f-in-poha"
+   ]
+  },
+  {
+   "q": "upma",
+   "expect": [
+    "f-in-upma"
+   ]
+  },
+  {
+   "q": "idli",
+   "expect": [
+    "f-in-idli"
+   ]
+  },
+  {
+   "q": "dosa",
+   "expect": [
+    "f-in-plain-dosa",
+    "f-in-masala-dosa-home"
+   ]
+  },
+  {
+   "q": "samosa",
+   "expect": [
+    "f-in-samosa-home",
+    "f-in-samosa-restaurant",
+    "f-cnf-6751"
+   ]
+  },
+  {
+   "q": "biryani",
+   "expect": [
+    "f-in-chicken-biryani-home",
+    "f-in-chicken-biryani-restaurant",
+    "f-in-veg-biryani-home"
+   ]
+  },
+  {
+   "q": "maggi",
+   "expect": [
+    "f-in-maggi"
+   ]
+  },
+  {
+   "q": "pav bhaji",
+   "expect": [
+    "f-in-pav-bhaji-home",
+    "f-in-pav-bhaji-restaurant"
+   ]
+  },
+  {
+   "q": "chole bhature",
+   "expect": [
+    "f-in-chole-bhature-restaurant"
+   ]
+  },
+  {
+   "q": "rajma chawal",
+   "expect": [
+    "f-in-rajma-chawal"
+   ]
+  },
+  {
+   "q": "aloo",
+   "expect": [
+    "f-usda-sr-170440"
+   ]
+  },
+  {
+   "q": "pyaz",
+   "expect": [
+    "f-usda-sr-170000"
+   ]
+  },
+  {
+   "q": "tamatar",
+   "expect": [
+    "f-usda-sr-170457"
+   ]
+  },
+  {
+   "q": "kheera",
+   "expect": [
+    "f-usda-sr-168409"
+   ]
+  },
+  {
+   "q": "palak",
+   "expect": [
+    "f-usda-sr-168463",
+    "f-in-palak-saag"
+   ]
+  },
+  {
+   "q": "soya chunks",
+   "expect": [
+    "f-cnf-3327",
+    "f-in-soya-chunks-curry"
+   ]
+  },
+  {
+   "q": "sprouts",
+   "expect": [
+    "f-cnf-2009",
+    "f-in-sprouts-usal",
+    "f-in-moong-sprouts-salad"
+   ]
+  },
+  {
+   "q": "chicken breast",
+   "expect": [
+    "f-cnf-842"
+   ]
+  },
+  {
+   "q": "dal",
+   "expect": [
+    "f-in-dal-tadka",
+    "f-in-dal-fry",
+    "f-in-toor-dal",
+    "f-in-moong-dal",
+    "f-in-masoor-dal"
+   ]
+  },
+  {
+   "q": "khichdi",
+   "expect": [
+    "f-in-khichdi",
+    "f-in-masala-khichdi"
+   ]
+  },
+  {
+   "q": "dal makhni",
+   "expect": [
+    "f-in-dal-makhani-home",
+    "f-in-dal-makhani-restaurant"
+   ]
+  },
+  {
+   "q": "paneer tika",
+   "expect": [
+    "f-in-paneer-tikka-home",
+    "f-in-paneer-tikka-restaurant"
+   ]
+  },
+  {
+   "q": "chiken biryani",
+   "expect": [
+    "f-in-chicken-biryani-home",
+    "f-in-chicken-biryani-restaurant"
+   ]
+  },
+  {
+   "q": "aloo parata",
+   "expect": [
+    "f-in-aloo-paratha"
+   ]
+  },
+  {
+   "q": "idly",
+   "expect": [
+    "f-in-idli"
+   ]
+  },
+  {
+   "q": "sambhar",
+   "expect": [
+    "f-in-sambar"
+   ]
+  },
+  {
+   "q": "rajmah",
+   "expect": [
+    "f-in-rajma"
+   ]
+  },
+  {
+   "q": "bhatura",
+   "expect": [
+    "f-in-bhatura-home",
+    "f-in-chole-bhature-restaurant"
+   ]
+  },
+  {
+   "q": "gulab jamoon",
+   "expect": [
+    "f-in-gulab-jamun-home"
+   ]
+  },
+  {
+   "q": "jalebi",
+   "expect": [
+    "f-in-jalebi"
+   ]
+  },
+  {
+   "q": "rasgula",
+   "expect": [
+    "f-in-rasgulla"
+   ]
+  },
+  {
+   "q": "butter chiken",
+   "expect": [
+    "f-in-butter-chicken-home",
+    "f-in-butter-chicken-restaurant"
+   ]
+  },
+  {
+   "q": "palak panir",
+   "expect": [
+    "f-in-palak-paneer",
+    "f-in-palak-paneer-restaurant"
+   ]
+  },
+  {
+   "q": "matar panir",
+   "expect": [
+    "f-in-matar-paneer"
+   ]
+  },
+  {
+   "q": "bhindi masaala",
+   "expect": [
+    "f-in-bhindi-masala"
+   ]
+  },
+  {
+   "q": "baigan bharta",
+   "expect": [
+    "f-in-baingan-bharta"
+   ]
+  },
+  {
+   "q": "dhokla",
+   "expect": [
+    "f-in-dhokla"
+   ]
+  },
+  {
+   "q": "upmaa",
+   "expect": [
+    "f-in-upma"
+   ]
+  },
+  {
+   "q": "pohe",
+   "expect": [
+    "f-in-poha"
+   ]
+  },
+  {
+   "q": "vada pao",
+   "expect": [
+    "f-in-vada-pav-home",
+    "f-in-vada-pav-restaurant"
+   ]
+  },
+  {
+   "q": "lassi",
+   "expect": [
+    "f-in-sweet-lassi",
+    "f-in-salted-lassi",
+    "f-in-mango-lassi"
+   ]
+  },
+  {
+   "q": "chaas",
+   "expect": [
+    "f-in-chaas"
+   ]
+  },
+  {
+   "q": "nimbu paani",
+   "expect": [
+    "f-in-nimbu-pani"
+   ]
+  },
+  {
+   "q": "kadhi pakoda",
+   "expect": [
+    "f-in-kadhi-pakora"
+   ]
+  },
+  {
+   "q": "sabudana khichri",
+   "expect": [
+    "f-in-sabudana-khichdi"
+   ]
+  },
+  {
+   "q": "kuttu ki puri",
+   "expect": [
+    "f-in-kuttu-puri"
+   ]
+  },
+  {
+   "q": "thepla",
+   "expect": [
+    "f-in-thepla"
+   ]
+  },
+  {
+   "q": "masala dosai",
+   "expect": [
+    "f-in-masala-dosa-home",
+    "f-in-masala-dosa-restaurant"
+   ]
+  },
+  {
+   "q": "egg bhurji",
+   "expect": [
+    "f-in-egg-bhurji"
+   ]
+  },
+  {
+   "q": "omlette",
+   "expect": [
+    "f-in-omelette",
+    "f-in-masala-omelette"
+   ]
+  },
+  {
+   "q": "kheer",
+   "expect": [
+    "f-in-kheer"
+   ]
+  },
+  {
+   "q": "halwa",
+   "expect": [
+    "f-in-sooji-halwa",
+    "f-in-gajar-halwa",
+    "f-in-moong-dal-halwa",
+    "f-in-aate-ka-halwa"
+   ]
+  }
+ ]
+}

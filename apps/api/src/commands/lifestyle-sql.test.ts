@@ -39,7 +39,7 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
   /** The app's own command, as a sync push. */
   const push = async (command: string, input: unknown) => {
     const r = await runMutation(kit.db, USER, { id: CLIENT, deviceId: DEVICE }, { id: ++mutation, changeId: randomUUID(), command, input, issuedAt: new Date().toISOString() }, 0, { commands: commandByName });
-    assert.ok(r.ok !== false, `${command}: ${JSON.stringify(r)}`);
+    assert.ok(r.status !== 'rejected', `${command}: ${JSON.stringify(r)}`);
     return r;
   };
 
@@ -56,10 +56,10 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
         (${q(CATALOGUE)}, 'f-test-chapati', 'food', 1, 'usda_sr', 'fam-roti', false, 1),
         (${q(CATALOGUE)}, 'f-test-dal', 'food', 1, 'cofid', null, false, 1);
       insert into app.food_revisions (owner_id, food_id, revision, name, basis_amount, basis_unit, catalog_rev, created_at, energy_j, protein_g, caffeine_mg) values
-        (${q(CATALOGUE)}, 'f-test-roti', 1, 'Roti, wholewheat', 100, 'g', 1, now(), 1200000, 9, null),
-        (${q(CATALOGUE)}, 'f-test-chapati', 1, 'Chapati, plain', 100, 'g', 1, now(), 1250000, 8, null),
+        (${q(CATALOGUE)}, 'f-test-roti', 1, 'Zorbloti, wholewheat', 100, 'g', 1, now(), 1200000, 9, null),
+        (${q(CATALOGUE)}, 'f-test-chapati', 1, 'Zorbloti, plain', 100, 'g', 1, now(), 1250000, 8, null),
         (${q(CATALOGUE)}, 'f-test-dal', 1, 'Lentils, red, boiled', 100, 'g', 1, now(), 480000, 7, null);
-      insert into app.food_aliases (owner_id, food_id, alias, lang) values (${q(CATALOGUE)}, 'f-test-dal', 'masoor dal', 'hinglish');
+      insert into app.food_aliases (owner_id, food_id, alias, lang) values (${q(CATALOGUE)}, 'f-test-dal', 'zorbmasoor dal', 'hinglish');
       commit;`);
     kit.pg.sql(`update app.profiles set birth_date = '1995-05-01', sex = 'male', stature_m = 1.8 where owner_id = ${q(USER)};`.replace('update', `begin; select set_config('swole.purging','on',true); update`) + ' commit;');
   });
@@ -68,11 +68,14 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
   });
 
   test('find_foods: words in names or aliases, one food per family, its main first', async () => {
-    const r = await ok('find_foods', { query: 'roti' });
+    const r = await ok('find_foods', { query: 'zorbloti' });
     assert.deepEqual(r.foods.map((f: { id: string }) => f.id), ['f-test-roti']);
-    const dal = await ok('find_foods', { query: 'masoor dal' });
+    const dal = await ok('find_foods', { query: 'zorbmasoor dal' });
     assert.equal(dal.foods[0].id, 'f-test-dal');
     assert.equal(dal.foods[0].source.attribution.length > 0, true);
+    // The seeded catalogue: the Indian set answers its own names first.
+    const roti = await ok('find_foods', { query: 'roti' });
+    assert.equal(roti.foods[0].id, 'f-in-roti');
     const missing = await err('find_foods', { query: 'roti' }, agent(['read']));
     assert.equal(missing.error, 'forbidden');
   });

@@ -1,0 +1,50 @@
+{
+  "byNormalizedHeaderContains": [
+    {"match": "Energie, Règlement UE N° 1169", "key": "energy_kj", "require": "kJ"},
+    {"match": "Energie, Règlement UE N° 1169", "key": "energy_kcal", "require": "kcal"},
+    {"match": "Eau (g", "key": "water_g"},
+    {"match": "Protéines, N x 6.25 (g", "key": "protein_g"},
+    {"match": "Glucides (g", "key": "carbohydrate_g"},
+    {"match": "Lipides (g", "key": "fat_g"},
+    {"match": "Sucres (g", "key": "sugars_g"},
+    {"match": "Fibres alimentaires (g", "key": "fiber_g"},
+    {"match": "Alcool", "key": "alcohol_g"},
+    {"match": "Cendres (g", "key": "ash_g"},
+    {"match": "AG saturés (g", "key": "fat_saturated_g"},
+    {"match": "AG monoinsaturés (g", "key": "fat_monounsaturated_g"},
+    {"match": "AG polyinsaturés (g", "key": "fat_polyunsaturated_g"},
+    {"match": "Cholestérol (mg", "key": "cholesterol_mg"},
+    {"match": "Activité vitaminique A, équivalents rétinol", "key": "vitamin_a_rae_ug"},
+    {"match": "Vitamine C (mg", "key": "vitamin_c_mg"},
+    {"match": "Vitamine D (µg", "key": "vitamin_d_ug"},
+    {"match": "Vitamine E (mg", "key": "vitamin_e_mg"},
+    {"match": "Vitamine K1 (µg", "key": "vitamin_k_ug"},
+    {"match": "Vitamine B12", "key": "vitamin_b12_ug"},
+    {"match": "Vitamine B1", "key": "thiamin_mg"},
+    {"match": "Vitamine B2", "key": "riboflavin_mg"},
+    {"match": "Vitamine B3", "key": "niacin_mg"},
+    {"match": "Vitamine B5", "key": "pantothenic_acid_mg"},
+    {"match": "Vitamine B6 (mg", "key": "vitamin_b6_mg"},
+    {"match": "Vitamine B9 ou Folates totaux (µg", "key": "folate_ug"},
+    {"match": "Sodium (mg", "key": "sodium_mg"},
+    {"match": "Potassium (mg", "key": "potassium_mg"},
+    {"match": "Calcium (mg", "key": "calcium_mg"},
+    {"match": "Magnésium (mg", "key": "magnesium_mg"},
+    {"match": "Phosphore (mg", "key": "phosphorus_mg"},
+    {"match": "Fer (mg", "key": "iron_mg"},
+    {"match": "Zinc (mg", "key": "zinc_mg"},
+    {"match": "Cuivre (mg", "key": "copper_mg"},
+    {"match": "Manganèse (mg", "key": "manganese_mg"},
+    {"match": "Sélénium (µg", "key": "selenium_ug"},
+    {"match": "Iode (µg", "key": "iodine_ug"}
+  ],
+  "omega3_matches": [
+    "AG 18:3 c9,c12,c15 (n-3)",
+    "AG 20:5",
+    "AG 22:6"
+  ],
+  "omega6_matches": [
+    "AG 18:2 9c,12c (n-6)",
+    "AG 20:4"
+  ]
+}

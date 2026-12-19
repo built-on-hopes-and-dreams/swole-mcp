@@ -1,0 +1,70 @@
+// The food pack on the phone (ADR 0053): a fresh catalogue copies the pack's rows and indexes them;
+// search finds words, Hinglish spellings and aliases, shows one food per family, ranks the user's own
+// history first; a later release re-indexes the foods it replaces, and an archived food leaves search.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { CATALOGUE_ACCOUNT } from '@swole/shared';
+import { EMPTY_LOCK, buildFoods, foodRows, writePack, type Item } from '../../../../scripts/foods/build.ts';
+import { testEngine } from '../../test/node-sqlite';
+import { applyRelease, catalogRev } from './catalog';
+import { searchFoods } from './foodSearch';
+
+const item = (id: string, name: string, over: Partial<Item> = {}): Item => ({
+  id, kind: 'food', sourceId: 'cofid', sourceRef: null, name, basisAmount: 100, basisUnit: 'g', yieldG: null, servings: null,
+  values: { energy_j: 600_000, protein_g: 12 }, ingredients: [], sourceNote: null, portions: [], aliases: [],
+  familyId: null, familyMain: false, replacedBy: null, retired: false, ...over,
+});
+
+test('the pack fills the catalogue; search, families, history and releases', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-pack-'));
+  try {
+    const items = [
+      item('f-cofid-egg', 'Egg, whole, boiled', { familyId: 'fam-egg', familyMain: true }),
+      item('f-usda-sr-egg', 'Egg, whole, boiled', { sourceId: 'usda_sr', familyId: 'fam-egg', aliases: [{ alias: 'anda', lang: 'hinglish' }] }),
+      item('f-in-dal-makhani', 'Dal makhani', { kind: 'recipe', sourceId: 'indian_set', ingredients: [{ foodId: 'f-cofid-egg', amount: 10 }], yieldG: 10 }),
+      item('f-cofid-milk', 'Milk, whole'),
+      item('f-cofid-milk-choc', 'Milk chocolate'),
+    ];
+    const build = buildFoods({ items, lock: EMPTY_LOCK, retired: [], replacements: {}, today: '2026-12-01' });
+    writePack(build, join(dir, 'pack.db'));
+    const { sql } = testEngine('00000000-0000-4000-8000-0000000000aa', { packs: [{ path: join(dir, 'pack.db') }] });
+    assert.equal(catalogRev(sql, 'foods'), 1);
+    assert.equal(sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM cat.foods')!.n, 5);
+    const owner = '00000000-0000-4000-8000-0000000000aa';
+    const ids = (q: string, history?: Parameters<typeof searchFoods>[3]) => searchFoods(sql, owner, q, history).map((r) => r.id);
+
+    // One per family: the main for plain words, the member that carries the alias for the alias.
+    assert.deepEqual(ids('egg boiled'), ['f-cofid-egg']);
+    assert.deepEqual(ids('anda'), ['f-usda-sr-egg']);
+    // A Hinglish spelling finds the dish through trigrams.
+    assert.equal(ids('dal makhni')[0], 'f-in-dal-makhani');
+    // The plain food first; the user's own history outranks it.
+    assert.equal(ids('milk')[0], 'f-cofid-milk');
+    assert.equal(ids('milk', { history: new Map([['f-cofid-milk-choc', { daysAgo: [0, 1, 2] }]]) })[0], 'f-cofid-milk-choc');
+
+    // A later release replaces a food whole and re-indexes it; an archived food leaves search.
+    const rows = foodRows(build.foods);
+    const milk = rows.foods.find((f) => f.id === 'f-cofid-milk')!;
+    const milkRev = rows.food_revisions.find((r) => r.food_id === 'f-cofid-milk')!;
+    const egg = rows.foods.find((f) => f.id === 'f-cofid-egg')!;
+    sql.execSync('BEGIN'); // the engine applies a release inside its transaction
+    applyRelease(sql, {
+      domain: 'foods', rev: 2, since: 1,
+      tables: {
+        foods: [{ ...milk, catalog_rev: 2, current_revision: 2, seq: 0, version: 0 }, { ...egg, catalog_rev: 2, archived_at: '2026-12-02T00:00:00.000Z', seq: 0, version: 0 }],
+        food_revisions: [{ ...milkRev, seq: 0 }, { ...milkRev, revision: 2, name: 'Doodh, full cream', catalog_rev: 2, seq: 0 }, ...rows.food_revisions.filter((r) => r.food_id === 'f-cofid-egg').map((r) => ({ ...r, seq: 0 }))],
+        recipe_ingredients: [], food_portions: [], food_aliases: [], food_search_vectors: [],
+      },
+    });
+    sql.execSync('COMMIT');
+    assert.equal(catalogRev(sql, 'foods'), 2);
+    assert.deepEqual(ids('doodh'), ['f-cofid-milk']);
+    assert.deepEqual(ids('egg boiled'), ['f-usda-sr-egg'], 'the archived main leaves; its family shows the next member');
+    assert.equal(sql.getFirstSync<{ owner_id: string }>(`SELECT owner_id FROM cat.foods WHERE id = 'f-cofid-milk'`)!.owner_id, CATALOGUE_ACCOUNT);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

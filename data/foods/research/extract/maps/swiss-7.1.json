@@ -1,0 +1,43 @@
+{
+  "byHeader": {
+    "Energy, kilocalories (kcal)": "energy_kcal",
+    "Energy, kilojoules (kJ)": "energy_kj",
+    "Water (g)": "water_g",
+    "Protein (g)": "protein_g",
+    "Fat, total (g)": "fat_g",
+    "Carbohydrates, available (g)": "carbohydrate_g",
+    "Dietary fibres (g)": "fiber_g",
+    "Sugars (g)": "sugars_g",
+    "Alcohol (g)": "alcohol_g",
+    "Fatty acids, saturated (g)": "fat_saturated_g",
+    "Fatty acids, monounsaturated (g)": "fat_monounsaturated_g",
+    "Fatty acids, polyunsaturated (g)": "fat_polyunsaturated_g",
+    "Cholesterol (mg)": "cholesterol_mg",
+    "Vitamin A activity, RAE (µg)": "vitamin_a_rae_ug",
+    "Vitamin C (ascorbic acid) (mg)": "vitamin_c_mg",
+    "Vitamin D (calciferol) (µg)": "vitamin_d_ug",
+    "Vitamin E (α-tocopherol) (mg)": "vitamin_e_mg",
+    "Vitamin B1 (thiamine) (mg)": "thiamin_mg",
+    "Vitamin B2 (riboflavin) (mg)": "riboflavin_mg",
+    "Niacin (mg)": "niacin_mg",
+    "Pantothenic acid (mg)": "pantothenic_acid_mg",
+    "Vitamin B6 (pyridoxine) (mg)": "vitamin_b6_mg",
+    "Folate (µg)": "folate_ug",
+    "Vitamin B12 (cobalamin) (µg)": "vitamin_b12_ug",
+    "Sodium (Na) (mg)": "sodium_mg",
+    "Potassium (K) (mg)": "potassium_mg",
+    "Calcium (Ca) (mg)": "calcium_mg",
+    "Magnesium (Mg) (mg)": "magnesium_mg",
+    "Phosphorus (P) (mg)": "phosphorus_mg",
+    "Iron (Fe) (mg)": "iron_mg",
+    "Zinc (Zn) (mg)": "zinc_mg",
+    "Selenium (Se) (µg)": "selenium_ug",
+    "Iodide (I) (µg)": "iodine_ug"
+  },
+  "omega3_headers": [
+    "Alpha-linolenic acid (g)",
+    "Eicosapentaenoic acid EPA (g)",
+    "Docosahexaenoic acid (DHA) (g)"
+  ],
+  "omega6_headers": ["Linoleic acid (g)"]
+}

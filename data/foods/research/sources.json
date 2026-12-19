@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "sources": {
+    "usda-foundation": {
+      "sourceId": "usda-foundation",
+      "sourceSlug": "usda-fdn",
+      "publisher": "U.S. Department of Agriculture, Agricultural Research Service",
+      "version": "April 2026",
+      "citation": "U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, Foundation Foods. April 2026. https://fdc.nal.usda.gov/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "homepage": "https://fdc.nal.usda.gov/",
+      "downloads": [
+        {
+          "id": "foundation-json",
+          "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_foundation_food_json_2026-04-30.zip",
+          "filename": "FoodData_Central_foundation_food_json_2026-04-30.zip",
+          "sha256": "186e988ec542e913f51ef62b86a47758e8cdd0d1dc3889e7b055581f3c09c77a"
+        }
+      ]
+    },
+    "usda-sr-legacy": {
+      "sourceId": "usda-sr-legacy",
+      "sourceSlug": "usda-sr",
+      "publisher": "U.S. Department of Agriculture, Agricultural Research Service",
+      "version": "April 2018",
+      "citation": "U.S. Department of Agriculture, Agricultural Research Service. FoodData Central, SR Legacy. April 2018. https://fdc.nal.usda.gov/",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "homepage": "https://fdc.nal.usda.gov/",
+      "downloads": [
+        {
+          "id": "sr-legacy-json",
+          "url": "https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_json_2018-04.zip",
+          "filename": "FoodData_Central_sr_legacy_food_json_2018-04.zip",
+          "sha256": "0fe8ae486a2c8eb42cb96413f058deb51863a46c8fb8eeb4b1fb45006dd338ef"
+        }
+      ]
+    },
+    "cnf-2026": {
+      "sourceId": "cnf-2026",
+      "sourceSlug": "cnf",
+      "publisher": "Health Canada",
+      "version": "2026",
+      "citation": "Health Canada. Canadian Nutrient File, 2026. https://food-nutrition.canada.ca/cnf-fce/",
+      "license": "OGL-Canada-2.0",
+      "licenseUrl": "https://open.canada.ca/en/open-government-licence-canada",
+      "homepage": "https://open.canada.ca/data/en/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109",
+      "downloads": [
+        {
+          "id": "cnf-all-files",
+          "url": "https://open.canada.ca/data/dataset/1b6139bd-ed7e-4043-bc28-ff00e10f3109/resource/019f2a90-e3a9-489d-b6e1-f74f4ba1d006/download/cnf_fcen_all-files-data_2026.zip",
+          "filename": "cnf_fcen_all-files-data_2026.zip",
+          "sha256": "f5faad8977ee6bbdd9d69c8649077cacd87d8658ad200509a4047db1e29edcdd"
+        }
+      ]
+    },
+    "bls-4.0": {
+      "sourceId": "bls-4.0",
+      "sourceSlug": "bls",
+      "publisher": "Max Rubner-Institut",
+      "version": "4.0",
+      "citation": "Max Rubner-Institut (2025): Bundeslebensmittelschl\u00fcssel (BLS), Version 4.0 \u2014 Deutsche N\u00e4hrstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "homepage": "https://blsdb.de/",
+      "downloads": [
+        {
+          "id": "bls-zip",
+          "urlResolve": "blsdb-tokenized",
+          "pageUrl": "https://blsdb.de/download",
+          "pathPattern": "/assets/uploads/BLS_4_0_2025_DE.zip",
+          "filename": "BLS_4_0_2025_DE.zip",
+          "sha256": "12b7a6ba62807ec9b301eb276f897dc85f99b2292311618dec3749a12d984c91"
+        }
+      ]
+    },
+    "swiss-7.1": {
+      "sourceId": "swiss-7.1",
+      "sourceSlug": "swiss",
+      "publisher": "Federal Food Safety and Veterinary Office (FSVO), Switzerland",
+      "version": "7.1",
+      "citation": "Federal Food Safety and Veterinary Office. The Swiss Food Composition Database, version 7.1. https://naehrwertdaten.ch/",
+      "license": "FSVO-attribution",
+      "licenseUrl": "https://naehrwertdaten.ch/en/informations/",
+      "homepage": "https://naehrwertdaten.ch/en/downloads/",
+      "downloads": [
+        {
+          "id": "swiss-xlsx",
+          "url": "https://naehrwertdaten.ch/wp-content/uploads/2026/07/Swiss_food_composition_database.xlsx",
+          "filename": "Swiss_food_composition_database.xlsx",
+          "sha256": "323bae2eecd639d2c3b3bf3797d30b1426ccb0253fb62810f522778b38089196"
+        }
+      ]
+    },
+    "ciqual-2025": {
+      "sourceId": "ciqual-2025",
+      "sourceSlug": "ciqual",
+      "publisher": "ANSES (Agence nationale de s\u00e9curit\u00e9 sanitaire)",
+      "version": "2025",
+      "citation": "ANSES. Table de composition nutritionnelle des aliments Ciqual 2025. https://doi.org/10.57745/RDMHWY",
+      "license": "Etalab-2.0",
+      "licenseUrl": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+      "homepage": "https://ciqual.anses.fr/",
+      "downloads": [
+        {
+          "id": "ciqual-xlsx",
+          "url": "https://entrepot.recherche.data.gouv.fr/api/access/datafile/:persistentId?persistentId=doi:10.57745/RPWYZD",
+          "filename": "Table_Ciqual_2025_FR_2025_11_03.xlsx",
+          "sha256": "5555c572fa3735991298d832d0427788fa69a11b4fd20a5d580d58942369fbb0"
+        }
+      ]
+    },
+    "afcd-r3": {
+      "sourceId": "afcd-r3",
+      "sourceSlug": "afcd",
+      "publisher": "Food Standards Australia New Zealand (FSANZ)",
+      "version": "Release 3",
+      "citation": "Food Standards Australia New Zealand. Australian Food Composition Database \u2013 Release 3. https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd",
+      "license": "CC-BY-SA-3.0-AU",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/au/",
+      "homepage": "https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd/data-files",
+      "downloads": [
+        {
+          "id": "afcd-food-details",
+          "url": "https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Food%20Details.xlsx",
+          "filename": "AFCD_Release_3_Food_Details.xlsx",
+          "sha256": "69aa096c45cb0699db60a9c544442312e9ff09af587b99c42dc78bc26f689629"
+        },
+        {
+          "id": "afcd-nutrient-profiles",
+          "url": "https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Nutrient%20profiles.xlsx",
+          "filename": "AFCD_Release_3_Nutrient_profiles.xlsx",
+          "sha256": "14cb3e73dbf58987b440e6299624c0fefd7a4e61591fc1f753995d9534e0efc9"
+        },
+        {
+          "id": "afcd-nutrient-details",
+          "url": "https://www.foodstandards.gov.au/sites/default/files/2025-12/AFCD%20Release%203%20-%20Nutrient%20details.xlsx",
+          "filename": "AFCD_Release_3_Nutrient_details.xlsx",
+          "sha256": "7c455129a90e65d29840ecd188fa223cca8bdf0729b21efebc286884d69fafaa"
+        }
+      ]
+    },
+    "cofid-2021": {
+      "sourceId": "cofid-2021",
+      "sourceSlug": "cofid",
+      "publisher": "Public Health England / UK government",
+      "version": "2021",
+      "citation": "Public Health England (2021). McCance and Widdowson's Composition of Foods Integrated Dataset. https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid",
+      "license": "OGL-UK-3.0",
+      "licenseUrl": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      "homepage": "https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid",
+      "downloads": [
+        {
+          "id": "cofid-xlsx",
+          "url": "https://assets.publishing.service.gov.uk/media/60538b91e90e07527df82ae4/McCance_Widdowsons_Composition_of_Foods_Integrated_Dataset_2021..xlsx",
+          "filename": "McCance_Widdowsons_Composition_of_Foods_Integrated_Dataset_2021.xlsx",
+          "sha256": "436e9445ef2adb2a75f3d7edd51302de3adad25385f9795fc94ba58bd030e97d"
+        }
+      ]
+    }
+  }
+}

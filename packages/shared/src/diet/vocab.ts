@@ -34,7 +34,7 @@ export const FOOD_SOURCES = [
   { id: 'cofid', kind: 'catalogue', licence: 'Open Government Licence v3.0', attribution: 'Public Health England, McCance and Widdowson’s CoFID 2021' },
   { id: 'bls', kind: 'catalogue', licence: 'CC BY 4.0', attribution: 'Max Rubner-Institut, Bundeslebensmittelschlüssel 4.0' },
   { id: 'fsvo', kind: 'catalogue', licence: 'FSVO terms of use (attribution)', attribution: 'Swiss Food Composition Database 7.1, FSVO' },
-  { id: 'indian_set', kind: 'catalogue', licence: 'Pending owner decision O-1', attribution: 'Indian food set (source pending owner decision O-1)' },
+  { id: 'indian_set', kind: 'catalogue', licence: 'Swole recipes; ingredient values CC0 1.0, OGL–Canada, OGL v3.0, CC BY 4.0', attribution: 'Swole Indian dish set: recipes computed from USDA FoodData Central, Canadian Nutrient File, CoFID and BLS values' },
   { id: 'supplements', kind: 'catalogue', licence: 'Swole', attribution: 'Swole supplement list (label conventions)' },
   { id: 'own', kind: 'own', licence: 'Your own data', attribution: 'Made by you' },
   { id: 'label', kind: 'own', licence: 'Your own data', attribution: 'Read from a nutrition label' },

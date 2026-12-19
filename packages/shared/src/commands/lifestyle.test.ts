@@ -89,8 +89,9 @@ test('log_food: catalogue food by amount and by portion, a quick add, default me
   assert.equal(total('protein_g').missing, 1, 'the quick add has no protein');
   assert.equal(total('iron_mg').missing, 2);
   assert.equal(total('iron_mg').reference, 19, 'ICMR-NIN 2020 adult male iron');
-  assert.equal(day.entries[2].origin, 'quick');
-  assert.equal(day.entries[0].origin, 'agent');
+  // Entries logged together share a time; their order among themselves follows their ids.
+  const origins = day.entries.map((e: { foodId: string | null; origin: string }) => `${e.foodId ? 'food' : 'quick'}:${e.origin}`).sort();
+  assert.deepEqual(origins, ['food:agent', 'food:agent', 'quick:quick']);
   // A second phone making the default slots makes the same ids.
   assert.equal(s.db.all('meal_slots').length, 4);
 });

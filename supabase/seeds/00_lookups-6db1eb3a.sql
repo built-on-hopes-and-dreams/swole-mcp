@@ -549,7 +549,7 @@ insert into app.food_sources (id, kind, licence, attribution) values
   ('cofid', 'catalogue', 'Open Government Licence v3.0', 'Public Health England, McCance and Widdowson’s CoFID 2021'),
   ('bls', 'catalogue', 'CC BY 4.0', 'Max Rubner-Institut, Bundeslebensmittelschlüssel 4.0'),
   ('fsvo', 'catalogue', 'FSVO terms of use (attribution)', 'Swiss Food Composition Database 7.1, FSVO'),
-  ('indian_set', 'catalogue', 'Pending owner decision O-1', 'Indian food set (source pending owner decision O-1)'),
+  ('indian_set', 'catalogue', 'Swole recipes; ingredient values CC0 1.0, OGL–Canada, OGL v3.0, CC BY 4.0', 'Swole Indian dish set: recipes computed from USDA FoodData Central, Canadian Nutrient File, CoFID and BLS values'),
   ('supplements', 'catalogue', 'Swole', 'Swole supplement list (label conventions)'),
   ('own', 'own', 'Your own data', 'Made by you'),
   ('label', 'own', 'Your own data', 'Read from a nutrition label'),

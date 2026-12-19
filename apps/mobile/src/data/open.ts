@@ -1,6 +1,6 @@
 /**
  * Opens a signed-in user's data (build spec §6.1, §12.4): the device catalogue `catalog.db` (made from
- * the bundled release on first launch) attached to the user's `user-<id>.rel.db`, both brought to this
+ * the bundled release and the food pack on first launch) attached to the user's `user-<id>.rel.db`, both brought to this
  * build's layout, and the engine over them.
  */
 import { AppState, Platform } from 'react-native';
@@ -10,6 +10,7 @@ import * as Crypto from 'expo-crypto';
 import { defaultDatabaseDirectory, openDatabaseSync } from 'expo-sqlite';
 import { bundledExerciseRelease, deviceId, prepareCatalog, type BundledExercises, type BundledVectors } from './catalog';
 import { createEngine, type Engine } from './engine';
+import { foodPackPath } from './foodPack';
 import { prepareUserDb } from './schema';
 import { apiTransport } from './transport';
 
@@ -41,7 +42,7 @@ export function openUserData(userId: string): Engine {
   const dir = String(defaultDatabaseDirectory).replace(/^file:\/\//, '');
   sql.execSync(`ATTACH DATABASE '${`${dir}/catalog.db`.replace(/'/g, "''")}' AS cat`);
   prepareUserDb(sql);
-  prepareCatalog(sql, bundled);
+  prepareCatalog(sql, bundled, [{ path: foodPackPath() }]);
   return createEngine({
     sql,
     owner: userId,

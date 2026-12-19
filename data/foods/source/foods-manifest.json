@@ -1,0 +1,14 @@
+{
+  "generatedFrom": "scripts/food-research/out",
+  "foodCount": 26979,
+  "bySource": {
+    "usda-foundation": 363,
+    "usda-sr-legacy": 7793,
+    "cnf-2026": 5993,
+    "cofid-2021": 2886,
+    "afcd-r3": 1588,
+    "swiss-7.1": 1216,
+    "bls-4.0": 7140
+  },
+  "withEnergy": 26903
+}

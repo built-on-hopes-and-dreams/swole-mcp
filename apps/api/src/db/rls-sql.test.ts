@@ -38,7 +38,8 @@ describe('row-level security', { skip: PG_BIN ? false : 'no Postgres binaries (s
   test('an agent without read:health reads no health rows and no health values in the change log', () => {
     const plain = agent(['read', 'write:workouts']);
     assert.equal(n(plain, `select 1 from app.workouts`), 1, 'training rows are readable');
-    for (const t of OWNED_TABLES.filter((x) => x.readClass === 'health')) assert.equal(n(plain, `select 1 from app.${t.name}`), 0, t.name);
+    // The user's own rows (catalogue foods are public reference data, readable by every principal).
+    for (const t of OWNED_TABLES.filter((x) => x.readClass === 'health')) assert.equal(n(plain, `select 1 from app.${t.name} where owner_id = ${q(A)}`), 0, t.name);
     assert.equal(n(plain, `select 1 from sync.change_rows where read_class = 'health'`), 0);
     assert.ok(n(plain, `select 1 from sync.change_rows where read_class = 'training'`) > 0);
     // The fixture's change set wrote health and private rows: its input, output and notices carry their values.

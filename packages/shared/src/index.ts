@@ -41,6 +41,8 @@ export * from './diet/targets.ts';
 export * from './diet/day.ts';
 export * from './diet/expenditure.ts';
 export * from './diet/label.ts';
+export * from './diet/search.ts';
+export * from './diet/report.ts';
 export * from './sleep/metrics.ts';
 export * from './db/registry.ts';
 export * from './db/scopes.gen.ts';

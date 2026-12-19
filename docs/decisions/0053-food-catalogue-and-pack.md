@@ -1,0 +1,18 @@
+# 0053 — The food catalogue: one build, the server seed and the food pack
+
+**Date:** 2026-12-19 · **Status:** accepted (branch claude/relational-schema, P2-A) · **Builds on:** 0021, 0027, 0047, 0051 · **Departs from:** 0008's "only through UserScope", as 0051 already does for the catalogue
+
+## Decision
+- `npm run foods:build` (scripts/foods/build.ts) makes every form of the food catalogue from data/foods: the open tables (swole-gpt's pinned extract, AFCD dropped), the Indian dish set as recipes of open-table rows (O-1 (b)), the supplement list, our measures table and aliases. Outputs: `supabase/seeds/20_foods_v<N>.sql` (release N of domain `foods`), `apps/mobile/assets/foods/food-pack.db` (the food pack) and its manifest, `data/foods/catalog-lock.json`. `npm run foods:check` (in `npm test`) fails when any is stale, the pack included (its `pack_meta.hash`).
+- **Revisions are numbered by the lock**, not by the database: a food whose values change gets revision + 1, and so does every recipe that uses it (an ingredient's revision is part of its recipe's). The server and every pack agree on (food, revision) without a round trip. The seed inserts revisions it doesn't have and never updates one (the immutable-revision trigger refuses).
+- A food that leaves the source keeps a tombstone (data/foods/retired.json) pointing to its replacement (data/foods/replacements.json); the build refuses a food that leaves without one.
+- **The food pack is bundled in the app** (O-3: one path, offline from install) and committed (about 23 MB, rewritten only when a release changes). On a fresh `catalog.db`, `prepareCatalog` attaches it, copies its tables in one INSERT … SELECT each (stored columns only) and builds two FTS5 tables: `food_search` (words, diacritics removed) and `food_trigram` (letter trigrams for Hinglish spellings). Later releases arrive as `GET /v1/catalog/foods?since=` deltas and re-index the foods they replace. The pack declares its catalogue layout hash; a pack of another layout is a build fault.
+- **Phone search is always the local catalogue** (apps/mobile/src/data/foodSearch.ts): FTS candidates plus the user's own foods, ranked by `rankFoods` (@swole/shared): word match on the name or any alias, the user's history (frequency with a 30-day half-life), the region's source order, the family main; one food per family, the member whose words match best. Agents search the server (`find_foods`). Both read the same seed and ids.
+- **Acceptance** (`npm run foods:accept`, also run in scripts/foods/build.test.ts on a pack built from the shipped data): every dish found by its name and by its first alias in the top 3 and carrying the five main nutrients; the golden set (data/foods/golden.json, 392 queries) at or above 90 % top-3; a comparison of 50 dishes with CoFID's published values, reported (CoFID's South Asian dishes are mostly recipe-calculated; D-3's analysed-value check against IFCT waits on the owner's licence ask).
+
+## Why
+One build keeps the two copies identical; numbering revisions in the repo keeps entries pointing at the same values on every device; copying the pack once is faster than parsing 26,000 foods from JSON and keeps search a single local query.
+
+## Open
+- Food vectors (layer 2) are not built: the model files could not be downloaded where the pack was built. The table and release path exist; `scripts/catalog/embed.py` makes them once the model is reachable, and the blend weights are re-tuned on the golden set.
+- The nutritionist review of the Indian set (recipes, yields, portion weights) and the IFCT/INDB licence asks are the owner's (O-1); the licence of `indian_set` names the open tables its values come from.
