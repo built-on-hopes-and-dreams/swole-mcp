@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { Exercise } from '@swole/shared';
 import { bundledExerciseRelease, prepareCatalog, type BundledVectors, type CatalogRelease } from '../src/data/catalog';
-import { createEngine, type Engine } from '../src/data/engine';
+import { createEngine, type Engine, type SyncTransport } from '../src/data/engine';
 import { prepareUserDb } from '../src/data/schema';
 import type { SqlDb, SqlValue } from '../src/data/sqlite';
 
@@ -24,9 +24,12 @@ export function nodeSqlite(path = ':memory:'): SqlDb {
 /**
  * A phone with no server, for unit tests of code built on the engine: a fresh in-memory user database
  * with an in-memory device catalogue holding `catalog` (bundled releases), every server call failing as
- * offline. Commands run, show and queue exactly as on a phone that has not synced yet.
+ * offline unless `transport` answers it. Commands run, show and queue exactly as on a phone that has not synced yet.
  */
-export function testEngine(owner: string, o: { catalog?: readonly CatalogRelease[]; now?: () => Date } = {}): { engine: Engine; sql: SqlDb } {
+export function testEngine(
+  owner: string,
+  o: { catalog?: readonly CatalogRelease[]; now?: () => Date; transport?: Partial<SyncTransport> } = {},
+): { engine: Engine; sql: SqlDb } {
   const sql = nodeSqlite();
   sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
   prepareUserDb(sql);
@@ -35,7 +38,7 @@ export function testEngine(owner: string, o: { catalog?: readonly CatalogRelease
   const engine = createEngine({
     sql,
     owner,
-    transport: { register: offline, push: offline, pull: offline, snapshot: offline, catalog: offline, command: offline },
+    transport: { register: offline, push: offline, pull: offline, snapshot: offline, catalog: offline, command: offline, ...o.transport },
     device: { id: randomUUID(), platform: 'android', name: 'Test phone', appVersion: '1.0.0' },
     uuid: randomUUID,
     now: o.now,

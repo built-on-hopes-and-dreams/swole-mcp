@@ -21,8 +21,17 @@ interface ColumnDef {
 }
 const columnsOf = (t: string) => (SCHEMA as unknown as Record<string, { columns: readonly ColumnDef[]; write: readonly string[] }>)[t]!;
 
+/** The mirror's foreign keys by the table they refer to (catalogue references are the server's). The engine's one FK-graph walk. */
 const REFERRERS = new Map<string, MirrorFk[]>();
 for (const fk of FK_GRAPH) if (!fk.catalogueRef) (REFERRERS.get(fk.refTable) ?? REFERRERS.set(fk.refTable, []).get(fk.refTable)!).push(fk);
+export const referrersOf = (t: string): readonly MirrorFk[] => REFERRERS.get(t) ?? [];
+
+/** The rows that refer to `parent` through `fk`. */
+export function referencingRows(sql: SqlDb, fk: MirrorFk, parent: Rec): Rec[] {
+  if (fk.refColumns.some((c) => parent[c] == null)) return [];
+  const params = fk.refColumns.map((c) => toStored(fk.refTable, { [c]: parent[c] })[c] as SqlValue);
+  return sql.getAllSync<Rec>(`SELECT * FROM "${fk.table}" WHERE ${fk.columns.map((c) => `"${c}" = ?`).join(' AND ')}`, ...params);
+}
 
 export interface WriteTarget {
   /** The mutation the writes belong to (a coalesced command writes into the one it joins). */
@@ -87,9 +96,9 @@ export class LocalWriter {
     const changed = Object.fromEntries(Object.entries(patch).filter(([c, v]) => !sameStored(t, c, cur[c], v)));
     if (!Object.keys(changed).length) return;
     // Rows that reference the changed columns with ON UPDATE CASCADE follow first (recorded as their own writes).
-    for (const fk of REFERRERS.get(t) ?? []) {
+    for (const fk of referrersOf(t)) {
       if (fk.onUpdate !== 'cascade' || !fk.refColumns.some((c) => c in changed)) continue;
-      for (const child of this.referencing(fk, cur)) {
+      for (const child of referencingRows(this.sql, fk, cur)) {
         const childPatch = Object.fromEntries(fk.columns.map((c, i) => [c, fk.refColumns[i]! in changed ? changed[fk.refColumns[i]!] : cur[fk.refColumns[i]!]]));
         this.update(fk.table, keyOf(fk.table, child), childPatch);
       }
@@ -101,9 +110,9 @@ export class LocalWriter {
 
   /** Deletes a row and, first, what references it: cascades deleted, SET NULL references nulled (children first). */
   remove(t: string, row: Rec): void {
-    for (const fk of REFERRERS.get(t) ?? []) {
+    for (const fk of referrersOf(t)) {
       if (fk.onDelete !== 'cascade' && fk.onDelete !== 'set null') continue;
-      for (const child of this.referencing(fk, row)) {
+      for (const child of referencingRows(this.sql, fk, row)) {
         if (fk.onDelete === 'cascade') {
           const still = storedRow(this.sql, fk.table, child);
           if (still) this.remove(fk.table, still);
@@ -116,12 +125,6 @@ export class LocalWriter {
     }
     this.record(t, keyText(t, row), 'd', null, row);
     deleteStored(this.sql, t, row);
-  }
-
-  private referencing(fk: MirrorFk, parent: Rec): Rec[] {
-    if (fk.refColumns.some((c) => parent[c] == null)) return [];
-    const params = fk.refColumns.map((c) => toStored(fk.refTable, { [c]: parent[c] })[c] as SqlValue);
-    return this.sql.getAllSync<Rec>(`SELECT * FROM "${fk.table}" WHERE ${fk.columns.map((c) => `"${c}" = ?`).join(' AND ')}`, ...params);
   }
 
   private record(t: string, rowKey: string, op: 'i' | 'u' | 'd', cols: Rec | null, before: Rec | null): void {

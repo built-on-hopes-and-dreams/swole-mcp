@@ -4,6 +4,7 @@ import * as Crypto from 'expo-crypto';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { decode } from 'base64-arraybuffer';
 import {
+  aggregateTables,
   resolveUnits,
   usernameAvailabilitySchema,
   usernameSchema,
@@ -14,7 +15,7 @@ import {
 } from '@swole/shared';
 import { api } from '../../api/client';
 import { supabase } from '../../auth/supabase';
-import type { Engine } from '../../data/engine';
+import { draftsTable, type Engine } from '../../data/engine';
 import { useLocal } from '../../data/hooks';
 import { env } from '../../lib/env';
 import { useMe } from '../../user/me';
@@ -46,7 +47,8 @@ export const profileMutationKey = ['profile', 'update'] as const;
 
 /** Onboarding's units step was saved on this phone (the stored units always have a value). */
 const UNITS_CHOSEN = { kind: 'onboarding', id: 'units' } as const;
-const PROFILE_TABLES = ['profiles', 'unit_preferences', 'weigh_ins', 'drafts'] as const;
+/** The profile's rows, the weigh-ins, and the onboarding markers alone among the drafts (an editor's autosave re-renders no profile screen). */
+const PROFILE_TABLES = [...aggregateTables('profile'), ...aggregateTables('weigh_in'), draftsTable(UNITS_CHOSEN.kind)];
 
 const avatarUrl = (path: string) => `${env.supabaseUrl}/storage/v1/object/public/${AVATAR_BUCKET}/${path}`;
 

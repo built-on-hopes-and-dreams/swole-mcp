@@ -14,6 +14,8 @@ export const SYNC_PUSH_MAX = 100;
 export const SYNC_PULL_LIMIT = 500;
 /** Rows in one snapshot page. */
 export const SYNC_SNAPSHOT_LIMIT = 1000;
+/** The name the change log gives the app's own change sets (the server's runner and the phone's log write it). */
+export const APP_ACTOR_NAME = 'Swole app';
 /** How far ahead of the server's clock a phone's issuedAt may be. */
 export const ISSUED_AT_SKEW_MS = 5 * 60_000;
 

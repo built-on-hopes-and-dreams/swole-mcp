@@ -58,3 +58,40 @@ test('the device catalogue takes the bundle once and is read for the catalogue a
   assert.equal(prepareCatalog(sql, () => [release]).length, 0, 'prepared once');
   assert.equal(sql.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM cat.exercise_search WHERE exercise_search MATCH 'tester'`)!.n, 1);
 });
+
+test('a command whose writes change nothing the mirror shows queues nothing, merged or not', async () => {
+  // One clock instant, so the template's updated_at is no change either.
+  const { engine } = testEngine(ME, { now: () => new Date('2026-12-19T10:00:00.000Z') });
+  const t = (await engine.run<{ template: { id: string } }>('create_template', { name: 'Legs', exercises: [] })).output.template.id;
+  assert.equal((await engine.run('update_template_note', { templateId: t, note: '' })).changeId, null, 'the note is already empty');
+  assert.equal(engine.status().pending, 1);
+  assert.ok((await engine.run('update_template_note', { templateId: t, note: 'slow' })).changeId);
+  assert.equal(engine.status().pending, 2);
+  assert.equal((await engine.run('update_template_note', { templateId: t, note: 'slow' })).changeId, null, 'merging the same note changes nothing');
+  assert.equal(engine.status().pending, 2);
+});
+
+test('a push reads its batch under the lock: an edit coalescing while the push starts is sent, never lost', async () => {
+  const pushed = new Map<number, unknown>();
+  const { engine, sql } = testEngine(ME, {
+    transport: {
+      register: async () => ({ clientId: 'c', lastMutationId: 0 }),
+      push: async (b) => {
+        for (const m of b.mutations) pushed.set(m.id, m.input);
+        return { results: b.mutations.map((m) => ({ id: m.id, status: 'committed' as const, seq: 1, notices: [] })), lastMutationId: b.mutations.at(-1)!.id };
+      },
+    },
+  });
+  writeMeta(sql, 'registered', '1');
+  const t = (await engine.run<{ template: { id: string } }>('create_template', { name: 'Legs', exercises: [] })).output.template.id;
+  await engine.run('update_template_note', { templateId: t, note: 'a' });
+  // The merge is running (its handler awaits reads) when the push starts.
+  const merging = engine.run('update_template_note', { templateId: t, note: 'ab' });
+  const syncing = engine.sync();
+  await Promise.all([merging, syncing]);
+  // What each mutation sent is what it holds: a merge never lands in a mutation after it was read for sending.
+  for (const r of sql.getAllSync<{ id: number; input: string; result: string | null }>('SELECT id, input, result FROM _pending'))
+    if (r.result != null) assert.deepEqual(pushed.get(r.id), JSON.parse(r.input), `mutation ${r.id}`);
+  const notes = sql.getAllSync<{ input: string }>(`SELECT input FROM _pending WHERE command = 'update_template_note'`).map((r) => JSON.parse(r.input).note);
+  assert.ok(notes.includes('ab'), 'the merged note is kept');
+});

@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from 'zustand';
-import { templateEdits, uniqueTemplateName, type Plan, type Template, type TemplateDraftContent, type WorkoutExercise } from '@swole/shared';
+import { aggregateTables, templateEdits, uniqueTemplateName, type Plan, type Template, type TemplateDraftContent, type WorkoutExercise } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { createPlanActions, type PlanActions, type PrefLookup } from '../workout/planEdits';
 
@@ -11,7 +11,7 @@ import { createPlanActions, type PlanActions, type PrefLookup } from '../workout
  * of the template meanwhile stays.
  */
 
-export const TEMPLATE_TABLES = ['templates', 'template_exercises', 'template_exercise_metrics', 'template_exercise_set_types', 'template_sets'] as const;
+export const TEMPLATE_TABLES = aggregateTables('template');
 
 export interface StoredTemplate {
   template: Template;

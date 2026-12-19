@@ -1,5 +1,6 @@
 import {
   CATALOGUE_ACCOUNT,
+  aggregateTables,
   bodyShareOf,
   columnsFromPick,
   customExerciseSchema,
@@ -86,8 +87,8 @@ export interface ExerciseLibrary {
 
 export type PrefPatch = Partial<Pick<ExercisePref, 'favorite' | 'note' | 'units' | 'restSec'>>;
 
-const OWN_TABLES = ['exercises', 'exercise_aliases', 'exercise_muscles', 'exercise_category_links', 'exercise_equipment', 'exercise_metrics', 'exercise_set_types'] as const;
-const PREF_TABLES = ['exercise_preferences', 'exercise_preference_units'] as const;
+const OWN_TABLES = aggregateTables('exercise');
+const PREF_TABLES = aggregateTables('exercise_preference');
 export const LIBRARY_TABLES: readonly string[] = [...OWN_TABLES, ...PREF_TABLES];
 
 /**

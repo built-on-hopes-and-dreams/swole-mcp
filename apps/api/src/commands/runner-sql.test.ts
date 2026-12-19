@@ -4,11 +4,11 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AGENT_SCOPES, commandByName, commandUuid, type AgentScope } from '@swole/shared';
+import { AGENT_SCOPES, APP_ACTOR_NAME, commandByName, commandUuid, type AgentScope } from '@swole/shared';
 import { PG_BIN } from '../db/pg-harness.js';
 import { u, weighIn } from '../db/sql-fixtures.js';
 import { startKit, type Kit } from '../db/test-kit.js';
-import { APP_NAME, runCommand, runMutation, type Principal } from './runner.js';
+import { runCommand, runMutation, type Principal } from './runner.js';
 
 const USER = u(1);
 const OTHER = u(2);
@@ -17,7 +17,7 @@ const DEVICE = u(0xd1);
 const BENCH = 'cat-bench-press-powerlifting';
 
 const agent = (scopes: readonly AgentScope[] = AGENT_SCOPES, userId = USER): Principal => ({ userId, kind: 'agent', clientId: 'claude', name: 'Claude', scopes });
-const app: Principal = { userId: USER, kind: 'app', clientId: null, name: APP_NAME, scopes: [] };
+const app: Principal = { userId: USER, kind: 'app', clientId: null, name: APP_ACTOR_NAME, scopes: [] };
 
 describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
   let kit: Kit;

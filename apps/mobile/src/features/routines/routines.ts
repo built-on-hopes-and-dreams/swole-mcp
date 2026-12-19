@@ -1,4 +1,4 @@
-import { doneOccurrences, routineEdits, type DoneOccurrences, type Routine, type ScheduledWorkout } from '@swole/shared';
+import { aggregateTables, doneOccurrences, routineEdits, type DoneOccurrences, type Routine, type ScheduledWorkout } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 
 /**
@@ -8,7 +8,7 @@ import type { Engine } from '../../data/engine';
  * happened, and points a workout running for the old plan at today's under the new one.
  */
 
-export const ROUTINE_TABLES = ['routines', 'routine_weekly_days', 'routine_rotation_days', 'routine_rotation_steps', 'routine_history'] as const;
+export const ROUTINE_TABLES = aggregateTables('routine');
 
 export interface StoredRoutine {
   routine: Routine;

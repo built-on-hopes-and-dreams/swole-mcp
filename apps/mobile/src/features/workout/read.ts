@@ -1,4 +1,4 @@
-import type { Where, Workout } from '@swole/shared';
+import { aggregateTables, type Where, type Workout } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 
 /**
@@ -6,7 +6,7 @@ import type { Engine } from '../../data/engine';
  * running one is a row too (`ended_at` null), so every history read asks for finished ones. Many at
  * once read one query per table, never one per workout.
  */
-export const WORKOUT_TABLES = ['workouts', 'workout_exercises', 'workout_exercise_metrics', 'workout_exercise_set_types', 'workout_sets', 'workout_records', 'workout_companions'] as const;
+export const WORKOUT_TABLES = aggregateTables('workout');
 
 const NEWEST = [
   ['started_at', 'desc'],

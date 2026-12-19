@@ -7,6 +7,7 @@
  */
 import {
   AGGREGATES,
+  APP_ACTOR_NAME,
   BaseTx,
   CATALOGUE_ACCOUNT,
   buildSelect,
@@ -27,9 +28,6 @@ import { CATALOG_DB_TABLES } from './mirror.gen';
 import { fromStored, keyColumns, keyFromText, keyText, storedWhere } from './rows';
 import { readMeta } from './schema';
 import type { SqlDb, SqlValue } from './sqlite';
-
-/** The name the server gives the app's own change sets (apps/api runner's APP_NAME). */
-export const APP_NAME = 'Swole app';
 
 const CAT_TABLES = new Set(CATALOG_DB_TABLES);
 
@@ -177,7 +175,7 @@ const changeView = (r: ChangeRecord, clientId: string): ChangeSetView => ({
   command: r.command,
   actorKind: 'app',
   actorId: clientId,
-  actorName: APP_NAME,
+  actorName: APP_ACTOR_NAME,
   input: JSON.parse(r.input) as unknown,
   issuedAt: r.issued_at,
   committedAt: r.issued_at,

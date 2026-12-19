@@ -4,6 +4,7 @@
 // private.jobs rows, commit. The triggers stamp, log, bump versions and queue the live signal.
 import { randomUUID } from 'node:crypto';
 import {
+  APP_ACTOR_NAME,
   CommandError,
   ISSUED_AT_SKEW_MS,
   commandReadClass,
@@ -34,7 +35,6 @@ export interface Principal {
   scopes: readonly AgentScope[];
 }
 
-export const APP_NAME = 'Swole app';
 
 export type RunResult = { ok: true; output: unknown; replayed: boolean; seq: number | null } | { ok: false; status: number; body: CommandErrorBody };
 
@@ -322,7 +322,7 @@ export async function runMutation(
   baseSeq: number,
   o: { commands: (name: string) => CommandDef | undefined; now?: () => Date },
 ): Promise<MutationResult> {
-  const principal: Principal = { userId, kind: 'app', clientId: null, name: APP_NAME, scopes: [] };
+  const principal: Principal = { userId, kind: 'app', clientId: null, name: APP_ACTOR_NAME, scopes: [] };
   const a = actorOf(principal, client.id);
   const def = o.commands(m.command);
   const now = (o.now ?? (() => new Date()))().getTime();
@@ -341,7 +341,7 @@ export async function runMutation(
       await sql`
         insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, client_id, client_mutation_id, device_id,
                                       command, input, read_class, group_id, base_seq, issued_at)
-        values (${userId}, ${m.changeId}, 'committed', 'app', ${client.id}, ${APP_NAME}, ${client.id}, ${m.id}, ${client.deviceId},
+        values (${userId}, ${m.changeId}, 'committed', 'app', ${client.id}, ${APP_ACTOR_NAME}, ${client.id}, ${m.id}, ${client.deviceId},
                 ${def.name}, ${sql.json(input as never)}, ${commandReadClass(def)}, ${m.groupId ?? null}, ${baseSeq}, ${issuedAt})`;
       const tx = new PgTx(sql, userId, issuedAt, m.changeId, txActor(a, principal));
       const out = await def.run(input as never, tx);

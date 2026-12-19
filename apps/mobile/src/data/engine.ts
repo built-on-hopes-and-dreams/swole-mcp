@@ -19,6 +19,7 @@
  * RN-free: the SQLite connection, the transport, the clock and ids come in, so tests run it on Node.
  */
 import {
+  APP_ACTOR_NAME,
   CATALOG_DOMAINS,
   CommandError,
   OWNED_TABLES,
@@ -42,12 +43,12 @@ import {
   type Where,
 } from '@swole/shared';
 import { applyRelease, catalogRev, type CatalogRelease } from './catalog';
-import { FK_GRAPH, MIRROR_TABLES, type MirrorFk } from './mirror.gen';
+import { MIRROR_TABLES } from './mirror.gen';
 import { completeRow, deleteStored, fromStored, keyFromText, keyText, storedRow, toStored, upsertStored } from './rows';
 import { readMeta, writeMeta } from './schema';
 import { sqliteFailure, type SqlDb } from './sqlite';
-import { APP_NAME, LocalStore, LocalTx } from './store';
-import { LocalWriter } from './writer';
+import { LocalStore, LocalTx } from './store';
+import { LocalWriter, referencingRows, referrersOf } from './writer';
 
 // ── the server, as the engine needs it ─────────────────────────────────────────────────────────
 
@@ -95,13 +96,10 @@ export interface AppliedRow {
   after: Rec | null;
 }
 
-/** A pushed mutation's answer (the server's), as the queue keeps it until a pull acknowledges it. */
-export interface MutationAnswer {
-  status: 'committed' | 'rejected';
-  seq: number | null;
-  notices: Notice[];
-  error?: CommandErrorBody;
-}
+/** A pushed mutation's answer (the server's), as the queue keeps it until a pull acknowledges it. A refusal always says why. */
+export type MutationAnswer =
+  | { status: 'committed'; seq: number | null; notices: Notice[] }
+  | { status: 'rejected'; seq: number | null; notices: Notice[]; error: CommandErrorBody };
 
 /** A command the server refused: shown under "Couldn't sync" with Try again and Discard. */
 export interface RejectedChange {
@@ -220,15 +218,15 @@ export interface EngineDeps {
   log?: (message: string, e?: unknown) => void;
 }
 
+/** What a reader of one kind of editor draft subscribes to: a draft's write is heard by readers of its kind alone. */
+export const draftsTable = (kind: string) => `drafts:${kind}`;
+
 /** Pushes during a session go at most this often (build spec §6.4). */
 export const PUSH_BATCH_MS = 2_000;
 /** The phone keeps its own changes for Undo as long as the server keeps app change sets. */
 const UNDO_KEEP_MS = 90 * 24 * 60 * 60_000;
 
 const RANK = new Map(OWNED_TABLES.map((t) => [t.name, t.rank]));
-/** FKs whose rows SQLite deletes with their parent, by parent: what a parked row takes with it. */
-const FK_CASCADES = new Map<string, MirrorFk[]>();
-for (const fk of FK_GRAPH) if (fk.inDdl && fk.onDelete === 'cascade') (FK_CASCADES.get(fk.refTable) ?? FK_CASCADES.set(fk.refTable, []).get(fk.refTable)!).push(fk);
 const rankOf = (t: string) => RANK.get(t) ?? 0;
 const isRoot = (t: string) => !registered(t).root;
 const json = (v: unknown) => JSON.stringify(v);
@@ -247,7 +245,7 @@ export function createEngine(deps: EngineDeps): Engine {
     writeMeta(sql, 'client_id', clientId);
   }
   const me = clientId;
-  const actor = { kind: 'app' as const, id: me, name: APP_NAME, scopes: [] };
+  const actor = { kind: 'app' as const, id: me, name: APP_ACTOR_NAME, scopes: [] };
 
   // ── listeners ────────────────────────────────────────────────────────────────────────────────
   const versions = new Map<string, number>();
@@ -364,14 +362,19 @@ export function createEngine(deps: EngineDeps): Engine {
         if (target) {
           const w = new LocalWriter(sql, { mutationId: target.id, changeId: target.change_id, merge: true }, issuedAt);
           w.apply(tx);
+          // Every staged write matched what the mirror already shows: the mutation it would join already makes this state.
+          if (!w.writes.length) return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
           tables = w.tables;
           sql.runSync('UPDATE _pending SET input = ?, issued_at = ? WHERE id = ?', json(input ?? {}), issuedAt, target.id);
           sql.runSync('UPDATE _changes SET input = ?, issued_at = ? WHERE change_id = ?', json(input ?? {}), issuedAt, target.change_id);
           id = target.change_id;
         } else {
-          const mutationId = nextMutationId();
+          const mutationId = Number(readMeta(sql, 'mutation_id') ?? 0) + 1;
           const w = new LocalWriter(sql, { mutationId, changeId, merge: false }, issuedAt);
           w.apply(tx);
+          // Nothing the mirror shows changed (an update to the values it already has): nothing to send. An undo is kept, so its mark is the server's too.
+          if (!w.writes.length && !tx.undone.length) return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
+          writeMeta(sql, 'mutation_id', String(mutationId));
           tables = w.tables;
           sql.runSync(
             'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -459,15 +462,16 @@ export function createEngine(deps: EngineDeps): Engine {
   async function push(): Promise<void> {
     await register();
     for (;;) {
-      const rows = sql.getAllSync<PendingRow>('SELECT id, change_id, command, input, issued_at, group_id, base_seq FROM _pending WHERE result IS NULL ORDER BY id LIMIT ?', SYNC_PUSH_MAX);
-      if (!rows.length) return;
-      // One request per run of mutations made against the same cursor, so conflict notices compare exactly.
-      const cut = rows.findIndex((x) => x.base_seq !== rows[0]!.base_seq);
-      const batch = cut < 0 ? rows : rows.slice(0, cut);
-      await locked(() => {
-        const marks = batch.map(() => '?').join(', ');
-        sql.runSync(`UPDATE _pending SET state = 'sent' WHERE state = 'queued' AND id IN (${marks})`, ...batch.map((r) => r.id));
+      // Read and marked sent under the lock: a command coalescing into a queued mutation either lands before the read (and is sent) or finds it sent (and makes its own).
+      const batch = await locked(() => {
+        const rows = sql.getAllSync<PendingRow>('SELECT id, change_id, command, input, issued_at, group_id, base_seq FROM _pending WHERE result IS NULL ORDER BY id LIMIT ?', SYNC_PUSH_MAX);
+        // One request per run of mutations made against the same cursor, so conflict notices compare exactly.
+        const cut = rows.findIndex((x) => x.base_seq !== rows[0]!.base_seq);
+        const out = cut < 0 ? rows : rows.slice(0, cut);
+        if (out.length) sql.runSync(`UPDATE _pending SET state = 'sent' WHERE state = 'queued' AND id IN (${out.map(() => '?').join(', ')})`, ...out.map((r) => r.id));
+        return out;
       });
+      if (!batch.length) return;
       let res: SyncPushResponse;
       try {
         res = await transport.push({
@@ -497,12 +501,10 @@ export function createEngine(deps: EngineDeps): Engine {
         for (const r of res.results) {
           const m = batch.find((b) => b.id === r.id);
           if (!m) continue;
-          const answer: MutationAnswer = {
-            status: r.status === 'rejected' || (r.status === 'duplicate' && r.error) ? 'rejected' : 'committed',
-            seq: r.seq ?? null,
-            notices: r.notices,
-            ...(r.error ? { error: r.error } : {}),
-          };
+          if (r.status === 'rejected' && !r.error) throw new Error(`The server refused mutation ${r.id} without saying why`);
+          const answer: MutationAnswer = r.error
+            ? { status: 'rejected', seq: r.seq ?? null, notices: r.notices, error: r.error }
+            : { status: 'committed', seq: r.seq ?? null, notices: r.notices };
           sql.runSync('UPDATE _pending SET result = ? WHERE id = ?', json(answer), r.id);
           answers.push([m.change_id, answer]);
         }
@@ -574,18 +576,9 @@ export function createEngine(deps: EngineDeps): Engine {
       // With commands pending, the mirror row is a preview: the server's copy is already in _shadow. Without, the row is the server's.
       if (!hasWrites) sql.runSync('INSERT INTO _shadow (tbl, row_key, row) VALUES (?, ?, ?)', tbl, rowKey, json(row));
     }
-    for (const child of referencing(tbl, row)) park(child.tbl, child.row, parked);
+    // What SQLite would delete with it goes with it.
+    for (const fk of referrersOf(tbl)) if (fk.onDelete === 'cascade') for (const child of referencingRows(sql, fk, row)) park(fk.table, child, parked);
     deleteStored(sql, tbl, row);
-  }
-
-  function referencing(tbl: string, row: Rec): { tbl: string; row: Rec }[] {
-    const out: { tbl: string; row: Rec }[] = [];
-    for (const fk of FK_CASCADES.get(tbl) ?? []) {
-      if (fk.refColumns.some((c) => row[c] == null)) continue;
-      const kids = sql.getAllSync<Rec>(`SELECT * FROM "${fk.table}" WHERE ${fk.columns.map((c) => `"${c}" = ?`).join(' AND ')}`, ...fk.refColumns.map((c) => row[c] as string));
-      out.push(...kids.map((k) => ({ tbl: fk.table, row: k })));
-    }
-    return out;
   }
 
   /** Rows the mirror can't hold (their parent is gone, here or on the server) leave it until it can (markWaiting then marks their commands). */
@@ -624,15 +617,19 @@ export function createEngine(deps: EngineDeps): Engine {
         } else if (r.op === 'delete') deleteStored(sql, r.tbl, key);
         else upsertStored(sql, r.tbl, completeRow(r.tbl, r.row!));
         tables.add(r.tbl);
-        if (isRoot(r.tbl) && !own)
+        if (isRoot(r.tbl) && r.op === 'delete') sql.runSync('DELETE FROM _authors WHERE tbl = ? AND row_key = ?', r.tbl, rowKey);
+        else if (isRoot(r.tbl) && !own) {
+          const version = r.row!.version;
+          if (typeof version !== 'number') throw new Error(`The server sent a ${r.tbl} row without its version`);
           sql.runSync(
             'INSERT INTO _authors (tbl, row_key, version, by_kind, by_name) VALUES (?, ?, ?, ?, ?) ON CONFLICT (tbl, row_key) DO UPDATE SET version = excluded.version, by_kind = excluded.by_kind, by_name = excluded.by_name',
             r.tbl,
             rowKey,
-            Number(r.row?.version ?? r.seq),
+            version,
             r.by.kind,
             r.by.name,
           );
+        }
         applied.push({ tbl: r.tbl, key, op: r.op, cols: r.cols ?? null, by: r.by, seq: r.seq, own, before: before && fromStored(r.tbl, before), after: r.op === 'delete' ? null : r.row! });
       }
       let acked = false;
@@ -652,7 +649,7 @@ export function createEngine(deps: EngineDeps): Engine {
               m.change_id,
               m.command,
               m.input,
-              json(answer.error ?? { error: 'internal', message: 'Refused', detail: {} }),
+              json(answer.error),
               m.issued_at,
             );
             sql.runSync('DELETE FROM _undo WHERE change_id = ?', m.change_id);
@@ -908,11 +905,11 @@ export function createEngine(deps: EngineDeps): Engine {
       },
       put(kind, id, value) {
         sql.runSync('INSERT INTO drafts (kind, id, value) VALUES (?, ?, ?) ON CONFLICT (kind, id) DO UPDATE SET value = excluded.value', kind, id, json(value));
-        notify(['drafts']);
+        notify([draftsTable(kind)]);
       },
       remove(kind, id) {
         sql.runSync('DELETE FROM drafts WHERE kind = ? AND id = ?', kind, id);
-        notify(['drafts']);
+        notify([draftsTable(kind)]);
       },
     },
     stop() {

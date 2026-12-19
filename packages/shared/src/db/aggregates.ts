@@ -664,6 +664,9 @@ export const AGGREGATES = {
 export type AggregateName = keyof typeof AGGREGATES;
 export type DomainOf<A extends AggregateName> = (typeof AGGREGATES)[A] extends AggregateDef<infer D> ? D : never;
 
+/** An aggregate's tables, root first then its children in rank order (what a reader of the whole aggregate subscribes to). */
+export const aggregateTables = (a: AggregateName): readonly string[] => [AGGREGATES[a].root, ...AGGREGATES[a].children];
+
 /** The aggregate a root table belongs to (for audit summaries). */
 export const AGGREGATE_OF_ROOT: Record<string, AggregateName> = Object.fromEntries(Object.entries(AGGREGATES).map(([n, a]) => [a.root, n as AggregateName]));
 

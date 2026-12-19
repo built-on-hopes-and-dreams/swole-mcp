@@ -1,14 +1,13 @@
 /**
  * Opens a signed-in user's data (build spec §6.1, §12.4): the device catalogue `catalog.db` (made from
  * the bundled release on first launch) attached to the user's `user-<id>.rel.db`, both brought to this
- * build's layout, and the engine over them. The document-store file of earlier builds
- * (`user-<id>.data.db`) is deleted: its dev data is discarded and a snapshot fills the new mirror.
+ * build's layout, and the engine over them.
  */
 import { AppState, Platform } from 'react-native';
 import { onlineManager } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
-import { defaultDatabaseDirectory, deleteDatabaseSync, openDatabaseSync } from 'expo-sqlite';
+import { defaultDatabaseDirectory, openDatabaseSync } from 'expo-sqlite';
 import { bundledExerciseRelease, deviceId, prepareCatalog, type BundledExercises, type BundledVectors } from './catalog';
 import { createEngine, type Engine } from './engine';
 import { prepareUserDb } from './schema';
@@ -36,11 +35,6 @@ export function closeUserData(userId: string): void {
 }
 
 export function openUserData(userId: string): Engine {
-  try {
-    deleteDatabaseSync(`user-${userId}.data.db`);
-  } catch {
-    // Not there: nothing to discard.
-  }
   const sql = openDatabaseSync(`user-${userId}.rel.db`);
   opened.set(userId, sql);
   sql.execSync('PRAGMA journal_mode = WAL');

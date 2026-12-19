@@ -5,6 +5,7 @@
  * snapshot, keeping the unsent commands; a new engine layout starts the file over (in development
  * there is nothing to migrate).
  */
+import { AGGREGATES } from '@swole/shared';
 import { MIRROR_DDL, MIRROR_SCHEMA_HASH, MIRROR_TABLES } from './mirror.gen';
 import type { SqlDb } from './sqlite';
 
@@ -47,7 +48,7 @@ export const ENGINE_DDL: readonly string[] = [
 /** A trigger condition: the workout a child row (`r`: NEW or OLD) belongs to is finished. */
 const finished = (r: 'NEW' | 'OLD') => `(SELECT w.ended_at FROM workouts w WHERE w.owner_id = ${r}.owner_id AND w.id = ${r}.workout_id) IS NOT NULL`;
 /** Child tables of a workout. */
-const WORKOUT_CHILDREN = ['workout_exercises', 'workout_exercise_metrics', 'workout_exercise_set_types', 'workout_sets', 'workout_records', 'workout_companions'] as const;
+const WORKOUT_CHILDREN = AGGREGATES.workout.children;
 
 /**
  * Phone-only tables (never synced): the per-exercise stats cache and the exercises whose history

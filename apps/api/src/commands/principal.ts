@@ -1,8 +1,8 @@
-import { UNNAMED_AGENT } from '@swole/shared';
+import { APP_ACTOR_NAME, UNNAMED_AGENT } from '@swole/shared';
 import type { AuthClaims } from '../auth/verify.js';
 import { isAgentToken } from '../auth/plugin.js';
 import type { AccessStore } from '../agents/store.js';
-import { APP_NAME, type Principal } from './runner.js';
+import type { Principal } from './runner.js';
 
 /** How often an agent's "last used" time is written (it shows on Connected agents). */
 const TOUCH_EVERY_MS = 60_000;
@@ -16,7 +16,7 @@ export function principals(store: Pick<AccessStore, 'access' | 'touchAccess'>, o
   const clock = o.clock ?? Date.now;
   const touched = new Map<string, number>();
   return async (claims: AuthClaims): Promise<Principal | null> => {
-    if (!isAgentToken(claims)) return { userId: claims.sub, kind: 'app', clientId: null, name: APP_NAME, scopes: [] };
+    if (!isAgentToken(claims)) return { userId: claims.sub, kind: 'app', clientId: null, name: APP_ACTOR_NAME, scopes: [] };
     const clientId = claims.client_id!;
     const access = await store.access(claims.sub, clientId);
     if (!access) return null;
