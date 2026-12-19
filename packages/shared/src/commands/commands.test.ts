@@ -11,6 +11,10 @@ import type { TxActor } from '../db/tx.ts';
 import { exerciseSchema } from '../exercises.ts';
 import { DEFAULT_PRIVACY } from '../social.ts';
 import { AGENT_SCOPES, COMMANDS, CommandError, commandByName } from './index.ts';
+import { UNDO_GROUP_MAX } from './account.ts';
+import { SCOPE_REQUIRES } from './define.ts';
+import { OWNED_TABLES } from '../db/registry.ts';
+import { SCHEMA } from '../db/schema.gen.ts';
 
 const OWNER = '7d8f1a52-3c3e-4b8a-9a40-2f8f0c1d2e3f';
 const SOURCE = '11111111-1111-4111-8111-111111111111';
@@ -335,6 +339,77 @@ test('undo_change puts every row back, once, and refuses when something changed 
   await s.fails('undo_change', { changeId: ren.changeId }, 'conflict');
   // An agent without the scope of a table the change wrote can't undo it.
   await s.fails('undo_change', { changeId: ren.changeId }, 'forbidden', undefined, { actor: { ...AGENT, scopes: ['read', 'write:workouts'] } });
+});
+
+test('undo of a create refuses once another change put rows under what it created (review 1, finding 1)', async () => {
+  const s = store();
+  // The agent creates a preference (a root with no child rows); the app then adds a unit under it, which
+  // changes no column of the root (only its version, a system bump the undo check skips).
+  await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: null, favorite: true });
+  const created = (await s.run('list_changes', { limit: 1 })).out.changes[0];
+  await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', units: { load: 'lb' } }, { actor: APP });
+  await s.fails('undo_change', { changeId: created.id }, 'conflict');
+  assert.equal(s.db.all('exercise_preference_units').length, 1);
+  // A row of another document that refers to what the change created holds it back too.
+  const own = (await s.run('create_exercise', { ...ownBase, name: 'Landmine press' })).out.exercise;
+  const made = (await s.run('list_changes', { limit: 1 })).out.changes[0];
+  await s.run('create_template', { name: 'Push', exercises: [{ exerciseId: own.id, sets: [] }] }, { actor: APP });
+  await s.fails('undo_change', { changeId: made.id }, 'conflict');
+  assert.equal((await s.run('get_exercise', { exerciseId: own.id })).out.exercise.name, 'Landmine press');
+  // Rows the change itself created under its own root go with it.
+  const t3 = (await s.run('create_template', { name: 'Legs', exercises: [bench(100, 5)] })).out.template;
+  const c3 = (await s.run('list_changes', { limit: 1 })).out.changes[0];
+  await s.run('undo_change', { changeId: c3.id });
+  await s.fails('get_template', { templateId: t3.id }, 'not_found');
+});
+
+test("undo sees every row that holds back a delete: none sits in a table an agent that may write its parent can't read", () => {
+  const tables = new Map(OWNED_TABLES.map((t) => [t.name, t]));
+  const S = SCHEMA as unknown as Record<string, { foreignKeys: readonly { refTable: string; onDelete: string }[] }>;
+  for (const [name, def] of Object.entries(S))
+    for (const fk of def.foreignKeys) {
+      const child = tables.get(name);
+      const parent = tables.get(fk.refTable);
+      if (!child || !parent || !parent.writeScope || fk.onDelete === 'set null') continue;
+      const healthWriter = SCOPE_REQUIRES[parent.writeScope as keyof typeof SCOPE_REQUIRES] === 'read:health';
+      assert.ok(child.readClass === 'training' || (child.readClass === 'health' && healthWriter), `${name} → ${fk.refTable}`);
+    }
+});
+
+test('undo past the log horizon trusts only what is stored (review 1, finding 2)', async () => {
+  const s = store();
+  const t = (await s.run('create_template', { name: 'Push', exercises: [bench(60, 5)] })).out.template;
+  const create = (await s.run('list_changes', { limit: 1 })).out.changes[0];
+  const t2 = (await s.run('create_template', { name: 'Pull', exercises: [] })).out.template;
+  const create2 = (await s.run('list_changes', { limit: 1 })).out.changes[0];
+  const w = (await s.run('log_workout', { name: 'A', startedAt: '2026-12-10T10:00:00Z', endedAt: '2026-12-10T11:00:00Z', exercises: [bench(60, 5)] })).out.workout;
+  const del = await s.run('delete_workout', { workoutId: w.id, version: w.version });
+  // An app rename of the second template, then retention drops that app change set and moves the horizon past it.
+  const rename = await s.run('rename_template', { templateId: t2.id, name: 'Pull day' }, { actor: APP });
+  s.db.sets.splice(s.db.sets.findIndex((c) => c.id === rename.changeId), 1);
+  for (let i = s.db.rows.length - 1; i >= 0; i--) if (s.db.rows[i]!.changeSetId === rename.changeId) s.db.rows.splice(i, 1);
+  s.db.horizons.set(OWNER, rename.seq!);
+  // The log no longer shows the rename, but the stored row does: refused.
+  await s.fails('undo_change', { changeId: create2.id }, 'conflict');
+  assert.equal((await s.run('get_template', { templateId: t2.id })).out.template.name, 'Pull day');
+  // A deleted row leaves nothing stored to compare: refused.
+  await s.fails('undo_change', { changeId: del.changeId }, 'conflict');
+  // Rows nothing touched since still undo.
+  await s.run('undo_change', { changeId: create.id });
+  await s.fails('get_template', { templateId: t.id }, 'not_found');
+});
+
+test(`an undo group bigger than ${UNDO_GROUP_MAX} is refused, not cut (review 1, finding 8)`, async () => {
+  const s = store();
+  const t = (await s.run('create_template', { name: 'Push', exercises: [] }, { actor: APP })).out.template;
+  const group = randomUUID();
+  let first = '';
+  for (let i = 0; i <= UNDO_GROUP_MAX; i++) {
+    const r = await s.run('update_template_note', { templateId: t.id, note: `n${i}` }, { actor: APP, groupId: group });
+    first ||= r.changeId;
+  }
+  await s.fails('undo_change', { changeId: first }, 'conflict', 'changeId', { actor: APP });
+  assert.equal((await s.run('get_template', { templateId: t.id })).out.template.note, `n${UNDO_GROUP_MAX}`);
 });
 
 test('an app editor save is one group, undone whole', async () => {

@@ -115,6 +115,32 @@ describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binarie
     assert.notEqual(renamed, kit.pg.sql(`select version from app.templates where id = '${t.id}';`));
   });
 
+  test("undo of an agent's create refuses once the app put rows under it (review 1, findings 1 and 11)", async () => {
+    // The agent creates a preference; the app adds a unit under it (the root's columns don't change, only its version).
+    await ok('set_exercise_preference', { exerciseId: BENCH, version: null, favorite: true });
+    const created = (await ok('list_changes', { limit: 1 })).changes[0];
+    const units = await push('set_exercise_preference', { exerciseId: BENCH, units: { load: 'lb' } });
+    assert.equal(units.status, 'committed', JSON.stringify(units));
+    const undo = await call('undo_change', { changeId: created.id });
+    assert.ok(!undo.ok && undo.body.error === 'conflict', JSON.stringify(undo));
+    assert.equal(kit.pg.sql(`select count(*) from app.exercise_preference_units where owner_id = '${USER}';`), '1');
+  });
+
+  test('undo across the retention horizon compares the stored rows (review 1, findings 2 and 11)', async () => {
+    const t = (await ok('create_template', { name: 'Core', exercises: [] })).template;
+    await ok('rename_template', { templateId: t.id, version: t.version, name: 'Core A' });
+    const rename = (await ok('list_changes', { limit: 1 })).changes[0];
+    const appRename = await push('rename_template', { templateId: t.id, name: 'Core B' });
+    assert.equal(appRename.status, 'committed', JSON.stringify(appRename));
+    // Retention drops the app's change set (90 days) while the agent's (2 years) stays.
+    kit.pg.sql(`update sync.change_sets set keep_until = now() - interval '1 day' where owner_id = '${USER}' and id = '${lastChange}';`);
+    assert.equal(kit.pg.sql(`select sync.purge_expired(100);`), '1');
+    assert.equal(kit.pg.sql(`select min_seq from sync.state where owner_id = '${USER}';`), String(appRename.seq));
+    const undo = await call('undo_change', { changeId: rename.id });
+    assert.ok(!undo.ok && undo.body.error === 'conflict', JSON.stringify(undo));
+    assert.equal(kit.pg.sql(`select name from app.templates where id = '${t.id}';`), 'Core B');
+  });
+
   test("the app's mutations: in order, exactly once, and a refused one is recorded and passes", async () => {
     const start = await push('start_workout', { name: 'Morning' });
     assert.equal(start.status, 'committed', JSON.stringify(start));

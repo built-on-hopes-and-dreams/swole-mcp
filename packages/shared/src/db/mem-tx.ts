@@ -25,6 +25,8 @@ export class MemDb {
   readonly seqs = new Map<string, number>();
   readonly sets: (ChangeSetView & { owner: string })[] = [];
   readonly rows: (ChangeRowView & { owner: string; changeSetId: string })[] = [];
+  /** Each owner's log horizon (the server's `sync.state.min_seq`): tests set it to stand for retention. */
+  readonly horizons = new Map<string, number>();
 
   table(t: string) {
     return this.tables.get(t) ?? this.tables.set(t, new Map()).get(t)!;
@@ -81,9 +83,14 @@ export class MemTx extends BaseTx {
   async changeRows(changeSetId: string) {
     return this.db.rows.filter((r) => r.owner === this.owner && r.changeSetId === changeSetId).sort((a, b) => a.seq - b.seq || a.ord - b.ord);
   }
-  async rowChangedSince(tbl: string, rowKey: Rec, seq: number) {
+  async rowChangedSince(tbl: string, rowKey: Rec, seq: number, except: readonly string[]) {
     const k = JSON.stringify(rowKey);
-    return this.db.rows.some((r) => r.owner === this.owner && r.tbl === tbl && !r.systemOnly && r.seq > seq && JSON.stringify(r.rowKey) === k);
+    return this.db.rows.some(
+      (r) => r.owner === this.owner && r.tbl === tbl && !r.systemOnly && r.seq > seq && !except.includes(r.changeSetId) && JSON.stringify(r.rowKey) === k,
+    );
+  }
+  async logHorizon() {
+    return this.db.horizons.get(this.owner) ?? 0;
   }
   async seq() {
     return (this.db.seqs.get(this.owner) ?? 0) + 1;

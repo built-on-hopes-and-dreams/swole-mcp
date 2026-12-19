@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { AGGREGATE_OF_ROOT } from '../db/aggregates.ts';
+import { OWNED_TABLES } from '../db/registry.ts';
 import { SCOPE_OF_TABLE } from '../db/scopes.gen.ts';
 import { SCHEMA } from '../db/schema.gen.ts';
 import type { BaseTx, ChangeRowView, ChangeSetView } from '../db/tx.ts';
@@ -100,14 +101,37 @@ export const listChanges = defineCommand({
   },
 });
 
-const writeColumns = (t: string) => (SCHEMA as Record<string, { write: readonly string[] }>)[t]!.write;
+const AGGREGATE_TABLES = Object.fromEntries(OWNED_TABLES.map((t) => [t.name, true]));
+type Fk = { columns: readonly string[]; refTable: string; refColumns: readonly string[]; onDelete: string };
+const TABLES = SCHEMA as unknown as Record<string, { write: readonly string[]; primaryKey: readonly string[]; foreignKeys: readonly Fk[] }>;
+const writeColumns = (t: string) => TABLES[t]!.write;
 const pick = (r: Record<string, unknown>, cols: readonly string[]) => Object.fromEntries(cols.filter((c) => c in r).map((c) => [c, r[c]]));
+const label = (t: string) => t.replace(/_/g, ' ');
+/** A row key as text, whatever order its columns come in (the log's keys are jsonb, ordered by Postgres). */
+const keyText = (t: string, k: Record<string, unknown>) => `${t}|${JSON.stringify(Object.keys(k).sort().map((c) => [c, k[c]]))}`;
+
+/**
+ * The references that would take another row with them, or stop, when undo deletes a row of `t`: a
+ * cascade deletes the referencing row, a no-action one refuses the delete. (A set-null reference only
+ * loses its link, as a delete of the parent by hand does.)
+ */
+const HOLDING_REFS = new Map<string, { table: string; fk: Fk }[]>();
+for (const [table, def] of Object.entries(TABLES))
+  for (const fk of def.foreignKeys)
+    if (fk.onDelete !== 'set null' && fk.onDelete !== 'set default' && fk.refTable in TABLES && table in AGGREGATE_TABLES)
+      (HOLDING_REFS.get(fk.refTable) ?? HOLDING_REFS.set(fk.refTable, []).get(fk.refTable)!).push({ table, fk });
+
+/**
+ * At most this many change sets are undone as one group. An editor save is one command per edited
+ * row, so a save never comes near it; a bigger group is refused rather than undone in part.
+ */
+export const UNDO_GROUP_MAX = 1000;
 
 export const undoChange = defineCommand({
   name: 'undo_change',
   title: 'Undo a change',
   description:
-    "Puts every row a change wrote back as it was before it: created ones are deleted, changed ones get their old values, deleted ones come back (a deleted workout comes back with its shares, not friends' cheers and comments). An app edit saved in several steps is undone whole. It fails with `conflict`, writing nothing, if any of them changed since (on the phone or by another call); then read them and fix by hand. Needs the write permission for each kind of row. An undo can't itself be undone: make the change again instead.",
+    "Puts every row a change wrote back as it was before it: created ones are deleted, changed ones get their old values, deleted ones come back (a deleted workout comes back with its shares, not friends' cheers and comments). An app edit saved in several steps is undone whole. It fails with `conflict`, writing nothing, if any of them changed since (on the phone or by another call), if something was added under a document it created, or if the change is older than the record of later edits (app edits are kept 90 days); then read them and fix by hand. Needs the write permission for each kind of row. An undo can't itself be undone: make the change again instead.",
   actors: ['app', 'agent'],
   runsOn: 'both',
   scopes: WRITE_SCOPES,
@@ -120,8 +144,15 @@ export const undoChange = defineCommand({
     if (change.undoneAt || change.undoneById) throw new CommandError('conflict', `That change was already undone${change.undoneAt ? ` at ${change.undoneAt}` : ''}`, { path: ['changeId'], id: change.id });
     if (change.undoesId) throw new CommandError('conflict', 'That change is itself an undo. To redo the original, make the change again.', { path: ['changeId'], id: change.id });
     // An editor save is several app commands with one group: undone together, newest first.
-    const group = change.groupId ? (await tx.changeSets({ limit: 1000, groupId: change.groupId })).filter((c) => !c.undoneById && !c.undoesId) : [change];
+    let group = [change];
+    if (change.groupId) {
+      const all = await tx.changeSets({ limit: UNDO_GROUP_MAX + 1, groupId: change.groupId });
+      if (all.length > UNDO_GROUP_MAX)
+        throw new CommandError('conflict', `That change is one of more than ${UNDO_GROUP_MAX} saved together, too many to undo as one.`, { path: ['changeId'], id: change.id });
+      group = all.filter((c) => !c.undoneById && !c.undoesId);
+    }
     group.sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0));
+    const except = group.map((c) => c.id);
     const ownRows = new Map<string, ChangeRowView[]>();
     for (const c of group) {
       const rows = (await tx.changeRows(c.id)).filter((r) => !r.systemOnly);
@@ -130,19 +161,44 @@ export const undoChange = defineCommand({
         for (const r of rows) {
           const scope = (SCOPE_OF_TABLE as Record<string, string | null>)[r.tbl];
           if (!scope || !tx.actor.scopes.includes(scope as never))
-            throw new CommandError('forbidden', `This change wrote ${r.tbl.replace(/_/g, ' ')}, which needs ${scope ?? 'the app itself'}.`, { needs: scope ? [scope] : [], table: r.tbl });
+            throw new CommandError('forbidden', `This change wrote ${label(r.tbl)}, which needs ${scope ?? 'the app itself'}.`, { needs: scope ? [scope] : [], table: r.tbl });
         }
     }
-    // Nothing a later change wrote may be overwritten (the group's own later steps are part of the undo).
-    const groupSeqs = new Set(group.map((c) => c.seq));
+    const changedSince = (r: ChangeRowView, why: string) =>
+      new CommandError('conflict', `The ${label(r.tbl)} row ${JSON.stringify(r.rowKey)} ${why}, so it can't be undone safely.`, { table: r.tbl, key: r.rowKey });
+    const keyOf = (r: ChangeRowView) => Object.fromEntries(Object.entries(r.rowKey).filter(([k]) => k !== 'owner_id'));
+    // The rows this undo deletes (the group's inserts), so a row inserted by the group under another is not someone else's.
+    const deleting = new Set(group.flatMap((c) => ownRows.get(c.id)!.filter((r) => r.op === 'i').map((r) => keyText(r.tbl, r.rowKey))));
+    // Past the horizon the log no longer holds every later edit: the stored rows answer instead, and a
+    // deleted row (which leaves nothing stored) can't be told apart from one deleted again since.
+    const horizon = await tx.logHorizon();
     const latest = Math.max(...group.map((c) => c.seq ?? 0));
-    for (const c of group)
-      for (const r of ownRows.get(c.id)!)
-        if (await tx.rowChangedSince(r.tbl, r.rowKey, groupSeqs.size > 1 ? latest : (c.seq ?? 0)))
-          throw new CommandError('conflict', `The ${r.tbl.replace(/_/g, ' ')} row ${JSON.stringify(r.rowKey)} changed after this change, so it can't be undone safely.`, { table: r.tbl, key: r.rowKey });
+    for (const c of group) {
+      const seq = c.seq ?? 0;
+      const thinned = seq < horizon;
+      for (const r of ownRows.get(c.id)!) {
+        if (await tx.rowChangedSince(r.tbl, r.rowKey, seq, except)) throw changedSince(r, 'changed after this change');
+        if (thinned) {
+          if (r.op === 'd') throw changedSince(r, 'may have come back and changed after this change (edits older than 90 days are no longer recorded)');
+          const stored = await tx.get(r.tbl as never, keyOf(r) as never);
+          if (!stored || Number((stored as Record<string, unknown>).seq) > latest)
+            throw changedSince(r, 'changed after this change (edits older than 90 days are no longer recorded)');
+        }
+        // Nothing another change put under a row this undo deletes may go with it (or stop it).
+        if (r.op !== 'i') continue;
+        for (const { table, fk } of HOLDING_REFS.get(r.tbl) ?? []) {
+          if (fk.refColumns.some((col) => r.after![col] == null)) continue;
+          const where = Object.fromEntries(fk.columns.map((col, i) => [col, r.after![fk.refColumns[i]!]]));
+          for (const row of await tx.select(table as never, where as never)) {
+            const key = Object.fromEntries(TABLES[table]!.primaryKey.map((col) => [col, (row as Record<string, unknown>)[col]]));
+            if (!deleting.has(keyText(table, key))) throw changedSince(r, `has ${label(table)} added under it since`);
+          }
+        }
+      }
+    }
     for (const c of group)
       for (const r of [...ownRows.get(c.id)!].reverse()) {
-        const key = Object.fromEntries(Object.entries(r.rowKey).filter(([k]) => k !== 'owner_id'));
+        const key = keyOf(r);
         if (r.op === 'i') tx.delete(r.tbl as never, key as never);
         else if (r.op === 'd') tx.insert(r.tbl as never, pick(r.before!, writeColumns(r.tbl).filter((col) => col !== 'owner_id')) as never);
         else {
@@ -150,7 +206,7 @@ export const undoChange = defineCommand({
           if (cols.length) tx.update(r.tbl as never, key as never, pick(r.before!, cols) as never);
         }
       }
-    tx.undoes(...group.map((c) => c.id));
+    tx.undoes(...except);
     const all = group.flatMap((c) => ownRows.get(c.id)!);
     return { undone: changeSummary(change, all), notices: [] };
   },

@@ -93,6 +93,10 @@ Every synced table stored `(id, user_id, doc jsonb, sync columns)`: workout exer
   - **The export zip is stored, not deflated**, written by `lib/zip.ts` (no new dependency); body photos are downloaded from the private bucket (the phone keeps no copies yet).
   - **Two devices each running a workout** is a consequence of the running workout being synced rows (decision 21); the phone shows the newest.
 
+- **Review round 1** (fixes found by two reviewers before the first push; each replaces the text above where they differ):
+  - **Undo (spec §8) checks more than the rows the change wrote.** Before it deletes a row the change created, it refuses (`conflict`) when a row written by another change refers to it through a cascading or no-action foreign key: a unit added under an agent's exercise preference, a template using an agent's own exercise. A later child insert changes its root only by a version bump (`system_only`), which the row check skips, so the delete used to cascade the other change's rows away. Each group member is checked from its own change number, skipping only the group's own change sets. A group larger than `UNDO_GROUP_MAX` (1000) is refused rather than undone in part.
+  - **Undo past the log horizon trusts the stored rows.** Retention thins the log (app change sets go at 90 days, agents' stay 2 years), so a change older than `sync.state.min_seq` (`Tx.logHorizon`) may have later edits the log no longer holds. There a row the change inserted or updated must still exist with no later change number, and a row it deleted (which leaves nothing to compare) is refused. The phone's log holds only its own changes and drops them oldest first, so its horizon is 0.
+
 ## Data limits (owner's answers O5/O6): enforced in the baseline, generated into the shared row codecs, one source
 | Limit | Where | Why |
 |---|---|---|

@@ -111,8 +111,17 @@ export abstract class BaseTx {
   abstract changeSet(id: string): Promise<ChangeSetView | null>;
   abstract changeSets(q: ChangeSetQuery): Promise<ChangeSetView[]>;
   abstract changeRows(changeSetId: string): Promise<ChangeRowView[]>;
-  /** Did any non-system change after `seq` write this row? (undo's precondition) */
-  abstract rowChangedSince(tbl: string, rowKey: Rec, seq: number): Promise<boolean>;
+  /**
+   * Did a change after `seq`, other than the change sets in `except` (the group being undone), write
+   * this row? Root bumps (`systemOnly`) don't count. Undo's precondition; the log answers it only above
+   * `logHorizon()`.
+   */
+  abstract rowChangedSince(tbl: string, rowKey: Rec, seq: number, except: readonly string[]): Promise<boolean>;
+  /**
+   * The change number the log is complete above: retention removed change sets at or below it, so a
+   * change older than this may have later edits the log no longer shows (server: `sync.state.min_seq`).
+   */
+  abstract logHorizon(): Promise<number>;
   /**
    * This command's change number, taken now: the version every aggregate it writes will have, for a
    * row that must name it (a workout saved as a template names the template's new version). The phone

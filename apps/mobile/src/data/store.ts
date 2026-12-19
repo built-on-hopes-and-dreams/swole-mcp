@@ -144,14 +144,16 @@ export class LocalStore {
       }));
   }
 
-  /** Did a later change made on this phone write the row? (The server checks every writer at push.) */
-  rowChangedSince(tbl: string, rowKey: Rec, seq: number): boolean {
+  /** Did a later change made on this phone, outside `except`, write the row? (The server checks every writer at push.) */
+  rowChangedSince(tbl: string, rowKey: Rec, seq: number, except: readonly string[]): boolean {
     return (
       this.sql.getFirstSync<{ n: number }>(
-        'SELECT count(*) AS n FROM _undo u JOIN _changes c ON c.change_id = u.change_id WHERE u.tbl = ? AND u.row_key = ? AND c.mutation_id > ?',
+        `SELECT count(*) AS n FROM _undo u JOIN _changes c ON c.change_id = u.change_id WHERE u.tbl = ? AND u.row_key = ? AND c.mutation_id > ?
+           AND c.change_id NOT IN (SELECT value FROM json_each(?))`,
         tbl,
         keyText(tbl, rowKey),
         seq,
+        JSON.stringify(except),
       )!.n > 0
     );
   }
@@ -207,8 +209,15 @@ export class LocalTx extends BaseTx {
   async changeRows(changeSetId: string) {
     return this.store.changeRows(changeSetId);
   }
-  async rowChangedSince(tbl: string, rowKey: Rec, seq: number) {
-    return this.store.rowChangedSince(tbl, rowKey, seq);
+  async rowChangedSince(tbl: string, rowKey: Rec, seq: number, except: readonly string[]) {
+    return this.store.rowChangedSince(tbl, rowKey, seq, except);
+  }
+  /**
+   * The phone's log holds only its own changes (agents' are undone on the server), and it drops them
+   * oldest first at 90 days, so it is never thinned above a change it still holds.
+   */
+  async logHorizon() {
+    return 0;
   }
   /** The phone has no change number yet: its cursor. The server's row replaces it at acknowledgement. */
   async seq() {

@@ -106,11 +106,17 @@ export class PgTx extends BaseTx {
     }));
   }
 
-  async rowChangedSince(tbl: string, rowKey: Rec, seq: number): Promise<boolean> {
+  async rowChangedSince(tbl: string, rowKey: Rec, seq: number, except: readonly string[]): Promise<boolean> {
     const [r] = await this.sql<{ changed: boolean }[]>`
       select exists (select 1 from sync.change_rows where owner_id = ${this.owner} and tbl = ${tbl}
-        and row_key = ${this.sql.json(rowKey as never)}::jsonb and seq > ${seq} and not system_only) as changed`;
+        and row_key = ${this.sql.json(rowKey as never)}::jsonb and seq > ${seq} and not system_only
+        and change_set_id <> all(${except as string[]}::uuid[])) as changed`;
     return r!.changed;
+  }
+
+  async logHorizon(): Promise<number> {
+    const [r] = await this.sql<{ s: string }[]>`select min_seq::text as s from sync.state where owner_id = ${this.owner}`;
+    return r ? Number(r.s) : 0;
   }
 
   async seq(): Promise<number> {
