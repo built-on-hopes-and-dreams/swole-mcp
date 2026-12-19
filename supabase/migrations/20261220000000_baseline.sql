@@ -2382,9 +2382,10 @@ create function app.social_notifications_of(viewer uuid, lim jsonb) returns json
 create function app.social_mark_read(viewer uuid, ids uuid[]) returns void language sql security definer set search_path = '' as $$
   update app.notifications set read_at = now() where recipient_id = viewer and read_at is null and (ids is null or id = any (ids)) $$;
 
--- Push targets for new notifications, marking them pushed. Skips kinds the recipient switched off
--- (S15) and groups cheers and comments: one push per post per pushGroupMinutes.
-create function app.social_claim_pushes(ids uuid[], lim jsonb) returns jsonb language sql security definer set search_path = '' as $$
+-- Push targets for new notifications, read only: the push job sends them with no transaction open and
+-- then marks them (social_mark_pushed), so a failed send marks nothing. Skips kinds the recipient
+-- switched off (S15) and groups cheers and comments: one push per post per pushGroupMinutes.
+create function app.social_due_pushes(ids uuid[], lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
   with due as (
     select n.*, case when n.kind in ('cheer','comment') then n.recipient_id::text || '|' || coalesce(n.share_id, n.workout_id)::text else n.id::text end as push_group
     from app.notifications n
@@ -2397,15 +2398,18 @@ create function app.social_claim_pushes(ids uuid[], lim jsonb) returns jsonb lan
           and o.share_id is not distinct from n.share_id and o.workout_id is not distinct from n.workout_id
           and o.pushed_at > now() - make_interval(mins => (lim ->> 'pushGroupMinutes')::int)))
   ),
-  picked as (select distinct on (push_group) * from due order by push_group, created_at),
-  marked as (update app.notifications n set pushed_at = now(), push_due = false from picked p where n.id = p.id returning n.id)
+  picked as (select distinct on (push_group) * from due order by push_group, created_at)
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', p.id, 'kind', p.kind,
       'item', case when p.share_id is not null then 'share.' || p.item_owner_id || '.' || p.share_id
                    when p.workout_id is not null then 'workout.' || p.item_owner_id || '.' || p.workout_id end,
       'actor', (select jsonb_build_object('username', a.username, 'displayName', a.display_name) from app.profiles a where a.owner_id = p.actor_id),
       'tokens', coalesce((select jsonb_agg(d.push_token) from app.devices d where d.owner_id = p.recipient_id and d.push_token is not null), '[]'::jsonb))), '[]'::jsonb)
-  from picked p where p.id in (select id from marked) $$;
+  from picked p $$;
+
+-- Marks these notifications pushed, once their push was sent (social_due_pushes picked them).
+create function app.social_mark_pushed(ids uuid[]) returns void language sql security definer set search_path = '' as $$
+  update app.notifications set pushed_at = now(), push_due = false where id = any (ids) and push_due $$;
 
 -- ── reports ──────────────────────────────────────────────────────────────────
 
@@ -2516,16 +2520,22 @@ end $$;
 revoke execute on function sync.purge_expired(integer) from public;
 grant execute on function sync.purge_expired(integer) to swole_api;
 
--- Account deletion (X-7, DPDP). Called by the server-only delete_account command after sync.begin as the app.
--- The purge flag stops every logging trigger, so the cascade writes no change log and no images survive.
+-- Account deletion (X-7, DPDP). Called by POST /v1/account/delete after sync.begin as the app, with no
+-- change set: it takes its own counter locks. The purge flag stops every logging trigger, so the cascade
+-- writes no change log and no images survive.
 create function app.delete_account() returns void language plpgsql security definer set search_path = '' as $$
 declare uid uuid := sync.uid(); t text; o uuid; cs uuid;
 begin
   if uid is null or sync.actor_kind() <> 'app' then raise exception 'delete_account needs the user''s own app' using errcode = 'insufficient_privilege'; end if;
+  -- Every counter it writes under (the account's own and each tagger's), locked at once in owner order:
+  -- two deletions that tag each other then wait in turn instead of each holding one lock and wanting the other's.
+  perform 1 from sync.state
+  where owner_id = uid or owner_id in (select c.owner_id from app.workout_companions c where c.companion_id = uid)
+  order by owner_id for update;
   -- Other people's synced rows that name this account (their workout tags) go first, each owner's in a
   -- change set of its own, logged as usual, so their phones pull the removal. (Not in the build spec, whose
   -- purge-flagged cascade deleted them unlogged and left those phones holding the tag.)
-  for o in select distinct c.owner_id from app.workout_companions c where c.companion_id = uid loop
+  for o in select distinct c.owner_id from app.workout_companions c where c.companion_id = uid order by 1 loop
     cs := gen_random_uuid();
     perform set_config('swole.uid', o::text, true);
     perform set_config('swole.actor_kind', 'system', true);
@@ -2533,8 +2543,6 @@ begin
     perform set_config('swole.actor_name', 'Swole', true);
     perform set_config('swole.scopes', '', true);
     perform set_config('swole.client_id', '', true);
-    insert into sync.state (owner_id) values (o) on conflict do nothing;
-    perform 1 from sync.state where owner_id = o for update;
     perform set_config('swole.change_set', cs::text, true);
     insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, read_class, issued_at)
     values (o, cs, 'committed', 'system', 'delete_account', 'Swole', 'remove_deleted_companion', '{}', 'training', now());

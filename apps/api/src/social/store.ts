@@ -79,11 +79,10 @@ export interface SocialStore {
   /** The viewer's own privacy settings and bio, and whether they are under 18 (S5). */
   mine(userId: string): Promise<{ settings: PrivacySettings; bio: string; minor: boolean }>;
   dropPushTokens(tokens: string[]): Promise<void>;
-  /**
-   * Claims the notifications' pushes (app.social_claim_pushes marks them pushed) and hands them to
-   * `send` in one transaction: if `send` throws, nothing is marked, so the push job's retry sends them.
-   */
-  claimPushes(ids: string[], send: (claims: PushClaim[]) => Promise<void>): Promise<void>;
+  /** The pushes these notifications still owe (app.social_due_pushes), read only. */
+  duePushes(ids: string[]): Promise<PushClaim[]>;
+  /** Marks these notifications pushed (app.social_mark_pushed), once their push was sent. */
+  markPushed(ids: string[]): Promise<void>;
   /** Avatar path → public URL. */
   avatarUrl(path: string): string;
 }
@@ -132,11 +131,13 @@ export const pgSocialStore = (db: () => Db, avatarUrl: (path: string) => string)
       return { settings, bio, minor };
     });
   },
-  async claimPushes(ids, send) {
-    await db().begin(async (sql) => {
-      const [r] = await sql<{ r: PushClaim[] | null }[]>`select app.social_claim_pushes(${ids}::uuid[], ${sql.json(SOCIAL_LIMITS as never)}) as r`;
-      await send(r?.r ?? []);
-    });
+  async duePushes(ids) {
+    const sql = db();
+    const [r] = await sql<{ r: PushClaim[] }[]>`select app.social_due_pushes(${ids}::uuid[], ${sql.json(SOCIAL_LIMITS as never)}) as r`;
+    return r!.r;
+  },
+  async markPushed(ids) {
+    if (ids.length) await db()`select app.social_mark_pushed(${ids}::uuid[])`;
   },
   async dropPushTokens(tokens) {
     if (tokens.length) await db()`select app.drop_push_tokens(${tokens}::text[])`;

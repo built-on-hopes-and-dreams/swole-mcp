@@ -10,7 +10,7 @@
  */
 import { CommandError, SCHEMA, writeOrder, type BaseTx, type Rec } from '@swole/shared';
 import { FK_GRAPH, type MirrorFk } from './mirror.gen';
-import { deleteStored, insertStored, keyFromText, keyOf, keyText, sameStored, storedRow, toStored, updateStored } from './rows';
+import { deleteStored, insertStored, keyColumns, keyFromText, keyOf, keyText, sameStored, storedRow, toStored, updateStored } from './rows';
 import type { SqlDb, SqlValue } from './sqlite';
 
 interface ColumnDef {
@@ -21,10 +21,21 @@ interface ColumnDef {
 }
 const columnsOf = (t: string) => (SCHEMA as unknown as Record<string, { columns: readonly ColumnDef[]; write: readonly string[] }>)[t]!;
 
-/** The mirror's foreign keys by the table they refer to (catalogue references are the server's). The engine's one FK-graph walk. */
+/** The mirror's foreign keys by the table they refer to (catalogue references are the server's). The engine's one FK-graph walk, down here and up in `parentFkOf`. */
 const REFERRERS = new Map<string, MirrorFk[]>();
 for (const fk of FK_GRAPH) if (!fk.catalogueRef) (REFERRERS.get(fk.refTable) ?? REFERRERS.set(fk.refTable, []).get(fk.refTable)!).push(fk);
 export const referrersOf = (t: string): readonly MirrorFk[] => REFERRERS.get(t) ?? [];
+
+/** The walk's other direction: the foreign key a row is deleted with (its cascading one to its parent); null at a root. */
+const PARENT_FK = new Map<string, MirrorFk>();
+for (const fk of FK_GRAPH) if (!fk.catalogueRef && fk.onDelete === 'cascade' && !PARENT_FK.has(fk.table)) PARENT_FK.set(fk.table, fk);
+export const parentFkOf = (t: string): MirrorFk | null => PARENT_FK.get(t) ?? null;
+
+/** The key of the row `child` refers to through `fk` (the referenced table's key columns). */
+export function referencedKey(fk: MirrorFk, child: Rec): Rec {
+  const ref: Rec = Object.fromEntries(fk.refColumns.map((c, i) => [c, child[fk.columns[i]!]]));
+  return Object.fromEntries(keyColumns(fk.refTable).map((c) => [c, ref[c]]));
+}
 
 /** The rows that refer to `parent` through `fk`. */
 export function referencingRows(sql: SqlDb, fk: MirrorFk, parent: Rec): Rec[] {

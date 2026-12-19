@@ -7,8 +7,7 @@
  */
 import { METRICS, exerciseOwner, type Notice, type Rec } from '@swole/shared';
 import type { Engine } from '../../data/engine';
-import { FK_GRAPH } from '../../data/mirror.gen';
-import { keyColumns } from '../../data/rows';
+import { parentFkOf, referencedKey } from '../../data/writer';
 import type { createNotices } from '../../ui/notice/notices';
 
 type Notices = Pick<ReturnType<typeof createNotices>, 'show'>;
@@ -31,11 +30,10 @@ export function rowSubject(engine: Engine, table: string, key: Rec): string | nu
   while (row) {
     if (typeof row.exercise_id === 'string') return (engine.read('exercises', { id: row.exercise_id, ...ownerOf(row.exercise_id) })[0]?.name as string | undefined) ?? null;
     if (typeof row.name === 'string' && row.name) return row.name;
-    const up = FK_GRAPH.find((f) => f.table === tbl && !f.catalogueRef && f.onDelete === 'cascade');
+    const up = parentFkOf(tbl);
     if (!up) return null;
-    const parent: Rec = Object.fromEntries(up.refColumns.map((c, i) => [c, row![up.columns[i]!]]));
     tbl = up.refTable;
-    row = engine.read(tbl, withoutOwner(Object.fromEntries(keyColumns(tbl).map((c) => [c, parent[c]]))))[0];
+    row = engine.read(tbl, withoutOwner(referencedKey(up, row)))[0];
   }
   return null;
 }

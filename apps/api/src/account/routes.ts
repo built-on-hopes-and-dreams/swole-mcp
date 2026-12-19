@@ -3,11 +3,10 @@
 // removal for the jobs worker and deletes every owned, social, grant and sync row), then the sign-in
 // (Supabase Auth admin: sessions and OAuth grants). A retry after a failed second step skips the first,
 // so the call is safe to repeat. Other devices of the account get 401 `account_deleted` from sync.
-import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { ACCOUNT_DELETED, DELETE_ACCOUNT_WORD, deleteAccountRequestSchema, type ApiError, type DeleteAccountResponse } from '@swole/shared';
 import type { Db } from '../db/client.js';
-import { appActor, readUnit, writeUnit, type Sql } from '../db/unit.js';
+import { appActor, begin, readUnit, type Sql } from '../db/unit.js';
 
 /** Supabase Auth's admin side: deleting the sign-in removes its sessions and OAuth grants. */
 export interface AccountAdmin {
@@ -41,7 +40,11 @@ export const accountRoutes =
         const expected = state.username ?? DELETE_ACCOUNT_WORD;
         if (p.data.confirm.toLowerCase() !== expected.toLowerCase())
           return reply.code(400).send({ error: 'bad_request', code: 'confirm_mismatch', message: `Type ${state.username ? 'your username' : `"${DELETE_ACCOUNT_WORD}"`} to delete your account.` } satisfies ApiError);
-        await writeUnit(db(), a, randomUUID(), (sql) => sql`select app.delete_account()`);
+        // No change set of its own: app.delete_account locks every owner's counter it writes under, in owner order.
+        await db().begin(async (sql) => {
+          await begin(sql, a, null);
+          await sql`select app.delete_account()`;
+        });
       }
       await admin.deleteUser(user);
       req.log.info({ user }, 'account deleted');

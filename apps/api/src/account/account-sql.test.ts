@@ -21,6 +21,8 @@ const OTHER = u(0xa3);
 const CLIENT = u(0xac1);
 const DEVICE = u(0xad1);
 const TAGGED = u(0xa20);
+const LOW = u(0xa30);
+const HIGH = u(0xa31);
 
 describe('account deletion', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
   let kit: Kit;
@@ -32,7 +34,7 @@ describe('account deletion', { skip: PG_BIN ? false : 'no Postgres binaries (set
   const count = (sql: string) => Number(kit.pg.sql(`select count(*) from (${sql}) _c;`));
 
   before(async () => {
-    kit = await startKit([USER, NONAME, OTHER]);
+    kit = await startKit([USER, NONAME, OTHER, LOW, HIGH]);
     kit.pg.sql(`set swole.purging = 'on'; update app.profiles set username = 'lifter' where owner_id = '${USER}'; reset swole.purging;
       insert into app.devices (owner_id, id, platform, app_version) values ('${USER}', '${DEVICE}', 'android', '1.0');
       insert into sync.clients (id, owner_id, device_id, protocol) values ('${CLIENT}', '${USER}', '${DEVICE}', 1);`);
@@ -115,6 +117,37 @@ describe('account deletion', { skip: PG_BIN ? false : 'no Postgres binaries (set
     assert.equal(register.json().code, ACCOUNT_DELETED);
     const snap = await app.inject({ method: 'GET', url: '/v1/sync/snapshot', headers: h });
     assert.equal(snap.json().code, ACCOUNT_DELETED);
+  });
+
+  test('two accounts that tagged each other, deleted at once, wait in turn instead of deadlocking', async () => {
+    for (const [owner, tagged, n] of [[LOW, HIGH, 0xa40], [HIGH, LOW, 0xa50]] as const)
+      kit.pg.api({ owner, kind: 'app', changeSet: cs() }, `${ownExercise(owner, u(n))} ${workout(owner, { w: u(n + 1), we: u(n + 2), s: u(n + 3), exercise: u(n) })}
+        insert into app.workout_companions (owner_id, workout_id, companion_id) values ('${owner}', '${u(n + 1)}', '${tagged}');`);
+    const waiting = async (n: number) => {
+      for (let i = 0; i < 200 && Number(kit.pg.sql(`select count(*) from pg_stat_activity where wait_event_type = 'Lock';`)) < n; i++) await new Promise((r) => setTimeout(r, 25));
+      assert.equal(kit.pg.sql(`select count(*) from pg_stat_activity where wait_event_type = 'Lock';`), String(n));
+    };
+    // A writer of the lower account holds its counter while both deletions start: the lower account's
+    // first, then the higher one's, which (taking its own counter first) used to hold it and wait on the lower one.
+    let release = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    let held = () => {};
+    const holding = new Promise<void>((r) => (held = r));
+    const writer = kit.db.begin(async (sql) => {
+      await sql`select sync.begin(${LOW}::uuid, 'app', ${LOW}, 'app', null, ${randomUUID()}::uuid, null)`;
+      held();
+      await gate;
+    });
+    await holding;
+    const low = del(LOW, 'delete');
+    await waiting(1);
+    const high = del(HIGH, 'delete');
+    await waiting(2);
+    release();
+    await writer;
+    const [a, b] = await Promise.all([low, high]);
+    assert.deepEqual([a.statusCode, b.statusCode], [200, 200], `${a.body} ${b.body}`);
+    assert.equal(count(`select 1 from app.accounts where id in ('${LOW}', '${HIGH}')`), 0);
   });
 
   test('without a username the confirmation is the word "delete"', async () => {

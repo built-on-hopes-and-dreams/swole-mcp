@@ -1,7 +1,7 @@
 import { NOTIFICATION_CHANNELS, notificationPath, type NotificationRoute, type SocialNotificationKind } from '@swole/shared';
 import type { SocialStore } from './store.js';
 
-/** A notification the database handed out for pushing (social_claim_pushes). */
+/** A notification whose push is owed (social_due_pushes). */
 export interface PushClaim {
   id: string;
   kind: SocialNotificationKind;
@@ -55,16 +55,17 @@ export type PushSender = (messages: PushMessage[]) => Promise<{ deadTokens: stri
 
 /**
  * Sends the pushes of these notifications (a `push` job, which app.social_notify queues with every
- * notification). Throws when the send fails, so the job is retried with backoff and nothing was marked
- * pushed; tokens Expo reports gone are dropped after.
+ * notification). The pushes owed are read, sent with no database transaction open (the send is an
+ * HTTP call that may take seconds), then marked pushed. A failed send throws, so nothing is marked and
+ * the job is retried with backoff; tokens Expo reports gone are dropped after. A crash between the
+ * send and the mark sends again on the retry: a push is delivered at least once.
  */
-export async function deliverPushes(store: Pick<SocialStore, 'claimPushes' | 'dropPushTokens'>, push: PushSender, ids: string[]): Promise<void> {
+export async function deliverPushes(store: Pick<SocialStore, 'duePushes' | 'markPushed' | 'dropPushTokens'>, push: PushSender, ids: string[]): Promise<void> {
   if (!ids.length) return;
-  let dead: string[] = [];
-  await store.claimPushes(ids, async (claims) => {
-    const messages = pushMessages(claims);
-    if (messages.length) dead = (await push(messages)).deadTokens;
-  });
+  const claims = await store.duePushes(ids);
+  const messages = pushMessages(claims);
+  const dead = messages.length ? (await push(messages)).deadTokens : [];
+  await store.markPushed(claims.map((c) => c.id));
   await store.dropPushTokens(dead);
 }
 

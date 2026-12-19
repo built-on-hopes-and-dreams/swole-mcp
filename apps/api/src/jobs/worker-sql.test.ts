@@ -19,7 +19,10 @@ describe('the jobs worker (review 1, finding 5)', { skip: PG_BIN ? false : 'no P
   let app: ReturnType<typeof buildApp>;
   const sent: PushMessage[] = [];
   let down = false;
+  // Sessions holding a transaction open while the send runs (the push is an HTTP call that may take seconds).
+  const openTransactions: number[] = [];
   const push = async (messages: PushMessage[]) => {
+    openTransactions.push(Number(kit.pg.sql(`select count(*) from pg_stat_activity where state like 'idle in transaction%' and pid <> pg_backend_pid();`)));
     if (down) throw new Error('Expo push failed: 503');
     sent.push(...messages);
     return { deadTokens: [] };
@@ -59,6 +62,8 @@ describe('the jobs worker (review 1, finding 5)', { skip: PG_BIN ? false : 'no P
     assert.deepEqual(job('push'), { attempts: 2, done: true, dead: false, error: null });
     assert.equal(sent.length, 1);
     assert.equal(sent[0]!.to, 'ExponentPushToken[bert]');
+    assert.equal(kit.pg.sql(`select push_due from app.notifications where recipient_id = '${B}';`), 'f', 'marked once sent');
+    assert.deepEqual(openTransactions, [0, 0], 'no database transaction waits on the send');
   });
 
   test('a job that fails its last allowed attempt is dead: kept with its error, never claimed again', async () => {
