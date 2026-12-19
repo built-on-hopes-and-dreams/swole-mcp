@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { CATALOG_DOMAINS, type ApiError, type CatalogDomain, type ExerciseRelease } from '@swole/shared';
+import { CATALOG_DOMAINS, type ApiError, type CatalogDomain, type CatalogReleaseBody } from '@swole/shared';
 import type { CatalogStore } from './store.js';
 
 /**
@@ -9,7 +9,7 @@ import type { CatalogStore } from './store.js';
 export const catalogRoutes =
   (store: CatalogStore): FastifyPluginAsync =>
   async (app) => {
-    app.get('/v1/catalog/:domain', async (req, reply): Promise<ExerciseRelease | void> => {
+    app.get('/v1/catalog/:domain', async (req, reply): Promise<CatalogReleaseBody | void> => {
       const { domain } = req.params as { domain: string };
       if (!(CATALOG_DOMAINS as string[]).includes(domain)) {
         return reply.code(404).send({ error: 'not_found', code: 'not_found', message: `no catalogue ${domain}` } satisfies ApiError);

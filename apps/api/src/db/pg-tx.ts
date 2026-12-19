@@ -14,6 +14,7 @@ import {
   type TxActor,
   type Where,
 } from '@swole/shared';
+import { CATALOGUE_ACCOUNT } from '@swole/shared';
 import type { Sql } from './unit.js';
 import { toWire } from './wire.js';
 
@@ -64,6 +65,31 @@ export class PgTx extends BaseTx {
     const q = buildSelect('pg', table, where, { order, limit });
     const rows = await this.sql.unsafe<{ r: Rec }[]>(q.text, q.params as never[]);
     return rows.map((x) => toWire(table as RowTable, x.r) as Rec);
+  }
+
+  /**
+   * Catalogue food search (find_foods): every word in the current name or an alias (trigram-indexed
+   * LIKE), else a close trigram match for spelling variants ("chapatti"), ranked by similarity, one
+   * food per family (its main food when it matches).
+   */
+  override async searchFoods(query: string, limit: number): Promise<{ id: string; rank: number }[]> {
+    const q = query.toLowerCase().trim();
+    const words = q.split(/\s+/).filter(Boolean).map((w) => `%${w.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    const rows = await this.sql<{ id: string; rank: number }[]>`
+      select id, rank from (
+        select distinct on (coalesce(f.family_id, f.id)) f.id,
+               greatest(similarity(r.name, ${q}), coalesce(max(similarity(a.alias, ${q})), 0))
+                 + case when bool_or(r.name ilike all (${words}::text[]) or a.alias ilike all (${words}::text[])) then 1 else 0 end
+                 + case when f.family_main then 0.05 else 0 end as rank
+        from app.foods f
+        join app.food_revisions r on r.owner_id = f.owner_id and r.food_id = f.id and r.revision = f.current_revision
+        left join app.food_aliases a on a.owner_id = f.owner_id and a.food_id = f.id
+        where f.owner_id = ${CATALOGUE_ACCOUNT}::uuid and f.archived_at is null
+          and (r.name ilike all (${words}::text[]) or a.alias ilike all (${words}::text[]) or r.name % ${q} or a.alias % ${q})
+        group by f.id, f.family_id, f.family_main, r.name
+        order by coalesce(f.family_id, f.id), rank desc
+      ) hits order by rank desc, id limit ${limit}`;
+    return rows.map((r) => ({ id: r.id, rank: Number(r.rank) }));
   }
 
   async changeSet(id: string): Promise<ChangeSetView | null> {

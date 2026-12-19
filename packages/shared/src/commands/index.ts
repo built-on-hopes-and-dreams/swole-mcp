@@ -5,6 +5,9 @@
  */
 import type { z } from 'zod';
 import { ACCOUNT_COMMANDS } from './account.ts';
+import { BODY_COMMANDS } from './body.ts';
+import { DIET_COMMANDS } from './diet.ts';
+import { SLEEP_COMMANDS } from './sleep.ts';
 import type { CommandDef } from './define.ts';
 import { EXERCISE_COMMANDS } from './exercises.ts';
 import { PROFILE_COMMANDS } from './profile.ts';
@@ -19,6 +22,8 @@ export { profileView, weighInQuery, type WorkoutQuery } from './data.ts';
 export { exerciseEdits, routineEdits, templateEdits, type Edit, type TemplateDraftContent } from './edits.ts';
 export { adoptedExercise, ownExerciseFields } from './exercises.ts';
 export { nextSetType, replacedExercise, startedWorkout } from './workouts.ts';
+export { nutrientValuesSchema, stackEntryId } from './diet.ts';
+export { DEFAULT_MEAL_SLOTS, entryNutrients, revisionsFor } from './lifestyle-data.ts';
 export { exerciseOwner, toLibraryEntry, type LibraryEntry } from './plan.ts';
 
 export const COMMANDS: readonly CommandDef[] = [
@@ -28,6 +33,9 @@ export const COMMANDS: readonly CommandDef[] = [
   ...ROUTINE_COMMANDS,
   ...PROFILE_COMMANDS,
   ...SHARE_COMMANDS,
+  ...DIET_COMMANDS,
+  ...BODY_COMMANDS,
+  ...SLEEP_COMMANDS,
   ...ACCOUNT_COMMANDS,
 ] as unknown as readonly CommandDef[];
 
@@ -45,6 +53,9 @@ type AnyCommand =
   | (typeof ROUTINE_COMMANDS)[number]
   | (typeof PROFILE_COMMANDS)[number]
   | (typeof SHARE_COMMANDS)[number]
+  | (typeof DIET_COMMANDS)[number]
+  | (typeof BODY_COMMANDS)[number]
+  | (typeof SLEEP_COMMANDS)[number]
   | (typeof ACCOUNT_COMMANDS)[number];
 export type CommandName = AnyCommand['name'];
 type CommandOf<N extends CommandName> = Extract<AnyCommand, { name: N }>;

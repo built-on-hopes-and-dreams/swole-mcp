@@ -1,1 +1,31 @@
-reference_set,nutrient_id,sex_basis,age_from,age_to,amount
+reference_set,nutrient_id,sex_basis,age_from,age_to,kind,amount,source
+# Adults (18 y and over, moderate activity) from the official short report; vitamin D printed as 600 IU = 15 ug (1 ug = 40 IU).
+# Ages under 18: not entered (the age-band summary table could not be read reliably from the published PDF).
+icmr_nin_2020,calcium_mg,male,18,150,rda,1000,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,magnesium_mg,male,18,150,rda,440,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,iron_mg,male,18,150,rda,19,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,zinc_mg,male,18,150,rda,17,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,iodine_ug,male,18,150,rda,150,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,thiamin_mg,male,18,150,rda,1.8,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,riboflavin_mg,male,18,150,rda,2.5,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,niacin_mg,male,18,150,rda,18,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,vitamin_b6_mg,male,18,150,rda,2.4,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,folate_ug,male,18,150,rda,300,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,vitamin_b12_ug,male,18,150,rda,2.2,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,vitamin_c_mg,male,18,150,rda,80,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,vitamin_a_ug,male,18,150,rda,1000,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,vitamin_d_ug,male,18,150,rda,15,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3
+icmr_nin_2020,calcium_mg,female,18,150,rda,1000,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,magnesium_mg,female,18,150,rda,370,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,iron_mg,female,18,150,rda,29,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,zinc_mg,female,18,150,rda,13,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,iodine_ug,female,18,150,rda,150,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,thiamin_mg,female,18,150,rda,1.7,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,riboflavin_mg,female,18,150,rda,2.4,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,niacin_mg,female,18,150,rda,14,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,vitamin_b6_mg,female,18,150,rda,1.9,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,folate_ug,female,18,150,rda,220,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,vitamin_b12_ug,female,18,150,rda,2.2,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,vitamin_c_mg,female,18,150,rda,65,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,vitamin_a_ug,female,18,150,rda,840,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4
+icmr_nin_2020,vitamin_d_ug,female,18,150,rda,15,ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4

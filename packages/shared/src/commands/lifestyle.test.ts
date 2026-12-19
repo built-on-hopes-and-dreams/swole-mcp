@@ -1,0 +1,272 @@
+// Diet, body and sleep commands on the in-memory store (db/mem-tx.ts): input rules, versions, undo,
+// scopes, proposed plans, and that no agent command returns photo or cycle rows.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { CATALOGUE_ACCOUNT } from '../db/registry.ts';
+import { MemDb, runMem } from '../db/mem-tx.ts';
+import type { TxActor } from '../db/tx.ts';
+import type { Food } from '../db/lifestyle-aggregates.ts';
+import { DEFAULT_PRIVACY } from '../social.ts';
+import { KCAL } from '../lifestyle-constants.ts';
+import { AGENT_COMMANDS, AGENT_SCOPES, COMMANDS, CommandError, commandByName, commandReadClass } from './index.ts';
+import { SCOPE_OF_TABLE } from '../db/scopes.gen.ts';
+
+const OWNER = '7d8f1a52-3c3e-4b8a-9a40-2f8f0c1d2e3f';
+const SOURCE = '11111111-1111-4111-8111-111111111111';
+const AGENT: TxActor = { kind: 'agent', id: 'claude', name: 'Claude', scopes: AGENT_SCOPES };
+const APP: TxActor = { kind: 'app', id: '00000000-0000-4000-8000-0000000000c1', name: 'Swole app', scopes: AGENT_SCOPES };
+
+const catFood = (id: string, name: string, values: Food['current']['values'], portions: Food['portions'] = []): Food => ({
+  id,
+  kind: 'food',
+  barcode: null,
+  sourceId: 'cofid',
+  sourceRef: null,
+  updatedAt: null,
+  current: { revision: 1, name, brand: null, basisAmount: 100, basisUnit: 'g', yieldG: null, servings: null, values, ingredients: [], createdAt: '2026-01-01T00:00:00.000Z', sourceNote: null },
+  portions,
+});
+
+const ROTI_PORTION = '22222222-2222-4222-8222-222222222222';
+
+function store(start = '2026-12-14T16:00:00.000Z', birthDate = '1995-05-01') {
+  const db = new MemDb();
+  db.seed('food', catFood('f-roti', 'Roti', { energy_j: 1_200_000, protein_g: 9, fat_g: 4, carbohydrate_g: 48, fibre_g: 6 }, [{ id: ROTI_PORTION, measureId: 'roti', label: 'Roti', basisAmount: 40 }]), CATALOGUE_ACCOUNT, { catalog_rev: 1 });
+  db.seed('food', catFood('f-dal', 'Dal, cooked', { energy_j: 480_000, protein_g: 7, fat_g: 1, carbohydrate_g: 16, fibre_g: 4, iron_mg: 2 }), CATALOGUE_ACCOUNT, { catalog_rev: 1 });
+  db.seed('profile', { username: 'me', displayName: 'Me', avatarPath: null, providerAvatarUrl: null, birthDate, sex: 'male', statureM: 1.8, units: { system: 'metric', custom: {} }, onboardedAt: start, createdAt: start }, OWNER);
+  db.seed('privacy', { ...DEFAULT_PRIVACY, bio: '' }, OWNER);
+  db.seed(
+    'lifestyle_settings',
+    { dietType: null, calcBasis: null, activityFactor: null, stepTarget: null, sleepNeedS: null, measurementCadenceDays: null, hideNumbers: false, glassM3: 0.00025, bottleM3: null, proteinPerMealG: null, rateWindowDays: 14, cycleMarkersEnabled: false, workoutMakesTrainingDay: false, workDays: [1, 2, 3, 4, 5], trackedSites: [], sourcePreferences: [], reminders: [] },
+    OWNER,
+  );
+  db.table('data_sources').set(JSON.stringify([OWNER, SOURCE]), { owner_id: OWNER, id: SOURCE, kind: 'manual', package_name: null, label: 'Entered by hand', seq: 0, version: 0 });
+  let clock = Date.parse(start);
+  const run = async (name: string, raw: Record<string, unknown>, o: { actor?: TxActor; now?: string } = {}) => {
+    const cmd = commandByName(name);
+    assert.ok(cmd, name);
+    const actor = o.actor ?? AGENT;
+    const keyed = actor.kind === 'agent' && !cmd.annotations.readOnlyHint && !('idempotencyKey' in raw) ? { ...raw, idempotencyKey: randomUUID() } : raw;
+    clock += 1000;
+    const r = await runMem(db, cmd, keyed, { owner: OWNER, actor, now: o.now ?? new Date(clock).toISOString(), changeId: randomUUID() });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return { out: r.output as any, notices: r.notices, changeId: r.changeId };
+  };
+  const fails = async (name: string, raw: Record<string, unknown>, code: string, path?: string, o: { actor?: TxActor; now?: string } = {}) =>
+    assert.rejects(
+      () => run(name, raw, o),
+      (e: unknown) => e instanceof CommandError && e.code === code && (path === undefined || (e.detail.path ?? []).includes(path)),
+      `${name} should fail with ${code}${path ? ` at ${path}` : ''}`,
+    );
+  return { db, run, fails };
+}
+
+test('scopes: lifestyle tools need read:health or a lifestyle write scope; photos and cycle markers are app-only', () => {
+  const lifestyle = ['find_foods', 'get_day', 'log_food', 'set_nutrition_plan', 'log_body_fat', 'list_body', 'log_sleep', 'list_sleep'];
+  for (const n of lifestyle) assert.equal(commandReadClass(commandByName(n)!), 'health', n);
+  for (const n of ['log_cycle_marker', 'record_body_photo', 'delete_body_photo', 'confirm_nutrition_plan', 'update_lifestyle_settings', 'update_meal_slots'])
+    assert.deepEqual(commandByName(n)!.actors, ['app'], n);
+  assert.equal(SCOPE_OF_TABLE.body_photos, null);
+  assert.equal(SCOPE_OF_TABLE.cycle_markers, null);
+  for (const c of AGENT_COMMANDS) assert.ok(!/photo|cycle/i.test(JSON.stringify((c.output as unknown as { shape: object }).shape ? Object.keys((c.output as unknown as { shape: object }).shape) : [])), c.name);
+  for (const c of COMMANDS.filter((x) => x.scopes.some((s) => s.startsWith('write:') && ['write:diet', 'write:body', 'write:sleep'].includes(s)))) assert.ok(c.actors.includes('agent'), c.name);
+});
+
+test('log_food: catalogue food by amount and by portion, a quick add, default meal slots, day totals with what is missing', async () => {
+  const s = store();
+  const r = await s.run('log_food', {
+    at: '2026-12-14T13:05:00+05:30',
+    items: [{ foodId: 'f-roti', portionId: ROTI_PORTION, quantity: 2 }, { foodId: 'f-dal', amount: 150 }, { quick: { label: 'Chai', values: { energy_j: 300_000 } } }],
+  });
+  assert.equal(r.out.entries.length, 3);
+  const day = (await s.run('get_day', { day: '2026-12-14' })).out;
+  assert.deepEqual(day.mealSlots.map((m: { name: string }) => m.name), ['Breakfast', 'Lunch', 'Snacks', 'Dinner']);
+  assert.ok(day.entries.every((e: { mealSlotId: string }) => e.mealSlotId === day.mealSlots[1].id), 'by time: lunch');
+  const total = (id: string) => day.totals.find((t: { nutrient: string }) => t.nutrient === id);
+  assert.equal(total('energy_j').total, 1_200_000 * 0.8 + 480_000 * 1.5 + 300_000);
+  assert.equal(total('protein_g').total, 9 * 0.8 + 7 * 1.5);
+  assert.equal(total('protein_g').missing, 1, 'the quick add has no protein');
+  assert.equal(total('iron_mg').missing, 2);
+  assert.equal(total('iron_mg').reference, 19, 'ICMR-NIN 2020 adult male iron');
+  assert.equal(day.entries[2].origin, 'quick');
+  assert.equal(day.entries[0].origin, 'agent');
+  // A second phone making the default slots makes the same ids.
+  assert.equal(s.db.all('meal_slots').length, 4);
+});
+
+test('log_food input rules', async () => {
+  const s = store();
+  await s.fails('log_food', { items: [{ foodId: 'f-roti' }] }, 'invalid', 'amount');
+  await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10, portionId: ROTI_PORTION }] }, 'invalid', 'amount');
+  await s.fails('log_food', { items: [{ quick: { label: 'x', values: { protein_g: 3 } } }] }, 'invalid', 'energy_j');
+  await s.fails('log_food', { items: [{ foodId: 'f-nope', amount: 10 }] }, 'not_found', 'foodId');
+  await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10 }], at: '2027-01-01T00:00:00Z' }, 'invalid', 'at');
+  await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10, extra: 1 }] }, 'invalid');
+});
+
+test('entries: versions, stale, undo', async () => {
+  const s = store();
+  const [e] = (await s.run('log_food', { items: [{ foodId: 'f-dal', amount: 100 }] })).out.entries;
+  await s.fails('update_food_entry', { entryId: e.id, amount: 200 }, 'invalid', 'version');
+  const upd = await s.run('update_food_entry', { entryId: e.id, version: e.version, amount: 200 });
+  await s.fails('update_food_entry', { entryId: e.id, version: e.version, amount: 300 }, 'stale', 'version');
+  await s.run('undo_change', { changeId: upd.changeId });
+  const [row] = s.db.all('food_entries');
+  assert.equal(row!.quantity, 100);
+  await s.fails('update_food_entry', { entryId: e.id, version: e.version, portionId: ROTI_PORTION }, 'invalid');
+});
+
+test('own foods: recipes are computed, edits make revisions, past entries keep theirs until applied', async () => {
+  const s = store();
+  await s.fails('create_food', { kind: 'recipe', name: 'Dal tadka', ingredients: [{ foodId: 'f-dal', amount: 300 }], yieldG: 300, values: { energy_j: 1 } }, 'invalid', 'values');
+  await s.fails('create_food', { kind: 'recipe', name: 'Dal tadka', ingredients: [{ foodId: 'f-dal', amount: 300 }] }, 'invalid', 'yieldG');
+  const rec = (await s.run('create_food', { kind: 'recipe', name: 'Dal tadka', ingredients: [{ foodId: 'f-dal', amount: 300 }, { foodId: 'f-roti', amount: 50 }], yieldG: 400 })).out.food;
+  const got = (await s.run('get_food', { foodId: rec.id })).out.food;
+  assert.equal(got.values.protein_g, ((7 * 3 + 9 * 0.5) * 100) / 400);
+  assert.equal(got.values.iron_mg, undefined, 'roti lists no iron: unknown for the recipe');
+  const tab = (await s.run('create_food', { kind: 'supplement', name: 'B12 500', basis: { amount: 1, unit: 'unit' }, values: { energy_j: 0, vitamin_b12_ug: 500 } })).out.food;
+  const [e] = (await s.run('log_food', { items: [{ foodId: tab.id, amount: 1 }] })).out.entries;
+  const v1 = (await s.run('get_food', { foodId: tab.id })).out.food.version;
+  assert.equal((await s.run('update_food', { foodId: tab.id, version: v1, values: { energy_j: 0, vitamin_b12_ug: 1000 } })).out.revision, 2);
+  const b12 = async () => (await s.run('get_day', { day: '2026-12-14' })).out.totals.find((t: { nutrient: string }) => t.nutrient === 'vitamin_b12_ug').total;
+  assert.equal(await b12(), 500, 'the entry keeps revision 1');
+  assert.equal((await s.run('apply_food_to_past', { foodId: tab.id })).out.moved, 1);
+  assert.equal(await b12(), 1000);
+  assert.ok(e);
+  await s.fails('update_food', { foodId: 'f-roti', version: '1', name: 'x' }, 'invalid');
+  const v2 = (await s.run('get_food', { foodId: tab.id })).out.food.version;
+  await s.run('delete_food', { foodId: tab.id, version: v2 });
+  await s.fails('log_food', { items: [{ foodId: tab.id, amount: 1 }] }, 'not_found');
+});
+
+test('stacks log once a day with name-based ids; saved meals; copy a day', async () => {
+  const s = store();
+  await s.run('log_food', { items: [{ foodId: 'f-dal', amount: 100 }] });
+  const slots = (await s.run('get_day', { day: '2026-12-14' })).out.mealSlots;
+  const st = (await s.run('create_stack', { name: 'Morning', items: [{ foodId: 'f-roti', amount: 40 }, { foodId: 'f-dal', amount: 50 }], mealSlotId: slots[0].id, localTime: '07:30' })).out.stack;
+  const a = (await s.run('log_stack', { stackId: st.id, day: '2026-12-14' })).out;
+  assert.equal(a.added, 2);
+  const b = (await s.run('log_stack', { stackId: st.id, day: '2026-12-14' }, { actor: APP })).out;
+  assert.equal(b.added, 0);
+  assert.deepEqual(b.entries.map((x: { id: string }) => x.id), a.entries.map((x: { id: string }) => x.id));
+  const meal = (await s.run('create_saved_meal', { name: 'Usual lunch', items: [{ foodId: 'f-roti', portionId: ROTI_PORTION, quantity: 3 }] })).out.savedMeal;
+  assert.equal((await s.run('log_saved_meal', { savedMealId: meal.id, at: '2026-12-14T12:00:00Z' })).out.entries.length, 1);
+  const copied = (await s.run('copy_day', { fromDay: '2026-12-14', toDay: '2026-12-13' })).out.entries;
+  assert.equal(copied.length, 4);
+  await s.fails('copy_day', { fromDay: '2026-12-10', toDay: '2026-12-11' }, 'not_found');
+});
+
+test('targets: calculator, guardrail proposals confirmed in the app, minors, fixed days', async () => {
+  const s = store();
+  await s.fails('calculate_targets', { phase: 'cut', activityFactor: 1.55 }, 'invalid');
+  await s.run('log_weight', { massKg: 80 });
+  const calc = (await s.run('calculate_targets', { phase: 'cut', activityFactor: 1.55 })).out;
+  assert.equal(calc.rateKgPerWeek, -0.4);
+  assert.equal(calc.guard.needsConfirmation, false);
+  const t = (kcal: number) => ({ energyJ: kcal * KCAL, proteinG: 160, fatG: 60, carbohydrateG: 200, fibreG: 30 });
+  const ok = (await s.run('set_nutrition_plan', { effectiveFrom: '2026-12-14', phase: 'cut', rateKgPerWeek: -0.4, targets: { training: t(2300), rest: t(2100), fasting: t(800) } })).out.plan;
+  assert.equal(ok.status, 'active', 'fasting days are not checked against the floor (O7)');
+  const low = await s.run('set_nutrition_plan', { effectiveFrom: '2026-12-21', phase: 'cut', rateKgPerWeek: -0.4, targets: { training: t(1400), rest: t(1400), fasting: t(800) } });
+  assert.equal(low.out.plan.status, 'proposed');
+  assert.ok(low.notices.some((n) => n.code === 'needs_confirmation'));
+  const fast = (await s.run('set_nutrition_plan', { effectiveFrom: '2026-12-21', phase: 'cut', rateKgPerWeek: -1.0, targets: { training: t(2000), rest: t(2000), fasting: t(800) } })).out.plan;
+  assert.equal(fast.status, 'proposed', 'losing faster than 1% of body weight a week');
+  await s.run('confirm_nutrition_plan', { planId: low.out.plan.id }, { actor: APP });
+  const plan = (await s.run('get_nutrition_plan', { day: '2026-12-22' })).out;
+  assert.equal(plan.current.id, low.out.plan.id);
+  assert.equal(plan.current.guard.confirmed, true);
+  assert.equal(plan.proposed.length, 1);
+  await assert.rejects(() => s.run('confirm_nutrition_plan', { planId: fast.id }), 'agents cannot confirm');
+  await s.fails('set_nutrition_plan', { effectiveFrom: '2026-12-21', phase: 'cut', rateKgPerWeek: 0.2, targets: { training: t(2000), rest: t(2000), fasting: t(800) } }, 'invalid', 'rateKgPerWeek');
+  // Day kind: fixed once the day ends at its offset.
+  await s.run('set_day_status', { day: '2026-12-14', kind: 'training' }, { now: '2026-12-14T10:00:00+05:30', actor: APP });
+  await s.fails('set_day_status', { day: '2026-12-14', complete: true }, 'conflict', 'day', { now: '2026-12-15T00:00:01+05:30', actor: APP });
+  const day = (await s.run('get_day', { day: '2026-12-14' })).out;
+  assert.equal(day.kind, 'training');
+  assert.equal(day.target.energyJ, 2300 * KCAL);
+});
+
+test('under 18: no cut or loss target', async () => {
+  const s = store('2026-12-14T04:00:00.000Z', '2010-01-01');
+  await s.run('log_weight', { massKg: 60 });
+  await s.fails('calculate_targets', { phase: 'cut', activityFactor: 1.55 }, 'invalid', 'phase');
+  const t = { energyJ: 2400 * KCAL, proteinG: 90, fatG: 70, carbohydrateG: 300, fibreG: 30 };
+  await s.fails('set_nutrition_plan', { effectiveFrom: '2026-12-14', phase: 'maintain', rateKgPerWeek: -0.2, targets: { training: t, rest: t, fasting: t } }, 'invalid', 'phase');
+  assert.equal((await s.run('set_nutrition_plan', { effectiveFrom: '2026-12-14', phase: 'gain', rateKgPerWeek: 0.1, targets: { training: t, rest: t, fasting: t } })).out.plan.status, 'active');
+});
+
+test('water by volume or glasses; nutrition summary and expenditure needs', async () => {
+  const s = store();
+  await s.run('log_water', { glasses: 2 });
+  await s.fails('log_water', { volumeM3: 0.001, glasses: 1 }, 'invalid');
+  await s.fails('log_water', { bottles: 1 }, 'invalid', 'bottles');
+  const day = (await s.run('get_day', { day: '2026-12-14' })).out;
+  assert.equal(day.waterM3, 0.0005);
+  const sum = (await s.run('get_nutrition_summary', { fromDay: '2026-12-08', toDay: '2026-12-14' })).out;
+  assert.equal(sum.days.length, 7);
+  assert.equal(sum.expenditure.notYet, true);
+  await s.fails('get_nutrition_summary', { fromDay: '2026-01-01', toDay: '2026-12-14' }, 'invalid', 'toDay');
+});
+
+test('body: body fat with method, measurement shapes, list_body trend and rate', async () => {
+  const s = store('2026-12-14T04:00:00.000Z');
+  for (let i = 0; i < 10; i++) await s.run('log_weight', { massKg: 80 - i * 0.1, at: new Date(Date.parse('2026-12-01T07:00:00+05:30') + i * 86_400_000).toISOString() });
+  await s.run('log_body_fat', { fraction: 0.18, method: 'dexa' });
+  await s.fails('log_body_fat', { fraction: 0.9, method: 'dexa' }, 'invalid');
+  await s.fails('log_measurements', { readings: [{ siteId: 'thigh', lengthM: 0.6 }] }, 'invalid', 'side');
+  await s.fails('log_measurements', { readings: [{ siteId: 'neck', side: 'left', lengthM: 0.4 }] }, 'invalid', 'side');
+  await s.run('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.38 }, { siteId: 'waist_navel', lengthM: 0.86 }, { siteId: 'upper_arm', side: 'left', pose: 'flexed', lengthM: 0.38 }] });
+  const b = (await s.run('list_body', { fromDay: '2026-12-01', toDay: '2026-12-14' })).out;
+  assert.equal(b.weighIns.length, 10);
+  assert.ok(Math.abs(b.rate.kgPerWeek + 0.7) < 1e-9);
+  assert.equal(b.bodyFat[0].method, 'dexa');
+  assert.equal(b.measurements.length, 3);
+  assert.ok(b.navyEstimate.fraction > 0.05 && b.navyEstimate.fraction < 0.4);
+  assert.ok(!('photos' in b));
+});
+
+test('sleep: manual nights, main sleep and naps, check-ins, metrics', async () => {
+  const s = store('2026-12-14T04:00:00.000Z');
+  const night = (await s.run('log_sleep', { startAt: '2026-12-13T23:30:00+05:30', endAt: '2026-12-14T07:00:00+05:30', awakeS: 1200 })).out.sleep;
+  assert.equal(night.day, '2026-12-14');
+  assert.equal(night.isMain, true);
+  const nap = (await s.run('log_sleep', { startAt: '2026-12-14T08:00:00+05:30', endAt: '2026-12-14T08:30:00+05:30' })).out.sleep;
+  assert.equal(nap.isMain, false);
+  await s.fails('log_sleep', { startAt: '2026-12-14T08:00:00+05:30', endAt: '2026-12-14T07:00:00+05:30' }, 'invalid', 'endAt');
+  await s.fails('log_sleep', { startAt: '2026-12-13T08:00:00+05:30', endAt: '2026-12-14T09:00:00+05:30' }, 'invalid', 'endAt');
+  await s.run('log_sleep_checkin', { rested: 4, quality: 3, tags: ['stress'] });
+  await s.run('log_sleep_checkin', { rested: 5, quality: 4 });
+  const l = (await s.run('list_sleep', { fromDay: '2026-12-14', toDay: '2026-12-14' })).out;
+  assert.equal(l.days[0].totalSleepS, 7.5 * 3600 - 1200 + 1800);
+  const main = l.nights.find((n: { isMain: boolean }) => n.isMain);
+  assert.equal(main.metrics.totalSleepS, 7.5 * 3600 - 1200);
+  assert.equal(main.checkin.rested, 5);
+  assert.equal(l.needS, 8 * 3600);
+  // Marking the nap as main moves the mark; deleting it gives the night back.
+  const v = l.nights.find((n: { id: string }) => n.id === nap.id).version;
+  await s.run('update_sleep', { sleepId: nap.id, version: v, main: true });
+  assert.equal(s.db.all('sleep_sessions').find((r) => r.id === nap.id)!.is_main, true);
+  assert.equal(s.db.all('sleep_sessions').find((r) => r.id === night.id)!.is_main, false);
+  const v2 = String(s.db.all('sleep_sessions').find((r) => r.id === nap.id)!.version);
+  await s.run('delete_sleep', { sleepId: nap.id, version: v2 });
+  assert.equal(s.db.all('sleep_sessions').find((r) => r.id === night.id)!.is_main, true);
+});
+
+test('app-only lifestyle commands: settings, meal slots, cycle markers, photo records', async () => {
+  const s = store();
+  await s.run('update_lifestyle_settings', { calcBasis: 'female', workDays: [5, 1, 1], hideNumbers: true }, { actor: APP });
+  const st = s.db.all('lifestyle_settings')[0]!;
+  assert.equal(st.hide_numbers, true);
+  assert.deepEqual(s.db.all('work_days').map((w) => w.weekday).sort(), [1, 5]);
+  const slots = (await s.run('update_meal_slots', { slots: [{ name: 'Sehri', usualTime: '04:00' }, { name: 'Iftar', usualTime: '18:30' }] }, { actor: APP })).out.slots;
+  assert.equal(slots.length, 2);
+  await s.run('log_cycle_marker', { day: '2026-12-10', flow: 'medium' }, { actor: APP });
+  await s.run('log_cycle_marker', { day: '2026-12-10', flow: 'light' }, { actor: APP });
+  assert.equal(s.db.all('cycle_markers').length, 1);
+  const photoId = randomUUID();
+  await s.run('record_body_photo', { photoId, at: '2026-12-14T08:00:00+05:30', pose: 'front', width: 1200, height: 1600, keyId: 'k1' }, { actor: APP });
+  assert.equal(s.db.all('body_photos')[0]!.storage_path, `${OWNER}/${photoId}.jpg`);
+  await s.run('delete_body_photo', { photoId }, { actor: APP });
+  assert.equal(s.db.all('body_photos').length, 0);
+});

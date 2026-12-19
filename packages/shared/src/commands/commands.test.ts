@@ -88,7 +88,7 @@ test('every command has a unique name, a strict input, actors and sensible hints
     if (c.actors.includes('agent')) assert.ok(c.scopes.length > 0, `${c.name}: an agent tool names its scopes`);
     assert.throws(() => c.input.parse({ __unknown: 1 }), c.name);
     if (c.actors.includes('agent')) {
-      assert.equal(c.annotations.readOnlyHint, c.scopes.includes('read'), c.name);
+      assert.equal(c.annotations.readOnlyHint, c.scopes.every((x) => x === 'read' || x === 'read:health'), c.name);
       if (!c.annotations.readOnlyHint) assert.ok('idempotencyKey' in c.input.shape, `${c.name} takes an idempotency key`);
     }
     // MCP clients need JSON Schema for every input.

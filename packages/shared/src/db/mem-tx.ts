@@ -47,12 +47,15 @@ function withGenerated(t: string, r: Rec): Rec {
   for (const c of S[t]!.columns) {
     if (!c.generated) continue;
     if (c.name.endsWith('_owner_id')) {
-      const idCol = c.name.replace(/_owner_id$/, '_id');
+      const base = c.name.replace(/_owner_id$/, '');
+      const idCol = `${base}_id` in out ? `${base}_id` : `${base}_food_id`;
       const id = String(out[idCol] ?? '');
       out[c.name] = id.startsWith('cat-') || id.startsWith('f-') ? CATALOGUE_ACCOUNT : out.owner_id;
     } else if (c.name === 'day') {
-      const at = (out.started_at ?? out.at) as string | undefined;
-      out.day = at ? new Date(Date.parse(at) + Number(out.utc_offset_min ?? 0) * 60_000).toISOString().slice(0, 10) : null;
+      // Sleep belongs to its waking date (end at its offset); everything else to its own time.
+      const at = (out.end_at ?? out.started_at ?? out.at) as string | undefined;
+      const off = Number(out.end_offset_min ?? out.utc_offset_min ?? 0);
+      out.day = at ? new Date(Date.parse(at) + off * 60_000).toISOString().slice(0, 10) : null;
     }
   }
   return out;
@@ -94,6 +97,20 @@ export class MemTx extends BaseTx {
   }
   async logHorizon() {
     return this.db.horizons.get(this.owner) ?? 0;
+  }
+  /** Every word in the current revision's name or an alias (any case), names matched first. */
+  override async searchFoods(query: string, limit: number) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits: { id: string; rank: number }[] = [];
+    for (const f of this.db.all('foods')) {
+      if (f.owner_id !== CATALOGUE_ACCOUNT || f.archived_at != null) continue;
+      const rev = this.db.all('food_revisions').find((r) => r.owner_id === CATALOGUE_ACCOUNT && r.food_id === f.id && r.revision === f.current_revision);
+      const name = String(rev?.name ?? '').toLowerCase();
+      const aliases = this.db.all('food_aliases').filter((a) => a.food_id === f.id).map((a) => String(a.alias).toLowerCase());
+      if (words.every((w) => name.includes(w))) hits.push({ id: String(f.id), rank: 2 });
+      else if (aliases.some((a) => words.every((w) => a.includes(w)))) hits.push({ id: String(f.id), rank: 1 });
+    }
+    return hits.sort((a, b) => b.rank - a.rank || a.id.localeCompare(b.id)).slice(0, limit);
   }
   async seq() {
     return (this.db.seqs.get(this.owner) ?? 0) + 1;

@@ -4,7 +4,8 @@
  * the food's basis amount, and null means "not measured". Energy is in joules (ADR 0007); nutrient
  * masses keep their dictionary unit so a value reads the same to people and agents (ADR 0047).
  * Order = column order and display order. Never rename a key; add one at the end.
- * Ported from swole-gpt's 41 nutrient keys, energy in J, plus caffeine.
+ * Ported from swole-gpt's nutrient dictionary (its omega-3 and omega-6 totals: the source tables carry
+ * no ALA/EPA/DHA split), energy in J, plus added sugars (labels) and caffeine.
  */
 export type NutrientUnit = 'J' | 'g' | 'mg' | 'ug';
 
@@ -56,8 +57,8 @@ export const NUTRIENTS = [
   n('folate_ug', 'Folate (B9)', 'ug'),
   n('vitamin_b12_ug', 'Vitamin B12', 'ug'),
   n('choline_mg', 'Choline', 'mg'),
-  n('omega3_ala_g', 'Omega-3 ALA', 'g'),
-  n('omega3_epa_dha_g', 'Omega-3 EPA + DHA', 'g'),
+  n('omega3_g', 'Omega-3 fatty acids', 'g'),
+  n('omega6_g', 'Omega-6 fatty acids', 'g'),
   n('caffeine_mg', 'Caffeine', 'mg'),
 ] as const satisfies readonly NutrientDef[];
 

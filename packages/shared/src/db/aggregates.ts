@@ -21,6 +21,7 @@ import { assignPositions, byPosition } from './positions.ts';
 import { OWNED_TABLES, type OwnedTable } from './registry.ts';
 import { SCHEMA } from './schema.gen.ts';
 import { sameCell, type Rec } from './sql.ts';
+import { LIFESTYLE_AGGREGATES } from './lifestyle-aggregates.ts';
 
 /** Rows by table. */
 export type RowSet = Record<string, Rec[]>;
@@ -42,21 +43,9 @@ const defineAggregate = <D>(a: AggregateDef<D>): AggregateDef<D> => a;
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
-/** The whole-minute UTC offset an ISO time was written with (Z = 0). */
-export function offsetOf(iso: string): number {
-  const m = /([+-])(\d{2}):?(\d{2})$/.exec(iso);
-  if (!m || iso.endsWith('Z')) return 0;
-  return (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]));
-}
-
-/** An instant written at an offset: `2026-12-19T10:00:00.000+05:30`. */
-export function isoAtOffset(instant: string, offsetMin: number): string {
-  const ms = Date.parse(instant);
-  if (offsetMin === 0) return new Date(ms).toISOString();
-  const local = new Date(ms + offsetMin * 60_000).toISOString().slice(0, -1);
-  const a = Math.abs(offsetMin);
-  return `${local}${offsetMin < 0 ? '-' : '+'}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
-}
+export { offsetOf, isoAtOffset } from './time.ts';
+export * from './lifestyle-aggregates.ts';
+import { offsetOf, isoAtOffset } from './time.ts';
 
 /** The metric columns of a set table, in bit order. */
 export const metricColumn = (m: MetricId) => `m_${m}`;
@@ -660,6 +649,7 @@ export const AGGREGATES = {
   profile: profileAggregate,
   privacy: privacyAggregate,
   weigh_in: weighInAggregate,
+  ...LIFESTYLE_AGGREGATES,
 } as const;
 export type AggregateName = keyof typeof AGGREGATES;
 export type DomainOf<A extends AggregateName> = (typeof AGGREGATES)[A] extends AggregateDef<infer D> ? D : never;

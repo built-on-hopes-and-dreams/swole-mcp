@@ -1,0 +1,2 @@
+reference_set,nutrient_id,sex_basis,age_from,age_to,kind,amount,source
+# US Dietary Reference Intakes (National Academies): not entered. The published tables could not be read from this build environment (see README).

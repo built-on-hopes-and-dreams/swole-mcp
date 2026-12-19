@@ -11,6 +11,21 @@ const ENTITY_NAMES: Record<AggregateName, string> = {
   profile: 'profile',
   privacy: 'privacy settings',
   weigh_in: 'weigh-in',
+  food: 'food',
+  saved_meal: 'saved meal',
+  daily_stack: 'daily stack',
+  food_entry: 'food entry',
+  nutrition_plan: 'targets',
+  day_status: 'day',
+  water_entry: 'water',
+  meal_slot: 'meal slot',
+  body_fat_reading: 'body-fat reading',
+  circumference_reading: 'measurement',
+  cycle_marker: 'cycle marker',
+  body_photo: 'progress photo',
+  sleep_session: 'sleep',
+  sleep_checkin: 'check-in',
+  lifestyle_settings: 'lifestyle settings',
 };
 /** The same, when the change kept no name for it. */
 const UNNAMED: Record<AggregateName, string> = {
@@ -23,6 +38,21 @@ const UNNAMED: Record<AggregateName, string> = {
   profile: 'your profile',
   privacy: 'your privacy settings',
   weigh_in: 'a weigh-in',
+  food: 'a food',
+  saved_meal: 'a saved meal',
+  daily_stack: 'a daily stack',
+  food_entry: 'a food entry',
+  nutrition_plan: 'your targets',
+  day_status: 'a day',
+  water_entry: 'water',
+  meal_slot: 'a meal slot',
+  body_fat_reading: 'a body-fat reading',
+  circumference_reading: 'a measurement',
+  cycle_marker: 'a cycle marker',
+  body_photo: 'a progress photo',
+  sleep_session: 'a sleep',
+  sleep_checkin: 'a check-in',
+  lifestyle_settings: 'your lifestyle settings',
 };
 const ACTION_NAMES = { created: 'Added', changed: 'Changed', deleted: 'Deleted', restored: 'Restored' } as const;
 

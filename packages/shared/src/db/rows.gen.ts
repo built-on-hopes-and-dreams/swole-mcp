@@ -376,22 +376,13 @@ const food_entry_quick_valuesShape = {
     folate_ug: z.number().gte(0).nullable(),
     vitamin_b12_ug: z.number().gte(0).nullable(),
     choline_mg: z.number().gte(0).nullable(),
-    omega3_ala_g: z.number().gte(0).nullable(),
-    omega3_epa_dha_g: z.number().gte(0).nullable(),
+    omega3_g: z.number().gte(0).nullable(),
+    omega6_g: z.number().gte(0).nullable(),
     caffeine_mg: z.number().gte(0).nullable(),
     seq: z.int(),
 };
 const food_entry_quick_valuesRow = z.strictObject(food_entry_quick_valuesShape);
 const food_entry_quick_valuesWrite = z.strictObject(omit(food_entry_quick_valuesShape, ["seq"]));
-
-const food_familiesShape = {
-    owner_id: z.guid().refine((v) => sql.eq(sql.uuid(v), sql.uuid("00000000-0000-0000-0000-0000000000ca")) !== false, { message: "check food_families_owner_id_check" }),
-    id: z.string(),
-    name: z.string(),
-    catalog_rev: z.int().gte(-2147483648).lte(2147483647),
-};
-const food_familiesRow = z.strictObject(food_familiesShape);
-const food_familiesWrite = z.strictObject(omit(food_familiesShape, []));
 
 const food_portionsShape = {
     owner_id: z.guid(),
@@ -418,6 +409,7 @@ const food_revisionsShape = {
     servings: z.number().gt(0).nullable(),
     catalog_rev: z.int().gte(-2147483648).lte(2147483647).nullable(),
     created_at: z.iso.datetime({ offset: true }),
+    source_note: z.string().refine((v) => sql.not(sql.lt(2000, sql.len(v))) !== false, { message: "check food_revisions_source_note_check" }).meta({"maxLength":2000}).nullable(),
     energy_j: z.number().gte(0).nullable(),
     protein_g: z.number().gte(0).nullable(),
     fat_g: z.number().gte(0).nullable(),
@@ -457,13 +449,24 @@ const food_revisionsShape = {
     folate_ug: z.number().gte(0).nullable(),
     vitamin_b12_ug: z.number().gte(0).nullable(),
     choline_mg: z.number().gte(0).nullable(),
-    omega3_ala_g: z.number().gte(0).nullable(),
-    omega3_epa_dha_g: z.number().gte(0).nullable(),
+    omega3_g: z.number().gte(0).nullable(),
+    omega6_g: z.number().gte(0).nullable(),
     caffeine_mg: z.number().gte(0).nullable(),
     seq: z.int(),
 };
 const food_revisionsRow = z.strictObject(food_revisionsShape);
 const food_revisionsWrite = z.strictObject(omit(food_revisionsShape, ["seq"]));
+
+const food_search_vectorsShape = {
+    owner_id: z.guid().refine((v) => sql.eq(sql.uuid(v), sql.uuid("00000000-0000-0000-0000-0000000000ca")) !== false, { message: "check food_search_vectors_owner_id_check" }),
+    food_id: z.string(),
+    model: z.string(),
+    text_hash: z.string(),
+    scale: z.number(),
+    data: z.base64(),
+};
+const food_search_vectorsRow = z.strictObject(food_search_vectorsShape);
+const food_search_vectorsWrite = z.strictObject(omit(food_search_vectorsShape, []));
 
 const foodsShape = {
     owner_id: z.guid(),
@@ -473,7 +476,7 @@ const foodsShape = {
     barcode: z.string().regex(new RegExp("^[0-9]{8,14}$")).nullable(),
     source_id: z.string(),
     source_ref: z.string().refine((v) => sql.not(sql.lt(120, sql.len(v))) !== false, { message: "check foods_source_ref_check" }).meta({"maxLength":120}).nullable(),
-    family_id: z.string().nullable(),
+    family_id: z.string().regex(new RegExp("^fam-[a-z0-9-]+$")).nullable(),
     family_main: z.boolean(),
     replaced_by_id: z.string().regex(new RegExp("^f-[a-z0-9-]+$")).nullable(),
     catalog_rev: z.int().gte(-2147483648).lte(2147483647).nullable(),
@@ -486,7 +489,8 @@ const foodsRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) => {
     if (sql.eq(sql.eq(sql.uuid(r.owner_id), sql.uuid("00000000-0000-0000-0000-0000000000ca")), sql.like(r.id, "f-%")) === false) ctx.addIssue({ code: 'custom', path: ["owner_id"], message: "check foods_check" });
     if (sql.eq(sql.eq(sql.uuid(r.owner_id), sql.uuid("00000000-0000-0000-0000-0000000000ca")), (r.catalog_rev != null)) === false) ctx.addIssue({ code: 'custom', path: ["owner_id"], message: "check foods_check1" });
     if (sql.or(sql.eq(sql.uuid(r.owner_id), sql.uuid("00000000-0000-0000-0000-0000000000ca")), sql.and((r.family_id == null), (r.replaced_by_id == null))) === false) ctx.addIssue({ code: 'custom', path: ["owner_id"], message: "check foods_check2" });
-    if (sql.or(sql.not(sql.eq(r.kind, "recipe")), sql.eq(r.source_id, "own")) === false) ctx.addIssue({ code: 'custom', path: ["kind"], message: "check foods_check3" });
+    if (sql.or(sql.not(sql.eq(r.kind, "recipe")), sql.in(r.source_id, ["own", "indian_set"])) === false) ctx.addIssue({ code: 'custom', path: ["kind"], message: "check foods_check3" });
+    if (sql.or(sql.not(r.family_main), (r.family_id != null)) === false) ctx.addIssue({ code: 'custom', path: ["family_main"], message: "check foods_check4" });
   };
 const foodsRow = z.strictObject(foodsShape).superRefine(foodsRules);
 const foodsWrite = z.strictObject(omit(foodsShape, ["seq","version"])).superRefine(foodsRules);
@@ -1186,9 +1190,9 @@ export const ROW = {
   food_aliases: food_aliasesRow,
   food_entries: food_entriesRow,
   food_entry_quick_values: food_entry_quick_valuesRow,
-  food_families: food_familiesRow,
   food_portions: food_portionsRow,
   food_revisions: food_revisionsRow,
+  food_search_vectors: food_search_vectorsRow,
   foods: foodsRow,
   lifestyle_settings: lifestyle_settingsRow,
   meal_slots: meal_slotsRow,
@@ -1260,9 +1264,9 @@ export const WRITE = {
   food_aliases: food_aliasesWrite,
   food_entries: food_entriesWrite,
   food_entry_quick_values: food_entry_quick_valuesWrite,
-  food_families: food_familiesWrite,
   food_portions: food_portionsWrite,
   food_revisions: food_revisionsWrite,
+  food_search_vectors: food_search_vectorsWrite,
   foods: foodsWrite,
   lifestyle_settings: lifestyle_settingsWrite,
   meal_slots: meal_slotsWrite,

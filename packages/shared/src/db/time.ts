@@ -1,0 +1,18 @@
+/** Instants written with the offset they happened at (lifestyle 2.3): rows store UTC plus whole minutes. */
+
+/** The whole-minute UTC offset an ISO time was written with (Z = 0). */
+export function offsetOf(iso: string): number {
+  const m = /([+-])(\d{2}):?(\d{2})$/.exec(iso);
+  if (!m || iso.endsWith('Z')) return 0;
+  return (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]));
+}
+
+/** An instant written at an offset: `2026-12-19T10:00:00.000+05:30`. */
+export function isoAtOffset(instant: string, offsetMin: number): string {
+  const ms = Date.parse(instant);
+  if (offsetMin === 0) return new Date(ms).toISOString();
+  const local = new Date(ms + offsetMin * 60_000).toISOString().slice(0, -1);
+  const a = Math.abs(offsetMin);
+  return `${local}${offsetMin < 0 ? '-' : '+'}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+}
+

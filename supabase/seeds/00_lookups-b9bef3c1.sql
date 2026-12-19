@@ -485,12 +485,41 @@ insert into app.nutrients (id, unit, position) values
   ('folate_ug', 'ug', 36),
   ('vitamin_b12_ug', 'ug', 37),
   ('choline_mg', 'mg', 38),
-  ('omega3_ala_g', 'g', 39),
-  ('omega3_epa_dha_g', 'g', 40),
+  ('omega3_g', 'g', 39),
+  ('omega6_g', 'g', 40),
   ('caffeine_mg', 'mg', 41)
 on conflict (id) do update set unit = excluded.unit, position = excluded.position;
 
-
+insert into app.nutrient_references (reference_set, nutrient_id, sex_basis, age_from, age_to, kind, amount, source) values
+  ('icmr_nin_2020', 'calcium_mg', 'male', 18, 150, 'rda', 1000, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'magnesium_mg', 'male', 18, 150, 'rda', 440, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'iron_mg', 'male', 18, 150, 'rda', 19, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'zinc_mg', 'male', 18, 150, 'rda', 17, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'iodine_ug', 'male', 18, 150, 'rda', 150, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'thiamin_mg', 'male', 18, 150, 'rda', 1.8, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'riboflavin_mg', 'male', 18, 150, 'rda', 2.5, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'niacin_mg', 'male', 18, 150, 'rda', 18, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'vitamin_b6_mg', 'male', 18, 150, 'rda', 2.4, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'folate_ug', 'male', 18, 150, 'rda', 300, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'vitamin_b12_ug', 'male', 18, 150, 'rda', 2.2, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'vitamin_c_mg', 'male', 18, 150, 'rda', 80, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'vitamin_a_ug', 'male', 18, 150, 'rda', 1000, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'vitamin_d_ug', 'male', 18, 150, 'rda', 15, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 3'),
+  ('icmr_nin_2020', 'calcium_mg', 'female', 18, 150, 'rda', 1000, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'magnesium_mg', 'female', 18, 150, 'rda', 370, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'iron_mg', 'female', 18, 150, 'rda', 29, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'zinc_mg', 'female', 18, 150, 'rda', 13, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'iodine_ug', 'female', 18, 150, 'rda', 150, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'thiamin_mg', 'female', 18, 150, 'rda', 1.7, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'riboflavin_mg', 'female', 18, 150, 'rda', 2.4, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'niacin_mg', 'female', 18, 150, 'rda', 14, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'vitamin_b6_mg', 'female', 18, 150, 'rda', 1.9, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'folate_ug', 'female', 18, 150, 'rda', 220, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'vitamin_b12_ug', 'female', 18, 150, 'rda', 2.2, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'vitamin_c_mg', 'female', 18, 150, 'rda', 65, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'vitamin_a_ug', 'female', 18, 150, 'rda', 840, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4'),
+  ('icmr_nin_2020', 'vitamin_d_ug', 'female', 18, 150, 'rda', 15, 'ICMR-NIN 2020 brief note (nin.res.in/rdabook/brief_note.pdf) Table 4')
+on conflict (reference_set, nutrient_id, sex_basis, age_from) do update set age_to = excluded.age_to, kind = excluded.kind, amount = excluded.amount, source = excluded.source;
 
 insert into app.household_measures (id, default_basis_unit) values
   ('katori', 'ml'),

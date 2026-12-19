@@ -171,7 +171,7 @@ export const REGISTRY: readonly TableDef[] = [
     'food_reports',
   ),
   // ── catalogue-only: public reference data written by seeds ──
-  ...other('catalogue', 'catalog_releases', 'food_families', 'food_aliases', 'exercise_search_vectors'),
+  ...other('catalogue', 'catalog_releases', 'food_aliases', 'exercise_search_vectors', 'food_search_vectors'),
   // ── lookups: vocabularies seeded from packages/shared by `npm run db:lookups` ──
   ...other(
     'lookup',

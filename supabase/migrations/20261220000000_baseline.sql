@@ -63,10 +63,14 @@ create table app.audience_rules (                             -- generated truth
 create table app.notification_kinds (id text primary key, default_push boolean not null, label text not null);
 create table app.nutrients (                                  -- one row per nutrient column (NUTRIENTS)
   id text primary key, unit text not null check (unit in ('J','g','mg','ug')), position smallint not null unique);
-create table app.nutrient_references (                        -- ICMR-NIN 2020 (D-8)
-  reference_set text not null, nutrient_id text not null references app.nutrients,
+create table app.nutrient_references (                        -- D-8: ICMR-NIN 2020 (default), US DRI, EU DRV; rows from data/nutrition/references
+  reference_set text not null check (reference_set in ('icmr_nin_2020','us_dri','eu_drv')),
+  nutrient_id text not null references app.nutrients,
   sex_basis text not null check (sex_basis in ('female','male')),
-  age_from smallint not null, age_to smallint not null, amount double precision not null check (amount > 0),
+  age_from smallint not null, age_to smallint not null,
+  kind text not null check (kind in ('rda','ai','ear')),
+  amount double precision not null check (amount > 0),
+  source text not null check (char_length(source) between 1 and 300),   -- document and table it was transcribed from
   primary key (reference_set, nutrient_id, sex_basis, age_from), check (age_to > age_from));
 create table app.household_measures (id text primary key, default_basis_unit text not null check (default_basis_unit in ('g','ml','unit')));
 create table app.food_sources (                               -- catalogue datasets and own-food origins
@@ -763,11 +767,6 @@ create table app.access_grant_scopes (
 --     NUTRIENT COLUMNS (generated from NUTRIENTS; unit in the name; per basis_amount; null = not measured)
 --     are written below as the list NUTRIENTS; every column is: double precision check (x >= 0 and x < 'Infinity').
 -- ════════════════════════════════════════════════════════════════════════════
-create table app.food_families (                              -- catalogue duplicate grouping (lifestyle 2.5)
-  owner_id uuid not null default '00000000-0000-0000-0000-0000000000ca' check (owner_id = '00000000-0000-0000-0000-0000000000ca'),
-  id text not null, name text not null, catalog_rev integer not null,
-  primary key (owner_id, id));
-
 create table app.foods (                                      -- root
   owner_id uuid not null references app.accounts on delete cascade,
   id text not null check (id ~ '^f-[a-z0-9-]+$' or id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
@@ -776,7 +775,8 @@ create table app.foods (                                      -- root
   barcode text check (barcode ~ '^[0-9]{8,14}$'),
   source_id text not null references app.food_sources,
   source_ref text check (char_length(source_ref) <= 120),     -- off: barcode; copy: the catalogue food id
-  family_id text, family_main boolean not null default false,
+  family_id text check (family_id ~ '^fam-[a-z0-9-]+$'),      -- catalogue duplicates grouped (lifestyle 2.5); the family's name is its main food's
+  family_main boolean not null default false,
   replaced_by_id text check (replaced_by_id ~ '^f-[a-z0-9-]+$'),
   catalog_rev integer,
   archived_at timestamptz,
@@ -786,8 +786,8 @@ create table app.foods (                                      -- root
   check ((owner_id = '00000000-0000-0000-0000-0000000000ca') = (id like 'f-%')),
   check ((owner_id = '00000000-0000-0000-0000-0000000000ca') = (catalog_rev is not null)),
   check (owner_id = '00000000-0000-0000-0000-0000000000ca' or (family_id is null and replaced_by_id is null)),
-  check (kind <> 'recipe' or source_id = 'own'),
-  foreign key (owner_id, family_id) references app.food_families (owner_id, id));
+  check (kind <> 'recipe' or source_id in ('own','indian_set')),   -- the Indian set is written as recipes from the open tables (O-1 (b))
+  check (not family_main or family_id is not null));
 create index foods_own_barcode on app.foods (owner_id, barcode) where barcode is not null;
 create index foods_catalog_barcode on app.foods (barcode) where catalog_rev is not null and barcode is not null;
 create index foods_catalog_rev on app.foods (catalog_rev) where catalog_rev is not null;
@@ -802,6 +802,7 @@ create table app.food_revisions (                             -- immutable once 
   yield_g double precision check (yield_g > 0 and yield_g < 'Infinity'),      -- recipes: cooked pot weight
   servings double precision check (servings > 0 and servings < 'Infinity'),   -- recipes
   catalog_rev integer, created_at timestamptz not null,
+  source_note text check (char_length(source_note) <= 2000),  -- catalogue: dataset row, recipe sources, yield and retention notes (X-10)
   -- BEGIN GENERATED nutrient columns: food_revisions (npm run db:checks from NUTRIENTS)
   energy_j double precision check (energy_j >= 0 and energy_j < 'Infinity'),
   protein_g double precision check (protein_g >= 0 and protein_g < 'Infinity'),
@@ -842,8 +843,8 @@ create table app.food_revisions (                             -- immutable once 
   folate_ug double precision check (folate_ug >= 0 and folate_ug < 'Infinity'),
   vitamin_b12_ug double precision check (vitamin_b12_ug >= 0 and vitamin_b12_ug < 'Infinity'),
   choline_mg double precision check (choline_mg >= 0 and choline_mg < 'Infinity'),
-  omega3_ala_g double precision check (omega3_ala_g >= 0 and omega3_ala_g < 'Infinity'),
-  omega3_epa_dha_g double precision check (omega3_epa_dha_g >= 0 and omega3_epa_dha_g < 'Infinity'),
+  omega3_g double precision check (omega3_g >= 0 and omega3_g < 'Infinity'),
+  omega6_g double precision check (omega6_g >= 0 and omega6_g < 'Infinity'),
   caffeine_mg double precision check (caffeine_mg >= 0 and caffeine_mg < 'Infinity'),
   -- END GENERATED nutrient columns: food_revisions
   seq bigint not null default 0,
@@ -883,6 +884,12 @@ create table app.food_aliases (                               -- catalogue only 
   primary key (owner_id, food_id, alias),
   foreign key (owner_id, food_id) references app.foods on delete cascade);
 create index food_aliases_trgm on app.food_aliases using gin (alias gin_trgm_ops);
+
+create table app.food_search_vectors (                        -- catalogue only: meaning search on the phone (lifestyle 2.5, ADR 0027); shipped in food releases
+  owner_id uuid not null default '00000000-0000-0000-0000-0000000000ca' check (owner_id = '00000000-0000-0000-0000-0000000000ca'),
+  food_id text not null, model text not null, text_hash text not null, scale real not null, data bytea not null,
+  primary key (owner_id, food_id),
+  foreign key (owner_id, food_id) references app.foods on delete cascade);
 
 create table app.saved_meals (                                -- root (D-1)
   owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
@@ -1003,8 +1010,8 @@ create table app.food_entry_quick_values (                    -- quick add's own
   folate_ug double precision check (folate_ug >= 0 and folate_ug < 'Infinity'),
   vitamin_b12_ug double precision check (vitamin_b12_ug >= 0 and vitamin_b12_ug < 'Infinity'),
   choline_mg double precision check (choline_mg >= 0 and choline_mg < 'Infinity'),
-  omega3_ala_g double precision check (omega3_ala_g >= 0 and omega3_ala_g < 'Infinity'),
-  omega3_epa_dha_g double precision check (omega3_epa_dha_g >= 0 and omega3_epa_dha_g < 'Infinity'),
+  omega3_g double precision check (omega3_g >= 0 and omega3_g < 'Infinity'),
+  omega6_g double precision check (omega6_g >= 0 and omega6_g < 'Infinity'),
   caffeine_mg double precision check (caffeine_mg >= 0 and caffeine_mg < 'Infinity'),
   -- END GENERATED nutrient columns: food_entry_quick_values
   seq bigint not null default 0,
@@ -1890,7 +1897,7 @@ revoke execute on function app.claim_push_token(uuid, text), app.drop_push_token
 grant execute on function app.claim_push_token(uuid, text), app.drop_push_tokens(text[]), app.username_available(text) to swole_api;
 
 -- Catalogue-only tables: public reference data.
-grant select on app.accounts, app.catalog_releases, app.food_families, app.food_aliases, app.exercise_search_vectors to swole_api;
+grant select on app.accounts, app.catalog_releases, app.food_aliases, app.exercise_search_vectors, app.food_search_vectors to swole_api;
 -- The API sees only the caller's own account row (whether it still exists); other users are never listed.
 alter table app.accounts enable row level security;
 create policy own on app.accounts for select to swole_api using (id = (select sync.uid()));

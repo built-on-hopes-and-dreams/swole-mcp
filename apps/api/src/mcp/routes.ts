@@ -8,13 +8,17 @@ import { runCommand, type Principal } from '../commands/runner.js';
 import type { Db } from '../db/client.js';
 
 /** What every agent is told when it connects (MCP server instructions). */
-export const MCP_INSTRUCTIONS = `Swole holds the user's strength and cardio training: logged workouts, workout templates, routines (multi-week plans) and exercises (a shared catalogue plus the user's own).
+export const MCP_INSTRUCTIONS = `Swole holds the user's strength and cardio training: logged workouts, workout templates, routines (multi-week plans) and exercises (a shared catalogue plus the user's own). With the user's permission it also holds their diet (food entries, their foods, recipes and supplements, saved meals, daily stacks, water, targets), body (weigh-ins, body fat, tape measurements) and sleep (nights, naps, morning check-ins).
 
-You make every training decision (exercises, sets, weights, reps, rests, progression, warm-ups, deloads). Swole makes none: it stores exactly what you send, or stores nothing and tells you why.
+You make every training, diet and sleep decision (exercises, sets, weights, reps, rests, progression, warm-ups, deloads, what to eat, targets). Swole makes none: it records and explains, storing exactly what you send, or nothing, and telling you why. Its figures (weight trend and rate, expenditure, sleep metrics, how this week compares with the user's normal) are descriptive.
+
+Targets: set_nutrition_plan below the energy floor or losing faster than 1% of body weight a week saves a proposed plan; it takes effect only when the user confirms it in the Swole app. Tell the user so. Users under 18 get no cut and no loss targets.
+
+Foods: refer to them by id (find_foods, get_food). An amount is in the food's basis unit (grams for most foods, ml for drinks, units for tablets), or use one of its portions. Always show the source attribution of a food to the user; Open Food Facts data must be attributed. Progress photos and cycle markers are never available to agents.
 
 Body weight is a weigh-in (log_weight), not a profile field: a workout takes the latest weigh-in at or before its start.
 
-Units: every value is SI. Load and body mass in kg, distance in m, duration and rest in s, height in m. Convert from and to the user's own units (get_profile gives them) when you talk to them.
+Units: every value is SI, except nutrient masses, whose unit is in their key (protein_g, iron_mg, vitamin_b12_ug), and food amounts, in the food's basis unit. Load and body mass in kg, distance and body measurements in m, duration, rest and sleep in s, height in m, energy in J (1 kcal = 4184 J), water in m³ (250 ml = 0.00025). Convert from and to the user's own units (get_profile gives them) when you talk to them.
 
 Exercises: refer to them by id (find_exercises, get_exercise). Each exercise has metric columns (e.g. load and reps); a set gives a value for its columns only. get_reference lists muscles, equipment, movement patterns, set types and metrics.
 

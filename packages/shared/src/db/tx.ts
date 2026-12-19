@@ -134,6 +134,15 @@ export abstract class BaseTx {
    */
   abstract seq(): Promise<number>;
 
+  /**
+   * Catalogue food search for agents (find_foods, lifestyle 2.5): ids of catalogue foods matching
+   * the words, best first, from the server's full-text and trigram indexes over names and aliases.
+   * Only the server answers: the phone searches its food pack (ADR 0051), never this.
+   */
+  async searchFoods(_query: string, _limit: number): Promise<{ id: string; rank: number }[]> {
+    throw new CommandError('internal', 'Food search runs on the server');
+  }
+
   /** A new id: `uuidv5(changeId, n)`, the same on the phone and the server. */
   uuid(): string {
     return commandUuid(this.changeId, ++this.n);

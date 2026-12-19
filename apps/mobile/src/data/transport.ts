@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   commandByName,
   exerciseReleaseSchema,
+  foodReleaseSchema,
   syncPullResponseSchema,
   syncPushResponseSchema,
   syncSnapshotResponseSchema,
@@ -16,7 +17,7 @@ import type { CatalogRelease } from './catalog';
 import type { SyncTransport } from './engine';
 
 const registered = z.object({ clientId: z.uuid(), lastMutationId: z.int() });
-const RELEASES = { exercises: exerciseReleaseSchema } as const;
+const RELEASES = { exercises: exerciseReleaseSchema, foods: foodReleaseSchema } as const;
 
 export const apiTransport: SyncTransport = {
   register: (body) => api('/v1/sync/register', registered, json('POST', body)),
