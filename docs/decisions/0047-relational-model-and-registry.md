@@ -70,7 +70,7 @@ Every synced table stored `(id, user_id, doc jsonb, sync columns)`: workout exer
   - The phone's retry after a failed sync keeps ADR 0008's backoff (5 s doubling to 15 minutes).
 - **The app on the engine (stage 3b)** departs where the spec left a gap or today's behaviour needed it:
   - **Commands the spec didn't list, all app-only:** `replace_workout_exercise` and `replace_template_exercise` (a swap keeps the instance, its set ids, links, notes and rests; values start from the new exercise), `restore_template` (renamed "Push 2" on a clash), `restore_routine`, `restore_exercise` (an editor's "keep mine" over a delete brings it back under the same id). `add_template_exercise` and `add_template_set` take the draft's own ids and content, so a Save is the draft row for row. `save_workout_as_template` and `update_template_from_workout` take the phone's plan (skipped sets too, as the recap compares) and answer which template row each exercise and set became, so the in-memory plan is re-keyed and offers no second update; `save_workout_as_template` takes `link`. `create_exercise`/`update_exercise` take `categories` (the form sets them).
-  - **`add_*_set` with no set before it** (the first set, or one at the top) starts from the exercise's starting values with every other column empty; before, the insert lacked the value columns and was refused. `nextSetType` makes a set after a warm-up or cool-down a working set.
+  - **`add_*_set` with no set before it** (the first set, or one at the top) starts with every value column empty, as the phone always did; before, the insert lacked the value columns and was refused. `nextSetType` makes a set after a warm-up or cool-down a working set, as before.
   - **`update_routine` from the app re-points a running workout** whose routine plan moved (today's workout under the new plan, or none), as the phone did; agents can't touch a running workout.
   - **`routineEdits` sends only the form's fields**: a routine's history, plan start and times are the handler's.
   - **Phone handlers read only the library rows they need** (`libraryFor`), never the whole catalogue, and child grouping is by map: finish, start and add stay O(their exercises).
@@ -83,8 +83,15 @@ Every synced table stored `(id, user_id, doc jsonb, sync columns)`: workout exer
   - **The finish notice** (24-hour rule) is said in the phone's words on the recap right after finishing; the command's message keeps the exact end time for agents.
   - **Meaning search reads shipped vectors from `cat.exercise_search_vectors`** (bundled and sent with changed rows), not from the bundled pack, which keeps only the agreement probes.
   - **The notification permission ask and the onboarding units step** are phone-only markers in `drafts`.
-  - **Medals while a workout runs use the profile's body weight**; finishing uses the latest weigh-in at or before the start (the command decides), as the recap shows.
   - **If two devices each run a workout**, the phone shows the newest.
+
+- **Stage 3c** (regressions of 3b against the app before the relational model, and account data):
+  - **A workout starts on the frame it is tapped** (ADR 0003): `start_workout`'s workout is the pure shared `startedWorkout`; the phone builds it from its mirror with the ids the command will make (`engine.run` takes a caller-minted `changeId`, new rows are `commandUuid(changeId, n)`), so the screen renders the plan at once and the stored rows keep every object.
+  - **The template offer's "you also edited this template"** counts this phone's own edits since the start, synced or not (`engine.changedHereSince` over the phone's change log), and another writer's version past the start's.
+  - **Live medals use finish_workout's body weights** (`weighInQuery`: the latest weigh-in at or before the start; the latest for workouts with none), read from `weigh_ins` by the live store; profiles hold no body weight, and the profile feed is gone.
+  - **Account deletion is a REST route** (`POST /v1/account/delete`), not a change-set command: `app.delete_account` deletes the change sets themselves, and the Auth user's deletion follows the commit. A deleted account's devices learn it from sync (401 `account_deleted` when `app.accounts` has no row), since tokens are verified locally until they expire.
+  - **The export zip is stored, not deflated**, written by `lib/zip.ts` (no new dependency); body photos are downloaded from the private bucket (the phone keeps no copies yet).
+  - **Two devices each running a workout** is a consequence of the running workout being synced rows (decision 21); the phone shows the newest.
 
 ## Data limits (owner's answers O5/O6): enforced in the baseline, generated into the shared row codecs, one source
 | Limit | Where | Why |

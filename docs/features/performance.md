@@ -18,7 +18,7 @@ Every completed set is measured on the numbers its exercise's columns allow (e1R
 - A medal needs a new distinct value in the top 3 that beats at least one earlier value. Ties and an exercise's first session earn none.
 - The workout page shows the stored medals; the set detail is ranked against the log now.
 - A PR is a set (or a session total), not a metric: one set that tops e1RM and heaviest is one PR with two medals (`recordAchievements`). Counts and lists group this way.
-- `finish` ranks with the live store's own cached boards (`liveRecords.ranksFor`), so the stored medals are the ones the lifter saw. The live store always has the lifter's body mass (set from the main layout).
+- `finish_workout` ranks the same way the live store does (`rankWorkout` against the workouts that started before, by start then id), with the same body weights: the workout's own is the latest weigh-in at or before its start, earlier workouts without one take the latest (`weighInQuery`, one rule; the live store reads `weigh_ins` itself), so the stored medals are the ones the lifter saw.
 - Notices are generic (`notices.show({key, group, …})`); records use group `records`, so a newer one replaces the last.
 
 ## Gotchas

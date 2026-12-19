@@ -1,6 +1,6 @@
 # Sync, the phone engine and live updates
 
-**Status:** in progress (branch claude/relational-schema; engine built in stage 3a, screens ported in 3b)
+**Status:** done (branch claude/relational-schema; engine stage 3a, screens 3b, fixes and account data 3c)
 **Owner area:** mobile, api, shared, db
 
 ## What
@@ -25,8 +25,9 @@ The user's data lives on the phone in typed tables that mirror the server's (ADR
 Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 
 **Writing: always a command.**
-- `engine.run(name, input, { groupId? })` → `Promise<{ output, notices, changeId }>`. Runs the shared handler on the mirror, applies its writes at once (every reader of those tables re-renders), queues it. Throws `CommandError` (`invalid`, `not_found`, `conflict`, …) when the phone already knows it can't be done: nothing is written. `changeId` names the change for Undo (null for a read). Read-only commands (`get_template`, `list_workouts`, …) run locally too and queue nothing.
+- `engine.run(name, input, { groupId?, changeId? })` → `Promise<{ output, notices, changeId }>`. Runs the shared handler on the mirror, applies its writes at once (every reader of those tables re-renders), queues it. Throws `CommandError` (`invalid`, `not_found`, `conflict`, …) when the phone already knows it can't be done: nothing is written. `changeId` names the change for Undo (null for a read). Read-only commands (`get_template`, `list_workouts`, …) run locally too and queue nothing.
 - An editor save: `templateEdits` / `routineEdits` / `exerciseEdits` (shared `commands/edits.ts`: the draft against the base it was loaded from) → fine-grained commands, each `run` with the same `groupId`; Undo of one undoes the group. Rows changed elsewhere that the draft didn't touch are left alone (`edits.test.ts`).
+- `{ changeId }`: a change id the caller minted, so it can show the command's rows before the run lands (a command's new rows get `commandUuid(changeId, n)`). The workout start does this with the shared `startedWorkout`, so the workout screen has the plan on its first frame (ADR 0003).
 - `{ dryRun: true }` → the notices only (the delete-template dialog's `used_by_routine`). Works offline.
 - `engine.undo(changeId)`: the generic `undo_change`, offline too (from the phone's own log, kept 90 days like the server's).
 - `engine.online(name, input)`: a `runsOn: 'server'` command (`set_username`, `list_changes`): sent now, never queued.
@@ -43,6 +44,7 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 - `useSyncStatus(engine)`: `{ pending, conflicted, rejected, upgradeRequired, lastError, snapshotting }`.
 - `useRejected(engine)` + `engine.retry(changeId)` / `engine.discard(changeId)`: the "Couldn't sync" list (command, input, the server's error), shown under the calendar on Home (`features/sync/CouldntSync.tsx`, with `WaitingToSync`).
 - `engine.queue(name, input)`: queue a command with no preview (Undo of an agent's change, which the phone's log doesn't hold).
+- `engine.changedHereSince(table, key, since)`: whether this phone's own commands after a time wrote that row, synced or not (the template offer's "you also edited this template": a local edit doesn't move `version`).
 - `engine.waitingOn(table, key)`: commands whose preview of that row can't show yet ("Waiting on sync": its parent is gone).
 - `engine.onAnswer((changeId, answer) => …)`: a pushed command's notices as soon as the server answers (`overwrote` with `previous` and `by` for "Your change replaced Claude's edit · Undo"; `renamed`).
 
@@ -58,6 +60,8 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 - The live signal pulls unless it names this phone's own push; foreground, rejoin, reconnect and every push pull too.
 - `catalog.db` is device-wide (ADR 0051), attached as `cat`, filled on first launch from the release bundled with the app (`bundledExerciseRelease` over the catalogue snapshot and vectors), then deltas.
 - A new baseline (mirror hash) drops the mirror and its overlay and takes a snapshot, keeping unsent commands; a new engine layout starts the file over. In development nothing is migrated.
+
+- A deleted account: sync answers 401 `account_deleted`; the phone forgets the account's files and signs out (`docs/features/your-data.md`).
 
 ## Gotchas
 - Never write the mirror outside `engine.run`: the overlay and Undo would not know.
