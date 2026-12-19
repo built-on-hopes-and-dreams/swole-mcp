@@ -141,7 +141,7 @@ export function deleteStored(sql: SqlDb, t: string, key: Rec, schema?: string): 
 export const sameStored = (t: string, c: string, a: unknown, b: unknown): boolean => storeValue(t, c, a ?? null) === storeValue(t, c, b ?? null);
 
 /** A column's default as SQLite stores it (a function default such as now() has none here: the writer fills it). */
-function defaultValue(t: string, c: ColumnDef): SqlValue {
+function defaultValue(c: ColumnDef): SqlValue {
   const d = c.default;
   if (d == null) return null;
   if (d === 'true') return 1;
@@ -156,7 +156,7 @@ export function completeRow(t: string, row: Rec): Rec {
   const out: Rec = {};
   for (const c of tableDef(t).columns) {
     if (c.generated) continue;
-    out[c.name] = c.name in row ? storeValue(t, c.name, row[c.name]) : defaultValue(t, c);
+    out[c.name] = c.name in row ? storeValue(t, c.name, row[c.name]) : defaultValue(c);
   }
   return out;
 }

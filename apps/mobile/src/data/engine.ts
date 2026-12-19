@@ -411,7 +411,8 @@ export function createEngine(deps: EngineDeps): Engine {
       const rows = sql.getAllSync<PendingRow>('SELECT id, change_id, command, input, issued_at, group_id, base_seq FROM _pending WHERE result IS NULL ORDER BY id LIMIT ?', SYNC_PUSH_MAX);
       if (!rows.length) return;
       // One request per run of mutations made against the same cursor, so conflict notices compare exactly.
-      const batch = rows.filter((r, i) => rows.slice(0, i + 1).every((x) => x.base_seq === rows[0]!.base_seq));
+      const cut = rows.findIndex((x) => x.base_seq !== rows[0]!.base_seq);
+      const batch = cut < 0 ? rows : rows.slice(0, cut);
       await locked(() => {
         const marks = batch.map(() => '?').join(', ');
         sql.runSync(`UPDATE _pending SET state = 'sent' WHERE state = 'queued' AND id IN (${marks})`, ...batch.map((r) => r.id));
@@ -605,6 +606,8 @@ export function createEngine(deps: EngineDeps): Engine {
             );
             sql.runSync('DELETE FROM _undo WHERE change_id = ?', m.change_id);
             sql.runSync('DELETE FROM _changes WHERE change_id = ?', m.change_id);
+            // A refused undo undid nothing: what it named can be undone again.
+            sql.runSync('UPDATE _changes SET undone_by_id = NULL, undone_at = NULL WHERE undone_by_id = ?', m.change_id);
           }
           acked = true;
         }

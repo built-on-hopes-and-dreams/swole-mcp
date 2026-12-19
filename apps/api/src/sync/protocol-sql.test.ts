@@ -131,6 +131,14 @@ describe('sync protocol', { skip: PG_BIN ? false : 'no Postgres binaries (set PG
     assert.deepEqual(mine.map((r) => r.op), ['delete']);
   });
 
+  test('change numbers order as numbers: a page from 0 reaches past 9 to the head', async () => {
+    while (head() < 12) await run(mutation('start_workout', { name: 'Ten' }));
+    const page = await pull(0);
+    assert.ok('rows' in page && !page.more);
+    assert.equal(page.cursor, head());
+    assert.equal(Math.max(...page.rows.map((r) => r.seq)), head(), 'the newest change is in the page');
+  });
+
   test('the live signal carries the change number and the pushing client; an agent change carries none', async () => {
     const before = Number(kit.pg.sql(`select coalesce(max(id), 0) from realtime.messages;`));
     await run(mutation('start_workout', { name: 'Signal' }));

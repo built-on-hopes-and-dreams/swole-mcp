@@ -49,9 +49,10 @@ export async function pullPage(sql: Sql, owner: string, clientId: string, cursor
   const head = Number(state?.seq ?? 0);
   if (cursor < Number(state?.min_seq ?? 0)) return { reset: true };
   const [client] = await sql<{ last: string }[]>`select last_mutation_id::text as last from sync.clients where id = ${clientId}`;
+  // Ordered by the number itself (an alias `seq` of seq::text would sort as text: 10 before 9).
   const groups = await sql<{ seq: string; n: number }[]>`
-    select seq::text as seq, count(*)::int as n from sync.change_rows where owner_id = ${owner} and seq > ${cursor} and seq <= ${head}
-    group by seq order by seq limit ${limit + 1}`;
+    select r.seq::text as seq, count(*)::int as n from sync.change_rows r where r.owner_id = ${owner} and r.seq > ${cursor} and r.seq <= ${head}
+    group by r.seq order by r.seq limit ${limit + 1}`;
   let hi = cursor;
   let total = 0;
   for (const g of groups) {
