@@ -25,12 +25,13 @@ describe('sync protocol', { skip: PG_BIN ? false : 'no Postgres binaries (set PG
   let app: ReturnType<typeof buildApp>;
   let token: string;
   let next = 0;
-  const mutation = (command: string, input: unknown, o: { id?: number; changeId?: string; issuedAt?: string } = {}) => ({
+  const mutation = (command: string, input: unknown, o: { id?: number; changeId?: string; issuedAt?: string; groupId?: string } = {}) => ({
     id: o.id ?? ++next,
     changeId: o.changeId ?? randomUUID(),
     command,
     input,
     issuedAt: o.issuedAt ?? new Date().toISOString(),
+    ...(o.groupId ? { groupId: o.groupId } : {}),
   });
   const run = (m: ReturnType<typeof mutation>, baseSeq = 0): Promise<MutationResult> =>
     runMutation(kit.db, USER, { id: CLIENT, deviceId: DEVICE }, m, baseSeq, { commands: commandByName });
@@ -154,6 +155,23 @@ describe('sync protocol', { skip: PG_BIN ? false : 'no Postgres binaries (set PG
     assert.ok(n, JSON.stringify(mine.notices));
     assert.equal(n.detail?.previous, 'By Claude');
     assert.equal(n.detail?.by, 'Claude');
+  });
+
+  test('an editor save is one group: undoing one of its changes puts the whole save back', async () => {
+    const created = mutation('create_template', { name: 'Grouped', exercises: [{ exerciseId: BENCH, sets: [{ values: { load: 60, reps: 5 } }] }] });
+    assert.equal((await run(created)).status, 'committed');
+    const t = kit.pg.sql(`select id from app.templates where owner_id = '${USER}' and name = 'Grouped';`);
+    const setId = kit.pg.sql(`select id from app.template_sets where template_id = '${t}';`);
+    const instance = kit.pg.sql(`select id from app.template_exercises where template_id = '${t}';`);
+    const group = randomUUID();
+    const first = mutation('update_template_set', { setId, values: { load: 65 } }, { groupId: group });
+    for (const m of [first, mutation('add_template_set', { instanceId: instance, values: { load: 70, reps: 3 } }, { groupId: group }), mutation('update_template_note', { templateId: t, note: 'go' }, { groupId: group })])
+      { const r = await run(m); assert.equal(r.status, 'committed', `${m.command} ${JSON.stringify(r)}`); }
+    const undo = await run(mutation('undo_change', { changeId: first.changeId }));
+    assert.equal(undo.status, 'committed', JSON.stringify(undo));
+    assert.equal(kit.pg.sql(`select note from app.templates where id = '${t}';`), '');
+    assert.equal(kit.pg.sql(`select string_agg(m_load::text, ',') from app.template_sets where template_id = '${t}';`), '60');
+    assert.equal(kit.pg.sql(`select count(*) from sync.change_sets where group_id = '${group}' and undone_by_id is not null;`), '3');
   });
 
   test('a snapshot taken while writes land converges after a pull from its change number', async () => {
