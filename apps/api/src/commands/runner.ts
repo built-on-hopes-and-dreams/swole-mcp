@@ -33,8 +33,6 @@ export interface Principal {
 }
 
 export const APP_NAME = 'Swole app';
-/** How long change sets are kept (owner's answer O1): undo and list_changes reach this far back. */
-export const KEEP = { app: '90 days', agent: '2 years', system: '2 years' } as const;
 
 export type RunResult = { ok: true; output: unknown; replayed: boolean; seq: number | null } | { ok: false; status: number; body: CommandErrorBody };
 
@@ -229,8 +227,8 @@ export async function runCommand(db: Db, def: CommandDef, principal: Principal, 
           return { ok: true as const, output: prior.output, replayed: true, seq: prior.seq == null ? null : Number(prior.seq) };
         }
         await sql`
-          insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, idempotency_key, issued_at, keep_until)
-          values (${a.owner}, ${changeId}, 'committed', 'agent', ${a.id}, ${a.name}, ${def.name}, ${sql.json(input as never)}, ${key}, ${now}, now() + ${KEEP.agent}::interval)`;
+          insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, idempotency_key, issued_at)
+          values (${a.owner}, ${changeId}, 'committed', 'agent', ${a.id}, ${a.name}, ${def.name}, ${sql.json(input as never)}, ${key}, ${now})`;
         const tx = new PgTx(sql, a.owner, now, changeId, txActor(a, principal));
         const out = await def.run(input as never, tx);
         const done = await commit(sql, def, tx, out, { announce: announcer(db, sql, a, changeId, report) });
@@ -274,10 +272,10 @@ async function recordRejected(
     }
     await sql`
       insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, client_id, client_mutation_id, device_id,
-                                    command, input, error, idempotency_key, group_id, base_seq, issued_at, keep_until)
+                                    command, input, error, idempotency_key, group_id, base_seq, issued_at)
       values (${a.owner}, ${r.changeId}, 'rejected', ${a.kind}, ${a.id}, ${a.name}, ${r.mutation ? a.id : null}, ${r.mutation?.id ?? null},
               ${r.mutation?.deviceId ?? null}, ${r.command}, ${sql.json((r.input ?? null) as never)}, ${sql.json(r.error as never)}, ${r.key},
-              ${r.mutation?.groupId ?? null}, ${r.mutation?.baseSeq ?? null}, ${r.issuedAt}, now() + ${KEEP[a.kind]}::interval)
+              ${r.mutation?.groupId ?? null}, ${r.mutation?.baseSeq ?? null}, ${r.issuedAt})
       on conflict (owner_id, id) do nothing`;
     return true;
   });
@@ -340,9 +338,9 @@ export async function runMutation(
       const issuedAt = new Date(m.issuedAt).toISOString();
       await sql`
         insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, client_id, client_mutation_id, device_id,
-                                      command, input, group_id, base_seq, issued_at, keep_until)
+                                      command, input, group_id, base_seq, issued_at)
         values (${userId}, ${m.changeId}, 'committed', 'app', ${client.id}, ${APP_NAME}, ${client.id}, ${m.id}, ${client.deviceId},
-                ${def.name}, ${sql.json(input as never)}, ${m.groupId ?? null}, ${baseSeq}, ${issuedAt}, now() + ${KEEP.app}::interval)`;
+                ${def.name}, ${sql.json(input as never)}, ${m.groupId ?? null}, ${baseSeq}, ${issuedAt})`;
       const tx = new PgTx(sql, userId, issuedAt, m.changeId, txActor(a, principal));
       const out = await def.run(input as never, tx);
       const done = await commit(sql, def, tx, out, { baseSeq, clientId: client.id });

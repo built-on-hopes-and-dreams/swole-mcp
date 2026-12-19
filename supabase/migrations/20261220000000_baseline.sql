@@ -1287,7 +1287,7 @@ create table sync.change_sets (                               -- one per command
   undoes_id uuid, undone_by_id uuid,
   issued_at timestamptz not null,                             -- client time for app commands (≤ server now + 5 min), server time for agents
   committed_at timestamptz not null default clock_timestamp(),
-  keep_until timestamptz not null,                            -- app: committed_at + 90 days; agents and system: + 2 years (owner's answer O1)
+  keep_until timestamptz not null,                            -- set by sync.keep_change_set: app committed_at + 90 days, agents and system + 2 years (O1)
   primary key (owner_id, id),
   check ((status = 'rejected') = (error is not null)),
   check ((actor_kind = 'app') = (client_mutation_id is not null)),
@@ -1299,6 +1299,14 @@ create index change_sets_actor on sync.change_sets (owner_id, actor_kind, actor_
 create index change_sets_recent on sync.change_sets (owner_id, committed_at desc, id desc);
 create index change_sets_group on sync.change_sets (owner_id, group_id) where group_id is not null;
 create index change_sets_keep on sync.change_sets (keep_until);
+-- How long a change set is kept (owner's answer O1), the one place it is written: the app's 90 days
+-- (its undo), agents' and the system's 2 years (audit and undo). Undo and list_changes reach this far.
+create function sync.keep_change_set() returns trigger language plpgsql set search_path = '' as $$
+begin
+  new.keep_until := new.committed_at + case new.actor_kind when 'app' then interval '90 days' else interval '2 years' end;
+  return new;
+end $$;
+create trigger a_keep before insert on sync.change_sets for each row execute function sync.keep_change_set();
 
 create table sync.change_rows (                               -- every row written: pull stream, audit images, undo source
   owner_id uuid not null,
@@ -2451,9 +2459,30 @@ grant execute on function sync.purge_expired(integer) to swole_api;
 -- Account deletion (X-7, DPDP). Called by the server-only delete_account command after sync.begin as the app.
 -- The purge flag stops every logging trigger, so the cascade writes no change log and no images survive.
 create function app.delete_account() returns void language plpgsql security definer set search_path = '' as $$
-declare uid uuid := sync.uid(); t text;
+declare uid uuid := sync.uid(); t text; o uuid; cs uuid;
 begin
   if uid is null or sync.actor_kind() <> 'app' then raise exception 'delete_account needs the user''s own app' using errcode = 'insufficient_privilege'; end if;
+  -- Other people's synced rows that name this account (their workout tags) go first, each owner's in a
+  -- change set of its own, logged as usual, so their phones pull the removal. (Not in the build spec, whose
+  -- purge-flagged cascade deleted them unlogged and left those phones holding the tag.)
+  for o in select distinct c.owner_id from app.workout_companions c where c.companion_id = uid loop
+    cs := gen_random_uuid();
+    perform set_config('swole.uid', o::text, true);
+    perform set_config('swole.actor_kind', 'system', true);
+    perform set_config('swole.actor_id', 'delete_account', true);
+    perform set_config('swole.actor_name', 'Swole', true);
+    perform set_config('swole.scopes', '', true);
+    perform set_config('swole.client_id', '', true);
+    insert into sync.state (owner_id) values (o) on conflict do nothing;
+    perform 1 from sync.state where owner_id = o for update;
+    perform set_config('swole.change_set', cs::text, true);
+    insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, issued_at)
+    values (o, cs, 'committed', 'system', 'delete_account', 'Swole', 'remove_deleted_companion', '{}', now());
+    delete from app.workout_companions where owner_id = o and companion_id = uid;
+  end loop;
+  perform set_config('swole.uid', uid::text, true);
+  perform set_config('swole.actor_kind', 'app', true);
+  perform set_config('swole.change_set', '', true);
   perform set_config('swole.purging', 'on', true);
   insert into private.jobs (owner_id, kind, payload) values
     (uid, 'delete_storage', jsonb_build_object('bucket', 'avatars', 'prefix', uid::text || '/')),

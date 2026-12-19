@@ -9,7 +9,7 @@ import { ACCOUNT_DELETED, OWNED_TABLES, SYNC_PROTOCOL, commandByName } from '@sw
 import { buildApp } from '../app.js';
 import { runMutation } from '../commands/runner.js';
 import { PG_BIN } from '../db/pg-harness.js';
-import { u, weighIn } from '../db/sql-fixtures.js';
+import { cs, ownExercise, u, weighIn, workout } from '../db/sql-fixtures.js';
 import { SUPABASE_URL, startKit, type Kit } from '../db/test-kit.js';
 import { drain } from '../jobs/worker.js';
 import { pgProfileStore } from '../profile/store.js';
@@ -20,6 +20,7 @@ const NONAME = u(0xa2);
 const OTHER = u(0xa3);
 const CLIENT = u(0xac1);
 const DEVICE = u(0xad1);
+const TAGGED = u(0xa20);
 
 describe('account deletion', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
   let kit: Kit;
@@ -68,6 +69,9 @@ describe('account deletion', { skip: PG_BIN ? false : 'no Postgres binaries (set
       { commands: commandByName },
     );
     assert.equal(pushed.status, 'committed');
+    // Another person tagged this account in a workout: their synced tag row names it.
+    kit.pg.api({ owner: OTHER, kind: 'app', changeSet: cs() }, `${ownExercise(OTHER, u(0xae1))} ${workout(OTHER, { w: TAGGED, we: u(0xa21), s: u(0xa22), exercise: u(0xae1) })}
+      insert into app.workout_companions (owner_id, workout_id, companion_id) values ('${OTHER}', '${TAGGED}', '${USER}');`);
     failAuth = true;
     // The sign-in can't be deleted: the call fails after the rows are gone, and a repeat finishes it.
     assert.equal((await del(USER, 'Lifter')).statusCode, 500);
@@ -79,8 +83,16 @@ describe('account deletion', { skip: PG_BIN ? false : 'no Postgres binaries (set
     assert.equal(again.statusCode, 200);
     assert.deepEqual(again.json(), { deleted: true });
     assert.deepEqual(deleted, [USER]);
-    // Another account is untouched.
+    // Another account keeps its rows; its tag of the deleted account went in a change set of its own,
+    // logged and bumping the workout, so its phones pull the removal (review 1, finding 3).
     assert.equal(count(`select 1 from app.weigh_ins where owner_id = '${OTHER}'`), 1);
+    assert.equal(count(`select 1 from app.workout_companions where owner_id = '${OTHER}'`), 0);
+    const removal = kit.pg.json<{ seq: number; actor: string; rows: string[] }>(`select json_build_object('seq', s.seq, 'actor', s.actor_kind,
+        'rows', (select json_agg(r.tbl || ' ' || r.op order by r.ord) from sync.change_rows r where r.owner_id = s.owner_id and r.change_set_id = s.id))
+      from sync.change_sets s where s.owner_id = '${OTHER}' and s.command = 'remove_deleted_companion';`);
+    assert.equal(removal.actor, 'system');
+    assert.deepEqual(removal.rows.sort(), ['workout_companions d', 'workouts u']);
+    assert.equal(kit.pg.sql(`select version from app.workouts where owner_id = '${OTHER}' and id = '${TAGGED}';`), String(removal.seq));
     // The jobs worker empties the account's folders.
     const removed: string[] = [];
     const storage = async (bucket: string, t: { path: string } | { prefix: string }) => void removed.push(`${bucket}:${'path' in t ? t.path : t.prefix}`);
