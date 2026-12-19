@@ -133,13 +133,23 @@ export interface RunResult<O = unknown> {
   changeId: string | null;
 }
 
+export interface RunOptions {
+  groupId?: string;
+  dryRun?: boolean;
+  changeId?: string;
+}
+
 export interface Engine {
   readonly owner: string;
   readonly clientId: string;
   /** The user's file, for the phone-only caches (`exercise_stats`, `stats_dirty`, `exercise_vectors`). Never write the mirror with it. */
   readonly sql: SqlDb;
-  /** Runs a command optimistically and queues it (build spec §6.4). */
-  run<O = unknown>(name: string, input: unknown, o?: { groupId?: string; dryRun?: boolean }): Promise<RunResult<O>>;
+  /**
+   * Runs a command optimistically and queues it (build spec §6.4). `changeId`: the id the caller minted
+   * for the change, so it can show the rows the command will make (`commandUuid(changeId, n)`) before
+   * it has run (start_workout on the frame it is tapped, ADR 0003).
+   */
+  run<O = unknown>(name: string, input: unknown, o?: RunOptions): Promise<RunResult<O>>;
   /**
    * Queues a command the phone can't preview (undoing an agent's change: the phone's own log doesn't
    * hold it). It is pushed in order like any other; its rows arrive with the pull, and a refusal is
@@ -158,6 +168,8 @@ export interface Engine {
   aggregates<A extends AggregateName>(a: A, where?: Where, order?: Order, o?: { owner?: string; limit?: number }): { value: DomainOf<A>; root: Rec }[];
   /** A new id (a group of commands an editor's save sends, a draft's own rows). */
   uuid(): string;
+  /** The engine's clock (the time a command run now is issued at). */
+  now(): Date;
   /** The release of a catalogue domain the device holds (it changes with every release applied). */
   catalogRev(domain: CatalogDomain): number;
   /** Resolves once every command started so far has run on the phone (tests; a step that must follow them). */
@@ -178,6 +190,8 @@ export interface Engine {
   discard(changeId: string): void;
   /** Commands still waiting whose preview names this row (for "Waiting on sync"). */
   waitingOn(tbl: string, key: Rec): { changeId: string; command: string; state: 'queued' | 'sent' | 'conflicted' }[];
+  /** Whether this phone's own commands issued after `since` wrote that row (sent or not, kept 90 days; undone ones don't count). */
+  changedHereSince(tbl: string, key: Rec, since: string): boolean;
   /** The last version of a root another writer made (an agent, another phone), for editors. */
   foreignVersion(root: string, key: Rec): { version: number; by: Author } | null;
   /** Pulled rows, after their page commits. `quiet`: the first sync (old versions, not edits now). */
@@ -323,7 +337,7 @@ export function createEngine(deps: EngineDeps): Engine {
     return m;
   }
 
-  async function run<O>(name: string, input: unknown, o: { groupId?: string; dryRun?: boolean } = {}): Promise<RunResult<O>> {
+  async function run<O>(name: string, input: unknown, o: RunOptions = {}): Promise<RunResult<O>> {
     const def = commandFor(name);
     if (def.runsOn === 'server') throw new Error(`${name} runs on the server only: use engine.online`);
     const parsed = parse(def, input);
@@ -335,7 +349,7 @@ export function createEngine(deps: EngineDeps): Engine {
     }
     let tables = new Set<string>();
     const result = await transaction(async () => {
-      const changeId = deps.uuid();
+      const changeId = o.changeId ?? deps.uuid();
       const issuedAt = now().toISOString();
       const tx = new LocalTx(store, issuedAt, changeId, actor);
       const out = await def.run(parsed as never, tx);
@@ -829,6 +843,7 @@ export function createEngine(deps: EngineDeps): Engine {
     catalogRev: (domain) => catalogRev(sql, domain),
     settled: () => locked(() => undefined),
     uuid: () => deps.uuid(),
+    now: () => now(),
     subscribe(tables, fn) {
       for (const t of tables) (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(fn);
       return () => tables.forEach((t) => listeners.get(t)?.delete(fn));
@@ -864,6 +879,14 @@ export function createEngine(deps: EngineDeps): Engine {
         `SELECT DISTINCT p.change_id AS changeId, p.command, p.state FROM _pending p JOIN _pending_writes w ON w.mutation_id = p.id WHERE w.tbl = ? AND w.row_key = ? ORDER BY p.id`,
         tbl,
         keyText(tbl, { owner_id: owner, ...key }),
+      );
+    },
+    changedHereSince(tbl, key, since) {
+      return !!sql.getFirstSync(
+        'SELECT 1 FROM _undo u JOIN _changes c ON c.change_id = u.change_id WHERE u.tbl = ? AND u.row_key = ? AND c.issued_at > ? AND c.undone_by_id IS NULL LIMIT 1',
+        tbl,
+        keyText(tbl, { owner_id: owner, ...key }),
+        since,
       );
     },
     foreignVersion(root, key) {

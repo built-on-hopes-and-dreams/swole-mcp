@@ -5,7 +5,7 @@ import { exerciseSchema, templateChanges, type TemplateExercise, type Workout } 
 import { catalogOf, testEngine } from '../../../test/node-sqlite';
 import { createTemplateStore } from '../templates/templates';
 import { createActiveWorkoutStore } from './active';
-import { saveTemplateFrom, updateTemplateFrom } from '../templates/fromWorkout';
+import { saveTemplateFrom, templateEditedSince, updateTemplateFrom } from '../templates/fromWorkout';
 
 const ME = '00000000-0000-4000-8000-000000000001';
 const CATALOG = [catalogOf([exerciseSchema.parse({ id: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'] }), exerciseSchema.parse({ id: 'cat-ohp', name: 'OHP', metrics: ['load', 'reps'] })])];
@@ -183,4 +183,50 @@ test('one running workout at a time: start while one runs (or is starting) does 
   await engine.settled();
   assert.equal(active.getState().workout, null);
   assert.equal(engine.read('workouts').length, 0);
+});
+
+test('start shows the workout at once (ADR 0003) with the ids its command makes; the stored rows keep every object', async () => {
+  const { engine, active, tpl } = await setup();
+  active.actions.start(tpl);
+  // Synchronously, before the command has run: the screen's first frame has the whole plan.
+  const shown = active.getState().workout!;
+  assert.ok(shown);
+  assert.equal(engine.read('workouts').length, 0);
+  assert.deepEqual(shown.exercises.map((e) => [e.name, e.sets.length]), [['Bench', 3], ['OHP', 3]]);
+  await engine.settled();
+  const stored = engine.aggregate('workout', { id: shown.id })!.value;
+  assert.equal(stored.id, shown.id);
+  assert.deepEqual(stored.exercises.map((e) => [e.id, e.sets.map((s) => s.id)]), shown.exercises.map((e) => [e.id, e.sets.map((s) => s.id)]));
+  // Unchanged exercises keep their objects, so no card re-mounts or re-renders when the rows land.
+  const after = active.getState().workout!;
+  assert.equal(after.exercises[0], shown.exercises[0]);
+  // A blank start too.
+  active.actions.cancel();
+  await engine.settled();
+  active.actions.start();
+  const blank = active.getState().workout!;
+  await engine.settled();
+  assert.equal(active.getState().workout!.id, blank.id);
+});
+
+test('a start the phone refuses (its template is gone) shows nothing running once it lands', async () => {
+  const { engine, active, tpl } = await setup();
+  active.actions.start({ ...tpl, id: '00000000-0000-4000-8000-0000000000ff' });
+  await engine.settled();
+  await new Promise((r) => setImmediate(r)); // the start's own settling runs after the refusal
+  assert.equal(active.getState().workout, null);
+  assert.equal(active.getState().starting, false);
+});
+
+test("the offer notices this phone's own template edits made after the start, synced or not", async () => {
+  const { engine, active, tpl, advance } = await setup();
+  active.actions.start(tpl);
+  await engine.settled();
+  const w = active.getState().workout!;
+  assert.equal(templateEditedSince(engine, tpl.id, w), false);
+  advance(60_000);
+  // An edit on this phone, not yet synced: the template's version hasn't moved.
+  await engine.run('rename_template', { templateId: tpl.id, name: 'Push day' });
+  assert.equal(engine.aggregate('template', { id: tpl.id })!.root.version, Number(w.templateVersion));
+  assert.equal(templateEditedSince(engine, tpl.id, w), true);
 });

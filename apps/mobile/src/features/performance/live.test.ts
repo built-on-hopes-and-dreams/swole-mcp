@@ -27,7 +27,7 @@ async function setup(exercise: Omit<TemplateExercise, 'id' | 'sets' | 'templateE
   const active = createActiveWorkoutStore(engine);
   const live = createLiveRecords(engine, library);
   active.subscribe((s) => live.update(s.workout));
-  engine.subscribe([...WORKOUT_TABLES, ...LIBRARY_TABLES], () => live.update(active.getState().workout));
+  engine.subscribe([...WORKOUT_TABLES, ...LIBRARY_TABLES, 'weigh_ins'], () => live.update(active.getState().workout));
   const ex: TemplateExercise = {
     ...exercise,
     id: randomUUID(),
@@ -113,27 +113,30 @@ test('live medals: a tick makes news, a reset clears it, finishing keeps the med
   assert.ok(resets >= 1, 'finishing clears the notices');
 });
 
-test('live medals: the finish stores what a fresh ranking gives, with the body weight of the latest weigh-in', async () => {
+test('live medals: the finish stores what the live ranking showed, with the body weight of the latest weigh-in by the start', async () => {
   const { engine, library, active, live, start, finish, act } = await setup({ exerciseId: 'cat-dip', name: 'Dips', metrics: ['added_load', 'reps'], setTypes: ['main'], display: {}, note: '' }, { added_load: 10, reps: 8 });
   // The account's manual source, as sign-up makes it on the server (the snapshot brings it).
   engine.sql.runSync(`INSERT INTO data_sources (owner_id, id, kind, label) VALUES (?, ?, 'manual', 'Swole')`, ME, randomUUID());
   await engine.run('log_weight', { massKg: 80, at: '2026-12-01T08:00:00.000Z' });
   const session = async (loads: number[]) => {
     const { e } = await start();
-    live.setBodyMass(80, active.getState().workout);
     for (const [i, s] of e.sets.entries()) await act(() => active.actions.setValue(e.id, s.id, 'added_load', loads[i]!));
     for (const s of e.sets) await act(() => active.actions.completeSet(e.id, s.id));
     const ranks = live.getState().ranks;
     return { done: await finish(), ranks };
   };
   await session([10, 10]);
-  const { done, ranks } = await session([15, 12.5]);
+  // A weigh-in after the start doesn't move this workout's body weight, live or finished.
+  const second = session([15, 12.5]);
+  await engine.run('log_weight', { massKg: 95 });
+  const { done, ranks } = await second;
   assert.equal(done.bodyMassKg, 80, 'the finish took the latest weigh-in');
   assert.ok(done.records.length > 0, 'a heavier session earns medals');
   const fresh = rankAgainstLog(engine, library, done, 80);
   const key = (r: { kind: string; rank: number; setId: string | null; value: number }) => `${r.kind}|${r.rank}|${r.setId}|${r.value}`;
   assert.deepEqual(done.records.map(key).sort(), fresh.records.map(key).sort());
   assert.ok(ranks, 'the live ranks existed before finishing');
+  assert.deepEqual(ranks.records.map(key).sort(), done.records.map(key).sort(), 'the live medals are the finished ones');
   // Body mass counts: the best set's e1RM uses 0.9 × 80 + 15 kg, not 15 kg alone.
   const e1 = done.records.find((r) => r.kind === 'e1rm');
   assert.ok(e1 && e1.value > 80, `e1RM includes body mass (got ${e1?.value})`);

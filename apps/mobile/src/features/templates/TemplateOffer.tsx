@@ -11,10 +11,14 @@ import { useUserScope } from '../../user/UserScope';
 import { useProfile } from '../profile/data';
 import { useWorkoutActions } from '../workout/hooks';
 import { changeLine } from './format';
-import { saveTemplateFrom, updateTemplateFrom } from './fromWorkout';
+import { saveTemplateFrom, templateEditedSince, updateTemplateFrom } from './fromWorkout';
+import { useLocal } from '../../data/hooks';
+import { TEMPLATE_TABLES } from './templates';
 import { useTemplate } from './hooks';
 
 const SHOW = 6;
+/** The phone's own change log is read too: its unsynced edits don't move the template's version. */
+const EDIT_TABLES = [...TEMPLATE_TABLES, '_changes'];
 
 type Outcome = { kind: 'updated' | 'saved'; id: string; name: string } | { kind: 'kept' } | { kind: 'failed'; what: string } | null;
 
@@ -40,12 +44,13 @@ export function TemplateOffer({
   wrap?: (children: ReactNode) => ReactNode;
 }) {
   const t = useTheme();
-  const { templates } = useUserScope();
+  const { templates, engine } = useUserScope();
   const actions = useWorkoutActions();
   const { units } = useProfile();
   const found = useTemplate(plan.templateId);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const changes = useMemo(() => (found && !found.deleted ? templateChanges(plan, found.template) : []), [found, plan]);
+  const editedSince = useLocal(engine, EDIT_TABLES, () => (plan.templateId ? templateEditedSince(engine, plan.templateId, w) : false), [plan.templateId, w.startedAt, w.templateVersion]);
 
   if (outcome?.kind === 'kept') return null;
   if (outcome?.kind === 'failed') {
@@ -81,7 +86,6 @@ export function TemplateOffer({
   if (plan.templateId && found && !found.deleted) {
     if (changes.length === 0) return null;
     const tpl = found.template;
-    const editedSince = w.templateVersion != null && found.version !== w.templateVersion;
     const update = async () => {
       try {
         const saved = await updateTemplateFrom(deps, w.id, tpl.id, plan);

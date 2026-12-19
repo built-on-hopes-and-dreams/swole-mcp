@@ -95,7 +95,7 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   const routines = createRoutineStore(engine);
   // Re-rank on every change to the running workout (cheap unless its done sets changed) and to the log.
   activeWorkout.subscribe((s) => liveRecords.update(s.workout));
-  engine.subscribe([...WORKOUT_TABLES, ...LIBRARY_TABLES], () => liveRecords.update(activeWorkout.getState().workout));
+  engine.subscribe([...WORKOUT_TABLES, ...LIBRARY_TABLES, 'weigh_ins'], () => liveRecords.update(activeWorkout.getState().workout));
   // A restored workout's ranks, off the first frame: they make no news.
   setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
   const shares = createShareStore(engine);

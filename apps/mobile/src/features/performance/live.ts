@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Medal, PerfRank, Workout, WorkoutRanks } from '@swole/shared';
-import { Board } from '@swole/shared';
+import { Board, weighInQuery } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { finishedRev } from '../workout/read';
 import { entriesBefore, rankAgainstLog, type FactsLibrary } from './records';
@@ -17,8 +17,10 @@ import { entriesBefore, rankAgainstLog, type FactsLibrary } from './records';
  * the workout ends or another starts. Not the first ranking after the app opens, a sync pull or a
  * new body weight: those make no news.
  *
- * Earlier workouts are those that started before this one, exactly as `finish` ranks it, and their
- * boards are cached until the log changes, so a tick only ranks the workout's own sets.
+ * Earlier workouts are those that started before this one, and the body weights are finish_workout's
+ * (the latest weigh-in at or before the start for this workout, the latest of all for workouts with
+ * none: `weighInQuery`), so the live medals are the ones the finish stores. Boards are cached until
+ * the log changes, so a tick only ranks the workout's own sets.
  */
 export interface MedalNews {
   exerciseId: string;
@@ -62,7 +64,7 @@ export function createLiveRecords(engine: Engine, library: FactsLibrary & { vers
   const store = createStore<LiveRecordsState>(() => EMPTY);
   let key = '';
   let sigs = new Map<string, string>();
-  let bodyMassKg: number | null = null;
+  let masses: { key: string; own: number | null; latest: number | null } | null = null;
   let cache: { version: string; boards: Map<string, Board> } | null = null;
   let listeners: Listeners = {};
 
@@ -75,8 +77,22 @@ export function createLiveRecords(engine: Engine, library: FactsLibrary & { vers
     return b;
   };
 
-  /** Ranks `w` with the cached boards. `finish` uses it too, so the stored medals are the live ones. */
+  /** Ranks `w` with the cached boards; `kg` is the body weight of earlier workouts that have none. */
   const ranksFor = (w: Workout, kg: number | null) => rankAgainstLog(engine, library, w, kg, (id) => boardOf(w, id, kg));
+
+  /** The body weights finish_workout gives `w`: its own (the latest weigh-in by its start) and the fallback (the latest). */
+  const massesOf = (w: Pick<Workout, 'startedAt'>) => {
+    const key = `${engine.version(['weigh_ins'])}|${w.startedAt}`;
+    if (masses?.key !== key) {
+      const read = (at?: string) => {
+        const q = weighInQuery(at);
+        const [r] = engine.read('weigh_ins', q.where, q.order, 1);
+        return r ? Number(r.mass_kg) : null;
+      };
+      masses = { key, own: read(w.startedAt), latest: read() };
+    }
+    return masses;
+  };
 
   /** Re-ranks `w` (the active workout, or null when none runs). Cheap when its done sets are unchanged. */
   function update(w: Workout | null) {
@@ -91,7 +107,8 @@ export function createLiveRecords(engine: Engine, library: FactsLibrary & { vers
       return;
     }
     const now = setSigs(w);
-    const k = `${w.id}|${JSON.stringify([...now])}|${bodyMassKg}|${logVersion()}`;
+    const kg = massesOf(w);
+    const k = `${w.id}|${JSON.stringify([...now])}|${kg.own}|${kg.latest}|${logVersion()}`;
     if (k === key) return;
     key = k;
     // Sets the lifter just ticked or changed. A sync pull or weigh-in changes none of them.
@@ -101,7 +118,7 @@ export function createLiveRecords(engine: Engine, library: FactsLibrary & { vers
     sigs = now;
     if (prev.workoutId && !sameWorkout) listeners.onReset?.();
 
-    const ranks = ranksFor(w as Workout, bodyMassKg);
+    const ranks = ranksFor({ ...w, bodyMassKg: kg.own }, kg.latest);
     const bySet: Record<string, Medal> = {};
     for (const [setId, list] of ranks.sets) {
       const m = medalsOf(list)[0]?.medal;
@@ -144,11 +161,6 @@ export function createLiveRecords(engine: Engine, library: FactsLibrary & { vers
   return Object.assign(store, {
     update,
     ranksFor,
-    setBodyMass: (kg: number | null, w: Workout | null) => {
-      if (kg === bodyMassKg) return;
-      bodyMassKg = kg;
-      update(w);
-    },
     listen: (l: Listeners) => {
       listeners = l;
       return () => {

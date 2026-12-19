@@ -100,12 +100,15 @@ export async function loadLibrary(tx: BaseTx): Promise<Map<string, LibraryEntry>
   return out;
 }
 
-/** One exercise of the library (catalogue or own, archived too), or null. */
-export async function libraryEntry(tx: BaseTx, exerciseId: string): Promise<LibraryEntry | null> {
-  const catalogue = exerciseId.startsWith('cat-');
-  const e = await tx.aggregateEntry('exercise', { id: exerciseId }, catalogue ? { owner: CATALOGUE_ACCOUNT } : {});
-  if (!e) return null;
-  const p = await tx.aggregateEntry('exercise_preference', { exercise_id: exerciseId });
+/** Where an exercise id lives: the catalogue's (`cat-…`) or the user's own. */
+export const exerciseOwner = (exerciseId: string): { owner?: string } => (exerciseId.startsWith('cat-') ? { owner: CATALOGUE_ACCOUNT } : {});
+
+/** A library entry from the stored exercise and the user's settings for it (pure: the phone builds it from its mirror too). */
+export function toLibraryEntry(
+  e: { value: Exercise; root: { owner_id?: unknown; archived_at?: unknown; version?: unknown } },
+  p: { value: ExercisePref; root: { version?: unknown } } | null,
+): LibraryEntry {
+  const catalogue = e.value.id.startsWith('cat-');
   return {
     exercise: e.value,
     own: !catalogue,
@@ -114,6 +117,13 @@ export async function libraryEntry(tx: BaseTx, exerciseId: string): Promise<Libr
     pref: p?.value,
     prefVersion: p ? String(p.root.version) : null,
   };
+}
+
+/** One exercise of the library (catalogue or own, archived too), or null. */
+export async function libraryEntry(tx: BaseTx, exerciseId: string): Promise<LibraryEntry | null> {
+  const e = await tx.aggregateEntry('exercise', { id: exerciseId }, exerciseOwner(exerciseId));
+  if (!e) return null;
+  return toLibraryEntry(e, await tx.aggregateEntry('exercise_preference', { exercise_id: exerciseId }));
 }
 
 /** The library entries of just these exercises (a workout's or a template's), with the user's settings. */

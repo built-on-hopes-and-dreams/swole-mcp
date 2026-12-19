@@ -8,8 +8,6 @@ import { DRAWER_SCREEN } from '../../../ui/drawer/Drawer';
 import { OverlayInsetProvider } from '../../../ui/overlayInset';
 import { PerfProfiler } from '../../../lib/PerfProfiler';
 import { PAGE_ANIMATION } from '../../../navigation/transitions';
-import { useLiveBodyMass } from '../../../features/performance/hooks';
-import { useProfile } from '../../../features/profile/data';
 
 // The tabs are the base of this stack, so a deep link to a pushed screen still has them under it.
 export const unstable_settings = { initialRouteName: '(tabs)' };
@@ -40,16 +38,9 @@ export default function MainLayout() {
       </PerfProfiler>
       {/* Lets the user roam the app mid-workout; always one tap back in. */}
       <ActiveWorkoutBar />
-      <LiveBodyMass />
       <NotificationsHost />
     </View>
   );
-}
-
-/** Keeps live records on the lifter's body weight wherever they are in the app (ADR 0024). */
-function LiveBodyMass() {
-  useLiveBodyMass(useProfile().profile.bodyMassKg);
-  return null;
 }
 
 /** Tells screens how much the workout bar covers. Re-renders with the route; its children don't. */

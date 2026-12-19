@@ -427,7 +427,7 @@ export const updateTemplateExercise = defineCommand({
 export const addTemplateSet = defineCommand({
   name: 'add_template_set',
   title: 'Add a set to a template',
-  description: "Adds a planned set. Values left out copy the set it follows (or the exercise's starting values).",
+  description: 'Adds a planned set. Values left out copy the set it follows (none for a first set).',
   ...appOnly,
   input: z.strictObject({ instanceId: z.uuid(), afterId: z.uuid().nullable().optional(), id: z.uuid().optional().describe("The new set's id (an editor's draft names its own)."), ...setPatch }),
   output: z.object({ setId: z.string(), notices: z.array(noticeSchema) }),
@@ -440,7 +440,7 @@ export const addTemplateSet = defineCommand({
     ]);
     const prev = input.afterId === undefined ? siblings.at(-1) : input.afterId === null ? undefined : siblings.find((s) => s.id === input.afterId);
     await checkSetType(tx, 'template_exercise_set_types', 'template_exercise_id', e.id, e.name, input.type);
-    const copied = await newSetColumns(tx, e, prev);
+    const copied = newSetColumns(prev);
     const id = input.id ?? tx.uuid();
     tx.insert('template_sets', {
       id,

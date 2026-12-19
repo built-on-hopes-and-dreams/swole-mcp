@@ -12,9 +12,9 @@ import type { BaseTx } from '../db/tx.ts';
 import { usableUnits } from '../exercises.ts';
 import { metric } from '../metrics.ts';
 import { factsOrLogged, rankWorkout, workoutEntries, type PerfFacts } from '../performance.ts';
-import { scheduledRefSchema } from '../routines.ts';
+import { scheduledRefSchema, type ScheduledRef } from '../routines.ts';
 import { setTypeIdSchema } from '../set-types.ts';
-import { workoutFromTemplate } from '../templates.ts';
+import { workoutFromTemplate, type Template } from '../templates.ts';
 import { COMPANIONS_MAX, REST_MAX_SEC, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
 import { atWorkoutOffset, checkDoneAt, checkScheduled, checkWorkoutTimes, isoTime, latestWeighIn, workoutById, workoutsWhere, type Loaded } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
@@ -449,16 +449,36 @@ export const startWorkout = defineCommand({
   output: z.object({ workoutId: z.string(), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
-    const startedAt = input.startedAt ?? tx.now;
-    const id = tx.uuid();
-    let w: Workout = {
+    const template = input.templateId ? await tx.aggregateEntry('template', { id: input.templateId }) : null;
+    if (input.templateId && (!template || template.root.archived_at != null))
+      throw new CommandError('not_found', `No template with id ${input.templateId}`, { path: ['templateId'], entity: 'template', id: input.templateId });
+    const library = template ? await libraryFor(tx, template.value.exercises.map((e) => e.exerciseId)) : new Map<string, LibraryEntry>();
+    const w = startedWorkout(input, { startedAt: input.startedAt ?? tx.now, uuid: () => tx.uuid(), template, library });
+    if (input.scheduled) await checkScheduled(tx, input.scheduled, null);
+    await tx.put('workout', null, w);
+    return { workoutId: w.id, notices: [] };
+  },
+});
+
+/**
+ * The workout start_workout makes, from what it read: pure, so the phone can show it on the frame the
+ * start is tapped (ADR 0003) with the very ids the command makes (`uuid` is the command's id source,
+ * called in this order: the workout, then each exercise and its sets).
+ */
+export function startedWorkout(
+  input: { name: string; scheduled: ScheduledRef | null },
+  o: { startedAt: string; uuid: () => string; template: { value: Template; root: { version?: unknown } } | null; library: ReadonlyMap<string, LibraryEntry> },
+): Workout {
+  const id = o.uuid();
+  if (!o.template)
+    return {
       id,
       name: input.name,
       note: '',
       templateId: null,
       templateVersion: null,
       scheduled: input.scheduled,
-      startedAt,
+      startedAt: o.startedAt,
       endedAt: null,
       bodyMassKg: null,
       bodyMassWeighInId: null,
@@ -466,33 +486,21 @@ export const startWorkout = defineCommand({
       records: [],
       audience: 'default',
       companions: [],
-      updatedAt: startedAt,
+      updatedAt: o.startedAt,
     };
-    if (input.templateId) {
-      const t = await tx.aggregateEntry('template', { id: input.templateId });
-      if (!t || t.root.archived_at != null) throw new CommandError('not_found', `No template with id ${input.templateId}`, { path: ['templateId'], entity: 'template', id: input.templateId });
-      const library = await libraryFor(
-        tx,
-        t.value.exercises.map((e) => e.exerciseId),
-      );
-      w = workoutFromTemplate(t.value, {
-        id,
-        now: startedAt,
-        uuid: () => tx.uuid(),
-        templateVersion: String(t.root.version),
-        scheduled: input.scheduled,
-        resolve: (exerciseId) => {
-          const e = library.get(exerciseId);
-          return e && !e.deleted ? { name: e.exercise.name, metrics: e.exercise.metrics, setTypes: offeredSetTypes(e.exercise), defaults: e.exercise.defaults } : undefined;
-        },
-      });
-      if (input.name) w = { ...w, name: input.name };
-    }
-    if (input.scheduled) await checkScheduled(tx, input.scheduled, null);
-    await tx.put('workout', null, w);
-    return { workoutId: id, notices: [] };
-  },
-});
+  const w = workoutFromTemplate(o.template.value, {
+    id,
+    now: o.startedAt,
+    uuid: o.uuid,
+    templateVersion: String(o.template.root.version),
+    scheduled: input.scheduled,
+    resolve: (exerciseId) => {
+      const e = o.library.get(exerciseId);
+      return e && !e.deleted ? { name: e.exercise.name, metrics: e.exercise.metrics, setTypes: offeredSetTypes(e.exercise), defaults: e.exercise.defaults } : undefined;
+    },
+  });
+  return input.name ? { ...w, name: input.name } : w;
+}
 
 export const addWorkoutExercise = defineCommand({
   name: 'add_workout_exercise',
@@ -620,18 +628,10 @@ export const setPatch = {
 };
 
 /** Values of a set as columns, each checked against the instance's columns. */
-/**
- * A new set's value columns: the set it follows, else the exercise's starting values; every other
- * column empty.
- */
-export async function newSetColumns(tx: BaseTx, inst: { exercise_id: string; metric_mask: number }, prev: Record<string, unknown> | undefined): Promise<Record<string, number | null>> {
+/** A new set's value columns: the values of the set it follows (the usual "same again"), else none. */
+export function newSetColumns(prev: Record<string, unknown> | undefined): Record<string, number | null> {
   const out: Record<string, number | null> = Object.fromEntries(metricIdSchema.options.map((m) => [`m_${m}`, null]));
-  if (prev) {
-    for (const [c, v] of Object.entries(prev)) if (c.startsWith('m_')) out[c] = v == null ? null : Number(v);
-    return out;
-  }
-  const entry = (await libraryFor(tx, [inst.exercise_id])).get(inst.exercise_id);
-  for (const [m, v] of Object.entries(entry?.exercise.defaults ?? {})) if (v != null && (inst.metric_mask & metricBitOf(m)) !== 0) out[`m_${m}`] = v;
+  for (const [c, v] of Object.entries(prev ?? {})) if (c.startsWith('m_')) out[c] = v == null ? null : Number(v);
   return out;
 }
 
@@ -667,7 +667,7 @@ export const nextSetType = (last: string | undefined) => (!last || last === 'war
 export const addWorkoutSet = defineCommand({
   name: 'add_workout_set',
   title: 'Add a set to a workout',
-  description: "Adds a set to an exercise in a workout. Values left out copy the set it follows (or the exercise's starting values).",
+  description: 'Adds a set to an exercise in a workout. Values left out copy the set it follows (none for a first set).',
   ...appOnly,
   input: z.strictObject({ instanceId: z.uuid(), afterId: z.uuid().nullable().optional(), ...setPatch }),
   output: z.object({ setId: z.string(), notices: z.array(noticeSchema) }),
@@ -680,7 +680,7 @@ export const addWorkoutSet = defineCommand({
     ]);
     const prev = input.afterId === undefined ? siblings.at(-1) : input.afterId === null ? undefined : siblings.find((s) => s.id === input.afterId);
     await checkSetType(tx, 'workout_exercise_set_types', 'workout_exercise_id', e.id, e.name, input.type);
-    const copied = await newSetColumns(tx, e, prev);
+    const copied = newSetColumns(prev);
     const id = tx.uuid();
     tx.insert('workout_sets', {
       id,

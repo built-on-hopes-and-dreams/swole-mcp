@@ -56,7 +56,7 @@ export default function ActiveWorkout() {
   const insets = useSafeAreaInsets();
   const ready = useTransitionReady();
   const live = useActiveWorkout((s) => s.workout);
-  // A start in flight (start_workout runs on the phone first): a moment with nothing to show yet.
+  // A start in flight whose template the phone lacks (the command will say why): nothing to show yet.
   const starting = useActiveWorkout((s) => s.starting);
   // Finishing (or cancelling) empties the store a moment before this screen is replaced: keep
   // showing the last workout until then, never a "No workout running" flash. Opening the screen

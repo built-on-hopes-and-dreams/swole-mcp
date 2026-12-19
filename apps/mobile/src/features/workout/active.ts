@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from 'zustand';
-import type { MetricId, Notice, ScheduledRef, Template, Workout } from '@swole/shared';
-import type { Engine } from '../../data/engine';
+import { commandUuid, exerciseOwner, startedWorkout, toLibraryEntry, type LibraryEntry, type MetricId, type Notice, type ScheduledRef, type Template, type Workout } from '@swole/shared';
+import type { Engine, RunOptions } from '../../data/engine';
 import type { PlanLinkIds } from '../templates/templates';
 import { keepEqual } from '../../lib/keepEqual';
 import type { CatalogExercise } from '../exercises/types';
@@ -73,14 +73,33 @@ export function readRunning(engine: Engine): Workout | null {
   return row ? (engine.aggregate('workout', { id: String(row.id) })?.value ?? null) : null;
 }
 
+/**
+ * The workout start_workout will make, read from the mirror synchronously with the ids the command
+ * makes under `changeId` (build spec §7.2), so the workout screen shows it on its first frame (ADR 0003).
+ * Null when the template isn't on the phone (the command then says why).
+ */
+function optimisticStart(engine: Engine, changeId: string, startedAt: string, template: Template | undefined, scheduled: ScheduledRef | null): Workout | null {
+  const tpl = template ? engine.aggregate('template', { id: template.id }) : null;
+  if (template && (!tpl || tpl.root.archived_at != null)) return null;
+  const library = new Map<string, LibraryEntry>();
+  for (const id of new Set(tpl?.value.exercises.map((e) => e.exerciseId) ?? [])) {
+    const e = engine.aggregate('exercise', { id }, exerciseOwner(id));
+    if (e) library.set(id, toLibraryEntry(e, engine.aggregate('exercise_preference', { exercise_id: id })));
+  }
+  let n = 0;
+  return startedWorkout({ name: '', scheduled }, { startedAt, uuid: () => commandUuid(changeId, ++n), template: tpl, library });
+}
+
 /** RN-free so node tests can drive it: the caller hands in the engine and a way to hear the app went to the background. */
 export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn: () => void) => void } = {}): ActiveWorkoutStore {
   const store = createStore<ActiveWorkoutState>(() => ({ workout: readRunning(engine), starting: false, lastPlan: null, lastPlanForeign: null, finishNotice: null }));
   /** A typed name not sent yet: shown over the stored one. */
   let typedName: { workoutId: string; name: string } | null = null;
+  /** The workout a start in flight will make, shown until its rows land. */
+  let pendingStart: Workout | null = null;
 
   const refresh = () => {
-    const read = readRunning(engine);
+    const read = readRunning(engine) ?? pendingStart;
     const next = read && typedName?.workoutId === read.id ? { ...read, name: typedName.name } : read;
     const prev = store.getState().workout;
     const kept = prev && next ? keepEqual(prev, next) : next;
@@ -89,7 +108,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
   engine.subscribe(WORKOUT_TABLES, refresh);
 
   const warn = (what: string) => (e: unknown) => console.warn(`[workout] ${what} failed:`, e);
-  const run = (command: string, input: unknown, o2?: { groupId?: string }) => engine.run(command, input, o2).catch(warn(command));
+  const run = (command: string, input: unknown, o2?: RunOptions) => engine.run(command, input, o2).catch(warn(command));
   const current = () => store.getState().workout;
   /** The last plan with a change of the phone's own made to the saved workout. */
   const keepLastPlan = (workoutId: string, patch: Partial<Workout>) => {
@@ -173,8 +192,15 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
     start: (template, scheduled) =>
       act(() => {
         if (current() || store.getState().starting) return; // one running workout at a time; resume instead
-        store.setState({ starting: true });
-        void run('start_workout', { templateId: template?.id ?? null, scheduled: scheduled ?? null }).finally(() => store.setState({ starting: false }));
+        const changeId = engine.uuid();
+        const startedAt = engine.now().toISOString();
+        pendingStart = optimisticStart(engine, changeId, startedAt, template, scheduled ?? null);
+        store.setState({ starting: true, workout: pendingStart });
+        void run('start_workout', { templateId: template?.id ?? null, scheduled: scheduled ?? null, startedAt }, { changeId }).finally(() => {
+          pendingStart = null;
+          store.setState({ starting: false });
+          refresh(); // the stored rows, or none if the phone refused the start
+        });
       }),
     completeSet: (instanceId, setId) =>
       act(() => {
