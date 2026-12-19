@@ -57,7 +57,6 @@ export default function ActiveWorkout() {
   const ready = useTransitionReady();
   const live = useActiveWorkout((s) => s.workout);
   // A start in flight whose template the phone lacks (the command will say why): nothing to show yet.
-  const starting = useActiveWorkout((s) => s.starting);
   // Finishing (or cancelling) empties the store a moment before this screen is replaced: keep
   // showing the last workout until then, never a "No workout running" flash. Opening the screen
   // with nothing running still says so.
@@ -128,7 +127,8 @@ export default function ActiveWorkout() {
   useRecordNotices(units);
   const records = useLiveRecordCount();
 
-  if (!w) return starting ? null : <NothingRunning />;
+  // A start shows its workout on the frame it is tapped (or doesn't start): there is no blank frame to wait in.
+  if (!w) return <NothingRunning />;
 
   const ctx = { facts, bodyMassKg: profile.bodyMassKg };
   const stats = workoutStats(w, ctx, units);

@@ -76,7 +76,7 @@ export function readRunning(engine: Engine): Workout | null {
 /**
  * The workout start_workout will make, read from the mirror synchronously with the ids the command
  * makes under `changeId` (build spec §7.2), so the workout screen shows it on its first frame (ADR 0003).
- * Null when the template isn't on the phone (the command then says why).
+ * Null when the template isn't on the phone or was deleted: start_workout would be refused, so nothing starts.
  */
 function optimisticStart(engine: Engine, changeId: string, startedAt: string, template: Template | undefined, scheduled: ScheduledRef | null): Workout | null {
   const tpl = template ? engine.aggregate('template', { id: template.id }) : null;
@@ -194,7 +194,10 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
         if (current() || store.getState().starting) return; // one running workout at a time; resume instead
         const changeId = engine.uuid();
         const startedAt = engine.now().toISOString();
-        pendingStart = optimisticStart(engine, changeId, startedAt, template, scheduled ?? null);
+        const preview = optimisticStart(engine, changeId, startedAt, template, scheduled ?? null);
+        // No preview: the template isn't on the phone or was deleted, so the start would be refused. Nothing starts, and the screen never waits on it blank.
+        if (!preview) return warn('start_workout')(new Error(`No template with id ${template?.id} on this phone`));
+        pendingStart = preview;
         store.setState({ starting: true, workout: pendingStart });
         void run('start_workout', { templateId: template?.id ?? null, scheduled: scheduled ?? null, startedAt }, { changeId }).finally(() => {
           pendingStart = null;

@@ -230,3 +230,13 @@ test("the offer notices this phone's own template edits made after the start, sy
   assert.equal(engine.aggregate('template', { id: tpl.id })!.root.version, Number(w.templateVersion));
   assert.equal(templateEditedSince(engine, tpl.id, w), true);
 });
+
+test('a start from a template that is not on the phone starts nothing: never a pending start with no workout to show', async () => {
+  const { engine } = testEngine(ME, { catalog: CATALOG });
+  const active = createActiveWorkoutStore(engine);
+  const t = { ...(await import('@swole/shared')).templateSchema.parse({ id: randomUUID(), name: 'Gone', exercises: [], createdAt: '2026-12-14T10:00:00.000Z', updatedAt: '2026-12-14T10:00:00.000Z' }) };
+  active.actions.start(t);
+  assert.deepEqual({ starting: active.getState().starting, workout: active.getState().workout }, { starting: false, workout: null });
+  await engine.settled();
+  assert.equal(engine.status().pending, 0);
+});
