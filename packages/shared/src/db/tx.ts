@@ -175,9 +175,10 @@ export abstract class BaseTx {
       const ids = roots.map((r) => r[reg.rootKey!] as string);
       const rows: Rec[] = [];
       for (let i = 0; i < ids.length; i += 500) rows.push(...(await this.read(child, { owner_id: owner, [reg.rootFk]: { in: ids.slice(i, i + 500) } }, [])));
+      const rootOfKey = new Map(roots.map((x) => [x[reg.rootKey!], this.rootText(rootReg.name, x)]));
       for (const r of rows) {
-        const root = roots.find((x) => x[reg.rootKey!] === r[reg.rootFk!]);
-        if (root) (byRoot.get(this.rootText(rootReg.name, root))![child] ??= []).push(r);
+        const root = rootOfKey.get(r[reg.rootFk!]);
+        if (root) (byRoot.get(root)![child] ??= []).push(r);
       }
     }
     return roots.map((r) => {
@@ -357,7 +358,15 @@ export function writeOrder(ops: readonly RowOp[]): RowOp[] {
     rest.push(o);
   }
   const stable = rest.map((o, i) => ({ o, i })).sort((a, b) => rank(a.o.table) - rank(b.o.table) || a.i - b.i).map((x) => x.o);
-  return [...deletes, ...clears, ...stable];
+  // A set type an instance stops offering goes after its sets have moved off it (an exercise swapped for
+  // another keeps its sets), unless the instance itself goes.
+  const instanceGone = (o: RowOp) => {
+    const inst = o.table === 'workout_exercise_set_types' ? 'workout_exercises' : 'template_exercises';
+    const id = o.op === 'delete' ? o.key[o.table === 'workout_exercise_set_types' ? 'workout_exercise_id' : 'template_exercise_id'] : null;
+    return deletes.some((d) => d.op === 'delete' && d.table === inst && d.key.id === id);
+  };
+  const late = deletes.filter((o) => (o.table === 'workout_exercise_set_types' || o.table === 'template_exercise_set_types') && !instanceGone(o));
+  return [...deletes.filter((o) => !late.includes(o)), ...clears, ...stable, ...late];
 }
 
 export type Tx = BaseTx;

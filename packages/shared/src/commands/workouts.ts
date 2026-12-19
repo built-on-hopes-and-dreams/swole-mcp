@@ -18,7 +18,7 @@ import { workoutFromTemplate } from '../templates.ts';
 import { COMPANIONS_MAX, REST_MAX_SEC, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
 import { atWorkoutOffset, checkDoneAt, checkScheduled, checkWorkoutTimes, isoTime, latestWeighIn, workoutById, workoutsWhere, type Loaded } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
-import { buildExercises, libraryEntry, loadLibrary, offeredSetTypes, planOut, workoutExerciseInput, type LibraryEntry, type WorkoutExerciseInput } from './plan.ts';
+import { buildExercises, libraryEntry, libraryFor, offeredSetTypes, planOut, workoutExerciseInput, type LibraryEntry, type WorkoutExerciseInput } from './plan.ts';
 
 const summaryOut = z.object({
   id: z.string(),
@@ -219,7 +219,10 @@ export const logWorkout = defineCommand({
     checkWorkoutTimes(input.startedAt, input.endedAt, tx.now);
     const startedAt = input.startedAt;
     const endedAt = atWorkoutOffset(input.endedAt, startedAt);
-    const library = await loadLibrary(tx);
+    const library = await libraryFor(
+      tx,
+      input.exercises.map((e) => e.exerciseId),
+    );
     await checkScheduled(tx, input.scheduled, null);
     const weighIn = input.bodyMassKg === undefined ? await latestWeighIn(tx, startedAt) : null;
     const draft = atOffset(
@@ -272,7 +275,7 @@ export const updateWorkout = defineCommand({
     const startedAt = input.startedAt ?? cur.value.startedAt;
     const endedAt = atWorkoutOffset(input.endedAt ?? cur.value.endedAt, startedAt);
     checkWorkoutTimes(startedAt, endedAt, tx.now);
-    const library = await loadLibrary(tx);
+    const library = await libraryFor(tx, [...cur.value.exercises, ...(input.exercises ?? [])].map((e) => e.exerciseId));
     const span = { startedAt, endedAt };
     const exercises = input.exercises
       ? exercisesOf(input.exercises, cur.value.exercises, library, tx, span)
@@ -468,7 +471,10 @@ export const startWorkout = defineCommand({
     if (input.templateId) {
       const t = await tx.aggregateEntry('template', { id: input.templateId });
       if (!t || t.root.archived_at != null) throw new CommandError('not_found', `No template with id ${input.templateId}`, { path: ['templateId'], entity: 'template', id: input.templateId });
-      const library = await loadLibrary(tx);
+      const library = await libraryFor(
+        tx,
+        t.value.exercises.map((e) => e.exerciseId),
+      );
       w = workoutFromTemplate(t.value, {
         id,
         now: startedAt,
@@ -543,6 +549,44 @@ export const moveWorkoutExercise = defineCommand({
   },
 });
 
+/**
+ * An instance swapped for another exercise (the picker's Replace): the instance and its set ids stay
+ * (a template and the workouts from it still know them), and so do the set count, set types the new
+ * exercise offers, rests and notes; values start again from the new exercise's defaults (its columns
+ * may differ), units from its saved settings, and a set with no rest takes its saved rest.
+ */
+export function replacedExercise<E extends WorkoutExercise>(e: E, entry: LibraryEntry): E {
+  const a = addedExercise(entry, e.id);
+  const keep = (t: WorkoutExercise['sets'][number]['type']) => (a.setTypes.includes(t) ? t : 'main');
+  const values = Object.fromEntries(a.metrics.filter((m) => a.defaults[m] != null).map((m) => [m, a.defaults[m]!]));
+  return {
+    ...e,
+    exerciseId: a.exerciseId,
+    name: a.name,
+    metrics: a.metrics,
+    setTypes: a.setTypes,
+    display: a.display,
+    sets: e.sets.map((s) => ({ ...s, type: keep(s.type), values: { ...values }, restSec: s.restSec ?? a.restSec, doneAt: null })),
+  };
+}
+
+export const replaceWorkoutExercise = defineCommand({
+  name: 'replace_workout_exercise',
+  title: 'Swap an exercise in a workout',
+  description: 'Swaps an exercise of a workout for another, keeping its sets (values start from the new exercise).',
+  ...appOnly,
+  input: z.strictObject({ instanceId: z.uuid(), exerciseId: z.string().min(1).max(80) }),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    const e = await instanceOf(tx, input.instanceId);
+    const cur = (await workoutById(tx, e.workout_id))!.value;
+    const entry = await addable(tx, input.exerciseId);
+    await tx.put('workout', cur, { ...cur, exercises: cur.exercises.map((x) => (x.id === e.id ? replacedExercise(x, entry) : x)), updatedAt: tx.now });
+    return { notices: [] };
+  },
+});
+
 export const displaySchema = z.partialRecord(metricIdSchema, z.string().nullable());
 
 export const updateWorkoutExercise = defineCommand({
@@ -576,6 +620,21 @@ export const setPatch = {
 };
 
 /** Values of a set as columns, each checked against the instance's columns. */
+/**
+ * A new set's value columns: the set it follows, else the exercise's starting values; every other
+ * column empty.
+ */
+export async function newSetColumns(tx: BaseTx, inst: { exercise_id: string; metric_mask: number }, prev: Record<string, unknown> | undefined): Promise<Record<string, number | null>> {
+  const out: Record<string, number | null> = Object.fromEntries(metricIdSchema.options.map((m) => [`m_${m}`, null]));
+  if (prev) {
+    for (const [c, v] of Object.entries(prev)) if (c.startsWith('m_')) out[c] = v == null ? null : Number(v);
+    return out;
+  }
+  const entry = (await libraryFor(tx, [inst.exercise_id])).get(inst.exercise_id);
+  for (const [m, v] of Object.entries(entry?.exercise.defaults ?? {})) if (v != null && (inst.metric_mask & metricBitOf(m)) !== 0) out[`m_${m}`] = v;
+  return out;
+}
+
 export function valueColumns(inst: { name: string; metric_mask: number }, values: Partial<Record<string, number>> = {}, clear: readonly string[] = []) {
   const out: Record<string, number | null> = {};
   for (const [m, v] of Object.entries(values)) {
@@ -602,6 +661,9 @@ export async function checkSetType(
 export const setCoalesceKey = (prefix: string, i: { setId: string; type?: unknown; values?: object; clear?: readonly string[]; restSec?: unknown; note?: unknown }) =>
   `${prefix}:${i.setId}:${[i.type !== undefined && 'type', ...Object.keys(i.values ?? {}), ...(i.clear ?? []), i.restSec !== undefined && 'rest', i.note !== undefined && 'note'].filter(Boolean).join(',')}`;
 
+/** A new set copies the last one ("same again"); after a warm-up or a cool-down it is a working set. */
+export const nextSetType = (last: string | undefined) => (!last || last === 'warmup' || last === 'cooldown' ? 'main' : last);
+
 export const addWorkoutSet = defineCommand({
   name: 'add_workout_set',
   title: 'Add a set to a workout',
@@ -618,16 +680,16 @@ export const addWorkoutSet = defineCommand({
     ]);
     const prev = input.afterId === undefined ? siblings.at(-1) : input.afterId === null ? undefined : siblings.find((s) => s.id === input.afterId);
     await checkSetType(tx, 'workout_exercise_set_types', 'workout_exercise_id', e.id, e.name, input.type);
-    const copied = prev ? Object.fromEntries(Object.entries(prev).filter(([c]) => c.startsWith('m_'))) : {};
+    const copied = await newSetColumns(tx, e, prev);
     const id = tx.uuid();
     tx.insert('workout_sets', {
       id,
       workout_id: e.workout_id,
       workout_exercise_id: e.id,
       position: await positionAfter(tx, 'workout_sets', { workout_exercise_id: e.id }, input.afterId),
-      set_type_id: input.type ?? (prev && prev.set_type_id !== 'warmup' ? prev.set_type_id : 'main'),
+      set_type_id: input.type ?? nextSetType(prev?.set_type_id),
       metric_mask: e.metric_mask,
-      ...(copied as Record<string, number | null>),
+      ...copied,
       ...valueColumns(e, input.values, input.clear),
       rest_s: input.restSec !== undefined ? input.restSec : (prev?.rest_s ?? null),
       note: input.note ?? '',
@@ -778,7 +840,11 @@ export const finishWorkout = defineCommand({
     }
     const endedAt = atWorkoutOffset(new Date(end).toISOString(), w.startedAt);
     const weighIn = await latestWeighIn(tx, w.startedAt);
-    const library = await loadLibrary(tx);
+    // Only the facts of the exercises it holds: the phone runs this too, and the catalogue is large.
+    const library = await libraryFor(
+      tx,
+      exercises.map((e) => e.exerciseId),
+    );
     const draft: Workout = { ...w, name, endedAt, exercises, bodyMassKg: weighIn?.massKg ?? null, bodyMassWeighInId: weighIn?.id ?? null, updatedAt: tx.now };
     const done = await withMedals(tx, draft, library);
     await tx.put('workout', w, done);
@@ -813,6 +879,7 @@ export const WORKOUT_COMMANDS = [
   addWorkoutExercise,
   removeWorkoutExercise,
   moveWorkoutExercise,
+  replaceWorkoutExercise,
   updateWorkoutExercise,
   addWorkoutSet,
   updateWorkoutSet,

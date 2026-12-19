@@ -226,7 +226,44 @@ export const updateRoutine = defineCommand({
         message: 'The plan moved: what happened so far is kept in history and the new plan counts from ' + (doc.planFrom ?? today) + '. A workout running on the phone for this routine right now may stop counting toward it.',
       });
     await tx.put('routine', cur, doc);
-    return { routine: routineView(doc, tx.newVersion()), notices: [] };
+    const version = tx.newVersion();
+    if (tx.actor.kind === 'app' && routinePlanKey(cur) !== routinePlanKey(doc)) await keepRunningOnPlan(tx, doc);
+    return { routine: routineView(doc, version), notices: [] };
+  },
+});
+
+/**
+ * The phone's own edit can move the plan under a workout running for it: keep that workout on today's
+ * workout for the same template under the new plan, or stop it counting for the routine. (An agent
+ * never changes a running workout: its notice says it may stop counting.)
+ */
+async function keepRunningOnPlan(tx: BaseTx, r: Routine) {
+  const running = await tx.select('workouts', { routine_id: r.id, ended_at: null });
+  if (!running.length) return;
+  const due = resolveRoutine(r, await routineDone(tx, r), dateKeyAt(Date.parse(tx.now), r.timeZone)).occurrences.filter((x) => x.status === 'due');
+  for (const w of running) {
+    const mine = due.filter((x) => x.templateId === w.template_id);
+    const pick = mine.find((x) => x.occurrence === w.routine_occurrence) ?? mine[0] ?? null;
+    if (pick?.occurrence === w.routine_occurrence) continue;
+    tx.update('workouts', { id: w.id }, pick ? { routine_occurrence: pick.occurrence } : { routine_id: null, routine_occurrence: null });
+  }
+}
+
+export const restoreRoutine = defineCommand({
+  name: 'restore_routine',
+  title: 'Restore a deleted routine',
+  description: 'Brings a deleted routine back, with its history.',
+  actors: ['app'],
+  runsOn: 'both',
+  scopes: ['write:routines'],
+  input: z.strictObject({ routineId: z.uuid() }),
+  output: z.object({ notices: z.array(noticeSchema) }),
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  async run(input, tx) {
+    const r = await tx.get('routines', { id: input.routineId });
+    if (!r) throw new CommandError('not_found', `No routine with id ${input.routineId}`, { path: ['routineId'], entity: 'routine', id: input.routineId });
+    if (r.archived_at != null) tx.update('routines', { id: r.id }, { archived_at: null, updated_at: tx.now });
+    return { notices: [] };
   },
 });
 
@@ -268,4 +305,4 @@ export const deleteRoutine = defineCommand({
   },
 });
 
-export const ROUTINE_COMMANDS = [listRoutines, getRoutine, createRoutine, updateRoutine, endRoutine, deleteRoutine];
+export const ROUTINE_COMMANDS = [listRoutines, getRoutine, createRoutine, updateRoutine, endRoutine, deleteRoutine, restoreRoutine];

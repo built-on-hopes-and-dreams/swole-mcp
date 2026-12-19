@@ -30,7 +30,7 @@ const w: Workout = workoutSchema.parse({
   id: '0b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69',
   name: 'Push',
   templateId: null,
-  templateUpdatedAt: null,
+  templateVersion: null,
   scheduled: null,
   startedAt: at,
   endedAt: '2026-12-14T11:00:00.000Z',

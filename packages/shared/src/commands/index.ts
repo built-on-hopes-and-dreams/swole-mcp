@@ -16,6 +16,9 @@ import { WORKOUT_COMMANDS } from './workouts.ts';
 export * from './define.ts';
 export { CHANGE_ACTIONS, agentChanges, changeSummary, changeSummarySchema, changesCursor, type ChangeSummary } from './account.ts';
 export { profileView, type WorkoutQuery } from './data.ts';
+export { exerciseEdits, routineEdits, templateEdits, type Edit, type TemplateDraftContent } from './edits.ts';
+export { ownExerciseFields } from './exercises.ts';
+export { nextSetType, replacedExercise } from './workouts.ts';
 
 export const COMMANDS: readonly CommandDef[] = [
   ...EXERCISE_COMMANDS,
@@ -50,4 +53,7 @@ export type CommandInput<N extends CommandName> = z.input<CommandOf<N>['input']>
 export type CommandOutput<N extends CommandName> = z.output<CommandOf<N>['output']>;
 
 export const commandPath = (name: CommandName) => `/v1/commands/${name}`;
+
+/** A change to the user's privacy and sharing settings (update_privacy's input): only what is sent changes. */
+export type PrivacyPatch = CommandInput<'update_privacy'>;
 export const commandOutputSchema = <N extends CommandName>(name: N) => commandByName(name)!.output as CommandOf<N>['output'];

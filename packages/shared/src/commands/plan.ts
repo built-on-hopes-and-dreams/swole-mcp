@@ -116,6 +116,16 @@ export async function libraryEntry(tx: BaseTx, exerciseId: string): Promise<Libr
   };
 }
 
+/** The library entries of just these exercises (a workout's or a template's), with the user's settings. */
+export async function libraryFor(tx: BaseTx, ids: Iterable<string>): Promise<Map<string, LibraryEntry>> {
+  const out = new Map<string, LibraryEntry>();
+  for (const id of new Set(ids)) {
+    const e = await libraryEntry(tx, id);
+    if (e) out.set(id, e);
+  }
+  return out;
+}
+
 /** Set types an exercise offers, as the phone works them out. */
 export const offeredSetTypes = (e: Pick<Exercise, 'setTypes' | 'metrics'>): SetTypeId[] => setTypesFor(e.setTypes, e.metrics);
 

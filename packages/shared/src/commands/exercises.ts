@@ -24,7 +24,6 @@ import {
   structuralSetTypes,
   unitChoicesFor,
   type CustomExercise,
-  type Exercise,
 } from '../exercises.ts';
 import { METRICS, type MetricId } from '../metrics.ts';
 import { MUSCLE_TREE, leavesOfShareSlug, type MuscleTreeNode } from '../muscles/taxonomy.ts';
@@ -35,6 +34,7 @@ import { QUANTITIES } from '../units.ts';
 import { REST_MAX_SEC, metricIdSchema } from '../workout.ts';
 import { routineTemplateIds } from '../routines.ts';
 import type { BaseTx } from '../db/tx.ts';
+import { CATALOGUE_ACCOUNT } from '../db/registry.ts';
 import { latestWeighIn, workoutsWhere } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema, versionSchema } from './define.ts';
 import { libraryEntry, loadLibrary, offeredSetTypes, type LibraryEntry } from './plan.ts';
@@ -304,10 +304,14 @@ const ownFields = {
     .partialRecord(customMetric, z.number().finite().min(0))
     .describe('Values a new set starts with, SI, keyed like `metrics`. This is the whole list, on an update too: columns left out start with the app default (10 reps, no added weight, a 30 s hold), as in the app\'s own form.'),
   description: z.string().max(4000).describe('How to do it. Spaces at either end are removed.'),
+  categories: z
+    .array(categoryIdSchema)
+    .max(CATEGORIES.length)
+    .describe('Categories, ids from get_reference, each once. Left out: worked out from its columns, as the phone does.'),
 };
 
 /** A user-made exercise document from the agent's choices, as the phone's form makes one. */
-function ownExercise(input: { [K in keyof typeof ownFields]: z.output<(typeof ownFields)[K]> }, old: CustomExercise | null, id: string, now: string): CustomExercise {
+function ownExercise(input: { [K in Exclude<keyof typeof ownFields, 'categories'>]: z.output<(typeof ownFields)[K]> } & { categories?: z.output<typeof ownFields.categories> }, old: CustomExercise | null, id: string, now: string): CustomExercise {
   const lifted = input.bodyFraction > 0;
   input.metrics.forEach((m, i) => {
     if (m === 'assistance' && !lifted)
@@ -316,6 +320,9 @@ function ownExercise(input: { [K in keyof typeof ownFields]: z.output<(typeof ow
   });
   input.equipment.forEach((e, i) => {
     if (input.equipment.indexOf(e) !== i) throw new CommandError('invalid', `${e} is listed twice`, { path: ['equipment', i] });
+  });
+  input.categories?.forEach((c, i) => {
+    if (input.categories!.indexOf(c) !== i) throw new CommandError('invalid', `${c} is listed twice`, { path: ['categories', i] });
   });
   for (const m of Object.keys(input.defaults))
     if (!input.metrics.includes(m as (typeof CUSTOM_METRICS)[number]))
@@ -335,7 +342,7 @@ function ownExercise(input: { [K in keyof typeof ownFields]: z.output<(typeof ow
     aliases: input.aliases,
     muscles: input.muscles,
     bodyFraction: input.bodyFraction,
-    categories: cols.categories,
+    categories: input.categories ?? cols.categories,
     equipment: input.equipment,
     movementPattern: input.movementPattern,
     metrics,
@@ -347,7 +354,8 @@ function ownExercise(input: { [K in keyof typeof ownFields]: z.output<(typeof ow
   });
 }
 
-const fieldsOf = (x: CustomExercise) => ({
+/** Your own exercise as create_exercise and update_exercise take it (the form's fields). */
+export const ownExerciseFields = (x: CustomExercise) => ({
   name: x.name,
   aliases: x.aliases,
   muscles: x.muscles,
@@ -359,19 +367,22 @@ const fieldsOf = (x: CustomExercise) => ({
   defaultSetCount: x.defaultSetCount,
   defaults: Object.fromEntries(Object.entries(x.defaults).map(([m, v]) => [m === 'added_load' ? 'load' : m, v])) as Partial<Record<(typeof CUSTOM_METRICS)[number], number>>,
   description: x.description,
+  categories: x.categories,
 });
+const fieldsOf = ownExerciseFields;
 
 const writeOut = z.object({ exercise: exerciseOut.extend({ description: z.string() }), notices: z.array(noticeSchema) });
 const ownView = (x: CustomExercise, version: string) => ({ ...exerciseView({ exercise: x, own: true, deleted: false, version }, false), description: x.description });
 
 /** O4 unchanged: your own exercises keep a name another has, with a notice. */
 async function sameNameNotice(tx: BaseTx, name: string, own?: string) {
-  const library = await loadLibrary(tx);
-  const clash = [...library.values()].find((e) => !e.deleted && e.exercise.id !== own && e.exercise.name === name);
+  // Rows by name, not the whole library: the phone runs this too, and the catalogue is large.
+  const named = [...(await tx.select('exercises', { name, archived_at: null })), ...(await tx.select('exercises', { owner_id: CATALOGUE_ACCOUNT, name, archived_at: null }))];
+  const clash = named.find((e) => e.id !== own);
   if (clash)
     tx.notice({
       code: 'same_name',
-      message: `${clash.own ? 'Your exercise' : 'The catalogue exercise'} ${clash.exercise.id} is also called "${clash.exercise.name}". Both are kept.`,
+      message: `${clash.owner_id !== CATALOGUE_ACCOUNT ? 'Your exercise' : 'The catalogue exercise'} ${clash.id} is also called "${clash.name}". Both are kept.`,
       path: ['name'],
     });
 }
@@ -400,6 +411,7 @@ export const createExercise = defineCommand({
     defaultSetCount: ownFields.defaultSetCount.default(3),
     defaults: ownFields.defaults.default({}),
     description: ownFields.description.default(''),
+    categories: ownFields.categories.optional(),
     idempotencyKey: idempotencyKeySchema,
   }),
   output: writeOut,
@@ -433,6 +445,7 @@ export const updateExercise = defineCommand({
     defaultSetCount: ownFields.defaultSetCount.optional(),
     defaults: ownFields.defaults.optional(),
     description: ownFields.description.optional(),
+    categories: ownFields.categories.optional(),
     idempotencyKey: idempotencyKeySchema,
   }),
   output: writeOut,
@@ -473,7 +486,7 @@ export const updateExercise = defineCommand({
     const doc = customExerciseSchema.parse({
       ...formed,
       metrics: columnsChange ? [...formed.metrics, ...extra] : old.metrics,
-      categories: columnsChange ? formed.categories : old.categories,
+      categories: input.categories ?? (columnsChange ? formed.categories : old.categories),
       defaults: columnsChange || input.defaults !== undefined ? { ...extraDefaults, ...formed.defaults } : old.defaults,
       setTypes: input.oneSideAtATime === undefined ? old.setTypes : structuralSetTypes(input.oneSideAtATime),
     });
@@ -507,6 +520,24 @@ export const deleteExercise = defineCommand({
     }
     tx.update('exercises', { id: cur.id }, { archived_at: tx.now, updated_at: tx.now });
     return { deleted: { id: cur.id, name: cur.name }, notices: [] };
+  },
+});
+
+export const restoreExercise = defineCommand({
+  name: 'restore_exercise',
+  title: 'Restore a deleted exercise',
+  description: 'Brings one of your own deleted exercises back.',
+  actors: ['app'],
+  runsOn: 'both',
+  scopes: ['write:exercises'],
+  input: z.strictObject({ exerciseId: z.uuid() }),
+  output: z.object({ notices: z.array(noticeSchema) }),
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  async run(input, tx) {
+    const e = await tx.get('exercises', { id: input.exerciseId });
+    if (!e) throw new CommandError('not_found', `No exercise of yours with id ${input.exerciseId}`, { path: ['exerciseId'], entity: 'exercise', id: input.exerciseId });
+    if (e.archived_at != null) tx.update('exercises', { id: e.id }, { archived_at: null, updated_at: tx.now });
+    return { notices: [] };
   },
 });
 
@@ -566,4 +597,4 @@ export const setExercisePreference = defineCommand({
   },
 });
 
-export const EXERCISE_COMMANDS = [getReference, findExercises, getExercise, getExerciseHistory, createExercise, updateExercise, deleteExercise, setExercisePreference];
+export const EXERCISE_COMMANDS = [getReference, findExercises, getExercise, getExerciseHistory, createExercise, updateExercise, deleteExercise, restoreExercise, setExercisePreference];

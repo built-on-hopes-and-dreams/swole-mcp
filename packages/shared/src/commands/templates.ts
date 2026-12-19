@@ -8,11 +8,11 @@ import { z } from 'zod';
 import { freshKeys } from '../db/positions.ts';
 import type { BaseTx } from '../db/tx.ts';
 import { routineTemplateIds } from '../routines.ts';
-import { applyPlan, copyTemplate, templateFromPlan, templateSchema, uniqueTemplateName, type Template } from '../templates.ts';
-import { metricIdSchema } from '../workout.ts';
+import { applyPlan, copyTemplate, templateFromPlan, templateSchema, uniqueTemplateName, type Plan, type PlanLinks, type Template } from '../templates.ts';
+import { metricIdSchema, workoutExerciseSchema } from '../workout.ts';
 import { workoutById, type Loaded } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
-import { buildExercises, loadLibrary, planOut, templateExerciseInput } from './plan.ts';
+import { buildExercises, libraryFor, planOut, templateExerciseInput } from './plan.ts';
 import {
   addable,
   addedExercise,
@@ -20,9 +20,12 @@ import {
   displaySchema,
   insertInstance,
   instanceRows,
+  nextSetType,
   positionAfter,
+  replacedExercise,
   setCoalesceKey,
   setPatch,
+  newSetColumns,
   valueColumns,
 } from './workouts.ts';
 
@@ -140,7 +143,10 @@ export const createTemplate = defineCommand({
   output: writeOut,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   async run(input, tx) {
-    const library = await loadLibrary(tx);
+    const library = await libraryFor(
+      tx,
+      input.exercises.map((e) => e.exerciseId),
+    );
     const exercises = buildExercises(input.exercises, null, library, tx, () => null);
     const t = templateSchema.parse({ id: tx.uuid(), name: await templateName(tx, input.name), note: input.note, exercises, createdAt: tx.now, updatedAt: tx.now });
     await tx.put('template', null, t);
@@ -207,7 +213,18 @@ export const updateTemplate = defineCommand({
   async run(input, tx) {
     const cur = await liveTemplate(tx, input.templateId);
     await checkVersion(tx, 'templates', { id: cur.value.id }, input.version, 'template');
-    const exercises = input.exercises ? buildExercises(input.exercises, cur.value.exercises, await loadLibrary(tx), tx, () => null) : cur.value.exercises;
+    const exercises = input.exercises
+      ? buildExercises(
+          input.exercises,
+          cur.value.exercises,
+          await libraryFor(
+            tx,
+            input.exercises.map((e) => e.exerciseId),
+          ),
+          tx,
+          () => null,
+        )
+      : cur.value.exercises;
     const t = templateSchema.parse({
       ...cur.value,
       name: input.name === undefined ? cur.value.name : await templateName(tx, input.name, cur.value.id),
@@ -238,6 +255,26 @@ export const deleteTemplate = defineCommand({
       tx.notice({ code: 'used_by_routine', message: `Routine "${r.name}" (${r.id}) still plans this template; those days can't be started until the routine is changed.` });
     tx.update('templates', { id: cur.value.id }, { archived_at: tx.now, updated_at: tx.now });
     return { deleted: { id: cur.value.id, name: cur.value.name }, notices: [] };
+  },
+});
+
+export const restoreTemplate = defineCommand({
+  name: 'restore_template',
+  title: 'Restore a deleted template',
+  description: 'Brings a deleted template back. A name another template took meanwhile is numbered ("Push 2").',
+  actors: ['app'],
+  runsOn: 'both',
+  scopes: ['write:templates'],
+  input: z.strictObject({ templateId: z.uuid() }),
+  output: z.object({ name: z.string(), notices: z.array(noticeSchema) }),
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  async run(input, tx) {
+    const t = await tx.get('templates', { id: input.templateId });
+    if (!t) throw new CommandError('not_found', `No template with id ${input.templateId}`, { path: ['templateId'], entity: 'template', id: input.templateId });
+    if (t.archived_at == null) return { name: t.name, notices: [] };
+    const named = await templateName(tx, t.name, t.id);
+    tx.update('templates', { id: t.id }, { name: named, archived_at: null, updated_at: tx.now });
+    return { name: named, notices: [] };
   },
 });
 
@@ -278,15 +315,39 @@ export const addTemplateExercise = defineCommand({
   title: 'Add an exercise to a template',
   description: 'Adds an exercise with its default sets, starting values, saved units and rest.',
   ...appOnly,
-  input: z.strictObject({ templateId: z.uuid(), exerciseId: z.string().min(1).max(80), afterId: z.uuid().nullable().optional() }),
+  input: z.strictObject({
+    templateId: z.uuid(),
+    exerciseId: z.string().min(1).max(80),
+    afterId: z.uuid().nullable().optional(),
+    id: z.uuid().optional().describe("The new instance's id (an editor's draft names its own)."),
+    note: z.string().max(2000).optional(),
+    display: displaySchema.optional(),
+    sets: z
+      .array(z.strictObject({ id: z.uuid(), ...setPatch }))
+      .max(50)
+      .optional()
+      .describe("The sets as the editor planned them; left out, the exercise's default sets."),
+  }),
   output: z.object({ instanceId: z.string(), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
     await liveTemplate(tx, input.templateId);
-    const a = addedExercise(await addable(tx, input.exerciseId), tx.uuid());
+    const a = addedExercise(await addable(tx, input.exerciseId), input.id ?? tx.uuid());
     const position = await positionAfter(tx, 'template_exercises', { template_id: input.templateId }, input.afterId);
-    const sets = freshKeys(a.setCount).map((p) => ({ id: tx.uuid(), position: p, type: 'main', values: a.defaults, restSec: a.restSec }));
-    insertInstance(tx, instanceRows(a, { table: 'template', id: input.templateId }, position, sets), false);
+    const planned = input.sets
+      ? input.sets.map((x, i) => {
+          if (x.type && !a.setTypes.includes(x.type)) throw new CommandError('invalid', `${a.name} doesn't offer ${x.type} sets`, { path: ['sets', i, 'type'] });
+          for (const m of Object.keys(x.values ?? {}))
+            if (!a.metrics.includes(m as never)) throw new CommandError('invalid', `${a.name} doesn't record ${m}`, { path: ['sets', i, 'values', m] });
+          return { id: x.id, type: x.type ?? 'main', values: x.values ?? {}, restSec: x.restSec !== undefined ? x.restSec : a.restSec };
+        })
+      : Array.from({ length: a.setCount }, () => ({ id: tx.uuid(), type: 'main', values: a.defaults, restSec: a.restSec }));
+    const keys = freshKeys(planned.length);
+    const display = input.display ? Object.fromEntries(Object.entries(input.display).filter(([, u]) => u != null)) : a.display;
+    for (const m of Object.keys(display)) if (!a.metrics.includes(m as never)) throw new CommandError('invalid', `${a.name} has no ${m} column`, { path: ['display', m] });
+    const rows = instanceRows({ ...a, note: input.note ?? '', display: display as typeof a.display }, { table: 'template', id: input.templateId }, position, planned.map((x, i) => ({ ...x, position: keys[i]! })));
+    rows.sets.forEach((r, i) => (r.note = input.sets?.[i]?.note ?? ''));
+    insertInstance(tx, rows, false);
     touch(tx, input.templateId);
     return { instanceId: a.id, notices: [] };
   },
@@ -324,6 +385,23 @@ export const moveTemplateExercise = defineCommand({
   },
 });
 
+export const replaceTemplateExercise = defineCommand({
+  name: 'replace_template_exercise',
+  title: 'Swap an exercise in a template',
+  description: 'Swaps an exercise of a template for another, keeping its sets (values start from the new exercise).',
+  ...appOnly,
+  input: z.strictObject({ instanceId: z.uuid(), exerciseId: z.string().min(1).max(80) }),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    const e = await templateInstance(tx, input.instanceId);
+    const cur = await liveTemplate(tx, e.template_id);
+    const entry = await addable(tx, input.exerciseId);
+    await tx.put('template', cur.value, { ...cur.value, exercises: cur.value.exercises.map((x) => (x.id === e.id ? replacedExercise(x, entry) : x)), updatedAt: tx.now });
+    return { notices: [] };
+  },
+});
+
 export const updateTemplateExercise = defineCommand({
   name: 'update_template_exercise',
   title: "Change an exercise's note or units in a template",
@@ -351,7 +429,7 @@ export const addTemplateSet = defineCommand({
   title: 'Add a set to a template',
   description: "Adds a planned set. Values left out copy the set it follows (or the exercise's starting values).",
   ...appOnly,
-  input: z.strictObject({ instanceId: z.uuid(), afterId: z.uuid().nullable().optional(), ...setPatch }),
+  input: z.strictObject({ instanceId: z.uuid(), afterId: z.uuid().nullable().optional(), id: z.uuid().optional().describe("The new set's id (an editor's draft names its own)."), ...setPatch }),
   output: z.object({ setId: z.string(), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
@@ -362,16 +440,16 @@ export const addTemplateSet = defineCommand({
     ]);
     const prev = input.afterId === undefined ? siblings.at(-1) : input.afterId === null ? undefined : siblings.find((s) => s.id === input.afterId);
     await checkSetType(tx, 'template_exercise_set_types', 'template_exercise_id', e.id, e.name, input.type);
-    const copied = prev ? Object.fromEntries(Object.entries(prev).filter(([c]) => c.startsWith('m_'))) : {};
-    const id = tx.uuid();
+    const copied = await newSetColumns(tx, e, prev);
+    const id = input.id ?? tx.uuid();
     tx.insert('template_sets', {
       id,
       template_id: e.template_id,
       template_exercise_id: e.id,
       position: await positionAfter(tx, 'template_sets', { template_exercise_id: e.id }, input.afterId),
-      set_type_id: input.type ?? (prev && prev.set_type_id !== 'warmup' ? prev.set_type_id : 'main'),
+      set_type_id: input.type ?? nextSetType(prev?.set_type_id),
       metric_mask: e.metric_mask,
-      ...(copied as Record<string, number | null>),
+      ...copied,
       ...valueColumns(e, input.values, input.clear),
       rest_s: input.restSec !== undefined ? input.restSec : (prev?.rest_s ?? null),
       note: input.note ?? '',
@@ -416,7 +494,22 @@ export const removeTemplateSet = defineCommand({
   },
 });
 
+/**
+ * The workout as it was planned, skipped sets included (the phone keeps it in memory right after a
+ * finish): what a template is saved or updated from. Left out, the stored workout (its done sets).
+ */
+const planInput = z
+  .array(workoutExerciseSchema)
+  .max(40)
+  .optional()
+  .describe('The workout as planned (every set, done or skipped), when the phone still has it.');
+const planOf = (w: Plan, plan: Plan['exercises'] | undefined): Plan => ({ exercises: plan ?? w.exercises });
+
 /** Points a workout's exercises and sets at the template rows written from it. */
+/** Which template row each of the plan's exercises and sets became: the phone re-keys its in-memory plan with it. */
+const linksOut = z.object({ exercises: z.record(z.string(), z.string()), sets: z.record(z.string(), z.string()) });
+const linksView = (l: PlanLinks) => ({ exercises: Object.fromEntries(l.exercises), sets: Object.fromEntries(l.sets) });
+
 async function linkWorkout(tx: BaseTx, workoutId: string, templateId: string, links: { exercises: Map<string, string>; sets: Map<string, string> }) {
   const cur = (await workoutById(tx, workoutId))!.value;
   await tx.put('workout', cur, {
@@ -436,17 +529,23 @@ export const saveWorkoutAsTemplate = defineCommand({
   title: 'Save a workout as a template',
   description: 'A new template from what a workout planned; the workout then counts as started from it.',
   ...appOnly,
-  input: z.strictObject({ workoutId: z.uuid(), name, note: note.optional() }),
-  output: z.object({ templateId: z.string(), name: z.string(), notices: z.array(noticeSchema) }),
+  input: z.strictObject({
+    workoutId: z.uuid(),
+    name,
+    note: note.optional(),
+    plan: planInput,
+    link: z.boolean().default(true).describe('The workout then counts as started from the new template (false: it keeps the template it started from).'),
+  }),
+  output: z.object({ templateId: z.string(), name: z.string(), links: linksOut, notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
     const w = await workoutById(tx, input.workoutId);
     if (!w) throw new CommandError('not_found', `No workout with id ${input.workoutId}`, { path: ['workoutId'], entity: 'workout', id: input.workoutId });
     const named = await templateName(tx, input.name);
-    const { template, links } = templateFromPlan(w.value, { id: tx.uuid(), name: named, note: input.note, now: tx.now, uuid: () => tx.uuid() });
+    const { template, links } = templateFromPlan(planOf(w.value, input.plan), { id: tx.uuid(), name: named, note: input.note, now: tx.now, uuid: () => tx.uuid() });
     await tx.put('template', null, template);
-    await linkWorkout(tx, w.value.id, template.id, links);
-    return { templateId: template.id, name: named, notices: [] };
+    if (input.link) await linkWorkout(tx, w.value.id, template.id, links);
+    return { templateId: template.id, name: named, links: linksView(links), notices: [] };
   },
 });
 
@@ -455,18 +554,18 @@ export const updateTemplateFromWorkout = defineCommand({
   title: 'Update a template from a workout',
   description: 'Rewrites the template a workout started from with what the workout planned (exercises, order, sets, values, rests, notes, units).',
   ...appOnly,
-  input: z.strictObject({ workoutId: z.uuid() }),
-  output: doneOut,
+  input: z.strictObject({ workoutId: z.uuid(), plan: planInput }),
+  output: z.object({ links: linksOut, notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
     const w = await workoutById(tx, input.workoutId);
     if (!w) throw new CommandError('not_found', `No workout with id ${input.workoutId}`, { path: ['workoutId'], entity: 'workout', id: input.workoutId });
     if (!w.value.templateId) throw new CommandError('invalid', 'This workout did not start from a template', { path: ['workoutId'] });
     const t = await liveTemplate(tx, w.value.templateId, ['workoutId']);
-    const { template, links } = applyPlan(t.value, w.value, { now: tx.now, uuid: () => tx.uuid() });
+    const { template, links } = applyPlan(t.value, planOf(w.value, input.plan), { now: tx.now, uuid: () => tx.uuid() });
     await tx.put('template', t.value, template);
     await linkWorkout(tx, w.value.id, template.id, links);
-    return { notices: [] };
+    return { links: linksView(links), notices: [] };
   },
 });
 
@@ -478,10 +577,12 @@ export const TEMPLATE_COMMANDS = [
   copyTemplateCommand,
   updateTemplate,
   deleteTemplate,
+  restoreTemplate,
   updateTemplateNote,
   addTemplateExercise,
   removeTemplateExercise,
   moveTemplateExercise,
+  replaceTemplateExercise,
   updateTemplateExercise,
   addTemplateSet,
   updateTemplateSet,
