@@ -16,11 +16,14 @@ import { addDays, dateKeyAt, dateKeySchema, epochAt, minuteOfDay, timeZoneSchema
 const isoTime = z.iso.datetime({ offset: true });
 const weekdaySchema = z.enum(WEEKDAYS);
 
+/** Templates in one rotation, round and round: a longer list is a mistake, not a plan. */
+export const ROTATION_STEPS_MAX = 30;
+
 export const routineScheduleSchema = z.discriminatedUnion('kind', [
   /** A template on each chosen weekday. */
   z.object({ kind: z.literal('weekly'), days: z.partialRecord(weekdaySchema, z.uuid()) }),
   /** The templates in `sequence`, one after another, on the chosen weekdays, round and round. */
-  z.object({ kind: z.literal('rotation'), days: z.array(weekdaySchema).max(7), sequence: z.array(z.uuid()).max(30) }),
+  z.object({ kind: z.literal('rotation'), days: z.array(weekdaySchema).max(WEEKDAYS.length), sequence: z.array(z.uuid()).max(ROTATION_STEPS_MAX) }),
 ]);
 export type RoutineSchedule = z.infer<typeof routineScheduleSchema>;
 

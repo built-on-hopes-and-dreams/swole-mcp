@@ -14,24 +14,28 @@ import { COMPANIONS_MAX, metricIdSchema, workoutRecordSchema, type Workout, type
 import { setTypeIdSchema } from './set-types.ts';
 import { setType } from './set-types.ts';
 import { customExerciseSchema } from './exercises.ts';
+import { lengthOf } from './db/limits.ts';
 
 // ── limits ────────────────────────────────────────────────────────────────────
 
-/** Every number the social feature enforces, in one place (design doc, decision 9). */
+/**
+ * Every number the social feature enforces, in one place (design doc, decision 9). Lengths the
+ * baseline writes as CHECKs are read from the introspected schema (build spec §9.5), never typed here.
+ */
 export const SOCIAL_LIMITS = {
   requestsPerDay: 30,
   pendingRequests: 100,
   requestExpiryDays: 30,
   searchResults: 20,
   searchMinChars: 2,
-  captionMax: 280,
-  commentMax: 500,
-  bioMax: 160,
+  captionMax: lengthOf('shares', 'caption').max,
+  commentMax: lengthOf('comments', 'body').max,
+  bioMax: lengthOf('privacy_settings', 'bio').max,
   feedPage: 30,
   /** At most one push per post per this many minutes for cheers and comments. */
   pushGroupMinutes: 60,
   companionsMax: COMPANIONS_MAX,
-  reportNoteMax: 500,
+  reportNoteMax: lengthOf('reports', 'note').max,
   /** Notifications listed at once, and ids marked read in one call. */
   notificationsPage: 100,
   /** Reports listed at once in the admin queue. */

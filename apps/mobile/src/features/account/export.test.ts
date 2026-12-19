@@ -44,7 +44,7 @@ test('body photos are added by their stored file; one that cannot be had is coun
   const ids = [randomUUID(), randomUUID()];
   for (const [i, id] of ids.entries())
     engine.sql.runSync(
-      `INSERT INTO body_photos (owner_id, id, at, utc_offset_min, pose_id, storage_path, width, height) VALUES (?, ?, ?, 0, 'front', ?, 10, 10)`,
+      `INSERT INTO body_photos (owner_id, id, at, utc_offset_min, pose_id, storage_path, width, height, cipher, key_id) VALUES (?, ?, ?, 0, 'front', ?, 10, 10, 'aes-256-gcm', 'k1')`,
       ME,
       id,
       `2026-12-1${i}T08:00:00.000Z`,

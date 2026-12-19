@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { WEEKDAYS, dateKeyAt, dateKeySchema, timeZoneSchema } from '../calendar.ts';
 import {
   MISSED_POLICIES,
+  ROTATION_STEPS_MAX,
   replanRoutine,
   resolveRoutine,
   routinePlanKey,
@@ -15,6 +16,7 @@ import {
   type Routine,
 } from '../routines.ts';
 import type { BaseTx } from '../db/tx.ts';
+import { textInput } from '../db/limits.ts';
 import { liveRoutine, routineDone } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 
@@ -27,15 +29,15 @@ const scheduleInput = z
     }),
     z.strictObject({
       kind: z.literal('rotation'),
-      days: z.array(weekday).max(7).describe('Training weekdays.'),
-      sequence: z.array(z.uuid()).max(30).describe('Template ids done in this order on the training days, round and round.'),
+      days: z.array(weekday).max(WEEKDAYS.length).describe('Training weekdays.'),
+      sequence: z.array(z.uuid()).max(ROTATION_STEPS_MAX).describe('Template ids done in this order on the training days, round and round.'),
     }),
   ])
   .describe('weekly: a template on fixed weekdays. rotation: a list of templates walked through on the training days.');
 
 const fields = {
-  name: z.string().trim().min(1).max(80).describe('The routine name. Spaces at either end are removed.'),
-  note: z.string().max(2000),
+  name: textInput('routines', 'name', { trim: true }).describe('The routine name. Spaces at either end are removed.'),
+  note: textInput('routines', 'note'),
   schedule: scheduleInput,
   missedPolicy: z
     .enum(MISSED_POLICIES)

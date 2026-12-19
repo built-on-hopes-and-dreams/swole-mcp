@@ -54,14 +54,13 @@ const body_photosShape = {
     storage_path: z.string(),
     width: z.int().gte(-2147483648).lte(2147483647).gt(0),
     height: z.int().gte(-2147483648).lte(2147483647).gt(0),
-    cipher: z.enum(["none","aes-256-gcm"]),
-    key_id: z.string().refine((v) => sql.not(sql.lt(80, sql.len(v))) !== false, { message: "check body_photos_key_id_check" }).meta({"maxLength":80}).nullable(),
+    cipher: z.string().refine((v) => sql.eq(v, "aes-256-gcm") !== false, { message: "check body_photos_cipher_check" }),
+    key_id: z.string().refine((v) => sql.and(sql.not(sql.lt(sql.len(v), 1)), sql.not(sql.lt(80, sql.len(v)))) !== false, { message: "check body_photos_key_id_check" }).meta({"minLength":1,"maxLength":80}),
     seq: z.int(),
     version: z.int(),
 };
 const body_photosRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) => {
     if (sql.eq(r.storage_path, sql.concat(sql.concat(sql.concat(sql.uuid(r.owner_id), "/"), sql.uuid(r.id)), ".jpg")) === false) ctx.addIssue({ code: 'custom', path: ["storage_path"], message: "check body_photos_check" });
-    if (sql.eq(sql.eq(r.cipher, "none"), (r.key_id == null)) === false) ctx.addIssue({ code: 'custom', path: ["cipher"], message: "check body_photos_check1" });
   };
 const body_photosRow = z.strictObject(body_photosShape).superRefine(body_photosRules);
 const body_photosWrite = z.strictObject(omit(body_photosShape, ["day","seq","version"])).superRefine(body_photosRules);

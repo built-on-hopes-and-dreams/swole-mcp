@@ -6,12 +6,13 @@
  * can't record: a value for a column it doesn't have, a set type it doesn't offer.
  */
 import { z } from 'zod';
-import { usableUnits, type Exercise, type ExercisePref } from '../exercises.ts';
+import { exerciseSchema, usableUnits, type Exercise, type ExercisePref } from '../exercises.ts';
 import { metric, type MetricId } from '../metrics.ts';
 import { setTypeIdSchema, setTypesFor, type SetTypeId } from '../set-types.ts';
 import { quantity, type QuantityId } from '../units.ts';
-import { REST_MAX_SEC, metricIdSchema, setValuesInputSchema, type WorkoutExercise, type WorkoutSet } from '../workout.ts';
+import { PLAN_SETS_MAX, metricIdSchema, setValuesInputSchema, type WorkoutExercise, type WorkoutSet } from '../workout.ts';
 import { CATALOGUE_ACCOUNT } from '../db/registry.ts';
+import { numberInput, textInput } from '../db/limits.ts';
 import type { BaseTx } from '../db/tx.ts';
 import { CommandError } from './define.ts';
 
@@ -28,15 +29,11 @@ const setFields = {
   values: setValuesInputSchema
     .optional()
     .describe("Value per column, in SI units: kg, s, m, m/s, s/m, J; reps and level as counts (reps whole, at most 1000; weights at most 2000 kg; distance at most 1,000,000 m; time at most 86,400 s). Only the exercise's `metrics`. When sent, this is the set's whole value list: a column left out has no value. Left out entirely: a kept set keeps its values; a new set has none."),
-  restSec: z
-    .number()
-    .int()
-    .min(0)
-    .max(REST_MAX_SEC)
+  restSec: numberInput('template_sets', 'rest_s', { int: true })
     .nullable()
     .optional()
     .describe("Rest after this set, in seconds. Null = no rest timer. Left out: a kept set keeps its rest; a new set in an exercise you add gets the user's saved rest for that exercise (get_exercise `preference.restSec`), as on the phone; any other new set has none."),
-  note: z.string().max(500).optional().describe('A note on this set. Left out: a kept set keeps its note; a new set has none.'),
+  note: textInput('template_sets', 'note').optional().describe('A note on this set. Left out: a kept set keeps its note; a new set has none.'),
 };
 
 export const templateSetInput = z.strictObject(setFields);
@@ -52,16 +49,16 @@ const exerciseFields = {
     .uuid()
     .optional()
     .describe('Keep an exercise already in this document: its instance id from the document you read. Omit to add one. A kept exercise keeps its note and display units when you leave them out.'),
-  exerciseId: z.string().min(1).max(80).describe('The exercise: a catalogue id (cat-…) or one of your own (a UUID), from find_exercises.'),
-  note: z.string().max(2000).optional().describe('A note on this exercise here. Left out: a kept exercise keeps its note; a new one has none.'),
+  exerciseId: exerciseSchema.shape.id.describe('The exercise: a catalogue id (cat-…) or one of your own (a UUID), from find_exercises.'),
+  note: textInput('template_exercises', 'note').optional().describe('A note on this exercise here. Left out: a kept exercise keeps its note; a new one has none.'),
   display: z
     .partialRecord(metricIdSchema, z.string())
     .optional()
     .describe('Optional unit to show a column in on this exercise, e.g. {"load":"lb"}. Display only: values stay SI. When sent, this is the whole map. Left out: a kept exercise keeps its units; a new one gets the units the user saved for that exercise (get_exercise `preference.units`), as on the phone, and otherwise shows the user\'s own.'),
 };
 
-export const templateExerciseInput = z.strictObject({ ...exerciseFields, sets: z.array(templateSetInput).max(50) });
-export const workoutExerciseInput = z.strictObject({ ...exerciseFields, sets: z.array(workoutSetInput).max(50) });
+export const templateExerciseInput = z.strictObject({ ...exerciseFields, sets: z.array(templateSetInput).max(PLAN_SETS_MAX) });
+export const workoutExerciseInput = z.strictObject({ ...exerciseFields, sets: z.array(workoutSetInput).max(PLAN_SETS_MAX) });
 export type TemplateExerciseInput = z.output<typeof templateExerciseInput>;
 export type WorkoutExerciseInput = z.output<typeof workoutExerciseInput>;
 

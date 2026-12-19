@@ -11,6 +11,7 @@ import type { MuscleShare } from './muscles/types.ts';
 import { isMuscleSlug, leavesOfShareSlug, muscleSlugLabel, topLevelGroupIdOf } from './muscles/slugs.ts';
 import { setType, setTypeIdSchema } from './set-types.ts';
 import { scheduledRefSchema } from './routines.ts';
+import { rangeOf } from './db/limits.ts';
 
 /** Friends one workout can tag as trained together (S11); SOCIAL_LIMITS.companionsMax. */
 export const COMPANIONS_MAX = 10;
@@ -35,14 +36,18 @@ export const setValuesInputSchema = setValuesSchema.superRefine((values, ctx) =>
   }
 });
 
+/** Exercises in one plan (a template or a workout) and sets in one exercise: more is a runaway loop, not a session. */
+export const PLAN_EXERCISES_MAX = 40;
+export const PLAN_SETS_MAX = 50;
+
 /** The longest a workout may last (owner's answer O6): its end is at most this long after its start. */
 export const WORKOUT_MAX_MS = 24 * 60 * 60 * 1000;
 /** The same, in hours, for the words agents and the phone read. */
 export const WORKOUT_MAX_HOURS = WORKOUT_MAX_MS / 3_600_000;
 export type SetValues = z.infer<typeof setValuesSchema>;
 
-/** Longest rest after a set: a set's own rest, an exercise's saved rest and the rest dials (60 minutes). */
-export const REST_MAX_SEC = 60 * 60;
+/** Longest rest after a set: a set's own rest, an exercise's saved rest and the rest dials (the rest_s CHECK, 60 minutes). */
+export const REST_MAX_SEC = rangeOf('template_sets', 'rest_s').max;
 
 /** Rest after a set, in seconds; null = no rest planned. */
 const restSec = z.number().int().min(0).max(REST_MAX_SEC).nullable().default(null);

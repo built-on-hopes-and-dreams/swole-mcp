@@ -8,6 +8,7 @@ import { AGGREGATE_OF_ROOT } from '../db/aggregates.ts';
 import { OWNED_TABLES } from '../db/registry.ts';
 import { SCOPE_OF_TABLE } from '../db/scopes.gen.ts';
 import { SCHEMA } from '../db/schema.gen.ts';
+import { textInput } from '../db/limits.ts';
 import type { BaseTx, ChangeRowView, ChangeSetView } from '../db/tx.ts';
 import { CommandError, WRITE_SCOPES, defineCommand, idempotencyKeySchema, noticeSchema } from './define.ts';
 
@@ -89,7 +90,7 @@ export const listChanges = defineCommand({
   input: z.strictObject({
     limit: z.number().int().min(1).max(100).default(20),
     cursor: z.string().max(200).optional().describe('The `next` of the page before.'),
-    clientId: z.string().min(1).max(200).optional().describe("Only this agent's changes (each change's clientId)."),
+    clientId: textInput('access_grants', 'principal_id').optional().describe("Only this agent's changes (each change's clientId)."),
   }),
   output: z.object({ changes: z.array(changeSummarySchema), next: z.string().nullable() }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },

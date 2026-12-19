@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import type { BaseTx } from '../db/tx.ts';
 import { ROW } from '../db/rows.gen.ts';
+import { textInput } from '../db/limits.ts';
 import { birthDateSchema, displayNameSchema, statureSchema, usernameSchema, SEXES } from '../profile.ts';
 import { PRIVACY_KINDS, PRIVACY_KIND_AUDIENCES, SOCIAL_LIMITS, SOCIAL_NOTIFICATION_KINDS, privacySettingsSchema, type Audience } from '../social.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
@@ -125,7 +126,7 @@ export const completeOnboarding = defineCommand({
 // ── weigh-ins ─────────────────────────────────────────────────────────────────
 
 const massKg = ROW.weigh_ins.shape.mass_kg.describe('Body weight in kg (20-400).');
-const weighInNote = z.string().max(500);
+const weighInNote = textInput('weigh_ins', 'note');
 
 async function manualSource(tx: BaseTx): Promise<string> {
   const [s] = await tx.select('data_sources', { kind: 'manual' }, [], 1);

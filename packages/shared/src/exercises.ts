@@ -12,6 +12,7 @@ import { setTypeIdSchema, type SetTypeId } from './set-types.ts';
 import { REST_MAX_SEC, metricIdSchema, setValuesSchema } from './workout.ts';
 import { metric, type MetricId } from './metrics.ts';
 import { QUANTITIES } from './units.ts';
+import { rangeOf } from './db/limits.ts';
 
 // ── vocabularies ──────────────────────────────────────────────────────────────
 
@@ -135,13 +136,19 @@ export function exerciseImagePath(id: string, sourceUrl: string): string {
   return `${id}.${ext}`;
 }
 
-export const MAX_DEFAULT_SET_COUNT = 20;
+/** Most sets a new entry of an exercise starts with (the default_set_count CHECK). */
+export const MAX_DEFAULT_SET_COUNT = rangeOf('exercises', 'default_set_count').max;
+
+/** Other names one exercise keeps. */
+export const ALIASES_MAX = 20;
+/** Columns one exercise records: a set with more is not one movement. */
+export const EXERCISE_METRICS_MAX = 6;
 
 /** An exercise as every screen and stat reads it. All values SI. */
 export const exerciseSchema = z.object({
   id: z.string().min(1).max(80),
   name: z.string().trim().min(1).max(80),
-  aliases: z.array(z.string().max(80)).max(20).default([]),
+  aliases: z.array(z.string().max(80)).max(ALIASES_MAX).default([]),
   /** Shares of the work per muscle (taxonomy slugs), summing to 1. Empty = not known. */
   muscles: muscleAllocationSchema.default([]),
   /** Share of body mass lifted per rep (pull-up ≈ 1, push-up ≈ 0.65); 0 for external loads. */
@@ -150,7 +157,7 @@ export const exerciseSchema = z.object({
   equipment: z.array(equipmentIdSchema).max(EQUIPMENT.length).default([]),
   movementPattern: movementPatternSchema.default('other'),
   /** Set columns in display order. */
-  metrics: z.array(metricIdSchema).min(1).max(6),
+  metrics: z.array(metricIdSchema).min(1).max(EXERCISE_METRICS_MAX),
   /** Structural set types (techniques are added from metrics: `setTypesFor`). */
   setTypes: z.array(setTypeIdSchema).min(1).default(['warmup', 'main', 'cooldown']),
   defaultSetCount: z.number().int().min(1).max(MAX_DEFAULT_SET_COUNT).default(3),

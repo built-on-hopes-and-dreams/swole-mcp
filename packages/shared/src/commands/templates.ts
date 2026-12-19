@@ -6,10 +6,12 @@
  */
 import { z } from 'zod';
 import { freshKeys } from '../db/positions.ts';
+import { textInput } from '../db/limits.ts';
+import { exerciseSchema } from '../exercises.ts';
 import type { BaseTx } from '../db/tx.ts';
 import { routineTemplateIds } from '../routines.ts';
 import { applyPlan, copyTemplate, templateFromPlan, templateSchema, uniqueTemplateName, type Plan, type PlanLinks, type Template } from '../templates.ts';
-import { metricIdSchema, workoutExerciseSchema } from '../workout.ts';
+import { PLAN_EXERCISES_MAX, PLAN_SETS_MAX, metricIdSchema, workoutExerciseSchema } from '../workout.ts';
 import { workoutById, type Loaded } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import { buildExercises, libraryFor, planOut, templateExerciseInput } from './plan.ts';
@@ -41,13 +43,8 @@ const templateView = (t: Template, version: string) => ({ id: t.id, version, nam
 const writeOut = z.object({ template: templateOut, notices: z.array(noticeSchema) });
 const doneOut = z.object({ notices: z.array(noticeSchema) });
 
-const name = z
-  .string()
-  .trim()
-  .min(1)
-  .max(80)
-  .describe('Template name (spaces at either end are removed). If another template already has it, the new one is numbered ("Push 2") and a notice says so.');
-const note = z.string().max(2000).describe('A note on the whole template.');
+const name = textInput('templates', 'name', { trim: true }).describe('Template name (spaces at either end are removed). If another template already has it, the new one is numbered ("Push 2") and a notice says so.');
+const note = textInput('templates', 'note').describe('A note on the whole template.');
 
 /** The live templates (not deleted), with versions. */
 async function liveTemplates(tx: BaseTx): Promise<Loaded<Template>[]> {
@@ -139,7 +136,7 @@ export const createTemplate = defineCommand({
   actors: ['app', 'agent'],
   runsOn: 'both',
   scopes: ['write:templates'],
-  input: z.strictObject({ name, note: note.default(''), exercises: z.array(templateExerciseInput).max(40), idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ name, note: note.default(''), exercises: z.array(templateExerciseInput).max(PLAN_EXERCISES_MAX), idempotencyKey: idempotencyKeySchema }),
   output: writeOut,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   async run(input, tx) {
@@ -205,7 +202,7 @@ export const updateTemplate = defineCommand({
     version: optionalVersionSchema,
     name: name.optional(),
     note: note.optional(),
-    exercises: z.array(templateExerciseInput).max(40).optional(),
+    exercises: z.array(templateExerciseInput).max(PLAN_EXERCISES_MAX).optional(),
     idempotencyKey: idempotencyKeySchema,
   }),
   output: writeOut,
@@ -317,14 +314,14 @@ export const addTemplateExercise = defineCommand({
   ...appOnly,
   input: z.strictObject({
     templateId: z.uuid(),
-    exerciseId: z.string().min(1).max(80),
+    exerciseId: exerciseSchema.shape.id,
     afterId: z.uuid().nullable().optional(),
     id: z.uuid().optional().describe("The new instance's id (an editor's draft names its own)."),
-    note: z.string().max(2000).optional(),
+    note: textInput('template_exercises', 'note').optional(),
     display: displaySchema.optional(),
     sets: z
       .array(z.strictObject({ id: z.uuid(), ...setPatch }))
-      .max(50)
+      .max(PLAN_SETS_MAX)
       .optional()
       .describe("The sets as the editor planned them; left out, the exercise's default sets."),
   }),
@@ -390,7 +387,7 @@ export const replaceTemplateExercise = defineCommand({
   title: 'Swap an exercise in a template',
   description: 'Swaps an exercise of a template for another, keeping its sets (values start from the new exercise).',
   ...appOnly,
-  input: z.strictObject({ instanceId: z.uuid(), exerciseId: z.string().min(1).max(80) }),
+  input: z.strictObject({ instanceId: z.uuid(), exerciseId: exerciseSchema.shape.id }),
   output: doneOut,
   annotations: write,
   async run(input, tx) {
@@ -407,7 +404,7 @@ export const updateTemplateExercise = defineCommand({
   title: "Change an exercise's note or units in a template",
   description: "Sets the note on an exercise in a template, or the unit a column shows in (null: the user's own).",
   ...appOnly,
-  input: z.strictObject({ instanceId: z.uuid(), note: z.string().max(2000).optional(), display: displaySchema.optional() }),
+  input: z.strictObject({ instanceId: z.uuid(), note: textInput('template_exercises', 'note').optional(), display: displaySchema.optional() }),
   output: doneOut,
   annotations: write,
   coalesceKey: (i) => `template_exercise:${i.instanceId}:${[i.note !== undefined && 'note', ...Object.keys(i.display ?? {})].filter(Boolean).join(',')}`,
@@ -500,7 +497,7 @@ export const removeTemplateSet = defineCommand({
  */
 const planInput = z
   .array(workoutExerciseSchema)
-  .max(40)
+  .max(PLAN_EXERCISES_MAX)
   .optional()
   .describe('The workout as planned (every set, done or skipped), when the phone still has it.');
 const planOf = (w: Plan, plan: Plan['exercises'] | undefined): Plan => ({ exercises: plan ?? w.exercises });

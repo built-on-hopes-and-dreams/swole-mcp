@@ -1144,12 +1144,11 @@ create table app.body_photos (                                -- root (B-4); met
   pose_id text not null references app.photo_poses,
   storage_path text not null unique,
   width integer not null check (width > 0), height integer not null check (height > 0),
-  cipher text not null default 'none' check (cipher in ('none','aes-256-gcm')),   -- O-6 (b) adds client encryption
-  key_id text check (char_length(key_id) <= 80),
+  cipher text not null check (cipher in ('aes-256-gcm')),     -- O-6 (b), owner's answer O8: every photo is encrypted on the phone; no plain path
+  key_id text not null check (char_length(key_id) between 1 and 80),  -- which of the user's keys (the lock) encrypted it
   seq bigint not null default 0, version bigint not null default 0,
   primary key (owner_id, id),
-  check (storage_path = owner_id::text || '/' || id::text || '.jpg'),
-  check ((cipher = 'none') = (key_id is null)));
+  check (storage_path = owner_id::text || '/' || id::text || '.jpg'));
 create index body_photos_day on app.body_photos (owner_id, day);
 -- A row is written only after its upload succeeds; deleting a row queues a delete_storage job.
 

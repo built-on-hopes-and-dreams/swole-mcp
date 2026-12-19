@@ -9,13 +9,14 @@
 import { z } from 'zod';
 import { freshKeys, keyBetween } from '../db/positions.ts';
 import type { BaseTx } from '../db/tx.ts';
-import { usableUnits } from '../exercises.ts';
-import { metric } from '../metrics.ts';
+import { numberInput, textInput } from '../db/limits.ts';
+import { exerciseSchema, usableUnits } from '../exercises.ts';
+import { METRICS, metric } from '../metrics.ts';
 import { factsOrLogged, rankWorkout, workoutEntries, type PerfFacts } from '../performance.ts';
 import { scheduledRefSchema, type ScheduledRef } from '../routines.ts';
 import { setTypeIdSchema } from '../set-types.ts';
 import { workoutFromTemplate, type Template } from '../templates.ts';
-import { COMPANIONS_MAX, REST_MAX_SEC, WORKOUT_MAX_HOURS, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
+import { COMPANIONS_MAX, PLAN_EXERCISES_MAX, WORKOUT_MAX_HOURS, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
 import { atWorkoutOffset, checkDoneAt, checkScheduled, checkWorkoutTimes, isoTime, latestWeighIn, workoutById, workoutsWhere, type Loaded } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import { buildExercises, libraryEntry, libraryFor, offeredSetTypes, planOut, workoutExerciseInput, type LibraryEntry, type WorkoutExerciseInput } from './plan.ts';
@@ -160,7 +161,7 @@ export const listWorkouts = defineCommand({
   input: z.strictObject({
     before: isoTime.optional().describe('Only workouts started before this time.'),
     after: isoTime.optional().describe('Only workouts started at or after this time.'),
-    exerciseId: z.string().min(1).max(80).optional().describe('Only workouts with this exercise.'),
+    exerciseId: exerciseSchema.shape.id.optional().describe('Only workouts with this exercise.'),
     limit: z.number().int().min(1).max(100).default(20),
   }),
   output: z.object({ workouts: z.array(summaryOut), more: z.boolean() }),
@@ -188,7 +189,10 @@ export const getWorkout = defineCommand({
   },
 });
 
-const workoutName = z.string().trim().min(1).max(80).describe('The workout name. Spaces at either end are removed.');
+/** A finished workout's name: the column's length, and not empty (workouts_check1: a finished workout has a name). */
+const workoutName = textInput('workouts', 'name', { trim: true }).min(1).describe('The workout name. Spaces at either end are removed.');
+const workoutNote = textInput('workouts', 'note');
+const bodyMassKg = numberInput('workouts', 'body_mass_kg');
 
 export const logWorkout = defineCommand({
   name: 'log_workout',
@@ -201,17 +205,17 @@ export const logWorkout = defineCommand({
   scopes: ['write:workouts'],
   input: z.strictObject({
     name: workoutName,
-    note: z.string().max(4000).default(''),
+    note: workoutNote.default(''),
     startedAt: isoTime,
     endedAt: isoTime,
-    bodyMassKg: z.number().min(20).max(400).nullable().optional().describe('Body weight that day in kg. Omit to use the latest weigh-in at or before the start.'),
+    bodyMassKg: bodyMassKg.nullable().optional().describe('Body weight that day in kg. Omit to use the latest weigh-in at or before the start.'),
     templateId: z.uuid().nullable().default(null).describe('The template it followed, if any.'),
     scheduled: z
-      .strictObject({ routineId: z.uuid(), occurrence: z.number().int().min(0).max(100_000) })
+      .strictObject({ routineId: z.uuid(), occurrence: numberInput('workouts', 'routine_occurrence', { int: true }) })
       .nullable()
       .default(null)
       .describe('The routine workout it did (occurrence from get_routine), if any.'),
-    exercises: z.array(workoutExerciseInput).min(1).max(40),
+    exercises: z.array(workoutExerciseInput).min(1).max(PLAN_EXERCISES_MAX),
     idempotencyKey: idempotencyKeySchema,
   }),
   output: writeOut,
@@ -261,11 +265,11 @@ export const updateWorkout = defineCommand({
     workoutId: z.uuid(),
     version: optionalVersionSchema,
     name: workoutName.optional(),
-    note: z.string().max(4000).optional(),
+    note: workoutNote.optional(),
     startedAt: isoTime.optional(),
     endedAt: isoTime.optional(),
-    bodyMassKg: z.number().min(20).max(400).nullable().optional(),
-    exercises: z.array(workoutExerciseInput).min(1).max(40).optional(),
+    bodyMassKg: bodyMassKg.nullable().optional(),
+    exercises: z.array(workoutExerciseInput).min(1).max(PLAN_EXERCISES_MAX).optional(),
     idempotencyKey: idempotencyKeySchema,
   }),
   output: writeOut,
@@ -444,7 +448,7 @@ export const startWorkout = defineCommand({
   input: z.strictObject({
     templateId: z.uuid().nullable().default(null),
     scheduled: scheduledRefSchema.nullable().default(null),
-    name: z.string().trim().max(80).default(''),
+    name: textInput('workouts', 'name', { trim: true }).default(''),
     startedAt: isoTime.optional().describe("Defaults to the command's own time."),
   }),
   output: z.object({ workoutId: z.string(), notices: z.array(noticeSchema) }),
@@ -510,7 +514,7 @@ export const addWorkoutExercise = defineCommand({
   ...appOnly,
   input: z.strictObject({
     workoutId: z.uuid(),
-    exerciseId: z.string().min(1).max(80),
+    exerciseId: exerciseSchema.shape.id,
     afterId: z.uuid().nullable().optional().describe('Place it after this instance; null = first; left out = last.'),
   }),
   output: z.object({ instanceId: z.string(), notices: z.array(noticeSchema) }),
@@ -584,7 +588,7 @@ export const replaceWorkoutExercise = defineCommand({
   title: 'Swap an exercise in a workout',
   description: 'Swaps an exercise of a workout for another, keeping its sets (values start from the new exercise).',
   ...appOnly,
-  input: z.strictObject({ instanceId: z.uuid(), exerciseId: z.string().min(1).max(80) }),
+  input: z.strictObject({ instanceId: z.uuid(), exerciseId: exerciseSchema.shape.id }),
   output: doneOut,
   annotations: write,
   async run(input, tx) {
@@ -603,7 +607,7 @@ export const updateWorkoutExercise = defineCommand({
   title: "Change an exercise's note or units in a workout",
   description: "Sets the note on an exercise in a workout, or the unit a column shows in (null: the user's own).",
   ...appOnly,
-  input: z.strictObject({ instanceId: z.uuid(), note: z.string().max(2000).optional(), display: displaySchema.optional() }),
+  input: z.strictObject({ instanceId: z.uuid(), note: textInput('workout_exercises', 'note').optional(), display: displaySchema.optional() }),
   output: doneOut,
   annotations: write,
   coalesceKey: (i) => `workout_exercise:${i.instanceId}:${[i.note !== undefined && 'note', ...Object.keys(i.display ?? {})].filter(Boolean).join(',')}`,
@@ -623,9 +627,9 @@ export const updateWorkoutExercise = defineCommand({
 export const setPatch = {
   type: setTypeIdSchema.optional(),
   values: setValuesInputSchema.optional().describe('Values to set (SI); a column left out keeps its value.'),
-  clear: z.array(metricIdSchema).max(13).optional().describe('Columns to empty.'),
-  restSec: z.number().int().min(0).max(REST_MAX_SEC).nullable().optional(),
-  note: z.string().max(500).optional(),
+  clear: z.array(metricIdSchema).max(METRICS.length).optional().describe('Columns to empty.'),
+  restSec: numberInput('workout_sets', 'rest_s', { int: true }).nullable().optional(),
+  note: textInput('workout_sets', 'note').optional(),
 };
 
 /** Values of a set as columns, each checked against the instance's columns. */
@@ -763,8 +767,8 @@ export const updateWorkoutDetails = defineCommand({
   ...appOnly,
   input: z.strictObject({
     workoutId: z.uuid(),
-    name: z.string().trim().max(80).optional(),
-    note: z.string().max(4000).optional(),
+    name: textInput('workouts', 'name', { trim: true }).optional(),
+    note: workoutNote.optional(),
     audience: z.enum(['default', 'only_me', 'friends', 'everyone']).optional(),
     companions: z.array(z.uuid()).max(COMPANIONS_MAX).optional().describe('The friends who trained with you: the whole list.'),
     startedAt: isoTime.optional(),
@@ -814,7 +818,7 @@ export const finishWorkout = defineCommand({
   description:
     `Ends a running workout: it keeps only done sets, takes the latest weigh-in at or before its start as its body weight, and earns its medals. One left running for more than ${WORKOUT_MAX_HOURS} hours ends at its last done set (or ${WORKOUT_MAX_HOURS} hours after its start when none was done), and a notice says so.`,
   ...appOnly,
-  input: z.strictObject({ workoutId: z.uuid(), name: z.string().trim().min(1).max(80).optional(), endedAt: isoTime.optional() }),
+  input: z.strictObject({ workoutId: z.uuid(), name: workoutName.optional(), endedAt: isoTime.optional() }),
   output: z.object({ endedAt: z.string(), medals: z.number(), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {

@@ -7,10 +7,11 @@
 import { z } from 'zod';
 import { summarizeExercise } from '../exercise-stats.ts';
 import {
+  ALIASES_MAX,
   CATEGORIES,
   CUSTOM_METRICS,
   EQUIPMENT,
-  MAX_DEFAULT_SET_COUNT,
+  EXERCISE_METRICS_MAX,
   MOVEMENT_PATTERNS,
   bodyShareOf,
   categoryIdSchema,
@@ -18,6 +19,7 @@ import {
   customExerciseSchema,
   equipmentIdSchema,
   exercisePrefSchema,
+  exerciseSchema,
   usableUnits,
   mainMuscleGroup,
   movementPatternSchema,
@@ -31,10 +33,11 @@ import { muscleAllocationSchema } from '../muscles/types.ts';
 import { exerciseSeries } from '../performance.ts';
 import { SET_TYPES } from '../set-types.ts';
 import { QUANTITIES } from '../units.ts';
-import { REST_MAX_SEC, metricIdSchema } from '../workout.ts';
+import { metricIdSchema } from '../workout.ts';
 import { routineTemplateIds } from '../routines.ts';
 import type { BaseTx } from '../db/tx.ts';
 import { CATALOGUE_ACCOUNT } from '../db/registry.ts';
+import { numberInput, textInput } from '../db/limits.ts';
 import { latestWeighIn, workoutsWhere } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema, versionSchema } from './define.ts';
 import { libraryEntry, loadLibrary, offeredSetTypes, type LibraryEntry } from './plan.ts';
@@ -195,7 +198,7 @@ export const findExercises = defineCommand({
 
 // ── one exercise ──────────────────────────────────────────────────────────────
 
-const exerciseId = z.string().min(1).max(80).describe('A catalogue id (cat-…) or one of your own (a UUID), from find_exercises.');
+const exerciseId = exerciseSchema.shape.id.describe('A catalogue id (cat-…) or one of your own (a UUID), from find_exercises.');
 
 export const getExercise = defineCommand({
   name: 'get_exercise',
@@ -279,31 +282,27 @@ export const getExerciseHistory = defineCommand({
 const customMetric = z.enum(CUSTOM_METRICS);
 
 const ownFields = {
-  name: z.string().trim().min(1).max(80).describe('Its name. Spaces at either end are removed.'),
-  aliases: z.array(z.string().trim().min(1).max(80)).max(20).describe('Other names people use for it. Spaces at either end are removed.'),
+  name: textInput('exercises', 'name', { trim: true }).describe('Its name. Spaces at either end are removed.'),
+  aliases: z.array(textInput('exercise_aliases', 'alias', { trim: true })).max(ALIASES_MAX).describe('Other names people use for it. Spaces at either end are removed.'),
   muscles: muscleAllocationSchema.describe(
     'How the work splits over muscles: [{slug, share}] with ids from get_reference (a muscle or a whole group), each share > 0, summing to 1. Stats and the body map use exactly these shares.',
   ),
-  bodyFraction: z
-    .number()
-    .min(0)
-    .max(1)
-    .describe('How much of your body weight each rep lifts: 0 for a barbell or machine, about 0.65 for a push-up, 1 for a pull-up or dip.'),
+  bodyFraction: numberInput('exercises', 'body_fraction').describe('How much of your body weight each rep lifts: 0 for a barbell or machine, about 0.65 for a push-up, 1 for a pull-up or dip.'),
   metrics: z
     .array(customMetric)
     .min(1)
-    .max(6)
+    .max(EXERCISE_METRICS_MAX)
     .describe(
       "Columns each set records, from get_reference's customExerciseMetrics. `load` is the weight; on a move that lifts the body it is stored as added weight. `assistance` only on a move that lifts the body.",
     ),
   oneSideAtATime: z.boolean().describe('Offer left and right sets (one arm or leg at a time).'),
   equipment: z.array(equipmentIdSchema).max(EQUIPMENT.length).describe('Equipment it needs, ids from get_reference, each once.'),
   movementPattern: movementPatternSchema,
-  defaultSetCount: z.number().int().min(1).max(MAX_DEFAULT_SET_COUNT).describe('Sets a new entry of it starts with.'),
+  defaultSetCount: numberInput('exercises', 'default_set_count', { int: true }).describe('Sets a new entry of it starts with.'),
   defaults: z
     .partialRecord(customMetric, z.number().finite().min(0))
     .describe('Values a new set starts with, SI, keyed like `metrics`. This is the whole list, on an update too: columns left out start with the app default (10 reps, no added weight, a 30 s hold), as in the app\'s own form.'),
-  description: z.string().max(4000).describe('How to do it. Spaces at either end are removed.'),
+  description: textInput('exercises', 'description').describe('How to do it. Spaces at either end are removed.'),
   categories: z
     .array(categoryIdSchema)
     .max(CATEGORIES.length)
@@ -404,7 +403,7 @@ export const createExercise = defineCommand({
   scopes: ['write:exercises'],
   input: z.strictObject({
     ...ownFields,
-    forkedFromId: z.string().min(1).max(80).nullable().default(null).describe('The exercise it was copied from (a catalogue one, or a friend\'s), if any.'),
+    forkedFromId: exerciseSchema.shape.id.nullable().default(null).describe('The exercise it was copied from (a catalogue one, or a friend\'s), if any.'),
     aliases: ownFields.aliases.default([]),
     equipment: ownFields.equipment.default([]),
     movementPattern: ownFields.movementPattern.default('other'),
@@ -552,12 +551,12 @@ export const setExercisePreference = defineCommand({
     exerciseId,
     version: versionSchema.nullable().optional().describe("The preference's `version` from get_exercise, or null when it has none yet. Agents must send it."),
     favorite: z.boolean().optional(),
-    note: z.string().max(2000).optional(),
+    note: textInput('exercise_preferences', 'note').optional(),
     units: z
       .partialRecord(metricIdSchema, z.string())
       .optional()
       .describe('Unit per column, e.g. {"load":"lb"}: display only, values stay SI. When sent, this is the whole map; a column left out shows the user\'s own unit. Units per metric: get_reference.'),
-    restSec: z.number().int().min(0).max(REST_MAX_SEC).nullable().optional().describe('Rest after each set, in seconds, when the exercise is added. Null = none.'),
+    restSec: numberInput('exercise_preferences', 'rest_s', { int: true }).nullable().optional().describe('Rest after each set, in seconds, when the exercise is added. Null = none.'),
     idempotencyKey: idempotencyKeySchema,
   }),
   output: z.object({

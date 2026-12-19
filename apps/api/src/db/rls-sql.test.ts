@@ -27,8 +27,8 @@ describe('row-level security', { skip: PG_BIN ? false : 'no Postgres binaries (s
         sleepSession(A, u(6)) +
         `insert into app.consents (owner_id, id, purpose, notice_version, granted_at) values (${q(A)}, ${q(u(7))}, 'health_data', 'v1', now());
          insert into app.cycle_markers (owner_id, id, day, flow_id, source_id) values (${q(A)}, ${q(u(8))}, '2026-12-19', 'light', ${manualSource(A)});
-         insert into app.body_photos (owner_id, id, at, utc_offset_min, pose_id, storage_path, width, height)
-           values (${q(A)}, ${q(u(9))}, now(), 330, 'front', '${A}/${u(9)}.jpg', 1200, 1600);`,
+         insert into app.body_photos (owner_id, id, at, utc_offset_min, pose_id, storage_path, width, height, cipher, key_id)
+           values (${q(A)}, ${q(u(9))}, now(), 330, 'front', '${A}/${u(9)}.jpg', 1200, 1600, 'aes-256-gcm', 'k1');`,
     );
   });
   after(async () => {
