@@ -79,9 +79,15 @@ export async function drain(d: WorkerDeps): Promise<number> {
   return jobs.length;
 }
 
-export async function purge(d: Pick<WorkerDeps, 'db'>): Promise<number> {
-  const [r] = await d.db()<{ n: number }[]>`select sync.purge_expired(${JOBS.purgeBatch}) as n`;
-  return r?.n ?? 0;
+/** Drops every expired change set, a batch at a time, while a batch comes back full. Returns how many went. */
+export async function purge(d: Pick<WorkerDeps, 'db'>, batch: number = JOBS.purgeBatch, stopped: () => boolean = () => false): Promise<number> {
+  let total = 0;
+  for (;;) {
+    const [r] = await d.db()<{ n: number }[]>`select sync.purge_expired(${batch}) as n`;
+    const n = r!.n;
+    total += n;
+    if (n < batch || stopped()) return total;
+  }
 }
 
 /** Starts the loop; the returned function stops it. */
@@ -94,7 +100,7 @@ export function startWorker(d: WorkerDeps): () => void {
       while ((await drain(d)) === JOBS.batch && !stopped);
       if (Date.now() - lastPurge > JOBS.purgeEveryMs) {
         lastPurge = Date.now();
-        while ((await purge(d)) === JOBS.purgeBatch && !stopped);
+        await purge(d, JOBS.purgeBatch, () => stopped);
       }
     } catch (e) {
       d.log.error({ err: e }, 'jobs worker');

@@ -2416,7 +2416,8 @@ revoke execute on function private.claim_jobs(integer), private.finish_job(uuid,
 grant execute on function private.claim_jobs(integer), private.finish_job(uuid, text) to swole_api;
 
 -- Retention: drops expired change sets (app after 90 days, agents and system after 2 years; their rows
--- cascade) and moves each owner's horizon.
+-- cascade) and moves each owner's horizon. Returns how many change sets went (the worker repeats while
+-- a batch comes back full).
 create function sync.purge_expired(batch integer) returns integer language plpgsql security definer set search_path = '' as $$
 declare n integer;
 begin
@@ -2424,9 +2425,9 @@ begin
     delete from sync.change_sets where (owner_id, id) in (
       select owner_id, id from sync.change_sets where keep_until < now() order by keep_until limit batch)
     returning owner_id, seq),
-  horizon as (select owner_id, max(seq) as s from gone where seq is not null group by owner_id)
-  update sync.state st set min_seq = greatest(st.min_seq, h.s) from horizon h where st.owner_id = h.owner_id;
-  get diagnostics n = row_count;
+  horizon as (select owner_id, max(seq) as s from gone where seq is not null group by owner_id),
+  moved as (update sync.state st set min_seq = greatest(st.min_seq, h.s) from horizon h where st.owner_id = h.owner_id)
+  select count(*) into n from gone;
   return n;
 end $$;
 revoke execute on function sync.purge_expired(integer) from public;

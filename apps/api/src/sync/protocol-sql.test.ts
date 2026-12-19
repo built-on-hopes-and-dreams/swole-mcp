@@ -13,6 +13,7 @@ import { PG_BIN } from '../db/pg-harness.js';
 import { u } from '../db/sql-fixtures.js';
 import { startKit, type Kit } from '../db/test-kit.js';
 import { appActor, readUnit } from '../db/unit.js';
+import { purge } from '../jobs/worker.js';
 import { pullPage, snapshotPage } from './routes.js';
 
 const USER = u(1);
@@ -218,6 +219,17 @@ describe('sync protocol', { skip: PG_BIN ? false : 'no Postgres binaries (set PG
       assert.equal(rows.length, server, t);
     }
     assert.ok(tables.workouts!.some((w) => w.name === 'During snapshot'));
+  });
+
+  test('retention counts the change sets it drops, so the worker purges every batch (review 1, findings 4 and 11)', async () => {
+    const before = Number(kit.pg.sql(`select count(*) from sync.change_sets where owner_id = '${USER}';`));
+    const ids = kit.pg.sql(`select string_agg(id::text, ',') from (select id from sync.change_sets where owner_id = '${USER}' and seq > 3 order by seq limit 5) x;`).split(',');
+    assert.equal(ids.length, 5);
+    kit.pg.sql(`update sync.change_sets set keep_until = now() - interval '1 second' where owner_id = '${USER}' and id in (${ids.map((i) => `'${i}'`).join(',')});`);
+    assert.equal(kit.pg.sql(`set role swole_api; select sync.purge_expired(2);`), '2');
+    assert.equal(await purge({ db: () => kit.db }, 2), 3);
+    assert.equal(await purge({ db: () => kit.db }, 2), 0);
+    assert.equal(Number(kit.pg.sql(`select count(*) from sync.change_sets where owner_id = '${USER}';`)), before - 5);
   });
 
   test('retention drops expired change sets and moves the horizon; a cursor below it is told to reset', async () => {
