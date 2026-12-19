@@ -1,6 +1,8 @@
 # @swole/api
 
-Fastify (v5, ESM, TypeScript). Talks to Supabase with the secret key (`SUPABASE_SECRET_KEY`, bypasses RLS).
+Fastify (v5, ESM, TypeScript). Every data query goes to Postgres through postgres.js as the role `swole_api` on `DATABASE_URL`, under RLS, inside a unit of work opened by `sync.begin` (`src/db/unit.ts`). Writes are commands run by `src/commands/runner.ts` against `PgTx` and the generic writer (`src/db/`). The secret key (`SUPABASE_SECRET_KEY`) is only for Supabase's admin APIs (Storage clean-up, Auth).
+
+- Tests that need Postgres use the harness (`src/db/pg-harness.ts`, `src/db/test-kit.ts`): the real baseline, the API's role, and skip without Postgres binaries.
 
 - `src/app.ts` builds the app (used by tests); `src/server.ts` starts it.
 - One Fastify plugin per feature in `src/routes/<feature>.ts`, test next to it as `<feature>.test.ts` (node:test + `app.inject`).

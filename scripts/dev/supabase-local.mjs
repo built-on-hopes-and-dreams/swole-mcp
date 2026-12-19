@@ -1,6 +1,6 @@
 // Runs the Supabase CLI against the LOCAL stack. On Windows, Docker lives in WSL Ubuntu
 // (scripts/dev/wsl-docker-setup.sh), so the Linux CLI runs there on this same checkout.
-//   npm run db:start | db:stop | db:reset | db:status | db:types
+//   npm run db:start | db:stop | db:reset | db:status
 import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

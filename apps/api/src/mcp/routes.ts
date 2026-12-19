@@ -12,6 +12,8 @@ export const MCP_INSTRUCTIONS = `Swole holds the user's strength and cardio trai
 
 You make every training decision (exercises, sets, weights, reps, rests, progression, warm-ups, deloads). Swole makes none: it stores exactly what you send, or stores nothing and tells you why.
 
+Body weight is a weigh-in (log_weight), not a profile field: a workout takes the latest weigh-in at or before its start.
+
 Units: every value is SI. Load and body mass in kg, distance in m, duration and rest in s, height in m. Convert from and to the user's own units (get_profile gives them) when you talk to them.
 
 Exercises: refer to them by id (find_exercises, get_exercise). Each exercise has metric columns (e.g. load and reps); a set gives a value for its columns only. get_reference lists muscles, equipment, movement patterns, set types and metrics.

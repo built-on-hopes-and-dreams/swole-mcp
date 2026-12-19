@@ -36,4 +36,39 @@ Every synced table stored `(id, user_id, doc jsonb, sync columns)`: workout exer
 - **The lookup seed is `00_lookups-<sha8>.sql`**, not `00_lookups.sql`: `supabase db push --include-seed` runs a seed file once, so a changed vocabulary must be a new file (the vectors seed already works this way).
 - **Retired catalogue exercises are archived** (`archived_at`) as well as carrying `replaced_by_id`, as they were tombstoned before; one that leaves the source unlisted is archived too.
 - **The mirror** writes a column-list `on delete set null (col)` FK without an action (SQLite would null `owner_id` too; the FK graph keeps the action for the engine), a `nulls not distinct` unique as a unique index over `ifnull(col, '')`, regexes as GLOB plus length tests, and LIKE as GLOB.
-- **Known, not changed:** `insert … on conflict do nothing` on an existing key runs `sync.stamp`, so it takes a change number and sends the live signal though nothing is logged.
+- **An insert of a key that already exists takes no change number** (fixed in stage 2): `sync.stamp` probes the key before it stamps, so `insert … on conflict do nothing` on an existing row neither bumps the counter nor signals the phones.
+- **`change_sets.keep_until` is NOT NULL**: app change sets keep 90 days, agents' and the system's 2 years (owner's answer O1); `sync.purge_expired` drops them in batches and moves `min_seq`.
+- **Doors the spec didn't list**, all security definer and executable by `swole_api` only: `sync.signal_editing(jsonb)` (the "is editing" hint on the owner's own topic), `app.claim_push_token` and `app.drop_push_tokens` (tokens are unique across accounts), `app.username_available` (usernames are unique across accounts; RLS shows the API one profile), `app.touch_access_grant` (an agent's call records "last used"; the agent's actor may not write grants).
+- **Social doors are `app.social_*` on the new tables**, asking `app.can_view` for every audience question. Two shapes changed: a social function returns a workout as its rows (`app.social_workout_rows`) and the API makes viewer copies through the workout aggregate; the limits (`SOCIAL_LIMITS`) are passed by the API as one `lim jsonb` argument, so they keep one source now that `social_limit()` is gone.
+- **Social actions stay REST routes over `app.social_*`** (requests, cheers, comments, tags, blocks, reports), not change-set commands: those tables are server-owned, not synced, and a change set is the owner's log of their own rows.
+- **A block keeps the other's tags as rows.** A tag (`workout_companions`) is the owner's synced row and can only change through the owner's command; a block deletes the tag's answer and the notifications both ways, and every view leaves a blocked person out.
+- **A tag is answered by its workout's item key** (`POST /v1/social/tags/workout.<owner>.<id>`); there is no tag id any more (`notificationItem.tagId` is gone, `tagStatus` stays).
+- **Commands that edit one part of a document (the editors' fine-grained commands) are app-only**, except `rename_template` and `copy_template`, which agents may call. Agents keep the whole-document commands under their version check.
+- **`version` and `idempotencyKey` are optional in the shared schemas** (the phone's commands carry neither: the app is ordered by mutation ids and resolved column by column); the runner refuses an agent's write without a key, and `checkVersion` refuses an agent's change without a version.
+- **An agent's refused write is kept as a rejected change set without its idempotency key**, so the audit shows it and a retry with the same key runs again (today's MCP contract: with an error nothing is written).
+- **Weigh-ins written by an agent name the manual data source**: the spec's `data_sources` has an `agent` kind, but no row is made for each agent yet and `data_sources` is never deleted.
+- **`list_changes` lists agents' change sets only** (as today): the app's own changes are the phone's undo, not an agent's history.
+- **Handlers' versions are resolved after the writes** (`tx.newVersion()` marks where the output names a version; the runner fills in the root's stored version), so a no-op edit answers with the version the document still has.
+- **`Tx.put` and `Tx.insertIfAbsent` are async** (they may read the rows the diff starts from); `tx.seq()` takes the command's change number when a row must name it (a workout saved as a template names the template's new version).
+- **Fractional positions are reassigned greedily** (`assignPositions`): kept rows keep their key while they stay in order, new and moved rows get keys between their neighbours.
+- **The writer clears a set's values before its instance's metric mask changes**: an update of `workout_sets`/`template_sets` that nulls `m_*` columns goes first, because the mask cascades to the sets and a value for an undeclared column is refused.
+- **Exercise aliases and muscles are sorted on read** (vocabulary order for categories and equipment), since rows have no order of their own.
+- **Profile units are always present** (`unit_system` defaults to metric), so onboarding's "units" step can't be told apart from a fresh profile on the server. The phone keeps that step (stage 3).
+- **The phone's onboarding writes go through commands**: `PATCH /me/profile` is gone (`update_profile`, `set_username`, `complete_onboarding`, `log_weight`); `GET /me` reads the rows and the latest weigh-in. `PATCH /v1/social/me` is gone too (`update_privacy`), and push tokens moved to `POST /v1/devices/push-token`.
+- **The jobs worker also handles `notify` and `push` jobs** (create-and-push one notification; push notification ids). `catalog_report` jobs are logged and closed until food reports exist (phase 2).
+
+## Data limits (owner's answers O5/O6): enforced in the baseline, generated into the shared row codecs, one source
+| Limit | Where | Why |
+|---|---|---|
+| reps whole, 0–1000 | `METRICS.reps` (max, integer) → `workout_sets`/`template_sets` CHECK and the set value schema | no human set exceeds 1000 reps; fractions are typos |
+| load and added load ≤ 2000 kg | `METRICS` → CHECK | above every lift on record with margin; catches unit slips (g for kg) |
+| distance ≤ 1,000,000 m | `METRICS` → CHECK | 1000 km covers ultra events; more is a unit slip |
+| set duration ≤ 86,400 s | `METRICS` → CHECK | one set can't outlast a day |
+| every set value finite and ≥ 0 | `METRICS` → CHECK (`< 'Infinity'`) | as before |
+| a workout lasts ≤ 24 h, `ended_at ≥ started_at` | `workouts__ended_at__24h`; finish ends a longer one at its last done set (or start + 24 h) with notice `ended_at_last_set` | a forgotten running workout would distort duration and weekly stats |
+| a set's done time lies within its workout (running: start to start + 24 h) | constraint trigger `workout_sets__done_at__within` (every writer, O5) | a set done outside its session is a clock or edit error |
+| heart rate 20–250 bpm, HRV 1–500 ms, SpO2 50–100 %, breathing 4–60 /min | `sleep_session_vitals__value__range` | physiological bounds; beyond them is a sensor fault |
+| body fat 2–75 % | `body_fat_readings.fraction` | essential fat to the measurable maximum |
+| steps 0–200,000 a day | `step_counts.steps` | beyond any recorded day |
+| water ≤ 5 l an entry | `water_entries.volume_m3 ≤ 0.005` | one drink, not a day's total |
+| weight 20–400 kg, rested/quality 1–5 | as lifestyle.md | unchanged |

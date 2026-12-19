@@ -1,4 +1,4 @@
-// The agent-facing HTTP surface end to end, on a throwaway Postgres with every migration: the MCP
+// The agent-facing HTTP surface end to end, on a throwaway Postgres with the baseline: the MCP
 // endpoint (sign-in challenge, metadata, tools per permission, calls, errors), the command routes,
 // the consent approve call, and the app's Connected agents routes. Tokens are signed locally and
 // checked by the same verifier the API uses. Skips without Postgres binaries (db/pg-harness.ts).
@@ -9,15 +9,17 @@ import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type CryptoKey 
 import { agentsResponseSchema, commandByName, type AgentScope } from '@swole/shared';
 import { buildApp } from '../app.js';
 import { supabaseTokenVerifier } from '../auth/verify.js';
-import { MIGRATIONS, pgCommandStore } from '../db/pg-command-store.js';
+import { pgAccessStore, type AccessStore } from '../agents/store.js';
+import { connect, type Db } from '../db/client.js';
 import { PG_BIN, startPg, type Pg } from '../db/pg-harness.js';
-import type { CommandStore } from '../commands/store.js';
+import { signUp } from '../db/sql-fixtures.js';
 import { GatewayError, type Authorization, type Grant, type OAuthGateway } from '../oauth/gateway.js';
 
 const SUPABASE_URL = 'https://example.supabase.co';
 const PUBLIC_URL = 'https://api.example.com';
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
+const BENCH = 'cat-bench-press-powerlifting';
 const MCP_HEADERS = { accept: 'application/json, text/event-stream', 'content-type': 'application/json' };
 
 /** A fake of Supabase's OAuth endpoints that records what it was asked. */
@@ -53,7 +55,8 @@ function fakeGateway() {
 
 describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }, () => {
   let pg: Pg;
-  let store: CommandStore;
+  let db: Db;
+  let store: AccessStore;
   let key: CryptoKey;
   let jwks: ReturnType<typeof createLocalJWKSet>;
   const gw = fakeGateway();
@@ -91,16 +94,17 @@ describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }
 
   before(async () => {
     pg = await startPg();
-    for (const m of MIGRATIONS) pg.sql(m);
-    pg.sql(`insert into auth.users (id) values ('${A}'), ('${B}');`);
-    const base = pgCommandStore(pg);
+    pg.sql(signUp(A, B));
+    db = connect('', { path: `${pg.host}/.s.PGSQL.5432` });
+    const base = pgAccessStore(() => db);
     store = { ...base, access: (u, c) => (accessCalls++, base.access(u, c)) };
     const pair = await generateKeyPair('ES256');
     key = pair.privateKey;
     jwks = createLocalJWKSet({ keys: [{ ...(await exportJWK(pair.publicKey)), kid: 'k1', alg: 'ES256' }] });
     app = buildApp({
       verifyToken: supabaseTokenVerifier(SUPABASE_URL, jwks),
-      commands: store,
+      db: () => db,
+      access: store,
       oauth: gw.gateway,
       publicUrl: PUBLIC_URL,
       supabaseUrl: SUPABASE_URL,
@@ -110,6 +114,7 @@ describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }
   });
   after(async () => {
     await app?.close();
+    await db?.end();
     await pg?.stop();
   });
 
@@ -167,7 +172,7 @@ describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }
       name: 'Push day',
       startedAt: '2026-12-10T10:00:00Z',
       endedAt: '2026-12-10T11:00:00Z',
-      exercises: [{ exerciseId: 'cat-bench-press', sets: [{ values: { load: 60, reps: 5 } }] }],
+      exercises: [{ exerciseId: BENCH, sets: [{ values: { load: 60, reps: 5 } }] }],
     });
     assert.ok(!ok.isError, JSON.stringify(ok));
     assert.equal(ok.structuredContent.workout.name, 'Push day');
@@ -210,24 +215,29 @@ describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }
     assert.equal(changes.structuredContent.changes.length, 0);
   });
 
-  test('command routes: the app has every command, agents only theirs, and retries replay', async () => {
-    const own = await sign(A);
-    const body = { name: 'Leg day', startedAt: '2026-12-11T10:00:00Z', endedAt: '2026-12-11T11:00:00Z', exercises: [{ exerciseId: 'cat-bench-press', sets: [{ values: { load: 40, reps: 8 } }] }], idempotencyKey: 'key-leg-day-1' };
-    const first = await app.inject({ method: 'POST', url: '/v1/commands/log_workout', headers: { authorization: `Bearer ${own}` }, payload: body });
+  test("command routes: agents call theirs and retries replay; the app reads here and writes through sync", async () => {
+    const agentA = await sign(A, 'claude'); // write:templates since the last test
+    const body = { name: 'Leg day', exercises: [{ exerciseId: BENCH, sets: [{ values: { load: 40, reps: 8 } }] }], idempotencyKey: 'key-leg-day-1' };
+    const first = await app.inject({ method: 'POST', url: '/v1/commands/create_template', headers: { authorization: `Bearer ${agentA}` }, payload: body });
     assert.equal(first.statusCode, 200, first.body);
-    const again = await app.inject({ method: 'POST', url: '/v1/commands/log_workout', headers: { authorization: `Bearer ${own}` }, payload: body });
+    const again = await app.inject({ method: 'POST', url: '/v1/commands/create_template', headers: { authorization: `Bearer ${agentA}` }, payload: body });
     assert.equal(again.statusCode, 200);
     assert.equal(again.headers['idempotent-replayed'], 'true');
-    assert.equal(again.json().workout.id, first.json().workout.id);
+    assert.equal(again.json().template.id, first.json().template.id);
 
+    const own = await sign(A);
     assert.equal((await app.inject({ method: 'POST', url: '/v1/commands/nope', headers: { authorization: `Bearer ${own}` }, payload: {} })).statusCode, 404);
-    assert.equal((await app.inject({ method: 'POST', url: '/v1/commands/log_workout', payload: body })).statusCode, 401);
-    const bad = await app.inject({ method: 'POST', url: '/v1/commands/log_workout', headers: { authorization: `Bearer ${own}` }, payload: { ...body, idempotencyKey: undefined, exercises: [] } });
+    assert.equal((await app.inject({ method: 'POST', url: '/v1/commands/create_template', payload: body })).statusCode, 401);
+    const read = await app.inject({ method: 'POST', url: '/v1/commands/get_profile', headers: { authorization: `Bearer ${own}` }, payload: {} });
+    assert.equal(read.statusCode, 200, read.body);
+    const appWrite = await app.inject({ method: 'POST', url: '/v1/commands/create_template', headers: { authorization: `Bearer ${own}` }, payload: body });
+    assert.equal(appWrite.statusCode, 403, 'the app writes through /v1/sync/push');
+    const bad = await app.inject({ method: 'POST', url: '/v1/commands/create_template', headers: { authorization: `Bearer ${agentA}` }, payload: { ...body, idempotencyKey: undefined } });
     assert.equal(bad.statusCode, 400);
     assert.equal(bad.json().error, 'invalid');
 
     const agentTokenB = await sign(B, 'claude'); // read only
-    const forbidden = await app.inject({ method: 'POST', url: '/v1/commands/log_workout', headers: { authorization: `Bearer ${agentTokenB}` }, payload: { ...body, idempotencyKey: undefined } });
+    const forbidden = await app.inject({ method: 'POST', url: '/v1/commands/create_template', headers: { authorization: `Bearer ${agentTokenB}` }, payload: { ...body, idempotencyKey: 'key-b-1' } });
     assert.equal(forbidden.statusCode, 403);
     const gone = await app.inject({ method: 'POST', url: '/v1/commands/get_profile', headers: { authorization: `Bearer ${await sign(B, 'other')}` }, payload: {} });
     assert.equal(gone.statusCode, 401);
@@ -236,7 +246,7 @@ describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }
 
   test("agents' tokens can't reach the app's own routes", async () => {
     const token = await sign(A, 'claude');
-    for (const url of ['/me', '/exercises?since=0', '/v1/agents']) {
+    for (const url of ['/me', '/v1/sync/pull?clientId=00000000-0000-4000-8000-0000000000c1&cursor=0', '/v1/agents']) {
       const res = await app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } });
       assert.equal(res.statusCode, 403, url);
       assert.equal(res.json().code, 'agent_token');
@@ -300,8 +310,7 @@ describe('agent HTTP surface', { skip: PG_BIN ? false : 'no Postgres binaries' }
     // Cursor was approved in the consent test but has no grant in the fake, so it doesn't show.
     assert.deepEqual(agents.map((a) => a.clientId), gw.grants.map((g) => g.client.id));
     assert.ok(agents.every((a) => a.permissionsSet));
-    assert.equal(agents[0]!.recentChanges[0]?.command, 'log_workout');
-    assert.equal(agents[0]!.recentChanges.length, 1, "the app's own change isn't an agent's");
+    assert.deepEqual(agents[0]!.recentChanges.map((c) => c.command).sort(), ['create_template', 'log_workout'], 'only this agent\'s changes, retries once');
 
     assert.equal((await app.inject({ method: 'PATCH', url: '/v1/agents/nobody', headers: { authorization: `Bearer ${own}` }, payload: { scopes: [] } })).statusCode, 404);
     assert.equal((await app.inject({ method: 'PATCH', url: '/v1/agents/claude', headers: { authorization: `Bearer ${own}` }, payload: { scopes: ['nope'] } })).statusCode, 400);

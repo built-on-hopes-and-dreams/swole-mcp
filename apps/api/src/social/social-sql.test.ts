@@ -1,0 +1,233 @@
+// Friends, privacy and sharing on the new tables (ADR 0029, build spec §9 and §15 step 8), end to end
+// on the harness Postgres: the social routes over app.social_*, workouts and shares written by
+// commands, tags and record notifications through the jobs worker, and pushes. Skips without Postgres.
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { AGENT_SCOPES, SOCIAL_LIMITS, commandByName, commandUuid, type FeedPage } from '@swole/shared';
+import { buildApp } from '../app.js';
+import { runCommand, runMutation } from '../commands/runner.js';
+import { PG_BIN } from '../db/pg-harness.js';
+import { u } from '../db/sql-fixtures.js';
+import { startKit, type Kit } from '../db/test-kit.js';
+import { drain } from '../jobs/worker.js';
+import type { PushMessage } from './push.js';
+import { pgSocialStore } from './store.js';
+
+const A = u(1);
+const B = u(2);
+const MINOR = u(3);
+const HIDDEN = u(4);
+const BENCH = 'cat-bench-press-powerlifting';
+const NAMES: Record<string, string> = { [A]: 'alice', [B]: 'bobby', [MINOR]: 'kiddo', [HIDDEN]: 'hidden' };
+
+describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
+  let kit: Kit;
+  let app: ReturnType<typeof buildApp>;
+  const sent: PushMessage[] = [];
+  const tokens: Record<string, string> = {};
+  const counters: Record<string, number> = {};
+  const push = async (messages: PushMessage[]) => {
+    sent.push(...messages);
+    return { deadTokens: [] };
+  };
+  const social = () => pgSocialStore(() => kit.db, (p) => `https://x/${p}`);
+  const settle = () => new Promise((r) => setTimeout(r, 150));
+  const jobs = () => drain({ db: () => kit.db, social: social(), push, storage: async () => {}, log: app.log });
+
+  const http = async (who: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unknown) => {
+    const res = await app.inject({ method, url, headers: { authorization: `Bearer ${tokens[who]}` }, ...(body !== undefined ? { payload: body as object } : {}) });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return { status: res.statusCode, body: (res.body ? res.json() : null) as any };
+  };
+  /** One app command from the user's own phone (their sync client). */
+  const appCmd = async (who: string, command: string, input: unknown) => {
+    const changeId = randomUUID();
+    counters[who] = (counters[who] ?? 0) + 1;
+    const r = await runMutation(kit.db, who, { id: u(0xc00 + Number.parseInt(who.slice(-2), 16)), deviceId: u(0xd00 + Number.parseInt(who.slice(-2), 16)) },
+      { id: counters[who]!, changeId, command, input, issuedAt: new Date().toISOString() }, 0, { commands: commandByName });
+    assert.equal(r.status, 'committed', `${command}: ${JSON.stringify(r)}`);
+    return changeId;
+  };
+  /** A finished workout logged by the user's agent. */
+  const logged = async (who: string, name: string, o: { load?: number; startedAt?: string } = {}) => {
+    const started = o.startedAt ?? new Date(Date.now() - 2 * 3600_000).toISOString();
+    const r = await runCommand(kit.db, commandByName('log_workout')!, { userId: who, kind: 'agent', clientId: 'claude', name: 'Claude', scopes: AGENT_SCOPES }, {
+      name,
+      startedAt: started,
+      endedAt: new Date(Date.parse(started) + 3600_000).toISOString(),
+      exercises: [{ exerciseId: BENCH, sets: [{ values: { load: o.load ?? 100, reps: 5 } }] }],
+      idempotencyKey: randomUUID(),
+    });
+    assert.ok(r.ok, JSON.stringify(r));
+    return (r.output as { workout: { id: string } }).workout.id;
+  };
+  const befriend = async (x: string, y: string) => {
+    assert.equal((await http(x, 'POST', '/v1/social/requests', { username: NAMES[y] })).body.result, 'sent');
+    const incoming = (await http(y, 'GET', '/v1/social/requests')).body.incoming;
+    const req = incoming.find((r: { from: { id: string } }) => r.from.id === x);
+    assert.equal((await http(y, 'POST', `/v1/social/requests/${req.id}/accept`)).body.result, 'accepted');
+  };
+
+  before(async () => {
+    kit = await startKit([A, B, MINOR, HIDDEN]);
+    for (const who of [A, B, MINOR, HIDDEN]) {
+      tokens[who] = await kit.token(who);
+      const n = Number.parseInt(who.slice(-2), 16);
+      kit.pg.sql(`set swole.purging = 'on';
+        update app.profiles set username = '${NAMES[who]}', display_name = '${NAMES[who]}', birth_date = '${who === MINOR ? '2012-05-01' : '1990-05-01'}',
+          sex = 'unspecified', stature_m = 1.8, onboarded_at = now() where owner_id = '${who}';
+        reset swole.purging;
+        insert into app.devices (owner_id, id, platform, app_version, push_token) values ('${who}', '${u(0xd00 + n)}', 'android', '1.0', 'ExponentPushToken[${NAMES[who]}xxxxxx]');
+        insert into sync.clients (id, owner_id, device_id, protocol) values ('${u(0xc00 + n)}', '${who}', '${u(0xd00 + n)}', 1);`);
+    }
+    await appCmd(HIDDEN, 'update_privacy', { discoverable: false });
+    app = buildApp({ verifyToken: kit.verify, db: () => kit.db, push, social: social() });
+  });
+  after(async () => {
+    await app?.close();
+    await kit?.stop();
+  });
+
+  test("agents' tokens never reach friends' data", async () => {
+    const agentToken = await kit.token(A, { clientId: 'claude' });
+    const res = await app.inject({ method: 'GET', url: '/v1/social/feed', headers: { authorization: `Bearer ${agentToken}` } });
+    assert.equal(res.statusCode, 403);
+  });
+
+  test('search: prefixes for discoverable adults, the exact username for minors, never the switched-off', async () => {
+    const names = async (q: string) => (await http(A, 'GET', `/v1/social/search?q=${q}`)).body.users.map((x: { username: string }) => x.username);
+    assert.deepEqual(await names('bob'), ['bobby']);
+    assert.deepEqual(await names('kid'), []);
+    assert.deepEqual(await names('kiddo'), ['kiddo']);
+    assert.deepEqual(await names('hidden'), []);
+    assert.equal((await http(A, 'GET', '/v1/social/search?q=b')).status, 400);
+  });
+
+  test('requests make friends and push to the other side; a decline stays silent', async () => {
+    await befriend(A, B);
+    await settle();
+    assert.ok(sent.some((m) => m.to.includes('alice') && m.body.includes('accepted your friend request')));
+    assert.ok(sent.some((m) => m.to.includes('bobby') && m.body.includes('sent you a friend request')));
+    assert.deepEqual((await http(A, 'GET', '/v1/social/friends')).body.friends.map((f: { username: string }) => f.username), ['bobby']);
+    assert.equal((await http(MINOR, 'POST', '/v1/social/requests', { username: 'alice' })).body.result, 'sent');
+    const req = (await http(A, 'GET', '/v1/social/requests')).body.incoming[0];
+    assert.equal((await http(A, 'POST', `/v1/social/requests/${req.id}/decline`)).body.result, 'declined');
+    const card = (await http(MINOR, 'GET', '/v1/social/search?q=alice')).body.users[0];
+    assert.equal(card.relationship, 'requested', 'the sender still sees Requested');
+  });
+
+  test('the feed: friends get a viewer copy; only-me workouts stay out; a whole-workout share replaces the card', async () => {
+    const w = await logged(B, 'Bench day');
+    const hidden = await logged(B, 'Private day');
+    await appCmd(B, 'update_workout_details', { workoutId: hidden, audience: 'only_me' });
+    const feed: FeedPage = (await http(A, 'GET', '/v1/social/feed')).body;
+    const names = feed.items.map((i) => i.workout.name);
+    assert.ok(names.includes('Bench day'));
+    assert.ok(!names.includes('Private day'));
+    const item = feed.items.find((i) => i.workout.name === 'Bench day')!;
+    assert.equal(item.ref.kind, 'workout');
+    assert.equal(item.owner.username, 'bobby');
+    // A stranger sees nothing of a private account.
+    assert.equal((await http(MINOR, 'GET', '/v1/social/users/bobby/items')).body.items.length, 0);
+    // Share the whole workout: the share shows instead of the workout card.
+    const shareChange = await appCmd(B, 'create_share', { kind: 'workout', workoutId: w, audience: 'friends', caption: 'New PR' });
+    const shareId = commandUuid(shareChange, 1);
+    const after = (await http(A, 'GET', '/v1/social/feed')).body.items as FeedPage['items'];
+    assert.ok(after.some((i) => i.ref.kind === 'share' && i.ref.id === shareId && i.share?.caption === 'New PR'));
+    assert.ok(!after.some((i) => i.ref.kind === 'workout' && i.ref.id === w));
+    await appCmd(B, 'delete_share', { shareId });
+    assert.ok((await http(A, 'GET', '/v1/social/feed')).body.items.some((i: { ref: { id: string } }) => i.ref.id === w));
+  });
+
+  test('cheers and comments notify the owner; the owner removes a cheer; deleting a comment works', async () => {
+    const w = await logged(B, 'Cheer me');
+    const key = `workout.${B}.${w}`;
+    sent.length = 0;
+    assert.equal((await http(A, 'PUT', `/v1/social/items/${key}/cheer`)).body.cheered, true);
+    assert.equal((await http(A, 'PUT', `/v1/social/items/${key}/cheer`)).body.cheered, true);
+    const posted = (await http(A, 'POST', `/v1/social/items/${key}/comments`, { body: 'Strong!' })).body;
+    await settle();
+    const toBob = sent.filter((m) => m.to.includes('bobby'));
+    assert.equal(toBob.length, 1, 'one push per post per hour for cheers and comments');
+    const item = (await http(B, 'GET', `/v1/social/items/${key}`)).body;
+    assert.equal(item.cheers, 1);
+    assert.equal(item.comments, 1);
+    const n = (await http(B, 'GET', '/v1/social/notifications')).body;
+    assert.deepEqual(n.items.map((x: { kind: string }) => x.kind).sort().slice(0, 2), ['cheer', 'comment']);
+    assert.equal((await http(B, 'DELETE', `/v1/social/items/${key}/cheers/${A}`)).body.result, 'removed');
+    assert.equal((await http(B, 'DELETE', `/v1/social/comments/${posted.id}`)).body.result, 'deleted');
+    assert.equal((await http(B, 'GET', `/v1/social/items/${key}`)).body.comments, 0);
+    await http(B, 'POST', '/v1/social/notifications/read', {});
+    assert.equal((await http(B, 'GET', '/v1/social/notifications')).body.unread, 0);
+  });
+
+  test('tags: a friend named in a workout is asked; accepting shows it on their profile', async () => {
+    const w = await logged(B, 'Together');
+    await appCmd(B, 'update_workout_details', { workoutId: w, companions: [A] });
+    await jobs();
+    const tag = (await http(A, 'GET', '/v1/social/notifications')).body.items.find((x: { kind: string }) => x.kind === 'tag');
+    assert.ok(tag, 'a tag notification');
+    assert.equal(tag.tagStatus, 'pending');
+    assert.equal((await http(A, 'POST', `/v1/social/tags/${tag.item}`, { accept: true })).body.result, 'accepted');
+    assert.equal((await http(A, 'POST', `/v1/social/tags/${tag.item}`, { accept: true })).status, 404, 'answered once');
+    const mine = (await http(B, 'GET', '/v1/social/users/alice/items')).body.items;
+    assert.ok(mine.some((i: { ref: { id: string } }) => i.ref.id === w), "it shows on alice's profile");
+    const answered = (await http(A, 'GET', '/v1/social/notifications')).body.items.find((x: { kind: string }) => x.kind === 'tag');
+    assert.equal(answered.tagStatus, 'accepted');
+  });
+
+  test("friend records notify friends who asked for them, once per workout", async () => {
+    await appCmd(A, 'update_privacy', { notify: { friend_record: true } });
+    await appCmd(B, 'update_privacy', { audiences: { records: 'friends' } });
+    const w = await logged(B, 'Heavy', { load: 180 });
+    await jobs();
+    await jobs();
+    const recs = (await http(A, 'GET', '/v1/social/notifications')).body.items.filter((x: { kind: string; item: string }) => x.kind === 'friend_record' && x.item === `workout.${B}.${w}`);
+    assert.equal(recs.length, 1);
+    const board = (await http(A, 'GET', '/v1/social/users/bobby/records')).body.records;
+    assert.ok(board.some((r: { exerciseId: string }) => r.exerciseId === BENCH));
+  });
+
+  test("copying and the leaderboard follow the owner's switches", async () => {
+    const w = await logged(B, 'Copy me');
+    const copy = await http(A, 'GET', `/v1/social/items/workout.${B}.${w}/copy`);
+    assert.equal(copy.status, 200, JSON.stringify(copy.body));
+    assert.equal(copy.body.workout.name, 'Copy me');
+    await appCmd(B, 'update_privacy', { allowCopy: false });
+    assert.equal((await http(A, 'GET', `/v1/social/items/workout.${B}.${w}/copy`)).status, 403);
+    assert.equal((await http(A, 'GET', '/v1/social/leaderboard')).body.rows.length, 0);
+    await appCmd(A, 'update_privacy', { leaderboard: true });
+    await appCmd(B, 'update_privacy', { leaderboard: true });
+    const rows = (await http(A, 'GET', '/v1/social/leaderboard?by=volume')).body.rows;
+    assert.deepEqual(rows.map((r: { user: { username: string } }) => r.user.username).sort(), ['alice', 'bobby']);
+  });
+
+  test('see as (S7): only on your own profile does ?as= change who reads it', async () => {
+    await appCmd(B, 'update_privacy', { audiences: { stats: 'friends' } });
+    const own = (await http(B, 'GET', '/v1/social/users/bobby?as=public')).body;
+    assert.equal(own.can.stats, false);
+    const asFriend = (await http(B, 'GET', '/v1/social/users/bobby?as=friend')).body;
+    assert.equal(asFriend.can.stats, true);
+    assert.ok(asFriend.stats);
+    const other = (await http(A, 'GET', '/v1/social/users/bobby?as=public')).body;
+    assert.equal(other.can.stats, true, 'a friend asking to see as public is still a friend');
+  });
+
+  test('my privacy reads my own rows; minors are flagged', async () => {
+    const mine = (await http(B, 'GET', '/v1/social/me')).body;
+    assert.equal(mine.settings.allowCopy, false);
+    assert.equal(mine.minor, false);
+    assert.equal((await http(MINOR, 'GET', '/v1/social/me')).body.minor, true);
+  });
+
+  test('block ends the friendship and removes notifications both ways; reports reach only admins', async () => {
+    assert.equal((await http(A, 'POST', '/v1/social/reports', { userId: B, reason: 'spam', note: '', item: null, commentId: null, block: true })).body.result, 'reported');
+    assert.equal((await http(A, 'GET', '/v1/social/friends')).body.friends.length, 0);
+    assert.equal((await http(B, 'GET', '/v1/social/notifications')).body.items.filter((x: { actor: { id: string } }) => x.actor.id === A).length, 0);
+    assert.equal((await http(A, 'GET', '/v1/social/users/bobby')).status, 404);
+    assert.equal((await http(A, 'GET', '/v1/admin/reports')).status, 404);
+    assert.equal((await http(A, 'DELETE', `/v1/social/blocks/${B}`)).body.result, 'unblocked');
+    assert.ok(SOCIAL_LIMITS.requestsPerDay > 0);
+  });
+});

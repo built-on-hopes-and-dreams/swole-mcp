@@ -101,13 +101,13 @@ export const pgSocialStore = (db: () => Db, avatarUrl: (path: string) => string)
     const params: unknown[] = [];
     const named = Object.entries(all).map(([k, v]) => {
       if (k === 'lim') {
-        params.push(JSON.stringify(v));
+        params.push(v);
         return `lim => $${params.length}::jsonb`;
       }
       const type = ARG_TYPES[k];
       if (!type) throw new Error(`${fn}: unknown argument ${k}`);
       if (type.endsWith('[]')) {
-        params.push(v == null ? null : JSON.stringify(v));
+        params.push(v ?? null);
         const n = `$${params.length}::jsonb`;
         return `${k === 'exercise_ids' ? 'ids' : k} => case when ${n} is null then null else array(select jsonb_array_elements_text(${n}))::${type} end`;
       }

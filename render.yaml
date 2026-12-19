@@ -19,3 +19,5 @@ services:
         value: sb_publishable_8fWPLCfP8afKxOS6YuYFYA_E6N6-8Ia
       - key: SUPABASE_SECRET_KEY
         sync: false # entered in the Render Dashboard
+      - key: DATABASE_URL
+        sync: false # swole_api through the Supavisor pooler (transaction mode), entered in the Render Dashboard

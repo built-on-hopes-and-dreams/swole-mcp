@@ -102,7 +102,7 @@ describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binarie
   test('undo puts an agent change back, and refuses once something changed since', async () => {
     const t = (await ok('create_template', { name: 'Arms', exercises: [bench(40, 10)] })).template;
     const changes = (await ok('list_changes', { limit: 5 })).changes;
-    const created = changes.find((c: { command: string }) => c.command === 'create_template' && c.documents.some((d: { id: string }) => d.id === t.id));
+    const created = changes.find((c: { command: string; documents: { id: string }[] }) => c.command === 'create_template' && c.documents.some((d: { id: string }) => d.id === t.id));
     assert.ok(created);
     await ok('rename_template', { templateId: t.id, version: t.version, name: 'Big arms' });
     const renamed = kit.pg.sql(`select version from app.templates where id = '${t.id}';`);

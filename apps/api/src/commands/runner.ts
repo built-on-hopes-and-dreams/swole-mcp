@@ -265,11 +265,11 @@ async function recordRejected(
   db: Db,
   a: UnitActor,
   r: { changeId: string; command: string; input: unknown; issuedAt: string; error: CommandErrorBody; key: string | null; mutation?: MutationMeta },
-): Promise<void> {
-  await writeUnit(db, a, r.changeId, async (sql) => {
+): Promise<boolean> {
+  return writeUnit(db, a, r.changeId, async (sql) => {
     if (r.mutation) {
       const [c] = await sql<{ last: string }[]>`select last_mutation_id::text as last from sync.clients where id = ${a.id} for update`;
-      if (!c || Number(c.last) >= r.mutation.id) return;
+      if (!c || Number(c.last) >= r.mutation.id) return false;
       await sql`update sync.clients set last_mutation_id = ${r.mutation.id}, last_push_at = now() where id = ${a.id}`;
     }
     await sql`
@@ -279,6 +279,7 @@ async function recordRejected(
               ${r.mutation?.deviceId ?? null}, ${r.command}, ${sql.json((r.input ?? null) as never)}, ${sql.json(r.error as never)}, ${r.key},
               ${r.mutation?.groupId ?? null}, ${r.mutation?.baseSeq ?? null}, ${r.issuedAt}, now() + ${KEEP[a.kind]}::interval)
       on conflict (owner_id, id) do nothing`;
+    return true;
   });
 }
 
@@ -354,7 +355,9 @@ export async function runMutation(
     if (!ce) throw e;
     const error = bodyOf(ce);
     const issuedAt = new Date(Math.min(Date.parse(m.issuedAt) || now, now)).toISOString();
-    await recordRejected(db, a, { changeId: m.changeId, command: m.command, input: m.input, issuedAt, error, key: null, mutation: { id: m.id, deviceId: client.deviceId, baseSeq, groupId: m.groupId ?? null } });
+    const recorded = await recordRejected(db, a, { changeId: m.changeId, command: m.command, input: m.input, issuedAt, error, key: null, mutation: { id: m.id, deviceId: client.deviceId, baseSeq, groupId: m.groupId ?? null } });
+    // A concurrent retry recorded it first: answer with what is stored, as for any repeat.
+    if (!recorded) return readUnit(db, a, (sql) => duplicate(sql, userId, client.id, m.id));
     return { id: m.id, status: 'rejected', notices: [], error };
   }
 }

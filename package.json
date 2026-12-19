@@ -24,7 +24,6 @@
     "catalog:vectors": "node --conditions=@swole/source --import tsx scripts/catalog/vectors.ts",
     "catalog:images": "node --conditions=@swole/source --import tsx scripts/catalog/images.ts",
     "catalog:compare": "node --conditions=@swole/source --import tsx scripts/catalog/compare.ts",
-    "db:types": "node scripts/dev/supabase-local.mjs gen types typescript --local > packages/shared/src/database.types.ts",
     "db:registry": "node --conditions=@swole/source --import tsx scripts/db/registry.ts",
     "db:checks": "node --conditions=@swole/source --import tsx scripts/db/checks.ts",
     "db:lookups": "node --conditions=@swole/source --import tsx scripts/db/lookups.ts",

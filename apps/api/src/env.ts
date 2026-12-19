@@ -12,11 +12,11 @@ export const env = {
    */
   databaseUrl: process.env.DATABASE_URL ?? '',
   supabaseUrl: process.env.SUPABASE_URL ?? '',
-  /** Public key; per-request clients use it + the caller's JWT so Postgres RLS applies. */
+  /** Public key: the consent page signs the user in with it. */
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? '',
   /**
-   * Bypasses RLS. For admin jobs (seeding) and for agent commands, which the API checks itself
-   * before it writes (docs/decisions/0026-mcp-first-commands.md).
+   * Supabase's admin APIs only (Storage clean-up, Auth): never for data, which goes through
+   * DATABASE_URL under RLS (build spec §4).
    */
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? '',
   /** Accounts that may review reports (comma-separated user ids). Empty: nobody (ADR 0029). */
