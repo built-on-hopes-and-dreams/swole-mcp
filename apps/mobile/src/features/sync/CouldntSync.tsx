@@ -13,10 +13,52 @@ export function usePendingCount(engine: Engine): number {
   return useLocal(engine, ['_pending'], () => engine.status().pending, [], () => engine.status().pending);
 }
 
-/** "3 waiting to sync": its own component, so a command's round trip re-renders this line alone. */
+/** The server speaks a newer protocol: the queue is kept until the app is updated (build spec §5.2). Hears only the sync's state. */
+function useUpgradeRequired(engine: Engine): boolean {
+  return useLocal(engine, ['_status'], () => engine.status().upgradeRequired, [], () => String(engine.status().upgradeRequired));
+}
+
+/**
+ * "3 waiting to sync", or "Update Swole to keep syncing" when the server answered 426: its own
+ * component, so a command's round trip re-renders this line alone.
+ */
 export function WaitingToSync() {
-  const pending = usePendingCount(useUserScope().engine);
+  const { engine } = useUserScope();
+  const pending = usePendingCount(engine);
+  const upgrade = useUpgradeRequired(engine);
+  if (upgrade) return <Label tone="accent">Update Swole to keep syncing</Label>;
   return pending > 0 ? <Label>{`${pending} waiting to sync`}</Label> : null;
+}
+
+/** Commands waiting on sync (their preview's parent went); re-reads only when that list changes. */
+function useConflicted(engine: Engine): { changeId: string; command: string }[] {
+  return useLocal(engine, ['_pending'], () => engine.conflicted(), [], () => engine.conflicted().map((c) => c.changeId).join(','));
+}
+
+/**
+ * "Waiting on sync" (build spec §5.5): a change whose preview the phone can't show, because what it
+ * changes was removed here or elsewhere. It stays until the server answers; a refusal moves it to
+ * "Couldn't sync".
+ */
+export function WaitingOnSync({ style }: { style?: object }) {
+  const t = useTheme();
+  const { engine } = useUserScope();
+  const waiting = useConflicted(engine);
+  if (!waiting.length) return null;
+  return (
+    <View style={[{ gap: t.space.sm }, style]}>
+      <Label>Waiting on sync</Label>
+      {waiting.map((w) => (
+        <View
+          key={w.changeId}
+          style={{ gap: t.space.xs, padding: t.space.md, borderRadius: t.radius.sm, borderWidth: t.effects.stroke, borderColor: t.colors.line, backgroundColor: t.colors.surface }}
+        >
+          <Body>{commandByName(w.command)?.title ?? w.command}</Body>
+          <Body tone="muted">What it changes was removed here or on another device. It shows again, or moves to Couldn't sync, once Swole has synced.</Body>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 /**

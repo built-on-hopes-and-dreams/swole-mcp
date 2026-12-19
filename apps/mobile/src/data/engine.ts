@@ -195,8 +195,11 @@ export interface Engine {
   /** Runs a refused command's input again (a new command); it leaves the list when that succeeds locally. */
   retry(changeId: string): Promise<RunResult>;
   discard(changeId: string): void;
-  /** Commands still waiting whose preview names this row (for "Waiting on sync"). */
-  waitingOn(tbl: string, key: Rec): { changeId: string; command: string; state: 'queued' | 'sent' | 'conflicted' }[];
+  /**
+   * "Waiting on sync": commands whose preview the mirror can't show (what they change went, here or on
+   * the server), oldest first. Their rows are out of the mirror, so they are listed, not marked on a row.
+   */
+  conflicted(): { changeId: string; command: string }[];
   /** Whether this phone's own commands issued after `since` wrote that row (sent or not, kept 90 days; undone ones don't count). */
   changedHereSince(tbl: string, key: Rec, since: string): boolean;
   /** The last version of a root another writer made (an agent, another phone), for editors. */
@@ -958,13 +961,7 @@ export function createEngine(deps: EngineDeps): Engine {
     discard(changeId) {
       void locked(() => sql.runSync('DELETE FROM _rejected WHERE change_id = ?', changeId)).then(() => notify(['_rejected']));
     },
-    waitingOn(tbl, key) {
-      return sql.getAllSync<{ changeId: string; command: string; state: 'queued' | 'sent' | 'conflicted' }>(
-        `SELECT DISTINCT p.change_id AS changeId, p.command, p.state FROM _pending p JOIN _pending_writes w ON w.mutation_id = p.id WHERE w.tbl = ? AND w.row_key = ? ORDER BY p.id`,
-        tbl,
-        keyText(tbl, { owner_id: owner, ...key }),
-      );
-    },
+    conflicted: () => sql.getAllSync<{ changeId: string; command: string }>(`SELECT change_id AS changeId, command FROM _pending WHERE state = 'conflicted' ORDER BY id`),
     changedHereSince(tbl, key, since) {
       return !!sql.getFirstSync(
         'SELECT 1 FROM _undo u JOIN _changes c ON c.change_id = u.change_id WHERE u.tbl = ? AND u.row_key = ? AND c.issued_at > ? AND c.undone_by_id IS NULL LIMIT 1',

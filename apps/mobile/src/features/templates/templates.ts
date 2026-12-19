@@ -68,6 +68,8 @@ export interface TemplateStore {
   live: () => Template[];
   /** Deletes it (archived; workouts keep the link) and closes it in the editor. */
   remove: (id: string) => void;
+  /** The routines that still plan it, by name: what deleting it would leave unstartable (a dry run of the delete, offline too). */
+  usedBy: (id: string) => Promise<string[]>;
   /** Brings a deleted template back, renamed if its name was taken meanwhile. */
   restore: (id: string) => void;
   /** A copy with fresh ids, named "Push 2". Resolves with its id. */
@@ -120,6 +122,8 @@ export function createTemplateStore(engine: Engine, o: { now?: () => string; /**
     live,
     uniqueName,
     remove: (id) => void engine.run('delete_template', { templateId: id }).catch(warn('delete')),
+    usedBy: async (id) =>
+      (await engine.run('delete_template', { templateId: id }, { dryRun: true })).notices.filter((n) => n.code === 'used_by_routine').map((n) => String(n.detail?.routineName)),
     restore: (id) => void engine.run('restore_template', { templateId: id }).catch(warn('restore')),
     duplicate: async (id) => (await engine.run<{ template: { id: string } }>('copy_template', { templateId: id })).output.template.id,
     fromPlan: async (plan, name, opts = {}) => {

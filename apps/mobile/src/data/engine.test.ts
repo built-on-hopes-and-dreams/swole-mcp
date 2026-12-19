@@ -125,3 +125,26 @@ test('the catalogue release is read from the file once and kept by every release
   assert.equal(catalogRev(counted, 'exercises'), 2);
   assert.equal(reads, after, 'the release applied set it');
 });
+
+test('a server on another protocol (426): "Update Swole to keep syncing" is heard on _status, the queue is kept, and no more syncs run', async () => {
+  let pushes = 0;
+  const { engine, sql } = testEngine(ME, {
+    transport: {
+      register: async () => ({ clientId: 'c', lastMutationId: 0 }),
+      push: async () => {
+        pushes++;
+        throw Object.assign(new Error('upgrade'), { status: 426, code: 'upgrade_required' });
+      },
+    },
+  });
+  writeMeta(sql, 'registered', '1');
+  await engine.run('start_workout', { name: 'Kept' });
+  let heard = 0;
+  engine.subscribe(['_status'], () => heard++);
+  await engine.sync();
+  assert.equal(engine.status().upgradeRequired, true);
+  assert.ok(heard > 0);
+  assert.equal(engine.status().pending, 1, 'the queue is kept');
+  await engine.sync();
+  assert.equal(pushes, 1, 'nothing is sent until the app is updated');
+});

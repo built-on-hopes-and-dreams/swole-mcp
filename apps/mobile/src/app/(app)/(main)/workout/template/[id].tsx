@@ -65,9 +65,14 @@ export default function TemplateSummary() {
     router.push('/workout/active');
   };
   const remove = async () => {
+    // A routine that plans it can't start those days once it goes: said before the user decides.
+    const routines = await templates.usedBy(tpl.id);
+    const planned = routines.length
+      ? ` ${routines.length === 1 ? `The routine ${routines[0]} plans it` : `The routines ${routines.join(', ')} plan it`}: those days can't be started until you change ${routines.length === 1 ? 'it' : 'them'}.`
+      : '';
     const yes = await dialog.confirm({
       title: `Delete ${tpl.name}?`,
-      message: 'It leaves your templates. Workouts done from it keep their history and still link here.',
+      message: `It leaves your templates. Workouts done from it keep their history and still link here.${planned}`,
       confirmLabel: 'Delete',
       tone: 'danger',
     });

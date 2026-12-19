@@ -249,7 +249,7 @@ export const deleteTemplate = defineCommand({
     const cur = await liveTemplate(tx, input.templateId);
     await checkVersion(tx, 'templates', { id: cur.value.id }, input.version, 'template');
     for (const r of await routinesUsing(tx, cur.value.id))
-      tx.notice({ code: 'used_by_routine', message: `Routine "${r.name}" (${r.id}) still plans this template; those days can't be started until the routine is changed.` });
+      tx.notice({ code: 'used_by_routine', message: `Routine "${r.name}" (${r.id}) still plans this template; those days can't be started until the routine is changed.`, detail: { routineId: r.id, routineName: r.name } });
     tx.update('templates', { id: cur.value.id }, { archived_at: tx.now, updated_at: tx.now });
     return { deleted: { id: cur.value.id, name: cur.value.name }, notices: [] };
   },

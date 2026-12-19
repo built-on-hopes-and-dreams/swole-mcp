@@ -11,7 +11,7 @@ import { useRunningWorkout } from '../../../../features/workout/hooks';
 import { workoutStats } from '../../../../features/workout/format';
 import { TrainingCalendar } from '../../../../features/calendar/TrainingCalendar';
 import { useWorkoutHistory } from '../../../../features/workout/history';
-import { CouldntSync } from '../../../../features/sync/CouldntSync';
+import { CouldntSync, WaitingOnSync } from '../../../../features/sync/CouldntSync';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -130,6 +130,7 @@ function Home() {
 
       <View style={{ marginTop: t.space.xl, paddingBottom: active ? 80 : 0 }}>
         <TrainingCalendar />
+        <WaitingOnSync style={{ marginTop: t.space.xl }} />
         <CouldntSync style={{ marginTop: t.space.xl }} />
       </View>
     </>

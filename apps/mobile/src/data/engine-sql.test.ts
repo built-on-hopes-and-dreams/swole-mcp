@@ -148,7 +148,7 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
     p.fail('error', 1, 'sync/push');
     await p.engine.sync();
     assert.equal(p.engine.status().conflicted, 1, 'its parent is gone: waiting on sync');
-    assert.equal(p.engine.waitingOn('workout_sets', { id: added.output.setId })[0]?.state, 'conflicted');
+    assert.deepEqual(p.engine.conflicted().map((c) => c.changeId), [added.changeId]);
     assert.equal(p.engine.read('workout_sets', { id: added.output.setId }).length, 0, 'the preview row is out of the mirror');
     assert.equal(p.engine.read('workouts', { id: w.id }).length, 0);
     await p.engine.sync();

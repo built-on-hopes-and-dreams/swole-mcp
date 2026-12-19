@@ -134,3 +134,13 @@ test('delete archives; restore brings it back; saving one deleted while its edit
   assert.equal(store.get(r.id)?.deleted, false);
   assert.deepEqual(pending().slice(-2), ['restore_routine', 'update_routine']);
 });
+
+test("deleting a template a routine plans: the dry run names the routine before anything is deleted", async () => {
+  const { engine, A, B, saved, pending } = await setup();
+  await saved(routine(A, B), null);
+  const templates = (await import('../templates/templates')).createTemplateStore(engine);
+  const before = pending();
+  assert.deepEqual(await templates.usedBy(A), ['Upper lower']);
+  assert.deepEqual(pending(), before, 'a dry run queues nothing');
+  assert.equal(templates.get(A)?.deleted, false);
+});

@@ -12,7 +12,7 @@ import { createLiveMarks, rootKey, rootOf, type LiveMarks } from '../data/marks'
 import { createServerViews } from '../features/live/serverViews';
 import { appForeground, supabaseLiveTransport } from '../data/liveSupabase';
 import { supabase } from '../auth/supabase';
-import { AppState } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 import { createActiveWorkoutStore, type ActiveWorkoutStore } from '../features/workout/active';
 import { LIBRARY_TABLES, createExerciseLibrary, type ExerciseLibrary } from '../features/exercises/library';
 import { WORKOUT_TABLES } from '../features/workout/read';
@@ -20,6 +20,8 @@ import { createTemplateStore, type TemplateStore } from '../features/templates/t
 import { createLiveRecords, type LiveRecords } from '../features/performance/live';
 import { createRoutineStore, type RoutineStore } from '../features/routines/routines';
 import { createShareStore, type ShareStore } from '../features/social/shares';
+import { postAnswerNotices } from '../features/sync/answerNotices';
+import { notices } from '../ui/notice/notices';
 
 /**
  * "Row-level security" for on-device data: every user gets their own database file and their
@@ -100,6 +102,8 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   // A restored workout's ranks, off the first frame: they make no news.
   setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
   const shares = createShareStore(engine);
+  // The server's word on a pushed command the user should hear (a replaced edit, a renamed template).
+  postAnswerNotices(engine, notices, (text) => AccessibilityInfo.announceForAccessibility(text));
   return { userId, storage, queryClient, persister, engine, live, marks, library, activeWorkout, templates, liveRecords, routines, shares };
 }
 

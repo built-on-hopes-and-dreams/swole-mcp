@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { AggregateName, DomainOf, Order, Rec, Where } from '@swole/shared';
-import type { Engine, RejectedChange, SyncStatus } from './engine';
+import type { Engine, RejectedChange } from './engine';
 import { keptFor, liveDraftState, type LiveDraftState } from './liveDraft';
 
 /**
@@ -36,11 +36,6 @@ export function useAggregate<A extends AggregateName>(
   o: { owner?: string } = {},
 ): { value: DomainOf<A>; root: Rec } | null {
   return useLocal(engine, tables, () => (key ? engine.aggregate(a, key, o) : null), [a, JSON.stringify(key), o.owner]);
-}
-
-/** How syncing stands (pending, waiting, refused, update needed), kept live. */
-export function useSyncStatus(engine: Engine): SyncStatus {
-  return useLocal(engine, ['_pending', '_rejected', '_status'], () => engine.status());
 }
 
 /** The "Couldn't sync" list. */
