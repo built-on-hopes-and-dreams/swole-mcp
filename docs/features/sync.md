@@ -15,7 +15,8 @@ The user's data lives on the phone in typed tables that mirror the server's (ADR
   - `marks.ts` + `useMarks.ts` (live marks), `live.ts` + `liveSupabase.ts` (the live channel).
   - `open.ts` (`openUserData`, `startSync`: expo-sqlite, AppState, network), `transport.ts` (the API client).
   - `ui/AgentEdit.tsx`, `features/live/AgentRow.tsx`, `AgentField.tsx`, `AgentAdding.tsx`: how marks show.
-  - `user/UserScope.tsx`: wiring (`engine`, `live`, `marks`).
+  - `user/UserScope.tsx`: wiring (`engine`, `live`, `marks`, and the stores built on the engine: `library`, `activeWorkout`, `templates`, `routines`, `shares`, `liveRecords`).
+- mobile features: the running workout is the `workouts` row with no end (`features/workout/active.ts`: every action a command; typed values sent when typing pauses); `features/live/fields.ts` (the marks of a plan's parts).
 - api: `apps/api/src/sync/routes.ts` (`/v1/sync/register|push|pull|snapshot`, `/v1/devices/push-token`), `commands/runner.ts` (`runMutation`, the `editing` hint), `catalog/` (`/v1/catalog/:domain`).
 - shared: `packages/shared/src/sync.ts` (protocol schemas), `commands/*` (every handler), `db/tx.ts` (`BaseTx`), `db/sql.ts`, `live.ts`.
 - tests: `apps/mobile/src/data/engine-sql.test.ts` (every row of build spec §5.6 and the engine list of §14), `convergence-sql.test.ts` (fast-check property, a required gate; `CONVERGENCE_RUNS`, `CONVERGENCE_SEED`, `CONVERGENCE_SHRINK`), `engine.test.ts` (offline), `test/sync-kit.ts` (phones against the API on the harness Postgres), `test/node-sqlite.ts` (`testEngine` for unit tests of code built on the engine).
@@ -25,7 +26,7 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 
 **Writing: always a command.**
 - `engine.run(name, input, { groupId? })` → `Promise<{ output, notices, changeId }>`. Runs the shared handler on the mirror, applies its writes at once (every reader of those tables re-renders), queues it. Throws `CommandError` (`invalid`, `not_found`, `conflict`, …) when the phone already knows it can't be done: nothing is written. `changeId` names the change for Undo (null for a read). Read-only commands (`get_template`, `list_workouts`, …) run locally too and queue nothing.
-- An editor save: `planEdits(base, draft)` (shared, per aggregate) → fine-grained commands, each `run` with the same `groupId`; Undo of one undoes the group.
+- An editor save: `templateEdits` / `routineEdits` / `exerciseEdits` (shared `commands/edits.ts`: the draft against the base it was loaded from) → fine-grained commands, each `run` with the same `groupId`; Undo of one undoes the group. Rows changed elsewhere that the draft didn't touch are left alone (`edits.test.ts`).
 - `{ dryRun: true }` → the notices only (the delete-template dialog's `used_by_routine`). Works offline.
 - `engine.undo(changeId)`: the generic `undo_change`, offline too (from the phone's own log, kept 90 days like the server's).
 - `engine.online(name, input)`: a `runsOn: 'server'` command (`set_username`, `list_changes`): sent now, never queued.
@@ -34,12 +35,14 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 **Reading: synchronous, live.**
 - `useRows(engine, table, where?, order?, limit?)`: the owner's rows; `{ owner_id: CATALOGUE_ACCOUNT }` reads the catalogue (`catalog.db`). Rows are the generated row shape (`rows.gen.ts`): booleans as booleans, timestamps as ISO UTC with milliseconds, generated columns (`day`, `*_owner_id`) included.
 - `useAggregate(engine, 'template', { id }, ['templates', 'template_exercises', …])`: the domain object (`AGGREGATES[a].fromRows`) and its stored root row (`root.version`, `root.archived_at`).
-- `useLocal(engine, tables, read, deps)`: any read; re-runs when one of `tables` changes. `engine.read` / `engine.aggregate` are the same reads outside React.
-- Phone-only tables: `exercise_stats`, `stats_dirty` (kept by triggers on `workout_exercises`, `workout_sets` and `workouts`), `exercise_vectors`, and `engine.drafts.get/put/remove(kind, id)` for editor drafts.
+- `useLocal(engine, tables, read, deps, gate?)`: any read; re-runs when one of `tables` changes, or, with `gate`, only when `gate()` answers something new. History, stats, records and calendars gate on `finishedRev(engine)` (`features/workout/read.ts`), so the running workout's ticks don't re-render them (`useFinishedLocal`). `engine.read` / `engine.aggregate` / `engine.aggregates` are the same reads outside React.
+- `engine.settled()`: resolves once every command started so far has run on the phone (tests; a step that must follow them).
+- Phone-only tables (`engine.sql`): `exercise_stats`, `stats_dirty` (kept by triggers on finished workouts' rows), `finished_rev`, `exercise_vectors`, and `engine.drafts.get/put/remove(kind, id)` for editor drafts and phone-only markers (the template editor's draft, the notification ask, the onboarding units step).
 
 **Sync state.**
 - `useSyncStatus(engine)`: `{ pending, conflicted, rejected, upgradeRequired, lastError, snapshotting }`.
-- `useRejected(engine)` + `engine.retry(changeId)` / `engine.discard(changeId)`: the "Couldn't sync" list (command, input, the server's error).
+- `useRejected(engine)` + `engine.retry(changeId)` / `engine.discard(changeId)`: the "Couldn't sync" list (command, input, the server's error), shown under the calendar on Home (`features/sync/CouldntSync.tsx`, with `WaitingToSync`).
+- `engine.queue(name, input)`: queue a command with no preview (Undo of an agent's change, which the phone's log doesn't hold).
 - `engine.waitingOn(table, key)`: commands whose preview of that row can't show yet ("Waiting on sync": its parent is gone).
 - `engine.onAnswer((changeId, answer) => …)`: a pushed command's notices as soon as the server answers (`overwrote` with `previous` and `by` for "Your change replaced Claude's edit · Undo"; `renamed`).
 

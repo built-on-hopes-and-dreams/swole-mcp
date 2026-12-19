@@ -68,6 +68,23 @@ Every synced table stored `(id, user_id, doc jsonb, sync columns)`: workout exer
   - **Live marks name rows, not document paths:** `LiveMark field={{ tbl, key?, col? }}`, `AgentRow`/`AgentField`/`AgentAdding` take the root table, and `useLiveDraft` compares the base with the last foreign version. A root's `version` column is left out of a change's columns.
   - **The server's pull ordered change numbers as text** (`seq::text as seq … order by seq`: 10 before 9), so a page could end at 9 with the cursor at the head and skip the rest. Fixed (order by the number) and covered by a protocol test; the convergence property found it.
   - The phone's retry after a failed sync keeps ADR 0008's backoff (5 s doubling to 15 minutes).
+- **The app on the engine (stage 3b)** departs where the spec left a gap or today's behaviour needed it:
+  - **Commands the spec didn't list, all app-only:** `replace_workout_exercise` and `replace_template_exercise` (a swap keeps the instance, its set ids, links, notes and rests; values start from the new exercise), `restore_template` (renamed "Push 2" on a clash), `restore_routine`, `restore_exercise` (an editor's "keep mine" over a delete brings it back under the same id). `add_template_exercise` and `add_template_set` take the draft's own ids and content, so a Save is the draft row for row. `save_workout_as_template` and `update_template_from_workout` take the phone's plan (skipped sets too, as the recap compares) and answer which template row each exercise and set became, so the in-memory plan is re-keyed and offers no second update; `save_workout_as_template` takes `link`. `create_exercise`/`update_exercise` take `categories` (the form sets them).
+  - **`add_*_set` with no set before it** (the first set, or one at the top) starts from the exercise's starting values with every other column empty; before, the insert lacked the value columns and was refused. `nextSetType` makes a set after a warm-up or cool-down a working set.
+  - **`update_routine` from the app re-points a running workout** whose routine plan moved (today's workout under the new plan, or none), as the phone did; agents can't touch a running workout.
+  - **`routineEdits` sends only the form's fields**: a routine's history, plan start and times are the handler's.
+  - **Phone handlers read only the library rows they need** (`libraryFor`), never the whole catalogue, and child grouping is by map: finish, start and add stay O(their exercises).
+  - **A set-type row is deleted after the sets that used it move off it** in the same command (a swap), since the server's FK is not deferrable.
+  - **`finished_rev`** (a phone-only counter bumped by triggers when a finished workout or its rows change) gates history, stats, calendars, records and reminders, so a running workout's ticks re-render none of them. `useLocal` takes that gate.
+  - **Typed values, notes and the name are sent when typing pauses (500 ms)** or before the next action, one command per field; the name shows as typed at once. Each landed command re-reads the running workout once (structural sharing keeps unchanged rows' objects, so only the changed card renders).
+  - **Undo of an agent's change** is queued unpreviewed (`engine.queue`), since the phone's log doesn't hold it; Try again of such a refusal queues it the same way.
+  - **Editors' saves are several commands in one group**: Undo takes the whole save back; a refusal of one part lists that part under "Couldn't sync". The name-taken prompt stays in the template editor.
+  - **"Couldn't sync"** is a list under the calendar on Home (command title, the server's reason, Try again and Discard); "N waiting to sync" re-renders on its own.
+  - **The finish notice** (24-hour rule) is said in the phone's words on the recap right after finishing; the command's message keeps the exact end time for agents.
+  - **Meaning search reads shipped vectors from `cat.exercise_search_vectors`** (bundled and sent with changed rows), not from the bundled pack, which keeps only the agreement probes.
+  - **The notification permission ask and the onboarding units step** are phone-only markers in `drafts`.
+  - **Medals while a workout runs use the profile's body weight**; finishing uses the latest weigh-in at or before the start (the command decides), as the recap shows.
+  - **If two devices each run a workout**, the phone shows the newest.
 
 ## Data limits (owner's answers O5/O6): enforced in the baseline, generated into the shared row codecs, one source
 | Limit | Where | Why |

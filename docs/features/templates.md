@@ -8,7 +8,7 @@ Library → Templates: list, summary (view mode), create, edit with the workout'
 
 ## Where
 - shared: `packages/shared/src/templates.ts` (schema, `templateChanges`, `applyPlan`, `templateFromPlan`, `copyTemplate`, `uniqueTemplateName`, `workoutFromTemplate`).
-- db: `supabase/migrations/20261214102919_workout_templates.sql`; local `templates` table (migration 3 in `data/local.ts`), pull in `data/pull.ts`.
+- db: `templates`, `template_exercises`, `template_exercise_metrics`, `template_exercise_set_types`, `template_sets` (baseline, ADR 0047); on the phone, the mirror (docs/features/sync.md). Commands: `packages/shared/src/commands/templates.ts`; the editor's Save: `commands/edits.ts` (`templateEdits`).
 - mobile: `src/features/templates/` (`templates.ts` store + editor, `hooks.ts`, `format.ts` change lines, `TemplateOffer.tsx`, `useOpenEditor.ts`, `starters.ts`); shared plan pieces in `features/workout/` (`PlanContext`, `planEdits`, `planTarget`, `PlanCards`).
 - routes: `library/templates`, `workout/template/[id]` (summary), `workout/template/edit`, `workout/add?target=template`, `exercise/edit?target=template`.
 
@@ -18,6 +18,6 @@ Library → Templates: list, summary (view mode), create, edit with the workout'
 - Starters are suggestions, saved only when the user saves them.
 
 ## Gotchas
-- Store code must stay RN-free (import `data/local`, `data/outbox`, never `data/db` or `data/sync`) so node tests can run it.
+- Store code must stay RN-free (take the `Engine`, never import `data/open`) so node tests can run it on `testEngine`.
 - The editor screen blocks leaving with unsaved changes (`usePreventRemove`); call its `allowLeave()` before navigating after a save.
 - Update and Save as new template write the template and the workout link in one `db.write` (`fromWorkout.ts`): both or neither.

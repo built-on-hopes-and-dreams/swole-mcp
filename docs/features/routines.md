@@ -8,7 +8,7 @@ Library → Routines: plan templates on weekdays or as a rotation over a date ra
 
 ## Where
 - shared: `packages/shared/src/calendar.ts` (day keys in a zone), `routines.ts` (schema, `resolveRoutine`, `replanRoutine`, `routineOverview`, `nextWorkouts`, `planRoutineReminders`).
-- db: `supabase/migrations/20261214135720_workout_routines.sql`; local `routines` table in `data/local.ts`, pull in `data/pull.ts`.
+- db: `routines`, `routine_weekly_days`, `routine_rotation_days`, `routine_rotation_steps`, `routine_history` (baseline, ADR 0047); on the phone, the mirror. Commands: `packages/shared/src/commands/routines.ts`; the editor's Save: `commands/edits.ts` (`routineEdits`).
 - mobile: `src/features/routines/` (`routines.ts` store, `form.ts` editor form, `hooks.ts`, `format.ts`, `useStart.ts`).
 - routes: `library/routines`, `routine/[id]`, `routine/edit`; Home card in `(tabs)/index.tsx`.
 
