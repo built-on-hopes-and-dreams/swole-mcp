@@ -1,36 +1,46 @@
-import { SOCIAL_LIMITS, type AdminReport, type PrivacySettings, type ReportRequest } from '@swole/shared';
-import { supabaseAdmin } from '../supabase.js';
+// Friends, privacy and sharing on Postgres (ADR 0029, build spec §9): every read of another person's
+// data is an app.social_* security-definer function that takes the verified viewer and asks
+// app.can_view; the API's role may call nothing else there. The viewer's own privacy is their own
+// rows, read under RLS. Rows come back as the generated codecs read them and become domain objects
+// through the aggregates (viewer copies are made in TypeScript, packages/shared social.ts).
+import { randomUUID } from 'node:crypto';
+import {
+  AGGREGATES,
+  SOCIAL_LIMITS,
+  ageOn,
+  type Exercise,
+  type PrivacySettings,
+  type RowTable,
+  type Share,
+  type Workout,
+} from '@swole/shared';
+import type { Db } from '../db/client.js';
+import { PgTx } from '../db/pg-tx.js';
+import { appActor, readUnit } from '../db/unit.js';
+import { toWire } from '../db/wire.js';
 
-/**
- * Friends, privacy and sharing persistence (ADR 0029). Every read of another person's data goes
- * through a security-definer SQL function that takes the viewer's id and applies the one access
- * rule (social_allows); only the server key may call them, and the API names the viewer from a
- * verified first-party token. Injected into the routes so tests run without a database.
- */
-export interface SocialStore {
-  /** Calls one of the public.social_* functions with named arguments; null when it returns null. */
-  call<T>(fn: SocialFn, args: Record<string, unknown>): Promise<T | null>;
-  saveSettings(userId: string, settings: PrivacySettings, bio: string | undefined): Promise<void>;
-  report(reporterId: string, r: ReportRequest): Promise<void>;
-  adminReports(status: AdminReport['status']): Promise<RawReport[]>;
-  setReportStatus(id: string, status: AdminReport['status']): Promise<boolean>;
-  markRead(userId: string, ids: string[] | null): Promise<void>;
-  savePushToken(userId: string, token: string, platform: 'android' | 'ios'): Promise<void>;
-  dropPushTokens(tokens: string[]): Promise<void>;
-  /** The phone signed this user out: stop sending it their pushes. */
-  dropPushToken(userId: string, token: string): Promise<void>;
-  bio(userId: string): Promise<string>;
-  isMinor(userId: string): Promise<boolean>;
-  /** Avatar path or provider picture → URL (profile store's rule). */
-  avatarUrl(path: string): string;
-}
+/** Argument types of the social functions, by name (named-argument calls). */
+const ARG_TYPES: Record<string, string> = {
+  viewer: 'uuid', owner: 'uuid', uid: 'uuid', other: 'uuid', profile_owner: 'uuid', item: 'uuid', cheerer: 'uuid', request_id: 'uuid',
+  comment_id: 'uuid', workout: 'uuid', target: 'uuid', item_owner: 'uuid', comment: 'uuid', p_id: 'uuid', only_id: 'uuid',
+  q: 'text', uname: 'text', item_kind: 'text', body: 'text', p_status: 'text', p_reason: 'text', p_note: 'text', only_kind: 'text', before_key: 'text',
+  before_at: 'timestamptz', since: 'timestamptz',
+  accept: 'boolean', cheer: 'boolean', muted: 'boolean',
+  ids: 'uuid[]', exercise_ids: 'text[]',
+  recipient: 'uuid', actor: 'uuid', p_kind: 'text', p_item_owner: 'uuid', p_share: 'uuid', p_workout: 'uuid', p_companion: 'uuid',
+};
+
+/** The functions that take the limits (`lim`). */
+const WITH_LIMITS = new Set([
+  'social_card', 'social_search', 'social_profile', 'social_request', 'social_answer_request', 'social_lists', 'social_friends_of', 'social_items',
+  'social_item', 'social_leaderboard', 'social_cheer', 'social_cheerers', 'social_comments', 'social_comment', 'social_notifications_of',
+  'social_claim_pushes', 'social_admin_reports',
+]);
 
 export type SocialFn =
-  | 'social_settings_of'
+  | 'social_card'
   | 'social_search'
   | 'social_profile'
-  | 'social_relationship'
-  | 'social_card'
   | 'social_request'
   | 'social_answer_request'
   | 'social_cancel_request'
@@ -55,88 +65,70 @@ export type SocialFn =
   | 'social_comment'
   | 'social_delete_comment'
   | 'social_after_workout'
+  | 'social_notify'
   | 'social_answer_tag'
   | 'social_notifications_of'
-  | 'social_claim_pushes';
+  | 'social_mark_read'
+  | 'social_claim_pushes'
+  | 'social_report'
+  | 'social_admin_reports'
+  | 'social_set_report_status';
 
-export interface RawReport {
-  id: string;
-  reporter_id: string | null;
-  target_id: string;
-  item_kind: 'share' | 'workout' | null;
-  item_owner: string | null;
-  item_id: string | null;
-  comment_id: string | null;
-  comment: string | null;
-  reason: AdminReport['reason'];
-  note: string;
-  status: AdminReport['status'];
-  created_at: string;
+export interface SocialStore {
+  /** Calls one app.social_* function with named arguments (the limits added); null when it returns null. */
+  call<T>(fn: SocialFn, args: Record<string, unknown>): Promise<T | null>;
+  /** The viewer's own privacy settings and bio, and whether they are under 18 (S5). */
+  mine(userId: string): Promise<{ settings: PrivacySettings; bio: string; minor: boolean }>;
+  dropPushTokens(tokens: string[]): Promise<void>;
+  /** Avatar path → public URL. */
+  avatarUrl(path: string): string;
 }
 
-const check = <T>({ data, error }: { data: T; error: { message: string } | null }): T => {
-  if (error) throw new Error(error.message);
-  return data;
-};
+export type RowSetJson = Record<string, Record<string, unknown>[]>;
 
-export const supabaseSocialStore = (avatarUrl: (path: string) => string): SocialStore => ({
+const wireSet = (set: RowSetJson) => Object.fromEntries(Object.entries(set).map(([t, rows]) => [t, rows.map((r) => toWire(t as RowTable, r) as Record<string, unknown>)]));
+
+/** A workout from the rows a social function returned. */
+export const workoutOf = (set: RowSetJson): Workout | null => (set.workouts?.length ? (AGGREGATES.workout.fromRows(wireSet(set)) as Workout) : null);
+/** A share from its row. */
+export const shareOf = (row: Record<string, unknown>): Share => AGGREGATES.share.fromRows({ shares: [toWire('shares', row) as Record<string, unknown>] }) as Share;
+/** An exercise from its rows. */
+export const exerciseOf = (set: RowSetJson): Exercise => AGGREGATES.exercise.fromRows(wireSet(set)) as Exercise;
+
+export const pgSocialStore = (db: () => Db, avatarUrl: (path: string) => string): SocialStore => ({
   async call<T>(fn: SocialFn, args: Record<string, unknown>) {
-    return (check(await supabaseAdmin().rpc(fn, args)) ?? null) as T | null;
+    const all = WITH_LIMITS.has(fn) ? { ...args, lim: SOCIAL_LIMITS } : args;
+    const params: unknown[] = [];
+    const named = Object.entries(all).map(([k, v]) => {
+      if (k === 'lim') {
+        params.push(JSON.stringify(v));
+        return `lim => $${params.length}::jsonb`;
+      }
+      const type = ARG_TYPES[k];
+      if (!type) throw new Error(`${fn}: unknown argument ${k}`);
+      if (type.endsWith('[]')) {
+        params.push(v == null ? null : JSON.stringify(v));
+        const n = `$${params.length}::jsonb`;
+        return `${k === 'exercise_ids' ? 'ids' : k} => case when ${n} is null then null else array(select jsonb_array_elements_text(${n}))::${type} end`;
+      }
+      params.push(v ?? null);
+      return `${k} => $${params.length}::${type}`;
+    });
+    const [r] = await db().unsafe<{ r: T | null }[]>(`select app.${fn}(${named.join(', ')}) as r`, params as never[]);
+    return (r?.r ?? null) as T | null;
   },
-  async saveSettings(userId, settings, bio) {
-    const row: Record<string, unknown> = { user_id: userId, settings, updated_at: new Date().toISOString() };
-    if (bio !== undefined) row.bio = bio;
-    check(await supabaseAdmin().from('social_settings').upsert(row, { onConflict: 'user_id' }));
-  },
-  async report(reporterId, r) {
-    check(
-      await supabaseAdmin().from('reports').insert({
-        reporter_id: reporterId,
-        target_id: r.userId,
-        item_kind: r.item?.kind ?? null,
-        item_owner: r.item?.ownerId ?? null,
-        item_id: r.item?.id ?? null,
-        comment_id: r.commentId,
-        reason: r.reason,
-        note: r.note,
-      }),
-    );
-  },
-  async adminReports(status) {
-    const rows = check(
-      await supabaseAdmin()
-        .from('reports')
-        .select('id, reporter_id, target_id, item_kind, item_owner, item_id, comment_id, reason, note, status, created_at, comments(body)')
-        .eq('status', status)
-        .order('created_at', { ascending: false })
-        .limit(SOCIAL_LIMITS.adminReportsPage),
-    ) as unknown as (Omit<RawReport, 'comment'> & { comments: { body: string } | { body: string }[] | null })[];
-    return rows.map(({ comments, ...r }) => ({ ...r, comment: (Array.isArray(comments) ? comments[0]?.body : comments?.body) ?? null }));
-  },
-  async setReportStatus(id, status) {
-    const rows = check(await supabaseAdmin().from('reports').update({ status, reviewed_at: new Date().toISOString() }).eq('id', id).select('id'));
-    return (rows ?? []).length > 0;
-  },
-  async markRead(userId, ids) {
-    let q = supabaseAdmin().from('social_notifications').update({ read_at: new Date().toISOString() }).eq('recipient_id', userId).is('read_at', null);
-    if (ids) q = q.in('id', ids);
-    check(await q);
-  },
-  async savePushToken(userId, token, platform) {
-    check(await supabaseAdmin().from('push_tokens').upsert({ token, user_id: userId, platform, updated_at: new Date().toISOString() }, { onConflict: 'token' }));
-  },
-  async dropPushToken(userId, token) {
-    check(await supabaseAdmin().from('push_tokens').delete().eq('user_id', userId).eq('token', token));
+  async mine(userId) {
+    return readUnit(db(), appActor(userId), async (sql) => {
+      const tx = new PgTx(sql, userId, new Date().toISOString(), randomUUID(), { kind: 'app', id: userId, name: 'app', scopes: [] });
+      const [privacy, profile] = await Promise.all([tx.aggregate('privacy', {}), tx.aggregate('profile', {})]);
+      if (!privacy) throw new Error('no privacy settings');
+      const { bio, ...settings } = privacy;
+      const minor = !profile?.birthDate || ageOn(profile.birthDate) < SOCIAL_LIMITS.adultAge;
+      return { settings, bio, minor };
+    });
   },
   async dropPushTokens(tokens) {
-    if (tokens.length) check(await supabaseAdmin().from('push_tokens').delete().in('token', tokens));
-  },
-  async bio(userId) {
-    const row = check(await supabaseAdmin().from('social_settings').select('bio').eq('user_id', userId).maybeSingle()) as { bio: string } | null;
-    return row?.bio ?? '';
-  },
-  async isMinor(userId) {
-    return (check(await supabaseAdmin().rpc('social_is_minor', { uid: userId })) as boolean) ?? true;
+    if (tokens.length) await db()`select app.drop_push_tokens(${tokens}::text[])`;
   },
   avatarUrl,
 });

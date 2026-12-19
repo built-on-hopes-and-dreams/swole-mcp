@@ -184,7 +184,6 @@ test('a notification without a tag reads tagStatus as null', () => {
     kind: 'cheer',
     actor: { id: '7b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', username: 'sam', displayName: 'Sam', avatarUrl: null, relationship: 'friends', requestId: null },
     item: null,
-    tagId: null,
     at,
     read: false,
   });

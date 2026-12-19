@@ -70,8 +70,8 @@ export interface ChangeSetQuery {
   groupId?: string;
 }
 
-/** What a handler's output says where the version it just wrote goes; the runner puts the change number there. */
-export const NEW_VERSION = '\u0000new-version';
+/** Marks where a handler's output names a version it just wrote; `resolveVersions` puts the stored one there. */
+const VERSION_MARK = '\u0000version:';
 
 type Patch<T extends RowTable> = Partial<Omit<WriteRow<T>, 'owner_id'>>;
 type NewRow<T extends RowTable> = Omit<WriteRow<T>, 'owner_id'> & { owner_id?: string };
@@ -90,6 +90,8 @@ export abstract class BaseTx {
   readonly undone: string[] = [];
   private n = 0;
   private readonly cache = new Map<string, RowSet>();
+  private lastPut: { root: string; key: Rec } | null = null;
+  private readonly versionMarks: { root: string; key: Rec }[] = [];
 
   readonly owner: string;
   /** The command's time: the app's issuedAt, server time for agents. Every domain time it writes. */
@@ -275,6 +277,7 @@ export abstract class BaseTx {
       this.staged.push(op);
     }
     this.cache.set(this.cacheKey(a, this.owner, key), next);
+    this.lastPut = { root: def.root, key };
   }
 
   /** Agents: refuse with `stale` unless the root's version is the one they read. */
@@ -291,9 +294,34 @@ export abstract class BaseTx {
       });
   }
 
-  /** The version the aggregates this command writes will have (filled in by the runner after commit). */
-  newVersion(): string {
-    return NEW_VERSION;
+  /**
+   * The version an aggregate has once this command is applied (by default the one `put` last wrote): a
+   * mark that `resolveVersions` replaces with the stored root's version after the writes. A put that
+   * changed nothing keeps the version it had, so the answer is exact either way.
+   */
+  newVersion(a?: AggregateName, key?: Rec): string {
+    const target = a ? { root: AGGREGATES[a].root, key: key! } : this.lastPut;
+    if (!target) throw new Error('newVersion() before any put');
+    this.versionMarks.push(target);
+    return `${VERSION_MARK}${this.versionMarks.length - 1}`;
+  }
+
+  /** Replaces every version mark in a handler's output with the root's stored version (call after the writes). */
+  async resolveVersions<T>(output: T): Promise<T> {
+    if (!this.versionMarks.length) return output;
+    const versions = await Promise.all(
+      this.versionMarks.map(async (m) => {
+        const [row] = await this.read(m.root, { owner_id: this.owner, ...(m.key as Where) }, [], 1);
+        return row ? String(row.version) : '';
+      }),
+    );
+    const fill = (v: unknown): unknown => {
+      if (typeof v === 'string' && v.startsWith(VERSION_MARK)) return versions[Number(v.slice(VERSION_MARK.length))];
+      if (Array.isArray(v)) return v.map(fill);
+      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)]));
+      return v;
+    };
+    return fill(output) as T;
   }
 
   notice(n: Notice): void {

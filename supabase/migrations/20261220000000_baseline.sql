@@ -1803,6 +1803,12 @@ language sql stable security definer set search_path = '' as $$
   group by g.display_name $$;
 revoke execute on function app.principal_of(uuid, text) from public;
 grant execute on function app.principal_of(uuid, text) to swole_api;
+-- When an agent was last used (Connected agents): written on the agent's own calls, whose actor may not
+-- write grants (not in the build spec, which had no door for it).
+create function app.touch_access_grant(p_owner uuid, p_client_id text) returns void language sql security definer set search_path = '' as $$
+  update app.access_grants set last_used_at = now() where owner_id = p_owner and principal_kind = 'agent' and principal_id = p_client_id $$;
+revoke execute on function app.touch_access_grant(uuid, text) from public;
+grant execute on function app.touch_access_grant(uuid, text) to swole_api;
 
 -- "<agent> is editing": the runner's hint just before an agent's commit (ADR 0030), on the owner's own
 -- topic only. The app's own commands send none.
@@ -1836,8 +1842,550 @@ grant execute on function app.claim_push_token(uuid, text), app.drop_push_tokens
 -- Catalogue-only tables: public reference data.
 grant select on app.accounts, app.catalog_releases, app.food_families, app.food_aliases, app.exercise_search_vectors to swole_api;
 
--- Social tables: no table grants; app.social_* security-definer functions (ported from today's
--- public.social_* onto these tables) are the only door, each executable by swole_api only.
+-- Social tables: no table grants. The app.social_* security-definer functions below (today's
+-- public.social_* ported onto these tables) are the only door, each executable by swole_api only.
+-- The API names the viewer from a verified first-party token. Every visibility question is
+-- app.can_view (the audience truth table); these functions hold no audience logic of their own.
+-- `lim` is packages/shared SOCIAL_LIMITS as JSON, passed by the API on every call: the limits have
+-- one source (the build spec deleted social_limit(); its parity test went with it).
+-- An item is a share or a workout; its key is '<kind>.<owner>.<id>'.
+
+-- Who reads `owner`'s data while `viewer` looks at `subject`'s profile: the viewer, except that the
+-- S7 stand-in friend is a friend of the previewed profile only and a stranger to everyone else.
+create function app.social_reader(viewer uuid, owner uuid, subject uuid) returns uuid language sql immutable set search_path = '' as $$
+  select case when viewer = '00000000-0000-0000-0000-00000000f001' and owner is distinct from subject
+    then '00000000-0000-0000-0000-000000000000'::uuid else viewer end $$;
+
+create function app.social_blocked(x uuid, y uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from app.blocks b where (b.blocker_id = x and b.blocked_id = y) or (b.blocker_id = y and b.blocked_id = x)) $$;
+create function app.social_friends(x uuid, y uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from app.friendships f where f.user_a = least(x, y) and f.user_b = greatest(x, y)) $$;
+
+-- How `viewer` relates to `uid`, and the request's id. A decline is never announced: the sender keeps
+-- seeing Requested until the request expires.
+create function app.social_relationship(viewer uuid, uid uuid, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  with fresh as (select now() - make_interval(days => (lim ->> 'requestExpiryDays')::int) as t)
+  select case
+    when viewer = uid then jsonb_build_object('relationship', 'self', 'requestId', null)
+    when app.social_friends(viewer, uid) then jsonb_build_object('relationship', 'friends', 'requestId', null)
+    when exists (select 1 from app.friend_requests r where r.from_id = uid and r.to_id = viewer and r.status = 'pending' and r.created_at > (select t from fresh))
+      then jsonb_build_object('relationship', 'incoming', 'requestId',
+             (select r.id from app.friend_requests r where r.from_id = uid and r.to_id = viewer and r.status = 'pending' order by r.created_at desc limit 1))
+    when exists (select 1 from app.friend_requests r where r.from_id = viewer and r.to_id = uid and r.status in ('pending','declined') and r.created_at > (select t from fresh))
+      then jsonb_build_object('relationship', 'requested', 'requestId',
+             (select r.id from app.friend_requests r where r.from_id = viewer and r.to_id = uid and r.status in ('pending','declined') order by r.created_at desc limit 1))
+    else jsonb_build_object('relationship', 'none', 'requestId', null) end $$;
+
+create function app.social_card(viewer uuid, uid uuid, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', p.owner_id, 'username', p.username, 'displayName', p.display_name,
+           'avatarPath', p.avatar_path, 'providerAvatarUrl', p.provider_avatar_url) || app.social_relationship(viewer, p.owner_id, lim)
+  from app.profiles p where p.owner_id = uid and p.username is not null $$;
+
+-- A workout's rows, table by table, as the API's workout aggregate reads them (viewer copies are made in TypeScript).
+create function app.social_workout_rows(owner uuid, workout uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'workouts', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.workouts t where t.owner_id = owner and t.id = workout),
+    'workout_exercises', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.workout_exercises t where t.owner_id = owner and t.workout_id = workout),
+    'workout_exercise_metrics', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.workout_exercise_metrics t where t.owner_id = owner and t.workout_id = workout),
+    'workout_exercise_set_types', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.workout_exercise_set_types t where t.owner_id = owner and t.workout_id = workout),
+    'workout_sets', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.workout_sets t where t.owner_id = owner and t.workout_id = workout),
+    'workout_records', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.workout_records t where t.owner_id = owner and t.workout_id = workout),
+    'workout_companions', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.workout_companions t where t.owner_id = owner and t.workout_id = workout)) $$;
+create function app.social_exercise_rows(owner uuid, exercise text) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'exercises', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.exercises t where t.owner_id = owner and t.id = exercise),
+    'exercise_aliases', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.exercise_aliases t where t.owner_id = owner and t.exercise_id = exercise),
+    'exercise_muscles', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.exercise_muscles t where t.owner_id = owner and t.exercise_id = exercise),
+    'exercise_category_links', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.exercise_category_links t where t.owner_id = owner and t.exercise_id = exercise),
+    'exercise_equipment', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.exercise_equipment t where t.owner_id = owner and t.exercise_id = exercise),
+    'exercise_metrics', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.exercise_metrics t where t.owner_id = owner and t.exercise_id = exercise),
+    'exercise_set_types', (select coalesce(jsonb_agg(to_jsonb(t)), '[]') from app.exercise_set_types t where t.owner_id = owner and t.exercise_id = exercise)) $$;
+
+-- ── search and profiles ──────────────────────────────────────────────────────
+
+create function app.social_search(viewer uuid, q text, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  with term as (select lower(btrim(q)) as t, replace(replace(replace(lower(btrim(q)), '\', '\\'), '%', '\%'), '_', '\_') as pat)
+  select coalesce(jsonb_agg(app.social_card(viewer, x.owner_id, lim) order by x.exact desc, x.username), '[]'::jsonb)
+  from (
+    select p.owner_id, p.username, p.username = (select t from term) as exact
+    from app.profiles p join app.privacy_settings s on s.owner_id = p.owner_id
+    where p.username is not null and p.onboarded_at is not null and p.owner_id <> viewer
+      and not app.social_blocked(viewer, p.owner_id)
+      and s.discoverable                                    -- switched off (S6): not found; a QR code or invite link still opens the profile
+      and (p.username = (select t from term)
+           or (not app.is_minor(p.owner_id)
+               and (p.username like (select pat from term) || '%' or lower(p.display_name) like '%' || (select pat from term) || '%')))
+    order by (p.username = (select t from term)) desc, p.username
+    limit (lim ->> 'searchResults')::int
+  ) x $$;
+
+-- The header of a profile and what this viewer may open. Null when not found or blocked.
+create function app.social_profile(viewer uuid, uname text, lim jsonb) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare p app.profiles; s app.privacy_settings; tier text; acct text; open boolean; can_body boolean; w app.weigh_ins;
+begin
+  select * into p from app.profiles where username = lower(uname) and onboarded_at is not null;
+  if not found then return null; end if;
+  tier := app.viewer_tier(viewer, p.owner_id);
+  if tier = 'blocked' then return null; end if;
+  select * into s from app.privacy_settings where owner_id = p.owner_id;
+  acct := case when app.is_minor(p.owner_id) then 'private' else coalesce(s.account_visibility, 'private') end;
+  open := tier in ('self', 'friend') or acct = 'public';
+  can_body := app.can_view(viewer, p.owner_id, 'body');
+  select * into w from app.weigh_ins where owner_id = p.owner_id order by at desc, id desc limit 1;
+  return jsonb_build_object(
+    'user', app.social_card(viewer, p.owner_id, lim),
+    'account', acct,
+    'friendsCount', (select count(*) from app.friendships f where f.user_a = p.owner_id or f.user_b = p.owner_id),
+    'bio', case when open and app.can_view(viewer, p.owner_id, 'bio') then nullif(s.bio, '') end,
+    'open', open,
+    'can', jsonb_build_object(
+      'workouts', open and app.can_view(viewer, p.owner_id, 'workouts'),
+      'records', open and app.can_view(viewer, p.owner_id, 'records'),
+      'achievements', open and app.can_view(viewer, p.owner_id, 'achievements'),
+      'stats', open and app.can_view(viewer, p.owner_id, 'stats'),
+      'body', open and can_body,
+      'friendsList', open and app.can_view(viewer, p.owner_id, 'friends_list'),
+      'copy', tier = 'friend' and coalesce(s.allow_copy, false)),
+    'body', case when open and can_body then jsonb_build_object('bodyMassKg', w.mass_kg, 'statureM', p.stature_m, 'sex', p.sex) end,
+    'muted', exists (select 1 from app.friend_mutes m where m.owner_id = viewer and m.friend_id = p.owner_id),
+    'ownerId', p.owner_id);
+end $$;
+
+-- ── requests and friends ─────────────────────────────────────────────────────
+
+-- Adds (or refreshes) one notification and returns its id.
+create function app.social_notify(recipient uuid, p_kind text, actor uuid, p_item_owner uuid, p_share uuid, p_workout uuid, p_companion uuid)
+returns uuid language sql security definer set search_path = '' as $$
+  insert into app.notifications (id, recipient_id, kind, actor_id, item_owner_id, share_id, workout_id, companion_id)
+  values (gen_random_uuid(), recipient, p_kind, actor, p_item_owner, p_share, p_workout, p_companion)
+  on conflict (recipient_id, kind, actor_id, share_id, workout_id) do update
+    set created_at = now(), read_at = null, push_due = true, companion_id = excluded.companion_id
+  returning id $$;
+
+-- Accept or decline a request sent to the viewer. A decline is silent.
+create function app.social_answer_request(viewer uuid, request_id uuid, accept boolean, lim jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r app.friend_requests; n uuid;
+begin
+  select * into r from app.friend_requests where id = request_id and to_id = viewer and status = 'pending' for update;
+  if not found or app.social_blocked(viewer, r.from_id) then return jsonb_build_object('result', 'not_found'); end if;
+  update app.friend_requests set status = case when accept then 'accepted' else 'declined' end, answered_at = now() where id = r.id;
+  -- Answered either way, so it no longer waits in the notifications (or the Network tab's count).
+  delete from app.notifications where recipient_id = viewer and kind = 'friend_request' and actor_id = r.from_id;
+  if not accept then return jsonb_build_object('result', 'declined'); end if;
+  insert into app.friendships (user_a, user_b) values (least(viewer, r.from_id), greatest(viewer, r.from_id)) on conflict do nothing;
+  update app.friend_requests set status = 'accepted', answered_at = now() where from_id = viewer and to_id = r.from_id and status in ('pending','declined');
+  n := app.social_notify(r.from_id, 'friend_accept', viewer, null, null, null, null);
+  return jsonb_build_object('result', 'accepted', 'notification', n);
+end $$;
+
+-- Send a request. If they already asked me, this accepts theirs. result: sent | accepted |
+-- already_friends | already_requested | not_found | rate_limited | too_many_pending.
+create function app.social_request(viewer uuid, uname text, lim jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare target uuid; theirs uuid; n uuid; fresh timestamptz := now() - make_interval(days => (lim ->> 'requestExpiryDays')::int);
+begin
+  select p.owner_id into target from app.profiles p where p.username = lower(uname) and p.onboarded_at is not null;
+  if target is null or target = viewer or app.social_blocked(viewer, target) then return jsonb_build_object('result', 'not_found'); end if;
+  if app.social_friends(viewer, target) then return jsonb_build_object('result', 'already_friends'); end if;
+  select r.id into theirs from app.friend_requests r where r.from_id = target and r.to_id = viewer and r.status = 'pending' and r.created_at > fresh
+    order by r.created_at desc limit 1;
+  if theirs is not null then return app.social_answer_request(viewer, theirs, true, lim); end if;
+  -- Expired ones free the pair for a new request.
+  update app.friend_requests set status = 'expired', answered_at = now()
+    where from_id = viewer and to_id = target and status in ('pending','declined') and created_at <= fresh;
+  if exists (select 1 from app.friend_requests r where r.from_id = viewer and r.to_id = target and r.status in ('pending','declined')) then
+    return jsonb_build_object('result', 'already_requested');
+  end if;
+  if (select count(*) from app.friend_requests r where r.from_id = viewer and r.created_at > now() - interval '1 day') >= (lim ->> 'requestsPerDay')::int then
+    return jsonb_build_object('result', 'rate_limited');
+  end if;
+  if (select count(*) from app.friend_requests r where r.from_id = viewer and r.status = 'pending' and r.created_at > fresh) >= (lim ->> 'pendingRequests')::int then
+    return jsonb_build_object('result', 'too_many_pending');
+  end if;
+  insert into app.friend_requests (id, from_id, to_id) values (gen_random_uuid(), viewer, target);
+  n := app.social_notify(target, 'friend_request', viewer, null, null, null, null);
+  return jsonb_build_object('result', 'sent', 'notification', n);
+end $$;
+
+create function app.social_cancel_request(viewer uuid, request_id uuid) returns boolean language plpgsql security definer set search_path = '' as $$
+declare r app.friend_requests;
+begin
+  update app.friend_requests set status = 'cancelled', answered_at = now()
+    where id = request_id and from_id = viewer and status in ('pending','declined') returning * into r;
+  if not found then return false; end if;
+  delete from app.notifications where recipient_id = r.to_id and kind = 'friend_request' and actor_id = viewer;
+  return true;
+end $$;
+
+-- Silent and mutual; the mutes go with the friendship (FK cascade).
+create function app.social_remove_friend(viewer uuid, other uuid) returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  delete from app.friendships where user_a = least(viewer, other) and user_b = greatest(viewer, other);
+  if not found then return false; end if;
+  update app.friend_requests set status = 'cancelled', answered_at = now()
+    where ((from_id = viewer and to_id = other) or (from_id = other and to_id = viewer)) and status in ('pending','declined');
+  return true;
+end $$;
+
+create function app.social_mute(viewer uuid, other uuid, muted boolean) returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if not app.social_friends(viewer, other) then return false; end if;
+  if muted then insert into app.friend_mutes (owner_id, friend_id) values (viewer, other) on conflict do nothing;
+  else delete from app.friend_mutes where owner_id = viewer and friend_id = other; end if;
+  return true;
+end $$;
+
+-- Block: ends the friendship, requests, tag answers and notifications both ways; the other person is
+-- not told. The tags themselves are the owner's workout rows: they stay, and every view leaves a blocked
+-- person out.
+create function app.social_block(viewer uuid, other uuid) returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if viewer = other or not exists (select 1 from app.accounts a where a.id = other and a.kind = 'person') then return false; end if;
+  insert into app.blocks (blocker_id, blocked_id) values (viewer, other) on conflict do nothing;
+  delete from app.friendships where user_a = least(viewer, other) and user_b = greatest(viewer, other);
+  update app.friend_requests set status = 'cancelled', answered_at = now()
+    where ((from_id = viewer and to_id = other) or (from_id = other and to_id = viewer)) and status in ('pending','declined');
+  delete from app.companion_answers where (owner_id = viewer and companion_id = other) or (owner_id = other and companion_id = viewer);
+  delete from app.notifications where (recipient_id = viewer and actor_id = other) or (recipient_id = other and actor_id = viewer);
+  return true;
+end $$;
+
+create function app.social_unblock(viewer uuid, other uuid) returns boolean language sql security definer set search_path = '' as $$
+  with d as (delete from app.blocks where blocker_id = viewer and blocked_id = other returning 1) select exists (select 1 from d) $$;
+
+create function app.social_lists(viewer uuid, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  with fresh as (select now() - make_interval(days => (lim ->> 'requestExpiryDays')::int) as t)
+  select jsonb_build_object(
+    'incoming', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'from', app.social_card(viewer, r.from_id, lim), 'at', r.created_at) order by r.created_at desc)
+                 from app.friend_requests r
+                 where r.to_id = viewer and r.status = 'pending' and r.created_at > (select t from fresh) and not app.social_blocked(viewer, r.from_id)), '[]'::jsonb),
+    'sent', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'to', app.social_card(viewer, r.to_id, lim), 'at', r.created_at) order by r.created_at desc)
+                 from app.friend_requests r
+                 where r.from_id = viewer and r.status in ('pending','declined') and r.created_at > (select t from fresh)), '[]'::jsonb),
+    'friends', coalesce((select jsonb_agg(app.social_card(viewer, x.other, lim)
+                   || jsonb_build_object('muted', exists (select 1 from app.friend_mutes m where m.owner_id = viewer and m.friend_id = x.other)))
+                 from (select case when f.user_a = viewer then f.user_b else f.user_a end as other
+                       from app.friendships f where f.user_a = viewer or f.user_b = viewer) x), '[]'::jsonb),
+    'blocked', coalesce((select jsonb_agg(jsonb_build_object('id', p.owner_id, 'username', p.username, 'displayName', p.display_name,
+                   'avatarPath', p.avatar_path, 'providerAvatarUrl', p.provider_avatar_url, 'at', b.created_at) order by b.created_at desc)
+                 from app.blocks b join app.profiles p on p.owner_id = b.blocked_id where b.blocker_id = viewer), '[]'::jsonb)) $$;
+
+-- A user's friends, if the viewer may see that list.
+create function app.social_friends_of(viewer uuid, owner uuid, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when app.can_view(viewer, owner, 'friends_list') then
+    coalesce((select jsonb_agg(app.social_card(viewer, x.other, lim) || jsonb_build_object('muted', false))
+      from (select case when f.user_a = owner then f.user_b else f.user_a end as other from app.friendships f where f.user_a = owner or f.user_b = owner) x
+      where not app.social_blocked(viewer, x.other) and app.social_card(viewer, x.other, lim) is not null), '[]'::jsonb) end $$;
+
+-- ── what others see: workouts, shares, feed ──────────────────────────────────
+
+-- Workouts and shares this viewer may see, newest first, with their rows (viewer copies are made by
+-- the API). `profile_owner` null = the feed (self + unmuted friends); else one profile's activity,
+-- plus workouts others tagged it in and it accepted, read by the stand-in reader (social_reader).
+create function app.social_items(viewer uuid, profile_owner uuid, before_at timestamptz, before_key text, lim jsonb,
+                                 only_kind text default null, only_id uuid default null) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with people as (
+    select viewer as uid where profile_owner is null
+    union
+    select case when f.user_a = viewer then f.user_b else f.user_a end
+    from app.friendships f
+    where profile_owner is null and (f.user_a = viewer or f.user_b = viewer)
+      and not exists (select 1 from app.friend_mutes m where m.owner_id = viewer and m.friend_id = case when f.user_a = viewer then f.user_b else f.user_a end)
+    union
+    select profile_owner where profile_owner is not null
+  ),
+  share_items as (
+    select 'share' as kind, s.owner_id, s.id as item_id, s.created_at as at, s.workout_id, viewer as reader, to_jsonb(s) as share, s.kind as share_kind
+    from app.shares s
+    join people pe on pe.uid = s.owner_id
+    join app.workouts w on w.owner_id = s.owner_id and w.id = s.workout_id
+    where s.archived_at is null
+      and (only_id is null or (only_kind = 'share' and s.id = only_id))
+      and app.can_view(viewer, s.owner_id, 'workouts', s.audience)
+  ),
+  workout_items as (
+    select 'workout' as kind, w.owner_id, w.id as item_id, w.started_at as at, w.id as workout_id, viewer as reader, null::jsonb as share, null::text as share_kind
+    from app.workouts w
+    join people pe on pe.uid = w.owner_id
+    where w.ended_at is not null
+      and (only_id is null or (only_kind = 'workout' and w.id = only_id))
+      and app.can_view(viewer, w.owner_id, 'workouts', w.audience)
+      -- A whole-workout share already shows it.
+      and not exists (select 1 from share_items si where si.owner_id = w.owner_id and si.workout_id = w.id and si.share_kind = 'workout')
+    union all
+    select 'workout', w.owner_id, w.id, w.started_at, w.id, app.social_reader(viewer, w.owner_id, profile_owner), null::jsonb, null::text
+    from app.companion_answers a
+    join app.workouts w on w.owner_id = a.owner_id and w.id = a.workout_id
+    where profile_owner is not null and a.companion_id = profile_owner and a.status = 'accepted' and only_id is null and w.ended_at is not null
+      and app.can_view(app.social_reader(viewer, w.owner_id, profile_owner), w.owner_id, 'workouts', w.audience)
+  ),
+  everything as (select * from share_items union all select * from workout_items),
+  page as (
+    select *, kind || '.' || owner_id || '.' || item_id as key from everything
+    where before_at is null or (at, kind || '.' || owner_id || '.' || item_id) < (before_at, before_key)
+    order by at desc, kind || '.' || owner_id || '.' || item_id desc
+    limit (lim ->> 'feedPage')::int
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'kind', e.kind, 'ownerId', e.owner_id, 'id', e.item_id, 'at', e.at, 'key', e.key,
+      'share', e.share, 'workout', app.social_workout_rows(e.owner_id, e.workout_id),
+      'showBody', app.can_view(e.reader, e.owner_id, 'body'),
+      'showRecords', app.can_view(e.reader, e.owner_id, 'records')
+                     and (select w.audience from app.workouts w where w.owner_id = e.owner_id and w.id = e.workout_id) <> 'only_me',
+      'hideWeights', e.owner_id <> viewer and coalesce((select s.hide_weights_by_default from app.privacy_settings s where s.owner_id = e.owner_id), false),
+      'cheers', (select count(*) from app.cheers c where c.item_owner_id = e.owner_id
+                   and (case when e.kind = 'share' then c.share_id else c.workout_id end) = e.item_id and not app.social_blocked(viewer, c.user_id)),
+      'cheered', exists (select 1 from app.cheers c where c.item_owner_id = e.owner_id
+                   and (case when e.kind = 'share' then c.share_id else c.workout_id end) = e.item_id and c.user_id = viewer),
+      'comments', (select count(*) from app.comments c where c.item_owner_id = e.owner_id
+                     and (case when e.kind = 'share' then c.share_id else c.workout_id end) = e.item_id and c.deleted_at is null and not app.social_blocked(viewer, c.user_id)),
+      'companions', coalesce((select jsonb_agg(a.companion_id) from app.companion_answers a
+                       where a.owner_id = e.owner_id and a.workout_id = e.workout_id and a.status = 'accepted' and not app.social_blocked(viewer, a.companion_id)), '[]'::jsonb)
+    ) order by e.at desc, e.key desc), '[]'::jsonb)
+  from page e $$;
+
+-- One item by its key, if the viewer may see it (same shape as a social_items row).
+create function app.social_item(viewer uuid, item_kind text, owner uuid, item uuid, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  select r from jsonb_array_elements(app.social_items(viewer, owner, null, null, lim, item_kind, item)) r
+  where (r ->> 'ownerId')::uuid = owner limit 1 $$;
+
+-- A workout set to Only me by hand stays out of everything others see: its PRs, stats and the leaderboard.
+-- Workouts with medals whose records the viewer may see, oldest first.
+create function app.social_record_workouts(viewer uuid, owner uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when app.can_view(viewer, owner, 'records') then
+    coalesce((select jsonb_agg(app.social_workout_rows(owner, w.id) order by w.started_at)
+      from app.workouts w
+      where w.owner_id = owner and w.ended_at is not null and w.audience <> 'only_me'
+        and exists (select 1 from app.workout_records r where r.owner_id = owner and r.workout_id = w.id)), '[]'::jsonb) end $$;
+
+-- Finished workouts since `since` for a stats summary; null when the viewer may not see that owner's stats.
+create function app.social_stat_workouts(viewer uuid, owner uuid, since timestamptz) returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when app.can_view(viewer, owner, 'stats') then
+    coalesce((select jsonb_agg(app.social_workout_rows(owner, w.id))
+      from app.workouts w where w.owner_id = owner and w.started_at >= since and w.ended_at is not null and w.audience <> 'only_me'), '[]'::jsonb) end $$;
+
+-- Weekly leaderboard (S14): the viewer and friends who opted in, with their finished workouts since `since`.
+create function app.social_leaderboard(viewer uuid, since timestamptz, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('user', app.social_card(viewer, x.uid, lim), 'workouts',
+           coalesce((select jsonb_agg(app.social_workout_rows(x.uid, w.id)) from app.workouts w
+                     where w.owner_id = x.uid and w.started_at >= since and w.ended_at is not null and w.audience <> 'only_me'), '[]'::jsonb))), '[]'::jsonb)
+  from (
+    select o.uid from (
+      select viewer as uid
+      union
+      select case when f.user_a = viewer then f.user_b else f.user_a end from app.friendships f where f.user_a = viewer or f.user_b = viewer
+    ) o join app.privacy_settings s on s.owner_id = o.uid
+    where s.leaderboard and not app.is_minor(o.uid) and app.social_card(viewer, o.uid, lim) is not null
+  ) x $$;
+
+-- S9: a friend's workout to copy, with their own exercises it uses, if they allow copying and the viewer may see it.
+create function app.social_copy_source(viewer uuid, owner uuid, workout uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('workout', app.social_workout_rows(owner, w.id), 'exercises',
+           coalesce((select jsonb_agg(app.social_exercise_rows(owner, e.id))
+                     from app.exercises e where e.owner_id = owner
+                       and e.id in (select x.exercise_id from app.workout_exercises x where x.owner_id = owner and x.workout_id = w.id)), '[]'::jsonb))
+  from app.workouts w join app.privacy_settings s on s.owner_id = w.owner_id
+  where w.owner_id = owner and w.id = workout
+    and app.viewer_tier(viewer, owner) = 'friend' and s.allow_copy
+    and app.can_view(viewer, owner, 'workouts', w.audience) $$;
+
+-- Body fraction of the exercises named (catalogue and the owner's own), for viewer copies.
+create function app.social_body_fractions(owner uuid, ids text[]) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(e.id, e.body_fraction), '{}'::jsonb)
+  from app.exercises e where e.id = any (ids) and e.owner_id in (owner, '00000000-0000-0000-0000-0000000000ca') $$;
+
+-- What a viewer's copy of this owner's workouts keeps: body figures, records, weights.
+create function app.social_view_flags(viewer uuid, owner uuid) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'showBody', app.can_view(viewer, owner, 'body'),
+    'showRecords', app.can_view(viewer, owner, 'records'),
+    'hideWeights', viewer <> owner and coalesce((select s.hide_weights_by_default from app.privacy_settings s where s.owner_id = owner), false)) $$;
+
+-- ── cheers, comments ─────────────────────────────────────────────────────────
+
+create function app.social_cheer(viewer uuid, item_kind text, owner uuid, item uuid, cheer boolean, lim jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare n uuid; added integer;
+begin
+  if app.social_item(viewer, item_kind, owner, item, lim) is null then return jsonb_build_object('result', 'not_found'); end if;
+  if cheer then
+    insert into app.cheers (id, item_owner_id, share_id, workout_id, user_id)
+    values (gen_random_uuid(), owner, case when item_kind = 'share' then item end, case when item_kind = 'workout' then item end, viewer)
+    on conflict do nothing;
+    get diagnostics added = row_count;
+    if added > 0 and owner <> viewer then
+      n := app.social_notify(owner, 'cheer', viewer, owner, case when item_kind = 'share' then item end, case when item_kind = 'workout' then item end, null);
+    end if;
+  else
+    delete from app.cheers c where c.item_owner_id = owner and c.user_id = viewer
+      and (case when item_kind = 'share' then c.share_id else c.workout_id end) = item;
+  end if;
+  return jsonb_build_object('result', 'ok', 'notification', n);
+end $$;
+
+-- Who cheered an item the viewer may see.
+create function app.social_cheerers(viewer uuid, item_kind text, owner uuid, item uuid, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when app.social_item(viewer, item_kind, owner, item, lim) is not null then
+    coalesce((select jsonb_agg(app.social_card(viewer, c.user_id, lim) order by c.created_at desc)
+      from app.cheers c where c.item_owner_id = owner and (case when item_kind = 'share' then c.share_id else c.workout_id end) = item
+        and not app.social_blocked(viewer, c.user_id)), '[]'::jsonb) end $$;
+
+-- The owner removes someone's cheer from their own item.
+create function app.social_remove_cheer(viewer uuid, item_kind text, item uuid, cheerer uuid) returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  delete from app.cheers c where c.item_owner_id = viewer and c.user_id = cheerer and (case when item_kind = 'share' then c.share_id else c.workout_id end) = item;
+  return found;
+end $$;
+
+create function app.social_comments(viewer uuid, item_kind text, owner uuid, item uuid, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  select case when app.social_item(viewer, item_kind, owner, item, lim) is not null then
+    coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'author', app.social_card(viewer, c.user_id, lim), 'body', c.body,
+                'at', c.created_at, 'mine', c.user_id = viewer) order by c.created_at)
+      from app.comments c where c.item_owner_id = owner and (case when item_kind = 'share' then c.share_id else c.workout_id end) = item
+        and c.deleted_at is null and not app.social_blocked(viewer, c.user_id)), '[]'::jsonb) end $$;
+
+create function app.social_comment(viewer uuid, item_kind text, owner uuid, item uuid, body text, lim jsonb) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare cid uuid := gen_random_uuid(); n uuid;
+begin
+  if app.social_item(viewer, item_kind, owner, item, lim) is null then return jsonb_build_object('result', 'not_found'); end if;
+  insert into app.comments (id, item_owner_id, share_id, workout_id, user_id, body)
+  values (cid, owner, case when item_kind = 'share' then item end, case when item_kind = 'workout' then item end, viewer, btrim(body));
+  if owner <> viewer then
+    n := app.social_notify(owner, 'comment', viewer, owner, case when item_kind = 'share' then item end, case when item_kind = 'workout' then item end, null);
+  end if;
+  return jsonb_build_object('result', 'ok', 'id', cid, 'notification', n);
+end $$;
+
+-- The author, or the owner of the post, may delete a comment.
+create function app.social_delete_comment(viewer uuid, comment_id uuid) returns boolean language sql security definer set search_path = '' as $$
+  with d as (update app.comments set deleted_at = now()
+             where id = comment_id and deleted_at is null and (user_id = viewer or item_owner_id = viewer) returning 1)
+  select exists (select 1 from d) $$;
+
+-- ── tags (S11) and friends' records ──────────────────────────────────────────
+
+-- After the owner's workout changed (the jobs worker runs it for a friend_record effect): tell each
+-- tagged friend once, and tell friends who asked for it about new records, once per workout. A tag
+-- the workout no longer names took its answer and notification with it (FK cascades).
+create function app.social_after_workout(owner uuid, workout uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare w app.workouts; friend uuid; n uuid; out uuid[] := '{}';
+begin
+  select * into w from app.workouts where owner_id = owner and id = workout;
+  if not found then return '[]'::jsonb; end if;
+  for friend in select c.companion_id from app.workout_companions c where c.owner_id = owner and c.workout_id = workout loop
+    continue when not app.social_friends(owner, friend);
+    continue when exists (select 1 from app.notifications x where x.recipient_id = friend and x.kind = 'tag' and x.actor_id = owner and x.workout_id = workout);
+    continue when exists (select 1 from app.companion_answers a where a.owner_id = owner and a.workout_id = workout and a.companion_id = friend);
+    n := app.social_notify(friend, 'tag', owner, owner, null, workout, friend);
+    out := out || n;
+  end loop;
+  if w.ended_at is not null and w.audience <> 'only_me'
+     and exists (select 1 from app.workout_records r where r.owner_id = owner and r.workout_id = workout) then
+    for friend in select case when f.user_a = owner then f.user_b else f.user_a end from app.friendships f where f.user_a = owner or f.user_b = owner loop
+      continue when not coalesce((select p.push from app.notification_preferences p where p.owner_id = friend and p.kind = 'friend_record'), false);
+      continue when not app.can_view(friend, owner, 'records');
+      continue when exists (select 1 from app.notifications x where x.recipient_id = friend and x.kind = 'friend_record' and x.actor_id = owner and x.workout_id = workout);
+      n := app.social_notify(friend, 'friend_record', owner, owner, null, workout, null);
+      out := out || n;
+    end loop;
+  end if;
+  return to_jsonb(out);
+end $$;
+
+-- The tagged friend's answer ("trained together").
+create function app.social_answer_tag(viewer uuid, owner uuid, workout uuid, accept boolean) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare n uuid;
+begin
+  if not exists (select 1 from app.workout_companions c where c.owner_id = owner and c.workout_id = workout and c.companion_id = viewer)
+     or exists (select 1 from app.companion_answers a where a.owner_id = owner and a.workout_id = workout and a.companion_id = viewer)
+     or app.social_blocked(viewer, owner) then
+    return jsonb_build_object('result', 'not_found');
+  end if;
+  insert into app.companion_answers (owner_id, workout_id, companion_id, status) values (owner, workout, viewer, case when accept then 'accepted' else 'declined' end);
+  if accept then n := app.social_notify(owner, 'tag_accept', viewer, owner, null, workout, null); end if;
+  return jsonb_build_object('result', 'ok', 'notification', n);
+end $$;
+
+-- ── notifications ────────────────────────────────────────────────────────────
+
+create function app.social_notifications_of(viewer uuid, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'kind', n.kind, 'actor', app.social_card(viewer, n.actor_id, lim),
+                 'item', case when n.share_id is not null then 'share.' || n.item_owner_id || '.' || n.share_id
+                              when n.workout_id is not null then 'workout.' || n.item_owner_id || '.' || n.workout_id end,
+                 'tagStatus', case when n.kind = 'tag' then coalesce((select a.status from app.companion_answers a
+                                where a.owner_id = n.item_owner_id and a.workout_id = n.workout_id and a.companion_id = n.recipient_id), 'pending') end,
+                 'at', n.created_at, 'read', n.read_at is not null) order by n.created_at desc)
+               from (select * from app.notifications n
+                     where n.recipient_id = viewer and not app.social_blocked(viewer, n.actor_id)
+                     order by n.created_at desc limit (lim ->> 'notificationsPage')::int) n), '[]'::jsonb),
+    'unread', (select count(*) from app.notifications n where n.recipient_id = viewer and n.read_at is null and not app.social_blocked(viewer, n.actor_id))) $$;
+
+create function app.social_mark_read(viewer uuid, ids uuid[]) returns void language sql security definer set search_path = '' as $$
+  update app.notifications set read_at = now() where recipient_id = viewer and read_at is null and (ids is null or id = any (ids)) $$;
+
+-- Push targets for new notifications, marking them pushed. Skips kinds the recipient switched off
+-- (S15) and groups cheers and comments: one push per post per pushGroupMinutes.
+create function app.social_claim_pushes(ids uuid[], lim jsonb) returns jsonb language sql security definer set search_path = '' as $$
+  with due as (
+    select n.*, case when n.kind in ('cheer','comment') then n.recipient_id::text || '|' || coalesce(n.share_id, n.workout_id)::text else n.id::text end as push_group
+    from app.notifications n
+    where n.id = any (ids) and n.push_due
+      and coalesce((select p.push from app.notification_preferences p where p.owner_id = n.recipient_id and p.kind = n.kind),
+                   (select k.default_push from app.notification_kinds k where k.id = n.kind))
+      and not (n.kind in ('cheer','comment') and exists (
+        select 1 from app.notifications o
+        where o.recipient_id = n.recipient_id and o.kind in ('cheer','comment')
+          and o.share_id is not distinct from n.share_id and o.workout_id is not distinct from n.workout_id
+          and o.pushed_at > now() - make_interval(mins => (lim ->> 'pushGroupMinutes')::int)))
+  ),
+  picked as (select distinct on (push_group) * from due order by push_group, created_at),
+  marked as (update app.notifications n set pushed_at = now(), push_due = false from picked p where n.id = p.id returning n.id)
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', p.id, 'kind', p.kind,
+      'item', case when p.share_id is not null then 'share.' || p.item_owner_id || '.' || p.share_id
+                   when p.workout_id is not null then 'workout.' || p.item_owner_id || '.' || p.workout_id end,
+      'actor', (select jsonb_build_object('username', a.username, 'displayName', a.display_name) from app.profiles a where a.owner_id = p.actor_id),
+      'tokens', coalesce((select jsonb_agg(d.push_token) from app.devices d where d.owner_id = p.recipient_id and d.push_token is not null), '[]'::jsonb))), '[]'::jsonb)
+  from picked p where p.id in (select id from marked) $$;
+
+-- ── reports ──────────────────────────────────────────────────────────────────
+
+create function app.social_report(viewer uuid, target uuid, item_kind text, item_owner uuid, item uuid, comment uuid, p_reason text, p_note text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from app.accounts a where a.id = target and a.kind = 'person') then return false; end if;
+  insert into app.reports (id, reporter_id, target_id, item_owner_id, share_id, workout_id, comment_id, reason, note)
+  values (gen_random_uuid(), viewer, target,
+          case when item is not null then item_owner end,
+          case when item_kind = 'share' and exists (select 1 from app.shares s where s.owner_id = item_owner and s.id = item) then item end,
+          case when item_kind = 'workout' and exists (select 1 from app.workouts w where w.owner_id = item_owner and w.id = item) then item end,
+          (select c.id from app.comments c where c.id = comment), p_reason, p_note);
+  return true;
+end $$;
+
+-- The admin queue (the API checks who is an admin).
+create function app.social_admin_reports(p_status text, lim jsonb) returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', r.id, 'reporter_id', r.reporter_id, 'target_id', r.target_id,
+      'item_kind', case when r.share_id is not null then 'share' when r.workout_id is not null then 'workout' end,
+      'item_owner', r.item_owner_id, 'item_id', coalesce(r.share_id, r.workout_id),
+      'comment_id', r.comment_id, 'comment', (select c.body from app.comments c where c.id = r.comment_id),
+      'reason', r.reason, 'note', r.note, 'status', r.status, 'created_at', r.created_at) order by r.created_at desc), '[]'::jsonb)
+  from (select * from app.reports where status = p_status order by created_at desc limit (lim ->> 'adminReportsPage')::int) r $$;
+
+create function app.social_set_report_status(p_id uuid, p_status text) returns boolean language sql security definer set search_path = '' as $$
+  with u as (update app.reports set status = p_status, reviewed_at = now() where id = p_id returning 1) select exists (select 1 from u) $$;
+
+-- Only the API's role calls these.
+do $$
+declare f record;
+begin
+  for f in select p.oid::regprocedure as sig from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+           where s.nspname = 'app' and p.proname like 'social\_%' loop
+    execute format('revoke execute on function %s from public', f.sig);
+    execute format('grant execute on function %s to swole_api', f.sig);
+  end loop;
+end $$;
 
 -- Sync tables
 alter table sync.state enable row level security;

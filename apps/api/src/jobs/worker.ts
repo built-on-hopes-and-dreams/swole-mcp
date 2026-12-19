@@ -1,0 +1,109 @@
+// The jobs worker (build spec §15 step 7): a loop in the API process. Commands queue their effects
+// as private.jobs rows in the same transaction as their writes (a transactional outbox); the worker
+// claims due jobs (private.claim_jobs: skip-locked, with backoff on failure), runs each, and records
+// the outcome. It also drops change sets past their keep date (sync.purge_expired).
+import type { FastifyBaseLogger } from 'fastify';
+import type { Db } from '../db/client.js';
+import { afterWorkout, deliverer } from '../social/routes.js';
+import type { PushSender } from '../social/push.js';
+import type { SocialStore } from '../social/store.js';
+
+export interface Job {
+  id: string;
+  owner_id: string | null;
+  kind: 'notify' | 'push' | 'delete_storage' | 'friend_record' | 'catalog_report';
+  payload: Record<string, unknown>;
+  attempts: number;
+}
+
+/** Removes a file, or every file under a folder, from a Storage bucket (Supabase admin API). */
+export type StorageRemover = (bucket: string, target: { path: string } | { prefix: string }) => Promise<void>;
+
+export interface WorkerDeps {
+  db: () => Db;
+  social: SocialStore;
+  push: PushSender;
+  storage: StorageRemover;
+  log: FastifyBaseLogger;
+}
+
+/** How often the worker looks for due jobs, how many it takes at once, and how often it purges. */
+export const JOBS = { pollMs: 2_000, batch: 20, purgeEveryMs: 60 * 60_000, purgeBatch: 1_000 } as const;
+
+export async function runJob(job: Job, d: WorkerDeps): Promise<void> {
+  const p = job.payload;
+  switch (job.kind) {
+    case 'friend_record':
+      await afterWorkout(d.social, d.push)(job.owner_id!, String(p.workoutId), d.log);
+      return;
+    case 'push':
+      deliverer(d.social, d.push, d.log)((p.notificationIds as string[] | undefined) ?? []);
+      return;
+    case 'notify': {
+      // One notification to create and push: { recipient, kind, actor, itemOwner?, shareId?, workoutId?, companionId? }.
+      const id = await d.social.call<string>('social_notify', {
+        recipient: p.recipient,
+        p_kind: p.kind,
+        actor: p.actor,
+        p_item_owner: p.itemOwner ?? null,
+        p_share: p.shareId ?? null,
+        p_workout: p.workoutId ?? null,
+        p_companion: p.companionId ?? null,
+      });
+      deliverer(d.social, d.push, d.log)([id]);
+      return;
+    }
+    case 'delete_storage':
+      await d.storage(String(p.bucket), typeof p.path === 'string' ? { path: p.path } : { prefix: String(p.prefix) });
+      return;
+    case 'catalog_report':
+      // Food reports arrive with the diet features (phase 2): kept for the catalogue team, nothing to send yet.
+      d.log.info({ job: job.id, payload: p }, 'catalogue report');
+      return;
+  }
+}
+
+/** One pass: claim due jobs and run them. Returns how many ran. */
+export async function drain(d: WorkerDeps): Promise<number> {
+  const jobs = await d.db()<Job[]>`select id, owner_id, kind, payload, attempts from private.claim_jobs(${JOBS.batch})`;
+  for (const job of jobs) {
+    let error: string | null = null;
+    try {
+      await runJob(job, d);
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+      d.log.warn({ err: e, job: job.id, kind: job.kind }, 'job failed');
+    }
+    await d.db()`select private.finish_job(${job.id}::uuid, ${error})`;
+  }
+  return jobs.length;
+}
+
+export async function purge(d: Pick<WorkerDeps, 'db'>): Promise<number> {
+  const [r] = await d.db()<{ n: number }[]>`select sync.purge_expired(${JOBS.purgeBatch}) as n`;
+  return r?.n ?? 0;
+}
+
+/** Starts the loop; the returned function stops it. */
+export function startWorker(d: WorkerDeps): () => void {
+  let stopped = false;
+  let lastPurge = 0;
+  const tick = async () => {
+    if (stopped) return;
+    try {
+      while ((await drain(d)) === JOBS.batch && !stopped);
+      if (Date.now() - lastPurge > JOBS.purgeEveryMs) {
+        lastPurge = Date.now();
+        while ((await purge(d)) === JOBS.purgeBatch && !stopped);
+      }
+    } catch (e) {
+      d.log.error({ err: e }, 'jobs worker');
+    }
+    if (!stopped) timer = setTimeout(tick, JOBS.pollMs);
+  };
+  let timer = setTimeout(tick, 0);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}

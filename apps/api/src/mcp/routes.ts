@@ -1,11 +1,11 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { McpServer, createMcpHandler, type AuthInfo, type StandardSchemaWithJSON } from '@modelcontextprotocol/server';
-import { COMMANDS, SET_TYPES, type ApiError } from '@swole/shared';
+import { AGENT_COMMANDS, SET_TYPES, type ApiError } from '@swole/shared';
 import { bearer, isAgentToken } from '../auth/plugin.js';
 import type { TokenVerifier } from '../auth/verify.js';
 import type { ResolvePrincipal } from '../commands/principal.js';
 import { runCommand, type Principal } from '../commands/runner.js';
-import type { CommandStore } from '../commands/store.js';
+import type { Db } from '../db/client.js';
 
 /** What every agent is told when it connects (MCP server instructions). */
 export const MCP_INSTRUCTIONS = `Swole holds the user's strength and cardio training: logged workouts, workout templates, routines (multi-week plans) and exercises (a shared catalogue plus the user's own).
@@ -18,7 +18,9 @@ Exercises: refer to them by id (find_exercises, get_exercise). Each exercise has
 
 Set types: each set has one, from the exercise's own setTypes. ${SET_TYPES.map((t) => `${t.id} (${t.label.toLowerCase()}: ${t.counts ? 'counts toward sets, volume and records' : 'not in totals or records'}${'needs' in t ? `; offered only where the exercise records ${t.needs.map((n) => n.replace('|', ' or ')).join(' and ')}` : ''})`).join('; ')}. A left and a right set in a row are one set done one side at a time.
 
-Versions: every document you read has a version. Send it back when you change or delete that document. If the user changed it on their phone since, the call fails with "stale" (with the current version when one document is named); read it again, check what changed, and retry.
+Versions: everything you read has a version, a change number (a string of digits that only grows). Send it back when you change or delete that thing. If it changed since (the user on their phone, or another agent), the call fails with "stale" (with the current version when one thing is named); read it again, check what changed, and retry.
+
+Names: template names are unique. Creating, renaming or copying a template to a name already in use numbers it ("Push 2"), and the result carries a "renamed" notice: tell the user the name it got.
 
 Retries: every write requires an idempotencyKey. Use a new key per intended change; retrying with the same key returns the first result and never writes twice.
 
@@ -26,7 +28,7 @@ Errors: invalid (the input breaks a rule; detail.path says where), not_found, st
 
 Notices: a result may carry notices, things worth telling the user that didn't stop the call.
 
-Undo: list_changes shows every change agents made; undo_change puts one back if nothing changed since.`;
+Undo: list_changes shows every change agents made in the last 2 years (older ones are not kept); undo_change puts one back if nothing changed since.`;
 
 /** RFC 9728 metadata: where agents get a token for /mcp (Supabase Auth's OAuth 2.1 server). */
 export const protectedResourceMetadata = (publicUrl: string, supabaseUrl: string) => ({
@@ -48,9 +50,9 @@ const listedOnly = (schema: unknown): StandardSchemaWithJSON => {
 };
 
 /** A fresh MCP server for one request, holding only the tools this agent may use. */
-export function mcpServerFor(principal: Principal, store: CommandStore, report: (e: unknown) => void = () => {}): McpServer {
+export function mcpServerFor(principal: Principal, db: () => Db, report: (e: unknown) => void = () => {}): McpServer {
   const server = new McpServer({ name: 'swole', version: '1.0.0' }, { instructions: MCP_INSTRUCTIONS });
-  for (const def of COMMANDS) {
+  for (const def of AGENT_COMMANDS) {
     if (!def.scopes.some((s) => principal.scopes.includes(s))) continue;
     server.registerTool(
       def.name,
@@ -62,7 +64,7 @@ export function mcpServerFor(principal: Principal, store: CommandStore, report: 
         annotations: { title: def.title, ...def.annotations, openWorldHint: false },
       },
       (async (args: unknown) => {
-        const r = await runCommand(store, def, principal, args, { report });
+        const r = await runCommand(db(), def, principal, args, { report });
         if (!r.ok) return { isError: true, content: [{ type: 'text' as const, text: JSON.stringify(r.body) }] };
         return { content: [{ type: 'text' as const, text: JSON.stringify(r.output) }], structuredContent: r.output as Record<string, unknown> };
       }) as never,
@@ -88,7 +90,7 @@ function webRequest(req: FastifyRequest, publicUrl: string): Request {
  * tells MCP clients where to sign in.
  */
 export const mcpRoutes =
-  (o: { verify: TokenVerifier; resolve: ResolvePrincipal; store: CommandStore; publicUrl: string; supabaseUrl: string }): FastifyPluginAsync =>
+  (o: { verify: TokenVerifier; resolve: ResolvePrincipal; db: () => Db; publicUrl: string; supabaseUrl: string }): FastifyPluginAsync =>
   async (app) => {
     const metadataUrl = `${o.publicUrl}/.well-known/oauth-protected-resource/mcp`;
     const metadata = () => protectedResourceMetadata(o.publicUrl, o.supabaseUrl);
@@ -96,7 +98,7 @@ export const mcpRoutes =
     app.get('/.well-known/oauth-protected-resource', async () => metadata());
 
     const report = (err: unknown) => app.log.error({ err }, 'mcp command failed');
-    const handler = createMcpHandler(({ authInfo }) => mcpServerFor(authInfo!.extra!.principal as Principal, o.store, report), {
+    const handler = createMcpHandler(({ authInfo }) => mcpServerFor(authInfo!.extra!.principal as Principal, o.db, report), {
       legacy: 'stateless',
       onerror: (err) => app.log.warn({ err: err.message }, 'mcp'),
     });

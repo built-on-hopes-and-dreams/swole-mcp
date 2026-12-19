@@ -1,0 +1,227 @@
+// The change-log sync protocol (build spec §5): register a local database, push its mutations (each
+// one a command, exactly once, in order), pull the log after a cursor, snapshot the tables when the
+// cursor is older than the log, and the device's push token. App sessions only (protectedScope).
+import type { FastifyPluginAsync, FastifyReply } from 'fastify';
+import {
+  OWNED_TABLES,
+  SCHEMA,
+  SYNC_PROTOCOL,
+  SYNC_PULL_LIMIT,
+  SYNC_SNAPSHOT_LIMIT,
+  commandByName,
+  pushTokenSchema,
+  syncPushRequestSchema,
+  syncRegisterSchema,
+  type ApiError,
+  type RowTable,
+  type SyncPullResponse,
+  type SyncPullRow,
+  type SyncPushResponse,
+  type SyncSnapshotResponse,
+} from '@swole/shared';
+import { MutationGap, UnknownClient, runMutation, type MutationResult } from '../commands/runner.js';
+import type { Db } from '../db/client.js';
+import { appActor, readUnit, type Sql } from '../db/unit.js';
+import { toWire } from '../db/wire.js';
+
+const bad = (reply: FastifyReply, message: string, code = 'invalid') => reply.code(400).send({ error: 'bad_request', code, message } satisfies ApiError);
+const upgrade = (reply: FastifyReply) =>
+  reply.code(426).send({ error: 'upgrade_required', code: 'upgrade_required', message: `This server speaks sync protocol ${SYNC_PROTOCOL}. Update Swole to keep syncing.` });
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SEQ = /^\d{1,15}$/;
+
+/** Tables in the order a snapshot sends them (registry rank: parents first). */
+const SNAPSHOT_TABLES = OWNED_TABLES.map((t) => t.name);
+const columnsOf = (t: string) => (SCHEMA as Record<string, { columns: readonly { name: string; type: string }[]; primaryKey: readonly string[] }>)[t]!;
+
+/** The newest catalogue releases (§5.9): a pull page names them so the phone fetches the catalogue first. */
+async function catalogRevs(sql: Sql) {
+  const rows = await sql<{ domain: 'exercises' | 'foods'; rev: number }[]>`select domain, max(rev)::int as rev from app.catalog_releases group by domain`;
+  const out = { exercises: 0, foods: 0 };
+  for (const r of rows) out[r.domain] = r.rev;
+  return out;
+}
+
+/** One pull page (§5.3), in one snapshot: never splits a change number, the last image per key wins. */
+export async function pullPage(sql: Sql, owner: string, clientId: string, cursor: number, limit: number): Promise<SyncPullResponse> {
+  const [state] = await sql<{ seq: string; min_seq: string }[]>`select seq::text as seq, min_seq::text as min_seq from sync.state where owner_id = ${owner}`;
+  const head = Number(state?.seq ?? 0);
+  if (cursor < Number(state?.min_seq ?? 0)) return { reset: true };
+  const [client] = await sql<{ last: string }[]>`select last_mutation_id::text as last from sync.clients where id = ${clientId}`;
+  const groups = await sql<{ seq: string; n: number }[]>`
+    select seq::text as seq, count(*)::int as n from sync.change_rows where owner_id = ${owner} and seq > ${cursor} and seq <= ${head}
+    group by seq order by seq limit ${limit + 1}`;
+  let hi = cursor;
+  let total = 0;
+  for (const g of groups) {
+    if (total > 0 && total + g.n > limit) break;
+    total += g.n;
+    hi = Number(g.seq);
+  }
+  const rows = hi > cursor
+    ? await sql<{ tbl: string; row_key: Record<string, unknown>; op: 'i' | 'u' | 'd'; after: Record<string, unknown> | null; cols: string[] | null; seq: string; actor_kind: 'app' | 'agent' | 'system'; actor_name: string; client_id: string | null }[]>`
+        select distinct on (r.tbl, r.row_key) r.tbl, r.row_key, r.op, r.after, r.cols, r.seq::text as seq, s.actor_kind, s.actor_name, s.client_id
+        from sync.change_rows r join sync.change_sets s on s.owner_id = r.owner_id and s.id = r.change_set_id
+        where r.owner_id = ${owner} and r.seq > ${cursor} and r.seq <= ${hi}
+        order by r.tbl, r.row_key, r.seq desc, r.ord desc`
+    : [];
+  const more = hi < head && groups.length > 0 && Number(groups.at(-1)!.seq) > hi;
+  const out: SyncPullRow[] = rows
+    .map((r) => ({
+      tbl: r.tbl,
+      key: r.row_key,
+      op: r.op === 'd' ? ('delete' as const) : ('upsert' as const),
+      ...(r.op === 'd' ? {} : { row: toWire(r.tbl as RowTable, r.after!) as Record<string, unknown> }),
+      seq: Number(r.seq),
+      by: { kind: r.actor_kind, name: r.actor_name, clientId: r.client_id },
+      ...(r.op === 'u' && r.cols ? { cols: r.cols } : {}),
+    }))
+    .sort((a, b) => a.seq - b.seq);
+  return {
+    rows: out,
+    cursor: more ? hi : Math.max(cursor, head),
+    more,
+    ...(more ? {} : { lastMutationId: Number(client?.last ?? 0) }),
+    catalog: await catalogRevs(sql),
+  };
+}
+
+/** One snapshot page (§5.4): a table's rows at change number `s`, in key order after `after`. */
+export async function snapshotPage(sql: Sql, owner: string, table: string, after: Record<string, unknown> | null, s: number, limit: number): Promise<SyncSnapshotResponse> {
+  const def = columnsOf(table);
+  const keyCols = def.primaryKey.filter((c) => c !== 'owner_id');
+  const typeOf = (c: string) => def.columns.find((x) => x.name === c)!.type;
+  const params: unknown[] = [owner, s];
+  let cond = '';
+  if (after && keyCols.length) {
+    const ph = keyCols.map((c) => {
+      params.push(after[c]);
+      return `$${params.length}::${typeOf(c)}`;
+    });
+    cond = ` and (${keyCols.map((c) => `t."${c}"`).join(', ')}) > (${ph.join(', ')})`;
+  }
+  params.push(limit);
+  const order = keyCols.length ? keyCols.map((c) => `t."${c}"`).join(', ') : 't."owner_id"';
+  const rows = await sql.unsafe<{ r: Record<string, unknown> }[]>(
+    `select to_jsonb(t) as r from app."${table}" t where t."owner_id" = $1 and t."seq" <= $2${cond} order by ${order} limit $${params.length}`,
+    params as never[],
+  );
+  const wire = rows.map((x) => toWire(table as RowTable, x.r) as Record<string, unknown>);
+  const full = wire.length === limit && keyCols.length > 0;
+  const i = SNAPSHOT_TABLES.indexOf(table);
+  return {
+    table,
+    s,
+    rows: wire,
+    after: full ? Object.fromEntries(keyCols.map((c) => [c, wire.at(-1)![c]])) : null,
+    next: full ? table : (SNAPSHOT_TABLES[i + 1] ?? null),
+  };
+}
+
+export const syncRoutes =
+  (db: () => Db, o: { report?: (e: unknown) => void } = {}): FastifyPluginAsync =>
+  async (app) => {
+    app.post('/v1/sync/register', async (req, reply) => {
+      const p = syncRegisterSchema.safeParse(req.body ?? {});
+      if (!p.success) return bad(reply, p.error.issues[0]?.message ?? 'Invalid registration');
+      if (p.data.protocol !== SYNC_PROTOCOL) return upgrade(reply);
+      const user = req.auth.claims.sub;
+      const r = p.data;
+      const last = await db().begin(async (sql) => {
+        await sql`select sync.begin(${user}::uuid, 'app', ${r.clientId}, 'app', null, null, ${r.clientId}::uuid)`;
+        await sql`
+          insert into app.devices (owner_id, id, platform, name, app_version) values (${user}, ${r.deviceId}, ${r.platform}, ${r.name}, ${r.appVersion})
+          on conflict (owner_id, id) do update set platform = excluded.platform, name = excluded.name, app_version = excluded.app_version, last_seen_at = now()`;
+        await sql`insert into sync.clients (id, owner_id, device_id, protocol) values (${r.clientId}, ${user}, ${r.deviceId}, ${r.protocol}) on conflict (id) do nothing`;
+        const [c] = await sql<{ last: string }[]>`select last_mutation_id::text as last from sync.clients where id = ${r.clientId}`;
+        return c ? Number(c.last) : null;
+      });
+      if (last == null) return reply.code(409).send({ error: 'conflict', code: 'client_taken', message: 'That sync client belongs to another account: make a new one.' } satisfies ApiError);
+      return { clientId: r.clientId, lastMutationId: last };
+    });
+
+    app.post('/v1/sync/push', async (req, reply): Promise<SyncPushResponse | void> => {
+      const p = syncPushRequestSchema.safeParse(req.body ?? {});
+      if (!p.success) {
+        if ((req.body as { protocol?: unknown } | null)?.protocol !== undefined && (req.body as { protocol: unknown }).protocol !== SYNC_PROTOCOL) return upgrade(reply);
+        return bad(reply, p.error.issues[0]?.message ?? 'Invalid push');
+      }
+      if (p.data.protocol !== SYNC_PROTOCOL) return upgrade(reply);
+      const user = req.auth.claims.sub;
+      const { clientId, baseSeq, mutations } = p.data;
+      const device = await readUnit(db(), appActor(user, clientId), async (sql) => {
+        const [c] = await sql<{ device_id: string }[]>`select device_id from sync.clients where id = ${clientId}`;
+        return c?.device_id ?? null;
+      });
+      if (!device) return reply.code(409).send({ error: 'conflict', code: 'unregistered', message: 'Register this sync client first (POST /v1/sync/register).' } satisfies ApiError);
+      const results: MutationResult[] = [];
+      for (const m of mutations) {
+        try {
+          results.push(await runMutation(db(), user, { id: clientId, deviceId: device }, m, baseSeq, { commands: commandByName }));
+        } catch (e) {
+          if (e instanceof MutationGap) return reply.code(409).send({ error: 'gap', expected: e.expected });
+          if (e instanceof UnknownClient) return reply.code(409).send({ error: 'conflict', code: 'unregistered', message: 'Register this sync client first.' } satisfies ApiError);
+          throw e;
+        }
+      }
+      return { results: results as SyncPushResponse['results'], lastMutationId: Math.max(...results.map((r) => r.id)) };
+    });
+
+    app.get<{ Querystring: { clientId?: string; cursor?: string; limit?: string } }>('/v1/sync/pull', async (req, reply): Promise<SyncPullResponse | void> => {
+      const { clientId, cursor = '0', limit } = req.query;
+      if (!clientId || !uuid.test(clientId)) return bad(reply, 'clientId must be the sync client id');
+      if (!SEQ.test(cursor)) return bad(reply, 'cursor must be a change number');
+      const max = limit === undefined ? SYNC_PULL_LIMIT : Number(limit);
+      if (!Number.isInteger(max) || max < 1 || max > SYNC_PULL_LIMIT) return bad(reply, `limit must be 1 to ${SYNC_PULL_LIMIT}`);
+      const user = req.auth.claims.sub;
+      const page = await db().begin('isolation level repeatable read read only', async (sql) => {
+        await sql`select sync.begin(${user}::uuid, 'app', ${clientId}, 'app', null, null, ${clientId}::uuid)`;
+        return pullPage(sql, user, clientId, Number(cursor), max);
+      });
+      void db()
+        .begin(async (sql) => {
+          await sql`select sync.begin(${user}::uuid, 'app', ${clientId}, 'app', null, null, ${clientId}::uuid)`;
+          await sql`update sync.clients set last_pull_at = now() where id = ${clientId}`;
+        })
+        .catch((e: unknown) => o.report?.(e));
+      return page;
+    });
+
+    app.get<{ Querystring: { table?: string; after?: string; s?: string } }>('/v1/sync/snapshot', async (req, reply): Promise<SyncSnapshotResponse | void> => {
+      const table = req.query.table ?? SNAPSHOT_TABLES[0]!;
+      if (!SNAPSHOT_TABLES.includes(table)) return bad(reply, `No table called ${table}`);
+      if (req.query.s !== undefined && !SEQ.test(req.query.s)) return bad(reply, 's must be a change number');
+      let after: Record<string, unknown> | null = null;
+      if (req.query.after) {
+        try {
+          after = JSON.parse(req.query.after) as Record<string, unknown>;
+          if (!after || typeof after !== 'object' || Array.isArray(after)) throw new Error('not an object');
+        } catch {
+          return bad(reply, 'after must be the JSON key the last page gave');
+        }
+      }
+      const user = req.auth.claims.sub;
+      return readUnit(db(), appActor(user), async (sql) => {
+        let s = req.query.s === undefined ? null : Number(req.query.s);
+        if (s == null) {
+          const [st] = await sql<{ seq: string }[]>`select seq::text as seq from sync.state where owner_id = ${user}`;
+          s = Number(st?.seq ?? 0);
+        }
+        return snapshotPage(sql, user, table, after, s, SYNC_SNAPSHOT_LIMIT);
+      });
+    });
+
+    app.post('/v1/devices/push-token', async (req, reply) => {
+      const p = pushTokenSchema.safeParse(req.body ?? {});
+      if (!p.success) return bad(reply, p.error.issues[0]?.message ?? 'Invalid push token');
+      const user = req.auth.claims.sub;
+      const ok = await db().begin(async (sql) => {
+        await sql`select sync.begin(${user}::uuid, 'app', ${user}, 'app', null, null, null)`;
+        const [r] = await sql<{ ok: boolean }[]>`select app.claim_push_token(${p.data.deviceId}::uuid, ${p.data.token}) as ok`;
+        return r!.ok;
+      });
+      if (!ok) return reply.code(404).send({ error: 'not_found', message: 'Register this device first (POST /v1/sync/register).' } satisfies ApiError);
+      return reply.code(204).send();
+    });
+  };

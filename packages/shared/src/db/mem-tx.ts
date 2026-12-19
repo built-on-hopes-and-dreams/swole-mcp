@@ -10,7 +10,7 @@ import { AGGREGATES, keyOfRow, type AggregateName, type DomainOf } from './aggre
 import { OWNED_TABLES, CATALOGUE_ACCOUNT } from './registry.ts';
 import { SCHEMA } from './schema.gen.ts';
 import { compareBy, matches, sameCell, type Order, type Rec, type Where } from './sql.ts';
-import { BaseTx, NEW_VERSION, writeOrder, type ChangeRowView, type ChangeSetQuery, type ChangeSetView, type TxActor } from './tx.ts';
+import { BaseTx, writeOrder, type ChangeRowView, type ChangeSetQuery, type ChangeSetView, type TxActor } from './tx.ts';
 
 /** Rows and change sets are plain JSON values, so a JSON round trip is an exact copy. */
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -213,6 +213,6 @@ export async function runMem(
     if (t) Object.assign(t, { undoneById: o.changeId, undoneAt: o.now });
   }
   const notices = [...((out.notices as Notice[] | undefined) ?? []), ...tx.notices];
-  const output = JSON.parse(JSON.stringify({ ...out, ...(out.notices ? { notices } : {}) }).replaceAll(JSON.stringify(NEW_VERSION).slice(1, -1), String(seq ?? '')));
+  const output = await tx.resolveVersions(JSON.parse(JSON.stringify({ ...out, ...(out.notices ? { notices } : {}) })) as Rec);
   return { output, notices, seq, changeId: o.changeId, tx };
 }

@@ -122,21 +122,6 @@ export const DEFAULT_PRIVACY: PrivacySettings = {
   notify: { friend_request: true, friend_accept: true, cheer: true, comment: true, friend_record: false, tag: true, tag_accept: true },
 };
 
-/** PATCH /me/privacy: any part; nested objects merge. */
-export const privacyPatchSchema = z
-  .object({
-    account: privacySettingsSchema.shape.account,
-    discoverable: z.boolean(),
-    allowCopy: z.boolean(),
-    hideWeightsByDefault: z.boolean(),
-    leaderboard: z.boolean(),
-    audiences: privacySettingsSchema.shape.audiences.partial(),
-    notify: privacySettingsSchema.shape.notify.partial(),
-    bio: z.string().trim().max(SOCIAL_LIMITS.bioMax),
-  })
-  .partial();
-export type PrivacyPatch = z.infer<typeof privacyPatchSchema>;
-
 /** GET /me/privacy. `minor` comes from the birth date: under-18 accounts stay private (S5). */
 export const myPrivacyResponseSchema = z.object({ settings: privacySettingsSchema, bio: z.string(), minor: z.boolean() });
 export type MyPrivacyResponse = z.infer<typeof myPrivacyResponseSchema>;
@@ -544,17 +529,13 @@ export const notificationItemSchema = z.object({
   actor: userCardSchema,
   /** Item key for cheers, comments, PRs and tags; null for requests. */
   item: z.string().nullable(),
-  /** Tag id, to accept or decline a tag (S11). */
-  tagId: z.uuid().nullable(),
-  /** Where that tag stands: answer it while pending. */
+  /** For a tag: where it stands (answer it with POST /v1/social/tags/<item> while pending). */
   tagStatus: z.enum(['pending', 'accepted', 'declined']).nullable().default(null),
   at: z.string(),
   read: z.boolean(),
 });
 export type NotificationItem = z.infer<typeof notificationItemSchema>;
 export const notificationsResponseSchema = z.object({ items: z.array(notificationItemSchema), unread: z.number().int() });
-
-export const pushTokenRequestSchema = z.object({ token: z.string().min(10).max(200), platform: z.enum(['android', 'ios']) });
 
 export const leaderboardResponseSchema = z.object({
   weekStart: z.string(),

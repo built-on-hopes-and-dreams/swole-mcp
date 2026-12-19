@@ -1,0 +1,120 @@
+// The server's Tx (build spec §7.2): reads through the portable SQL builder inside the unit of work
+// (so a handler sees committed data plus nothing staged: staged writes apply at flush), the change
+// log through sync.change_sets and sync.change_rows. Every row read is parsed by its generated codec.
+import {
+  BaseTx,
+  buildSelect,
+  type ActorKind,
+  type ChangeRowView,
+  type ChangeSetQuery,
+  type ChangeSetView,
+  type Order,
+  type Rec,
+  type RowTable,
+  type TxActor,
+  type Where,
+} from '@swole/shared';
+import type { Sql } from './unit.js';
+import { toWire } from './wire.js';
+
+interface ChangeSetRecord {
+  id: string;
+  command: string;
+  actor_kind: ActorKind;
+  actor_id: string;
+  actor_name: string;
+  input: unknown;
+  issued_at: Date;
+  committed_at: Date;
+  seq: string | null;
+  group_id: string | null;
+  undoes_id: string | null;
+  undone_by_id: string | null;
+  undone_at: Date | null;
+}
+
+const SET_COLUMNS = (sql: Sql) => sql`
+  s.id, s.command, s.actor_kind, s.actor_id, s.actor_name, s.input, s.issued_at, s.committed_at, s.seq::text as seq,
+  s.group_id, s.undoes_id, s.undone_by_id, u.committed_at as undone_at`;
+
+export const changeSetView = (r: ChangeSetRecord): ChangeSetView => ({
+  id: r.id,
+  command: r.command,
+  actorKind: r.actor_kind,
+  actorId: r.actor_id,
+  actorName: r.actor_name,
+  input: r.input,
+  issuedAt: r.issued_at.toISOString(),
+  committedAt: r.committed_at.toISOString(),
+  seq: r.seq == null ? null : Number(r.seq),
+  groupId: r.group_id,
+  undoesId: r.undoes_id,
+  undoneById: r.undone_by_id,
+  undoneAt: r.undone_at?.toISOString() ?? null,
+});
+
+export class PgTx extends BaseTx {
+  readonly sql: Sql;
+  constructor(sql: Sql, owner: string, now: string, changeId: string, actor: TxActor) {
+    super(owner, now, changeId, actor);
+    this.sql = sql;
+  }
+
+  protected async read(table: string, where: Where, order: Order, limit?: number): Promise<Rec[]> {
+    const q = buildSelect('pg', table, where, { order, limit });
+    const rows = await this.sql.unsafe<{ r: Rec }[]>(q.text, q.params as never[]);
+    return rows.map((x) => toWire(table as RowTable, x.r) as Rec);
+  }
+
+  async changeSet(id: string): Promise<ChangeSetView | null> {
+    const [r] = await this.sql<ChangeSetRecord[]>`
+      select ${SET_COLUMNS(this.sql)} from sync.change_sets s
+      left join sync.change_sets u on u.owner_id = s.owner_id and u.id = s.undone_by_id
+      where s.owner_id = ${this.owner} and s.id = ${id} and s.status = 'committed'`;
+    return r ? changeSetView(r) : null;
+  }
+
+  async changeSets(q: ChangeSetQuery): Promise<ChangeSetView[]> {
+    const sql = this.sql;
+    const rows = await sql<ChangeSetRecord[]>`
+      select ${SET_COLUMNS(sql)} from sync.change_sets s
+      left join sync.change_sets u on u.owner_id = s.owner_id and u.id = s.undone_by_id
+      where s.owner_id = ${this.owner} and s.status = 'committed' and s.seq is not null
+        ${q.actorKind ? sql`and s.actor_kind = ${q.actorKind}` : sql``}
+        ${q.actorId ? sql`and s.actor_id = ${q.actorId}` : sql``}
+        ${q.groupId ? sql`and s.group_id = ${q.groupId}` : sql``}
+        ${q.before ? sql`and (s.committed_at, s.id) < (${q.before.at}::timestamptz, ${q.before.id}::uuid)` : sql``}
+      order by s.committed_at desc, s.id desc
+      limit ${q.limit}`;
+    return rows.map(changeSetView);
+  }
+
+  async changeRows(changeSetId: string): Promise<ChangeRowView[]> {
+    const rows = await this.sql<{ seq: string; ord: number; tbl: string; row_key: Rec; op: 'i' | 'u' | 'd'; cols: string[] | null; system_only: boolean; before: Rec | null; after: Rec | null }[]>`
+      select seq::text as seq, ord, tbl, row_key, op, cols, system_only, before, after from sync.change_rows
+      where owner_id = ${this.owner} and change_set_id = ${changeSetId} order by seq, ord`;
+    return rows.map((r) => ({
+      seq: Number(r.seq),
+      ord: r.ord,
+      tbl: r.tbl,
+      rowKey: r.row_key,
+      op: r.op,
+      cols: r.cols,
+      systemOnly: r.system_only,
+      before: r.before && toWire(r.tbl as RowTable, r.before),
+      after: r.after && toWire(r.tbl as RowTable, r.after),
+    }));
+  }
+
+  async rowChangedSince(tbl: string, rowKey: Rec, seq: number): Promise<boolean> {
+    const [r] = await this.sql<{ changed: boolean }[]>`
+      select exists (select 1 from sync.change_rows where owner_id = ${this.owner} and tbl = ${tbl}
+        and row_key = ${this.sql.json(rowKey as never)}::jsonb and seq > ${seq} and not system_only) as changed`;
+    return r!.changed;
+  }
+
+  async seq(): Promise<number> {
+    const [r] = await this.sql<{ s: string }[]>`select sync.next_seq(${this.owner}::uuid)::text as s`;
+    return Number(r!.s);
+  }
+}

@@ -1,22 +1,30 @@
 import { createClient } from '@supabase/supabase-js';
 import { env } from './env.js';
+import type { StorageRemover } from './jobs/worker.js';
 
 /**
- * Server-side client (secret key, bypasses RLS). Only for admin jobs, the command runner
- * (src/commands, for agents and for the app's own commands such as undo: that path checks the
- * caller and their permissions first, names the user in every query, and agents' own tokens can't
- * write at all, ADR 0026) and the social module (src/social: every read of another person's data is
- * a SQL function that takes the verified viewer's id and applies one access rule, ADR 0029). The
- * app's other requests (sync, profile) use the user's own client below.
+ * Supabase admin client (secret key). Only for Supabase's own admin APIs: Storage clean-up (old
+ * avatars, a deleted account's folders) and Auth (OAuth grants, account deletion). Never for data:
+ * every data query goes through Postgres as swole_api under RLS (build spec §4).
  */
 export const supabaseAdmin = () => createClient(env.supabaseUrl, env.supabaseSecretKey);
 
-/**
- * Client acting as the calling user: every query runs under Postgres RLS with their JWT.
- * Pattern: https://supabase.com/docs/guides/auth/server-side (pass the user's access token).
- */
-export const supabaseAsUser = (accessToken: string) =>
-  createClient(env.supabaseUrl, env.supabasePublishableKey, {
-    global: { headers: { Authorization: `Bearer ${accessToken}` } },
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
+/** Storage removal for the jobs worker: one file, or every file under a folder. */
+export const supabaseStorageRemover =
+  (client = supabaseAdmin): StorageRemover =>
+  async (bucket, target) => {
+    const storage = client().storage.from(bucket);
+    if ('path' in target) {
+      const { error } = await storage.remove([target.path]);
+      if (error) throw new Error(error.message);
+      return;
+    }
+    for (;;) {
+      const { data, error } = await storage.list(target.prefix.replace(/\/$/, ''), { limit: 100 });
+      if (error) throw new Error(error.message);
+      if (!data?.length) return;
+      const { error: rmError } = await storage.remove(data.map((f) => `${target.prefix.replace(/\/$/, '')}/${f.name}`));
+      if (rmError) throw new Error(rmError.message);
+      if (data.length < 100) return;
+    }
+  };

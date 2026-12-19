@@ -1,0 +1,153 @@
+// The server runner on the harness Postgres (build spec §7.3, §8): agents' writes with idempotency,
+// versions as change numbers, stale and forbidden, one naming rule, undo, the audit log, effects as
+// jobs, and the app's mutations with the 24-hour rule. Skips without Postgres binaries.
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { AGENT_SCOPES, commandByName, commandUuid, type AgentScope } from '@swole/shared';
+import { PG_BIN } from '../db/pg-harness.js';
+import { u } from '../db/sql-fixtures.js';
+import { startKit, type Kit } from '../db/test-kit.js';
+import { APP_NAME, runCommand, runMutation, type Principal } from './runner.js';
+
+const USER = u(1);
+const OTHER = u(2);
+const CLIENT = u(0xc1);
+const DEVICE = u(0xd1);
+const BENCH = 'cat-bench-press-powerlifting';
+
+const agent = (scopes: readonly AgentScope[] = AGENT_SCOPES, userId = USER): Principal => ({ userId, kind: 'agent', clientId: 'claude', name: 'Claude', scopes });
+const app: Principal = { userId: USER, kind: 'app', clientId: null, name: APP_NAME, scopes: [] };
+
+describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
+  let kit: Kit;
+  let mutation = 0;
+  const call = async (name: string, input: Record<string, unknown>, who: Principal = agent()) => {
+    const def = commandByName(name)!;
+    const keyed = who.kind === 'agent' && !def.annotations.readOnlyHint && !('idempotencyKey' in input) ? { ...input, idempotencyKey: randomUUID() } : input;
+    return runCommand(kit.db, def, who, keyed, { report: (e) => console.error(e) });
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ok = async (name: string, input: Record<string, unknown>, who?: Principal): Promise<any> => {
+    const r = await call(name, input, who);
+    assert.ok(r.ok, `${name}: ${JSON.stringify(!r.ok && r.body)}`);
+    return r.output;
+  };
+  let lastChange = '';
+  const push = (command: string, input: unknown, o: { issuedAt?: string; baseSeq?: number; groupId?: string } = {}) =>
+    runMutation(kit.db, USER, { id: CLIENT, deviceId: DEVICE }, { id: ++mutation, changeId: (lastChange = randomUUID()), command, input, issuedAt: o.issuedAt ?? new Date().toISOString(), groupId: o.groupId }, o.baseSeq ?? 0, {
+      commands: commandByName,
+    });
+  const bench = (load: number, reps: number) => ({ exerciseId: BENCH, sets: [{ values: { load, reps } }] });
+  const logged = (name = 'Push') => ({ name, startedAt: '2026-12-18T10:00:00+05:30', endedAt: '2026-12-18T11:00:00+05:30', exercises: [bench(60, 5)] });
+
+  before(async () => {
+    kit = await startKit([USER, OTHER]);
+    kit.pg.sql(`
+      insert into app.devices (owner_id, id, platform, app_version) values ('${USER}', '${DEVICE}', 'android', '1.0');
+      insert into sync.clients (id, owner_id, device_id, protocol) values ('${CLIENT}', '${USER}', '${DEVICE}', 1);`);
+  });
+  after(async () => {
+    await kit?.stop();
+  });
+
+  test('an agent logs a workout: its version is the change number, and a retry with the same key replays it', async () => {
+    const key = randomUUID();
+    const first = await call('log_workout', { ...logged(), idempotencyKey: key });
+    assert.ok(first.ok);
+    const w = (first.output as { workout: { id: string; version: string } }).workout;
+    assert.equal(w.version, String(first.seq));
+    assert.equal(w.version, kit.pg.sql(`select version from app.workouts where id = '${w.id}';`));
+    const again = await call('log_workout', { ...logged(), idempotencyKey: key });
+    assert.ok(again.ok && again.replayed);
+    assert.deepEqual(again.output, first.output);
+    assert.equal(kit.pg.sql(`select count(*) from sync.change_sets where idempotency_key = '${key}';`), '1');
+    const other = await call('log_workout', { ...logged('Pull'), idempotencyKey: key });
+    assert.ok(!other.ok && other.body.error === 'conflict');
+    const unkeyed = await runCommand(kit.db, commandByName('log_workout')!, agent(), logged());
+    assert.ok(!unkeyed.ok && unkeyed.body.error === 'invalid' && (unkeyed.body.detail.path as string[])[0] === 'idempotencyKey');
+    // The friend_record effect is a job, queued in the same transaction.
+    assert.equal(kit.pg.sql(`select count(*) from private.jobs where kind = 'friend_record' and payload ->> 'workoutId' = '${w.id}';`), '1');
+    // Every change is logged under the agent's change set, kept 2 years.
+    assert.equal(kit.pg.sql(`select actor_name || ' ' || (keep_until > now() + interval '700 days') from sync.change_sets where seq = ${first.seq} and owner_id = '${USER}';`), 'Claude true');
+  });
+
+  test('stale, forbidden and refused calls write nothing and are kept in the audit log as rejected', async () => {
+    const w = (await ok('log_workout', logged('Legs'))).workout;
+    const renamed = (await ok('update_workout', { workoutId: w.id, version: w.version, name: 'Leg day' })).workout;
+    assert.notEqual(renamed.version, w.version);
+    const stale = await call('update_workout', { workoutId: w.id, version: w.version, name: 'Again' });
+    assert.ok(!stale.ok && stale.body.error === 'stale' && stale.body.detail.version === renamed.version);
+    const forbidden = await call('update_workout', { workoutId: w.id, version: renamed.version, name: 'X' }, agent(['read']));
+    assert.ok(!forbidden.ok && forbidden.body.error === 'forbidden');
+    const noVersion = await call('update_workout', { workoutId: w.id, name: 'X' });
+    assert.ok(!noVersion.ok && noVersion.body.error === 'invalid');
+    assert.equal(kit.pg.sql(`select name from app.workouts where id = '${w.id}';`), 'Leg day');
+    assert.ok(Number(kit.pg.sql(`select count(*) from sync.change_sets where owner_id = '${USER}' and status = 'rejected' and command = 'update_workout';`)) >= 2);
+  });
+
+  test('a value outside the limits (O5) is refused by the database with the column in detail.path', async () => {
+    const r = await call('log_workout', { ...logged(), exercises: [bench(60, 1001)] });
+    assert.ok(!r.ok && r.body.error === 'invalid', JSON.stringify(r));
+  });
+
+  test('one naming rule: a duplicate template name is numbered, with a notice', async () => {
+    const a = (await ok('create_template', { name: 'Push', exercises: [bench(60, 5)] })).template;
+    const b = await ok('create_template', { name: 'Push', exercises: [] });
+    assert.equal(a.name, 'Push');
+    assert.equal(b.template.name, 'Push 2');
+    assert.ok(b.notices.some((n: { code: string }) => n.code === 'renamed'));
+  });
+
+  test('undo puts an agent change back, and refuses once something changed since', async () => {
+    const t = (await ok('create_template', { name: 'Arms', exercises: [bench(40, 10)] })).template;
+    const changes = (await ok('list_changes', { limit: 5 })).changes;
+    const created = changes.find((c: { command: string }) => c.command === 'create_template' && c.documents.some((d: { id: string }) => d.id === t.id));
+    assert.ok(created);
+    await ok('rename_template', { templateId: t.id, version: t.version, name: 'Big arms' });
+    const renamed = kit.pg.sql(`select version from app.templates where id = '${t.id}';`);
+    const blocked = await call('undo_change', { changeId: created.id });
+    assert.ok(!blocked.ok && blocked.body.error === 'conflict', JSON.stringify(blocked));
+    const rename = (await ok('list_changes', { limit: 1 })).changes[0];
+    await ok('undo_change', { changeId: rename.id });
+    assert.equal(kit.pg.sql(`select name from app.templates where id = '${t.id}';`), 'Arms');
+    assert.equal(kit.pg.sql(`select undone_by_id is not null from sync.change_sets where id = '${rename.id}';`), 't');
+    assert.notEqual(renamed, kit.pg.sql(`select version from app.templates where id = '${t.id}';`));
+  });
+
+  test("the app's mutations: in order, exactly once, and a refused one is recorded and passes", async () => {
+    const start = await push('start_workout', { name: 'Morning' });
+    assert.equal(start.status, 'committed', JSON.stringify(start));
+    const w = commandUuid(lastChange, 1);
+    const bad = await push('add_workout_exercise', { workoutId: w, exerciseId: 'cat-nope' });
+    assert.equal(bad.status, 'rejected');
+    assert.equal(kit.pg.sql(`select status || ' ' || client_mutation_id from sync.change_sets where client_id = '${CLIENT}' and client_mutation_id = ${bad.id};`), `rejected ${bad.id}`);
+    assert.equal(kit.pg.sql(`select last_mutation_id from sync.clients where id = '${CLIENT}';`), String(bad.id));
+    const discard = await push('discard_workout', { workoutId: w });
+    assert.equal(discard.status, 'committed', JSON.stringify(discard));
+  });
+
+  test('finishing a workout left running past 24 hours ends it at its last done set (O6), and the result says so', async () => {
+    const started = new Date(Date.now() - 30 * 3600_000);
+    assert.equal((await push('start_workout', { name: 'Forgot' }, { issuedAt: started.toISOString() })).status, 'committed');
+    const w = commandUuid(lastChange, 1);
+    const added = await push('add_workout_exercise', { workoutId: w, exerciseId: BENCH }, { issuedAt: new Date(started.getTime() + 60_000).toISOString() });
+    assert.equal(added.status, 'committed', JSON.stringify(added));
+    const set = kit.pg.sql(`select s.id from app.workout_sets s where s.owner_id = '${USER}' and s.workout_id = '${w}' order by position limit 1;`);
+    const doneAt = new Date(started.getTime() + 20 * 60_000).toISOString();
+    const done = await push('complete_workout_set', { setId: set, done: true }, { issuedAt: doneAt });
+    assert.equal(done.status, 'committed', JSON.stringify(done));
+    const fin = await push('finish_workout', { workoutId: w });
+    assert.equal(fin.status, 'committed', JSON.stringify(fin));
+    assert.ok(fin.notices.some((n) => n.code === 'ended_at_last_set'), JSON.stringify(fin.notices));
+    assert.equal(kit.pg.sql(`select ended_at = done from app.workouts w, (select max(done_at) as done from app.workout_sets where workout_id = '${w}') d where w.id = '${w}';`), 't');
+  });
+
+  test("an agent never reads another user's data or a private table", async () => {
+    const other = await call('list_workouts', { limit: 10 }, agent(AGENT_SCOPES, OTHER));
+    assert.ok(other.ok);
+    assert.equal((other.output as { workouts: unknown[] }).workouts.length, 0);
+    const appWrite = await call('update_profile', { displayName: 'X' }, app);
+    assert.ok(!appWrite.ok && appWrite.body.error === 'forbidden');
+  });
+});

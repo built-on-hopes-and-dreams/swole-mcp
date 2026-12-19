@@ -88,29 +88,6 @@ export const meResponseSchema = z.object({
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
-/**
- * PATCH /me/profile. Every field optional; send only what changed.
- * `username` is accepted only while it is unset (409 `username_locked` otherwise).
- * `avatarPath` is a path in the `avatars` bucket under the caller's own folder (`<uid>/…`), or
- * null to remove the picture.
- * `completeOnboarding` stamps `onboardedAt`; fails (400) unless every required field is set.
- */
-export const profileUpdateSchema = z
-  .object({
-    username: usernameSchema,
-    displayName: displayNameSchema,
-    avatarPath: z.string().max(200).nullable(),
-    birthDate: birthDateSchema,
-    sex: z.enum(SEXES),
-    statureM: statureSchema,
-    bodyMassKg: bodyMassSchema,
-    units: unitPrefsSchema,
-    completeOnboarding: z.literal(true),
-  })
-  .partial()
-  .strict();
-export type ProfileUpdate = z.input<typeof profileUpdateSchema>;
-
 /** GET /usernames/:username — live availability while typing (the DB unique index is the real guard). */
 export const usernameAvailabilitySchema = z.object({
   username: z.string(),

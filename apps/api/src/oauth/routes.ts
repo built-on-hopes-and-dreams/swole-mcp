@@ -2,7 +2,7 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { consentRequestSchema, type ApiError } from '@swole/shared';
 import { bearer, isAgentToken } from '../auth/plugin.js';
 import type { TokenVerifier } from '../auth/verify.js';
-import type { CommandStore } from '../commands/store.js';
+import type { AccessStore } from '../agents/store.js';
 import { GatewayError, type OAuthGateway } from './gateway.js';
 import { CONSENT_CSS, CONSENT_JS, consentHtml } from './page.js';
 
@@ -22,7 +22,7 @@ const security = (reply: FastifyReply, supabaseUrl: string) =>
  * POST /oauth/approve stores that choice and gives Supabase the user's answer.
  */
 export const oauthRoutes =
-  (o: { verify: TokenVerifier; gateway: OAuthGateway; store: CommandStore; supabaseUrl: string; publishableKey: string; publicUrl: string }): FastifyPluginAsync =>
+  (o: { verify: TokenVerifier; gateway: OAuthGateway; store: AccessStore; supabaseUrl: string; publishableKey: string; publicUrl: string }): FastifyPluginAsync =>
   async (app) => {
     const html = consentHtml({ supabaseUrl: o.supabaseUrl, publishableKey: o.publishableKey, publicUrl: o.publicUrl });
     app.get('/oauth/consent', async (_req, reply) => security(reply, o.supabaseUrl).type('text/html; charset=utf-8').send(html));

@@ -97,6 +97,8 @@ export const noticeSchema = z.object({
   code: z.string(),
   message: z.string(),
   path: z.array(z.union([z.string(), z.number()])).optional(),
+  /** Facts the app acts on (an `overwrote` notice: table, key, column, previous value, by whom). */
+  detail: z.record(z.string(), z.unknown()).optional(),
 });
 export type Notice = z.infer<typeof noticeSchema>;
 
