@@ -2,7 +2,8 @@
 // so the engine (mirror DDL, triggers, foreign keys, the attached catalogue) runs for real in tests.
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { prepareCatalog, type CatalogRelease } from '../src/data/catalog';
+import type { Exercise } from '@swole/shared';
+import { bundledExerciseRelease, prepareCatalog, type BundledVectors, type CatalogRelease } from '../src/data/catalog';
 import { createEngine, type Engine } from '../src/data/engine';
 import { prepareUserDb } from '../src/data/schema';
 import type { SqlDb, SqlValue } from '../src/data/sqlite';
@@ -43,4 +44,10 @@ export function testEngine(owner: string, o: { catalog?: readonly CatalogRelease
     log: () => {},
   });
   return { engine, sql };
+}
+
+/** A catalogue of these exercises, as the bundled release `version` (for testEngine's `catalog`). */
+export function catalogOf(exercises: readonly Exercise[], o: { version?: number; vectors?: BundledVectors['rows']; model?: string } = {}): CatalogRelease {
+  const version = o.version ?? 1;
+  return bundledExerciseRelease({ version, exercises }, o.vectors ? { model: o.model ?? 'test-model', version, rows: o.vectors } : null);
 }

@@ -9,11 +9,15 @@ import type { AggregateName, DomainOf, Order, Rec, Where } from '@swole/shared';
 import type { Engine, RejectedChange, SyncStatus } from './engine';
 import { keptFor, liveDraftState, type LiveDraftState } from './liveDraft';
 
-/** Reads with `read` and re-renders when any of `tables` changes. `read` must be cheap. */
-export function useLocal<T>(engine: Engine, tables: readonly string[], read: () => T, deps: readonly unknown[] = []): T {
+/**
+ * Reads with `read` and re-renders when any of `tables` changes. `read` must be cheap. `gate`, when
+ * given, narrows that: a change re-reads (and re-renders) only when `gate()` answers something new
+ * (the finished workouts' revision, so history doesn't follow the running workout's ticks).
+ */
+export function useLocal<T>(engine: Engine, tables: readonly string[], read: () => T, deps: readonly unknown[] = [], gate?: () => string | number): T {
   const key = tables.join(',');
   const subscribe = useMemo(() => (fn: () => void) => engine.subscribe(tables, fn), [engine, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const version = useSyncExternalStore(subscribe, () => engine.version(tables));
+  const version = useSyncExternalStore(subscribe, gate ?? (() => engine.version(tables)));
   return useMemo(read, [engine, version, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 

@@ -20,7 +20,7 @@ export const env = {
    */
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? '',
   /** Accounts that may review reports (comma-separated user ids). Empty: nobody (ADR 0029). */
-  adminUserIds: new Set((process.env.ADMIN_USER_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean)),
+  adminUserIds: new Set<string>(String(process.env.ADMIN_USER_IDS ?? '').split(',').map((s: string) => s.trim()).filter(Boolean)),
   /** Optional: only if push security is turned on for the Expo project. */
   expoAccessToken: process.env.EXPO_ACCESS_TOKEN || undefined,
 };

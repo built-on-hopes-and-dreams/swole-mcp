@@ -81,6 +81,28 @@ export class LocalStore {
     return rows ? { value: AGGREGATES[a].fromRows(rows) as DomainOf<A>, root: rows[AGGREGATES[a].root]![0]! } : null;
   }
 
+  /** Many aggregates at once (one query per table, in chunks): roots matching `where`, in `order`. */
+  aggregateList<A extends AggregateName>(a: A, where: Where, order: Order = [], limit?: number, owner = this.owner): { value: DomainOf<A>; root: Rec }[] {
+    const def = AGGREGATES[a];
+    const roots = this.read(def.root, { owner_id: owner, ...where }, order, limit);
+    if (!roots.length) return [];
+    const sets = roots.map((r): RowSet => ({ [def.root]: [r] }));
+    for (const child of def.children) {
+      const reg = registered(child);
+      if (!reg.rootFk) {
+        const rows = this.read(child, { owner_id: owner });
+        for (const set of sets) set[child] = rows;
+        continue;
+      }
+      const at = new Map(roots.map((r, i) => [r[reg.rootKey!], i]));
+      const ids = [...at.keys()] as string[];
+      for (const set of sets) set[child] = [];
+      for (let i = 0; i < ids.length; i += 500)
+        for (const row of this.read(child, { owner_id: owner, [reg.rootFk]: { in: ids.slice(i, i + 500) } })) sets[at.get(row[reg.rootFk])!]![child]!.push(row);
+    }
+    return sets.map((set, i) => ({ value: def.fromRows(set) as DomainOf<A>, root: roots[i]! }));
+  }
+
   cursor(): number {
     return Number(readMeta(this.sql, 'cursor') ?? 0);
   }

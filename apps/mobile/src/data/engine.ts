@@ -136,8 +136,16 @@ export interface RunResult<O = unknown> {
 export interface Engine {
   readonly owner: string;
   readonly clientId: string;
+  /** The user's file, for the phone-only caches (`exercise_stats`, `stats_dirty`, `exercise_vectors`). Never write the mirror with it. */
+  readonly sql: SqlDb;
   /** Runs a command optimistically and queues it (build spec §6.4). */
   run<O = unknown>(name: string, input: unknown, o?: { groupId?: string; dryRun?: boolean }): Promise<RunResult<O>>;
+  /**
+   * Queues a command the phone can't preview (undoing an agent's change: the phone's own log doesn't
+   * hold it). It is pushed in order like any other; its rows arrive with the pull, and a refusal is
+   * listed under "Couldn't sync".
+   */
+  queue(name: string, input: unknown): Promise<string>;
   /** Undoes a change (an editor save's whole group): the same command agents use. */
   undo(changeId: string): Promise<RunResult>;
   /** An online-only command (`runsOn: 'server'`): sent now, never queued. */
@@ -146,6 +154,14 @@ export interface Engine {
   read(table: string, where?: Where, order?: Order, limit?: number): Rec[];
   /** An aggregate's domain object and stored root row, synchronously. */
   aggregate<A extends AggregateName>(a: A, key: Rec, o?: { owner?: string }): { value: DomainOf<A>; root: Rec } | null;
+  /** Many aggregates at once (one query per table): roots matching `where`, in `order`. */
+  aggregates<A extends AggregateName>(a: A, where?: Where, order?: Order, o?: { owner?: string; limit?: number }): { value: DomainOf<A>; root: Rec }[];
+  /** A new id (a group of commands an editor's save sends, a draft's own rows). */
+  uuid(): string;
+  /** The release of a catalogue domain the device holds (it changes with every release applied). */
+  catalogRev(domain: CatalogDomain): number;
+  /** Resolves once every command started so far has run on the phone (tests; a step that must follow them). */
+  settled(): Promise<void>;
   /** Re-render hooks: `fn` runs after a commit that changed any of these tables. */
   subscribe(tables: readonly string[], fn: () => void): () => void;
   version(tables: readonly string[]): string;
@@ -385,6 +401,27 @@ export function createEngine(deps: EngineDeps): Engine {
       kick();
     }
     return result;
+  }
+
+  async function queue(name: string, input: unknown): Promise<string> {
+    const def = commandFor(name);
+    if (def.runsOn === 'server') throw new Error(`${name} runs on the server only: use engine.online`);
+    parse(def, input);
+    const changeId = deps.uuid();
+    await transaction(() => {
+      sql.runSync(
+        'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)',
+        nextMutationId(),
+        changeId,
+        def.name,
+        json(input ?? {}),
+        now().toISOString(),
+        cursor(),
+      );
+    });
+    notify(['_pending']);
+    kick();
+    return changeId;
   }
 
   // ── push (§5.2) ──────────────────────────────────────────────────────────────────────────────
@@ -777,7 +814,9 @@ export function createEngine(deps: EngineDeps): Engine {
   return {
     owner,
     clientId: me,
+    sql,
     run,
+    queue,
     undo: (changeId) => run('undo_change', { changeId }),
     online: async <O>(name: string, input: unknown) => {
       const def = commandFor(name);
@@ -786,6 +825,10 @@ export function createEngine(deps: EngineDeps): Engine {
     },
     read: (table, where = {}, order = [], limit) => store.read(table, { owner_id: owner, ...where }, order, limit),
     aggregate: (a, key, o = {}) => store.aggregate(a, key, o.owner),
+    aggregates: (a, where = {}, order = [], o = {}) => store.aggregateList(a, where, order, o.limit, o.owner),
+    catalogRev: (domain) => catalogRev(sql, domain),
+    settled: () => locked(() => undefined),
+    uuid: () => deps.uuid(),
     subscribe(tables, fn) {
       for (const t of tables) (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(fn);
       return () => tables.forEach((t) => listeners.get(t)?.delete(fn));
@@ -806,7 +849,9 @@ export function createEngine(deps: EngineDeps): Engine {
     async retry(changeId) {
       const r = readRejected().find((x) => x.changeId === changeId);
       if (!r) throw new CommandError('not_found', 'That change is no longer in the list');
-      const out = await run(r.command, r.input);
+      // Undoing an agent's change was queued unpreviewed (the phone's log doesn't hold it): so is its retry.
+      const unpreviewed = r.command === 'undo_change' && !store.changeSet(String((r.input as { changeId?: unknown }).changeId), me);
+      const out: RunResult = unpreviewed ? { output: null, notices: [], changeId: await queue(r.command, r.input) } : await run(r.command, r.input);
       await locked(() => sql.runSync('DELETE FROM _rejected WHERE change_id = ?', changeId));
       notify(['_rejected']);
       return out;

@@ -44,34 +44,53 @@ export const ENGINE_DDL: readonly string[] = [
      by_kind TEXT NOT NULL, by_name TEXT NOT NULL, PRIMARY KEY (tbl, row_key))`,
 ];
 
+/** A trigger condition: the workout a child row (`r`: NEW or OLD) belongs to is finished. */
+const finished = (r: 'NEW' | 'OLD') => `(SELECT w.ended_at FROM workouts w WHERE w.owner_id = ${r}.owner_id AND w.id = ${r}.workout_id) IS NOT NULL`;
+/** Child tables of a workout. */
+const WORKOUT_CHILDREN = ['workout_exercises', 'workout_exercise_metrics', 'workout_exercise_set_types', 'workout_sets', 'workout_records', 'workout_companions'] as const;
+
 /**
  * Phone-only tables (never synced): the per-exercise stats cache and the exercises whose history
- * changed since (kept by triggers, so every way a workout is written marks its exercises), own
- * exercises' meaning-search vectors, and editor drafts. A trigger's statements run under the conflict
- * rule of the statement that fired it (an upsert's ON CONFLICT turns OR IGNORE into ABORT), so each
+ * changed since (kept by triggers, so every way a workout is written marks its exercises), the
+ * revision of the finished workouts (`finished_rev`, bumped by triggers for every write that touches
+ * a finished workout: history, stats, medals and calendars read again on it, never on the running
+ * workout's ticks), own exercises' meaning-search vectors, and editor drafts. The running workout is
+ * rows too, so only finished workouts mark stats. A trigger's statements run under the conflict rule
+ * of the statement that fired it (an upsert's ON CONFLICT turns OR IGNORE into ABORT), so each
  * inserts only what isn't marked yet.
  */
 export const LOCAL_DDL: readonly string[] = [
   `CREATE TABLE exercise_stats (exercise_id TEXT PRIMARY KEY NOT NULL, input_key TEXT NOT NULL, summary TEXT NOT NULL)`,
   `CREATE TABLE stats_dirty (exercise_id TEXT PRIMARY KEY NOT NULL)`,
-  `CREATE TRIGGER workout_exercises_stats_insert AFTER INSERT ON workout_exercises BEGIN
+  `CREATE TABLE finished_rev (id INTEGER PRIMARY KEY CHECK (id = 1), n INTEGER NOT NULL)`,
+  `INSERT INTO finished_rev (id, n) VALUES (1, 0)`,
+  ...WORKOUT_CHILDREN.flatMap((t) =>
+    (['INSERT', 'UPDATE', 'DELETE'] as const).map((op) => {
+      const r = op === 'DELETE' ? 'OLD' : 'NEW';
+      return `CREATE TRIGGER ${t}_finished_${op.toLowerCase()} AFTER ${op} ON ${t} WHEN ${finished(r)} BEGIN UPDATE finished_rev SET n = n + 1; END`;
+    }),
+  ),
+  `CREATE TRIGGER workouts_finished_insert AFTER INSERT ON workouts WHEN NEW.ended_at IS NOT NULL BEGIN UPDATE finished_rev SET n = n + 1; END`,
+  `CREATE TRIGGER workouts_finished_update AFTER UPDATE ON workouts WHEN OLD.ended_at IS NOT NULL OR NEW.ended_at IS NOT NULL BEGIN UPDATE finished_rev SET n = n + 1; END`,
+  `CREATE TRIGGER workouts_finished_delete AFTER DELETE ON workouts WHEN OLD.ended_at IS NOT NULL BEGIN UPDATE finished_rev SET n = n + 1; END`,
+  `CREATE TRIGGER workout_exercises_stats_insert AFTER INSERT ON workout_exercises WHEN ${finished('NEW')} BEGIN
      INSERT INTO stats_dirty (exercise_id) SELECT NEW.exercise_id WHERE NEW.exercise_id NOT IN (SELECT exercise_id FROM stats_dirty);
    END`,
-  `CREATE TRIGGER workout_exercises_stats_update AFTER UPDATE ON workout_exercises BEGIN
+  `CREATE TRIGGER workout_exercises_stats_update AFTER UPDATE ON workout_exercises WHEN ${finished('NEW')} BEGIN
      INSERT INTO stats_dirty (exercise_id) SELECT x FROM (SELECT OLD.exercise_id AS x UNION SELECT NEW.exercise_id)
        WHERE x NOT IN (SELECT exercise_id FROM stats_dirty);
    END`,
-  `CREATE TRIGGER workout_exercises_stats_delete AFTER DELETE ON workout_exercises BEGIN
+  `CREATE TRIGGER workout_exercises_stats_delete AFTER DELETE ON workout_exercises WHEN ${finished('OLD')} BEGIN
      INSERT INTO stats_dirty (exercise_id) SELECT OLD.exercise_id WHERE OLD.exercise_id NOT IN (SELECT exercise_id FROM stats_dirty);
    END`,
   ...(['INSERT', 'UPDATE', 'DELETE'] as const).map(
-    (op) => `CREATE TRIGGER workout_sets_stats_${op.toLowerCase()} AFTER ${op} ON workout_sets BEGIN
+    (op) => `CREATE TRIGGER workout_sets_stats_${op.toLowerCase()} AFTER ${op} ON workout_sets WHEN ${finished(op === 'DELETE' ? 'OLD' : 'NEW')} BEGIN
      INSERT INTO stats_dirty (exercise_id) SELECT DISTINCT e.exercise_id FROM workout_exercises e
        WHERE e.owner_id = ${op === 'DELETE' ? 'OLD' : 'NEW'}.owner_id AND e.id = ${op === 'DELETE' ? 'OLD' : 'NEW'}.workout_exercise_id
          AND e.exercise_id NOT IN (SELECT exercise_id FROM stats_dirty);
    END`,
   ),
-  `CREATE TRIGGER workouts_stats_update AFTER UPDATE OF started_at, ended_at, body_mass_kg ON workouts BEGIN
+  `CREATE TRIGGER workouts_stats_update AFTER UPDATE OF started_at, ended_at, body_mass_kg ON workouts WHEN OLD.ended_at IS NOT NULL OR NEW.ended_at IS NOT NULL BEGIN
      INSERT INTO stats_dirty (exercise_id) SELECT DISTINCT e.exercise_id FROM workout_exercises e
        WHERE e.owner_id = NEW.owner_id AND e.workout_id = NEW.id AND e.exercise_id NOT IN (SELECT exercise_id FROM stats_dirty);
    END`,
@@ -79,7 +98,7 @@ export const LOCAL_DDL: readonly string[] = [
   `CREATE TABLE drafts (kind TEXT NOT NULL, id TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, id))`,
 ];
 
-export const LOCAL_TABLES = ['exercise_stats', 'stats_dirty', 'exercise_vectors', 'drafts'] as const;
+export const LOCAL_TABLES = ['exercise_stats', 'stats_dirty', 'finished_rev', 'exercise_vectors', 'drafts'] as const;
 
 /** Changes whenever the engine's or the phone-only tables' layout does. */
 function layoutHash(ddl: readonly string[]): string {
@@ -101,7 +120,7 @@ function dropAll(sql: SqlDb) {
 }
 
 function dropMirror(sql: SqlDb) {
-  for (const t of ['exercise_stats', 'stats_dirty', 'exercise_vectors', 'drafts', ...[...MIRROR_TABLES].reverse()]) sql.execSync(`DROP TABLE IF EXISTS main."${t}"`);
+  for (const t of [...LOCAL_TABLES, ...[...MIRROR_TABLES].reverse()]) sql.execSync(`DROP TABLE IF EXISTS main."${t}"`);
 }
 
 /**

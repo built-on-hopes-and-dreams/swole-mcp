@@ -27,6 +27,8 @@ export interface RowChange {
   op: 'insert' | 'update' | 'delete';
   /** Changed columns of an update; null for an insert or a delete. */
   cols: readonly string[] | null;
+  /** The row as written (or as it was, for a delete), so a mark can name rows by a parent column. */
+  row?: Rec | null;
 }
 
 export interface LiveEdit {
@@ -190,7 +192,13 @@ export function createLiveMarks(deps: {
         const changes: RowChange[] = g.rows
           // A root's version bump is how a child change shows on the root, not a change of its own.
           .filter((r) => !(r.op === 'upsert' && r.cols?.length === 1 && r.cols[0] === 'version'))
-          .map((r) => ({ tbl: r.tbl, key: withoutOwner(r.key), op: r.op === 'delete' ? 'delete' : r.before == null ? 'insert' : 'update', cols: r.op === 'upsert' && r.before != null ? (r.cols ?? []).filter((c) => c !== 'version') : null }));
+          .map((r) => ({
+            tbl: r.tbl,
+            key: withoutOwner(r.key),
+            op: r.op === 'delete' ? 'delete' : r.before == null ? 'insert' : 'update',
+            cols: r.op === 'upsert' && r.before != null ? (r.cols ?? []).filter((c) => c !== 'version') : null,
+            row: r.after ?? r.before,
+          }));
         const added = g.rows.some((r) => r.tbl === g.root && r.op === 'upsert' && r.before == null);
         set(g.root, g.id, { editing: null, latestBy: author, edit: { by: author, changes, key: ++next, added, at: now() } });
         arm(g.root, g.id, 'edit', TAG_MS);
@@ -205,7 +213,10 @@ export function createLiveMarks(deps: {
 
 // ── what a screen marks ──────────────────────────────────────────────────────────────────────────
 
-/** A field on screen: rows of a table (those whose key has these values), and optionally one column. */
+/**
+ * A field on screen: rows of a table (those whose columns have these values: their key, or a parent
+ * column such as a set's instance), and optionally one column.
+ */
 export interface FieldMark {
   tbl: string;
   key?: Rec;
@@ -215,7 +226,14 @@ export interface FieldMark {
 /** Whether a change touches a marked field: the same table, a row the mark covers, and (for an update) the column. */
 export function touches(mark: FieldMark, change: RowChange): boolean {
   if (mark.tbl !== change.tbl) return false;
-  if (mark.key && Object.entries(mark.key).some(([c, v]) => change.key[c] !== undefined && change.key[c] !== v)) return false;
+  if (
+    mark.key &&
+    Object.entries(mark.key).some(([c, v]) => {
+      const at = change.key[c] !== undefined ? change.key[c] : change.row?.[c];
+      return at !== undefined && at !== v;
+    })
+  )
+    return false;
   return !mark.col || change.op !== 'update' || (change.cols ?? []).includes(mark.col);
 }
 
