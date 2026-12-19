@@ -26,9 +26,10 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 
 **Writing: always a command.**
 - `engine.run(name, input, { groupId?, changeId? })` → `Promise<{ output, notices, changeId }>`. Runs the shared handler on the mirror, applies its writes at once (every reader of those tables re-renders), queues it. Throws `CommandError` (`invalid`, `not_found`, `conflict`, …) when the phone already knows it can't be done: nothing is written. `changeId` names the change for Undo (null for a read). Read-only commands (`get_template`, `list_workouts`, …) run locally too and queue nothing.
-- An editor save: `templateEdits` / `routineEdits` / `exerciseEdits` (shared `commands/edits.ts`: the draft against the base it was loaded from) → fine-grained commands, each `run` with the same `groupId`; Undo of one undoes the group. Rows changed elsewhere that the draft didn't touch are left alone (`edits.test.ts`).
+- An editor save: `templateEdits` / `routineEdits` / `exerciseEdits` (shared `commands/edits.ts`: the draft against the base it was loaded from) → fine-grained commands run together by `engine.runAll(commands, { groupId })`: one SQLite transaction, so on the phone all apply or none does (the draft and its base stay valid after a refusal); each is still its own mutation in the group; Undo of one undoes the group. Rows changed elsewhere that the draft didn't touch are left alone (`edits.test.ts`).
 - `{ changeId }`: a change id the caller minted, so it can show the command's rows before the run lands (a command's new rows get `commandUuid(changeId, n)`). The workout start does this with the shared `startedWorkout`, so the workout screen has the plan on its first frame (ADR 0003).
-- `{ dryRun: true }` → the notices only (the delete-template dialog's `used_by_routine`). Works offline.
+- `{ dryRun: true }` → the notices only (the delete-template dialog names the routines that plan it from `used_by_routine`, `templates.usedBy`). Works offline.
+- A command whose writes change nothing the mirror shows queues nothing (`changeId` null).
 - `engine.undo(changeId)`: the generic `undo_change`, offline too (from the phone's own log, kept 90 days like the server's).
 - `engine.online(name, input)`: a `runsOn: 'server'` command (`set_username`, `list_changes`): sent now, never queued.
 - Commands with a `coalesceKey` (set values, notes) merge into the unsent one with the same key: type freely.
@@ -36,17 +37,18 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 **Reading: synchronous, live.**
 - `useRows(engine, table, where?, order?, limit?)`: the owner's rows; `{ owner_id: CATALOGUE_ACCOUNT }` reads the catalogue (`catalog.db`). Rows are the generated row shape (`rows.gen.ts`): booleans as booleans, timestamps as ISO UTC with milliseconds, generated columns (`day`, `*_owner_id`) included.
 - `useAggregate(engine, 'template', { id }, ['templates', 'template_exercises', …])`: the domain object (`AGGREGATES[a].fromRows`) and its stored root row (`root.version`, `root.archived_at`).
-- `useLocal(engine, tables, read, deps, gate?)`: any read; re-runs when one of `tables` changes, or, with `gate`, only when `gate()` answers something new. History, stats, records and calendars gate on `finishedRev(engine)` (`features/workout/read.ts`), so the running workout's ticks don't re-render them (`useFinishedLocal`). `engine.read` / `engine.aggregate` / `engine.aggregates` are the same reads outside React.
+- `useLocal(engine, tables, read, deps, gate?)`: any read; re-runs when one of `tables` changes, or, with `gate`, only when `gate()` answers something new. History, stats, records and calendars gate on `finishedRev(engine)` (`engine.finishedRev()`, kept in memory and re-read once per commit that wrote a workout table), so the running workout's ticks don't re-render them (`useFinishedLocal`). `engine.read` / `engine.aggregate` / `engine.aggregates` are the same reads outside React.
 - `engine.settled()`: resolves once every command started so far has run on the phone (tests; a step that must follow them).
-- Phone-only tables (`engine.sql`): `exercise_stats`, `stats_dirty` (kept by triggers on finished workouts' rows), `finished_rev`, `exercise_vectors`, and `engine.drafts.get/put/remove(kind, id)` for editor drafts and phone-only markers (the template editor's draft, the notification ask, the onboarding units step).
+- Phone-only tables (`engine.sql`): `exercise_stats`, `stats_dirty` (kept by triggers on finished workouts' rows), `finished_rev`, `exercise_vectors`, and `engine.drafts.get/put/remove(kind, id)` for editor drafts and phone-only markers (the template editor's draft, the notification ask, the onboarding units step). A draft's write notifies `draftsTable(kind)` only, so subscribe to the kinds you read.
 
 **Sync state.**
-- `useSyncStatus(engine)`: `{ pending, conflicted, rejected, upgradeRequired, lastError, snapshotting }`.
+- `engine.status()`: `{ pending, conflicted, rejected, upgradeRequired, lastError, snapshotting }`. Read it through `useLocal` with a gate on the part you show (`usePendingCount`): `_pending` changes with every command.
+- `WaitingToSync` (under the calendar): the waiting count, or "Update Swole to keep syncing" after a 426 (the queue is kept). `WaitingOnSync` and `CouldntSync` (Home): commands waiting on sync and those the server refused.
 - `useRejected(engine)` + `engine.retry(changeId)` / `engine.discard(changeId)`: the "Couldn't sync" list (command, input, the server's error), shown under the calendar on Home (`features/sync/CouldntSync.tsx`, with `WaitingToSync`).
 - `engine.queue(name, input)`: queue a command with no preview (Undo of an agent's change, which the phone's log doesn't hold).
 - `engine.changedHereSince(table, key, since)`: whether this phone's own commands after a time wrote that row, synced or not (the template offer's "you also edited this template": a local edit doesn't move `version`).
-- `engine.waitingOn(table, key)`: commands whose preview of that row can't show yet ("Waiting on sync": its parent is gone).
-- `engine.onAnswer((changeId, answer) => …)`: a pushed command's notices as soon as the server answers (`overwrote` with `previous` and `by` for "Your change replaced Claude's edit · Undo"; `renamed`).
+- `engine.conflicted()`: commands whose preview can't show ("Waiting on sync": what they change went); their rows are out of the mirror, so they are listed, not marked on a row.
+- `engine.onAnswer((changeId, answer) => …)`: a pushed command's notices as soon as the server answers. `features/sync/answerNotices.ts` (subscribed in the user scope) posts `overwrote` as "Your change replaced Claude's edit to Bench press weight" (tap: `engine.undo`) and `renamed`. A refused answer always carries its error.
 
 **Live editors.** `useLiveDraft(engine, { root: 'templates', key: { id }, base: String(root.version), dirty, reload })` → `{ state, keep }`; render `ChangedElsewhere` from `state`. "Elsewhere" is another writer's version (`engine.foreignVersion`), so the echo of the editor's own save never asks.
 
@@ -56,7 +58,8 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 - One write path: the app's changes are commands run optimistically (ADR 0048); no store writes rows itself.
 - The mirror is the display state; `_shadow` keeps the server's row of every key a pending command touched, and each acknowledged key is rebuilt from shadow plus what is still pending (build spec §5.5), so a refused or differently resolved command flips to the server's truth with no ghost.
 - Cascades are recorded by the engine through the FK graph (children first), never left to SQLite.
-- A pull page is one SQLite transaction; the catalogue release a page (or a snapshot) needs is applied first.
+- A pull page is one SQLite transaction; the catalogue release a page (or a snapshot) needs is applied first. After it, foreign keys are checked only in tables that changed or refer to one that did.
+- A snapshot downloads into staging tables (`_snap_<table>`) while the mirror keeps showing and taking commands; one transaction swaps it in, laying waiting commands over the server's rows read from staging. An interrupted snapshot leaves the mirror and cursor as they were.
 - The live signal pulls unless it names this phone's own push; foreground, rejoin, reconnect and every push pull too.
 - `catalog.db` is device-wide (ADR 0051), attached as `cat`, filled on first launch from the release bundled with the app (`bundledExerciseRelease` over the catalogue snapshot and vectors), then deltas.
 - A new baseline (mirror hash) drops the mirror and its overlay and takes a snapshot, keeping unsent commands; a new engine layout starts the file over. In development nothing is migrated.
