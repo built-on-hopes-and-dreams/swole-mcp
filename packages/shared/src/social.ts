@@ -53,7 +53,7 @@ export const AUDIENCE_LABELS: Record<Audience, string> = { only_me: 'Only me', f
 export type WorkoutAudience = Workout['audience'];
 
 /** What each privacy row covers. Body data can't go beyond Friends; birth date is never shown. */
-export const PRIVACY_KINDS = ['bio', 'workouts', 'records', 'achievements', 'stats', 'body', 'friends_list'] as const;
+export const PRIVACY_KINDS = ['bio', 'workouts', 'records', 'achievements', 'stats', 'body', 'friends_list', 'diet', 'sleep'] as const;
 export type PrivacyKind = (typeof PRIVACY_KINDS)[number];
 export const PRIVACY_KIND_LABELS: Record<PrivacyKind, string> = {
   bio: 'Bio',
@@ -63,6 +63,8 @@ export const PRIVACY_KIND_LABELS: Record<PrivacyKind, string> = {
   stats: 'Stats summary',
   body: 'Body weight, height, sex',
   friends_list: 'Friends list',
+  diet: 'Diet summary',
+  sleep: 'Sleep summary',
 };
 /** Audiences a kind may take. */
 export const PRIVACY_KIND_AUDIENCES: Record<PrivacyKind, readonly Audience[]> = {
@@ -73,6 +75,8 @@ export const PRIVACY_KIND_AUDIENCES: Record<PrivacyKind, readonly Audience[]> = 
   stats: AUDIENCES,
   body: ['only_me', 'friends'],
   friends_list: ['only_me', 'friends'],
+  diet: ['only_me', 'friends'],
+  sleep: ['only_me', 'friends'],
 };
 
 /** Social notification kinds; each can be switched off for push (S15). The in-app list keeps them all. */
@@ -114,7 +118,7 @@ export const DEFAULT_PRIVACY: PrivacySettings = {
   allowCopy: true,
   hideWeightsByDefault: false,
   leaderboard: false,
-  audiences: { bio: 'everyone', workouts: 'friends', records: 'friends', achievements: 'friends', stats: 'only_me', body: 'only_me', friends_list: 'friends' },
+  audiences: { bio: 'everyone', workouts: 'friends', records: 'friends', achievements: 'friends', stats: 'only_me', body: 'only_me', friends_list: 'friends', diet: 'only_me', sleep: 'only_me' },
   notify: { friend_request: true, friend_accept: true, cheer: true, comment: true, friend_record: false, tag: true, tag_accept: true },
 };
 
@@ -139,19 +143,35 @@ export type MyPrivacyResponse = z.infer<typeof myPrivacyResponseSchema>;
 
 /** Who is looking, relative to the owner. */
 export type ViewerTier = 'self' | 'friend' | 'other';
+/** Every tier the privacy rule knows: a block on either side hides everything. */
+export const VIEWER_TIERS = ['self', 'friend', 'other', 'blocked'] as const;
+export type RuleTier = (typeof VIEWER_TIERS)[number];
+export const ACCOUNT_VISIBILITIES = ['private', 'public'] as const;
+export type AccountVisibility = (typeof ACCOUNT_VISIBILITIES)[number];
 
 /**
- * The audience that actually applies: Everyone counts as Friends while the account is private or
- * belongs to a minor, so going private takes effect without rewriting any setting.
+ * The privacy rule, written once (ADR 0050). Everyone counts as Friends while the account is private
+ * or belongs to a minor, so going private takes effect without rewriting any setting. Evaluated for
+ * every combination into `app.audience_rules` and `AUDIENCE_RULES` (`npm run db:lookups`); SQL only
+ * looks the answer up.
  */
-export function effectiveAudience(a: Audience, owner: { account: PrivacySettings['account']; minor: boolean }): Audience {
-  return a === 'everyone' && (owner.account === 'private' || owner.minor) ? 'friends' : a;
+export function audienceAllows(a: Audience, tier: RuleTier, account: AccountVisibility, minor: boolean): boolean {
+  if (tier === 'self') return true;
+  if (tier === 'blocked') return false;
+  const eff = a === 'everyone' && (account === 'private' || minor) ? 'friends' : a;
+  if (eff === 'only_me') return false;
+  return eff === 'everyone' || tier === 'friend';
 }
 
+/** The audience that actually applies (a thin wrapper over `audienceAllows`'s first step). */
+export function effectiveAudience(a: Audience, owner: { account: PrivacySettings['account']; minor: boolean }): Audience {
+  if (a !== 'everyone') return a;
+  return audienceAllows(a, 'other', owner.account, owner.minor) ? 'everyone' : 'friends';
+}
+
+/** Whether a viewer of this tier may see an audience that already applies (`effectiveAudience`). */
 export function allows(a: Audience, tier: ViewerTier): boolean {
-  if (tier === 'self') return true;
-  if (a === 'only_me') return false;
-  return a === 'everyone' || tier === 'friend';
+  return audienceAllows(a, tier, 'public', false);
 }
 
 /** A workout's audience after its own override. */

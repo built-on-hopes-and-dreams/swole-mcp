@@ -17,18 +17,30 @@ import type { PrivacySettings, Share } from '../social.ts';
 
 // ── permissions ───────────────────────────────────────────────────────────────
 
-/** What an agent may do. `read` is always granted; each write area is the user's choice. */
-export const AGENT_SCOPES = ['read', 'write:workouts', 'write:templates', 'write:routines', 'write:exercises'] as const;
+/**
+ * What an agent may do (lifestyle 2.11). `read` (training) is always granted; `read:health` (diet,
+ * body, sleep) and each write area are the user's choice. Every lifestyle write scope requires
+ * `read:health` (SCOPE_REQUIRES). Lookup rows in Postgres (`app.agent_scopes`).
+ */
+export const READ_SCOPES = ['read', 'read:health'] as const;
+export const WRITE_SCOPES = ['write:workouts', 'write:templates', 'write:routines', 'write:exercises', 'write:diet', 'write:body', 'write:sleep'] as const;
+export const AGENT_SCOPES = [...READ_SCOPES, ...WRITE_SCOPES] as const;
 export type AgentScope = (typeof AGENT_SCOPES)[number];
+export type WriteScope = (typeof WRITE_SCOPES)[number];
 export const agentScopeSchema = z.enum(AGENT_SCOPES);
-export const WRITE_SCOPES = AGENT_SCOPES.filter((s) => s !== 'read') as Exclude<AgentScope, 'read'>[];
+/** A scope that can only be granted with another. */
+export const SCOPE_REQUIRES: Partial<Record<AgentScope, AgentScope>> = {
+  'write:diet': 'read:health',
+  'write:body': 'read:health',
+  'write:sleep': 'read:health',
+};
 
 /**
  * The write permission each kind of document needs. The runner checks every staged write against
  * it. Null: no agent may ever write it, whatever it was granted (a share speaks to other people,
  * ADR 0029).
  */
-export const SCOPE_OF_ENTITY: Record<SyncEntity, Exclude<AgentScope, 'read'> | null> = {
+export const SCOPE_OF_ENTITY: Record<SyncEntity, WriteScope | null> = {
   workout: 'write:workouts',
   template: 'write:templates',
   routine: 'write:routines',
@@ -43,6 +55,10 @@ export const SCOPE_LABELS: Record<AgentScope, { label: string; detail: string }>
   'write:templates': { label: 'Manage templates', detail: 'Create, change and delete templates' },
   'write:routines': { label: 'Manage routines', detail: 'Create, change, end and delete routines' },
   'write:exercises': { label: 'Manage exercises', detail: 'Your own exercises, favourites and notes' },
+  'read:health': { label: 'Read your diet, body and sleep', detail: 'Food logs, targets, weigh-ins, measurements and sleep (never photos or cycle markers)' },
+  'write:diet': { label: 'Log food and targets', detail: 'Food entries, your foods and recipes, water, proposed targets' },
+  'write:body': { label: 'Log body data', detail: 'Weigh-ins, measurements and body fat' },
+  'write:sleep': { label: 'Log sleep', detail: 'Nights and morning check-ins' },
 };
 
 // ── errors and notices ────────────────────────────────────────────────────────

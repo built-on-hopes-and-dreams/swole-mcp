@@ -90,6 +90,11 @@ export const UNITS = {
   l: linear('l', 'Litres', 'L', 0.001, 2),
   ml: linear('ml', 'Millilitres', 'mL', 0.000001, 0),
   fl_oz: linear('fl_oz', 'US fluid ounces', 'fl oz', 0.0000295735295625, 1),
+  // food mass (g: food amounts stay in grams, lifestyle 2.2, since nutrients are per 100 g)
+  g: linear('g', 'Grams', 'g', 1, 0),
+  oz: linear('oz', 'Ounces', 'oz', 28.349523125, 1),
+  // power (W), for basal metabolic rate
+  w: linear('w', 'Watts', 'W', 1, 0),
 } as const satisfies Record<string, Unit>;
 export type UnitId = keyof typeof UNITS;
 
@@ -124,7 +129,17 @@ export const QUANTITIES = [
   q({ id: 'energy', label: 'Energy', hint: 'Calories burned and eaten', si: 'J', units: ['kcal', 'kj'], metric: 'kcal', imperial: 'kcal' }),
   q({ id: 'temperature', label: 'Temperature', hint: 'Weather, sauna, cold plunge', si: 'K', units: ['c', 'f'], metric: 'c', imperial: 'f' }),
   q({ id: 'fluid_volume', label: 'Fluids', hint: 'Water intake', si: 'm³', units: ['l', 'ml', 'fl_oz'], metric: 'l', imperial: 'fl_oz' }),
+  q({ id: 'food_mass', label: 'Food', hint: 'Portions you eat', si: 'g', units: ['g', 'oz'], metric: 'g', imperial: 'oz' }),
 ] as const;
+
+/**
+ * Quantities with no unit preference, stored as lookup rows beside QUANTITIES: plain counts (reps,
+ * levels) and power (basal metabolic rate, W).
+ */
+export const FIXED_QUANTITIES = [
+  { id: 'count', si: '1', units: [] },
+  { id: 'power', si: 'W', units: ['w'] },
+] as const satisfies readonly { id: string; si: string; units: readonly UnitId[] }[];
 
 export type QuantityId = (typeof QUANTITIES)[number]['id'];
 export const QUANTITY_IDS = QUANTITIES.map((x) => x.id) as [QuantityId, ...QuantityId[]];
