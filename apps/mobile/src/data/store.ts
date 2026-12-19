@@ -122,6 +122,11 @@ export class LocalStore {
     return rows.map((r) => changeView(r, clientId)).filter((c) => !q.before || c.committedAt < q.before.at || (c.committedAt === q.before.at && c.id < q.before.id));
   }
 
+  /** The phone's log holds only the app's own changes, all of which it reads. */
+  groupUndoSize(groupId: string): number {
+    return this.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _changes WHERE group_id = ? AND undone_by_id IS NULL AND undoes_id IS NULL', groupId)!.n;
+  }
+
   changeRows(changeId: string): ChangeRowView[] {
     const c = this.sql.getFirstSync<{ mutation_id: number }>('SELECT mutation_id FROM _changes WHERE change_id = ?', changeId);
     if (!c) return [];
@@ -207,6 +212,9 @@ export class LocalTx extends BaseTx {
   }
   async changeRows(changeSetId: string) {
     return this.store.changeRows(changeSetId);
+  }
+  async groupUndoSize(groupId: string) {
+    return this.store.groupUndoSize(groupId);
   }
   async rowChangedSince(tbl: string, rowKey: Rec, seq: number, except: readonly string[]) {
     return this.store.rowChangedSince(tbl, rowKey, seq, except);

@@ -80,6 +80,9 @@ export class MemTx extends BaseTx {
       .sort((a, b) => b.committedAt.localeCompare(a.committedAt) || b.id.localeCompare(a.id))
       .slice(0, q.limit);
   }
+  async groupUndoSize(groupId: string) {
+    return this.db.sets.filter((s) => s.owner === this.owner && s.seq != null && s.groupId === groupId && !s.undoneById && !s.undoesId).length;
+  }
   async changeRows(changeSetId: string) {
     return this.db.rows.filter((r) => r.owner === this.owner && r.changeSetId === changeSetId).sort((a, b) => a.seq - b.seq || a.ord - b.ord);
   }

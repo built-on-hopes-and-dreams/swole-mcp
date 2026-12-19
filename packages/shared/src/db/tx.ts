@@ -112,6 +112,11 @@ export abstract class BaseTx {
   abstract changeSets(q: ChangeSetQuery): Promise<ChangeSetView[]>;
   abstract changeRows(changeSetId: string): Promise<ChangeRowView[]>;
   /**
+   * How many of the owner's change sets an undo of this group would take (committed, not undone, not
+   * an undo), counting those the actor may not read: undo compares it with the members it read.
+   */
+  abstract groupUndoSize(groupId: string): Promise<number>;
+  /**
    * Did a change after `seq`, other than the change sets in `except` (the group being undone), write
    * this row? Root bumps (`systemOnly`) don't count. Undo's precondition; the log answers it only above
    * `logHorizon()`.

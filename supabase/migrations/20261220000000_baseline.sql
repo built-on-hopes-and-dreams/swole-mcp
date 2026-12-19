@@ -2468,6 +2468,15 @@ create policy own_read on sync.change_rows for select to swole_api using (owner_
 grant select on sync.state, sync.tables, sync.column_writers to swole_api;
 grant select, insert, update on sync.clients to swole_api;
 grant select, insert, update (output, notices, undoes_id, undone_by_id) on sync.change_sets to swole_api;
+-- How many of the caller's change sets an undo of a group would take (committed, not undone, not an
+-- undo), whatever the caller may read: an agent's undo of a group refuses when the group holds a
+-- member it can't read, rather than undoing only the part it sees.
+create function sync.group_undo_size(gid uuid) returns integer language sql stable security definer set search_path = '' as $$
+  select count(*)::integer from sync.change_sets
+  where owner_id = sync.uid() and group_id = gid and status = 'committed' and seq is not null
+    and undone_by_id is null and undoes_id is null $$;
+revoke execute on function sync.group_undo_size(uuid) from public;
+grant execute on function sync.group_undo_size(uuid) to swole_api;
 grant select on sync.change_rows to swole_api;
 grant insert on private.jobs to swole_api;
 grant usage on schema private to swole_api;

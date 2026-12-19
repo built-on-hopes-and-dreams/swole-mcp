@@ -152,6 +152,23 @@ describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binarie
     assert.equal(kit.pg.sql(`select count(*) from app.weigh_ins where id = '${u(0x7e2)}';`), '1');
   });
 
+  test("an agent's undo of a saved group refuses when a member is one it can't read, and undoes nothing", async () => {
+    const group = randomUUID();
+    const tpl = await push('create_template', { name: 'Grouped', exercises: [bench(50, 5)] }, { groupId: group });
+    assert.equal(tpl.status, 'committed', JSON.stringify(tpl));
+    const created = lastChange;
+    const weight = await push('log_weight', { massKg: 81 }, { groupId: group });
+    assert.equal(weight.status, 'committed', JSON.stringify(weight));
+    const plain = agent(['read', 'write:templates']);
+    const undo = await call('undo_change', { changeId: created }, plain);
+    assert.ok(!undo.ok && undo.body.error === 'forbidden', JSON.stringify(undo));
+    assert.equal(kit.pg.sql(`select count(*) from app.templates where owner_id = '${USER}' and name = 'Grouped';`), '1');
+    assert.equal(kit.pg.sql(`select count(*) from sync.change_sets where group_id = '${group}' and undone_by_id is not null;`), '0');
+    // With read:health (and the body scope) the whole save is undone.
+    await ok('undo_change', { changeId: created }, agent(['read', 'read:health', 'write:templates', 'write:body']));
+    assert.equal(kit.pg.sql(`select count(*) from sync.change_sets where group_id = '${group}' and undone_by_id is not null;`), '2');
+  });
+
   test("the app's mutations: in order, exactly once, and a refused one is recorded and passes", async () => {
     const start = await push('start_workout', { name: 'Morning' });
     assert.equal(start.status, 'committed', JSON.stringify(start));

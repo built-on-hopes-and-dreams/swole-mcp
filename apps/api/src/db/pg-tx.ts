@@ -89,6 +89,11 @@ export class PgTx extends BaseTx {
     return rows.map(changeSetView);
   }
 
+  async groupUndoSize(groupId: string): Promise<number> {
+    const [r] = await this.sql<{ n: number }[]>`select sync.group_undo_size(${groupId}::uuid) as n`;
+    return r!.n;
+  }
+
   async changeRows(changeSetId: string): Promise<ChangeRowView[]> {
     const rows = await this.sql<{ seq: string; ord: number; tbl: string; row_key: Rec; op: 'i' | 'u' | 'd'; cols: string[] | null; system_only: boolean; before: Rec | null; after: Rec | null }[]>`
       select seq::text as seq, ord, tbl, row_key, op, cols, system_only, before, after from sync.change_rows

@@ -151,6 +151,10 @@ export const undoChange = defineCommand({
       if (all.length > UNDO_GROUP_MAX)
         throw new CommandError('conflict', `That change is one of more than ${UNDO_GROUP_MAX} saved together, too many to undo as one.`, { path: ['changeId'], id: change.id });
       group = all.filter((c) => !c.undoneById && !c.undoesId);
+      // A member the actor can't read (an agent without read:health, a private change) would be left
+      // done while the rest is undone: the save is undone whole or not at all.
+      if (group.length < (await tx.groupUndoSize(change.groupId)))
+        throw new CommandError('forbidden', "That change was saved together with changes you can't read, and a save is undone whole. The user can undo it in the app.", { path: ['changeId'], id: change.id });
     }
     group.sort((a, b) => (b.seq ?? 0) - (a.seq ?? 0));
     const except = group.map((c) => c.id);
