@@ -13,6 +13,7 @@ import { DEFAULT_PRIVACY } from '../social.ts';
 import { AGENT_SCOPES, COMMANDS, CommandError, commandByName } from './index.ts';
 import { UNDO_GROUP_MAX } from './account.ts';
 import { SCOPE_REQUIRES } from './define.ts';
+import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { OWNED_TABLES } from '../db/registry.ts';
 import { SCHEMA } from '../db/schema.gen.ts';
 
@@ -410,6 +411,14 @@ test(`an undo group bigger than ${UNDO_GROUP_MAX} is refused, not cut (review 1,
   }
   await s.fails('undo_change', { changeId: first }, 'conflict', 'changeId', { actor: APP });
   assert.equal((await s.run('get_template', { templateId: t.id })).out.template.note, `n${UNDO_GROUP_MAX}`);
+});
+
+test('a weigh-in may be ahead of the command time only as far as a phone clock may be (one constant: ISSUED_AT_SKEW_MS)', async () => {
+  const s = store();
+  const now = '2026-12-14T10:00:00.000Z';
+  const ahead = (ms: number) => new Date(Date.parse(now) + ms).toISOString();
+  await s.run('log_weight', { massKg: 80, at: ahead(ISSUED_AT_SKEW_MS) }, { now });
+  await assert.rejects(() => s.run('log_weight', { massKg: 80, at: ahead(ISSUED_AT_SKEW_MS + 1000) }, { now }), (e: unknown) => e instanceof CommandError && e.code === 'invalid');
 });
 
 test('an app editor save is one group, undone whole', async () => {

@@ -37,6 +37,8 @@ export const setValuesInputSchema = setValuesSchema.superRefine((values, ctx) =>
 
 /** The longest a workout may last (owner's answer O6): its end is at most this long after its start. */
 export const WORKOUT_MAX_MS = 24 * 60 * 60 * 1000;
+/** The same, in hours, for the words agents and the phone read. */
+export const WORKOUT_MAX_HOURS = WORKOUT_MAX_MS / 3_600_000;
 export type SetValues = z.infer<typeof setValuesSchema>;
 
 /** Longest rest after a set: a set's own rest, an exercise's saved rest and the rest dials (60 minutes). */

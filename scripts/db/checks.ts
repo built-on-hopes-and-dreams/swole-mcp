@@ -1,6 +1,7 @@
 // npm run db:checks: writes the generated m_* columns and value CHECKs of both set tables (from
-// METRICS, bit = index) and the nutrient column lists (from NUTRIENTS) into the baseline.
-import { METRICS, NUTRIENTS, type MetricDefinition } from '@swole/shared';
+// METRICS, bit = index), the nutrient column lists (from NUTRIENTS) and a workout's longest length
+// (from WORKOUT_MAX_MS: the CHECK on workouts and app.workout_max_length) into the baseline.
+import { METRICS, NUTRIENTS, WORKOUT_MAX_MS, type MetricDefinition } from '@swole/shared';
 import { BASELINE, main, readBaseline, replaceBlock, type Output } from './lib.ts';
 
 export const SET_TABLES = ['template_sets', 'workout_sets'] as const;
@@ -31,6 +32,12 @@ export function nutrientColumnsBlock(): string {
   return NUTRIENTS.map((n) => `  ${n.id} double precision check (${n.id} >= 0 and ${n.id} < 'Infinity'),`).join('\n');
 }
 
+const workoutLength = () => `interval '${WORKOUT_MAX_MS / 1000} seconds'`;
+export const workoutLengthCheckBlock = () =>
+  `  constraint workouts__ended_at__max_length check (ended_at is null or ended_at <= started_at + ${workoutLength()}),`;
+export const workoutLengthFunctionBlock = () =>
+  `create function app.workout_max_length() returns interval language sql immutable set search_path = '' as $$ select ${workoutLength()} $$;`;
+
 export function checksOutput(baseline = readBaseline()): Output {
   let text = baseline;
   for (const t of SET_TABLES) {
@@ -38,6 +45,8 @@ export function checksOutput(baseline = readBaseline()): Output {
     text = replaceBlock(text, `metric values: ${t}`, metricValuesBlock(t));
   }
   for (const t of NUTRIENT_TABLES) text = replaceBlock(text, `nutrient columns: ${t}`, nutrientColumnsBlock());
+  text = replaceBlock(text, 'workout length: workouts', workoutLengthCheckBlock());
+  text = replaceBlock(text, 'workout length: function', workoutLengthFunctionBlock());
   return { files: { [BASELINE]: text } };
 }
 

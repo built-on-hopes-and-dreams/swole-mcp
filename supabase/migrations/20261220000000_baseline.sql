@@ -502,7 +502,9 @@ create table app.workouts (                                   -- root
   seq bigint not null default 0, version bigint not null default 0,
   primary key (owner_id, id),
   check (ended_at is null or ended_at >= started_at),
-  constraint workouts__ended_at__24h check (ended_at is null or ended_at <= started_at + interval '24 hours'),  -- O6: a workout lasts at most 24 hours
+  -- BEGIN GENERATED workout length: workouts (npm run db:checks from WORKOUT_MAX_MS; O6: a workout lasts at most this long)
+  constraint workouts__ended_at__max_length check (ended_at is null or ended_at <= started_at + interval '86400 seconds'),
+  -- END GENERATED workout length: workouts
   check (ended_at is null or char_length(name) >= 1),
   check ((routine_id is null) = (routine_occurrence is null)),
   foreign key (owner_id, template_id) references app.templates (owner_id, id),
@@ -1600,8 +1602,12 @@ end $$;
 create constraint trigger workout_records_exercise after insert or update on app.workout_records deferrable initially deferred
   for each row execute function app.check_record_exercise();
 
+-- BEGIN GENERATED workout length: function (npm run db:checks from WORKOUT_MAX_MS)
+create function app.workout_max_length() returns interval language sql immutable set search_path = '' as $$ select interval '86400 seconds' $$;
+-- END GENERATED workout length: function
+
 -- O5 (owner's answer, every writer): a set's done time lies within its workout, from its start to its end,
--- or to start + 24 hours while it runs. Checked for the written set, and for every set when the workout's
+-- or to start + its longest length (app.workout_max_length) while it runs. Checked for the written set, and for every set when the workout's
 -- times move. The shared handlers check the same rule first (workoutTimesProblem).
 create function app.check_set_done_at() returns trigger language plpgsql set search_path = '' as $$
 declare o uuid := coalesce(new.owner_id, old.owner_id); w uuid; one uuid;
@@ -1609,7 +1615,7 @@ begin
   if tg_table_name = 'workout_sets' then w := new.workout_id; one := new.id; else w := new.id; end if;
   if exists (select 1 from app.workout_sets s join app.workouts x on x.owner_id = s.owner_id and x.id = s.workout_id
              where s.owner_id = o and s.workout_id = w and (one is null or s.id = one) and s.done_at is not null
-               and (s.done_at < x.started_at or s.done_at > coalesce(x.ended_at, x.started_at + interval '24 hours'))) then
+               and (s.done_at < x.started_at or s.done_at > coalesce(x.ended_at, x.started_at + app.workout_max_length()))) then
     raise exception 'a set was done outside its workout' using errcode = 'check_violation', constraint = 'workout_sets__done_at__within';
   end if;
   return null;
@@ -1669,10 +1675,10 @@ create trigger a_site_shape before insert or update on app.tracked_sites for eac
 -- X-6 guardrail as a database fact: an active plan past the lines (any training or rest energy target
 -- below energy_floor_j, or a loss faster than loss_line_kg_per_week) must be confirmed at least that far.
 -- And X-6 / O-14: no cut and no loss rate for someone under 18 on the plan's first day.
-create function app.check_nutrition_plan() returns trigger language plpgsql set search_path = '' as $$
+create function app.check_nutrition_plan() returns trigger language plpgsql security definer set search_path = '' as $$
 declare o uuid := coalesce(new.owner_id, old.owner_id);
         pid uuid := coalesce(to_jsonb(new) ->> 'plan_id', to_jsonb(new) ->> 'id', to_jsonb(old) ->> 'plan_id', to_jsonb(old) ->> 'id')::uuid;
-        p app.nutrition_plans; low double precision; bd date;
+        p app.nutrition_plans; low double precision;
 begin
   select * into p from app.nutrition_plans where owner_id = o and id = pid;
   if p.id is null then return null; end if;
@@ -1681,8 +1687,7 @@ begin
      and (p.confirmed_at is null or low < p.confirmed_energy_floor_j or -p.rate_kg_per_week > p.confirmed_loss_kg_per_week) then
     raise exception 'plan past the guardrail needs the user''s confirmation' using errcode = 'check_violation', constraint = 'nutrition_plans__status__confirmed';
   end if;
-  select birth_date into bd from app.profiles where owner_id = o;
-  if bd is not null and bd + interval '18 years' > p.effective_from and (p.phase = 'cut' or p.rate_kg_per_week < 0) then
+  if app.is_minor_on(o, p.effective_from) and (p.phase = 'cut' or p.rate_kg_per_week < 0) then
     raise exception 'no cut or loss target under 18' using errcode = 'check_violation', constraint = 'nutrition_plans__phase__minor';
   end if;
   if (select count(*) from app.nutrition_plan_targets where owner_id = o and plan_id = pid) <> 3 then
@@ -1698,8 +1703,17 @@ create constraint trigger nutrition_plan_targets_guard after insert or update or
 -- ════════════════════════════════════════════════════════════════════════════
 -- 16. Privacy: one rule, looked up (spec section 9)
 -- ════════════════════════════════════════════════════════════════════════════
+-- The one rule for "a minor" (spec §9.3; S5, X-6): under 18 on that day, and a person with no birth
+-- date counts as one (onboarding requires a birth date, so only a profile not yet set up has none).
+create function app.is_minor_on(uid uuid, day date) returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select p.birth_date > day - interval '18 years' from app.profiles p where p.owner_id = uid), true) $$;
 create function app.is_minor(uid uuid) returns boolean language sql stable security definer set search_path = '' as $$
-  select coalesce((select p.birth_date > current_date - interval '18 years' from app.profiles p where p.owner_id = uid), true) $$;
+  select app.is_minor_on(uid, current_date) $$;
+-- The API asks for the caller only (their own privacy screen), never for anyone else.
+create function app.caller_is_minor() returns boolean language sql stable security definer set search_path = '' as $$
+  select app.is_minor(sync.uid()) $$;
+revoke execute on function app.is_minor_on(uuid, date), app.is_minor(uuid), app.caller_is_minor() from public;
+grant execute on function app.caller_is_minor() to swole_api;
 create function app.viewer_tier(viewer uuid, owner uuid) returns text language sql stable security definer set search_path = '' as $$
   select case
     when viewer = owner then 'self'

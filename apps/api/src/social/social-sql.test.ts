@@ -5,7 +5,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AGENT_SCOPES, SOCIAL_LIMITS, commandByName, commandUuid, type FeedPage } from '@swole/shared';
+import { AGENT_SCOPES, SOCIAL_LIMITS, commandByName, commandUuid, copySourceSchema, type FeedPage } from '@swole/shared';
 import { buildApp } from '../app.js';
 import { runCommand, runMutation } from '../commands/runner.js';
 import { PG_BIN } from '../db/pg-harness.js';
@@ -195,6 +195,22 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     const copy = await http(A, 'GET', `/v1/social/items/workout.${B}.${w}/copy`);
     assert.equal(copy.status, 200, JSON.stringify(copy.body));
     assert.equal(copy.body.workout.name, 'Copy me');
+    // The owner's own exercises come as exercises, not documents (review 1, finding 10).
+    const agentB = { userId: B, kind: 'agent' as const, clientId: 'claude', name: 'Claude', scopes: AGENT_SCOPES };
+    const own = await runCommand(kit.db, commandByName('create_exercise')!, agentB, {
+      name: 'Sled push', muscles: [{ slug: 'quads', share: 1 }], bodyFraction: 0, metrics: ['load', 'reps'], oneSideAtATime: false, idempotencyKey: randomUUID(),
+    });
+    assert.ok(own.ok, JSON.stringify(own));
+    const ownId = (own.output as { exercise: { id: string } }).exercise.id;
+    const started = new Date(Date.now() - 3 * 3600_000).toISOString();
+    const sled = await runCommand(kit.db, commandByName('log_workout')!, agentB, {
+      name: 'Sled day', startedAt: started, endedAt: new Date(Date.parse(started) + 3600_000).toISOString(),
+      exercises: [{ exerciseId: ownId, sets: [{ values: { load: 80, reps: 10 } }] }], idempotencyKey: randomUUID(),
+    });
+    assert.ok(sled.ok, JSON.stringify(sled));
+    const sledId = (sled.output as { workout: { id: string } }).workout.id;
+    const withOwn = copySourceSchema.parse((await http(A, 'GET', `/v1/social/items/workout.${B}.${sledId}/copy`)).body);
+    assert.deepEqual(withOwn.exercises.map((e) => [e.id, e.name, e.imagePath]), [[ownId, 'Sled push', null]]);
     await appCmd(B, 'update_privacy', { allowCopy: false });
     assert.equal((await http(A, 'GET', `/v1/social/items/workout.${B}.${w}/copy`)).status, 403);
     assert.equal((await http(A, 'GET', '/v1/social/leaderboard')).body.rows.length, 0);

@@ -13,6 +13,7 @@ import { USERNAME_PATTERN } from './profile.ts';
 import { COMPANIONS_MAX, metricIdSchema, workoutRecordSchema, type Workout, type WorkoutRecord } from './workout.ts';
 import { setTypeIdSchema } from './set-types.ts';
 import { setType } from './set-types.ts';
+import { customExerciseSchema } from './exercises.ts';
 
 // ── limits ────────────────────────────────────────────────────────────────────
 
@@ -31,7 +32,6 @@ export const SOCIAL_LIMITS = {
   pushGroupMinutes: 60,
   companionsMax: COMPANIONS_MAX,
   reportNoteMax: 500,
-  adultAge: 18,
   /** Notifications listed at once, and ids marked read in one call. */
   notificationsPage: 100,
   /** Reports listed at once in the admin queue. */
@@ -572,8 +572,9 @@ export const compareResponseSchema = z.object({
 export const copySourceSchema = z.object({
   workout: sharedWorkoutSchema,
   /** The owner's own exercises used in the workout, as they are now (catalogue ones are omitted). */
-  exercises: z.array(z.object({ id: z.uuid(), doc: z.unknown() })),
+  exercises: z.array(customExerciseSchema),
 });
+export type CopySource = z.infer<typeof copySourceSchema>;
 
 export const tagAnswerSchema = z.object({ accept: z.boolean() });
 

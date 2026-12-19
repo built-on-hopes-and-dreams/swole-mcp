@@ -7,7 +7,6 @@ import { randomUUID } from 'node:crypto';
 import {
   AGGREGATES,
   SOCIAL_LIMITS,
-  ageOn,
   type Exercise,
   type PrivacySettings,
   type RowTable,
@@ -125,10 +124,11 @@ export const pgSocialStore = (db: () => Db, avatarUrl: (path: string) => string)
   async mine(userId) {
     return readUnit(db(), appActor(userId), async (sql) => {
       const tx = new PgTx(sql, userId, new Date().toISOString(), randomUUID(), { kind: 'app', id: userId, name: 'app', scopes: [] });
-      const [privacy, profile] = await Promise.all([tx.aggregate('privacy', {}), tx.aggregate('profile', {})]);
+      const privacy = await tx.aggregate('privacy', {});
       if (!privacy) throw new Error('no privacy settings');
       const { bio, ...settings } = privacy;
-      const minor = !profile?.birthDate || ageOn(profile.birthDate) < SOCIAL_LIMITS.adultAge;
+      // Who counts as a minor is the database's one rule (app.is_minor_on, spec §9.3).
+      const [{ minor }] = await sql<[{ minor: boolean }]>`select app.caller_is_minor() as minor`;
       return { settings, bio, minor };
     });
   },

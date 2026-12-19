@@ -30,7 +30,7 @@ test('copying a friend workout adopts their own exercise once and skips unknown 
   let n = 0;
   const { plan, skipped } = await planFromShared(
     shared,
-    [{ id: MINE, doc: friendDoc }],
+    [friendDoc],
     {
       has: (id) => (id === 'bench' ? { setTypes: ['warmup', 'main'] } : undefined),
       adopt: async (doc) => {

@@ -9,6 +9,7 @@ import type { BaseTx } from '../db/tx.ts';
 import { ROW } from '../db/rows.gen.ts';
 import { birthDateSchema, displayNameSchema, statureSchema, usernameSchema, SEXES } from '../profile.ts';
 import { PRIVACY_KINDS, PRIVACY_KIND_AUDIENCES, SOCIAL_LIMITS, SOCIAL_NOTIFICATION_KINDS, privacySettingsSchema, type Audience } from '../social.ts';
+import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { unitPrefsSchema } from '../units.ts';
 import { isoTime, profileView } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
@@ -150,7 +151,8 @@ export const logWeight = defineCommand({
   annotations: write,
   async run(input, tx) {
     const at = input.at ?? tx.now;
-    if (Date.parse(at) > Date.parse(tx.now) + 5 * 60_000) throw new CommandError('invalid', `It is in the future (now is ${tx.now})`, { path: ['at'] });
+    // A weigh-in may be as far ahead of the command's time as a phone's clock may be ahead of the server's.
+    if (Date.parse(at) > Date.parse(tx.now) + ISSUED_AT_SKEW_MS) throw new CommandError('invalid', `It is in the future (now is ${tx.now})`, { path: ['at'] });
     const id = tx.uuid();
     await tx.put('weigh_in', null, { id, at, massKg: input.massKg, method: input.method, sourceId: await manualSource(tx), externalId: null, note: input.note });
     return { weighIn: { id, version: tx.newVersion(), at, massKg: input.massKg }, notices: [] };

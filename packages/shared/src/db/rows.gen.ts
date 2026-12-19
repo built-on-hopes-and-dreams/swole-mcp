@@ -1154,7 +1154,7 @@ const workoutsShape = {
     version: z.int(),
 };
 const workoutsRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) => {
-    if (sql.or((r.ended_at == null), sql.not(sql.lt(sql.add(sql.ts(r.started_at), 86400000), sql.ts(r.ended_at)))) === false) ctx.addIssue({ code: 'custom', path: ["ended_at"], message: "check workouts__ended_at__24h" });
+    if (sql.or((r.ended_at == null), sql.not(sql.lt(sql.add(sql.ts(r.started_at), 86400000), sql.ts(r.ended_at)))) === false) ctx.addIssue({ code: 'custom', path: ["ended_at"], message: "check workouts__ended_at__max_length" });
     if (sql.or((r.ended_at == null), sql.not(sql.lt(sql.ts(r.ended_at), sql.ts(r.started_at)))) === false) ctx.addIssue({ code: 'custom', path: ["ended_at"], message: "check workouts_check" });
     if (sql.or((r.ended_at == null), sql.not(sql.lt(sql.len(r.name), 1))) === false) ctx.addIssue({ code: 'custom', path: ["ended_at"], message: "check workouts_check1" });
     if (sql.eq((r.routine_id == null), (r.routine_occurrence == null)) === false) ctx.addIssue({ code: 'custom', path: ["routine_id"], message: "check workouts_check2" });

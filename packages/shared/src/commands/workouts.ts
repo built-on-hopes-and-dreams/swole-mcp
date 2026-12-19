@@ -15,7 +15,7 @@ import { factsOrLogged, rankWorkout, workoutEntries, type PerfFacts } from '../p
 import { scheduledRefSchema, type ScheduledRef } from '../routines.ts';
 import { setTypeIdSchema } from '../set-types.ts';
 import { workoutFromTemplate, type Template } from '../templates.ts';
-import { COMPANIONS_MAX, REST_MAX_SEC, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
+import { COMPANIONS_MAX, REST_MAX_SEC, WORKOUT_MAX_HOURS, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
 import { atWorkoutOffset, checkDoneAt, checkScheduled, checkWorkoutTimes, isoTime, latestWeighIn, workoutById, workoutsWhere, type Loaded } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import { buildExercises, libraryEntry, libraryFor, offeredSetTypes, planOut, workoutExerciseInput, type LibraryEntry, type WorkoutExerciseInput } from './plan.ts';
@@ -194,7 +194,8 @@ export const logWorkout = defineCommand({
   name: 'log_workout',
   title: 'Log a past workout',
   description:
-    "Adds a workout that already happened, with only the sets that were done. It lasts at most 24 hours, and every set's doneAt lies within it. Medals are worked out against your earlier workouts, as when a workout finishes on the phone. Body weight defaults to the latest weigh-in at or before its start.",
+    `Adds a workout that already happened, with only the sets that were done. It lasts at most ${WORKOUT_MAX_HOURS} hours, and every set's doneAt lies within it. Medals are worked out against your earlier workouts, as when a workout finishes on the phone. Body weight defaults to the latest weigh-in at or before its start.`,
+
   actors: ['app', 'agent'],
   runsOn: 'both',
   scopes: ['write:workouts'],
@@ -252,7 +253,7 @@ export const updateWorkout = defineCommand({
   name: 'update_workout',
   title: 'Fix a finished workout',
   description:
-    "Changes a finished workout. Send only what changes; `exercises`, when sent, is the whole list (keep exercises and sets by their ids). It still lasts at most 24 hours with every set done within it. Its medals are worked out again against the workouts before it. Medals already stored on later workouts don't change. A workout still running on the phone can't be changed.",
+    `Changes a finished workout. Send only what changes; \`exercises\`, when sent, is the whole list (keep exercises and sets by their ids). It still lasts at most ${WORKOUT_MAX_HOURS} hours with every set done within it. Its medals are worked out again against the workouts before it. Medals already stored on later workouts don't change. A workout still running on the phone can't be changed.`,
   actors: ['app', 'agent'],
   runsOn: 'both',
   scopes: ['write:workouts'],
@@ -758,7 +759,7 @@ export const removeWorkoutSet = defineCommand({
 export const updateWorkoutDetails = defineCommand({
   name: 'update_workout_details',
   title: "Change a workout's name, note, audience, friends or times",
-  description: "Changes a workout's own fields. Times keep it at most 24 hours long with every set done within it.",
+  description: `Changes a workout's own fields. Times keep it at most ${WORKOUT_MAX_HOURS} hours long with every set done within it.`,
   ...appOnly,
   input: z.strictObject({
     workoutId: z.uuid(),
@@ -811,7 +812,7 @@ export const finishWorkout = defineCommand({
   name: 'finish_workout',
   title: 'Finish a workout',
   description:
-    'Ends a running workout: it keeps only done sets, takes the latest weigh-in at or before its start as its body weight, and earns its medals. One left running for more than 24 hours ends at its last done set (or 24 hours after its start when none was done), and a notice says so.',
+    `Ends a running workout: it keeps only done sets, takes the latest weigh-in at or before its start as its body weight, and earns its medals. One left running for more than ${WORKOUT_MAX_HOURS} hours ends at its last done set (or ${WORKOUT_MAX_HOURS} hours after its start when none was done), and a notice says so.`,
   ...appOnly,
   input: z.strictObject({ workoutId: z.uuid(), name: z.string().trim().min(1).max(80).optional(), endedAt: isoTime.optional() }),
   output: z.object({ endedAt: z.string(), medals: z.number(), notices: z.array(noticeSchema) }),
@@ -833,8 +834,8 @@ export const finishWorkout = defineCommand({
       tx.notice({
         code: 'ended_at_last_set',
         message: exercises.length
-          ? `It ran for more than 24 hours, so it ends at its last done set (${atWorkoutOffset(new Date(capped).toISOString(), w.startedAt)}).`
-          : 'It ran for more than 24 hours with no set done, so it ends 24 hours after its start.',
+          ? `It ran for more than ${WORKOUT_MAX_HOURS} hours, so it ends at its last done set (${atWorkoutOffset(new Date(capped).toISOString(), w.startedAt)}).`
+          : `It ran for more than ${WORKOUT_MAX_HOURS} hours with no set done, so it ends ${WORKOUT_MAX_HOURS} hours after its start.`,
       });
       end = capped;
     }

@@ -9,7 +9,7 @@ import type { PrivacySettings } from '../social.ts';
 import type { BaseTx } from '../db/tx.ts';
 import type { Order, Where } from '../db/sql.ts';
 import { doneOccurrences, resolveRoutine, type Routine, type ScheduledRef } from '../routines.ts';
-import { WORKOUT_MAX_MS, type Workout } from '../workout.ts';
+import { WORKOUT_MAX_HOURS, WORKOUT_MAX_MS, type Workout } from '../workout.ts';
 import { CommandError } from './define.ts';
 
 export interface WorkoutQuery {
@@ -82,17 +82,17 @@ export const atWorkoutOffset = (iso: string, startedAt: string) => isoAtOffset(i
 
 /**
  * A finished workout's times (owner's answers O5/O6): it ends after it starts, at most 24 hours
- * later, and not in the future. The database checks the same (workouts__ended_at__24h).
+ * later, and not in the future. The database checks the same (workouts__ended_at__max_length, generated from WORKOUT_MAX_MS).
  */
 export function checkWorkoutTimes(startedAt: string, endedAt: string, now: string, path: (string | number)[] = []) {
   const s = Date.parse(startedAt);
   const e = Date.parse(endedAt);
   if (e <= s) throw new CommandError('invalid', 'It ends before it starts', { path: [...path, 'endedAt'] });
-  if (e - s > WORKOUT_MAX_MS) throw new CommandError('invalid', 'A workout lasts at most 24 hours', { path: [...path, 'endedAt'] });
+  if (e - s > WORKOUT_MAX_MS) throw new CommandError('invalid', `A workout lasts at most ${WORKOUT_MAX_HOURS} hours`, { path: [...path, 'endedAt'] });
   if (e > Date.parse(now)) throw new CommandError('invalid', `It ends in the future (now is ${now})`, { path: [...path, 'endedAt'] });
 }
 
-/** Where a set's done time may lie: from the start to the end, or to start + 24 hours while it runs (O5). */
+/** Where a set's done time may lie: from the start to the end, or to start + WORKOUT_MAX_MS while it runs (O5). */
 export function doneWindow(w: Pick<Workout, 'startedAt' | 'endedAt'>): [number, number] {
   const s = Date.parse(w.startedAt);
   return [s, w.endedAt ? Date.parse(w.endedAt) : s + WORKOUT_MAX_MS];
@@ -102,7 +102,7 @@ export function checkDoneAt(w: Pick<Workout, 'startedAt' | 'endedAt'>, doneAt: s
   const [from, to] = doneWindow(w);
   const t = Date.parse(doneAt);
   if (t < from || t > to)
-    throw new CommandError('invalid', `doneAt must be within the workout (${w.startedAt} to ${w.endedAt ?? 'its start + 24 hours'})`, { path });
+    throw new CommandError('invalid', `doneAt must be within the workout (${w.startedAt} to ${w.endedAt ?? `its start + ${WORKOUT_MAX_HOURS} hours`})`, { path });
 }
 
 /** A routine's live state, or not_found (an archived routine is deleted). */

@@ -120,7 +120,7 @@ describe('baseline integrity', { skip: PG_BIN ? false : 'no Postgres binaries (s
     assert.throws(() => write(A, workoutSet(A, { ...ids, s: u(48) }, 'b', { m_load: 2000.5 })), /workout_sets__values/);
     write(A, workoutSet(A, { ...ids, s: u(48) }, 'b', { m_load: 2000, m_reps: 1000 }));
     const w = `owner_id = ${q(A)} and id = ${q(ids.w)}`;
-    assert.throws(() => write(A, `update app.workouts set ended_at = started_at + interval '24 hours 1 second' where ${w};`), /workouts__ended_at__24h/);
+    assert.throws(() => write(A, `update app.workouts set ended_at = started_at + interval '24 hours 1 second' where ${w};`), /workouts__ended_at__max_length/);
     write(A, `update app.workouts set ended_at = started_at + interval '24 hours' where ${w};`);
     const s = `owner_id = ${q(A)} and id = ${q(ids.s)}`;
     assert.throws(() => write(A, `update app.workout_sets set done_at = '2026-12-19T09:59:59Z' where ${s};`), /workout_sets__done_at__within/);
@@ -203,6 +203,10 @@ describe('baseline integrity', { skip: PG_BIN ? false : 'no Postgres binaries (s
     assert.throws(() => write(B, plan(B, u(110), { phase: 'cut', rate: -0.3 })), /nutrition_plans__phase__minor/);
     assert.throws(() => write(B, plan(B, u(111), { phase: 'maintain', rate: -0.1 })), /nutrition_plans__phase__minor/);
     write(B, plan(B, u(112), { phase: 'gain', rate: 0.2 }));
+    // One rule for privacy and the guardrail (review 1, findings 8 and 10): no birth date counts as a minor in both.
+    write(B, `update app.profiles set birth_date = null where owner_id = ${q(B)};`);
+    assert.equal(pg.sql(`select app.is_minor(${q(B)});`), 't');
+    assert.throws(() => write(B, plan(B, u(113), { phase: 'cut', rate: -0.3, status: 'proposed' })), /nutrition_plans__phase__minor/);
   });
 
   test('tape sites take a side only when sided and a pose only when posed', () => {

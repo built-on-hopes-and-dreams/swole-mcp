@@ -1,4 +1,4 @@
-import { customExerciseSchema, type CustomExercise, type Plan, type SetTypeId, type SharedWorkout, type WorkoutExercise } from '@swole/shared';
+import type { CustomExercise, Plan, SetTypeId, SharedWorkout, WorkoutExercise } from '@swole/shared';
 
 /** What copying needs from the user's library. */
 export interface CopyLibrary {
@@ -17,18 +17,18 @@ export interface CopyLibrary {
  */
 export async function planFromShared(
   w: SharedWorkout,
-  friendExercises: readonly { id: string; doc: unknown }[],
+  friendExercises: readonly CustomExercise[],
   lib: CopyLibrary,
   uuid: () => string,
 ): Promise<{ plan: Plan; skipped: number }> {
-  const docs = new Map(friendExercises.map((e) => [e.id, e.doc]));
+  const docs = new Map(friendExercises.map((e) => [e.id, e]));
   const adopted = new Map<string, { id: string; setTypes: readonly SetTypeId[] }>();
   const resolve = async (exerciseId: string) => {
     const own = lib.has(exerciseId);
     if (own) return { id: exerciseId, setTypes: own.setTypes };
     const done = adopted.get(exerciseId);
     if (done) return done;
-    const doc = customExerciseSchema.safeParse(docs.get(exerciseId)).data;
+    const doc = docs.get(exerciseId);
     if (!doc) return null;
     const made = await lib.adopt(doc);
     adopted.set(exerciseId, made);

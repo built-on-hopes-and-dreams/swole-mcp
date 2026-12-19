@@ -2,6 +2,7 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import {
   SOCIAL_LIMITS,
   commentRequestSchema,
+  customExerciseSchema,
   parseItemKey,
   recordsBoard,
   recordEvents,
@@ -20,6 +21,7 @@ import {
   REPORT_STATUSES,
   type AdminReport,
   type ApiError,
+  type CopySource,
   type FeedItem,
   type FeedPage,
   type ItemRef,
@@ -463,7 +465,7 @@ export const socialRoutes =
       const flags = (await store.call<ViewFlags>('social_view_flags', { viewer, owner: ref.ownerId }))!;
       const workout = await copyOf(ref.ownerId, workoutOf(src.workout), { ...flags, showRecords: false }, { includeNote: false, hideWeights: flags.hideWeights });
       if (!workout) return notFound(reply);
-      return { workout, exercises: src.exercises.map(exerciseOf).map((e) => ({ id: e.id, doc: { ...e, imagePath: null } })) };
+      return { workout, exercises: src.exercises.map((set) => customExerciseSchema.parse(exerciseOf(set))) } satisfies CopySource;
     });
 
     // ── tags, notifications, push ─────────────────────────────────────────────
