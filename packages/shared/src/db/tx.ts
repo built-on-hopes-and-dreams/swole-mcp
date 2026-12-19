@@ -13,7 +13,7 @@ import { commandUuid, derivedUuid } from './ids.ts';
 import type { ActorKind } from './registry.ts';
 import { WRITE, type Row, type RowTable, type WriteRow } from './rows.gen.ts';
 import { SCHEMA } from './schema.gen.ts';
-import type { Order, Rec, Where } from './sql.ts';
+import { SQL_IN_CHUNK, type Order, type Rec, type Where } from './sql.ts';
 
 export interface TxActor {
   kind: ActorKind;
@@ -183,7 +183,7 @@ export abstract class BaseTx {
       }
       const ids = roots.map((r) => r[reg.rootKey!] as string);
       const rows: Rec[] = [];
-      for (let i = 0; i < ids.length; i += 500) rows.push(...(await this.read(child, { owner_id: owner, [reg.rootFk]: { in: ids.slice(i, i + 500) } }, [])));
+      for (let i = 0; i < ids.length; i += SQL_IN_CHUNK) rows.push(...(await this.read(child, { owner_id: owner, [reg.rootFk]: { in: ids.slice(i, i + SQL_IN_CHUNK) } }, [])));
       const rootOfKey = new Map(roots.map((x) => [x[reg.rootKey!], this.rootText(rootReg.name, x)]));
       for (const r of rows) {
         const root = rootOfKey.get(r[reg.rootFk!]);

@@ -8,6 +8,14 @@
 import { SCHEMA, type TableName } from './schema.gen.ts';
 
 export type Dialect = 'pg' | 'sqlite';
+
+/**
+ * Ids bound in one `IN (…)` list. SQLite refuses a statement with more bound parameters than its
+ * SQLITE_MAX_VARIABLE_NUMBER (999 in builds before 3.32), so a longer list is read in chunks of this
+ * size, leaving room for the statement's other parameters. The shared Tx chunks by it too, so a read
+ * behaves the same on the phone and the server.
+ */
+export const SQL_IN_CHUNK = 500;
 export type Scalar = string | number | boolean | null;
 /** A column condition: equal (null: is null), one of a list, or comparisons (several at once: a range). */
 export type Cond = Scalar | { in: readonly Scalar[] } | { ne?: Scalar; lt?: Scalar; lte?: Scalar; gt?: Scalar; gte?: Scalar };

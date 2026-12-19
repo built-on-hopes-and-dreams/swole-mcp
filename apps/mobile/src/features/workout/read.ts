@@ -1,6 +1,5 @@
-import { aggregateTables, type Where, type Workout } from '@swole/shared';
+import { SQL_IN_CHUNK, aggregateTables, type Where, type Workout } from '@swole/shared';
 import type { Engine } from '../../data/engine';
-import { SQL_IN_CHUNK } from '../../data/store';
 
 /**
  * Reading workouts from their rows (ADR 0047). A workout is the `workouts` row and its children; the

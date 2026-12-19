@@ -13,6 +13,7 @@ import {
   buildSelect,
   compareBy,
   registered,
+  SQL_IN_CHUNK,
   type AggregateName,
   type ChangeRowView,
   type ChangeSetQuery,
@@ -30,13 +31,6 @@ import { readMeta } from './schema';
 import type { SqlDb, SqlValue } from './sqlite';
 
 const CAT_TABLES = new Set(CATALOG_DB_TABLES);
-
-/**
- * Ids bound in one `IN (…)` list. SQLite refuses a statement with more bound parameters than its
- * SQLITE_MAX_VARIABLE_NUMBER (999 in builds before 3.32), so a longer list is read in chunks of this
- * size, leaving room for the statement's other parameters.
- */
-export const SQL_IN_CHUNK = 500;
 
 export class LocalStore {
   readonly sql: SqlDb;
