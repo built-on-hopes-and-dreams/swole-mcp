@@ -71,3 +71,15 @@ export const Platform = {
   Version: 34,
   select: <T,>(o: { android?: T; default?: T }) => (o.android ?? o.default) as T,
 };
+
+/** Animations don't run in tests: values stay where they start and loops never tick. */
+const still = () => ({ start: () => {}, stop: () => {} });
+export const Animated = {
+  Value: class {
+    constructor(public value: number) {}
+  },
+  View,
+  loop: still,
+  sequence: still,
+  timing: still,
+};

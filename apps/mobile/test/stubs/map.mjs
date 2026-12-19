@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = (name) => fileURLToPath(new URL(`./${name}`, import.meta.url));
 
-export const byPackage = { 'react-native': here('react-native.tsx'), 'react-native-reanimated': here('reanimated.tsx') };
+export const byPackage = { 'react-native': here('react-native.tsx'), 'react-native-reanimated': here('reanimated.tsx'), 'expo-router': here('expo-router.tsx') };
 
 const bySuffix = [
   ['/src/theme/ThemeProvider.tsx', here('theme.tsx')],
@@ -12,6 +12,10 @@ const bySuffix = [
   ['/src/ui/keypad/KeypadScrollView.tsx', here('keypad-scroll-view.tsx')],
   ['/src/lib/haptics.ts', here('haptics.ts')],
   ['/modules/keypad-field/index.ts', here('keypad-field.tsx')],
+  ['/src/ui/Screen.tsx', here('screen.tsx')],
+  ['/src/auth/session.ts', here('session.ts')],
+  ['/src/user/UserScope.tsx', here('user-scope.tsx')],
+  ['/src/user/me.ts', here('me.ts')],
 ];
 
 /** The stub file for a resolved file path or file:// URL, or undefined. Windows paths use
