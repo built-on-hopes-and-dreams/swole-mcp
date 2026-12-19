@@ -11,7 +11,7 @@ import {
   feedPageSchema,
   friendsResponseSchema,
   leaderboardResponseSchema,
-  ageOn,
+  myPrivacyResponseSchema,
   notificationsResponseSchema,
   profileViewSchema,
   recordsResponseSchema,
@@ -31,7 +31,6 @@ import {
 import { api, json } from '../../api/client';
 import { useLocal } from '../../data/hooks';
 import { useUserScope } from '../../user/UserScope';
-import { useLocalProfile } from '../profile/data';
 import { socialKeys } from './keys';
 
 /**
@@ -66,11 +65,14 @@ export function useSocialRefresh() {
 
 /**
  * The user's privacy settings and bio, from their rows on the phone (live: another phone's change
- * shows at once). `minor` comes from the birth date: under-18 accounts stay private (S5).
+ * shows at once), and whether they are a minor: under-18 accounts stay private (S5). Who is a minor
+ * is the server's one rule (app.is_minor_on, asked by GET /v1/social/me), never worked out here; it
+ * is read again whenever the server stores a new version of the profile (serverViews).
  */
 export function usePrivacy(): { data: MyPrivacyResponse | undefined; error: string | null } {
   const { engine } = useUserScope();
-  const birthDate = useLocalProfile()?.birthDate ?? null;
+  const minor = useMinor();
+  const minorError = minor.data === undefined && minor.error ? minor.error.message : null;
   return useLocal(
     engine,
     ['privacy_settings', 'privacy_audiences', 'notification_preferences', '_status'],
@@ -81,12 +83,21 @@ export function usePrivacy(): { data: MyPrivacyResponse | undefined; error: stri
         const s = engine.status();
         return { data: undefined, error: s.snapshotting ? null : s.lastError };
       }
+      if (minor.data === undefined) return { data: undefined, error: minorError };
       const { bio, ...settings } = p;
-      return { data: { settings, bio, minor: birthDate != null && ageOn(birthDate) < 18 }, error: null };
+      return { data: { settings, bio, minor: minor.data }, error: null };
     },
-    [birthDate],
+    [minor.data, minorError],
   );
 }
+
+/** Whether the user is a minor, as the server's rule answers it (cached per user, so it draws at once). */
+const useMinor = () =>
+  useQuery({
+    queryKey: k.me,
+    queryFn: () => api('/v1/social/me', myPrivacyResponseSchema),
+    select: (d) => checked(myPrivacyResponseSchema)(d)?.minor,
+  });
 
 /** Saves one change at a time (update_privacy), shown at once. */
 export function useSavePrivacy() {

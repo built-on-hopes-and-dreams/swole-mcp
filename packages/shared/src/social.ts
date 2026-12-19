@@ -126,7 +126,7 @@ export const DEFAULT_PRIVACY: PrivacySettings = {
   notify: { friend_request: true, friend_accept: true, cheer: true, comment: true, friend_record: false, tag: true, tag_accept: true },
 };
 
-/** GET /me/privacy. `minor` comes from the birth date: under-18 accounts stay private (S5). */
+/** GET /v1/social/me. `minor` is the server's one rule (app.is_minor_on: under 18, or no birth date yet): under-18 accounts stay private (S5). The phone reads it here, never works it out. */
 export const myPrivacyResponseSchema = z.object({ settings: privacySettingsSchema, bio: z.string(), minor: z.boolean() });
 export type MyPrivacyResponse = z.infer<typeof myPrivacyResponseSchema>;
 

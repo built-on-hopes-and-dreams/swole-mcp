@@ -13,7 +13,7 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 /** A client with one cached query per key, and the keys each changed() marks for reading again. */
 function setup() {
   const qc = new QueryClient();
-  const keys = [['agents'], ['agents', 'changes', 'c1'], ['social', 'feed'], ['social', 'profile', 'me', null, 'items'], ['social', 'item', mine], ['social', 'item', mine, 'comments'], ['social', 'item', theirs], ['social', 'requests']];
+  const keys = [['agents'], ['agents', 'changes', 'c1'], ['social', 'feed'], ['social', 'profile', 'me', null, 'items'], ['social', 'item', mine], ['social', 'item', mine, 'comments'], ['social', 'item', theirs], ['social', 'requests'], ['social', 'me']];
   for (const k of keys) qc.setQueryData(k, 1);
   const stale = () => keys.filter((k) => qc.getQueryState(k)?.isInvalidated).map((k) => k.join('/'));
   return { qc, stale, views: createServerViews(qc, ME) };
@@ -71,4 +71,15 @@ test('a first read still loading when the change lands is started over, so it br
   await settle();
   assert.equal(qc.getQueryData(['agents']), 'new');
   off();
+});
+
+test("a new version of the profile reads again whether you are a minor (the server's rule, not the phone's)", async () => {
+  const a = setup();
+  a.views.changed('profiles');
+  await settle();
+  assert.deepEqual(a.stale(), ['agents', 'agents/changes/c1', 'social/me']);
+  const b = setup();
+  b.views.changed('workouts');
+  await settle();
+  assert.ok(!b.stale().includes('social/me'), 'only the profile moves it');
 });

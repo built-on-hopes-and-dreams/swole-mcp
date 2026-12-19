@@ -8,7 +8,8 @@ const POSTED: ReadonlySet<string> = new Set(['workouts', 'shares']);
 
 /**
  * Screens built from server reads, not from the phone's own copy, follow the user's data live
- * (ADR 0030): connected agents and their change log, and your own posts (feed, profiles, a post).
+ * (ADR 0030): connected agents and their change log, your own posts (feed, profiles, a post), and
+ * whether you are a minor (the server's rule reads your profile's birth date).
  * `changed` is called for every version a pull stores (an agent's edit, another phone, an undo) and
  * every change a push gets taken, so a page reads again only once the server has the new version.
  * Calls in one go (a pulled page, a pushed batch) read once. Pages still mounted read again; the
@@ -22,6 +23,7 @@ export function createServerViews(qc: QueryClient, userId: string): { changed: (
     pending.clear();
     // While the user's own change to an agent is on its way, its answer settles the list.
     if (qc.isMutating({ mutationKey: agentsQueryKey }) === 0) void again({ queryKey: agentsQueryKey });
+    if (kinds.includes('profiles')) void again({ queryKey: socialKeys.me, exact: true });
     if (!kinds.some((e) => POSTED.has(e))) return;
     // Profiles (yours, and others' comparisons with you) and the feed may hold your posts; of single
     // posts, only your own (with their comments and cheers).
