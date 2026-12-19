@@ -4,8 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOGUE_ACCOUNT } from '@swole/shared';
-import { testEngine } from '../../test/node-sqlite';
-import { prepareCatalog } from './catalog';
+import { nodeSqlite, testEngine } from '../../test/node-sqlite';
+import { applyRelease, catalogRev, forgetCatalogRevs, prepareCatalog } from './catalog';
+import { draftsTable } from './engine';
 import { prepareUserDb, readMeta, writeMeta } from './schema';
 
 const ME = '00000000-0000-4000-8000-000000000001';
@@ -94,4 +95,33 @@ test('a push reads its batch under the lock: an edit coalescing while the push s
     if (r.result != null) assert.deepEqual(pushed.get(r.id), JSON.parse(r.input), `mutation ${r.id}`);
   const notes = sql.getAllSync<{ input: string }>(`SELECT input FROM _pending WHERE command = 'update_template_note'`).map((r) => JSON.parse(r.input).note);
   assert.ok(notes.includes('ab'), 'the merged note is kept');
+});
+
+test("a draft's write is heard by readers of its kind alone (an editor's autosave re-renders no profile screen)", () => {
+  const { engine } = testEngine(ME);
+  let onboarding = 0;
+  let templates = 0;
+  engine.subscribe([draftsTable('onboarding')], () => onboarding++);
+  engine.subscribe([draftsTable('template')], () => templates++);
+  engine.drafts.put('template', 'new', { name: 'Push' });
+  assert.deepEqual([onboarding, templates], [0, 1]);
+  engine.drafts.put('onboarding', 'units', true);
+  assert.deepEqual([onboarding, templates], [1, 1]);
+});
+
+test('the catalogue release is read from the file once and kept by every release applied', () => {
+  const sql = nodeSqlite();
+  let reads = 0;
+  const counted = { ...sql, getFirstSync: <T,>(q: string, ...p: Parameters<typeof sql.getFirstSync>[1][]) => (q.includes('cat._meta') && reads++, sql.getFirstSync<T>(q, ...p)) };
+  counted.execSync(`ATTACH DATABASE ':memory:' AS cat`);
+  prepareCatalog(counted, () => [{ domain: 'exercises', rev: 1, since: 0, tables: {} }]);
+  forgetCatalogRevs(counted); // as after a launch: nothing kept yet
+  const before = reads;
+  assert.equal(catalogRev(counted, 'exercises'), 1);
+  assert.equal(catalogRev(counted, 'exercises'), 1);
+  assert.equal(reads - before, 1, 'one read for many asks');
+  applyRelease(counted, { domain: 'exercises', rev: 2, since: 1, tables: { exercises: [{ owner_id: CATALOGUE_ACCOUNT, id: 'cat-x', name: 'X', catalog_rev: 2 }] } });
+  const after = reads;
+  assert.equal(catalogRev(counted, 'exercises'), 2);
+  assert.equal(reads, after, 'the release applied set it');
 });

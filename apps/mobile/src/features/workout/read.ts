@@ -1,5 +1,6 @@
 import { aggregateTables, type Where, type Workout } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { SQL_IN_CHUNK } from '../../data/store';
 
 /**
  * Reading workouts from their rows (ADR 0047). A workout is the `workouts` row and its children; the
@@ -18,13 +19,21 @@ export function finishedWorkouts(engine: Engine, where: Where = {}, limit?: numb
   return engine.aggregates('workout', { ...where, ended_at: { ne: null } }, NEWEST, { limit }).map((x) => x.value);
 }
 
-/** Finished workouts that hold an exercise, newest first. */
+/** Finished workouts that hold an exercise, newest first: the newest `limit` are found in SQL, then read whole. */
 export function workoutsWith(engine: Engine, exerciseId: string, limit?: number): Workout[] {
-  const ids = [...new Set(engine.read('workout_exercises', { exercise_id: exerciseId }).map((r) => String(r.workout_id)))];
+  const ids = engine.sql
+    .getAllSync<{ id: string }>(
+      `SELECT w.id FROM workouts w WHERE w.owner_id = ? AND w.ended_at IS NOT NULL
+         AND EXISTS (SELECT 1 FROM workout_exercises e WHERE e.owner_id = w.owner_id AND e.workout_id = w.id AND e.exercise_id = ?)
+       ORDER BY w.started_at DESC, w.id DESC${limit == null ? '' : ' LIMIT ?'}`,
+      engine.owner,
+      exerciseId,
+      ...(limit == null ? [] : [limit]),
+    )
+    .map((r) => r.id);
   const out: Workout[] = [];
-  for (let i = 0; i < ids.length; i += 500) out.push(...finishedWorkouts(engine, { id: { in: ids.slice(i, i + 500) } }));
-  out.sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : a.id < b.id ? 1 : -1));
-  return limit == null ? out : out.slice(0, limit);
+  for (let i = 0; i < ids.length; i += SQL_IN_CHUNK) out.push(...finishedWorkouts(engine, { id: { in: ids.slice(i, i + SQL_IN_CHUNK) } }));
+  return out;
 }
 
 /** One workout (finished or running), or null. */
@@ -38,5 +47,5 @@ export function readWorkout(engine: Engine, id: string): Workout | null {
  * it, so screens kept mounted under the workout do no work while it runs (ADR 0046).
  */
 export function finishedRev(engine: Engine): number {
-  return engine.sql.getFirstSync<{ n: number }>('SELECT n FROM finished_rev WHERE id = 1')?.n ?? 0;
+  return engine.finishedRev();
 }

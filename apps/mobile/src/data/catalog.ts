@@ -33,8 +33,25 @@ const catMeta = (sql: SqlDb, key: string) => sql.getFirstSync<{ value: string | 
 const setCatMeta = (sql: SqlDb, key: string, value: string) =>
   sql.runSync('INSERT INTO cat._meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
 
+/** Each connection's catalogue releases, read once and kept by every release applied (screens ask on every render). */
+const revs = new WeakMap<SqlDb, Map<CatalogDomain, number>>();
+
 /** The release of a domain this device holds (0: none). */
-export const catalogRev = (sql: SqlDb, domain: CatalogDomain): number => Number(catMeta(sql, `rev:${domain}`) ?? 0);
+export function catalogRev(sql: SqlDb, domain: CatalogDomain): number {
+  let held = revs.get(sql);
+  if (!held) revs.set(sql, (held = new Map()));
+  let rev = held.get(domain);
+  if (rev === undefined) held.set(domain, (rev = Number(catMeta(sql, `rev:${domain}`) ?? 0)));
+  return rev;
+}
+
+/** Forgets what was kept (a transaction that applied a release rolled back): the next read asks the file. */
+export const forgetCatalogRevs = (sql: SqlDb): void => void revs.delete(sql);
+
+function setCatalogRev(sql: SqlDb, domain: CatalogDomain, rev: number): void {
+  setCatMeta(sql, `rev:${domain}`, String(rev));
+  revs.get(sql)?.set(domain, rev);
+}
 
 /** This device's id (registered with each sync client; survives switching accounts). */
 export function deviceId(sql: SqlDb, uuid: () => string): string {
@@ -56,6 +73,7 @@ export function prepareCatalog(sql: SqlDb, bundled: () => readonly CatalogReleas
   try {
     for (const t of ['exercise_search', ...[...CATALOG_DB_TABLES].reverse()]) sql.execSync(`DROP TABLE IF EXISTS cat."${t}"`);
     sql.runSync(`DELETE FROM cat._meta WHERE key LIKE 'rev:%'`);
+    revs.delete(sql);
     for (const s of CATALOG_DDL) sql.execSync(s);
     sql.execSync(SEARCH);
     for (const r of bundled()) applyRelease(sql, r);
@@ -63,6 +81,7 @@ export function prepareCatalog(sql: SqlDb, bundled: () => readonly CatalogReleas
     sql.execSync('COMMIT');
   } catch (e) {
     sql.execSync('ROLLBACK');
+    forgetCatalogRevs(sql);
     throw e;
   }
   return [...CATALOG_DB_TABLES];
@@ -89,7 +108,7 @@ export function applyRelease(sql: SqlDb, r: CatalogRelease): string[] {
       sql.runSync('INSERT INTO cat.exercise_search (exercise_id, name, aliases) VALUES (?, ?, ?)', p.id as SqlValue, p.name as SqlValue, aliases.join('\n'));
     }
   }
-  setCatMeta(sql, `rev:${r.domain}`, String(Math.max(r.rev, catalogRev(sql, r.domain))));
+  setCatalogRev(sql, r.domain, Math.max(r.rev, catalogRev(sql, r.domain)));
   return parents.length ? [parent, ...children] : [];
 }
 

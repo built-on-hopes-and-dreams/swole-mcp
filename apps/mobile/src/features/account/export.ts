@@ -7,7 +7,7 @@
  */
 import { OWNED_TABLES, SCHEMA, type TableName } from '@swole/shared';
 import type { Engine } from '../../data/engine';
-import { utf8, type ZipEntry } from '../../lib/zip';
+import { utf8 } from '../../lib/zip';
 
 /** Why an export can't be made now, in the phone's words. */
 export class ExportNotReady extends Error {}
@@ -43,19 +43,25 @@ export async function readyForExport(engine: Engine): Promise<void> {
   if (s.pending > 0) throw new ExportNotReady(`${s.pending} ${s.pending === 1 ? 'change is' : 'changes are'} still waiting to sync. Try again once they have.`);
 }
 
+/** Where the export's files go, one at a time (a zip written to a file on the phone). */
+export interface ExportTarget {
+  add(name: string, data: Uint8Array): Promise<void>;
+}
+
 /**
- * The export's files. `photo` gives a body photo's stored bytes by its storage path (downloaded when
- * the phone has no copy), or null when it can't be had.
+ * Writes the export's files to `out`, one at a time, so only one table's CSV or one photo is held.
+ * `photo` gives a body photo's stored bytes by its storage path (downloaded when the phone has no
+ * copy), or null when it can't be had. Resolves with how many photos couldn't be included.
  */
-export async function exportEntries(engine: Engine, photo: (storagePath: string) => Promise<Uint8Array | null>): Promise<{ entries: ZipEntry[]; missingPhotos: number }> {
-  const entries: ZipEntry[] = [{ name: 'README.txt', data: utf8(README) }];
-  for (const t of OWNED_TABLES) entries.push({ name: `${t.name}.csv`, data: utf8(tableCsv(t.name as TableName, engine.read(t.name, {}, t.key.map((c) => [c, 'asc'] as const)))) });
+export async function writeExport(engine: Engine, photo: (storagePath: string) => Promise<Uint8Array | null>, out: ExportTarget): Promise<{ missingPhotos: number }> {
+  await out.add('README.txt', utf8(README));
+  for (const t of OWNED_TABLES) await out.add(`${t.name}.csv`, utf8(tableCsv(t.name as TableName, engine.read(t.name, {}, t.key.map((c) => [c, 'asc'] as const)))));
   let missingPhotos = 0;
   for (const p of engine.read('body_photos', {}, [['at', 'asc'], ['id', 'asc']])) {
     const path = String(p.storage_path);
     const bytes = await photo(path);
-    if (bytes) entries.push({ name: `body-photos/${path.slice(path.indexOf('/') + 1)}`, data: bytes });
+    if (bytes) await out.add(`body-photos/${path.slice(path.indexOf('/') + 1)}`, bytes);
     else missingPhotos++;
   }
-  return { entries, missingPhotos };
+  return { missingPhotos };
 }

@@ -19,6 +19,7 @@
  * RN-free: the SQLite connection, the transport, the clock and ids come in, so tests run it on Node.
  */
 import {
+  AGGREGATES,
   APP_ACTOR_NAME,
   CATALOG_DOMAINS,
   CommandError,
@@ -42,7 +43,7 @@ import {
   type SyncSnapshotResponse,
   type Where,
 } from '@swole/shared';
-import { applyRelease, catalogRev, type CatalogRelease } from './catalog';
+import { applyRelease, catalogRev, forgetCatalogRevs, type CatalogRelease } from './catalog';
 import { MIRROR_TABLES } from './mirror.gen';
 import { completeRow, deleteStored, fromStored, keyColumns, keyFromText, keyText, storableColumns, storedRow, toStored, upsertStored } from './rows';
 import { createSnapshotStaging, dropSnapshotStaging, readMeta, stagingTable, writeMeta } from './schema';
@@ -168,6 +169,8 @@ export interface Engine {
   uuid(): string;
   /** The engine's clock (the time a command run now is issued at). */
   now(): Date;
+  /** The finished workouts' revision: it moves with every write touching a finished workout, never with the running one's ticks (ADR 0046). Kept in memory. */
+  finishedRev(): number;
   /** The release of a catalogue domain the device holds (it changes with every release applied). */
   catalogRev(domain: CatalogDomain): number;
   /** Resolves once every command started so far has run on the phone (tests; a step that must follow them). */
@@ -228,6 +231,7 @@ const UNDO_KEEP_MS = 90 * 24 * 60 * 60_000;
 
 const RANK = new Map(OWNED_TABLES.map((t) => [t.name, t.rank]));
 const rankOf = (t: string) => RANK.get(t) ?? 0;
+const WORKOUT_TABLES = new Set([AGGREGATES.workout.root, ...AGGREGATES.workout.children]);
 const isRoot = (t: string) => !registered(t).root;
 const json = (v: unknown) => JSON.stringify(v);
 
@@ -259,8 +263,14 @@ export function createEngine(deps: EngineDeps): Engine {
       log('a listener failed', e);
     }
   };
+  // The finished workouts' revision (schema.ts finished_rev), read once per commit that wrote a workout table, never per reader.
+  const readFinishedRev = () => sql.getFirstSync<{ n: number }>('SELECT n FROM finished_rev WHERE id = 1')!.n;
+  let finishedRev = readFinishedRev();
   const notify = (tables: Iterable<string>) => {
     const fns = new Set<() => void>();
+    let workouts = false;
+    for (const t of tables) workouts ||= WORKOUT_TABLES.has(t);
+    if (workouts) finishedRev = readFinishedRev();
     for (const t of tables) {
       versions.set(t, (versions.get(t) ?? 0) + 1);
       listeners.get(t)?.forEach((f) => fns.add(f));
@@ -517,9 +527,11 @@ export function createEngine(deps: EngineDeps): Engine {
   // ── pull (§5.3, §5.5) ────────────────────────────────────────────────────────────────────────
 
   async function refreshCatalog(domain: CatalogDomain): Promise<void> {
-    const since = catalogRev(sql, domain);
-    const release = await transport.catalog(domain, since);
-    const tables = await transaction(() => applyRelease(sql, release));
+    const release = await transport.catalog(domain, catalogRev(sql, domain));
+    const tables = await transaction(() => applyRelease(sql, release)).catch((e: unknown) => {
+      forgetCatalogRevs(sql);
+      throw e;
+    });
     if (tables.length) notify(tables);
   }
 
@@ -554,16 +566,40 @@ export function createEngine(deps: EngineDeps): Engine {
    * server, and the row went with it or was parked) is `conflicted`; one whose preview shows again is
    * back to `sent` (never `queued`: what was sent must not be merged into).
    */
-  function markWaiting(): void {
-    const keys = sql.getAllSync<{ tbl: string; row_key: string }>('SELECT DISTINCT tbl, row_key FROM _pending_writes');
+  function markWaiting(changed: Iterable<string>): void {
+    // Only commands with a write in a changed table, or in one that refers to it (a cascade may have taken its preview), can change state.
+    const scope = [...referringClosure(changed)];
+    if (!scope.length) return;
+    const inScope = `SELECT DISTINCT mutation_id FROM _pending_writes WHERE tbl IN (${scope.map(() => '?').join(', ')})`;
+    const keys = sql.getAllSync<{ id: number; tbl: string; row_key: string }>(`SELECT mutation_id AS id, tbl, row_key FROM _pending_writes WHERE mutation_id IN (${inScope})`, ...scope);
+    const candidates = new Set(keys.map((k) => k.id));
     const hidden = new Set<number>();
+    const seen = new Map<string, boolean>();
     for (const k of keys) {
-      const o = overlay(k.tbl, k.row_key);
-      if (!o?.row || storedRow(sql, k.tbl, keyFromText(k.tbl, k.row_key))) continue;
-      for (const m of sql.getAllSync<{ id: number }>('SELECT DISTINCT mutation_id AS id FROM _pending_writes WHERE tbl = ? AND row_key = ?', k.tbl, k.row_key)) hidden.add(m.id);
+      const at = `${k.tbl}|${k.row_key}`;
+      let gone = seen.get(at);
+      if (gone === undefined) {
+        const o = overlay(k.tbl, k.row_key);
+        seen.set(at, (gone = !!o?.row && !storedRow(sql, k.tbl, keyFromText(k.tbl, k.row_key))));
+      }
+      if (gone) hidden.add(k.id);
     }
-    sql.runSync(`UPDATE _pending SET state = 'sent' WHERE state = 'conflicted'`);
-    if (hidden.size) sql.runSync(`UPDATE _pending SET state = 'conflicted' WHERE id IN (${[...hidden].map(() => '?').join(', ')})`, ...hidden);
+    for (const id of candidates) {
+      if (hidden.has(id)) sql.runSync(`UPDATE _pending SET state = 'conflicted' WHERE id = ?`, id);
+      else sql.runSync(`UPDATE _pending SET state = 'sent' WHERE id = ? AND state = 'conflicted'`, id);
+    }
+  }
+
+  /** Tables that may hold rows referring to a row of these tables, these included (the FK graph's closure). */
+  function referringClosure(tables: Iterable<string>): Set<string> {
+    const out = new Set<string>();
+    const walk = (t: string) => {
+      if (out.has(t)) return;
+      out.add(t);
+      for (const fk of referrersOf(t)) walk(fk.table);
+    };
+    for (const t of tables) walk(t);
+    return out;
   }
 
   /** Moves a row (and what cascades from it) out of the mirror, keeping the server's copy in `_shadow`. */
@@ -581,19 +617,27 @@ export function createEngine(deps: EngineDeps): Engine {
     deleteStored(sql, tbl, row);
   }
 
-  /** Rows the mirror can't hold (their parent is gone, here or on the server) leave it until it can (markWaiting then marks their commands). */
-  function settleForeignKeys(): Set<string> {
+  /**
+   * Rows the mirror can't hold (their parent is gone, here or on the server) leave it until it can
+   * (markWaiting then marks their commands). Only tables whose rows changed, or that refer to one
+   * that did, are checked.
+   */
+  function settleForeignKeys(changed: Iterable<string>): Set<string> {
     const tables = new Set<string>();
     const parked = new Set<string>();
+    let check = referringClosure(changed);
     for (;;) {
-      const bad = sql.getAllSync<{ table: string; rowid: number }>('PRAGMA main.foreign_key_check');
+      const bad = [...check].flatMap((t) => sql.getAllSync<{ table: string; rowid: number }>(`PRAGMA main.foreign_key_check("${t}")`));
       if (!bad.length) return tables;
+      const parkedNow = new Set<string>();
       for (const v of bad) {
         const row = sql.getFirstSync<Rec>(`SELECT * FROM "${v.table}" WHERE rowid = ?`, v.rowid);
         if (!row) continue;
         park(v.table, row, parked);
         tables.add(v.table);
+        parkedNow.add(v.table);
       }
+      check = referringClosure(parkedNow);
     }
   }
 
@@ -674,8 +718,8 @@ export function createEngine(deps: EngineDeps): Engine {
         for (const k of touched.get(t)!) rebuild(t, k);
         tables.add(t);
       }
-      for (const t of settleForeignKeys()) tables.add(t);
-      markWaiting();
+      for (const t of settleForeignKeys(tables)) tables.add(t);
+      markWaiting(tables);
       writeMeta(sql, 'cursor', String(page.cursor));
       return { tables, applied, acked };
     });
@@ -752,8 +796,8 @@ export function createEngine(deps: EngineDeps): Engine {
           sql.runSync('INSERT INTO _shadow (tbl, row_key, row) VALUES (?, ?, ?) ON CONFLICT (tbl, row_key) DO UPDATE SET row = excluded.row', k.tbl, k.row_key, server ? json(server) : null);
           rebuild(k.tbl, k.row_key);
         }
-        settleForeignKeys();
-        markWaiting();
+        settleForeignKeys(MIRROR_TABLES);
+        markWaiting(MIRROR_TABLES);
         dropSnapshotStaging(sql);
         writeMeta(sql, 'cursor', String(at));
       });
@@ -849,6 +893,7 @@ export function createEngine(deps: EngineDeps): Engine {
     aggregate: (a, key, o = {}) => store.aggregate(a, key, o.owner),
     aggregates: (a, where = {}, order = [], o = {}) => store.aggregateList(a, where, order, o.limit, o.owner),
     catalogRev: (domain) => catalogRev(sql, domain),
+    finishedRev: () => finishedRev,
     settled: () => locked(() => undefined),
     uuid: () => deps.uuid(),
     now: () => now(),

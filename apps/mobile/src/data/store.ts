@@ -31,6 +31,13 @@ import type { SqlDb, SqlValue } from './sqlite';
 
 const CAT_TABLES = new Set(CATALOG_DB_TABLES);
 
+/**
+ * Ids bound in one `IN (…)` list. SQLite refuses a statement with more bound parameters than its
+ * SQLITE_MAX_VARIABLE_NUMBER (999 in builds before 3.32), so a longer list is read in chunks of this
+ * size, leaving room for the statement's other parameters.
+ */
+export const SQL_IN_CHUNK = 500;
+
 export class LocalStore {
   readonly sql: SqlDb;
   readonly owner: string;
@@ -95,8 +102,8 @@ export class LocalStore {
       const at = new Map(roots.map((r, i) => [r[reg.rootKey!], i]));
       const ids = [...at.keys()] as string[];
       for (const set of sets) set[child] = [];
-      for (let i = 0; i < ids.length; i += 500)
-        for (const row of this.read(child, { owner_id: owner, [reg.rootFk]: { in: ids.slice(i, i + 500) } })) sets[at.get(row[reg.rootFk])!]![child]!.push(row);
+      for (let i = 0; i < ids.length; i += SQL_IN_CHUNK)
+        for (const row of this.read(child, { owner_id: owner, [reg.rootFk]: { in: ids.slice(i, i + SQL_IN_CHUNK) } })) sets[at.get(row[reg.rootFk])!]![child]!.push(row);
     }
     return sets.map((set, i) => ({ value: def.fromRows(set) as DomainOf<A>, root: roots[i]! }));
   }

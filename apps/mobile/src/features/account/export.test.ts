@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { OWNED_TABLES, SCHEMA, exerciseSchema } from '@swole/shared';
 import { catalogOf, testEngine } from '../../../test/node-sqlite';
-import { ExportNotReady, csvCell, exportEntries, readyForExport, tableCsv } from './export';
+import { ExportNotReady, csvCell, readyForExport, tableCsv, writeExport } from './export';
+
+/** The export's files, collected in order. */
+async function exportEntries(engine: Parameters<typeof writeExport>[0], photo: Parameters<typeof writeExport>[1]) {
+  const entries: { name: string; data: Uint8Array }[] = [];
+  const { missingPhotos } = await writeExport(engine, photo, { add: async (name, data) => void entries.push({ name, data }) });
+  return { entries, missingPhotos };
+}
 
 const ME = '00000000-0000-4000-8000-000000000001';
 const text = (d: Uint8Array) => new TextDecoder().decode(d);
