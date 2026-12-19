@@ -41,7 +41,9 @@ describe('row-level security', { skip: PG_BIN ? false : 'no Postgres binaries (s
     for (const t of OWNED_TABLES.filter((x) => x.readClass === 'health')) assert.equal(n(plain, `select 1 from app.${t.name}`), 0, t.name);
     assert.equal(n(plain, `select 1 from sync.change_rows where read_class = 'health'`), 0);
     assert.ok(n(plain, `select 1 from sync.change_rows where read_class = 'training'`) > 0);
-    assert.equal(n(plain, `select 1 from sync.change_sets`), 1, 'the change set itself is visible (that a change happened)');
+    // The fixture's change set wrote health and private rows: its input, output and notices carry their values.
+    assert.equal(n(plain, `select 1 from sync.change_sets`), 0, 'a change set is hidden with its most private row (review 1, finding 6)');
+    assert.equal(n({ owner: A, kind: 'app' }, `select 1 from sync.change_sets`), 1);
     const health = agent(['read', 'read:health']);
     assert.equal(n(health, `select 1 from app.weigh_ins`), 1);
     assert.equal(n(health, `select 1 from app.sleep_sessions`), 1);
@@ -77,6 +79,39 @@ describe('row-level security', { skip: PG_BIN ? false : 'no Postgres binaries (s
     assert.equal(n(b, `select 1 from sync.change_sets where owner_id = ${q(A)}`), 0);
     assert.equal(pg.api({ owner: B, kind: 'app', changeSet: cs() }, `with x as (update app.workouts set name = 'Mine now' returning 1) select count(*) from x;`), '0');
     assert.throws(() => pg.api({ owner: B, kind: 'app', changeSet: cs() }, weighIn(A, u(30)).replace(manualSource(A), manualSource(B))), /row-level security|write outside/);
+  });
+
+  test("a change set is as private as its command and its rows; agents read only what their scopes cover (review 1, finding 6)", () => {
+    const body = agent(['read', 'read:health', 'write:body'], cs());
+    pg.api(body, weighIn(A, u(40)));
+    const training = agent(['read', 'write:templates'], cs());
+    pg.api(training, `insert into app.templates (owner_id, id, name, created_at, updated_at) values (${q(A)}, ${q(u(41))}, 'Plan', now(), now());`);
+    assert.equal(pg.sql(`select read_class from sync.change_sets where id = ${q(body.changeSet!)};`), 'health', 'raised by the row it wrote');
+    const plain = agent(['read']);
+    assert.equal(n(plain, `select 1 from sync.change_sets where id = ${q(body.changeSet!)}`), 0);
+    assert.equal(n(plain, `select 1 from sync.change_sets where id = ${q(training.changeSet!)}`), 1);
+    assert.equal(n(agent(['read', 'read:health']), `select 1 from sync.change_sets where id = ${q(body.changeSet!)}`), 1);
+  });
+
+  test("an agent inserts only its own unit's change set and updates only its outcome and what it undoes (review 1, finding 6)", () => {
+    const set = (id: string, actor = 'test-agent') =>
+      `insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, read_class, issued_at) values (${q(A)}, ${q(id)}, 'committed', 'agent', ${q(actor)}, 'Claude', 'x', '{}', 'training', now());`;
+    const mine = cs();
+    // Another id than the unit's, or another actor: refused.
+    assert.throws(() => pg.sql(`begin; set local role swole_api; select sync.begin(${q(A)}, 'agent', 'test-agent', 'Claude', 'read', ${q(mine)}, null); ${set(cs())} commit;`), /row-level security/);
+    assert.throws(() => pg.sql(`begin; set local role swole_api; select sync.begin(${q(A)}, 'agent', 'test-agent', 'Claude', 'read', ${q(mine)}, null); ${set(mine, 'someone-else')} commit;`), /row-level security/);
+    // Another change set's outcome can't be touched, nor its input; one can be marked undone only by the unit's own change set.
+    const other = pg.sql(`select id from sync.change_sets where owner_id = ${q(A)} and read_class = 'training' limit 1;`);
+    assert.equal(n(agent(['read']), `select 1 from sync.change_sets where id = ${q(other)}`), 1, 'visible to the agent');
+    const unit = (body: string) => pg.sql(`begin; set local role swole_api; select sync.begin(${q(A)}, 'agent', 'test-agent', 'Claude', 'read', ${q(mine)}, null) \\g /dev/null\n${body}\ncommit;`);
+    assert.throws(() => unit(`update sync.change_sets set output = '{"forged":true}' where id = ${q(other)};`), /row-level security/);
+    assert.throws(() => unit(`update sync.change_sets set input = '{}' where id = ${q(other)};`), /permission denied/);
+    assert.throws(() => unit(`update sync.change_sets set undone_by_id = ${q(cs())} where id = ${q(other)};`), /row-level security/);
+  });
+
+  test('the API sees only the caller\'s own account row (review 1, finding 6)', () => {
+    assert.equal(n({ owner: A, kind: 'app' }, `select 1 from app.accounts`), 1);
+    assert.equal(n(agent(['read']), `select 1 from app.accounts where id <> ${q(A)}`), 0);
   });
 
   test('a disconnected agent has no principal (the runner answers forbidden)', () => {

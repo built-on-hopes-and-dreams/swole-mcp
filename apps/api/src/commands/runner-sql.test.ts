@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AGENT_SCOPES, commandByName, commandUuid, type AgentScope } from '@swole/shared';
 import { PG_BIN } from '../db/pg-harness.js';
-import { u } from '../db/sql-fixtures.js';
+import { u, weighIn } from '../db/sql-fixtures.js';
 import { startKit, type Kit } from '../db/test-kit.js';
 import { APP_NAME, runCommand, runMutation, type Principal } from './runner.js';
 
@@ -139,6 +139,17 @@ describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binarie
     const undo = await call('undo_change', { changeId: rename.id });
     assert.ok(!undo.ok && undo.body.error === 'conflict', JSON.stringify(undo));
     assert.equal(kit.pg.sql(`select name from app.templates where id = '${t.id}';`), 'Core B');
+  });
+
+  test("an agent can't undo part of a change: one that wrote rows it can't read is not its to undo (review 1, finding 8)", async () => {
+    const mixed = randomUUID();
+    kit.pg.api({ owner: USER, kind: 'app', id: CLIENT, changeSet: mixed }, `
+      insert into app.templates (owner_id, id, name, created_at, updated_at) values ('${USER}', '${u(0x7e1)}', 'Mixed', now(), now());
+      ${weighIn(USER, u(0x7e2))}`);
+    const undo = await call('undo_change', { changeId: mixed }, agent(['read', 'write:templates']));
+    assert.ok(!undo.ok && undo.body.error === 'not_found', JSON.stringify(undo));
+    assert.equal(kit.pg.sql(`select count(*) from app.templates where id = '${u(0x7e1)}';`), '1');
+    assert.equal(kit.pg.sql(`select count(*) from app.weigh_ins where id = '${u(0x7e2)}';`), '1');
   });
 
   test("the app's mutations: in order, exactly once, and a refused one is recorded and passes", async () => {

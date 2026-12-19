@@ -6,12 +6,14 @@ import { randomUUID } from 'node:crypto';
 import {
   CommandError,
   ISSUED_AT_SKEW_MS,
+  commandReadClass,
   OWNED_TABLES,
   sameJson,
   type AgentScope,
   type CommandDef,
   type CommandErrorBody,
   type Notice,
+  type ReadClass,
   type SyncMutation,
   type TxActor,
 } from '@swole/shared';
@@ -227,8 +229,8 @@ export async function runCommand(db: Db, def: CommandDef, principal: Principal, 
           return { ok: true as const, output: prior.output, replayed: true, seq: prior.seq == null ? null : Number(prior.seq) };
         }
         await sql`
-          insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, idempotency_key, issued_at)
-          values (${a.owner}, ${changeId}, 'committed', 'agent', ${a.id}, ${a.name}, ${def.name}, ${sql.json(input as never)}, ${key}, ${now})`;
+          insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, read_class, idempotency_key, issued_at)
+          values (${a.owner}, ${changeId}, 'committed', 'agent', ${a.id}, ${a.name}, ${def.name}, ${sql.json(input as never)}, ${commandReadClass(def)}, ${key}, ${now})`;
         const tx = new PgTx(sql, a.owner, now, changeId, txActor(a, principal));
         const out = await def.run(input as never, tx);
         const done = await commit(sql, def, tx, out, { announce: announcer(db, sql, a, changeId, report) });
@@ -237,7 +239,7 @@ export async function runCommand(db: Db, def: CommandDef, principal: Principal, 
     } catch (e) {
       const ce = commandErrorOf(e);
       if (!ce) throw e;
-      await recordRejected(db, a, { changeId: randomUUID(), command: def.name, input, issuedAt: now, error: bodyOf(ce), key: null }).catch(report);
+      await recordRejected(db, a, { changeId: randomUUID(), command: def.name, readClass: commandReadClass(def), input, issuedAt: now, error: bodyOf(ce), key: null }).catch(report);
       throw ce;
     }
   } catch (e) {
@@ -262,7 +264,7 @@ interface MutationMeta {
 async function recordRejected(
   db: Db,
   a: UnitActor,
-  r: { changeId: string; command: string; input: unknown; issuedAt: string; error: CommandErrorBody; key: string | null; mutation?: MutationMeta },
+  r: { changeId: string; command: string; readClass: ReadClass; input: unknown; issuedAt: string; error: CommandErrorBody; key: string | null; mutation?: MutationMeta },
 ): Promise<boolean> {
   return writeUnit(db, a, r.changeId, async (sql) => {
     if (r.mutation) {
@@ -272,9 +274,9 @@ async function recordRejected(
     }
     await sql`
       insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, client_id, client_mutation_id, device_id,
-                                    command, input, error, idempotency_key, group_id, base_seq, issued_at)
+                                    command, input, read_class, error, idempotency_key, group_id, base_seq, issued_at)
       values (${a.owner}, ${r.changeId}, 'rejected', ${a.kind}, ${a.id}, ${a.name}, ${r.mutation ? a.id : null}, ${r.mutation?.id ?? null},
-              ${r.mutation?.deviceId ?? null}, ${r.command}, ${sql.json((r.input ?? null) as never)}, ${sql.json(r.error as never)}, ${r.key},
+              ${r.mutation?.deviceId ?? null}, ${r.command}, ${sql.json((r.input ?? null) as never)}, ${r.readClass}, ${sql.json(r.error as never)}, ${r.key},
               ${r.mutation?.groupId ?? null}, ${r.mutation?.baseSeq ?? null}, ${r.issuedAt})
       on conflict (owner_id, id) do nothing`;
     return true;
@@ -338,9 +340,9 @@ export async function runMutation(
       const issuedAt = new Date(m.issuedAt).toISOString();
       await sql`
         insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, client_id, client_mutation_id, device_id,
-                                      command, input, group_id, base_seq, issued_at)
+                                      command, input, read_class, group_id, base_seq, issued_at)
         values (${userId}, ${m.changeId}, 'committed', 'app', ${client.id}, ${APP_NAME}, ${client.id}, ${m.id}, ${client.deviceId},
-                ${def.name}, ${sql.json(input as never)}, ${m.groupId ?? null}, ${baseSeq}, ${issuedAt})`;
+                ${def.name}, ${sql.json(input as never)}, ${commandReadClass(def)}, ${m.groupId ?? null}, ${baseSeq}, ${issuedAt})`;
       const tx = new PgTx(sql, userId, issuedAt, m.changeId, txActor(a, principal));
       const out = await def.run(input as never, tx);
       const done = await commit(sql, def, tx, out, { baseSeq, clientId: client.id });
@@ -353,7 +355,9 @@ export async function runMutation(
     if (!ce) throw e;
     const error = bodyOf(ce);
     const issuedAt = new Date(Math.min(Date.parse(m.issuedAt) || now, now)).toISOString();
-    const recorded = await recordRejected(db, a, { changeId: m.changeId, command: m.command, input: m.input, issuedAt, error, key: null, mutation: { id: m.id, deviceId: client.deviceId, baseSeq, groupId: m.groupId ?? null } });
+    // A command the server doesn't know may carry anything: only the app reads it.
+    const readClass = def ? commandReadClass(def) : 'private';
+    const recorded = await recordRejected(db, a, { changeId: m.changeId, command: m.command, readClass, input: m.input, issuedAt, error, key: null, mutation: { id: m.id, deviceId: client.deviceId, baseSeq, groupId: m.groupId ?? null } });
     // A concurrent retry recorded it first: answer with what is stored, as for any repeat.
     if (!recorded) return readUnit(db, a, (sql) => duplicate(sql, userId, client.id, m.id));
     return { id: m.id, status: 'rejected', notices: [], error };

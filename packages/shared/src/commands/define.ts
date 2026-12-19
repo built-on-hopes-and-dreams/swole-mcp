@@ -30,6 +30,17 @@ export const SCOPE_REQUIRES: Partial<Record<AgentScope, AgentScope>> = {
   'write:sleep': 'read:health',
 };
 
+/**
+ * The read class of a command's own input, output and notices (its change set's starting class;
+ * every row it writes can raise it, `sync.log`): health when every scope it is offered under is a
+ * health scope (`read:health` or one that requires it), else training. A command that spans areas
+ * (undo) starts at training and takes the class of what it wrote.
+ */
+export function commandReadClass(def: Pick<CommandDef, 'scopes'>): 'training' | 'health' {
+  const health = (s: AgentScope) => s === 'read:health' || SCOPE_REQUIRES[s] === 'read:health';
+  return def.scopes.length > 0 && def.scopes.every(health) ? 'health' : 'training';
+}
+
 export const SCOPE_LABELS: Record<AgentScope, { label: string; detail: string }> = {
   read: { label: 'Read your training', detail: 'Workouts, templates, routines, exercises and your profile' },
   'write:workouts': { label: 'Log and edit workouts', detail: 'Add past workouts, edit or delete finished ones' },

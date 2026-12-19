@@ -1282,6 +1282,7 @@ create table sync.change_sets (                               -- one per command
   input jsonb not null,                                       -- the message as received (ids filled): a log, not storage
   output jsonb, notices jsonb not null default '[]', error jsonb,
   idempotency_key text,
+  read_class text not null check (read_class in ('training','health','private')),  -- the most private of: the command's area (runner) and every row it wrote (sync.log); RLS hides input, output and notices with it
   group_id uuid,                                              -- several app commands that are one user action (an editor save)
   base_seq bigint,                                            -- app: the pull cursor the command was made against (conflict notices)
   undoes_id uuid, undone_by_id uuid,
@@ -1457,6 +1458,12 @@ begin
   insert into sync.change_rows (owner_id, seq, ord, change_set_id, tbl, row_key, op, cols, system_only, before, after, read_class)
   values (o, sync.next_seq(o), sync.next_ord(), current_setting('swole.change_set')::uuid, tg_table_name, k,
           lower(left(tg_op, 1)), cols, coalesce(cols = array['version'], false), oj, nj, tg_argv[0]);
+  -- A change set is as private as the most private row it wrote (its input and output carry those values).
+  if tg_argv[0] <> 'training' then
+    update sync.change_sets set read_class = tg_argv[0]
+    where owner_id = o and id = current_setting('swole.change_set')::uuid
+      and (read_class = 'training' or (read_class = 'health' and tg_argv[0] = 'private'));
+  end if;
   return null;
 end $$;
 
@@ -1851,6 +1858,9 @@ grant execute on function app.claim_push_token(uuid, text), app.drop_push_tokens
 
 -- Catalogue-only tables: public reference data.
 grant select on app.accounts, app.catalog_releases, app.food_families, app.food_aliases, app.exercise_search_vectors to swole_api;
+-- The API sees only the caller's own account row (whether it still exists); other users are never listed.
+alter table app.accounts enable row level security;
+create policy own on app.accounts for select to swole_api using (id = (select sync.uid()));
 
 -- Social tables: no table grants. The app.social_* security-definer functions below (today's
 -- public.social_* ported onto these tables) are the only door, each executable by swole_api only.
@@ -2410,13 +2420,21 @@ alter table sync.clients enable row level security;
 create policy own on sync.clients for all to swole_api using (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app')
   with check (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app');
 alter table sync.change_sets enable row level security;
-create policy own_read on sync.change_sets for select to swole_api using (owner_id = (select sync.uid()));
-create policy own_insert on sync.change_sets for insert to swole_api with check (owner_id = (select sync.uid()));
-create policy own_update on sync.change_sets for update to swole_api using (owner_id = (select sync.uid())) with check (owner_id = (select sync.uid()));
+-- A change set is read only by who may read its class (an agent never sees a health command's input,
+-- output or notices without read:health, nor a private one); it is inserted only as the unit's own
+-- change set, by its own actor; and the only updates are its own outcome and marking a change it undoes.
+create policy own_read on sync.change_sets for select to swole_api using (owner_id = (select sync.uid()) and (select sync.may_read(read_class)));
+create policy own_insert on sync.change_sets for insert to swole_api with check (
+  owner_id = (select sync.uid()) and id = (select nullif(current_setting('swole.change_set', true), '')::uuid)
+  and actor_kind = (select sync.actor_kind()) and actor_id = (select current_setting('swole.actor_id', true)));
+create policy own_update on sync.change_sets for update to swole_api
+  using (owner_id = (select sync.uid()) and (id = (select nullif(current_setting('swole.change_set', true), '')::uuid) or undone_by_id is null))
+  with check (owner_id = (select sync.uid()) and (select nullif(current_setting('swole.change_set', true), '')::uuid) in (id, undone_by_id));
 alter table sync.change_rows enable row level security;
 create policy own_read on sync.change_rows for select to swole_api using (owner_id = (select sync.uid()) and (select sync.may_read(read_class)));
 grant select on sync.state, sync.tables, sync.column_writers to swole_api;
-grant select, insert, update on sync.clients, sync.change_sets to swole_api;
+grant select, insert, update on sync.clients to swole_api;
+grant select, insert, update (output, notices, undoes_id, undone_by_id) on sync.change_sets to swole_api;
 grant select on sync.change_rows to swole_api;
 grant insert on private.jobs to swole_api;
 grant usage on schema private to swole_api;
@@ -2476,8 +2494,8 @@ begin
     insert into sync.state (owner_id) values (o) on conflict do nothing;
     perform 1 from sync.state where owner_id = o for update;
     perform set_config('swole.change_set', cs::text, true);
-    insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, issued_at)
-    values (o, cs, 'committed', 'system', 'delete_account', 'Swole', 'remove_deleted_companion', '{}', now());
+    insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, read_class, issued_at)
+    values (o, cs, 'committed', 'system', 'delete_account', 'Swole', 'remove_deleted_companion', '{}', 'training', now());
     delete from app.workout_companions where owner_id = o and companion_id = uid;
   end loop;
   perform set_config('swole.uid', uid::text, true);
