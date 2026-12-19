@@ -19,7 +19,7 @@ export function WorkoutList({ workouts }: { workouts: readonly Workout[] }) {
         const medal = bestMedal(w.records);
         const n = medal ? recordAchievements(w.records).length : 0;
         return (
-          <AgentRow key={w.id} entity="workout" id={w.id}>
+          <AgentRow key={w.id} root="workouts" id={w.id}>
             <NavRow
               label={`${workoutDate(w.startedAt)} · ${lengthOf(w)}`}
               value={`${w.name} · ${head.id === 'sets' ? `${head.text} sets` : head.text}`}

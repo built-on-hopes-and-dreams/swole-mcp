@@ -1,6 +1,7 @@
 import { createContext, use, type ReactNode } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 import type { Medal, PerfRank } from '@swole/shared';
+import type { PlanKind } from '../live/fields';
 import type { LiveRecordsState } from '../performance/live';
 import type { PlanActions } from './planEdits';
 
@@ -14,6 +15,8 @@ export type PlanMode = 'live' | 'plan' | 'view';
 
 export interface PlanEditor {
   mode: PlanMode;
+  /** Whose rows the cards show (their live marks name a workout's or a template's tables). */
+  plan: PlanKind;
   /** Editing actions (live and plan). Null when read-only. */
   actions: PlanActions | null;
   /** Live only: the running workout, and ticking a set. */

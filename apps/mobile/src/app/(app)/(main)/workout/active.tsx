@@ -56,6 +56,8 @@ export default function ActiveWorkout() {
   const insets = useSafeAreaInsets();
   const ready = useTransitionReady();
   const live = useActiveWorkout((s) => s.workout);
+  // A start in flight (start_workout runs on the phone first): a moment with nothing to show yet.
+  const starting = useActiveWorkout((s) => s.starting);
   // Finishing (or cancelling) empties the store a moment before this screen is replaced: keep
   // showing the last workout until then, never a "No workout running" flash. Opening the screen
   // with nothing running still says so.
@@ -116,6 +118,7 @@ export default function ActiveWorkout() {
   const editor = useMemo<PlanEditor>(
     () => ({
       mode: 'live',
+      plan: 'workout',
       actions,
       live: { workoutId, complete: actions.completeSet, reset: actions.resetSet, records: scope.liveRecords },
       replace: (id) => router.push({ pathname: '/workout/add', params: { replace: id } }),
@@ -125,7 +128,7 @@ export default function ActiveWorkout() {
   useRecordNotices(units);
   const records = useLiveRecordCount();
 
-  if (!w) return <NothingRunning />;
+  if (!w) return starting ? null : <NothingRunning />;
 
   const ctx = { facts, bodyMassKg: profile.bodyMassKg };
   const stats = workoutStats(w, ctx, units);
@@ -243,9 +246,9 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
         privacy={privacy}
         onKeepGoing={() => close()}
         onEnded={(finish) =>
-          close(() => {
-            // Save first (sync, one transaction), then swap this screen for the recap.
-            const saved = finish();
+          close(async () => {
+            // Save first (finish_workout, one transaction on the phone), then swap this screen for the recap.
+            const saved = await finish();
             if (saved)
               router.replace({
                 pathname: '/workout/recap/[id]',
@@ -386,7 +389,7 @@ function EndSheet({
   /** The account's privacy settings, for who sees the workout (undefined while they load). */
   privacy: StoreApi<{ value: MyPrivacyResponse | undefined }>;
   onKeepGoing: () => void;
-  onEnded: (finish: () => Workout | null) => void;
+  onEnded: (finish: () => Promise<Workout | null>) => void;
 }) {
   const t = useTheme();
   const live = useStore(store, (s) => s.workout);
@@ -444,7 +447,7 @@ function EndSheet({
           shake();
           titleRef.current?.focus();
         }}
-        onConfirm={() => onEnded(() => actions.finish(bodyMassKg))}
+        onConfirm={() => onEnded(() => actions.finish())}
       />
       <GhostButton label="Keep going" onPress={onKeepGoing} />
     </View>

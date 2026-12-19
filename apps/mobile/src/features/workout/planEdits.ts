@@ -1,11 +1,12 @@
-import { setTypesFor, usableUnits, type ExercisePref, type MetricId, type SetTypeId, type SetValues, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { nextSetType, replacedExercise, setTypesFor, usableUnits, type ExercisePref, type MetricId, type SetTypeId, type SetValues, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import type { CatalogExercise } from '../exercises/types';
 import { createTypingBuffer } from './typingBuffer';
 
 /**
- * Editing a plan: the exercises and sets of the active workout or of a template being edited
- * (ADR 0023). One set of actions for both, so the same exercise card and set rows edit either.
- * Edits are pure functions of the document; each store decides how it saves.
+ * Editing a plan (ADR 0023): one set of actions for the running workout and for a template being
+ * edited, so the same exercise card and set rows edit either. The running workout runs each action as
+ * a command (active.ts); a template editor edits its draft with the pure document edits below and
+ * sends the difference when it saves (templates.ts, `templateEdits`).
  */
 
 export type PlanDoc = { exercises: WorkoutExercise[] };
@@ -40,7 +41,7 @@ export interface PlanActions {
 }
 
 export function newSet(uuid: () => string, values: SetValues, from?: Pick<WorkoutSet, 'type' | 'restSec'>): WorkoutSet {
-  return { id: uuid(), type: from?.type ?? 'main', values: { ...values }, restSec: from?.restSec ?? null, note: '', doneAt: null };
+  return { id: uuid(), type: from?.type ?? 'main', values: { ...values }, restSec: from?.restSec ?? null, note: '', doneAt: null, templateSetId: null };
 }
 
 /** The user's settings for an exercise, if any (favourite, pinned note, units, default rest). */
@@ -60,6 +61,7 @@ export function exerciseFromCatalog(uuid: () => string, ex: CatalogExercise, pre
     setTypes: setTypesFor(ex.setTypes, ex.metrics),
     display: preferredDisplay(ex, pref),
     note: '',
+    templateExerciseId: null,
     sets: Array.from({ length: ex.defaultSetCount }, () => newSet(uuid, ex.defaults, { type: 'main', restSec: pref?.restSec ?? null })),
   };
 }
@@ -114,21 +116,8 @@ export function createPlanActions<D extends PlanDoc>({
   return {
     addExercise: (c) => doc((d) => ({ ...d, exercises: [...d.exercises, exerciseFromCatalog(uuid, c, prefs(c.id))] })),
     replaceExercise: (instanceId, c) =>
-      ex(instanceId, (e) => {
-        const fresh = exerciseFromCatalog(uuid, c, prefs(c.id));
-        // Keep the instance and the set ids (a template still knows them), the count, types the new
-        // exercise offers and rests; values reset to the new exercise's defaults (columns may differ).
-        // Units come from the new exercise's saved settings (its columns may differ), and so does the
-        // rest of a set that had none: a rest the set already had stays.
-        const savedRest = prefs(c.id)?.restSec ?? null;
-        const keep = (t: SetTypeId) => (fresh.setTypes.includes(t) ? t : 'main');
-        return {
-          ...fresh,
-          id: e.id,
-          note: e.note,
-          sets: e.sets.map((s) => ({ ...newSet(uuid, c.defaults, { type: keep(s.type), restSec: s.restSec ?? savedRest }), id: s.id, note: s.note })),
-        };
-      }),
+      // The same swap the running workout's command makes (shared `replacedExercise`).
+      ex(instanceId, (e) => replacedExercise(e, { exercise: c, own: c.custom, deleted: c.deleted, version: null, pref: prefs(c.id) as ExercisePref | undefined })),
     removeExercise: (instanceId) => doc((d) => ({ ...d, exercises: d.exercises.filter((e) => e.id !== instanceId) })),
     moveExercise: (instanceId, toIndex) =>
       doc((d) => {
@@ -145,7 +134,7 @@ export function createPlanActions<D extends PlanDoc>({
       ex(instanceId, (e) => {
         // A new set copies the last set: the usual "same again". After a warm-up, the next is a working set.
         const last = e.sets[e.sets.length - 1];
-        const type = !last || last.type === 'warmup' || last.type === 'cooldown' ? 'main' : last.type;
+        const type = nextSetType(last?.type) as SetTypeId;
         return { ...e, sets: [...e.sets, newSet(uuid, last?.values ?? {}, { type, restSec: last?.restSec ?? null })] };
       }),
     removeSet: (instanceId, setId) => ex(instanceId, (e) => ({ ...e, sets: e.sets.filter((s) => s.id !== setId) })),

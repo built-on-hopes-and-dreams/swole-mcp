@@ -1,59 +1,109 @@
-import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { decode } from 'base64-arraybuffer';
 import {
-  meResponseSchema,
   resolveUnits,
   usernameAvailabilitySchema,
   usernameSchema,
   type MeResponse,
   type Profile,
-  type ProfileUpdate,
   type ResolvedUnits,
+  type UnitPrefs,
 } from '@swole/shared';
-import { api, json } from '../../api/client';
+import { api } from '../../api/client';
 import { supabase } from '../../auth/supabase';
-import { meQueryKey, useMe } from '../../user/me';
+import type { Engine } from '../../data/engine';
+import { useLocal } from '../../data/hooks';
+import { env } from '../../lib/env';
+import { useMe } from '../../user/me';
+import { useUserScope } from '../../user/UserScope';
 
 /**
- * Profile writes. All of them go through one mutation *scope* so they run strictly in order
- * (https://tanstack.com/query/latest/docs/framework/react/guides/mutations#mutation-scopes):
- * an optimistic "units" save can never land after a later "finish onboarding".
- *
- * `optimistic` is applied to the cached /me immediately (zero-lag, ADR 0003) and rolled back if
- * the server says no. The server's answer then replaces the cache.
+ * The user's profile (ADR 0047): their profile rows and latest weigh-in on the phone, so a change
+ * from anywhere (a weigh-in an agent logs over MCP, another phone) shows at once; who they are
+ * (email, sign-in providers, since when) comes from /me. Every change is a command run here first:
+ * the username alone waits for the server (it is unique across accounts).
  */
-/** Shared key so screens can read the latest save's state (e.g. the hub shows a failed save). */
+
+/** What the profile forms change: the profile's fields, the username, a new weigh-in, finishing onboarding. */
+export interface ProfileUpdate {
+  username?: string;
+  displayName?: string;
+  avatarPath?: string | null;
+  birthDate?: string;
+  sex?: NonNullable<Profile['sex']>;
+  statureM?: number;
+  /** A weigh-in, logged when it differs from the latest. */
+  bodyMassKg?: number;
+  units?: UnitPrefs;
+  completeOnboarding?: true;
+}
+
+/** Profile writes share one key, so screens can read the latest save's state (the hub shows a failed save). */
 export const profileMutationKey = ['profile', 'update'] as const;
 
+/** Onboarding's units step was saved on this phone (the stored units always have a value). */
+const UNITS_CHOSEN = { kind: 'onboarding', id: 'units' } as const;
+const PROFILE_TABLES = ['profiles', 'unit_preferences', 'weigh_ins', 'drafts'] as const;
+
+const avatarUrl = (path: string) => `${env.supabaseUrl}/storage/v1/object/public/${AVATAR_BUCKET}/${path}`;
+
+/** The profile as screens read it, from the phone's rows; null before the first sync brought them. */
+export function readProfile(engine: Engine): Profile | null {
+  const p = engine.aggregate('profile', {})?.value;
+  if (!p) return null;
+  const [weighIn] = engine.read('weigh_ins', {}, [
+    ['at', 'desc'],
+    ['id', 'desc'],
+  ], 1);
+  const unitsChosen = p.onboardedAt != null || engine.drafts.get(UNITS_CHOSEN.kind, UNITS_CHOSEN.id) != null;
+  return {
+    username: p.username,
+    displayName: p.displayName,
+    avatarUrl: p.avatarPath ? avatarUrl(p.avatarPath) : p.providerAvatarUrl,
+    birthDate: p.birthDate,
+    sex: p.sex,
+    statureM: p.statureM,
+    bodyMassKg: weighIn ? Number(weighIn.mass_kg) : null,
+    units: unitsChosen ? p.units : null,
+    onboardedAt: p.onboardedAt,
+  };
+}
+
+/** The profile from the phone's rows, kept live; null before the first sync. */
+export function useLocalProfile(): Profile | null {
+  const { engine } = useUserScope();
+  return useLocal(engine, PROFILE_TABLES, () => readProfile(engine));
+}
+
+/** Runs one profile save as the commands it is made of, in order. */
 export function useUpdateProfile() {
-  const qc = useQueryClient();
+  const { engine } = useUserScope();
   return useMutation({
     mutationKey: profileMutationKey,
     scope: { id: 'profile' },
-    mutationFn: ({ patch }: { patch: ProfileUpdate; optimistic?: Partial<Profile> }) =>
-      api('/me/profile', meResponseSchema, json('PATCH', patch)),
-    onMutate: async ({ optimistic }) => {
-      if (!optimistic) return { previous: undefined };
-      await qc.cancelQueries({ queryKey: meQueryKey });
-      const previous = qc.getQueryData<MeResponse>(meQueryKey);
-      if (previous) qc.setQueryData<MeResponse>(meQueryKey, { ...previous, profile: { ...previous.profile, ...optimistic } });
-      return { previous };
+    mutationFn: async ({ patch }: { patch: ProfileUpdate }) => {
+      const { username, bodyMassKg, completeOnboarding, units, ...fields } = patch;
+      if (username !== undefined) await engine.online('set_username', { username });
+      const latest = readProfile(engine)?.bodyMassKg ?? null;
+      if (bodyMassKg !== undefined && bodyMassKg !== latest) await engine.run('log_weight', { massKg: bodyMassKg });
+      if (units) engine.drafts.put(UNITS_CHOSEN.kind, UNITS_CHOSEN.id, true);
+      const profile = { ...fields, ...(units ? { units } : {}) };
+      if (Object.keys(profile).length) await engine.run('update_profile', profile);
+      if (completeOnboarding) await engine.run('complete_onboarding', {});
     },
-    onError: (_e, _v, ctx) => {
-      if (ctx?.previous) qc.setQueryData(meQueryKey, ctx.previous);
-    },
-    onSuccess: (me) => qc.setQueryData(meQueryKey, me),
   });
 }
 
-/** The signed-in profile (only rendered under the profile gate, so data is present). */
+/** The signed-in profile (only rendered under the profile gate, so both parts are present). */
 export function useProfile(): { me: MeResponse; profile: Profile; units: ResolvedUnits } {
   const { data } = useMe();
-  if (!data) throw new Error('useProfile must be used under the profile gate');
-  return { me: data, profile: data.profile, units: resolveUnits(data.profile.units) };
+  const profile = useLocalProfile();
+  const units = useMemo(() => resolveUnits(profile?.units ?? null), [profile?.units]);
+  if (!data || !profile) throw new Error('useProfile must be used under the profile gate');
+  return { me: data, profile, units };
 }
 
 function useDebounced<T>(value: T, ms: number): T {

@@ -4,8 +4,8 @@ import { customExerciseSchema, type CustomExercise, type Plan, type SetTypeId, t
 export interface CopyLibrary {
   /** The user can log this exercise as it is (a catalogue exercise, or one of their own). */
   has: (exerciseId: string) => { setTypes: readonly SetTypeId[] } | undefined;
-  /** Makes a copy of the friend's own exercise as one of the user's; returns its new id. */
-  adopt: (doc: CustomExercise) => { id: string; setTypes: readonly SetTypeId[] };
+  /** Makes a copy of the friend's own exercise as one of the user's; resolves with its new id. */
+  adopt: (doc: CustomExercise) => Promise<{ id: string; setTypes: readonly SetTypeId[] }>;
 }
 
 /**
@@ -15,29 +15,29 @@ export interface CopyLibrary {
  * exercise, so the template points at something the user owns. An exercise that is neither
  * known nor sent along is left out, and counted, so the screen can say so.
  */
-export function planFromShared(
+export async function planFromShared(
   w: SharedWorkout,
   friendExercises: readonly { id: string; doc: unknown }[],
   lib: CopyLibrary,
   uuid: () => string,
-): { plan: Plan; skipped: number } {
+): Promise<{ plan: Plan; skipped: number }> {
   const docs = new Map(friendExercises.map((e) => [e.id, e.doc]));
   const adopted = new Map<string, { id: string; setTypes: readonly SetTypeId[] }>();
-  const resolve = (exerciseId: string) => {
+  const resolve = async (exerciseId: string) => {
     const own = lib.has(exerciseId);
     if (own) return { id: exerciseId, setTypes: own.setTypes };
     const done = adopted.get(exerciseId);
     if (done) return done;
     const doc = customExerciseSchema.safeParse(docs.get(exerciseId)).data;
     if (!doc) return null;
-    const made = lib.adopt(doc);
+    const made = await lib.adopt(doc);
     adopted.set(exerciseId, made);
     return made;
   };
   let skipped = 0;
   const exercises: WorkoutExercise[] = [];
   for (const e of w.exercises) {
-    const target = resolve(e.exerciseId);
+    const target = await resolve(e.exerciseId);
     if (!target) {
       skipped++;
       continue;
@@ -51,7 +51,8 @@ export function planFromShared(
       setTypes,
       display: {},
       note: '',
-      sets: e.sets.map((s) => ({ id: uuid(), type: setTypes.includes(s.type) ? s.type : 'main', values: { ...s.values }, restSec: null, note: '', doneAt: null })),
+      templateExerciseId: null,
+      sets: e.sets.map((s) => ({ id: uuid(), type: setTypes.includes(s.type) ? s.type : 'main', values: { ...s.values }, restSec: null, note: '', doneAt: null, templateSetId: null })),
     });
   }
   return { plan: { exercises }, skipped };

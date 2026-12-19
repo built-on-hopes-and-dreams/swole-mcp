@@ -14,7 +14,7 @@ export default function Units() {
   const update = useUpdateProfile();
 
   const next = () => {
-    update.mutate({ patch: form.patch, optimistic: { units: form.prefs } });
+    update.mutate({ patch: form.patch });
     router.push('/onboarding/body');
   };
 

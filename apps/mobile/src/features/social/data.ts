@@ -11,7 +11,7 @@ import {
   feedPageSchema,
   friendsResponseSchema,
   leaderboardResponseSchema,
-  myPrivacyResponseSchema,
+  ageOn,
   notificationsResponseSchema,
   profileViewSchema,
   recordsResponseSchema,
@@ -29,6 +29,9 @@ import {
   type ReportRequest,
 } from '@swole/shared';
 import { api, json } from '../../api/client';
+import { useLocal } from '../../data/hooks';
+import { useUserScope } from '../../user/UserScope';
+import { useLocalProfile } from '../profile/data';
 import { socialKeys } from './keys';
 
 /**
@@ -61,35 +64,37 @@ export function useSocialRefresh() {
 
 // ── me ─────────────────────────────────────────────────────────────────────────
 
-export const usePrivacy = () => useQuery({ queryKey: k.me, queryFn: () => api('/v1/social/me', myPrivacyResponseSchema), select: checked(myPrivacyResponseSchema), ...fresh });
+/**
+ * The user's privacy settings and bio, from their rows on the phone (live: another phone's change
+ * shows at once). `minor` comes from the birth date: under-18 accounts stay private (S5).
+ */
+export function usePrivacy(): { data: MyPrivacyResponse | undefined; error: string | null } {
+  const { engine } = useUserScope();
+  const birthDate = useLocalProfile()?.birthDate ?? null;
+  return useLocal(
+    engine,
+    ['privacy_settings', 'privacy_audiences', 'notification_preferences', '_status'],
+    () => {
+      const p = engine.aggregate('privacy', {})?.value;
+      if (!p) {
+        // Not on the phone yet: still syncing, or the sync failed (shown as the old load error).
+        const s = engine.status();
+        return { data: undefined, error: s.snapshotting ? null : s.lastError };
+      }
+      const { bio, ...settings } = p;
+      return { data: { settings, bio, minor: birthDate != null && ageOn(birthDate) < 18 }, error: null };
+    },
+    [birthDate],
+  );
+}
 
-/** Saves one change at a time, shown at once; the server's answer replaces it. */
+/** Saves one change at a time (update_privacy), shown at once. */
 export function useSavePrivacy() {
-  const qc = useQueryClient();
+  const { engine } = useUserScope();
   return useMutation({
     mutationKey: ['social', 'me', 'save'],
     scope: { id: 'social-me' },
-    mutationFn: (patch: PrivacyPatch) => api('/v1/social/me', myPrivacyResponseSchema, json('PATCH', patch)),
-    onMutate: async (patch) => {
-      await qc.cancelQueries({ queryKey: k.me });
-      const previous = qc.getQueryData<MyPrivacyResponse>(k.me);
-      if (previous) {
-        const { bio, audiences, notify, ...rest } = patch;
-        qc.setQueryData<MyPrivacyResponse>(k.me, {
-          ...previous,
-          bio: bio ?? previous.bio,
-          settings: {
-            ...previous.settings,
-            ...rest,
-            audiences: { ...previous.settings.audiences, ...audiences },
-            notify: { ...previous.settings.notify, ...notify },
-          },
-        });
-      }
-      return { previous };
-    },
-    onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(k.me, ctx.previous),
-    onSuccess: (data) => qc.setQueryData(k.me, data),
+    mutationFn: (patch: PrivacyPatch) => engine.run('update_privacy', patch),
   });
 }
 

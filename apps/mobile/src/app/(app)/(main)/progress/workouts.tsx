@@ -20,7 +20,7 @@ export default function WorkoutsPage() {
   return (
     <Screen>
       <PageHeader eyebrow="Progress" title="Workouts" sub="Everything you finished, newest first." />
-      <AgentAdding entity="workout" thing="a workout" />
+      <AgentAdding root="workouts" thing="a workout" />
       {workouts.length === 0 ? (
         <Body tone="muted">Nothing logged yet. Finished workouts land here.</Body>
       ) : (

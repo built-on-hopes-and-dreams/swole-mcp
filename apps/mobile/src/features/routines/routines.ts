@@ -1,33 +1,20 @@
-import {
-  dateKeyAt,
-  doneOccurrences,
-  replanRoutine,
-  resolveRoutine,
-  routinePlanKey,
-  routineSchema,
-  type DoneOccurrences,
-  type Routine,
-  type ScheduledRef,
-  type ScheduledWorkout,
-} from '@swole/shared';
-import type { LocalDb } from '../../data/local';
-import { enqueue } from '../../data/outbox';
+import { doneOccurrences, routineEdits, type DoneOccurrences, type Routine, type ScheduledWorkout } from '@swole/shared';
+import type { Engine } from '../../data/engine';
 
 /**
- * Workout routines on the phone (ADR 0025): the `routines` table, written locally first and
- * queued for sync like templates. Deleting keeps the document (workouts done for it still name
- * it). Saving an edit runs `replanRoutine`, so a plan changed part way keeps what already happened.
+ * Workout routines on the phone (ADR 0025): read from their rows, every change a command (ADR 0048).
+ * Deleting archives (workouts done for it still name it). Saving an edit sends the fields that changed
+ * (`routineEdits`); the handler replans (`replanRoutine`), so a plan changed part way keeps what already
+ * happened, and points a workout running for the old plan at today's under the new one.
  */
+
+export const ROUTINE_TABLES = ['routines', 'routine_weekly_days', 'routine_rotation_days', 'routine_rotation_steps', 'routine_history'] as const;
 
 export interface StoredRoutine {
   routine: Routine;
   deleted: boolean;
-}
-
-/** The running workout, as far as routines care. */
-export interface RunningScheduled {
-  get: () => { scheduled: ScheduledRef | null; templateId: string | null } | null;
-  set: (scheduled: ScheduledRef | null) => void;
+  /** Its stored version (a change number), for "changed elsewhere". */
+  version: string;
 }
 
 export interface RoutineStore {
@@ -39,109 +26,56 @@ export interface RoutineStore {
   /** The occurrences of each routine that are done, by routine id. */
   doneByRoutine: (routines: readonly Routine[]) => Map<string, DoneOccurrences>;
   /**
-   * Saves a new routine or an edit. An edit that moves workouts keeps what already happened
-   * (replanRoutine); a workout running for the old plan is pointed at today's under the new one.
+   * Saves a new routine or an edit: what changed since `base` (the routine as the form was filled
+   * from it; null for a new one). Resolves with the routine's id.
    */
-  save: (next: Routine) => Routine;
+  save: (next: Routine, base: Routine | null) => Promise<string>;
   /** Ends it today: nothing after today, no more reminders. Kept, with its history. */
-  end: (id: string) => Routine | null;
+  end: (id: string) => void;
   remove: (id: string) => void;
-  restore: (id: string) => Routine | null;
+  restore: (id: string) => void;
 }
 
-// Stored rows were checked when they were pulled or saved; one that doesn't read now throws (ADR 0031).
-const parse = (doc: string): Routine => routineSchema.parse(JSON.parse(doc));
+/** Finished workouts done for any routine, by routine id: one read for every routine on a screen. */
+export function scheduledWorkouts(engine: Engine, routineId?: string): Map<string, ScheduledWorkout[]> {
+  const out = new Map<string, ScheduledWorkout[]>();
+  for (const w of engine.read('workouts', { ended_at: { ne: null }, routine_id: routineId ?? { ne: null } })) {
+    const id = String(w.routine_id);
+    const list = out.get(id) ?? [];
+    list.push({ startedAt: String(w.started_at), endedAt: String(w.ended_at), scheduled: { routineId: id, occurrence: Number(w.routine_occurrence) } });
+    out.set(id, list);
+  }
+  return out;
+}
 
-export function createRoutineStore(
-  db: LocalDb,
-  o: { kick: () => void; running?: RunningScheduled; now?: () => number },
-): RoutineStore {
-  const now = o.now ?? Date.now;
-
+export function createRoutineStore(engine: Engine): RoutineStore {
+  const warn = (what: string) => (e: unknown) => console.warn(`[routines] ${what} failed:`, e);
   const get = (id: string): StoredRoutine | null => {
-    const r = db.sql.getFirstSync<{ doc: string; deleted_at: string | null }>('SELECT doc, deleted_at FROM routines WHERE id = ?', id);
-    const routine = r ? parse(r.doc) : null;
-    return routine ? { routine, deleted: r!.deleted_at != null } : null;
+    const e = engine.aggregate('routine', { id });
+    return e ? { routine: e.value, deleted: e.root.archived_at != null, version: String(e.root.version) } : null;
   };
-  const live = () =>
-    db.sql
-      .getAllSync<{ doc: string }>('SELECT doc FROM routines WHERE deleted_at IS NULL ORDER BY updated_at DESC')
-      .map((r) => parse(r.doc));
-  const workoutsFor = (routineId: string): ScheduledWorkout[] =>
-    db.sql
-      .getAllSync<{ started_at: string; ended_at: string | null; occurrence: number | null }>(
-        `SELECT started_at, ended_at, json_extract(doc, '$.scheduled.occurrence') AS occurrence
-         FROM workouts WHERE deleted_at IS NULL AND json_extract(doc, '$.scheduled.routineId') = ?`,
-        routineId,
-      )
-      .flatMap((w) => (w.occurrence == null ? [] : [{ startedAt: w.started_at, endedAt: w.ended_at, scheduled: { routineId, occurrence: w.occurrence } }]));
-  const doneByRoutine = (routines: readonly Routine[]) => new Map(routines.map((r) => [r.id, doneOccurrences(r, workoutsFor(r.id))]));
-
-  const write = (r: Routine) => {
-    db.write(() => {
-      db.sql.runSync(
-        `INSERT INTO routines (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
-         ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
-        r.id,
-        JSON.stringify(r),
-        r.updatedAt,
-      );
-      enqueue(db, { entity: 'routine', id: r.id, op: 'upsert', doc: r, updatedAt: r.updatedAt });
-    });
-    db.changed('routines', 'outbox');
-    db.afterCommit(o.kick);
+  const workoutsFor = (routineId: string) => scheduledWorkouts(engine, routineId).get(routineId) ?? [];
+  return {
+    get,
+    live: () => engine.aggregates('routine', { archived_at: null }, [['updated_at', 'desc']]).map((x) => x.value),
+    workoutsFor,
+    doneByRoutine: (routines) => {
+      const all = scheduledWorkouts(engine);
+      return new Map(routines.map((r) => [r.id, doneOccurrences(r, all.get(r.id) ?? [])]));
+    },
+    save: async (next, base) => {
+      const groupId = engine.uuid();
+      // Deleted elsewhere while open and kept here: Save brings it back under the same id.
+      const restore = base != null && get(base.id)?.deleted === true;
+      let id = base?.id ?? null;
+      for (const e of routineEdits(base?.id ?? '', base, next, { restore })) {
+        const r = await engine.run<{ routine?: { id: string } }>(e.command, e.input, { groupId });
+        id ??= r.output.routine?.id ?? null;
+      }
+      return id!;
+    },
+    end: (id) => void engine.run('end_routine', { routineId: id }).catch(warn('end')),
+    remove: (id) => void engine.run('delete_routine', { routineId: id }).catch(warn('delete')),
+    restore: (id) => void engine.run('restore_routine', { routineId: id }).catch(warn('restore')),
   };
-
-  const save = (input: Routine): Routine => {
-    const prev = get(input.id)?.routine ?? null;
-    const zone = prev?.timeZone ?? input.timeZone;
-    const today = dateKeyAt(now(), zone);
-    const done = prev ? doneOccurrences(prev, workoutsFor(prev.id)) : new Map<number, string>();
-    const out = routineSchema.parse({ ...replanRoutine(prev, input, done, today), updatedAt: new Date(now()).toISOString() });
-    write(out);
-    // An edit can move the plan under a workout running for it: keep it on today's workout for
-    // the same template under the new plan, or stop it counting for the routine.
-    const run = o.running?.get();
-    if (prev && run?.scheduled?.routineId === out.id && routinePlanKey(prev) !== routinePlanKey(out)) {
-      const due = resolveRoutine(out, doneOccurrences(out, workoutsFor(out.id)), dateKeyAt(now(), out.timeZone)).occurrences.filter(
-        (x) => x.status === 'due' && x.templateId === run.templateId,
-      );
-      const pick = due.find((x) => x.occurrence === run.scheduled!.occurrence) ?? due[0] ?? null;
-      if (pick?.occurrence !== run.scheduled.occurrence) o.running!.set(pick ? { routineId: out.id, occurrence: pick.occurrence } : null);
-    }
-    return out;
-  };
-
-  const end = (id: string): Routine | null => {
-    const cur = get(id);
-    if (!cur || cur.deleted || cur.routine.endedAt) return cur?.routine ?? null;
-    const at = new Date(now()).toISOString();
-    const r = { ...cur.routine, endedAt: at, updatedAt: at };
-    write(r);
-    return r;
-  };
-
-  const remove = (id: string) => {
-    const cur = get(id);
-    if (!cur || cur.deleted) return;
-    const at = new Date(now()).toISOString();
-    db.write(() => {
-      db.sql.runSync('UPDATE routines SET deleted_at = ?, updated_at = ? WHERE id = ?', at, at, id);
-      // The last document goes with the delete: one the server never saw is kept as a tombstone.
-      enqueue(db, { entity: 'routine', id, op: 'delete', doc: cur.routine, updatedAt: at });
-    });
-    db.changed('routines', 'outbox');
-    db.afterCommit(o.kick);
-  };
-
-  const restore = (id: string): Routine | null => {
-    const cur = get(id);
-    if (!cur) return null;
-    if (!cur.deleted) return cur.routine;
-    const r = { ...cur.routine, updatedAt: new Date(now()).toISOString() };
-    write(r);
-    return r;
-  };
-
-  return { get, live, workoutsFor, doneByRoutine, save, end, remove, restore };
 }

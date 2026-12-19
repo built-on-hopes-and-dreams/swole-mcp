@@ -1,9 +1,11 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { ExercisePref, ExerciseSummary, StatContext } from '@swole/shared';
-import { useLocal } from '../../data/db';
+import type { BundledExercises } from '../../data/catalog';
+import { useLocal } from '../../data/hooks';
 import { useProfile } from '../profile/data';
 import { useUserScope } from '../../user/UserScope';
-import { loadBundledCatalog, type LibraryExercise } from './library';
+import { finishedRev } from '../workout/read';
+import type { LibraryExercise } from './library';
 import { STATS_TABLES, readExerciseStats } from './stats';
 
 /** Re-render when the user's exercise library changes (catalogue pull, own edit, favourite). */
@@ -59,9 +61,16 @@ export function useFavorites(): ReadonlySet<string> {
 
 /** Per-exercise summary of the user's own history (sets, last done, trend), kept up to date by the stats cache. */
 export function useExerciseStats(): ReadonlyMap<string, ExerciseSummary> {
-  const { db, library } = useUserScope();
+  const { engine, library } = useUserScope();
   const bodyMassKg = useProfile().profile.bodyMassKg ?? null;
-  return useLocal(db, STATS_TABLES, () => readExerciseStats(db, library, bodyMassKg), [library, bodyMassKg]);
+  // Read again when a finished workout or an exercise changes, never on the running workout's ticks.
+  return useLocal(engine, STATS_TABLES, () => readExerciseStats(engine, library, bodyMassKg), [library, bodyMassKg], () => `${finishedRev(engine)}|${library.version()}`);
+}
+
+/** The catalogue snapshot built into the app (scripts/catalog/build.ts). Read once, on first use. */
+function loadBundledCatalog(): BundledExercises {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  return require('./catalog-snapshot.json') as BundledExercises;
 }
 
 let bundled: Map<string, LibraryExercise> | null = null;

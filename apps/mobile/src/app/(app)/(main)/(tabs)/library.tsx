@@ -62,9 +62,9 @@ function Shelves() {
 
   return (
     <View style={{ gap: t.space.xl }}>
-      <Shelf glyph="dumbbell" title="Exercises" count={exerciseCount} onSeeAll={() => router.push('/library/exercises')} adding={<AgentAdding entity="exercise" thing="an exercise" />}>
+      <Shelf glyph="dumbbell" title="Exercises" count={exerciseCount} onSeeAll={() => router.push('/library/exercises')} adding={<AgentAdding root="exercises" thing="an exercise" />}>
         {exercises.map((e) => (
-          <AgentRow key={e.id} entity="exercise" id={e.custom ? e.id : null} style={{ flexDirection: 'row' }} radius={t.radius.md}>
+          <AgentRow key={e.id} root="exercises" id={e.custom ? e.id : null} style={{ flexDirection: 'row' }} radius={t.radius.md}>
             <ExerciseTile
               exercise={e}
               stats={stats.get(e.id)}
@@ -82,11 +82,11 @@ function Shelves() {
         title="Templates"
         count={templates.length ? `${templates.length} ${templates.length === 1 ? 'plan' : 'plans'} to start in one tap` : 'Save a plan, start it in one tap'}
         onSeeAll={() => router.push('/library/templates')}
-        adding={<AgentAdding entity="template" thing="a template" />}
+        adding={<AgentAdding root="templates" thing="a template" />}
       >
         {draft ? <TemplateTile template={draft} lastUsed={null} draft width={w.wide} onPress={() => router.push('/workout/template/edit')} /> : null}
         {templates.map(({ template: tpl, lastUsed }) => (
-          <AgentRow key={tpl.id} entity="template" id={tpl.id} style={{ flexDirection: 'row' }} radius={t.radius.md}>
+          <AgentRow key={tpl.id} root="templates" id={tpl.id} style={{ flexDirection: 'row' }} radius={t.radius.md}>
             <TemplateTile template={tpl} lastUsed={lastUsed} width={w.wide} onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })} />
           </AgentRow>
         ))}
@@ -103,10 +103,10 @@ function Shelves() {
         title="Routines"
         count={going.length ? `${going.length} on the go` : 'A week of templates, planned'}
         onSeeAll={() => router.push('/library/routines')}
-        adding={<AgentAdding entity="routine" thing="a routine" />}
+        adding={<AgentAdding root="routines" thing="a routine" />}
       >
         {ordered.map(({ routine, overview }) => (
-          <AgentRow key={routine.id} entity="routine" id={routine.id} style={{ flexDirection: 'row' }} radius={t.radius.md}>
+          <AgentRow key={routine.id} root="routines" id={routine.id} style={{ flexDirection: 'row' }} radius={t.radius.md}>
             <RoutineTile name={routine.name} overview={overview} next={nextLabel(overview, names)} width={w.wide} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: routine.id } })} />
           </AgentRow>
         ))}

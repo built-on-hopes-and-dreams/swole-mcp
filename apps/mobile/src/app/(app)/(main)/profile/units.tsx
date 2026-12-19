@@ -13,7 +13,7 @@ export default function UnitsScreen() {
   const dirty = JSON.stringify(form.prefs) !== JSON.stringify(profile.units);
 
   const save = () => {
-    update.mutate({ patch: form.patch, optimistic: { units: form.prefs } });
+    update.mutate({ patch: form.patch });
     router.back();
   };
 

@@ -2,8 +2,9 @@ import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAgentEditView } from '../../../../../data/useAgentEdits';
+import { useLiveMarkView } from '../../../../../data/useMarks';
 import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
+import { TEMPLATE } from '../../../../../features/live/fields';
 import { useProfile } from '../../../../../features/profile/data';
 import { asPlanned, planSummary } from '../../../../../features/templates/format';
 import { useTemplate, useTemplateWorkouts } from '../../../../../features/templates/hooks';
@@ -24,7 +25,7 @@ import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
 import { Body, Label } from '../../../../../ui/Text';
 
-const VIEW: PlanEditor = { mode: 'view', actions: null };
+const VIEW: PlanEditor = { mode: 'view', plan: 'template', actions: null };
 
 /**
  * A template's summary (ADR 0023): the plan in the same exercise cards as a workout, read-only,
@@ -38,8 +39,8 @@ export default function TemplateSummary() {
   const found = useTemplate(id);
   const history = useTemplateWorkouts(id, 5);
   const { profile, units } = useProfile();
-  const { templates, agentEdits } = useUserScope();
-  const agent = useAgentEditView(agentEdits, 'template', id);
+  const { templates, marks } = useUserScope();
+  const agent = useLiveMarkView(marks, 'templates', id);
   const insets = useSafeAreaInsets();
   const actions = useWorkoutActions();
   const running = useRunningWorkout();
@@ -72,9 +73,9 @@ export default function TemplateSummary() {
     });
     if (yes) templates.remove(tpl.id);
   };
-  const duplicate = () => {
-    const copy = templates.duplicate(tpl.id);
-    if (copy) router.push({ pathname: '/workout/template/[id]', params: { id: copy.id } });
+  const duplicate = async () => {
+    const copy = await templates.duplicate(tpl.id);
+    if (copy) router.push({ pathname: '/workout/template/[id]', params: { id: copy } });
   };
 
   const footer = deleted ? (
@@ -93,7 +94,7 @@ export default function TemplateSummary() {
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="template" inset={insets.top} style={{ flex: 1 }}>
       <Screen footer={footer}>
-        <LiveMark path={['name', 'note']}>
+        <LiveMark field={[TEMPLATE.name, TEMPLATE.note]}>
           <PageHeader eyebrow={deleted ? 'Deleted template' : 'Template'} title={tpl.name} sub={tpl.note || undefined} />
         </LiveMark>
         <StatStrip

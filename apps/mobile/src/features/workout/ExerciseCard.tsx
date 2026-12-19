@@ -22,6 +22,7 @@ import { Body, Label } from '../../ui/Text';
 import { Skeleton } from '../../ui/Skeleton';
 import { LiveMark } from '../../ui/AgentEdit';
 import { AgentField } from '../live/AgentField';
+import { planFields } from '../live/fields';
 import { usePlanEditor } from './PlanContext';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, columnTitle, formatRest, formatRestClock, unitChoices, unitFor } from './format';
 import { useExercisePref } from '../exercises/catalog';
@@ -214,7 +215,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   return (
     <View ref={card} collapsable={false} style={cardPanel(t, live && e.sets.length > 0 && done >= e.sets.length ? 'complete' : open ? 'open' : 'closed')}>
       {/* An agent's change anywhere in this exercise lights its title, so a closed card shows it too. */}
-      <LiveMark path={`exercises/${e.id}`}>
+      <LiveMark field={planFields(ed.plan).exercise(e.id)}>
         <Dimmed>{a ? <ReorderHandle id={e.id}>{header}</ReorderHandle> : header}</Dimmed>
       </LiveMark>
 
@@ -254,7 +255,7 @@ export const ExerciseCard = memo(function ExerciseCard({
 
           {pref?.note ? (
             // The pinned note from the exercise's settings: the same in every workout and template.
-            <AgentField entity="exercise_pref" id={e.exerciseId} path="note">
+            <AgentField root="exercise_preferences" id={e.exerciseId} field={{ tbl: 'exercise_preferences', col: 'note' }} what="exercise">
               <View style={{ flexDirection: 'row', gap: ROW_GAP }} accessibilityLabel={`Pinned note: ${pref.note}`}>
                 <Label style={{ width: INDEX_W, textAlign: 'center' }}>Pin</Label>
                 <Body tone="muted" style={{ flex: 1 }}>
@@ -264,14 +265,14 @@ export const ExerciseCard = memo(function ExerciseCard({
             </AgentField>
           ) : null}
           {a && noteOpen ? (
-            <LiveMark path={`exercises/${e.id}/note`} active={open}>
+            <LiveMark field={planFields(ed.plan).exerciseNote(e.id)} active={open}>
               <Dimmed owner={`note:${e.id}`}>
                 <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" spotlight={`note:${e.id}`} />
               </Dimmed>
             </LiveMark>
           ) : null}
           {!a && e.note ? (
-            <LiveMark path={`exercises/${e.id}/note`} active={open}>
+            <LiveMark field={planFields(ed.plan).exerciseNote(e.id)} active={open}>
               <Body tone="muted" style={{ paddingLeft: INDEX_W + ROW_GAP, fontStyle: 'italic' }}>
                 {e.note}
               </Body>
@@ -473,7 +474,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
   const opens = !!a || !!viewRanks || !!share;
 
   const row = (
-    <LiveMark path={`exercises/${e.id}/sets/${s.id}`} active={!hidden}>
+    <LiveMark field={planFields(ed.plan).set(s.id)} active={!hidden}>
       <Dimmed owner={s.id}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP }}>
           {/* A done row is green, faint under the set number and deepest at the checkbox. The tint

@@ -69,17 +69,16 @@ export function useDisconnectAgent(clientId: string) {
 }
 
 /**
- * Puts back what one change did, on the server. The key is the change's own, so a second tap or a
- * retry after a lost answer replays the first undo instead of failing. The phone then pulls straight away so the undone
- * documents show here too (they came from the server, not this phone's outbox).
+ * Puts back what one of an agent's changes did: the generic undo_change, queued like every change the
+ * app makes (the phone's own log doesn't hold an agent's change, so the server works it out). The
+ * undone rows arrive with the pull, and the agents list reads again then (serverViews).
  */
 export function useUndoChange() {
   const qc = useQueryClient();
-  const { sync } = useUserScope();
+  const { engine } = useUserScope();
   return useMutation({
     mutationKey: ['agents', 'undo'],
-    mutationFn: (changeId: string) => command('undo_change', { changeId, idempotencyKey: `undo-${changeId}` }),
-    onSuccess: () => sync.refresh(),
+    mutationFn: (changeId: string) => engine.queue('undo_change', { changeId }),
     onSettled: () => qc.invalidateQueries({ queryKey: agentsQueryKey }),
   });
 }

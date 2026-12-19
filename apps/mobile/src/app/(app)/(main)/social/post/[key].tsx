@@ -57,7 +57,7 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
   const t = useTheme();
   const dialog = useDialog();
   const { units } = useProfile();
-  const { userId, shares, library, templates, db } = useUserScope();
+  const { userId, shares, library, templates, engine } = useUserScope();
   const cheer = useCheer();
   const comments = useComments(item.key);
   const add = useAddComment(item.key);
@@ -81,23 +81,22 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
     setCopy({ busy: true, error: null });
     try {
       const src = await fetchCopySource(item.key);
-      const tpl = db.write(() => {
-        const { plan } = planFromShared(
-          src.workout,
-          src.exercises,
-          {
-            has: (id) => {
-              const e = library.get(id);
-              return e && !e.deleted ? { setTypes: e.setTypes } : undefined;
-            },
-            adopt: (doc) => library.adoptCustom(doc),
+      const groupId = engine.uuid();
+      const { plan } = await planFromShared(
+        src.workout,
+        src.exercises,
+        {
+          has: (id) => {
+            const e = library.get(id);
+            return e && !e.deleted ? { setTypes: e.setTypes } : undefined;
           },
-          Crypto.randomUUID,
-        );
-        return templates.fromPlan(plan, `${src.workout.name} (from ${nameOf(item.owner)})`);
-      });
+          adopt: (doc) => library.adoptCustom(doc, { groupId }),
+        },
+        Crypto.randomUUID,
+      );
+      const tplId = await templates.fromPlan(plan, `${src.workout.name} (from ${nameOf(item.owner)})`, { groupId });
       setCopy({ busy: false, error: null });
-      router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } });
+      router.push({ pathname: '/workout/template/[id]', params: { id: tplId } });
     } catch (e) {
       setCopy({ busy: false, error: e instanceof Error ? e.message : "Couldn't copy it" });
     }
@@ -118,7 +117,7 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
       <PageHeader eyebrow="Network" title="Post" />
       {/* The cover as in the feed, then what the cover leaves out (ADR 0045): the muscles worked and,
           for a whole workout, every set. */}
-      <AgentRow entity="workout" id={own?.id ?? null} only={own?.paths} drawnAt={drawnAt} style={{ gap: t.space.md }}>
+      <AgentRow root="workouts" id={own?.id ?? null} only={own?.fields} drawnAt={drawnAt} style={{ gap: t.space.md }}>
         <FeedCard item={item} units={units} open={false} onCheer={(on) => cheer.mutate({ key: item.key, on })} />
         <MuscleSummary workout={plan} bodyMassKg={null} />
         {whole ? (

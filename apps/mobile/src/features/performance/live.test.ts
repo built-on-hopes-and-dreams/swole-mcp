@@ -1,25 +1,63 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import type { TemplateExercise, Workout } from '@swole/shared';
-import { testDb } from '../../../test/node-sqlite';
+import { exerciseSchema, type TemplateExercise, type Workout } from '@swole/shared';
+import { catalogOf, testEngine } from '../../../test/node-sqlite';
+import { createExerciseLibrary, LIBRARY_TABLES } from '../exercises/library';
 import { createTemplateStore } from '../templates/templates';
 import { createActiveWorkoutStore } from '../workout/active';
+import { WORKOUT_TABLES } from '../workout/read';
 import { createLiveRecords, type MedalNews } from './live';
 import { rankAgainstLog } from './records';
 
-let clock = Date.parse('2026-12-14T10:00:00.000Z');
-const tick = () => new Date((clock += 60_000)).toISOString();
-const facts = { name: 'Bench', metrics: ['load', 'reps'], bodyFraction: 0, setTypes: ['main'], defaults: {} };
+const ME = '00000000-0000-4000-8000-000000000001';
+const CATALOG = [
+  catalogOf([
+    exerciseSchema.parse({ id: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'] }),
+    exerciseSchema.parse({ id: 'cat-dip', name: 'Dip', metrics: ['added_load', 'reps'], bodyFraction: 0.9 }),
+  ]),
+];
 
-function setup() {
-  const db = testDb();
-  const library = { get: (id: string) => (id === 'cat-bench' ? (facts as never) : undefined), prefs: () => new Map() };
-  const templates = createTemplateStore(db, { uuid: randomUUID, kick: () => {}, now: tick });
-  const active = createActiveWorkoutStore(db, { kick: () => {} }, library, { uuid: randomUUID, now: tick });
-  const live = createLiveRecords(db, library);
+/** The phone's wiring (UserScope): live medals follow the running workout and the log. */
+async function setup(exercise: Omit<TemplateExercise, 'id' | 'sets' | 'templateExerciseId'>, values: Record<string, number>) {
+  let clock = Date.parse('2026-12-14T10:00:00.000Z');
+  const { engine } = testEngine(ME, { catalog: CATALOG, now: () => new Date((clock += 60_000)) });
+  const library = createExerciseLibrary(engine);
+  const templates = createTemplateStore(engine);
+  const active = createActiveWorkoutStore(engine);
+  const live = createLiveRecords(engine, library);
   active.subscribe((s) => live.update(s.workout));
-  db.subscribe(['workouts'], () => live.update(active.getState().workout));
+  engine.subscribe([...WORKOUT_TABLES, ...LIBRARY_TABLES], () => live.update(active.getState().workout));
+  const ex: TemplateExercise = {
+    ...exercise,
+    id: randomUUID(),
+    templateExerciseId: null,
+    sets: Array.from({ length: 2 }, () => ({ id: randomUUID(), type: 'main' as const, values, restSec: null, note: '', templateSetId: null, doneAt: null })),
+  };
+  templates.editor.actions.open(null, { name: exercise.name, note: '', exercises: [ex] });
+  const saved = await templates.editor.actions.save();
+  assert.ok(saved.ok);
+  const start = async () => {
+    active.actions.start(saved.template);
+    await engine.settled();
+    live.update(active.getState().workout); // the scope's first ranking, which makes no news
+    const e = active.getState().workout!.exercises[0]!;
+    return { e, sets: e.sets };
+  };
+  const finish = async (): Promise<Workout> => {
+    active.actions.rename(exercise.name);
+    return (await active.actions.finish())!;
+  };
+  /** Runs an action and waits for it to land on the phone. */
+  const act = async (fn: () => void) => {
+    fn();
+    await engine.settled();
+  };
+  return { engine, library, active, live, start, finish, act };
+}
+
+test('live medals: a tick makes news, a reset clears it, finishing keeps the medals', async () => {
+  const { active, live, start, finish, act } = await setup({ exerciseId: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: '' }, { load: 100, reps: 5 });
   const news: MedalNews[] = [];
   const batches: MedalNews[][] = [];
   const cleared: string[] = [];
@@ -32,53 +70,30 @@ function setup() {
     onCleared: (id) => cleared.push(id),
     onReset: () => resets++,
   });
-  const bench: TemplateExercise = {
-    id: randomUUID(), exerciseId: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: '',
-    sets: Array.from({ length: 2 }, () => ({ id: randomUUID(), type: 'main' as const, values: { load: 100, reps: 5 }, restSec: null, note: '', doneAt: null })),
-  };
-  templates.editor.actions.open(null, { name: 'Push', note: '', exercises: [bench] });
-  const saved = templates.editor.actions.save();
-  assert.ok(saved.ok);
-  const start = () => {
-    active.actions.start(saved.template);
-    live.update(active.getState().workout); // the scope's first ranking, which makes no news
-    const e = active.getState().workout!.exercises[0]!;
-    return { e, sets: e.sets };
-  };
-  const finish = (): Workout => {
-    active.actions.rename('Push');
-    return active.actions.finish()!;
-  };
-  return { db, active, live, news, batches, cleared, start, finish, resets: () => resets };
-}
-
-test('live medals: a tick makes news, a reset clears it, finishing keeps the medals', () => {
-  const { active, live, news, batches, cleared, start, finish, resets } = setup();
   // First session: 100 × 5 twice. Nothing to beat, so no medals.
   {
-    const { e, sets } = start();
-    for (const s of sets) active.actions.completeSet(e.id, s.id);
+    const { e, sets } = await start();
+    for (const s of sets) await act(() => active.actions.completeSet(e.id, s.id));
     assert.equal(news.length, 0);
-    assert.deepEqual(finish().records, []);
+    assert.deepEqual((await finish()).records, []);
   }
   // Second session: 105 × 5 is a new best.
-  const { e, sets } = start();
-  active.actions.setValue(e.id, sets[0]!.id, 'load', 105);
+  const { e, sets } = await start();
+  await act(() => active.actions.setValue(e.id, sets[0]!.id, 'load', 105));
   assert.equal(news.length, 0, 'editing an open set makes no news');
-  active.actions.completeSet(e.id, sets[0]!.id);
+  await act(() => active.actions.completeSet(e.id, sets[0]!.id));
   assert.equal(news.length, 1);
   assert.equal(news[0]!.setId, sets[0]!.id);
   assert.deepEqual(news[0]!.medals.map((m) => [m.metric, m.medal]), [['e1rm', 1], ['heaviest', 1], ['set_volume', 1]]);
   assert.equal(live.getState().bySet[sets[0]!.id], 1);
   // Reset: the medal goes, and the notice with it.
-  active.actions.resetSet(e.id, sets[0]!.id);
+  await act(() => active.actions.resetSet(e.id, sets[0]!.id));
   assert.equal(live.getState().bySet[sets[0]!.id], undefined);
   assert.ok(cleared.includes(sets[0]!.id));
   // Ticked again, then the second set (100 × 5, a tie): one more piece of news, for set 1 only.
-  active.actions.completeSet(e.id, sets[0]!.id);
-  active.actions.completeSet(e.id, sets[1]!.id);
-  const forSet1 = news.filter((n) => n.setId === sets[0]!.id).length;
-  assert.equal(forSet1, 2);
+  await act(() => active.actions.completeSet(e.id, sets[0]!.id));
+  await act(() => active.actions.completeSet(e.id, sets[1]!.id));
+  assert.equal(news.filter((n) => n.setId === sets[0]!.id).length, 2);
   assert.equal(news.some((n) => n.setId === sets[1]!.id), false);
   // Session volume 1025 beats 1000: gold for the session total, in the same batch as the tick
   // that pushed it there, so the two make one notice.
@@ -86,48 +101,36 @@ test('live medals: a tick makes news, a reset clears it, finishing keeps the med
   assert.ok(batches.every((b) => b.filter((n) => n.setId !== null).length <= 1));
   // Unticking set 1 re-ranks set 2 (100 × 5 is now the day's best) quietly: no news for it.
   const before = news.length;
-  active.actions.resetSet(e.id, sets[0]!.id);
+  await act(() => active.actions.resetSet(e.id, sets[0]!.id));
   assert.equal(news.length, before, 'a re-rank caused by an untick makes no news');
-  active.actions.completeSet(e.id, sets[0]!.id);
-  const done = finish();
+  await act(() => active.actions.completeSet(e.id, sets[0]!.id));
+  const done = await finish();
   assert.deepEqual(
     done.records.map((r) => [r.kind, r.rank, r.setId === null ? 'session' : r.setId === sets[0]!.id ? 'set1' : 'other']).sort(),
     [['e1rm', 1, 'set1'], ['heaviest', 1, 'set1'], ['session_volume', 1, 'session'], ['set_volume', 1, 'set1']],
   );
   assert.equal(live.getState().workoutId, null, 'nothing live once it finished');
-  assert.ok(resets() >= 1, 'finishing clears the notices');
+  assert.ok(resets >= 1, 'finishing clears the notices');
 });
 
-test('live medals: finishing through the live boards stores what a fresh ranking gives, body mass included', () => {
-  const dipFacts = { name: 'Dip', metrics: ['added_load', 'reps'], bodyFraction: 0.9, setTypes: ['main'], defaults: {} };
-  const db = testDb();
-  const library = { get: (id: string) => (id === 'cat-dip' ? (dipFacts as never) : undefined), prefs: () => new Map() };
-  const templates = createTemplateStore(db, { uuid: randomUUID, kick: () => {}, now: tick });
-  const live = createLiveRecords(db, library);
-  const active = createActiveWorkoutStore(db, { kick: () => {} }, library, { uuid: randomUUID, now: tick, rank: live.ranksFor });
-  active.subscribe((s) => live.update(s.workout));
-  db.subscribe(['workouts'], () => live.update(active.getState().workout));
-  const dip: TemplateExercise = {
-    id: randomUUID(), exerciseId: 'cat-dip', name: 'Dip', metrics: ['added_load', 'reps'], setTypes: ['main'], display: {}, note: '',
-    sets: Array.from({ length: 2 }, () => ({ id: randomUUID(), type: 'main' as const, values: { added_load: 10, reps: 8 }, restSec: null, note: '', doneAt: null })),
-  };
-  templates.editor.actions.open(null, { name: 'Dips', note: '', exercises: [dip] });
-  const saved = templates.editor.actions.save();
-  assert.ok(saved.ok);
-  const session = (loads: number[]) => {
-    active.actions.start(saved.template);
+test('live medals: the finish stores what a fresh ranking gives, with the body weight of the latest weigh-in', async () => {
+  const { engine, library, active, live, start, finish, act } = await setup({ exerciseId: 'cat-dip', name: 'Dips', metrics: ['added_load', 'reps'], setTypes: ['main'], display: {}, note: '' }, { added_load: 10, reps: 8 });
+  // The account's manual source, as sign-up makes it on the server (the snapshot brings it).
+  engine.sql.runSync(`INSERT INTO data_sources (owner_id, id, kind, label) VALUES (?, ?, 'manual', 'Swole')`, ME, randomUUID());
+  await engine.run('log_weight', { massKg: 80, at: '2026-12-01T08:00:00.000Z' });
+  const session = async (loads: number[]) => {
+    const { e } = await start();
     live.setBodyMass(80, active.getState().workout);
-    const e = active.getState().workout!.exercises[0]!;
-    e.sets.forEach((s, i) => active.actions.setValue(e.id, s.id, 'added_load', loads[i]!));
-    for (const s of e.sets) active.actions.completeSet(e.id, s.id);
+    for (const [i, s] of e.sets.entries()) await act(() => active.actions.setValue(e.id, s.id, 'added_load', loads[i]!));
+    for (const s of e.sets) await act(() => active.actions.completeSet(e.id, s.id));
     const ranks = live.getState().ranks;
-    active.actions.rename('Dips');
-    return { done: active.actions.finish(80)!, ranks };
+    return { done: await finish(), ranks };
   };
-  session([10, 10]);
-  const { done, ranks } = session([15, 12.5]);
+  await session([10, 10]);
+  const { done, ranks } = await session([15, 12.5]);
+  assert.equal(done.bodyMassKg, 80, 'the finish took the latest weigh-in');
   assert.ok(done.records.length > 0, 'a heavier session earns medals');
-  const fresh = rankAgainstLog(db, library, done, 80);
+  const fresh = rankAgainstLog(engine, library, done, 80);
   const key = (r: { kind: string; rank: number; setId: string | null; value: number }) => `${r.kind}|${r.rank}|${r.setId}|${r.value}`;
   assert.deepEqual(done.records.map(key).sort(), fresh.records.map(key).sort());
   assert.ok(ranks, 'the live ranks existed before finishing');

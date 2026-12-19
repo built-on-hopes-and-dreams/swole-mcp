@@ -55,8 +55,8 @@ export function ShareStatus() {
         <Glyph name="arrow.forward" size={t.type.kickerGlyph} color={t.colors.accent} />
       </View>
       {d === undefined ? (
-        q.isError ? (
-          <Body tone="danger">Couldn't load your settings. {q.error.message}</Body>
+        q.error != null ? (
+          <Body tone="danger">Couldn't load your settings. {q.error}</Body>
         ) : (
           <View accessibilityLabel="Loading settings" style={{ gap: t.space.sm }}>
             <Skeleton width="70%" height={18} />

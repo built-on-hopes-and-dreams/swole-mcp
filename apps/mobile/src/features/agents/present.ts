@@ -1,22 +1,28 @@
-import { AGENT_RECENT_CHANGES, AGENT_SCOPES, SCOPE_LABELS, commandByName, type AgentScope, type ChangeSummary, type SyncEntity } from '@swole/shared';
+import { AGENT_RECENT_CHANGES, AGENT_SCOPES, SCOPE_LABELS, commandByName, type AgentScope, type AggregateName, type ChangeSummary } from '@swole/shared';
 
-/** What each kind of document is called in a change line. */
-const ENTITY_NAMES: Record<SyncEntity, string> = {
+/** What each kind of document (an aggregate) is called in a change line. */
+const ENTITY_NAMES: Record<AggregateName, string> = {
   workout: 'workout',
   template: 'template',
   routine: 'routine',
   exercise: 'exercise',
-  exercise_pref: 'exercise settings',
+  exercise_preference: 'exercise settings',
   share: 'share',
+  profile: 'profile',
+  privacy: 'privacy settings',
+  weigh_in: 'weigh-in',
 };
 /** The same, when the change kept no name for it. */
-const UNNAMED: Record<SyncEntity, string> = {
+const UNNAMED: Record<AggregateName, string> = {
   workout: 'a workout',
   template: 'a template',
   routine: 'a routine',
   exercise: 'an exercise',
-  exercise_pref: 'exercise settings',
+  exercise_preference: 'exercise settings',
   share: 'a share',
+  profile: 'your profile',
+  privacy: 'your privacy settings',
+  weigh_in: 'a weigh-in',
 };
 const ACTION_NAMES = { created: 'Added', changed: 'Changed', deleted: 'Deleted', restored: 'Restored' } as const;
 
@@ -63,7 +69,7 @@ export function changeLine(c: ChangeSummary): ChangeLine {
     id: c.id,
     title: commandByName(c.command)?.title ?? c.command,
     documents: c.documents.map((d) => {
-      const e = d.entity as SyncEntity;
+      const e = d.entity as AggregateName;
       return d.name ? `${ACTION_NAMES[d.action]} ${ENTITY_NAMES[e] ?? d.entity} ${d.name}` : `${ACTION_NAMES[d.action]} ${UNNAMED[e] ?? d.entity}`;
     }),
     undone: c.undoneAt !== null,

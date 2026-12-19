@@ -11,10 +11,10 @@ import { createLiveMarks, rootKey, rootOf, type LiveMarks } from '../data/marks'
 import { createServerViews } from '../features/live/serverViews';
 import { appForeground, supabaseLiveTransport } from '../data/liveSupabase';
 import { supabase } from '../auth/supabase';
-import * as Crypto from 'expo-crypto';
 import { AppState } from 'react-native';
 import { createActiveWorkoutStore, type ActiveWorkoutStore } from '../features/workout/active';
-import { createExerciseLibrary, loadBundledCatalog, type ExerciseLibrary } from '../features/exercises/library';
+import { LIBRARY_TABLES, createExerciseLibrary, type ExerciseLibrary } from '../features/exercises/library';
+import { WORKOUT_TABLES } from '../features/workout/read';
 import { createTemplateStore, type TemplateStore } from '../features/templates/templates';
 import { createLiveRecords, type LiveRecords } from '../features/performance/live';
 import { createRoutineStore, type RoutineStore } from '../features/routines/routines';
@@ -86,27 +86,16 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   live.on('sync', (p) => engine.signal(p));
   live.on('editing', marks.hint);
   live.onCatchUp(() => void engine.sync());
-  const library = createExerciseLibrary(engine, { base: loadBundledCatalog(), uuid: Crypto.randomUUID, kick: () => engine.kick() });
+  const library = createExerciseLibrary(engine);
   const liveRecords = createLiveRecords(engine, library);
-  const activeWorkout = createActiveWorkoutStore(engine, library, {
-    uuid: Crypto.randomUUID,
+  const activeWorkout = createActiveWorkoutStore(engine, {
     onBackground: (fn) => AppState.addEventListener('change', (s) => s !== 'active' && fn()),
-    // Finishing reuses the live ranks' cached boards: the medals stored are the ones it showed.
-    rank: liveRecords.ranksFor,
   });
   const templates = createTemplateStore(engine, { prefs: (id) => library.prefs().get(id) });
-  const routines = createRoutineStore(engine, {
-    running: {
-      get: () => {
-        const w = activeWorkout.getState().workout;
-        return w && { scheduled: w.scheduled, templateId: w.templateId };
-      },
-      set: (s) => activeWorkout.actions.setScheduled(s),
-    },
-  });
-  // Re-rank on every change to the workout (cheap unless its done sets changed) and to the log.
+  const routines = createRoutineStore(engine);
+  // Re-rank on every change to the running workout (cheap unless its done sets changed) and to the log.
   activeWorkout.subscribe((s) => liveRecords.update(s.workout));
-  engine.subscribe(['workouts', 'workout_sets', 'exercises'], () => liveRecords.update(activeWorkout.getState().workout));
+  engine.subscribe([...WORKOUT_TABLES, ...LIBRARY_TABLES], () => liveRecords.update(activeWorkout.getState().workout));
   // A restored workout's ranks, off the first frame: they make no news.
   setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
   const shares = createShareStore(engine);

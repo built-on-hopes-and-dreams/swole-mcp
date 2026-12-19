@@ -1,10 +1,11 @@
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { NOTIFICATION_CHANNELS, ROUTINE_REMINDER_PREFIX, notificationPath, planRoutineReminders, type DoneOccurrences, type ScheduledRef } from '@swole/shared';
-import type { LocalDb } from '../../data/local';
-import type { RoutineStore } from '../routines/routines';
-import type { TemplateStore } from '../templates/templates';
+import type { Engine } from '../../data/engine';
+import { ROUTINE_TABLES, type RoutineStore } from '../routines/routines';
+import { TEMPLATE_TABLES, type TemplateStore } from '../templates/templates';
 import type { ActiveWorkoutStore } from '../workout/active';
+import { finishedRev } from '../workout/read';
 import { reminderDiff, reminderSig, staleShownReminders } from './reminderSync';
 
 /** Running syncs, so sign-out can stop them and wait before it clears what they scheduled. */
@@ -17,7 +18,7 @@ const syncs = new Set<() => Promise<void>>();
  * moves on and a workout done early or a deleted template drops its reminder. The OS keeps them
  * across a restart of the phone.
  */
-export function startReminderSync(o: { db: LocalDb; routines: RoutineStore; templates: TemplateStore; active: ActiveWorkoutStore }): {
+export function startReminderSync(o: { engine: Engine; routines: RoutineStore; templates: TemplateStore; active: ActiveWorkoutStore }): {
   stop: () => void;
   sync: () => void;
 } {
@@ -77,8 +78,17 @@ export function startReminderSync(o: { db: LocalDb; routines: RoutineStore; temp
   };
 
   void ensureReminderChannel().then(sync);
+  let seen = finishedRev(o.engine);
   const subs = [
-    o.db.subscribe(['routines', 'templates', 'workouts'], soon),
+    o.engine.subscribe([...ROUTINE_TABLES, ...TEMPLATE_TABLES], soon),
+    // Only finished workouts move reminders; the running one is followed through `active` below.
+    o.engine.subscribe(['workouts'], () => {
+      const n = finishedRev(o.engine);
+      if (n !== seen) {
+        seen = n;
+        soon();
+      }
+    }),
     AppState.addEventListener('change', (s) => s === 'active' && sync()),
   ];
   let inProgress = o.active.getState().workout?.scheduled ?? null;

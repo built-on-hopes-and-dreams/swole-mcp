@@ -13,6 +13,9 @@ import { UserScopeProvider } from '../../user/UserScope';
 import { MeaningProvider } from '../../features/exercises/MeaningSearch';
 import { useEmbedder } from '../../features/exercises/embedder';
 import { useMe } from '../../user/me';
+import { useLocalProfile } from '../../features/profile/data';
+import { useSyncStatus } from '../../data/hooks';
+import { useUserScope } from '../../user/UserScope';
 
 /** Signed-in area. Everything below gets the current user's isolated storage + query cache. */
 export default function AppLayout() {
@@ -34,15 +37,32 @@ function SearchModels({ children }: { children: ReactNode }) {
 }
 
 /**
- * Profile gate = one guard derived from the cached /me. A returning user renders from cache on
- * the first frame; a brand-new account waits for its first /me (skeleton). Finishing onboarding
- * stamps `onboardedAt` in that cache and the guard swaps the stacks — no navigation calls.
+ * Profile gate = one guard: who the user is (the cached /me) and their profile rows on the phone. A
+ * returning user renders from both on the first frame; a brand-new account (or a reinstall) waits
+ * for its first /me and the first sync of its rows (skeleton). Finishing onboarding stamps
+ * `onboarded_at` on the phone at once and the guard swaps the stacks — no navigation calls.
  */
 function ProfileGate() {
   const t = useTheme();
   const me = useMe();
-  if (!me.data) return me.isError ? <GateError retry={() => me.refetch()} retrying={me.isFetching} /> : <GateSkeleton />;
-  const onboarded = me.data.profile.onboardedAt !== null;
+  const { engine } = useUserScope();
+  const profile = useLocalProfile();
+  const sync = useSyncStatus(engine);
+  if (!me.data || !profile) {
+    const failed = me.isError || (!profile && sync.lastError != null && !sync.snapshotting);
+    return failed ? (
+      <GateError
+        retry={() => {
+          if (me.isError) void me.refetch();
+          if (!profile) void engine.sync();
+        }}
+        retrying={me.isFetching || sync.snapshotting}
+      />
+    ) : (
+      <GateSkeleton />
+    );
+  }
+  const onboarded = profile.onboardedAt !== null;
   return (
     <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: t.colors.canvas } }}>
       {/* redirectTo: a new account arrives aimed at (main); without it the failed guard renders nothing. */}

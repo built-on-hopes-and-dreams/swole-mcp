@@ -12,13 +12,15 @@ const ex = (name: string, done: number, total: number): WorkoutExercise => ({
   setTypes: ['main', 'warmup'],
   display: {},
   note: '',
-  sets: Array.from({ length: total }, (_, i) => ({ id: randomUUID(), type: 'main' as const, values: {}, restSec: 90, note: '', doneAt: i < done ? '2026-12-14T10:00:00.000Z' : null })),
+  templateExerciseId: null,
+  sets: Array.from({ length: total }, (_, i) => ({ id: randomUUID(), type: 'main' as const, values: {}, restSec: 90, note: '', templateSetId: null, doneAt: i < done ? '2026-12-14T10:00:00.000Z' : null })),
 });
 const workout = (exercises: WorkoutExercise[], name = 'Push'): Workout => ({
   id: randomUUID(),
   name,
   templateId: null,
-  templateUpdatedAt: null,
+  templateVersion: null,
+  bodyMassWeighInId: null,
   scheduled: null,
   startedAt: '2026-12-14T09:30:00.000Z',
   endedAt: null,

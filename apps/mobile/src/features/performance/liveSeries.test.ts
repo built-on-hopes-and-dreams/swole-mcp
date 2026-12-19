@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exerciseSeries, type Workout, type WorkoutDraft } from '@swole/shared';
+import { exerciseSeries, type Workout } from '@swole/shared';
 import { chartPoints, liveSignature, withLive } from './liveSeries';
 
 const facts = { name: 'Bench', metrics: ['load', 'reps'], bodyFraction: 0, setTypes: ['main'], defaults: {} };
@@ -48,7 +48,7 @@ test('no running workout, or none of its sets done: the chart is the finished on
   const past = [workout('a', 1, [[100, 5, true]])];
   assert.equal(heaviest(withLive(series(past), [], null)).live, null);
   const now = workout('live', 3, [[105, 5, false]]);
-  assert.equal(liveSignature(now as WorkoutDraft, 'bench'), null);
+  assert.equal(liveSignature(now as Workout, 'bench'), null);
   assert.equal(heaviest(withLive(series(past), series([now]), 'live')).live, null);
 });
 
@@ -84,7 +84,7 @@ test('two copies of the exercise in one workout make one live point, their best'
 });
 
 test('the signature moves with what the point depends on, and only that', () => {
-  const w = workout('live', 3, [[100, 5, true], [100, 5, false]]) as unknown as WorkoutDraft;
+  const w = workout('live', 3, [[100, 5, true], [100, 5, false]]) as unknown as Workout;
   const sig = liveSignature(w, 'bench');
   assert.ok(sig);
   const renamed = { ...w, name: 'Other' };
@@ -107,7 +107,7 @@ test('a one-point window shows only the live point', () => {
 });
 
 test('the signature follows the logged columns of the exercise', () => {
-  const w = workout('live', 3, [[100, 5, true]]) as unknown as WorkoutDraft;
+  const w = workout('live', 3, [[100, 5, true]]) as unknown as Workout;
   const other = structuredClone(w);
   other.exercises[0]!.metrics = ['load', 'reps', 'rpe'] as never;
   assert.notEqual(liveSignature(other, 'bench'), liveSignature(w, 'bench'));

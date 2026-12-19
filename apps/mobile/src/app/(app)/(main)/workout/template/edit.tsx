@@ -24,8 +24,9 @@ import { ReorderProvider } from '../../../../../ui/reorder/Reorder';
 import { Body, Display, Label } from '../../../../../ui/Text';
 import { useShake } from '../../../../../ui/useShake';
 import { ChangedElsewhere } from '../../../../../ui/ChangedElsewhere';
-import { useLiveDraft } from '../../../../../data/useLiveDraft';
-import { useAgentEditView } from '../../../../../data/useAgentEdits';
+import { useLiveDraft } from '../../../../../data/hooks';
+import { TEMPLATE } from '../../../../../features/live/fields';
+import { useLiveMarkView } from '../../../../../data/useMarks';
 import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
 import { useUserScope } from '../../../../../user/UserScope';
 
@@ -59,13 +60,13 @@ export default function TemplateEditor() {
   const actions = useTemplateEditorActions();
   // Live (ADR 0030): a change made elsewhere (an agent, another phone) reloads a draft with no
   // changes, or asks when the draft has some. Keyed on the open draft, so it goes quiet on leave.
-  const { db, agentEdits } = useUserScope();
+  const { engine, marks } = useUserScope();
   const savedId = current && !current.isNew ? current.id : null;
   // An agent's work on this template: "is editing", then what it changed (held while the draft has changes).
-  const agent = useAgentEditView(agentEdits, 'template', savedId, dirty);
-  const live = useLiveDraft(db, {
-    entity: 'template',
-    id: savedId,
+  const agent = useLiveMarkView(marks, 'templates', savedId, dirty);
+  const live = useLiveDraft(engine, {
+    root: 'templates',
+    key: savedId ? { id: savedId } : null,
     base: current?.baseVersion ?? null,
     dirty,
     reload: () => actions.reload(),
@@ -74,6 +75,8 @@ export default function TemplateEditor() {
   const dialog = useDialog();
   const { style: shakeStyle, shake } = useShake();
   const [issue, setIssue] = useState<Issue>(null);
+  // Saving runs a few commands; a second press meanwhile would save twice.
+  const saving = useRef(false);
   const exercises = draft?.exercises ?? NO_EXERCISES;
   // A new template opens on its first card; a saved one opens closed, to see the whole plan.
   const { openIds, toggle, hold } = usePlanCards(() => (draft?.isNew && draft.exercises[0] ? [draft.exercises[0].id] : []));
@@ -82,6 +85,7 @@ export default function TemplateEditor() {
   const editor = useMemo<PlanEditor>(
     () => ({
       mode: 'plan',
+      plan: 'template',
       actions,
       replace: (id) => router.push({ pathname: '/workout/add', params: { replace: id, target: 'template' } }),
     }),
@@ -113,9 +117,13 @@ export default function TemplateEditor() {
 
   if (!draft) return <NothingOpen />;
 
-  const save = () => {
-    const r = actions.save();
+  const save = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    const r = await actions.save().finally(() => (saving.current = false));
     if (!r.ok) {
+      // Failed: nothing new to say on the form (it stays open with the changes kept).
+      if (r.reason === 'failed') return shake();
       setIssue(r.reason === 'name-taken' ? { reason: 'name-taken', suggestion: r.suggestion ?? '' } : { reason: r.reason });
       if (r.reason !== 'empty') shake();
       return;
@@ -168,7 +176,7 @@ export default function TemplateEditor() {
                   />
                 </Dimmed>
                 <Dimmed owner="template-title" style={{ marginLeft: BACK_W + t.space.sm }}>
-                  <LiveMark path="name">
+                  <LiveMark field={TEMPLATE.name}>
                     <Animated.View style={shakeStyle}>
                       <WorkoutTitleInput
                         value={draft.name}
@@ -231,7 +239,7 @@ export default function TemplateEditor() {
                 contentContainerStyle={{ paddingTop: t.space.md, paddingBottom: insets.bottom + t.space.xl, gap: t.space.md }}
               >
                 <Dimmed owner="template-note" style={{ paddingHorizontal: t.space.md, gap: t.space.xs }}>
-                  <LiveMark path="note">
+                  <LiveMark field={TEMPLATE.note}>
                     <NoteField value={draft.note} onCommit={actions.setTemplateNote} placeholder="What it's for: push day, deload week…" spotlight="template-note" />
                   </LiveMark>
                 </Dimmed>

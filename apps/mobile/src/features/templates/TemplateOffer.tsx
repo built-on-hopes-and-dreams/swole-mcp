@@ -40,7 +40,7 @@ export function TemplateOffer({
   wrap?: (children: ReactNode) => ReactNode;
 }) {
   const t = useTheme();
-  const { db, templates } = useUserScope();
+  const { templates } = useUserScope();
   const actions = useWorkoutActions();
   const { units } = useProfile();
   const found = useTemplate(plan.templateId);
@@ -65,11 +65,11 @@ export function TemplateOffer({
     );
   }
 
-  const deps = { db, templates, actions };
-  const saveAsNew = () => {
+  const deps = { templates, actions };
+  const saveAsNew = async () => {
     try {
       // A blank workout becomes "done from" the template it was saved as.
-      const tpl = saveTemplateFrom(deps, w.id, plan, w.name, !plan.templateId || found?.deleted || !found);
+      const tpl = await saveTemplateFrom(deps, w.id, plan, w.name, !plan.templateId || found?.deleted || !found);
       setOutcome({ kind: 'saved', id: tpl.id, name: tpl.name });
     } catch (e) {
       console.warn('[templates] save from recap failed:', e);
@@ -81,10 +81,10 @@ export function TemplateOffer({
   if (plan.templateId && found && !found.deleted) {
     if (changes.length === 0) return null;
     const tpl = found.template;
-    const editedSince = w.templateUpdatedAt != null && tpl.updatedAt !== w.templateUpdatedAt;
-    const update = () => {
+    const editedSince = w.templateVersion != null && found.version !== w.templateVersion;
+    const update = async () => {
       try {
-        const saved = updateTemplateFrom(deps, w.id, tpl.id, plan);
+        const saved = await updateTemplateFrom(deps, w.id, tpl.id, plan);
         if (saved) setOutcome({ kind: 'updated', id: saved.id, name: saved.name });
       } catch (e) {
         console.warn('[templates] update from recap failed:', e);

@@ -11,12 +11,12 @@ export default function BodyScreen() {
   const form = useBodyForm(profile);
   const update = useUpdateProfile();
   const saved = { statureM: profile.statureM, bodyMassKg: profile.bodyMassKg, birthDate: profile.birthDate, sex: profile.sex };
-  const dirty = JSON.stringify(form.optimistic) !== JSON.stringify(saved);
+  const dirty = JSON.stringify({ statureM: form.statureM, bodyMassKg: form.bodyMassKg, birthDate: form.birthDate, sex: form.sex }) !== JSON.stringify(saved);
 
   const save = () => {
     form.submit();
     if (!form.valid) return;
-    update.mutate({ patch: form.patch, optimistic: form.optimistic });
+    update.mutate({ patch: form.patch });
     router.back();
   };
 

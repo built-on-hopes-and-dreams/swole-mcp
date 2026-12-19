@@ -44,7 +44,7 @@ function ProgressContent() {
         title="Workouts"
         count={count ? `${count} finished · newest first` : 'Finished workouts land here'}
         onSeeAll={() => router.push('/progress/workouts')}
-        adding={<AgentAdding entity="workout" thing="a workout" />}
+        adding={<AgentAdding root="workouts" thing="a workout" />}
       >
         {workouts.length === 0 ? (
           <Body tone="muted" style={{ width: w.wide }}>
@@ -52,7 +52,7 @@ function ProgressContent() {
           </Body>
         ) : (
           workouts.map((wk) => (
-            <AgentRow key={wk.id} entity="workout" id={wk.id} style={{ flexDirection: 'row' }} radius={t.radius.md}>
+            <AgentRow key={wk.id} root="workouts" id={wk.id} style={{ flexDirection: 'row' }} radius={t.radius.md}>
               <WorkoutTile workout={wk} width={w.wide} onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: wk.id } })} />
             </AgentRow>
           ))

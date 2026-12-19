@@ -213,7 +213,7 @@ export function ExerciseList({
       item.kind === 'header' ? (
         <Label style={{ marginTop: t.space.lg, marginBottom: t.space.xs }}>{item.title}</Label>
       ) : (
-        <AgentRow entity="exercise" id={item.ex.id}>
+        <AgentRow root="exercises" id={item.ex.id}>
           <ExerciseRow
             ex={item.ex}
             summary={stats.get(item.ex.id)}
@@ -291,7 +291,7 @@ export function ExerciseList({
         style={{ opacity: stale ? 0.4 : 1 }}
         contentContainerStyle={{ paddingHorizontal: padded ? t.space.lg : 0, paddingBottom: t.space.xl + overlay }}
         renderItem={renderItem}
-        ListHeaderComponent={<AgentAdding entity="exercise" thing="an exercise" />}
+        ListHeaderComponent={<AgentAdding root="exercises" thing="an exercise" />}
         ListEmptyComponent={
           <View style={{ paddingVertical: t.space.xl, gap: t.space.sm }}>
             <Body tone="muted">No exercise matches {typed ? `“${typed}”` : 'these filters'}.</Body>
@@ -344,7 +344,7 @@ const ExerciseRow = memo(function ExerciseRow({
               {ex.name}
             </Body>
             {favorite && !onStar ? (
-              <AgentField entity="exercise_pref" id={ex.id} path="favorite">
+              <AgentField root="exercise_preferences" id={ex.id} field={{ tbl: 'exercise_preferences', col: 'favorite' }} what="exercise">
                 <Glyph name="star.filled" size={12} color={t.colors.inkMuted} />
               </AgentField>
             ) : null}
@@ -356,7 +356,7 @@ const ExerciseRow = memo(function ExerciseRow({
         {points.length >= 2 ? <Sparkline values={points} /> : null}
       </Pressable>
       {onStar ? (
-        <AgentField entity="exercise_pref" id={ex.id} path="favorite">
+        <AgentField root="exercise_preferences" id={ex.id} field={{ tbl: 'exercise_preferences', col: 'favorite' }} what="exercise">
           <IconButton glyph={favorite ? 'star.filled' : 'star'} size={18} accessibilityLabel={favorite ? `Unfavourite ${ex.name}` : `Favourite ${ex.name}`} onPress={() => onStar(ex, !favorite)} />
         </AgentField>
       ) : null}

@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { templateChanges, type TemplateExercise, type Workout } from '@swole/shared';
-import { testDb } from '../../../test/node-sqlite';
+import { exerciseSchema, templateChanges, type TemplateExercise, type Workout } from '@swole/shared';
+import { catalogOf, testEngine } from '../../../test/node-sqlite';
 import { createTemplateStore } from '../templates/templates';
 import { createActiveWorkoutStore } from './active';
 import { saveTemplateFrom, updateTemplateFrom } from '../templates/fromWorkout';
 
-let clock = Date.parse('2026-12-14T10:00:00.000Z');
-const tick = () => new Date((clock += 1000)).toISOString();
+const ME = '00000000-0000-4000-8000-000000000001';
+const CATALOG = [catalogOf([exerciseSchema.parse({ id: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'] }), exerciseSchema.parse({ id: 'cat-ohp', name: 'OHP', metrics: ['load', 'reps'] })])];
 
 const exercise = (exerciseId: string, name: string, sets = 3): TemplateExercise => ({
   id: randomUUID(),
@@ -18,125 +18,169 @@ const exercise = (exerciseId: string, name: string, sets = 3): TemplateExercise 
   setTypes: ['main'],
   display: {},
   note: '',
-  sets: Array.from({ length: sets }, () => ({ id: randomUUID(), type: 'main' as const, values: { load: 60, reps: 8 }, restSec: 90, note: '', doneAt: null })),
+  templateExerciseId: null,
+  sets: Array.from({ length: sets }, () => ({ id: randomUUID(), type: 'main' as const, values: { load: 60, reps: 8 }, restSec: 90, note: '', templateSetId: null, doneAt: null })),
 });
 
-function setup() {
-  const db = testDb();
-  // What a sync push would send: the outbox as the kick sees it.
-  const kicks: number[][] = [];
-  const kick = () => kicks.push(db.sql.getAllSync<{ seq: number }>('SELECT seq FROM outbox ORDER BY seq').map((r) => r.seq));
-  const templates = createTemplateStore(db, { uuid: randomUUID, kick, now: tick });
-  const active = createActiveWorkoutStore(db, { kick }, { get: () => undefined, prefs: () => new Map() }, { uuid: randomUUID, now: tick });
+async function setup() {
+  let clock = Date.parse('2026-12-14T10:00:00.000Z');
+  const { engine } = testEngine(ME, { catalog: CATALOG, now: () => new Date(clock) });
+  const advance = (ms: number) => (clock += ms);
+  const templates = createTemplateStore(engine);
+  const active = createActiveWorkoutStore(engine);
   templates.editor.actions.open(null, { name: 'Push', note: '', exercises: [exercise('cat-bench', 'Bench'), exercise('cat-ohp', 'OHP')] });
-  const saved = templates.editor.actions.save();
+  const saved = await templates.editor.actions.save();
   assert.ok(saved.ok);
   const tpl = saved.template;
+  const pending = () => engine.sql.getAllSync<{ command: string }>('SELECT command FROM _pending ORDER BY id').map((r) => r.command);
   // A workout from the template: two sets of Bench done, one set added to OHP and ticked.
-  const doWorkout = (): { done: Workout; plan: Workout } => {
+  const doWorkout = async (): Promise<{ done: Workout; plan: Workout }> => {
     active.actions.start(tpl);
+    await engine.settled();
     const w = active.getState().workout!;
     const [bench, ohp] = w.exercises;
+    advance(60_000);
     active.actions.completeSet(bench!.id, bench!.sets[0]!.id);
     active.actions.completeSet(bench!.id, bench!.sets[1]!.id);
     active.actions.addSet(ohp!.id);
+    await engine.settled();
     const added = active.getState().workout!.exercises[1]!.sets.at(-1)!;
     active.actions.completeSet(ohp!.id, added.id);
     active.actions.rename('Push');
-    const done = active.actions.finish()!;
+    advance(60_000);
+    const done = (await active.actions.finish())!;
     return { done, plan: active.getState().lastPlan! };
   };
-  const workouts = () => db.sql.getAllSync<{ id: string; doc: string }>('SELECT id, doc FROM workouts').map((r) => JSON.parse(r.doc) as Workout);
-  return { db, templates, active, tpl, doWorkout, workouts, kicks };
+  return { engine, templates, active, tpl, doWorkout, pending, advance };
 }
 
-test('after a template workout: Update re-saves the workout without failing, and leaves nothing to update', () => {
-  const { db, templates, active, tpl, doWorkout, workouts } = setup();
-  const { done, plan } = doWorkout();
+test('a workout from a template: its exercises and sets link to the template, and only done sets are kept', async () => {
+  const { tpl, doWorkout } = await setup();
+  const { done, plan } = await doWorkout();
+  assert.equal(done.templateId, tpl.id);
+  assert.deepEqual(done.exercises[0]!.sets.map((s) => s.templateSetId), tpl.exercises[0]!.sets.slice(0, 2).map((s) => s.id));
+  assert.equal(done.exercises[1]!.templateExerciseId, tpl.exercises[1]!.id);
+  assert.deepEqual(done.exercises.map((e) => e.sets.length), [2, 1]);
+  // The plan keeps every set, done or not: "Update template" compares against it.
+  assert.deepEqual(plan.exercises.map((e) => e.sets.length), [3, 4]);
+});
+
+test('after a template workout: Update rewrites the template and leaves nothing to update; again is harmless', async () => {
+  const { engine, templates, active, tpl, doWorkout } = await setup();
+  const { done, plan } = await doWorkout();
   assert.deepEqual(templateChanges(plan, tpl).map((c) => c.kind), ['sets']);
-  // What the recap's Update does.
-  const updated = templates.update(tpl.id, plan)!;
-  active.actions.linkTemplate(done.id, updated.id, updated.updatedAt);
-  // Again, as a second tap or a pulled copy would.
-  active.actions.linkTemplate(done.id, updated.id, updated.updatedAt);
-  assert.equal(workouts()[0]!.templateUpdatedAt, updated.updatedAt);
+  const deps = { templates, actions: active.actions };
+  const updated = await updateTemplateFrom(deps, done.id, tpl.id, plan);
+  assert.equal(updated?.id, tpl.id);
   assert.deepEqual(templateChanges(plan, templates.get(tpl.id)!.template), []);
-  const dirty = db.sql.getAllSync<{ exercise_id: string }>('SELECT exercise_id FROM stats_dirty ORDER BY exercise_id').map((r) => r.exercise_id);
-  assert.deepEqual(dirty, ['cat-bench', 'cat-ohp']);
+  // A second tap does the same again.
+  await updateTemplateFrom(deps, done.id, tpl.id, plan);
+  assert.deepEqual(templateChanges(plan, templates.get(tpl.id)!.template), []);
+  assert.equal(engine.aggregate('workout', { id: done.id })!.value.templateId, tpl.id);
+  const dirty = engine.sql.getAllSync<{ exercise_id: string }>('SELECT exercise_id FROM stats_dirty ORDER BY exercise_id').map((r) => r.exercise_id);
+  assert.deepEqual(dirty, ['cat-bench', 'cat-ohp'], 'the finished workout marks its exercises for the stats');
 });
 
-test('after a template workout: Keep changes nothing; Save as new links the workout to the new template', () => {
-  const { templates, active, tpl, doWorkout, workouts } = setup();
-  const first = doWorkout();
-  // Keep: the template stays as it was.
-  assert.equal(templates.get(tpl.id)!.template.updatedAt, tpl.updatedAt);
-  // A second workout from the same template, saved as a new one.
-  const second = doWorkout();
-  const copy = templates.fromPlan(second.plan, second.done.name);
-  active.actions.linkTemplate(second.done.id, copy.id, copy.updatedAt);
+test('after a template workout: Keep changes nothing; Save as new links the workout to "Push 2"', async () => {
+  const { engine, templates, active, tpl, doWorkout } = await setup();
+  const first = await doWorkout();
+  assert.deepEqual(templates.get(tpl.id)!.template, tpl, 'Keep: the template stays as it was');
+  const second = await doWorkout();
+  const copy = await saveTemplateFrom({ templates, actions: active.actions }, second.done.id, second.plan, second.done.name, true);
   assert.equal(copy.name, 'Push 2');
-  const byId = new Map(workouts().map((w) => [w.id, w]));
-  assert.equal(byId.get(first.done.id)!.templateId, tpl.id);
-  assert.equal(byId.get(second.done.id)!.templateId, copy.id);
-  assert.deepEqual(templateChanges(second.plan, copy), []);
+  assert.equal(engine.aggregate('workout', { id: first.done.id })!.value.templateId, tpl.id);
+  assert.equal(engine.aggregate('workout', { id: second.done.id })!.value.templateId, copy.id);
+  // The recap's plan now names the new template's rows, so it offers no update of it.
+  const relinked = active.getState().lastPlan!;
+  assert.equal(relinked.templateId, copy.id);
+  assert.deepEqual(templateChanges(relinked, templates.get(copy.id)!.template), []);
 });
 
-test('stats marks never conflict: a workout upserted again and again, then deleted, over marked exercises', () => {
-  const { db } = setup();
-  const doc = (n: number) => JSON.stringify({ n, exercises: [{ exerciseId: 'cat-bench' }, { exerciseId: 'cat-bench' }, { exerciseId: 'cat-ohp' }] });
-  const upsert = (n: number) =>
-    db.sql.runSync(
-      `INSERT INTO workouts (id, started_at, ended_at, doc, updated_at) VALUES ('w', 'a', 'b', ?, ?)
-       ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
-      doc(n),
-      String(n),
-    );
-  db.sql.runSync("INSERT INTO stats_dirty (exercise_id) VALUES ('cat-bench')");
-  upsert(1);
-  upsert(2);
-  upsert(3);
-  db.sql.runSync("DELETE FROM workouts WHERE id = 'w'");
-  const dirty = db.sql.getAllSync<{ exercise_id: string }>('SELECT exercise_id FROM stats_dirty ORDER BY exercise_id').map((r) => r.exercise_id);
-  assert.deepEqual(dirty, ['cat-bench', 'cat-ohp']);
-});
-
-test('Update is atomic: if linking the workout fails, the template is not changed either', () => {
-  const { db, templates, active, tpl, doWorkout, workouts, kicks } = setup();
-  const { done, plan } = doWorkout();
-  const kicksBefore = kicks.length;
-  const outboxBefore = db.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM outbox')!.n;
-  let heard = 0;
-  const off = db.subscribe(['templates', 'workouts', 'outbox'], () => heard++);
-  const failing = {
-    linkTemplate: () => {
-      throw new Error('disk full');
-    },
-  };
-  assert.throws(() => updateTemplateFrom({ db, templates, actions: failing }, done.id, tpl.id, plan), /disk full/);
-  off();
+test('Update is one command: refused (the workout is gone), the template is not changed either', async () => {
+  const { engine, templates, active, tpl, doWorkout, pending } = await setup();
+  const { done, plan } = await doWorkout();
+  await engine.run('delete_workout', { workoutId: done.id });
+  const before = pending();
+  await assert.rejects(updateTemplateFrom({ templates, actions: active.actions }, done.id, tpl.id, plan), { code: 'not_found' });
   assert.deepEqual(templates.get(tpl.id)!.template, tpl, 'template as it was');
-  assert.equal(workouts()[0]!.templateUpdatedAt, done.templateUpdatedAt, 'workout as it was');
-  assert.equal(db.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM outbox')!.n, outboxBefore, 'nothing queued to sync');
-  assert.equal(heard, 0, 'readers never told of the rolled-back write');
-  assert.equal(kicks.length, kicksBefore, 'no sync push of the rolled-back rows');
-  // The same Update then works, and readers hear of it once it has committed.
-  const saved = updateTemplateFrom({ db, templates, actions: active.actions }, done.id, tpl.id, plan)!;
-  assert.equal(workouts()[0]!.templateUpdatedAt, saved.updatedAt);
-  const after = kicks.slice(kicksBefore);
-  assert.ok(after.length > 0, 'pushed once committed');
-  const committed = db.sql.getAllSync<{ seq: number }>('SELECT seq FROM outbox ORDER BY seq').map((r) => r.seq);
-  for (const seen of after) assert.deepEqual(seen, committed, 'each push sees the whole committed write');
-  assert.deepEqual(templateChanges(plan, templates.get(tpl.id)!.template), []);
+  assert.deepEqual(pending(), before, 'nothing queued to sync');
 });
 
-test('Save as a new template from a blank workout links the workout in the same write', () => {
-  const { db, templates, active, workouts } = setup();
+test('Save as a new template from a blank workout links the workout in the same command', async () => {
+  const { engine, templates, active, pending } = await setup();
   active.actions.start();
+  await engine.settled();
   const w = active.getState().workout!;
+  active.actions.addExercise({ id: 'cat-bench' } as never);
+  await engine.settled();
+  active.actions.completeSet(active.getState().workout!.exercises[0]!.id, active.getState().workout!.exercises[0]!.sets[0]!.id);
   active.actions.rename('Legs');
-  const done = active.actions.finish()!;
+  const done = (await active.actions.finish())!;
   assert.equal(done.id, w.id);
-  const tpl = saveTemplateFrom({ db, templates, actions: active.actions }, done.id, active.getState().lastPlan!, 'Legs', true);
+  const tpl = await saveTemplateFrom({ templates, actions: active.actions }, done.id, active.getState().lastPlan!, 'Legs', true);
   assert.equal(tpl.name, 'Legs');
-  assert.equal(workouts().find((x) => x.id === done.id)!.templateId, tpl.id);
+  assert.equal(engine.aggregate('workout', { id: done.id })!.value.templateId, tpl.id);
+  assert.equal(pending().at(-1), 'save_workout_as_template');
+});
+
+test('typing sends one command when it pauses, or before the next action', async () => {
+  const { engine, active, tpl, pending } = await setup();
+  active.actions.start(tpl);
+  await engine.settled();
+  const before = pending().length;
+  const bench = active.getState().workout!.exercises[0]!;
+  const set = bench.sets[0]!;
+  for (const load of [7, 70, 72.5]) active.actions.typeValue(bench.id, set.id, 'load', load);
+  await engine.settled();
+  assert.equal(pending().length, before, 'nothing sent while typing');
+  active.actions.completeSet(bench.id, set.id);
+  await engine.settled();
+  assert.deepEqual(pending().slice(before), ['update_workout_set', 'complete_workout_set']);
+  const done = active.getState().workout!.exercises[0]!.sets[0]!;
+  assert.equal(done.values.load, 72.5);
+  assert.ok(done.doneAt);
+  // A typed name shows at once and is sent once.
+  active.actions.rename('Pu');
+  active.actions.rename('Push A');
+  assert.equal(active.getState().workout!.name, 'Push A');
+  active.actions.commitTyped();
+  await engine.settled();
+  assert.equal(pending().filter((c) => c === 'update_workout_details').length, 1);
+  assert.equal(engine.aggregate('workout', { id: active.getState().workout!.id })!.value.name, 'Push A');
+});
+
+test('a workout left running for more than 24 hours ends at its last done set, and the finish says so', async () => {
+  const { engine, active, tpl, advance } = await setup();
+  active.actions.start(tpl);
+  await engine.settled();
+  const bench = active.getState().workout!.exercises[0]!;
+  advance(30 * 60_000);
+  active.actions.completeSet(bench.id, bench.sets[0]!.id);
+  await engine.settled();
+  const last = active.getState().workout!.exercises[0]!.sets[0]!.doneAt!;
+  advance(30 * 3_600_000);
+  active.actions.rename('Push');
+  const done = (await active.actions.finish())!;
+  assert.equal(Date.parse(done.endedAt!), Date.parse(last));
+  assert.equal(active.getState().finishNotice?.workoutId, done.id);
+  assert.match(active.getState().finishNotice!.message, /more than 24 hours/);
+  // A normal finish carries no notice.
+  active.actions.start(tpl);
+  await engine.settled();
+  active.actions.rename('Short');
+  await active.actions.finish();
+  assert.equal(active.getState().finishNotice, null);
+});
+
+test('one running workout at a time: start while one runs (or is starting) does nothing', async () => {
+  const { engine, active, tpl } = await setup();
+  active.actions.start(tpl);
+  active.actions.start();
+  await engine.settled();
+  assert.equal(engine.read('workouts', { ended_at: null }).length, 1);
+  assert.equal(active.getState().workout!.templateId, tpl.id);
+  active.actions.cancel();
+  await engine.settled();
+  assert.equal(active.getState().workout, null);
+  assert.equal(engine.read('workouts').length, 0);
 });

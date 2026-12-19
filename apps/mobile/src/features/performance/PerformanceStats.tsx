@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useStore } from 'zustand';
 import { exerciseSeries, perfMetric, type Medal as MedalRank, type PerfSeries, type ResolvedUnits, type Workout, type WorkoutExercise } from '@swole/shared';
-import { useLocal } from '../../data/db';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { useUserScope } from '../../user/UserScope';
 import { Chip } from '../../ui/Chip';
@@ -12,7 +11,9 @@ import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { TextButton } from '../../ui/TextButton';
 import { Body, Display, Label } from '../../ui/Text';
 import { shortDate } from '../exercises/present';
-import { STATS_TABLES, workoutsWith } from '../exercises/stats';
+import { LIBRARY_TABLES } from '../exercises/library';
+import { useFinishedLocal } from '../workout/history';
+import { workoutsWith } from '../workout/read';
 import { useProfile } from '../profile/data';
 import { useActiveWorkout } from '../workout/hooks';
 import { chartPoints, liveSignature, withLive, type ChartSeries } from './liveSeries';
@@ -24,20 +25,19 @@ const CHART_MAX = 30;
 
 /** Every chartable metric of the exercise, from the whole log, and the names of its workouts. */
 export function usePerformanceSeries(exerciseId: string) {
-  const { db, library } = useUserScope();
+  const { engine, library } = useUserScope();
   const { profile } = useProfile();
   const kg = profile.bodyMassKg;
-  return useLocal(
-    db,
-    STATS_TABLES,
+  return useFinishedLocal(
     () => {
-      const workouts = workoutsWith(db, exerciseId);
+      const workouts = workoutsWith(engine, exerciseId);
       // Values read in the units the exercise was last shown in (its kg/lb choice).
       const latest = workouts.reduce<(typeof workouts)[number] | null>((a, w) => (!a || w.startedAt > a.startedAt ? w : a), null);
       const display = latest?.exercises.find((e) => e.exerciseId === exerciseId)?.display ?? {};
       return { series: exerciseSeries(workouts, exerciseId, lookupFacts(library), kg), names: new Map(workouts.map((w) => [w.id, w.name])), display };
     },
     [exerciseId, kg, library],
+    LIBRARY_TABLES,
   );
 }
 

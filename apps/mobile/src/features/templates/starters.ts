@@ -28,7 +28,8 @@ const make = (key: string, name: string, note: string, items: [exerciseId: strin
         setTypes: setTypesFor(ex.setTypes, ex.metrics),
         display: {},
         note: '',
-        sets: Array.from({ length: sets }, (_, j) => ({ id: `${key}-${i}-${j}`, type: 'main' as const, values: { ...ex.defaults }, restSec: 90, note: '', doneAt: null })),
+        templateExerciseId: null,
+        sets: Array.from({ length: sets }, (_, j) => ({ id: `${key}-${i}-${j}`, type: 'main' as const, values: { ...ex.defaults }, restSec: 90, note: '', doneAt: null, templateSetId: null })),
       },
     ];
   }),

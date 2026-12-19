@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAgentEditView } from '../../../../data/useAgentEdits';
+import { useLiveMarkView } from '../../../../data/useMarks';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 import { useRoutine } from '../../../../features/routines/hooks';
 import { dayLabel, STATUS_TEXT, templateName } from '../../../../features/routines/format';
@@ -35,8 +35,8 @@ export default function RoutineOverviewScreen() {
   const found = useRoutine(id);
   const templates = useTemplates();
   const names = useMemo(() => new Map(templates.map((r) => [r.template.id, r.template.name])), [templates]);
-  const { routines, agentEdits } = useUserScope();
-  const agent = useAgentEditView(agentEdits, 'routine', id);
+  const { routines, marks } = useUserScope();
+  const agent = useLiveMarkView(marks, 'routines', id);
   const insets = useSafeAreaInsets();
   const running = useRunningWorkout();
   const startWorkout = useStartRoutineWorkout();
@@ -116,10 +116,10 @@ export default function RoutineOverviewScreen() {
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="routine" inset={insets.top} style={{ flex: 1 }}>
       <Screen footer={footer}>
-        <LiveMark path={['name', 'note', 'schedule']}>
+        <LiveMark field={[{ tbl: 'routines', col: 'name' }, { tbl: 'routines', col: 'note' }, { tbl: 'routines', col: 'schedule_kind' }, { tbl: 'routine_weekly_days' }, { tbl: 'routine_rotation_days' }, { tbl: 'routine_rotation_steps' }]}>
           <PageHeader eyebrow={eyebrow} title={r.name} sub={r.note || schedule} />
         </LiveMark>
-        <LiveMark path={['history', 'endedAt']}>
+        <LiveMark field={[{ tbl: 'routine_history' }, { tbl: 'routines', col: 'ended_at' }]}>
           <StatStrip
             stats={[
               { label: 'Done', value: String(o.counts.done) },
@@ -161,7 +161,7 @@ export default function RoutineOverviewScreen() {
           </View>
         ) : null}
 
-        <LiveMark path={['startDate', 'endDate', 'missedPolicy', 'reminder']} style={{ marginTop: t.space.xl, gap: t.space.xs }}>
+        <LiveMark field={[{ tbl: 'routines', col: 'start_date' }, { tbl: 'routines', col: 'end_date' }, { tbl: 'routines', col: 'missed_policy' }, { tbl: 'routines', col: 'reminder_time' }]} style={{ marginTop: t.space.xl, gap: t.space.xs }}>
           <Label>How it runs</Label>
           <Body tone="muted">
             {[

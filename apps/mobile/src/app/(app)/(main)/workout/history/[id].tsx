@@ -16,8 +16,9 @@ import { useTransitionReady } from '../../../../../lib/useTransitionReady';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../../user/UserScope';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAgentEditView } from '../../../../../data/useAgentEdits';
+import { useLiveMarkView } from '../../../../../data/useMarks';
 import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
+import { WORKOUT, planFields } from '../../../../../features/live/fields';
 import { GhostButton } from '../../../../../ui/Button';
 import { NavList, NavRow } from '../../../../../ui/NavRow';
 import { PageHeader } from '../../../../../ui/PageHeader';
@@ -44,10 +45,10 @@ export default function WorkoutDetail() {
   const { profile, units } = useProfile();
   const facts = useExerciseFacts();
   const from = useTemplate(w?.templateId);
-  const { db, templates, library, agentEdits } = useUserScope();
+  const { engine, templates, library, marks } = useUserScope();
   const insets = useSafeAreaInsets();
   // An agent's change to this workout shows where it lands (the cards carry their own marks).
-  const agent = useAgentEditView(agentEdits, 'workout', id);
+  const agent = useLiveMarkView(marks, 'workouts', id);
   const actions = useWorkoutActions();
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -56,12 +57,13 @@ export default function WorkoutDetail() {
   // Medals are the ones stored when it finished (records are events); the set detail is ranked
   // against the log now, after the screen has slid in (ADR 0003).
   const fallbackKg = profile.bodyMassKg;
-  const ranks = useMemo(() => (w && ready ? rankAgainstLog(db, library, w, fallbackKg) : null), [w, ready, db, library, fallbackKg]);
+  const ranks = useMemo(() => (w && ready ? rankAgainstLog(engine, library, w, fallbackKg) : null), [w, ready, engine, library, fallbackKg]);
   const view = useMemo<PlanEditor>(() => {
     const medals = new Map<string, Medal>();
     for (const r of w?.records ?? []) if (r.setId && (medals.get(r.setId) ?? 4) > r.rank) medals.set(r.setId, r.rank as Medal);
     return {
       mode: 'view',
+      plan: 'workout',
       actions: null,
       medal: (setId: string) => medals.get(setId),
       ranks: ranks ? (setId: string) => ranks.sets.get(setId) : undefined,
@@ -82,9 +84,9 @@ export default function WorkoutDetail() {
 
   const stats = workoutStats(w, { facts, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }, units);
   const head = headlineOf(stats);
-  const saveAsTemplate = () => {
+  const saveAsTemplate = async () => {
     try {
-      const tpl = saveTemplateFrom({ db, templates, actions }, w.id, w, w.name, !w.templateId || from?.deleted || !from);
+      const tpl = await saveTemplateFrom({ templates, actions }, w.id, w, w.name, !w.templateId || from?.deleted || !from);
       setFailed(false);
       setSaved({ id: tpl.id, name: tpl.name });
     } catch (e) {
@@ -96,7 +98,7 @@ export default function WorkoutDetail() {
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="workout" inset={insets.top} style={{ flex: 1 }}>
       <Screen>
-        <LiveMark path={['name', 'note', 'startedAt', 'endedAt']}>
+        <LiveMark field={[WORKOUT.name, WORKOUT.note, WORKOUT.startedAt, WORKOUT.endedAt]}>
           <PageHeader eyebrow={`${workoutDate(w.startedAt)} · ${lengthOf(w)}`} title={w.name} sub={w.note || undefined} />
         </LiveMark>
 
@@ -113,7 +115,7 @@ export default function WorkoutDetail() {
         ) : null}
 
         {/* Totals follow the sets: a change to any set (each has its own mark below) changes them too. */}
-        <LiveMark path={['exercises', 'bodyMassKg']}>
+        <LiveMark field={[...planFields('workout').exercises, WORKOUT.bodyMassKg]}>
           <View style={{ gap: t.space.xs }}>
             <Label>{head.label}</Label>
             <Display size={32}>{head.text}</Display>
@@ -122,7 +124,7 @@ export default function WorkoutDetail() {
         </LiveMark>
 
         {w.records.length ? (
-          <LiveMark path="records" style={{ marginTop: t.space.lg, gap: t.space.sm }}>
+          <LiveMark field={WORKOUT.records} style={{ marginTop: t.space.lg, gap: t.space.sm }}>
             <Label>{prCount(w)}</Label>
             <RecordList workout={w} units={units} onOpen={(exerciseId) => router.push({ pathname: '/exercise/[id]', params: { id: exerciseId } })} />
           </LiveMark>

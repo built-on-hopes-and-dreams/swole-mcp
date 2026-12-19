@@ -16,7 +16,7 @@ export default function AccountScreen() {
     form.touch();
     if (!form.valid) return;
     const displayName = form.displayName.trim();
-    update.mutate({ patch: { displayName }, optimistic: { displayName } });
+    update.mutate({ patch: { displayName } });
     router.back();
   };
 

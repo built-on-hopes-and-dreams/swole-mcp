@@ -35,9 +35,9 @@ const MeaningContext = createContext<Meaning | null>(null);
  * disagreement, search never waits for it.
  */
 export function MeaningProvider({ embedder, children }: PropsWithChildren<{ embedder: Embedder | null }>) {
-  const { db } = useUserScope();
+  const { engine } = useUserScope();
   const pack = loadBundledVectors();
-  const store = useMemo(() => createMeaningStore(db, pack), [db, pack]);
+  const store = useMemo(() => createMeaningStore(engine), [engine]);
   const [agreed, setAgreed] = useState<Embedder | null>(null);
   const all = useExercises();
 

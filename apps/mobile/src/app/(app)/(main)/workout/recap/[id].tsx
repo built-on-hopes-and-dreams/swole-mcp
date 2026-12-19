@@ -7,7 +7,8 @@ import { useExerciseFacts } from '../../../../../features/exercises/catalog';
 import { useProfile } from '../../../../../features/profile/data';
 import { durationOf, headlineOf, supportingStats, unitFor, workoutStats } from '../../../../../features/workout/format';
 import { useActiveWorkout } from '../../../../../features/workout/hooks';
-import { useWorkout } from '../../../../../features/workout/history';
+import { useWorkout, useWorkoutForeignVersion } from '../../../../../features/workout/history';
+import { WORKOUT, planFields } from '../../../../../features/live/fields';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { ExerciseRail, ScorePanel } from '../../../../../features/workout/WorkoutSummary';
 import { BlockHead, ExerciseBreakdown, Fact, Headline, RecapBlock, STAT_GLYPH } from '../../../../../features/workout/RecapParts';
@@ -19,7 +20,7 @@ import { WorkoutSharing, useShareComposer } from '../../../../../features/social
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../../user/UserScope';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAgentEditView } from '../../../../../data/useAgentEdits';
+import { useLiveMarkView } from '../../../../../data/useMarks';
 import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../../ui/Button';
 import { Medal, MEDAL_NAMES } from '../../../../../ui/Medal';
@@ -27,7 +28,7 @@ import { Screen } from '../../../../../ui/Screen';
 import { StatCell, type Stat } from '../../../../../ui/StatStrip';
 import { TabHeader } from '../../../../../ui/TabHeader';
 import { TextButton } from '../../../../../ui/TextButton';
-import { Label } from '../../../../../ui/Text';
+import { Body, Label } from '../../../../../ui/Text';
 
 /**
  * After a workout (ADR 0040): the same scoreboard as the running workout, now final. The headline
@@ -44,10 +45,13 @@ export default function Recap() {
   const { profile, units } = useProfile();
   const facts = useExerciseFacts();
   const lastPlan = useActiveWorkout((s) => s.lastPlan);
+  const lastPlanForeign = useActiveWorkout((s) => s.lastPlanForeign);
+  const notice = useActiveWorkout((s) => s.finishNotice);
+  const foreign = useWorkoutForeignVersion(id);
   const share = useShareComposer(w);
-  const { agentEdits } = useUserScope();
+  const { marks } = useUserScope();
   const insets = useSafeAreaInsets();
-  const agent = useAgentEditView(agentEdits, 'workout', id);
+  const agent = useLiveMarkView(marks, 'workouts', id);
   const prev = usePreviousTemplateWorkout(w);
   const bodyMassKg = w?.bodyMassKg ?? profile.bodyMassKg;
   const lines = useMemo(() => (w ? exerciseLines(w, { facts, bodyMassKg }) : []), [w, facts, bodyMassKg]);
@@ -72,7 +76,7 @@ export default function Recap() {
   const isFresh = fresh === '1';
   // The plan as it was in the workout (skipped sets too): only right after finishing. Once an agent
   // has changed the saved workout (another version), the offer works from what it saved.
-  const plan = isFresh && lastPlan?.id === w.id ? (lastPlan.updatedAt === w.updatedAt ? lastPlan : w) : null;
+  const plan = isFresh && lastPlan?.id === w.id ? (lastPlanForeign === foreign ? lastPlan : w) : null;
 
   let i = 0;
   const block = (children: ReactNode, framed = true) => (
@@ -96,16 +100,18 @@ export default function Recap() {
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="workout" inset={insets.top} style={{ flex: 1 }}>
       <Screen footer={<PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />}>
-        <LiveMark path="name">
+        <LiveMark field={WORKOUT.name}>
           <TabHeader kicker={isFresh ? 'Workout done · saved' : `Workout · ${shortDate(w.startedAt)}`} title={w.name} lines={2} />
         </LiveMark>
 
         <View style={{ gap: t.space.md }}>
+          {/* Finishing moved its end (it ran past 24 hours): said once, right after finishing. */}
+          {isFresh && notice?.workoutId === w.id ? <Body tone="muted">{notice.message}</Body> : null}
           {/* The one thing here that asks something: first, never under the Continue button. */}
           {plan ? <TemplateOffer workout={w} plan={plan} waitFor={agent.editing} wrap={(c) => block(c)} /> : null}
 
           {block(
-            <LiveMark path={['exercises', 'bodyMassKg', 'startedAt', 'endedAt', 'records']}>
+            <LiveMark field={[...planFields('workout').exercises, WORKOUT.bodyMassKg, WORKOUT.startedAt, WORKOUT.endedAt, WORKOUT.records]}>
               <ScorePanel rounded>
                 <View style={{ flexDirection: 'row', paddingTop: t.space.sm }}>
                   <View style={{ flex: 1, paddingHorizontal: t.space.md, justifyContent: 'center' }}>
@@ -147,7 +153,7 @@ export default function Recap() {
 
           {w.records.length
             ? block(
-                <LiveMark path="records" style={{ gap: t.space.sm }}>
+                <LiveMark field={WORKOUT.records} style={{ gap: t.space.sm }}>
                   <BlockHead glyph="trophy" text={prCount(w)} aside={medal ? <Medal rank={medal} size={18} /> : null} />
                   <RecordList workout={w} units={units} limit={5} onOpen={(exerciseId) => router.push({ pathname: '/exercise/[id]', params: { id: exerciseId } })} />
                 </LiveMark>,
@@ -156,7 +162,7 @@ export default function Recap() {
 
           {lines.length
             ? block(
-                <LiveMark path="exercises" style={{ gap: t.space.xs }}>
+                <LiveMark field={planFields('workout').exercises} style={{ gap: t.space.xs }}>
                   <BlockHead glyph="layers" text={`${lines.length} ${lines.length === 1 ? 'exercise' : 'exercises'}`} />
                   <ExerciseBreakdown lines={lines} units={units} onOpen={(exerciseId) => router.push({ pathname: '/exercise/[id]', params: { id: exerciseId } })} />
                 </LiveMark>,

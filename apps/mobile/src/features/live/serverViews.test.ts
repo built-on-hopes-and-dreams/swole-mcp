@@ -21,14 +21,14 @@ function setup() {
 
 test('a change to any kind reads the agents and their changes again; a workout or share also your posts', async () => {
   const a = setup();
-  a.views.changed('template');
-  a.views.changed('exercise');
+  a.views.changed('templates');
+  a.views.changed('exercises');
   assert.deepEqual(a.stale(), [], 'read once, after the whole page');
   await settle();
   assert.deepEqual(a.stale(), ['agents', 'agents/changes/c1']);
   const b = setup();
-  b.views.changed('template');
-  b.views.changed('workout');
+  b.views.changed('templates');
+  b.views.changed('workouts');
   await settle();
   assert.deepEqual(
     b.stale(),
@@ -43,7 +43,7 @@ test("while the user's own change to an agent is on its way, the list is left to
   const gate = new Promise<void>((r) => (finish = r));
   const m = qc.getMutationCache().build(qc, { mutationKey: ['agents', 'scopes', 'c1'], mutationFn: () => gate });
   const done = m.execute(undefined);
-  views.changed('template');
+  views.changed('templates');
   await settle();
   assert.deepEqual(stale(), []);
   finish();
@@ -65,7 +65,7 @@ test('a first read still loading when the change lands is started over, so it br
   const off = observer.subscribe(() => {});
   await settle();
   server = 'new';
-  createServerViews(qc, ME).changed('template');
+  createServerViews(qc, ME).changed('templates');
   await settle();
   answers.forEach((a) => a());
   await settle();

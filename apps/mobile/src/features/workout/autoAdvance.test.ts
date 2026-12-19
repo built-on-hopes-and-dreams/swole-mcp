@@ -14,7 +14,8 @@ const ex = (id: string, pattern: string): WorkoutExercise => ({
   setTypes: ['main'],
   display: {},
   note: '',
-  sets: [...pattern].map((c, i) => ({ id: `${id}${i}`, type: 'main', values: {}, restSec: null, note: '', doneAt: c === 'x' ? T : null })),
+  templateExerciseId: null,
+  sets: [...pattern].map((c, i) => ({ id: `${id}${i}`, type: 'main', values: {}, restSec: null, note: '', templateSetId: null, doneAt: c === 'x' ? T : null })),
 });
 const wk = (...exercises: WorkoutExercise[]) => ({ exercises });
 const tick = (w: ReturnType<typeof wk>, setId: string) => ({

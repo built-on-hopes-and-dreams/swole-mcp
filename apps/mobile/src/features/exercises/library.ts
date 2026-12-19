@@ -1,11 +1,12 @@
 import {
+  CATALOGUE_ACCOUNT,
   bodyShareOf,
   columnsFromPick,
-  droppedMetrics,
   customExerciseSchema,
-  exercisePrefSchema,
-  exerciseSchema,
+  droppedMetrics,
+  exerciseEdits,
   newUnitProblem,
+  ownExerciseFields,
   sharesFromPick,
   structuralSetTypes,
   type CategoryId,
@@ -18,20 +19,19 @@ import {
   type MuscleAllocation,
   type StatContext,
 } from '@swole/shared';
-import type { LocalDb, Table } from '../../data/local';
-import { enqueue } from '../../data/outbox';
-import { prepareCatalog, type CatalogBase } from '../../data/pull';
+import type { Engine } from '../../data/engine';
 
 /**
- * Every exercise the user can pick (ADR 0021): the catalogue snapshot bundled with the app, the
- * catalogue rows pulled since, and the user's own exercises, merged in memory. Synchronous, so
- * workout screens never wait. Rebuilt only when one of its tables changes.
+ * Every exercise the user can pick (ADR 0021): the device catalogue (`catalog.db`) and the user's own
+ * exercises, read from their rows and merged in memory, with the user's settings per exercise.
+ * Synchronous, so workout screens never wait. The catalogue is read again only for a new release, own
+ * exercises and settings only when their tables change. Every change is a command (ADR 0048).
  */
 
 export interface LibraryExercise extends Exercise {
-  /** The user's own (made on a phone), not the catalogue's. */
+  /** The user's own (made on a phone or by an agent), not the catalogue's. */
   custom: boolean;
-  /** Removed (own: deleted by the user; catalogue: retired). Still found by id for history. */
+  /** Removed (own: deleted; catalogue: retired). Still found by id for history. */
   deleted: boolean;
   /** When your own exercise was last saved (by you or an agent); null for the catalogue's. */
   changedAt: string | null;
@@ -69,164 +69,151 @@ export interface ExerciseLibrary {
   get: (id: string) => LibraryExercise | undefined;
   facts: StatContext['facts'];
   prefs: () => ReadonlyMap<string, ExercisePref>;
-  saveCustom: (input: CustomExerciseInput) => CustomExercise;
+  /**
+   * Creates or changes one of the user's own exercises: only the fields that changed since `base`
+   * (the exercise as the form was filled from it; its stored state when left out) are sent.
+   */
+  saveCustom: (input: CustomExerciseInput, base?: CustomExercise | null) => Promise<LibraryExercise>;
+  /** One of the user's own exercises as a stored document (deleted ones too), or null. */
+  own: (id: string) => CustomExercise | null;
   /** A copy of someone else's own exercise as one of the user's, with a new id (copying a friend's workout, S9). */
-  adoptCustom: (source: CustomExercise) => CustomExercise;
-  deleteCustom: (id: string) => void;
-  setFavorite: (exerciseId: string, favorite: boolean) => void;
-  /** Changes the user's settings for an exercise: only the fields given. */
-  setPref: (exerciseId: string, patch: PrefPatch) => void;
+  adoptCustom: (source: CustomExercise, o?: { groupId?: string }) => Promise<LibraryExercise>;
+  deleteCustom: (id: string) => Promise<void>;
+  setFavorite: (exerciseId: string, favorite: boolean) => Promise<void>;
+  /** Changes the user's settings for an exercise: only the fields given. Resolves once it shows on the phone. */
+  setPref: (exerciseId: string, patch: PrefPatch) => Promise<void>;
 }
 
 export type PrefPatch = Partial<Pick<ExercisePref, 'favorite' | 'note' | 'units' | 'restSec'>>;
 
-const TABLES: readonly Table[] = ['catalog_rows', 'exercises', 'exercise_prefs'];
+const OWN_TABLES = ['exercises', 'exercise_aliases', 'exercise_muscles', 'exercise_category_links', 'exercise_equipment', 'exercise_metrics', 'exercise_set_types'] as const;
+const PREF_TABLES = ['exercise_preferences', 'exercise_preference_units'] as const;
+export const LIBRARY_TABLES: readonly string[] = [...OWN_TABLES, ...PREF_TABLES];
 
-export function createExerciseLibrary(
-  db: LocalDb,
-  opts: { base: CatalogBase; uuid: () => string; kick: () => void; now?: () => string },
-): ExerciseLibrary {
+/**
+ * The stored form of what the exercise form saves (the form's rules): a column that still has a
+ * starting value keeps the old one (your usual reps), one that no longer has one drops it; an exact
+ * body share (a fork of a catalogue move) survives an edit that keeps the same body choice.
+ */
+export function customFromForm(input: CustomExerciseInput, old: CustomExercise | null, id: string, now: string): CustomExercise {
+  const dropped = droppedMetrics(input.columns);
+  if (dropped.length) throw new Error(`${dropped.join(', ')} can't be logged unless the exercise lifts your body weight`);
+  const cols = columnsFromPick(input.columns);
+  const defaults = { ...cols.defaults };
+  for (const m of cols.metrics) if (cols.defaults[m] != null && old?.defaults[m] != null && old.metrics.includes(m)) defaults[m] = old.defaults[m];
+  return customExerciseSchema.parse({
+    ...(old ?? {}),
+    id,
+    name: input.name,
+    muscles: input.muscles ?? sharesFromPick(input.primary, input.secondary),
+    movementPattern: input.movementPattern ?? old?.movementPattern ?? 'other',
+    bodyFraction: old && bodyShareOf(old.bodyFraction) === input.columns.body ? old.bodyFraction : cols.bodyFraction,
+    categories: input.categories ? [...input.categories] : cols.categories,
+    equipment: [...input.equipment],
+    metrics: cols.metrics,
+    setTypes: structuralSetTypes(input.oneSideAtATime),
+    defaults,
+    description: input.description.trim(),
+    updatedAt: now,
+  });
+}
+
+export function createExerciseLibrary(engine: Engine, opts: { now?: () => string } = {}): ExerciseLibrary {
   const now = opts.now ?? (() => new Date().toISOString());
-  prepareCatalog(db, opts.base);
+  const tables = [...LIBRARY_TABLES];
 
-  let cache: { key: string; byId: Map<string, LibraryExercise>; list: LibraryExercise[]; prefs: Map<string, ExercisePref> } | null = null;
+  let catalogue: { rev: number; list: LibraryExercise[] } | null = null;
+  let own: { key: string; list: LibraryExercise[] } | null = null;
+  let prefs: { key: string; map: Map<string, ExercisePref> } | null = null;
+  let merged: { key: string; byId: Map<string, LibraryExercise>; list: LibraryExercise[] } | null = null;
+
+  const readCatalogue = () => {
+    const rev = engine.catalogRev('exercises');
+    if (catalogue?.rev !== rev)
+      catalogue = {
+        rev,
+        list: engine.aggregates('exercise', {}, [], { owner: CATALOGUE_ACCOUNT }).map(({ value, root }) => ({ ...value, custom: false, deleted: root.archived_at != null, changedAt: null })),
+      };
+    return catalogue;
+  };
+  const readOwn = () => {
+    const key = engine.version(OWN_TABLES);
+    if (own?.key !== key)
+      own = {
+        key,
+        list: engine.aggregates('exercise', {}).map(({ value, root }) => ({ ...value, custom: true, deleted: root.archived_at != null, changedAt: value.updatedAt ?? null })),
+      };
+    return own;
+  };
+  const readPrefs = () => {
+    const key = engine.version(PREF_TABLES);
+    if (prefs?.key !== key) prefs = { key, map: new Map(engine.aggregates('exercise_preference', {}).map(({ value }) => [value.exerciseId, value])) };
+    return prefs.map;
+  };
   const current = () => {
-    const key = db.version(TABLES);
-    if (cache?.key === key) return cache;
+    const c = readCatalogue();
+    const o = readOwn();
+    const key = `${c.rev}|${o.key}`;
+    if (merged?.key === key) return merged;
     const byId = new Map<string, LibraryExercise>();
-    for (const e of opts.base.retired ?? []) byId.set(e.id, { ...e, custom: false, deleted: true, changedAt: null });
-    for (const e of opts.base.exercises) byId.set(e.id, { ...e, custom: false, deleted: false, changedAt: null });
-    for (const r of db.sql.getAllSync<{ doc: string; deleted: number }>('SELECT doc, deleted FROM catalog_rows')) {
-      const doc = exerciseSchema.safeParse(JSON.parse(r.doc));
-      if (doc.success) byId.set(doc.data.id, { ...doc.data, custom: false, deleted: r.deleted === 1, changedAt: null });
-      else if (r.deleted === 1) {
-        const id = (JSON.parse(r.doc) as { id?: string }).id;
-        const old = id ? byId.get(id) : undefined;
-        if (old) byId.set(old.id, { ...old, deleted: true });
-      }
-    }
-    for (const r of db.sql.getAllSync<{ doc: string; deleted_at: string | null }>('SELECT doc, deleted_at FROM exercises')) {
-      const doc = customExerciseSchema.safeParse(JSON.parse(r.doc));
-      if (doc.success) byId.set(doc.data.id, { ...doc.data, custom: true, deleted: r.deleted_at != null, changedAt: doc.data.updatedAt });
-    }
+    for (const e of c.list) byId.set(e.id, e);
+    for (const e of o.list) byId.set(e.id, e);
     const list = [...byId.values()].filter((e) => !e.deleted).sort((a, b) => a.name.localeCompare(b.name));
-    const prefs = new Map<string, ExercisePref>();
-    for (const r of db.sql.getAllSync<{ doc: string }>('SELECT doc FROM exercise_prefs WHERE deleted_at IS NULL')) {
-      const p = exercisePrefSchema.safeParse(JSON.parse(r.doc));
-      if (p.success) prefs.set(p.data.exerciseId, p.data);
-    }
-    cache = { key, byId, list, prefs };
-    return cache;
+    merged = { key, byId, list };
+    return merged;
   };
-
-  const getOwn = (id: string): CustomExercise | null => {
-    const r = db.sql.getFirstSync<{ doc: string }>('SELECT doc FROM exercises WHERE id = ?', id);
-    const doc = r ? customExerciseSchema.safeParse(JSON.parse(r.doc)) : null;
-    return doc?.success ? doc.data : null;
+  const ownDoc = (id: string): CustomExercise | null => {
+    const e = current().byId.get(id);
+    return e?.custom ? customExerciseSchema.parse({ ...e, updatedAt: e.changedAt ?? now() }) : null;
   };
-
-  /** Stores one of the user's own exercises and queues it for sync. */
-  const put = (doc: CustomExercise) => {
-    db.write(() => {
-      db.sql.runSync(
-        `INSERT INTO exercises (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
-         ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
-        doc.id,
-        JSON.stringify(doc),
-        doc.updatedAt,
-      );
-      enqueue(db, { entity: 'exercise', id: doc.id, op: 'upsert', doc, updatedAt: doc.updatedAt });
-    });
-    db.changed('exercises', 'outbox');
-    db.afterCommit(opts.kick);
+  const made = (id: string) => {
+    const e = current().byId.get(id);
+    if (!e) throw new Error(`Exercise ${id} was not saved`);
+    return e;
   };
+  const warn = (what: string) => (e: unknown) => console.warn(`[library] ${what} failed:`, e);
 
   return {
-    subscribe: (fn) => db.subscribe(TABLES, fn),
-    version: () => db.version(TABLES),
+    subscribe: (fn) => engine.subscribe(tables, fn),
+    version: () => `${engine.catalogRev('exercises')}|${engine.version(tables)}`,
     all: () => current().list,
     get: (id) => current().byId.get(id),
     facts: (id) => current().byId.get(id),
-    prefs: () => current().prefs,
+    prefs: () => readPrefs(),
+    own: (id) => ownDoc(id),
 
-    saveCustom: (input) => {
-      // A column the body choice can't keep is refused, never dropped without a word.
-      const dropped = droppedMetrics(input.columns);
-      if (dropped.length) throw new Error(`${dropped.join(', ')} can't be logged unless the exercise lifts your body weight`);
-      const cols = columnsFromPick(input.columns);
-      const old = input.id ? getOwn(input.id) : null;
-      const t = now();
-      // A column that still has a starting value keeps the old one (your usual reps); one that no
-      // longer has one drops it (a hold's 30 s once reps are added).
-      const defaults = { ...cols.defaults };
-      for (const m of cols.metrics) if (cols.defaults[m] != null && old?.defaults[m] != null && old.metrics.includes(m)) defaults[m] = old.defaults[m];
-      const doc = customExerciseSchema.parse({
-        ...(old ?? {}),
-        id: old?.id ?? opts.uuid(),
-        name: input.name,
-        muscles: input.muscles ?? sharesFromPick(input.primary, input.secondary),
-        movementPattern: input.movementPattern ?? old?.movementPattern ?? 'other',
-        // An exact share (a fork of a catalogue move) survives an edit that keeps the same choice.
-        bodyFraction: old && bodyShareOf(old.bodyFraction) === input.columns.body ? old.bodyFraction : cols.bodyFraction,
-        categories: input.categories ? [...input.categories] : cols.categories,
-        equipment: [...input.equipment],
-        metrics: cols.metrics,
-        setTypes: structuralSetTypes(input.oneSideAtATime),
-        defaults,
-        description: input.description.trim(),
-        updatedAt: t,
-      });
-      put(doc);
-      return doc;
+    saveCustom: async (input, base) => {
+      const old = base ?? (input.id ? ownDoc(input.id) : null);
+      const doc = customFromForm(input, old, old?.id ?? '00000000-0000-4000-8000-000000000000', now());
+      const groupId = engine.uuid();
+      let id = old?.id ?? null;
+      // Deleted elsewhere while open and kept here: Save brings it back under the same id.
+      const restore = old != null && current().byId.get(old.id)?.deleted === true;
+      for (const e of exerciseEdits(old, doc, { restore })) {
+        const r = await engine.run<{ exercise: { id: string } }>(e.command, e.input, { groupId });
+        id ??= r.output.exercise.id;
+      }
+      return made(id!);
     },
 
-    adoptCustom: (source) => {
-      const doc = customExerciseSchema.parse({ ...source, id: opts.uuid(), imagePath: null, updatedAt: now() });
-      put(doc);
-      return doc;
+    adoptCustom: async (source, o = {}) => {
+      const r = await engine.run<{ exercise: { id: string } }>('create_exercise', { ...ownExerciseFields(source), forkedFromId: source.forkedFromId ?? null }, o);
+      return made(r.output.exercise.id);
     },
 
-    deleteCustom: (id) => {
-      const own = getOwn(id);
-      if (!own) return;
-      const t = now();
-      db.write(() => {
-        db.sql.runSync('UPDATE exercises SET deleted_at = ?, updated_at = ? WHERE id = ?', t, t, id);
-        // The last doc goes along: if it was made offline, the server keeps it for old workouts.
-        enqueue(db, { entity: 'exercise', id, op: 'delete', doc: own, updatedAt: t });
-      });
-      db.changed('exercises', 'outbox');
-      db.afterCommit(opts.kick);
+    deleteCustom: async (id) => {
+      await engine.run('delete_exercise', { exerciseId: id });
     },
 
     setFavorite: (exerciseId, favorite) => setPref(exerciseId, { favorite }),
     setPref: (exerciseId, patch) => setPref(exerciseId, patch),
   };
 
-  function setPref(exerciseId: string, patch: PrefPatch) {
-    const t = now();
-    const was = current().prefs.get(exerciseId);
+  function setPref(exerciseId: string, patch: PrefPatch): Promise<void> {
+    const was = readPrefs().get(exerciseId);
     // A newly picked unit must be one its column offers; one saved earlier is kept as it is.
     const bad = patch.units ? newUnitProblem(patch.units, was?.units) : null;
     if (bad) throw new Error(`${bad.unit} is not a unit for ${bad.metric}`);
-    const doc = exercisePrefSchema.parse({ ...(was ?? { exerciseId }), ...patch, updatedAt: t });
-    db.write(() => {
-      db.sql.runSync(
-        `INSERT INTO exercise_prefs (exercise_id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
-         ON CONFLICT (exercise_id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
-        exerciseId,
-        JSON.stringify(doc),
-        t,
-      );
-      enqueue(db, { entity: 'exercise_pref', id: exerciseId, op: 'upsert', doc, updatedAt: t });
-    });
-    db.changed('exercise_prefs', 'outbox');
-    db.afterCommit(opts.kick);
+    return engine.run('set_exercise_preference', { exerciseId, ...patch }).then(() => undefined, warn('saving an exercise setting'));
   }
-}
-
-/** The catalogue snapshot built into the app (scripts/catalog/build.ts). Read once, on first use. */
-export function loadBundledCatalog(): CatalogBase {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  return require('./catalog-snapshot.json') as CatalogBase;
 }

@@ -27,7 +27,7 @@ export default function RoutinesPage() {
   const list = (items: RoutineRow[]) => (
     <NavList>
       {items.map(({ routine, overview }) => (
-        <AgentRow key={routine.id} entity="routine" id={routine.id}>
+        <AgentRow key={routine.id} root="routines" id={routine.id}>
           <NavRow
             label={nextLabel(overview, names)}
             value={routine.name}
@@ -45,7 +45,7 @@ export default function RoutinesPage() {
         title="Routines"
         sub={going.length ? `${going.length} on the go` : 'Plan which template you train on which day. Missed days are handled for you.'}
       />
-      <AgentAdding entity="routine" thing="a routine" />
+      <AgentAdding root="routines" thing="a routine" />
       {templates.length === 0 ? (
         <View style={{ gap: t.space.sm }}>
           <Body tone="muted">A routine is built from templates. Save one first.</Body>

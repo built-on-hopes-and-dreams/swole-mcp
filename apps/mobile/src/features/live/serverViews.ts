@@ -1,10 +1,10 @@
 import type { QueryClient, QueryFilters } from '@tanstack/react-query';
-import { parseItemKey, type SyncEntity } from '@swole/shared';
+import { parseItemKey } from '@swole/shared';
 import { agentsQueryKey } from '../agents/keys';
 import { socialKeys } from '../social/keys';
 
-/** The kinds whose changes your own posts show (a post follows its workout, design decision 2). */
-const POSTED: ReadonlySet<SyncEntity> = new Set<SyncEntity>(['workout', 'share']);
+/** The roots whose changes your own posts show (a post follows its workout, design decision 2). */
+const POSTED: ReadonlySet<string> = new Set(['workouts', 'shares']);
 
 /**
  * Screens built from server reads, not from the phone's own copy, follow the user's data live
@@ -15,8 +15,8 @@ const POSTED: ReadonlySet<SyncEntity> = new Set<SyncEntity>(['workout', 'share']
  * rest are marked old for their next open. A read already running is started over, since it may
  * have begun before the change. A first pull's old versions read nothing (UserScope).
  */
-export function createServerViews(qc: QueryClient, userId: string): { changed: (entity: SyncEntity) => void } {
-  const pending = new Set<SyncEntity>();
+export function createServerViews(qc: QueryClient, userId: string): { changed: (root: string) => void } {
+  const pending = new Set<string>();
   const flush = () => {
     const kinds = [...pending];
     pending.clear();
@@ -35,9 +35,9 @@ export function createServerViews(qc: QueryClient, userId: string): { changed: (
     await qc.invalidateQueries(filters);
   };
   return {
-    changed(entity) {
+    changed(root) {
       if (pending.size === 0) queueMicrotask(flush);
-      pending.add(entity);
+      pending.add(root);
     },
   };
 }

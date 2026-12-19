@@ -75,7 +75,8 @@ export function sharedPlan(w: Pick<SharedWorkout, 'exercises' | 'startedAt' | 'e
       setTypes: [...new Set(e.sets.map((s) => s.type))],
       display: {},
       note: '',
-      sets: e.sets.map((s) => ({ id: s.id, type: s.type, values: s.values, restSec: null, note: '', doneAt: s.done ? at : null })),
+      templateExerciseId: null,
+      sets: e.sets.map((s) => ({ id: s.id, type: s.type, values: s.values, restSec: null, note: '', doneAt: s.done ? at : null, templateSetId: null })),
     })),
   };
 }

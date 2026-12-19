@@ -1,7 +1,8 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { Medal, PerfRank, Workout, WorkoutDraft, WorkoutRanks } from '@swole/shared';
-import type { LocalDb, Table } from '../../data/local';
+import type { Medal, PerfRank, Workout, WorkoutRanks } from '@swole/shared';
 import { Board } from '@swole/shared';
+import type { Engine } from '../../data/engine';
+import { finishedRev } from '../workout/read';
 import { entriesBefore, rankAgainstLog, type FactsLibrary } from './records';
 
 /**
@@ -41,10 +42,9 @@ export interface LiveRecordsState {
 const EMPTY: LiveRecordsState = { workoutId: null, ranks: null, bySet: {}, count: 0, best: null };
 /** A store that never holds records: for rows outside a live workout (hooks can't be skipped). */
 export const NO_LIVE_RECORDS: StoreApi<LiveRecordsState> = createStore<LiveRecordsState>(() => EMPTY);
-const TABLES: readonly Table[] = ['workouts', 'catalog_rows', 'exercises'];
 
 /** Each done set's own signature: what its ranks depend on. */
-function setSigs(w: WorkoutDraft): Map<string, string> {
+function setSigs(w: Workout): Map<string, string> {
   const out = new Map<string, string>();
   for (const e of w.exercises) for (const s of e.sets) if (s.doneAt) out.set(s.id, JSON.stringify([e.exerciseId, s.type, s.doneAt, s.values]));
   return out;
@@ -56,7 +56,9 @@ const improved = (before: readonly PerfRank[], now: readonly PerfRank[]) => (now
 
 type Listeners = { onNews?: (batch: MedalNews[]) => void; onCleared?: (id: string) => void; onReset?: () => void };
 
-export function createLiveRecords(db: LocalDb, library: FactsLibrary) {
+export function createLiveRecords(engine: Engine, library: FactsLibrary & { version: () => string }) {
+  /** What earlier workouts rank against: the finished workouts and the exercises' facts (never the running workout's ticks). */
+  const logVersion = () => `${finishedRev(engine)}|${library.version()}`;
   const store = createStore<LiveRecordsState>(() => EMPTY);
   let key = '';
   let sigs = new Map<string, string>();
@@ -66,18 +68,18 @@ export function createLiveRecords(db: LocalDb, library: FactsLibrary) {
 
   /** The board of everything before `w` for one exercise, cached until the log, body mass or workout changes. */
   const boardOf = (w: Pick<Workout, 'id' | 'startedAt'>, exerciseId: string, kg: number | null) => {
-    const version = `${db.version(TABLES)}|${kg}|${w.id}|${w.startedAt}`;
+    const version = `${logVersion()}|${kg}|${w.id}|${w.startedAt}`;
     if (cache?.version !== version) cache = { version, boards: new Map() };
     let b = cache.boards.get(exerciseId);
-    if (!b) cache.boards.set(exerciseId, (b = new Board(entriesBefore(db, library, exerciseId, w, kg))));
+    if (!b) cache.boards.set(exerciseId, (b = new Board(entriesBefore(engine, library, exerciseId, w, kg))));
     return b;
   };
 
   /** Ranks `w` with the cached boards. `finish` uses it too, so the stored medals are the live ones. */
-  const ranksFor = (w: Workout, kg: number | null) => rankAgainstLog(db, library, w, kg, (id) => boardOf(w, id, kg));
+  const ranksFor = (w: Workout, kg: number | null) => rankAgainstLog(engine, library, w, kg, (id) => boardOf(w, id, kg));
 
   /** Re-ranks `w` (the active workout, or null when none runs). Cheap when its done sets are unchanged. */
-  function update(w: WorkoutDraft | null) {
+  function update(w: Workout | null) {
     const prev = store.getState();
     if (!w) {
       key = '';
@@ -89,7 +91,7 @@ export function createLiveRecords(db: LocalDb, library: FactsLibrary) {
       return;
     }
     const now = setSigs(w);
-    const k = `${w.id}|${JSON.stringify([...now])}|${bodyMassKg}|${db.version(TABLES)}`;
+    const k = `${w.id}|${JSON.stringify([...now])}|${bodyMassKg}|${logVersion()}`;
     if (k === key) return;
     key = k;
     // Sets the lifter just ticked or changed. A sync pull or weigh-in changes none of them.
@@ -142,7 +144,7 @@ export function createLiveRecords(db: LocalDb, library: FactsLibrary) {
   return Object.assign(store, {
     update,
     ranksFor,
-    setBodyMass: (kg: number | null, w: WorkoutDraft | null) => {
+    setBodyMass: (kg: number | null, w: Workout | null) => {
       if (kg === bodyMassKg) return;
       bodyMassKg = kg;
       update(w);

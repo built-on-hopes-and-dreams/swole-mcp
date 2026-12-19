@@ -4,7 +4,6 @@ import * as Notifications from 'expo-notifications';
 import { parseNotificationPath, type NotificationRoute } from '@swole/shared';
 import { WorkoutSession } from '../../../modules/workout-session';
 import { onSignOut } from '../../auth/session';
-import { getMeta, setMeta } from '../../data/pull';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useUserScope } from '../../user/UserScope';
 import { askForNotifications } from './permission';
@@ -24,14 +23,15 @@ onSignOut(() => {
   void signOutReminders().catch(() => {});
 });
 
-const ASKED_KEY = 'notifications_asked';
+/** Phone-only marker: the notification permission was asked for (drafts table, kind/id). */
+const ASKED = ['notifications', 'asked'] as const;
 
 /**
  * The app's notifications (ADR 0025), mounted once in the signed-in app: the workout notification,
  * routine reminders, and where a tapped notification goes. Renders nothing.
  */
 export function NotificationsHost() {
-  const { db, activeWorkout, routines, templates } = useUserScope();
+  const { engine, activeWorkout, routines, templates } = useUserScope();
   const accent = useTheme().colors.accent;
   const ready = !!useRootNavigationState()?.key;
   const pathname = usePathname();
@@ -39,9 +39,9 @@ export function NotificationsHost() {
   useEffect(() => WorkoutSession?.setAccent(accent), [accent]);
   useEffect(() => startWorkoutSession(activeWorkout), [activeWorkout]);
   useEffect(() => {
-    const r = startReminderSync({ db, routines, templates, active: activeWorkout });
+    const r = startReminderSync({ engine, routines, templates, active: activeWorkout });
     return () => r.stop();
-  }, [db, routines, templates, activeWorkout]);
+  }, [engine, routines, templates, activeWorkout]);
 
   // Friend pushes (ADR 0029): this phone's token, each time the app opens with notifications on.
   useEffect(() => void registerForFriendPushes(), []);
@@ -51,13 +51,13 @@ export function NotificationsHost() {
     let had = activeWorkout.getState().workout?.id ?? null;
     return activeWorkout.subscribe((s) => {
       const id = s.workout?.id ?? null;
-      if (id && id !== had && !getMeta(db, ASKED_KEY)) {
-        setMeta(db, ASKED_KEY, new Date().toISOString());
+      if (id && id !== had && !engine.drafts.get(...ASKED)) {
+        engine.drafts.put(...ASKED, new Date().toISOString());
         void askForNotifications();
       }
       had = id;
     });
-  }, [activeWorkout, db]);
+  }, [activeWorkout, engine]);
 
   // Taps: our own notifications arrive as links (+native-intent); reminders through expo-notifications.
   useEffect(() => {

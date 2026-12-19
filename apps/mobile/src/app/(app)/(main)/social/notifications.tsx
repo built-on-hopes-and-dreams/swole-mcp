@@ -50,10 +50,10 @@ export default function Notifications() {
                 </Label>
               </View>
             </Pressable>
-            {n.kind === 'tag' && n.tagId && n.tagStatus === 'pending' ? (
+            {n.kind === 'tag' && n.item && n.tagStatus === 'pending' ? (
               <View style={{ flexDirection: 'row', gap: t.space.md, paddingLeft: 36 + t.space.md }}>
-                <TextButton label="Show on my profile" disabled={tag.isPending} onPress={() => tag.mutate({ id: n.tagId!, accept: true })} />
-                <TextButton label="No thanks" tone="muted" disabled={tag.isPending} onPress={() => tag.mutate({ id: n.tagId!, accept: false })} />
+                <TextButton label="Show on my profile" disabled={tag.isPending} onPress={() => tag.mutate({ id: n.item!, accept: true })} />
+                <TextButton label="No thanks" tone="muted" disabled={tag.isPending} onPress={() => tag.mutate({ id: n.item!, accept: false })} />
               </View>
             ) : n.kind === 'tag' && n.tagStatus && n.tagStatus !== 'pending' ? (
               <Label style={{ paddingLeft: 36 + t.space.md }}>{n.tagStatus === 'accepted' ? 'On your profile' : 'Not on your profile'}</Label>

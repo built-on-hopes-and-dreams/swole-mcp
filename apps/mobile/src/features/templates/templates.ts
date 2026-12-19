@@ -1,40 +1,41 @@
 import { createStore, type StoreApi } from 'zustand';
-import { z } from 'zod';
-import { applyPlan, copyTemplate, templateFromPlan, templateSchema, uniqueTemplateName, workoutExerciseSchema, type Plan, type Template } from '@swole/shared';
-import type { LocalDb } from '../../data/local';
-import { getMeta, setMeta, storedVersion } from '../../data/pull';
-import { enqueue } from '../../data/outbox';
+import { templateEdits, uniqueTemplateName, type Plan, type Template, type TemplateDraftContent, type WorkoutExercise } from '@swole/shared';
+import type { Engine } from '../../data/engine';
 import { createPlanActions, type PlanActions, type PrefLookup } from '../workout/planEdits';
 
 /**
- * Workout templates on the phone (ADR 0023): the `templates` table, written locally first and
- * queued for sync like workouts. Deleting keeps the document (workouts still show the name).
- * The editor is a draft of one template, edited with the same plan actions as the active workout.
+ * Workout templates on the phone (ADR 0023): read from their rows, every change a command (ADR 0048).
+ * Deleting archives (workouts still show the name). The editor is a draft of one template, edited
+ * with the same plan actions as the running workout; Save sends only what changed since it was opened
+ * (`templateEdits`: rename, add, move, set values…), as one group, so an agent's edit to another part
+ * of the template meanwhile stays.
  */
+
+export const TEMPLATE_TABLES = ['templates', 'template_exercises', 'template_exercise_metrics', 'template_exercise_set_types', 'template_sets'] as const;
 
 export interface StoredTemplate {
   template: Template;
   deleted: boolean;
+  /** Its stored version (a change number), for "changed elsewhere". */
+  version: string;
 }
 
-/** The template being edited. Kept on disk, so a killed app reopens the editor where it was. */
-const templateDraftSchema = z.object({
-  id: z.string().min(1),
-  name: z.string(),
-  note: z.string(),
-  exercises: z.array(workoutExerciseSchema),
-  createdAt: z.string(),
+/** The template being edited. Kept on the phone (engine drafts), so a killed app reopens the editor where it was. */
+export interface TemplateDraft {
+  id: string;
+  name: string;
+  note: string;
+  exercises: WorkoutExercise[];
+  createdAt: string;
   /** Not saved yet: Save creates it. */
-  isNew: z.boolean(),
-  /**
-   * The stored row's `updated_at` this draft was copied from (ADR 0030): a newer one means the
-   * template changed elsewhere while it was open. Null for a new template.
-   */
-  baseVersion: z.string().nullable(),
-});
-export type TemplateDraft = z.infer<typeof templateDraftSchema>;
+  isNew: boolean;
+  /** The stored version this draft was copied from (ADR 0030): a newer one means it changed elsewhere. Null for a new template. */
+  baseVersion: string | null;
+  /** The template as it was opened: Save sends the difference from it. Null for a new template. */
+  base: TemplateDraftContent | null;
+}
 
-export type SaveResult = { ok: true; template: Template } | { ok: false; reason: 'no-name' | 'empty' | 'name-taken'; suggestion?: string };
+export type SaveResult = { ok: true; template: Template } | { ok: false; reason: 'no-name' | 'empty' | 'name-taken' | 'failed'; suggestion?: string };
 
 export interface TemplateEditorState {
   draft: TemplateDraft | null;
@@ -43,11 +44,11 @@ export interface TemplateEditorState {
 }
 
 export interface TemplateEditorActions extends PlanActions {
-  /** Edit a saved template, or a new one (`template` null; `from` seeds it, e.g. a starter). */
+  /** Edit a saved template, or a new one (`id` null; `from` seeds it, e.g. a starter). */
   open: (id: string | null, from?: Pick<Template, 'name' | 'note' | 'exercises'>) => string;
   rename: (name: string) => void;
   setTemplateNote: (note: string) => void;
-  save: () => SaveResult;
+  save: () => Promise<SaveResult>;
   discard: () => void;
   /**
    * Take the saved template again (ADR 0030: it changed elsewhere). `force` throws away unsaved
@@ -65,23 +66,28 @@ export interface TemplateStore {
   get: (id: string) => StoredTemplate | null;
   /** Templates not deleted, most recently changed first. */
   live: () => Template[];
-  save: (t: Template) => Template;
-  /** Deletes it (a tombstone; workouts keep the link) and closes it in the editor. */
+  /** Deletes it (archived; workouts keep the link) and closes it in the editor. */
   remove: (id: string) => void;
   /** Brings a deleted template back, renamed if its name was taken meanwhile. */
-  restore: (id: string) => Template | null;
-  /** A copy with fresh ids, named "Push 2". */
-  duplicate: (id: string) => Template | null;
-  /** A new template from a workout's plan (save as template). */
-  fromPlan: (plan: Plan, name: string) => Template;
-  /** Rewrites a template from a workout's plan (update template). */
-  update: (id: string, plan: Plan) => Template | null;
+  restore: (id: string) => void;
+  /** A copy with fresh ids, named "Push 2". Resolves with its id. */
+  duplicate: (id: string) => Promise<string | null>;
+  /** A new template from a plan (a friend's workout copied). Resolves with its id. */
+  fromPlan: (plan: Plan, name: string, o?: { groupId?: string }) => Promise<string>;
+  /** A new template from a workout's plan (save as template); `link`: the workout then counts as started from it. */
+  saveFromWorkout: (workoutId: string, plan: Plan, name: string, link: boolean) => Promise<{ id: string; name: string; links: PlanLinkIds }>;
+  /** Rewrites the workout's template from its plan (update template); the workout is linked to the new version. */
+  updateFromWorkout: (workoutId: string, plan: Plan) => Promise<PlanLinkIds>;
   uniqueName: (name: string, own?: string) => string;
   editor: TemplateEditorStore;
 }
 
-const DRAFT_KEY = 'template_draft';
-const draftOf = (t: Template, version: string | null): TemplateDraft => ({
+/** Which template row each of a plan's exercises and sets became (by the plan's own ids). */
+export type PlanLinkIds = { exercises: Record<string, string>; sets: Record<string, string> };
+
+const DRAFT = { kind: 'template', id: 'editor' } as const;
+const contentOf = (t: Pick<Template, 'name' | 'note' | 'exercises'>): TemplateDraftContent => ({ name: t.name, note: t.note, exercises: structuredClone(t.exercises) });
+const draftOf = (t: Template, version: string): TemplateDraft => ({
   id: t.id,
   name: t.name,
   note: t.note,
@@ -89,84 +95,44 @@ const draftOf = (t: Template, version: string | null): TemplateDraft => ({
   createdAt: t.createdAt,
   isNew: false,
   baseVersion: version,
+  base: contentOf(t),
 });
 const SAVE_DEBOUNCE_MS = 300;
+const warn = (what: string) => (e: unknown) => console.warn(`[templates] ${what} failed:`, e);
 
-/** A stored template. One this app can't read throws (ADR 0031): it is never left out quietly. */
-const parse = (doc: string): Template => {
-  return templateSchema.parse(JSON.parse(doc));
-};
-
-export function createTemplateStore(
-  db: LocalDb,
-  o: { uuid: () => string; kick: () => void; now?: () => string; /** Saved units and rest for an exercise added to a template. */ prefs?: PrefLookup },
-): TemplateStore {
+export function createTemplateStore(engine: Engine, o: { now?: () => string; /** Saved units and rest for an exercise added to a template. */ prefs?: PrefLookup } = {}): TemplateStore {
   const now = o.now ?? (() => new Date().toISOString());
 
   const get = (id: string): StoredTemplate | null => {
-    const r = db.sql.getFirstSync<{ doc: string; deleted_at: string | null }>('SELECT doc, deleted_at FROM templates WHERE id = ?', id);
-    return r ? { template: parse(r.doc), deleted: r.deleted_at != null } : null;
+    const e = engine.aggregate('template', { id });
+    return e ? { template: e.value, deleted: e.root.archived_at != null, version: String(e.root.version) } : null;
   };
-  const live = () =>
-    db.sql
-      .getAllSync<{ doc: string }>('SELECT doc FROM templates WHERE deleted_at IS NULL ORDER BY updated_at DESC')
-      .map((r) => parse(r.doc));
-  const uniqueName = (name: string, own?: string) => uniqueTemplateName(name, live(), own);
-
-  const save = (input: Template): Template => {
-    const t = templateSchema.parse(input);
-    db.write(() => {
-      db.sql.runSync(
-        `INSERT INTO templates (id, doc, updated_at, deleted_at) VALUES (?, ?, ?, NULL)
-         ON CONFLICT (id) DO UPDATE SET doc = excluded.doc, updated_at = excluded.updated_at, deleted_at = NULL`,
-        t.id,
-        JSON.stringify(t),
-        t.updatedAt,
-      );
-      enqueue(db, { entity: 'template', id: t.id, op: 'upsert', doc: t, updatedAt: t.updatedAt });
-    });
-    db.changed('templates', 'outbox');
-    db.afterCommit(o.kick);
-    return t;
-  };
-
-  const remove = (id: string) => {
-    const cur = get(id);
-    if (!cur || cur.deleted) return;
-    const t = now();
-    db.write(() => {
-      db.sql.runSync('UPDATE templates SET deleted_at = ?, updated_at = ? WHERE id = ?', t, t, id);
-      // The last document goes with the delete: a template the server never saw is kept as a tombstone.
-      enqueue(db, { entity: 'template', id, op: 'delete', doc: cur.template, updatedAt: t });
-    });
-    db.changed('templates', 'outbox');
-    db.afterCommit(o.kick);
-  };
+  const live = () => engine.aggregates('template', { archived_at: null }, [['updated_at', 'desc']]).map((x) => x.value);
+  const uniqueName = (name: string, own?: string) =>
+    uniqueTemplateName(
+      name,
+      engine.read('templates', { archived_at: null }).map((t) => ({ id: String(t.id), name: String(t.name) })),
+      own,
+    );
 
   const store: Omit<TemplateStore, 'editor'> = {
     get,
     live,
-    save,
-    remove,
     uniqueName,
-    duplicate: (id) => {
-      const cur = get(id);
-      if (!cur) return null;
-      return save(copyTemplate(cur.template, { id: o.uuid(), name: uniqueName(cur.template.name), now: now(), uuid: o.uuid }));
+    remove: (id) => void engine.run('delete_template', { templateId: id }).catch(warn('delete')),
+    restore: (id) => void engine.run('restore_template', { templateId: id }).catch(warn('restore')),
+    duplicate: async (id) => (await engine.run<{ template: { id: string } }>('copy_template', { templateId: id })).output.template.id,
+    fromPlan: async (plan, name, opts = {}) => {
+      const [create] = templateEdits('', null, { name, note: '', exercises: plan.exercises });
+      return (await engine.run<{ template: { id: string } }>(create!.command, create!.input, opts)).output.template.id;
     },
-    restore: (id) => {
-      const cur = get(id);
-      if (!cur || !cur.deleted) return cur?.template ?? null;
-      return save({ ...cur.template, name: uniqueName(cur.template.name, id), updatedAt: now() });
+    saveFromWorkout: async (workoutId, plan, name, link) => {
+      const r = await engine.run<{ templateId: string; name: string; links: PlanLinkIds }>('save_workout_as_template', { workoutId, name, plan: plan.exercises, link });
+      return { id: r.output.templateId, name: r.output.name, links: r.output.links };
     },
-    fromPlan: (plan, name) => save(templateFromPlan(plan, { id: o.uuid(), name: uniqueName(name), now: now() })),
-    update: (id, plan) => {
-      const cur = get(id);
-      if (!cur || cur.deleted) return null;
-      return save(applyPlan(cur.template, plan, now()));
-    },
+    updateFromWorkout: async (workoutId, plan) => (await engine.run<{ links: PlanLinkIds }>('update_template_from_workout', { workoutId, plan: plan.exercises })).output.links,
   };
-  const editor = createTemplateEditor(db, store, o.uuid, now, o.prefs);
+  const editor = createTemplateEditor(engine, store, now, o.prefs);
   return {
     ...store,
     remove: (id) => {
@@ -177,19 +143,16 @@ export function createTemplateStore(
   };
 }
 
-function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'editor'>, uuid: () => string, now: () => string, prefs?: PrefLookup): TemplateEditorStore {
-  // A saved draft must read as a draft, or this throws (ADR 0031); drafts kept by older apps are
-  // brought up to this shape by a local migration (data/local.ts).
-  const raw = getMeta(db, DRAFT_KEY);
-  const restored = raw ? templateDraftSchema.parse(JSON.parse(raw)) : null;
+function createTemplateEditor(engine: Engine, templates: Omit<TemplateStore, 'editor'>, now: () => string, prefs?: PrefLookup): TemplateEditorStore {
+  const restored = engine.drafts.get<TemplateDraft>(DRAFT.kind, DRAFT.id);
   const store = createStore<TemplateEditorState>(() => ({ draft: restored, dirty: restored != null }));
 
   let timer: ReturnType<typeof setTimeout> | null = null;
   // Only unsaved changes are kept: a draft nobody changed would hide later updates to its template
-  // (from a workout, or another device) the next time it is opened.
+  // (from a workout, an agent, another device) the next time it is opened.
   const write = (d: TemplateDraft | null) => {
-    if (d) setMeta(db, DRAFT_KEY, JSON.stringify(d));
-    else db.sql.runSync('DELETE FROM meta WHERE key = ?', DRAFT_KEY);
+    if (d) engine.drafts.put(DRAFT.kind, DRAFT.id, d);
+    else engine.drafts.remove(DRAFT.kind, DRAFT.id);
   };
   const flush = () => {
     if (timer) clearTimeout(timer);
@@ -206,10 +169,15 @@ function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'edito
     const d = store.getState().draft;
     if (d) store.setState({ draft: fn(d), dirty: true });
   };
-  const plan = createPlanActions<TemplateDraft>({ edit, uuid, prefs, onIdle: (run) => {
-    const d = store.getState().draft;
-    if (d) write(run(d));
-  } });
+  const plan = createPlanActions<TemplateDraft>({
+    edit,
+    uuid: () => engine.uuid(),
+    prefs,
+    onIdle: (run) => {
+      const d = store.getState().draft;
+      if (d) write(run(d));
+    },
+  });
   // A draft with no changes is only the template as it was when opened: drop it once the editor closes.
   const close = () => {
     if (store.getState().dirty) return;
@@ -228,18 +196,19 @@ function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'edito
         return cur.id;
       }
       const saved = id ? templates.get(id) : null;
-      const base = saved && !saved.deleted ? saved.template : null;
-      const draft: TemplateDraft = base
-        ? draftOf(base, storedVersion(db, 'template', base.id))
-        : {
-            id: uuid(),
-            name: from ? templates.uniqueName(from.name) : '',
-            note: from?.note ?? '',
-            exercises: from ? structuredClone(from.exercises) : [],
-            createdAt: now(),
-            isNew: true,
-            baseVersion: null,
-          };
+      const draft: TemplateDraft =
+        saved && !saved.deleted
+          ? draftOf(saved.template, saved.version)
+          : {
+              id: engine.uuid(),
+              name: from ? templates.uniqueName(from.name) : '',
+              note: from?.note ?? '',
+              exercises: from ? structuredClone(from.exercises) : [],
+              createdAt: now(),
+              isNew: true,
+              baseVersion: null,
+              base: null,
+            };
       store.setState({ draft, dirty: false });
       flush();
       return draft.id;
@@ -252,23 +221,31 @@ function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'edito
       plan.commitTyped();
       edit((d) => ({ ...d, note: note.slice(0, 2000) }));
     },
-    save: () => {
+    save: async () => {
       plan.commitTyped();
       const d = store.getState().draft;
       if (!d) return { ok: false, reason: 'no-name' };
       const name = d.name.trim().replace(/\s+/g, ' ');
       if (!name) return { ok: false, reason: 'no-name' };
       if (d.exercises.length === 0) return { ok: false, reason: 'empty' };
-      const suggestion = templates.uniqueName(name, d.id);
+      const suggestion = templates.uniqueName(name, d.isNew ? undefined : d.id);
       if (suggestion.toLowerCase() !== name.toLowerCase()) return { ok: false, reason: 'name-taken', suggestion };
-      const template = templates.save({
-        id: d.id,
-        name,
-        note: d.note,
-        createdAt: d.createdAt,
-        updatedAt: now(),
-        exercises: d.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, doneAt: null })) })),
-      });
+      const content: TemplateDraftContent = { name, note: d.note, exercises: d.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, doneAt: null })) })) };
+      const groupId = engine.uuid();
+      let id = d.isNew ? null : d.id;
+      try {
+        // Deleted elsewhere while open and kept here: Save brings it back under the same id.
+        const restore = !d.isNew && templates.get(d.id)?.deleted === true;
+        for (const e of templateEdits(d.id, d.isNew ? null : d.base, content, { restore })) {
+          const r = await engine.run<{ template?: { id: string } }>(e.command, e.input, { groupId });
+          id ??= r.output.template?.id ?? null;
+        }
+      } catch (e) {
+        warn('save')(e);
+        return { ok: false, reason: 'failed' };
+      }
+      const template = id ? templates.get(id)?.template : null;
+      if (!template) return { ok: false, reason: 'failed' };
       store.setState({ draft: null, dirty: false });
       flush();
       return { ok: true, template };
@@ -280,7 +257,7 @@ function createTemplateEditor(db: LocalDb, templates: Omit<TemplateStore, 'edito
       if (!draft || draft.isNew || (dirty && !force)) return false;
       const saved = templates.get(draft.id);
       if (!saved || saved.deleted) return false;
-      store.setState({ draft: draftOf(saved.template, storedVersion(db, 'template', draft.id)), dirty: false });
+      store.setState({ draft: draftOf(saved.template, saved.version), dirty: false });
       flush();
       return true;
     },

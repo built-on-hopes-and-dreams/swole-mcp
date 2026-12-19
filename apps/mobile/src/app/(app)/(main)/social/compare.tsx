@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { View, useWindowDimensions } from 'react-native';
 import { perfMetric, recordEvents, recordsBoard, viewerCopy, type RecordBest, type RecordEvent } from '@swole/shared';
-import { useLocal } from '../../../../data/db';
-import { STATS_TABLES, workoutsWith } from '../../../../features/exercises/stats';
+import { LIBRARY_TABLES } from '../../../../features/exercises/library';
+import { useFinishedLocal } from '../../../../features/workout/history';
+import { workoutsWith } from '../../../../features/workout/read';
 import { perfValueText } from '../../../../features/performance/present';
 import { useProfile } from '../../../../features/profile/data';
 import { useCompare } from '../../../../features/social/data';
@@ -25,18 +26,17 @@ export default function Compare() {
   const t = useTheme();
   const { username, exerciseId } = useLocalSearchParams<{ username: string; exerciseId: string }>();
   const { units } = useProfile();
-  const { db, library } = useUserScope();
+  const { engine, library } = useUserScope();
   const q = useCompare(username, exerciseId);
-  const mine = useLocal(
-    db,
-    STATS_TABLES,
+  const mine = useFinishedLocal(
     () => {
-      const copies = workoutsWith(db, exerciseId).map((w) =>
+      const copies = workoutsWith(engine, exerciseId).map((w) =>
         viewerCopy(w, { includeNote: false, hideWeights: false, showBody: true, showRecords: true, bodyFraction: (id) => library.get(id)?.bodyFraction ?? 0 }),
       );
       return { board: recordsBoard(copies).filter((r) => r.exerciseId === exerciseId), events: recordEvents(copies, exerciseId) };
     },
     [exerciseId, library],
+    LIBRARY_TABLES,
   );
   const d = q.data;
   const name = library.get(exerciseId)?.name ?? d?.records[0]?.exerciseName ?? 'Exercise';

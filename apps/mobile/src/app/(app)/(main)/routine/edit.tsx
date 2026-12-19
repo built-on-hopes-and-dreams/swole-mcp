@@ -20,11 +20,11 @@ import {
 } from '../../../../features/routines/form';
 import { useTemplates } from '../../../../features/templates/hooks';
 import { useUserScope } from '../../../../user/UserScope';
-import { storedVersion } from '../../../../data/pull';
-import { useLiveDraft } from '../../../../data/useLiveDraft';
+import { useLiveDraft } from '../../../../data/hooks';
+import type { FieldMark } from '../../../../data/marks';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAgentEditView } from '../../../../data/useAgentEdits';
+import { useLiveMarkView } from '../../../../data/useMarks';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -57,6 +57,16 @@ const REMINDER_CHOICES = [
   { value: 'off', label: 'None' },
   { value: 'on', label: 'On workout days' },
 ] as const;
+/** Each form field's rows, for the live marks of an agent's change. */
+const F = {
+  name: { tbl: 'routines', col: 'name' },
+  schedule: [{ tbl: 'routines', col: 'schedule_kind' }, { tbl: 'routine_weekly_days' }, { tbl: 'routine_rotation_days' }, { tbl: 'routine_rotation_steps' }],
+  start: { tbl: 'routines', col: 'start_date' },
+  end: { tbl: 'routines', col: 'end_date' },
+  missed: { tbl: 'routines', col: 'missed_policy' },
+  reminder: { tbl: 'routines', col: 'reminder_time' },
+  note: { tbl: 'routines', col: 'note' },
+} satisfies Record<string, FieldMark | readonly FieldMark[]>;
 const TIME_OPTIONS = REMINDER_TIMES.map((v) => ({ value: v, label: reminderLabel(v) }));
 const DAY_OPTIONS = WEEKDAYS.map((d) => ({ value: d, label: WEEKDAY_SHORT[d] }));
 
@@ -74,14 +84,14 @@ export default function RoutineEditor() {
   const kept = useRef(own);
   if (own) kept.current = own;
   const shown = own ?? kept.current;
-  const { routines, db, agentEdits } = useUserScope();
+  const { routines, engine, marks } = useUserScope();
   const insets = useSafeAreaInsets();
   const templates = useTemplates();
   const dialog = useDialog();
   const today = useMemo(() => todayHere(), []);
   // What the form was filled from: the routine as stored then, and its stored version, so a change
   // made elsewhere while the screen is open (an agent, another phone) can be told apart (ADR 0030).
-  const seedOf = () => ({ form: formFromRoutine(own, today), version: own ? storedVersion(db, 'routine', own.id) : null });
+  const seedOf = () => ({ form: formFromRoutine(own, today), version: own ? (existing?.version ?? null) : null, base: existing?.routine ?? kept.current ?? null });
   const [seed, setSeed] = useState(seedOf);
   const [form, setForm] = useState<RoutineForm>(seed.form);
   const [problem, setProblem] = useState<FormProblem | null>(null);
@@ -111,9 +121,9 @@ export default function RoutineEditor() {
     setForm(next.form);
     setProblem(null);
   };
-  const live = useLiveDraft(db, { entity: 'routine', id: id ?? null, base: seed.version, dirty, reload });
+  const live = useLiveDraft(engine, { root: 'routines', key: id ? { id } : null, base: seed.version, dirty, reload });
   // An agent's work on this routine: "is editing", then what it changed (held while the form has changes).
-  const agent = useAgentEditView(agentEdits, 'routine', id ?? null, dirty);
+  const agent = useLiveMarkView(marks, 'routines', id ?? null, dirty);
   const started = shown != null && today >= shown.startDate && shown.endedAt == null;
 
   const allowLeave = usePreventRemove(dirty, ({ repeat }) => {
@@ -122,18 +132,23 @@ export default function RoutineEditor() {
       .then((yes) => yes && repeat());
   });
 
-  const save = () => {
+  // Saving runs a few commands; a second press meanwhile would save twice.
+  const saving = useRef(false);
+  const save = async () => {
+    if (saving.current) return;
     const base = own ?? kept.current ?? { id: newId.current, timeZone: deviceTimeZone(), createdAt: new Date().toISOString() };
     const r = routineFromForm(form, base, Date.now());
     if (!r.ok) {
       setProblem(r.problem);
       return;
     }
-    const saved = routines.save(r.routine);
+    saving.current = true;
+    const savedId = await routines.save(r.routine, seed.base).finally(() => (saving.current = false));
+    const saved = engine.aggregate('routine', { id: savedId });
     // Its own save is not a change made elsewhere.
-    setSeed({ form, version: storedVersion(db, 'routine', saved.id) });
+    setSeed({ form, version: saved ? String(saved.root.version) : null, base: saved?.value ?? null });
     allowLeave();
-    if (!own || !router.canGoBack()) router.replace({ pathname: '/routine/[id]', params: { id: saved.id } });
+    if (!own || !router.canGoBack()) router.replace({ pathname: '/routine/[id]', params: { id: savedId } });
     else router.back();
   };
   const err = (...p: FormProblem[]) => (problem && p.includes(problem) ? PROBLEM_TEXT[problem] : null);
@@ -160,11 +175,11 @@ export default function RoutineEditor() {
               }}
             />
           ) : null}
-          <LiveMark path="name">
+          <LiveMark field={F.name}>
             <Field label="Name" value={form.name} onChangeText={(name) => set({ name })} placeholder="e.g. Push pull legs" maxLength={80} error={err('no-name')} autoFocus={!shown} />
           </LiveMark>
 
-          <LiveMark path="schedule" style={{ gap: t.space.xl }}>
+          <LiveMark field={F.schedule} style={{ gap: t.space.xl }}>
             <ChipChoice label="How it runs" options={KINDS} value={form.kind} onChange={(kind) => set({ kind })} />
 
             {form.kind === 'weekly' ? (
@@ -205,15 +220,15 @@ export default function RoutineEditor() {
             )}
           </LiveMark>
 
-          <LiveMark path="startDate">
+          <LiveMark field={F.start}>
             <DateField label="Starts" value={form.startDate} onChange={(startDate) => set({ startDate })} error={err('no-start')} />
           </LiveMark>
-          <LiveMark path="endDate" style={{ gap: t.space.xl }}>
+          <LiveMark field={F.end} style={{ gap: t.space.xl }}>
             <ChipChoice label="Ends" options={ENDS} value={form.ends} onChange={(ends) => set({ ends, missedPolicy: ends === 'open' && form.missedPolicy === 'carry-extend' ? 'carry' : form.missedPolicy })} />
             {form.ends === 'date' ? <DateField label="Last day" value={form.endDate} onChange={(endDate) => set({ endDate })} error={err('no-end', 'ends-before-start')} /> : null}
           </LiveMark>
 
-          <LiveMark path="missedPolicy">
+          <LiveMark field={F.missed}>
             <ChoiceGroup
               label="If you miss a workout"
               value={form.missedPolicy}
@@ -223,7 +238,7 @@ export default function RoutineEditor() {
           </LiveMark>
           {err('open-carry-extend') ? <Label tone="danger">{err('open-carry-extend')}</Label> : null}
 
-          <LiveMark path="reminder" style={{ gap: t.space.md }}>
+          <LiveMark field={F.reminder} style={{ gap: t.space.md }}>
             <ChipChoice
               label="Reminder"
               options={REMINDER_CHOICES}
@@ -237,7 +252,7 @@ export default function RoutineEditor() {
             {form.reminder && !allowed ? <Body tone="muted">Notifications are off for Swole, so reminders won't show. You can turn them on in your phone's settings.</Body> : null}
           </LiveMark>
 
-          <LiveMark path="note">
+          <LiveMark field={F.note}>
             <Field label="Note (optional)" value={form.note} onChangeText={(note) => set({ note })} multiline maxLength={500} placeholder="What this block is for" />
           </LiveMark>
         </View>

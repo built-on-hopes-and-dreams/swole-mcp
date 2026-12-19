@@ -17,6 +17,7 @@ import { useProfile } from '../profile/data';
 import { deviceTimeZone } from '../routines/form';
 import { headlineOf, lengthOf, workoutStats } from '../workout/format';
 import { AgentAdding } from '../live/AgentAdding';
+import { WaitingToSync } from '../sync/CouldntSync';
 import { AgentRow } from '../live/AgentRow';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { IconButton } from '../../ui/IconButton';
@@ -39,7 +40,7 @@ const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
  * headline number and the muscles it worked most; tap one to open it. Everything reads the local
  * db, so a workout an agent logs or changes through MCP shows as it syncs.
  */
-export function TrainingCalendar({ pendingSync }: { pendingSync: number }) {
+export function TrainingCalendar() {
   const t = useTheme();
   const tz = useMemo(() => deviceTimeZone(), []);
   const today = dateKeyAt(Date.now(), tz);
@@ -58,12 +59,12 @@ export function TrainingCalendar({ pendingSync }: { pendingSync: number }) {
         <Kicker style={{ flex: 1 }} numberOfLines={1}>
           {monthTitle(shown, today.slice(0, 4))}
         </Kicker>
-        {pendingSync > 0 ? <Label>{`${pendingSync} waiting to sync`}</Label> : null}
+        <WaitingToSync />
         <IconButton glyph="arrow.back" size={16} accessibilityLabel="Month before" disabled={shown <= firstMonth} onPress={() => setShown(addMonths(shown, -1))} />
         <IconButton glyph="arrow.forward" size={16} accessibilityLabel="Month after" disabled={shown >= thisMonth} onPress={() => setShown(addMonths(shown, 1))} />
       </View>
       <MonthPage month={shown} tz={tz} today={today} selected={selected} onSelect={setSelected} />
-      <AgentAdding entity="workout" thing="a workout" />
+      <AgentAdding root="workouts" thing="a workout" />
       <DayWorkouts day={selected} tz={tz} today={today} />
     </View>
   );
@@ -179,7 +180,7 @@ function DayWorkouts({ day, tz, today }: { day: DateKey; tz: string; today: Date
         <Body tone="muted">{day === today ? 'Nothing logged yet today.' : 'No workout this day.'}</Body>
       ) : (
         done.map((w) => (
-          <AgentRow key={w.id} entity="workout" id={w.id} radius={t.radius.md}>
+          <AgentRow key={w.id} root="workouts" id={w.id} radius={t.radius.md}>
             <DayWorkout workout={w} />
           </AgentRow>
         ))

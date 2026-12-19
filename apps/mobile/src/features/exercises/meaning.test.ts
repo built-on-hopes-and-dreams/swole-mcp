@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { AGREEMENT_PROBES, EMBEDDING_MODEL, exerciseSchema, exerciseSearchText, packVector, textHash, type Exercise, type VectorPack } from '@swole/shared';
-import { testDb } from '../../../test/node-sqlite';
-import { applyCatalogPull } from '../../data/pull';
+import { catalogOf, testEngine } from '../../../test/node-sqlite';
+import { applyRelease } from '../../data/catalog';
 import { createExerciseLibrary } from './library';
 import { checkAgreement, createMeaningStore, embedOwnExercises, embedSaved, serialEmbedder, type Embedder } from './meaning';
 
@@ -21,8 +21,6 @@ const ex = (id: string, over: Partial<Exercise> = {}): Exercise =>
   exerciseSchema.parse({ id, name: id, metrics: ['load', 'reps'], muscles: [{ slug: 'chest', share: 1 }], ...over });
 
 function setup(rows: Exercise[], packRows = rows) {
-  const db = testDb();
-  const library = createExerciseLibrary(db, { base: { version: 1, exercises: rows }, uuid: randomUUID, kick: () => {} });
   const pack: VectorPack = {
     model: EMBEDDING_MODEL.id,
     dims,
@@ -30,7 +28,9 @@ function setup(rows: Exercise[], packRows = rows) {
     rows: Object.fromEntries(packRows.map((e) => [e.id, { ...packVector(fakeVector(exerciseSearchText(e))), textHash: textHash(exerciseSearchText(e)) }])),
     probes: AGREEMENT_PROBES.map((text) => ({ text, vector: packVector(fakeVector(text)) })),
   };
-  return { db, library, pack, store: createMeaningStore(db, pack) };
+  const { engine } = testEngine(randomUUID(), { catalog: [catalogOf(rows, { vectors: pack.rows, model: pack.model })] });
+  const library = createExerciseLibrary(engine);
+  return { engine, library, pack, store: createMeaningStore(engine) };
 }
 
 test('catalogue rows use the shipped vector; the query scores best against its own text', () => {
@@ -49,44 +49,35 @@ test('a shipped vector whose text changed is not used', () => {
   assert.equal(store.index(library.all()).size, 0);
 });
 
-test('a pack from another model gives nothing', () => {
-  const { db, library, pack } = setup([ex('cat-bench')]);
-  const other = createMeaningStore(db, { ...pack, model: 'other-model' });
-  assert.equal(other.index(library.all()).size, 0);
-  assert.equal(createMeaningStore(db, null).index(library.all()).size, 0);
+test('vectors of another model give nothing', () => {
+  const { engine, library } = setup([ex('cat-bench')]);
+  assert.equal(createMeaningStore(engine, 'other-model').index(library.all()).size, 0);
 });
 
 test('a catalogue row changed after install is found by the vector the server sent with it', () => {
-  const { db, library, store } = setup([ex('cat-bench', { name: 'Bench' })]);
+  const { engine, library, store } = setup([ex('cat-bench', { name: 'Bench' })]);
+  assert.equal(store.index(library.all()).size, 1);
   const changed = ex('cat-bench', { name: 'Flat Bench Press' });
   const added = ex('cat-new', { name: 'Landmine Press' });
-  const sent = (e: Exercise, model: string = EMBEDDING_MODEL.id, text = exerciseSearchText(e)) => ({
-    model,
-    ...packVector(fakeVector(text)),
-    textHash: textHash(text),
-  });
-  applyCatalogPull(db, {
+  const old = ex('cat-old');
+  const sent = (e: Exercise, text = exerciseSearchText(e)) => ({ ...packVector(fakeVector(text)), textHash: textHash(text) });
+  const release = catalogOf([changed, added, old, ex('cat-junk')], {
     version: 2,
-    exercises: [
-      { doc: changed, deleted: false, vector: sent(changed) },
-      { doc: added, deleted: false, vector: sent(added, 'other-model') },
-      { doc: ex('cat-old'), deleted: false, vector: sent(ex('cat-old'), EMBEDDING_MODEL.id, 'a text it is not') },
-      { doc: ex('cat-gone'), deleted: true, vector: sent(ex('cat-gone')) },
-    ],
+    model: EMBEDDING_MODEL.id,
+    vectors: { 'cat-bench': sent(changed), 'cat-new': sent(added), 'cat-old': sent(old, 'a text it is not'), 'cat-junk': { scale: 1, data: '!!', textHash: textHash(exerciseSearchText(ex('cat-junk'))) } },
   });
+  // The new row's vector came from another model.
+  const rows = release.tables.exercise_search_vectors!.map((v) => (v.exercise_id === 'cat-new' ? { ...v, model: 'other-model' } : v));
+  applyRelease(engine.sql, { ...release, since: 1, tables: { ...release.tables, exercise_search_vectors: rows } });
   const index = store.index(library.all());
-  // Only the bench row has a vector from this model made from its current text.
+  // Only the bench row has a vector from this model made from its current text; one it can't read is skipped.
   assert.equal(index.size, 1);
   assert.ok(index.scores(fakeVector(exerciseSearchText(changed))).get('cat-bench')! > 0.99);
-  assert.equal(db.sql.getAllSync('SELECT exercise_id FROM exercise_vectors').length, 1);
-  // A vector this app can't read fails the pull and keeps nothing of it (ADR 0031).
-  assert.throws(() => applyCatalogPull(db, { version: 3, exercises: [{ doc: ex('cat-junk'), deleted: false, vector: { scale: 'x' } }] }));
-  assert.equal(db.sql.getFirstSync("SELECT id FROM catalog_rows WHERE id = 'cat-junk'"), null);
 });
 
 test('own exercises are embedded on the phone once, and again after a rename', async () => {
   const { library, store } = setup([ex('cat-bench')]);
-  const mine = library.saveCustom({
+  const mine = await library.saveCustom({
     name: 'Landmine Press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
     primary: ['chest'], secondary: [], equipment: ['barbell'], description: '',
   });
@@ -94,7 +85,7 @@ test('own exercises are embedded on the phone once, and again after a rename', a
   assert.equal(await embedOwnExercises(store, library.all(), embedder), 1);
   assert.equal(store.index(library.all()).size, 2);
   assert.equal(await embedOwnExercises(store, library.all(), embedder), 0);
-  library.saveCustom({
+  await library.saveCustom({
     id: mine.id, name: 'Landmine Chest Press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
     primary: ['chest'], secondary: [], equipment: ['barbell'], description: '',
   });
@@ -106,7 +97,7 @@ test('own exercises are embedded on the phone once, and again after a rename', a
 test('embedding stops when aborted', async () => {
   const { library, store } = setup([]);
   for (const name of ['A move', 'B move']) {
-    library.saveCustom({ name, columns: { metrics: ['reps'], body: 'none' }, oneSideAtATime: false, primary: [], secondary: [], equipment: [], description: '' });
+    await library.saveCustom({ name, columns: { metrics: ['reps'], body: 'none' }, oneSideAtATime: false, primary: [], secondary: [], equipment: [], description: '' });
   }
   const ac = new AbortController();
   ac.abort();
@@ -149,7 +140,7 @@ test('serialEmbedder runs one call at a time, in order, and a failure stays with
 
 test('a saved exercise is embedded at once, and found by meaning without the background pass', async () => {
   const { library, store } = setup([ex('cat-bench')]);
-  const saved = library.saveCustom({
+  const saved = await library.saveCustom({
     name: 'Landmine Press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
     primary: ['chest'], secondary: [], equipment: ['barbell'], description: '',
   });
@@ -165,8 +156,8 @@ test('a saved exercise is embedded at once, and found by meaning without the bac
 });
 
 test('a save and the background pass at the same moment embed the new exercise once', async () => {
-  const { library, store } = setup([ex('bench')]);
-  const saved = library.saveCustom({
+  const { library, store } = setup([ex('cat-bench')]);
+  const saved = await library.saveCustom({
     name: 'Sled Push', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
     primary: ['quads'], secondary: [], equipment: [], description: '',
   });

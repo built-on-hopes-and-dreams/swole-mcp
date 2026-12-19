@@ -17,7 +17,6 @@ import {
   resolveUnits,
   statureSchema,
   type Profile,
-  type ProfileUpdate,
   type QuantityId,
   type ResolvedUnits,
   type Sex,
@@ -34,7 +33,7 @@ import { QuantityField } from '../../ui/QuantityField';
 import { SelectField } from '../../ui/SelectField';
 import { Glyph } from '../../theme/ThemeProvider';
 import { Body, Label } from '../../ui/Text';
-import { uploadAvatar, useProfile, useUpdateProfile, useUsernameStatus, type UsernameStatus } from './data';
+import { uploadAvatar, useProfile, useUpdateProfile, useUsernameStatus, type ProfileUpdate, type UsernameStatus } from './data';
 
 const firstError = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
   r.success ? null : (r.error?.issues[0]?.message ?? 'Invalid');
@@ -229,7 +228,6 @@ export function useBodyForm(profile: Profile) {
     valid,
     submit: () => setSubmitted(true),
     patch: { statureM: statureM ?? undefined, bodyMassKg: bodyMassKg ?? undefined, birthDate: birthDate ?? undefined, sex: sex ?? undefined } satisfies ProfileUpdate,
-    optimistic: { statureM, bodyMassKg, birthDate, sex } satisfies Partial<Profile>,
   };
 }
 export type BodyForm = ReturnType<typeof useBodyForm>;

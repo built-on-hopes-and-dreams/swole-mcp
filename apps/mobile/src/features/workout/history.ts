@@ -1,64 +1,50 @@
-import { workoutSchema, type Workout } from '@swole/shared';
-import { useLocal } from '../../data/db';
-import { outboxStatus } from '../../data/sync';
+import type { Workout } from '@swole/shared';
+import { useLocal } from '../../data/hooks';
 import { useUserScope } from '../../user/UserScope';
+import { WORKOUT_TABLES, finishedRev, finishedWorkouts, readWorkout, workoutsWith } from './read';
 
-// Stored rows were checked when they were pulled or saved; one that doesn't read now throws (ADR 0031).
-const parse = (doc: string): Workout => workoutSchema.parse(JSON.parse(doc));
-
-/** Finished workouts, newest first (local db, instant). */
-export function useWorkoutHistory(limit = 20): Workout[] {
-  const { db } = useUserScope();
-  return useLocal(
-    db,
-    ['workouts'],
-    (sql) =>
-      sql
-        .getAllSync<{ doc: string }>('SELECT doc FROM workouts WHERE deleted_at IS NULL ORDER BY started_at DESC LIMIT ?', limit)
-        .map((r) => parse(r.doc)),
-    [limit],
-  );
+/**
+ * Reads of the user's finished workouts (local, instant). Each follows the finished workouts'
+ * revision, so a change from anywhere (an agent over MCP, another phone, an edit here) shows at once
+ * and the running workout's ticks cost these screens nothing.
+ */
+export function useFinishedLocal<T>(read: () => T, deps: readonly unknown[] = [], also: readonly string[] = []): T {
+  const { engine } = useUserScope();
+  return useLocal(engine, [...WORKOUT_TABLES, ...also], read, deps, () => `${finishedRev(engine)}|${also.length ? engine.version(also) : ''}`);
 }
 
+/** Finished workouts, newest first. */
+export function useWorkoutHistory(limit = 20): Workout[] {
+  const { engine } = useUserScope();
+  return useFinishedLocal(() => finishedWorkouts(engine, {}, limit), [limit]);
+}
+
+/** One finished workout, or null (gone, or not finished). */
 export function useWorkout(id: string): Workout | null {
-  const { db } = useUserScope();
-  return useLocal(db, ['workouts'], (sql) => {
-    const r = sql.getFirstSync<{ doc: string }>('SELECT doc FROM workouts WHERE id = ?', id);
-    return r ? parse(r.doc) : null;
+  const { engine } = useUserScope();
+  return useFinishedLocal(() => {
+    const w = readWorkout(engine, id);
+    return w?.endedAt ? w : null;
   }, [id]);
 }
 
 /**
- * The signed-in user's finished workouts that include `exerciseId`, newest first. Local db only:
- * this is "my" history; another user's (friends) will come from the API, never from this db.
+ * The signed-in user's finished workouts that include `exerciseId`, newest first. Local only: this is
+ * "my" history; another user's (friends) comes from the API, never from this database.
  */
 export function useExerciseHistory(exerciseId: string, limit = 30): Workout[] {
-  const { db } = useUserScope();
-  return useLocal(
-    db,
-    ['workouts'],
-    (sql) =>
-      sql
-        .getAllSync<{ doc: string }>(
-          `SELECT doc FROM workouts
-           WHERE deleted_at IS NULL
-             AND EXISTS (SELECT 1 FROM json_each(doc, '$.exercises') e WHERE json_extract(e.value, '$.exerciseId') = ?)
-           ORDER BY started_at DESC LIMIT ?`,
-          exerciseId,
-          limit,
-        )
-        .map((r) => parse(r.doc)),
-    [exerciseId, limit],
-  );
+  const { engine } = useUserScope();
+  return useFinishedLocal(() => workoutsWith(engine, exerciseId, limit), [exerciseId, limit]);
 }
 
-export function useOutboxStatus() {
-  const { db } = useUserScope();
-  return useLocal(db, ['outbox'], outboxStatus);
+/** The last version of a finished workout another writer stored (an agent, another phone), or null. */
+export function useWorkoutForeignVersion(id: string): number | null {
+  const { engine } = useUserScope();
+  return useFinishedLocal(() => engine.foreignVersion('workouts', { id })?.version ?? null, [id]);
 }
 
 /** How many finished workouts there are. */
 export function useWorkoutCount(): number {
-  const { db } = useUserScope();
-  return useLocal(db, ['workouts'], (sql) => sql.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM workouts WHERE deleted_at IS NULL')?.n ?? 0);
+  const { engine } = useUserScope();
+  return useFinishedLocal(() => engine.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM workouts WHERE ended_at IS NOT NULL')?.n ?? 0);
 }

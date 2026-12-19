@@ -88,9 +88,9 @@ export function ShareComposer({
     return scopeCopy(copy, scope);
   }, [w, scope, includeNote, hideWeights, settings, bodyFraction]);
 
-  const post = () => {
+  const post = async () => {
     try {
-      shares.create({ ...scope, workoutId: w.id, caption: caption.trim(), audience, includeNote: scope.kind === 'workout' && includeNote, hideWeights });
+      await shares.create({ ...scope, workoutId: w.id, caption: caption.trim(), audience, includeNote: scope.kind === 'workout' && includeNote, hideWeights });
       close();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't share it");

@@ -40,7 +40,7 @@ test('a change line names the tool and each document it touched', () => {
   assert.equal(l.title, 'Create a template');
   assert.deepEqual(l.documents, ['Added template Push day']);
   assert.equal(l.canUndo, true);
-  assert.deepEqual(changeLine(change({ documents: [{ entity: 'exercise_pref', id: 'cat-x', action: 'changed', name: null }] })).documents, ['Changed exercise settings']);
+  assert.deepEqual(changeLine(change({ documents: [{ entity: 'exercise_preference', id: 'cat-x', action: 'changed', name: null }] })).documents, ['Changed exercise settings']);
   assert.equal(changeLine(change({ undoneAt: '2026-12-14T11:30:00.000Z' })).canUndo, false);
   assert.equal(changeLine(change({ undoes: 'c0' })).canUndo, false);
   assert.equal(changeLine(change({ command: 'gone_command' })).title, 'gone_command');

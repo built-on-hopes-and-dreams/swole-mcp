@@ -5,33 +5,25 @@ import {
   nextWorkouts,
   resolveRoutine,
   routineOverview,
-  routineSchema,
   type DoneOccurrences,
   type DueWorkout,
   type Routine,
   type RoutineOverview,
   type ScheduledWorkout,
 } from '@swole/shared';
-import { useLocal } from '../../data/db';
+import type { Engine } from '../../data/engine';
+import { useLocal } from '../../data/hooks';
 import { useClockValue } from '../../lib/useNow';
 import { useUserScope } from '../../user/UserScope';
+import { WORKOUT_TABLES, finishedRev } from '../workout/read';
+import { ROUTINE_TABLES, scheduledWorkouts } from './routines';
 
-// Stored rows were checked when they were pulled or saved; one that doesn't read now throws (ADR 0031).
-const parse = (doc: string): Routine => routineSchema.parse(JSON.parse(doc));
-
-/** Workouts done for any routine, by routine id. One read for every routine on a screen. */
-function readScheduled(sql: Parameters<Parameters<typeof useLocal>[2]>[0]): Map<string, ScheduledWorkout[]> {
-  const out = new Map<string, ScheduledWorkout[]>();
-  for (const w of sql.getAllSync<{ started_at: string; ended_at: string | null; routine_id: string; occurrence: number }>(
-    `SELECT started_at, ended_at, json_extract(doc, '$.scheduled.routineId') AS routine_id, json_extract(doc, '$.scheduled.occurrence') AS occurrence
-     FROM workouts WHERE deleted_at IS NULL AND ended_at IS NOT NULL AND json_extract(doc, '$.scheduled.routineId') IS NOT NULL`,
-  )) {
-    const list = out.get(w.routine_id) ?? [];
-    list.push({ startedAt: w.started_at, endedAt: w.ended_at, scheduled: { routineId: w.routine_id, occurrence: w.occurrence } });
-    out.set(w.routine_id, list);
-  }
-  return out;
+/** Routines and the finished workouts done for them, read again when either changes (never on the running workout's ticks). */
+function useRoutineData<T>(read: (engine: Engine) => T, deps: readonly unknown[] = []): T {
+  const { engine } = useUserScope();
+  return useLocal(engine, [...ROUTINE_TABLES, ...WORKOUT_TABLES], () => read(engine), deps, () => `${engine.version(ROUTINE_TABLES)}|${finishedRev(engine)}`);
 }
+const liveRoutines = (engine: Engine) => engine.aggregates('routine', { archived_at: null }, [['updated_at', 'desc']]).map((x) => x.value);
 
 const doneFor = (routines: readonly Routine[], scheduled: Map<string, ScheduledWorkout[]>): Map<string, DoneOccurrences> =>
   new Map(routines.map((r) => [r.id, doneOccurrences(r, scheduled.get(r.id) ?? [])]));
@@ -50,13 +42,7 @@ export interface RoutineRow {
 
 /** The user's routines with where each stands; running ones first. Local db: instant. */
 export function useRoutines(): RoutineRow[] {
-  const { db } = useUserScope();
-  const data = useLocal(db, ['routines', 'workouts'], (sql) => ({
-    routines: sql
-      .getAllSync<{ doc: string }>('SELECT doc FROM routines WHERE deleted_at IS NULL ORDER BY updated_at DESC')
-      .map((r) => parse(r.doc)),
-    scheduled: readScheduled(sql),
-  }));
+  const data = useRoutineData((engine) => ({ routines: liveRoutines(engine), scheduled: scheduledWorkouts(engine) }));
   const days = useDays(data.routines);
   return useMemo(() => {
     const now = Date.now();
@@ -72,16 +58,11 @@ export function useRoutines(): RoutineRow[] {
 }
 
 /** One routine with its plan, deleted ones included. */
-export function useRoutine(id: string | null | undefined): (RoutineRow & { deleted: boolean }) | null {
-  const { db } = useUserScope();
-  const data = useLocal(
-    db,
-    ['routines', 'workouts'],
-    (sql) => {
-      if (!id) return null;
-      const r = sql.getFirstSync<{ doc: string; deleted_at: string | null }>('SELECT doc, deleted_at FROM routines WHERE id = ?', id);
-      const routine = r ? parse(r.doc) : null;
-      return routine ? { routine, deleted: r!.deleted_at != null, scheduled: readScheduled(sql).get(routine.id) ?? [] } : null;
+export function useRoutine(id: string | null | undefined): (RoutineRow & { deleted: boolean; version: string }) | null {
+  const data = useRoutineData(
+    (engine) => {
+      const e = id ? engine.aggregate('routine', { id }) : null;
+      return e ? { routine: e.value, deleted: e.root.archived_at != null, version: String(e.root.version), scheduled: scheduledWorkouts(engine, e.value.id).get(e.value.id) ?? [] } : null;
     },
     [id],
   );
@@ -90,19 +71,13 @@ export function useRoutine(id: string | null | undefined): (RoutineRow & { delet
     if (!data) return null;
     const today = dateKeyAt(Date.now(), data.routine.timeZone);
     const overview = routineOverview(data.routine, resolveRoutine(data.routine, doneOccurrences(data.routine, data.scheduled), today), today);
-    return { routine: data.routine, deleted: data.deleted, overview };
+    return { routine: data.routine, deleted: data.deleted, version: data.version, overview };
   }, [data, days]); // eslint-disable-line react-hooks/exhaustive-deps -- `days` is when "today" changes
 }
 
 /** What routines have for today (or next), across all of them, for Home. */
 export function useNextRoutineWorkouts(): DueWorkout[] {
-  const { db } = useUserScope();
-  const data = useLocal(db, ['routines', 'workouts'], (sql) => ({
-    routines: sql
-      .getAllSync<{ doc: string }>('SELECT doc FROM routines WHERE deleted_at IS NULL')
-      .map((r) => parse(r.doc)),
-    scheduled: readScheduled(sql),
-  }));
+  const data = useRoutineData((engine) => ({ routines: liveRoutines(engine), scheduled: scheduledWorkouts(engine) }));
   const days = useDays(data.routines);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `days` is when "today" changes
   return useMemo(() => nextWorkouts(data.routines, doneFor(data.routines, data.scheduled), Date.now()), [data, days]);

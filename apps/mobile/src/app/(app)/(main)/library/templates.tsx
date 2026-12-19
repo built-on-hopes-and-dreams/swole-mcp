@@ -41,13 +41,13 @@ export default function TemplatesPage() {
         </View>
       ) : null}
       <GhostButton label="New template" glyph="plus" onPress={() => void openEditor(null)} />
-      <AgentAdding entity="template" thing="a template" />
+      <AgentAdding root="templates" thing="a template" />
 
       {rows.length > 0 ? (
         <View style={{ marginTop: t.space.xl }}>
           <NavList>
             {rows.map(({ template: tpl, lastUsed }) => (
-              <AgentRow key={tpl.id} entity="template" id={tpl.id}>
+              <AgentRow key={tpl.id} root="templates" id={tpl.id}>
                 <NavRow
                   label={`${planSummary(tpl.exercises)} · ${lastUsed ? `last ${workoutDate(lastUsed)}` : 'not used yet'}`}
                   value={tpl.name}

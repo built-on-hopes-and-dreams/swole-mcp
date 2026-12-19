@@ -37,7 +37,7 @@ export function ExerciseTile({ exercise: e, stats, favorite, width, onPress }: {
             {e.custom ? <Badge text="Yours" /> : <View />}
             {favorite ? (
               // An agent's change to the favourite (through MCP) lights the star, as on the list's rows.
-              <AgentField entity="exercise_pref" id={e.id} path="favorite">
+              <AgentField root="exercise_preferences" id={e.id} field={{ tbl: 'exercise_preferences', col: 'favorite' }} what="exercise">
                 <View style={{ padding: t.space.xs, borderRadius: t.radius.pill, backgroundColor: t.colors.canvas }}>
                   <Glyph name="star.filled" size={t.type.kickerGlyph} color={t.colors.accent} />
                 </View>

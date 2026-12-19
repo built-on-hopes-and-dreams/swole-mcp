@@ -15,8 +15,9 @@ import { env } from '../../../../lib/env';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
-import { useAgentEditView } from '../../../../data/useAgentEdits';
-import { tagHolder } from '../../../../data/agentEdits';
+import { useLiveMarkView } from '../../../../data/useMarks';
+import { tagHolder, type FieldMark } from '../../../../data/marks';
+import { WORKOUT, planFields } from '../../../../features/live/fields';
 import { AgentEditScope, AgentEditTop, LiveMark } from '../../../../ui/AgentEdit';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { IconButton } from '../../../../ui/IconButton';
@@ -36,6 +37,9 @@ import { PerformanceStats } from '../../../../features/performance/PerformanceSt
 
 type Tab = 'about' | 'stats' | 'history';
 
+/** The star: the favourite column of your settings for the exercise. */
+const FAVORITE: FieldMark = { tbl: 'exercise_preferences', col: 'favorite' };
+
 /**
  * Exercise info drawer: About (how-to, photo, target muscles; Edit for your own), Stats (summary
  * and trend from the stats cache), History (every finished workout that had it). The star in the
@@ -47,12 +51,12 @@ type Tab = 'about' | 'stats' | 'history';
 export default function ExerciseInfo() {
   const t = useTheme();
   const { id, user } = useLocalSearchParams<{ id: string; user?: string }>();
-  const { userId, library, agentEdits } = useUserScope();
+  const { userId, library, marks } = useUserScope();
   const { me } = useProfile();
   const ex = useExercise(id);
   // An agent's change shows live: on your own exercise (the document) and on your settings for it.
-  const agent = useAgentEditView(agentEdits, 'exercise', ex?.custom ? id : null);
-  const prefAgent = useAgentEditView(agentEdits, 'exercise_pref', id);
+  const agent = useLiveMarkView(marks, 'exercises', ex?.custom ? id : null);
+  const prefAgent = useLiveMarkView(marks, 'exercise_preferences', id);
   const favorite = useFavorites().has(id);
   const [tab, setTab] = useState<Tab>('about');
   const ready = useTransitionReady(400);
@@ -67,7 +71,7 @@ export default function ExerciseInfo() {
       : [
           {
             editing: prefAgent.editing,
-            edited: prefAgent.shown && tagHolder(star ? ['favorite'] : [], prefAgent.shown.paths) === null ? prefAgent.shown : null,
+            edited: prefAgent.shown && tagHolder(star ? [FAVORITE] : [], prefAgent.shown.changes) === null ? prefAgent.shown : null,
           },
         ];
 
@@ -77,7 +81,7 @@ export default function ExerciseInfo() {
         header={
           <View style={{ gap: t.space.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
-              <LiveMark path={['name', 'equipment']} style={{ flex: 1, gap: t.space.sm }}>
+              <LiveMark field={[{ tbl: 'exercises', col: 'name' }, { tbl: 'exercise_equipment' }]} style={{ flex: 1, gap: t.space.sm }}>
                 <Kicker tone="muted">{ex ? [...ex.equipment.map(equipmentLabel), ex.custom ? 'Yours' : null, ex.deleted ? 'Deleted' : null].filter(Boolean).join(' · ') || 'Exercise' : 'Exercise'}</Kicker>
                 <Display size={24} numberOfLines={2}>
                   {ex?.name ?? 'Unknown exercise'}
@@ -85,7 +89,7 @@ export default function ExerciseInfo() {
               </LiveMark>
               {star ? (
                 <AgentEditScope editing={prefAgent.editing} shown={prefAgent.shown} what="exercise" bar={false} announce={tab !== 'about'}>
-                  <LiveMark path="favorite">
+                  <LiveMark field={FAVORITE}>
                     <IconButton
                       glyph={favorite ? 'star.filled' : 'star'}
                       accessibilityLabel={favorite ? 'Remove from favourites' : 'Add to favourites'}
@@ -117,7 +121,7 @@ export default function ExerciseInfo() {
               <About ex={ex} />
               {mine && !ex.deleted ? (
                 // Your settings are a document of their own (exercise_pref); the star above shows `favorite`.
-                <AgentEditScope editing={prefAgent.editing} shown={prefAgent.shown} what="exercise" placed={['favorite']}>
+                <AgentEditScope editing={prefAgent.editing} shown={prefAgent.shown} what="exercise" placed={[FAVORITE]}>
                   <Settings ex={ex} />
                 </AgentEditScope>
               ) : null}
@@ -211,11 +215,11 @@ function About({ ex }: { ex: CatalogExercise }) {
           <TextButton label="Edit exercise" glyph="note" onPress={() => drawer.close(() => router.push({ pathname: '/exercise/edit', params: { id: ex.id } }))} />
         </View>
       ) : null}
-      <LiveMark path="muscles">
+      <LiveMark field={{ tbl: 'exercise_muscles' }}>
         <MuscleSummary muscles={ex.muscles} title="Muscles it works" />
       </LiveMark>
       {ex.description ? (
-        <LiveMark path="description" style={{ gap: t.space.sm }}>
+        <LiveMark field={{ tbl: 'exercises', col: 'description' }} style={{ gap: t.space.sm }}>
           <Label>How to</Label>
           <Body>{ex.description}</Body>
         </LiveMark>
@@ -249,7 +253,7 @@ function Settings({ ex }: { ex: CatalogExercise }) {
   return (
     <View style={{ gap: t.space.md }}>
       <Label>Your settings</Label>
-      <LiveMark path="note">
+      <LiveMark field={{ tbl: 'exercise_preferences', col: 'note' }}>
         <NoteField
           value={pref?.note ?? ''}
           // Typing stays in the field; the note is saved once, when the field closes.
@@ -263,7 +267,7 @@ function Settings({ ex }: { ex: CatalogExercise }) {
         const own = (usableUnits(pref?.units ?? {}, [m])[m] as UnitId | undefined) ?? null;
         const profile = units[metric(m).quantity as keyof ResolvedUnits];
         return (
-          <LiveMark key={m} path={`units/${m}`}>
+          <LiveMark key={m} field={{ tbl: 'exercise_preference_units', key: { metric_id: m } }}>
             <SelectField<string>
               label={`${metric(m).label} in`}
               value={own ?? ''}
@@ -281,7 +285,7 @@ function Settings({ ex }: { ex: CatalogExercise }) {
           </LiveMark>
         );
       })}
-      <LiveMark path="restSec">
+      <LiveMark field={{ tbl: 'exercise_preferences', col: 'rest_s' }}>
         <RestSetting exerciseId={ex.id} saved={rest} />
       </LiveMark>
     </View>
@@ -390,7 +394,7 @@ function Session({ workout: w, exerciseId, units }: { workout: Workout; exercise
   const date = new Date(w.startedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const entries = w.exercises.filter((e) => e.exerciseId === exerciseId);
   return (
-    <AgentRow entity="workout" id={w.id} only={['name', 'startedAt', ...entries.map((e) => `exercises/${e.id}`)]} style={{ gap: t.space.sm, borderTopWidth: 1, borderColor: t.colors.line, paddingTop: t.space.md }}>
+    <AgentRow root="workouts" id={w.id} only={[WORKOUT.name, WORKOUT.startedAt, ...entries.flatMap((e) => planFields('workout').exercise(e.id))]} style={{ gap: t.space.sm, borderTopWidth: 1, borderColor: t.colors.line, paddingTop: t.space.md }}>
       <Label>{date}</Label>
       <Body weight="700">{w.name}</Body>
       {entries.map((e) => {

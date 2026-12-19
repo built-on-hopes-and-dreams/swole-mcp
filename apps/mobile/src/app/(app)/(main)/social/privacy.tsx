@@ -42,8 +42,8 @@ export default function Privacy() {
     return (
       <SocialScreen>
         <PageHeader eyebrow="Network" title="Privacy" />
-        {q.isError ? (
-          <Body tone="danger">Couldn't load your settings. {q.error.message}</Body>
+        {q.error != null ? (
+          <Body tone="danger">Couldn't load your settings. {q.error}</Body>
         ) : (
           <View accessibilityLabel="Loading settings" style={{ gap: t.space.md }}>
             <Skeleton width="60%" height={20} />

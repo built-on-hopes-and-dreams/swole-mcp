@@ -10,7 +10,8 @@ import { useTemplates } from '../../../../features/templates/hooks';
 import { useRunningWorkout } from '../../../../features/workout/hooks';
 import { workoutStats } from '../../../../features/workout/format';
 import { TrainingCalendar } from '../../../../features/calendar/TrainingCalendar';
-import { useOutboxStatus, useWorkoutHistory } from '../../../../features/workout/history';
+import { useWorkoutHistory } from '../../../../features/workout/history';
+import { CouldntSync } from '../../../../features/sync/CouldntSync';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -23,7 +24,7 @@ import { StatStrip } from '../../../../ui/StatStrip';
 import { Label } from '../../../../ui/Text';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
-import { useAgentAdding } from '../../../../data/useAgentEdits';
+import { useLiveAdding } from '../../../../data/useMarks';
 import { useUserScope } from '../../../../user/UserScope';
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
@@ -61,7 +62,6 @@ function Home() {
   const { profile, units } = useProfile();
   const active = useRunningWorkout();
   const history = useWorkoutHistory(30);
-  const sync = useOutboxStatus();
   const facts = useExerciseFacts();
   const planned = useNextRoutineWorkouts();
   const templates = useTemplates();
@@ -71,7 +71,7 @@ function Home() {
   const focal = active ? null : (planned.find((p) => p.status === 'due' && names.has(p.templateId)) ?? null);
   const listed = planned.filter((p) => p !== focal);
   // A routine an agent is making shows here before it has a day to list.
-  const addingRoutines = useAgentAdding(useUserScope().agentEdits, 'routine');
+  const addingRoutines = useLiveAdding(useUserScope().marks, 'routines');
 
   const week = useMemo(() => {
     const since = Date.now() - WEEK_MS;
@@ -108,10 +108,10 @@ function Home() {
       {listed.length > 0 || addingRoutines.length > 0 ? (
         <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
           <Label>Routines</Label>
-          <AgentAdding entity="routine" thing="a routine" />
+          <AgentAdding root="routines" thing="a routine" />
           <NavList>
             {listed.slice(0, 3).map((p) => (
-              <AgentRow key={`${p.routine.id}-${p.occurrence}`} entity="routine" id={p.routine.id}>
+              <AgentRow key={`${p.routine.id}-${p.occurrence}`} root="routines" id={p.routine.id}>
                 <NavRow
                   label={`${p.routine.name} · ${dayLabel(p.date)}`}
                   value={templateName(names, p.templateId)}
@@ -129,7 +129,8 @@ function Home() {
       </View>
 
       <View style={{ marginTop: t.space.xl, paddingBottom: active ? 80 : 0 }}>
-        <TrainingCalendar pendingSync={sync.pending} />
+        <TrainingCalendar />
+        <CouldntSync style={{ marginTop: t.space.xl }} />
       </View>
     </>
   );

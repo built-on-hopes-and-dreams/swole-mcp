@@ -47,10 +47,10 @@ import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
-import { storedVersion } from '../../../../data/pull';
-import { useLiveDraft } from '../../../../data/useLiveDraft';
+import { useLiveDraft } from '../../../../data/hooks';
+import type { FieldMark } from '../../../../data/marks';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAgentEditView } from '../../../../data/useAgentEdits';
+import { useLiveMarkView } from '../../../../data/useMarks';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 
 const MUSCLES = MUSCLE_TOP_LEVEL_GROUP_IDS.map((id) => ({ value: id, label: muscleGroup(id).label }));
@@ -58,6 +58,18 @@ const EQUIPMENT_OPTIONS = EQUIPMENT.map((e) => ({ value: e.id, label: e.label })
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.label }));
 const BODY = BODY_SHARES.map((b) => ({ value: b.id, label: b.label }));
 const PATTERNS = MOVEMENT_PATTERNS.map((p) => ({ value: p.id, label: p.label }));
+/** Each form field's rows, for the live marks of an agent's change. */
+const F = {
+  name: { tbl: 'exercises', col: 'name' },
+  body: { tbl: 'exercises', col: 'body_fraction' },
+  metrics: { tbl: 'exercise_metrics' },
+  setTypes: { tbl: 'exercise_set_types' },
+  muscles: { tbl: 'exercise_muscles' },
+  categories: { tbl: 'exercise_category_links' },
+  equipment: { tbl: 'exercise_equipment' },
+  pattern: { tbl: 'exercises', col: 'movement_pattern_id' },
+  description: { tbl: 'exercises', col: 'description' },
+} satisfies Record<string, FieldMark>;
 const SIDES = [
   { value: 'both', label: 'Both at once' },
   { value: 'one', label: 'One side at a time' },
@@ -124,7 +136,7 @@ function asGroups(slugs: readonly string[]): MuscleGroupId[] {
 export default function EditExercise() {
   const t = useTheme();
   const params = useLocalSearchParams<{ id?: string; name?: string; add?: string; replace?: string; target?: string }>();
-  const { library, db, agentEdits } = useUserScope();
+  const { library, engine, marks } = useUserScope();
   const insets = useSafeAreaInsets();
   const { actions } = usePlanTarget(planTargetOf(params.target));
   const dialog = useDialog();
@@ -157,7 +169,12 @@ export default function EditExercise() {
       description: x?.description ?? '',
     };
   };
-  const seedOf = () => ({ form: formOf(ownNow), version: ownNow ? storedVersion(db, 'exercise', ownNow.id) : null });
+  // The stored root's version, and the stored exercise the form was filled from (what Save diffs against).
+  const versionOf = (id: string) => {
+    const [row] = engine.read('exercises', { id }, [], 1);
+    return row ? String(row.version) : null;
+  };
+  const seedOf = () => ({ form: formOf(ownNow), version: ownNow ? versionOf(ownNow.id) : null, base: ownNow ? library.own(ownNow.id) : null });
   const [seed, setSeed] = useState(seedOf);
   const [name, setName] = useState(seed.form.name);
   const [metrics, setMetrics] = useState<CustomMetricId[]>(seed.form.metrics);
@@ -189,9 +206,9 @@ export default function EditExercise() {
     setDescription(f.description);
   };
   const liveId = params.id && own ? own.id : null;
-  const live = useLiveDraft(db, { entity: 'exercise', id: liveId, base: seed.version, dirty, reload });
+  const live = useLiveDraft(engine, { root: 'exercises', key: liveId ? { id: liveId } : null, base: seed.version, dirty, reload });
   // An agent's work on this exercise: "is editing", then what it changed (held while the form has changes).
-  const agent = useAgentEditView(agentEdits, 'exercise', liveId, dirty);
+  const agent = useLiveMarkView(marks, 'exercises', liveId, dirty);
   const [tried, setTried] = useState(false);
 
   const all = useExercises();
@@ -229,10 +246,13 @@ export default function EditExercise() {
   const bodyHint = BODY_SHARES.find((b) => b.id === body)!.detail;
   const into = params.replace ? 'Save and replace' : params.add ? 'Save and add' : 'Save';
 
-  const save = () => {
+  // Saving runs a few commands; a second press meanwhile would save a second copy.
+  const saving = useRef(false);
+  const save = async () => {
     setTried(true);
-    if (nameError || muscleError || metricsError) return;
-    const saved = library.saveCustom({
+    if (nameError || muscleError || metricsError || saving.current) return;
+    saving.current = true;
+    const saved = await library.saveCustom({
       id: own?.id,
       name: name.trim(),
       columns: { metrics, body },
@@ -244,9 +264,9 @@ export default function EditExercise() {
       movementPattern: pattern,
       muscles: exact ?? undefined,
       categories: categories ?? undefined,
-    });
+    }, seed.base).finally(() => (saving.current = false));
     // Its own save is not a change made elsewhere.
-    setSeed({ form: formState, version: storedVersion(db, 'exercise', saved.id) });
+    setSeed({ form: formState, version: versionOf(saved.id), base: library.own(saved.id) });
     const ex = library.get(saved.id);
     if (ex) embedOnSave(ex);
     if (ex && params.replace) actions.replaceExercise(params.replace, ex);
@@ -263,7 +283,7 @@ export default function EditExercise() {
       tone: 'danger',
     });
     if (!yes) return;
-    library.deleteCustom(own.id);
+    await library.deleteCustom(own.id);
     router.back();
   };
 
@@ -285,7 +305,7 @@ export default function EditExercise() {
               onDiscard={() => router.back()}
             />
           ) : null}
-          <LiveMark path="name" style={{ gap: t.space.xs }}>
+          <LiveMark field={F.name} style={{ gap: t.space.xs }}>
             <Field
               label="Name"
               value={name}
@@ -313,7 +333,7 @@ export default function EditExercise() {
               </View>
             ) : null}
           </LiveMark>
-          <LiveMark path="bodyFraction">
+          <LiveMark field={F.body}>
             <ChipChoice
               label="Lifts your body weight"
               hint={`Like ${bodyHint.toLowerCase()}`}
@@ -322,7 +342,7 @@ export default function EditExercise() {
               onChange={setBody}
             />
           </LiveMark>
-          <LiveMark path={['metrics', 'defaults']}>
+          <LiveMark field={F.metrics}>
             <ChipSelect
               label="What you log"
               options={metricOptions(body, metrics)}
@@ -335,10 +355,10 @@ export default function EditExercise() {
               error={droppedError ?? (tried ? metricsError : null)}
             />
           </LiveMark>
-          <LiveMark path="setTypes">
+          <LiveMark field={F.setTypes}>
             <ChipChoice label="Sides" options={SIDES} value={sides} onChange={setSides} />
           </LiveMark>
-          <LiveMark path="muscles" style={{ gap: t.space.xl }}>
+          <LiveMark field={F.muscles} style={{ gap: t.space.xl }}>
             <ChipSelect
               label="Main muscles"
               options={MUSCLES}
@@ -362,7 +382,7 @@ export default function EditExercise() {
               }}
             />
           </LiveMark>
-          <LiveMark path="categories">
+          <LiveMark field={F.categories}>
             <ChipSelect
               label="Category"
               options={CATEGORY_OPTIONS}
@@ -371,13 +391,13 @@ export default function EditExercise() {
               hint={categories ? undefined : 'Set from what you log until you change it.'}
             />
           </LiveMark>
-          <LiveMark path="equipment">
+          <LiveMark field={F.equipment}>
             <ChipSelect label="Equipment" options={EQUIPMENT_OPTIONS} value={equipment} onChange={(v) => (touch('equipment'), setEquipment(v))} />
           </LiveMark>
-          <LiveMark path="movementPattern">
+          <LiveMark field={F.pattern}>
             <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} hint="Helps search find it next to similar exercises." />
           </LiveMark>
-          <LiveMark path="description">
+          <LiveMark field={F.description}>
             <Field label="How to (optional)" value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder="Cues, setup, anything you want to remember" />
           </LiveMark>
           {own ? <GhostButton label="Delete exercise" tone="danger" glyph="trash" onPress={remove} /> : null}

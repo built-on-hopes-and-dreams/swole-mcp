@@ -1,4 +1,4 @@
-import { PERF_METRICS, type PerfMetricId, type PerfPoint, type PerfSeries, type WorkoutDraft } from '@swole/shared';
+import { PERF_METRICS, type PerfMetricId, type PerfPoint, type PerfSeries, type Workout } from '@swole/shared';
 
 /**
  * One metric on the exercise chart: the finished sessions (null when there are none yet) and the
@@ -15,7 +15,7 @@ export interface ChartSeries {
  * done set of that exercise (in every copy of it). Null when nothing of the exercise is done yet,
  * so the chart redraws only when a tick, an untick or an edit of a done set changes its point.
  */
-export function liveSignature(w: WorkoutDraft | null, exerciseId: string): string | null {
+export function liveSignature(w: Workout | null, exerciseId: string): string | null {
   if (!w) return null;
   const parts: string[] = [];
   for (const e of w.exercises) {

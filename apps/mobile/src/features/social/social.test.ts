@@ -25,15 +25,15 @@ const shared: SharedWorkout = {
 };
 const friendDoc = customExerciseSchema.parse({ id: MINE, name: 'Sled', ...columnsFromPick({ metrics: ['reps'], body: 'none' }), updatedAt: at });
 
-test('copying a friend workout adopts their own exercise once and skips unknown ones', () => {
+test('copying a friend workout adopts their own exercise once and skips unknown ones', async () => {
   const adopted: CustomExercise[] = [];
   let n = 0;
-  const { plan, skipped } = planFromShared(
+  const { plan, skipped } = await planFromShared(
     shared,
     [{ id: MINE, doc: friendDoc }],
     {
       has: (id) => (id === 'bench' ? { setTypes: ['warmup', 'main'] } : undefined),
-      adopt: (doc) => {
+      adopt: async (doc) => {
         adopted.push(doc);
         return { id: 'new-id', setTypes: doc.setTypes ?? [] };
       },
