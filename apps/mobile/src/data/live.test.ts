@@ -61,13 +61,13 @@ test('live: a valid signal reaches its listeners; a malformed or unknown one doe
   const off = live.on('sync', (p) => got.push(p.seq));
   live.start();
   const ch = f.opened[0]!;
-  ch.message('sync', { seq: 7 });
+  ch.message('sync', { seq: 7, clientId: null });
   ch.message('sync', { seq: -1 });
   ch.message('sync', 'junk');
   ch.message('nope', { seq: 8 });
   assert.deepEqual(got, [7]);
   off();
-  ch.message('sync', { seq: 9 });
+  ch.message('sync', { seq: 9, clientId: null });
   assert.deepEqual(got, [7]);
 });
 

@@ -5,11 +5,12 @@
 //   packages/shared/src/db/rows.gen.ts     one zod row codec per registered and catalogue-only table,
 //                                          its bounds and rules taken from the CHECKs (pgexpr.ts)
 //   apps/mobile/src/data/mirror.gen.ts     the phone mirror: SQLite DDL of every registered table,
-//                                          the FK graph and the phone indexes (rules: spec §6.2)
+//                                          the FK graph and the phone indexes (rules: spec §6.2), and
+//                                          the device catalogue's tables (catalog.db, spec §5.9)
 // Hand-written DDL stays the truth for structure; these files only follow it.
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { OWNED_TABLES, REGISTRY, ownedTable, type TableDef } from '@swole/shared';
+import { CATALOG_TABLES, OWNED_TABLES, REGISTRY, ownedTable, type TableDef } from '@swole/shared';
 import { PG_BIN, startPg, type Pg } from '../../apps/api/src/db/pg-harness.ts';
 import { ROOT, SHARED_DB, main, type Output } from './lib.ts';
 import { columnsOf, conjuncts, parse, parseCheck, sqliteId, toSqlite, toTs, type Node } from './pgexpr.ts';
@@ -358,84 +359,116 @@ export interface MirrorFk {
   inDdl: boolean;
 }
 
+/**
+ * SQLite DDL of one table: its columns, keys, CHECKs, the FKs to tables in `within` (deferred), and
+ * its indexes. `schema` qualifies the table and index names for an attached database (`cat`).
+ */
+function tableDdl(t: Table, within: Map<string, Table>, o: { schema?: string; phoneIndexes?: readonly (readonly string[])[] } = {}): { ddl: string[]; fks: MirrorFk[] } {
+  const q = (name: string) => (o.schema ? `${o.schema}.${name}` : name);
+  const ddl: string[] = [];
+  const fks: MirrorFk[] = [];
+  const keysOf = (x: Table) => [x.primaryKey, ...x.uniques.filter((u) => !u.deferrable && !u.nullsNotDistinct).map((u) => u.columns)];
+  const generatedOwner = new Set(t.columns.filter((c) => c.generated && c.name.endsWith('_owner_id')).map((c) => c.name));
+  const lines: string[] = [];
+  for (const c of t.columns) {
+    const type = SQLITE_TYPES[c.type];
+    if (!type) throw new Error(`${t.name}.${c.name}: type ${c.type} has no SQLite form`);
+    let line = `${sqliteId(c.name)} ${type}`;
+    if (c.generated) line += ` GENERATED ALWAYS AS (${toSqlite(parse(c.generated))}) STORED`;
+    if (!c.nullable) line += ' NOT NULL';
+    const d = sqliteDefault(c.default);
+    if (d != null && !c.generated) line += ` DEFAULT ${d}`;
+    lines.push(line);
+  }
+  lines.push(`PRIMARY KEY (${t.primaryKey.map(sqliteId).join(', ')})`);
+  for (const u of t.uniques) if (!u.deferrable && !u.nullsNotDistinct) lines.push(`CONSTRAINT ${u.name} UNIQUE (${u.columns.map(sqliteId).join(', ')})`);
+  for (const chk of t.checks) lines.push(`CONSTRAINT ${chk.name} CHECK (${toSqlite(parseCheck(chk.def))})`);
+  for (const fk of t.foreignKeys) {
+    if (fk.refSchema !== 'app' || !within.has(fk.refTable)) continue;
+    const catalogueRef = fk.columns.some((c) => generatedOwner.has(c));
+    const partialSetNull = fk.onDelete === 'set null' && fk.setNullColumns != null && fk.setNullColumns.length < fk.columns.length;
+    const inDdl = !catalogueRef;
+    fks.push({ table: t.name, columns: fk.columns, refTable: fk.refTable, refColumns: fk.refColumns, onDelete: fk.onDelete, onUpdate: fk.onUpdate, setNullColumns: fk.setNullColumns, catalogueRef, inDdl });
+    if (!inDdl) continue;
+    const parent = within.get(fk.refTable)!;
+    if (!keysOf(parent).some((k) => k.length === fk.refColumns.length && k.every((c) => fk.refColumns.includes(c)))) {
+      throw new Error(`${t.name} -> ${fk.refTable} (${fk.refColumns}): no primary or unique key on those columns in the mirror`);
+    }
+    // SQLite's SET NULL nulls every FK column (owner_id included): a column-list SET NULL is left to the engine.
+    const del = fk.onDelete === 'cascade' ? ' ON DELETE CASCADE' : fk.onDelete === 'restrict' ? ' ON DELETE RESTRICT' : fk.onDelete === 'set null' && !partialSetNull ? ' ON DELETE SET NULL' : '';
+    const upd = fk.onUpdate === 'cascade' ? ' ON UPDATE CASCADE' : fk.onUpdate === 'restrict' ? ' ON UPDATE RESTRICT' : '';
+    lines.push(`FOREIGN KEY (${fk.columns.map(sqliteId).join(', ')}) REFERENCES ${fk.refTable} (${fk.refColumns.map(sqliteId).join(', ')})${del}${upd} DEFERRABLE INITIALLY DEFERRED`);
+  }
+  ddl.push(`CREATE TABLE ${q(t.name)} (\n  ${lines.join(',\n  ')}\n)`);
+  // Indexes: nulls-not-distinct uniques as unique indexes over ifnull(), partial and expression uniques,
+  // deferrable uniques as plain indexes (SQLite can't defer a unique; the server enforces it), and
+  // every server btree index; GIN, GiST and exclusion indexes stay on the server.
+  const colType = Object.fromEntries(t.columns.map((c) => [c.name, c]));
+  const seen: string[][] = [];
+  const key = (cols: string[]) => cols.filter((c, i) => !(i === 0 && c === 'owner_id')).join(',');
+  for (const u of t.uniques) {
+    if (u.nullsNotDistinct) {
+      const cols = u.columns.map((c) => (colType[c]!.nullable ? `ifnull(${sqliteId(c)}, '')` : sqliteId(c)));
+      ddl.push(`CREATE UNIQUE INDEX ${q(u.name)} ON ${t.name} (${cols.join(', ')})`);
+    } else if (u.deferrable) {
+      ddl.push(`CREATE INDEX ${q(u.name)} ON ${t.name} (${u.columns.map(sqliteId).join(', ')})`);
+      seen.push(u.columns);
+    }
+  }
+  for (const i of t.indexes) {
+    if (i.constraint || i.method !== 'btree') continue;
+    const keys = i.keys.map((k, n) => `${toSqlite(parse(k))}${i.desc[n] ? ' DESC' : ''}`);
+    const where = i.predicate ? ` WHERE ${toSqlite(parse(i.predicate))}` : '';
+    ddl.push(`CREATE ${i.unique ? 'UNIQUE ' : ''}INDEX ${q(i.name)} ON ${t.name} (${keys.join(', ')})${where}`);
+    if (!i.predicate) seen.push(i.keys);
+  }
+  (o.phoneIndexes ?? []).forEach((cols, n) => {
+    if (seen.some((s) => key(s) === key([...cols]))) return;
+    ddl.push(`CREATE INDEX ${q(`${t.name}_phone_${n + 1}`)} ON ${t.name} (${cols.map(sqliteId).join(', ')})`);
+  });
+  return { ddl, fks };
+}
+
 export function mirror(tables: Table[]): { ddl: string[]; fks: MirrorFk[]; tables: string[] } {
   const registered = new Map(tables.filter((t) => t.kind === 'owned').map((t) => [t.name, t]));
   const order = OWNED_TABLES.map((t) => registered.get(t.name)!);
   const ddl: string[] = [];
   const fks: MirrorFk[] = [];
-  const keysOf = (t: Table) => [t.primaryKey, ...t.uniques.filter((u) => !u.deferrable && !u.nullsNotDistinct).map((u) => u.columns)];
   for (const t of order) {
-    const generatedOwner = new Set(t.columns.filter((c) => c.generated && c.name.endsWith('_owner_id')).map((c) => c.name));
-    const lines: string[] = [];
-    for (const c of t.columns) {
-      const type = SQLITE_TYPES[c.type];
-      if (!type) throw new Error(`${t.name}.${c.name}: type ${c.type} has no SQLite form`);
-      let line = `${sqliteId(c.name)} ${type}`;
-      if (c.generated) line += ` GENERATED ALWAYS AS (${toSqlite(parse(c.generated))}) STORED`;
-      if (!c.nullable) line += ' NOT NULL';
-      const d = sqliteDefault(c.default);
-      if (d != null && !c.generated) line += ` DEFAULT ${d}`;
-      lines.push(line);
-    }
-    lines.push(`PRIMARY KEY (${t.primaryKey.map(sqliteId).join(', ')})`);
-    for (const u of t.uniques) if (!u.deferrable && !u.nullsNotDistinct) lines.push(`CONSTRAINT ${u.name} UNIQUE (${u.columns.map(sqliteId).join(', ')})`);
-    for (const chk of t.checks) lines.push(`CONSTRAINT ${chk.name} CHECK (${toSqlite(parseCheck(chk.def))})`);
-    for (const fk of t.foreignKeys) {
-      if (fk.refSchema !== 'app' || !registered.has(fk.refTable)) continue;
-      const catalogueRef = fk.columns.some((c) => generatedOwner.has(c));
-      const partialSetNull = fk.onDelete === 'set null' && fk.setNullColumns != null && fk.setNullColumns.length < fk.columns.length;
-      const inDdl = !catalogueRef;
-      fks.push({ table: t.name, columns: fk.columns, refTable: fk.refTable, refColumns: fk.refColumns, onDelete: fk.onDelete, onUpdate: fk.onUpdate, setNullColumns: fk.setNullColumns, catalogueRef, inDdl });
-      if (!inDdl) continue;
-      const parent = registered.get(fk.refTable)!;
-      if (!keysOf(parent).some((k) => k.length === fk.refColumns.length && k.every((c) => fk.refColumns.includes(c)))) {
-        throw new Error(`${t.name} -> ${fk.refTable} (${fk.refColumns}): no primary or unique key on those columns in the mirror`);
-      }
-      // SQLite's SET NULL nulls every FK column (owner_id included): a column-list SET NULL is left to the engine.
-      const del = fk.onDelete === 'cascade' ? ' ON DELETE CASCADE' : fk.onDelete === 'restrict' ? ' ON DELETE RESTRICT' : fk.onDelete === 'set null' && !partialSetNull ? ' ON DELETE SET NULL' : '';
-      const upd = fk.onUpdate === 'cascade' ? ' ON UPDATE CASCADE' : fk.onUpdate === 'restrict' ? ' ON UPDATE RESTRICT' : '';
-      lines.push(`FOREIGN KEY (${fk.columns.map(sqliteId).join(', ')}) REFERENCES ${fk.refTable} (${fk.refColumns.map(sqliteId).join(', ')})${del}${upd} DEFERRABLE INITIALLY DEFERRED`);
-    }
-    ddl.push(`CREATE TABLE ${t.name} (\n  ${lines.join(',\n  ')}\n)`);
-    // Indexes: nulls-not-distinct uniques as unique indexes over ifnull(), partial and expression uniques,
-    // deferrable uniques as plain indexes (SQLite can't defer a unique; the server enforces it), and
-    // every server btree index; GIN, GiST and exclusion indexes stay on the server.
-    const colType = Object.fromEntries(t.columns.map((c) => [c.name, c]));
-    const seen: string[][] = [];
-    const key = (cols: string[]) => cols.filter((c, i) => !(i === 0 && c === 'owner_id')).join(',');
-    for (const u of t.uniques) {
-      if (u.nullsNotDistinct) {
-        const cols = u.columns.map((c) => (colType[c]!.nullable ? `ifnull(${sqliteId(c)}, '')` : sqliteId(c)));
-        ddl.push(`CREATE UNIQUE INDEX ${u.name} ON ${t.name} (${cols.join(', ')})`);
-      } else if (u.deferrable) {
-        ddl.push(`CREATE INDEX ${u.name} ON ${t.name} (${u.columns.map(sqliteId).join(', ')})`);
-        seen.push(u.columns);
-      }
-    }
-    for (const i of t.indexes) {
-      if (i.constraint || i.method !== 'btree') continue;
-      const keys = i.keys.map((k, n) => `${toSqlite(parse(k))}${i.desc[n] ? ' DESC' : ''}`);
-      const where = i.predicate ? ` WHERE ${toSqlite(parse(i.predicate))}` : '';
-      ddl.push(`CREATE ${i.unique ? 'UNIQUE ' : ''}INDEX ${i.name} ON ${t.name} (${keys.join(', ')})${where}`);
-      if (!i.predicate) seen.push(i.keys);
-    }
-    const extra = ownedTable(t.name)?.phoneIndexes ?? [];
-    extra.forEach((cols, n) => {
-      if (seen.some((s) => key(s) === key([...cols]))) return;
-      ddl.push(`CREATE INDEX ${t.name}_phone_${n + 1} ON ${t.name} (${cols.map(sqliteId).join(', ')})`);
-    });
+    const d = tableDdl(t, registered, { phoneIndexes: ownedTable(t.name)?.phoneIndexes });
+    ddl.push(...d.ddl);
+    fks.push(...d.fks);
   }
   return { ddl, fks, tables: order.map((t) => t.name) };
 }
 
+/**
+ * The device-wide catalogue (ADR 0051, spec §5.9): the tables of every catalogue domain, parents
+ * first, in the attached database `cat`. They hold catalogue-account rows only.
+ */
+export function catalogue(tables: Table[]): { ddl: string[]; tables: string[] } {
+  const byName = new Map(tables.map((t) => [t.name, t]));
+  const names = Object.values(CATALOG_TABLES).flatMap((d) => [d.parent, ...d.children]);
+  const within = new Map(names.map((n) => [n, byName.get(n)!]));
+  const ddl = names.flatMap((n) => {
+    const t = byName.get(n);
+    if (!t) throw new Error(`catalogue table ${n} is not in the baseline`);
+    return tableDdl(t, within, { schema: 'cat' }).ddl;
+  });
+  return { ddl, tables: names };
+}
+
 export function mirrorFile(tables: Table[]): string {
   const m = mirror(tables);
+  const c = catalogue(tables);
   const hash = createHash('sha256').update(JSON.stringify(m)).digest('hex').slice(0, 16);
+  const catHash = createHash('sha256').update(JSON.stringify(c)).digest('hex').slice(0, 16);
   return `// GENERATED by npm run db:gen from the baseline (scripts/db/gen.ts, build spec §6.2). Do not edit.
 // The phone's mirror of every registered table: same names and columns (owner_id included), the
 // CHECKs in SQLite form, FKs between mirror tables deferred, the server's btree indexes and the
 // registry's phone indexes. Lookup and catalogue references, exclusion constraints and constraint
 // triggers stay on the server; \`FK_GRAPH\` lists every FK between mirror tables for the engine.
+// \`CATALOG_DDL\` creates the device-wide catalogue (catalog.db, attached as \`cat\`).
 
 export interface MirrorFk {
   table: string;
@@ -461,6 +494,16 @@ ${m.ddl.map((s) => `  ${ts(s)},`).join('\n')}
 
 export const FK_GRAPH: readonly MirrorFk[] = [
 ${m.fks.map((f) => `  ${ts(f)},`).join('\n')}
+];
+
+/** Changes whenever the device catalogue's structure does (kept in cat._meta: an old catalog.db is rebuilt). */
+export const CATALOG_SCHEMA_HASH = ${ts(catHash)};
+
+/** Tables of the device-wide catalog.db, attached as \`cat\` (parents first). */
+export const CATALOG_DB_TABLES: readonly string[] = ${ts(c.tables)};
+
+export const CATALOG_DDL: readonly string[] = [
+${c.ddl.map((s) => `  ${ts(s)},`).join('\n')}
 ];
 `;
 }

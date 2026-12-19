@@ -1,0 +1,853 @@
+/**
+ * The phone's sync engine (build spec §5, §6; ADRs 0048, 0049): one write path for the app.
+ *
+ * - `run(command, input)`: the shared handler runs on the mirror (`LocalTx`) in one SQLite transaction;
+ *   its writes are applied at once (the screen shows them), recorded for the rebuild and for Undo, and
+ *   queued as a mutation with the next client mutation id. A command with a coalesce key merges into an
+ *   unsent one with the same key. `dryRun` answers the notices without writing.
+ * - `sync()`: push the queue in order (exactly once, by mutation id), then pull the change log from the
+ *   cursor, a page per SQLite transaction: rows a pending command touched go to `_shadow` (the server's
+ *   truth), every other row straight into the mirror; acknowledged mutations leave the queue and each
+ *   key they touched is rebuilt from shadow plus what is still pending. A refused command flips to the
+ *   server's truth and is listed under "Couldn't sync"; a row left pointing at something gone is
+ *   parked and its command marked `conflicted` ("Waiting on sync").
+ * - Snapshot on first sync and when the server's log no longer reaches the cursor; the device catalogue
+ *   (`cat`) is brought up to the release a page names before the page is applied.
+ * - Listeners hear table names after each commit, so every screen reading a table re-reads (useLocal,
+ *   useRows); `onApplied` hands pulled rows (who wrote them, which columns) to the live marks.
+ *
+ * RN-free: the SQLite connection, the transport, the clock and ids come in, so tests run it on Node.
+ */
+import {
+  CATALOG_DOMAINS,
+  CommandError,
+  OWNED_TABLES,
+  SYNC_PROTOCOL,
+  SYNC_PUSH_MAX,
+  commandByName,
+  registered,
+  type AggregateName,
+  type CatalogDomain,
+  type CommandDef,
+  type CommandErrorBody,
+  type DomainOf,
+  type Notice,
+  type Order,
+  type Rec,
+  type SyncPullResponse,
+  type SyncPushRequest,
+  type SyncPushResponse,
+  type SyncRegister,
+  type SyncSnapshotResponse,
+  type Where,
+} from '@swole/shared';
+import { applyRelease, catalogRev, type CatalogRelease } from './catalog';
+import { FK_GRAPH, MIRROR_TABLES, type MirrorFk } from './mirror.gen';
+import { completeRow, deleteStored, fromStored, keyFromText, keyText, storedRow, toStored, upsertStored } from './rows';
+import { readMeta, writeMeta } from './schema';
+import { sqliteFailure, type SqlDb } from './sqlite';
+import { APP_NAME, LocalStore, LocalTx } from './store';
+import { LocalWriter } from './writer';
+
+// ── the server, as the engine needs it ─────────────────────────────────────────────────────────
+
+export interface SyncTransport {
+  register(body: SyncRegister): Promise<{ clientId: string; lastMutationId: number }>;
+  push(body: SyncPushRequest): Promise<SyncPushResponse>;
+  pull(q: { clientId: string; cursor: number }): Promise<SyncPullResponse>;
+  snapshot(q: { table: string; after: Rec | null; s: number | null }): Promise<SyncSnapshotResponse>;
+  catalog(domain: CatalogDomain, since: number): Promise<CatalogRelease>;
+  /** An online-only command (`runsOn: 'server'`). */
+  command(name: string, input: unknown): Promise<unknown>;
+}
+
+/** What a transport throws: `status` 0 never reached the server; `code` is the API's reason. */
+export interface TransportError {
+  status: number;
+  code?: string;
+  message?: string;
+}
+const failure = (e: unknown): TransportError | null =>
+  e && typeof e === 'object' && typeof (e as TransportError).status === 'number' ? (e as TransportError) : null;
+
+// ── what the engine tells its users ────────────────────────────────────────────────────────────
+
+/** Who wrote a pulled row (the change log's actor). */
+export interface Author {
+  kind: 'app' | 'agent' | 'system';
+  name: string;
+  clientId?: string | null;
+}
+
+/** One pulled row as applied (or shadowed), with the mirror's row before and after it. */
+export interface AppliedRow {
+  tbl: string;
+  /** The registry key (owner_id included). */
+  key: Rec;
+  op: 'upsert' | 'delete';
+  /** Changed columns of an update; null for an insert or a delete. */
+  cols: string[] | null;
+  by: Author;
+  seq: number;
+  /** This phone's own push. */
+  own: boolean;
+  before: Rec | null;
+  after: Rec | null;
+}
+
+/** A pushed mutation's answer (the server's), as the queue keeps it until a pull acknowledges it. */
+export interface MutationAnswer {
+  status: 'committed' | 'rejected';
+  seq: number | null;
+  notices: Notice[];
+  error?: CommandErrorBody;
+}
+
+/** A command the server refused: shown under "Couldn't sync" with Try again and Discard. */
+export interface RejectedChange {
+  changeId: string;
+  command: string;
+  input: unknown;
+  error: CommandErrorBody;
+  at: string;
+}
+
+export interface SyncStatus {
+  /** Commands not yet acknowledged. */
+  pending: number;
+  /** Of those, the ones whose preview points at something gone ("Waiting on sync"). */
+  conflicted: number;
+  rejected: number;
+  /** The server speaks another protocol: "Update Swole to keep syncing". The queue is kept. */
+  upgradeRequired: boolean;
+  /** The last sync's failure, null after a good one. */
+  lastError: string | null;
+  /** A snapshot is filling the mirror (first sign-in, or the log no longer reaches the cursor). */
+  snapshotting: boolean;
+}
+
+export interface RunResult<O = unknown> {
+  output: O;
+  notices: Notice[];
+  /** The change to name for Undo; null for a read or a dry run, or when nothing was written. */
+  changeId: string | null;
+}
+
+export interface Engine {
+  readonly owner: string;
+  readonly clientId: string;
+  /** Runs a command optimistically and queues it (build spec §6.4). */
+  run<O = unknown>(name: string, input: unknown, o?: { groupId?: string; dryRun?: boolean }): Promise<RunResult<O>>;
+  /** Undoes a change (an editor save's whole group): the same command agents use. */
+  undo(changeId: string): Promise<RunResult>;
+  /** An online-only command (`runsOn: 'server'`): sent now, never queued. */
+  online<O = unknown>(name: string, input: unknown): Promise<O>;
+  /** The owner's rows of a table (name `owner_id` for the catalogue's), synchronously. */
+  read(table: string, where?: Where, order?: Order, limit?: number): Rec[];
+  /** An aggregate's domain object and stored root row, synchronously. */
+  aggregate<A extends AggregateName>(a: A, key: Rec, o?: { owner?: string }): { value: DomainOf<A>; root: Rec } | null;
+  /** Re-render hooks: `fn` runs after a commit that changed any of these tables. */
+  subscribe(tables: readonly string[], fn: () => void): () => void;
+  version(tables: readonly string[]): string;
+  /** Push, then pull to the head. Never throws: failures land in `status().lastError`. */
+  sync(): Promise<void>;
+  /** A sync soon: pushes during a session are batched (at most one every PUSH_BATCH_MS). */
+  kick(): void;
+  /** The live signal (§5.8): pull when it names a change past the cursor that another writer made. */
+  signal(p: { seq: number; clientId: string | null }): void;
+  status(): SyncStatus;
+  rejected(): RejectedChange[];
+  /** Runs a refused command's input again (a new command); it leaves the list when that succeeds locally. */
+  retry(changeId: string): Promise<RunResult>;
+  discard(changeId: string): void;
+  /** Commands still waiting whose preview names this row (for "Waiting on sync"). */
+  waitingOn(tbl: string, key: Rec): { changeId: string; command: string; state: 'queued' | 'sent' | 'conflicted' }[];
+  /** The last version of a root another writer made (an agent, another phone), for editors. */
+  foreignVersion(root: string, key: Rec): { version: number; by: Author } | null;
+  /** Pulled rows, after their page commits. `quiet`: the first sync (old versions, not edits now). */
+  onApplied(fn: (rows: readonly AppliedRow[], o: { quiet: boolean }) => void): () => void;
+  /** A pushed command's answer (its notices: `overwrote`, `renamed`), as soon as it comes. */
+  onAnswer(fn: (changeId: string, answer: MutationAnswer) => void): () => void;
+  /** Editor drafts (phone-only). */
+  drafts: {
+    get<T>(kind: string, id: string): T | null;
+    put(kind: string, id: string, value: unknown): void;
+    remove(kind: string, id: string): void;
+  };
+  stop(): void;
+}
+
+export interface EngineDeps {
+  /** The user's database, prepared (prepareUserDb) with the catalogue attached as `cat` (prepareCatalog). */
+  sql: SqlDb;
+  owner: string;
+  transport: SyncTransport;
+  device: { id: string; platform: SyncRegister['platform']; name: string; appVersion: string };
+  uuid: () => string;
+  now?: () => Date;
+  setTimeout?: (fn: () => void, ms: number) => unknown;
+  clearTimeout?: (t: unknown) => void;
+  log?: (message: string, e?: unknown) => void;
+}
+
+/** Pushes during a session go at most this often (build spec §6.4). */
+export const PUSH_BATCH_MS = 2_000;
+/** The phone keeps its own changes for Undo as long as the server keeps app change sets. */
+const UNDO_KEEP_MS = 90 * 24 * 60 * 60_000;
+
+const RANK = new Map(OWNED_TABLES.map((t) => [t.name, t.rank]));
+/** FKs whose rows SQLite deletes with their parent, by parent: what a parked row takes with it. */
+const FK_CASCADES = new Map<string, MirrorFk[]>();
+for (const fk of FK_GRAPH) if (fk.inDdl && fk.onDelete === 'cascade') (FK_CASCADES.get(fk.refTable) ?? FK_CASCADES.set(fk.refTable, []).get(fk.refTable)!).push(fk);
+const rankOf = (t: string) => RANK.get(t) ?? 0;
+const isRoot = (t: string) => !registered(t).root;
+const json = (v: unknown) => JSON.stringify(v);
+
+export function createEngine(deps: EngineDeps): Engine {
+  const { sql, owner, transport } = deps;
+  const now = deps.now ?? (() => new Date());
+  const later = deps.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
+  const cancel = deps.clearTimeout ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
+  const log = deps.log ?? ((m, e) => console.warn(`[sync] ${m}`, e ?? ''));
+  const store = new LocalStore(sql, owner);
+
+  let clientId = readMeta(sql, 'client_id');
+  if (!clientId) {
+    clientId = deps.uuid();
+    writeMeta(sql, 'client_id', clientId);
+  }
+  const me = clientId;
+  const actor = { kind: 'app' as const, id: me, name: APP_NAME, scopes: [] };
+
+  // ── listeners ────────────────────────────────────────────────────────────────────────────────
+  const versions = new Map<string, number>();
+  const listeners = new Map<string, Set<() => void>>();
+  const appliedFns = new Set<(rows: readonly AppliedRow[], o: { quiet: boolean }) => void>();
+  const answerFns = new Set<(changeId: string, a: MutationAnswer) => void>();
+  const safely = (f: () => void) => {
+    try {
+      f();
+    } catch (e) {
+      log('a listener failed', e);
+    }
+  };
+  const notify = (tables: Iterable<string>) => {
+    const fns = new Set<() => void>();
+    for (const t of tables) {
+      versions.set(t, (versions.get(t) ?? 0) + 1);
+      listeners.get(t)?.forEach((f) => fns.add(f));
+    }
+    fns.forEach(safely);
+  };
+
+  // ── one SQLite transaction at a time ─────────────────────────────────────────────────────────
+  let chain: Promise<unknown> = Promise.resolve();
+  const locked = <T>(fn: () => Promise<T> | T): Promise<T> => {
+    const p = chain.then(fn, fn) as Promise<T>;
+    chain = p.catch(() => {});
+    return p;
+  };
+  /** BEGIN … COMMIT around `fn` (under the lock); rolls back on a throw. Returns what fn returns. */
+  const transaction = <T>(fn: () => Promise<T> | T): Promise<T> =>
+    locked(async () => {
+      sql.execSync('BEGIN IMMEDIATE');
+      try {
+        sql.execSync('PRAGMA defer_foreign_keys = ON');
+        const out = await fn();
+        sql.execSync('COMMIT');
+        return out;
+      } catch (e) {
+        try {
+          sql.execSync('ROLLBACK');
+        } catch {}
+        throw e;
+      }
+    });
+
+  const cursor = () => store.cursor();
+  let upgradeRequired = false;
+  let lastError: string | null = null;
+  let snapshotting = false;
+
+  const nextMutationId = () => {
+    const n = Number(readMeta(sql, 'mutation_id') ?? 0) + 1;
+    writeMeta(sql, 'mutation_id', String(n));
+    return n;
+  };
+
+  // ── run (§6.4) ───────────────────────────────────────────────────────────────────────────────
+
+  function commandFor(name: string): CommandDef {
+    const def = commandByName(name);
+    if (!def) throw new CommandError('invalid', `No command called ${name}`, { path: ['command'] });
+    if (!def.actors.includes('app')) throw new CommandError('forbidden', `${name} isn't one of the app's commands`);
+    return def;
+  }
+
+  function parse(def: CommandDef, input: unknown): unknown {
+    const p = def.input.safeParse(input ?? {});
+    if (p.success) return p.data;
+    const i = p.error.issues[0]!;
+    throw new CommandError('invalid', `${i.path.join('.')}: ${i.message}`, { path: i.path.map((x) => (typeof x === 'symbol' ? String(x) : x)) });
+  }
+
+  const noticesOf = (out: unknown, tx: LocalTx): Notice[] => [...(((out as { notices?: Notice[] } | null)?.notices) ?? []), ...tx.notices];
+
+  /** An unsent mutation this command may merge into: same key and group, and no later command wrote the same rows. */
+  function coalesceTarget(key: string, groupId: string | null, keys: { tbl: string; rowKey: string }[]): { id: number; change_id: string } | null {
+    const m = sql.getFirstSync<{ id: number; change_id: string; group_id: string | null }>(
+      `SELECT id, change_id, group_id FROM _pending WHERE coalesce_key = ? AND state = 'queued' AND result IS NULL ORDER BY id DESC LIMIT 1`,
+      key,
+    );
+    if (!m || (m.group_id ?? null) !== groupId) return null;
+    for (const k of keys) {
+      const later = sql.getFirstSync('SELECT 1 FROM _pending_writes WHERE mutation_id > ? AND tbl = ? AND row_key = ?', m.id, k.tbl, k.rowKey);
+      if (later) return null;
+    }
+    return m;
+  }
+
+  async function run<O>(name: string, input: unknown, o: { groupId?: string; dryRun?: boolean } = {}): Promise<RunResult<O>> {
+    const def = commandFor(name);
+    if (def.runsOn === 'server') throw new Error(`${name} runs on the server only: use engine.online`);
+    const parsed = parse(def, input);
+    if (o.dryRun) {
+      // The handler sees the mirror and stages its writes; nothing is applied, so there is nothing to roll back.
+      const tx = new LocalTx(store, now().toISOString(), deps.uuid(), actor);
+      const out = await locked(() => def.run(parsed as never, tx));
+      return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
+    }
+    let tables = new Set<string>();
+    const result = await transaction(async () => {
+      const changeId = deps.uuid();
+      const issuedAt = now().toISOString();
+      const tx = new LocalTx(store, issuedAt, changeId, actor);
+      const out = await def.run(parsed as never, tx);
+      if (!tx.staged.length) return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
+      if (def.annotations.readOnlyHint) throw new Error(`${def.name} is read-only but staged writes`);
+      const key = def.coalesceKey?.(parsed as never) ?? null;
+      const groupId = o.groupId ?? null;
+      const staged = tx.staged.map((s) => ({ tbl: s.table, rowKey: keyText(s.table, s.op === 'insert' ? s.row : s.key) }));
+      const target = key && tx.staged.every((s) => s.op === 'update') ? coalesceTarget(key, groupId, staged) : null;
+      let id: string;
+      try {
+        if (target) {
+          const w = new LocalWriter(sql, { mutationId: target.id, changeId: target.change_id, merge: true }, issuedAt);
+          w.apply(tx);
+          tables = w.tables;
+          sql.runSync('UPDATE _pending SET input = ?, issued_at = ? WHERE id = ?', json(input ?? {}), issuedAt, target.id);
+          sql.runSync('UPDATE _changes SET input = ?, issued_at = ? WHERE change_id = ?', json(input ?? {}), issuedAt, target.change_id);
+          id = target.change_id;
+        } else {
+          const mutationId = nextMutationId();
+          const w = new LocalWriter(sql, { mutationId, changeId, merge: false }, issuedAt);
+          w.apply(tx);
+          tables = w.tables;
+          sql.runSync(
+            'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            mutationId,
+            changeId,
+            def.name,
+            json(input ?? {}),
+            issuedAt,
+            groupId,
+            key,
+            cursor(),
+          );
+          sql.runSync(
+            'INSERT INTO _changes (change_id, mutation_id, command, input, issued_at, group_id, undoes_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            changeId,
+            mutationId,
+            def.name,
+            json(input ?? {}),
+            issuedAt,
+            groupId,
+            tx.undone[0] ?? null,
+          );
+          id = changeId;
+        }
+        if (tx.undone.length) {
+          const marks = tx.undone.map(() => '?').join(', ');
+          sql.runSync(`UPDATE _changes SET undone_by_id = ?, undone_at = ? WHERE change_id IN (${marks})`, id, issuedAt, ...tx.undone);
+        }
+      } catch (e) {
+        const f = sqliteFailure(e);
+        throw f ? new CommandError(f.code, f.message) : e;
+      }
+      return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: id };
+    }).catch((e: unknown) => {
+      // A deferred foreign key fails at COMMIT, outside the handler.
+      const f = e instanceof CommandError ? null : sqliteFailure(e);
+      throw f ? new CommandError(f.code, f.message) : e;
+    });
+    if (result.changeId) {
+      notify([...tables, '_pending', '_changes']);
+      kick();
+    }
+    return result;
+  }
+
+  // ── push (§5.2) ──────────────────────────────────────────────────────────────────────────────
+
+  async function register(): Promise<void> {
+    if (readMeta(sql, 'registered') === '1') return;
+    await transport.register({ clientId: me, deviceId: deps.device.id, platform: deps.device.platform, name: deps.device.name, appVersion: deps.device.appVersion, protocol: SYNC_PROTOCOL });
+    await locked(() => writeMeta(sql, 'registered', '1'));
+  }
+
+  interface PendingRow {
+    id: number;
+    change_id: string;
+    command: string;
+    input: string;
+    issued_at: string;
+    group_id: string | null;
+    base_seq: number;
+  }
+
+  async function push(): Promise<void> {
+    await register();
+    for (;;) {
+      const rows = sql.getAllSync<PendingRow>('SELECT id, change_id, command, input, issued_at, group_id, base_seq FROM _pending WHERE result IS NULL ORDER BY id LIMIT ?', SYNC_PUSH_MAX);
+      if (!rows.length) return;
+      // One request per run of mutations made against the same cursor, so conflict notices compare exactly.
+      const batch = rows.filter((r, i) => rows.slice(0, i + 1).every((x) => x.base_seq === rows[0]!.base_seq));
+      await locked(() => {
+        const marks = batch.map(() => '?').join(', ');
+        sql.runSync(`UPDATE _pending SET state = 'sent' WHERE state = 'queued' AND id IN (${marks})`, ...batch.map((r) => r.id));
+      });
+      let res: SyncPushResponse;
+      try {
+        res = await transport.push({
+          clientId: me,
+          protocol: SYNC_PROTOCOL,
+          baseSeq: batch[0]!.base_seq,
+          mutations: batch.map((r) => ({
+            id: r.id,
+            changeId: r.change_id,
+            command: r.command,
+            input: JSON.parse(r.input) as unknown,
+            issuedAt: r.issued_at,
+            ...(r.group_id ? { groupId: r.group_id } : {}),
+          })),
+        });
+      } catch (e) {
+        const f = failure(e);
+        if (f?.status === 426) {
+          upgradeRequired = true;
+          notify(['_status']);
+        }
+        if (f?.status === 409 && f.code === 'unregistered') await locked(() => writeMeta(sql, 'registered', null));
+        throw e;
+      }
+      const answers: [string, MutationAnswer][] = [];
+      await locked(() => {
+        for (const r of res.results) {
+          const m = batch.find((b) => b.id === r.id);
+          if (!m) continue;
+          const answer: MutationAnswer = {
+            status: r.status === 'rejected' || (r.status === 'duplicate' && r.error) ? 'rejected' : 'committed',
+            seq: r.seq ?? null,
+            notices: r.notices,
+            ...(r.error ? { error: r.error } : {}),
+          };
+          sql.runSync('UPDATE _pending SET result = ? WHERE id = ?', json(answer), r.id);
+          answers.push([m.change_id, answer]);
+        }
+      });
+      for (const [id, a] of answers) answerFns.forEach((f) => safely(() => f(id, a)));
+      notify(['_pending']);
+    }
+  }
+
+  // ── pull (§5.3, §5.5) ────────────────────────────────────────────────────────────────────────
+
+  async function refreshCatalog(domain: CatalogDomain): Promise<void> {
+    const since = catalogRev(sql, domain);
+    const release = await transport.catalog(domain, since);
+    const tables = await transaction(() => applyRelease(sql, release));
+    if (tables.length) notify(tables);
+  }
+
+  const shadowOf = (tbl: string, rowKey: string) => sql.getFirstSync<{ row: string | null }>('SELECT row FROM _shadow WHERE tbl = ? AND row_key = ?', tbl, rowKey);
+
+  /** What a key should show: the server's row with every command still pending laid over it (§5.5). Undefined: no shadow. */
+  function overlay(tbl: string, rowKey: string): { row: Rec | null; writes: number } | undefined {
+    const sh = shadowOf(tbl, rowKey);
+    if (!sh) return undefined;
+    let row = sh.row == null ? null : (JSON.parse(sh.row) as Rec);
+    const writes = sql.getAllSync<{ op: 'i' | 'u' | 'd'; cols: string | null }>('SELECT op, cols FROM _pending_writes WHERE tbl = ? AND row_key = ? ORDER BY mutation_id, ord', tbl, rowKey);
+    for (const w of writes) {
+      const cols = w.cols == null ? {} : (JSON.parse(w.cols) as Rec);
+      if (w.op === 'i') row = { ...(row ?? {}), ...cols };
+      else if (w.op === 'u') row = row == null ? null : { ...row, ...cols };
+      else row = null;
+    }
+    return { row, writes: writes.length };
+  }
+
+  /** Writes a key's display row into the mirror; a key no command waits on any more leaves `_shadow`. */
+  function rebuild(tbl: string, rowKey: string): void {
+    const o = overlay(tbl, rowKey);
+    if (!o) return;
+    if (o.row) upsertStored(sql, tbl, completeRow(tbl, o.row));
+    else deleteStored(sql, tbl, keyFromText(tbl, rowKey));
+    if (!o.writes) sql.runSync('DELETE FROM _shadow WHERE tbl = ? AND row_key = ?', tbl, rowKey);
+  }
+
+  /**
+   * "Waiting on sync": a command whose preview the mirror can't show (its parent went, here or on the
+   * server, and the row went with it or was parked) is `conflicted`; one whose preview shows again is
+   * back to `sent` (never `queued`: what was sent must not be merged into).
+   */
+  function markWaiting(): void {
+    const keys = sql.getAllSync<{ tbl: string; row_key: string }>('SELECT DISTINCT tbl, row_key FROM _pending_writes');
+    const hidden = new Set<number>();
+    for (const k of keys) {
+      const o = overlay(k.tbl, k.row_key);
+      if (!o?.row || storedRow(sql, k.tbl, keyFromText(k.tbl, k.row_key))) continue;
+      for (const m of sql.getAllSync<{ id: number }>('SELECT DISTINCT mutation_id AS id FROM _pending_writes WHERE tbl = ? AND row_key = ?', k.tbl, k.row_key)) hidden.add(m.id);
+    }
+    sql.runSync(`UPDATE _pending SET state = 'sent' WHERE state = 'conflicted'`);
+    if (hidden.size) sql.runSync(`UPDATE _pending SET state = 'conflicted' WHERE id IN (${[...hidden].map(() => '?').join(', ')})`, ...hidden);
+  }
+
+  /** Moves a row (and what cascades from it) out of the mirror, keeping the server's copy in `_shadow`. */
+  function park(tbl: string, row: Rec, parked: Set<string>): void {
+    const rowKey = keyText(tbl, row);
+    if (parked.has(`${tbl}|${rowKey}`)) return;
+    parked.add(`${tbl}|${rowKey}`);
+    if (!shadowOf(tbl, rowKey)) {
+      const hasWrites = sql.getFirstSync('SELECT 1 FROM _pending_writes WHERE tbl = ? AND row_key = ?', tbl, rowKey);
+      // With commands pending, the mirror row is a preview: the server's copy is already in _shadow. Without, the row is the server's.
+      if (!hasWrites) sql.runSync('INSERT INTO _shadow (tbl, row_key, row) VALUES (?, ?, ?)', tbl, rowKey, json(row));
+    }
+    for (const child of referencing(tbl, row)) park(child.tbl, child.row, parked);
+    deleteStored(sql, tbl, row);
+  }
+
+  function referencing(tbl: string, row: Rec): { tbl: string; row: Rec }[] {
+    const out: { tbl: string; row: Rec }[] = [];
+    for (const fk of FK_CASCADES.get(tbl) ?? []) {
+      if (fk.refColumns.some((c) => row[c] == null)) continue;
+      const kids = sql.getAllSync<Rec>(`SELECT * FROM "${fk.table}" WHERE ${fk.columns.map((c) => `"${c}" = ?`).join(' AND ')}`, ...fk.refColumns.map((c) => row[c] as string));
+      out.push(...kids.map((k) => ({ tbl: fk.table, row: k })));
+    }
+    return out;
+  }
+
+  /** Rows the mirror can't hold (their parent is gone, here or on the server) leave it until it can (markWaiting then marks their commands). */
+  function settleForeignKeys(): Set<string> {
+    const tables = new Set<string>();
+    const parked = new Set<string>();
+    for (;;) {
+      const bad = sql.getAllSync<{ table: string; rowid: number }>('PRAGMA main.foreign_key_check');
+      if (!bad.length) return tables;
+      for (const v of bad) {
+        const row = sql.getFirstSync<Rec>(`SELECT * FROM "${v.table}" WHERE rowid = ?`, v.rowid);
+        if (!row) continue;
+        park(v.table, row, parked);
+        tables.add(v.table);
+      }
+    }
+  }
+
+  async function applyPage(page: Extract<SyncPullResponse, { rows: unknown }>): Promise<{ tables: Set<string>; applied: AppliedRow[]; acked: boolean }> {
+    return transaction(() => {
+      const tables = new Set<string>();
+      const touched = new Map<string, Set<string>>();
+      const touch = (t: string, k: string) => (touched.get(t) ?? touched.set(t, new Set()).get(t)!).add(k);
+      const applied: AppliedRow[] = [];
+      const deletes = page.rows.filter((r) => r.op === 'delete').sort((a, b) => rankOf(b.tbl) - rankOf(a.tbl));
+      const upserts = page.rows.filter((r) => r.op === 'upsert').sort((a, b) => rankOf(a.tbl) - rankOf(b.tbl));
+      for (const r of [...deletes, ...upserts]) {
+        if (!RANK.has(r.tbl)) continue;
+        const rowKey = keyText(r.tbl, r.key);
+        const key = keyFromText(r.tbl, rowKey);
+        const before = storedRow(sql, r.tbl, key);
+        const own = r.by.kind === 'app' && r.by.clientId === me;
+        if (shadowOf(r.tbl, rowKey)) {
+          sql.runSync('UPDATE _shadow SET row = ? WHERE tbl = ? AND row_key = ?', r.op === 'delete' ? null : json(toStored(r.tbl, r.row!)), r.tbl, rowKey);
+          touch(r.tbl, rowKey);
+        } else if (r.op === 'delete') deleteStored(sql, r.tbl, key);
+        else upsertStored(sql, r.tbl, completeRow(r.tbl, r.row!));
+        tables.add(r.tbl);
+        if (isRoot(r.tbl) && !own)
+          sql.runSync(
+            'INSERT INTO _authors (tbl, row_key, version, by_kind, by_name) VALUES (?, ?, ?, ?, ?) ON CONFLICT (tbl, row_key) DO UPDATE SET version = excluded.version, by_kind = excluded.by_kind, by_name = excluded.by_name',
+            r.tbl,
+            rowKey,
+            Number(r.row?.version ?? r.seq),
+            r.by.kind,
+            r.by.name,
+          );
+        applied.push({ tbl: r.tbl, key, op: r.op, cols: r.cols ?? null, by: r.by, seq: r.seq, own, before: before && fromStored(r.tbl, before), after: r.op === 'delete' ? null : r.row! });
+      }
+      let acked = false;
+      if (page.lastMutationId != null) {
+        const done = sql.getAllSync<{ id: number; change_id: string; command: string; input: string; issued_at: string; result: string }>(
+          'SELECT id, change_id, command, input, issued_at, result FROM _pending WHERE id <= ? AND result IS NOT NULL ORDER BY id',
+          page.lastMutationId,
+        );
+        for (const m of done) {
+          for (const w of sql.getAllSync<{ tbl: string; row_key: string }>('SELECT DISTINCT tbl, row_key FROM _pending_writes WHERE mutation_id = ?', m.id)) touch(w.tbl, w.row_key);
+          sql.runSync('DELETE FROM _pending_writes WHERE mutation_id = ?', m.id);
+          sql.runSync('DELETE FROM _pending WHERE id = ?', m.id);
+          const answer = JSON.parse(m.result) as MutationAnswer;
+          if (answer.status === 'rejected') {
+            sql.runSync(
+              'INSERT INTO _rejected (change_id, command, input, error, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (change_id) DO NOTHING',
+              m.change_id,
+              m.command,
+              m.input,
+              json(answer.error ?? { error: 'internal', message: 'Refused', detail: {} }),
+              m.issued_at,
+            );
+            sql.runSync('DELETE FROM _undo WHERE change_id = ?', m.change_id);
+            sql.runSync('DELETE FROM _changes WHERE change_id = ?', m.change_id);
+          }
+          acked = true;
+        }
+        if (acked) {
+          const old = new Date(now().getTime() - UNDO_KEEP_MS).toISOString();
+          sql.runSync('DELETE FROM _undo WHERE change_id IN (SELECT change_id FROM _changes WHERE issued_at < ?)', old);
+          sql.runSync('DELETE FROM _changes WHERE issued_at < ?', old);
+        }
+      }
+      // Parked rows (no command of their own) and previews that were waiting come back when they can.
+      for (const s of sql.getAllSync<{ tbl: string; row_key: string }>('SELECT tbl, row_key FROM _shadow s WHERE NOT EXISTS (SELECT 1 FROM _pending_writes w WHERE w.tbl = s.tbl AND w.row_key = s.row_key)'))
+        touch(s.tbl, s.row_key);
+      for (const w of sql.getAllSync<{ tbl: string; row_key: string }>(`SELECT DISTINCT w.tbl, w.row_key FROM _pending_writes w JOIN _pending p ON p.id = w.mutation_id WHERE p.state = 'conflicted'`))
+        touch(w.tbl, w.row_key);
+      for (const t of [...touched.keys()].sort((a, b) => rankOf(a) - rankOf(b))) {
+        for (const k of touched.get(t)!) rebuild(t, k);
+        tables.add(t);
+      }
+      for (const t of settleForeignKeys()) tables.add(t);
+      markWaiting();
+      writeMeta(sql, 'cursor', String(page.cursor));
+      return { tables, applied, acked };
+    });
+  }
+
+  async function pull(quiet = false): Promise<void> {
+    if (readMeta(sql, 'cursor') == null || readMeta(sql, 'snapshot') != null) {
+      await snapshot();
+      quiet = true;
+    }
+    let resets = 0;
+    for (;;) {
+      const page = await transport.pull({ clientId: me, cursor: cursor() });
+      if ('reset' in page) {
+        // A snapshot is taken at the server's head, so its cursor is never below the horizon: a second reset is the server's fault.
+        if (resets++) throw new Error('The server asked for a snapshot again right after one');
+        await snapshot();
+        quiet = true;
+        continue;
+      }
+      for (const d of CATALOG_DOMAINS) if ((page.catalog[d as keyof typeof page.catalog] ?? 0) > catalogRev(sql, d)) await refreshCatalog(d);
+      const { tables, applied, acked } = await applyPage(page);
+      notify([...tables, ...(acked ? ['_pending', '_rejected', '_changes'] : [])]);
+      if (applied.length) appliedFns.forEach((f) => safely(() => f(applied, { quiet })));
+      if (!page.more) return;
+    }
+  }
+
+  // ── snapshot (§5.4) ──────────────────────────────────────────────────────────────────────────
+
+  async function snapshot(): Promise<void> {
+    snapshotting = true;
+    notify(['_status']);
+    try {
+      // The snapshot's rows may name catalogue items newer than this device's: the catalogue comes first.
+      for (const d of CATALOG_DOMAINS) await refreshCatalog(d);
+      await transaction(() => {
+        for (const t of [...MIRROR_TABLES].reverse()) sql.execSync(`DELETE FROM "${t}"`);
+        sql.execSync('DELETE FROM _shadow');
+        sql.execSync('DELETE FROM _authors');
+        writeMeta(sql, 'snapshot', 'running');
+        writeMeta(sql, 'cursor', null);
+      });
+      notify(MIRROR_TABLES);
+      let table: string | null = MIRROR_TABLES[0]!;
+      let after: Rec | null = null;
+      let s: number | null = null;
+      while (table) {
+        const page = await transport.snapshot({ table, after, s });
+        s = page.s;
+        // Pages arrive table by table: a parent may come after a child that names it (foods and their revisions).
+        await locked(() => {
+          sql.execSync('PRAGMA foreign_keys = OFF');
+          sql.execSync('BEGIN');
+          try {
+            for (const row of page.rows) upsertStored(sql, page.table, completeRow(page.table, row));
+            sql.execSync('COMMIT');
+          } catch (e) {
+            sql.execSync('ROLLBACK');
+            throw e;
+          } finally {
+            sql.execSync('PRAGMA foreign_keys = ON');
+          }
+        });
+        if (page.after) after = page.after;
+        else {
+          table = page.next;
+          after = null;
+        }
+      }
+      await transaction(() => {
+        // Commands still waiting are laid over the snapshot again.
+        for (const k of sql.getAllSync<{ tbl: string; row_key: string }>('SELECT DISTINCT tbl, row_key FROM _pending_writes')) {
+          const server = storedRow(sql, k.tbl, keyFromText(k.tbl, k.row_key));
+          sql.runSync('INSERT INTO _shadow (tbl, row_key, row) VALUES (?, ?, ?) ON CONFLICT (tbl, row_key) DO UPDATE SET row = excluded.row', k.tbl, k.row_key, server ? json(server) : null);
+          rebuild(k.tbl, k.row_key);
+        }
+        writeMeta(sql, 'cursor', String(s ?? 0));
+        writeMeta(sql, 'snapshot', null);
+      });
+      notify(MIRROR_TABLES);
+    } finally {
+      snapshotting = false;
+      notify(['_status']);
+    }
+  }
+
+  // ── scheduling ───────────────────────────────────────────────────────────────────────────────
+
+  let running: Promise<void> | null = null;
+  let again = false;
+  let stopped = false;
+  let timer: unknown = null;
+
+  function sync(): Promise<void> {
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = (async () => {
+      do {
+        again = false;
+        try {
+          if (upgradeRequired) return;
+          // A push the server refused as a whole (5xx, a gap) still lets the pull bring others' changes; offline, neither can run.
+          let pushFailed: unknown = null;
+          try {
+            await push();
+          } catch (e) {
+            const f = failure(e);
+            if (!f || f.status === 0 || f.status === 426) throw e;
+            pushFailed = e;
+          }
+          await pull();
+          if (pushFailed) throw pushFailed;
+          lastError = null;
+        } catch (e) {
+          const f = failure(e);
+          lastError = f ? `${f.status}${f.code ? ` ${f.code}` : ''}${f.message ? `: ${f.message}` : ''}` : e instanceof Error ? e.message : String(e);
+          if (!f || (f.status !== 0 && f.status !== 426)) log('sync failed', e);
+          return;
+        } finally {
+          notify(['_status']);
+        }
+      } while (again && !stopped);
+    })().finally(() => {
+      running = null;
+    });
+    return running;
+  }
+
+  function kick() {
+    if (stopped || timer) return;
+    timer = later(() => {
+      timer = null;
+      void sync();
+    }, PUSH_BATCH_MS);
+  }
+
+  // ── reads for screens ────────────────────────────────────────────────────────────────────────
+
+  const readRejected = (): RejectedChange[] =>
+    sql
+      .getAllSync<{ change_id: string; command: string; input: string; error: string; at: string }>('SELECT * FROM _rejected ORDER BY at DESC')
+      .map((r) => ({ changeId: r.change_id, command: r.command, input: JSON.parse(r.input) as unknown, error: JSON.parse(r.error) as CommandErrorBody, at: r.at }));
+
+  return {
+    owner,
+    clientId: me,
+    run,
+    undo: (changeId) => run('undo_change', { changeId }),
+    online: async <O>(name: string, input: unknown) => {
+      const def = commandFor(name);
+      parse(def, input);
+      return (await transport.command(def.name, input)) as O;
+    },
+    read: (table, where = {}, order = [], limit) => store.read(table, { owner_id: owner, ...where }, order, limit),
+    aggregate: (a, key, o = {}) => store.aggregate(a, key, o.owner),
+    subscribe(tables, fn) {
+      for (const t of tables) (listeners.get(t) ?? listeners.set(t, new Set()).get(t)!).add(fn);
+      return () => tables.forEach((t) => listeners.get(t)?.delete(fn));
+    },
+    version: (tables) => tables.map((t) => versions.get(t) ?? 0).join('.'),
+    sync,
+    kick,
+    signal(p) {
+      if (p.clientId === me || p.seq <= cursor()) return;
+      void sync();
+    },
+    status() {
+      const c = sql.getFirstSync<{ n: number; k: number }>(`SELECT count(*) AS n, coalesce(sum(state = 'conflicted'), 0) AS k FROM _pending`)!;
+      const r = sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _rejected')!;
+      return { pending: c.n, conflicted: c.k, rejected: r.n, upgradeRequired, lastError, snapshotting };
+    },
+    rejected: readRejected,
+    async retry(changeId) {
+      const r = readRejected().find((x) => x.changeId === changeId);
+      if (!r) throw new CommandError('not_found', 'That change is no longer in the list');
+      const out = await run(r.command, r.input);
+      await locked(() => sql.runSync('DELETE FROM _rejected WHERE change_id = ?', changeId));
+      notify(['_rejected']);
+      return out;
+    },
+    discard(changeId) {
+      void locked(() => sql.runSync('DELETE FROM _rejected WHERE change_id = ?', changeId)).then(() => notify(['_rejected']));
+    },
+    waitingOn(tbl, key) {
+      return sql.getAllSync<{ changeId: string; command: string; state: 'queued' | 'sent' | 'conflicted' }>(
+        `SELECT DISTINCT p.change_id AS changeId, p.command, p.state FROM _pending p JOIN _pending_writes w ON w.mutation_id = p.id WHERE w.tbl = ? AND w.row_key = ? ORDER BY p.id`,
+        tbl,
+        keyText(tbl, { owner_id: owner, ...key }),
+      );
+    },
+    foreignVersion(root, key) {
+      const r = sql.getFirstSync<{ version: number; by_kind: Author['kind']; by_name: string }>('SELECT version, by_kind, by_name FROM _authors WHERE tbl = ? AND row_key = ?', root, keyText(root, { owner_id: owner, ...key }));
+      return r ? { version: r.version, by: { kind: r.by_kind, name: r.by_name } } : null;
+    },
+    onApplied(fn) {
+      appliedFns.add(fn);
+      return () => appliedFns.delete(fn);
+    },
+    onAnswer(fn) {
+      answerFns.add(fn);
+      return () => answerFns.delete(fn);
+    },
+    drafts: {
+      get: <T>(kind: string, id: string) => {
+        const r = sql.getFirstSync<{ value: string }>('SELECT value FROM drafts WHERE kind = ? AND id = ?', kind, id);
+        return r ? (JSON.parse(r.value) as T) : null;
+      },
+      put(kind, id, value) {
+        sql.runSync('INSERT INTO drafts (kind, id, value) VALUES (?, ?, ?) ON CONFLICT (kind, id) DO UPDATE SET value = excluded.value', kind, id, json(value));
+        notify(['drafts']);
+      },
+      remove(kind, id) {
+        sql.runSync('DELETE FROM drafts WHERE kind = ? AND id = ?', kind, id);
+        notify(['drafts']);
+      },
+    },
+    stop() {
+      stopped = true;
+      if (timer) cancel(timer);
+      timer = null;
+    },
+  };
+}

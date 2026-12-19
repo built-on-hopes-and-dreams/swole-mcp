@@ -3,13 +3,12 @@ import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
-import { API_CONTRACT_VERSION } from '@swole/shared';
-import { openLocalDb, type LocalDb } from '../data/db';
-import { createSync, type SyncEngine } from '../data/sync';
+import { API_CONTRACT_VERSION, type Where } from '@swole/shared';
+import type { Engine } from '../data/engine';
+import { openUserData, startSync } from '../data/open';
 import { createLive, type Live } from '../data/live';
-import { createAgentEdits, type AgentEdits } from '../data/agentEdits';
+import { createLiveMarks, rootKey, rootOf, type LiveMarks } from '../data/marks';
 import { createServerViews } from '../features/live/serverViews';
-import { ownRowVersion } from '../data/pull';
 import { appForeground, supabaseLiveTransport } from '../data/liveSupabase';
 import { supabase } from '../auth/supabase';
 import * as Crypto from 'expo-crypto';
@@ -33,13 +32,15 @@ export interface UserScope {
   /** Key-value store in `user-<id>.db` (expo-sqlite kv-store): the persisted query cache. */
   storage: SQLiteStorage;
   queryClient: QueryClient;
-  /** Local-first data the user creates, in `user-<id>.data.db` (ADR 0008). */
-  db: LocalDb;
-  sync: SyncEngine;
+  /**
+   * The user's data (ADRs 0047–0049): the mirror in `user-<id>.rel.db` with the device catalogue
+   * attached, every change a command run here first and synced (docs/features/sync.md).
+   */
+  engine: Engine;
   /** The user's live channel (ADR 0030): a hint the moment their data changes elsewhere. */
   live: Live;
   /** What agents are editing and just changed, for the screens that show it (ADR 0030). */
-  agentEdits: AgentEdits;
+  marks: LiveMarks;
   /** Catalogue + the user's own exercises (ADR 0021). */
   library: ExerciseLibrary;
   activeWorkout: ActiveWorkoutStore;
@@ -63,35 +64,38 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
     defaultOptions: { queries: { gcTime: MAX_CACHE_AGE, staleTime: 30_000, retry: 2 } },
   });
   const persister = createAsyncStoragePersister({ storage, key: 'query-cache' });
-  const db = openLocalDb(userId);
-  // The library first: it lines the stored catalogue up with this app's snapshot before sync pulls.
-  const library = createExerciseLibrary(db, { base: loadBundledCatalog(), uuid: Crypto.randomUUID, kick: () => sync.kick() });
-  const agentEdits = createAgentEdits({ versionOf: (entity, id) => ownRowVersion(db, entity, id)?.version ?? null });
-  const serverViews = createServerViews(queryClient, userId);
-  const sync = createSync(db, {
-    // A first pull (quiet) brings old versions: no screen opened before it has anything to read again.
-    applied: (record, before, quiet) => {
-      if (!quiet) serverViews.changed(record.entity);
-      agentEdits.applied(record, before, quiet);
+  const engine = openUserData(userId);
+  const marks = createLiveMarks({
+    versionOf: (root, id) => {
+      const [r] = engine.read(root, rootKey(root, id) as Where, [], 1);
+      return r ? String(r.version) : null;
     },
-    pushed: (entities) => entities.forEach(serverViews.changed),
+  });
+  const serverViews = createServerViews(queryClient, userId);
+  // Pulled rows light the live marks; screens drawn from server reads (posts, the agents page) read
+  // again for every root that changed, the user's own pushes included (they come back in the pull).
+  // A first sync (quiet) brings old versions: nothing opened before it has anything to read again.
+  engine.onApplied((rows, o) => {
+    marks.applied(rows, o);
+    if (o.quiet) return;
+    for (const root of new Set(rows.map((r) => rootOf(r)?.root).filter((r): r is string => !!r))) serverViews.changed(root);
   });
   // Live: a change made elsewhere (an agent over MCP, another phone) pulls at once, and so does a
-  // (re)join of the channel, which may follow missed hints. Editors follow the local db (useLiveDraft).
+  // (re)join of the channel, which may follow missed hints. Every screen re-reads the tables it lands in.
   const live = createLive(userId, { transport: supabaseLiveTransport(supabase), foreground: appForeground });
-  live.on('sync', () => sync.refresh());
-  live.on('editing', agentEdits.hint);
-  live.onCatchUp(() => sync.refresh());
-  const liveRecords = createLiveRecords(db, library);
-  const activeWorkout = createActiveWorkoutStore(db, sync, library, {
+  live.on('sync', (p) => engine.signal(p));
+  live.on('editing', marks.hint);
+  live.onCatchUp(() => void engine.sync());
+  const library = createExerciseLibrary(engine, { base: loadBundledCatalog(), uuid: Crypto.randomUUID, kick: () => engine.kick() });
+  const liveRecords = createLiveRecords(engine, library);
+  const activeWorkout = createActiveWorkoutStore(engine, library, {
     uuid: Crypto.randomUUID,
     onBackground: (fn) => AppState.addEventListener('change', (s) => s !== 'active' && fn()),
     // Finishing reuses the live ranks' cached boards: the medals stored are the ones it showed.
     rank: liveRecords.ranksFor,
   });
-  const templates = createTemplateStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick(), prefs: (id) => library.prefs().get(id) });
-  const routines = createRoutineStore(db, {
-    kick: () => sync.kick(),
+  const templates = createTemplateStore(engine, { prefs: (id) => library.prefs().get(id) });
+  const routines = createRoutineStore(engine, {
     running: {
       get: () => {
         const w = activeWorkout.getState().workout;
@@ -102,20 +106,20 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   });
   // Re-rank on every change to the workout (cheap unless its done sets changed) and to the log.
   activeWorkout.subscribe((s) => liveRecords.update(s.workout));
-  db.subscribe(['workouts', 'catalog_rows', 'exercises'], () => liveRecords.update(activeWorkout.getState().workout));
+  engine.subscribe(['workouts', 'workout_sets', 'exercises'], () => liveRecords.update(activeWorkout.getState().workout));
   // A restored workout's ranks, off the first frame: they make no news.
   setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
-  const shares = createShareStore(db, { uuid: Crypto.randomUUID, kick: () => sync.kick() });
-  return { userId, storage, queryClient, persister, db, sync, live, agentEdits, library, activeWorkout, templates, liveRecords, routines, shares };
+  const shares = createShareStore(engine);
+  return { userId, storage, queryClient, persister, engine, live, marks, library, activeWorkout, templates, liveRecords, routines, shares };
 }
 
 export function UserScopeProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {
   const scope = useMemo(() => createUserScope(userId), [userId]);
   // No close-on-unmount: StrictMode remounts would reuse a closed db. Unmounted scopes are GC'd;
-  // the sync loop is stopped on sign-out so it can't push with the next user's token.
+  // syncing is stopped on sign-out so it can't push with the next user's token.
   // The live channel likewise closes on sign-out, so it can't hold the last user's token.
   useEffect(() => {
-    const stopSync = scope.sync.start();
+    const stopSync = startSync(scope.engine);
     const stopLive = scope.live.start();
     return () => {
       stopLive();

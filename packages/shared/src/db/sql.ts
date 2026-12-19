@@ -30,7 +30,8 @@ function checkColumn(table: string, col: string) {
 }
 
 const quote = (d: Dialect, id: string) => (d === 'pg' ? `"${id}"` : `"${id}"`);
-const tableRef = (d: Dialect, t: string) => (d === 'pg' ? `app.${quote(d, t)}` : quote(d, t));
+/** Postgres tables live in schema `app`; on the phone a table is the mirror's, or an attached database's (`cat`). */
+const tableRef = (d: Dialect, t: string, schema?: string) => (d === 'pg' ? `app.${quote(d, t)}` : schema ? `${schema}.${quote(d, t)}` : quote(d, t));
 
 class Params {
   readonly list: Scalar[] = [];
@@ -67,11 +68,11 @@ function whereSql(d: Dialect, table: string, where: Where, p: Params, alias = 't
 }
 
 /** select <projection> from <table> t where … order by … limit … */
-export function buildSelect(d: Dialect, table: string, where: Where, o: { order?: Order; limit?: number; projection?: string } = {}): Query {
+export function buildSelect(d: Dialect, table: string, where: Where, o: { order?: Order; limit?: number; projection?: string; schema?: string } = {}): Query {
   const p = new Params(d);
   const order = (o.order ?? []).map(([c, dir]) => (checkColumn(table, c), `t.${quote(d, c)} ${dir}`));
   const text =
-    `select ${o.projection ?? (d === 'pg' ? 'to_jsonb(t) as r' : 't.*')} from ${tableRef(d, table)} t where ${whereSql(d, table, where, p)}` +
+    `select ${o.projection ?? (d === 'pg' ? 'to_jsonb(t) as r' : 't.*')} from ${tableRef(d, table, o.schema)} t where ${whereSql(d, table, where, p)}` +
     (order.length ? ` order by ${order.join(', ')}` : '') +
     (o.limit != null ? ` limit ${Math.max(0, Math.floor(o.limit))}` : '');
   return { text, params: p.list };

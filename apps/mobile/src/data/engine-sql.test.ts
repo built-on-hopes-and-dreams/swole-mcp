@@ -1,0 +1,401 @@
+// The phone engine against the real server (build spec §5.5, §5.6, §6.4, §14 "Phone engine"): every
+// conflict rule of §5.6, the rebuild from shadow, refused commands leaving no ghost and reverting,
+// a server-resolved difference flipping at acknowledgement, a row whose parent is gone marked
+// "Waiting on sync", coalescing, cascades recorded, dry run, Undo before acknowledgement, the
+// catalogue before the rows that need it, snapshot and reset. Each test has its own user; phones are
+// Node SQLite files, the server the API on the harness Postgres. Skips without Postgres binaries.
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { CATALOGUE_ACCOUNT, type Notice } from '@swole/shared';
+import { PG_BIN, mirrorState, startSyncKit, type Phone, type SyncKit } from '../../test/sync-kit';
+import type { MutationAnswer } from './engine';
+
+const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const USERS = Array.from({ length: 24 }, (_, i) => u(i + 1));
+const BENCH = 'cat-bench-press-powerlifting';
+const SQUAT = 'cat-barbell-full-squat';
+
+describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
+  let k: SyncKit;
+  let next = 0;
+  const user = () => USERS[next++]!;
+  before(async () => {
+    k = await startSyncKit(USERS);
+  });
+  after(async () => {
+    await k?.stop();
+  });
+
+  /** A phone that has taken its first sync. */
+  const phone = async (owner: string) => {
+    const p = await k.phone(owner);
+    await p.engine.sync();
+    assert.equal(p.engine.status().lastError, null);
+    return p;
+  };
+  const converged = (p: Phone, owner: string) => {
+    assert.equal(p.engine.status().pending, 0, 'nothing left to send');
+    assert.deepEqual(mirrorState(p), k.serverState(owner), 'the mirror is the server');
+    assert.equal(p.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _shadow')!.n, 0, 'no shadow left');
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const agentOk = async (owner: string, name: string, input: Record<string, unknown>): Promise<any> => {
+    const r = await k.agent(owner, name, input);
+    assert.ok(r.ok, `${name}: ${JSON.stringify(r.body)}`);
+    return r.output;
+  };
+  const template = async (p: Phone, name: string) =>
+    (await p.engine.run<{ template: { id: string } }>('create_template', { name, exercises: [{ exerciseId: BENCH, sets: [{ values: { load: 60, reps: 5 } }] }] })).output.template.id;
+  const answers = (p: Phone) => {
+    const got: { changeId: string; answer: MutationAnswer }[] = [];
+    p.engine.onAnswer((changeId, answer) => got.push({ changeId, answer }));
+    return got;
+  };
+  const codes = (ns: readonly Notice[]) => ns.map((n) => n.code);
+  const tpl = (p: Phone, id: string) => p.engine.read('templates', { id })[0];
+
+  test('first sync is a snapshot; a command shows at once, is pushed once, and its echo leaves the mirror equal to the server', async () => {
+    const me = user();
+    const p = await phone(me);
+    assert.ok(p.calls.includes('GET /v1/sync/snapshot'), 'snapshot first');
+    assert.equal(p.engine.read('profiles').length, 1, 'the sign-up rows arrived');
+    const id = await template(p, 'Push');
+    assert.equal(tpl(p, id)?.name, 'Push', 'shown before any sync');
+    assert.equal(p.engine.status().pending, 1);
+    assert.ok(p.sql.getFirstSync('SELECT 1 FROM _shadow WHERE tbl = ?', 'templates'), 'the server row (none) is shadowed');
+    await p.engine.sync();
+    converged(p, me);
+    assert.notEqual(tpl(p, id)?.version, 0, 'the server version arrived');
+  });
+
+  test('5.6: two writers change different columns of one row: both kept', async () => {
+    const me = user();
+    const p = await phone(me);
+    const id = await template(p, 'Legs');
+    await p.engine.sync();
+    await p.engine.run('update_template_note', { templateId: id, note: 'slow eccentrics' });
+    await agentOk(me, 'rename_template', { templateId: id, version: String(tpl(p, id)!.version), name: 'Legs A' });
+    await p.engine.sync();
+    assert.equal(tpl(p, id)?.name, 'Legs A');
+    assert.equal(tpl(p, id)?.note, 'slow eccentrics');
+    converged(p, me);
+  });
+
+  test('5.6: two writers change the same column: server order wins, and the phone hears `overwrote` with who and what', async () => {
+    const me = user();
+    const p = await phone(me);
+    const got = answers(p);
+    const id = await template(p, 'Pull');
+    await p.engine.sync();
+    const version = String(tpl(p, id)!.version);
+    // The phone renames against what it pulled; the agent's rename commits first.
+    const mine = await p.engine.run('rename_template', { templateId: id, name: 'Pull (phone)' });
+    await agentOk(me, 'rename_template', { templateId: id, version, name: 'Pull (Claude)' });
+    await p.engine.sync();
+    assert.equal(tpl(p, id)?.name, 'Pull (phone)');
+    const answer = got.find((g) => g.changeId === mine.changeId)!.answer;
+    const n = answer.notices.find((x) => x.code === 'overwrote' && x.detail?.column === 'name');
+    assert.ok(n, JSON.stringify(answer.notices));
+    assert.equal(n.detail!.previous, 'Pull (Claude)');
+    assert.equal(n.detail!.by, 'Claude');
+    converged(p, me);
+  });
+
+  test('5.6: an agent changing an aggregate it read at an old version is stale', async () => {
+    const me = user();
+    const p = await phone(me);
+    const id = await template(p, 'Arms');
+    await p.engine.sync();
+    const old = String(tpl(p, id)!.version);
+    await p.engine.run('rename_template', { templateId: id, name: 'Arms 2x' });
+    await p.engine.sync();
+    const r = await k.agent(me, 'rename_template', { templateId: id, version: old, name: 'Arms (Claude)' });
+    assert.equal(r.ok, false);
+    assert.equal((r.body as { error: string }).error, 'stale');
+  });
+
+  test('5.6: the app edits a row another writer deleted: refused, listed under "Couldn\'t sync" with its input, the preview gone', async () => {
+    const me = user();
+    const p = await phone(me);
+    const w = (await agentOk(me, 'log_workout', { name: 'Run', startedAt: '2026-12-18T10:00:00Z', endedAt: '2026-12-18T11:00:00Z', exercises: [{ exerciseId: BENCH, sets: [{ values: { load: 50, reps: 5 } }] }] })).workout;
+    await p.engine.sync();
+    await p.engine.run('update_workout_details', { workoutId: w.id, note: 'felt good' });
+    assert.equal(p.engine.read('workouts', { id: w.id })[0]?.note, 'felt good');
+    await agentOk(me, 'delete_workout', { workoutId: w.id, version: w.version });
+    await p.engine.sync();
+    assert.equal(p.engine.read('workouts', { id: w.id }).length, 0, 'no ghost');
+    const [rej] = p.engine.rejected();
+    assert.equal(rej?.command, 'update_workout_details');
+    assert.equal(rej?.error.error, 'not_found');
+    assert.deepEqual(rej?.input, { workoutId: w.id, note: 'felt good' });
+    converged(p, me);
+    // Discard takes it off the list.
+    p.engine.discard(rej!.changeId);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(p.engine.rejected().length, 0);
+  });
+
+  test('5.6: the app adds a child under a parent deleted elsewhere: "Waiting on sync" until refused, then no ghost', async () => {
+    const me = user();
+    const p = await phone(me);
+    const w = (await agentOk(me, 'log_workout', { name: 'Lift', startedAt: '2026-12-18T10:00:00Z', endedAt: '2026-12-18T11:00:00Z', exercises: [{ exerciseId: BENCH, sets: [{ values: { load: 50, reps: 5 } }] }] })).workout;
+    await p.engine.sync();
+    const [inst] = p.engine.read('workout_exercises', { workout_id: w.id });
+    const added = await p.engine.run<{ setId: string }>('add_workout_set', { instanceId: inst!.id as string, values: { load: 55, reps: 5 } });
+    assert.equal(p.engine.read('workout_sets', { workout_id: w.id }).length, 2);
+    await agentOk(me, 'delete_workout', { workoutId: w.id, version: w.version });
+    // The push fails as a whole (the server is down for it); the pull still brings the delete.
+    p.fail('error', 1, 'sync/push');
+    await p.engine.sync();
+    assert.equal(p.engine.status().conflicted, 1, 'its parent is gone: waiting on sync');
+    assert.equal(p.engine.waitingOn('workout_sets', { id: added.output.setId })[0]?.state, 'conflicted');
+    assert.equal(p.engine.read('workout_sets', { id: added.output.setId }).length, 0, 'the preview row is out of the mirror');
+    assert.equal(p.engine.read('workouts', { id: w.id }).length, 0);
+    await p.engine.sync();
+    assert.equal(p.engine.rejected()[0]?.command, 'add_workout_set');
+    converged(p, me);
+  });
+
+  test('5.6: the same natural row made on two phones is one row', async () => {
+    const me = user();
+    const [a, b] = [await phone(me), await phone(me)];
+    await a.engine.run('set_exercise_preference', { exerciseId: BENCH, favorite: true });
+    await b.engine.run('set_exercise_preference', { exerciseId: BENCH, note: 'elbows in' });
+    await a.engine.sync();
+    await b.engine.sync();
+    await a.engine.sync();
+    const rows = k.serverRows(me, 'exercise_preferences');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]!.favorite, true);
+    assert.equal(rows[0]!.note, 'elbows in');
+    converged(a, me);
+    converged(b, me);
+  });
+
+  test('5.6: the same template name made on two phones: "Push" and "Push 2"; the second phone flips at acknowledgement', async () => {
+    const me = user();
+    const [a, b] = [await phone(me), await phone(me)];
+    const got = answers(b);
+    await template(a, 'Push');
+    const second = await b.engine.run<{ template: { id: string; name: string } }>('create_template', { name: 'Push', exercises: [] });
+    assert.equal(second.output.template.name, 'Push', 'the phone knew no other Push');
+    await a.engine.sync();
+    await b.engine.sync();
+    assert.equal(tpl(b, second.output.template.id)?.name, 'Push 2', "flipped to the server's name");
+    assert.ok(codes(got.find((g) => g.changeId === second.changeId)!.answer.notices).includes('renamed'));
+    await a.engine.sync();
+    converged(a, me);
+    converged(b, me);
+  });
+
+  test('5.6: two workouts started on two devices are both running', async () => {
+    const me = user();
+    const [a, b] = [await phone(me), await phone(me)];
+    await a.engine.run('start_workout', { name: 'Morning' });
+    await b.engine.run('start_workout', { name: 'Gym' });
+    await a.engine.sync();
+    await b.engine.sync();
+    await a.engine.sync();
+    for (const p of [a, b]) assert.deepEqual(p.engine.read('workouts', { ended_at: null }, [['name', 'asc']]).map((w) => w.name), ['Gym', 'Morning']);
+    converged(a, me);
+    converged(b, me);
+  });
+
+  test('5.6: concurrent inserts into one list: both kept, in the same order everywhere', async () => {
+    const me = user();
+    const [a, b] = [await phone(me), await phone(me)];
+    const id = await template(a, 'Full body');
+    await a.engine.sync();
+    await b.engine.sync();
+    await a.engine.run('add_template_exercise', { templateId: id, exerciseId: SQUAT });
+    await b.engine.run('add_template_exercise', { templateId: id, exerciseId: 'cat-barbell-deadlift' });
+    await a.engine.sync();
+    await b.engine.sync();
+    await a.engine.sync();
+    const order = (p: Phone) => p.engine.read('template_exercises', { template_id: id }, [['position', 'asc']]).map((e) => e.exercise_id);
+    assert.equal(order(a).length, 3);
+    assert.deepEqual(order(a), order(b));
+    converged(a, me);
+    converged(b, me);
+  });
+
+  test('a refused update reverts to the server row', async () => {
+    const me = user();
+    const p = await phone(me);
+    const id = await template(p, 'Core');
+    await p.engine.sync();
+    const version = String(tpl(p, id)!.version);
+    await p.engine.run('rename_template', { templateId: id, name: 'Core 2.0' });
+    await agentOk(me, 'delete_template', { templateId: id, version });
+    await p.engine.sync();
+    assert.equal(tpl(p, id)?.name, 'Core', 'back to the server name');
+    assert.notEqual(tpl(p, id)?.archived_at, null);
+    assert.equal(p.engine.rejected()[0]?.command, 'rename_template');
+    converged(p, me);
+  });
+
+  test('coalescing: unsent edits of one value are one mutation carrying the last input; a sent one is never merged into', async () => {
+    const me = user();
+    const p = await phone(me);
+    const w = (await p.engine.run<{ workoutId: string }>('start_workout', {})).output.workoutId;
+    const inst = (await p.engine.run<{ instanceId: string }>('add_workout_exercise', { workoutId: w, exerciseId: BENCH })).output.instanceId;
+    await p.engine.sync();
+    const [set] = p.engine.read('workout_sets', { workout_exercise_id: inst }, [['position', 'asc']]);
+    const first = await p.engine.run('update_workout_set', { setId: set!.id as string, values: { load: 80 } });
+    const second = await p.engine.run('update_workout_set', { setId: set!.id as string, values: { load: 82.5 } });
+    const third = await p.engine.run('update_workout_set', { setId: set!.id as string, values: { load: 85 } });
+    assert.equal(second.changeId, first.changeId);
+    assert.equal(third.changeId, first.changeId);
+    assert.equal(p.engine.status().pending, 1);
+    assert.equal(p.engine.read('workout_sets', { id: set!.id as string })[0]?.m_load, 85);
+    // Another column is another key: a new mutation.
+    const reps = await p.engine.run('update_workout_set', { setId: set!.id as string, values: { reps: 8 } });
+    assert.notEqual(reps.changeId, first.changeId);
+    await p.engine.sync();
+    assert.equal(k.serverRows(me, 'workout_sets').find((s) => s.id === set!.id)!.m_load, 85);
+    converged(p, me);
+  });
+
+  test('cascades are recorded, children first; Undo before the acknowledgement restores the preview from _undo', async () => {
+    const me = user();
+    const p = await phone(me);
+    const w = (await p.engine.run<{ workoutId: string }>('start_workout', {})).output.workoutId;
+    const inst = (await p.engine.run<{ instanceId: string }>('add_workout_exercise', { workoutId: w, exerciseId: BENCH })).output.instanceId;
+    await p.engine.sync();
+    const before = mirrorState(p);
+    const sets = p.engine.read('workout_sets', { workout_exercise_id: inst }).length;
+    assert.ok(sets > 0);
+    p.fail('offline', 100);
+    const removed = await p.engine.run('remove_workout_exercise', { instanceId: inst });
+    const writes = p.sql.getAllSync<{ tbl: string; op: string }>(
+      'SELECT w.tbl, w.op FROM _pending_writes w JOIN _pending p ON p.id = w.mutation_id WHERE p.change_id = ? ORDER BY w.ord',
+      removed.changeId!,
+    );
+    assert.equal(writes.filter((x) => x.tbl === 'workout_sets' && x.op === 'd').length, sets, 'every set recorded');
+    const order = writes.map((x) => x.tbl);
+    assert.ok(order.lastIndexOf('workout_sets') < order.indexOf('workout_exercises'), 'children before their parent');
+    assert.equal(p.engine.read('workout_sets', { workout_exercise_id: inst }).length, 0);
+    // Undo, still offline: the phone's own log has the before-images.
+    await p.engine.undo(removed.changeId!);
+    // The rows come back as they were; their change numbers are the server's to give at acknowledgement.
+    const bare = (rows: string[] | undefined) => (rows ?? []).map((r) => JSON.stringify({ ...(JSON.parse(r) as object), seq: null, version: null }));
+    const restored = mirrorState(p);
+    for (const t of ['workout_exercises', 'workout_sets', 'workout_exercise_metrics', 'workout_exercise_set_types']) assert.deepEqual(bare(restored[t]), bare(before[t]), `${t} restored`);
+    await assert.rejects(p.engine.undo(removed.changeId!), { code: 'conflict' }, 'an undone change is not undone twice');
+    p.fail(null);
+    await p.engine.sync();
+    assert.equal(k.serverRows(me, 'workout_sets').length, sets);
+    converged(p, me);
+  });
+
+  test('Undo of an editor save undoes the whole group, after acknowledgement too', async () => {
+    const me = user();
+    const p = await phone(me);
+    const id = await template(p, 'Upper');
+    await p.engine.sync();
+    const group = '7a1f0c2e-1111-4222-8333-944455556666';
+    const a = await p.engine.run('rename_template', { templateId: id, name: 'Upper A' }, { groupId: group });
+    await p.engine.run('update_template_note', { templateId: id, note: 'heavy' }, { groupId: group });
+    await p.engine.sync();
+    await p.engine.undo(a.changeId!);
+    assert.equal(tpl(p, id)?.name, 'Upper');
+    assert.equal(tpl(p, id)?.note, '');
+    await p.engine.sync();
+    assert.equal(p.engine.rejected().length, 0);
+    converged(p, me);
+  });
+
+  test('dry run answers the notices and writes nothing, offline', async () => {
+    const me = user();
+    const p = await phone(me);
+    const id = await template(p, 'Push day');
+    await p.engine.run('create_routine', { name: 'PPL', schedule: { kind: 'weekly', days: { mon: id } }, startDate: '2026-12-21', timeZone: 'Asia/Kolkata' });
+    p.fail('offline', 100);
+    const state = mirrorState(p);
+    const pending = p.engine.status().pending;
+    const dry = await p.engine.run('delete_template', { templateId: id }, { dryRun: true });
+    assert.deepEqual(codes(dry.notices), ['used_by_routine']);
+    assert.equal(dry.changeId, null);
+    assert.deepEqual(mirrorState(p), state);
+    assert.equal(p.engine.status().pending, pending);
+  });
+
+  test('a dropped push answer: the retry is a duplicate with the stored outcome, applied once', async () => {
+    const me = user();
+    const p = await phone(me);
+    const id = await template(p, 'Once');
+    p.fail('drop', 1, 'sync/push');
+    await p.engine.sync();
+    assert.ok(p.engine.status().lastError);
+    assert.equal(p.engine.status().pending, 1, 'kept until an answer comes');
+    await p.engine.sync();
+    assert.equal(k.serverRows(me, 'templates').filter((t) => t.id === id).length, 1);
+    converged(p, me);
+  });
+
+  test('the catalogue comes before the rows that need it, in a snapshot and in a page; the live signal of its own push is ignored', async () => {
+    const me = user();
+    const p = await k.phone(me, { bundle: [] });
+    assert.equal(p.engine.read('exercises', { owner_id: CATALOGUE_ACCOUNT }).length, 0, 'an empty catalogue');
+    await p.engine.sync();
+    assert.ok(p.calls.indexOf('GET /v1/catalog/exercises') < p.calls.indexOf('GET /v1/sync/snapshot'), 'the release before the snapshot');
+    assert.equal(p.engine.read('exercises', { owner_id: CATALOGUE_ACCOUNT, id: SQUAT }).length, 1);
+    assert.equal(p.sql.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM cat.exercise_search WHERE exercise_search MATCH 'squat'`)!.n > 0, true, 'search follows the release');
+    // A new release, and an agent's workout naming its new exercise: the page says so, and the release lands first.
+    const CAT = CATALOGUE_ACCOUNT;
+    const rev = Number(k.kit.pg.sql(`select max(rev) from app.catalog_releases where domain = 'exercises';`)) + 1;
+    k.kit.pg.sql(`
+      insert into app.catalog_releases (domain, rev) values ('exercises', ${rev});
+      insert into app.exercises (owner_id, id, name, catalog_rev) values ('${CAT}', 'cat-engine-test-lift', 'Engine test lift', ${rev});
+      insert into app.exercise_metrics (owner_id, exercise_id, metric_id, position) values ('${CAT}', 'cat-engine-test-lift', 'load', 0), ('${CAT}', 'cat-engine-test-lift', 'reps', 1);
+      insert into app.exercise_set_types (owner_id, exercise_id, set_type_id) values ('${CAT}', 'cat-engine-test-lift', 'main');`);
+    await agentOk(me, 'log_workout', { name: 'New lift', startedAt: '2026-12-18T10:00:00Z', endedAt: '2026-12-18T11:00:00Z', exercises: [{ exerciseId: 'cat-engine-test-lift', sets: [{ values: { load: 40, reps: 8 } }] }] });
+    let seenWithExercise: boolean | null = null;
+    p.engine.onApplied((rows) => {
+      if (rows.some((r) => r.tbl === 'workout_exercises')) seenWithExercise = p.engine.read('exercises', { owner_id: CATALOGUE_ACCOUNT, id: 'cat-engine-test-lift' }).length === 1;
+    });
+    await p.engine.sync();
+    assert.equal(seenWithExercise, true, 'the release was applied before the page that needs it');
+    const n = p.calls.length;
+    p.engine.signal({ seq: 1_000_000, clientId: p.engine.clientId });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(p.calls.length, n, 'its own push: no pull');
+    converged(p, me);
+  });
+
+  test('a cursor below the log horizon resets to a snapshot, keeping commands not yet sent', async () => {
+    const me = user();
+    const p = await phone(me);
+    await template(p, 'Before');
+    await p.engine.sync();
+    const queued = await template(p, 'Queued');
+    // Another writer moves on, and the server forgets the history before it: the phone's cursor is below the horizon.
+    await agentOk(me, 'create_template', { name: 'Elsewhere', exercises: [] });
+    k.kit.pg.sql(`update sync.state set min_seq = seq where owner_id = '${me}';`);
+    p.fail('error', 1, 'sync/push');
+    await p.engine.sync();
+    assert.ok(p.calls.filter((c) => c === 'GET /v1/sync/snapshot').length > 1, 'a second snapshot');
+    assert.equal(tpl(p, queued)?.name, 'Queued', 'the unsent command is laid over the snapshot');
+    assert.equal(p.engine.read('templates', { name: 'Elsewhere' }).length, 1);
+    await p.engine.sync();
+    converged(p, me);
+  });
+
+  test('an agent change lights the live marks with who and which columns; a first sync is quiet', async () => {
+    const { createLiveMarks } = await import('./marks');
+    const me = user();
+    const p = await k.phone(me);
+    const marks = createLiveMarks({ versionOf: () => null, setTimeout: () => 0 as never, clearTimeout: () => {} });
+    p.engine.onApplied((rows, o) => marks.applied(rows, o));
+    const id = (await agentOk(me, 'create_template', { name: 'From Claude', exercises: [] })).template.id as string;
+    await p.engine.sync();
+    assert.equal(marks.get('templates', id).edit, null, 'quiet on the first sync');
+    const version = String(tpl(p, id)!.version);
+    await agentOk(me, 'rename_template', { templateId: id, version, name: 'From Claude 2' });
+    await p.engine.sync();
+    const edit = marks.get('templates', id).edit!;
+    assert.equal(edit.by, 'Claude');
+    assert.deepEqual(edit.changes.find((c) => c.tbl === 'templates')?.cols, ['name', 'updated_at']);
+    assert.equal(p.engine.foreignVersion('templates', { id })?.by.name, 'Claude');
+  });
+});

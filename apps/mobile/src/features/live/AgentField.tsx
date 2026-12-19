@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import type { SyncEntity } from '@swole/shared';
-import { useAgentEditView } from '../../data/useAgentEdits';
+import type { FieldMark } from '../../data/marks';
+import { useLiveMarkView } from '../../data/useMarks';
 import { AgentEditScope, LiveMark } from '../../ui/AgentEdit';
 import { useUserScope } from '../../user/UserScope';
 
@@ -12,17 +12,18 @@ import { useUserScope } from '../../user/UserScope';
  * row, it doesn't speak to screen readers: the screen that opens the document does.
  */
 export function AgentField({
-  entity,
+  root,
   id,
-  path,
+  field,
+  what,
   style,
   children,
-}: PropsWithChildren<{ entity: SyncEntity; id: string; path: string; style?: StyleProp<ViewStyle> }>) {
-  const { agentEdits } = useUserScope();
-  const agent = useAgentEditView(agentEdits, entity, id);
+}: PropsWithChildren<{ root: string; id: string; field: FieldMark; /** Names the document for screen readers ("exercise"). */ what: string; style?: StyleProp<ViewStyle> }>) {
+  const { marks } = useUserScope();
+  const agent = useLiveMarkView(marks, root, id);
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what={entity} bar="thin" announce={false}>
-      <LiveMark path={path} style={style}>
+    <AgentEditScope editing={agent.editing} shown={agent.shown} what={what} bar="thin" announce={false}>
+      <LiveMark field={field} style={style}>
         {children}
       </LiveMark>
     </AgentEditScope>

@@ -12,15 +12,15 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
-import { FLASH_MS, tagHolder, touches, type AgentEdit } from '../data/agentEdits';
+import { FLASH_MS, tagHolder, touches, type FieldMark, type LiveEdit } from '../data/marks';
 import { useTheme } from '../theme/ThemeProvider';
 import { accentFill, glow } from './energy';
 import { Label } from './Text';
 
 /**
- * How an agent's work shows on a screen (ADR 0030, data/agentEdits.ts). A screen that shows one
+ * How an agent's work shows on a screen (ADR 0030, data/marks.ts). A screen that shows one
  * document wraps it in AgentEditScope; each field, row or card that shows part of it is a
- * LiveMark with the path of that part. While an agent edits the document a thin bar sweeps along
+ * LiveMark naming the rows (and column) it shows. While an agent edits the document a thin bar sweeps along
  * the top with "<agent> is editing"; when the change lands, the parts it changed glow and fade,
  * and "<agent> edited" sits by the first of them for a few seconds (or in the top bar when no
  * marked part shows the change). With reduced motion nothing moves: the glow and the bar are
@@ -28,7 +28,7 @@ import { Label } from './Text';
  */
 
 /** "Claude edited", or "Claude added" for a change that made the document. */
-const didWhat = (e: AgentEdit) => `${e.by} ${e.added ? 'added' : 'edited'}`;
+const didWhat = (e: LiveEdit) => `${e.by} ${e.added ? 'added' : 'edited'}`;
 /** The glow holds at its height for this share of FLASH_MS, then fades over the rest. */
 const GLOW_HOLD = 1 / 3;
 /** The "is editing" bar: its height, and the share of its width the bright part takes. */
@@ -43,14 +43,14 @@ const TAG_PAD_Y = 2;
 
 interface Mark {
   id: number;
-  paths: readonly string[];
+  fields: readonly FieldMark[];
 }
 interface Marks {
   add(mark: Mark): void;
   remove(id: number): void;
 }
 interface Scope {
-  shown: AgentEdit | null;
+  shown: LiveEdit | null;
   editing: string | null;
   /** The mark that carries "<agent> edited": the first on screen that shows the change. */
   holder: number | null;
@@ -60,11 +60,11 @@ interface Scope {
 }
 const AgentEditContext = createContext<Scope>({ shown: null, editing: null, holder: null, unplaced: false, marks: null });
 let nextMark = 1;
-const NONE: readonly string[] = Object.freeze([]);
+const NONE: readonly FieldMark[] = Object.freeze([]);
 const NONE_MARKS: readonly Mark[] = Object.freeze([]);
 
 /**
- * One document on screen. `editing` and `shown` come from useAgentEditView; `what` names the
+ * One document on screen. `editing` and `shown` come from useLiveMarkView; `what` names the
  * document for screen readers ("template"). The top bar sits at `inset` from the scope's top, or,
  * with `bar={false}`, wherever the screen puts an AgentEditTop.
  */
@@ -80,7 +80,7 @@ export function AgentEditScope({
   children,
 }: PropsWithChildren<{
   editing: string | null;
-  shown: AgentEdit | null;
+  shown: LiveEdit | null;
   what: string;
   /** Where the top bar sits from the top of the scope: the safe-area inset when the scope wraps a whole Screen. */
   inset?: number;
@@ -88,8 +88,8 @@ export function AgentEditScope({
   bar?: boolean | 'thin';
   /** False when another scope on the screen speaks for the same document. */
   announce?: boolean;
-  /** Paths of this document that another scope on the screen shows (the favourite star in a header). */
-  placed?: readonly string[];
+  /** Fields of this document that another scope on the screen shows (the favourite star in a header). */
+  placed?: readonly FieldMark[];
   style?: StyleProp<ViewStyle>;
 }>) {
   // The marks on screen, in the order they registered. They register in layout effects, which
@@ -99,9 +99,10 @@ export function AgentEditScope({
     () => ({ add: (m) => setList((l) => [...l, m]), remove: (id) => setList((l) => l.filter((m) => m.id !== id)) }),
     [],
   );
-  const at = shown ? tagHolder([...list.flatMap((m) => m.paths), ...placed], shown.paths) : null;
-  // Two marks with the same path (a stat shown twice): the first to register carries the tag.
-  const holder = at === null ? null : (list.find((m) => m.paths.includes(at))?.id ?? null);
+  const owners = list.flatMap((m) => m.fields.map(() => m.id));
+  const at = shown ? tagHolder([...list.flatMap((m) => m.fields), ...placed], shown.changes) : null;
+  // Two marks showing the same field (a stat shown twice): the first to register carries the tag.
+  const holder = at === null ? null : (owners[at] ?? null);
   const unplaced = !!shown && at === null;
   const value = useMemo(() => ({ shown, editing, holder, unplaced, marks }), [shown, editing, holder, unplaced, marks]);
   useEffect(() => {
@@ -122,28 +123,28 @@ export function AgentEditScope({
 }
 
 /**
- * A part of the document on screen. `path` is where it sits in the document (diffPaths: keys
- * joined by "/", a list item by its id), or several when one part shows more than one field.
+ * A part of the document on screen. `field` names the rows it shows (a table, the key values that pick
+ * them, and the column when it shows one), or several when one part shows more than one field.
  * `active` false (a hidden row) takes it out of the running for the tag.
  */
 export function LiveMark({
-  path,
+  field,
   active = true,
   style,
   children,
-}: PropsWithChildren<{ path: string | readonly string[]; active?: boolean; style?: StyleProp<ViewStyle> }>) {
+}: PropsWithChildren<{ field: FieldMark | readonly FieldMark[]; active?: boolean; style?: StyleProp<ViewStyle> }>) {
   const { shown, marks, holder } = use(AgentEditContext);
-  const paths = typeof path === 'string' ? [path] : path;
-  const key = paths.join('|');
+  const fields: readonly FieldMark[] = Array.isArray(field) ? field : [field as FieldMark];
+  const key = JSON.stringify(fields);
   const id = useRef(0);
   if (id.current === 0) id.current = nextMark++;
   useLayoutEffect(() => {
     if (!marks || !active) return;
-    marks.add({ id: id.current, paths });
+    marks.add({ id: id.current, fields });
     return () => marks.remove(id.current);
   }, [marks, key, active]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!marks) return <View style={style}>{children}</View>;
-  const lit = !!shown && shown.paths.some((p) => paths.some((m) => touches(m, p)));
+  const lit = !!shown && shown.changes.some((c) => fields.some((f) => touches(f, c)));
   return (
     <View style={style}>
       {children}
@@ -160,7 +161,7 @@ export function LiveRow({
   style,
   radius,
   children,
-}: PropsWithChildren<{ editing: string | null; shown: AgentEdit | null; style?: StyleProp<ViewStyle>; /** Corner radius of the glow: the row's own (a card's), `radius.sm` when left out. */ radius?: number }>) {
+}: PropsWithChildren<{ editing: string | null; shown: LiveEdit | null; style?: StyleProp<ViewStyle>; /** Corner radius of the glow: the row's own (a card's), `radius.sm` when left out. */ radius?: number }>) {
   return (
     <View style={style}>
       {children}
@@ -279,7 +280,7 @@ function Tag({ text, live = false }: { text: string; live?: boolean }) {
 /** What a top bar shows for one document: who is editing it, or its last change where no part shows it. */
 export interface AgentBarLine {
   editing: string | null;
-  edited: AgentEdit | null;
+  edited: LiveEdit | null;
 }
 const NONE_LINES: readonly AgentBarLine[] = Object.freeze([]);
 

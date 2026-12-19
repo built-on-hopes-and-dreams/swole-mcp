@@ -1,0 +1,83 @@
+/**
+ * Opens a signed-in user's data (build spec §6.1, §12.4): the device catalogue `catalog.db` (made from
+ * the bundled release on first launch) attached to the user's `user-<id>.rel.db`, both brought to this
+ * build's layout, and the engine over them. The document-store file of earlier builds
+ * (`user-<id>.data.db`) is deleted: its dev data is discarded and a snapshot fills the new mirror.
+ */
+import { AppState, Platform } from 'react-native';
+import { onlineManager } from '@tanstack/react-query';
+import Constants from 'expo-constants';
+import * as Crypto from 'expo-crypto';
+import { defaultDatabaseDirectory, deleteDatabaseSync, openDatabaseSync } from 'expo-sqlite';
+import { bundledExerciseRelease, deviceId, prepareCatalog, type BundledExercises, type BundledVectors } from './catalog';
+import { createEngine, type Engine } from './engine';
+import { prepareUserDb } from './schema';
+import { apiTransport } from './transport';
+
+/** The exercise catalogue and its meaning-search vectors as this build bundles them (scripts/catalog). */
+function bundled() {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const base = require('../features/exercises/catalog-snapshot.json') as BundledExercises;
+  const vectors = require('../features/exercises/catalog-vectors.json') as BundledVectors;
+  /* eslint-enable @typescript-eslint/no-require-imports */
+  return [bundledExerciseRelease(base, vectors.version === base.version ? vectors : null)];
+}
+
+export function openUserData(userId: string): Engine {
+  try {
+    deleteDatabaseSync(`user-${userId}.data.db`);
+  } catch {
+    // Not there: nothing to discard.
+  }
+  const sql = openDatabaseSync(`user-${userId}.rel.db`);
+  sql.execSync('PRAGMA journal_mode = WAL');
+  const dir = String(defaultDatabaseDirectory).replace(/^file:\/\//, '');
+  sql.execSync(`ATTACH DATABASE '${`${dir}/catalog.db`.replace(/'/g, "''")}' AS cat`);
+  prepareUserDb(sql);
+  prepareCatalog(sql, bundled);
+  return createEngine({
+    sql,
+    owner: userId,
+    transport: apiTransport,
+    device: {
+      id: deviceId(sql, Crypto.randomUUID),
+      platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'web' ? 'web' : 'android',
+      name: String(Constants.deviceName ?? ''),
+      appVersion: Constants.expoConfig?.version ?? '0.0.0',
+    },
+    uuid: Crypto.randomUUID,
+  });
+}
+
+/** A failed sync is tried again after this long, doubling up to the cap (ADR 0008's backoff). */
+const backoffMs = (attempt: number) => Math.min(15 * 60_000, 5_000 * 2 ** Math.max(0, attempt - 1));
+
+/**
+ * Keeps the user's data syncing while they are signed in: at once, whenever the app comes to the
+ * front or the network comes back, and again with backoff after a failure the server caused. A
+ * local command kicks a push itself; the live signal pulls (UserScope). Returns stop.
+ */
+export function startSync(engine: Engine): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let attempt = 0;
+  let stopped = false;
+  const run = async () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    await engine.sync();
+    const s = engine.status();
+    if (stopped) return;
+    if (s.lastError && !s.upgradeRequired && onlineManager.isOnline()) timer = setTimeout(() => void run(), backoffMs(++attempt));
+    else attempt = 0;
+  };
+  const app = AppState.addEventListener('change', (s) => s === 'active' && void run());
+  const net = onlineManager.subscribe((online) => online && void run());
+  void run();
+  return () => {
+    stopped = true;
+    if (timer) clearTimeout(timer);
+    app.remove();
+    net();
+    engine.stop();
+  };
+}
