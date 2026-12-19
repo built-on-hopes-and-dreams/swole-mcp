@@ -26,3 +26,14 @@ Every synced table stored `(id, user_id, doc jsonb, sync columns)`: workout exer
 - Every document reader (handlers, stats, records, social SQL, phone stores) is rewritten on rows. Old code is deleted, not kept beside the new.
 - The CHECK grammar the generator understands is fixed (build spec §10.3, plus the two-column forms `split_part(x,'/',1) = y::text` and `x = y::text || '…'` the baseline uses); anything else is a named trigger.
 - Supabase's Data API does not expose `app`, `sync` or `private`.
+
+## Where the build departs from the build spec (found by the tests; each the fix closest to its intent)
+- **Roots `consents` and `data_sources` have `version`.** The spec's DDL left it out, but they are roots in the registry and `sync.stamp` sets `version` on every root write, so any command writing them failed.
+- **`sync.stamp`'s no-op check leaves out stored generated columns.** In a BEFORE trigger they are still null in NEW, so every update of a table with `day` or `*_owner_id` looked like a change and was logged. `sync.register` passes the table's generated columns to the trigger.
+- **`app.delete_account` deletes owned rows children first** (registry rank, descending) before the account row. The single cascade from `accounts` checked a no-action reference (a workout's own exercise) before the other cascade path had removed the referencing row, and failed.
+- **Foreign-key indexes added** where nothing found the referencing rows of a deletable parent: `exercise_preferences (exercise_owner_id, exercise_id)`, `cheers` and `comments` by workout, `reports` by reporter, target, comment, share and workout, `notifications` by actor, share and workout. The structure test accepts an index whose leading columns name one row of some FK's parent (one instance's sets), so the biggest tables gain no index.
+- **Avatar policies** carried over inline `coalesce(auth.jwt() ->> 'client_id', '') = ''` in place of `public.is_first_party()`, which went with the squash.
+- **The lookup seed is `00_lookups-<sha8>.sql`**, not `00_lookups.sql`: `supabase db push --include-seed` runs a seed file once, so a changed vocabulary must be a new file (the vectors seed already works this way).
+- **Retired catalogue exercises are archived** (`archived_at`) as well as carrying `replaced_by_id`, as they were tombstoned before; one that leaves the source unlisted is archived too.
+- **The mirror** writes a column-list `on delete set null (col)` FK without an action (SQLite would null `owner_id` too; the FK graph keeps the action for the engine), a `nulls not distinct` unique as a unique index over `ifnull(col, '')`, regexes as GLOB plus length tests, and LIKE as GLOB.
+- **Known, not changed:** `insert … on conflict do nothing` on an existing key runs `sync.stamp`, so it takes a change number and sends the live signal though nothing is logged.

@@ -169,7 +169,6 @@ test('search needs two characters; reports admin is hidden from everyone else', 
 
 test('a pushed workout runs the friends hook (tags, record notifications)', async () => {
   const library: LibraryStore = {
-    catalog: async () => ({ version: 0, exercises: [] }) as never,
     push: async (_t, changes) => changes.map((c) => ({ seq: c.seq, status: 'ok' as const })),
     pull: async () => [],
   };
