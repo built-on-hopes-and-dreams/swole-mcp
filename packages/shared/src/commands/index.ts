@@ -1,27 +1,36 @@
 /**
- * Every command an agent can call (ADR 0026). The API turns this list into MCP tools and REST
- * routes; nothing else may change a user's training on an agent's behalf.
+ * Every command (ADR 0048): the one write path of the app and of agents. The API turns this list
+ * into REST routes, sync push handlers and (for commands agents may call) MCP tools; the phone runs
+ * the same handlers on its mirror.
  */
-import { ACCOUNT_COMMANDS } from './account.ts';
 import type { z } from 'zod';
+import { ACCOUNT_COMMANDS } from './account.ts';
 import type { CommandDef } from './define.ts';
 import { EXERCISE_COMMANDS } from './exercises.ts';
+import { PROFILE_COMMANDS } from './profile.ts';
 import { ROUTINE_COMMANDS } from './routines.ts';
+import { SHARE_COMMANDS } from './shares.ts';
 import { TEMPLATE_COMMANDS } from './templates.ts';
 import { WORKOUT_COMMANDS } from './workouts.ts';
 
 export * from './define.ts';
-export { CHANGE_ACTIONS, changeSummary, changeSummarySchema, changesCursor, type ChangeSummary } from './account.ts';
+export { CHANGE_ACTIONS, agentChanges, changeSummary, changeSummarySchema, changesCursor, type ChangeSummary } from './account.ts';
+export { profileView, type WorkoutQuery } from './data.ts';
 
 export const COMMANDS: readonly CommandDef[] = [
   ...EXERCISE_COMMANDS,
   ...WORKOUT_COMMANDS,
   ...TEMPLATE_COMMANDS,
   ...ROUTINE_COMMANDS,
+  ...PROFILE_COMMANDS,
+  ...SHARE_COMMANDS,
   ...ACCOUNT_COMMANDS,
 ] as unknown as readonly CommandDef[];
 
 export const commandByName = (name: string): CommandDef | undefined => COMMANDS.find((c) => c.name === name);
+
+/** The commands an agent may call: the MCP tools. */
+export const AGENT_COMMANDS = COMMANDS.filter((c) => c.actors.includes('agent'));
 
 // ── typed client ──────────────────────────────────────────────────────────────
 
@@ -30,6 +39,8 @@ type AnyCommand =
   | (typeof WORKOUT_COMMANDS)[number]
   | (typeof TEMPLATE_COMMANDS)[number]
   | (typeof ROUTINE_COMMANDS)[number]
+  | (typeof PROFILE_COMMANDS)[number]
+  | (typeof SHARE_COMMANDS)[number]
   | (typeof ACCOUNT_COMMANDS)[number];
 export type CommandName = AnyCommand['name'];
 type CommandOf<N extends CommandName> = Extract<AnyCommand, { name: N }>;

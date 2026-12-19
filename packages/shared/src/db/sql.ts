@@ -1,0 +1,171 @@
+/**
+ * The one small, portable SQL builder (build spec §7.2): selects, inserts, updates and deletes over
+ * the generated schema, written for Postgres (`$1`, tables in schema `app`) or SQLite (`?`, the
+ * phone's mirror). No ORM, no query language of its own: a `Where` is a conjunction of column
+ * conditions, an `Order` a list of columns. `matches` and `compareBy` evaluate the same `Where` and
+ * `Order` in TypeScript, for the in-memory Tx the shared tests use.
+ */
+import { SCHEMA, type TableName } from './schema.gen.ts';
+
+export type Dialect = 'pg' | 'sqlite';
+export type Scalar = string | number | boolean | null;
+/** A column condition: equal (null: is null), one of a list, or comparisons (several at once: a range). */
+export type Cond = Scalar | { in: readonly Scalar[] } | { ne?: Scalar; lt?: Scalar; lte?: Scalar; gt?: Scalar; gte?: Scalar };
+export type Where = Readonly<Record<string, Cond | undefined>>;
+export type Order = readonly (readonly [string, 'asc' | 'desc'])[];
+export type Rec = Record<string, unknown>;
+export interface Query {
+  text: string;
+  params: Scalar[];
+}
+
+const OPS = { ne: '<>', lt: '<', lte: '<=', gt: '>', gte: '>=' } as const;
+
+const columnsOf = (table: string) => (SCHEMA as Record<string, { columns: readonly { name: string; type: string }[] }>)[table]?.columns;
+const typeOf = (table: string, col: string) => columnsOf(table)?.find((c) => c.name === col)?.type;
+
+function checkColumn(table: string, col: string) {
+  if (!columnsOf(table)) throw new Error(`unknown table ${table}`);
+  if (!typeOf(table, col)) throw new Error(`unknown column ${table}.${col}`);
+}
+
+const quote = (d: Dialect, id: string) => (d === 'pg' ? `"${id}"` : `"${id}"`);
+const tableRef = (d: Dialect, t: string) => (d === 'pg' ? `app.${quote(d, t)}` : quote(d, t));
+
+class Params {
+  readonly list: Scalar[] = [];
+  private readonly d: Dialect;
+  constructor(d: Dialect) {
+    this.d = d;
+  }
+  add(v: Scalar): string {
+    this.list.push(v);
+    return this.d === 'pg' ? `$${this.list.length}` : '?';
+  }
+}
+
+function whereSql(d: Dialect, table: string, where: Where, p: Params, alias = 't'): string {
+  const parts: string[] = [];
+  for (const [col, cond] of Object.entries(where)) {
+    if (cond === undefined) continue;
+    checkColumn(table, col);
+    const c = `${alias}.${quote(d, col)}`;
+    if (cond === null) parts.push(`${c} is null`);
+    else if (typeof cond !== 'object') parts.push(`${c} = ${p.add(cond)}`);
+    else if ('in' in cond) parts.push(cond.in.length ? `${c} in (${cond.in.map((v) => p.add(v)).join(', ')})` : 'false');
+    else
+      for (const [op, v] of Object.entries(cond) as [keyof typeof OPS, Scalar | undefined][]) {
+        if (v === undefined) continue;
+        if (!(op in OPS)) throw new Error(`unknown condition ${op}`);
+        if (v === null) {
+          if (op !== 'ne') throw new Error(`${op} null`);
+          parts.push(`${c} is not null`);
+        } else parts.push(`${c} ${OPS[op]} ${p.add(v)}`);
+      }
+  }
+  return parts.length ? parts.join(' and ') : 'true';
+}
+
+/** select <projection> from <table> t where … order by … limit … */
+export function buildSelect(d: Dialect, table: string, where: Where, o: { order?: Order; limit?: number; projection?: string } = {}): Query {
+  const p = new Params(d);
+  const order = (o.order ?? []).map(([c, dir]) => (checkColumn(table, c), `t.${quote(d, c)} ${dir}`));
+  const text =
+    `select ${o.projection ?? (d === 'pg' ? 'to_jsonb(t) as r' : 't.*')} from ${tableRef(d, table)} t where ${whereSql(d, table, where, p)}` +
+    (order.length ? ` order by ${order.join(', ')}` : '') +
+    (o.limit != null ? ` limit ${Math.max(0, Math.floor(o.limit))}` : '');
+  return { text, params: p.list };
+}
+
+/** insert … returning the stored row. */
+export function buildInsert(d: Dialect, table: string, row: Rec): Query {
+  const p = new Params(d);
+  const cols = Object.keys(row);
+  cols.forEach((c) => checkColumn(table, c));
+  const vals = cols.map((c) => p.add(row[c] as Scalar));
+  const text =
+    d === 'pg'
+      ? `insert into ${tableRef(d, table)} as t (${cols.map((c) => quote(d, c)).join(', ')}) values (${vals.join(', ')}) returning to_jsonb(t) as r`
+      : `insert into ${tableRef(d, table)} (${cols.map((c) => quote(d, c)).join(', ')}) values (${vals.join(', ')}) returning *`;
+  return { text, params: p.list };
+}
+
+/** update … set <changed columns> where <key> returning the stored row. */
+export function buildUpdate(d: Dialect, table: string, key: Rec, patch: Rec): Query {
+  const p = new Params(d);
+  const sets = Object.keys(patch).map((c) => (checkColumn(table, c), `${quote(d, c)} = ${p.add(patch[c] as Scalar)}`));
+  if (!sets.length) throw new Error(`update of ${table} with nothing to set`);
+  const text =
+    `update ${tableRef(d, table)}${d === 'pg' ? ' as t' : ''} set ${sets.join(', ')} where ${whereSql(d, table, key as Where, p, d === 'pg' ? 't' : quote(d, table))}` +
+    (d === 'pg' ? ' returning to_jsonb(t) as r' : ' returning *');
+  return { text, params: p.list };
+}
+
+/** delete … where <key> returning the key. */
+export function buildDelete(d: Dialect, table: string, key: Rec): Query {
+  const p = new Params(d);
+  const alias = d === 'pg' ? 't' : quote(d, table);
+  const text = `delete from ${tableRef(d, table)}${d === 'pg' ? ' as t' : ''} where ${whereSql(d, table, key as Where, p, alias)} returning ${Object.keys(key)
+    .map((c) => `${alias}.${quote(d, c)}`)
+    .join(', ')}`;
+  return { text, params: p.list };
+}
+
+// ── the same semantics in TypeScript ───────────────────────────────────────────
+
+/** A stored value as a comparable: timestamps as instants, everything else as is. */
+function comparable(table: string, col: string, v: unknown): unknown {
+  if (v == null) return null;
+  return typeOf(table, col) === 'timestamp with time zone' ? Date.parse(String(v)) : v;
+}
+
+const lt = (a: unknown, b: unknown) => (a as number | string) < (b as number | string);
+
+/** Does a row satisfy a Where (SQL semantics: a comparison with null is false)? */
+export function matches(table: TableName | string, row: Rec, where: Where): boolean {
+  for (const [col, cond] of Object.entries(where)) {
+    if (cond === undefined) continue;
+    const v = comparable(table, col, row[col]);
+    if (cond === null) {
+      if (v !== null) return false;
+      continue;
+    }
+    if (typeof cond !== 'object') {
+      if (v === null || v !== comparable(table, col, cond)) return false;
+      continue;
+    }
+    if ('in' in cond) {
+      if (v === null || !cond.in.some((x) => comparable(table, col, x) === v)) return false;
+      continue;
+    }
+    for (const [op, raw] of Object.entries(cond) as [keyof typeof OPS, Scalar | undefined][]) {
+      if (raw === undefined) continue;
+      const x = comparable(table, col, raw);
+      if (op === 'ne' && x === null) {
+        if (v === null) return false;
+        continue;
+      }
+      if (v === null || x === null) return false;
+      const ok = op === 'ne' ? v !== x : op === 'lt' ? lt(v, x) : op === 'lte' ? !lt(x, v) : op === 'gt' ? lt(x, v) : !lt(v, x);
+      if (!ok) return false;
+    }
+  }
+  return true;
+}
+
+/** A comparator for an Order (nulls last ascending, first descending, as Postgres). */
+export function compareBy(table: string, order: Order): (a: Rec, b: Rec) => number {
+  return (a, b) => {
+    for (const [col, dir] of order) {
+      const x = comparable(table, col, a[col]);
+      const y = comparable(table, col, b[col]);
+      if (x === y) continue;
+      const c = x === null ? 1 : y === null ? -1 : lt(x, y) ? -1 : 1;
+      return dir === 'asc' ? c : -c;
+    }
+    return 0;
+  };
+}
+
+/** Two stored values are the same (timestamps compare as instants). */
+export const sameCell = (table: string, col: string, a: unknown, b: unknown): boolean => comparable(table, col, a ?? null) === comparable(table, col, b ?? null);

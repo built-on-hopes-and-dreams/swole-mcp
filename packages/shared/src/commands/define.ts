@@ -1,19 +1,14 @@
 /**
- * The command registry's building blocks (docs/decisions/0026-mcp-first-commands.md).
+ * The command registry's building blocks (ADR 0048, build spec §7.1).
  *
- * A command is one action an agent can take: a strict input schema, an output schema, the
- * permission it needs and a handler. Handlers never touch a database: they read through
- * `CommandContext` and stage whole documents; the API's runner validates and commits them in one
- * transaction. The MCP tools and the REST routes are generated from the list in `index.ts`.
+ * A command is one action, the same for the phone and for agents: a strict input schema, an output
+ * schema, who may call it, the permission an agent needs, and a handler. Handlers never touch a
+ * database: they read through a `Tx` and stage row writes; the phone runs them optimistically on
+ * its mirror (`LocalTx`) and the server runs them authoritatively (`PgTx`). The MCP tools and the
+ * REST routes are generated from the list in `index.ts`.
  */
 import { z } from 'zod';
-import type { CustomExercise, Exercise, ExercisePref } from '../exercises.ts';
-import type { Routine } from '../routines.ts';
-import type { SyncEntity } from '../sync.ts';
-import type { Template } from '../templates.ts';
-import type { UnitPrefs } from '../units.ts';
-import type { Workout } from '../workout.ts';
-import type { PrivacySettings, Share } from '../social.ts';
+import type { BaseTx } from '../db/tx.ts';
 
 // ── permissions ───────────────────────────────────────────────────────────────
 
@@ -33,20 +28,6 @@ export const SCOPE_REQUIRES: Partial<Record<AgentScope, AgentScope>> = {
   'write:diet': 'read:health',
   'write:body': 'read:health',
   'write:sleep': 'read:health',
-};
-
-/**
- * The write permission each kind of document needs. The runner checks every staged write against
- * it. Null: no agent may ever write it, whatever it was granted (a share speaks to other people,
- * ADR 0029).
- */
-export const SCOPE_OF_ENTITY: Record<SyncEntity, WriteScope | null> = {
-  workout: 'write:workouts',
-  template: 'write:templates',
-  routine: 'write:routines',
-  exercise: 'write:exercises',
-  exercise_pref: 'write:exercises',
-  share: null,
 };
 
 export const SCOPE_LABELS: Record<AgentScope, { label: string; detail: string }> = {
@@ -84,7 +65,7 @@ export type CommandErrorCode = (typeof COMMAND_ERROR_CODES)[number];
 export interface CommandErrorDetail {
   /** Where in the input, e.g. ["exercises", 0, "sets", 2, "values", "load"]. */
   path?: (string | number)[];
-  entity?: SyncEntity;
+  entity?: string;
   id?: string;
   /** The current version, for `stale`. */
   version?: string | null;
@@ -119,105 +100,6 @@ export const noticeSchema = z.object({
 });
 export type Notice = z.infer<typeof noticeSchema>;
 
-// ── documents as commands read them ───────────────────────────────────────────
-
-export interface DocOf {
-  workout: Workout;
-  exercise: CustomExercise;
-  exercise_pref: ExercisePref;
-  template: Template;
-  routine: Routine;
-  share: Share;
-}
-
-/** A stored document with its version (its `updatedAt` to the millisecond, as stored). */
-export interface Loaded<E extends SyncEntity> {
-  id: string;
-  doc: DocOf[E];
-  version: string;
-  deleted: boolean;
-}
-
-export interface WorkoutQuery {
-  /** Started strictly before this time. */
-  before?: string;
-  /** Started at or after this time. */
-  after?: string;
-  /** Only workouts with this exercise. */
-  exerciseId?: string;
-  /** Only workouts started for this routine. */
-  routineId?: string;
-  /** Only finished ones (the phone's running workout is never shown as finished). */
-  finishedOnly?: boolean;
-  /** Newest first; null = all. */
-  limit?: number | null;
-}
-
-/** A page of the audit log: newest first, strictly older than `before` (time, then id). */
-export interface ChangesQuery {
-  limit: number;
-  before?: { at: string; id: string } | null;
-  /** Only this agent's changes. */
-  clientId?: string | null;
-}
-
-/** One audit row: a committed command and every document before and after it. */
-export interface AgentChange {
-  id: string;
-  clientId: string | null;
-  clientName: string;
-  command: string;
-  input: unknown;
-  createdAt: string;
-  undoneAt: string | null;
-  undoes: string | null;
-  changes: {
-    entity: SyncEntity;
-    id: string;
-    before: unknown;
-    beforeDeleted: boolean | null;
-    beforeVersion: string | null;
-    after: unknown;
-    afterDeleted: boolean;
-    afterVersion: string;
-  }[];
-}
-
-export interface CommandProfile {
-  bodyMassKg: number | null;
-  statureM: number | null;
-  sex: string | null;
-  birthDate: string | null;
-  units: UnitPrefs | null;
-  /** Your own privacy and sharing settings (read only: agents never change them or see friends' data). */
-  privacy: PrivacySettings;
-}
-
-/** What a handler can do. Reads go to the database; writes are only staged. */
-export interface CommandContext {
-  /** The time of this command: every document it writes is stamped with it. */
-  readonly now: string;
-  /** A new random UUID. */
-  uuid(): string;
-  get<E extends SyncEntity>(entity: E, id: string, o?: { withDeleted?: boolean }): Promise<Loaded<E> | null>;
-  list<E extends SyncEntity>(entity: E, o?: { withDeleted?: boolean }): Promise<Loaded<E>[]>;
-  workouts(q: WorkoutQuery): Promise<Loaded<'workout'>[]>;
-  /** The shared catalogue (live rows), as the phone gets it. */
-  catalog(): Promise<readonly Exercise[]>;
-  profile(): Promise<CommandProfile>;
-  /** The audit log, newest first. */
-  changes(q: ChangesQuery): Promise<AgentChange[]>;
-  change(id: string): Promise<AgentChange | null>;
-  /** Stage a document write. `expect` is the version it replaces, or null for a new document. */
-  put<E extends SyncEntity>(entity: E, doc: DocOf[E], expect: string | null): void;
-  /** Stage a delete (the document is kept and marked deleted). */
-  remove(entity: SyncEntity, id: string, expect: string): void;
-  /** This command reverts `changeId` (marked undone in the same transaction). */
-  undoes(changeId: string): void;
-  /** Tell the agent something that isn't an error. The runner adds these to the output's `notices`. */
-  notice(n: Notice): void;
-}
-
 // ── defining a command ────────────────────────────────────────────────────────
 
 export interface CommandAnnotations {
@@ -226,29 +108,43 @@ export interface CommandAnnotations {
   idempotentHint: boolean;
 }
 
+/** Who runs a command: the phone's own app, a connected agent. (System jobs run their own code.) */
+export type CommandActor = 'app' | 'agent';
+
 export interface CommandDef<I extends z.ZodObject = z.ZodObject, O extends z.ZodObject = z.ZodObject> {
   name: string;
   title: string;
   /** Written for an agent: what it does, when to use it, what comes back. */
   description: string;
-  /** The tool is offered when the agent has any of these. */
+  /** Who may call it. An app-only command is never an MCP tool. */
+  actors: readonly CommandActor[];
+  /** 'both': the phone runs it optimistically and the server authoritatively. 'server': online only. */
+  runsOn: 'both' | 'server';
+  /** For agents: the tool is offered when the agent has any of these. */
   scopes: readonly AgentScope[];
   input: I;
   output: O;
   annotations: CommandAnnotations;
-  run(input: z.output<I>, ctx: CommandContext): Promise<z.input<O>>;
+  /**
+   * The phone merges an unsent command with the same key into one (build spec §6.4). Only for
+   * commands whose effect is "set these columns of this row".
+   */
+  coalesceKey?: (input: z.output<I>) => string;
+  run(input: z.output<I>, tx: BaseTx): Promise<z.input<O>>;
 }
 
 /**
- * Every write command requires this: a repeat with the same key returns the first answer. Required,
- * not optional, so a retry after an unclear failure (`internal`, a dropped connection) can never
- * write a change twice.
+ * Every write by an agent requires this (the runner refuses one without it): a repeat with the same
+ * key returns the first answer, so a retry after an unclear failure (`internal`, a dropped connection)
+ * can never write a change twice. The phone's own commands are made exactly once by their sync
+ * client's mutation ids instead.
  */
 export const idempotencyKeySchema = z
   .string()
   .min(8)
   .max(200)
-  .describe('A new unique string for each intended change (a UUID is fine). Retrying with the same key returns the first result and writes nothing again.');
+  .optional()
+  .describe('Required. A new unique string for each intended change (a UUID is fine). Retrying with the same key returns the first result and writes nothing again.');
 
 export const versionSchema = z
   .string()
@@ -259,19 +155,26 @@ export function defineCommand<const N extends string, I extends z.ZodObject, O e
   return def;
 }
 
-/** Throws `not_found` unless the document exists and isn't deleted. */
-export function live<E extends SyncEntity>(found: Loaded<E> | null, entity: E, id: string, path: (string | number)[]): Loaded<E> {
-  if (!found || found.deleted) throw new CommandError('not_found', `No ${entity.replace('_', ' ')} with id ${id}`, { entity, id, path });
-  return found;
+/** Writes by agents must say which version they read; the app's own writes are last arrival wins (with an `overwrote` notice). */
+export const optionalVersionSchema = versionSchema.optional().describe(
+  'The `version` you read. Agents must send it: if the document changed since, the call fails with `stale` and nothing is written.',
+);
+
+/**
+ * Agents must name the version they read; when one is given the root must still have it. The app
+ * may leave it out (its edits are column-level, last arrival wins).
+ */
+export async function checkVersion(tx: BaseTx, root: string, key: Record<string, unknown>, version: string | undefined | null, entity: string): Promise<void> {
+  if (version == null) {
+    if (tx.actor.kind === 'agent') throw new CommandError('invalid', 'version: send the version you read', { path: ['version'] });
+    return;
+  }
+  await tx.expectVersion(root as never, key, version, entity);
 }
 
-/** Throws `stale` unless the agent's version is the current one. */
-export function sameVersion(found: Loaded<SyncEntity>, version: string, entity: SyncEntity): void {
-  if (found.version !== version)
-    throw new CommandError('stale', `The ${entity.replace('_', ' ')} changed since version ${version}. Read it again and retry with the new version.`, {
-      entity,
-      id: found.id,
-      version: found.version,
-      path: ['version'],
-    });
+/** `not_found` unless it exists (and, for an archived definition, unless it is still live). */
+export function found<T>(row: T | null | undefined, entity: string, id: string, path: (string | number)[]): T {
+  if (row == null || (typeof row === 'object' && (row as unknown as { archived_at?: unknown }).archived_at != null))
+    throw new CommandError('not_found', `No ${entity.replace(/_/g, ' ')} with id ${id}`, { entity, id, path });
+  return row;
 }

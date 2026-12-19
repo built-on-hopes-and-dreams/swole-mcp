@@ -2,22 +2,23 @@
  * Workout templates (docs/decisions/0023-templates-and-history.md).
  *
  * A template is a plan in the same shape as a workout's exercises, so one set of screens and one
- * editor serve both. A workout started from a template copies its exercise and set ids; at the
- * end, `templateChanges` compares the plan the user actually followed with the template by those
- * ids (moves, swaps and edits are told apart exactly), and `applyPlan` writes it back.
+ * editor serve both. A workout started from a template links each exercise and set to the template
+ * row it came from (`templateExerciseId`, `templateSetId`: ADR 0047 replaces ADR 0023's id reuse); at
+ * the end, `templateChanges` compares the plan the user actually followed with the template by those
+ * links (moves, swaps and edits are told apart exactly), and `applyPlan` writes it back.
  */
 import { z } from 'zod';
 import type { MetricId } from './metrics.ts';
 import type { SetTypeId } from './set-types.ts';
 import { setLabels } from './set-types.ts';
 import type { ScheduledRef } from './routines.ts';
-import { workoutExerciseSchema, workoutSetSchema, type SetValues, type Workout, type WorkoutExercise } from './workout.ts';
+import { workoutExerciseSchema, workoutSetSchema, type SetValues, type Workout, type WorkoutExercise, type WorkoutSet } from './workout.ts';
 
 const isoTime = z.iso.datetime({ offset: true });
 
-/** A planned set: a workout set that is never done. */
-export const templateSetSchema = workoutSetSchema.extend({ doneAt: z.null().default(null) });
-export const templateExerciseSchema = workoutExerciseSchema.extend({ sets: z.array(templateSetSchema) });
+/** A planned set: a workout set that is never done and links to nothing. */
+export const templateSetSchema = workoutSetSchema.extend({ doneAt: z.null().default(null), templateSetId: z.null().default(null) });
+export const templateExerciseSchema = workoutExerciseSchema.extend({ templateExerciseId: z.null().default(null), sets: z.array(templateSetSchema) });
 export type TemplateExercise = z.infer<typeof templateExerciseSchema>;
 
 export const templateSchema = z.object({
@@ -26,51 +27,81 @@ export const templateSchema = z.object({
   note: z.string().max(2000).default(''),
   exercises: z.array(templateExerciseSchema),
   createdAt: isoTime,
-  /** Last local edit; last-write-wins key for sync. */
+  /** When it was last changed (the change's own time), never a version. */
   updatedAt: isoTime,
 });
 export type Template = z.infer<typeof templateSchema>;
 
-/** Anything with exercises in the workout shape: a workout, a draft, a template. */
+/** Anything with exercises in the workout shape: a workout or a template. */
 export type Plan = { exercises: readonly WorkoutExercise[] };
 
-const plannedSet = (s: WorkoutExercise['sets'][number], note: string) => ({
-  id: s.id,
+/** Which template exercise / set a plan's exercise / set stands for: its link, or its own id in a template. */
+export const planExerciseKey = (e: Pick<WorkoutExercise, 'id' | 'templateExerciseId'>): string => e.templateExerciseId ?? e.id;
+export const planSetKey = (s: Pick<WorkoutSet, 'id' | 'templateSetId'>): string => s.templateSetId ?? s.id;
+
+/** How a workout's exercises and sets map onto the template rows written from it. */
+export interface PlanLinks {
+  exercises: Map<string, string>;
+  sets: Map<string, string>;
+}
+
+const plannedSet = (s: WorkoutSet, id: string, note: string) => ({
+  id,
   type: s.type,
   values: { ...s.values },
   restSec: s.restSec,
   note,
   doneAt: null,
+  templateSetId: null,
 });
 
 /**
  * The template rewritten from what the user planned in a workout: exercises, order, sets, types,
  * values, rests, exercise notes and column units. A set's own note is a session note ("felt easy"),
- * so the template keeps its own note for sets it already had.
+ * so the template keeps its own note for sets it already had. A linked exercise or set keeps its
+ * template row; anything new gets a new id. `links` says which template row each workout row is now.
  */
-export function applyPlan(t: Template, plan: Plan, now: string): Template {
-  const notes = new Map(t.exercises.flatMap((e) => e.sets.map((s) => [s.id, s.note] as const)));
-  return {
-    ...t,
-    updatedAt: now,
-    exercises: plan.exercises.map((e) => ({
+export function applyPlan(t: Template, plan: Plan, o: { now: string; uuid: () => string }): { template: Template; links: PlanLinks } {
+  const keptExercises = new Set(t.exercises.map((e) => e.id));
+  const keptSets = new Map(t.exercises.flatMap((e) => e.sets.map((s) => [s.id, s.note] as const)));
+  const links: PlanLinks = { exercises: new Map(), sets: new Map() };
+  const exercises = plan.exercises.map((e) => {
+    const id = e.templateExerciseId && keptExercises.has(e.templateExerciseId) ? e.templateExerciseId : o.uuid();
+    links.exercises.set(e.id, id);
+    return {
       ...e,
+      id,
+      templateExerciseId: null,
       display: { ...e.display },
-      sets: e.sets.map((s) => plannedSet(s, notes.get(s.id) ?? '')),
-    })),
-  };
+      sets: e.sets.map((s) => {
+        const sid = s.templateSetId && keptSets.has(s.templateSetId) ? s.templateSetId : o.uuid();
+        links.sets.set(s.id, sid);
+        return plannedSet(s, sid, keptSets.get(sid) ?? '');
+      }),
+    };
+  });
+  return { template: { ...t, updatedAt: o.now, exercises }, links };
 }
 
-/** A new template from a workout's plan. Ids are kept: the workout links to it as if started from it. */
-export function templateFromPlan(plan: Plan, o: { id: string; name: string; note?: string; now: string }): Template {
-  return {
-    id: o.id,
-    name: o.name.trim().slice(0, 80),
-    note: o.note ?? '',
-    createdAt: o.now,
-    updatedAt: o.now,
-    exercises: plan.exercises.map((e) => ({ ...e, display: { ...e.display }, sets: e.sets.map((s) => plannedSet(s, '')) })),
-  };
+/** A new template from a workout's plan, with the links that make the workout as if started from it. */
+export function templateFromPlan(plan: Plan, o: { id: string; name: string; note?: string; now: string; uuid: () => string }): { template: Template; links: PlanLinks } {
+  const links: PlanLinks = { exercises: new Map(), sets: new Map() };
+  const exercises = plan.exercises.map((e) => {
+    const id = o.uuid();
+    links.exercises.set(e.id, id);
+    return {
+      ...e,
+      id,
+      templateExerciseId: null,
+      display: { ...e.display },
+      sets: e.sets.map((s) => {
+        const sid = o.uuid();
+        links.sets.set(s.id, sid);
+        return plannedSet(s, sid, '');
+      }),
+    };
+  });
+  return { template: { id: o.id, name: o.name.trim().slice(0, 80), note: o.note ?? '', createdAt: o.now, updatedAt: o.now, exercises }, links };
 }
 
 /** A copy with fresh ids, so the copy and the original never match each other's workouts. */
@@ -124,21 +155,21 @@ const same = (a: number | null | undefined, b: number | null | undefined) => (a 
 export function templateChanges(plan: Plan, t: Pick<Template, 'exercises'>): TemplateChange[] {
   const out: TemplateChange[] = [];
   const before = new Map(t.exercises.map((e) => [e.id, e]));
-  const after = new Set(plan.exercises.map((e) => e.id));
+  const after = new Set(plan.exercises.map(planExerciseKey));
   for (const e of plan.exercises) {
-    const o = before.get(e.id);
+    const o = before.get(planExerciseKey(e));
     if (!o) out.push({ kind: 'added', exercise: e.name, sets: e.sets.length });
     else if (o.exerciseId !== e.exerciseId) out.push({ kind: 'swapped', from: o.name, to: e.name });
   }
   for (const o of t.exercises) if (!after.has(o.id)) out.push({ kind: 'removed', exercise: o.name });
 
   for (const e of plan.exercises) {
-    const o = before.get(e.id);
+    const o = before.get(planExerciseKey(e));
     if (!o || o.exerciseId !== e.exerciseId) continue;
     if (o.sets.length !== e.sets.length) out.push({ kind: 'sets', exercise: e.name, from: o.sets.length, to: e.sets.length });
     const oldSets = new Map(o.sets.map((s) => [s.id, s]));
     const labels = setLabels(e.sets);
-    const kept = e.sets.map((s, i) => ({ s, old: oldSets.get(s.id), label: labels[i]! })).filter((x) => x.old);
+    const kept = e.sets.map((s, i) => ({ s, old: oldSets.get(planSetKey(s)), label: labels[i]! })).filter((x) => x.old);
     // Only columns both sides log: a column the library added since (filled with its default at the
     // start) is not something the user changed.
     for (const m of e.metrics.filter((x) => o.metrics.includes(x))) {
@@ -159,21 +190,24 @@ export function templateChanges(plan: Plan, t: Pick<Template, 'exercises'>): Tem
 
   const order = (ids: string[]) => ids.filter((id) => before.has(id) && after.has(id));
   const a = order(t.exercises.map((e) => e.id));
-  const b = order(plan.exercises.map((e) => e.id));
+  const b = order(plan.exercises.map(planExerciseKey));
   if (a.some((id, i) => id !== b[i])) out.push({ kind: 'order' });
   return out;
 }
 
 /**
- * The workout as a template would start it: every exercise and set of the template, ids kept,
- * nothing done. `resolve` gives an exercise's current library entry, so a template made before
- * the user changed their own exercise's columns starts with today's columns.
+ * The workout as a template would start it: every exercise and set of the template, each linked to
+ * its template row, nothing done. `resolve` gives an exercise's current library entry, so a template
+ * made before the user changed their own exercise's columns starts with today's columns.
  */
 export function workoutFromTemplate(
   t: Template,
   o: {
     id: string;
     now: string;
+    uuid: () => string;
+    /** The template's version (a change number) as it starts. */
+    templateVersion?: string | null;
     /** The routine workout it is started for. */
     scheduled?: ScheduledRef | null;
     resolve?: (exerciseId: string) => { name: string; metrics: readonly MetricId[]; setTypes: readonly SetTypeId[]; defaults: SetValues } | undefined;
@@ -183,7 +217,7 @@ export function workoutFromTemplate(
     id: o.id,
     name: t.name,
     templateId: t.id,
-    templateUpdatedAt: t.updatedAt,
+    templateVersion: o.templateVersion ?? null,
     audience: 'default',
     companions: [],
     scheduled: o.scheduled ?? null,
@@ -191,6 +225,7 @@ export function workoutFromTemplate(
     endedAt: null,
     note: '',
     bodyMassKg: null,
+    bodyMassWeighInId: null,
     records: [],
     updatedAt: o.now,
     exercises: t.exercises.map((e) => {
@@ -199,13 +234,16 @@ export function workoutFromTemplate(
       const setTypes = cur ? [...cur.setTypes] : [...e.setTypes];
       const keep = (values: SetValues): SetValues =>
         Object.fromEntries(metrics.map((m) => [m, values[m] ?? (e.metrics.includes(m) ? undefined : cur?.defaults[m])]).filter(([, v]) => v != null));
+      const display = Object.fromEntries(Object.entries(e.display).filter(([m]) => metrics.includes(m as MetricId)));
       return {
         ...e,
+        id: o.uuid(),
+        templateExerciseId: e.id,
         name: cur?.name ?? e.name,
         metrics,
         setTypes,
-        display: { ...e.display },
-        sets: e.sets.map((s) => ({ ...s, type: setTypes.includes(s.type) ? s.type : 'main', values: keep(s.values), doneAt: null })),
+        display,
+        sets: e.sets.map((s) => ({ ...s, id: o.uuid(), templateSetId: s.id, type: setTypes.includes(s.type) ? s.type : 'main', values: keep(s.values), doneAt: null })),
       };
     }),
   };

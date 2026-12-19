@@ -1,84 +1,112 @@
 /**
- * Sync contract (ADR 0008). The device pushes its outbox; the server upserts by client id with
- * last-write-wins on `updatedAt` and acks each change. Pushing the same change twice is harmless.
- * Pull returns the caller's own records changed after a cursor, so a second phone or a reinstall
- * gets everything back. The cursor follows the user's change numbers (ADR 0030), so a change is
- * pullable the moment it commits; a live signal (live.ts) says when to pull.
+ * The sync protocol (ADR 0049, build spec §5): the phone pushes the commands it ran optimistically,
+ * in order, and pulls the change log as row images. One protocol, one write path: every change is a
+ * command (commands/), every row a typed row (db/rows.gen.ts).
  */
 import { z } from 'zod';
-import { customExerciseSchema, exercisePrefSchema } from './exercises.ts';
-import { routineSchema } from './routines.ts';
-import { templateSchema } from './templates.ts';
-import { workoutSchema } from './workout.ts';
-import { shareSchema } from './social.ts';
+import { commandErrorSchema, noticeSchema } from './commands/define.ts';
 
-/**
- * Every syncable entity: its name on the wire and the schema of its document. The record id is
- * the document's `id`, except exercise_pref, which is keyed by its `exerciseId`.
- */
-export const SYNC_ENTITIES = {
-  workout: workoutSchema,
-  exercise: customExerciseSchema,
-  exercise_pref: exercisePrefSchema,
-  template: templateSchema,
-  routine: routineSchema,
-  share: shareSchema,
-} as const;
-export type SyncEntity = keyof typeof SYNC_ENTITIES;
-export const syncEntitySchema = z.enum(Object.keys(SYNC_ENTITIES) as [SyncEntity, ...SyncEntity[]]);
+/** The protocol this build speaks. A phone on another gets 426 and keeps its queue ("Update Swole to keep syncing"). */
+export const SYNC_PROTOCOL = 1;
+/** Mutations in one push. */
+export const SYNC_PUSH_MAX = 100;
+/** Rows in one pull page (a page never splits one change, so a single big change may exceed it). */
+export const SYNC_PULL_LIMIT = 500;
+/** Rows in one snapshot page. */
+export const SYNC_SNAPSHOT_LIMIT = 1000;
+/** How far ahead of the server's clock a phone's issuedAt may be. */
+export const ISSUED_AT_SKEW_MS = 5 * 60_000;
 
-/** The record id a document is stored under. */
-export const syncIdOf = (entity: SyncEntity, doc: { id?: string; exerciseId?: string }): string | undefined =>
-  entity === 'exercise_pref' ? doc.exerciseId : doc.id;
-
-const isoTime = z.iso.datetime({ offset: true });
-
-export const syncChangeSchema = z.object({
-  /** Outbox sequence number on the device; echoed back in the ack. */
-  seq: z.number().int(),
-  entity: syncEntitySchema,
-  id: z.string().min(1).max(80),
-  op: z.enum(['upsert', 'delete']),
-  /** Full document (validated per entity on the server). Required for upsert; a delete may send the last one, else null. */
-  doc: z.unknown().nullable(),
-  updatedAt: isoTime,
+/** POST /v1/sync/register: one local database, before its first push. */
+export const syncRegisterSchema = z.strictObject({
+  clientId: z.uuid(),
+  deviceId: z.uuid(),
+  platform: z.enum(['android', 'ios', 'web', 'watch']),
+  name: z.string().max(80).default(''),
+  appVersion: z.string().min(1).max(40),
+  protocol: z.int(),
 });
-export type SyncChange = z.infer<typeof syncChangeSchema>;
+export type SyncRegister = z.input<typeof syncRegisterSchema>;
 
-export const syncPushRequestSchema = z.object({ changes: z.array(syncChangeSchema).min(1).max(100) });
+export const syncMutationSchema = z.strictObject({
+  /** client_mutation_id: strictly increasing per client. */
+  id: z.int().min(1),
+  changeId: z.uuid(),
+  command: z.string().min(1).max(80),
+  input: z.unknown(),
+  issuedAt: z.iso.datetime({ offset: true }),
+  /** Several commands that are one user action (an editor save): undone together. */
+  groupId: z.uuid().optional(),
+});
+export type SyncMutation = z.infer<typeof syncMutationSchema>;
+
+/** POST /v1/sync/push */
+export const syncPushRequestSchema = z.strictObject({
+  clientId: z.uuid(),
+  protocol: z.int(),
+  /** The phone's pull cursor when it made these: conflict notices compare against it. */
+  baseSeq: z.int().min(0),
+  mutations: z.array(syncMutationSchema).min(1).max(SYNC_PUSH_MAX),
+});
 export type SyncPushRequest = z.infer<typeof syncPushRequestSchema>;
 
-export const syncPushResponseSchema = z.object({
-  results: z.array(
-    z.object({
-      seq: z.number().int(),
-      /** ok = stored (or a newer version already was). rejected = invalid; the device keeps it and shows it. */
-      status: z.enum(['ok', 'rejected']),
-      error: z.string().optional(),
-    }),
-  ),
+export const syncPushResultSchema = z.object({
+  id: z.int(),
+  status: z.enum(['committed', 'rejected', 'duplicate']),
+  seq: z.int().nullable().optional(),
+  notices: z.array(noticeSchema),
+  error: commandErrorSchema.optional(),
 });
+export const syncPushResponseSchema = z.object({ results: z.array(syncPushResultSchema), lastMutationId: z.int() });
 export type SyncPushResponse = z.infer<typeof syncPushResponseSchema>;
+/** 409 on a gap: resend from this id. */
+export const syncPushGapSchema = z.object({ error: z.literal('gap'), expected: z.int() });
 
-/** One record in a pull. `doc` is null for a record deleted on another device. */
-export const syncRecordSchema = z.object({
-  entity: syncEntitySchema,
-  id: z.string(),
-  doc: z.unknown().nullable(),
-  updatedAt: isoTime,
-  deleted: z.boolean(),
-  /** The agent that wrote this version, by the name the agent change log shows; null when the user's own app did. */
-  by: z.string().nullable(),
+/** Who wrote a row: shown as "Claude edited" (LiveRow, LiveMark). */
+export const syncAuthorSchema = z.object({ kind: z.enum(['app', 'agent', 'system']), name: z.string(), clientId: z.uuid().nullable().optional() });
+
+export const syncPullRowSchema = z.object({
+  tbl: z.string(),
+  key: z.record(z.string(), z.unknown()),
+  op: z.enum(['upsert', 'delete']),
+  row: z.record(z.string(), z.unknown()).optional(),
+  seq: z.int(),
+  by: syncAuthorSchema,
+  /** Changed columns of an update. */
+  cols: z.array(z.string()).optional(),
 });
-export type SyncRecord = z.infer<typeof syncRecordSchema>;
+export type SyncPullRow = z.infer<typeof syncPullRowSchema>;
 
-export const SYNC_PULL_LIMIT = 200;
-
-export const syncPullResponseSchema = z.object({
-  records: z.array(syncRecordSchema),
-  /** Pass back as `?cursor=` for the next page or the next pull. Opaque. */
-  cursor: z.string().nullable(),
-  /** More pages wait now: pull again straight away. */
-  more: z.boolean(),
-});
+/** GET /v1/sync/pull?clientId=&cursor=&limit= */
+export const syncPullResponseSchema = z.union([
+  z.object({ reset: z.literal(true) }),
+  z.object({
+    rows: z.array(syncPullRowSchema),
+    cursor: z.int(),
+    more: z.boolean(),
+    /** Only on the last page: every mutation up to it is in these rows or earlier. */
+    lastMutationId: z.int().optional(),
+    /** The newest catalogue releases the rows may reference: fetch them first. */
+    catalog: z.object({ exercises: z.int(), foods: z.int() }),
+  }),
+]);
 export type SyncPullResponse = z.infer<typeof syncPullResponseSchema>;
+
+/** GET /v1/sync/snapshot?table=&after=&s= */
+export const syncSnapshotResponseSchema = z.object({
+  table: z.string(),
+  /** The change number the snapshot is taken at: pull from it afterwards. */
+  s: z.int(),
+  rows: z.array(z.record(z.string(), z.unknown())),
+  /** The key to pass as `after` for the next page; null at the table's end. */
+  after: z.record(z.string(), z.unknown()).nullable(),
+  /** The next table in rank order; null when this was the last. */
+  next: z.string().nullable(),
+});
+export type SyncSnapshotResponse = z.infer<typeof syncSnapshotResponseSchema>;
+
+/** POST /v1/devices/push-token */
+export const pushTokenSchema = z.strictObject({ deviceId: z.uuid(), token: z.string().min(10).max(200).nullable() });
+
+/** The live signal's payload on `user:<id>`, event `sync`: pull when `seq` is past your cursor, unless it was your own push. */
+export const syncSignalSchema = z.object({ seq: z.int(), clientId: z.uuid().nullable() });

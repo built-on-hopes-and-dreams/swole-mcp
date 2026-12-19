@@ -1,11 +1,12 @@
 /**
- * Workout document (ADR 0008). One JSON document per workout, written locally first and synced
- * by id. Nothing about *what* a set records is hard-coded: a set is `{ values: { metricId: SI } }`
- * and every exercise declares its metric columns. Reps, weight, time, distance are all metrics
- * (ADR 0007); summaries are computed by `WORKOUT_STATS`, which read metric definitions.
+ * A workout as every screen, stat and command reads it: the `workout` aggregate (db/aggregates.ts)
+ * built from the rows of `workouts` and its child tables (ADR 0047). Nothing about *what* a set
+ * records is hard-coded: a set is `{ values: { metricId: SI } }` and every exercise declares its
+ * metric columns. Reps, weight, time, distance are all metrics (ADR 0007); summaries are computed
+ * by `WORKOUT_STATS`, which read metric definitions.
  */
 import { z } from 'zod';
-import { METRICS, effectiveLoadKg, type MetricId } from './metrics.ts';
+import { METRICS, effectiveLoadKg, metricValueProblem, type MetricId } from './metrics.ts';
 import type { MuscleShare } from './muscles/types.ts';
 import { isMuscleSlug, leavesOfShareSlug, muscleSlugLabel, topLevelGroupIdOf } from './muscles/slugs.ts';
 import { setType, setTypeIdSchema } from './set-types.ts';
@@ -22,6 +23,20 @@ const isoTime = z.iso.datetime({ offset: true });
 
 /** Metric → SI value. A metric that is declared on the exercise but missing here is "not entered". */
 export const setValuesSchema = z.partialRecord(metricIdSchema, z.number().finite());
+
+/**
+ * Set values as a writer sends them: every value within its metric's limits (METRICS: finite, >= 0,
+ * under `max`, whole where `integer`), the same limits the database checks (one source, ADR 0047).
+ */
+export const setValuesInputSchema = setValuesSchema.superRefine((values, ctx) => {
+  for (const [m, v] of Object.entries(values) as [MetricId, number][]) {
+    const problem = metricValueProblem(m, v);
+    if (problem) ctx.addIssue({ code: 'custom', path: [m], message: problem });
+  }
+});
+
+/** The longest a workout may last (owner's answer O6): its end is at most this long after its start. */
+export const WORKOUT_MAX_MS = 24 * 60 * 60 * 1000;
 export type SetValues = z.infer<typeof setValuesSchema>;
 
 /** Longest rest after a set: a set's own rest, an exercise's saved rest and the rest dials (60 minutes). */
@@ -37,8 +52,10 @@ export const workoutSetSchema = z.object({
   values: setValuesSchema,
   restSec,
   note: z.string().max(500).default(''),
-  /** Completed at; null = not done yet. A done set is locked in the UI. */
+  /** Completed at; null = not done yet. A done set is locked in the UI. Always within its workout. */
   doneAt: isoTime.nullable(),
+  /** The planned set of the template it came from (replaces ADR 0023's id reuse); null when none. */
+  templateSetId: id.nullable().default(null),
 });
 export type WorkoutSet = z.infer<typeof workoutSetSchema>;
 
@@ -55,6 +72,8 @@ export const workoutExerciseSchema = z.object({
   /** Unit chosen for a column on this exercise (e.g. lb on one machine). Display only; values stay SI. */
   display: z.partialRecord(metricIdSchema, z.string()).default({}),
   note: z.string().max(2000).default(''),
+  /** The planned exercise of the template it came from; null when none. */
+  templateExerciseId: id.nullable().default(null),
   sets: z.array(workoutSetSchema),
 });
 export type WorkoutExercise = z.infer<typeof workoutExerciseSchema>;
@@ -104,21 +123,24 @@ export function recordAchievements<R extends MedalRecord = WorkoutRecord>(record
 
 export const workoutSchema = z.object({
   id,
-  name: z.string().min(1).max(80),
+  /** Empty only while it runs: it is asked for at the end. */
+  name: z.string().max(80),
   /**
-   * Template it started from (or was saved as). A workout started from a template reuses the
-   * template's exercise and set ids, so the two can be compared exactly (templates.ts).
+   * Template it started from (or was saved as). Its exercises and sets link to the template's
+   * (`templateExerciseId`, `templateSetId`), so the two can be compared exactly (templates.ts).
    */
   templateId: z.string().nullable(),
-  /** The template's `updatedAt` when this workout started: was it edited since? */
-  templateUpdatedAt: isoTime.nullable().default(null),
+  /** The template's version (a change number) when this workout started: was it edited since? */
+  templateVersion: z.string().nullable().default(null),
   /** The routine workout it was started for (routines.ts); null when not from a routine. */
   scheduled: scheduledRefSchema.nullable().default(null),
   startedAt: isoTime,
   endedAt: isoTime.nullable(),
   note: z.string().max(4000).default(''),
-  /** Body mass on the day (kg), for bodyweight volume and records. Null = not known then. */
+  /** Body mass on the day (kg), for bodyweight volume and records: the latest weigh-in at or before the start, taken at finish. Null = not known then. */
   bodyMassKg: z.number().min(20).max(400).nullable().default(null),
+  /** The weigh-in `bodyMassKg` came from; null when none (or it was deleted since). */
+  bodyMassWeighInId: id.nullable().default(null),
   exercises: z.array(workoutExerciseSchema),
   /** Medals earned in this workout, written when it finishes (see workoutRecordSchema). */
   records: z.array(workoutRecordSchema).max(5000).default([]),
@@ -129,14 +151,10 @@ export const workoutSchema = z.object({
   audience: z.enum(['default', 'only_me', 'friends', 'everyone']).default('default'),
   /** Friends tagged as having trained together (user ids). Each must accept before it shows on their profile. */
   companions: z.array(z.uuid()).max(COMPANIONS_MAX).default([]),
-  /** Last local edit; last-write-wins key for sync. */
+  /** When it was last changed (the change's own time): shown as "edited", never a version. */
   updatedAt: isoTime,
 });
 export type Workout = z.infer<typeof workoutSchema>;
-
-/** The in-progress workout on the phone. Same shape, but the name may still be empty: it is asked for at the end. */
-export const workoutDraftSchema = workoutSchema.extend({ name: z.string().max(80) });
-export type WorkoutDraft = z.infer<typeof workoutDraftSchema>;
 
 // ── stats ─────────────────────────────────────────────────────────────────────
 

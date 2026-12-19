@@ -101,7 +101,7 @@ test('custom columns: holds are isometric with or without weight; level is cardi
 });
 
 test('a saved unit that is no longer offered keeps the row readable and is skipped where units are used', () => {
-  const stored = { exerciseId: 'cat-bench', favorite: true, note: 'Wide grip', units: { load: 'stone', distance: 'mi', gone_metric: 'x' }, restSec: 120, updatedAt: '2026-12-15T00:00:00.000Z' };
+  const stored = { exerciseId: 'cat-bench', favorite: true, note: 'Wide grip', units: { load: 'stone', distance: 'mi', gone_metric: 'x' }, restSec: 120 };
   const pref = exercisePrefSchema.parse(stored);
   // Nothing is dropped: the favourite, note, rest and every saved unit stay as stored.
   assert.deepEqual(pref, stored);

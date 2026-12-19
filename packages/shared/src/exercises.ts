@@ -169,8 +169,7 @@ export const exerciseSchema = z.object({
 });
 export type Exercise = z.infer<typeof exerciseSchema>;
 
-/** A user's own exercise: device-made UUID and a last-write-wins stamp (ADR 0008). */
-/** Your own exercise: never a catalogue photo or a catalogue replacement link. */
+/** Your own exercise: never a catalogue photo or a catalogue replacement link. `updatedAt` is when it last changed (never a version). */
 export const customExerciseSchema = exerciseSchema.omit({ replacedBy: true }).extend({
   id: z.uuid(),
   imagePath: z.null().default(null),
@@ -187,8 +186,8 @@ export function unitChoicesFor(m: MetricId): readonly string[] {
 }
 
 /**
- * "My settings for this exercise": works for catalogue and own exercises alike. Synced per (user,
- * exercise); the whole row is the unit of last-write-wins (design doc, exercise_prefs).
+ * "My settings for this exercise": works for catalogue and own exercises alike (the
+ * `exercise_preference` aggregate: one row per exercise and one per column with a unit).
  * `units` and `restSec` are what the exercise starts with when it is added to a workout or a
  * template: the plan copies them, so changing them later never changes a logged workout.
  */
@@ -206,7 +205,6 @@ export const exercisePrefSchema = z.object({
   units: z.record(z.string().max(40), z.string().max(40)).default({}),
   /** Rest after each set when the exercise is added; null = none set (sets start with no rest). */
   restSec: z.number().int().min(0).max(REST_MAX_SEC).nullable().default(null),
-  updatedAt: z.iso.datetime({ offset: true }),
 });
 export type ExercisePref = z.infer<typeof exercisePrefSchema>;
 

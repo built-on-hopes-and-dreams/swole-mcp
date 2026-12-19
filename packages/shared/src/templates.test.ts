@@ -6,7 +6,7 @@ import { headlineStat, WORKOUT_STATS, workoutSchema, type Workout } from './work
 
 const now = '2026-12-14T10:00:00.000Z';
 const later = '2026-12-14T11:00:00.000Z';
-const set = (values: Record<string, number>, restSec: number | null = 90) => ({ id: randomUUID(), type: 'main' as const, values, restSec, note: '', doneAt: null });
+const set = (values: Record<string, number>, restSec: number | null = 90) => ({ id: randomUUID(), type: 'main' as const, values, restSec, note: '', doneAt: null, templateSetId: null });
 
 const tpl: Template = {
   id: randomUUID(),
@@ -15,21 +15,22 @@ const tpl: Template = {
   createdAt: now,
   updatedAt: now,
   exercises: [
-    { id: randomUUID(), exerciseId: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'], setTypes: ['warmup', 'main'], display: {}, note: '', sets: [set({ load: 60, reps: 8 }), set({ load: 60, reps: 8 })] },
-    { id: randomUUID(), exerciseId: 'cat-ohp', name: 'OHP', metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: 'Belt', sets: [set({ load: 40, reps: 8 })] },
+    { id: randomUUID(), exerciseId: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'], setTypes: ['warmup', 'main'], display: {}, note: '', templateExerciseId: null, sets: [set({ load: 60, reps: 8 }), set({ load: 60, reps: 8 })] },
+    { id: randomUUID(), exerciseId: 'cat-ohp', name: 'OHP', metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: 'Belt', templateExerciseId: null, sets: [set({ load: 40, reps: 8 })] },
   ],
 };
 
-const start = (t: Template) => workoutFromTemplate(t, { id: randomUUID(), now });
+const start = (t: Template) => workoutFromTemplate(t, { id: randomUUID(), now, uuid: randomUUID, templateVersion: '7' });
 
-test('template validates; a started workout keeps its ids and validates', () => {
+test('template validates; a started workout links each exercise and set to its plan and validates', () => {
   assert.ok(templateSchema.safeParse(tpl).success);
   const w = start(tpl);
   assert.ok(workoutSchema.safeParse(w).success);
   assert.equal(w.templateId, tpl.id);
-  assert.equal(w.templateUpdatedAt, tpl.updatedAt);
-  assert.deepEqual(w.exercises.map((e) => e.id), tpl.exercises.map((e) => e.id));
-  assert.deepEqual(w.exercises[0]!.sets.map((s) => s.id), tpl.exercises[0]!.sets.map((s) => s.id));
+  assert.equal(w.templateVersion, '7');
+  assert.deepEqual(w.exercises.map((e) => e.templateExerciseId), tpl.exercises.map((e) => e.id));
+  assert.deepEqual(w.exercises[0]!.sets.map((s) => s.templateSetId), tpl.exercises[0]!.sets.map((s) => s.id));
+  assert.ok(w.exercises.every((e, i) => e.id !== tpl.exercises[i]!.id), 'its own ids: a template can start many workouts');
 });
 
 test('a workout done exactly as planned, or with sets skipped, changes nothing', () => {
@@ -46,7 +47,7 @@ test('changes: more weight, an extra set, a swap, a removal, a new exercise, a n
   bench.sets[0]!.restSec = 120;
   bench.note = 'Pause first rep';
   w.exercises[1] = { ...w.exercises[1]!, exerciseId: 'cat-db-press', name: 'DB press' };
-  w.exercises.push({ id: randomUUID(), exerciseId: 'cat-dip', name: 'Dip', metrics: ['reps'], setTypes: ['main'], display: {}, note: '', sets: [set({ reps: 10 })] });
+  w.exercises.push({ id: randomUUID(), exerciseId: 'cat-dip', name: 'Dip', metrics: ['reps'], setTypes: ['main'], display: {}, note: '', templateExerciseId: null, sets: [set({ reps: 10 })] });
   const kinds = templateChanges(w, tpl).map((c) => c.kind);
   assert.deepEqual(kinds, ['swapped', 'added', 'sets', 'values', 'rest', 'note']);
   const values = templateChanges(w, tpl).find((c) => c.kind === 'values');
@@ -68,8 +69,9 @@ test('applying the plan rewrites the template and then shows no changes; set not
   w.exercises[0]!.sets[0]!.values.reps = 10;
   w.exercises[0]!.sets[0]!.note = 'Felt easy';
   w.exercises[0]!.sets[0]!.doneAt = later;
-  const next = applyPlan(withNote, w, later);
+  const { template: next, links } = applyPlan(withNote, w, { now: later, uuid: randomUUID });
   assert.ok(templateSchema.safeParse(next).success);
+  assert.equal(links.exercises.get(w.exercises[0]!.id), withNote.exercises[0]!.id, 'a linked exercise keeps its template row');
   assert.equal(next.updatedAt, later);
   assert.equal(next.exercises[0]!.sets[0]!.values.reps, 10);
   assert.equal(next.exercises[0]!.sets[0]!.note, 'Pause');
@@ -77,12 +79,13 @@ test('applying the plan rewrites the template and then shows no changes; set not
   assert.deepEqual(templateChanges(w, next), []);
 });
 
-test('a blank workout saved as a template links by the same ids', () => {
+test('a workout saved as a template links to the new rows', () => {
   const w = start(tpl);
-  const made = templateFromPlan(w, { id: randomUUID(), name: '  Mine ', now: later });
+  const { template: made, links } = templateFromPlan(w, { id: randomUUID(), name: '  Mine ', now: later, uuid: randomUUID });
   assert.equal(made.name, 'Mine');
   assert.ok(templateSchema.safeParse(made).success);
-  assert.deepEqual(templateChanges(w, made), []);
+  const linked = { ...w, exercises: w.exercises.map((e) => ({ ...e, templateExerciseId: links.exercises.get(e.id)!, sets: e.sets.map((s) => ({ ...s, templateSetId: links.sets.get(s.id)! })) })) };
+  assert.deepEqual(templateChanges(linked, made), []);
 });
 
 test('copies get fresh ids; names stay unique', () => {
@@ -100,6 +103,7 @@ test('starting follows the exercise’s current columns', () => {
   const w = workoutFromTemplate(tpl, {
     id: randomUUID(),
     now,
+    uuid: randomUUID,
     resolve: (id) => (id === 'cat-bench' ? { name: 'Bench Press', metrics: ['load', 'reps', 'duration'], setTypes: ['main'], defaults: { duration: 30 } } : undefined),
   });
   assert.equal(w.exercises[0]!.name, 'Bench Press');
@@ -109,7 +113,7 @@ test('starting follows the exercise’s current columns', () => {
 
 test('headline: a sled push with weight and distance leads with distance', () => {
   const w: Workout = start(tpl);
-  w.exercises = [{ id: randomUUID(), exerciseId: 'sled', name: 'Sled', metrics: ['added_load', 'distance'], setTypes: ['main'], display: {}, note: '', sets: [{ ...set({ added_load: 40, distance: 20 }), doneAt: later }] }];
+  w.exercises = [{ id: randomUUID(), exerciseId: 'sled', name: 'Sled', metrics: ['added_load', 'distance'], setTypes: ['main'], display: {}, note: '', templateExerciseId: null, sets: [{ ...set({ added_load: 40, distance: 20 }), doneAt: later }] }];
   const values = Object.fromEntries(WORKOUT_STATS.map((s) => [s.id, s.compute(w, { facts: () => undefined, bodyMassKg: null })])) as Parameters<typeof headlineStat>[0];
   assert.equal(values.volume, 0);
   assert.equal(values.distance, 20);
@@ -120,6 +124,7 @@ test('a column the library added since is not a change; a unit switch is', () =>
   const w = workoutFromTemplate(tpl, {
     id: randomUUID(),
     now,
+    uuid: randomUUID,
     resolve: (id) => (id === 'cat-bench' ? { name: 'Bench', metrics: ['load', 'reps', 'level'], setTypes: ['warmup', 'main'], defaults: { level: 8 } } : undefined),
   });
   assert.deepEqual(templateChanges(w, tpl), []);

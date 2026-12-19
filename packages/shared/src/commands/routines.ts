@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { WEEKDAYS, dateKeyAt, dateKeySchema, timeZoneSchema } from '../calendar.ts';
 import {
   MISSED_POLICIES,
-  doneOccurrences,
   replanRoutine,
   resolveRoutine,
   routinePlanKey,
@@ -15,7 +14,9 @@ import {
   routineTemplateIds,
   type Routine,
 } from '../routines.ts';
-import { CommandError, defineCommand, idempotencyKeySchema, live, noticeSchema, sameVersion, versionSchema, type CommandContext } from './define.ts';
+import type { BaseTx } from '../db/tx.ts';
+import { liveRoutine, routineDone } from './data.ts';
+import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 
 const weekday = z.enum(WEEKDAYS);
 const scheduleInput = z
@@ -76,17 +77,8 @@ const routineView = (r: Routine, version: string) => ({
 });
 const writeOut = z.object({ routine: routineOut, notices: z.array(noticeSchema) });
 
-/** Which of the routine's planned workouts finished workouts did. */
-async function doneFor(ctx: CommandContext, r: Routine) {
-  const ws = await ctx.workouts({ routineId: r.id, finishedOnly: true, limit: null });
-  return doneOccurrences(
-    r,
-    ws.map((w) => ({ startedAt: w.doc.startedAt, endedAt: w.doc.endedAt, scheduled: w.doc.scheduled })),
-  );
-}
-
-async function checkTemplates(ctx: CommandContext, r: Pick<Routine, 'schedule'>) {
-  const live = new Set((await ctx.list('template')).map((t) => t.id));
+async function checkTemplates(tx: BaseTx, r: Pick<Routine, 'schedule'>) {
+  const live = new Set((await tx.select('templates', { archived_at: null })).map((t) => t.id));
   for (const id of routineTemplateIds(r))
     if (!live.has(id)) throw new CommandError('not_found', `No template with id ${id}. Use list_templates.`, { path: ['schedule'], entity: 'template', id });
 }
@@ -107,13 +99,15 @@ export const listRoutines = defineCommand({
   name: 'list_routines',
   title: 'List routines',
   description: 'Your routines (not deleted), running and ended. Use get_routine for its days.',
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['read'],
   input: z.strictObject({}),
   output: z.object({ routines: z.array(routineOut) }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-  async run(_, ctx) {
-    const all = await ctx.list('routine');
-    return { routines: all.sort((a, b) => b.doc.updatedAt.localeCompare(a.doc.updatedAt)).map((r) => routineView(r.doc, r.version)) };
+  async run(_, tx) {
+    const all = await tx.aggregateList('routine', { archived_at: null });
+    return { routines: all.sort((a, b) => b.value.updatedAt.localeCompare(a.value.updatedAt)).map((r) => routineView(r.value, String(r.root.version))) };
   },
 });
 
@@ -122,6 +116,8 @@ export const getRoutine = defineCommand({
   title: 'Get a routine and its days',
   description:
     "One routine with its plan worked out for today in its time zone: each planned workout (occurrence) with its template, day and status (done, due, upcoming, missed, dropped), the training days missed under carry, and what happened before the last edit (history).",
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['read'],
   input: z.strictObject({ routineId: z.uuid() }),
   output: z.object({
@@ -133,19 +129,19 @@ export const getRoutine = defineCommand({
     history: z.array(z.unknown()),
   }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-  async run({ routineId }, ctx) {
-    const r = await ctx.get('routine', routineId, { withDeleted: true });
+  async run({ routineId }, tx) {
+    const r = await tx.aggregateEntry('routine', { id: routineId });
     if (!r) throw new CommandError('not_found', `No routine with id ${routineId}`, { path: ['routineId'], entity: 'routine', id: routineId });
-    const today = dateKeyAt(Date.parse(ctx.now), r.doc.timeZone);
-    const resolved = resolveRoutine(r.doc, await doneFor(ctx, r.doc), today);
-    const names = new Map((await ctx.list('template', { withDeleted: true })).map((t) => [t.id, t.doc.name]));
+    const today = dateKeyAt(Date.parse(tx.now), r.value.timeZone);
+    const resolved = resolveRoutine(r.value, await routineDone(tx, r.value), today);
+    const names = new Map((await tx.select('templates')).map((t) => [t.id, t.name]));
     return {
-      routine: routineView(r.doc, r.version),
-      deleted: r.deleted,
+      routine: routineView(r.value, String(r.root.version)),
+      deleted: r.root.archived_at != null,
       today,
       occurrences: resolved.occurrences.map((o) => ({ ...o, templateName: names.get(o.templateId) ?? null })),
       missedDays: resolved.missed,
-      history: r.doc.history,
+      history: r.value.history,
     };
   },
 });
@@ -154,6 +150,8 @@ export const createRoutine = defineCommand({
   name: 'create_routine',
   title: 'Create a routine',
   description: 'Lays templates onto training days. The phone shows the days and sends reminders. Templates must exist (list_templates).',
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['write:routines'],
   input: z.strictObject({
     ...fields,
@@ -166,9 +164,9 @@ export const createRoutine = defineCommand({
   }),
   output: writeOut,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  async run(input, ctx) {
+  async run(input, tx) {
     const doc = routineSchema.parse({
-      id: ctx.uuid(),
+      id: tx.uuid(),
       name: input.name,
       note: input.note,
       schedule: input.schedule,
@@ -180,13 +178,13 @@ export const createRoutine = defineCommand({
       planFrom: null,
       history: [],
       endedAt: null,
-      createdAt: ctx.now,
-      updatedAt: ctx.now,
+      createdAt: tx.now,
+      updatedAt: tx.now,
     });
     checkProblem(doc);
-    await checkTemplates(ctx, doc);
-    ctx.put('routine', doc, null);
-    return { routine: routineView(doc, ctx.now), notices: [] };
+    await checkTemplates(tx, doc);
+    await tx.put('routine', null, doc);
+    return { routine: routineView(doc, tx.newVersion()), notices: [] };
   },
 });
 
@@ -195,10 +193,12 @@ export const updateRoutine = defineCommand({
   title: 'Change a routine',
   description:
     "Changes a running routine. Send only what changes. If the change moves workouts after the routine started, what already happened is kept (done, missed and skipped days go into its history) and the new plan counts from today, as when the user edits it on the phone. The time zone can't change.",
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['write:routines'],
   input: z.strictObject({
     routineId: z.uuid(),
-    version: versionSchema,
+    version: optionalVersionSchema,
     name: fields.name.optional(),
     note: fields.note.optional(),
     schedule: fields.schedule.optional(),
@@ -210,23 +210,23 @@ export const updateRoutine = defineCommand({
   }),
   output: writeOut,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  async run(input, ctx) {
-    const cur = live(await ctx.get('routine', input.routineId), 'routine', input.routineId, ['routineId']);
-    sameVersion(cur, input.version, 'routine');
-    if (cur.doc.endedAt) throw new CommandError('conflict', `Routine "${cur.doc.name}" has ended; create a new one instead.`, { entity: 'routine', id: cur.id });
+  async run(input, tx) {
+    const cur = (await liveRoutine(tx, input.routineId, ['routineId'])).value;
+    await checkVersion(tx, 'routines', { id: cur.id }, input.version, 'routine');
+    if (cur.endedAt) throw new CommandError('conflict', `Routine "${cur.name}" has ended; create a new one instead.`, { entity: 'routine', id: cur.id });
     const { routineId: _id, version: _v, idempotencyKey: _k, ...changes } = input;
-    const next = routineSchema.parse({ ...cur.doc, ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)), updatedAt: ctx.now });
+    const next = routineSchema.parse({ ...cur, ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)), updatedAt: tx.now });
     checkProblem(next);
-    await checkTemplates(ctx, next);
-    const today = dateKeyAt(Date.parse(ctx.now), cur.doc.timeZone);
-    const doc = routineSchema.parse({ ...replanRoutine(cur.doc, next, await doneFor(ctx, cur.doc), today), updatedAt: ctx.now });
-    if (routinePlanKey(cur.doc) !== routinePlanKey(doc) && today >= cur.doc.startDate)
-      ctx.notice({
+    await checkTemplates(tx, next);
+    const today = dateKeyAt(Date.parse(tx.now), cur.timeZone);
+    const doc = routineSchema.parse({ ...replanRoutine(cur, next, await routineDone(tx, cur), today), updatedAt: tx.now });
+    if (routinePlanKey(cur) !== routinePlanKey(doc) && today >= cur.startDate)
+      tx.notice({
         code: 'replanned',
         message: 'The plan moved: what happened so far is kept in history and the new plan counts from ' + (doc.planFrom ?? today) + '. A workout running on the phone for this routine right now may stop counting toward it.',
       });
-    ctx.put('routine', doc, cur.version);
-    return { routine: routineView(doc, ctx.now), notices: [] };
+    await tx.put('routine', cur, doc);
+    return { routine: routineView(doc, tx.newVersion()), notices: [] };
   },
 });
 
@@ -234,17 +234,19 @@ export const endRoutine = defineCommand({
   name: 'end_routine',
   title: 'End a routine',
   description: 'Ends a routine now: no more planned workouts or reminders. Its past stays. Ending one that already ended changes nothing.',
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['write:routines'],
-  input: z.strictObject({ routineId: z.uuid(), version: versionSchema, idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ routineId: z.uuid(), version: optionalVersionSchema, idempotencyKey: idempotencyKeySchema }),
   output: writeOut,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
-  async run(input, ctx) {
-    const cur = live(await ctx.get('routine', input.routineId), 'routine', input.routineId, ['routineId']);
-    sameVersion(cur, input.version, 'routine');
-    if (cur.doc.endedAt) return { routine: routineView(cur.doc, cur.version), notices: [{ code: 'already_ended', message: `It ended at ${cur.doc.endedAt}.` }] };
-    const doc = routineSchema.parse({ ...cur.doc, endedAt: ctx.now, updatedAt: ctx.now });
-    ctx.put('routine', doc, cur.version);
-    return { routine: routineView(doc, ctx.now), notices: [] };
+  async run(input, tx) {
+    const cur = await liveRoutine(tx, input.routineId, ['routineId']);
+    await checkVersion(tx, 'routines', { id: cur.value.id }, input.version, 'routine');
+    if (cur.value.endedAt) return { routine: routineView(cur.value, cur.version), notices: [{ code: 'already_ended', message: `It ended at ${cur.value.endedAt}.` }] };
+    const doc = routineSchema.parse({ ...cur.value, endedAt: tx.now, updatedAt: tx.now });
+    await tx.put('routine', cur.value, doc);
+    return { routine: routineView(doc, tx.newVersion()), notices: [] };
   },
 });
 
@@ -252,15 +254,17 @@ export const deleteRoutine = defineCommand({
   name: 'delete_routine',
   title: 'Delete a routine',
   description: 'Deletes a routine and its reminders. Workouts done for it stay. undo_change brings it back.',
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['write:routines'],
-  input: z.strictObject({ routineId: z.uuid(), version: versionSchema, idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ routineId: z.uuid(), version: optionalVersionSchema, idempotencyKey: idempotencyKeySchema }),
   output: z.object({ deleted: z.object({ id: z.string(), name: z.string() }), notices: z.array(noticeSchema) }),
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
-  async run(input, ctx) {
-    const cur = live(await ctx.get('routine', input.routineId), 'routine', input.routineId, ['routineId']);
-    sameVersion(cur, input.version, 'routine');
-    ctx.remove('routine', cur.id, cur.version);
-    return { deleted: { id: cur.id, name: cur.doc.name }, notices: [] };
+  async run(input, tx) {
+    const cur = (await liveRoutine(tx, input.routineId, ['routineId'])).value;
+    await checkVersion(tx, 'routines', { id: cur.id }, input.version, 'routine');
+    tx.update('routines', { id: cur.id }, { archived_at: tx.now, updated_at: tx.now });
+    return { deleted: { id: cur.id, name: cur.name }, notices: [] };
   },
 });
 

@@ -1,17 +1,24 @@
 /**
- * Workout commands: read the log, log a past workout, fix or delete a finished one. A workout
- * running on the phone is the phone's: agents can't change it until it's finished. Medals are
- * worked out exactly as the phone does when a workout finishes (rankWorkout, ADR 0024).
+ * Workout commands. Agents read the log, log a past workout, fix or delete a finished one (coarse,
+ * under a version). The phone runs its workout as rows with fine-grained commands: start, add or
+ * remove an exercise or a set, change values, tick sets, finish. A running workout is the phone's:
+ * agents can't change it (`in_progress`). Medals are worked out as the phone does when a workout
+ * finishes (rankWorkout, ADR 0024). The 24-hour rule and done times within the workout hold for every
+ * writer (owner's answers O5/O6).
  */
 import { z } from 'zod';
+import { freshKeys, keyBetween } from '../db/positions.ts';
+import type { BaseTx } from '../db/tx.ts';
+import { usableUnits } from '../exercises.ts';
+import { metric } from '../metrics.ts';
 import { factsOrLogged, rankWorkout, workoutEntries, type PerfFacts } from '../performance.ts';
-import { dateKeyAt } from '../calendar.ts';
-import { doneOccurrences, resolveRoutine, scheduledRefSchema } from '../routines.ts';
-import { workoutSchema, type Workout } from '../workout.ts';
-import { CommandError, defineCommand, idempotencyKeySchema, live, noticeSchema, sameVersion, versionSchema, type CommandContext, type Loaded } from './define.ts';
-import { buildExercises, loadLibrary, planOut, workoutExerciseInput, type LibraryEntry, type WorkoutExerciseInput } from './plan.ts';
-
-const isoTime = z.iso.datetime({ offset: true });
+import { scheduledRefSchema } from '../routines.ts';
+import { setTypeIdSchema } from '../set-types.ts';
+import { workoutFromTemplate } from '../templates.ts';
+import { COMPANIONS_MAX, REST_MAX_SEC, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
+import { atWorkoutOffset, checkDoneAt, checkScheduled, checkWorkoutTimes, isoTime, latestWeighIn, workoutById, workoutsWhere, type Loaded } from './data.ts';
+import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
+import { buildExercises, libraryEntry, loadLibrary, offeredSetTypes, planOut, workoutExerciseInput, type LibraryEntry, type WorkoutExerciseInput } from './plan.ts';
 
 const summaryOut = z.object({
   id: z.string(),
@@ -37,16 +44,16 @@ const workoutOut = z.object({
   exercises: z.array(z.unknown()),
   records: z.array(z.unknown()),
 });
-const summary = (w: Loaded<'workout'>) => ({
+const summary = ({ value: w, version }: Loaded<Workout>) => ({
   id: w.id,
-  version: w.version,
-  name: w.doc.name,
-  startedAt: w.doc.startedAt,
-  endedAt: w.doc.endedAt,
-  templateId: w.doc.templateId,
-  scheduled: w.doc.scheduled,
-  exercises: w.doc.exercises.map((e) => ({ exerciseId: e.exerciseId, name: e.name, sets: e.sets.length })),
-  medals: w.doc.records.length,
+  version,
+  name: w.name,
+  startedAt: w.startedAt,
+  endedAt: w.endedAt,
+  templateId: w.templateId,
+  scheduled: w.scheduled,
+  exercises: w.exercises.map((e) => ({ exerciseId: e.exerciseId, name: e.name, sets: e.sets.length })),
+  medals: w.records.length,
 });
 const workoutView = (w: Workout, version: string) => ({
   id: w.id,
@@ -62,23 +69,27 @@ const workoutView = (w: Workout, version: string) => ({
   records: w.records,
 });
 const writeOut = z.object({ workout: workoutOut, notices: z.array(noticeSchema) });
+const doneOut = z.object({ notices: z.array(noticeSchema) });
 
-const factsLookup = (library: ReadonlyMap<string, LibraryEntry>) => (id: string): PerfFacts | undefined => {
-  const e = library.get(id)?.exercise;
-  return e ? { metrics: e.metrics, bodyFraction: e.bodyFraction } : undefined;
-};
+const factsLookup =
+  (library: ReadonlyMap<string, LibraryEntry>) =>
+  (id: string): PerfFacts | undefined => {
+    const e = library.get(id)?.exercise;
+    return e ? { metrics: e.metrics, bodyFraction: e.bodyFraction } : undefined;
+  };
 
 /** The medals `w` earns against the finished workouts that started before it (as on the phone). */
-async function rank(ctx: CommandContext, w: Workout, library: ReadonlyMap<string, LibraryEntry>, fallbackKg: number | null) {
+async function rank(tx: BaseTx, w: Workout, library: ReadonlyMap<string, LibraryEntry>, fallbackKg: number | null) {
   const factsOf = factsOrLogged(factsLookup(library));
   const ids = [...new Set(w.exercises.map((e) => e.exerciseId))];
   const before = new Map<string, Workout[]>();
   for (const id of ids) {
-    const ws = await ctx.workouts({ exerciseId: id, finishedOnly: true, before: w.startedAt, limit: null });
+    const all = await workoutsWhere(tx, { exerciseId: id, finishedOnly: true, before: new Date(Date.parse(w.startedAt) + 1).toISOString() });
     // Same start: the lower id counts as earlier (as on the phone).
-    const next = new Date(Date.parse(w.startedAt) + 1).toISOString();
-    const same = (await ctx.workouts({ exerciseId: id, finishedOnly: true, after: w.startedAt, before: next, limit: null })).filter((x) => x.id < w.id);
-    before.set(id, [...ws, ...same].filter((x) => x.id !== w.id).map((x) => x.doc));
+    before.set(
+      id,
+      all.map((x) => x.value).filter((x) => x.id !== w.id && (Date.parse(x.startedAt) < Date.parse(w.startedAt) || x.id < w.id)),
+    );
   }
   return rankWorkout(
     w,
@@ -88,46 +99,63 @@ async function rank(ctx: CommandContext, w: Workout, library: ReadonlyMap<string
   ).records;
 }
 
-function checkTimes(startedAt: string, endedAt: string, now: string, path: string[] = []) {
-  if (Date.parse(endedAt) <= Date.parse(startedAt)) throw new CommandError('invalid', 'It ends before it starts', { path: [...path, 'endedAt'] });
-  if (Date.parse(endedAt) > Date.parse(now)) throw new CommandError('invalid', `It ends in the future (now is ${now})`, { path: [...path, 'endedAt'] });
+/** Every time of a workout written at its start's offset (they compare and read alike). */
+function atOffset(w: Workout): Workout {
+  const at = (t: string) => atWorkoutOffset(t, w.startedAt);
+  return {
+    ...w,
+    endedAt: w.endedAt ? at(w.endedAt) : null,
+    updatedAt: at(w.updatedAt),
+    exercises: w.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, doneAt: s.doneAt ? at(s.doneAt) : null })) })),
+  };
 }
 
-function exercisesOf(input: readonly WorkoutExerciseInput[], prev: Workout['exercises'] | null, library: ReadonlyMap<string, LibraryEntry>, ctx: CommandContext, startedAt: string, endedAt: string) {
+function exercisesOf(input: readonly WorkoutExerciseInput[], prev: Workout['exercises'] | null, library: ReadonlyMap<string, LibraryEntry>, tx: BaseTx, w: Pick<Workout, 'startedAt' | 'endedAt'>) {
   input.forEach((e, i) => {
     if (e.sets.length === 0) throw new CommandError('invalid', 'A finished workout keeps only done sets: give each exercise at least one set, or leave it out', { path: ['exercises', i, 'sets'] });
   });
-  return buildExercises(input, prev, library, ctx, (s, path, kept) => {
-    const at = s.doneAt ?? kept?.doneAt ?? endedAt;
-    if (Date.parse(at) < Date.parse(startedAt) || Date.parse(at) > Date.parse(endedAt))
-      throw new CommandError('invalid', `doneAt must be within the workout (${startedAt} to ${endedAt})`, { path: [...path, 'doneAt'] });
-    return new Date(Date.parse(at)).toISOString();
+  return buildExercises(input, prev, library, tx, (s, path, kept) => {
+    const at = s.doneAt ?? kept?.doneAt ?? w.endedAt!;
+    checkDoneAt(w, at, [...path, 'doneAt']);
+    return at;
   });
 }
 
-async function linkTemplate(ctx: CommandContext, templateId: string | null) {
-  if (templateId == null) return { templateId: null, templateUpdatedAt: null };
-  const t = await ctx.get('template', templateId, { withDeleted: true });
+async function linkTemplate(tx: BaseTx, templateId: string | null) {
+  if (templateId == null) return { templateId: null, templateVersion: null };
+  const t = await tx.get('templates', { id: templateId });
   if (!t) throw new CommandError('not_found', `No template with id ${templateId}`, { path: ['templateId'], entity: 'template', id: templateId });
-  return { templateId, templateUpdatedAt: t.doc.updatedAt };
+  return { templateId, templateVersion: String(t.version) };
 }
 
-async function checkScheduled(ctx: CommandContext, ref: z.output<typeof scheduledRefSchema> | null, selfId: string | null) {
-  if (ref == null) return;
-  const r = live(await ctx.get('routine', ref.routineId), 'routine', ref.routineId, ['scheduled', 'routineId']);
-  const ws = (await ctx.workouts({ routineId: r.id, finishedOnly: true, limit: null })).filter((w) => w.id !== selfId);
-  const done = doneOccurrences(r.doc, ws.map((w) => ({ startedAt: w.doc.startedAt, endedAt: w.doc.endedAt, scheduled: w.doc.scheduled })));
-  const plan = resolveRoutine(r.doc, done, dateKeyAt(Date.parse(ctx.now), r.doc.timeZone));
-  const o = plan.occurrences.find((x) => x.occurrence === ref.occurrence) ?? plan.missed.find((x) => x.occurrence === ref.occurrence);
-  if (!o) throw new CommandError('invalid', `Routine "${r.doc.name}" has no planned workout ${ref.occurrence}. Use get_routine for its occurrences.`, { path: ['scheduled', 'occurrence'] });
-  if (done.has(ref.occurrence)) ctx.notice({ code: 'already_done', message: `Workout ${ref.occurrence} of "${r.doc.name}" was already done on ${done.get(ref.occurrence)}.`, path: ['scheduled'] });
+/** A workout to change: it exists, and an agent may only change a finished one. */
+async function workoutToChange(tx: BaseTx, id: string, version: string | undefined, path: (string | number)[] = ['workoutId']): Promise<Loaded<Workout>> {
+  const cur = await workoutById(tx, id);
+  if (!cur) throw new CommandError('not_found', `No workout with id ${id}`, { path, entity: 'workout', id });
+  if (tx.actor.kind === 'agent' && cur.value.endedAt == null)
+    throw new CommandError('in_progress', 'This workout is running on the phone. It can be changed once it is finished.', { entity: 'workout', id });
+  await checkVersion(tx, 'workouts', { id }, version, 'workout');
+  return cur;
 }
+
+/** Medals for a workout written as finished. */
+async function withMedals(tx: BaseTx, draft: Workout, library: ReadonlyMap<string, LibraryEntry>): Promise<Workout> {
+  const fallback = (await latestWeighIn(tx))?.massKg ?? null;
+  return { ...draft, records: await rank(tx, draft, library, fallback) };
+}
+
+/** Friends hear of new records and tags once the change commits (jobs worker: app.social_after_workout). */
+const announce = (tx: BaseTx, workoutId: string) => tx.effect({ kind: 'friend_record', payload: { workoutId } });
+
+// ── agents: the log ───────────────────────────────────────────────────────────
 
 export const listWorkouts = defineCommand({
   name: 'list_workouts',
   title: 'List workouts',
   description:
     'Your workouts, newest first: name, times, exercises with set counts, medals. Filter by time and exercise. For the next page, pass the last startedAt as `before`. A workout with endedAt null is running on the phone.',
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['read'],
   input: z.strictObject({
     before: isoTime.optional().describe('Only workouts started before this time.'),
@@ -137,8 +165,8 @@ export const listWorkouts = defineCommand({
   }),
   output: z.object({ workouts: z.array(summaryOut), more: z.boolean() }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-  async run(input, ctx) {
-    const ws = await ctx.workouts({ before: input.before, after: input.after, exerciseId: input.exerciseId, limit: input.limit + 1 });
+  async run(input, tx) {
+    const ws = await workoutsWhere(tx, { before: input.before, after: input.after, exerciseId: input.exerciseId, limit: input.limit + 1 });
     return { workouts: ws.slice(0, input.limit).map(summary), more: ws.length > input.limit };
   },
 });
@@ -147,29 +175,35 @@ export const getWorkout = defineCommand({
   name: 'get_workout',
   title: 'Get a workout',
   description: 'One workout in full: every exercise and set with values (SI), rests, notes, when each set was done, and its medals.',
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['read'],
   input: z.strictObject({ workoutId: z.uuid() }),
   output: z.object({ workout: workoutOut, deleted: z.boolean() }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-  async run({ workoutId }, ctx) {
-    const w = await ctx.get('workout', workoutId, { withDeleted: true });
+  async run({ workoutId }, tx) {
+    const w = await workoutById(tx, workoutId);
     if (!w) throw new CommandError('not_found', `No workout with id ${workoutId}`, { path: ['workoutId'], entity: 'workout', id: workoutId });
-    return { workout: workoutView(w.doc, w.version), deleted: w.deleted };
+    return { workout: workoutView(w.value, w.version), deleted: false };
   },
 });
+
+const workoutName = z.string().trim().min(1).max(80).describe('The workout name. Spaces at either end are removed.');
 
 export const logWorkout = defineCommand({
   name: 'log_workout',
   title: 'Log a past workout',
   description:
-    "Adds a workout that already happened, with only the sets that were done. Medals are worked out against your earlier workouts, as when a workout finishes on the phone. Body weight defaults to the profile's.",
+    "Adds a workout that already happened, with only the sets that were done. It lasts at most 24 hours, and every set's doneAt lies within it. Medals are worked out against your earlier workouts, as when a workout finishes on the phone. Body weight defaults to the latest weigh-in at or before its start.",
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['write:workouts'],
   input: z.strictObject({
-    name: z.string().trim().min(1).max(80).describe('The workout name. Spaces at either end are removed.'),
+    name: workoutName,
     note: z.string().max(4000).default(''),
     startedAt: isoTime,
     endedAt: isoTime,
-    bodyMassKg: z.number().min(20).max(400).nullable().optional().describe("Body weight that day in kg. Omit to use the profile's."),
+    bodyMassKg: z.number().min(20).max(400).nullable().optional().describe('Body weight that day in kg. Omit to use the latest weigh-in at or before the start.'),
     templateId: z.uuid().nullable().default(null).describe('The template it followed, if any.'),
     scheduled: z
       .strictObject({ routineId: z.uuid(), occurrence: z.number().int().min(0).max(100_000) })
@@ -181,28 +215,33 @@ export const logWorkout = defineCommand({
   }),
   output: writeOut,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  async run(input, ctx) {
-    checkTimes(input.startedAt, input.endedAt, ctx.now);
-    const startedAt = new Date(Date.parse(input.startedAt)).toISOString();
-    const endedAt = new Date(Date.parse(input.endedAt)).toISOString();
-    const [library, profile] = await Promise.all([loadLibrary(ctx), ctx.profile()]);
-    await checkScheduled(ctx, input.scheduled, null);
-    const draft = workoutSchema.parse({
-      id: ctx.uuid(),
-      name: input.name,
-      note: input.note,
-      ...(await linkTemplate(ctx, input.templateId)),
-      scheduled: input.scheduled,
-      startedAt,
-      endedAt,
-      bodyMassKg: input.bodyMassKg === undefined ? profile.bodyMassKg : input.bodyMassKg,
-      exercises: exercisesOf(input.exercises, null, library, ctx, startedAt, endedAt),
-      records: [],
-      updatedAt: ctx.now,
-    });
-    const doc = workoutSchema.parse({ ...draft, records: await rank(ctx, draft, library, profile.bodyMassKg) });
-    ctx.put('workout', doc, null);
-    return { workout: workoutView(doc, ctx.now), notices: [] };
+  async run(input, tx) {
+    checkWorkoutTimes(input.startedAt, input.endedAt, tx.now);
+    const startedAt = input.startedAt;
+    const endedAt = atWorkoutOffset(input.endedAt, startedAt);
+    const library = await loadLibrary(tx);
+    await checkScheduled(tx, input.scheduled, null);
+    const weighIn = input.bodyMassKg === undefined ? await latestWeighIn(tx, startedAt) : null;
+    const draft = atOffset(
+      workoutSchema.parse({
+        id: tx.uuid(),
+        name: input.name,
+        note: input.note,
+        ...(await linkTemplate(tx, input.templateId)),
+        scheduled: input.scheduled,
+        startedAt,
+        endedAt,
+        bodyMassKg: input.bodyMassKg === undefined ? (weighIn?.massKg ?? null) : input.bodyMassKg,
+        bodyMassWeighInId: weighIn?.id ?? null,
+        exercises: exercisesOf(input.exercises, null, library, tx, { startedAt, endedAt }),
+        records: [],
+        updatedAt: tx.now,
+      }),
+    );
+    const w = await withMedals(tx, draft, library);
+    await tx.put('workout', null, w);
+    announce(tx, w.id);
+    return { workout: workoutView(w, tx.newVersion()), notices: [] };
   },
 });
 
@@ -210,12 +249,14 @@ export const updateWorkout = defineCommand({
   name: 'update_workout',
   title: 'Fix a finished workout',
   description:
-    "Changes a finished workout. Send only what changes; `exercises`, when sent, is the whole list (keep exercises and sets by their ids). Its medals are worked out again against the workouts before it. Medals already stored on later workouts don't change. A workout still running on the phone can't be changed.",
+    "Changes a finished workout. Send only what changes; `exercises`, when sent, is the whole list (keep exercises and sets by their ids). It still lasts at most 24 hours with every set done within it. Its medals are worked out again against the workouts before it. Medals already stored on later workouts don't change. A workout still running on the phone can't be changed.",
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['write:workouts'],
   input: z.strictObject({
     workoutId: z.uuid(),
-    version: versionSchema,
-    name: z.string().trim().min(1).max(80).optional().describe('A new name. Spaces at either end are removed.'),
+    version: optionalVersionSchema,
+    name: workoutName.optional(),
     note: z.string().max(4000).optional(),
     startedAt: isoTime.optional(),
     endedAt: isoTime.optional(),
@@ -225,53 +266,559 @@ export const updateWorkout = defineCommand({
   }),
   output: writeOut,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  async run(input, ctx) {
-    const cur = live(await ctx.get('workout', input.workoutId), 'workout', input.workoutId, ['workoutId']);
-    sameVersion(cur, input.version, 'workout');
-    if (cur.doc.endedAt == null) throw new CommandError('in_progress', 'This workout is running on the phone. It can be changed once it is finished.', { entity: 'workout', id: cur.id });
-    const startedAt = new Date(Date.parse(input.startedAt ?? cur.doc.startedAt)).toISOString();
-    const endedAt = new Date(Date.parse(input.endedAt ?? cur.doc.endedAt)).toISOString();
-    checkTimes(startedAt, endedAt, ctx.now);
-    const [library, profile] = await Promise.all([loadLibrary(ctx), ctx.profile()]);
+  async run(input, tx) {
+    const cur = await workoutToChange(tx, input.workoutId, input.version);
+    if (cur.value.endedAt == null) throw new CommandError('in_progress', 'This workout is still running. Finish it first.', { entity: 'workout', id: cur.value.id });
+    const startedAt = input.startedAt ?? cur.value.startedAt;
+    const endedAt = atWorkoutOffset(input.endedAt ?? cur.value.endedAt, startedAt);
+    checkWorkoutTimes(startedAt, endedAt, tx.now);
+    const library = await loadLibrary(tx);
+    const span = { startedAt, endedAt };
     const exercises = input.exercises
-      ? exercisesOf(input.exercises, cur.doc.exercises, library, ctx, startedAt, endedAt)
-      : cur.doc.exercises.map((e, i) => {
+      ? exercisesOf(input.exercises, cur.value.exercises, library, tx, span)
+      : cur.value.exercises.map((e, i) => {
           for (const [j, s] of e.sets.entries())
-            if (s.doneAt && (s.doneAt < startedAt || s.doneAt > endedAt))
-              throw new CommandError('invalid', `Set ${s.id} was done at ${s.doneAt}, outside the new times. Send exercises with new doneAt values too.`, { path: ['exercises', i, 'sets', j, 'doneAt'] });
+            if (s.doneAt && (Date.parse(s.doneAt) < Date.parse(startedAt) || Date.parse(s.doneAt) > Date.parse(endedAt)))
+              throw new CommandError('invalid', `Set ${s.id} was done at ${s.doneAt}, outside the new times. Send exercises with new doneAt values too.`, {
+                path: ['exercises', i, 'sets', j, 'doneAt'],
+              });
           return e;
         });
-    const draft = workoutSchema.parse({
-      ...cur.doc,
-      name: input.name ?? cur.doc.name,
-      note: input.note ?? cur.doc.note,
-      startedAt,
-      endedAt,
-      bodyMassKg: input.bodyMassKg === undefined ? cur.doc.bodyMassKg : input.bodyMassKg,
-      exercises,
-      updatedAt: ctx.now,
-    });
-    const doc = workoutSchema.parse({ ...draft, records: await rank(ctx, draft, library, profile.bodyMassKg) });
-    ctx.put('workout', doc, cur.version);
-    return { workout: workoutView(doc, ctx.now), notices: [] };
+    const draft = atOffset(
+      workoutSchema.parse({
+        ...cur.value,
+        name: input.name ?? cur.value.name,
+        note: input.note ?? cur.value.note,
+        startedAt,
+        endedAt,
+        bodyMassKg: input.bodyMassKg === undefined ? cur.value.bodyMassKg : input.bodyMassKg,
+        bodyMassWeighInId: input.bodyMassKg === undefined ? cur.value.bodyMassWeighInId : null,
+        exercises,
+        updatedAt: tx.now,
+      }),
+    );
+    const w = await withMedals(tx, draft, library);
+    await tx.put('workout', cur.value, w);
+    announce(tx, w.id);
+    return { workout: workoutView(w, tx.newVersion()), notices: [] };
   },
 });
 
 export const deleteWorkout = defineCommand({
   name: 'delete_workout',
   title: 'Delete a workout',
-  description: "Deletes a finished workout from the log (its stats and charts update). A workout running on the phone can't be deleted. undo_change brings it back.",
+  description:
+    "Deletes a finished workout from the log (its stats and charts update). A workout running on the phone can't be deleted. undo_change brings it back with its shares, but not friends' cheers and comments.",
+  actors: ['app', 'agent'],
+  runsOn: 'both',
   scopes: ['write:workouts'],
-  input: z.strictObject({ workoutId: z.uuid(), version: versionSchema, idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ workoutId: z.uuid(), version: optionalVersionSchema, idempotencyKey: idempotencyKeySchema }),
   output: z.object({ deleted: z.object({ id: z.string(), name: z.string(), startedAt: z.string() }), notices: z.array(noticeSchema) }),
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
-  async run(input, ctx) {
-    const cur = live(await ctx.get('workout', input.workoutId), 'workout', input.workoutId, ['workoutId']);
-    sameVersion(cur, input.version, 'workout');
-    if (cur.doc.endedAt == null) throw new CommandError('in_progress', 'This workout is running on the phone.', { entity: 'workout', id: cur.id });
-    ctx.remove('workout', cur.id, cur.version);
-    return { deleted: { id: cur.id, name: cur.doc.name, startedAt: cur.doc.startedAt }, notices: [] };
+  async run(input, tx) {
+    const cur = await workoutToChange(tx, input.workoutId, input.version);
+    tx.delete('workouts', { id: cur.value.id });
+    return { deleted: { id: cur.value.id, name: cur.value.name, startedAt: cur.value.startedAt }, notices: [] };
   },
 });
 
-export const WORKOUT_COMMANDS = [listWorkouts, getWorkout, logWorkout, updateWorkout, deleteWorkout];
+// ── the phone: a workout as it runs ───────────────────────────────────────────
+
+const appOnly = { actors: ['app'] as const, runsOn: 'both' as const, scopes: ['write:workouts'] as const };
+const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false };
+
+/** A set row and its workout, for the fine-grained commands. */
+async function setOf(tx: BaseTx, setId: string) {
+  const s = await tx.get('workout_sets', { id: setId });
+  if (!s) throw new CommandError('not_found', `No set with id ${setId}`, { path: ['setId'], entity: 'workout_set', id: setId });
+  const w = await tx.get('workouts', { id: s.workout_id });
+  return { s, w: w! };
+}
+async function instanceOf(tx: BaseTx, instanceId: string) {
+  const e = await tx.get('workout_exercises', { id: instanceId });
+  if (!e) throw new CommandError('not_found', `No exercise with instance id ${instanceId}`, { path: ['instanceId'], entity: 'workout_exercise', id: instanceId });
+  return e;
+}
+async function workoutRow(tx: BaseTx, workoutId: string) {
+  const w = await tx.get('workouts', { id: workoutId });
+  if (!w) throw new CommandError('not_found', `No workout with id ${workoutId}`, { path: ['workoutId'], entity: 'workout', id: workoutId });
+  return w;
+}
+const touch = (tx: BaseTx, workoutId: string) => tx.update('workouts', { id: workoutId }, { updated_at: tx.now });
+
+type ListTable = 'workout_exercises' | 'workout_sets' | 'template_exercises' | 'template_sets';
+/** The position after `afterId` among its siblings (null: first; undefined: last). */
+export async function positionAfter(tx: BaseTx, table: ListTable, where: Record<string, string>, afterId: string | null | undefined, self?: string): Promise<string> {
+  const rows = (
+    (await tx.select(table, where as never, [
+      ['position', 'asc'],
+      ['id', 'asc'],
+    ])) as { id: string; position: string }[]
+  ).filter((r) => r.id !== self);
+  if (afterId === undefined) return keyBetween(rows.at(-1)?.position ?? null, null);
+  if (afterId === null) return keyBetween(null, rows[0]?.position ?? null);
+  const i = rows.findIndex((r) => r.id === afterId);
+  if (i < 0) throw new CommandError('invalid', `No sibling with id ${afterId}`, { path: ['afterId'] });
+  const next = rows[i + 1]?.position ?? null;
+  // Two siblings at one position (offline inserts): go just after the first.
+  return keyBetween(rows[i]!.position, next !== null && next > rows[i]!.position ? next : null);
+}
+
+const metricBitOf = (m: string) => 2 ** metricIdSchema.options.indexOf(m as never);
+
+/** The rows of one new instance in a plan (workout or template), as the phone adds an exercise. */
+export function instanceRows(
+  e: Pick<WorkoutExercise, 'id' | 'exerciseId' | 'name' | 'metrics' | 'setTypes' | 'display' | 'note'>,
+  parent: { table: 'workout' | 'template'; id: string },
+  position: string,
+  sets: { id: string; position: string; type: string; values: Partial<Record<string, number>>; restSec: number | null }[],
+) {
+  const w = parent.table === 'workout';
+  const p = w ? 'workout_id' : 'template_id';
+  const inst = w ? 'workout_exercise_id' : 'template_exercise_id';
+  const mask = e.metrics.reduce((a, m) => a + metricBitOf(m), 0);
+  const values = (v: Partial<Record<string, number>>) => Object.fromEntries(metricIdSchema.options.map((m) => [`m_${m}`, e.metrics.includes(m) ? (v[m] ?? null) : null]));
+  return {
+    instance: { id: e.id, [p]: parent.id, position, exercise_id: e.exerciseId, name: e.name, note: e.note, metric_mask: mask, ...(w ? { template_exercise_id: null } : {}) },
+    metrics: e.metrics.map((m, i) => ({ [inst]: e.id, [p]: parent.id, metric_id: m, quantity_id: metric(m).quantity, position: i, display_unit_id: e.display[m] ?? null })),
+    setTypes: e.setTypes.map((t) => ({ [inst]: e.id, [p]: parent.id, set_type_id: t })),
+    sets: sets.map((s) => ({
+      id: s.id,
+      [p]: parent.id,
+      [inst]: e.id,
+      position: s.position,
+      set_type_id: s.type,
+      metric_mask: mask,
+      ...values(s.values),
+      rest_s: s.restSec,
+      note: '',
+      ...(w ? { done_at: null, template_set_id: null } : {}),
+    })),
+  };
+}
+
+/** What the phone fills in for an exercise it adds: name and columns, offered set types, saved units and rest, its default sets. */
+export function addedExercise(entry: LibraryEntry, id: string) {
+  const x = entry.exercise;
+  const metrics = [...x.metrics];
+  return {
+    id,
+    exerciseId: x.id,
+    name: x.name,
+    metrics,
+    setTypes: offeredSetTypes(x),
+    display: entry.pref ? usableUnits(entry.pref.units, metrics) : {},
+    note: '',
+    restSec: entry.pref?.restSec ?? null,
+    defaults: x.defaults as Partial<Record<string, number>>,
+    setCount: x.defaultSetCount,
+  };
+}
+
+export async function addable(tx: BaseTx, exerciseId: string) {
+  const entry = await libraryEntry(tx, exerciseId);
+  if (!entry || entry.deleted) throw new CommandError('not_found', `No exercise with id ${exerciseId}`, { path: ['exerciseId'], entity: 'exercise', id: exerciseId });
+  return entry;
+}
+
+/** Inserts the rows of an added instance. */
+export function insertInstance(tx: BaseTx, rows: ReturnType<typeof instanceRows>, workout: boolean) {
+  const [inst, metrics, types, sets] = workout
+    ? (['workout_exercises', 'workout_exercise_metrics', 'workout_exercise_set_types', 'workout_sets'] as const)
+    : (['template_exercises', 'template_exercise_metrics', 'template_exercise_set_types', 'template_sets'] as const);
+  tx.insert(inst, rows.instance as never);
+  for (const r of rows.metrics) tx.insert(metrics, r as never);
+  for (const r of rows.setTypes) tx.insert(types, r as never);
+  for (const r of rows.sets) tx.insert(sets, r as never);
+}
+
+export const startWorkout = defineCommand({
+  name: 'start_workout',
+  title: 'Start a workout',
+  description: 'Starts a workout on the phone: empty, or from a template (every exercise and set linked to its plan), optionally for a routine workout.',
+  ...appOnly,
+  input: z.strictObject({
+    templateId: z.uuid().nullable().default(null),
+    scheduled: scheduledRefSchema.nullable().default(null),
+    name: z.string().trim().max(80).default(''),
+    startedAt: isoTime.optional().describe("Defaults to the command's own time."),
+  }),
+  output: z.object({ workoutId: z.string(), notices: z.array(noticeSchema) }),
+  annotations: write,
+  async run(input, tx) {
+    const startedAt = input.startedAt ?? tx.now;
+    const id = tx.uuid();
+    let w: Workout = {
+      id,
+      name: input.name,
+      note: '',
+      templateId: null,
+      templateVersion: null,
+      scheduled: input.scheduled,
+      startedAt,
+      endedAt: null,
+      bodyMassKg: null,
+      bodyMassWeighInId: null,
+      exercises: [],
+      records: [],
+      audience: 'default',
+      companions: [],
+      updatedAt: startedAt,
+    };
+    if (input.templateId) {
+      const t = await tx.aggregateEntry('template', { id: input.templateId });
+      if (!t || t.root.archived_at != null) throw new CommandError('not_found', `No template with id ${input.templateId}`, { path: ['templateId'], entity: 'template', id: input.templateId });
+      const library = await loadLibrary(tx);
+      w = workoutFromTemplate(t.value, {
+        id,
+        now: startedAt,
+        uuid: () => tx.uuid(),
+        templateVersion: String(t.root.version),
+        scheduled: input.scheduled,
+        resolve: (exerciseId) => {
+          const e = library.get(exerciseId);
+          return e && !e.deleted ? { name: e.exercise.name, metrics: e.exercise.metrics, setTypes: offeredSetTypes(e.exercise), defaults: e.exercise.defaults } : undefined;
+        },
+      });
+      if (input.name) w = { ...w, name: input.name };
+    }
+    if (input.scheduled) await checkScheduled(tx, input.scheduled, null);
+    await tx.put('workout', null, w);
+    return { workoutId: id, notices: [] };
+  },
+});
+
+export const addWorkoutExercise = defineCommand({
+  name: 'add_workout_exercise',
+  title: 'Add an exercise to a workout',
+  description: 'Adds an exercise with its default sets, starting values, saved units and rest.',
+  ...appOnly,
+  input: z.strictObject({
+    workoutId: z.uuid(),
+    exerciseId: z.string().min(1).max(80),
+    afterId: z.uuid().nullable().optional().describe('Place it after this instance; null = first; left out = last.'),
+  }),
+  output: z.object({ instanceId: z.string(), notices: z.array(noticeSchema) }),
+  annotations: write,
+  async run(input, tx) {
+    await workoutRow(tx, input.workoutId);
+    const a = addedExercise(await addable(tx, input.exerciseId), tx.uuid());
+    const position = await positionAfter(tx, 'workout_exercises', { workout_id: input.workoutId }, input.afterId);
+    const sets = freshKeys(a.setCount).map((p) => ({ id: tx.uuid(), position: p, type: 'main', values: a.defaults, restSec: a.restSec }));
+    insertInstance(tx, instanceRows(a, { table: 'workout', id: input.workoutId }, position, sets), true);
+    touch(tx, input.workoutId);
+    return { instanceId: a.id, notices: [] };
+  },
+});
+
+export const removeWorkoutExercise = defineCommand({
+  name: 'remove_workout_exercise',
+  title: 'Remove an exercise from a workout',
+  description: 'Removes an exercise and its sets from a workout.',
+  ...appOnly,
+  input: z.strictObject({ instanceId: z.uuid() }),
+  output: doneOut,
+  annotations: { ...write, destructiveHint: true },
+  async run(input, tx) {
+    const e = await instanceOf(tx, input.instanceId);
+    tx.delete('workout_exercises', { id: e.id });
+    touch(tx, e.workout_id);
+    return { notices: [] };
+  },
+});
+
+export const moveWorkoutExercise = defineCommand({
+  name: 'move_workout_exercise',
+  title: 'Move an exercise in a workout',
+  description: 'Moves an exercise after another (null: first).',
+  ...appOnly,
+  input: z.strictObject({ instanceId: z.uuid(), afterId: z.uuid().nullable() }),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    const e = await instanceOf(tx, input.instanceId);
+    tx.update('workout_exercises', { id: e.id }, { position: await positionAfter(tx, 'workout_exercises', { workout_id: e.workout_id }, input.afterId, e.id) });
+    touch(tx, e.workout_id);
+    return { notices: [] };
+  },
+});
+
+export const displaySchema = z.partialRecord(metricIdSchema, z.string().nullable());
+
+export const updateWorkoutExercise = defineCommand({
+  name: 'update_workout_exercise',
+  title: "Change an exercise's note or units in a workout",
+  description: "Sets the note on an exercise in a workout, or the unit a column shows in (null: the user's own).",
+  ...appOnly,
+  input: z.strictObject({ instanceId: z.uuid(), note: z.string().max(2000).optional(), display: displaySchema.optional() }),
+  output: doneOut,
+  annotations: write,
+  coalesceKey: (i) => `workout_exercise:${i.instanceId}:${[i.note !== undefined && 'note', ...Object.keys(i.display ?? {})].filter(Boolean).join(',')}`,
+  async run(input, tx) {
+    const e = await instanceOf(tx, input.instanceId);
+    if (input.note !== undefined) tx.update('workout_exercises', { id: e.id }, { note: input.note });
+    for (const [m, unit] of Object.entries(input.display ?? {})) {
+      const col = await tx.get('workout_exercise_metrics', { workout_exercise_id: e.id, metric_id: m });
+      if (!col) throw new CommandError('invalid', `${e.name} has no ${m} column`, { path: ['display', m] });
+      tx.update('workout_exercise_metrics', { workout_exercise_id: e.id, metric_id: m }, { display_unit_id: unit });
+    }
+    touch(tx, e.workout_id);
+    return { notices: [] };
+  },
+});
+
+export const setPatch = {
+  type: setTypeIdSchema.optional(),
+  values: setValuesInputSchema.optional().describe('Values to set (SI); a column left out keeps its value.'),
+  clear: z.array(metricIdSchema).max(13).optional().describe('Columns to empty.'),
+  restSec: z.number().int().min(0).max(REST_MAX_SEC).nullable().optional(),
+  note: z.string().max(500).optional(),
+};
+
+/** Values of a set as columns, each checked against the instance's columns. */
+export function valueColumns(inst: { name: string; metric_mask: number }, values: Partial<Record<string, number>> = {}, clear: readonly string[] = []) {
+  const out: Record<string, number | null> = {};
+  for (const [m, v] of Object.entries(values)) {
+    if ((inst.metric_mask & metricBitOf(m)) === 0) throw new CommandError('invalid', `${inst.name} doesn't record ${m}`, { path: ['values', m] });
+    out[`m_${m}`] = v ?? null;
+  }
+  for (const m of clear) out[`m_${m}`] = null;
+  return out;
+}
+
+export async function checkSetType(
+  tx: BaseTx,
+  table: 'workout_exercise_set_types' | 'template_exercise_set_types',
+  instCol: 'workout_exercise_id' | 'template_exercise_id',
+  instanceId: string,
+  name: string,
+  type: string | undefined,
+) {
+  if (type === undefined) return;
+  const ok = await tx.get(table, { [instCol]: instanceId, set_type_id: type } as never);
+  if (!ok) throw new CommandError('invalid', `${name} doesn't offer ${type} sets`, { path: ['type'] });
+}
+
+export const setCoalesceKey = (prefix: string, i: { setId: string; type?: unknown; values?: object; clear?: readonly string[]; restSec?: unknown; note?: unknown }) =>
+  `${prefix}:${i.setId}:${[i.type !== undefined && 'type', ...Object.keys(i.values ?? {}), ...(i.clear ?? []), i.restSec !== undefined && 'rest', i.note !== undefined && 'note'].filter(Boolean).join(',')}`;
+
+export const addWorkoutSet = defineCommand({
+  name: 'add_workout_set',
+  title: 'Add a set to a workout',
+  description: "Adds a set to an exercise in a workout. Values left out copy the set it follows (or the exercise's starting values).",
+  ...appOnly,
+  input: z.strictObject({ instanceId: z.uuid(), afterId: z.uuid().nullable().optional(), ...setPatch }),
+  output: z.object({ setId: z.string(), notices: z.array(noticeSchema) }),
+  annotations: write,
+  async run(input, tx) {
+    const e = await instanceOf(tx, input.instanceId);
+    const siblings = await tx.select('workout_sets', { workout_exercise_id: e.id }, [
+      ['position', 'asc'],
+      ['id', 'asc'],
+    ]);
+    const prev = input.afterId === undefined ? siblings.at(-1) : input.afterId === null ? undefined : siblings.find((s) => s.id === input.afterId);
+    await checkSetType(tx, 'workout_exercise_set_types', 'workout_exercise_id', e.id, e.name, input.type);
+    const copied = prev ? Object.fromEntries(Object.entries(prev).filter(([c]) => c.startsWith('m_'))) : {};
+    const id = tx.uuid();
+    tx.insert('workout_sets', {
+      id,
+      workout_id: e.workout_id,
+      workout_exercise_id: e.id,
+      position: await positionAfter(tx, 'workout_sets', { workout_exercise_id: e.id }, input.afterId),
+      set_type_id: input.type ?? (prev && prev.set_type_id !== 'warmup' ? prev.set_type_id : 'main'),
+      metric_mask: e.metric_mask,
+      ...(copied as Record<string, number | null>),
+      ...valueColumns(e, input.values, input.clear),
+      rest_s: input.restSec !== undefined ? input.restSec : (prev?.rest_s ?? null),
+      note: input.note ?? '',
+      done_at: null,
+      template_set_id: null,
+    } as never);
+    touch(tx, e.workout_id);
+    return { setId: id, notices: [] };
+  },
+});
+
+export const updateWorkoutSet = defineCommand({
+  name: 'update_workout_set',
+  title: 'Change a set in a workout',
+  description: "Changes a set's type, values, rest or note. Only what is sent changes.",
+  ...appOnly,
+  input: z.strictObject({ setId: z.uuid(), ...setPatch }),
+  output: doneOut,
+  annotations: write,
+  coalesceKey: (i) => setCoalesceKey('workout_set', i),
+  async run(input, tx) {
+    const { s } = await setOf(tx, input.setId);
+    const e = (await tx.get('workout_exercises', { id: s.workout_exercise_id }))!;
+    await checkSetType(tx, 'workout_exercise_set_types', 'workout_exercise_id', e.id, e.name, input.type);
+    tx.update('workout_sets', { id: s.id }, { set_type_id: input.type, ...valueColumns(e, input.values, input.clear), rest_s: input.restSec, note: input.note } as never);
+    touch(tx, s.workout_id);
+    return { notices: [] };
+  },
+});
+
+export const completeWorkoutSet = defineCommand({
+  name: 'complete_workout_set',
+  title: 'Tick or untick a set',
+  description: 'Marks a set done now (or at `doneAt`), or not done. A done time lies within its workout.',
+  ...appOnly,
+  input: z.strictObject({ setId: z.uuid(), done: z.boolean(), doneAt: isoTime.optional() }),
+  output: doneOut,
+  annotations: write,
+  coalesceKey: (i) => `workout_set_done:${i.setId}`,
+  async run(input, tx) {
+    const { s, w } = await setOf(tx, input.setId);
+    const at = input.done ? (input.doneAt ?? tx.now) : null;
+    if (at) checkDoneAt({ startedAt: w.started_at, endedAt: w.ended_at }, at, ['doneAt']);
+    tx.update('workout_sets', { id: s.id }, { done_at: at });
+    touch(tx, s.workout_id);
+    return { notices: [] };
+  },
+});
+
+export const removeWorkoutSet = defineCommand({
+  name: 'remove_workout_set',
+  title: 'Remove a set from a workout',
+  description: 'Removes a set (and any medal it holds).',
+  ...appOnly,
+  input: z.strictObject({ setId: z.uuid() }),
+  output: doneOut,
+  annotations: { ...write, destructiveHint: true },
+  async run(input, tx) {
+    const { s } = await setOf(tx, input.setId);
+    tx.delete('workout_sets', { id: s.id });
+    touch(tx, s.workout_id);
+    return { notices: [] };
+  },
+});
+
+export const updateWorkoutDetails = defineCommand({
+  name: 'update_workout_details',
+  title: "Change a workout's name, note, audience, friends or times",
+  description: "Changes a workout's own fields. Times keep it at most 24 hours long with every set done within it.",
+  ...appOnly,
+  input: z.strictObject({
+    workoutId: z.uuid(),
+    name: z.string().trim().max(80).optional(),
+    note: z.string().max(4000).optional(),
+    audience: z.enum(['default', 'only_me', 'friends', 'everyone']).optional(),
+    companions: z.array(z.uuid()).max(COMPANIONS_MAX).optional().describe('The friends who trained with you: the whole list.'),
+    startedAt: isoTime.optional(),
+    endedAt: isoTime.optional(),
+  }),
+  output: doneOut,
+  annotations: write,
+  coalesceKey: (i) =>
+    `workout:${i.workoutId}:${Object.keys(i)
+      .filter((k) => k !== 'workoutId')
+      .sort()
+      .join(',')}`,
+  async run(input, tx) {
+    const cur = await workoutById(tx, input.workoutId);
+    if (!cur) throw new CommandError('not_found', `No workout with id ${input.workoutId}`, { path: ['workoutId'], entity: 'workout', id: input.workoutId });
+    const w = cur.value;
+    const startedAt = input.startedAt ?? w.startedAt;
+    const endedAt = input.endedAt ?? w.endedAt;
+    if (input.startedAt || input.endedAt) {
+      if (endedAt) checkWorkoutTimes(startedAt, endedAt, tx.now);
+      w.exercises.forEach((e, i) =>
+        e.sets.forEach((s, j) => {
+          if (s.doneAt) checkDoneAt({ startedAt, endedAt }, s.doneAt, ['exercises', i, 'sets', j, 'doneAt']);
+        }),
+      );
+    }
+    if (w.endedAt != null && input.name !== undefined && !input.name) throw new CommandError('invalid', 'A finished workout needs a name', { path: ['name'] });
+    const next: Workout = {
+      ...w,
+      name: input.name ?? w.name,
+      note: input.note ?? w.note,
+      audience: input.audience ?? w.audience,
+      companions: input.companions ? [...new Set(input.companions)].sort() : w.companions,
+      startedAt,
+      endedAt,
+      updatedAt: tx.now,
+    };
+    await tx.put('workout', w, next);
+    if (input.companions && w.endedAt) announce(tx, w.id);
+    return { notices: [] };
+  },
+});
+
+export const finishWorkout = defineCommand({
+  name: 'finish_workout',
+  title: 'Finish a workout',
+  description:
+    'Ends a running workout: it keeps only done sets, takes the latest weigh-in at or before its start as its body weight, and earns its medals. One left running for more than 24 hours ends at its last done set (or 24 hours after its start when none was done), and a notice says so.',
+  ...appOnly,
+  input: z.strictObject({ workoutId: z.uuid(), name: z.string().trim().min(1).max(80).optional(), endedAt: isoTime.optional() }),
+  output: z.object({ endedAt: z.string(), medals: z.number(), notices: z.array(noticeSchema) }),
+  annotations: write,
+  async run(input, tx) {
+    const cur = await workoutById(tx, input.workoutId);
+    if (!cur) throw new CommandError('not_found', `No workout with id ${input.workoutId}`, { path: ['workoutId'], entity: 'workout', id: input.workoutId });
+    const w = cur.value;
+    if (w.endedAt) throw new CommandError('conflict', `It finished at ${w.endedAt}`, { entity: 'workout', id: w.id });
+    const name = input.name ?? w.name;
+    if (!name) throw new CommandError('invalid', 'A finished workout needs a name', { path: ['name'] });
+    const exercises = w.exercises.map((e) => ({ ...e, sets: e.sets.filter((s) => s.doneAt) })).filter((e) => e.sets.length);
+    const start = Date.parse(w.startedAt);
+    let end = Date.parse(input.endedAt ?? tx.now);
+    const lastDone = Math.max(start, ...exercises.flatMap((e) => e.sets.map((s) => Date.parse(s.doneAt!))));
+    if (end < lastDone) end = lastDone;
+    if (end - start > WORKOUT_MAX_MS) {
+      const capped = exercises.length ? lastDone : start + WORKOUT_MAX_MS;
+      tx.notice({
+        code: 'ended_at_last_set',
+        message: exercises.length
+          ? `It ran for more than 24 hours, so it ends at its last done set (${atWorkoutOffset(new Date(capped).toISOString(), w.startedAt)}).`
+          : 'It ran for more than 24 hours with no set done, so it ends 24 hours after its start.',
+      });
+      end = capped;
+    }
+    const endedAt = atWorkoutOffset(new Date(end).toISOString(), w.startedAt);
+    const weighIn = await latestWeighIn(tx, w.startedAt);
+    const library = await loadLibrary(tx);
+    const draft: Workout = { ...w, name, endedAt, exercises, bodyMassKg: weighIn?.massKg ?? null, bodyMassWeighInId: weighIn?.id ?? null, updatedAt: tx.now };
+    const done = await withMedals(tx, draft, library);
+    await tx.put('workout', w, done);
+    announce(tx, w.id);
+    return { endedAt, medals: done.records.length, notices: [] };
+  },
+});
+
+export const discardWorkout = defineCommand({
+  name: 'discard_workout',
+  title: 'Discard a running workout',
+  description: 'Deletes a workout that is still running, and everything in it.',
+  ...appOnly,
+  input: z.strictObject({ workoutId: z.uuid() }),
+  output: doneOut,
+  annotations: { ...write, destructiveHint: true },
+  async run(input, tx) {
+    const w = await workoutRow(tx, input.workoutId);
+    if (w.ended_at != null) throw new CommandError('conflict', 'It has finished: delete it instead.', { entity: 'workout', id: w.id });
+    tx.delete('workouts', { id: w.id });
+    return { notices: [] };
+  },
+});
+
+export const WORKOUT_COMMANDS = [
+  listWorkouts,
+  getWorkout,
+  logWorkout,
+  updateWorkout,
+  deleteWorkout,
+  startWorkout,
+  addWorkoutExercise,
+  removeWorkoutExercise,
+  moveWorkoutExercise,
+  updateWorkoutExercise,
+  addWorkoutSet,
+  updateWorkoutSet,
+  completeWorkoutSet,
+  removeWorkoutSet,
+  updateWorkoutDetails,
+  finishWorkout,
+  discardWorkout,
+];

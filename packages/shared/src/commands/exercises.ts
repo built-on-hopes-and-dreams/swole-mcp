@@ -34,8 +34,10 @@ import { SET_TYPES } from '../set-types.ts';
 import { QUANTITIES } from '../units.ts';
 import { REST_MAX_SEC, metricIdSchema } from '../workout.ts';
 import { routineTemplateIds } from '../routines.ts';
-import { CommandError, defineCommand, idempotencyKeySchema, live, noticeSchema, sameVersion, versionSchema, type CommandContext } from './define.ts';
-import { loadLibrary, offeredSetTypes, type LibraryEntry } from './plan.ts';
+import type { BaseTx } from '../db/tx.ts';
+import { latestWeighIn, workoutsWhere } from './data.ts';
+import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema, versionSchema } from './define.ts';
+import { libraryEntry, loadLibrary, offeredSetTypes, type LibraryEntry } from './plan.ts';
 
 // ── views ─────────────────────────────────────────────────────────────────────
 
@@ -60,11 +62,11 @@ const exerciseOut = z.object({
   favorite: z.boolean(),
 });
 
-function exerciseView(e: LibraryEntry, version: string | null, favorite: boolean) {
+function exerciseView(e: LibraryEntry, favorite: boolean) {
   const x = e.exercise;
   return {
     id: x.id,
-    version: e.own ? version : null,
+    version: e.own ? e.version : null,
     own: e.own,
     deleted: e.deleted,
     name: x.name,
@@ -83,14 +85,15 @@ function exerciseView(e: LibraryEntry, version: string | null, favorite: boolean
   };
 }
 
-/** The library entry for an id, with its version when it's your own. */
-async function entryOf(ctx: CommandContext, exerciseId: string, path: (string | number)[]) {
-  const own = await ctx.get('exercise', exerciseId, { withDeleted: true });
-  if (own) return { entry: { exercise: own.doc as Exercise, own: true, deleted: own.deleted } satisfies LibraryEntry, version: own.version };
-  const cat = (await ctx.catalog()).find((e) => e.id === exerciseId);
-  if (cat) return { entry: { exercise: cat, own: false, deleted: false } satisfies LibraryEntry, version: null };
-  throw new CommandError('not_found', `No exercise with id ${exerciseId}. Use find_exercises to get ids.`, { path, entity: 'exercise', id: exerciseId });
+/** The library entry for an id (catalogue or own, archived too). */
+async function entryOf(tx: BaseTx, exerciseId: string, path: (string | number)[]): Promise<LibraryEntry> {
+  const e = await libraryEntry(tx, exerciseId);
+  if (!e) throw new CommandError('not_found', `No exercise with id ${exerciseId}. Use find_exercises to get ids.`, { path, entity: 'exercise', id: exerciseId });
+  return e;
 }
+
+const reads = { actors: ['app', 'agent'] as const, runsOn: 'both' as const };
+const writes = { actors: ['app', 'agent'] as const, runsOn: 'both' as const };
 
 // ── reference ─────────────────────────────────────────────────────────────────
 
@@ -100,7 +103,8 @@ export const getReference = defineCommand({
   name: 'get_reference',
   title: 'Get the vocabularies',
   description:
-    'Every id the other tools accept: muscles (a tree of groups and muscles; filter or allocate by any of them), equipment, categories, movement patterns, set types, metrics (columns) with their SI unit and display units, and which columns a user-made exercise may have. Read it once before searching by muscle or making an exercise.',
+    'Every id the other tools accept: muscles (a tree of groups and muscles; filter or allocate by any of them), equipment, categories, movement patterns, set types, metrics (columns) with their SI unit, display units and limits, and which columns a user-made exercise may have. Read it once before searching by muscle or making an exercise.',
+  ...reads,
   scopes: ['read'],
   input: z.strictObject({}),
   output: z.object({
@@ -109,7 +113,9 @@ export const getReference = defineCommand({
     categories: z.array(z.object({ id: z.string(), label: z.string() })),
     movementPatterns: z.array(z.object({ id: z.string(), label: z.string() })),
     setTypes: z.array(z.object({ id: z.string(), label: z.string(), counts: z.boolean(), detail: z.string() })),
-    metrics: z.array(z.object({ id: z.string(), label: z.string(), siUnit: z.string(), displayUnits: z.array(z.string()), better: z.string() })),
+    metrics: z.array(
+      z.object({ id: z.string(), label: z.string(), siUnit: z.string(), displayUnits: z.array(z.string()), better: z.string(), max: z.number().nullable(), wholeNumbers: z.boolean() }),
+    ),
     customExerciseMetrics: z.array(z.string()),
   }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
@@ -122,7 +128,8 @@ export const getReference = defineCommand({
       setTypes: SET_TYPES.map(({ id, label, counts, detail }) => ({ id, label, counts, detail })),
       metrics: METRICS.map((m) => {
         const q = m.quantity === 'count' ? null : QUANTITIES.find((x) => x.id === m.quantity)!;
-        return { id: m.id, label: m.label, siUnit: q ? q.si : 'count', displayUnits: q ? [...q.units] : [], better: m.better };
+        const def = m as { max?: number; integer?: boolean };
+        return { id: m.id, label: m.label, siUnit: q ? q.si : 'count', displayUnits: q ? [...q.units] : [], better: m.better, max: def.max ?? null, wholeNumbers: def.integer === true };
       }),
       customExerciseMetrics: [...CUSTOM_METRICS],
     };
@@ -141,6 +148,7 @@ export const findExercises = defineCommand({
   title: 'Find exercises',
   description:
     "Searches the catalogue and your own exercises. `query` is literal: every word must appear in the name or an alias (any case), so try other words or filters if nothing comes back. Filters combine (all must hold). Results are in name order, with each exercise's columns (`metrics`) and offered `setTypes`, which templates and workouts must use.",
+  ...reads,
   scopes: ['read'],
   input: z.strictObject({
     query: z.string().max(100).default('').describe('Words that must all appear in the name or an alias. Empty = no word filter.'),
@@ -155,9 +163,8 @@ export const findExercises = defineCommand({
   }),
   output: z.object({ total: z.number(), exercises: z.array(exerciseOut) }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-  async run(input, ctx) {
-    const [library, own] = await Promise.all([loadLibrary(ctx), ctx.list('exercise')]);
-    const versions = new Map(own.map((e) => [e.id, e.version]));
+  async run(input, tx) {
+    const library = await loadLibrary(tx);
     const words = input.query.toLowerCase().split(/\s+/).filter(Boolean);
     const leaves = input.muscle ? new Set<string>(leavesOfShareSlug(input.muscle)) : null;
     const hits = [...library.values()].filter((e) => {
@@ -181,7 +188,7 @@ export const findExercises = defineCommand({
       total: hits.length,
       exercises: hits
         .slice(input.offset, input.offset + input.limit)
-        .map((e) => exerciseView(e, versions.get(e.exercise.id) ?? null, e.pref?.favorite ?? false)),
+        .map((e) => exerciseView(e, e.pref?.favorite ?? false)),
     };
   },
 });
@@ -195,6 +202,7 @@ export const getExercise = defineCommand({
   title: 'Get an exercise',
   description:
     "One exercise in full (also a deleted one of yours, for old workouts): what it works, its columns and set types, its description, your settings for it (favourite, pinned note, the unit each column shows in, rest after each set; with their `version` for set_exercise_preference; an exercise you add to a template or workout starts with these units and this rest unless you send `display` or a set's `restSec` yourself, as on the phone), and a summary of your history with it: sessions, sets, reps, volume, medals and best progress value (SI; e1rm = estimated one-rep max in kg).",
+  ...reads,
   scopes: ['read'],
   input: z.strictObject({ exerciseId }),
   output: z.object({
@@ -203,25 +211,25 @@ export const getExercise = defineCommand({
     history: z.unknown(),
   }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-  async run(input, ctx) {
-    const { entry, version } = await entryOf(ctx, input.exerciseId, ['exerciseId']);
-    const pref = await ctx.get('exercise_pref', input.exerciseId);
-    const workouts = await ctx.workouts({ exerciseId: input.exerciseId, finishedOnly: true, limit: null });
-    const profile = await ctx.profile();
+  async run(input, tx) {
+    const entry = await entryOf(tx, input.exerciseId, ['exerciseId']);
+    const pref = entry.pref;
+    const workouts = await workoutsWhere(tx, { exerciseId: input.exerciseId, finishedOnly: true });
+    const bodyMassKg = (await latestWeighIn(tx))?.massKg ?? null;
     const history = summarizeExercise(
       input.exerciseId,
-      workouts.map((w) => w.doc),
+      workouts.map((w) => w.value),
       { metrics: entry.exercise.metrics, bodyFraction: entry.exercise.bodyFraction },
-      profile.bodyMassKg,
+      bodyMassKg,
     );
     return {
-      exercise: { ...exerciseView(entry, version, pref?.doc.favorite ?? false), description: entry.exercise.description },
+      exercise: { ...exerciseView(entry, pref?.favorite ?? false), description: entry.exercise.description },
       preference: {
-        favorite: pref?.doc.favorite ?? false,
-        note: pref?.doc.note ?? '',
-        units: usableUnits(pref?.doc.units ?? {}, entry.exercise.metrics),
-        restSec: pref?.doc.restSec ?? null,
-        version: pref?.version ?? null,
+        favorite: pref?.favorite ?? false,
+        note: pref?.note ?? '',
+        units: usableUnits(pref?.units ?? {}, entry.exercise.metrics),
+        restSec: pref?.restSec ?? null,
+        version: entry.prefVersion ?? null,
       },
       history,
     };
@@ -233,6 +241,7 @@ export const getExerciseHistory = defineCommand({
   title: 'Get exercise history',
   description:
     'Your finished workouts with this exercise, newest first: every set of it (values SI, type, when done) and the medals they earned. `series` holds, per chartable measure (best set, e1rm, volume…), your current, best and top three values over all your history. Page back with `before` = the oldest startedAt you got.',
+  ...reads,
   scopes: ['read'],
   input: z.strictObject({
     exerciseId,
@@ -241,28 +250,23 @@ export const getExerciseHistory = defineCommand({
   }),
   output: z.object({ sessions: z.array(z.unknown()), more: z.boolean(), series: z.array(z.unknown()) }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-  async run(input, ctx) {
-    const { entry } = await entryOf(ctx, input.exerciseId, ['exerciseId']);
-    const profile = await ctx.profile();
-    const all = await ctx.workouts({ exerciseId: input.exerciseId, finishedOnly: true, limit: null });
-    const page = (input.before ? all.filter((w) => w.doc.startedAt < input.before!) : all).slice(0, input.limit + 1);
+  async run(input, tx) {
+    const entry = await entryOf(tx, input.exerciseId, ['exerciseId']);
+    const bodyMassKg = (await latestWeighIn(tx))?.massKg ?? null;
+    const all = (await workoutsWhere(tx, { exerciseId: input.exerciseId, finishedOnly: true })).map((w) => w.value);
+    const page = (input.before ? all.filter((w) => Date.parse(w.startedAt) < Date.parse(input.before!)) : all).slice(0, input.limit + 1);
     const facts = { metrics: entry.exercise.metrics, bodyFraction: entry.exercise.bodyFraction };
-    const series = exerciseSeries(
-      all.map((w) => w.doc),
-      input.exerciseId,
-      () => facts,
-      profile.bodyMassKg,
-    );
+    const series = exerciseSeries(all, input.exerciseId, () => facts, bodyMassKg);
     return {
       sessions: page.slice(0, input.limit).map((w) => ({
         workoutId: w.id,
-        workoutName: w.doc.name,
-        startedAt: w.doc.startedAt,
-        bodyMassKg: w.doc.bodyMassKg,
-        exercises: w.doc.exercises
+        workoutName: w.name,
+        startedAt: w.startedAt,
+        bodyMassKg: w.bodyMassKg,
+        exercises: w.exercises
           .filter((e) => e.exerciseId === input.exerciseId)
           .map((e) => ({ id: e.id, note: e.note, sets: e.sets.map((s) => ({ id: s.id, type: s.type, values: s.values, restSec: s.restSec, note: s.note, doneAt: s.doneAt })) })),
-        records: w.doc.records.filter((r) => r.exerciseId === input.exerciseId),
+        records: w.records.filter((r) => r.exerciseId === input.exerciseId),
       })),
       more: page.length > input.limit,
       series,
@@ -358,17 +362,26 @@ const fieldsOf = (x: CustomExercise) => ({
 });
 
 const writeOut = z.object({ exercise: exerciseOut.extend({ description: z.string() }), notices: z.array(noticeSchema) });
-const ownView = (x: CustomExercise, version: string) => ({ ...exerciseView({ exercise: x, own: true, deleted: false }, version, false), description: x.description });
+const ownView = (x: CustomExercise, version: string) => ({ ...exerciseView({ exercise: x, own: true, deleted: false, version }, false), description: x.description });
 
-async function sameNameNotice(ctx: CommandContext, name: string, own?: string) {
-  const library = await loadLibrary(ctx);
+/** O4 unchanged: your own exercises keep a name another has, with a notice. */
+async function sameNameNotice(tx: BaseTx, name: string, own?: string) {
+  const library = await loadLibrary(tx);
   const clash = [...library.values()].find((e) => !e.deleted && e.exercise.id !== own && e.exercise.name === name);
   if (clash)
-    ctx.notice({
+    tx.notice({
       code: 'same_name',
       message: `${clash.own ? 'Your exercise' : 'The catalogue exercise'} ${clash.exercise.id} is also called "${clash.exercise.name}". Both are kept.`,
       path: ['name'],
     });
+}
+
+/** One of your own live exercises to change, under the version an agent read. */
+async function ownToChange(tx: BaseTx, id: string, version: string | undefined): Promise<CustomExercise> {
+  const e = await tx.aggregateEntry('exercise', { id });
+  if (!e || e.root.archived_at != null) throw new CommandError('not_found', `No exercise of yours with id ${id}`, { path: ['exerciseId'], entity: 'exercise', id });
+  await checkVersion(tx, 'exercises', { id }, version, 'exercise');
+  return { ...e.value, updatedAt: e.value.updatedAt ?? tx.now } as CustomExercise;
 }
 
 export const createExercise = defineCommand({
@@ -376,9 +389,11 @@ export const createExercise = defineCommand({
   title: 'Create an exercise',
   description:
     'Makes one of your own exercises, for a move the catalogue lacks (search with find_exercises first). You decide what it works (muscle shares), its columns and how much body weight it lifts. Categories are worked out from the columns as the phone does. Returns its id for templates and workouts.',
+  ...writes,
   scopes: ['write:exercises'],
   input: z.strictObject({
     ...ownFields,
+    forkedFromId: z.string().min(1).max(80).nullable().default(null).describe('The exercise it was copied from (a catalogue one, or a friend\'s), if any.'),
     aliases: ownFields.aliases.default([]),
     equipment: ownFields.equipment.default([]),
     movementPattern: ownFields.movementPattern.default('other'),
@@ -389,11 +404,11 @@ export const createExercise = defineCommand({
   }),
   output: writeOut,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  async run(input, ctx) {
-    const doc = ownExercise(input, null, ctx.uuid(), ctx.now);
-    await sameNameNotice(ctx, doc.name);
-    ctx.put('exercise', doc, null);
-    return { exercise: ownView(doc, ctx.now), notices: [] };
+  async run(input, tx) {
+    const doc = { ...ownExercise(input, null, tx.uuid(), tx.now), forkedFromId: input.forkedFromId };
+    await sameNameNotice(tx, doc.name);
+    await tx.put('exercise', null, doc);
+    return { exercise: ownView(doc, tx.newVersion()), notices: [] };
   },
 });
 
@@ -402,10 +417,11 @@ export const updateExercise = defineCommand({
   title: 'Change an exercise',
   description:
     "Changes one of your own exercises (catalogue exercises can't be changed; make your own instead). Send only what changes; what you leave out stays exactly as it is. Past workouts keep the name and columns they were logged with; muscles and body fraction apply to all of them, so stats and medals use the new values.",
+  ...writes,
   scopes: ['write:exercises'],
   input: z.strictObject({
     exerciseId: z.uuid().describe('One of your own exercises.'),
-    version: versionSchema,
+    version: optionalVersionSchema,
     name: ownFields.name.optional(),
     aliases: ownFields.aliases.optional(),
     muscles: ownFields.muscles.optional(),
@@ -421,10 +437,9 @@ export const updateExercise = defineCommand({
   }),
   output: writeOut,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  async run(input, ctx) {
-    const cur = live(await ctx.get('exercise', input.exerciseId), 'exercise', input.exerciseId, ['exerciseId']);
-    sameVersion(cur, input.version, 'exercise');
-    const old = cur.doc;
+  async run(input, tx) {
+    const cur = await ownToChange(tx, input.exerciseId, input.version);
+    const old = cur;
     const was = fieldsOf(old);
     const pick = <K extends keyof typeof was>(k: K) => (input[k] === undefined ? was[k] : input[k]) as (typeof was)[K];
     const metrics = pick('metrics');
@@ -447,7 +462,7 @@ export const updateExercise = defineCommand({
       },
       old,
       cur.id,
-      ctx.now,
+      tx.now,
     );
     // Only what was sent changes. What it doesn't touch stays exactly as stored, including what
     // the form has no field for (a copied catalogue move's other columns, set types and values).
@@ -462,9 +477,9 @@ export const updateExercise = defineCommand({
       defaults: columnsChange || input.defaults !== undefined ? { ...extraDefaults, ...formed.defaults } : old.defaults,
       setTypes: input.oneSideAtATime === undefined ? old.setTypes : structuralSetTypes(input.oneSideAtATime),
     });
-    if (input.name !== undefined) await sameNameNotice(ctx, doc.name, cur.id);
-    ctx.put('exercise', doc, cur.version);
-    return { exercise: ownView(doc, ctx.now), notices: [] };
+    if (input.name !== undefined) await sameNameNotice(tx, doc.name, cur.id);
+    await tx.put('exercise', cur, doc);
+    return { exercise: ownView(doc, tx.newVersion()), notices: [] };
   },
 });
 
@@ -473,24 +488,25 @@ export const deleteExercise = defineCommand({
   title: 'Delete an exercise',
   description:
     "Deletes one of your own exercises. Past workouts keep it and its stats. Templates that plan it keep it too; a notice names them. It can't be added anywhere new. undo_change brings it back.",
+  ...writes,
   scopes: ['write:exercises'],
-  input: z.strictObject({ exerciseId: z.uuid(), version: versionSchema, idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ exerciseId: z.uuid(), version: optionalVersionSchema, idempotencyKey: idempotencyKeySchema }),
   output: z.object({ deleted: z.object({ id: z.string(), name: z.string() }), notices: z.array(noticeSchema) }),
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
-  async run(input, ctx) {
-    const cur = live(await ctx.get('exercise', input.exerciseId), 'exercise', input.exerciseId, ['exerciseId']);
-    sameVersion(cur, input.version, 'exercise');
-    const routines = await ctx.list('routine');
-    for (const t of await ctx.list('template')) {
-      if (!t.doc.exercises.some((e) => e.exerciseId === cur.id)) continue;
-      const usedBy = routines.filter((r) => !r.doc.endedAt && routineTemplateIds(r.doc).includes(t.id)).map((r) => `"${r.doc.name}"`);
-      ctx.notice({
+  async run(input, tx) {
+    const cur = await ownToChange(tx, input.exerciseId, input.version);
+    const routines = await tx.aggregates('routine', { archived_at: null, ended_at: null });
+    const using = new Set((await tx.select('template_exercises', { exercise_id: cur.id })).map((e) => e.template_id));
+    for (const t of await tx.select('templates', { archived_at: null }, [['name', 'asc']])) {
+      if (!using.has(t.id)) continue;
+      const usedBy = routines.filter((r) => routineTemplateIds(r).includes(t.id)).map((r) => `"${r.name}"`);
+      tx.notice({
         code: 'used_by_template',
-        message: `Template "${t.doc.name}" (${t.id}) still plans it${usedBy.length ? `, and routine ${usedBy.join(', ')} uses that template` : ''}.`,
+        message: `Template "${t.name}" (${t.id}) still plans it${usedBy.length ? `, and routine ${usedBy.join(', ')} uses that template` : ''}.`,
       });
     }
-    ctx.remove('exercise', cur.id, cur.version);
-    return { deleted: { id: cur.id, name: cur.doc.name }, notices: [] };
+    tx.update('exercises', { id: cur.id }, { archived_at: tx.now, updated_at: tx.now });
+    return { deleted: { id: cur.id, name: cur.name }, notices: [] };
   },
 });
 
@@ -499,10 +515,11 @@ export const setExercisePreference = defineCommand({
   title: 'Set exercise settings',
   description:
     "Your settings for any exercise (catalogue or your own): favourite, pinned note (shown on it in every workout), the unit each column starts in and the rest after each set when it is added to a workout or template. Send only what changes. `version` is the preference's version from get_exercise; null when it has none yet.",
+  ...writes,
   scopes: ['write:exercises'],
   input: z.strictObject({
     exerciseId,
-    version: versionSchema.nullable(),
+    version: versionSchema.nullable().optional().describe("The preference's `version` from get_exercise, or null when it has none yet. Agents must send it."),
     favorite: z.boolean().optional(),
     note: z.string().max(2000).optional(),
     units: z
@@ -517,16 +534,16 @@ export const setExercisePreference = defineCommand({
     notices: z.array(noticeSchema),
   }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
-  async run(input, ctx) {
-    const { entry } = await entryOf(ctx, input.exerciseId, ['exerciseId']);
+  async run(input, tx) {
+    const entry = await entryOf(tx, input.exerciseId, ['exerciseId']);
     if (entry.deleted) throw new CommandError('not_found', `Exercise ${input.exerciseId} was deleted`, { path: ['exerciseId'], entity: 'exercise', id: input.exerciseId });
-    const cur = await ctx.get('exercise_pref', input.exerciseId, { withDeleted: true });
-    const current = cur && !cur.deleted ? cur : null;
-    if ((current?.version ?? null) !== input.version) {
+    const current = entry.pref ?? null;
+    if (input.version === undefined && tx.actor.kind === 'agent') throw new CommandError('invalid', 'version: send the version you read (null when there is none yet)', { path: ['version'] });
+    if (input.version !== undefined && (entry.prefVersion ?? null) !== input.version) {
       throw new CommandError(
         'stale',
         current ? `Your preference for this exercise changed since ${input.version ?? 'none'}. Read it again with get_exercise.` : 'This exercise has no preference yet: send version null.',
-        { entity: 'exercise_pref', id: input.exerciseId, version: current?.version ?? null, path: ['version'] },
+        { entity: 'exercise_pref', id: input.exerciseId, version: entry.prefVersion ?? null, path: ['version'] },
       );
     }
     for (const [m, u] of Object.entries(input.units ?? {}) as [MetricId, string][]) {
@@ -535,16 +552,17 @@ export const setExercisePreference = defineCommand({
       if (!choices.includes(u)) throw new CommandError('invalid', `${u} is not a unit for ${m}. Use one of: ${choices.join(', ') || 'none (one unit only)'}`, { path: ['units', m] });
     }
     const doc = exercisePrefSchema.parse({
-      ...(current?.doc ?? { exerciseId: input.exerciseId }),
-      favorite: input.favorite ?? current?.doc.favorite ?? false,
-      note: input.note ?? current?.doc.note ?? '',
-      units: input.units ?? current?.doc.units ?? {},
-      restSec: input.restSec !== undefined ? input.restSec : (current?.doc.restSec ?? null),
-      updatedAt: ctx.now,
+      exerciseId: input.exerciseId,
+      favorite: input.favorite ?? current?.favorite ?? false,
+      note: input.note ?? current?.note ?? '',
+      units: input.units ?? current?.units ?? {},
+      restSec: input.restSec !== undefined ? input.restSec : (current?.restSec ?? null),
     });
-    // A deleted row is replaced in place: its stored version is what the write must match.
-    ctx.put('exercise_pref', doc, cur ? cur.version : null);
-    return { preference: { exerciseId: doc.exerciseId, favorite: doc.favorite, note: doc.note, units: usableUnits(doc.units, entry.exercise.metrics), restSec: doc.restSec, version: ctx.now }, notices: [] };
+    await tx.put('exercise_preference', current, doc);
+    return {
+      preference: { exerciseId: doc.exerciseId, favorite: doc.favorite, note: doc.note, units: usableUnits(doc.units, entry.exercise.metrics), restSec: doc.restSec, version: tx.newVersion() },
+      notices: [],
+    };
   },
 });
 

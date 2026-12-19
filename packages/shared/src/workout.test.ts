@@ -8,7 +8,8 @@ const w: Workout = {
   id: '0b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69',
   name: 'Push',
   templateId: null,
-  templateUpdatedAt: null,
+  templateVersion: null,
+  bodyMassWeighInId: null,
   scheduled: null,
   records: [],
   startedAt: now,
@@ -27,9 +28,10 @@ const w: Workout = {
       setTypes: ['warmup', 'main'],
       display: {},
       note: '',
+      templateExerciseId: null,
       sets: [
-        { id: '2b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { load: 100, reps: 5 }, restSec: null, note: '', doneAt: now },
-        { id: '3b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { load: 100, reps: 5 }, restSec: null, note: '', doneAt: null },
+        { id: '2b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { load: 100, reps: 5 }, restSec: null, note: '', doneAt: now, templateSetId: null },
+        { id: '3b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { load: 100, reps: 5 }, restSec: null, note: '', doneAt: null, templateSetId: null },
       ],
     },
     {
@@ -40,7 +42,8 @@ const w: Workout = {
       setTypes: ['warmup', 'main'],
       display: {},
       note: '',
-      sets: [{ id: '5b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { added_load: 10, reps: 8 }, restSec: null, note: '', doneAt: now }],
+      templateExerciseId: null,
+      sets: [{ id: '5b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { added_load: 10, reps: 8 }, restSec: null, note: '', doneAt: now, templateSetId: null }],
     },
   ],
 };
@@ -78,7 +81,7 @@ test('stimulus rolls up into top-level groups, biggest first', () => {
 
 test('warm-up sets stay out of totals', () => {
   const withWarmup: Workout = structuredClone(w);
-  withWarmup.exercises[0]!.sets.unshift({ id: '6b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'warmup', values: { load: 40, reps: 10 }, restSec: 60, note: '', doneAt: now });
+  withWarmup.exercises[0]!.sets.unshift({ id: '6b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'warmup', values: { load: 40, reps: 10 }, restSec: 60, note: '', doneAt: now, templateSetId: null });
   assert.equal(WORKOUT_STATS.find((s) => s.id === 'sets')!.compute(withWarmup), 2);
 });
 

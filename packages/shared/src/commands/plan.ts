@@ -10,8 +10,10 @@ import { usableUnits, type Exercise, type ExercisePref } from '../exercises.ts';
 import { metric, type MetricId } from '../metrics.ts';
 import { setTypeIdSchema, setTypesFor, type SetTypeId } from '../set-types.ts';
 import { quantity, type QuantityId } from '../units.ts';
-import { REST_MAX_SEC, metricIdSchema, type WorkoutExercise, type WorkoutSet } from '../workout.ts';
-import { CommandError, type CommandContext } from './define.ts';
+import { REST_MAX_SEC, metricIdSchema, setValuesInputSchema, type WorkoutExercise, type WorkoutSet } from '../workout.ts';
+import { CATALOGUE_ACCOUNT } from '../db/registry.ts';
+import type { BaseTx } from '../db/tx.ts';
+import { CommandError } from './define.ts';
 
 const isoTime = z.iso.datetime({ offset: true });
 
@@ -23,10 +25,9 @@ const setFields = {
   type: setTypeIdSchema
     .optional()
     .describe("Set type. Must be one of the exercise's `setTypes` (see find_exercises / get_exercise). main = a working set. Left out: a kept set keeps its type; a new set is main."),
-  values: z
-    .partialRecord(metricIdSchema, z.number().finite().min(0))
+  values: setValuesInputSchema
     .optional()
-    .describe("Value per column, in SI units: kg, s, m, m/s, s/m, J; reps and level as counts. Only the exercise's `metrics`. When sent, this is the set's whole value list: a column left out has no value. Left out entirely: a kept set keeps its values; a new set has none."),
+    .describe("Value per column, in SI units: kg, s, m, m/s, s/m, J; reps and level as counts (reps whole, at most 1000; weights at most 2000 kg; distance at most 1,000,000 m; time at most 86,400 s). Only the exercise's `metrics`. When sent, this is the set's whole value list: a column left out has no value. Left out entirely: a kept set keeps its values; a new set has none."),
   restSec: z
     .number()
     .int()
@@ -43,7 +44,7 @@ export const workoutSetInput = z.strictObject({
   ...setFields,
   doneAt: isoTime
     .optional()
-    .describe("When the set was done (ISO time with offset), between the workout's start and end. Left out: a set kept by its id keeps its time; a new set gets the workout's end. Order matters for records: sets count in the order they were done."),
+    .describe("When the set was done (ISO time with offset), between the workout's start and end (always). Left out: a set kept by its id keeps its time; a new set gets the workout's end. Order matters for records: sets count in the order they were done."),
 });
 
 const exerciseFields = {
@@ -67,19 +68,52 @@ export type WorkoutExerciseInput = z.output<typeof workoutExerciseInput>;
 export interface LibraryEntry {
   exercise: Exercise;
   own: boolean;
+  /** Archived: your own deleted exercise, or a catalogue exercise that left the catalogue. */
   deleted: boolean;
+  /** Your own only: its version (a change number), for update_exercise and delete_exercise. */
+  version: string | null;
   /** The user's settings for it, when loaded: an added exercise starts with their units and rest. */
   pref?: ExercisePref;
+  prefVersion?: string | null;
 }
 
-/** Every exercise an id can point at: the catalogue and the user's own (deleted ones too, for old documents), with the user's settings. */
-export async function loadLibrary(ctx: CommandContext): Promise<Map<string, LibraryEntry>> {
-  const [catalog, own, prefs] = await Promise.all([ctx.catalog(), ctx.list('exercise', { withDeleted: true }), ctx.list('exercise_pref')]);
-  const prefOf = new Map(prefs.map((p) => [p.id, p.doc]));
+/** Every exercise an id can point at: the catalogue and the user's own (archived ones too, for old workouts), with the user's settings. */
+export async function loadLibrary(tx: BaseTx): Promise<Map<string, LibraryEntry>> {
+  const [catalog, own, prefs] = await Promise.all([
+    tx.aggregateList('exercise', {}, [], { owner: CATALOGUE_ACCOUNT }),
+    tx.aggregateList('exercise', {}),
+    tx.aggregateList('exercise_preference', {}),
+  ]);
+  const prefOf = new Map(prefs.map((p) => [p.value.exerciseId, p]));
   const out = new Map<string, LibraryEntry>();
-  for (const e of catalog) out.set(e.id, { exercise: e, own: false, deleted: false, pref: prefOf.get(e.id) });
-  for (const e of own) out.set(e.id, { exercise: e.doc, own: true, deleted: e.deleted, pref: prefOf.get(e.id) });
+  for (const { value, root } of [...catalog, ...own]) {
+    const p = prefOf.get(value.id);
+    out.set(value.id, {
+      exercise: value,
+      own: root.owner_id !== CATALOGUE_ACCOUNT,
+      deleted: root.archived_at != null,
+      version: root.owner_id !== CATALOGUE_ACCOUNT ? String(root.version) : null,
+      pref: p?.value,
+      prefVersion: p ? String(p.root.version) : null,
+    });
+  }
   return out;
+}
+
+/** One exercise of the library (catalogue or own, archived too), or null. */
+export async function libraryEntry(tx: BaseTx, exerciseId: string): Promise<LibraryEntry | null> {
+  const catalogue = exerciseId.startsWith('cat-');
+  const e = await tx.aggregateEntry('exercise', { id: exerciseId }, catalogue ? { owner: CATALOGUE_ACCOUNT } : {});
+  if (!e) return null;
+  const p = await tx.aggregateEntry('exercise_preference', { exercise_id: exerciseId });
+  return {
+    exercise: e.value,
+    own: !catalogue,
+    deleted: e.root.archived_at != null,
+    version: catalogue ? null : String(e.root.version),
+    pref: p?.value,
+    prefVersion: p ? String(p.root.version) : null,
+  };
 }
 
 /** Set types an exercise offers, as the phone works them out. */
@@ -93,7 +127,7 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
   input: readonly (Omit<TemplateExerciseInput, 'sets'> & { sets: readonly S[] })[],
   prev: readonly WorkoutExercise[] | null,
   library: ReadonlyMap<string, LibraryEntry>,
-  ctx: Pick<CommandContext, 'uuid'>,
+  ctx: Pick<BaseTx, 'uuid'>,
   doneAt: (s: S, path: (string | number)[], kept: WorkoutSet | undefined) => string | null,
   root: (string | number)[] = ['exercises'],
 ): WorkoutExercise[] {
@@ -153,6 +187,7 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
         restSec: s.restSec !== undefined ? s.restSec : was ? was.restSec : (pref?.restSec ?? null),
         note: s.note ?? was?.note ?? '',
         doneAt: doneAt(s, sp, was),
+        templateSetId: was?.templateSetId ?? null,
       };
     });
     return {
@@ -163,6 +198,7 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
       setTypes: [...snapshot.setTypes],
       display: { ...display },
       note: x.note ?? kept?.note ?? '',
+      templateExerciseId: kept?.templateExerciseId ?? null,
       sets,
     };
   });
