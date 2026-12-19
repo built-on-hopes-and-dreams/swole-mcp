@@ -1,0 +1,1929 @@
+-- Swole baseline (ADR 0047, build spec "Swole relational data model: final design" §2).
+-- One squashed start: replaces every earlier migration. Blocks marked GENERATED are written by
+-- `npm run db:registry` and `npm run db:checks` from packages/shared and checked by `npm run db:check`.
+-- Lookup rows come from the generated seed supabase/seeds/00_lookups-<hash>.sql.
+-- Needs PostgreSQL 15 or later (`nulls not distinct`, `on delete set null (col)`).
+-- ════════════════════════════════════════════════════════════════════════════
+-- 0. Extensions, schemas, roles
+-- ════════════════════════════════════════════════════════════════════════════
+create extension if not exists btree_gist;
+create extension if not exists pg_trgm;
+
+create schema app;      -- domain tables; NOT in Supabase's exposed schemas (Data API off for it)
+create schema sync;     -- registry, change log, generic functions
+create schema private;  -- jobs outbox
+
+-- The API's login role. No BYPASSRLS: RLS applies to every query the API runs.
+-- Password is set once by hand (alter role swole_api password '…'); it becomes the API's DATABASE_URL.
+create role swole_api login noinherit nobypassrls;
+alter role swole_api set timezone = 'UTC';
+alter role swole_api set search_path = '';
+alter role swole_api set statement_timeout = '15s';
+grant usage on schema app, sync to swole_api;
+revoke all on schema app, sync, private from public, anon, authenticated;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 1. Lookup tables (global; rows from supabase/seeds/00_lookups.sql, generated from packages/shared)
+--    Rows are never deleted (FKs restrict); a value leaves with retired_at.
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.quantities (id text primary key, si text not null, retired_at timestamptz);
+create table app.units (                                      -- a unit id can serve several quantities (kg: load, body_mass)
+  quantity_id text not null references app.quantities, id text not null, retired_at timestamptz,
+  primary key (quantity_id, id));
+create table app.metrics (
+  id text primary key, quantity_id text not null references app.quantities,  -- 'count' is a quantity row
+  bit smallint not null unique check (bit between 0 and 62),                 -- position in metric_mask
+  better text not null check (better in ('higher','lower')),
+  load_role text check (load_role in ('external','added','assisting','bodyweight')),
+  retired_at timestamptz,
+  unique (id, quantity_id));
+create table app.set_types (id text primary key, counts boolean not null, position smallint not null unique, retired_at timestamptz);
+create table app.equipment (id text primary key, retired_at timestamptz);
+create table app.exercise_categories (id text primary key, retired_at timestamptz);
+create table app.movement_patterns (id text primary key, retired_at timestamptz);
+create table app.muscles (                                    -- every slug muscleShareSchema accepts: leaf, group, legacy
+  id text primary key, parent_id text references app.muscles,
+  kind text not null check (kind in ('leaf','group','legacy')), retired_at timestamptz);
+create table app.perf_metrics (id text primary key, scope text not null check (scope in ('set','session')), retired_at timestamptz);
+create table app.agent_scopes (
+  id text primary key, kind text not null check (kind in ('read','write')),
+  requires text references app.agent_scopes, retired_at timestamptz);
+create table app.audiences (id text primary key);
+create table app.privacy_kinds (id text primary key, default_audience text not null references app.audiences);
+create table app.privacy_kind_audiences (
+  privacy_kind text references app.privacy_kinds, audience text references app.audiences,
+  primary key (privacy_kind, audience));
+create table app.audience_rules (                             -- generated truth table (spec section 9): 3×4×2×2 = 48 rows
+  audience text references app.audiences,
+  viewer_tier text check (viewer_tier in ('self','friend','other','blocked')),
+  account_visibility text check (account_visibility in ('private','public')),
+  owner_minor boolean,
+  allowed boolean not null,
+  primary key (audience, viewer_tier, account_visibility, owner_minor));
+create table app.notification_kinds (id text primary key, default_push boolean not null, label text not null);
+create table app.nutrients (                                  -- one row per nutrient column (NUTRIENTS)
+  id text primary key, unit text not null check (unit in ('J','g','mg','ug')), position smallint not null unique);
+create table app.nutrient_references (                        -- ICMR-NIN 2020 (D-8)
+  reference_set text not null, nutrient_id text not null references app.nutrients,
+  sex_basis text not null check (sex_basis in ('female','male')),
+  age_from smallint not null, age_to smallint not null, amount double precision not null check (amount > 0),
+  primary key (reference_set, nutrient_id, sex_basis, age_from), check (age_to > age_from));
+create table app.household_measures (id text primary key, default_basis_unit text not null check (default_basis_unit in ('g','ml','unit')));
+create table app.food_sources (                               -- catalogue datasets and own-food origins
+  id text primary key,                                        -- usda_fdc, usda_sr, cnf, cofid, bls, fsvo, indian_set, supplements, own, label, off, copy
+  kind text not null check (kind in ('catalogue','own')),
+  licence text not null, attribution text not null);
+create table app.entry_origins (id text primary key);         -- search, barcode, label, words, recent, copy, stack, saved_meal, quick, agent
+create table app.diet_types (id text primary key);            -- vegetarian, eggetarian, vegan, non_vegetarian
+create table app.body_fat_methods (id text primary key);      -- scale, bia, dexa, calipers, navy, estimate
+create table app.composition_kinds (id text primary key, quantity_id text not null references app.quantities); -- lean_mass, bone_mass, body_water (body_mass); bmr (power)
+create table app.measurement_sites (id text primary key, sided boolean not null, posed boolean not null, position smallint not null unique);
+create table app.photo_poses (id text primary key);           -- front, side, back
+create table app.sleep_stages (id text primary key, asleep boolean not null); -- awake, light, deep, rem, asleep, out_of_bed
+create table app.sleep_vitals (id text primary key, unit text not null);      -- min_hr_5m (bpm), hrv_rmssd (ms), respiratory_rate (/min), spo2_avg, spo2_min (ratio), skin_temp_delta (K)
+create table app.sleep_tags (id text primary key, automatic boolean not null); -- late_caffeine, alcohol, late_meal, late_training (automatic); stress, illness, travel, screens
+create table app.data_kinds (id text primary key);            -- sleep, weight, body_fat, body_composition, circumference, steps, cycle
+create table app.reminder_kinds (id text primary key);        -- weigh_in, meal_logging, sleep_checkin, daily_stack
+create table app.cycle_flows (id text primary key);           -- spotting, light, medium, heavy, unspecified
+grant select on all tables in schema app to swole_api;        -- (only lookups exist at this point)
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 2. Accounts, profile, settings, devices, sources
+--    Every owned table: owner_id first in the PK, seq (change number of the row's last write),
+--    roots also version (newest seq anywhere in the aggregate). Both are stamped by trigger.
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.accounts (                                   -- the tenant. A person (= auth.users.id) or the catalogue.
+  id uuid primary key,
+  kind text not null check (kind in ('person','catalogue')),
+  created_at timestamptz not null default now(),
+  check ((kind = 'catalogue') = (id = '00000000-0000-0000-0000-0000000000ca')));
+insert into app.accounts (id, kind) values ('00000000-0000-0000-0000-0000000000ca', 'catalogue');
+-- person accounts are deleted with their auth user (FK added in section 18; the auth schema is Supabase's)
+
+create table app.profiles (                                   -- root; one per person
+  owner_id uuid primary key references app.accounts on delete cascade,
+  username text unique check (username ~ '^[a-z][a-z0-9_]{2,19}$'),
+  display_name text check (char_length(display_name) between 1 and 40),
+  provider_avatar_url text,
+  avatar_path text check (split_part(avatar_path, '/', 1) = owner_id::text),
+  birth_date date check (birth_date >= date '1900-01-01'),
+  sex text check (sex in ('female','male','unspecified')),
+  stature_m double precision check (stature_m between 0.5 and 2.75),
+  unit_system text not null default 'metric' check (unit_system in ('metric','imperial','custom')),
+  onboarded_at timestamptz,
+  created_at timestamptz not null default now(),
+  seq bigint not null default 0, version bigint not null default 0,
+  check (onboarded_at is null or (username is not null and display_name is not null
+         and birth_date is not null and sex is not null and stature_m is not null)));
+-- body_mass_kg is gone (lifestyle 2.4): weight is a weigh_ins row; complete_onboarding requires one.
+
+create table app.unit_preferences (                           -- profiles.units.custom, as rows
+  owner_id uuid not null references app.profiles on delete cascade,
+  quantity_id text not null, unit_id text not null,
+  seq bigint not null default 0,
+  primary key (owner_id, quantity_id),
+  foreign key (quantity_id, unit_id) references app.units (quantity_id, id));
+
+create table app.devices (                                    -- one per installed app; server-owned (written by API routes)
+  owner_id uuid not null references app.accounts on delete cascade,
+  id uuid not null,                                           -- install id made on the device, kept in secure storage
+  platform text not null check (platform in ('android','ios','web','watch')),
+  name text not null default '' check (char_length(name) <= 80),
+  app_version text not null,
+  push_token text unique,                                     -- replaces public.push_tokens
+  first_seen_at timestamptz not null default now(), last_seen_at timestamptz not null default now(),
+  primary key (owner_id, id));
+
+
+create table app.consents (                                   -- DPDP evidence (X-7); written by app-only commands
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  purpose text not null check (purpose in ('terms','privacy','health_data','health_connect')),
+  notice_version text not null check (char_length(notice_version) between 1 and 40),
+  granted_at timestamptz not null, withdrawn_at timestamptz,
+  seq bigint not null default 0, version bigint not null default 0,   -- a root: sync.stamp sets version (missing in the build spec)
+  primary key (owner_id, id),
+  check (withdrawn_at is null or withdrawn_at >= granted_at));
+create unique index consents_one_open on app.consents (owner_id, purpose) where withdrawn_at is null;
+
+create table app.privacy_settings (                           -- root; was social_settings.settings jsonb + bio
+  owner_id uuid primary key references app.accounts on delete cascade,
+  account_visibility text not null default 'private' check (account_visibility in ('private','public')),
+  discoverable boolean not null default true,
+  allow_copy boolean not null default true,
+  hide_weights_by_default boolean not null default false,
+  leaderboard boolean not null default false,
+  bio text not null default '' check (char_length(bio) <= 160),
+  seq bigint not null default 0, version bigint not null default 0);
+create table app.privacy_audiences (
+  owner_id uuid not null references app.privacy_settings on delete cascade,
+  privacy_kind text not null, audience text not null,
+  seq bigint not null default 0,
+  primary key (owner_id, privacy_kind),
+  foreign key (privacy_kind, audience) references app.privacy_kind_audiences);   -- "body can't go beyond Friends" is an FK
+create table app.notification_preferences (
+  owner_id uuid not null references app.privacy_settings on delete cascade,
+  kind text not null references app.notification_kinds, push boolean not null,
+  seq bigint not null default 0,
+  primary key (owner_id, kind));
+
+create table app.data_sources (                               -- where a fact came from (manual, agent, a Health Connect app…)
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,  -- id = uuidv5(owner, kind, package)
+  kind text not null check (kind in ('manual','agent','health_connect','healthkit','cloud')),
+  package_name text check (char_length(package_name) <= 200),
+  label text not null check (char_length(label) between 1 and 80),
+  seq bigint not null default 0, version bigint not null default 0,   -- a root: sync.stamp sets version (missing in the build spec)
+  primary key (owner_id, id),
+  check ((kind in ('manual')) = (package_name is null)));
+create unique index data_sources_key on app.data_sources (owner_id, kind, coalesce(package_name, ''));
+
+create table app.lifestyle_settings (                         -- root; lifestyle_prefs as columns (two devices merge per column)
+  owner_id uuid primary key references app.accounts on delete cascade,
+  diet_type text references app.diet_types,
+  calc_basis text check (calc_basis in ('female','male')),    -- asked when sex is unspecified (2.6)
+  activity_factor double precision check (activity_factor in (1.2, 1.375, 1.55, 1.725, 1.9)),
+  step_target integer check (step_target between 0 and 100000),
+  sleep_need_s integer check (sleep_need_s between 0 and 86400),
+  measurement_cadence_days smallint check (measurement_cadence_days between 1 and 366),
+  hide_numbers boolean not null default false,
+  glass_m3 double precision check (glass_m3 > 0 and glass_m3 < 'Infinity'),
+  bottle_m3 double precision check (bottle_m3 > 0 and bottle_m3 < 'Infinity'),
+  protein_per_meal_g double precision check (protein_per_meal_g >= 0 and protein_per_meal_g < 'Infinity'),
+  rate_window_days smallint not null default 14 check (rate_window_days in (14, 28)),
+  cycle_markers_enabled boolean not null default false,
+  workout_makes_training_day boolean not null default false,
+  seq bigint not null default 0, version bigint not null default 0);
+create table app.work_days (
+  owner_id uuid not null references app.lifestyle_settings on delete cascade,
+  weekday smallint not null check (weekday between 1 and 7),  -- ISO, Monday = 1
+  seq bigint not null default 0, primary key (owner_id, weekday));
+create table app.tracked_sites (
+  owner_id uuid not null references app.lifestyle_settings on delete cascade,
+  site_id text not null references app.measurement_sites,
+  side text not null default 'none' check (side in ('none','left','right')),
+  pose text not null default 'none' check (pose in ('none','relaxed','flexed')),
+  position smallint not null,
+  seq bigint not null default 0, primary key (owner_id, site_id, side, pose));
+create table app.source_preferences (                         -- "one truth per day" (principle 8)
+  owner_id uuid not null references app.lifestyle_settings on delete cascade,
+  data_kind text not null references app.data_kinds, source_id uuid not null,
+  seq bigint not null default 0, primary key (owner_id, data_kind),
+  foreign key (owner_id, source_id) references app.data_sources (owner_id, id));
+create index source_preferences_source on app.source_preferences (owner_id, source_id);
+create table app.reminder_settings (                          -- X-11; routine reminders stay on routines
+  owner_id uuid not null references app.lifestyle_settings on delete cascade,
+  kind text not null references app.reminder_kinds,
+  enabled boolean not null default false, local_time time,
+  seq bigint not null default 0, primary key (owner_id, kind),
+  check (not enabled or local_time is not null));
+create table app.meal_slots (                                 -- root; renamable, movable (D-12)
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  name text not null check (name = btrim(name) and char_length(name) between 1 and 40),
+  usual_time time, position text collate "C" not null check (position ~ '^[0-9A-Za-z]+$'),
+  archived_at timestamptz,
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id));
+-- ════════════════════════════════════════════════════════════════════════════
+-- 3. Body weigh-ins come first: workouts reference the weigh-in they used
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.weigh_ins (                                  -- root (B-1); "latest weigh-in at or before T" is one index probe
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  at timestamptz not null, utc_offset_min smallint not null check (utc_offset_min between -840 and 840),
+  day date generated always as (((at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date) stored,
+  mass_kg double precision not null check (mass_kg between 20 and 400),
+  method text not null check (method in ('scale','manual','estimate')),
+  source_id uuid not null, external_id text,
+  note text not null default '' check (char_length(note) <= 500),
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  foreign key (owner_id, source_id) references app.data_sources (owner_id, id));
+create unique index weigh_ins_import on app.weigh_ins (owner_id, source_id, external_id) where external_id is not null;
+create index weigh_ins_at on app.weigh_ins (owner_id, at desc);
+create index weigh_ins_day on app.weigh_ins (owner_id, day);
+create index weigh_ins_source on app.weigh_ins (owner_id, source_id);
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 4. Exercises: catalogue and own in one table, owner-first keys.
+--    Catalogue rows: owner = catalogue account, id 'cat-…'. Own rows: owner = person, id = uuid text.
+--    Every reference to an exercise stores exercise_id and a generated exercise_owner_id
+--    (catalogue account for 'cat-…', else the row's owner), so the composite FK proves the
+--    exercise is the catalogue's or the writer's own. Never another user's.
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.catalog_releases (
+  domain text not null check (domain in ('exercises','foods')), rev integer not null check (rev >= 1),
+  released_at timestamptz not null default now(), primary key (domain, rev));
+
+create table app.exercises (                                  -- root
+  owner_id uuid not null references app.accounts on delete cascade,
+  id text not null check (id ~ '^cat-[a-z0-9-]+$' or id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
+  name text not null check (name = btrim(name) and char_length(name) between 1 and 80),
+  body_fraction double precision not null default 0 check (body_fraction between 0 and 1),
+  movement_pattern_id text not null default 'other' references app.movement_patterns,
+  default_set_count smallint not null default 3 check (default_set_count between 1 and 20),
+  description text not null default '' check (char_length(description) <= 4000),
+  image_path text check (image_path ~ '^cat-[a-z0-9-]+\.(jpg|jpeg|png|webp)$'),
+  forked_from_id text,                                        -- an exercise id (catalogue or a friend's); not an FK: a friend's row is another tenant
+  replaced_by_id text check (replaced_by_id ~ '^cat-[a-z0-9-]+$'),
+  catalog_rev integer,                                        -- catalogue rows: release that last changed it
+  archived_at timestamptz,                                    -- own rows: delete = archive (history references it)
+  updated_at timestamptz,                                     -- own rows: command's issued time, for "recently changed"
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  check ((owner_id = '00000000-0000-0000-0000-0000000000ca') = (id like 'cat-%')),
+  check ((owner_id = '00000000-0000-0000-0000-0000000000ca') = (catalog_rev is not null)),
+  check (owner_id = '00000000-0000-0000-0000-0000000000ca' or (image_path is null and replaced_by_id is null)));
+create index exercises_catalog_rev on app.exercises (catalog_rev) where catalog_rev is not null;
+create index exercises_name_trgm on app.exercises using gin (name gin_trgm_ops);
+-- No unique name: duplicate own names are kept with a same_name notice (today's rule, ADR 0026).
+
+-- Children carry the exercise's owner; catalogue children belong to the catalogue account.
+create table app.exercise_aliases (
+  owner_id uuid not null, exercise_id text not null, alias text not null check (char_length(alias) between 1 and 80),
+  seq bigint not null default 0,
+  primary key (owner_id, exercise_id, alias),
+  foreign key (owner_id, exercise_id) references app.exercises on delete cascade);
+create table app.exercise_muscles (
+  owner_id uuid not null, exercise_id text not null, muscle_id text not null references app.muscles,
+  share double precision not null check (share > 0 and share <= 1),
+  seq bigint not null default 0,
+  primary key (owner_id, exercise_id, muscle_id),
+  foreign key (owner_id, exercise_id) references app.exercises on delete cascade);
+create table app.exercise_category_links (
+  owner_id uuid not null, exercise_id text not null, category_id text not null references app.exercise_categories,
+  seq bigint not null default 0,
+  primary key (owner_id, exercise_id, category_id),
+  foreign key (owner_id, exercise_id) references app.exercises on delete cascade);
+create table app.exercise_equipment (
+  owner_id uuid not null, exercise_id text not null, equipment_id text not null references app.equipment,
+  seq bigint not null default 0,
+  primary key (owner_id, exercise_id, equipment_id),
+  foreign key (owner_id, exercise_id) references app.exercises on delete cascade);
+create table app.exercise_metrics (                           -- the exercise's columns (ADR 0022), order, starting value
+  owner_id uuid not null, exercise_id text not null, metric_id text not null references app.metrics,
+  position smallint not null check (position between 0 and 5),
+  default_value double precision check (default_value >= 0 and default_value < 'Infinity'),
+  seq bigint not null default 0,
+  primary key (owner_id, exercise_id, metric_id),
+  unique (owner_id, exercise_id, position) deferrable initially deferred,
+  foreign key (owner_id, exercise_id) references app.exercises on delete cascade);
+create table app.exercise_set_types (
+  owner_id uuid not null, exercise_id text not null, set_type_id text not null references app.set_types,
+  seq bigint not null default 0,
+  primary key (owner_id, exercise_id, set_type_id),
+  foreign key (owner_id, exercise_id) references app.exercises on delete cascade);
+create table app.exercise_search_vectors (                    -- catalogue only (ADR 0027); shipped in catalogue pulls
+  owner_id uuid not null default '00000000-0000-0000-0000-0000000000ca' check (owner_id = '00000000-0000-0000-0000-0000000000ca'),
+  exercise_id text not null, model text not null, text_hash text not null, scale real not null, data bytea not null,
+  primary key (owner_id, exercise_id),
+  foreign key (owner_id, exercise_id) references app.exercises on delete cascade);
+
+create table app.exercise_preferences (                       -- root: "my settings for this exercise"
+  owner_id uuid not null references app.accounts on delete cascade,
+  exercise_id text not null,
+  exercise_owner_id uuid generated always as (case when exercise_id like 'cat-%' then '00000000-0000-0000-0000-0000000000ca'::uuid else owner_id end) stored,
+  favorite boolean not null default false,
+  note text not null default '' check (char_length(note) <= 2000),
+  rest_s integer check (rest_s between 0 and 3600),
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, exercise_id),
+  foreign key (exercise_owner_id, exercise_id) references app.exercises (owner_id, id));
+create index exercise_preferences_exercise on app.exercise_preferences (exercise_owner_id, exercise_id);   -- FK index (structure test)
+create table app.exercise_preference_units (
+  owner_id uuid not null, exercise_id text not null, metric_id text not null, quantity_id text not null, unit_id text not null,
+  seq bigint not null default 0,
+  primary key (owner_id, exercise_id, metric_id),
+  foreign key (owner_id, exercise_id) references app.exercise_preferences on delete cascade,
+  foreign key (metric_id, quantity_id) references app.metrics (id, quantity_id),
+  foreign key (quantity_id, unit_id) references app.units (quantity_id, id));
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 5. Templates. Same child shape as workouts (generated from one registry definition).
+--    metric_mask: bit per declared column (metrics.bit). Sets carry the mask through a composite
+--    FK with ON UPDATE CASCADE, and a CHECK refuses a value for an undeclared column.
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.templates (                                  -- root
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  name text not null check (name = btrim(name) and char_length(name) between 1 and 80),
+  note text not null default '' check (char_length(note) <= 2000),
+  created_at timestamptz not null,                            -- the command's issued time (client domain time)
+  updated_at timestamptz not null,
+  archived_at timestamptz,                                    -- delete = archive; workouts and routines keep pointing at it
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id));
+create index templates_live on app.templates (owner_id, lower(name)) where archived_at is null;
+
+create table app.template_exercises (
+  owner_id uuid not null, id uuid not null, template_id uuid not null,
+  position text collate "C" not null check (position ~ '^[0-9A-Za-z]+$'),   -- fractional key; ties ordered by id
+  exercise_id text not null,
+  exercise_owner_id uuid generated always as (case when exercise_id like 'cat-%' then '00000000-0000-0000-0000-0000000000ca'::uuid else owner_id end) stored,
+  name text not null check (char_length(name) between 1 and 80),            -- snapshot
+  note text not null default '' check (char_length(note) <= 2000),
+  metric_mask bigint not null check (metric_mask > 0),
+  seq bigint not null default 0,
+  primary key (owner_id, id),
+  unique (owner_id, id, metric_mask),
+  unique (owner_id, id, template_id),
+  foreign key (owner_id, template_id) references app.templates on delete cascade,
+  foreign key (exercise_owner_id, exercise_id) references app.exercises (owner_id, id));
+create index template_exercises_template on app.template_exercises (owner_id, template_id, position, id);
+create index template_exercises_exercise on app.template_exercises (exercise_owner_id, exercise_id);
+
+create table app.template_exercise_metrics (                  -- columns of the instance, order, display unit
+  owner_id uuid not null, template_exercise_id uuid not null, template_id uuid not null, metric_id text not null,
+  quantity_id text not null,
+  position smallint not null check (position >= 0),
+  display_unit_id text,                                       -- null = the user's unit
+  seq bigint not null default 0,
+  primary key (owner_id, template_exercise_id, metric_id),
+  unique (owner_id, template_exercise_id, position) deferrable initially deferred,
+  foreign key (owner_id, template_exercise_id, template_id) references app.template_exercises (owner_id, id, template_id) on delete cascade,
+  foreign key (metric_id, quantity_id) references app.metrics (id, quantity_id),
+  foreign key (quantity_id, display_unit_id) references app.units (quantity_id, id));
+create table app.template_exercise_set_types (
+  owner_id uuid not null, template_exercise_id uuid not null, template_id uuid not null, set_type_id text not null references app.set_types,
+  seq bigint not null default 0,
+  primary key (owner_id, template_exercise_id, set_type_id),
+  foreign key (owner_id, template_exercise_id, template_id) references app.template_exercises (owner_id, id, template_id) on delete cascade);
+
+create table app.template_sets (                              -- a planned set (never done)
+  owner_id uuid not null, id uuid not null, template_id uuid not null, template_exercise_id uuid not null,
+  position text collate "C" not null check (position ~ '^[0-9A-Za-z]+$'),
+  set_type_id text not null default 'main',
+  metric_mask bigint not null,
+  -- BEGIN GENERATED metric columns: template_sets (npm run db:checks from METRICS)
+  m_load double precision, m_added_load double precision, m_assistance double precision, m_reps double precision,
+  m_duration double precision, m_rest double precision, m_distance double precision, m_pace double precision,
+  m_body_mass double precision, m_speed double precision, m_calories double precision, m_level double precision,
+  m_height double precision,
+  -- END GENERATED metric columns: template_sets
+  rest_s integer check (rest_s between 0 and 3600),           -- rest after the set; null = none
+  note text not null default '' check (char_length(note) <= 500),
+  seq bigint not null default 0,
+  primary key (owner_id, id),
+  foreign key (owner_id, template_exercise_id, metric_mask) references app.template_exercises (owner_id, id, metric_mask) on update cascade on delete cascade,
+  foreign key (owner_id, template_exercise_id, set_type_id) references app.template_exercise_set_types (owner_id, template_exercise_id, set_type_id),
+  foreign key (owner_id, template_exercise_id, template_id) references app.template_exercises (owner_id, id, template_id) on delete cascade,
+  -- BEGIN GENERATED metric values: template_sets (npm run db:checks from METRICS, bit order: finite, >= 0, and only for declared columns)
+  constraint template_sets__values check (
+        (m_load       is null or (m_load       >= 0 and m_load       < 'Infinity' and metric_mask & 1    <> 0))
+    and (m_added_load is null or (m_added_load >= 0 and m_added_load < 'Infinity' and metric_mask & 2    <> 0))
+    and (m_assistance is null or (m_assistance >= 0 and m_assistance < 'Infinity' and metric_mask & 4    <> 0))
+    and (m_reps       is null or (m_reps       >= 0 and m_reps       < 'Infinity' and metric_mask & 8    <> 0))
+    and (m_duration   is null or (m_duration   >= 0 and m_duration   < 'Infinity' and metric_mask & 16   <> 0))
+    and (m_rest       is null or (m_rest       >= 0 and m_rest       < 'Infinity' and metric_mask & 32   <> 0))
+    and (m_distance   is null or (m_distance   >= 0 and m_distance   < 'Infinity' and metric_mask & 64   <> 0))
+    and (m_pace       is null or (m_pace       >= 0 and m_pace       < 'Infinity' and metric_mask & 128  <> 0))
+    and (m_body_mass  is null or (m_body_mass  >= 0 and m_body_mass  < 'Infinity' and metric_mask & 256  <> 0))
+    and (m_speed      is null or (m_speed      >= 0 and m_speed      < 'Infinity' and metric_mask & 512  <> 0))
+    and (m_calories   is null or (m_calories   >= 0 and m_calories   < 'Infinity' and metric_mask & 1024 <> 0))
+    and (m_level      is null or (m_level      >= 0 and m_level      < 'Infinity' and metric_mask & 2048 <> 0))
+    and (m_height     is null or (m_height     >= 0 and m_height     < 'Infinity' and metric_mask & 4096 <> 0)))
+  -- END GENERATED metric values: template_sets
+);
+create index template_sets_instance on app.template_sets (owner_id, template_exercise_id, position, id);
+create index template_sets_template on app.template_sets (owner_id, template_id);
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 6. Routines (occurrences stay derived: resolveRoutine, ADR 0025)
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.routines (                                   -- root
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  name text not null check (name = btrim(name) and char_length(name) between 1 and 80),
+  note text not null default '' check (char_length(note) <= 2000),
+  schedule_kind text not null check (schedule_kind in ('weekly','rotation')),
+  missed_policy text not null default 'skip' check (missed_policy in ('skip','carry','carry-extend')),
+  start_date date not null, end_date date,
+  time_zone text not null check (char_length(time_zone) between 1 and 64),  -- IANA; validated by the shared schema
+  reminder_time time,
+  plan_from date,
+  ended_at timestamptz,
+  created_at timestamptz not null, updated_at timestamptz not null,
+  archived_at timestamptz,
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  unique (owner_id, id, schedule_kind),
+  check (end_date is null or end_date >= start_date),
+  check (missed_policy <> 'carry-extend' or end_date is not null));   -- today's routineProblem 'open-carry-extend'
+create table app.routine_weekly_days (                        -- weekly: one template per weekday
+  owner_id uuid not null, routine_id uuid not null,
+  schedule_kind text not null default 'weekly' check (schedule_kind = 'weekly'),
+  weekday smallint not null check (weekday between 1 and 7),
+  template_id uuid not null,
+  seq bigint not null default 0,
+  primary key (owner_id, routine_id, weekday),
+  foreign key (owner_id, routine_id, schedule_kind) references app.routines (owner_id, id, schedule_kind) on delete cascade,
+  foreign key (owner_id, template_id) references app.templates (owner_id, id));
+create index routine_weekly_days_template on app.routine_weekly_days (owner_id, template_id);
+create table app.routine_rotation_days (                      -- rotation: training weekdays
+  owner_id uuid not null, routine_id uuid not null,
+  schedule_kind text not null default 'rotation' check (schedule_kind = 'rotation'),
+  weekday smallint not null check (weekday between 1 and 7),
+  seq bigint not null default 0,
+  primary key (owner_id, routine_id, weekday),
+  foreign key (owner_id, routine_id, schedule_kind) references app.routines (owner_id, id, schedule_kind) on delete cascade);
+create table app.routine_rotation_steps (                     -- rotation: the sequence (a template may repeat)
+  owner_id uuid not null, routine_id uuid not null,
+  schedule_kind text not null default 'rotation' check (schedule_kind = 'rotation'),
+  step smallint not null check (step between 0 and 29),       -- index in the sequence; the editor saves the list whole
+  template_id uuid not null,
+  seq bigint not null default 0,
+  primary key (owner_id, routine_id, step),
+  foreign key (owner_id, routine_id, schedule_kind) references app.routines (owner_id, id, schedule_kind) on delete cascade,
+  foreign key (owner_id, template_id) references app.templates (owner_id, id));
+create index routine_rotation_steps_template on app.routine_rotation_steps (owner_id, template_id);
+create table app.routine_history (                            -- what happened before a replan; today's list exactly
+  owner_id uuid not null, routine_id uuid not null,
+  ordinal smallint not null check (ordinal between 0 and 2999),
+  date date not null, template_id uuid not null,
+  status text not null check (status in ('done','missed','skipped')),
+  seq bigint not null default 0,
+  primary key (owner_id, routine_id, ordinal),
+  foreign key (owner_id, routine_id) references app.routines on delete cascade,
+  foreign key (owner_id, template_id) references app.templates (owner_id, id));
+create index routine_history_template on app.routine_history (owner_id, template_id);
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 7. Workouts (a running workout is a row with ended_at null)
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.workouts (                                   -- root
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  name text not null check (name = btrim(name) and char_length(name) <= 80),   -- '' allowed while running
+  note text not null default '' check (char_length(note) <= 4000),
+  started_at timestamptz not null,
+  utc_offset_min smallint not null check (utc_offset_min between -840 and 840),  -- offset of startedAt (ISO with offset today)
+  day date generated always as (((started_at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date) stored,
+  ended_at timestamptz,                                       -- null = running
+  template_id uuid, template_version bigint,                  -- was templateId / templateUpdatedAt
+  routine_id uuid, routine_occurrence integer check (routine_occurrence between 0 and 100000),
+  body_mass_kg double precision check (body_mass_kg between 20 and 400),  -- latest weigh-in at or before started_at, taken at finish
+  body_mass_weigh_in_id uuid,
+  audience text not null default 'default' check (audience in ('default','only_me','friends','everyone')),
+  updated_at timestamptz not null,
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  check (ended_at is null or ended_at >= started_at),
+  check (ended_at is null or char_length(name) >= 1),
+  check ((routine_id is null) = (routine_occurrence is null)),
+  foreign key (owner_id, template_id) references app.templates (owner_id, id),
+  foreign key (owner_id, routine_id) references app.routines (owner_id, id),
+  foreign key (owner_id, body_mass_weigh_in_id) references app.weigh_ins (owner_id, id) on delete set null (body_mass_weigh_in_id));
+create index workouts_started on app.workouts (owner_id, started_at desc, id desc);
+create index workouts_day on app.workouts (owner_id, day);
+create index workouts_template on app.workouts (owner_id, template_id) where template_id is not null;
+create index workouts_routine on app.workouts (owner_id, routine_id, routine_occurrence) where routine_id is not null;
+create index workouts_running on app.workouts (owner_id) where ended_at is null;
+create index workouts_weigh_in on app.workouts (owner_id, body_mass_weigh_in_id) where body_mass_weigh_in_id is not null;
+
+create table app.workout_exercises (
+  owner_id uuid not null, id uuid not null, workout_id uuid not null,
+  position text collate "C" not null check (position ~ '^[0-9A-Za-z]+$'),
+  exercise_id text not null,
+  exercise_owner_id uuid generated always as (case when exercise_id like 'cat-%' then '00000000-0000-0000-0000-0000000000ca'::uuid else owner_id end) stored,
+  name text not null check (char_length(name) between 1 and 80),
+  note text not null default '' check (char_length(note) <= 2000),
+  template_exercise_id uuid,                                  -- the planned instance it came from (replaces ADR 0023 id reuse)
+  metric_mask bigint not null check (metric_mask > 0),
+  seq bigint not null default 0,
+  primary key (owner_id, id),
+  unique (owner_id, id, metric_mask),
+  unique (owner_id, id, workout_id),
+  foreign key (owner_id, workout_id) references app.workouts on delete cascade,
+  foreign key (exercise_owner_id, exercise_id) references app.exercises (owner_id, id),
+  foreign key (owner_id, template_exercise_id) references app.template_exercises (owner_id, id) on delete set null (template_exercise_id));
+create index workout_exercises_workout on app.workout_exercises (owner_id, workout_id, position, id);
+create index workout_exercises_history on app.workout_exercises (owner_id, exercise_id);        -- history, records, charts
+create index workout_exercises_exercise_fk on app.workout_exercises (exercise_owner_id, exercise_id);
+create index workout_exercises_template on app.workout_exercises (owner_id, template_exercise_id) where template_exercise_id is not null;
+
+create table app.workout_exercise_metrics (
+  owner_id uuid not null, workout_exercise_id uuid not null, workout_id uuid not null, metric_id text not null,
+  quantity_id text not null,
+  position smallint not null check (position >= 0),
+  display_unit_id text,
+  seq bigint not null default 0,
+  primary key (owner_id, workout_exercise_id, metric_id),
+  unique (owner_id, workout_exercise_id, position) deferrable initially deferred,
+  foreign key (owner_id, workout_exercise_id, workout_id) references app.workout_exercises (owner_id, id, workout_id) on delete cascade,
+  foreign key (metric_id, quantity_id) references app.metrics (id, quantity_id),
+  foreign key (quantity_id, display_unit_id) references app.units (quantity_id, id));
+create table app.workout_exercise_set_types (
+  owner_id uuid not null, workout_exercise_id uuid not null, workout_id uuid not null, set_type_id text not null references app.set_types,
+  seq bigint not null default 0,
+  primary key (owner_id, workout_exercise_id, set_type_id),
+  foreign key (owner_id, workout_exercise_id, workout_id) references app.workout_exercises (owner_id, id, workout_id) on delete cascade);
+
+create table app.workout_sets (
+  owner_id uuid not null, id uuid not null, workout_id uuid not null, workout_exercise_id uuid not null,
+  position text collate "C" not null check (position ~ '^[0-9A-Za-z]+$'),
+  set_type_id text not null default 'main',
+  metric_mask bigint not null,
+  -- BEGIN GENERATED metric columns: workout_sets (npm run db:checks from METRICS)
+  m_load double precision, m_added_load double precision, m_assistance double precision, m_reps double precision,
+  m_duration double precision, m_rest double precision, m_distance double precision, m_pace double precision,
+  m_body_mass double precision, m_speed double precision, m_calories double precision, m_level double precision,
+  m_height double precision,
+  -- END GENERATED metric columns: workout_sets
+  rest_s integer check (rest_s between 0 and 3600),
+  note text not null default '' check (char_length(note) <= 500),
+  done_at timestamptz,                                        -- null = not done
+  template_set_id uuid,                                       -- the planned set it came from
+  seq bigint not null default 0,
+  primary key (owner_id, id),
+  unique (owner_id, id, workout_exercise_id),
+  foreign key (owner_id, workout_exercise_id, metric_mask) references app.workout_exercises (owner_id, id, metric_mask) on update cascade on delete cascade,
+  foreign key (owner_id, workout_exercise_id, workout_id) references app.workout_exercises (owner_id, id, workout_id) on delete cascade,
+  foreign key (owner_id, workout_exercise_id, set_type_id) references app.workout_exercise_set_types (owner_id, workout_exercise_id, set_type_id),
+  foreign key (owner_id, template_set_id) references app.template_sets (owner_id, id) on delete set null (template_set_id),
+  -- BEGIN GENERATED metric values: workout_sets (npm run db:checks from METRICS, bit order: finite, >= 0, and only for declared columns)
+  constraint workout_sets__values check (
+        (m_load       is null or (m_load       >= 0 and m_load       < 'Infinity' and metric_mask & 1    <> 0))
+    and (m_added_load is null or (m_added_load >= 0 and m_added_load < 'Infinity' and metric_mask & 2    <> 0))
+    and (m_assistance is null or (m_assistance >= 0 and m_assistance < 'Infinity' and metric_mask & 4    <> 0))
+    and (m_reps       is null or (m_reps       >= 0 and m_reps       < 'Infinity' and metric_mask & 8    <> 0))
+    and (m_duration   is null or (m_duration   >= 0 and m_duration   < 'Infinity' and metric_mask & 16   <> 0))
+    and (m_rest       is null or (m_rest       >= 0 and m_rest       < 'Infinity' and metric_mask & 32   <> 0))
+    and (m_distance   is null or (m_distance   >= 0 and m_distance   < 'Infinity' and metric_mask & 64   <> 0))
+    and (m_pace       is null or (m_pace       >= 0 and m_pace       < 'Infinity' and metric_mask & 128  <> 0))
+    and (m_body_mass  is null or (m_body_mass  >= 0 and m_body_mass  < 'Infinity' and metric_mask & 256  <> 0))
+    and (m_speed      is null or (m_speed      >= 0 and m_speed      < 'Infinity' and metric_mask & 512  <> 0))
+    and (m_calories   is null or (m_calories   >= 0 and m_calories   < 'Infinity' and metric_mask & 1024 <> 0))
+    and (m_level      is null or (m_level      >= 0 and m_level      < 'Infinity' and metric_mask & 2048 <> 0))
+    and (m_height     is null or (m_height     >= 0 and m_height     < 'Infinity' and metric_mask & 4096 <> 0)))
+  -- END GENERATED metric values: workout_sets
+);
+create index workout_sets_instance on app.workout_sets (owner_id, workout_exercise_id, position, id);
+create index workout_sets_workout on app.workout_sets (owner_id, workout_id);
+create index workout_sets_template_set on app.workout_sets (owner_id, template_set_id) where template_set_id is not null;
+
+create table app.workout_records (                            -- medals as events (ADR 0024)
+  owner_id uuid not null, id uuid not null,                   -- uuidv5(workout, instance, set|'session', perf metric)
+  workout_id uuid not null, workout_exercise_id uuid not null, set_id uuid,   -- set null = session total
+  exercise_id text not null,                                  -- copy of the instance's exercise, for board queries (trigger-checked)
+  perf_metric_id text not null references app.perf_metrics,
+  value double precision not null check (value < 'Infinity' and value > '-Infinity'),
+  rank smallint not null check (rank between 1 and 3),
+  seq bigint not null default 0,
+  primary key (owner_id, id),
+  unique nulls not distinct (owner_id, workout_exercise_id, perf_metric_id, set_id),
+  foreign key (owner_id, workout_exercise_id, workout_id) references app.workout_exercises (owner_id, id, workout_id) on delete cascade,
+  foreign key (owner_id, set_id, workout_exercise_id) references app.workout_sets (owner_id, id, workout_exercise_id) on delete cascade);
+create index workout_records_board on app.workout_records (owner_id, exercise_id, perf_metric_id);
+create index workout_records_workout on app.workout_records (owner_id, workout_id);
+
+create table app.workout_companions (                         -- "trained together" (S11): the owner's tag; the answer is server-owned
+  owner_id uuid not null, workout_id uuid not null,
+  companion_id uuid not null references app.accounts on delete cascade,
+  seq bigint not null default 0,
+  primary key (owner_id, workout_id, companion_id),
+  foreign key (owner_id, workout_id) references app.workouts on delete cascade,
+  check (companion_id <> owner_id));
+create index workout_companions_companion on app.workout_companions (companion_id);
+-- ════════════════════════════════════════════════════════════════════════════
+-- 8. Social. Shares are synced (the owner's posts); the rest is server-owned and written
+--    only through app.social_* security-definer functions called by server-only commands.
+--    An "item" is a share or a workout: two nullable FK pairs, exactly one set.
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.shares (                                     -- root; agents never write (ADR 0029)
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  kind text not null check (kind in ('set','exercise','workout')),
+  workout_id uuid not null, workout_exercise_id uuid, set_id uuid,
+  caption text not null default '' check (caption = btrim(caption) and char_length(caption) <= 280),
+  audience text not null check (audience in ('friends','everyone')),
+  include_note boolean not null default false, hide_weights boolean not null default false,
+  content_key text not null default '' check (char_length(content_key) <= 40),
+  created_at timestamptz not null, updated_at timestamptz not null,
+  archived_at timestamptz,                                    -- today's deleted_at: taken down, cheers kept
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  foreign key (owner_id, workout_id) references app.workouts on delete cascade,
+  foreign key (owner_id, workout_exercise_id, workout_id) references app.workout_exercises (owner_id, id, workout_id) on delete cascade,
+  foreign key (owner_id, set_id, workout_exercise_id) references app.workout_sets (owner_id, id, workout_exercise_id) on delete cascade,
+  check ((kind = 'workout') = (workout_exercise_id is null)),
+  check ((kind = 'set') = (set_id is not null)));
+create index shares_workout on app.shares (owner_id, workout_id);
+create index shares_feed on app.shares (owner_id, created_at desc) where archived_at is null;
+create index shares_instance on app.shares (owner_id, workout_exercise_id) where workout_exercise_id is not null;
+create index shares_set on app.shares (owner_id, set_id) where set_id is not null;
+
+create table app.friend_requests (
+  id uuid primary key,
+  from_id uuid not null references app.accounts on delete cascade, to_id uuid not null references app.accounts on delete cascade,
+  status text not null default 'pending' check (status in ('pending','accepted','declined','cancelled','expired')),
+  created_at timestamptz not null default now(), answered_at timestamptz,
+  check (from_id <> to_id));
+create unique index friend_requests_open on app.friend_requests (from_id, to_id) where status in ('pending','declined');
+create index friend_requests_to on app.friend_requests (to_id, status);
+create table app.friendships (
+  user_a uuid not null references app.accounts on delete cascade, user_b uuid not null references app.accounts on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_a, user_b), check (user_a < user_b));
+create index friendships_b on app.friendships (user_b);
+create table app.friend_mutes (                               -- replaces muted_by_a / muted_by_b
+  owner_id uuid not null, friend_id uuid not null,
+  pair_a uuid generated always as (least(owner_id, friend_id)) stored,
+  pair_b uuid generated always as (greatest(owner_id, friend_id)) stored,
+  created_at timestamptz not null default now(),
+  primary key (owner_id, friend_id),
+  foreign key (pair_a, pair_b) references app.friendships (user_a, user_b) on delete cascade);  -- unfriending drops the mute
+create index friend_mutes_pair on app.friend_mutes (pair_a, pair_b);
+create table app.blocks (
+  blocker_id uuid not null references app.accounts on delete cascade, blocked_id uuid not null references app.accounts on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id), check (blocker_id <> blocked_id));
+create index blocks_blocked on app.blocks (blocked_id);
+create table app.companion_answers (                          -- the tagged friend's answer; no row = pending
+  owner_id uuid not null, workout_id uuid not null, companion_id uuid not null,
+  status text not null check (status in ('accepted','declined')), answered_at timestamptz not null default now(),
+  primary key (owner_id, workout_id, companion_id),
+  foreign key (owner_id, workout_id, companion_id) references app.workout_companions (owner_id, workout_id, companion_id) on delete cascade);
+create index companion_answers_companion on app.companion_answers (companion_id, status);
+create table app.cheers (
+  id uuid primary key, item_owner_id uuid not null, share_id uuid, workout_id uuid,
+  user_id uuid not null references app.accounts on delete cascade,
+  created_at timestamptz not null default now(),
+  foreign key (item_owner_id, share_id) references app.shares (owner_id, id) on delete cascade,
+  foreign key (item_owner_id, workout_id) references app.workouts (owner_id, id) on delete cascade,
+  check (num_nonnulls(share_id, workout_id) = 1));
+create unique index cheers_one on app.cheers (item_owner_id, share_id, workout_id, user_id) nulls not distinct;
+create index cheers_user on app.cheers (user_id);
+create index cheers_workout on app.cheers (item_owner_id, workout_id) where workout_id is not null;   -- FK index (structure test)
+create table app.comments (
+  id uuid primary key, item_owner_id uuid not null, share_id uuid, workout_id uuid,
+  user_id uuid not null references app.accounts on delete cascade,
+  body text not null check (char_length(btrim(body)) between 1 and 500),
+  created_at timestamptz not null default now(), deleted_at timestamptz,
+  foreign key (item_owner_id, share_id) references app.shares (owner_id, id) on delete cascade,
+  foreign key (item_owner_id, workout_id) references app.workouts (owner_id, id) on delete cascade,
+  check (num_nonnulls(share_id, workout_id) = 1));
+create index comments_item on app.comments (item_owner_id, share_id, workout_id, created_at);
+create index comments_user on app.comments (user_id);
+create index comments_workout on app.comments (item_owner_id, workout_id) where workout_id is not null;   -- FK index (structure test)
+create table app.reports (
+  id uuid primary key,
+  reporter_id uuid not null references app.accounts on delete cascade,
+  target_id uuid not null references app.accounts on delete cascade,
+  item_owner_id uuid, share_id uuid, workout_id uuid,
+  comment_id uuid references app.comments on delete set null,
+  reason text not null check (reason in ('spam','harassment','inappropriate','impersonation','other')),
+  note text not null default '' check (char_length(note) <= 500),
+  status text not null default 'open' check (status in ('open','actioned','dismissed')),
+  created_at timestamptz not null default now(), reviewed_at timestamptz,
+  foreign key (item_owner_id, share_id) references app.shares (owner_id, id) on delete set null (share_id),
+  foreign key (item_owner_id, workout_id) references app.workouts (owner_id, id) on delete set null (workout_id),
+  check (num_nonnulls(share_id, workout_id) <= 1));
+create index reports_status on app.reports (status, created_at desc);
+create index reports_reporter on app.reports (reporter_id);                                             -- FK indexes (structure test)
+create index reports_target on app.reports (target_id);
+create index reports_comment on app.reports (comment_id) where comment_id is not null;
+create index reports_share on app.reports (item_owner_id, share_id) where share_id is not null;
+create index reports_workout on app.reports (item_owner_id, workout_id) where workout_id is not null;
+create table app.notifications (
+  id uuid primary key,
+  recipient_id uuid not null references app.accounts on delete cascade,
+  kind text not null references app.notification_kinds,
+  actor_id uuid not null references app.accounts on delete cascade,
+  item_owner_id uuid, share_id uuid, workout_id uuid, companion_id uuid,
+  created_at timestamptz not null default now(), read_at timestamptz, pushed_at timestamptz,
+  push_due boolean not null default true,
+  foreign key (item_owner_id, share_id) references app.shares (owner_id, id) on delete cascade,
+  foreign key (item_owner_id, workout_id) references app.workouts (owner_id, id) on delete cascade,
+  foreign key (item_owner_id, workout_id, companion_id) references app.workout_companions (owner_id, workout_id, companion_id) on delete cascade);
+create unique index notifications_one on app.notifications (recipient_id, kind, actor_id, share_id, workout_id) nulls not distinct;
+create index notifications_recipient on app.notifications (recipient_id, created_at desc);
+create index notifications_actor on app.notifications (actor_id);                                       -- FK indexes (structure test)
+create index notifications_share on app.notifications (item_owner_id, share_id) where share_id is not null;
+create index notifications_workout on app.notifications (item_owner_id, workout_id, companion_id) where workout_id is not null;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 9. Who may act for a user (agents now; coaches later use principal_kind 'user')
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.access_grants (                              -- was agent_access; server-owned
+  owner_id uuid not null references app.accounts on delete cascade,
+  principal_kind text not null check (principal_kind in ('agent')),
+  principal_id text not null check (char_length(principal_id) between 1 and 200),  -- OAuth client_id
+  display_name text not null default '' check (char_length(display_name) <= 80),
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(),
+  last_used_at timestamptz,
+  primary key (owner_id, principal_kind, principal_id));
+create table app.access_grant_scopes (
+  owner_id uuid not null, principal_kind text not null, principal_id text not null,
+  scope_id text not null references app.agent_scopes,
+  primary key (owner_id, principal_kind, principal_id, scope_id),
+  foreign key (owner_id, principal_kind, principal_id) references app.access_grants on delete cascade);
+-- ════════════════════════════════════════════════════════════════════════════
+-- 10. Diet. Foods are immutable revisions; an entry points at (food, revision), so past logs
+--     never move (D-2) and nothing is copied per entry. Catalogue foods: owner = catalogue,
+--     id 'f-…'. Own foods (food, supplement, recipe): owner = person, id = uuid text.
+--     NUTRIENT COLUMNS (generated from NUTRIENTS; unit in the name; per basis_amount; null = not measured)
+--     are written below as the list NUTRIENTS; every column is: double precision check (x >= 0 and x < 'Infinity').
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.food_families (                              -- catalogue duplicate grouping (lifestyle 2.5)
+  owner_id uuid not null default '00000000-0000-0000-0000-0000000000ca' check (owner_id = '00000000-0000-0000-0000-0000000000ca'),
+  id text not null, name text not null, catalog_rev integer not null,
+  primary key (owner_id, id));
+
+create table app.foods (                                      -- root
+  owner_id uuid not null references app.accounts on delete cascade,
+  id text not null check (id ~ '^f-[a-z0-9-]+$' or id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'),
+  kind text not null check (kind in ('food','supplement','recipe')),
+  current_revision integer not null check (current_revision >= 1),
+  barcode text check (barcode ~ '^[0-9]{8,14}$'),
+  source_id text not null references app.food_sources,
+  source_ref text check (char_length(source_ref) <= 120),     -- off: barcode; copy: the catalogue food id
+  family_id text, family_main boolean not null default false,
+  replaced_by_id text check (replaced_by_id ~ '^f-[a-z0-9-]+$'),
+  catalog_rev integer,
+  archived_at timestamptz,
+  updated_at timestamptz,
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  check ((owner_id = '00000000-0000-0000-0000-0000000000ca') = (id like 'f-%')),
+  check ((owner_id = '00000000-0000-0000-0000-0000000000ca') = (catalog_rev is not null)),
+  check (owner_id = '00000000-0000-0000-0000-0000000000ca' or (family_id is null and replaced_by_id is null)),
+  check (kind <> 'recipe' or source_id = 'own'),
+  foreign key (owner_id, family_id) references app.food_families (owner_id, id));
+create index foods_own_barcode on app.foods (owner_id, barcode) where barcode is not null;
+create index foods_catalog_barcode on app.foods (barcode) where catalog_rev is not null and barcode is not null;
+create index foods_catalog_rev on app.foods (catalog_rev) where catalog_rev is not null;
+create index foods_family on app.foods (owner_id, family_id) where family_id is not null;
+
+create table app.food_revisions (                             -- immutable once inserted (guard trigger)
+  owner_id uuid not null, food_id text not null, revision integer not null check (revision >= 1),
+  name text not null check (name = btrim(name) and char_length(name) between 1 and 120),
+  brand text check (char_length(brand) <= 80),
+  basis_amount double precision not null check (basis_amount > 0 and basis_amount < 'Infinity'),
+  basis_unit text not null check (basis_unit in ('g','ml','unit')),
+  yield_g double precision check (yield_g > 0 and yield_g < 'Infinity'),      -- recipes: cooked pot weight
+  servings double precision check (servings > 0 and servings < 'Infinity'),   -- recipes
+  catalog_rev integer, created_at timestamptz not null,
+  -- BEGIN GENERATED nutrient columns: food_revisions (npm run db:checks from NUTRIENTS)
+  energy_j double precision check (energy_j >= 0 and energy_j < 'Infinity'),
+  protein_g double precision check (protein_g >= 0 and protein_g < 'Infinity'),
+  fat_g double precision check (fat_g >= 0 and fat_g < 'Infinity'),
+  saturated_fat_g double precision check (saturated_fat_g >= 0 and saturated_fat_g < 'Infinity'),
+  monounsaturated_fat_g double precision check (monounsaturated_fat_g >= 0 and monounsaturated_fat_g < 'Infinity'),
+  polyunsaturated_fat_g double precision check (polyunsaturated_fat_g >= 0 and polyunsaturated_fat_g < 'Infinity'),
+  trans_fat_g double precision check (trans_fat_g >= 0 and trans_fat_g < 'Infinity'),
+  cholesterol_mg double precision check (cholesterol_mg >= 0 and cholesterol_mg < 'Infinity'),
+  carbohydrate_g double precision check (carbohydrate_g >= 0 and carbohydrate_g < 'Infinity'),
+  sugars_g double precision check (sugars_g >= 0 and sugars_g < 'Infinity'),
+  added_sugars_g double precision check (added_sugars_g >= 0 and added_sugars_g < 'Infinity'),
+  fibre_g double precision check (fibre_g >= 0 and fibre_g < 'Infinity'),
+  alcohol_g double precision check (alcohol_g >= 0 and alcohol_g < 'Infinity'),
+  water_g double precision check (water_g >= 0 and water_g < 'Infinity'),
+  sodium_mg double precision check (sodium_mg >= 0 and sodium_mg < 'Infinity'),
+  potassium_mg double precision check (potassium_mg >= 0 and potassium_mg < 'Infinity'),
+  calcium_mg double precision check (calcium_mg >= 0 and calcium_mg < 'Infinity'),
+  iron_mg double precision check (iron_mg >= 0 and iron_mg < 'Infinity'),
+  magnesium_mg double precision check (magnesium_mg >= 0 and magnesium_mg < 'Infinity'),
+  phosphorus_mg double precision check (phosphorus_mg >= 0 and phosphorus_mg < 'Infinity'),
+  zinc_mg double precision check (zinc_mg >= 0 and zinc_mg < 'Infinity'),
+  copper_mg double precision check (copper_mg >= 0 and copper_mg < 'Infinity'),
+  manganese_mg double precision check (manganese_mg >= 0 and manganese_mg < 'Infinity'),
+  selenium_ug double precision check (selenium_ug >= 0 and selenium_ug < 'Infinity'),
+  iodine_ug double precision check (iodine_ug >= 0 and iodine_ug < 'Infinity'),
+  vitamin_a_ug double precision check (vitamin_a_ug >= 0 and vitamin_a_ug < 'Infinity'),
+  vitamin_c_mg double precision check (vitamin_c_mg >= 0 and vitamin_c_mg < 'Infinity'),
+  vitamin_d_ug double precision check (vitamin_d_ug >= 0 and vitamin_d_ug < 'Infinity'),
+  vitamin_e_mg double precision check (vitamin_e_mg >= 0 and vitamin_e_mg < 'Infinity'),
+  vitamin_k_ug double precision check (vitamin_k_ug >= 0 and vitamin_k_ug < 'Infinity'),
+  thiamin_mg double precision check (thiamin_mg >= 0 and thiamin_mg < 'Infinity'),
+  riboflavin_mg double precision check (riboflavin_mg >= 0 and riboflavin_mg < 'Infinity'),
+  niacin_mg double precision check (niacin_mg >= 0 and niacin_mg < 'Infinity'),
+  pantothenic_acid_mg double precision check (pantothenic_acid_mg >= 0 and pantothenic_acid_mg < 'Infinity'),
+  vitamin_b6_mg double precision check (vitamin_b6_mg >= 0 and vitamin_b6_mg < 'Infinity'),
+  biotin_ug double precision check (biotin_ug >= 0 and biotin_ug < 'Infinity'),
+  folate_ug double precision check (folate_ug >= 0 and folate_ug < 'Infinity'),
+  vitamin_b12_ug double precision check (vitamin_b12_ug >= 0 and vitamin_b12_ug < 'Infinity'),
+  choline_mg double precision check (choline_mg >= 0 and choline_mg < 'Infinity'),
+  omega3_ala_g double precision check (omega3_ala_g >= 0 and omega3_ala_g < 'Infinity'),
+  omega3_epa_dha_g double precision check (omega3_epa_dha_g >= 0 and omega3_epa_dha_g < 'Infinity'),
+  caffeine_mg double precision check (caffeine_mg >= 0 and caffeine_mg < 'Infinity'),
+  -- END GENERATED nutrient columns: food_revisions
+  seq bigint not null default 0,
+  primary key (owner_id, food_id, revision),
+  foreign key (owner_id, food_id) references app.foods on delete cascade);
+create index food_revisions_fts on app.food_revisions using gin (to_tsvector('simple', name || ' ' || coalesce(brand, ''))) where catalog_rev is not null;
+create index food_revisions_trgm on app.food_revisions using gin (name gin_trgm_ops) where catalog_rev is not null;
+alter table app.foods add foreign key (owner_id, id, current_revision) references app.food_revisions (owner_id, food_id, revision) deferrable initially deferred;
+
+create table app.recipe_ingredients (                         -- part of one recipe revision, frozen by reference
+  owner_id uuid not null, food_id text not null, revision integer not null,
+  position smallint not null check (position between 0 and 199),
+  ingredient_food_id text not null,
+  ingredient_owner_id uuid generated always as (case when ingredient_food_id like 'f-%' then '00000000-0000-0000-0000-0000000000ca'::uuid else owner_id end) stored,
+  ingredient_revision integer not null,
+  amount double precision not null check (amount > 0 and amount < 'Infinity'),   -- in the ingredient's basis unit
+  seq bigint not null default 0,
+  primary key (owner_id, food_id, revision, position),
+  foreign key (owner_id, food_id, revision) references app.food_revisions on delete cascade,
+  foreign key (ingredient_owner_id, ingredient_food_id, ingredient_revision) references app.food_revisions (owner_id, food_id, revision),
+  check (ingredient_food_id <> food_id));
+create index recipe_ingredients_ingredient on app.recipe_ingredients (ingredient_owner_id, ingredient_food_id, ingredient_revision);
+
+create table app.food_portions (                              -- household measures of a food ("1 katori", "half plate")
+  owner_id uuid not null, food_id text not null, id uuid not null,
+  measure_id text references app.household_measures,
+  label text not null check (char_length(label) between 1 and 40),
+  basis_amount double precision not null check (basis_amount > 0 and basis_amount < 'Infinity'),  -- basis units per portion
+  position smallint not null,
+  seq bigint not null default 0,
+  primary key (owner_id, food_id, id),
+  foreign key (owner_id, food_id) references app.foods on delete cascade);
+create table app.food_aliases (                               -- catalogue only (Hindi, Hinglish, spellings)
+  owner_id uuid not null default '00000000-0000-0000-0000-0000000000ca' check (owner_id = '00000000-0000-0000-0000-0000000000ca'),
+  food_id text not null, alias text not null check (char_length(alias) between 1 and 120),
+  lang text not null check (lang in ('en','hi','hinglish')),
+  primary key (owner_id, food_id, alias),
+  foreign key (owner_id, food_id) references app.foods on delete cascade);
+create index food_aliases_trgm on app.food_aliases using gin (alias gin_trgm_ops);
+
+create table app.saved_meals (                                -- root (D-1)
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  name text not null check (name = btrim(name) and char_length(name) between 1 and 80),
+  archived_at timestamptz,
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id));
+create table app.saved_meal_items (
+  owner_id uuid not null, saved_meal_id uuid not null, position smallint not null check (position between 0 and 99),
+  food_id text not null,
+  food_owner_id uuid generated always as (case when food_id like 'f-%' then '00000000-0000-0000-0000-0000000000ca'::uuid else owner_id end) stored,
+  quantity double precision not null check (quantity > 0 and quantity < 'Infinity'),
+  portion_label text check (char_length(portion_label) between 1 and 40),
+  portion_basis_amount double precision check (portion_basis_amount > 0 and portion_basis_amount < 'Infinity'),
+  seq bigint not null default 0,
+  primary key (owner_id, saved_meal_id, position),
+  foreign key (owner_id, saved_meal_id) references app.saved_meals on delete cascade,
+  foreign key (food_owner_id, food_id) references app.foods (owner_id, id),
+  check ((portion_label is null) = (portion_basis_amount is null)));
+create index saved_meal_items_food on app.saved_meal_items (food_owner_id, food_id);
+
+create table app.daily_stacks (                               -- root (D-11)
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  name text not null check (name = btrim(name) and char_length(name) between 1 and 80),
+  auto_log boolean not null default false,
+  meal_slot_id uuid not null, local_time time,
+  archived_at timestamptz,
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  foreign key (owner_id, meal_slot_id) references app.meal_slots (owner_id, id));
+create index daily_stacks_slot on app.daily_stacks (owner_id, meal_slot_id);
+create table app.daily_stack_items (
+  owner_id uuid not null, stack_id uuid not null, position smallint not null check (position between 0 and 99),
+  food_id text not null,
+  food_owner_id uuid generated always as (case when food_id like 'f-%' then '00000000-0000-0000-0000-0000000000ca'::uuid else owner_id end) stored,
+  quantity double precision not null check (quantity > 0 and quantity < 'Infinity'),
+  portion_label text check (char_length(portion_label) between 1 and 40),
+  portion_basis_amount double precision check (portion_basis_amount > 0 and portion_basis_amount < 'Infinity'),
+  seq bigint not null default 0,
+  primary key (owner_id, stack_id, position),
+  foreign key (owner_id, stack_id) references app.daily_stacks on delete cascade,
+  foreign key (food_owner_id, food_id) references app.foods (owner_id, id),
+  check ((portion_label is null) = (portion_basis_amount is null)));
+create index daily_stack_items_food on app.daily_stack_items (food_owner_id, food_id);
+
+create table app.food_entries (                               -- root; one logged item (D-1, D-10, D-11)
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,  -- auto-stack ids: uuidv5(stack, day, position)
+  at timestamptz not null, utc_offset_min smallint not null check (utc_offset_min between -840 and 840),
+  day date generated always as (((at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date) stored,
+  meal_slot_id uuid not null,
+  food_id text,                                               -- null = quick add (values in food_entry_quick_values)
+  food_owner_id uuid generated always as (case when food_id like 'f-%' then '00000000-0000-0000-0000-0000000000ca'::uuid else owner_id end) stored,
+  food_revision integer,
+  quantity double precision not null check (quantity > 0 and quantity < 'Infinity'),
+  portion_label text check (char_length(portion_label) between 1 and 40),        -- snapshot of the portion used
+  portion_basis_amount double precision check (portion_basis_amount > 0 and portion_basis_amount < 'Infinity'),
+  quick_label text check (char_length(quick_label) between 1 and 80),            -- quick add's label (D-1)
+  origin_id text not null references app.entry_origins,
+  stack_id uuid, saved_meal_id uuid,
+  note text not null default '' check (char_length(note) <= 500),
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  foreign key (owner_id, meal_slot_id) references app.meal_slots (owner_id, id),
+  foreign key (food_owner_id, food_id, food_revision) references app.food_revisions (owner_id, food_id, revision),
+  foreign key (owner_id, stack_id) references app.daily_stacks (owner_id, id) on delete set null (stack_id),
+  foreign key (owner_id, saved_meal_id) references app.saved_meals (owner_id, id) on delete set null (saved_meal_id),
+  check ((food_id is null) = (food_revision is null)),
+  check ((portion_label is null) = (portion_basis_amount is null)),
+  check ((food_id is null) = (origin_id = 'quick')),
+  check (food_id is null or quick_label is null));
+create index food_entries_day on app.food_entries (owner_id, day, at);
+create index food_entries_at on app.food_entries (owner_id, at);
+create index food_entries_food on app.food_entries (food_owner_id, food_id, food_revision);
+create index food_entries_recent on app.food_entries (owner_id, food_id, at desc) where food_id is not null;
+create index food_entries_slot on app.food_entries (owner_id, meal_slot_id, day);
+create index food_entries_stack on app.food_entries (owner_id, stack_id) where stack_id is not null;
+create index food_entries_saved_meal on app.food_entries (owner_id, saved_meal_id) where saved_meal_id is not null;
+
+create table app.food_entry_quick_values (                    -- quick add's own values: basis 1 unit, amount = quantity
+  owner_id uuid not null, entry_id uuid not null,
+  -- BEGIN GENERATED nutrient columns: food_entry_quick_values (npm run db:checks from NUTRIENTS)
+  energy_j double precision check (energy_j >= 0 and energy_j < 'Infinity'),
+  protein_g double precision check (protein_g >= 0 and protein_g < 'Infinity'),
+  fat_g double precision check (fat_g >= 0 and fat_g < 'Infinity'),
+  saturated_fat_g double precision check (saturated_fat_g >= 0 and saturated_fat_g < 'Infinity'),
+  monounsaturated_fat_g double precision check (monounsaturated_fat_g >= 0 and monounsaturated_fat_g < 'Infinity'),
+  polyunsaturated_fat_g double precision check (polyunsaturated_fat_g >= 0 and polyunsaturated_fat_g < 'Infinity'),
+  trans_fat_g double precision check (trans_fat_g >= 0 and trans_fat_g < 'Infinity'),
+  cholesterol_mg double precision check (cholesterol_mg >= 0 and cholesterol_mg < 'Infinity'),
+  carbohydrate_g double precision check (carbohydrate_g >= 0 and carbohydrate_g < 'Infinity'),
+  sugars_g double precision check (sugars_g >= 0 and sugars_g < 'Infinity'),
+  added_sugars_g double precision check (added_sugars_g >= 0 and added_sugars_g < 'Infinity'),
+  fibre_g double precision check (fibre_g >= 0 and fibre_g < 'Infinity'),
+  alcohol_g double precision check (alcohol_g >= 0 and alcohol_g < 'Infinity'),
+  water_g double precision check (water_g >= 0 and water_g < 'Infinity'),
+  sodium_mg double precision check (sodium_mg >= 0 and sodium_mg < 'Infinity'),
+  potassium_mg double precision check (potassium_mg >= 0 and potassium_mg < 'Infinity'),
+  calcium_mg double precision check (calcium_mg >= 0 and calcium_mg < 'Infinity'),
+  iron_mg double precision check (iron_mg >= 0 and iron_mg < 'Infinity'),
+  magnesium_mg double precision check (magnesium_mg >= 0 and magnesium_mg < 'Infinity'),
+  phosphorus_mg double precision check (phosphorus_mg >= 0 and phosphorus_mg < 'Infinity'),
+  zinc_mg double precision check (zinc_mg >= 0 and zinc_mg < 'Infinity'),
+  copper_mg double precision check (copper_mg >= 0 and copper_mg < 'Infinity'),
+  manganese_mg double precision check (manganese_mg >= 0 and manganese_mg < 'Infinity'),
+  selenium_ug double precision check (selenium_ug >= 0 and selenium_ug < 'Infinity'),
+  iodine_ug double precision check (iodine_ug >= 0 and iodine_ug < 'Infinity'),
+  vitamin_a_ug double precision check (vitamin_a_ug >= 0 and vitamin_a_ug < 'Infinity'),
+  vitamin_c_mg double precision check (vitamin_c_mg >= 0 and vitamin_c_mg < 'Infinity'),
+  vitamin_d_ug double precision check (vitamin_d_ug >= 0 and vitamin_d_ug < 'Infinity'),
+  vitamin_e_mg double precision check (vitamin_e_mg >= 0 and vitamin_e_mg < 'Infinity'),
+  vitamin_k_ug double precision check (vitamin_k_ug >= 0 and vitamin_k_ug < 'Infinity'),
+  thiamin_mg double precision check (thiamin_mg >= 0 and thiamin_mg < 'Infinity'),
+  riboflavin_mg double precision check (riboflavin_mg >= 0 and riboflavin_mg < 'Infinity'),
+  niacin_mg double precision check (niacin_mg >= 0 and niacin_mg < 'Infinity'),
+  pantothenic_acid_mg double precision check (pantothenic_acid_mg >= 0 and pantothenic_acid_mg < 'Infinity'),
+  vitamin_b6_mg double precision check (vitamin_b6_mg >= 0 and vitamin_b6_mg < 'Infinity'),
+  biotin_ug double precision check (biotin_ug >= 0 and biotin_ug < 'Infinity'),
+  folate_ug double precision check (folate_ug >= 0 and folate_ug < 'Infinity'),
+  vitamin_b12_ug double precision check (vitamin_b12_ug >= 0 and vitamin_b12_ug < 'Infinity'),
+  choline_mg double precision check (choline_mg >= 0 and choline_mg < 'Infinity'),
+  omega3_ala_g double precision check (omega3_ala_g >= 0 and omega3_ala_g < 'Infinity'),
+  omega3_epa_dha_g double precision check (omega3_epa_dha_g >= 0 and omega3_epa_dha_g < 'Infinity'),
+  caffeine_mg double precision check (caffeine_mg >= 0 and caffeine_mg < 'Infinity'),
+  -- END GENERATED nutrient columns: food_entry_quick_values
+  seq bigint not null default 0,
+  primary key (owner_id, entry_id),
+  foreign key (owner_id, entry_id) references app.food_entries on delete cascade,
+  check (energy_j is not null));
+-- deferred constraint trigger app.check_quick_values: a food_entries row with food_id null has exactly this row, and only those do.
+
+create table app.nutrition_plans (                            -- root (D-6, X-6)
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  effective_from date not null,
+  phase text not null check (phase in ('cut','maintain','gain')),
+  rate_kg_per_week double precision not null default 0 check (rate_kg_per_week > '-Infinity' and rate_kg_per_week < 'Infinity'),
+  status text not null check (status in ('proposed','active')),
+  energy_floor_j double precision not null check (energy_floor_j > 0 and energy_floor_j < 'Infinity'),           -- the guardrail's lines at save (lifestyle 2.6)
+  loss_line_kg_per_week double precision not null check (loss_line_kg_per_week > 0 and loss_line_kg_per_week < 'Infinity'),
+  confirmed_at timestamptz,                                   -- app actor only (column writers)
+  confirmed_energy_floor_j double precision, confirmed_loss_kg_per_week double precision,
+  proposed_by text check (char_length(proposed_by) <= 80),    -- agent name when an agent proposed it
+  created_at timestamptz not null,
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  check (phase <> 'cut' or rate_kg_per_week < 0),
+  check (phase <> 'gain' or rate_kg_per_week > 0),
+  check ((confirmed_at is null) = (confirmed_energy_floor_j is null) and (confirmed_at is null) = (confirmed_loss_kg_per_week is null)));
+create unique index nutrition_plans_active on app.nutrition_plans (owner_id, effective_from) where status = 'active';
+create table app.nutrition_plan_targets (
+  owner_id uuid not null, plan_id uuid not null,
+  day_kind text not null check (day_kind in ('training','rest','fasting')),
+  energy_j double precision not null check (energy_j >= 0 and energy_j < 'Infinity'),
+  protein_g double precision not null check (protein_g >= 0 and protein_g < 'Infinity'),
+  fat_g double precision not null check (fat_g >= 0 and fat_g < 'Infinity'),
+  carbohydrate_g double precision not null check (carbohydrate_g >= 0 and carbohydrate_g < 'Infinity'),
+  fibre_g double precision not null check (fibre_g >= 0 and fibre_g < 'Infinity'),
+  water_m3 double precision check (water_m3 >= 0 and water_m3 < 'Infinity'),
+  seq bigint not null default 0,
+  primary key (owner_id, plan_id, day_kind),
+  foreign key (owner_id, plan_id) references app.nutrition_plans on delete cascade);
+create table app.nutrition_plan_pinned_nutrients (
+  owner_id uuid not null, plan_id uuid not null, nutrient_id text not null references app.nutrients,
+  seq bigint not null default 0,
+  primary key (owner_id, plan_id, nutrient_id),
+  foreign key (owner_id, plan_id) references app.nutrition_plans on delete cascade);
+
+create table app.day_statuses (                               -- root; natural key (D-6, D-7, D-12)
+  owner_id uuid not null references app.accounts on delete cascade, day date not null,
+  kind text not null check (kind in ('training','rest','fasting')),
+  complete boolean not null default false,
+  utc_offset_min smallint not null check (utc_offset_min between -840 and 840),  -- offset when first written: the day "ends" at day+1 00:00 there
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, day));
+
+create table app.water_entries (                              -- root (D-9)
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  at timestamptz not null, utc_offset_min smallint not null check (utc_offset_min between -840 and 840),
+  day date generated always as (((at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date) stored,
+  volume_m3 double precision not null check (volume_m3 > 0 and volume_m3 < 'Infinity'),
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id));
+create index water_entries_day on app.water_entries (owner_id, day);
+
+create table app.food_reports (                               -- D-13; server-owned, reviewed by us
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  food_owner_id uuid not null, food_id text not null, revision integer not null,
+  nutrient_id text references app.nutrients,
+  value_seen double precision, value_expected double precision,
+  note text not null default '' check (char_length(note) <= 500),
+  status text not null default 'open' check (status in ('open','fixed','rejected')),
+  created_at timestamptz not null default now(),
+  primary key (owner_id, id),
+  foreign key (food_owner_id, food_id, revision) references app.food_revisions (owner_id, food_id, revision));
+create index food_reports_status on app.food_reports (status, created_at);
+create index food_reports_food on app.food_reports (food_owner_id, food_id, revision);
+-- ════════════════════════════════════════════════════════════════════════════
+-- 11. Body (weigh_ins is in section 3)
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.body_fat_readings (                          -- root (B-3); method kept, methods disagree
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  at timestamptz not null, utc_offset_min smallint not null check (utc_offset_min between -840 and 840),
+  day date generated always as (((at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date) stored,
+  fraction double precision not null check (fraction > 0 and fraction < 1),
+  method_id text not null references app.body_fat_methods,
+  source_id uuid not null, external_id text,
+  note text not null default '' check (char_length(note) <= 500),
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  foreign key (owner_id, source_id) references app.data_sources (owner_id, id));
+create unique index body_fat_readings_import on app.body_fat_readings (owner_id, source_id, external_id) where external_id is not null;
+create index body_fat_readings_at on app.body_fat_readings (owner_id, at desc);
+create index body_fat_readings_source on app.body_fat_readings (owner_id, source_id);
+
+create table app.body_composition_readings (                  -- root; imported lean, bone, water mass (kg) and BMR (W)
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  at timestamptz not null, utc_offset_min smallint not null check (utc_offset_min between -840 and 840),
+  day date generated always as (((at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date) stored,
+  kind_id text not null references app.composition_kinds,
+  value double precision not null check (value > 0 and value < 'Infinity'),
+  source_id uuid not null, external_id text,
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  foreign key (owner_id, source_id) references app.data_sources (owner_id, id));
+create unique index body_composition_import on app.body_composition_readings (owner_id, source_id, external_id) where external_id is not null;
+create index body_composition_series on app.body_composition_readings (owner_id, kind_id, at desc);
+create index body_composition_source on app.body_composition_readings (owner_id, source_id);
+
+create table app.circumference_readings (                     -- root (B-2)
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  at timestamptz not null, utc_offset_min smallint not null check (utc_offset_min between -840 and 840),
+  day date generated always as (((at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date) stored,
+  site_id text not null references app.measurement_sites,
+  side text not null default 'none' check (side in ('none','left','right')),
+  pose text not null default 'none' check (pose in ('none','relaxed','flexed')),
+  length_m double precision not null check (length_m > 0 and length_m < 'Infinity'),
+  source_id uuid not null,
+  note text not null default '' check (char_length(note) <= 500),
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  foreign key (owner_id, source_id) references app.data_sources (owner_id, id));
+create index circumference_series on app.circumference_readings (owner_id, site_id, side, pose, at desc);
+create index circumference_source on app.circumference_readings (owner_id, source_id);
+-- trigger app.check_site_shape: side <> 'none' iff the site is sided; pose <> 'none' iff the site is posed.
+
+create table app.cycle_markers (                              -- root (B-7); agents never read
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  day date not null, flow_id text not null references app.cycle_flows,
+  source_id uuid not null, external_id text,
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  foreign key (owner_id, source_id) references app.data_sources (owner_id, id));
+create unique index cycle_markers_day on app.cycle_markers (owner_id, day, source_id);
+create unique index cycle_markers_import on app.cycle_markers (owner_id, source_id, external_id) where external_id is not null;
+
+create table app.body_photos (                                -- root (B-4); metadata only, bytes in the private bucket
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  at timestamptz not null, utc_offset_min smallint not null check (utc_offset_min between -840 and 840),
+  day date generated always as (((at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date) stored,
+  pose_id text not null references app.photo_poses,
+  storage_path text not null unique,
+  width integer not null check (width > 0), height integer not null check (height > 0),
+  cipher text not null default 'none' check (cipher in ('none','aes-256-gcm')),   -- O-6 (b) adds client encryption
+  key_id text check (char_length(key_id) <= 80),
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  check (storage_path = owner_id::text || '/' || id::text || '.jpg'),
+  check ((cipher = 'none') = (key_id is null)));
+create index body_photos_day on app.body_photos (owner_id, day);
+-- A row is written only after its upload succeeds; deleting a row queues a delete_storage job.
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 12. Sleep and steps
+-- ════════════════════════════════════════════════════════════════════════════
+create table app.sleep_sessions (                             -- root; a main sleep or a nap
+  owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
+  start_at timestamptz not null, start_offset_min smallint not null check (start_offset_min between -840 and 840),
+  end_at timestamptz not null, end_offset_min smallint not null check (end_offset_min between -840 and 840),
+  day date generated always as (((end_at at time zone 'UTC') + end_offset_min * interval '1 minute')::date) stored,  -- waking date
+  is_main boolean not null,                                   -- longest of the day unless the user marked one
+  main_marked_by_user boolean not null default false,
+  in_bed_at timestamptz, out_of_bed_at timestamptz,
+  reported_try_sleep_at timestamptz,
+  reported_awakenings smallint check (reported_awakenings >= 0),
+  reported_awake_s integer check (reported_awake_s >= 0),
+  source_id uuid not null, external_id text,
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, id),
+  foreign key (owner_id, source_id) references app.data_sources (owner_id, id),
+  check (end_at > start_at),
+  check (out_of_bed_at is null or in_bed_at is null or out_of_bed_at > in_bed_at));
+create unique index sleep_sessions_import on app.sleep_sessions (owner_id, source_id, external_id) where external_id is not null;
+create unique index sleep_sessions_one_main on app.sleep_sessions (owner_id, day, source_id) where is_main;
+create index sleep_sessions_day on app.sleep_sessions (owner_id, day) include (is_main, source_id);
+create index sleep_sessions_end on app.sleep_sessions (owner_id, end_at desc);
+create index sleep_sessions_source on app.sleep_sessions (owner_id, source_id);
+
+create table app.sleep_segments (                             -- a manual night is one 'asleep' segment
+  owner_id uuid not null, session_id uuid not null,
+  start_at timestamptz not null, end_at timestamptz not null,
+  stage_id text not null references app.sleep_stages,
+  seq bigint not null default 0,
+  primary key (owner_id, session_id, start_at),
+  foreign key (owner_id, session_id) references app.sleep_sessions on delete cascade,
+  check (end_at > start_at),
+  exclude using gist (owner_id with =, session_id with =, tstzrange(start_at, end_at) with &&) deferrable initially deferred);
+-- deferred trigger app.check_segments_in_session: every segment lies within its session's [start_at, end_at].
+
+create table app.sleep_session_vitals (                       -- overnight vitals; absent = not measured
+  owner_id uuid not null, session_id uuid not null, vital_id text not null references app.sleep_vitals,
+  value double precision not null check (value > '-Infinity' and value < 'Infinity'),
+  method text not null check (method in ('computed_from_samples','source_reported')),
+  seq bigint not null default 0,
+  primary key (owner_id, session_id, vital_id),
+  foreign key (owner_id, session_id) references app.sleep_sessions on delete cascade);
+
+create table app.sleep_session_tags (                         -- user's tags and removals; automatic tags are derived, never stored
+  owner_id uuid not null, session_id uuid not null, tag_id text not null references app.sleep_tags,
+  state text not null check (state in ('added','removed')),   -- 'removed' only for an automatic tag the user took off
+  seq bigint not null default 0,
+  primary key (owner_id, session_id, tag_id),
+  foreign key (owner_id, session_id) references app.sleep_sessions on delete cascade);
+
+create table app.sleep_checkins (                             -- root; natural key: one per morning (S-1)
+  owner_id uuid not null references app.accounts on delete cascade, day date not null,
+  at timestamptz not null, utc_offset_min smallint not null check (utc_offset_min between -840 and 840),
+  rested smallint not null check (rested between 1 and 5),
+  quality smallint not null check (quality between 1 and 5),
+  note text not null default '' check (char_length(note) <= 500),
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, day),
+  check (day = ((at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date));
+create table app.sleep_checkin_tags (
+  owner_id uuid not null, day date not null, tag_id text not null references app.sleep_tags,
+  seq bigint not null default 0,
+  primary key (owner_id, day, tag_id),
+  foreign key (owner_id, day) references app.sleep_checkins on delete cascade);
+
+create table app.step_counts (                                -- root (X-12); imported
+  owner_id uuid not null references app.accounts on delete cascade, day date not null, source_id uuid not null,
+  steps integer not null check (steps >= 0),
+  seq bigint not null default 0, version bigint not null default 0,
+  primary key (owner_id, day, source_id),
+  foreign key (owner_id, source_id) references app.data_sources (owner_id, id));
+create index step_counts_source on app.step_counts (owner_id, source_id);
+-- ════════════════════════════════════════════════════════════════════════════
+-- 13. Sync infrastructure: registry, counters, clients, change log, jobs
+-- ════════════════════════════════════════════════════════════════════════════
+create table sync.tables (                                    -- one row per owned table; GENERATED from packages/shared/src/db/registry.ts
+  name text primary key,                                      -- table name in schema app
+  rank smallint not null unique,                              -- FK-topological order (apply, snapshot, undo, export)
+  root text references sync.tables,                           -- null for a root
+  root_fk text,                                               -- column in this table holding the root's id (null: root keyed by owner only)
+  root_key text,                                              -- the root's id column
+  root_key_type text check (root_key_type in ('uuid','text','date')),
+  key_cols text[] not null,                                   -- primary key, owner_id first
+  read_class text not null check (read_class in ('training','health','private')),
+  write_scope text,                                           -- an app.agent_scopes id (parity-tested; lookups are seeded after migrations); null: no agent writes it
+  delete_mode text not null check (delete_mode in ('hard','archive','never')),
+  holds_catalogue boolean not null default false);            -- also holds catalogue-account rows (exercises, foods and their children)
+
+create table sync.column_writers (                            -- columns only some actor kinds may set (registry `writers`)
+  table_name text not null references sync.tables, column_name text not null,
+  actor_kind text not null check (actor_kind in ('app','agent','system')),
+  primary key (table_name, column_name, actor_kind));
+
+create table sync.state (                                     -- per-owner change counter (ADR 0030 mechanism)
+  owner_id uuid primary key references app.accounts on delete cascade,
+  seq bigint not null default 0,
+  min_seq bigint not null default 0);                         -- the log is complete above this; a cursor below it gets a snapshot
+
+create table sync.clients (                                   -- one per local database (a reinstall or reset makes a new one)
+  id uuid primary key,
+  owner_id uuid not null references app.accounts on delete cascade,
+  device_id uuid not null,
+  last_mutation_id bigint not null default 0,                 -- highest mutation processed (committed or rejected)
+  protocol integer not null,
+  created_at timestamptz not null default now(), last_push_at timestamptz, last_pull_at timestamptz,
+  foreign key (owner_id, device_id) references app.devices (owner_id, id) on delete cascade);
+create index clients_owner on sync.clients (owner_id);
+create index clients_device on sync.clients (owner_id, device_id);
+
+create table sync.change_sets (                               -- one per command run (committed or rejected): idempotency, audit, undo
+  owner_id uuid not null references app.accounts on delete cascade,
+  id uuid not null,                                           -- the change id: device-made for app commands, API-made for agents
+  seq bigint,                                                 -- owner change number; null when rejected or when it wrote nothing
+  status text not null check (status in ('committed','rejected')),
+  actor_kind text not null check (actor_kind in ('app','agent','system')),
+  actor_id text not null,                                     -- sync client id | OAuth client id | job name
+  actor_name text not null,                                   -- "Claude", shown as "Claude edited"
+  client_id uuid references sync.clients on delete set null,
+  client_mutation_id bigint,
+  device_id uuid,
+  command text not null,
+  input jsonb not null,                                       -- the message as received (ids filled): a log, not storage
+  output jsonb, notices jsonb not null default '[]', error jsonb,
+  idempotency_key text,
+  group_id uuid,                                              -- several app commands that are one user action (an editor save)
+  base_seq bigint,                                            -- app: the pull cursor the command was made against (conflict notices)
+  undoes_id uuid, undone_by_id uuid,
+  issued_at timestamptz not null,                             -- client time for app commands (≤ server now + 5 min), server time for agents
+  committed_at timestamptz not null default clock_timestamp(),
+  keep_until timestamptz,                                     -- null = kept (agents, system); app: committed_at + 90 days
+  primary key (owner_id, id),
+  check ((status = 'rejected') = (error is not null)),
+  check ((actor_kind = 'app') = (client_mutation_id is not null)),
+  foreign key (owner_id, undoes_id) references sync.change_sets (owner_id, id) on delete set null (undoes_id));
+create unique index change_sets_idempotency on sync.change_sets (owner_id, actor_kind, actor_id, idempotency_key) where idempotency_key is not null;
+create unique index change_sets_client_order on sync.change_sets (client_id, client_mutation_id) where client_id is not null;
+create index change_sets_seq on sync.change_sets (owner_id, seq) where seq is not null;
+create index change_sets_actor on sync.change_sets (owner_id, actor_kind, actor_id, committed_at desc);
+create index change_sets_recent on sync.change_sets (owner_id, committed_at desc, id desc);
+create index change_sets_group on sync.change_sets (owner_id, group_id) where group_id is not null;
+create index change_sets_keep on sync.change_sets (keep_until) where keep_until is not null;
+
+create table sync.change_rows (                               -- every row written: pull stream, audit images, undo source
+  owner_id uuid not null,
+  seq bigint not null,
+  ord integer not null,
+  change_set_id uuid not null,
+  tbl text not null,
+  row_key jsonb not null,                                     -- {"owner_id":…,"id":…} or the composite key
+  op text not null check (op in ('i','u','d')),
+  cols text[],                                                -- changed columns (update), without seq
+  system_only boolean not null default false,                 -- only `version` changed (root bump): pulled, ignored by undo checks
+  before jsonb, after jsonb,                                  -- row images; JSON here is history, never business state
+  read_class text not null check (read_class in ('training','health','private')),
+  primary key (owner_id, seq, ord),
+  foreign key (owner_id, change_set_id) references sync.change_sets (owner_id, id) on delete cascade,
+  check ((op = 'i') = (before is null)), check ((op = 'd') = (after is null)));
+create index change_rows_row on sync.change_rows (owner_id, tbl, row_key, seq);          -- undo precondition, conflict notices
+create index change_rows_set on sync.change_rows (owner_id, change_set_id);
+
+create table private.jobs (                                   -- transactional outbox for server effects
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid,                                              -- no FK on purpose: storage deletes must outlive the account
+  kind text not null check (kind in ('notify','push','delete_storage','friend_record','catalog_report')),
+  payload jsonb not null,
+  run_after timestamptz not null default now(),
+  attempts smallint not null default 0, done_at timestamptz, last_error text);
+create index jobs_due on private.jobs (run_after) where done_at is null;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 14. Generic functions
+-- ════════════════════════════════════════════════════════════════════════════
+-- Session facts set by sync.begin for one transaction (transaction-local settings).
+create function sync.uid() returns uuid language sql stable set search_path = '' as $$
+  select nullif(current_setting('swole.uid', true), '')::uuid $$;
+create function sync.actor_kind() returns text language sql stable set search_path = '' as $$
+  select coalesce(nullif(current_setting('swole.actor_kind', true), ''), 'none') $$;
+create function sync.may_read(cls text) returns boolean language sql stable set search_path = '' as $$
+  select case
+    when sync.actor_kind() in ('app','system') then true
+    when sync.actor_kind() = 'agent' then cls <> 'private'
+         and (cls = 'training' or (cls = 'health' and 'read:health' = any (string_to_array(current_setting('swole.scopes', true), ','))))
+    else false end $$;
+create function sync.may_write(scope text) returns boolean language sql stable set search_path = '' as $$
+  select case
+    when sync.actor_kind() in ('app','system') then true
+    when sync.actor_kind() = 'agent' then scope is not null and scope = any (string_to_array(current_setting('swole.scopes', true), ','))
+    else false end $$;
+
+-- Opens a unit of work for one owner. A writing transaction locks the owner's counter row first,
+-- so one owner's writers run one at a time (lock order: counter, then rows). The number itself is
+-- taken lazily by the first stamped row.
+create function sync.begin(p_owner uuid, p_actor_kind text, p_actor_id text, p_actor_name text, p_scopes text,
+                           p_change_set uuid, p_client_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform set_config('swole.uid', p_owner::text, true);
+  perform set_config('swole.actor_kind', p_actor_kind, true);
+  perform set_config('swole.actor_id', p_actor_id, true);
+  perform set_config('swole.actor_name', p_actor_name, true);
+  perform set_config('swole.scopes', coalesce(p_scopes, ''), true);
+  perform set_config('swole.client_id', coalesce(p_client_id::text, ''), true);
+  if p_change_set is not null then
+    insert into sync.state (owner_id) values (p_owner) on conflict do nothing;
+    perform 1 from sync.state where owner_id = p_owner for update;
+    perform set_config('swole.change_set', p_change_set::text, true);
+  end if;
+end $$;
+revoke execute on function sync.begin(uuid, text, text, text, text, uuid, uuid) from public;
+grant execute on function sync.begin(uuid, text, text, text, text, uuid, uuid) to swole_api;
+
+create function app.live_signal(uid uuid, event text, payload jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform realtime.send(payload, event, 'user:' || uid::text, true);
+exception when others then
+  raise warning 'live_signal % for %: %', event, uid, sqlerrm;            -- a signal is a hint; never fail the write
+end $$;
+revoke execute on function app.live_signal(uuid, text, jsonb) from public;
+
+-- The transaction's change number for this owner: taken (and signalled) on the first call, then reused.
+create function sync.next_seq(o uuid) returns bigint language plpgsql security definer set search_path = '' as $$
+declare k text := 'swole.seq_' || replace(o::text, '-', ''); cur text := current_setting(k, true); s bigint;
+begin
+  if cur is not null and cur <> '' then return cur::bigint; end if;
+  update sync.state set seq = seq + 1 where owner_id = o returning seq into s;
+  if s is null then raise exception 'sync.begin was not called for %', o using errcode = 'insufficient_privilege'; end if;
+  perform set_config(k, s::text, true);
+  update sync.change_sets set seq = s where owner_id = o and id = nullif(current_setting('swole.change_set', true), '')::uuid;
+  perform app.live_signal(o, 'sync', jsonb_build_object('seq', s, 'clientId', nullif(current_setting('swole.client_id', true), '')));
+  return s;
+end $$;
+
+create function sync.next_ord() returns integer language plpgsql set search_path = '' as $$
+declare n integer := coalesce(nullif(current_setting('swole.ord', true), ''), '0')::integer + 1;
+begin perform set_config('swole.ord', n::text, true); return n; end $$;
+
+-- BEFORE INSERT OR UPDATE on every owned table (name zz_ so it runs after every other BEFORE trigger).
+-- tg_argv[0]: 'root' | 'child'; tg_argv[1:]: the table's stored generated columns, which are still null in
+-- NEW during a BEFORE trigger and so are left out of the no-op comparison (not in the build spec: without
+-- it every update of a table with a generated column looked like a change).
+-- Catalogue-account rows are written only by seeds and are not change-logged.
+create function sync.stamp() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if current_setting('swole.purging', true) = 'on' then return new; end if;
+  if new.owner_id = '00000000-0000-0000-0000-0000000000ca' then
+    if sync.actor_kind() <> 'none' then raise exception 'catalogue rows are written by seeds only' using errcode = 'insufficient_privilege'; end if;
+    return new;
+  end if;
+  if coalesce(current_setting('swole.change_set', true), '') = '' then
+    raise exception 'write outside a command' using errcode = 'insufficient_privilege';   -- the single write path is structural
+  end if;
+  if tg_op = 'UPDATE' and (to_jsonb(old) - 'seq' - tg_argv[1:]) = (to_jsonb(new) - 'seq' - tg_argv[1:]) then return null; end if;  -- no-op: nothing written, nothing logged
+  new.seq := sync.next_seq(new.owner_id);
+  if tg_argv[0] = 'root' then new.version := new.seq; end if;
+  return new;
+end $$;
+
+-- AFTER INSERT OR UPDATE OR DELETE: logs the stored row (so a skipped ON CONFLICT row logs nothing).
+-- tg_argv: [read_class, key col 1, key col 2, …]
+create function sync.log() returns trigger language plpgsql security definer set search_path = '' as $$
+declare o uuid; oj jsonb; nj jsonb; cols text[]; k jsonb := '{}'; i integer; src jsonb;
+begin
+  if current_setting('swole.purging', true) = 'on' then return null; end if;
+  o := case when tg_op = 'DELETE' then old.owner_id else new.owner_id end;
+  if o = '00000000-0000-0000-0000-0000000000ca' then return null; end if;
+  if coalesce(current_setting('swole.change_set', true), '') = '' then
+    raise exception 'write outside a command' using errcode = 'insufficient_privilege';
+  end if;
+  if tg_op <> 'INSERT' then oj := to_jsonb(old); end if;
+  if tg_op <> 'DELETE' then nj := to_jsonb(new); end if;
+  if tg_op = 'UPDATE' then
+    select array_agg(key order by key) into cols from jsonb_object_keys(nj) key
+     where key <> 'seq' and nj -> key is distinct from oj -> key;
+  end if;
+  src := coalesce(nj, oj);
+  for i in 2 .. tg_nargs loop k := k || jsonb_build_object(tg_argv[i - 1], src -> tg_argv[i - 1]); end loop;
+  insert into sync.change_rows (owner_id, seq, ord, change_set_id, tbl, row_key, op, cols, system_only, before, after, read_class)
+  values (o, sync.next_seq(o), sync.next_ord(), current_setting('swole.change_set')::uuid, tg_table_name, k,
+          lower(left(tg_op, 1)), cols, coalesce(cols = array['version'], false), oj, nj, tg_argv[0]);
+  return null;
+end $$;
+
+-- AFTER INSERT OR UPDATE OR DELETE on child tables: root.version := this transaction's seq.
+-- tg_argv: [root table, root_fk column in this table or '', root key column, root key type]
+create function sync.bump_root() returns trigger language plpgsql security definer set search_path = '' as $$
+declare o uuid; src jsonb; s bigint;
+begin
+  if current_setting('swole.purging', true) = 'on' then return null; end if;
+  src := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  o := (src ->> 'owner_id')::uuid;
+  if o = '00000000-0000-0000-0000-0000000000ca' then return null; end if;
+  s := sync.next_seq(o);
+  if tg_argv[1] = '' then
+    execute format('update app.%I set version = $1 where owner_id = $2 and version <> $1', tg_argv[0]) using s, o;
+  else
+    execute format('update app.%I set version = $1 where owner_id = $2 and %I = ($3)::%s and version <> $1',
+                   tg_argv[0], tg_argv[2], tg_argv[3]) using s, o, src ->> tg_argv[1];
+  end if;
+  return null;
+end $$;
+
+-- BEFORE INSERT OR UPDATE where sync.column_writers lists columns of the table.
+create function sync.guard_columns() returns trigger language plpgsql security definer set search_path = '' as $$
+declare c record; nj jsonb := to_jsonb(new); oj jsonb := case when tg_op = 'UPDATE' then to_jsonb(old) else '{}' end;
+begin
+  if current_setting('swole.purging', true) = 'on' then return new; end if;
+  for c in select column_name from sync.column_writers where table_name = tg_table_name group by column_name loop
+    if (nj -> c.column_name) is distinct from (oj -> c.column_name) and (tg_op = 'UPDATE' or nj -> c.column_name <> 'null'::jsonb)
+       and not exists (select 1 from sync.column_writers w where w.table_name = tg_table_name and w.column_name = c.column_name and w.actor_kind = sync.actor_kind()) then
+      raise exception '%.% may not be set by %', tg_table_name, c.column_name, sync.actor_kind() using errcode = 'insufficient_privilege';
+    end if;
+  end loop;
+  return new;
+end $$;
+
+-- Attaches triggers, RLS and grants to one registered table. Called once per table in the baseline.
+create function sync.register(t text) returns void language plpgsql set search_path = '' as $$
+declare r sync.tables; read_expr text; args text; gen text;
+begin
+  select * into strict r from sync.tables where name = t;
+  args := quote_literal(r.read_class) || ',' || (select string_agg(quote_literal(c), ',') from unnest(r.key_cols) c);
+  select coalesce(string_agg(',' || quote_literal(attname), '' order by attnum), '') into gen
+    from pg_attribute where attrelid = format('app.%I', t)::regclass and attgenerated = 's' and not attisdropped;
+  execute format('create trigger zz_sync_stamp before insert or update on app.%I for each row execute function sync.stamp(%L%s)',
+                 t, case when r.root is null then 'root' else 'child' end, gen);
+  execute format('create trigger zz_sync_log after insert or update or delete on app.%I for each row execute function sync.log(%s)', t, args);
+  if r.root is not null then
+    execute format('create trigger zy_sync_bump after insert or update or delete on app.%I for each row execute function sync.bump_root(%L, %L, %L, %L)',
+                   t, r.root, coalesce(r.root_fk, ''), coalesce(r.root_key, ''), coalesce(r.root_key_type, 'uuid'));
+  end if;
+  if exists (select 1 from sync.column_writers where table_name = t) then
+    execute format('create trigger a_sync_guard_columns before insert or update on app.%I for each row execute function sync.guard_columns()', t);
+  end if;
+  read_expr := format('(owner_id = (select sync.uid()) and (select sync.may_read(%L)))', r.read_class);
+  if r.holds_catalogue then read_expr := read_expr || ' or owner_id = ''00000000-0000-0000-0000-0000000000ca''::uuid'; end if;
+  execute format('alter table app.%I enable row level security', t);
+  execute format('create policy own_read on app.%I for select to swole_api using (%s)', t, read_expr);
+  execute format('create policy own_insert on app.%I for insert to swole_api with check (owner_id = (select sync.uid()) and (select sync.may_write(%L)))', t, r.write_scope);
+  execute format('create policy own_update on app.%I for update to swole_api using (owner_id = (select sync.uid())) with check (owner_id = (select sync.uid()) and (select sync.may_write(%L)))', t, r.write_scope);
+  execute format('create policy own_delete on app.%I for delete to swole_api using (owner_id = (select sync.uid()) and (select sync.may_write(%L)))', t, r.write_scope);
+  execute format('grant select, insert, update, delete on app.%I to swole_api', t);
+end $$;
+-- ════════════════════════════════════════════════════════════════════════════
+-- 15. Domain triggers (each named; each maps to one invalid detail.path in the runner)
+-- ════════════════════════════════════════════════════════════════════════════
+create function app.profiles_guard() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if old.username is not null and new.username is distinct from old.username then
+    raise exception 'username_locked' using errcode = 'check_violation', hint = 'A username cannot be changed once chosen.';
+  end if;
+  if old.onboarded_at is not null and new.onboarded_at is distinct from old.onboarded_at then
+    raise exception 'onboarded_at is immutable' using errcode = 'check_violation';
+  end if;
+  if new.birth_date is distinct from old.birth_date and new.birth_date > (current_date - interval '13 years') then
+    raise exception 'too_young' using errcode = 'check_violation', hint = 'Users must be 13 or older.';
+  end if;
+  return new;
+end $$;
+create trigger a_profiles_guard before update on app.profiles for each row execute function app.profiles_guard();
+
+create function app.refuse_update() returns trigger language plpgsql set search_path = '' as $$
+begin raise exception '% rows are immutable', tg_table_name using errcode = 'check_violation'; end $$;
+create trigger a_immutable before update on app.food_revisions for each row execute function app.refuse_update();
+create trigger a_immutable before update on app.recipe_ingredients for each row execute function app.refuse_update();
+
+-- Muscle shares of an exercise sum to 1 within 0.001, or there are none ("not known"). Same tolerance as muscleAllocationSchema.
+create function app.check_muscle_shares() returns trigger language plpgsql set search_path = '' as $$
+declare o uuid := coalesce(new.owner_id, old.owner_id); e text := coalesce(new.exercise_id, old.exercise_id); s double precision;
+begin
+  select sum(share) into s from app.exercise_muscles where owner_id = o and exercise_id = e;
+  if s is not null and abs(s - 1) > 0.001 then
+    raise exception 'muscle shares of % sum to %', e, s using errcode = 'check_violation', constraint = 'exercise_muscles__share__sum';
+  end if;
+  return null;
+end $$;
+create constraint trigger exercise_muscles_sum after insert or update or delete on app.exercise_muscles
+  deferrable initially deferred for each row execute function app.check_muscle_shares();
+
+-- An instance's metric_mask equals the bits of its column rows, and it has at least one column.
+create function app.check_metric_mask() returns trigger language plpgsql set search_path = '' as $$
+declare inst text := tg_argv[0]; mtab text := tg_argv[1]; fk text := tg_argv[2];
+        o uuid; id uuid; want bigint; have bigint; n integer;
+begin
+  if tg_table_name = inst then o := coalesce(new.owner_id, old.owner_id); id := coalesce(new.id, old.id);
+  else o := (coalesce(to_jsonb(new), to_jsonb(old)) ->> 'owner_id')::uuid; id := (coalesce(to_jsonb(new), to_jsonb(old)) ->> fk)::uuid; end if;
+  execute format('select metric_mask from app.%I where owner_id = $1 and id = $2', inst) into have using o, id;
+  if have is null then return null; end if;                    -- instance deleted
+  execute format('select coalesce(sum(1::bigint << m.bit), 0), count(*) from app.%I x join app.metrics m on m.id = x.metric_id where x.owner_id = $1 and x.%I = $2', mtab, fk)
+    into want, n using o, id;
+  if n = 0 or want <> have then
+    raise exception '% %: metric_mask % does not match its columns (%)', inst, id, have, want using errcode = 'check_violation', constraint = inst || '__metric_mask__columns';
+  end if;
+  return null;
+end $$;
+create constraint trigger template_exercises_mask after insert or update of metric_mask on app.template_exercises deferrable initially deferred
+  for each row execute function app.check_metric_mask('template_exercises', 'template_exercise_metrics', 'template_exercise_id');
+create constraint trigger template_exercise_metrics_mask after insert or update or delete on app.template_exercise_metrics deferrable initially deferred
+  for each row execute function app.check_metric_mask('template_exercises', 'template_exercise_metrics', 'template_exercise_id');
+create constraint trigger workout_exercises_mask after insert or update of metric_mask on app.workout_exercises deferrable initially deferred
+  for each row execute function app.check_metric_mask('workout_exercises', 'workout_exercise_metrics', 'workout_exercise_id');
+create constraint trigger workout_exercise_metrics_mask after insert or update or delete on app.workout_exercise_metrics deferrable initially deferred
+  for each row execute function app.check_metric_mask('workout_exercises', 'workout_exercise_metrics', 'workout_exercise_id');
+
+-- A medal names the instance's own exercise.
+create function app.check_record_exercise() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if not exists (select 1 from app.workout_exercises e where e.owner_id = new.owner_id and e.id = new.workout_exercise_id and e.exercise_id = new.exercise_id) then
+    raise exception 'record exercise does not match its instance' using errcode = 'check_violation', constraint = 'workout_records__exercise_id__instance';
+  end if;
+  return null;
+end $$;
+create constraint trigger workout_records_exercise after insert or update on app.workout_records deferrable initially deferred
+  for each row execute function app.check_record_exercise();
+
+-- Quick add: an entry with no food has exactly one quick-values row; an entry with a food has none.
+create function app.check_quick_values() returns trigger language plpgsql set search_path = '' as $$
+declare o uuid := coalesce(new.owner_id, old.owner_id); e uuid := coalesce(to_jsonb(new) ->> 'id', to_jsonb(new) ->> 'entry_id', to_jsonb(old) ->> 'id', to_jsonb(old) ->> 'entry_id')::uuid;
+        f text; found boolean; has boolean;
+begin
+  select true, food_id into found, f from app.food_entries where owner_id = o and id = e;
+  if found is null then return null; end if;
+  has := exists (select 1 from app.food_entry_quick_values where owner_id = o and entry_id = e);
+  if (f is null) <> has then
+    raise exception 'food entry % quick values mismatch', e using errcode = 'check_violation', constraint = 'food_entries__quick__values';
+  end if;
+  return null;
+end $$;
+create constraint trigger food_entries_quick after insert or update of food_id on app.food_entries deferrable initially deferred
+  for each row execute function app.check_quick_values();
+create constraint trigger food_entry_quick_values_entry after insert or delete on app.food_entry_quick_values deferrable initially deferred
+  for each row execute function app.check_quick_values();
+
+-- Sleep segments lie within their session.
+create function app.check_segments_in_session() returns trigger language plpgsql set search_path = '' as $$
+declare o uuid := coalesce(new.owner_id, old.owner_id);
+        sid uuid := coalesce(to_jsonb(new) ->> 'session_id', to_jsonb(new) ->> 'id', to_jsonb(old) ->> 'session_id', to_jsonb(old) ->> 'id')::uuid;
+begin
+  if exists (select 1 from app.sleep_segments g join app.sleep_sessions s on s.owner_id = g.owner_id and s.id = g.session_id
+             where g.owner_id = o and g.session_id = sid and (g.start_at < s.start_at or g.end_at > s.end_at)) then
+    raise exception 'a sleep segment lies outside its session' using errcode = 'check_violation', constraint = 'sleep_segments__start_at__within';
+  end if;
+  return null;
+end $$;
+create constraint trigger sleep_segments_within after insert or update on app.sleep_segments deferrable initially deferred
+  for each row execute function app.check_segments_in_session();
+create constraint trigger sleep_sessions_within after update of start_at, end_at on app.sleep_sessions deferrable initially deferred
+  for each row execute function app.check_segments_in_session();
+
+-- Tape sites: a side only on sided sites, a pose only on posed sites.
+create function app.check_site_shape() returns trigger language plpgsql set search_path = '' as $$
+declare s app.measurement_sites;
+begin
+  select * into s from app.measurement_sites where id = new.site_id;
+  if (new.side <> 'none') <> s.sided or (new.pose <> 'none') <> s.posed then
+    raise exception 'site % takes side % and pose %', new.site_id, s.sided, s.posed using errcode = 'check_violation', constraint = tg_table_name || '__side__site';
+  end if;
+  return new;
+end $$;
+create trigger a_site_shape before insert or update on app.circumference_readings for each row execute function app.check_site_shape();
+create trigger a_site_shape before insert or update on app.tracked_sites for each row execute function app.check_site_shape();
+
+-- X-6 guardrail as a database fact: an active plan past the lines (any training or rest energy target
+-- below energy_floor_j, or a loss faster than loss_line_kg_per_week) must be confirmed at least that far.
+-- And X-6 / O-14: no cut and no loss rate for someone under 18 on the plan's first day.
+create function app.check_nutrition_plan() returns trigger language plpgsql set search_path = '' as $$
+declare o uuid := coalesce(new.owner_id, old.owner_id);
+        pid uuid := coalesce(to_jsonb(new) ->> 'plan_id', to_jsonb(new) ->> 'id', to_jsonb(old) ->> 'plan_id', to_jsonb(old) ->> 'id')::uuid;
+        p app.nutrition_plans; low double precision; bd date;
+begin
+  select * into p from app.nutrition_plans where owner_id = o and id = pid;
+  if p.id is null then return null; end if;
+  select min(energy_j) into low from app.nutrition_plan_targets where owner_id = o and plan_id = pid and day_kind in ('training','rest');
+  if p.status = 'active' and (low < p.energy_floor_j or -p.rate_kg_per_week > p.loss_line_kg_per_week)
+     and (p.confirmed_at is null or low < p.confirmed_energy_floor_j or -p.rate_kg_per_week > p.confirmed_loss_kg_per_week) then
+    raise exception 'plan past the guardrail needs the user''s confirmation' using errcode = 'check_violation', constraint = 'nutrition_plans__status__confirmed';
+  end if;
+  select birth_date into bd from app.profiles where owner_id = o;
+  if bd is not null and bd + interval '18 years' > p.effective_from and (p.phase = 'cut' or p.rate_kg_per_week < 0) then
+    raise exception 'no cut or loss target under 18' using errcode = 'check_violation', constraint = 'nutrition_plans__phase__minor';
+  end if;
+  if (select count(*) from app.nutrition_plan_targets where owner_id = o and plan_id = pid) <> 3 then
+    raise exception 'a plan has training, rest and fasting targets' using errcode = 'check_violation', constraint = 'nutrition_plan_targets__day_kind__all';
+  end if;
+  return null;
+end $$;
+create constraint trigger nutrition_plans_guard after insert or update on app.nutrition_plans deferrable initially deferred
+  for each row execute function app.check_nutrition_plan();
+create constraint trigger nutrition_plan_targets_guard after insert or update or delete on app.nutrition_plan_targets deferrable initially deferred
+  for each row execute function app.check_nutrition_plan();
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 16. Privacy: one rule, looked up (spec section 9)
+-- ════════════════════════════════════════════════════════════════════════════
+create function app.is_minor(uid uuid) returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce((select p.birth_date > current_date - interval '18 years' from app.profiles p where p.owner_id = uid), true) $$;
+create function app.viewer_tier(viewer uuid, owner uuid) returns text language sql stable security definer set search_path = '' as $$
+  select case
+    when viewer = owner then 'self'
+    when viewer = '00000000-0000-0000-0000-00000000f001' then 'friend'      -- preview as a friend (today's stand-in id)
+    when viewer = '00000000-0000-0000-0000-000000000000' then 'other'       -- preview as a stranger
+    when exists (select 1 from app.blocks where (blocker_id = owner and blocked_id = viewer) or (blocker_id = viewer and blocked_id = owner)) then 'blocked'
+    when exists (select 1 from app.friendships where user_a = least(viewer, owner) and user_b = greatest(viewer, owner)) then 'friend'
+    else 'other' end $$;
+-- May `viewer` see `owner`'s item of this privacy kind? `item_audience` overrides the setting (a workout's own audience).
+create function app.can_view(viewer uuid, owner uuid, kind text, item_audience text default null) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select r.allowed
+  from app.audience_rules r
+  where r.audience = coalesce(nullif(item_audience, 'default'),
+                              (select a.audience from app.privacy_audiences a where a.owner_id = owner and a.privacy_kind = kind),
+                              (select k.default_audience from app.privacy_kinds k where k.id = kind))
+    and r.viewer_tier = app.viewer_tier(viewer, owner)
+    and r.account_visibility = coalesce((select s.account_visibility from app.privacy_settings s where s.owner_id = owner), 'private')
+    and r.owner_minor = app.is_minor(owner) $$;
+revoke execute on function app.can_view(uuid, uuid, text, text) from public;
+grant execute on function app.can_view(uuid, uuid, text, text) to swole_api;
+-- BEGIN GENERATED registry (npm run db:registry from packages/shared/src/db/registry.ts)
+insert into sync.tables (name, rank, root, root_fk, root_key, root_key_type, key_cols, read_class, write_scope, delete_mode, holds_catalogue) values
+  ('profiles', 1, null, null, null, null, array['owner_id'], 'training', null, 'never', false),
+  ('unit_preferences', 2, 'profiles', null, null, 'uuid', array['owner_id','quantity_id'], 'training', null, 'hard', false),
+  ('privacy_settings', 3, null, null, null, null, array['owner_id'], 'training', null, 'never', false),
+  ('privacy_audiences', 4, 'privacy_settings', null, null, 'uuid', array['owner_id','privacy_kind'], 'training', null, 'hard', false),
+  ('notification_preferences', 5, 'privacy_settings', null, null, 'uuid', array['owner_id','kind'], 'training', null, 'hard', false),
+  ('consents', 6, null, null, null, null, array['owner_id','id'], 'private', null, 'never', false),
+  ('data_sources', 7, null, null, null, null, array['owner_id','id'], 'health', null, 'never', false),
+  ('lifestyle_settings', 8, null, null, null, null, array['owner_id'], 'health', null, 'never', false),
+  ('work_days', 9, 'lifestyle_settings', null, null, 'uuid', array['owner_id','weekday'], 'health', null, 'hard', false),
+  ('tracked_sites', 10, 'lifestyle_settings', null, null, 'uuid', array['owner_id','site_id','side','pose'], 'health', null, 'hard', false),
+  ('source_preferences', 11, 'lifestyle_settings', null, null, 'uuid', array['owner_id','data_kind'], 'health', null, 'hard', false),
+  ('reminder_settings', 12, 'lifestyle_settings', null, null, 'uuid', array['owner_id','kind'], 'health', null, 'hard', false),
+  ('meal_slots', 13, null, null, null, null, array['owner_id','id'], 'health', 'write:diet', 'archive', false),
+  ('weigh_ins', 14, null, null, null, null, array['owner_id','id'], 'health', 'write:body', 'hard', false),
+  ('exercises', 15, null, null, null, null, array['owner_id','id'], 'training', 'write:exercises', 'archive', true),
+  ('exercise_aliases', 16, 'exercises', 'exercise_id', 'id', 'text', array['owner_id','exercise_id','alias'], 'training', 'write:exercises', 'hard', true),
+  ('exercise_muscles', 17, 'exercises', 'exercise_id', 'id', 'text', array['owner_id','exercise_id','muscle_id'], 'training', 'write:exercises', 'hard', true),
+  ('exercise_category_links', 18, 'exercises', 'exercise_id', 'id', 'text', array['owner_id','exercise_id','category_id'], 'training', 'write:exercises', 'hard', true),
+  ('exercise_equipment', 19, 'exercises', 'exercise_id', 'id', 'text', array['owner_id','exercise_id','equipment_id'], 'training', 'write:exercises', 'hard', true),
+  ('exercise_metrics', 20, 'exercises', 'exercise_id', 'id', 'text', array['owner_id','exercise_id','metric_id'], 'training', 'write:exercises', 'hard', true),
+  ('exercise_set_types', 21, 'exercises', 'exercise_id', 'id', 'text', array['owner_id','exercise_id','set_type_id'], 'training', 'write:exercises', 'hard', true),
+  ('exercise_preferences', 22, null, null, null, null, array['owner_id','exercise_id'], 'training', 'write:exercises', 'hard', false),
+  ('exercise_preference_units', 23, 'exercise_preferences', 'exercise_id', 'exercise_id', 'text', array['owner_id','exercise_id','metric_id'], 'training', 'write:exercises', 'hard', false),
+  ('templates', 24, null, null, null, null, array['owner_id','id'], 'training', 'write:templates', 'archive', false),
+  ('template_exercises', 25, 'templates', 'template_id', 'id', 'uuid', array['owner_id','id'], 'training', 'write:templates', 'hard', false),
+  ('template_exercise_metrics', 26, 'templates', 'template_id', 'id', 'uuid', array['owner_id','template_exercise_id','metric_id'], 'training', 'write:templates', 'hard', false),
+  ('template_exercise_set_types', 27, 'templates', 'template_id', 'id', 'uuid', array['owner_id','template_exercise_id','set_type_id'], 'training', 'write:templates', 'hard', false),
+  ('template_sets', 28, 'templates', 'template_id', 'id', 'uuid', array['owner_id','id'], 'training', 'write:templates', 'hard', false),
+  ('routines', 29, null, null, null, null, array['owner_id','id'], 'training', 'write:routines', 'archive', false),
+  ('routine_weekly_days', 30, 'routines', 'routine_id', 'id', 'uuid', array['owner_id','routine_id','weekday'], 'training', 'write:routines', 'hard', false),
+  ('routine_rotation_days', 31, 'routines', 'routine_id', 'id', 'uuid', array['owner_id','routine_id','weekday'], 'training', 'write:routines', 'hard', false),
+  ('routine_rotation_steps', 32, 'routines', 'routine_id', 'id', 'uuid', array['owner_id','routine_id','step'], 'training', 'write:routines', 'hard', false),
+  ('routine_history', 33, 'routines', 'routine_id', 'id', 'uuid', array['owner_id','routine_id','ordinal'], 'training', 'write:routines', 'hard', false),
+  ('workouts', 34, null, null, null, null, array['owner_id','id'], 'training', 'write:workouts', 'hard', false),
+  ('workout_exercises', 35, 'workouts', 'workout_id', 'id', 'uuid', array['owner_id','id'], 'training', 'write:workouts', 'hard', false),
+  ('workout_exercise_metrics', 36, 'workouts', 'workout_id', 'id', 'uuid', array['owner_id','workout_exercise_id','metric_id'], 'training', 'write:workouts', 'hard', false),
+  ('workout_exercise_set_types', 37, 'workouts', 'workout_id', 'id', 'uuid', array['owner_id','workout_exercise_id','set_type_id'], 'training', 'write:workouts', 'hard', false),
+  ('workout_sets', 38, 'workouts', 'workout_id', 'id', 'uuid', array['owner_id','id'], 'training', 'write:workouts', 'hard', false),
+  ('workout_records', 39, 'workouts', 'workout_id', 'id', 'uuid', array['owner_id','id'], 'training', 'write:workouts', 'hard', false),
+  ('workout_companions', 40, 'workouts', 'workout_id', 'id', 'uuid', array['owner_id','workout_id','companion_id'], 'training', 'write:workouts', 'hard', false),
+  ('shares', 41, null, null, null, null, array['owner_id','id'], 'training', null, 'archive', false),
+  ('foods', 42, null, null, null, null, array['owner_id','id'], 'health', 'write:diet', 'archive', true),
+  ('food_revisions', 43, 'foods', 'food_id', 'id', 'text', array['owner_id','food_id','revision'], 'health', 'write:diet', 'never', true),
+  ('recipe_ingredients', 44, 'foods', 'food_id', 'id', 'text', array['owner_id','food_id','revision','position'], 'health', 'write:diet', 'never', true),
+  ('food_portions', 45, 'foods', 'food_id', 'id', 'text', array['owner_id','food_id','id'], 'health', 'write:diet', 'hard', true),
+  ('saved_meals', 46, null, null, null, null, array['owner_id','id'], 'health', 'write:diet', 'archive', false),
+  ('saved_meal_items', 47, 'saved_meals', 'saved_meal_id', 'id', 'uuid', array['owner_id','saved_meal_id','position'], 'health', 'write:diet', 'hard', false),
+  ('daily_stacks', 48, null, null, null, null, array['owner_id','id'], 'health', 'write:diet', 'archive', false),
+  ('daily_stack_items', 49, 'daily_stacks', 'stack_id', 'id', 'uuid', array['owner_id','stack_id','position'], 'health', 'write:diet', 'hard', false),
+  ('food_entries', 50, null, null, null, null, array['owner_id','id'], 'health', 'write:diet', 'hard', false),
+  ('food_entry_quick_values', 51, 'food_entries', 'entry_id', 'id', 'uuid', array['owner_id','entry_id'], 'health', 'write:diet', 'hard', false),
+  ('nutrition_plans', 52, null, null, null, null, array['owner_id','id'], 'health', 'write:diet', 'hard', false),
+  ('nutrition_plan_targets', 53, 'nutrition_plans', 'plan_id', 'id', 'uuid', array['owner_id','plan_id','day_kind'], 'health', 'write:diet', 'hard', false),
+  ('nutrition_plan_pinned_nutrients', 54, 'nutrition_plans', 'plan_id', 'id', 'uuid', array['owner_id','plan_id','nutrient_id'], 'health', 'write:diet', 'hard', false),
+  ('day_statuses', 55, null, null, null, null, array['owner_id','day'], 'health', 'write:diet', 'hard', false),
+  ('water_entries', 56, null, null, null, null, array['owner_id','id'], 'health', 'write:diet', 'hard', false),
+  ('body_fat_readings', 57, null, null, null, null, array['owner_id','id'], 'health', 'write:body', 'hard', false),
+  ('body_composition_readings', 58, null, null, null, null, array['owner_id','id'], 'health', null, 'hard', false),
+  ('circumference_readings', 59, null, null, null, null, array['owner_id','id'], 'health', 'write:body', 'hard', false),
+  ('cycle_markers', 60, null, null, null, null, array['owner_id','id'], 'private', null, 'hard', false),
+  ('body_photos', 61, null, null, null, null, array['owner_id','id'], 'private', null, 'hard', false),
+  ('sleep_sessions', 62, null, null, null, null, array['owner_id','id'], 'health', 'write:sleep', 'hard', false),
+  ('sleep_segments', 63, 'sleep_sessions', 'session_id', 'id', 'uuid', array['owner_id','session_id','start_at'], 'health', 'write:sleep', 'hard', false),
+  ('sleep_session_vitals', 64, 'sleep_sessions', 'session_id', 'id', 'uuid', array['owner_id','session_id','vital_id'], 'health', 'write:sleep', 'hard', false),
+  ('sleep_session_tags', 65, 'sleep_sessions', 'session_id', 'id', 'uuid', array['owner_id','session_id','tag_id'], 'health', 'write:sleep', 'hard', false),
+  ('sleep_checkins', 66, null, null, null, null, array['owner_id','day'], 'health', 'write:sleep', 'hard', false),
+  ('sleep_checkin_tags', 67, 'sleep_checkins', 'day', 'day', 'date', array['owner_id','day','tag_id'], 'health', 'write:sleep', 'hard', false),
+  ('step_counts', 68, null, null, null, null, array['owner_id','day','source_id'], 'health', null, 'hard', false);
+insert into sync.column_writers (table_name, column_name, actor_kind) values
+  ('nutrition_plans','confirmed_at','app'), ('nutrition_plans','confirmed_energy_floor_j','app'), ('nutrition_plans','confirmed_loss_kg_per_week','app');
+select sync.register(name) from sync.tables order by rank;
+-- END GENERATED registry
+-- ════════════════════════════════════════════════════════════════════════════
+-- 17. Server-owned tables: RLS for the API role, security-definer doors
+-- ════════════════════════════════════════════════════════════════════════════
+alter table app.devices enable row level security;
+create policy own on app.devices for all to swole_api using (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app')
+  with check (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app');
+grant select, insert, update, delete on app.devices to swole_api;
+
+alter table app.access_grants enable row level security;
+alter table app.access_grant_scopes enable row level security;
+create policy own_app on app.access_grants for all to swole_api using (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app')
+  with check (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app');
+create policy own_app on app.access_grant_scopes for all to swole_api using (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app')
+  with check (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app');
+grant select, insert, update, delete on app.access_grants, app.access_grant_scopes to swole_api;
+
+-- The agent principal: called before sync.begin to learn an agent's name and scopes.
+create function app.principal_of(p_owner uuid, p_client_id text) returns table (display_name text, scopes text)
+language sql stable security definer set search_path = '' as $$
+  select g.display_name, string_agg(s.scope_id, ',' order by s.scope_id)
+  from app.access_grants g join app.access_grant_scopes s using (owner_id, principal_kind, principal_id)
+  where g.owner_id = p_owner and g.principal_kind = 'agent' and g.principal_id = p_client_id
+  group by g.display_name $$;
+revoke execute on function app.principal_of(uuid, text) from public;
+grant execute on function app.principal_of(uuid, text) to swole_api;
+
+-- Catalogue-only tables: public reference data.
+grant select on app.accounts, app.catalog_releases, app.food_families, app.food_aliases, app.exercise_search_vectors to swole_api;
+
+-- Social tables: no table grants; app.social_* security-definer functions (ported from today's
+-- public.social_* onto these tables) are the only door, each executable by swole_api only.
+
+-- Sync tables
+alter table sync.state enable row level security;
+create policy own on sync.state for select to swole_api using (owner_id = (select sync.uid()));
+alter table sync.clients enable row level security;
+create policy own on sync.clients for all to swole_api using (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app')
+  with check (owner_id = (select sync.uid()) and (select sync.actor_kind()) = 'app');
+alter table sync.change_sets enable row level security;
+create policy own_read on sync.change_sets for select to swole_api using (owner_id = (select sync.uid()));
+create policy own_insert on sync.change_sets for insert to swole_api with check (owner_id = (select sync.uid()));
+create policy own_update on sync.change_sets for update to swole_api using (owner_id = (select sync.uid())) with check (owner_id = (select sync.uid()));
+alter table sync.change_rows enable row level security;
+create policy own_read on sync.change_rows for select to swole_api using (owner_id = (select sync.uid()) and (select sync.may_read(read_class)));
+grant select on sync.state, sync.tables, sync.column_writers to swole_api;
+grant select, insert, update on sync.clients, sync.change_sets to swole_api;
+grant select on sync.change_rows to swole_api;
+grant insert on private.jobs to swole_api;
+grant usage on schema private to swole_api;
+
+-- Jobs worker doors (cross-owner by nature).
+create function private.claim_jobs(n integer) returns setof private.jobs language sql security definer set search_path = '' as $$
+  update private.jobs j set attempts = attempts + 1, run_after = now() + make_interval(secs => 30 * power(2, least(attempts, 10)))
+  where j.id in (select id from private.jobs where done_at is null and run_after <= now() order by run_after limit n for update skip locked)
+  returning j.* $$;
+create function private.finish_job(p_id uuid, p_error text) returns void language sql security definer set search_path = '' as $$
+  update private.jobs set done_at = case when p_error is null then now() end, last_error = p_error where id = p_id $$;
+revoke execute on function private.claim_jobs(integer), private.finish_job(uuid, text) from public;
+grant execute on function private.claim_jobs(integer), private.finish_job(uuid, text) to swole_api;
+
+-- Retention: drops expired app change sets (their rows cascade) and moves each owner's horizon.
+create function sync.purge_expired(batch integer) returns integer language plpgsql security definer set search_path = '' as $$
+declare n integer;
+begin
+  with gone as (
+    delete from sync.change_sets where (owner_id, id) in (
+      select owner_id, id from sync.change_sets where keep_until < now() order by keep_until limit batch)
+    returning owner_id, seq),
+  horizon as (select owner_id, max(seq) as s from gone where seq is not null group by owner_id)
+  update sync.state st set min_seq = greatest(st.min_seq, h.s) from horizon h where st.owner_id = h.owner_id;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke execute on function sync.purge_expired(integer) from public;
+grant execute on function sync.purge_expired(integer) to swole_api;
+
+-- Account deletion (X-7, DPDP). Called by the server-only delete_account command after sync.begin as the app.
+-- The purge flag stops every logging trigger, so the cascade writes no change log and no images survive.
+create function app.delete_account() returns void language plpgsql security definer set search_path = '' as $$
+declare uid uuid := sync.uid(); t text;
+begin
+  if uid is null or sync.actor_kind() <> 'app' then raise exception 'delete_account needs the user''s own app' using errcode = 'insufficient_privilege'; end if;
+  perform set_config('swole.purging', 'on', true);
+  insert into private.jobs (owner_id, kind, payload) values
+    (uid, 'delete_storage', jsonb_build_object('bucket', 'avatars', 'prefix', uid::text || '/')),
+    (uid, 'delete_storage', jsonb_build_object('bucket', 'body-photos', 'prefix', uid::text || '/'));
+  -- Owned rows first, children before parents (registry rank, descending): one cascade from accounts
+  -- checks a no-action reference (a workout's exercise) before the other cascade path has removed the
+  -- row that holds it, and fails. (Not in the build spec, whose single delete failed on a workout of an own exercise.)
+  for t in select name from sync.tables order by rank desc loop
+    execute format('delete from app.%I where owner_id = $1', t) using uid;
+  end loop;
+  delete from app.accounts where id = uid;                    -- cascades the social, grant and sync rows
+end $$;
+revoke execute on function app.delete_account() from public;
+grant execute on function app.delete_account() to swole_api;
+
+-- ════════════════════════════════════════════════════════════════════════════
+-- 18. Supabase glue: auth link, sign-up, storage, realtime
+-- ════════════════════════════════════════════════════════════════════════════
+alter table app.accounts add constraint accounts_auth_user
+  foreign key (id) references auth.users (id) on delete cascade not valid;   -- not valid: the catalogue account has no auth user
+-- (a person row is always inserted by the sign-up trigger below, so every person account has its auth user)
+
+create function app.handle_new_user() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  perform set_config('swole.purging', 'on', true);            -- sign-up rows are the starting state: not a command, not logged
+  insert into app.accounts (id, kind) values (new.id, 'person');
+  insert into sync.state (owner_id) values (new.id);
+  insert into app.profiles (owner_id, display_name, provider_avatar_url)
+  values (new.id, left(nullif(coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'), ''), 40),
+          coalesce(new.raw_user_meta_data ->> 'avatar_url', new.raw_user_meta_data ->> 'picture'));
+  insert into app.privacy_settings (owner_id) values (new.id);
+  insert into app.privacy_audiences (owner_id, privacy_kind, audience) select new.id, id, default_audience from app.privacy_kinds;
+  insert into app.notification_preferences (owner_id, kind, push) select new.id, id, default_push from app.notification_kinds;
+  insert into app.lifestyle_settings (owner_id) values (new.id);
+  insert into app.data_sources (owner_id, id, kind, package_name, label) values
+    (new.id, gen_random_uuid(), 'manual', null, 'Entered by hand');
+  perform set_config('swole.purging', 'off', true);
+  return new;
+end $$;
+create trigger on_auth_user_created after insert on auth.users for each row execute function app.handle_new_user();
+
+-- Storage: avatars (exists today) and the private body-photos bucket; own folder only, first-party only.
+insert into storage.buckets (id, name, public) values ('body-photos', 'body-photos', false) on conflict (id) do nothing;
+create policy "body-photos: own, first party" on storage.objects for all to authenticated
+  using (bucket_id = 'body-photos' and (storage.foldername(name))[1] = (select auth.uid())::text and coalesce((select auth.jwt()) ->> 'client_id', '') = '')
+  with check (bucket_id = 'body-photos' and (storage.foldername(name))[1] = (select auth.uid())::text and coalesce((select auth.jwt()) ->> 'client_id', '') = '');
+-- avatars and exercise-images: carried over from the squashed migrations (20261212183545_profile_onboarding,
+-- 20261214155904_agent_tokens_profile_read_only, 20261215012640_catalog_vectors_images). The restrictive
+-- policies called public.is_first_party(), which went with the squash; they inline the same test.
+-- Profile pictures: public bucket served by public URL; each upload goes to a new random path
+-- (<uid>/<uuid>.jpg) so caches never serve a stale picture. Writes only inside the caller's own folder;
+-- SELECT is needed for remove()/upsert.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+create policy "avatars: read own folder" on storage.objects for select to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub'));
+create policy "avatars: upload to own folder" on storage.objects for insert to authenticated
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub'));
+create policy "avatars: update own folder" on storage.objects for update to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub'))
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub'));
+create policy "avatars: delete own folder" on storage.objects for delete to authenticated
+  using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.jwt() ->> 'sub'));
+-- Agents (OAuth clients) may not touch the avatar files; the phone's own session is unaffected.
+create policy "avatars: agents read only through the API" on storage.objects as restrictive for select to authenticated
+  using (bucket_id <> 'avatars' or coalesce((select auth.jwt()) ->> 'client_id', '') = '');
+create policy "avatars: agents upload only through the API" on storage.objects as restrictive for insert to authenticated
+  with check (bucket_id <> 'avatars' or coalesce((select auth.jwt()) ->> 'client_id', '') = '');
+create policy "avatars: agents change only through the API" on storage.objects as restrictive for update to authenticated
+  using (bucket_id <> 'avatars' or coalesce((select auth.jwt()) ->> 'client_id', '') = '')
+  with check (bucket_id <> 'avatars' or coalesce((select auth.jwt()) ->> 'client_id', '') = '');
+create policy "avatars: agents delete only through the API" on storage.objects as restrictive for delete to authenticated
+  using (bucket_id <> 'avatars' or coalesce((select auth.jwt()) ->> 'client_id', '') = '');
+-- Catalogue photos: public read by URL. No upload policy: only the mirror script (scripts/catalog/images.ts)
+-- writes, with the deploy's own credentials.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('exercise-images', 'exercise-images', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = excluded.public, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+-- Realtime: a signed-in first-party user may receive only their own topic (ADR 0030, unchanged).
+create policy "realtime: own topic" on realtime.messages for select to authenticated
+  using (realtime.topic() = 'user:' || (select auth.uid())::text and coalesce((select auth.jwt()) ->> 'client_id', '') = '');
+-- ════════════════════════════════════════════════════════════════════════════
+-- 19. Accounts for auth users that existed before this baseline (dev project: the owner's test logins).
+--     Same rows the sign-up trigger makes; everyone onboards again (onboarding now needs a first weigh-in).
+-- ════════════════════════════════════════════════════════════════════════════
+do $$
+begin
+  perform set_config('swole.purging', 'on', true);
+  insert into app.accounts (id, kind) select id, 'person' from auth.users on conflict do nothing;
+  insert into sync.state (owner_id) select id from auth.users on conflict do nothing;
+  insert into app.profiles (owner_id, display_name, provider_avatar_url)
+    select id, left(nullif(coalesce(raw_user_meta_data ->> 'full_name', raw_user_meta_data ->> 'name'), ''), 40),
+           coalesce(raw_user_meta_data ->> 'avatar_url', raw_user_meta_data ->> 'picture')
+    from auth.users on conflict do nothing;
+  insert into app.privacy_settings (owner_id) select id from auth.users on conflict do nothing;
+  insert into app.lifestyle_settings (owner_id) select id from auth.users on conflict do nothing;
+  insert into app.data_sources (owner_id, id, kind, package_name, label)
+    select id, gen_random_uuid(), 'manual', null, 'Entered by hand' from auth.users on conflict do nothing;
+  -- privacy_audiences and notification_preferences: filled by the lookup seed's last step
+  -- (insert … select from privacy_settings × privacy_kinds on conflict do nothing), since lookups load after migrations.
+end $$;

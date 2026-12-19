@@ -1,0 +1,89 @@
+// Row-level security generated from the registry (build spec §4, §14 "RLS"), on a throwaway
+// Postgres with the baseline and seeds (pg-harness.ts), as the API's role `swole_api`. An agent
+// reads health rows only with read:health and private rows never; it writes only tables its scopes
+// cover; one user never sees another's rows. Skips without Postgres binaries.
+import { after, before, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { OWNED_TABLES } from '@swole/shared';
+import { PG_BIN, startPg, type Actor, type Pg } from './pg-harness.ts';
+import { cs, manualSource, ownExercise, q, signUp, sleepSession, u, weighIn, workout } from './sql-fixtures.ts';
+
+const A = u(0xa2);
+const B = u(0xb2);
+const agent = (scopes: string[], changeSet?: string): Actor => ({ owner: A, kind: 'agent', scopes, changeSet });
+
+describe('row-level security', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
+  let pg: Pg;
+  const n = (actor: Actor, sql: string) => Number(pg.api(actor, `select count(*) from (${sql}) _c;`));
+
+  before(async () => {
+    pg = await startPg();
+    pg.sql(signUp(A, B));
+    pg.api(
+      { owner: A, kind: 'app', changeSet: cs() },
+      ownExercise(A, u(1)) +
+        workout(A, { w: u(2), we: u(3), s: u(4), exercise: u(1) }) +
+        weighIn(A, u(5)) +
+        sleepSession(A, u(6)) +
+        `insert into app.consents (owner_id, id, purpose, notice_version, granted_at) values (${q(A)}, ${q(u(7))}, 'health_data', 'v1', now());
+         insert into app.cycle_markers (owner_id, id, day, flow_id, source_id) values (${q(A)}, ${q(u(8))}, '2026-12-19', 'light', ${manualSource(A)});
+         insert into app.body_photos (owner_id, id, at, utc_offset_min, pose_id, storage_path, width, height)
+           values (${q(A)}, ${q(u(9))}, now(), 330, 'front', '${A}/${u(9)}.jpg', 1200, 1600);`,
+    );
+  });
+  after(async () => {
+    await pg?.stop();
+  });
+
+  test('an agent without read:health reads no health rows and no health values in the change log', () => {
+    const plain = agent(['read', 'write:workouts']);
+    assert.equal(n(plain, `select 1 from app.workouts`), 1, 'training rows are readable');
+    for (const t of OWNED_TABLES.filter((x) => x.readClass === 'health')) assert.equal(n(plain, `select 1 from app.${t.name}`), 0, t.name);
+    assert.equal(n(plain, `select 1 from sync.change_rows where read_class = 'health'`), 0);
+    assert.ok(n(plain, `select 1 from sync.change_rows where read_class = 'training'`) > 0);
+    assert.equal(n(plain, `select 1 from sync.change_sets`), 1, 'the change set itself is visible (that a change happened)');
+    const health = agent(['read', 'read:health']);
+    assert.equal(n(health, `select 1 from app.weigh_ins`), 1);
+    assert.equal(n(health, `select 1 from app.sleep_sessions`), 1);
+    assert.ok(n(health, `select 1 from sync.change_rows where read_class = 'health'`) > 0);
+  });
+
+  test('an agent never reads private rows (consents, cycle markers, photos), whatever it was granted', () => {
+    const all = agent(['read', 'read:health', 'write:workouts', 'write:templates', 'write:routines', 'write:exercises', 'write:diet', 'write:body', 'write:sleep']);
+    for (const t of OWNED_TABLES.filter((x) => x.readClass === 'private')) {
+      assert.equal(n(all, `select 1 from app.${t.name}`), 0, t.name);
+      assert.equal(n({ owner: A, kind: 'app' }, `select 1 from app.${t.name}`), 1, `${t.name}: the app reads it`);
+    }
+    assert.equal(n(all, `select 1 from sync.change_rows where read_class = 'private'`), 0);
+  });
+
+  test("an agent can't write a table outside its scopes, or one no agent may write", () => {
+    const templates = (id: string) => `insert into app.templates (owner_id, id, name, created_at, updated_at) values (${q(A)}, ${q(id)}, 'Agent plan', now(), now());`;
+    assert.throws(() => pg.api(agent(['read', 'write:workouts'], cs()), templates(u(20))), /row-level security/);
+    pg.api(agent(['read', 'write:templates'], cs()), templates(u(21)));
+    const all = ['read', 'read:health', 'write:workouts', 'write:templates', 'write:routines', 'write:exercises', 'write:diet', 'write:body', 'write:sleep'];
+    assert.throws(
+      () => pg.api(agent(all, cs()), `insert into app.shares (owner_id, id, kind, workout_id, audience, created_at, updated_at) values (${q(A)}, ${q(u(22))}, 'workout', ${q(u(2))}, 'friends', now(), now());`),
+      /row-level security/,
+    );
+    assert.throws(() => pg.api(agent(all, cs()), `update app.profiles set display_name = 'Agent' where owner_id = ${q(A)};`), /row-level security/);
+    assert.equal(pg.api(agent(['read', 'write:workouts'], cs()), `with x as (delete from app.weigh_ins returning 1) select count(*) from x;`), '0');
+  });
+
+  test("one user never sees or changes another's rows", () => {
+    const b: Actor = { owner: B, kind: 'app' };
+    for (const t of OWNED_TABLES) assert.equal(n(b, `select 1 from app.${t.name} where owner_id = ${q(A)}`), 0, t.name);
+    assert.equal(n(b, `select 1 from sync.change_rows where owner_id = ${q(A)}`), 0);
+    assert.equal(n(b, `select 1 from sync.change_sets where owner_id = ${q(A)}`), 0);
+    assert.equal(pg.api({ owner: B, kind: 'app', changeSet: cs() }, `with x as (update app.workouts set name = 'Mine now' returning 1) select count(*) from x;`), '0');
+    assert.throws(() => pg.api({ owner: B, kind: 'app', changeSet: cs() }, weighIn(A, u(30)).replace(manualSource(A), manualSource(B))), /row-level security|write outside/);
+  });
+
+  test('a disconnected agent has no principal (the runner answers forbidden)', () => {
+    assert.equal(pg.sql(`set role swole_api; select count(*) from app.principal_of(${q(A)}, 'claude-ai');`), '0');
+    pg.api({ owner: A, kind: 'app' }, `insert into app.access_grants (owner_id, principal_kind, principal_id, display_name) values (${q(A)}, 'agent', 'claude-ai', 'Claude');
+      insert into app.access_grant_scopes values (${q(A)}, 'agent', 'claude-ai', 'read'), (${q(A)}, 'agent', 'claude-ai', 'write:workouts');`);
+    assert.equal(pg.sql(`set role swole_api; select scopes from app.principal_of(${q(A)}, 'claude-ai');`), 'read,write:workouts');
+    assert.throws(() => pg.api(agent(['read'], undefined), `insert into app.access_grants (owner_id, principal_kind, principal_id) values (${q(A)}, 'agent', 'self-granted');`), /row-level security/);
+  });
+});

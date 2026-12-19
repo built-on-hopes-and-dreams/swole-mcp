@@ -1,10 +1,21 @@
 // Throwaway Postgres for SQL tests: initdb into a temp dir, listen on a unix socket only, stub the
-// parts of Supabase our migrations touch (auth.uid(), auth.users, storage, the API roles). Tests skip when no
-// Postgres binaries are found (set PG_BIN to point at them), so laptops without Postgres still pass.
+// parts of Supabase the baseline touches (auth.uid(), auth.users, storage, realtime, the Supabase
+// roles), then apply the baseline migration and every seed as the owner (`postgres`), as
+// `supabase db push --include-seed` does. Tests run their SQL as the API's role `swole_api` inside a
+// unit of work opened by `sync.begin` (`Pg.api`), so RLS applies exactly as it does to the API.
+// Tests skip when no Postgres binaries are found (set PG_BIN to point at them), so laptops without
+// Postgres still pass.
 import { execFile, execFileSync } from 'node:child_process';
-import { chownSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chownSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+const SUPABASE = join(import.meta.dirname, '../../../../supabase');
+/** The migrations and seeds, in the order `supabase db push --include-seed` runs them. */
+export function schemaFiles(): string[] {
+  const list = (d: string) => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.sql')).sort().map((f) => join(d, f)) : []);
+  return [...list(join(SUPABASE, 'migrations')), ...list(join(SUPABASE, 'seeds'))];
+}
 
 function findBin(): string | null {
   const candidates = [process.env.PG_BIN];
@@ -60,16 +71,50 @@ grant usage on schema realtime to anon, authenticated, service_role;
 grant select on realtime.messages to authenticated, service_role;
 `;
 
-/** Who runs the SQL: a role, the user's id, and any extra JWT claims (e.g. an agent's client_id). */
+/** Who runs the SQL at Supabase's door (Storage, Realtime): a role, the user's id, and any extra JWT claims. */
 export interface As {
   role?: 'authenticated' | 'service_role' | 'anon';
   uid?: string;
   claims?: Record<string, unknown>;
 }
 
+/**
+ * Who a unit of work runs for, as the API calls `sync.begin`. `changeSet` opens a command (a change
+ * set row is inserted first, as the runner does); without it the unit of work only reads.
+ */
+export interface Actor {
+  owner: string;
+  kind: 'app' | 'agent' | 'system';
+  /** Sync client id | OAuth client id | job name. */
+  id?: string;
+  name?: string;
+  scopes?: readonly string[];
+  changeSet?: string;
+  command?: string;
+}
+
+const q = (v: string) => `'${v.replace(/'/g, "''")}'`;
+
+/** SQL for one unit of work as `swole_api`: sync.begin, the change set row when writing, the body, commit. */
+export function unitOfWork(a: Actor, body: string): string {
+  const id = a.id ?? (a.kind === 'agent' ? 'test-agent' : a.kind === 'system' ? 'test-job' : '00000000-0000-4000-8000-0000000000c1');
+  const name = a.name ?? (a.kind === 'agent' ? 'Claude' : a.kind);
+  const scopes = a.scopes ? q(a.scopes.join(',')) : 'null';
+  const cs = a.changeSet ? q(a.changeSet) : 'null';
+  const open = a.changeSet
+    ? `insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, client_mutation_id, command, input, issued_at, keep_until)
+       values (${q(a.owner)}, ${cs}, 'committed', ${q(a.kind)}, ${q(id)}, ${q(name)}, ${a.kind === 'app' ? '1' : 'null'}, ${q(a.command ?? 'test')}, '{}', now(), ${a.kind === 'app' ? "now() + interval '90 days'" : 'null'});\n`
+    : '';
+  return `begin;\nset local role swole_api;\nselect sync.begin(${q(a.owner)}, ${q(a.kind)}, ${q(id)}, ${q(name)}, ${scopes}, ${cs}, null) \\g /dev/null\n${open}${body}\ncommit;\n`;
+}
+
 export interface Pg {
-  /** Run SQL as a role; the last statement's single text value is returned (trimmed). */
+  /** The socket directory: a client connects with host = this, user = a role, database postgres. */
+  host: string;
+  /** Run SQL as the owner, or as a Supabase role; the last statement's single text value is returned (trimmed). */
   sql(text: string, as?: As): string;
+  /** Run one unit of work as `swole_api` for an actor (see `unitOfWork`). */
+  api(actor: Actor, body: string): string;
   /** Run SQL and parse its single JSON value. */
   json<T>(text: string, as?: As): T;
   /** Like sql, on its own connection, without waiting: for tests of two sessions at once. */
@@ -77,7 +122,8 @@ export interface Pg {
   stop(): Promise<void>;
 }
 
-export async function startPg(): Promise<Pg> {
+/** A fresh cluster with the Supabase stubs; `schema: false` skips the baseline and seeds. */
+export async function startPg(opts: { schema?: boolean } = {}): Promise<Pg> {
   if (!PG_BIN) throw new Error('no Postgres binaries');
   const asRoot = process.getuid?.() === 0;
   const dir = mkdtempSync(join(tmpdir(), 'swole-pg-'));
@@ -93,10 +139,11 @@ export async function startPg(): Promise<Pg> {
   };
   ctl('start', '-w', '-l', join(dir, 'log'), '-o', `-k ${dir} -c listen_addresses= -c fsync=off`);
   const psql = (input: string) => {
-    const [c, a] = wrap(join(PG_BIN!, 'psql'), ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-h', dir, '-U', 'postgres', 'postgres']);
+    const [c, a] = wrap(join(PG_BIN!, 'psql'), ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-h', dir, '-U', 'postgres', 'postgres']);
     return execFileSync(c, a, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
   };
   psql(AUTH_STUB);
+  if (opts.schema !== false) for (const f of schemaFiles()) psql(readFileSync(f, 'utf8'));
   const pre = (as?: As) =>
     as?.role
       ? `set role ${as.role};\nselect set_config('request.jwt.claims', '${JSON.stringify({ ...(as.uid ? { sub: as.uid } : {}), role: as.role, ...as.claims }).replace(/'/g, "''")}', false) \\g /dev/null\n`
@@ -104,14 +151,16 @@ export async function startPg(): Promise<Pg> {
   const sql: Pg['sql'] = (text, as) => psql(pre(as) + text).trim();
   const sqlAsync: Pg['sqlAsync'] = (text, as) =>
     new Promise((resolve, reject) => {
-      const [c, a] = wrap(join(PG_BIN!, 'psql'), ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-h', dir, '-U', 'postgres', 'postgres']);
+      const [c, a] = wrap(join(PG_BIN!, 'psql'), ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-h', dir, '-U', 'postgres', 'postgres']);
       const child = execFile(c, a, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) =>
         err ? reject(Object.assign(err, { stderr })) : resolve(stdout.trim()),
       );
       child.stdin!.end(pre(as) + text);
     });
   return {
+    host: dir,
     sql,
+    api: (actor, body) => sql(unitOfWork(actor, body)),
     sqlAsync,
     json: <T>(text: string, as?: Parameters<Pg['sql']>[1]) => JSON.parse(sql(text, as)) as T,
     async stop() {
