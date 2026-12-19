@@ -13,6 +13,7 @@ import type { SetTypeId } from './set-types.ts';
 import { setLabels } from './set-types.ts';
 import type { ScheduledRef } from './routines.ts';
 import { workoutExerciseSchema, workoutSetSchema, type SetValues, type Workout, type WorkoutExercise, type WorkoutSet } from './workout.ts';
+import { textInput } from './db/limits.ts';
 
 const isoTime = z.iso.datetime({ offset: true });
 
@@ -23,8 +24,8 @@ export type TemplateExercise = z.infer<typeof templateExerciseSchema>;
 
 export const templateSchema = z.object({
   id: z.uuid(),
-  name: z.string().trim().min(1).max(80),
-  note: z.string().max(2000).default(''),
+  name: textInput('templates', 'name', { trim: true }),
+  note: textInput('templates', 'note').default(''),
   exercises: z.array(templateExerciseSchema),
   createdAt: isoTime,
   /** When it was last changed (the change's own time), never a version. */

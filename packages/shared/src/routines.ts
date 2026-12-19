@@ -12,6 +12,7 @@
  */
 import { z } from 'zod';
 import { addDays, dateKeyAt, dateKeySchema, epochAt, minuteOfDay, timeZoneSchema, weekdayOf, WEEKDAYS, type DateKey, type Weekday } from './calendar.ts';
+import { textInput } from './db/limits.ts';
 
 const isoTime = z.iso.datetime({ offset: true });
 const weekdaySchema = z.enum(WEEKDAYS);
@@ -47,8 +48,8 @@ export type RoutineHistoryEntry = z.infer<typeof routineHistoryEntrySchema>;
 export const routineSchema = z
   .object({
     id: z.uuid(),
-    name: z.string().trim().min(1).max(80),
-    note: z.string().max(2000).default(''),
+    name: textInput('routines', 'name', { trim: true }),
+    note: textInput('routines', 'note').default(''),
     schedule: routineScheduleSchema,
     missedPolicy: z.enum(MISSED_POLICIES).default('skip'),
     startDate: dateKeySchema,

@@ -12,7 +12,7 @@ import { setTypeIdSchema, type SetTypeId } from './set-types.ts';
 import { REST_MAX_SEC, metricIdSchema, setValuesSchema } from './workout.ts';
 import { metric, type MetricId } from './metrics.ts';
 import { QUANTITIES } from './units.ts';
-import { rangeOf } from './db/limits.ts';
+import { rangeOf, textInput } from './db/limits.ts';
 
 // ── vocabularies ──────────────────────────────────────────────────────────────
 
@@ -147,8 +147,8 @@ export const EXERCISE_METRICS_MAX = 6;
 /** An exercise as every screen and stat reads it. All values SI. */
 export const exerciseSchema = z.object({
   id: z.string().min(1).max(80),
-  name: z.string().trim().min(1).max(80),
-  aliases: z.array(z.string().max(80)).max(ALIASES_MAX).default([]),
+  name: textInput('exercises', 'name', { trim: true }),
+  aliases: z.array(textInput('exercise_aliases', 'alias')).max(ALIASES_MAX).default([]),
   /** Shares of the work per muscle (taxonomy slugs), summing to 1. Empty = not known. */
   muscles: muscleAllocationSchema.default([]),
   /** Share of body mass lifted per rep (pull-up ≈ 1, push-up ≈ 0.65); 0 for external loads. */
@@ -163,7 +163,7 @@ export const exerciseSchema = z.object({
   defaultSetCount: z.number().int().min(1).max(MAX_DEFAULT_SET_COUNT).default(3),
   /** Values a new set starts with. */
   defaults: setValuesSchema.default({}),
-  description: z.string().max(4000).default(''),
+  description: textInput('exercises', 'description').default(''),
   /** The photo's name in the public `exercise-images` storage bucket (`exerciseImagePath`); null = none. */
   imagePath: z.string().regex(EXERCISE_IMAGE_PATH).nullable().default(null),
   /** The exercise this one was copied from (a friend's, when forking a template). */
@@ -199,10 +199,10 @@ export function unitChoicesFor(m: MetricId): readonly string[] {
  * template: the plan copies them, so changing them later never changes a logged workout.
  */
 export const exercisePrefSchema = z.object({
-  exerciseId: z.string().min(1).max(80),
+  exerciseId: exerciseSchema.shape.id,
   favorite: z.boolean().default(false),
   /** Pinned note: shown on the exercise in every workout. */
-  note: z.string().max(2000).default(''),
+  note: textInput('exercise_preferences', 'note').default(''),
   /**
    * Unit per column, e.g. {"load":"lb"}: display only, values stay SI. A column left out shows the
    * profile's unit. Stored as written: a unit or column a later version no longer offers stays in

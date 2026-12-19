@@ -13,10 +13,15 @@ const checksOf = (table: string): readonly { name: string; def: string }[] => {
 };
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** The bound a column's CHECKs give with `op` (`<=` or `>=`), as Postgres prints them; null when none. */
-function bound(table: string, subject: string, op: '<=' | '>='): number | null {
+/**
+ * The bound a column's CHECKs give with `op` (`<=` or `>=`), as Postgres prints them; null when none.
+ * A bound under an OR holds only when the other side is the column's own null guard: one that waits
+ * on another column (a workout's name only once it has ended) is not a limit on every value.
+ */
+function bound(table: string, column: string, subject: string, op: '<=' | '>='): number | null {
   const re = new RegExp(`${esc(subject)} ${op} \\(?'?(-?\\d+(?:\\.\\d+)?)'?\\)?(?:::[a-z ]+)?\\)`);
   for (const c of checksOf(table)) {
+    if (c.def.includes(' OR ') && !c.def.includes(`(${column} IS NULL) OR`)) continue;
     const m = re.exec(c.def);
     if (m) return Number(m[1]);
   }
@@ -26,16 +31,16 @@ function bound(table: string, subject: string, op: '<=' | '>='): number | null {
 /** A text column's length bounds: `char_length(col)` (or of its trimmed text) between min and max; min is 0 when unbounded below. */
 export function lengthOf(table: string, column: string): { min: number; max: number } {
   for (const subject of [`char_length(${column})`, `char_length(btrim(${column}))`]) {
-    const max = bound(table, subject, '<=');
-    if (max != null) return { min: bound(table, subject, '>=') ?? 0, max };
+    const max = bound(table, column, subject, '<=');
+    if (max != null) return { min: bound(table, column, subject, '>=') ?? 0, max };
   }
   throw new Error(`limits: ${table}.${column} has no length CHECK`);
 }
 
 /** A number column's range: `col >= min and col <= max`. */
 export function rangeOf(table: string, column: string): { min: number; max: number } {
-  const min = bound(table, `(${column}`, '>=');
-  const max = bound(table, `(${column}`, '<=');
+  const min = bound(table, column, `(${column}`, '>=');
+  const max = bound(table, column, `(${column}`, '<=');
   if (min == null || max == null) throw new Error(`limits: ${table}.${column} has no range CHECK`);
   return { min, max };
 }

@@ -11,7 +11,7 @@ import type { MuscleShare } from './muscles/types.ts';
 import { isMuscleSlug, leavesOfShareSlug, muscleSlugLabel, topLevelGroupIdOf } from './muscles/slugs.ts';
 import { setType, setTypeIdSchema } from './set-types.ts';
 import { scheduledRefSchema } from './routines.ts';
-import { rangeOf } from './db/limits.ts';
+import { rangeOf, textInput } from './db/limits.ts';
 
 /** Friends one workout can tag as trained together (S11); SOCIAL_LIMITS.companionsMax. */
 export const COMPANIONS_MAX = 10;
@@ -58,7 +58,7 @@ export const workoutSetSchema = z.object({
   type: setTypeIdSchema.default('main'),
   values: setValuesSchema,
   restSec,
-  note: z.string().max(500).default(''),
+  note: textInput('workout_sets', 'note').default(''),
   /** Completed at; null = not done yet. A done set is locked in the UI. Always within its workout. */
   doneAt: isoTime.nullable(),
   /** The planned set of the template it came from (replaces ADR 0023's id reuse); null when none. */
@@ -78,7 +78,7 @@ export const workoutExerciseSchema = z.object({
   setTypes: z.array(setTypeIdSchema).min(1).default(['main']),
   /** Unit chosen for a column on this exercise (e.g. lb on one machine). Display only; values stay SI. */
   display: z.partialRecord(metricIdSchema, z.string()).default({}),
-  note: z.string().max(2000).default(''),
+  note: textInput('workout_exercises', 'note').default(''),
   /** The planned exercise of the template it came from; null when none. */
   templateExerciseId: id.nullable().default(null),
   sets: z.array(workoutSetSchema),
@@ -131,7 +131,7 @@ export function recordAchievements<R extends MedalRecord = WorkoutRecord>(record
 export const workoutSchema = z.object({
   id,
   /** Empty only while it runs: it is asked for at the end. */
-  name: z.string().max(80),
+  name: textInput('workouts', 'name'),
   /**
    * Template it started from (or was saved as). Its exercises and sets link to the template's
    * (`templateExerciseId`, `templateSetId`), so the two can be compared exactly (templates.ts).
@@ -143,7 +143,7 @@ export const workoutSchema = z.object({
   scheduled: scheduledRefSchema.nullable().default(null),
   startedAt: isoTime,
   endedAt: isoTime.nullable(),
-  note: z.string().max(4000).default(''),
+  note: textInput('workouts', 'note').default(''),
   /** Body mass on the day (kg), for bodyweight volume and records: the latest weigh-in at or before the start, taken at finish. Null = not known then. */
   bodyMassKg: z.number().min(20).max(400).nullable().default(null),
   /** The weigh-in `bodyMassKg` came from; null when none (or it was deleted since). */
