@@ -1,6 +1,7 @@
 // The change-log sync protocol (build spec §5): register a local database, push its mutations (each
 // one a command, exactly once, in order), pull the log after a cursor, snapshot the tables when the
 // cursor is older than the log, and the device's push token. App sessions only (protectedScope).
+import { accountExists, accountGone } from '../account/routes.js';
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import {
   OWNED_TABLES,
@@ -24,6 +25,8 @@ import type { Db } from '../db/client.js';
 import { appActor, readUnit, type Sql } from '../db/unit.js';
 import { toWire } from '../db/wire.js';
 
+/** A unit of work found the account deleted (its devices sign out). */
+const GONE = Symbol('account deleted');
 const bad = (reply: FastifyReply, message: string, code = 'invalid') => reply.code(400).send({ error: 'bad_request', code, message } satisfies ApiError);
 const upgrade = (reply: FastifyReply) =>
   reply.code(426).send({ error: 'upgrade_required', code: 'upgrade_required', message: `This server speaks sync protocol ${SYNC_PROTOCOL}. Update Swole to keep syncing.` });
@@ -131,6 +134,7 @@ export const syncRoutes =
       const r = p.data;
       const last = await db().begin(async (sql) => {
         await sql`select sync.begin(${user}::uuid, 'app', ${r.clientId}, 'app', null, null, ${r.clientId}::uuid)`;
+        if (!(await accountExists(sql, user))) return GONE;
         await sql`
           insert into app.devices (owner_id, id, platform, name, app_version) values (${user}, ${r.deviceId}, ${r.platform}, ${r.name}, ${r.appVersion})
           on conflict (owner_id, id) do update set platform = excluded.platform, name = excluded.name, app_version = excluded.app_version, last_seen_at = now()`;
@@ -138,6 +142,7 @@ export const syncRoutes =
         const [c] = await sql<{ last: string }[]>`select last_mutation_id::text as last from sync.clients where id = ${r.clientId}`;
         return c ? Number(c.last) : null;
       });
+      if (last === GONE) return accountGone(reply);
       if (last == null) return reply.code(409).send({ error: 'conflict', code: 'client_taken', message: 'That sync client belongs to another account: make a new one.' } satisfies ApiError);
       return { clientId: r.clientId, lastMutationId: last };
     });
@@ -178,8 +183,10 @@ export const syncRoutes =
       const user = req.auth.claims.sub;
       const page = await db().begin('isolation level repeatable read read only', async (sql) => {
         await sql`select sync.begin(${user}::uuid, 'app', ${clientId}, 'app', null, null, ${clientId}::uuid)`;
+        if (!(await accountExists(sql, user))) return GONE;
         return pullPage(sql, user, clientId, Number(cursor), max);
       });
+      if (page === GONE) return accountGone(reply);
       void db()
         .begin(async (sql) => {
           await sql`select sync.begin(${user}::uuid, 'app', ${clientId}, 'app', null, null, ${clientId}::uuid)`;
@@ -203,7 +210,8 @@ export const syncRoutes =
         }
       }
       const user = req.auth.claims.sub;
-      return readUnit(db(), appActor(user), async (sql) => {
+      const page = await readUnit(db(), appActor(user), async (sql) => {
+        if (!(await accountExists(sql, user))) return GONE;
         let s = req.query.s === undefined ? null : Number(req.query.s);
         if (s == null) {
           const [st] = await sql<{ seq: string }[]>`select seq::text as seq from sync.state where owner_id = ${user}`;
@@ -211,6 +219,7 @@ export const syncRoutes =
         }
         return snapshotPage(sql, user, table, after, s, SYNC_SNAPSHOT_LIMIT);
       });
+      return page === GONE ? accountGone(reply) : page;
     });
 
     app.post('/v1/devices/push-token', async (req, reply) => {

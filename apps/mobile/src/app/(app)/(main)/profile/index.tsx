@@ -71,6 +71,7 @@ export default function ProfileHub() {
           value={agents === undefined ? '—' : agents.length === 0 ? 'None' : agents.map((a) => a.name).join(', ')}
           onPress={() => router.push('/profile/agents')}
         />
+        <NavRow label="Your data" value="Export or delete" onPress={() => router.push('/profile/data')} />
       </NavList>
       <View style={{ marginTop: t.space.xl }}>
         <NavList>

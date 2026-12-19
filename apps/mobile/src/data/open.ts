@@ -23,6 +23,18 @@ function bundled() {
   return [bundledExerciseRelease(base, vectors.version === base.version ? vectors : null)];
 }
 
+/** The users' files open now, by user id: a deleted account's are closed before they are deleted. */
+const opened = new Map<string, { closeSync(): void }>();
+
+/** Accounts whose files are open (deleteForgotten leaves those). */
+export const openAccounts = (): ReadonlySet<string> => new Set(opened.keys());
+
+/** Closes a user's file (only once nothing will touch the engine again: the account was deleted). */
+export function closeUserData(userId: string): void {
+  opened.get(userId)?.closeSync();
+  opened.delete(userId);
+}
+
 export function openUserData(userId: string): Engine {
   try {
     deleteDatabaseSync(`user-${userId}.data.db`);
@@ -30,6 +42,7 @@ export function openUserData(userId: string): Engine {
     // Not there: nothing to discard.
   }
   const sql = openDatabaseSync(`user-${userId}.rel.db`);
+  opened.set(userId, sql);
   sql.execSync('PRAGMA journal_mode = WAL');
   const dir = String(defaultDatabaseDirectory).replace(/^file:\/\//, '');
   sql.execSync(`ATTACH DATABASE '${`${dir}/catalog.db`.replace(/'/g, "''")}' AS cat`);

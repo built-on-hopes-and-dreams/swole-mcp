@@ -42,3 +42,16 @@ export const apiErrorSchema = z.object({
   message: z.string(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+/**
+ * Account deletion (build spec §11): POST /v1/account/delete. The user confirms by typing their
+ * username, or this word when they never chose one. Rows, storage folders and the sign-in are
+ * deleted; every device of the account gets a 401 with code `account_deleted` and forgets its data.
+ */
+export const DELETE_ACCOUNT_WORD = 'delete';
+export const deleteAccountRequestSchema = z.strictObject({ confirm: z.string().trim().min(1).max(40) });
+export type DeleteAccountRequest = z.infer<typeof deleteAccountRequestSchema>;
+export const deleteAccountResponseSchema = z.object({ deleted: z.literal(true) });
+export type DeleteAccountResponse = z.infer<typeof deleteAccountResponseSchema>;
+/** The 401 code a deleted account's devices get: sign out and delete the account's data on the phone. */
+export const ACCOUNT_DELETED = 'account_deleted';

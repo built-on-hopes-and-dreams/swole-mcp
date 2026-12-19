@@ -19,6 +19,8 @@ import { catalogRoutes } from './catalog/routes.js';
 import { pgCatalogStore, type CatalogStore } from './catalog/store.js';
 import { syncRoutes } from './sync/routes.js';
 import { database, type Db } from './db/client.js';
+import { accountRoutes, type AccountAdmin } from './account/routes.js';
+import { supabaseAccountAdmin } from './supabase.js';
 
 export interface AppDeps {
   verifyToken: TokenVerifier;
@@ -30,6 +32,8 @@ export interface AppDeps {
   oauth: OAuthGateway;
   social: SocialStore;
   push: PushSender;
+  /** Supabase Auth admin: account deletion removes the sign-in. */
+  accounts: AccountAdmin;
   admins: ReadonlySet<string>;
   publicUrl: string;
   supabaseUrl: string;
@@ -47,6 +51,7 @@ export const defaultDeps = (db: () => Db = () => database(env.databaseUrl)): App
   oauth: supabaseOAuthGateway(),
   social: pgSocialStore(db, avatarUrl),
   push: expoPushSender(fetch, env.expoAccessToken),
+  accounts: supabaseAccountAdmin(),
   admins: env.adminUserIds,
   publicUrl: env.publicUrl,
   supabaseUrl: env.supabaseUrl,
@@ -74,6 +79,7 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
     await scope.register(syncRoutes(d.db, { report }));
     await scope.register(agentRoutes(d.db, d.access, d.oauth));
     await scope.register(socialRoutes({ store: d.social, push: d.push, admins: d.admins }));
+    await scope.register(accountRoutes(d.db, d.accounts));
   };
   app.register(protectedScope(d.verifyToken, userRoutes));
 

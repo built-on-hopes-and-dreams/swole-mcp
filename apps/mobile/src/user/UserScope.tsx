@@ -5,7 +5,8 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { API_CONTRACT_VERSION, type Where } from '@swole/shared';
 import type { Engine } from '../data/engine';
-import { openUserData, startSync } from '../data/open';
+import { closeUserData, openAccounts, openUserData, startSync } from '../data/open';
+import { deleteForgotten, isForgotten } from '../data/forget';
 import { createLive, type Live } from '../data/live';
 import { createLiveMarks, rootKey, rootOf, type LiveMarks } from '../data/marks';
 import { createServerViews } from '../features/live/serverViews';
@@ -113,6 +114,12 @@ export function UserScopeProvider({ userId, children }: PropsWithChildren<{ user
     return () => {
       stopLive();
       stopSync();
+      // A deleted account (build spec §11): its files leave the phone once nothing uses them.
+      if (isForgotten(scope.userId)) {
+        closeUserData(scope.userId);
+        scope.storage.closeSync();
+        void deleteForgotten(openAccounts());
+      }
     };
   }, [scope]);
 

@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import {
+  ACCOUNT_DELETED,
   apiErrorSchema,
   commandErrorSchema,
   commandOutputSchema,
@@ -9,7 +10,8 @@ import {
   type CommandName,
   type CommandOutput,
 } from '@swole/shared';
-import { signOut } from '../auth/session';
+import { signOut, useSession } from '../auth/session';
+import { forgetAccount } from '../data/forget';
 import { supabase } from '../auth/supabase';
 import { env } from '../lib/env';
 
@@ -48,8 +50,12 @@ export async function api<S extends z.ZodType>(path: string, schema: S, init?: R
     throw new ApiError(0, "Can't reach Swole right now. Check your connection.");
   });
   if (res.status === 401) {
+    // The account was deleted (from another device, or this one): its data leaves this phone too.
+    const gone = apiErrorSchema.safeParse(await res.json().catch(() => null)).data?.code === ACCOUNT_DELETED;
+    const user = useSession.getState().user?.id;
+    if (gone && user) forgetAccount(user);
     await signOut();
-    throw new ApiError(401, 'Session expired');
+    throw new ApiError(401, gone ? 'This account was deleted' : 'Session expired', gone ? ACCOUNT_DELETED : undefined);
   }
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {

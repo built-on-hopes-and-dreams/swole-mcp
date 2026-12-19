@@ -1,4 +1,5 @@
 import '../lib/query-runtime';
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -11,6 +12,8 @@ import { KeypadHost } from '../ui/keypad/Keypad';
 import { NoticeHost } from '../ui/notice/NoticeHost';
 import { PickerHost } from '../ui/picker/PickerHost';
 import { FloatHost } from '../ui/float/FloatHost';
+import { deleteForgotten } from '../data/forget';
+import { openAccounts } from '../data/open';
 
 /**
  * Auth gate = two guards derived from one piece of state. The session is read synchronously from
@@ -33,6 +36,8 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  // A deleted account's files whose deletion didn't finish (the app closed first) go now.
+  useEffect(() => void deleteForgotten(openAccounts()), []);
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>

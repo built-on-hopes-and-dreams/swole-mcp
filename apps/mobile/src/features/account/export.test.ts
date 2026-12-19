@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { OWNED_TABLES, SCHEMA, exerciseSchema } from '@swole/shared';
+import { catalogOf, testEngine } from '../../../test/node-sqlite';
+import { ExportNotReady, csvCell, exportEntries, readyForExport, tableCsv } from './export';
+
+const ME = '00000000-0000-4000-8000-000000000001';
+const text = (d: Uint8Array) => new TextDecoder().decode(d);
+
+test('a CSV cell is quoted only when it must be', () => {
+  assert.equal(csvCell(null), '');
+  assert.equal(csvCell(80.5), '80.5');
+  assert.equal(csvCell(true), 'true');
+  assert.equal(csvCell('Push day'), 'Push day');
+  assert.equal(csvCell('Bench, close grip'), '"Bench, close grip"');
+  assert.equal(csvCell('say "hi"'), '"say ""hi"""');
+  assert.equal(csvCell('two\nlines'), '"two\nlines"');
+  assert.equal(csvCell(' padded'), '" padded"');
+});
+
+test('the export has one CSV per table of the registry, in rank order, with the schema columns and the rows', async () => {
+  const { engine } = testEngine(ME, { catalog: [catalogOf([exerciseSchema.parse({ id: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'] })])] });
+  engine.sql.runSync(`INSERT INTO data_sources (owner_id, id, kind, label) VALUES (?, ?, 'manual', 'Swole')`, ME, randomUUID());
+  await engine.run('log_weight', { massKg: 81.5 });
+  const { workoutId } = (await engine.run<{ workoutId: string }>('start_workout', { name: 'Push, heavy' })).output;
+  await engine.run('add_workout_exercise', { workoutId, exerciseId: 'cat-bench' });
+  const photos: string[] = [];
+  const { entries, missingPhotos } = await exportEntries(engine, async (p) => (photos.push(p), null));
+  assert.deepEqual(entries.map((e) => e.name), ['README.txt', ...OWNED_TABLES.map((t) => `${t.name}.csv`)]);
+  assert.equal(missingPhotos, 0);
+  const csv = (name: string) => text(entries.find((e) => e.name === `${name}.csv`)!.data).split('\r\n');
+  assert.equal(csv('workouts')[0], SCHEMA.workouts.columns.map((c) => c.name).join(','));
+  assert.ok(csv('workouts')[1]!.includes('"Push, heavy"'));
+  assert.ok(csv('weigh_ins')[1]!.includes('81.5'));
+  assert.equal(csv('workout_sets').filter(Boolean).length, 4, 'the header and the three default sets');
+  // A table with no rows still has its header.
+  assert.equal(csv('sleep_sessions').filter(Boolean).length, 1);
+  assert.equal(tableCsv('step_counts', []), SCHEMA.step_counts.columns.map((c) => c.name).join(',') + '\r\n');
+});
+
+test('body photos are added by their stored file; one that cannot be had is counted', async () => {
+  const { engine } = testEngine(ME);
+  const ids = [randomUUID(), randomUUID()];
+  for (const [i, id] of ids.entries())
+    engine.sql.runSync(
+      `INSERT INTO body_photos (owner_id, id, at, utc_offset_min, pose_id, storage_path, width, height) VALUES (?, ?, ?, 0, 'front', ?, 10, 10)`,
+      ME,
+      id,
+      `2026-12-1${i}T08:00:00.000Z`,
+      `${ME}/${id}.jpg`,
+    );
+  const { entries, missingPhotos } = await exportEntries(engine, async (p) => (p.includes(ids[0]!) ? new Uint8Array([1, 2, 3]) : null));
+  assert.deepEqual(entries.filter((e) => e.name.startsWith('body-photos/')).map((e) => [e.name, [...e.data]]), [[`body-photos/${ids[0]}.jpg`, [1, 2, 3]]]);
+  assert.equal(missingPhotos, 1);
+});
+
+test("an export waits for nothing unsent: offline or with changes waiting, it says why and isn't made", async () => {
+  const { engine } = testEngine(ME);
+  await engine.run('start_workout', { name: 'Push' });
+  await assert.rejects(readyForExport(engine), ExportNotReady);
+});

@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { env } from './env.js';
+import type { AccountAdmin } from './account/routes.js';
 import type { StorageRemover } from './jobs/worker.js';
 
 /**
@@ -28,3 +29,11 @@ export const supabaseStorageRemover =
       if (data.length < 100) return;
     }
   };
+
+/** Deletes an account's sign-in (its sessions and OAuth grants go with it). One already gone counts as done. */
+export const supabaseAccountAdmin = (client = supabaseAdmin): AccountAdmin => ({
+  async deleteUser(id) {
+    const { error } = await client().auth.admin.deleteUser(id);
+    if (error && error.status !== 404) throw new Error(error.message);
+  },
+});
