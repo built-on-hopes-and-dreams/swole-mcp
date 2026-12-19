@@ -231,6 +231,26 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     assert.equal(other.can.stats, true, 'a friend asking to see as public is still a friend');
   });
 
+  test("friends see diet and sleep summaries only when the owner shares them, never the foods", async () => {
+    const agentB = { userId: B, kind: 'agent' as const, clientId: 'claude', name: 'Claude', scopes: AGENT_SCOPES };
+    const now = Date.now();
+    const r = await runCommand(kit.db, commandByName('log_food')!, agentB, { at: new Date(now - 3600_000).toISOString(), items: [{ foodId: 'f-in-roti', amount: 100 }], idempotencyKey: randomUUID() });
+    assert.ok(r.ok, JSON.stringify(r));
+    const s = await runCommand(kit.db, commandByName('log_sleep')!, agentB, {
+      startAt: new Date(now - 10 * 3600_000).toISOString(), endAt: new Date(now - 2 * 3600_000).toISOString(), idempotencyKey: randomUUID(),
+    });
+    assert.ok(s.ok, JSON.stringify(s));
+    const hidden = (await http(A, 'GET', '/v1/social/users/bobby')).body;
+    assert.deepEqual([hidden.can.diet, hidden.diet, hidden.can.sleep, hidden.sleep], [false, null, false, null], 'only me by default');
+    await appCmd(B, 'update_privacy', { audiences: { diet: 'friends', sleep: 'friends' } });
+    const shown = (await http(A, 'GET', '/v1/social/users/bobby')).body;
+    assert.equal(shown.diet.daysLogged, 1);
+    assert.ok(shown.diet.proteinAvgG > 5, JSON.stringify(shown.diet));
+    assert.equal(shown.sleep.nights, 1);
+    assert.ok(Math.abs(shown.sleep.avgTotalSleepS - 8 * 3600) < 1, JSON.stringify(shown.sleep));
+    assert.ok(!JSON.stringify(shown).includes('f-in-roti'), 'never the foods');
+  });
+
   test('my privacy reads my own rows; minors are flagged', async () => {
     const mine = (await http(B, 'GET', '/v1/social/me')).body;
     assert.equal(mine.settings.allowCopy, false);

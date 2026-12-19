@@ -1982,6 +1982,32 @@ create function app.social_search(viewer uuid, q text, lim jsonb) returns jsonb 
   ) x $$;
 
 -- The header of a profile and what this viewer may open. Null when not found or blocked.
+-- Diet as friends see it: days with a logged food in the last `days` days and the average protein of
+-- those days (entries without a protein value add nothing, so it is "at least"). Never the foods.
+create function app.social_diet_summary(owner uuid, days integer) returns jsonb language sql stable security definer set search_path = '' as $$
+  with e as (
+    select e.day, coalesce(r.protein_g * e.quantity * coalesce(e.portion_basis_amount, 1) / r.basis_amount, q.protein_g * e.quantity) as protein
+    from app.food_entries e
+    left join app.food_revisions r on r.owner_id = e.food_owner_id and r.food_id = e.food_id and r.revision = e.food_revision
+    left join app.food_entry_quick_values q on q.owner_id = e.owner_id and q.entry_id = e.id
+    where e.owner_id = owner and e.day > current_date - days and e.day <= current_date),
+  d as (select day, sum(protein) as protein from e group by day)
+  select jsonb_build_object('days', days, 'daysLogged', count(*), 'proteinAvgG', avg(protein)) from d $$;
+
+-- Sleep as friends see it: over the main sleep of each day in the last `days` days, the average total
+-- sleep (asleep stages; a night without stages counts its whole length) and the spread of the sleep
+-- midpoint on the local clock (standard deviation in minutes, measured from noon so nights don't wrap).
+create function app.social_sleep_summary(owner uuid, days integer) returns jsonb language sql stable security definer set search_path = '' as $$
+  with n as (
+    select distinct on (ss.day) ss.day, ss.start_at, ss.end_at, ss.end_offset_min,
+           coalesce((select sum(extract(epoch from g.end_at - g.start_at)) from app.sleep_segments g join app.sleep_stages t on t.id = g.stage_id
+                     where g.owner_id = ss.owner_id and g.session_id = ss.id and t.asleep), extract(epoch from ss.end_at - ss.start_at)) as total_s
+    from app.sleep_sessions ss
+    where ss.owner_id = owner and ss.is_main and ss.day > current_date - days and ss.day <= current_date
+    order by ss.day, ss.end_at - ss.start_at desc),
+  m as (select total_s, ((((extract(epoch from start_at + (end_at - start_at) / 2) / 60 + end_offset_min - 720)::numeric % 1440) + 1440) % 1440) as mid from n)
+  select jsonb_build_object('days', days, 'nights', count(*), 'avgTotalSleepS', avg(total_s), 'midpointSdMin', stddev_samp(mid)) from m $$;
+
 create function app.social_profile(viewer uuid, uname text, lim jsonb) returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare p app.profiles; s app.privacy_settings; tier text; acct text; open boolean; can_body boolean; w app.weigh_ins;
 begin
@@ -2007,8 +2033,13 @@ begin
       'stats', open and app.can_view(viewer, p.owner_id, 'stats'),
       'body', open and can_body,
       'friendsList', open and app.can_view(viewer, p.owner_id, 'friends_list'),
+      'diet', open and app.can_view(viewer, p.owner_id, 'diet'),
+      'sleep', open and app.can_view(viewer, p.owner_id, 'sleep'),
       'copy', tier = 'friend' and coalesce(s.allow_copy, false)),
     'body', case when open and can_body then jsonb_build_object('bodyMassKg', w.mass_kg, 'statureM', p.stature_m, 'sex', p.sex) end,
+    -- Lifestyle summaries computed at read time (lifestyle 2.12): never foods, never single nights.
+    'diet', case when open and app.can_view(viewer, p.owner_id, 'diet') then app.social_diet_summary(p.owner_id, (lim ->> 'summaryDays')::int) end,
+    'sleep', case when open and app.can_view(viewer, p.owner_id, 'sleep') then app.social_sleep_summary(p.owner_id, (lim ->> 'summaryDays')::int) end,
     'muted', exists (select 1 from app.friend_mutes m where m.owner_id = viewer and m.friend_id = p.owner_id),
     'ownerId', p.owner_id);
 end $$;

@@ -34,6 +34,8 @@ export const SOCIAL_LIMITS = {
   feedPage: 30,
   /** At most one push per post per this many minutes for cheers and comments. */
   pushGroupMinutes: 60,
+  /** Friends' diet and sleep summaries cover this many days up to today (lifestyle 2.12). */
+  summaryDays: 28,
   companionsMax: COMPANIONS_MAX,
   reportNoteMax: lengthOf('reports', 'note').max,
   /** Notifications listed at once, and ids marked read in one call. */
@@ -430,6 +432,11 @@ export type UserCard = z.infer<typeof userCardSchema>;
 
 export const searchResponseSchema = z.object({ users: z.array(userCardSchema) });
 
+/** A friend's diet over SOCIAL_LIMITS.summaryDays: days logged and average protein of those days ("at least"). */
+export const dietSummarySchema = z.object({ days: z.number().int(), daysLogged: z.number().int(), proteinAvgG: z.number().nullable() });
+/** A friend's sleep over SOCIAL_LIMITS.summaryDays: nights, average total sleep (s), spread of the sleep midpoint (min). */
+export const sleepSummarySchema = z.object({ days: z.number().int(), nights: z.number().int(), avgTotalSleepS: z.number().nullable(), midpointSdMin: z.number().nullable() });
+
 export const bodyDataSchema = z.object({ bodyMassKg: z.number().nullable(), statureM: z.number().nullable(), sex: z.string().nullable() });
 
 export const profileViewSchema = z.object({
@@ -439,8 +446,10 @@ export const profileViewSchema = z.object({
   bio: z.string().nullable(),
   /** False: a private account and not friends; only the header shows. */
   open: z.boolean(),
-  can: z.object({ workouts: z.boolean(), records: z.boolean(), achievements: z.boolean(), stats: z.boolean(), body: z.boolean(), friendsList: z.boolean(), copy: z.boolean() }),
+  can: z.object({ workouts: z.boolean(), records: z.boolean(), achievements: z.boolean(), stats: z.boolean(), body: z.boolean(), friendsList: z.boolean(), diet: z.boolean(), sleep: z.boolean(), copy: z.boolean() }),
   body: bodyDataSchema.nullable(),
+  diet: dietSummarySchema.nullable(),
+  sleep: sleepSummarySchema.nullable(),
   stats: z.array(weekTotalsSchema).nullable(),
   muted: z.boolean(),
 });
