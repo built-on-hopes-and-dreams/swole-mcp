@@ -1,5 +1,5 @@
 // Minimal react-native for render tests: host elements plus the TextInput focus model.
-import { createElement, forwardRef, useImperativeHandle, useRef, type ReactNode } from 'react';
+import { createElement, forwardRef, useImperativeHandle, useLayoutEffect, useRef, type ReactNode } from 'react';
 
 type Props = Record<string, unknown> & { onFocus?: () => void; onBlur?: () => void };
 interface Handle {
@@ -9,6 +9,8 @@ interface Handle {
   props: Props;
 }
 let focused: Handle | null = null;
+/** Text fields mounted so far (a remount counts again), for render tests. */
+export const textInputs = { mounts: 0 };
 
 export const TextInput = Object.assign(
   forwardRef<Handle, Props>(function TextInput(props, ref) {
@@ -34,6 +36,12 @@ export const TextInput = Object.assign(
     }
     h.current.props = props;
     useImperativeHandle(ref, () => h.current, []);
+    useLayoutEffect(() => {
+      textInputs.mounts++;
+      return () => {
+        if (focused === h.current) focused = null;
+      };
+    }, []);
     return createElement('TextInput', props);
   }),
   { State: { currentlyFocusedInput: () => focused } },

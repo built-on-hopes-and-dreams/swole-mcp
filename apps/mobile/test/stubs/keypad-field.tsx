@@ -74,7 +74,7 @@ export const KeypadFieldModule = {
 
 type Handle = { focus(): Promise<boolean>; blur(): Promise<void> };
 
-export function KeypadFieldView({ ref, ...props }: Props & { ref?: Ref<Handle> }) {
+function AndroidField({ ref, ...props }: Props & { ref?: Ref<Handle> }) {
   const f = useRef<Fake | null>(null);
   f.current ??= { props, text: props.value, sel: [0, 0] };
   const me: Fake = f.current;
@@ -92,4 +92,10 @@ export function KeypadFieldView({ ref, ...props }: Props & { ref?: Ref<Handle> }
   );
   useImperativeHandle(ref, () => ({ focus: async () => focus(me), blur: async () => blur(me) }), [me]);
   return createElement('KeypadField', props);
+}
+
+/** The native field as the app imports it: Android's, or null as on iOS (the system keyboard) after `systemKeyboard(true)`. */
+export let KeypadFieldView: typeof AndroidField | null = AndroidField;
+export function systemKeyboard(on: boolean): void {
+  KeypadFieldView = on ? null : AndroidField;
 }

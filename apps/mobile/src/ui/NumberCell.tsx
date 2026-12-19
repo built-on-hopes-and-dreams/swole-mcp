@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ComponentRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { CELL_H } from './cellSize';
 import { TextInput, View, processColor } from 'react-native';
 import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
@@ -128,9 +128,17 @@ function TypedCell({
     e.dirty = false;
     latest.current.onCommit(parseCell(e.text, latest.current.unit));
   };
+  // The system keyboard's field (no native keypad field) shows `shown`: it takes the saved value only
+  // while not focused, so a value that lands mid-typing (sent after a pause) never remounts the field
+  // and takes its focus and keyboard away.
+  const [shown, setShown] = useState(saved);
+  const systemFocused = useRef(false);
+  const latestSaved = useRef(saved);
+  latestSaved.current = saved;
   // The stored value changed outside the keypad (unit switch, set copied, done/undone).
   useEffect(() => {
     if (!edit.current.dirty) edit.current.text = saved;
+    if (!KeypadFieldView && !systemFocused.current) setShown(saved);
   }, [saved]);
 
   useLayoutEffect(() =>
@@ -158,13 +166,22 @@ function TypedCell({
     // No native field (iOS for now): a system number keyboard, saved on blur.
     return (
       <TextInput
-        key={saved}
-        defaultValue={saved}
+        key={shown}
+        defaultValue={shown}
         onChangeText={(text) => {
           edit.current = { text, dirty: true };
           onType(parseCell(text, unit));
         }}
-        onBlur={commit}
+        onFocus={() => {
+          systemFocused.current = true;
+        }}
+        onBlur={() => {
+          systemFocused.current = false;
+          const typed = edit.current.dirty ? edit.current.text : null;
+          commit();
+          // Typed: keep showing it (its save follows); nothing typed: what was saved meanwhile.
+          setShown(typed ?? latestSaved.current);
+        }}
         keyboardType={extra === 'sep' ? 'numbers-and-punctuation' : extra === 'dot' ? 'decimal-pad' : 'number-pad'}
         editable={!locked && !hidden}
         placeholder={placeholder}
