@@ -36,6 +36,7 @@ import { QUANTITIES } from '../units.ts';
 import { metricIdSchema } from '../workout.ts';
 import { routineTemplateIds } from '../routines.ts';
 import type { BaseTx } from '../db/tx.ts';
+import { commandUuid } from '../db/ids.ts';
 import { CATALOGUE_ACCOUNT } from '../db/registry.ts';
 import { numberInput, textInput } from '../db/limits.ts';
 import { latestWeighIn, workoutsWhere } from './data.ts';
@@ -370,6 +371,18 @@ export const ownExerciseFields = (x: CustomExercise) => ({
 });
 const fieldsOf = ownExerciseFields;
 
+/**
+ * Another person's exercise copied as one of yours (S9), as the create_exercise to send under
+ * `changeId`, with the id and set types it makes. create_exercise mints the exercise's id first
+ * (`tx.uuid()`, the change's first id), so a later command in the same group can name it before
+ * either has run.
+ */
+export const adoptedExercise = (source: CustomExercise, changeId: string) => ({
+  command: { name: 'create_exercise' as const, input: { ...ownExerciseFields(source), forkedFromId: source.forkedFromId ?? null }, changeId },
+  id: commandUuid(changeId, 1),
+  setTypes: structuralSetTypes(source.setTypes.includes('left')),
+});
+
 const writeOut = z.object({ exercise: exerciseOut.extend({ description: z.string() }), notices: z.array(noticeSchema) });
 const ownView = (x: CustomExercise, version: string) => ({ ...exerciseView({ exercise: x, own: true, deleted: false, version }, false), description: x.description });
 
@@ -416,7 +429,9 @@ export const createExercise = defineCommand({
   output: writeOut,
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
   async run(input, tx) {
-    const doc = { ...ownExercise(input, null, tx.uuid(), tx.now), forkedFromId: input.forkedFromId };
+    // The change's first id is the exercise's (adoptedExercise names it before the command runs).
+    const id = tx.uuid();
+    const doc = { ...ownExercise(input, null, id, tx.now), forkedFromId: input.forkedFromId };
     await sameNameNotice(tx, doc.name);
     await tx.put('exercise', null, doc);
     return { exercise: ownView(doc, tx.newVersion()), notices: [] };

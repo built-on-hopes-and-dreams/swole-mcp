@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from 'zustand';
 import { aggregateTables, templateEdits, uniqueTemplateName, type Plan, type Template, type TemplateDraftContent, type WorkoutExercise } from '@swole/shared';
-import type { Engine } from '../../data/engine';
+import type { Engine, GroupCommand } from '../../data/engine';
 import { createPlanActions, type PlanActions, type PrefLookup } from '../workout/planEdits';
 
 /**
@@ -74,8 +74,12 @@ export interface TemplateStore {
   restore: (id: string) => void;
   /** A copy with fresh ids, named "Push 2". Resolves with its id. */
   duplicate: (id: string) => Promise<string | null>;
-  /** A new template from a plan (a friend's workout copied). Resolves with its id. */
-  fromPlan: (plan: Plan, name: string, o?: { groupId?: string }) => Promise<string>;
+  /**
+   * A new template from a plan (a friend's workout copied), after the commands it needs first (the
+   * friend's own exercises adopted), all as one group and one local transaction: a refusal leaves
+   * nothing, so trying again makes no second copy. Resolves with its id.
+   */
+  fromPlan: (plan: Plan, name: string, first?: readonly GroupCommand[]) => Promise<string>;
   /** A new template from a workout's plan (save as template); `link`: the workout then counts as started from it. */
   saveFromWorkout: (workoutId: string, plan: Plan, name: string, link: boolean) => Promise<{ id: string; name: string; links: PlanLinkIds }>;
   /** Rewrites the workout's template from its plan (update template); the workout is linked to the new version. */
@@ -126,9 +130,10 @@ export function createTemplateStore(engine: Engine, o: { now?: () => string; /**
       (await engine.run('delete_template', { templateId: id }, { dryRun: true })).notices.filter((n) => n.code === 'used_by_routine').map((n) => String(n.detail?.routineName)),
     restore: (id) => void engine.run('restore_template', { templateId: id }).catch(warn('restore')),
     duplicate: async (id) => (await engine.run<{ template: { id: string } }>('copy_template', { templateId: id })).output.template.id,
-    fromPlan: async (plan, name, opts = {}) => {
+    fromPlan: async (plan, name, first = []) => {
       const [create] = templateEdits('', null, { name, note: '', exercises: plan.exercises });
-      return (await engine.run<{ template: { id: string } }>(create!.command, create!.input, opts)).output.template.id;
+      const results = await engine.runAll([...first, { name: create!.command, input: create!.input }], { groupId: engine.uuid() });
+      return (results.at(-1)!.output as { template: { id: string } }).template.id;
     },
     saveFromWorkout: async (workoutId, plan, name, link) => {
       const r = await engine.run<{ templateId: string; name: string; links: PlanLinkIds }>('save_workout_as_template', { workoutId, name, plan: plan.exercises, link });

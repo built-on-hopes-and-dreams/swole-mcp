@@ -81,20 +81,13 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
     setCopy({ busy: true, error: null });
     try {
       const src = await fetchCopySource(item.key);
-      const groupId = engine.uuid();
-      const { plan } = await planFromShared(
-        src.workout,
-        src.exercises,
-        {
-          has: (id) => {
-            const e = library.get(id);
-            return e && !e.deleted ? { setTypes: e.setTypes } : undefined;
-          },
-          adopt: (doc) => library.adoptCustom(doc, { groupId }),
-        },
-        Crypto.randomUUID,
-      );
-      const tplId = await templates.fromPlan(plan, `${src.workout.name} (from ${nameOf(item.owner)})`, { groupId });
+      const has = (id: string) => {
+        const e = library.get(id);
+        return e && !e.deleted ? { setTypes: e.setTypes } : undefined;
+      };
+      const { plan, adopt } = planFromShared(src.workout, src.exercises, has, { uuid: Crypto.randomUUID, changeId: () => engine.uuid() });
+      // The friend's exercises and the template land together or not at all.
+      const tplId = await templates.fromPlan(plan, `${src.workout.name} (from ${nameOf(item.owner)})`, adopt);
       setCopy({ busy: false, error: null });
       router.push({ pathname: '/workout/template/[id]', params: { id: tplId } });
     } catch (e) {

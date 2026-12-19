@@ -17,7 +17,7 @@ export * from './define.ts';
 export { CHANGE_ACTIONS, agentChanges, changeSummary, changeSummarySchema, changesCursor, type ChangeSummary } from './account.ts';
 export { profileView, weighInQuery, type WorkoutQuery } from './data.ts';
 export { exerciseEdits, routineEdits, templateEdits, type Edit, type TemplateDraftContent } from './edits.ts';
-export { ownExerciseFields } from './exercises.ts';
+export { adoptedExercise, ownExerciseFields } from './exercises.ts';
 export { nextSetType, replacedExercise, startedWorkout } from './workouts.ts';
 export { exerciseOwner, toLibraryEntry, type LibraryEntry } from './plan.ts';
 

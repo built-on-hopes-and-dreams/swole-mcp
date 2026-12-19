@@ -7,7 +7,6 @@ import {
   droppedMetrics,
   exerciseEdits,
   newUnitProblem,
-  ownExerciseFields,
   sharesFromPick,
   structuralSetTypes,
   type CategoryId,
@@ -78,7 +77,6 @@ export interface ExerciseLibrary {
   /** One of the user's own exercises as a stored document (deleted ones too), or null. */
   own: (id: string) => CustomExercise | null;
   /** A copy of someone else's own exercise as one of the user's, with a new id (copying a friend's workout, S9). */
-  adoptCustom: (source: CustomExercise, o?: { groupId?: string }) => Promise<LibraryExercise>;
   deleteCustom: (id: string) => Promise<void>;
   setFavorite: (exerciseId: string, favorite: boolean) => Promise<void>;
   /** Changes the user's settings for an exercise: only the fields given. Resolves once it shows on the phone. */
@@ -194,11 +192,6 @@ export function createExerciseLibrary(engine: Engine, opts: { now?: () => string
       const edits = exerciseEdits(old, doc, { restore }).map((e) => ({ name: e.command, input: e.input }));
       for (const r of await engine.runAll(edits, { groupId })) id ??= (r.output as { exercise: { id: string } }).exercise.id;
       return made(id!);
-    },
-
-    adoptCustom: async (source, o = {}) => {
-      const r = await engine.run<{ exercise: { id: string } }>('create_exercise', { ...ownExerciseFields(source), forkedFromId: source.forkedFromId ?? null }, o);
-      return made(r.output.exercise.id);
     },
 
     deleteCustom: async (id) => {

@@ -138,6 +138,13 @@ export interface RunOptions {
   changeId?: string;
 }
 
+/** One command of `Engine.runAll`. */
+export interface GroupCommand {
+  name: string;
+  input: unknown;
+  changeId?: string;
+}
+
 export interface Engine {
   readonly owner: string;
   readonly clientId: string;
@@ -153,8 +160,9 @@ export interface Engine {
    * Runs several commands as one: one SQLite transaction, so on the phone either every one applies or
    * none does (an editor's save never half-lands). Each is still its own mutation, in `groupId`, sent
    * and answered on its own; a refusal at the server lists that part under "Couldn't sync".
+   * `changeId`: as for `run`, so a later command can name the rows an earlier one makes.
    */
-  runAll(commands: readonly { name: string; input: unknown }[], o?: { groupId?: string }): Promise<RunResult[]>;
+  runAll(commands: readonly GroupCommand[], o?: { groupId?: string }): Promise<RunResult[]>;
   /**
    * Queues a command the phone can't preview (undoing an agent's change: the phone's own log doesn't
    * hold it). It is pushed in order like any other; its rows arrive with the pull, and a refusal is
@@ -373,16 +381,16 @@ export function createEngine(deps: EngineDeps): Engine {
     return result;
   }
 
-  async function runAll(commands: readonly { name: string; input: unknown }[], o: { groupId?: string } = {}): Promise<RunResult[]> {
+  async function runAll(commands: readonly GroupCommand[], o: { groupId?: string } = {}): Promise<RunResult[]> {
     const parsed = commands.map((c) => {
       const def = commandFor(c.name);
       if (def.runsOn === 'server') throw new Error(`${c.name} runs on the server only: use engine.online`);
-      return { def, parsed: parse(def, c.input), input: c.input };
+      return { def, parsed: parse(def, c.input), input: c.input, changeId: c.changeId };
     });
     const tables = new Set<string>();
     const results = await transaction(async () => {
       const out: RunResult[] = [];
-      for (const c of parsed) out.push(await applyCommand(c.def, c.parsed, c.input, { groupId: o.groupId }, tables));
+      for (const c of parsed) out.push(await applyCommand(c.def, c.parsed, c.input, { groupId: o.groupId, changeId: c.changeId }, tables));
       return out;
     }).catch(commitFailure);
     if (results.some((r) => r.changeId)) {
