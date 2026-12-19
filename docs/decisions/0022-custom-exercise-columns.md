@@ -1,6 +1,6 @@
 # 0022 — Own exercises choose their own columns
 
-**Date:** 2026-12-14 · **Status:** accepted · Supersedes the "what you log" presets of 0021 (five fixed kinds)
+**Date:** 2026-12-14 · **Status:** accepted · Supersedes the "what you log" presets of 0021 (five fixed kinds) · Document shape superseded by 0047
 
 ## Decision
 - **The create form picks columns, not a kind.** "What you log" is any mix of `CUSTOM_METRICS` (weight, assistance, reps, level, distance, height, time, speed, pace, calories), plus one choice: "Lifts your body weight" (No / Part of it / All of it, `BODY_SHARES`). `columnsFromPick` (shared) turns that into the exercise's `metrics`, `bodyFraction`, starting values and categories; `pickFromColumns` reads it back for editing.

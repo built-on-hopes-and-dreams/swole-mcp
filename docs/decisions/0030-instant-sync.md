@@ -1,6 +1,6 @@
 # 0030 — Instant sync: change numbers, a live signal per user, live editors
 
-**Date:** 2026-12-17 · **Status:** proposed (branch claude/instant-sync, not merged; not verified on a device)
+**Date:** 2026-12-17 · **Status:** proposed (branch claude/instant-sync, not merged; not verified on a device) · Amended by 0049 (change log, shadow overlay)
 
 ## Decision
 - **Change numbers, not times.** Every synced row gets `sync_seq`, a per-user number from `public.sync_state` taken by a trigger (`sync_stamp`) with a row lock held to commit, so numbers follow commit order. All rows of one transaction share one number. `sync_pull(after_seq, after_key, max_rows)` pages by `(sync_seq, key)`. Replaces ADR 0021's pull settle window: the old 30-second hold-back (rows changed in the last 30 s were hidden from pulls so slow commits weren't skipped) is gone. The pull cursor is `{v:2, seq, key}`. An old `{at, key}` cursor is refused (400); the new app deletes its stored cursor in a local migration, so its first pull starts from the beginning (last-write-wins makes that safe).

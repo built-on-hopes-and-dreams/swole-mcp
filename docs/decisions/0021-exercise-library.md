@@ -1,6 +1,6 @@
 # 0021 — Exercise library: versioned catalogue, own exercises, on-device search and stats
 
-**Date:** 2026-12-14 · **Status:** accepted; search parts superseded by 0027 · Builds on 0008 (local-first data)
+**Date:** 2026-12-14 · **Status:** accepted; search parts superseded by 0027 · Builds on 0008 (local-first data) · One-document exercises superseded by 0047
 
 ## Decision
 - **One exercise shape, two owners.** `exerciseSchema` (shared) is the whole exercise as one document: muscles with shares inline, categories, equipment, movement pattern, metrics, set types, defaults. Catalogue rows and the user's own exercises store that doc as `jsonb`, so a fork later is a copy of a doc. No `exercise_muscles` child table: nothing queries muscles across exercises on the server, and the phone needs the whole doc anyway.

@@ -1,6 +1,6 @@
 # 0029 — Friends and sharing: read-time copies, one sync registry, library adopt, sign-out hooks
 
-**Date:** 2026-12-15 · **Status:** proposed (branch claude/friends, not merged; edited in place until you accept it) · Builds the Claude Doc "Swole friends and sharing design" (S1 to S16)
+**Date:** 2026-12-15 · **Status:** proposed (branch claude/friends, not merged; edited in place until you accept it) · Builds the Claude Doc "Swole friends and sharing design" (S1 to S16) · Audience rule amended by 0050
 
 ## Decision
 - **Read-time viewer copies, no `social_items` table.** What a friend or stranger sees of a workout is computed when they ask for it, by security-definer `social_*` SQL functions (granted to `service_role` only) that the API calls with the verified viewer id, then cut by the shared `viewerCopy` / `scopeCopy` (`packages/shared/src/social.ts`). The phone's share preview runs the same two functions, so the preview is what friends see. The design doc's filtered-copy table rebuilt on `/sync/push` is replaced.

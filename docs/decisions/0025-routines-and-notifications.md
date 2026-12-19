@@ -1,6 +1,6 @@
 # 0025 — Routines and system notifications
 
-**Date:** 2026-12-14 · **Status:** accepted · Builds on ADR 0008 (local-first sync), 0009 (native timer alert), 0023 (templates)
+**Date:** 2026-12-14 · **Status:** accepted · Builds on ADR 0008 (local-first sync), 0009 (native timer alert), 0023 (templates) · Document shape superseded by 0047
 
 ## Decision: routines
 - **A routine lays templates onto days.** Two kinds: `weekly` (a template per weekday) and `rotation` (a list walked on the chosen training days). It has a start date, an optional end date, a time zone, a missed-workout rule and an optional reminder time. Shared schema and logic: `packages/shared/src/routines.ts`, all pure.

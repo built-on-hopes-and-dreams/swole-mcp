@@ -1,6 +1,6 @@
 # 0023 — Templates are synced plans; workouts remember theirs
 
-**Date:** 2026-12-14 · **Status:** accepted · Replaces the dummy templates of the workout feature (no earlier ADR)
+**Date:** 2026-12-14 · **Status:** accepted · Replaces the dummy templates of the workout feature (no earlier ADR) · Document shapes and plan-id reuse superseded by 0047
 
 ## Decision
 - **A template is a synced entity** (`templateSchema` in `packages/shared/src/templates.ts`, table `workout_templates` with RLS, outbox entity `template`, local table `templates`). It holds a name, a note and planned exercises whose sets have no `doneAt`. Deleting writes a tombstone, so Restore and sync work like workouts (ADR 0008).

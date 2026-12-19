@@ -1,6 +1,6 @@
 # 0008 — Local-first user data: SQLite is the truth, an outbox syncs it
 
-**Date:** 2026-12-13 · **Status:** accepted
+**Date:** 2026-12-13 · **Status:** accepted · Outbox of whole documents and last-write-wins superseded by 0047 and 0049; the catalogue-through-UserScope rule departed from by 0051
 
 ## Decision
 - **Things the user creates** (workouts, then templates, routines, body logs) live in a per-user SQLite file on the device (`user-<id>.data.db`, opened only through `UserScope`). The UI reads and writes it directly. The network is never on the path of a tap.

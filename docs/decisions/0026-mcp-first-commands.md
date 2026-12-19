@@ -1,6 +1,6 @@
 # 0026 — MCP-first: one command registry for the app, the API and agents
 
-**Date:** 2026-12-14 · **Status:** accepted · Builds on ADR 0006 (auth), 0008 (local-first sync)
+**Date:** 2026-12-14 · **Status:** accepted · Builds on ADR 0006 (auth), 0008 (local-first sync) · §2 (phone writes through sync_push) superseded by 0048
 
 ## Context
 The user wants AI agents (Claude and others) to read their training data and write to it: templates, routines, logged workouts, later diet and sleep. In the legacy project, agent writes broke in quiet ways: a template saved without its rest timers, a routine whose warm-up sets carried the working weights. The agent's judgement was often fine; the write path lost or bent what it decided. The user can't review code, so correctness has to come from structure, not from care.
