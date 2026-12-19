@@ -44,9 +44,9 @@ import {
 } from '@swole/shared';
 import { applyRelease, catalogRev, type CatalogRelease } from './catalog';
 import { MIRROR_TABLES } from './mirror.gen';
-import { completeRow, deleteStored, fromStored, keyFromText, keyText, storedRow, toStored, upsertStored } from './rows';
-import { readMeta, writeMeta } from './schema';
-import { sqliteFailure, type SqlDb } from './sqlite';
+import { completeRow, deleteStored, fromStored, keyColumns, keyFromText, keyText, storableColumns, storedRow, toStored, upsertStored } from './rows';
+import { createSnapshotStaging, dropSnapshotStaging, readMeta, stagingTable, writeMeta } from './schema';
+import { sqliteFailure, type SqlDb, type SqlValue } from './sqlite';
 import { LocalStore, LocalTx } from './store';
 import { LocalWriter, referencingRows, referrersOf } from './writer';
 
@@ -682,7 +682,7 @@ export function createEngine(deps: EngineDeps): Engine {
   }
 
   async function pull(quiet = false): Promise<void> {
-    if (readMeta(sql, 'cursor') == null || readMeta(sql, 'snapshot') != null) {
+    if (readMeta(sql, 'cursor') == null) {
       await snapshot();
       quiet = true;
     }
@@ -706,39 +706,28 @@ export function createEngine(deps: EngineDeps): Engine {
 
   // ── snapshot (§5.4) ──────────────────────────────────────────────────────────────────────────
 
+  /**
+   * The snapshot downloads into staging tables while the mirror keeps showing (and commands keep
+   * writing) what it holds; one transaction then swaps the staged rows in, lays every command still
+   * waiting over the server's rows (read from staging, never from the mirror a command just wrote),
+   * parks what can't stand and moves the cursor to the snapshot's. An interrupted snapshot leaves the
+   * mirror and its cursor as they were: the next sync starts it again.
+   */
   async function snapshot(): Promise<void> {
     snapshotting = true;
     notify(['_status']);
     try {
       // The snapshot's rows may name catalogue items newer than this device's: the catalogue comes first.
       for (const d of CATALOG_DOMAINS) await refreshCatalog(d);
-      await transaction(() => {
-        for (const t of [...MIRROR_TABLES].reverse()) sql.execSync(`DELETE FROM "${t}"`);
-        sql.execSync('DELETE FROM _shadow');
-        sql.execSync('DELETE FROM _authors');
-        writeMeta(sql, 'snapshot', 'running');
-        writeMeta(sql, 'cursor', null);
-      });
-      notify(MIRROR_TABLES);
+      await locked(() => createSnapshotStaging(sql));
       let table: string | null = MIRROR_TABLES[0]!;
       let after: Rec | null = null;
       let s: number | null = null;
       while (table) {
         const page = await transport.snapshot({ table, after, s });
         s = page.s;
-        // Pages arrive table by table: a parent may come after a child that names it (foods and their revisions).
-        await locked(() => {
-          sql.execSync('PRAGMA foreign_keys = OFF');
-          sql.execSync('BEGIN');
-          try {
-            for (const row of page.rows) upsertStored(sql, page.table, completeRow(page.table, row));
-            sql.execSync('COMMIT');
-          } catch (e) {
-            sql.execSync('ROLLBACK');
-            throw e;
-          } finally {
-            sql.execSync('PRAGMA foreign_keys = ON');
-          }
+        await transaction(() => {
+          for (const row of page.rows) insertStaged(page.table, completeRow(page.table, row));
         });
         if (page.after) after = page.after;
         else {
@@ -746,21 +735,43 @@ export function createEngine(deps: EngineDeps): Engine {
           after = null;
         }
       }
+      if (s == null) throw new Error('The server answered the snapshot without its change number');
+      const at = s;
       await transaction(() => {
-        // Commands still waiting are laid over the snapshot again.
-        for (const k of sql.getAllSync<{ tbl: string; row_key: string }>('SELECT DISTINCT tbl, row_key FROM _pending_writes')) {
-          const server = storedRow(sql, k.tbl, keyFromText(k.tbl, k.row_key));
+        for (const t of [...MIRROR_TABLES].reverse()) sql.execSync(`DELETE FROM "${t}"`);
+        for (const t of MIRROR_TABLES) {
+          const cols = storableColumns(t).map((c) => `"${c}"`).join(', ');
+          sql.execSync(`INSERT INTO "${t}" (${cols}) SELECT ${cols} FROM "${stagingTable(t)}"`);
+        }
+        // The snapshot is the server's truth: parked rows and other writers' marks from before it go.
+        sql.execSync('DELETE FROM _shadow WHERE NOT EXISTS (SELECT 1 FROM _pending_writes w WHERE w.tbl = _shadow.tbl AND w.row_key = _shadow.row_key)');
+        sql.execSync('DELETE FROM _authors');
+        const keys = sql.getAllSync<{ tbl: string; row_key: string }>('SELECT DISTINCT tbl, row_key FROM _pending_writes');
+        for (const k of keys.sort((a, b) => rankOf(a.tbl) - rankOf(b.tbl))) {
+          const server = stagedRow(k.tbl, keyFromText(k.tbl, k.row_key));
           sql.runSync('INSERT INTO _shadow (tbl, row_key, row) VALUES (?, ?, ?) ON CONFLICT (tbl, row_key) DO UPDATE SET row = excluded.row', k.tbl, k.row_key, server ? json(server) : null);
           rebuild(k.tbl, k.row_key);
         }
-        writeMeta(sql, 'cursor', String(s ?? 0));
-        writeMeta(sql, 'snapshot', null);
+        settleForeignKeys();
+        markWaiting();
+        dropSnapshotStaging(sql);
+        writeMeta(sql, 'cursor', String(at));
       });
-      notify(MIRROR_TABLES);
+      notify([...MIRROR_TABLES, '_pending']);
     } finally {
       snapshotting = false;
       notify(['_status']);
     }
+  }
+
+  function insertStaged(t: string, row: Rec): void {
+    const cols = storableColumns(t);
+    sql.runSync(`INSERT OR REPLACE INTO "${stagingTable(t)}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...cols.map((c) => row[c] as SqlValue));
+  }
+
+  function stagedRow(t: string, key: Rec): Rec | null {
+    const cols = keyColumns(t);
+    return sql.getFirstSync<Rec>(`SELECT * FROM "${stagingTable(t)}" WHERE ${cols.map((c) => `"${c}" = ?`).join(' AND ')}`, ...cols.map((c) => key[c] as SqlValue));
   }
 
   // ── scheduling ───────────────────────────────────────────────────────────────────────────────

@@ -381,6 +381,43 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
     converged(p, me);
   });
 
+  test('a snapshot fills staging: the mirror shows its rows until the swap, an interrupted one leaves them, a command run during it and refused leaves no ghost', async () => {
+    const me = user();
+    const p = await phone(me);
+    await template(p, 'Before');
+    const running = (await p.engine.run<{ workoutId: string }>('start_workout', { name: 'Garage' })).output.workoutId;
+    const w = (await agentOk(me, 'log_workout', { name: 'Lift', startedAt: '2026-12-18T10:00:00Z', endedAt: '2026-12-18T11:00:00Z', exercises: [{ exerciseId: BENCH, sets: [{ values: { load: 50, reps: 5 } }] }] })).workout;
+    await p.engine.sync();
+    const [inst] = p.engine.read('workout_exercises', { workout_id: w.id });
+    // The workout goes elsewhere, and the server forgets the history before it: the next pull resets.
+    await agentOk(me, 'delete_workout', { workoutId: w.id, version: w.version });
+    k.kit.pg.sql(`update sync.state set min_seq = seq where owner_id = '${me}';`);
+    const shown = () => ({ templates: p.engine.read('templates', { name: 'Before' }).length, running: p.engine.read('workouts', { id: running }).length });
+
+    p.fail('offline', 1, 'sync/snapshot');
+    await p.engine.sync();
+    assert.match(p.engine.status().lastError ?? '', /^0/, 'the snapshot was cut off');
+    assert.deepEqual(shown(), { templates: 1, running: 1 }, 'an interrupted snapshot leaves the mirror as it was');
+
+    let pages = 0;
+    let added: string | null = null;
+    p.before = async (call) => {
+      if (call !== 'GET /v1/sync/snapshot' || ++pages !== 3) return;
+      assert.deepEqual(shown(), { templates: 1, running: 1 }, 'the mirror is usable while pages download');
+      added = (await p.engine.run<{ setId: string }>('add_workout_set', { instanceId: inst!.id as string, values: { load: 55, reps: 5 } })).output.setId;
+    };
+    await p.engine.sync();
+    p.before = null;
+    assert.equal(p.engine.status().lastError, null);
+    assert.ok(added);
+    assert.equal(p.engine.read('workouts', { id: w.id }).length, 0, 'the snapshot brought the delete');
+    assert.equal(p.engine.read('workout_sets', { id: added }).length, 0, 'the set run during the snapshot has no parent: out of the mirror');
+    assert.equal(p.engine.status().conflicted, 1, 'waiting on sync');
+    await p.engine.sync();
+    assert.equal(p.engine.rejected()[0]?.command, 'add_workout_set');
+    converged(p, me);
+  });
+
   test('an agent change lights the live marks with who and which columns; a first sync is quiet', async () => {
     const { createLiveMarks } = await import('./marks');
     const me = user();

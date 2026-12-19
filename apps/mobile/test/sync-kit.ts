@@ -41,6 +41,8 @@ export interface Phone {
    */
   fail(mode: 'drop' | 'offline' | 'error' | null, times?: number, only?: string): void;
   calls: string[];
+  /** Runs before each transport call (its method and path), awaited: a step taken while a sync is under way. */
+  before: ((call: string) => Promise<void> | void) | null;
 }
 
 export interface SyncKit {
@@ -85,8 +87,20 @@ export async function startSyncKit(users: string[]): Promise<SyncKit> {
       let left = 0;
       let only: string | undefined;
       const calls: string[] = [];
+      const phone: Phone = {
+        engine: null as unknown as Engine,
+        sql,
+        calls,
+        before: null,
+        fail(m, times = 1, path) {
+          mode = m;
+          left = m ? times : 0;
+          only = path;
+        },
+      };
       const call = async (method: 'GET' | 'POST', url: string, body?: unknown) => {
         calls.push(`${method} ${url.split('?')[0]}`);
+        await phone.before?.(`${method} ${url.split('?')[0]}`);
         const m = left > 0 && (!only || url.includes(`/${only}`)) ? mode : null;
         if (m) left--;
         if (m === 'offline') throw new HttpError(0, undefined, 'offline');
@@ -114,16 +128,8 @@ export async function startSyncKit(users: string[]): Promise<SyncKit> {
         clearTimeout: () => {},
         log: () => {},
       });
-      return {
-        engine,
-        sql,
-        calls,
-        fail(m, times = 1, path) {
-          mode = m;
-          left = m ? times : 0;
-          only = path;
-        },
-      };
+      phone.engine = engine;
+      return phone;
     },
     async agent(user, name, input, scopes = AGENT_SCOPES) {
       const def = commandByName(name)!;

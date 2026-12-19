@@ -7,6 +7,7 @@
  */
 import { AGGREGATES } from '@swole/shared';
 import { MIRROR_DDL, MIRROR_SCHEMA_HASH, MIRROR_TABLES } from './mirror.gen';
+import { keyColumns, storableColumns } from './rows';
 import type { SqlDb } from './sqlite';
 
 /**
@@ -121,7 +122,28 @@ function dropAll(sql: SqlDb) {
 }
 
 function dropMirror(sql: SqlDb) {
+  dropSnapshotStaging(sql);
   for (const t of [...LOCAL_TABLES, ...[...MIRROR_TABLES].reverse()]) sql.execSync(`DROP TABLE IF EXISTS main."${t}"`);
+}
+
+// ── snapshot staging (build spec §5.4) ─────────────────────────────────────────────────────────
+
+/**
+ * The table a snapshot fills for a mirror table: the stored columns and the key, nothing else (the
+ * mirror's constraints hold at the swap). The mirror keeps showing its rows while pages download; the
+ * swap replaces them in one transaction (engine.ts snapshot).
+ */
+export const stagingTable = (t: string) => `_snap_${t}`;
+
+/** Empty staging tables for every mirror table (an interrupted snapshot's leftovers go). */
+export function createSnapshotStaging(sql: SqlDb): void {
+  dropSnapshotStaging(sql);
+  for (const t of MIRROR_TABLES)
+    sql.execSync(`CREATE TABLE "${stagingTable(t)}" (${storableColumns(t).map((c) => `"${c}"`).join(', ')}, PRIMARY KEY (${keyColumns(t).map((c) => `"${c}"`).join(', ')}))`);
+}
+
+export function dropSnapshotStaging(sql: SqlDb): void {
+  for (const { name } of sql.getAllSync<{ name: string }>(`SELECT name FROM main.sqlite_master WHERE type = 'table' AND name GLOB '_snap_*'`)) sql.execSync(`DROP TABLE main."${name}"`);
 }
 
 /**
