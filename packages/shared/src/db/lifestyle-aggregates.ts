@@ -22,6 +22,8 @@ const str = (v: unknown): string | null => (v == null ? null : String(v));
 const bool = (v: unknown) => v === true || v === 1;
 /** `HH:MM` from a stored time (`HH:MM:SS` in Postgres). */
 const hhmm = (v: unknown): string | null => (v == null ? null : String(v).slice(0, 5));
+/** A `time` column as Postgres stores it (`HH:MM:SS`), so what is written reads back the same. */
+export const timeCol = (t: string | null): string | null => (t == null ? null : t.length === 5 ? `${t}:00` : t);
 
 const nutrientCols = (values: Nutrients | null | undefined): Rec => Object.fromEntries(NUTRIENT_IDS.map((id) => [id, values?.[id] ?? null]));
 const nutrientsOf = (r: Rec): Nutrients => {
@@ -221,7 +223,7 @@ export const dailyStackAggregate: AggregateDef<DailyStack> = {
   keep: ['archived_at'],
   keyOf: (s) => ({ id: s.id }),
   toRows: (owner, s) => ({
-    daily_stacks: [{ owner_id: owner, id: s.id, name: s.name, auto_log: s.autoLog, meal_slot_id: s.mealSlotId, local_time: s.localTime, archived_at: null }],
+    daily_stacks: [{ owner_id: owner, id: s.id, name: s.name, auto_log: s.autoLog, meal_slot_id: s.mealSlotId, local_time: timeCol(s.localTime), archived_at: null }],
     daily_stack_items: itemRows(owner, 'stack_id', s.id, s.items),
   }),
   fromRows: (rows) => {
@@ -430,7 +432,7 @@ export const mealSlotAggregate: AggregateDef<MealSlot> = {
   children: [],
   keep: ['archived_at'],
   keyOf: (m) => ({ id: m.id }),
-  toRows: (owner, m) => ({ meal_slots: [{ owner_id: owner, id: m.id, name: m.name, usual_time: m.usualTime, position: m.position, archived_at: null }] }),
+  toRows: (owner, m) => ({ meal_slots: [{ owner_id: owner, id: m.id, name: m.name, usual_time: timeCol(m.usualTime), position: m.position, archived_at: null }] }),
   fromRows: (rows) => {
     const m = rows.meal_slots![0]!;
     return { id: String(m.id), name: String(m.name), usualTime: hhmm(m.usual_time), position: String(m.position) };
@@ -717,7 +719,7 @@ export const lifestyleSettingsAggregate: AggregateDef<LifestyleSettings> = {
     work_days: s.workDays.map((weekday) => ({ owner_id: owner, weekday })),
     tracked_sites: s.trackedSites.map((t, position) => ({ owner_id: owner, site_id: t.siteId, side: t.side, pose: t.pose, position })),
     source_preferences: s.sourcePreferences.map((p) => ({ owner_id: owner, data_kind: p.dataKind, source_id: p.sourceId })),
-    reminder_settings: s.reminders.map((r) => ({ owner_id: owner, kind: r.kind, enabled: r.enabled, local_time: r.localTime })),
+    reminder_settings: s.reminders.map((r) => ({ owner_id: owner, kind: r.kind, enabled: r.enabled, local_time: timeCol(r.localTime) })),
   }),
   fromRows(rows: RowSet) {
     const s = rows.lifestyle_settings![0]!;

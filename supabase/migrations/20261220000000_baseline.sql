@@ -7,7 +7,8 @@
 -- 0. Extensions, schemas, roles
 -- ════════════════════════════════════════════════════════════════════════════
 create extension if not exists btree_gist;
-create extension if not exists pg_trgm;
+create schema if not exists extensions;
+create extension if not exists pg_trgm with schema extensions;  -- qualified everywhere: swole_api runs with an empty search_path
 
 create schema app;      -- domain tables; NOT in Supabase's exposed schemas (Data API off for it)
 create schema sync;     -- registry, change log, generic functions
@@ -20,6 +21,7 @@ alter role swole_api set timezone = 'UTC';
 alter role swole_api set search_path = '';
 alter role swole_api set statement_timeout = '15s';
 grant usage on schema app, sync to swole_api;
+grant usage on schema extensions to swole_api;                -- trigram search (find_foods)
 revoke all on schema app, sync, private from public, anon, authenticated;
 
 -- ════════════════════════════════════════════════════════════════════════════
@@ -276,7 +278,7 @@ create table app.exercises (                                  -- root
   check ((owner_id = '00000000-0000-0000-0000-0000000000ca') = (catalog_rev is not null)),
   check (owner_id = '00000000-0000-0000-0000-0000000000ca' or (image_path is null and replaced_by_id is null)));
 create index exercises_catalog_rev on app.exercises (catalog_rev) where catalog_rev is not null;
-create index exercises_name_trgm on app.exercises using gin (name gin_trgm_ops);
+create index exercises_name_trgm on app.exercises using gin (name extensions.gin_trgm_ops);
 -- No unique name: duplicate own names are kept with a same_name notice (today's rule, ADR 0026).
 
 -- Children carry the exercise's owner; catalogue children belong to the catalogue account.
@@ -851,7 +853,7 @@ create table app.food_revisions (                             -- immutable once 
   primary key (owner_id, food_id, revision),
   foreign key (owner_id, food_id) references app.foods on delete cascade);
 create index food_revisions_fts on app.food_revisions using gin (to_tsvector('simple', name || ' ' || coalesce(brand, ''))) where catalog_rev is not null;
-create index food_revisions_trgm on app.food_revisions using gin (name gin_trgm_ops) where catalog_rev is not null;
+create index food_revisions_trgm on app.food_revisions using gin (name extensions.gin_trgm_ops) where catalog_rev is not null;
 alter table app.foods add foreign key (owner_id, id, current_revision) references app.food_revisions (owner_id, food_id, revision) deferrable initially deferred;
 
 create table app.recipe_ingredients (                         -- part of one recipe revision, frozen by reference
@@ -883,7 +885,7 @@ create table app.food_aliases (                               -- catalogue only 
   lang text not null check (lang in ('en','hi','hinglish')),
   primary key (owner_id, food_id, alias),
   foreign key (owner_id, food_id) references app.foods on delete cascade);
-create index food_aliases_trgm on app.food_aliases using gin (alias gin_trgm_ops);
+create index food_aliases_trgm on app.food_aliases using gin (alias extensions.gin_trgm_ops);
 
 create table app.food_search_vectors (                        -- catalogue only: meaning search on the phone (lifestyle 2.5, ADR 0027); shipped in food releases
   owner_id uuid not null default '00000000-0000-0000-0000-0000000000ca' check (owner_id = '00000000-0000-0000-0000-0000000000ca'),

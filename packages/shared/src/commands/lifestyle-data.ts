@@ -6,7 +6,7 @@
  */
 import { dateKeyAt } from '../calendar.ts';
 import { CATALOGUE_ACCOUNT } from '../db/registry.ts';
-import { foodAggregate, type Food, type FoodEntry, type FoodRevision, revisionOf, type MealSlot } from '../db/lifestyle-aggregates.ts';
+import { timeCol, type Food, type FoodEntry, type FoodRevision, revisionOf, type MealSlot } from '../db/lifestyle-aggregates.ts';
 import type { BaseTx } from '../db/tx.ts';
 import type { Rec } from '../db/sql.ts';
 import { freshKeys } from '../db/positions.ts';
@@ -90,7 +90,7 @@ export async function mealSlots(tx: BaseTx): Promise<MealSlot[]> {
   const made: MealSlot[] = [];
   for (const [i, d] of DEFAULT_MEAL_SLOTS.entries()) {
     const slot: MealSlot = { id: tx.derivedId(tx.owner, 'meal_slot', d.name), name: d.name, usualTime: d.usualTime, position: positions[i]! };
-    if (await tx.insertIfAbsent('meal_slots', { id: slot.id, name: slot.name, usual_time: slot.usualTime, position: slot.position, archived_at: null })) made.push(slot);
+    if (await tx.insertIfAbsent('meal_slots', { id: slot.id, name: slot.name, usual_time: timeCol(slot.usualTime), position: slot.position, archived_at: null })) made.push(slot);
   }
   return made;
 }
