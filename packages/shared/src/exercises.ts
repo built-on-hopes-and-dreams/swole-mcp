@@ -234,22 +234,6 @@ export function usableUnits(units: Readonly<Record<string, string>>, metrics: re
   return out;
 }
 
-/**
- * GET /exercises?since=<version>. Each `doc` is checked on the phone one by one with
- * exerciseSchema: a row an older app can't read yet is skipped, never the whole update.
- */
-export const catalogPullResponseSchema = z.object({
-  version: z.number().int().min(0),
-  exercises: z.array(
-    z.object({
-      doc: z.unknown(),
-      deleted: z.boolean(),
-      /** The server's meaning-search vector for this row (catalogVectorSchema), checked on the phone; null when none was made. */
-      vector: z.unknown().optional(),
-    }),
-  ),
-});
-export type CatalogPullResponse = z.infer<typeof catalogPullResponseSchema>;
 
 // ── columns of an exercise a user makes ───────────────────────────────────────
 

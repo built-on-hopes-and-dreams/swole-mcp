@@ -6,6 +6,11 @@ export const env = {
    * metadata and the consent page are built from it. Render sets RENDER_EXTERNAL_URL itself.
    */
   publicUrl: (process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? `http://localhost:${process.env.PORT ?? 3000}`).replace(/\/+$/, ''),
+  /**
+   * The API's own database login (role swole_api, no BYPASSRLS) through the Supabase pooler in
+   * transaction mode: every data query runs through it, under RLS (ADR 0048).
+   */
+  databaseUrl: process.env.DATABASE_URL ?? '',
   supabaseUrl: process.env.SUPABASE_URL ?? '',
   /** Public key; per-request clients use it + the caller's JWT so Postgres RLS applies. */
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? '',

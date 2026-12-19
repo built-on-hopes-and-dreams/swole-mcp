@@ -5,7 +5,6 @@ import {
   syncIdOf,
   syncPushRequestSchema,
   type ApiError,
-  type CatalogPullResponse,
   type SyncPullResponse,
   type SyncPushResponse,
 } from '@swole/shared';
@@ -28,7 +27,6 @@ export function decodeCursor(text: string): PullCursor | null {
 }
 
 /**
- * GET /exercises?since=<catalogue version>: catalogue rows changed after that version.
  * POST /sync/push: the device's outbox (ADR 0008). Every document is checked against its
  *   entity's schema here; the database applies the valid ones with last-write-wins.
  * GET /sync/pull?cursor=: the caller's own records changed after the cursor.
@@ -44,15 +42,6 @@ export interface LibraryHooks {
 export const libraryRoutes =
   (store: LibraryStore, hooks: LibraryHooks = {}): FastifyPluginAsync =>
   async (app) => {
-    app.get('/exercises', async (req, reply): Promise<CatalogPullResponse | void> => {
-      const raw = (req.query as { since?: string }).since ?? '0';
-      const since = Number(raw);
-      if (!/^\d{1,9}$/.test(raw) || !Number.isSafeInteger(since)) {
-        return fail(reply, 400, { error: 'bad_request', code: 'invalid', message: 'since must be a catalogue version' });
-      }
-      return store.catalog(req.auth.token, since);
-    });
-
     app.post('/sync/push', async (req, reply): Promise<SyncPushResponse | void> => {
       const parsed = syncPushRequestSchema.safeParse(req.body ?? {});
       if (!parsed.success) {

@@ -16,7 +16,6 @@ function fakeStore(rows: PullRow[] = []) {
   const pushed: PushChange[][] = [];
   const pulls: (PullCursor | null)[] = [];
   const store: LibraryStore = {
-    catalog: async (_t, since) => ({ version: 3, exercises: since < 3 ? [{ doc: { id: 'cat-x' }, deleted: false }] : [] }),
     push: async (_t, changes) => {
       pushed.push(changes);
       return changes.map((c) => ({ seq: c.seq, status: 'ok' as const }));
@@ -46,15 +45,6 @@ async function setup(rows?: PullRow[]) {
 
 const customDoc = (over: object = {}) => ({
   id: X, name: 'Cable fly', muscles: [{ slug: 'chest', share: 1 }], metrics: ['load', 'reps'], updatedAt: T, ...over,
-});
-
-test('catalogue delta needs a sign-in and a whole-number version', async () => {
-  const { app, call } = await setup();
-  assert.equal((await app.inject({ method: 'GET', url: '/exercises' })).statusCode, 401);
-  assert.equal((await call('GET', '/exercises?since=1')).json().exercises.length, 1);
-  assert.equal((await call('GET', '/exercises?since=3')).json().exercises.length, 0);
-  for (const bad of ['-1', 'abc', '1.5']) assert.equal((await call('GET', `/exercises?since=${bad}`)).statusCode, 400);
-  await app.close();
 });
 
 test('push validates every document and passes only valid ones on', async () => {

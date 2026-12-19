@@ -37,3 +37,4 @@ export * from './db/audience-rules.gen.ts';
 export * from './db/lookups.ts';
 export * from './db/schema.gen.ts';
 export * from './db/rows.gen.ts';
+export * from './catalog.ts';

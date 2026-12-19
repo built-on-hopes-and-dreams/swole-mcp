@@ -16,7 +16,8 @@
     "@supabase/supabase-js": "^2.120.0",
     "@swole/shared": "*",
     "fastify": "^5.12.9",
-    "jose": "^6.3.1"
+    "jose": "^6.3.1",
+    "postgres": "^4.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

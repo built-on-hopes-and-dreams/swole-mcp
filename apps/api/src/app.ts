@@ -17,11 +17,15 @@ import { agentRoutes } from './agents/routes.js';
 import { afterWorkoutsPushed, socialRoutes } from './social/routes.js';
 import { supabaseSocialStore, type SocialStore } from './social/store.js';
 import { expoPushSender, type PushSender } from './social/push.js';
+import { catalogRoutes } from './catalog/routes.js';
+import { pgCatalogStore, type CatalogStore } from './catalog/store.js';
+import { database } from './db/client.js';
 
 export interface AppDeps {
   verifyToken: TokenVerifier;
   profiles: ProfileStore;
   library: LibraryStore;
+  catalog: CatalogStore;
   commands: CommandStore;
   oauth: OAuthGateway;
   social: SocialStore;
@@ -36,6 +40,7 @@ const defaultDeps = (): AppDeps => ({
   verifyToken: supabaseTokenVerifier(env.supabaseUrl),
   profiles: supabaseProfileStore,
   library: supabaseLibraryStore,
+  catalog: pgCatalogStore(() => database(env.databaseUrl)),
   commands: supabaseCommandStore(),
   oauth: supabaseOAuthGateway(),
   social: supabaseSocialStore(supabaseProfileStore.avatarUrl),
@@ -63,6 +68,7 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
   // Protected by default: add new user-facing routes here. Agents' tokens are refused.
   const userRoutes: FastifyPluginAsync = async (scope) => {
     await scope.register(profileRoutes(d.profiles));
+    await scope.register(catalogRoutes(d.catalog));
     await scope.register(libraryRoutes(d.library, { afterWorkouts: afterWorkoutsPushed(d.social, d.push) }));
     await scope.register(agentRoutes(d.commands, d.oauth));
     await scope.register(socialRoutes({ store: d.social, push: d.push, admins: d.admins }));

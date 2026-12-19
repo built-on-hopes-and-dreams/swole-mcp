@@ -1,4 +1,4 @@
-import type { CatalogPullResponse, SyncEntity } from '@swole/shared';
+import type { SyncEntity } from '@swole/shared';
 import { supabaseAsUser } from '../supabase.js';
 
 /** A change that passed validation, as public.sync_push takes it. */
@@ -33,19 +33,13 @@ export interface PullCursor {
   key: string;
 }
 
-/** Exercise library + sync persistence, always as the calling user (RLS). Injected for tests. */
+/** Sync persistence, always as the calling user (RLS). Injected for tests. */
 export interface LibraryStore {
-  catalog(token: string, since: number): Promise<CatalogPullResponse>;
   push(token: string, changes: PushChange[]): Promise<PushResult[]>;
   pull(token: string, after: PullCursor | null, limit: number): Promise<PullRow[]>;
 }
 
 export const supabaseLibraryStore: LibraryStore = {
-  async catalog(token, since) {
-    const { data, error } = await supabaseAsUser(token).rpc('catalog_pull', { since });
-    if (error) throw new Error(error.message);
-    return data as CatalogPullResponse;
-  },
   async push(token, changes) {
     const { data, error } = await supabaseAsUser(token).rpc('sync_push', { changes });
     if (error) throw new Error(error.message);

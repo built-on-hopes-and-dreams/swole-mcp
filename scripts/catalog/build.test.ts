@@ -1,20 +1,15 @@
-// replacements.json is checked against the catalogue, and the seed writes a retired row's
-// replacedBy into its doc so phones pull it. The SQL part runs on a throwaway Postgres; it skips
-// without Postgres binaries.
+// replacements.json is checked against the catalogue, and the seed writes the catalogue as rows of
+// app.exercises and its child tables (ADR 0051): changed exercises get the release's catalog_rev,
+// a retired one keeps its row, archived, with its replacement, and a re-run changes nothing. The SQL
+// part runs on a throwaway Postgres with the baseline and lookups (not the shipped catalogue seed);
+// it skips without Postgres binaries.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { exerciseSchema, type Exercise } from '@swole/shared';
-import { PG_BIN, startPg, type Pg } from '../../apps/api/src/db/pg-harness.ts';
-import { checkReplacements, seedSql } from './build.ts';
+import { PG_BIN, schemaFiles, startPg, type Pg } from '../../apps/api/src/db/pg-harness.ts';
+import { checkReplacements, exerciseRows, seedSql } from './build.ts';
 
-const root = join(import.meta.dirname, '..', '..');
-const migrations = ['20261214072621_exercise_library.sql', '20261215012640_catalog_vectors_images.sql'].map((f) =>
-  readFileSync(join(root, 'supabase/migrations', f), 'utf8'),
-);
-const A = '00000000-0000-4000-8000-00000000000a';
-const asA = { role: 'authenticated' as const, uid: A };
 const ex = (id: string, over: Partial<Exercise> = {}) => exerciseSchema.parse({ id, name: id, metrics: ['reps'], ...over });
 
 describe('replacements.json', () => {
@@ -31,34 +26,66 @@ describe('replacements.json', () => {
   });
 });
 
+describe('exercise rows', () => {
+  test('carry every part of the document, columns in order with their starting values', () => {
+    const r = exerciseRows(ex('cat-x', { metrics: ['load', 'reps'], defaults: { reps: 10 }, aliases: ['x lift'] }), false);
+    assert.deepEqual(r.metrics, [
+      { exercise_id: 'cat-x', metric_id: 'load', position: 0, default_value: null },
+      { exercise_id: 'cat-x', metric_id: 'reps', position: 1, default_value: 10 },
+    ]);
+    assert.deepEqual(r.aliases, [{ exercise_id: 'cat-x', alias: 'x lift' }]);
+    assert.equal(r.exercise.retired, false);
+  });
+  test('refuse what the tables would silently lose', () => {
+    assert.throws(() => exerciseRows(ex('cat-x', { aliases: ['a', 'a'] }), false), /twice/);
+    assert.throws(() => exerciseRows({ ...ex('cat-x'), defaults: { load: 5 } }, false), /columns it doesn't have/);
+  });
+});
+
 describe('seed with retired rows', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)' }, () => {
   let pg: Pg;
+  const rows = () =>
+    pg.json<{ id: string; rev: number; archived: boolean; replaced: string | null }[]>(
+      `select json_agg(json_build_object('id', id, 'rev', catalog_rev, 'archived', archived_at is not null, 'replaced', replaced_by_id) order by id) from app.exercises where id like 'cat-%';`,
+    );
+  const writes = () => pg.sql(`select string_agg(xmin::text, ',' order by id) from app.exercises where id like 'cat-%';`);
   before(async () => {
-    pg = await startPg();
-    pg.sql(`insert into auth.users (id) values ('${A}');`);
-    for (const m of migrations) pg.sql(m);
+    pg = await startPg({ schema: false });
+    for (const f of schemaFiles().filter((f) => !/10_exercises/.test(f))) pg.sql(readFileSync(f, 'utf8'));
     pg.sql(seedSql(1, [ex('cat-old-row'), ex('cat-keep'), ex('cat-plain-gone')], []));
   });
   after(() => pg?.stop());
 
-  test('a retired row carries its replacement, a re-run changes nothing, and the pull sends it', () => {
+  test('a retired row is archived with its replacement, a re-run changes nothing, and only changed rows move to the release', () => {
     const v2 = seedSql(2, [ex('cat-keep'), ex('cat-new-row')], [ex('cat-old-row', { replacedBy: 'cat-new-row' }), ex('cat-plain-gone')]);
     pg.sql(v2);
-    const stamp = pg.sql(`select max(changed_at) from public.exercises;`);
+    assert.deepEqual(rows(), [
+      { id: 'cat-keep', rev: 1, archived: false, replaced: null },
+      { id: 'cat-new-row', rev: 2, archived: false, replaced: null },
+      { id: 'cat-old-row', rev: 2, archived: true, replaced: 'cat-new-row' },
+      { id: 'cat-plain-gone', rev: 2, archived: true, replaced: null },
+    ]);
+    const stamp = writes();
     pg.sql(v2);
-    assert.equal(pg.sql(`select max(changed_at) from public.exercises;`), stamp, 're-run touched rows');
-    const delta = pg.json<{ exercises: { doc: Exercise; deleted: boolean }[] }>(`select public.catalog_pull(1);`, asA);
+    assert.equal(writes(), stamp, 're-run touched rows');
+    assert.equal(pg.sql(`select string_agg(rev::text, ',' order by rev) from app.catalog_releases where domain = 'exercises';`), '1,2');
+
+    // A later version that drops the replacement takes it out of the row again; a changed child moves its exercise.
+    pg.sql(seedSql(3, [ex('cat-keep', { aliases: ['keeper'] }), ex('cat-new-row')], [ex('cat-old-row'), ex('cat-plain-gone')]));
     assert.deepEqual(
-      delta.exercises.map((e) => [e.doc.id, e.deleted, e.doc.replacedBy ?? null]),
+      rows().map((r) => [r.id, r.rev, r.replaced]),
       [
-        ['cat-new-row', false, null],
-        ['cat-old-row', true, 'cat-new-row'],
-        ['cat-plain-gone', true, null],
+        ['cat-keep', 3, null],
+        ['cat-new-row', 2, null],
+        ['cat-old-row', 3, null],
+        ['cat-plain-gone', 2, null],
       ],
     );
-    // A later version that drops the replacement takes it out of the doc again.
-    pg.sql(seedSql(3, [ex('cat-keep'), ex('cat-new-row')], [ex('cat-old-row'), ex('cat-plain-gone')]));
-    const v3 = pg.json<{ exercises: { doc: Exercise }[] }>(`select public.catalog_pull(2);`, asA);
-    assert.deepEqual(v3.exercises.map((e) => [e.doc.id, e.doc.replacedBy ?? null]), [['cat-old-row', null]]);
+    assert.equal(pg.sql(`select alias from app.exercise_aliases where exercise_id = 'cat-keep';`), 'keeper');
+  });
+
+  test('an exercise that left the source without a retired entry is archived', () => {
+    pg.sql(seedSql(4, [ex('cat-new-row')], [ex('cat-old-row'), ex('cat-plain-gone')]));
+    assert.deepEqual(rows().find((r) => r.id === 'cat-keep'), { id: 'cat-keep', rev: 4, archived: true, replaced: null });
   });
 });
