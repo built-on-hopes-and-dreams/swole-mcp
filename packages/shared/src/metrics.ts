@@ -21,16 +21,23 @@ export interface MetricDefinition {
   better: 'higher' | 'lower';
   /** How this value affects the load moved, for effective-load / volume math. */
   loadRole?: 'external' | 'added' | 'assisting' | 'bodyweight';
+  /**
+   * Data limits (owner's answer O6, ADR 0047): the largest value a set may hold, in SI, and whether
+   * only whole numbers are allowed. Every value is finite and >= 0. `npm run db:checks` writes these
+   * into the set tables' CHECK, which reaches the row codecs; `metricValueSchema` reads them too.
+   */
+  max?: number;
+  integer?: boolean;
 }
 
 export const METRICS = [
-  { id: 'load', label: 'Weight', quantity: 'load', better: 'higher', loadRole: 'external' },
-  { id: 'added_load', label: 'Added weight', quantity: 'load', better: 'higher', loadRole: 'added' },
+  { id: 'load', label: 'Weight', quantity: 'load', better: 'higher', loadRole: 'external', max: 2000 },
+  { id: 'added_load', label: 'Added weight', quantity: 'load', better: 'higher', loadRole: 'added', max: 2000 },
   { id: 'assistance', label: 'Assistance', quantity: 'load', better: 'lower', loadRole: 'assisting' },
-  { id: 'reps', label: 'Reps', quantity: 'count', better: 'higher' },
-  { id: 'duration', label: 'Time', quantity: 'duration', better: 'higher' },
+  { id: 'reps', label: 'Reps', quantity: 'count', better: 'higher', max: 1000, integer: true },
+  { id: 'duration', label: 'Time', quantity: 'duration', better: 'higher', max: 86_400 },
   { id: 'rest', label: 'Rest', quantity: 'duration', better: 'lower' },
-  { id: 'distance', label: 'Distance', quantity: 'distance', better: 'higher' },
+  { id: 'distance', label: 'Distance', quantity: 'distance', better: 'higher', max: 1_000_000 },
   { id: 'pace', label: 'Pace', quantity: 'pace', better: 'lower' },
   { id: 'body_mass', label: 'Body weight', quantity: 'body_mass', better: 'higher', loadRole: 'bodyweight' },
   { id: 'speed', label: 'Speed', quantity: 'speed', better: 'higher' },
@@ -41,6 +48,16 @@ export const METRICS = [
 
 export type MetricId = (typeof METRICS)[number]['id'];
 export const metric = (id: MetricId): MetricDefinition => METRICS.find((m) => m.id === id)!;
+
+/** Why a set value breaks its metric's limits, or null when it fits (finite, >= 0, under `max`, whole when `integer`). */
+export function metricValueProblem(id: MetricId, v: number): string | null {
+  const m = metric(id);
+  if (!Number.isFinite(v)) return `${m.label} must be a number`;
+  if (v < 0) return `${m.label} can't be negative`;
+  if (m.max != null && v > m.max) return `${m.label} can be at most ${m.max}`;
+  if (m.integer && !Number.isInteger(v)) return `${m.label} must be a whole number`;
+  return null;
+}
 
 /**
  * Load actually moved in one rep, in kg. `bodyFraction` is how much of the body the exercise

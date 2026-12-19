@@ -405,13 +405,13 @@ create table app.template_sets (                              -- a planned set (
   foreign key (owner_id, template_exercise_id, template_id) references app.template_exercises (owner_id, id, template_id) on delete cascade,
   -- BEGIN GENERATED metric values: template_sets (npm run db:checks from METRICS, bit order: finite, >= 0, and only for declared columns)
   constraint template_sets__values check (
-        (m_load       is null or (m_load       >= 0 and m_load       < 'Infinity' and metric_mask & 1    <> 0))
-    and (m_added_load is null or (m_added_load >= 0 and m_added_load < 'Infinity' and metric_mask & 2    <> 0))
+        (m_load       is null or (m_load       >= 0 and m_load       <= 2000 and metric_mask & 1    <> 0))
+    and (m_added_load is null or (m_added_load >= 0 and m_added_load <= 2000 and metric_mask & 2    <> 0))
     and (m_assistance is null or (m_assistance >= 0 and m_assistance < 'Infinity' and metric_mask & 4    <> 0))
-    and (m_reps       is null or (m_reps       >= 0 and m_reps       < 'Infinity' and metric_mask & 8    <> 0))
-    and (m_duration   is null or (m_duration   >= 0 and m_duration   < 'Infinity' and metric_mask & 16   <> 0))
+    and (m_reps       is null or (m_reps       >= 0 and m_reps       <= 1000 and m_reps       = trunc(m_reps) and metric_mask & 8    <> 0))
+    and (m_duration   is null or (m_duration   >= 0 and m_duration   <= 86400 and metric_mask & 16   <> 0))
     and (m_rest       is null or (m_rest       >= 0 and m_rest       < 'Infinity' and metric_mask & 32   <> 0))
-    and (m_distance   is null or (m_distance   >= 0 and m_distance   < 'Infinity' and metric_mask & 64   <> 0))
+    and (m_distance   is null or (m_distance   >= 0 and m_distance   <= 1000000 and metric_mask & 64   <> 0))
     and (m_pace       is null or (m_pace       >= 0 and m_pace       < 'Infinity' and metric_mask & 128  <> 0))
     and (m_body_mass  is null or (m_body_mass  >= 0 and m_body_mass  < 'Infinity' and metric_mask & 256  <> 0))
     and (m_speed      is null or (m_speed      >= 0 and m_speed      < 'Infinity' and metric_mask & 512  <> 0))
@@ -502,6 +502,7 @@ create table app.workouts (                                   -- root
   seq bigint not null default 0, version bigint not null default 0,
   primary key (owner_id, id),
   check (ended_at is null or ended_at >= started_at),
+  constraint workouts__ended_at__24h check (ended_at is null or ended_at <= started_at + interval '24 hours'),  -- O6: a workout lasts at most 24 hours
   check (ended_at is null or char_length(name) >= 1),
   check ((routine_id is null) = (routine_occurrence is null)),
   foreign key (owner_id, template_id) references app.templates (owner_id, id),
@@ -576,13 +577,13 @@ create table app.workout_sets (
   foreign key (owner_id, template_set_id) references app.template_sets (owner_id, id) on delete set null (template_set_id),
   -- BEGIN GENERATED metric values: workout_sets (npm run db:checks from METRICS, bit order: finite, >= 0, and only for declared columns)
   constraint workout_sets__values check (
-        (m_load       is null or (m_load       >= 0 and m_load       < 'Infinity' and metric_mask & 1    <> 0))
-    and (m_added_load is null or (m_added_load >= 0 and m_added_load < 'Infinity' and metric_mask & 2    <> 0))
+        (m_load       is null or (m_load       >= 0 and m_load       <= 2000 and metric_mask & 1    <> 0))
+    and (m_added_load is null or (m_added_load >= 0 and m_added_load <= 2000 and metric_mask & 2    <> 0))
     and (m_assistance is null or (m_assistance >= 0 and m_assistance < 'Infinity' and metric_mask & 4    <> 0))
-    and (m_reps       is null or (m_reps       >= 0 and m_reps       < 'Infinity' and metric_mask & 8    <> 0))
-    and (m_duration   is null or (m_duration   >= 0 and m_duration   < 'Infinity' and metric_mask & 16   <> 0))
+    and (m_reps       is null or (m_reps       >= 0 and m_reps       <= 1000 and m_reps       = trunc(m_reps) and metric_mask & 8    <> 0))
+    and (m_duration   is null or (m_duration   >= 0 and m_duration   <= 86400 and metric_mask & 16   <> 0))
     and (m_rest       is null or (m_rest       >= 0 and m_rest       < 'Infinity' and metric_mask & 32   <> 0))
-    and (m_distance   is null or (m_distance   >= 0 and m_distance   < 'Infinity' and metric_mask & 64   <> 0))
+    and (m_distance   is null or (m_distance   >= 0 and m_distance   <= 1000000 and metric_mask & 64   <> 0))
     and (m_pace       is null or (m_pace       >= 0 and m_pace       < 'Infinity' and metric_mask & 128  <> 0))
     and (m_body_mass  is null or (m_body_mass  >= 0 and m_body_mass  < 'Infinity' and metric_mask & 256  <> 0))
     and (m_speed      is null or (m_speed      >= 0 and m_speed      < 'Infinity' and metric_mask & 512  <> 0))
@@ -727,7 +728,10 @@ create table app.notifications (
   push_due boolean not null default true,
   foreign key (item_owner_id, share_id) references app.shares (owner_id, id) on delete cascade,
   foreign key (item_owner_id, workout_id) references app.workouts (owner_id, id) on delete cascade,
-  foreign key (item_owner_id, workout_id, companion_id) references app.workout_companions (owner_id, workout_id, companion_id) on delete cascade);
+  foreign key (item_owner_id, workout_id, companion_id) references app.workout_companions (owner_id, workout_id, companion_id) on delete cascade,
+  check (num_nonnulls(share_id, workout_id) <= 1),                                    -- an item is a share XOR a workout (or none)
+  check ((item_owner_id is null) = (share_id is null and workout_id is null)),
+  check (companion_id is null or workout_id is not null));
 create unique index notifications_one on app.notifications (recipient_id, kind, actor_id, share_id, workout_id) nulls not distinct;
 create index notifications_recipient on app.notifications (recipient_id, created_at desc);
 create index notifications_actor on app.notifications (actor_id);                                       -- FK indexes (structure test)
@@ -1055,7 +1059,7 @@ create table app.water_entries (                              -- root (D-9)
   owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
   at timestamptz not null, utc_offset_min smallint not null check (utc_offset_min between -840 and 840),
   day date generated always as (((at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date) stored,
-  volume_m3 double precision not null check (volume_m3 > 0 and volume_m3 < 'Infinity'),
+  volume_m3 double precision not null check (volume_m3 > 0 and volume_m3 <= 0.005),   -- O6: one entry at most 5 l
   seq bigint not null default 0, version bigint not null default 0,
   primary key (owner_id, id));
 create index water_entries_day on app.water_entries (owner_id, day);
@@ -1079,7 +1083,7 @@ create table app.body_fat_readings (                          -- root (B-3); met
   owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
   at timestamptz not null, utc_offset_min smallint not null check (utc_offset_min between -840 and 840),
   day date generated always as (((at at time zone 'UTC') + utc_offset_min * interval '1 minute')::date) stored,
-  fraction double precision not null check (fraction > 0 and fraction < 1),
+  fraction double precision not null check (fraction between 0.02 and 0.75),   -- O6: body fat 2-75 %
   method_id text not null references app.body_fat_methods,
   source_id uuid not null, external_id text,
   note text not null default '' check (char_length(note) <= 500),
@@ -1188,6 +1192,11 @@ create table app.sleep_session_vitals (                       -- overnight vital
   owner_id uuid not null, session_id uuid not null, vital_id text not null references app.sleep_vitals,
   value double precision not null check (value > '-Infinity' and value < 'Infinity'),
   method text not null check (method in ('computed_from_samples','source_reported')),
+  constraint sleep_session_vitals__value__range check (                  -- O6: plausible ranges per vital
+        (vital_id <> 'min_hr_5m' or value between 20 and 250)              -- bpm
+    and (vital_id <> 'hrv_rmssd' or value between 1 and 500)               -- ms
+    and (vital_id <> 'respiratory_rate' or value between 4 and 60)         -- breaths a minute
+    and (not (vital_id in ('spo2_avg', 'spo2_min')) or value between 0.5 and 1)),
   seq bigint not null default 0,
   primary key (owner_id, session_id, vital_id),
   foreign key (owner_id, session_id) references app.sleep_sessions on delete cascade);
@@ -1216,7 +1225,7 @@ create table app.sleep_checkin_tags (
 
 create table app.step_counts (                                -- root (X-12); imported
   owner_id uuid not null references app.accounts on delete cascade, day date not null, source_id uuid not null,
-  steps integer not null check (steps >= 0),
+  steps integer not null check (steps between 0 and 200000),   -- O6: a day's steps
   seq bigint not null default 0, version bigint not null default 0,
   primary key (owner_id, day, source_id),
   foreign key (owner_id, source_id) references app.data_sources (owner_id, id));
@@ -1278,7 +1287,7 @@ create table sync.change_sets (                               -- one per command
   undoes_id uuid, undone_by_id uuid,
   issued_at timestamptz not null,                             -- client time for app commands (≤ server now + 5 min), server time for agents
   committed_at timestamptz not null default clock_timestamp(),
-  keep_until timestamptz,                                     -- null = kept (agents, system); app: committed_at + 90 days
+  keep_until timestamptz not null,                            -- app: committed_at + 90 days; agents and system: + 2 years (owner's answer O1)
   primary key (owner_id, id),
   check ((status = 'rejected') = (error is not null)),
   check ((actor_kind = 'app') = (client_mutation_id is not null)),
@@ -1289,7 +1298,7 @@ create index change_sets_seq on sync.change_sets (owner_id, seq) where seq is no
 create index change_sets_actor on sync.change_sets (owner_id, actor_kind, actor_id, committed_at desc);
 create index change_sets_recent on sync.change_sets (owner_id, committed_at desc, id desc);
 create index change_sets_group on sync.change_sets (owner_id, group_id) where group_id is not null;
-create index change_sets_keep on sync.change_sets (keep_until) where keep_until is not null;
+create index change_sets_keep on sync.change_sets (keep_until);
 
 create table sync.change_rows (                               -- every row written: pull stream, audit images, undo source
   owner_id uuid not null,
@@ -1387,11 +1396,16 @@ declare n integer := coalesce(nullif(current_setting('swole.ord', true), ''), '0
 begin perform set_config('swole.ord', n::text, true); return n; end $$;
 
 -- BEFORE INSERT OR UPDATE on every owned table (name zz_ so it runs after every other BEFORE trigger).
--- tg_argv[0]: 'root' | 'child'; tg_argv[1:]: the table's stored generated columns, which are still null in
--- NEW during a BEFORE trigger and so are left out of the no-op comparison (not in the build spec: without
--- it every update of a table with a generated column looked like a change).
+-- tg_argv[0]: 'root' | 'child'; tg_argv[1]: the key predicate (`t.owner_id = $1.owner_id and …`);
+-- tg_argv[2:]: the table's stored generated columns, which are still null in NEW during a BEFORE trigger
+-- and so are left out of the no-op comparison (not in the build spec: without it every update of a table
+-- with a generated column looked like a change).
+-- An insert of a key that already exists takes no change number and sends no signal: ON CONFLICT skips
+-- it (or the insert fails). Without the probe `insert … on conflict do nothing` bumped the counter and
+-- signalled the phones though nothing was logged (stage 1's known issue, ADR 0047).
 -- Catalogue-account rows are written only by seeds and are not change-logged.
 create function sync.stamp() returns trigger language plpgsql security definer set search_path = '' as $$
+declare dup boolean;
 begin
   if current_setting('swole.purging', true) = 'on' then return new; end if;
   if new.owner_id = '00000000-0000-0000-0000-0000000000ca' then
@@ -1401,7 +1415,11 @@ begin
   if coalesce(current_setting('swole.change_set', true), '') = '' then
     raise exception 'write outside a command' using errcode = 'insufficient_privilege';   -- the single write path is structural
   end if;
-  if tg_op = 'UPDATE' and (to_jsonb(old) - 'seq' - tg_argv[1:]) = (to_jsonb(new) - 'seq' - tg_argv[1:]) then return null; end if;  -- no-op: nothing written, nothing logged
+  if tg_op = 'UPDATE' and (to_jsonb(old) - 'seq' - tg_argv[2:]) = (to_jsonb(new) - 'seq' - tg_argv[2:]) then return null; end if;  -- no-op: nothing written, nothing logged
+  if tg_op = 'INSERT' then
+    execute format('select exists (select 1 from app.%I t where %s)', tg_table_name, tg_argv[1]) into dup using new;
+    if dup then return new; end if;
+  end if;
   new.seq := sync.next_seq(new.owner_id);
   if tg_argv[0] = 'root' then new.version := new.seq; end if;
   return new;
@@ -1467,14 +1485,15 @@ end $$;
 
 -- Attaches triggers, RLS and grants to one registered table. Called once per table in the baseline.
 create function sync.register(t text) returns void language plpgsql set search_path = '' as $$
-declare r sync.tables; read_expr text; args text; gen text;
+declare r sync.tables; read_expr text; args text; gen text; keyp text;
 begin
   select * into strict r from sync.tables where name = t;
+  select string_agg(format('t.%I = $1.%I', c, c), ' and ') into keyp from unnest(r.key_cols) c;
   args := quote_literal(r.read_class) || ',' || (select string_agg(quote_literal(c), ',') from unnest(r.key_cols) c);
   select coalesce(string_agg(',' || quote_literal(attname), '' order by attnum), '') into gen
     from pg_attribute where attrelid = format('app.%I', t)::regclass and attgenerated = 's' and not attisdropped;
-  execute format('create trigger zz_sync_stamp before insert or update on app.%I for each row execute function sync.stamp(%L%s)',
-                 t, case when r.root is null then 'root' else 'child' end, gen);
+  execute format('create trigger zz_sync_stamp before insert or update on app.%I for each row execute function sync.stamp(%L, %L%s)',
+                 t, case when r.root is null then 'root' else 'child' end, keyp, gen);
   execute format('create trigger zz_sync_log after insert or update or delete on app.%I for each row execute function sync.log(%s)', t, args);
   if r.root is not null then
     execute format('create trigger zy_sync_bump after insert or update or delete on app.%I for each row execute function sync.bump_root(%L, %L, %L, %L)',
@@ -1563,6 +1582,25 @@ begin
 end $$;
 create constraint trigger workout_records_exercise after insert or update on app.workout_records deferrable initially deferred
   for each row execute function app.check_record_exercise();
+
+-- O5 (owner's answer, every writer): a set's done time lies within its workout, from its start to its end,
+-- or to start + 24 hours while it runs. Checked for the written set, and for every set when the workout's
+-- times move. The shared handlers check the same rule first (workoutTimesProblem).
+create function app.check_set_done_at() returns trigger language plpgsql set search_path = '' as $$
+declare o uuid := coalesce(new.owner_id, old.owner_id); w uuid; one uuid;
+begin
+  if tg_table_name = 'workout_sets' then w := new.workout_id; one := new.id; else w := new.id; end if;
+  if exists (select 1 from app.workout_sets s join app.workouts x on x.owner_id = s.owner_id and x.id = s.workout_id
+             where s.owner_id = o and s.workout_id = w and (one is null or s.id = one) and s.done_at is not null
+               and (s.done_at < x.started_at or s.done_at > coalesce(x.ended_at, x.started_at + interval '24 hours'))) then
+    raise exception 'a set was done outside its workout' using errcode = 'check_violation', constraint = 'workout_sets__done_at__within';
+  end if;
+  return null;
+end $$;
+create constraint trigger workout_sets_done_within after insert or update of done_at on app.workout_sets deferrable initially deferred
+  for each row execute function app.check_set_done_at();
+create constraint trigger workouts_done_within after update of started_at, ended_at on app.workouts deferrable initially deferred
+  for each row execute function app.check_set_done_at();
 
 -- Quick add: an entry with no food has exactly one quick-values row; an entry with a food has none.
 create function app.check_quick_values() returns trigger language plpgsql set search_path = '' as $$
@@ -1766,6 +1804,35 @@ language sql stable security definer set search_path = '' as $$
 revoke execute on function app.principal_of(uuid, text) from public;
 grant execute on function app.principal_of(uuid, text) to swole_api;
 
+-- "<agent> is editing": the runner's hint just before an agent's commit (ADR 0030), on the owner's own
+-- topic only. The app's own commands send none.
+create function sync.signal_editing(payload jsonb) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if sync.uid() is null or sync.actor_kind() <> 'agent' then return; end if;
+  perform app.live_signal(sync.uid(), 'editing', payload);
+end $$;
+revoke execute on function sync.signal_editing(jsonb) from public;
+grant execute on function sync.signal_editing(jsonb) to swole_api;
+
+-- Push tokens are unique across accounts (one phone, several sign-ins): the caller's device takes the
+-- token from any other row, then keeps it. Null clears the caller's own (signed out).
+create function app.claim_push_token(p_device uuid, p_token text) returns boolean language plpgsql security definer set search_path = '' as $$
+declare uid uuid := sync.uid();
+begin
+  if uid is null or sync.actor_kind() <> 'app' then raise exception 'claim_push_token needs the user''s own app' using errcode = 'insufficient_privilege'; end if;
+  if p_token is not null then update app.devices set push_token = null where push_token = p_token and not (owner_id = uid and id = p_device); end if;
+  update app.devices set push_token = p_token, last_seen_at = now() where owner_id = uid and id = p_device;
+  return found;
+end $$;
+-- Tokens Expo reports as gone, whoever holds them (the jobs worker).
+create function app.drop_push_tokens(p_tokens text[]) returns void language sql security definer set search_path = '' as $$
+  update app.devices set push_token = null where push_token = any (p_tokens) $$;
+-- Usernames are unique across accounts; RLS lets the API see only the caller's own profile.
+create function app.username_available(p_username text) returns boolean language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from app.profiles where username = p_username) $$;
+revoke execute on function app.claim_push_token(uuid, text), app.drop_push_tokens(text[]), app.username_available(text) from public;
+grant execute on function app.claim_push_token(uuid, text), app.drop_push_tokens(text[]), app.username_available(text) to swole_api;
+
 -- Catalogue-only tables: public reference data.
 grant select on app.accounts, app.catalog_releases, app.food_families, app.food_aliases, app.exercise_search_vectors to swole_api;
 
@@ -1800,7 +1867,8 @@ create function private.finish_job(p_id uuid, p_error text) returns void languag
 revoke execute on function private.claim_jobs(integer), private.finish_job(uuid, text) from public;
 grant execute on function private.claim_jobs(integer), private.finish_job(uuid, text) to swole_api;
 
--- Retention: drops expired app change sets (their rows cascade) and moves each owner's horizon.
+-- Retention: drops expired change sets (app after 90 days, agents and system after 2 years; their rows
+-- cascade) and moves each owner's horizon.
 create function sync.purge_expired(batch integer) returns integer language plpgsql security definer set search_path = '' as $$
 declare n integer;
 begin

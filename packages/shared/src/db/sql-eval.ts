@@ -32,6 +32,7 @@ export const sql = {
   concat: (a: V, b: V): string | null => (isNull(a) || isNull(b) ? null : String(a) + String(b)),
   add: (a: V, b: V): number | null => (isNull(a) || isNull(b) ? null : (a as number) + (b as number)),
   sub: (a: V, b: V): number | null => (isNull(a) || isNull(b) ? null : (a as number) - (b as number)),
+  trunc: (a: V): number | null => (isNull(a) ? null : Math.trunc(a as number)),
   mul: (a: V, b: V): number | null => (isNull(a) || isNull(b) ? null : (a as number) * (b as number)),
   /** A timestamp as epoch milliseconds, so instants written with different offsets compare correctly. */
   ts: (s: V): number | null => (isNull(s) ? null : Date.parse(String(s))),

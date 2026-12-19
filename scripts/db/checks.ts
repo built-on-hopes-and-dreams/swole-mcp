@@ -1,6 +1,6 @@
 // npm run db:checks: writes the generated m_* columns and value CHECKs of both set tables (from
 // METRICS, bit = index) and the nutrient column lists (from NUTRIENTS) into the baseline.
-import { METRICS, NUTRIENTS } from '@swole/shared';
+import { METRICS, NUTRIENTS, type MetricDefinition } from '@swole/shared';
 import { BASELINE, main, readBaseline, replaceBlock, type Output } from './lib.ts';
 
 export const SET_TABLES = ['template_sets', 'workout_sets'] as const;
@@ -18,9 +18,11 @@ export function metricColumnsBlock(): string {
 export function metricValuesBlock(table: string): string {
   const w = Math.max(...METRICS.map((m) => metricColumn(m.id).length));
   const bw = String(2 ** (METRICS.length - 1)).length;
-  const parts = METRICS.map((m, bit) => {
+  const parts = METRICS.map((m: MetricDefinition, bit) => {
     const c = metricColumn(m.id).padEnd(w);
-    return `(${c} is null or (${c} >= 0 and ${c} < 'Infinity' and metric_mask & ${String(2 ** bit).padEnd(bw)} <> 0))`;
+    const top = m.max != null ? `${c} <= ${m.max}` : `${c} < 'Infinity'`;
+    const whole = m.integer ? ` and ${c} = trunc(${metricColumn(m.id)})` : '';
+    return `(${c} is null or (${c} >= 0 and ${top}${whole} and metric_mask & ${String(2 ** bit).padEnd(bw)} <> 0))`;
   });
   return [`  constraint ${table}__values check (`, `        ${parts[0]}`, ...parts.slice(1).map((p) => `    and ${p}`)].join('\n').concat(')');
 }

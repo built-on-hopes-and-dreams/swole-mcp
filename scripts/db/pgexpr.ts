@@ -7,7 +7,8 @@
 // `x = btrim(x)`, `is [not] null`, `num_nonnulls`, regex `~`, `like` (`~~`), `x & n <> 0`,
 // `< 'Infinity'` / `> '-Infinity'`, the local date `((t AT TIME ZONE 'UTC') + off * interval '1 minute')::date`,
 // `and`/`or`/`not`, plus what the baseline also uses: `split_part(x, '/', 1)`, `||` of columns and
-// strings, `coalesce`, `lower` (indexes) and the generated `CASE WHEN x LIKE 'cat-%' THEN … ELSE owner_id END`.
+// strings, `coalesce`, `lower` (indexes), the generated `CASE WHEN x LIKE 'cat-%' THEN … ELSE owner_id END`,
+// `trunc(x)` (whole numbers) and `timestamp + 'HH:MM:SS'::interval` (the 24-hour workout rule).
 
 export type Node =
   | { k: 'col'; name: string }
@@ -377,6 +378,14 @@ export function columnsOf(n: Node, out: string[] = []): string[] {
   return out;
 }
 
+/** `x + 'HH:MM:SS'::interval` as seconds (the only interval arithmetic in the grammar), else null. */
+export function intervalSeconds(n: Node): number | null {
+  if (n.k !== 'bin' || n.op !== '+' || n.r.k !== 'cast' || n.r.type !== 'interval' || n.r.e.k !== 'str') return null;
+  const m = /^(\d+):(\d{2}):(\d{2})$/.exec(n.r.e.v);
+  if (!m) throw new Error(`interval ${n.r.e.v} outside the constraint grammar`);
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
 /** The parts of a top-level AND chain. */
 export const conjuncts = (n: Node): Node[] => (n.k === 'bin' && n.op === 'AND' ? [...conjuncts(n.l), ...conjuncts(n.r)] : [n]);
 
@@ -504,6 +513,8 @@ export function toSqlite(n: Node): string {
           return `coalesce(${n.args.map(s).join(', ')})`;
         case 'num_nonnulls':
           return `(${n.args.map((a) => `(${s(a)} IS NOT NULL)`).join(' + ')})`;
+        case 'trunc':
+          return `CAST(${s(n.args[0]!)} AS INTEGER)`;
         case 'split_part': {
           const [x, d, i] = n.args;
           if (d?.k !== 'str' || i?.k !== 'num' || i.v !== 1) throw new Error('split_part: only field 1 of a literal delimiter');
@@ -526,6 +537,8 @@ export function toSqlite(n: Node): string {
         if (n.r.k !== 'str') throw new Error('like with a non-literal pattern');
         return `(${s(n.l)} ${n.op === '~~' ? 'GLOB' : 'NOT GLOB'} ${sqlStr(likeToGlob(n.r.v))})`;
       }
+      const iv = intervalSeconds(n);
+      if (iv != null) return `strftime('%Y-%m-%dT%H:%M:%fZ', ${s(n.l)}, '+${iv} seconds')`;
       const op = n.op === 'AND' || n.op === 'OR' ? n.op : n.op;
       if (!['AND', 'OR', '=', '<>', '<', '>', '<=', '>=', '&', '||', '+', '-', '*', '/'].includes(op)) throw new Error(`operator ${op}`);
       return `(${s(n.l)} ${op} ${s(n.r)})`;
@@ -552,8 +565,10 @@ export type ColType = string;
 
 export function toTs(n: Node, ref: (col: string) => string, types: Record<string, ColType>): string {
   const t = (x: Node) => toTs(x, ref, types);
-  const typeOf = (x: Node): ColType | null => (x.k === 'col' ? (types[x.name] ?? null) : x.k === 'cast' ? x.type : x.k === 'localDate' ? 'date' : null);
+  const typeOf = (x: Node): ColType | null =>
+    x.k === 'col' ? (types[x.name] ?? null) : x.k === 'cast' ? x.type : x.k === 'localDate' ? 'date' : intervalSeconds(x) != null ? 'epoch ms' : null;
   const operand = (x: Node, other: Node) => {
+    if (typeOf(x) === 'epoch ms') return t(x);
     const ty = typeOf(x) ?? typeOf(other);
     if (ty === 'timestamp with time zone') return `sql.ts(${t(x)})`;
     if (ty === 'uuid') return `sql.uuid(${t(x)})`;
@@ -588,6 +603,8 @@ export function toTs(n: Node, ref: (col: string) => string, types: Record<string
           return `sql.numNonNulls(${n.args.map(t).join(', ')})`;
         case 'split_part':
           return `sql.splitPart(${n.args.map(t).join(', ')})`;
+        case 'trunc':
+          return `sql.trunc(${t(n.args[0]!)})`;
         default:
           throw new Error(`function ${n.fn} is outside the constraint grammar`);
       }
@@ -625,8 +642,11 @@ export function toTs(n: Node, ref: (col: string) => string, types: Record<string
           return `sql.band(${t(n.l)}, ${t(n.r)})`;
         case '||':
           return `sql.concat(${t(n.l)}, ${t(n.r)})`;
-        case '+':
+        case '+': {
+          const iv = intervalSeconds(n);
+          if (iv != null) return `sql.add(sql.ts(${t(n.l)}), ${iv * 1000})`;
           return `sql.add(${t(n.l)}, ${t(n.r)})`;
+        }
         case '-':
           return `sql.sub(${t(n.l)}, ${t(n.r)})`;
         case '*':

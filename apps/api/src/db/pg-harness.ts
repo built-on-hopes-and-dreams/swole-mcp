@@ -103,7 +103,7 @@ export function unitOfWork(a: Actor, body: string): string {
   const cs = a.changeSet ? q(a.changeSet) : 'null';
   const open = a.changeSet
     ? `insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, client_mutation_id, command, input, issued_at, keep_until)
-       values (${q(a.owner)}, ${cs}, 'committed', ${q(a.kind)}, ${q(id)}, ${q(name)}, ${a.kind === 'app' ? '1' : 'null'}, ${q(a.command ?? 'test')}, '{}', now(), ${a.kind === 'app' ? "now() + interval '90 days'" : 'null'});\n`
+       values (${q(a.owner)}, ${cs}, 'committed', ${q(a.kind)}, ${q(id)}, ${q(name)}, ${a.kind === 'app' ? '1' : 'null'}, ${q(a.command ?? 'test')}, '{}', now(), ${a.kind === 'app' ? "now() + interval '90 days'" : "now() + interval '2 years'"});\n`
     : '';
   return `begin;\nset local role swole_api;\nselect sync.begin(${q(a.owner)}, ${q(a.kind)}, ${q(id)}, ${q(name)}, ${scopes}, ${cs}, null) \\g /dev/null\n${open}${body}\ncommit;\n`;
 }

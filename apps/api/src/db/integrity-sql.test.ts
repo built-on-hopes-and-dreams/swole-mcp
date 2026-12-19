@@ -57,11 +57,16 @@ describe('baseline integrity', { skip: PG_BIN ? false : 'no Postgres binaries (s
     assert.equal(count(`select 1 from app.weigh_ins where owner_id = ${q(A)}`), 0);
   });
 
-  test('insert … on conflict do nothing on an existing key logs nothing', () => {
+  test('insert … on conflict do nothing on an existing key logs nothing, takes no change number and sends no signal', () => {
     write(A, weighIn(A, u(11)));
+    const seq = pg.sql(`select seq from sync.state where owner_id = ${q(A)};`);
+    const signals = pg.sql(`select count(*) from realtime.messages;`);
     const again = write(A, `${weighIn(A, u(11), 90).replace(/;$/, '')} on conflict do nothing;`);
     assert.deepEqual(logged(A, again), []);
     assert.equal(pg.sql(`select mass_kg from app.weigh_ins where owner_id = ${q(A)} and id = ${q(u(11))};`), '80');
+    assert.equal(pg.sql(`select seq from sync.state where owner_id = ${q(A)};`), seq);
+    assert.equal(pg.sql(`select count(*) from realtime.messages;`), signals);
+    assert.equal(pg.sql(`select coalesce(seq::text, 'null') from sync.change_sets where owner_id = ${q(A)} and id = ${q(again)};`), 'null');
   });
 
   test('a no-op update logs nothing', () => {
@@ -105,6 +110,25 @@ describe('baseline integrity', { skip: PG_BIN ? false : 'no Postgres binaries (s
         ),
       /metric_mask__columns/,
     );
+  });
+
+  test("the data limits (owner's answers O5 and O6): reps whole and at most 1000, loads at most 2000 kg, a workout at most 24 hours, sets done within it", () => {
+    const ids = { w: u(45), we: u(46), s: u(47), exercise: u(1) };
+    write(A, workout(A, ids));
+    assert.throws(() => write(A, workoutSet(A, { ...ids, s: u(48) }, 'b', { m_reps: 5.5 })), /workout_sets__values/);
+    assert.throws(() => write(A, workoutSet(A, { ...ids, s: u(48) }, 'b', { m_reps: 1001 })), /workout_sets__values/);
+    assert.throws(() => write(A, workoutSet(A, { ...ids, s: u(48) }, 'b', { m_load: 2000.5 })), /workout_sets__values/);
+    write(A, workoutSet(A, { ...ids, s: u(48) }, 'b', { m_load: 2000, m_reps: 1000 }));
+    const w = `owner_id = ${q(A)} and id = ${q(ids.w)}`;
+    assert.throws(() => write(A, `update app.workouts set ended_at = started_at + interval '24 hours 1 second' where ${w};`), /workouts__ended_at__24h/);
+    write(A, `update app.workouts set ended_at = started_at + interval '24 hours' where ${w};`);
+    const s = `owner_id = ${q(A)} and id = ${q(ids.s)}`;
+    assert.throws(() => write(A, `update app.workout_sets set done_at = '2026-12-19T09:59:59Z' where ${s};`), /workout_sets__done_at__within/);
+    write(A, `update app.workout_sets set done_at = '2026-12-19T10:30:00Z' where ${s};`);
+    assert.throws(() => write(A, `update app.workouts set started_at = '2026-12-19T10:45:00Z' where ${w};`), /workout_sets__done_at__within/);
+    // While it runs, its sets may be done up to 24 hours after its start.
+    write(A, `update app.workouts set ended_at = null where ${w};`);
+    assert.throws(() => write(A, `update app.workout_sets set done_at = '2026-12-20T10:00:01Z' where ${s};`), /workout_sets__done_at__within/);
   });
 
   test('removing a column that has values fails, and succeeds once they are cleared', () => {
