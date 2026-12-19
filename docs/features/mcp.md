@@ -15,7 +15,9 @@ AI agents (Claude and others) connect to Swole as a custom MCP connector at `<AP
 - Sign-in, registration and tokens are Supabase Auth's OAuth 2.1 server; permissions per agent are ours (`access_grants`), picked on consent and checked on every call. RLS checks the agent's scope per table (registry `writeScope`, privacy read classes, ADR 0050).
 - One runner for every caller: strict input, scope, version (a change number as a string), idempotency key (required for agents), all-or-nothing commit with read-back; every row written is logged in the change set that undo uses.
 - A refused agent write is kept as a rejected change set without its key: the audit shows it and a retry runs again.
-- `list_changes` shows agents' change sets of the last 2 years (owner's answer O1; app change sets keep 90 days); `undo_change` puts one back if nothing changed since. The phone queues an undo of an agent's change (`engine.queue`).
+- `list_changes` shows agents' change sets of the last 2 years (owner's answer O1; app change sets keep 90 days); `undo_change` puts one back if nothing changed since, nothing another change wrote refers to a row it would delete, and (past the log horizon) the stored rows show no later change. The phone queues an undo of an agent's change (`engine.queue`).
+- A change set has a read class (its command's area, raised by the rows it wrote): an agent sees, lists and undoes only change sets of classes it may read.
+- A write scope is granted only with the read scope it requires (`app.agent_scopes.requires`, checked by the database at commit); the routes answer 400 `scope_requires`.
 - Template names follow one rule for app and agents: a duplicate is renamed ("Push 2") with a notice (O3).
 - Fine-grained editor commands are app-only except `rename_template` and `copy_template`; agents use the whole-document commands under their version check.
 
