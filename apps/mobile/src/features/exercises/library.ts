@@ -190,10 +190,9 @@ export function createExerciseLibrary(engine: Engine, opts: { now?: () => string
       let id = old?.id ?? null;
       // Deleted elsewhere while open and kept here: Save brings it back under the same id.
       const restore = old != null && current().byId.get(old.id)?.deleted === true;
-      for (const e of exerciseEdits(old, doc, { restore })) {
-        const r = await engine.run<{ exercise: { id: string } }>(e.command, e.input, { groupId });
-        id ??= r.output.exercise.id;
-      }
+      // One transaction on the phone: a refused part leaves nothing applied.
+      const edits = exerciseEdits(old, doc, { restore }).map((e) => ({ name: e.command, input: e.input }));
+      for (const r of await engine.runAll(edits, { groupId })) id ??= (r.output as { exercise: { id: string } }).exercise.id;
       return made(id!);
     },
 

@@ -236,10 +236,9 @@ function createTemplateEditor(engine: Engine, templates: Omit<TemplateStore, 'ed
       try {
         // Deleted elsewhere while open and kept here: Save brings it back under the same id.
         const restore = !d.isNew && templates.get(d.id)?.deleted === true;
-        for (const e of templateEdits(d.id, d.isNew ? null : d.base, content, { restore })) {
-          const r = await engine.run<{ template?: { id: string } }>(e.command, e.input, { groupId });
-          id ??= r.output.template?.id ?? null;
-        }
+        // One transaction on the phone: a refused part leaves nothing applied, so the draft and its base stay as they were.
+        const edits = templateEdits(d.id, d.isNew ? null : d.base, content, { restore }).map((e) => ({ name: e.command, input: e.input }));
+        for (const r of await engine.runAll(edits, { groupId })) id ??= (r.output as { template?: { id: string } }).template?.id ?? null;
       } catch (e) {
         warn('save')(e);
         return { ok: false, reason: 'failed' };

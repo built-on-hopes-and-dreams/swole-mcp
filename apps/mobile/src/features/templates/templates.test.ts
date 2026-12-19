@@ -195,3 +195,19 @@ test('live editor: deleted elsewhere is not reloaded; saving the kept draft brin
   assert.equal(store.get(t.id)?.deleted, false);
   assert.equal(store.get(t.id)?.template.name, 'Legs B');
 });
+
+test('editor: a save refused in part applies nothing, so the draft and its base stay as they were', async () => {
+  const { engine, store, pending } = setup();
+  const t = await make(store, 'Push', [exercise('Bench'), exercise('Squat')]);
+  const a = store.editor.actions;
+  a.open(t.id);
+  a.rename('Push day');
+  a.addSet(t.exercises[1]!.id);
+  // Meanwhile the squat goes (an agent, another phone): adding its set is refused on the phone.
+  await engine.run('remove_template_exercise', { instanceId: t.exercises[1]!.id });
+  const before = pending();
+  assert.deepEqual(await a.save(), { ok: false, reason: 'failed' });
+  assert.equal(store.get(t.id)?.template.name, 'Push', 'the rename did not land on its own');
+  assert.deepEqual(pending(), before, 'nothing queued');
+  assert.equal(store.editor.getState().draft?.name, 'Push day', 'the draft is kept');
+});

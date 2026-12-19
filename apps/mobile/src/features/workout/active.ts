@@ -176,8 +176,8 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
     setRest: (_instanceId, setId, restSec) => act(() => void run('update_workout_set', { setId, restSec })),
     setRestAll: (instanceId, restSec) =>
       act(() => {
-        const groupId = engine.uuid();
-        for (const s of current()?.exercises.find((e) => e.id === instanceId)?.sets ?? []) void run('update_workout_set', { setId: s.id, restSec }, { groupId });
+        const sets = current()?.exercises.find((e) => e.id === instanceId)?.sets ?? [];
+        void engine.runAll(sets.map((x) => ({ name: 'update_workout_set', input: { setId: x.id, restSec } })), { groupId: engine.uuid() }).catch(warn('update_workout_set'));
       }),
     setSetNote: (_instanceId, setId, note) => act(() => void run('update_workout_set', { setId, note })),
     setValue: (instanceId, setId, metric, si) => act(() => setValue(instanceId, setId, metric, si)),

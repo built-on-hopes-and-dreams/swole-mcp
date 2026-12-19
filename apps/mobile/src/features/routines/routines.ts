@@ -68,10 +68,9 @@ export function createRoutineStore(engine: Engine): RoutineStore {
       // Deleted elsewhere while open and kept here: Save brings it back under the same id.
       const restore = base != null && get(base.id)?.deleted === true;
       let id = base?.id ?? null;
-      for (const e of routineEdits(base?.id ?? '', base, next, { restore })) {
-        const r = await engine.run<{ routine?: { id: string } }>(e.command, e.input, { groupId });
-        id ??= r.output.routine?.id ?? null;
-      }
+      // One transaction on the phone: a refused part leaves nothing applied.
+      const edits = routineEdits(base?.id ?? '', base, next, { restore }).map((e) => ({ name: e.command, input: e.input }));
+      for (const r of await engine.runAll(edits, { groupId })) id ??= (r.output as { routine?: { id: string } }).routine?.id ?? null;
       return id!;
     },
     end: (id) => void engine.run('end_routine', { routineId: id }).catch(warn('end')),

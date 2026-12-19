@@ -150,6 +150,12 @@ export interface Engine {
    */
   run<O = unknown>(name: string, input: unknown, o?: RunOptions): Promise<RunResult<O>>;
   /**
+   * Runs several commands as one: one SQLite transaction, so on the phone either every one applies or
+   * none does (an editor's save never half-lands). Each is still its own mutation, in `groupId`, sent
+   * and answered on its own; a refusal at the server lists that part under "Couldn't sync".
+   */
+  runAll(commands: readonly { name: string; input: unknown }[], o?: { groupId?: string }): Promise<RunResult[]>;
+  /**
    * Queues a command the phone can't preview (undoing an agent's change: the phone's own log doesn't
    * hold it). It is pushed in order like any other; its rows arrive with the pull, and a refusal is
    * listed under "Couldn't sync".
@@ -355,79 +361,103 @@ export function createEngine(deps: EngineDeps): Engine {
       const out = await locked(() => def.run(parsed as never, tx));
       return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
     }
-    let tables = new Set<string>();
-    const result = await transaction(async () => {
-      const changeId = o.changeId ?? deps.uuid();
-      const issuedAt = now().toISOString();
-      const tx = new LocalTx(store, issuedAt, changeId, actor);
-      const out = await def.run(parsed as never, tx);
-      if (!tx.staged.length) return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
-      if (def.annotations.readOnlyHint) throw new Error(`${def.name} is read-only but staged writes`);
-      const key = def.coalesceKey?.(parsed as never) ?? null;
-      const groupId = o.groupId ?? null;
-      const staged = tx.staged.map((s) => ({ tbl: s.table, rowKey: keyText(s.table, s.op === 'insert' ? s.row : s.key) }));
-      const target = key && tx.staged.every((s) => s.op === 'update') ? coalesceTarget(key, groupId, staged) : null;
-      let id: string;
-      try {
-        if (target) {
-          const w = new LocalWriter(sql, { mutationId: target.id, changeId: target.change_id, merge: true }, issuedAt);
-          w.apply(tx);
-          // Every staged write matched what the mirror already shows: the mutation it would join already makes this state.
-          if (!w.writes.length) return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
-          tables = w.tables;
-          sql.runSync('UPDATE _pending SET input = ?, issued_at = ? WHERE id = ?', json(input ?? {}), issuedAt, target.id);
-          sql.runSync('UPDATE _changes SET input = ?, issued_at = ? WHERE change_id = ?', json(input ?? {}), issuedAt, target.change_id);
-          id = target.change_id;
-        } else {
-          const mutationId = Number(readMeta(sql, 'mutation_id') ?? 0) + 1;
-          const w = new LocalWriter(sql, { mutationId, changeId, merge: false }, issuedAt);
-          w.apply(tx);
-          // Nothing the mirror shows changed (an update to the values it already has): nothing to send. An undo is kept, so its mark is the server's too.
-          if (!w.writes.length && !tx.undone.length) return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
-          writeMeta(sql, 'mutation_id', String(mutationId));
-          tables = w.tables;
-          sql.runSync(
-            'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            mutationId,
-            changeId,
-            def.name,
-            json(input ?? {}),
-            issuedAt,
-            groupId,
-            key,
-            cursor(),
-          );
-          sql.runSync(
-            'INSERT INTO _changes (change_id, mutation_id, command, input, issued_at, group_id, undoes_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            changeId,
-            mutationId,
-            def.name,
-            json(input ?? {}),
-            issuedAt,
-            groupId,
-            tx.undone[0] ?? null,
-          );
-          id = changeId;
-        }
-        if (tx.undone.length) {
-          const marks = tx.undone.map(() => '?').join(', ');
-          sql.runSync(`UPDATE _changes SET undone_by_id = ?, undone_at = ? WHERE change_id IN (${marks})`, id, issuedAt, ...tx.undone);
-        }
-      } catch (e) {
-        const f = sqliteFailure(e);
-        throw f ? new CommandError(f.code, f.message) : e;
-      }
-      return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: id };
-    }).catch((e: unknown) => {
-      // A deferred foreign key fails at COMMIT, outside the handler.
-      const f = e instanceof CommandError ? null : sqliteFailure(e);
-      throw f ? new CommandError(f.code, f.message) : e;
-    });
+    const tables = new Set<string>();
+    const result = await transaction(() => applyCommand<O>(def, parsed, input, o, tables)).catch(commitFailure);
     if (result.changeId) {
       notify([...tables, '_pending', '_changes']);
       kick();
     }
     return result;
+  }
+
+  async function runAll(commands: readonly { name: string; input: unknown }[], o: { groupId?: string } = {}): Promise<RunResult[]> {
+    const parsed = commands.map((c) => {
+      const def = commandFor(c.name);
+      if (def.runsOn === 'server') throw new Error(`${c.name} runs on the server only: use engine.online`);
+      return { def, parsed: parse(def, c.input), input: c.input };
+    });
+    const tables = new Set<string>();
+    const results = await transaction(async () => {
+      const out: RunResult[] = [];
+      for (const c of parsed) out.push(await applyCommand(c.def, c.parsed, c.input, { groupId: o.groupId }, tables));
+      return out;
+    }).catch(commitFailure);
+    if (results.some((r) => r.changeId)) {
+      notify([...tables, '_pending', '_changes']);
+      kick();
+    }
+    return results;
+  }
+
+  /** A deferred foreign key fails at COMMIT, outside the handler: in the handlers' words. */
+  const commitFailure = (e: unknown): never => {
+    const f = e instanceof CommandError ? null : sqliteFailure(e);
+    throw f ? new CommandError(f.code, f.message) : e;
+  };
+
+  /** Runs one command's handler on the mirror and records it (inside the caller's transaction); the tables it wrote are added to `tables`. */
+  async function applyCommand<O>(def: CommandDef, parsed: unknown, input: unknown, o: RunOptions, tables: Set<string>): Promise<RunResult<O>> {
+    const changeId = o.changeId ?? deps.uuid();
+    const issuedAt = now().toISOString();
+    const tx = new LocalTx(store, issuedAt, changeId, actor);
+    const out = await def.run(parsed as never, tx);
+    if (!tx.staged.length) return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
+    if (def.annotations.readOnlyHint) throw new Error(`${def.name} is read-only but staged writes`);
+    const key = def.coalesceKey?.(parsed as never) ?? null;
+    const groupId = o.groupId ?? null;
+    const staged = tx.staged.map((s) => ({ tbl: s.table, rowKey: keyText(s.table, s.op === 'insert' ? s.row : s.key) }));
+    const target = key && tx.staged.every((s) => s.op === 'update') ? coalesceTarget(key, groupId, staged) : null;
+    let id: string;
+    try {
+      if (target) {
+        const w = new LocalWriter(sql, { mutationId: target.id, changeId: target.change_id, merge: true }, issuedAt);
+        w.apply(tx);
+        // Every staged write matched what the mirror already shows: the mutation it would join already makes this state.
+        if (!w.writes.length) return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
+        for (const t of w.tables) tables.add(t);
+        sql.runSync('UPDATE _pending SET input = ?, issued_at = ? WHERE id = ?', json(input ?? {}), issuedAt, target.id);
+        sql.runSync('UPDATE _changes SET input = ?, issued_at = ? WHERE change_id = ?', json(input ?? {}), issuedAt, target.change_id);
+        id = target.change_id;
+      } else {
+        const mutationId = Number(readMeta(sql, 'mutation_id') ?? 0) + 1;
+        const w = new LocalWriter(sql, { mutationId, changeId, merge: false }, issuedAt);
+        w.apply(tx);
+        // Nothing the mirror shows changed (an update to the values it already has): nothing to send. An undo is kept, so its mark is the server's too.
+        if (!w.writes.length && !tx.undone.length) return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: null };
+        writeMeta(sql, 'mutation_id', String(mutationId));
+        for (const t of w.tables) tables.add(t);
+        sql.runSync(
+          'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          mutationId,
+          changeId,
+          def.name,
+          json(input ?? {}),
+          issuedAt,
+          groupId,
+          key,
+          cursor(),
+        );
+        sql.runSync(
+          'INSERT INTO _changes (change_id, mutation_id, command, input, issued_at, group_id, undoes_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          changeId,
+          mutationId,
+          def.name,
+          json(input ?? {}),
+          issuedAt,
+          groupId,
+          tx.undone[0] ?? null,
+        );
+        id = changeId;
+      }
+      if (tx.undone.length) {
+        const marks = tx.undone.map(() => '?').join(', ');
+        sql.runSync(`UPDATE _changes SET undone_by_id = ?, undone_at = ? WHERE change_id IN (${marks})`, id, issuedAt, ...tx.undone);
+      }
+    } catch (e) {
+      const f = sqliteFailure(e);
+      throw f ? new CommandError(f.code, f.message) : e;
+    }
+    return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: id };
   }
 
   async function queue(name: string, input: unknown): Promise<string> {
@@ -882,6 +912,7 @@ export function createEngine(deps: EngineDeps): Engine {
     clientId: me,
     sql,
     run,
+    runAll,
     queue,
     undo: (changeId) => run('undo_change', { changeId }),
     online: async <O>(name: string, input: unknown) => {
