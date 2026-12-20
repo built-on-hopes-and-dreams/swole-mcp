@@ -56,6 +56,7 @@ export * from './db/ids.ts';
 export * from './db/positions.ts';
 export * from './db/sql.ts';
 export * from './db/aggregates.ts';
+export { REFERENCE_SETS, type ReferenceSet } from './db/references.gen.ts';
 export * from './db/tx.ts';
 export * from './db/mem-tx.ts';
 export * from './db/time.ts';

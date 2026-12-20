@@ -53,9 +53,10 @@ function LifestyleDay() {
   const body = useQuery(engine, 'list_body', { fromDay: addDays(day, -27), toDay: day }).data;
   const agent = useLiveMarksOf(marks, 'food_entries', food?.entries.map((e) => e.id) ?? []);
   useEffect(() => followAutoStacks(engine, day), [engine, day]);
-  const water = (add: boolean) => {
+  const water = (add: boolean | 'bottle') => {
     if (!food) return;
-    if (add) void quiet(engine, 'log_water', { glasses: 1, at: atOnDay(day, engine.now()) });
+    if (add === 'bottle') void quiet(engine, 'log_water', { bottles: 1, at: atOnDay(day, engine.now()) });
+    else if (add) void quiet(engine, 'log_water', { glasses: 1, at: atOnDay(day, engine.now()) });
     else {
       const last = food.water[food.water.length - 1];
       if (last) void undoable(engine, 'delete_water_entry', { entryId: last.id }, 'Took back a glass of water');
@@ -73,6 +74,7 @@ function LifestyleDay() {
             units={units}
             hide={hide}
             glassM3={settings?.glassM3 ?? null}
+            bottleM3={settings?.bottleM3 ?? null}
             onOpen={() => router.push('/diet/day')}
             onLog={() => router.push('/diet/log')}
             onWater={water}

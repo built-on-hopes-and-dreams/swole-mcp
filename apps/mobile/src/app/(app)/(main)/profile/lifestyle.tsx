@@ -1,0 +1,127 @@
+import { router } from 'expo-router';
+import { View } from 'react-native';
+import { DIET_TYPES, REFERENCE_SETS, REMINDER_KINDS, UNITS, type CommandInput } from '@swole/shared';
+import { useLocal } from '../../../../data/hooks';
+import { quiet } from '../../../../features/diet/actions';
+import { useDietUnits, useLifestyleSettings } from '../../../../features/diet/hooks';
+import { useProfile } from '../../../../features/profile/data';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { Chip } from '../../../../ui/Chip';
+import { FieldFrame } from '../../../../ui/FieldFrame';
+import { NavList, NavRow } from '../../../../ui/NavRow';
+import { NumberCell } from '../../../../ui/NumberCell';
+import { PageHeader } from '../../../../ui/PageHeader';
+import { Screen } from '../../../../ui/Screen';
+import { Skeleton } from '../../../../ui/Skeleton';
+import { Kicker, Label } from '../../../../ui/Text';
+import { ToggleRow } from '../../../../ui/ToggleRow';
+import { useUserScope } from '../../../../user/UserScope';
+
+const DIET_LABEL: Record<(typeof DIET_TYPES)[number], string> = { vegetarian: 'Vegetarian', eggetarian: 'Eggetarian', vegan: 'Vegan', non_vegetarian: 'Non-vegetarian' };
+const REFERENCE_LABEL: Record<(typeof REFERENCE_SETS)[number], string> = { icmr_nin_2020: 'ICMR-NIN 2020 (India)', us_dri: 'US DRI', eu_drv: 'EU DRV' };
+const REMINDER_LABEL: Record<(typeof REMINDER_KINDS)[number], string> = { weigh_in: 'Weigh-in', meal_logging: 'Meal logging', sleep_checkin: 'Morning check-in', daily_stack: 'Daily stack' };
+
+/**
+ * Profile > Lifestyle (lifestyle 2.10 profile additions): meal slots, glass and bottle sizes, diet type
+ * (it proposes pinned nutrients), hide numbers (X-6), the calculation basis, the weight rate window,
+ * nutrient references, whether a workout makes it a training day, and the reminders (X-11, each off by
+ * default; P2-D schedules them). Every change is one command and shows at once.
+ */
+export default function LifestyleSettingsScreen() {
+  const t = useTheme();
+  const { engine } = useUserScope();
+  const s = useLifestyleSettings();
+  const units = useDietUnits();
+  const { profile } = useProfile();
+  const slots = useLocal(engine, ['meal_slots'], () => engine.read('meal_slots', { archived_at: null }, [['position', 'asc']]).map((r) => String(r.name)), []);
+  const set = (patch: CommandInput<'update_lifestyle_settings'>) => void quiet(engine, 'update_lifestyle_settings', patch);
+  const fluid = units.fluid === 'fl_oz' ? 'fl_oz' : 'ml';
+  const basisFromProfile = profile.sex === 'female' || profile.sex === 'male';
+  return (
+    <Screen>
+      <PageHeader eyebrow="Profile" title="Lifestyle" sub="Food, water and what the numbers show." />
+      {!s ? (
+        <Skeleton width="100%" height={320} />
+      ) : (
+        <View style={{ gap: t.space.xl }}>
+          <NavList>
+            <NavRow label="Meal slots" value={slots.length ? slots.join(', ') : 'Breakfast, Lunch, Snacks, Dinner'} onPress={() => router.push('/profile/meal-slots')} />
+            <NavRow label="Targets" value="Calculator and plans" onPress={() => router.push('/diet/targets')} />
+          </NavList>
+          <View style={{ gap: t.space.md }}>
+            <Kicker>Water</Kicker>
+            <View style={{ flexDirection: 'row', gap: t.space.md }}>
+              <View style={{ flex: 1 }}>
+                <FieldFrame label={`Glass (${UNITS[fluid].symbol})`}>
+                  <NumberCell si={s.glassM3 ?? undefined} unit={fluid} locked={false} label="Glass size" group="water" order={0} onCommit={(si) => set({ glassM3: si && si > 0 ? si : null })} />
+                </FieldFrame>
+              </View>
+              <View style={{ flex: 1 }}>
+                <FieldFrame label={`Bottle (${UNITS[fluid].symbol})`}>
+                  <NumberCell si={s.bottleM3 ?? undefined} unit={fluid} locked={false} label="Bottle size" group="water" order={1} onCommit={(si) => set({ bottleM3: si && si > 0 ? si : null })} />
+                </FieldFrame>
+              </View>
+            </View>
+            <Label>Water logs in taps of these sizes.</Label>
+          </View>
+          <View style={{ gap: t.space.sm }}>
+            <Kicker>Diet type</Kicker>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+              {DIET_TYPES.map((d) => (
+                <Chip key={d} label={DIET_LABEL[d]} active={s.dietType === d} onPress={() => set({ dietType: s.dietType === d ? null : d })} />
+              ))}
+            </View>
+            <Label>It proposes the nutrients pinned on top of each day (vegetarian and vegan: B12, iron, zinc, calcium, vitamin D, omega-3).</Label>
+          </View>
+          <ToggleRow label="Hide numbers" detail="Hides calories, body weight and figures that reveal them. Trend directions, food and protein stay." checked={s.hideNumbers} onToggle={() => set({ hideNumbers: !s.hideNumbers })} />
+          <ToggleRow label="A workout makes it a training day" detail="Without a routine, a finished workout turns the day into a training day." checked={s.workoutMakesTrainingDay} onToggle={() => set({ workoutMakesTrainingDay: !s.workoutMakesTrainingDay })} />
+          <View style={{ gap: t.space.sm }}>
+            <Kicker>Calculation basis</Kicker>
+            {basisFromProfile ? (
+              <Label>{`Your profile's sex (${profile.sex}) sets the equations.`}</Label>
+            ) : (
+              <>
+                <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+                  <Chip label="Female equations" active={s.calcBasis === 'female'} onPress={() => set({ calcBasis: 'female' })} />
+                  <Chip label="Male equations" active={s.calcBasis === 'male'} onPress={() => set({ calcBasis: 'male' })} />
+                </View>
+                <Label>Resting energy, energy floors and references differ by sex; nothing is calculated until you pick.</Label>
+              </>
+            )}
+          </View>
+          <View style={{ gap: t.space.sm }}>
+            <Kicker>Weight rate window</Kicker>
+            <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+              <Chip label="14 days" active={s.rateWindowDays === 14} onPress={() => set({ rateWindowDays: 14 })} />
+              <Chip label="28 days" active={s.rateWindowDays === 28} onPress={() => set({ rateWindowDays: 28 })} />
+            </View>
+            <Label>14 days reacts within two weeks; 28 covers a full menstrual cycle.</Label>
+          </View>
+          <View style={{ gap: t.space.sm }}>
+            <Kicker>Nutrient references</Kicker>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+              {REFERENCE_SETS.map((r) => (
+                <Chip key={r} label={REFERENCE_LABEL[r]} active={s.referenceSet === r} onPress={() => set({ referenceSet: r })} />
+              ))}
+            </View>
+          </View>
+          <View style={{ gap: t.space.sm }}>
+            <Kicker>Reminders</Kicker>
+            {REMINDER_KINDS.map((k) => {
+              const r = s.reminders.find((x) => x.kind === k);
+              return (
+                <ToggleRow
+                  key={k}
+                  label={REMINDER_LABEL[k]}
+                  checked={!!r?.enabled}
+                  onToggle={() => set({ reminders: [...s.reminders.filter((x) => x.kind !== k), { kind: k, enabled: !r?.enabled, localTime: r?.localTime ?? null }] })}
+                />
+              );
+            })}
+            <Label>Each is off until you turn it on.</Label>
+          </View>
+        </View>
+      )}
+    </Screen>
+  );
+}

@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import type { CommandOutput } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
+import { TextButton } from '../../ui/TextButton';
 import { TargetBar } from '../../ui/TargetBar';
 import { TargetRing } from '../../ui/TargetRing';
 import { Display, Kicker, Label } from '../../ui/Text';
@@ -25,6 +26,7 @@ export const FoodCard = memo(function FoodCard({
   units,
   hide,
   glassM3,
+  bottleM3,
   onOpen,
   onLog,
   onWater,
@@ -33,10 +35,11 @@ export const FoodCard = memo(function FoodCard({
   units: DietUnits;
   hide: boolean;
   glassM3: number | null;
+  bottleM3: number | null;
   onOpen: () => void;
   onLog: () => void;
   /** Tap a dot: `add` a glass, or take the last one back. */
-  onWater: (add: boolean) => void;
+  onWater: (add: boolean | 'bottle') => void;
 }) {
   const t = useTheme();
   const energy = total(day, 'energy_j');
@@ -103,6 +106,7 @@ export const FoodCard = memo(function FoodCard({
         ) : (
           <Label>Set your glass size in Profile, Lifestyle to log water in taps.</Label>
         )}
+        {bottleM3 ? <TextButton label={`Add a bottle (${waterText(bottleM3, units)})`} glyph="plus" onPress={() => onWater('bottle')} /> : null}
       </View>
       <GhostButton label="Log food" tone="accent" solid onPress={onLog} />
     </View>
