@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.swolemcp'
+version = '0.1.0'
+
+// Classic Expo module API: an AsyncFunction resolves its Promise when ML Kit's task completes.
+android {
+  namespace "com.swolemcp.labeltext"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // ML Kit text recognition with the Latin model bundled in the APK (about 4 MB per ABI): it works
+  // offline from the first use, where the Play services variant downloads the model on first use
+  // (lifestyle 2.5 Label, 2.13). https://developers.google.com/ml-kit/vision/text-recognition/v2/android
+  implementation 'com.google.mlkit:text-recognition:16.0.1'
+}

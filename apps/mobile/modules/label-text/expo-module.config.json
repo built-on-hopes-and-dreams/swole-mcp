@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "ios"],
+  "android": {
+    "modules": ["com.swolemcp.labeltext.LabelTextModule"]
+  },
+  "ios": {
+    "modules": ["LabelTextModule"]
+  }
+}

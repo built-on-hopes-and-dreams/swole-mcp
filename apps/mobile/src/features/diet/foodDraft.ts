@@ -4,7 +4,7 @@
  * for a route parameter, so it waits here until the editor takes it. RN-free.
  */
 import { createStore } from 'zustand/vanilla';
-import type { NutrientId } from '@swole/shared';
+import type { LabelDraft, NutrientId } from '@swole/shared';
 
 export interface FoodDraft {
   name: string;
@@ -28,4 +28,20 @@ export function takeFoodDraft(): FoodDraft | null {
   const d = foodDraft.getState().draft;
   foodDraft.setState({ draft: null });
   return d;
+}
+
+/** A label reader's draft (shared parseLabel) as a food draft: every value read is highlighted for checking. */
+export function labelToDraft(d: LabelDraft, barcode: string | null): FoodDraft {
+  return {
+    name: '',
+    brand: null,
+    barcode,
+    basis: d.basis,
+    values: d.values,
+    read: d.read,
+    portions: d.serveAmount ? [{ measureId: null, label: 'Serving', basisAmount: d.serveAmount }] : [],
+    source: 'label',
+    sourceRef: barcode,
+    note: d.read.length ? `Read from the label: check each highlighted value, and give it a name.` : "Nothing could be read from the photo: type the values from the label.",
+  };
 }
