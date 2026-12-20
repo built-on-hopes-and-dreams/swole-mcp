@@ -265,15 +265,16 @@ export function regularity(blocks: readonly SleepBlock[]): Regularity | null {
 }
 
 /**
- * Sleep Regularity Index (Phillips A.J.K. et al. 2017, "Irregular sleep/wake patterns are associated
- * with poorer academic performance…", Sci Rep 7:3216): the chance of being in the same state
- * (asleep or awake) at two moments 24 h apart. Lifestyle 2.8 reports it 0–100: 100 × that chance
- * (Phillips' own scale is −100…100, which is 2 × this − 100; 50 here is Phillips' 0, a pattern no
- * more regular than chance agreement of two random states). Computed minute by minute over
- * the 7 days ending on `endDay`, only when one source wrote a main sleep for each of them; time
- * outside that source's recorded sleep counts as awake.
+ * Sleep Regularity Index as Phillips A.J.K. et al. 2017 define it ("Irregular sleep/wake patterns
+ * are associated with poorer academic performance…", Sci Rep 7:3216):
+ *   SRI = −100 + 200 / (M (N − 1)) × Σ_{j=1..M} Σ_{i=1..N−1} δ(s_{i,j}, s_{i+1,j})
+ * where s_{i,j} is asleep or awake at epoch j of day i, M epochs a day, N days, and δ is 1 when the
+ * two states match. So 100 is the same state at every pair of moments 24 h apart, 0 is agreement
+ * no better than chance, and −100 is the opposite state every time. Epochs are minutes over the
+ * 7 days ending on `endDay` (one-minute epochs, as Phillips' 30 s ones but coarser), only when one
+ * source wrote a main sleep for each of them; time outside that source's recorded sleep counts as awake.
  */
-export function sleepRegularityIndex(blocks: readonly SleepBlock[], sourceId: string, endDay: string): number | null {
+export function phillipsSri(blocks: readonly SleepBlock[], sourceId: string, endDay: string): number | null {
   const own = blocks.filter((b) => b.sourceId === sourceId);
   const days: string[] = [];
   for (let i = SLEEP.sriDays - 1; i >= 0; i--) days.push(new Date(Date.parse(`${endDay}T00:00:00Z`) - i * 86_400_000).toISOString().slice(0, 10));
@@ -294,7 +295,18 @@ export function sleepRegularityIndex(blocks: readonly SleepBlock[], sourceId: st
   let same = 0;
   const pairs = minutes - 1440;
   for (let m = 0; m < pairs; m++) if (asleep[m] === asleep[m + 1440]) same++;
-  return (100 * same) / pairs;
+  return -100 + (200 * same) / pairs;
+}
+
+/**
+ * The Sleep Regularity Index as Swole reports it (lifestyle 2.8, "SRI (Phillips et al. 2017) …
+ * 0–100"): Phillips' value limited to 0–100. Phillips' scale runs −100…100; a negative value (sleep
+ * and wake more often opposite than alike 24 h apart, as when nights alternate with daytime sleep)
+ * is reported as 0, and every value from 0 to 100 is Phillips' own.
+ */
+export function sleepRegularityIndex(blocks: readonly SleepBlock[], sourceId: string, endDay: string): number | null {
+  const sri = phillipsSri(blocks, sourceId, endDay);
+  return sri == null ? null : Math.max(0, sri);
 }
 
 /**

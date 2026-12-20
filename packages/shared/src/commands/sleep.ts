@@ -287,7 +287,7 @@ export const listSleep = defineCommand({
     needS: z.number().nullable(),
     debt: z.object({ debtS: z.number(), days: z.number() }).nullable(),
     regularity: z.unknown().nullable(),
-    sleepRegularityIndex: z.number().nullable(),
+    sleepRegularityIndex: z.number().nullable().describe('Phillips et al. 2017 Sleep Regularity Index over the 7 days ending toDay, limited to 0–100: Phillips’ scale is −100…100, and a negative value is reported as 0.'),
     socialJetLag: z.unknown().nullable(),
     baselines: z.array(z.unknown()),
     comparisons: z.array(z.unknown()),

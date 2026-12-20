@@ -13,6 +13,7 @@ import {
   proposedNeedS,
   regularity,
   sleepDebt,
+  phillipsSri,
   sleepRegularityIndex,
   socialJetLag,
   withTravel,
@@ -118,15 +119,24 @@ test('regularity is circular across midnight and leaves out travel nights', () =
   assert.equal(regularity(travel)!.blocks, 14);
 });
 
-test('SRI: 100 for identical days, lower for shifted ones, null without a main sleep every day', () => {
+test('SRI is Phillips et al. 2017 (−100…100), reported limited to 0–100; null without a main sleep every day', () => {
+  // Window: noon 30 Nov to noon 7 Dec (local), 144 h of pairs 24 h apart.
   const same = Array.from({ length: 7 }, (_, i) => night(addDays('2026-12-01', i), 23, 8));
+  close(phillipsSri(same, 'manual', '2026-12-07')!, 100, 1e-9);
   close(sleepRegularityIndex(same, 'manual', '2026-12-07')!, 100, 1e-9);
+  // Worked example: nights alternate 23:00–07:00 and 01:00–09:00. A full day against the next
+  // disagrees 4 h (23–01 and 07–09 by the clock), agrees 20 h; the first half-day pair (30 Nov 12–24
+  // asleep 23–24 vs 1 Dec 12–24 awake) agrees 11 h of 12, the last (6 Dec 0–12 asleep 1–9 vs 7 Dec
+  // 0–12 asleep 0–7) 9 h of 12. 11 + 5 × 20 + 9 = 120 h of 144 match: SRI = −100 + 200 × 120/144.
   const shifted = Array.from({ length: 7 }, (_, i) => night(addDays('2026-12-01', i), i % 2 ? 1 : 23, 8));
-  const s = sleepRegularityIndex(shifted, 'manual', '2026-12-07')!;
-  // Each 24 h pair disagrees for 2 h of 24 at each end: 100 × 20/24, on lifestyle's 0–100 scale.
-  close(s, (100 * 20) / 24, 1e-9);
+  close(phillipsSri(shifted, 'manual', '2026-12-07')!, -100 + (200 * 120) / 144, 1e-9);
+  close(sleepRegularityIndex(shifted, 'manual', '2026-12-07')!, (200 * 120) / 144 - 100, 1e-9);
+  // Nights alternate with daytime sleep (23:00–07:00, then 11:00–19:00): a full day pair agrees 8 h
+  // of 24; the half-day pairs 11 h (30 Nov 23–24 vs nothing) and 4 h (6 Dec 11–12 vs 7 Dec 0–7) of 12.
+  // 11 + 5 × 8 + 4 = 55 h of 144: Phillips −100 + 200 × 55/144 ≈ −23.6, below chance, reported as 0.
   const flipped = Array.from({ length: 7 }, (_, i) => night(addDays('2026-12-01', i), i % 2 ? 11 : 23, 8));
-  assert.ok(sleepRegularityIndex(flipped, 'manual', '2026-12-07')! >= 0, 'never below 0');
+  close(phillipsSri(flipped, 'manual', '2026-12-07')!, -100 + (200 * 55) / 144, 1e-9);
+  assert.equal(sleepRegularityIndex(flipped, 'manual', '2026-12-07'), 0);
   assert.equal(sleepRegularityIndex(same.slice(1), 'manual', '2026-12-07'), null);
   assert.equal(sleepRegularityIndex(same, 'watch', '2026-12-07'), null);
 });
