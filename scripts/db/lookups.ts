@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { audienceRules, lookups, type Lookup, type LookupValue } from '@swole/shared';
+import { parseCsv } from './csv.ts';
 import { ROOT, SEED_DIR, SHARED_DB, lit, listSeeds, main, type Output } from './lib.ts';
 
 const REFERENCES_DIR = join(ROOT, 'data/nutrition/references');
@@ -15,16 +16,17 @@ const LOOKUP_SEED = /^00_lookups-[0-9a-f]{8}\.sql$/;
 
 /** Every reference set's CSV (data/nutrition/references/*.csv): one row per nutrient, basis and age band. */
 function referenceRows(): LookupValue[][] {
-  const want = 'reference_set,nutrient_id,sex_basis,age_from,age_to,kind,amount,source';
+  const want = ['reference_set', 'nutrient_id', 'sex_basis', 'age_from', 'age_to', 'kind', 'amount', 'source'];
   return readdirSync(REFERENCES_DIR)
     .filter((f) => f.endsWith('.csv'))
     .sort()
     .flatMap((f) => {
-      const [head, ...lines] = readFileSync(join(REFERENCES_DIR, f), 'utf8').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
-      if (head !== want) throw new Error(`${f}: header must be ${want}`);
-      return lines.map((l) => {
-        const [set, nutrient, sex, from, to, kind, amount, ...source] = l.split(',');
-        return [set!, nutrient!, sex!, Number(from), Number(to), kind!, Number(amount), source.join(',')];
+      const [head, ...records] = parseCsv(readFileSync(join(REFERENCES_DIR, f), 'utf8'));
+      if (head?.join(',') !== want.join(',')) throw new Error(`${f}: header must be ${want.join(',')}`);
+      return records.map((r, i) => {
+        if (r.length !== want.length) throw new Error(`${f}: record ${i + 2} has ${r.length} fields, not ${want.length}`);
+        const [set, nutrient, sex, from, to, kind, amount, source] = r as [string, string, string, string, string, string, string, string];
+        return [set, nutrient, sex, Number(from), Number(to), kind, Number(amount), source];
       });
     });
 }
