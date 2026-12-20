@@ -64,3 +64,42 @@ export function useServerDrawnMarkView(marks: LiveMarks, root: string, id: strin
   held.current = view.held;
   return view;
 }
+
+/**
+ * What an agent is doing to any of several documents shown as one thing (a day's food on the
+ * Lifestyle card): who is editing one now, and the newest change among them, for TAG_MS. Pass `ids`
+ * as a stable joined key's parts; the view re-subscribes when the set changes.
+ */
+export function useLiveMarksOf(marks: LiveMarks, root: string, ids: readonly string[]): { editing: string | null; shown: LiveEdit | null } {
+  const key = ids.join('|');
+  const subscribe = useCallback(
+    (fn: () => void) => {
+      const stops = ids.map((id) => marks.subscribe(root, id, fn));
+      return () => stops.forEach((s) => s());
+    },
+    [marks, root, key], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const snapshot = useRef<{ editing: string | null; edit: LiveEdit | null }>({ editing: null, edit: null });
+  const read = () => {
+    let editing: string | null = null;
+    let edit: LiveEdit | null = null;
+    for (const id of ids) {
+      const v = marks.get(root, id);
+      editing ??= v.editing;
+      if (v.edit && (!edit || v.edit.at > edit.at)) edit = v.edit;
+    }
+    const s = snapshot.current;
+    if (s.editing !== editing || s.edit !== edit) snapshot.current = { editing, edit };
+    return snapshot.current;
+  };
+  const now = useSyncExternalStore(subscribe, read);
+  const [s, setS] = useState(NO_SHOWN_EDIT);
+  useEffect(() => setS((x) => shownOnEdit(x, now.edit, false)), [now.edit]);
+  const shownKey = s.shown?.key;
+  useEffect(() => {
+    if (shownKey === undefined) return;
+    const t = setTimeout(() => setS((x) => shownExpire(x, shownKey)), TAG_MS);
+    return () => clearTimeout(t);
+  }, [shownKey]);
+  return { editing: now.editing, shown: s.shown };
+}

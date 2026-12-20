@@ -1,0 +1,38 @@
+/**
+ * Diet actions that change what is logged. Every destructive or bulk one says what it did in the
+ * Undo snackbar (lifestyle principle 10, 2.10); Undo writes the previous version back as a new change
+ * through the same `undo_change` agents use, whether or not the first change has been pushed yet.
+ */
+import { CommandError, type CommandInput, type CommandName } from '@swole/shared';
+import type { Engine, GroupCommand } from '../../data/engine';
+import { notices } from '../../ui/notice/notices';
+import { snackbar } from '../../ui/snackbar/snackbar';
+
+/** Runs one command and offers to undo it. Returns its output, or null when nothing changed. */
+export async function undoable<N extends CommandName>(engine: Engine, name: N, input: CommandInput<N>, message: string): Promise<unknown> {
+  const r = await run(() => engine.run(name, input));
+  if (r?.changeId) snackbar.show({ message, undo: () => engine.undo(r.changeId!) });
+  return r?.output ?? null;
+}
+
+/** Runs several commands as one change (one SQLite transaction, one group) and offers to undo them all. */
+export async function undoableAll(engine: Engine, commands: readonly GroupCommand[], message: string): Promise<void> {
+  if (!commands.length) return;
+  const rs = await run(() => engine.runAll(commands, { groupId: engine.uuid() }));
+  const first = rs?.find((r) => r.changeId);
+  if (first?.changeId) snackbar.show({ message, undo: () => engine.undo(first.changeId!) });
+}
+
+/** A command the phone refuses says why, as a notice; anything else is a fault and throws. */
+async function run<T>(fn: () => Promise<T>): Promise<T | null> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (!(e instanceof CommandError)) throw e;
+    notices.show({ key: `diet:${e.code}`, group: 'diet', title: "That didn't save", body: e.message });
+    return null;
+  }
+}
+
+/** Runs a command that needs no Undo (a log the user sees land), reporting a refusal the same way. */
+export const quiet = <N extends CommandName>(engine: Engine, name: N, input: CommandInput<N>) => run(() => engine.run(name, input));

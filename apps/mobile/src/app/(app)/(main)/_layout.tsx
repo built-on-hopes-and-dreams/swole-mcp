@@ -6,6 +6,7 @@ import { NotificationsHost } from '../../../features/notifications/Notifications
 import { useTheme } from '../../../theme/ThemeProvider';
 import { DRAWER_SCREEN } from '../../../ui/drawer/Drawer';
 import { OverlayInsetProvider } from '../../../ui/overlayInset';
+import { SnackbarHost } from '../../../ui/snackbar/SnackbarHost';
 import { PerfProfiler } from '../../../lib/PerfProfiler';
 import { PAGE_ANIMATION } from '../../../navigation/transitions';
 
@@ -39,6 +40,10 @@ export default function MainLayout() {
       {/* Lets the user roam the app mid-workout; always one tap back in. */}
       <ActiveWorkoutBar />
       <NotificationsHost />
+      {/* What a destructive or bulk action did, with Undo (lifestyle principle 10). */}
+      <BarSpace>
+        <SnackbarHost />
+      </BarSpace>
     </View>
   );
 }

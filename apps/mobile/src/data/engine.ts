@@ -49,7 +49,7 @@ import { MIRROR_TABLES } from './mirror.gen';
 import { completeRow, deleteStored, fromStored, keyColumns, keyFromText, keyText, storableColumns, storedRow, toStored, upsertStored } from './rows';
 import { createSnapshotStaging, dropSnapshotStaging, readMeta, stagingTable, writeMeta } from './schema';
 import { sqliteFailure, type SqlDb, type SqlValue } from './sqlite';
-import { LocalStore, LocalTx } from './store';
+import { LocalStore, LocalTx, ReadingTx } from './store';
 import { LocalWriter, referencingRows, referrersOf } from './writer';
 
 // ── the server, as the engine needs it ─────────────────────────────────────────────────────────
@@ -164,6 +164,11 @@ export interface Engine {
    * `changeId`: as for `run`, so a later command can name the rows an earlier one makes.
    */
   runAll(commands: readonly GroupCommand[], o?: { groupId?: string }): Promise<RunResult[]>;
+  /**
+   * Runs a read-only command on the mirror (a `get_day`, a `list_body`): no transaction, nothing
+   * queued. Answers its output and the tables it read, so a screen can follow them (data/query.ts).
+   */
+  query<O = unknown>(name: string, input: unknown): Promise<{ output: O; tables: string[] }>;
   /**
    * Queues a command the phone can't preview (undoing an agent's change: the phone's own log doesn't
    * hold it). It is pushed in order like any other; its rows arrive with the pull, and a refusal is
@@ -380,6 +385,16 @@ export function createEngine(deps: EngineDeps): Engine {
       kick();
     }
     return result;
+  }
+
+  async function query<O>(name: string, input: unknown): Promise<{ output: O; tables: string[] }> {
+    const def = commandFor(name);
+    if (!def.annotations.readOnlyHint) throw new Error(`${name} writes: use engine.run`);
+    if (def.runsOn === 'server') throw new Error(`${name} runs on the server only: use engine.online`);
+    const parsed = parse(def, input);
+    const tx = new ReadingTx(store, now().toISOString(), deps.uuid(), actor);
+    const output = (await locked(() => def.run(parsed as never, tx))) as O;
+    return { output, tables: [...tx.tables] };
   }
 
   async function runAll(commands: readonly GroupCommand[], o: { groupId?: string } = {}): Promise<RunResult[]> {
@@ -924,6 +939,7 @@ export function createEngine(deps: EngineDeps): Engine {
     clientId: me,
     sql,
     run,
+    query,
     runAll,
     queue,
     undo: (changeId) => run('undo_change', { changeId }),

@@ -1,16 +1,86 @@
-import { TabPlaceholder } from '../../../../features/tabs/TabPlaceholder';
+import { router } from 'expo-router';
+import { View } from 'react-native';
+import { addDays } from '@swole/shared';
+import { useQuery } from '../../../../data/query';
+import { useLiveMarksOf } from '../../../../data/useMarks';
+import { quiet, undoable } from '../../../../features/diet/actions';
+import { DayHeader } from '../../../../features/diet/DayHeader';
+import { atOnDay, useShownDay } from '../../../../features/diet/days';
+import { FoodCard } from '../../../../features/diet/FoodCard';
+import { useDietUnits, useFoodDay, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
+import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
+import { BodyCard, SleepCard, StepsLine } from '../../../../features/lifestyle/cards';
+import { AgentAdding } from '../../../../features/live/AgentAdding';
+import { useProfile } from '../../../../features/profile/data';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { LiveRow } from '../../../../ui/AgentEdit';
+import { Screen } from '../../../../ui/Screen';
+import { Skeleton } from '../../../../ui/Skeleton';
+import { TabHeader } from '../../../../ui/TabHeader';
+import { TabBody } from '../../../../ui/TabSkeleton';
+import { useUserScope } from '../../../../user/UserScope';
 
+/**
+ * One place for a day (lifestyle X-2, 2.10): food against target, last night's sleep, latest weight
+ * and trend, steps. Arrows and a calendar move between days; nothing scrolls sideways (sideways is
+ * the tab pager). Everything reads the phone's mirror (X-1: today shows at once from local data), and
+ * an agent's change over MCP lands and glows on the card it touches (X-5).
+ */
 export default function Lifestyle() {
   return (
-    <TabPlaceholder
-      tab="lifestyle"
-      title="Lifestyle"
-      sub="What happens between sessions."
-      planned={[
-        { title: 'Diet', line: 'What you eat, day by day' },
-        { title: 'Sleep', line: 'How long and how well you slept' },
-        { title: 'Body measurements', line: 'Weight, waist, arms and more over time' },
-      ]}
-    />
+    <Screen>
+      <TabHeader title="Lifestyle" sub="Food, sleep and body, day by day." />
+      <TabBody tab="lifestyle">
+        <LifestyleDay />
+      </TabBody>
+    </Screen>
+  );
+}
+
+function LifestyleDay() {
+  const t = useTheme();
+  const { engine, marks } = useUserScope();
+  const { units: resolved } = useProfile();
+  const day = useShownDay();
+  const units = useDietUnits();
+  const hide = useHideNumbers();
+  const settings = useLifestyleSettings();
+  const food = useFoodDay(day).data;
+  const plans = useNutritionPlans(day).data;
+  const sleep = useQuery(engine, 'list_sleep', { fromDay: day, toDay: day }).data;
+  const body = useQuery(engine, 'list_body', { fromDay: addDays(day, -27), toDay: day }).data;
+  const agent = useLiveMarksOf(marks, 'food_entries', food?.entries.map((e) => e.id) ?? []);
+  const water = (add: boolean) => {
+    if (!food) return;
+    if (add) void quiet(engine, 'log_water', { glasses: 1, at: atOnDay(day, engine.now()) });
+    else {
+      const last = food.water[food.water.length - 1];
+      if (last) void undoable(engine, 'delete_water_entry', { entryId: last.id }, 'Took back a glass of water');
+    }
+  };
+  return (
+    <View style={{ gap: t.space.lg }}>
+      <DayHeader day={day} />
+      {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}
+      <AgentAdding root="food_entries" thing="food" />
+      {food ? (
+        <LiveRow editing={agent.editing} shown={agent.shown} radius={t.radius.md}>
+          <FoodCard
+            day={food}
+            units={units}
+            hide={hide}
+            glassM3={settings?.glassM3 ?? null}
+            onOpen={() => router.push('/diet/day')}
+            onLog={() => router.push('/diet/log')}
+            onWater={water}
+          />
+        </LiveRow>
+      ) : (
+        <Skeleton width="100%" height={300} />
+      )}
+      {sleep !== null ? <SleepCard sleep={sleep} /> : <Skeleton width="100%" height={96} />}
+      {body !== null ? <BodyCard body={body} units={resolved} hide={hide} /> : <Skeleton width="100%" height={96} />}
+      <StepsLine steps={food?.steps ?? null} target={settings?.stepTarget ?? null} />
+    </View>
   );
 }

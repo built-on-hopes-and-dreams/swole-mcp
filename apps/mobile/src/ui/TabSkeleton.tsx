@@ -117,13 +117,13 @@ function TabSkeleton({ tab }: { tab: TabName }) {
           </View>
         </>
       ) : (
-        section(
-          <>
-            {label}
-            {block('100%', 192)}
-          </>,
-          false,
-        )
+        // Lifestyle: the day's arrows, then the Food, Sleep and Body cards (lifestyle 2.10).
+        <View style={{ gap: t.space.lg }}>
+          {block('100%', 36, t.radius.sm)}
+          {block('100%', 300)}
+          {block('100%', 96)}
+          {block('100%', 96)}
+        </View>
       )}
     </Animated.View>
   );

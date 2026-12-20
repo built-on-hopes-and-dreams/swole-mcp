@@ -232,3 +232,12 @@ export class LocalTx extends BaseTx {
     return this.store.cursor();
   }
 }
+
+/** A read-only command's Tx: records each table it read, so what it showed can follow them (Engine.query). */
+export class ReadingTx extends LocalTx {
+  readonly tables = new Set<string>();
+  protected override async read(table: string, where: Where, order: Order, limit?: number): Promise<Rec[]> {
+    this.tables.add(table);
+    return super.read(table, where, order, limit);
+  }
+}

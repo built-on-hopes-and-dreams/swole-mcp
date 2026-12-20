@@ -38,6 +38,7 @@ import {
   liveFood,
   revisionsFor,
   routinePlansWorkout,
+  shownMealSlots,
   slotFor,
 } from './lifestyle-data.ts';
 
@@ -882,7 +883,7 @@ async function dayView(tx: BaseTx, d: string) {
     tx.select('step_counts', { day: d }),
     dayKindOf(tx, d),
     tx.aggregates('nutrition_plan', { status: 'active', effective_from: { lte: d } }),
-    tx.aggregateList('meal_slot', { archived_at: null }, [['position', 'asc'], ['id', 'asc']]),
+    shownMealSlots(tx),
   ]);
   const revs = await revisionsFor(tx, entries.flatMap((e) => (e.value.food ? [e.value.food] : [])));
   const scaledEntries = entries.map((e) => ({ e: e.value, version: String(e.root.version), n: entryNutrients(e.value, revs) }));
@@ -898,7 +899,7 @@ async function dayView(tx: BaseTx, d: string) {
     fixed: isDayFixed(d, status.offset ?? (entries[0] ? offsetOf(entries[0].value.at) : WESTERNMOST_OFFSET_MIN), tx.now),
     target: plan ? plan.targets[status.kind] : null,
     planId: plan?.id ?? null,
-    mealSlots: slotsLive.map((s) => ({ id: s.value.id, name: s.value.name, usualTime: s.value.usualTime })),
+    mealSlots: slotsLive.map((s) => ({ id: s.id, name: s.name, usualTime: s.usualTime })),
     entries: scaledEntries.map(({ e, version, n }) => ({
       id: e.id,
       version,

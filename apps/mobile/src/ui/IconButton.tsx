@@ -18,7 +18,10 @@ export function IconButton({ glyph, size = 20, accessibilityLabel, ...p }: Omit<
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: pressed ? t.colors.raised : 'transparent',
+        // Nothing to do here now (the last day, the last month): faded like a dimmed control.
+        opacity: p.disabled ? t.effects.focusDim : 1,
       })}
+      accessibilityState={{ disabled: !!p.disabled }}
     >
       <Glyph name={glyph} size={size} color={t.colors.inkMuted} />
     </Pressable>
