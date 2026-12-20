@@ -1,0 +1,152 @@
+/// <reference types="node" />
+// The diet screens' parts rendered in Node from a real day (get_day on the phone's engine): the Food
+// card against a target, above target never red, hide numbers, no glass size; the Food day's totals
+// band, kind switch and Complete tick (and a fixed day), meals with their entries and protein, the
+// Nutrients sheet with pinned first and "at least" where an entry lists no value; and an agent's
+// edit to an entry showing on its row.
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { KCAL } from '@swole/shared';
+import { scope } from '../../../test/stubs/user-scope';
+import { lifestyleEngine } from '../../../test/lifestyle-kit';
+import { createLiveMarks } from '../../data/marks';
+import { FoodCard, type FoodDay } from './FoodCard';
+import { KindSwitch, MealSection, NutrientsSheet, TotalsBand, timeline } from './DayParts';
+import type { DietUnits } from './format';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const NOW = new Date('2026-12-19T16:00:00.000Z');
+const DAY = '2026-12-19';
+const UNITS: DietUnits = { energy: 'kcal', food: 'g', fluid: 'ml' };
+const text = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
+const noop = () => {};
+
+async function aDay(o: { plan?: boolean; quick?: boolean } = {}) {
+  const t = lifestyleEngine({ now: () => NOW });
+  const { engine } = t;
+  await engine.run('log_food', { at: `${DAY}T08:10:00.000+05:30`, items: [{ foodId: 'f-in-roti', amount: 80 }, { foodId: 'f-in-dal-tadka', amount: 150 }] });
+  if (o.quick) await engine.run('log_food', { at: `${DAY}T13:00:00.000+05:30`, items: [{ quick: { label: 'Office samosa', values: { energy_j: 250 * KCAL } } }] });
+  await engine.run('update_lifestyle_settings', { glassM3: 0.00025 });
+  await engine.run('log_water', { at: `${DAY}T09:00:00.000+05:30`, glasses: 2 });
+  if (o.plan) {
+    const d = { energyJ: 1900 * KCAL, proteinG: 120, fatG: 60, carbohydrateG: 250, fibreG: 30, waterM3: 0.002 };
+    await engine.run('log_weight', { at: `${DAY}T07:00:00.000+05:30`, massKg: 75 });
+    await engine.run('set_nutrition_plan', { effectiveFrom: DAY, phase: 'maintain', rateKgPerWeek: 0, targets: { training: d, rest: d, fasting: d } });
+    await engine.run('log_food', { at: `${DAY}T14:00:00.000+05:30`, items: [{ quick: { label: 'Wedding lunch', values: { energy_j: 2000 * KCAL, protein_g: 40 } } }] });
+  }
+  const day = (await engine.query('get_day', { day: DAY })).output as FoodDay;
+  scope.engine = engine;
+  scope.marks = createLiveMarks({ versionOf: (root, id) => (engine.read(root, { id }, [], 1)[0]?.version as number | undefined)?.toString() ?? null });
+  return { engine, day };
+}
+
+const render = async (t: TestContext, el: React.ReactElement) => {
+  let r!: ReactTestRenderer;
+  await act(async () => {
+    r = create(el);
+  });
+  t.after(() => act(async () => r.unmount()));
+  return r;
+};
+
+test('Food card: energy and macros against no target, water dots of the glass', async (t) => {
+  const { day } = await aDay();
+  const r = await render(t, <FoodCard day={day} units={UNITS} hide={false} glassM3={0.00025} bottleM3={null} onOpen={noop} onLog={noop} onWater={noop} />);
+  const s = text(r);
+  assert.match(s, /No targets yet/);
+  assert.match(s, /2 glasses/);
+  assert.match(s, /500 mL/i);
+  assert.doesNotMatch(s, /above target/);
+});
+
+test('Food card: hide numbers hides energy and keeps protein', async (t) => {
+  const { day } = await aDay();
+  const r = await render(t, <FoodCard day={day} units={UNITS} hide glassM3={null} bottleM3={null} onOpen={noop} onLog={noop} onWater={noop} />);
+  const s = text(r);
+  assert.match(s, /Energy hidden/);
+  assert.match(s, /Protein/);
+  assert.match(s, /Set your glass size/);
+});
+
+test('Food card: past the target reads "above target", in the accent, never the danger tone', async (t) => {
+  const { day } = await aDay({ plan: true });
+  assert.ok(day.target, 'the plan is in force');
+  const r = await render(t, <FoodCard day={day} units={UNITS} hide={false} glassM3={0.00025} bottleM3={0.001} onOpen={noop} onLog={noop} onWater={noop} />);
+  const s = text(r);
+  assert.match(s, /above target/);
+  assert.doesNotMatch(s, /"tone":"danger"/);
+  assert.match(s, /Add a bottle/);
+});
+
+test('Food day: totals band, kind switch and the Complete tick; a fixed day changes nothing', async (t) => {
+  const { day } = await aDay();
+  const kinds: string[] = [];
+  const r = await render(
+    t,
+    <>
+      <TotalsBand day={day} units={UNITS} hide={false} onOpen={noop} />
+      <KindSwitch day={day} onKind={(k) => kinds.push(k)} onComplete={noop} />
+    </>,
+  );
+  assert.match(text(r), /kcal/);
+  const fasting = r.root.findAll((n) => n.props?.label === 'Fasting' && typeof n.props?.onPress === 'function')[0]!;
+  await act(async () => fasting.props.onPress());
+  assert.deepEqual(kinds, ['fasting']);
+  const fixed = await render(t, <KindSwitch day={{ ...day, fixed: true }} onKind={noop} onComplete={noop} />);
+  assert.match(text(fixed), /This day has ended/);
+});
+
+test('meals in order with the workout between them; entries show name, portion, protein', async (t) => {
+  const { day } = await aDay({ quick: true });
+  const slots = [...day.mealSlots];
+  const order = timeline(slots, [{ id: 'w', startedAt: `${DAY}T11:00:00.000+05:30`, endedAt: `${DAY}T12:00:00.000+05:30` }]);
+  assert.deepEqual(order.map((x) => (x.kind === 'workout' ? 'workout' : x.slot.name)), ['Breakfast', 'workout', 'Lunch', 'Snacks', 'Dinner']);
+  const breakfast = day.entries.filter((e) => e.mealSlotId === slots[0]!.id);
+  const r = await render(t, <MealSection name="Breakfast" usualTime="08:00" entries={breakfast} units={UNITS} hide={false} basisUnit={() => 'g'} onEntry={noop} onEntryMenu={noop} onMealMenu={noop} onAdd={noop} />);
+  const s = text(r);
+  assert.match(s, /Breakfast · 08:00/);
+  assert.match(s, /80 g/);
+  assert.match(s, /protein/);
+});
+
+test('Nutrients sheet: pinned first, coverage, and "at least" where an entry lists no value', async (t) => {
+  const { day } = await aDay({ quick: true });
+  const r = await render(t, <NutrientsSheet day={day} pinned={['vitamin_b12_ug', 'iron_mg']} units={UNITS} hide={false} onPin={null} />);
+  const s = text(r);
+  assert.ok(s.indexOf('Vitamin B12') < s.indexOf('Protein'), 'pinned on top');
+  assert.match(s, /at least/, 'the quick add lists no iron');
+  assert.match(s, /of 3 foods list it/);
+});
+
+test('an agent editing an entry shows on its row', async (t) => {
+  const { engine, day } = await aDay();
+  const e = day.entries[0]!;
+  const r = await render(t, <MealSection name="Breakfast" usualTime="08:00" entries={[e]} units={UNITS} hide={false} basisUnit={() => 'g'} onEntry={noop} onEntryMenu={noop} onMealMenu={null} onAdd={noop} />);
+  const version = String(engine.read('food_entries', { id: e.id }, [], 1)[0]!.version);
+  await act(async () => scope.marks!.hint({ by: 'Claude', docs: [{ entity: 'food_entries', id: e.id, base: version }] }));
+  assert.match(text(r), /Claude is editing/);
+});
+
+test('the tray shows what waits, and Add logs it all with one Undo', async (t) => {
+  const { engine, day } = await aDay();
+  const { tray } = await import('./tray');
+  const { TrayBar } = await import('./TrayBar');
+  const { snackbar } = await import('../../ui/snackbar/snackbar');
+  tray.clear();
+  tray.add({ foodId: 'f-in-roti', name: 'Roti', amount: 40, portionId: null, quantity: null, text: '40 g', energyJ: 100 * KCAL, proteinG: 3, origin: 'search' });
+  tray.add({ foodId: 'f-in-dal-tadka', name: 'Dal', amount: 150, portionId: null, quantity: null, text: '150 g', energyJ: null, proteinG: 9, origin: 'recent' });
+  const r = await render(t, <TrayBar day={DAY} slotId={day.mealSlots[2]!.id} at={() => `${DAY}T17:00:00.000+05:30`} units={UNITS} hide={false} />);
+  assert.match(text(r), /Add 2/);
+  assert.match(text(r), /at least 100 kcal/, 'the dal lists no energy');
+  const add = r.root.findAll((n) => n.props?.label === 'Add 2' && typeof n.props?.onPress === 'function')[0]!;
+  await act(async () => add.props.onPress());
+  await engine.settled();
+  assert.equal(tray.getState().items.length, 0);
+  const after = (await engine.query('get_day', { day: DAY })).output as FoodDay;
+  assert.equal(after.entries.length, 4);
+  assert.match(snackbar.getState().snack!.message, /Logged 2 foods/);
+  await act(async () => void (await snackbar.getState().snack!.undo()));
+  assert.equal(((await engine.query('get_day', { day: DAY })).output as FoodDay).entries.length, 2);
+});
