@@ -23,7 +23,7 @@ export { exerciseEdits, routineEdits, templateEdits, type Edit, type TemplateDra
 export { adoptedExercise, ownExerciseFields } from './exercises.ts';
 export { nextSetType, replacedExercise, startedWorkout } from './workouts.ts';
 export { nutrientValuesSchema, stackEntryId } from './diet.ts';
-export { DEFAULT_MEAL_SLOTS, defaultMealSlots, entryNutrients, foodOwner, revisionsFor } from './lifestyle-data.ts';
+export { DEFAULT_MEAL_SLOTS, defaultMealSlots, entryNutrients, foodOwner, nearestSlot, revisionsFor } from './lifestyle-data.ts';
 export { exerciseOwner, toLibraryEntry, type LibraryEntry } from './plan.ts';
 
 export const COMMANDS: readonly CommandDef[] = [

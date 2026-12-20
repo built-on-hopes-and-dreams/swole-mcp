@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { addDays } from '@swole/shared';
+import type { Engine } from '../../data/engine';
 import { useLocal } from '../../data/hooks';
 import { useTheme } from '../../theme/ThemeProvider';
 import { IconButton } from '../../ui/IconButton';
@@ -22,6 +23,7 @@ const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 export function DayHeader({ day }: { day: string }) {
   const t = useTheme();
   const dialog = useDialog();
+  const { engine } = useUserScope();
   const now = today();
   const isToday = day >= now;
   return (
@@ -30,7 +32,7 @@ export function DayHeader({ day }: { day: string }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${dayTitle(day)}. Pick a day`}
-        onPress={() => dialog.sheet((close) => <CalendarSheet day={day} onPick={(d) => close(() => pickDay(d))} />)}
+        onPress={() => dialog.sheet((close) => <CalendarSheet engine={engine} day={day} onPick={(d) => close(() => pickDay(d))} />)}
         style={{ flex: 1, alignItems: 'center' }}
         hitSlop={8}
       >
@@ -42,10 +44,12 @@ export function DayHeader({ day }: { day: string }) {
   );
 }
 
-/** A month of days to jump to; days with food logged carry a dot. Days after today can't be picked. */
-function CalendarSheet({ day, onPick }: { day: string; onPick: (day: string) => void }) {
+/**
+ * A month of days to jump to; days with food logged carry a dot. Days after today can't be picked.
+ * Sheets render at the app root, outside the user scope: the engine comes in as a prop.
+ */
+export function CalendarSheet({ engine, day, onPick, title = 'Pick a day' }: { engine: Engine; day: string; onPick: (day: string) => void; title?: string }) {
   const t = useTheme();
-  const { engine } = useUserScope();
   const [month, setMonth] = useState(monthOf(day));
   const now = today();
   const grid = monthGrid(month);
@@ -60,7 +64,7 @@ function CalendarSheet({ day, onPick }: { day: string; onPick: (day: string) => 
   const cell = `${100 / 7}%` as const;
   return (
     <View style={{ gap: t.space.md }}>
-      <SheetTitle glyph="calendar" kicker="Lifestyle" title="Pick a day" />
+      <SheetTitle glyph="calendar" kicker="Lifestyle" title={title} />
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <IconButton glyph="arrow.back" accessibilityLabel="Month before" onPress={() => setMonth(addMonths(month, -1))} />
         <Display size={18} style={{ flex: 1, textAlign: 'center' }}>

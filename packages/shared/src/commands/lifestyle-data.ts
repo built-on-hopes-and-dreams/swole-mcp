@@ -116,6 +116,11 @@ export async function slotFor(tx: BaseTx, at: string, mealSlotId: string | undef
     return mealSlotId;
   }
   if (!slots.length) throw new CommandError('invalid', 'You have no meal slots: add one in the app first', { path });
+  return nearestSlot(slots, at)!.id;
+}
+
+/** The slot whose usual time is nearest a time's local clock time (across midnight); slots without a time come last. */
+export function nearestSlot<S extends { usualTime: string | null }>(slots: readonly S[], at: string): S | null {
   const local = new Date(Date.parse(at) + offsetOf(at) * 60_000);
   const minute = local.getUTCHours() * 60 + local.getUTCMinutes();
   const dist = (t: string | null) => {
@@ -124,7 +129,7 @@ export async function slotFor(tx: BaseTx, at: string, mealSlotId: string | undef
     const d = Math.abs(m - minute);
     return Math.min(d, 1440 - d);
   };
-  return [...slots].sort((a, b) => dist(a.usualTime) - dist(b.usualTime))[0]!.id;
+  return [...slots].sort((a, b) => dist(a.usualTime) - dist(b.usualTime))[0] ?? null;
 }
 
 // ── sources, profile facts ────────────────────────────────────────────────────

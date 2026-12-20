@@ -59,3 +59,27 @@ export function portionText(e: { quantity: number; portion: { label: string; bas
 export const waterText = (m3: number, units: DietUnits) => `${round1(fromSI(units.fluid, m3)).toLocaleString('en')} ${UNITS[units.fluid].symbol}`;
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
+
+/** A source's short badge on a result row (X-10: every food shows its source); its attribution is in the food's sheet. */
+export const SOURCE_BADGE: Record<string, string> = {
+  usda_fdc: 'USDA',
+  usda_sr: 'USDA',
+  cnf: 'CNF',
+  cofid: 'CoFID',
+  bls: 'BLS',
+  fsvo: 'Swiss',
+  indian_set: 'Indian',
+  supplements: 'Supplement',
+  own: 'Yours',
+  label: 'Label',
+  off: 'Open Food Facts',
+  copy: 'Your copy',
+};
+
+/** A basis amount as the keypad cell's SI value (food mass is SI in grams, volumes in m³), and back. A count is itself. */
+export const basisToSI = (amount: number, unit: 'g' | 'ml' | 'unit'): number => (unit === 'ml' ? amount / 1e6 : amount);
+export const siToBasis = (si: number, unit: 'g' | 'ml' | 'unit'): number => (unit === 'ml' ? si * 1e6 : si);
+
+/** The keypad unit for a basis unit in the user's units; null: a bare count (tablets, pieces). */
+export const basisCellUnit = (unit: 'g' | 'ml' | 'unit', units: DietUnits): 'g' | 'oz' | 'ml' | 'fl_oz' | null =>
+  unit === 'g' ? units.food : unit === 'ml' ? (units.fluid === 'fl_oz' ? 'fl_oz' : 'ml') : null;
