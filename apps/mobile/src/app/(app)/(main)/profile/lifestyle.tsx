@@ -1,8 +1,12 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { DIET_TYPES, REFERENCE_SETS, REMINDER_KINDS, UNITS, type CommandInput } from '@swole/shared';
+import { useEffect, useState } from 'react';
+import { DIET_TYPES, REFERENCE_SETS, REMINDER_KINDS, UNITS, ageOnDay, proposedNeedS, type CommandInput } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
+import { today } from '../../../../features/diet/days';
+import { photoLockOn, setPhotoLock } from '../../../../features/photos/service';
+import { durationText } from '../../../../features/sleep/format';
 import { useDietUnits, useLifestyleSettings } from '../../../../features/diet/hooks';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -19,13 +23,16 @@ import { useUserScope } from '../../../../user/UserScope';
 
 const DIET_LABEL: Record<(typeof DIET_TYPES)[number], string> = { vegetarian: 'Vegetarian', eggetarian: 'Eggetarian', vegan: 'Vegan', non_vegetarian: 'Non-vegetarian' };
 const REFERENCE_LABEL: Record<(typeof REFERENCE_SETS)[number], string> = { icmr_nin_2020: 'ICMR-NIN 2020 (India)', us_dri: 'US DRI', eu_drv: 'EU DRV' };
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const REMINDER_LABEL: Record<(typeof REMINDER_KINDS)[number], string> = { weigh_in: 'Weigh-in', meal_logging: 'Meal logging', sleep_checkin: 'Morning check-in', daily_stack: 'Daily stack' };
 
 /**
  * Profile > Lifestyle (lifestyle 2.10 profile additions): meal slots, glass and bottle sizes, diet type
  * (it proposes pinned nutrients), hide numbers (X-6), the calculation basis, the weight rate window,
  * nutrient references, whether a workout makes it a training day, and the reminders (X-11, each off by
- * default; P2-D schedules them). Every change is one command and shows at once.
+ * default; P2-D schedules them), sleep need and work days, tracked measurement sites and cadence,
+ * cycle markers, and the photo lock. Every change is one command and shows at once (the photo lock is
+ * this phone's own: it lives in secure storage beside the photo key).
  */
 export default function LifestyleSettingsScreen() {
   const t = useTheme();
@@ -37,9 +44,10 @@ export default function LifestyleSettingsScreen() {
   const set = (patch: CommandInput<'update_lifestyle_settings'>) => void quiet(engine, 'update_lifestyle_settings', patch);
   const fluid = units.fluid === 'fl_oz' ? 'fl_oz' : 'ml';
   const basisFromProfile = profile.sex === 'female' || profile.sex === 'male';
+  const needProposal = profile.birthDate ? proposedNeedS(ageOnDay(profile.birthDate, today())) : null;
   return (
     <Screen>
-      <PageHeader eyebrow="Profile" title="Lifestyle" sub="Food, water and what the numbers show." />
+      <PageHeader eyebrow="Profile" title="Lifestyle" sub="Food, water, sleep, body and what the numbers show." />
       {!s ? (
         <Skeleton width="100%" height={320} />
       ) : (
@@ -106,6 +114,28 @@ export default function LifestyleSettingsScreen() {
             </View>
           </View>
           <View style={{ gap: t.space.sm }}>
+            <Kicker>Sleep</Kicker>
+            <FieldFrame label="Sleep need">
+              <NumberCell si={s.sleepNeedS ?? undefined} unit="clock" locked={false} label="Sleep need" onCommit={(si) => set({ sleepNeedS: si != null && si > 0 ? Math.round(si) : null })} />
+            </FieldFrame>
+            <Label>{needProposal != null ? `${s.sleepNeedS == null ? 'Unset: debt uses' : 'For your age the guidance is'} ${durationText(needProposal)} (National Sleep Foundation).` : 'Debt needs a sleep need, or your birth date for a proposal.'}</Label>
+            <Kicker tone="muted">Work days</Kicker>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Work days">
+              {WEEKDAYS.map((d, i) => (
+                <Chip key={d} label={d} active={s.workDays.includes(i + 1)} onPress={() => set({ workDays: s.workDays.includes(i + 1) ? s.workDays.filter((w) => w !== i + 1) : [...s.workDays, i + 1] })} />
+              ))}
+            </View>
+            <Label>Social jet lag compares your sleep on work days with free days.</Label>
+          </View>
+          <View style={{ gap: t.space.sm }}>
+            <Kicker>Body</Kicker>
+            <NavList>
+              <NavRow label="Measurements" value={`${s.trackedSites.length} ${s.trackedSites.length === 1 ? 'site' : 'sites'}${s.measurementCadenceDays ? `, every ${s.measurementCadenceDays} days` : ''}`} onPress={() => router.push('/profile/sites')} />
+            </NavList>
+            <ToggleRow label="Cycle markers" detail="Mark period days so weight changes across your cycle show on the weight chart. Never shared, never seen by an agent." checked={s.cycleMarkersEnabled} onToggle={() => set({ cycleMarkersEnabled: !s.cycleMarkersEnabled })} />
+          </View>
+          <PhotoSettings />
+          <View style={{ gap: t.space.sm }}>
             <Kicker>Reminders</Kicker>
             {REMINDER_KINDS.map((k) => {
               const r = s.reminders.find((x) => x.kind === k);
@@ -123,5 +153,27 @@ export default function LifestyleSettingsScreen() {
         </View>
       )}
     </Screen>
+  );
+}
+
+/** The photo lock (O-6, this phone) and the recovery phrase. */
+function PhotoSettings() {
+  const t = useTheme();
+  const { engine } = useUserScope();
+  const [lock, setLock] = useState<boolean | null>(null);
+  useEffect(() => void photoLockOn(engine.owner).then(setLock), [engine]);
+  return (
+    <View style={{ gap: t.space.sm }}>
+      <Kicker>Progress photos</Kicker>
+      <ToggleRow
+        label="Photo lock"
+        detail="Ask for your fingerprint, face or screen lock before showing progress photos on this phone."
+        checked={!!lock}
+        onToggle={() => void setPhotoLock(engine.owner, !lock).then(setLock)}
+      />
+      <NavList>
+        <NavRow label="Recovery phrase" value="Opens your photos on a new phone" onPress={() => router.push({ pathname: '/body/photo-key', params: { mode: 'show' } })} />
+      </NavList>
+    </View>
   );
 }
