@@ -16,6 +16,7 @@ import { DAY_KINDS } from '../diet/targets.ts';
 import type { SleepStage, VitalId } from '../sleep/metrics.ts';
 import type { Rec } from './sql.ts';
 import { isoAtOffset, offsetOf } from './time.ts';
+import type { ReferenceSet } from './references.gen.ts';
 
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 const str = (v: unknown): string | null => (v == null ? null : String(v));
@@ -684,6 +685,8 @@ export interface LifestyleSettings {
   rateWindowDays: 14 | 28;
   cycleMarkersEnabled: boolean;
   workoutMakesTrainingDay: boolean;
+  /** The nutrient reference set day totals are shown against (D-8; ICMR-NIN 2020 unless chosen). */
+  referenceSet: ReferenceSet;
   /** ISO weekdays, Monday = 1. */
   workDays: number[];
   trackedSites: { siteId: string; side: Side; pose: Pose }[];
@@ -714,6 +717,7 @@ export const lifestyleSettingsAggregate: AggregateDef<LifestyleSettings> = {
         rate_window_days: s.rateWindowDays,
         cycle_markers_enabled: s.cycleMarkersEnabled,
         workout_makes_training_day: s.workoutMakesTrainingDay,
+        reference_set: s.referenceSet,
       },
     ],
     work_days: s.workDays.map((weekday) => ({ owner_id: owner, weekday })),
@@ -737,6 +741,7 @@ export const lifestyleSettingsAggregate: AggregateDef<LifestyleSettings> = {
       rateWindowDays: Number(s.rate_window_days) === 28 ? 28 : 14,
       cycleMarkersEnabled: bool(s.cycle_markers_enabled),
       workoutMakesTrainingDay: bool(s.workout_makes_training_day),
+      referenceSet: s.reference_set as ReferenceSet,
       workDays: (rows.work_days ?? []).map((w) => Number(w.weekday)).sort((a, b) => a - b),
       trackedSites: [...(rows.tracked_sites ?? [])].sort((a, b) => Number(a.position) - Number(b.position)).map((t) => ({ siteId: String(t.site_id), side: t.side as Side, pose: t.pose as Pose })),
       sourcePreferences: (rows.source_preferences ?? []).map((p) => ({ dataKind: String(p.data_kind), sourceId: String(p.source_id) })).sort((a, b) => a.dataKind.localeCompare(b.dataKind)),

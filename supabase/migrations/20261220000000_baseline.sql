@@ -197,6 +197,7 @@ create table app.lifestyle_settings (                         -- root; lifestyle
   rate_window_days smallint not null default 14 check (rate_window_days in (14, 28)),
   cycle_markers_enabled boolean not null default false,
   workout_makes_training_day boolean not null default false,
+  reference_set text not null default 'icmr_nin_2020' check (reference_set in ('icmr_nin_2020','us_dri','eu_drv')),  -- D-8: the set day totals are shown against
   seq bigint not null default 0, version bigint not null default 0);
 create table app.work_days (
   owner_id uuid not null references app.lifestyle_settings on delete cascade,

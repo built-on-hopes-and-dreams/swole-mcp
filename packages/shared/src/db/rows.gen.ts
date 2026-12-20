@@ -510,6 +510,7 @@ const lifestyle_settingsShape = {
     rate_window_days: z.int().gte(-32768).lte(32767).refine((v) => sql.in(v, [14, 28]) !== false, { message: "check lifestyle_settings_rate_window_days_check" }),
     cycle_markers_enabled: z.boolean(),
     workout_makes_training_day: z.boolean(),
+    reference_set: z.enum(["icmr_nin_2020","us_dri","eu_drv"]),
     seq: z.int(),
     version: z.int(),
 };

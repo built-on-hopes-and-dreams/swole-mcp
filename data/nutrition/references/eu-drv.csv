@@ -1,2 +1,11 @@
 reference_set,nutrient_id,sex_basis,age_from,age_to,kind,amount,source
-# EU Dietary Reference Values (EFSA): not entered. The published tables could not be read from this build environment (see README).
+# EU Dietary Reference Values (EFSA): partly entered. Only the adult values the 2017 summary report states in its text could be read (its Tables 4-11 were beyond what the fetch returned; see README). Women's iron depends on menopause, not age, and is not entered.
+eu_drv,calcium_mg,male,18,25,rda,1000,"EFSA 2017, Dietary Reference Values for nutrients: Summary report (EFSA Supporting Publications 2017:e15121), section 4.1 (PRI, 18-24 y)"
+eu_drv,calcium_mg,male,25,150,rda,950,"EFSA 2017, Dietary Reference Values for nutrients: Summary report (EFSA Supporting Publications 2017:e15121), section 4.1 (PRI, adults 25 y and over)"
+eu_drv,iodine_ug,male,18,150,ai,150,"EFSA 2017, Dietary Reference Values for nutrients: Summary report (EFSA Supporting Publications 2017:e15121), section 4.5 (AI, adults)"
+eu_drv,calcium_mg,female,18,25,rda,1000,"EFSA 2017, Dietary Reference Values for nutrients: Summary report (EFSA Supporting Publications 2017:e15121), section 4.1 (PRI, 18-24 y)"
+eu_drv,calcium_mg,female,25,150,rda,950,"EFSA 2017, Dietary Reference Values for nutrients: Summary report (EFSA Supporting Publications 2017:e15121), section 4.1 (PRI, adults 25 y and over)"
+eu_drv,iodine_ug,female,18,150,ai,150,"EFSA 2017, Dietary Reference Values for nutrients: Summary report (EFSA Supporting Publications 2017:e15121), section 4.5 (AI, adults)"
+eu_drv,copper_mg,male,18,150,ai,1.6,"EFSA 2017, Dietary Reference Values for nutrients: Summary report (EFSA Supporting Publications 2017:e15121), section 4.3 (AI, men)"
+eu_drv,copper_mg,female,18,150,ai,1.3,"EFSA 2017, Dietary Reference Values for nutrients: Summary report (EFSA Supporting Publications 2017:e15121), section 4.3 (AI, women)"
+eu_drv,iron_mg,male,18,150,rda,11,"EFSA 2017, Dietary Reference Values for nutrients: Summary report (EFSA Supporting Publications 2017:e15121), section 4.6 (PRI, men)"

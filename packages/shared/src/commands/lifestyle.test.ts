@@ -40,7 +40,7 @@ function store(start = '2026-12-14T16:00:00.000Z', birthDate = '1995-05-01') {
   db.seed('privacy', { ...DEFAULT_PRIVACY, bio: '' }, OWNER);
   db.seed(
     'lifestyle_settings',
-    { dietType: null, calcBasis: null, activityFactor: null, stepTarget: null, sleepNeedS: null, measurementCadenceDays: null, hideNumbers: false, glassM3: 0.00025, bottleM3: null, proteinPerMealG: null, rateWindowDays: 14, cycleMarkersEnabled: false, workoutMakesTrainingDay: false, workDays: [1, 2, 3, 4, 5], trackedSites: [], sourcePreferences: [], reminders: [] },
+    { dietType: null, calcBasis: null, activityFactor: null, stepTarget: null, sleepNeedS: null, measurementCadenceDays: null, hideNumbers: false, glassM3: 0.00025, bottleM3: null, proteinPerMealG: null, rateWindowDays: 14, cycleMarkersEnabled: false, workoutMakesTrainingDay: false, referenceSet: 'icmr_nin_2020', workDays: [1, 2, 3, 4, 5], trackedSites: [], sourcePreferences: [], reminders: [] },
     OWNER,
   );
   db.table('data_sources').set(JSON.stringify([OWNER, SOURCE]), { owner_id: OWNER, id: SOURCE, kind: 'manual', package_name: null, label: 'Entered by hand', seq: 0, version: 0 });
@@ -101,8 +101,19 @@ test('log_food: catalogue food by amount and by portion, a quick add, default me
 test('reference values use age by birthday (one rule): 18 on the 18th birthday, not 17.999 years', async () => {
   const s = store('2026-12-20T06:00:00.000Z', '2008-12-20');
   const iron = async (day: string) => (await s.run('get_day', { day })).out.totals.find((t: { nutrient: string }) => t.nutrient === 'iron_mg').reference;
-  assert.equal(await iron('2026-12-19'), null, 'under 18: the ICMR under-18 values are not entered');
+  assert.equal(await iron('2026-12-19'), 26, 'ICMR-NIN 2020 boys 16-18 the day before');
   assert.equal(await iron('2026-12-20'), 19, 'ICMR-NIN 2020 adult male iron from the birthday');
+});
+
+test('reference values come from the set the user chose: ICMR-NIN 2020 unless US DRI or EU DRV is picked', async () => {
+  const s = store();
+  const ref = async (id: string) => (await s.run('get_day', { day: '2026-12-14' })).out.totals.find((t: { nutrient: string }) => t.nutrient === id);
+  assert.deepEqual([(await ref('iron_mg')).reference, (await ref('vitamin_k_ug')).reference], [19, null], 'ICMR lists no vitamin K');
+  await s.run('update_lifestyle_settings', { referenceSet: 'us_dri' }, { actor: APP });
+  const k = await ref('vitamin_k_ug');
+  assert.deepEqual([(await ref('iron_mg')).reference, k.reference, k.referenceKind], [8, 120, 'ai'], 'NASEM: men 31-50, iron RDA 8 mg, vitamin K AI 120 ug');
+  await s.run('update_lifestyle_settings', { referenceSet: 'eu_drv' }, { actor: APP });
+  assert.deepEqual([(await ref('calcium_mg')).reference, (await ref('vitamin_c_mg')).reference], [950, null], 'EFSA: adult calcium 950 mg; vitamin C not entered');
 });
 
 test('log_food input rules', async () => {

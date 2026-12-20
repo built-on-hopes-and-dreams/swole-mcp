@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { addDays, dayNumber } from '../calendar.ts';
 import { textInput } from '../db/limits.ts';
 import { assignPositions } from '../db/positions.ts';
-import { NUTRIENT_REFERENCES } from '../db/references.gen.ts';
+import { NUTRIENT_REFERENCES, REFERENCE_SETS } from '../db/references.gen.ts';
 import type { BaseTx } from '../db/tx.ts';
 import { ENTRY_ORIGIN_IDS, type DayStatus, type FoodEntry, type FoodRevision, type MealItem, type NutritionPlan } from '../db/lifestyle-aggregates.ts';
 import { offsetOf, isoAtOffset } from '../db/time.ts';
@@ -848,7 +848,7 @@ export const deleteWaterEntry = defineCommand({
 const totalOut = z.object({ nutrient: z.string(), unit: z.string(), total: z.number(), missing: z.number(), reference: z.number().nullable(), referenceKind: z.string().nullable() });
 const targetOut = z.object({ energyJ: z.number(), proteinG: z.number(), fatG: z.number(), carbohydrateG: z.number(), fibreG: z.number(), waterM3: z.number().nullable() });
 
-/** The reference values for the user's basis and age (D-8): ICMR-NIN 2020 by default. */
+/** The reference values for the user's basis and age (D-8) in the set they chose (ICMR-NIN 2020 unless chosen); a nutrient the set has no value for is "not entered". */
 async function referencesFor(tx: BaseTx, d: string): Promise<Map<string, { amount: number; kind: string }>> {
   const out = new Map<string, { amount: number; kind: string }>();
   const p = await tx.aggregate('profile', {});
@@ -856,7 +856,8 @@ async function referencesFor(tx: BaseTx, d: string): Promise<Map<string, { amoun
   const basis = p?.sex === 'female' || p?.sex === 'male' ? p.sex : settings?.calcBasis;
   if (!basis || !p?.birthDate) return out;
   const age = ageOnDay(p.birthDate, d);
-  for (const r of NUTRIENT_REFERENCES) if (r.set === 'icmr_nin_2020' && r.sexBasis === basis && age >= r.ageFrom && age < r.ageTo) out.set(r.nutrientId, { amount: r.amount, kind: r.kind });
+  const set = settings?.referenceSet ?? 'icmr_nin_2020';
+  for (const r of NUTRIENT_REFERENCES) if (r.set === set && r.sexBasis === basis && age >= r.ageFrom && age < r.ageTo) out.set(r.nutrientId, { amount: r.amount, kind: r.kind });
   return out;
 }
 
@@ -1273,6 +1274,7 @@ export const updateLifestyleSettings = defineCommand({
     rateWindowDays: z.union([z.literal(14), z.literal(28)]).optional(),
     cycleMarkersEnabled: z.boolean().optional(),
     workoutMakesTrainingDay: z.boolean().optional(),
+    referenceSet: z.enum(REFERENCE_SETS).optional().describe('The nutrient reference set day totals are shown against: icmr_nin_2020 (default), us_dri, eu_drv.'),
     workDays: z.array(z.number().int().min(1).max(7)).max(7).optional(),
     trackedSites: z.array(z.strictObject({ siteId: z.string(), side: z.enum(['none', 'left', 'right']), pose: z.enum(['none', 'relaxed', 'flexed']) })).max(40).optional(),
     sourcePreferences: z.array(z.strictObject({ dataKind: z.string(), sourceId: z.uuid() })).max(20).optional(),
