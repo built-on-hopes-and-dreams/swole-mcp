@@ -20,6 +20,7 @@ import { createTemplateStore, type TemplateStore } from '../features/templates/t
 import { createLiveRecords, type LiveRecords } from '../features/performance/live';
 import { createRoutineStore, type RoutineStore } from '../features/routines/routines';
 import { createShareStore, type ShareStore } from '../features/social/shares';
+import { startPhotoQueue } from '../features/photos/service';
 import { postAnswerNotices } from '../features/sync/answerNotices';
 import { notices } from '../ui/notice/notices';
 
@@ -115,7 +116,10 @@ export function UserScopeProvider({ userId, children }: PropsWithChildren<{ user
   useEffect(() => {
     const stopSync = startSync(scope.engine);
     const stopLive = scope.live.start();
+    // Progress photos upload on their own queue, beside the outbox (lifestyle 2.4).
+    const stopPhotos = startPhotoQueue(scope.engine);
     return () => {
+      stopPhotos();
       stopLive();
       stopSync();
       // A deleted account (build spec §11): its files leave the phone once nothing uses them.

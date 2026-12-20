@@ -46,6 +46,12 @@
       "./plugins/withOnDeviceModels",
       "expo-web-browser",
       "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Swole uses Face ID to unlock your progress photos when you turn the photo lock on."
+        }
+      ],
       "expo-sqlite",
       [
         "expo-splash-screen",
@@ -118,7 +124,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Swole uses the camera to scan a friend's QR code.",
+          "cameraPermission": "Swole uses the camera to scan a friend's QR code, scan food barcodes and labels, and take progress photos, which stay sealed inside the app.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

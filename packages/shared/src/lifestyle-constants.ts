@@ -155,4 +155,8 @@ export const PHOTOS = {
   jpegQuality: 0.85,
   /** The last photo of the pose over the live view: visible without hiding it. */
   overlayOpacity: 0.3,
+  /** Self-timer choices, s: 3 to step back into the pose with the phone propped up, 10 to walk to a mirror distance. */
+  timerSeconds: [3, 10] as const,
+  /** The camera's guide grid: thirds, the usual camera grid, so the body lands in the same place each time. */
+  gridLines: 3,
 } as const;

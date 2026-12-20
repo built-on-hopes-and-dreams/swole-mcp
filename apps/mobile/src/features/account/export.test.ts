@@ -33,7 +33,7 @@ test('the export has one CSV per table of the registry, in rank order, with the 
   const { workoutId } = (await engine.run<{ workoutId: string }>('start_workout', { name: 'Push, heavy' })).output;
   await engine.run('add_workout_exercise', { workoutId, exerciseId: 'cat-bench' });
   const photos: string[] = [];
-  const { entries, missingPhotos } = await exportEntries(engine, async (p) => (photos.push(p), null));
+  const { entries, missingPhotos } = await exportEntries(engine, async (p) => (photos.push(p.storagePath), null));
   assert.deepEqual(entries.map((e) => e.name), ['README.txt', ...OWNED_TABLES.map((t) => `${t.name}.csv`)]);
   assert.equal(missingPhotos, 0);
   const csv = (name: string) => text(entries.find((e) => e.name === `${name}.csv`)!.data).split('\r\n');
@@ -57,7 +57,7 @@ test('body photos are added by their stored file; one that cannot be had is coun
       `2026-12-1${i}T08:00:00.000Z`,
       `${ME}/${id}.jpg`,
     );
-  const { entries, missingPhotos } = await exportEntries(engine, async (p) => (p.includes(ids[0]!) ? new Uint8Array([1, 2, 3]) : null));
+  const { entries, missingPhotos } = await exportEntries(engine, async (p) => (p.storagePath.includes(ids[0]!) && p.keyId === 'k1' ? new Uint8Array([1, 2, 3]) : null));
   assert.deepEqual(entries.filter((e) => e.name.startsWith('body-photos/')).map((e) => [e.name, [...e.data]]), [[`body-photos/${ids[0]}.jpg`, [1, 2, 3]]]);
   assert.equal(missingPhotos, 1);
 });

@@ -1,0 +1,165 @@
+/**
+ * The progress-photo upload queue (lifestyle 2.4): separate from the command outbox, so a large upload
+ * never holds up other syncs. It uploads sealed photos (crypto.ts; the queue never sees a plain byte)
+ * to the private `body-photos` bucket with Supabase Storage's resumable TUS uploads, picks an
+ * interrupted upload up where it stopped, and records the photo (`record_body_photo`, a command like
+ * every write) only after its upload succeeded. Deleting a photo before its upload finishes cancels
+ * the upload and removes whatever reached the bucket. RN-free: the phone passes its files, HTTP and
+ * session (service.ts); tests pass fakes.
+ *
+ * TUS: https://supabase.com/docs/guides/storage/uploads/resumable-uploads (POST creates the upload
+ * and answers its Location; HEAD gives the offset reached; PATCH sends from it; chunks of 6 MB).
+ */
+import { bodyPhotoPath, type CommandInput, type CommandName } from '@swole/shared';
+
+export const PHOTO_BUCKET = 'body-photos';
+/** Supabase's resumable uploads take 6 MB chunks (all but the last exactly this size). */
+export const TUS_CHUNK_BYTES = 6 * 1024 * 1024;
+/** The queue lives in one phone-only draft (engine.drafts): kind and id. */
+export const QUEUE_DRAFT = { kind: 'photo-upload', id: 'queue' } as const;
+
+export interface UploadItem {
+  photoId: string;
+  at: string;
+  pose: 'front' | 'side' | 'back';
+  width: number;
+  height: number;
+  keyId: string;
+  /** The TUS upload's URL once created (resumes from here after an interruption). */
+  uploadUrl: string | null;
+  attempts: number;
+}
+
+/** Sealed photo files in the app's private storage (never the gallery). */
+export interface PhotoFiles {
+  read(photoId: string): Promise<Uint8Array | null>;
+  write(photoId: string, sealed: Uint8Array): Promise<void>;
+  remove(photoId: string): Promise<void>;
+}
+
+export interface HttpResponse {
+  status: number;
+  header(name: string): string | null;
+}
+export type Http = (method: 'POST' | 'HEAD' | 'PATCH' | 'DELETE', url: string, headers: Record<string, string>, body?: Uint8Array) => Promise<HttpResponse>;
+
+export interface QueueDeps {
+  owner: string;
+  /** `${supabaseUrl}/storage/v1`. */
+  storageUrl: string;
+  /** The signed-in user's access token, or null when signed out (the queue waits). */
+  token: () => Promise<string | null>;
+  http: Http;
+  files: PhotoFiles;
+  drafts: { get<T>(kind: string, id: string): T | null; put(kind: string, id: string, value: unknown): void };
+  run: <N extends CommandName>(name: N, input: CommandInput<N>) => Promise<unknown>;
+}
+
+export interface PhotoQueue {
+  /** Items not uploaded yet, oldest first. */
+  pending(): UploadItem[];
+  add(item: Omit<UploadItem, 'uploadUrl' | 'attempts'>): void;
+  /** Cancels an upload (a photo deleted before it finished): stops it, removes what reached the bucket, forgets it. */
+  cancel(photoId: string): Promise<void>;
+  /** Uploads what is waiting, one at a time. Resolves when the queue is empty or a step failed (retry later). */
+  run(): Promise<'done' | 'waiting'>;
+}
+
+const b64 = (s: string) => btoa(s);
+
+export function createPhotoQueue(d: QueueDeps): PhotoQueue {
+  const list = (): UploadItem[] => d.drafts.get<UploadItem[]>(QUEUE_DRAFT.kind, QUEUE_DRAFT.id) ?? [];
+  const save = (items: UploadItem[]) => d.drafts.put(QUEUE_DRAFT.kind, QUEUE_DRAFT.id, items);
+  const update = (photoId: string, patch: Partial<UploadItem>) => save(list().map((i) => (i.photoId === photoId ? { ...i, ...patch } : i)));
+  const cancelled = new Set<string>();
+  let running: Promise<'done' | 'waiting'> | null = null;
+  const path = (id: string) => bodyPhotoPath(d.owner, id);
+  const auth = async () => {
+    const token = await d.token();
+    return token ? { authorization: `Bearer ${token}` } : null;
+  };
+
+  /** One item to the end: create (or find) the upload, send from its offset, record the photo. */
+  async function upload(item: UploadItem): Promise<boolean> {
+    const headers = await auth();
+    if (!headers) return false;
+    const sealed = await d.files.read(item.photoId);
+    if (!sealed) {
+      // The file is gone (the app's data was cleared): nothing to upload.
+      save(list().filter((i) => i.photoId !== item.photoId));
+      return true;
+    }
+    const tus = { ...headers, 'tus-resumable': '1.0.0' };
+    let url = item.uploadUrl;
+    let offset = 0;
+    if (url) {
+      const head = await d.http('HEAD', url, tus);
+      if (head.status === 200 || head.status === 204) offset = Number(head.header('upload-offset') ?? 0);
+      else if (head.status === 404 || head.status === 410) url = null;
+      else return false;
+    }
+    if (!url) {
+      const created = await d.http('POST', `${d.storageUrl}/upload/resumable`, {
+        ...tus,
+        'upload-length': String(sealed.length),
+        'x-upsert': 'true',
+        'upload-metadata': [`bucketName ${b64(PHOTO_BUCKET)}`, `objectName ${b64(path(item.photoId))}`, `contentType ${b64('application/octet-stream')}`].join(','),
+      });
+      url = created.header('location');
+      if (created.status !== 201 || !url) return false;
+      update(item.photoId, { uploadUrl: url });
+    }
+    while (offset < sealed.length) {
+      if (cancelled.has(item.photoId)) return true;
+      const chunk = sealed.subarray(offset, Math.min(sealed.length, offset + TUS_CHUNK_BYTES));
+      const r = await d.http('PATCH', url, { ...tus, 'upload-offset': String(offset), 'content-type': 'application/offset+octet-stream' }, chunk);
+      if (r.status !== 204) return false;
+      offset = Number(r.header('upload-offset') ?? offset + chunk.length);
+    }
+    if (cancelled.has(item.photoId)) return true;
+    await d.run('record_body_photo', { photoId: item.photoId, at: item.at, pose: item.pose, width: item.width, height: item.height, keyId: item.keyId });
+    save(list().filter((i) => i.photoId !== item.photoId));
+    return true;
+  }
+
+  async function drain(): Promise<'done' | 'waiting'> {
+    for (;;) {
+      const next = list().find((i) => !cancelled.has(i.photoId));
+      if (!next) return 'done';
+      let ok = false;
+      try {
+        ok = await upload(next);
+      } catch {
+        ok = false;
+      }
+      if (!ok) {
+        update(next.photoId, { attempts: next.attempts + 1 });
+        return 'waiting';
+      }
+    }
+  }
+
+  return {
+    pending: list,
+    add(item) {
+      save([...list().filter((i) => i.photoId !== item.photoId), { ...item, uploadUrl: null, attempts: 0 }]);
+    },
+    async cancel(photoId) {
+      const item = list().find((i) => i.photoId === photoId);
+      cancelled.add(photoId);
+      save(list().filter((i) => i.photoId !== photoId));
+      await running?.catch(() => 'waiting');
+      const headers = await auth();
+      if (headers && item?.uploadUrl) await d.http('DELETE', item.uploadUrl, { ...headers, 'tus-resumable': '1.0.0' }).catch(() => null);
+      // A finished upload left an object behind: remove it too.
+      if (headers) await d.http('DELETE', `${d.storageUrl}/object/${PHOTO_BUCKET}/${path(photoId)}`, headers).catch(() => null);
+      await d.files.remove(photoId);
+    },
+    run() {
+      running ??= drain().finally(() => {
+        running = null;
+      });
+      return running;
+    },
+  };
+}

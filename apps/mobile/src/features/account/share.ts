@@ -1,32 +1,15 @@
 /**
  * Hands the data export to the share sheet (expo-sharing): the zip is written to the app's cache as it
- * is made (one table or photo held at a time) and offered as one file; body photos the phone has no copy of are downloaded from the private bucket.
+ * is made (one table or photo held at a time) and offered as one file; body photos are opened with
+ * the user's photo key (features/photos), downloaded first when the phone has no copy.
  */
 import RNBlobUtil from 'react-native-blob-util';
 import * as Sharing from 'expo-sharing';
-import { decode, encode } from 'base64-arraybuffer';
-import { supabase } from '../../auth/supabase';
+import { encode } from 'base64-arraybuffer';
 import type { Engine } from '../../data/engine';
 import { ZipWriter } from '../../lib/zip';
+import { photoForExport } from '../photos/service';
 import { ExportNotReady, readyForExport, writeExport } from './export';
-
-const PHOTO_BUCKET = 'body-photos';
-/**
- * How long a photo's download link works, in seconds: it is fetched once, at once (one photo at a
- * time), so a minute covers a slow connection while a leaked link soon stops working.
- */
-const PHOTO_LINK_S = 60;
-
-async function downloadPhoto(path: string): Promise<Uint8Array | null> {
-  try {
-    const { data, error } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrl(path, PHOTO_LINK_S);
-    if (error || !data) return null;
-    const res = await RNBlobUtil.fetch('GET', data.signedUrl);
-    return res.info().status === 200 ? new Uint8Array(decode(await res.base64())) : null;
-  } catch {
-    return null;
-  }
-}
 
 /** Makes the export and opens the share sheet. The zip is written to its file as each table and photo is added. Resolves with how many photos couldn't be included. */
 export async function shareExport(engine: Engine): Promise<{ missingPhotos: number }> {
@@ -41,7 +24,7 @@ export async function shareExport(engine: Engine): Promise<{ missingPhotos: numb
   let missingPhotos: number;
   try {
     const zip = new ZipWriter({ write: async (chunk) => void (await file.write(encode(chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer))) });
-    ({ missingPhotos } = await writeExport(engine, downloadPhoto, zip));
+    ({ missingPhotos } = await writeExport(engine, (p) => photoForExport(engine.owner, p), zip));
     await zip.finish();
   } finally {
     await file.close();

@@ -32,7 +32,8 @@ distance in m, time and rest in s, energy in J; nutrients carry their unit in th
 (protein_g, iron_mg). Times are UTC with the local offset in its own column (utc_offset_min).
 Ids link the tables: a workout_sets row names its workout_id and workout_exercise_id.
 Exercises and foods named by an id starting cat- or f- are from Swole's catalogue.
-body-photos holds your progress photos as stored.
+body-photos holds your progress photos as JPEG files, opened with the photo key on the phone that
+made the export (a photo sealed with a key that phone doesn't hold is left out and counted).
 `;
 
 /** Pushes what waits and pulls to the head; refuses when the phone can't (offline, or changes still waiting). */
@@ -50,16 +51,16 @@ export interface ExportTarget {
 
 /**
  * Writes the export's files to `out`, one at a time, so only one table's CSV or one photo is held.
- * `photo` gives a body photo's stored bytes by its storage path (downloaded when the phone has no
+ * `photo` gives a body photo's JPEG, opened with the user's key (downloaded when the phone has no
  * copy), or null when it can't be had. Resolves with how many photos couldn't be included.
  */
-export async function writeExport(engine: Engine, photo: (storagePath: string) => Promise<Uint8Array | null>, out: ExportTarget): Promise<{ missingPhotos: number }> {
+export async function writeExport(engine: Engine, photo: (p: { id: string; keyId: string; storagePath: string }) => Promise<Uint8Array | null>, out: ExportTarget): Promise<{ missingPhotos: number }> {
   await out.add('README.txt', utf8(README));
   for (const t of OWNED_TABLES) await out.add(`${t.name}.csv`, utf8(tableCsv(t.name as TableName, engine.read(t.name, {}, t.key.map((c) => [c, 'asc'] as const)))));
   let missingPhotos = 0;
   for (const p of engine.read('body_photos', {}, [['at', 'asc'], ['id', 'asc']])) {
     const path = String(p.storage_path);
-    const bytes = await photo(path);
+    const bytes = await photo({ id: String(p.id), keyId: String(p.key_id), storagePath: path });
     if (bytes) await out.add(`body-photos/${path.slice(path.indexOf('/') + 1)}`, bytes);
     else missingPhotos++;
   }

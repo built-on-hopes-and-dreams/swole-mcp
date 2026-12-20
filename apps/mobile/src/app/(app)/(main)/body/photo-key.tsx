@@ -1,0 +1,124 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { useRows } from '../../../../data/hooks';
+import { keyIdOf, newPhotoKey } from '../../../../features/photos/crypto';
+import { usePhotoKey } from '../../../../features/photos/hooks';
+import { keyOfPhrase, phraseOf, PHRASE_WORDS } from '../../../../features/photos/phrase';
+import { savePhotoKey, unlockPhotos } from '../../../../features/photos/service';
+import { useTheme } from '../../../../theme/ThemeProvider';
+import { PrimaryButton } from '../../../../ui/Button';
+import { Field } from '../../../../ui/Field';
+import { PageHeader } from '../../../../ui/PageHeader';
+import { Screen } from '../../../../ui/Screen';
+import { Body, Display, Label } from '../../../../ui/Text';
+import { useUserScope } from '../../../../user/UserScope';
+
+/** Words the user types back before a new key is kept, so the phrase was really written down. */
+const CHECK_WORDS = 2;
+
+/**
+ * The photo key's recovery phrase (lifestyle O-6 (b)). `new`: a key is made, its 24 words are shown,
+ * and it is kept only once the user types back two of them. `restore`: the phrase typed in (whole
+ * words or their first four letters) gives the key back on a new phone; it must open the account's
+ * photos. `show`: this phone's phrase again, behind the photo lock.
+ */
+export default function PhotoKeyScreen() {
+  const { mode } = useLocalSearchParams<{ mode: 'new' | 'restore' | 'show' }>();
+  return (
+    <Screen>
+      {mode === 'restore' ? <Restore /> : mode === 'show' ? <Show /> : <Create />}
+    </Screen>
+  );
+}
+
+function Words({ words }: { words: readonly string[] }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.sm }} accessibilityLabel={`Recovery phrase: ${words.join(' ')}`}>
+      {words.map((w, i) => (
+        <View key={i} style={{ width: '33%', flexDirection: 'row', gap: t.space.xs }}>
+          <Label>{`${i + 1}.`}</Label>
+          <Body weight="500">{w}</Body>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Create() {
+  const t = useTheme();
+  const { engine } = useUserScope();
+  const key = useMemo(newPhotoKey, []);
+  const words = useMemo(() => phraseOf(key), [key]);
+  // Two positions to type back, picked once.
+  const ask = useMemo(() => {
+    const a = new Set<number>();
+    const r = newPhotoKey();
+    for (let i = 0; a.size < CHECK_WORDS; i++) a.add(r[i]! % PHRASE_WORDS);
+    return [...a].sort((x, y) => x - y);
+  }, []);
+  const [typed, setTyped] = useState<string[]>(ask.map(() => ''));
+  const ok = ask.every((pos, i) => typed[i]!.trim().toLowerCase() === words[pos]);
+  return (
+    <View style={{ gap: t.space.lg }}>
+      <PageHeader eyebrow="Progress photos" title="Recovery phrase" sub="Write these 24 words down, in order, and keep them somewhere safe." />
+      <Words words={words} />
+      <Label>Anyone with these words can open your photos; without them, a new phone can’t. Swole doesn’t keep a copy.</Label>
+      {ask.map((pos, i) => (
+        <Field key={pos} label={`Word ${pos + 1}`} value={typed[i]} onChangeText={(v) => setTyped(typed.map((x, j) => (j === i ? v : x)))} autoCapitalize="none" autoCorrect={false} />
+      ))}
+      <PrimaryButton
+        label="I’ve saved it"
+        disabled={!ok}
+        onPress={() => {
+          void savePhotoKey(engine.owner, key).then(() => router.back());
+        }}
+      />
+    </View>
+  );
+}
+
+function Restore() {
+  const t = useTheme();
+  const { engine } = useUserScope();
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const used = useRows(engine, 'body_photos').map((r) => String(r.key_id));
+  const restore = async () => {
+    const r = keyOfPhrase(text);
+    if (!r.ok) return setError(r.reason);
+    if (used.length && !used.includes(keyIdOf(r.key))) return setError('That phrase is a real one, but it isn’t the key your photos were sealed with.');
+    await savePhotoKey(engine.owner, r.key);
+    router.back();
+  };
+  return (
+    <View style={{ gap: t.space.lg }}>
+      <PageHeader eyebrow="Progress photos" title="Recovery phrase" sub="Type your 24 words, in order. The first four letters of each are enough." />
+      <Field label="Recovery phrase" value={text} onChangeText={(v) => (setText(v), setError(null))} multiline autoCapitalize="none" autoCorrect={false} error={error} />
+      <PrimaryButton label="Open my photos" disabled={!text.trim()} onPress={() => void restore()} />
+    </View>
+  );
+}
+
+function Show() {
+  const t = useTheme();
+  const { engine } = useUserScope();
+  const key = usePhotoKey();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: t.space.lg }}>
+      <PageHeader eyebrow="Progress photos" title="Recovery phrase" />
+      {!key ? (
+        <Body tone="muted">This phone has no photo key yet.</Body>
+      ) : open ? (
+        <>
+          <Words words={phraseOf(key.key)} />
+          <Display size={14}>{`Key ${key.keyId}`}</Display>
+        </>
+      ) : (
+        <PrimaryButton label="Show the phrase" onPress={() => void unlockPhotos(engine.owner).then(setOpen)} />
+      )}
+    </View>
+  );
+}
