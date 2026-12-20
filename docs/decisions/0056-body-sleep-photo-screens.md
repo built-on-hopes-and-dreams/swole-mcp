@@ -1,0 +1,28 @@
+# 0056 — The body, sleep and photo screens on the phone, and where they depart from lifestyle.md
+
+**Date:** 2026-12-20 · **Status:** accepted (branch claude/relational-schema, phase 2 stage P2-C) · **Builds on:** 0002, 0003, 0030, 0032, 0033, 0044, 0046, 0048, 0052, 0054, 0055 · **Supersedes:** 0055 departure 12 (the Sleep and Body cards now open their screens) · **Product contract:** relational/lifestyle.md B-1…B-7, S-1…S-5, X-6, X-7; 2.4 photo storage, 2.7, 2.8, 2.10; O-6 (b)
+
+## Decision
+- **Screens draw the shared handlers' figures** (one source per rule): Body reads `list_body` (trend, rate and range, Navy estimate), the phase start from `get_nutrition_plan`; Sleep reads `list_sleep` (every night figure, totals, averages, need and debt, regularity, SRI, social jet lag, baselines, comparisons). Every change is a command; destructive ones (weigh-in, body fat, night, check-in, period mark) show the Undo snackbar. Keypad editors are drawer routes (body/weigh, body/fat, sleep/log, sleep/checkin), live through `useLiveForm` (ADR 0030) with `ChangedElsewhere` and the agent's mark; lists use `AgentRow` and `AgentAdding`.
+- **Progress photos are sealed on the phone** (O-6 (b)): AES-256-GCM (@noble/ciphers, pure JS) with a 256-bit key per user in expo-secure-store (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`), nonce per photo, the storage path as associated data (a swapped object won't open). `body_photos.key_id` is the key's check value (first 8 bytes of AES-ECB of a zero block): it names the key without revealing it, so a phone or a typed phrase can be checked against the account's photos. Local copies are kept sealed in the app's documents folder (never the gallery); a photo is opened in memory only, to a data URI.
+- **Upload queue**: its own phone-only draft list (`engine.drafts`, kind `photo-upload`), Supabase Storage resumable TUS uploads (create, HEAD for the offset, PATCH from it, 6 MB chunks), run at start, on each foreground and after failures with growing waits; `record_body_photo` runs only after the upload completes; deleting before then terminates the upload and deletes any object. Written to the protocol directly: it is four requests, and no TUS library was among the allowed installs.
+- **Metadata**: the camera picture is re-encoded at 1,600 px, quality 0.85 (expo-image-manipulator) and then passed through our JPEG segment filter, which drops APP1–APP15 and comments and is checked (`hasMetadata`) before sealing, so "no EXIF, no location" is a tested property of the bytes.
+- **Theme art and tokens** (ADR 0002): themes now carry body art (a site picture per measurement site, a pose outline per photo pose), stage colours (`colors.sleepStage`) and figure sizes (`size.chart`, `hypnogram`, `sitePicture`, `photoTile`, `dot`, `line`). `TimeChart` (ui) draws values on calendar time with shaded days and a marked day.
+
+## Departures (each with its reason)
+1. **The recovery phrase is 24 BIP-39 English words carrying the key and an 8-bit check from its check value**, not BIP-39's SHA-256 checksum: no hash library is installed (expo-crypto's digest is async and native-only), and wallet compatibility is not wanted. Words can be typed by their first four letters; a new key is kept only after the user types back two of its words.
+2. **Deleting a photo asks first and has no Undo**: the delete queues `delete_storage` for the object, so an Undo would bring back a row whose bytes are gone.
+3. **The photo lock is per phone** (expo-secure-store, beside the key), not a synced setting: biometrics belong to a device, and `lifestyle_settings` has no column for it. Passing it holds until the app goes to the background.
+4. **list_sleep applies the preferred source per night** (shared `preferredSleep`, `rankFor('sleep')`): a night two sources report counts once (totals, averages, debt, regularity, comparisons), the other comes back with `shown: false` and the sleep day offers "Use <source>" (source_preferences). Baselines stay per source. P2-A counted both.
+5. **"Both sides" adds the other side** of each tracked sided site to this round (left and right stay separate readings); it starts on when the tracked list already holds both sides of a site.
+6. **Measurement cadence is typed as days** (empty: none), not picked from presets, so no unnamed numbers.
+7. **The hypnogram shows only for a staged night**; a manual night is one asleep segment and shows its figures alone. Stage tiles are absent, not zero (S-2).
+8. **The check-in sheet offers only the user's tags**; late caffeine, alcohol, late meal and late training are worked out from the log (S-5) and taken off or put back on the sleep day (`removeTags`).
+9. **The data export opens photos with the phone's key**; a photo sealed with a key the phone doesn't hold is counted as missing (`writeExport` now takes the photo row).
+10. **Typed clock times keep the typed time on today**: `atTime` (features/lifestyle/time.ts) builds the instant from the day, the time and the phone's offset; `atOnDay` returns now on today by design and is not for typed times. `CLOCK_TIME` is the one HH:MM rule for every lifestyle form.
+
+## Numbers chosen here (not in lifestyle 2.14)
+`PHOTOS.timerSeconds` 3 and 10 s and `PHOTOS.gridLines` 3 (shared constants); upload retry waits 5, 30, 120, 600 s; 24 opened photos kept in memory; pinch zoom up to 4×; body ranges 4 weeks, 3, 6 and 12 months; 7 weigh-ins before "All"; 2 words typed back; TUS chunk 6 MB (Supabase's rule); the theme sizes above.
+
+## Not measured here
+B-2's 90 s for 8 sites, B-4's 60 s three-pose session and the camera, lock, share sheet and secure store need the owner's phone and a native build (expo-local-authentication is a new native module).

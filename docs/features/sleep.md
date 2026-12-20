@@ -1,0 +1,20 @@
+# Sleep
+
+**Status:** in progress (P2-C screens done; Health Connect import, background task, Progress sections and workout "Fuel and rest" are P2-D)
+**Owner area:** mobile, shared
+
+## What
+Log a night or a nap in two prefilled fields (More for in bed, trying to sleep, awakenings, minutes awake), check in each morning in three taps, and see each night's stages, figures (each with its definition and source), vitals against your own normal, tags, naps, and over time: averages, need and debt, regularity and SRI, social jet lag, recovery signals and what affects your sleep.
+
+## Where
+- mobile routes `apps/mobile/src/app/(app)/(main)/sleep/`: `day` (sleep day), `log`, `checkin` (drawers); sleep need and work days in `profile/lifestyle`.
+- mobile features `apps/mobile/src/features/sleep/`: `SleepParts.tsx` (stage bar, hypnogram, metric grid and definitions, vitals, tags, over time), `format.ts`, `entry.ts` (manual times), `hooks.ts`, `types.ts`; `features/lifestyle/cards.tsx` (Sleep card).
+- shared: `sleep/metrics.ts`, `sleep/vocab.ts`, `commands/sleep.ts` (`list_sleep` computes every figure), `sources.ts`.
+
+## Decisions
+- ADR 0056 (screens; preferred source per night in list_sleep); 0054 (Health Connect).
+
+## Gotchas
+- A night's day is its waking date; the manual sheet puts an evening "fell asleep" on the day before (`manualInstants`).
+- `list_sleep` returns every source's night; only `shown` ones count toward totals. Baselines are per source.
+- Typed times go through `atTime`, not `atOnDay` (which returns now for today).

@@ -91,3 +91,4 @@ Short, dated, one line each. Newest at the bottom.
 - 2026-12-19: Supabase access tokens are verified locally, so a deleted user's token still passes until it expires; "is this account gone" has to come from the database (`app.accounts`), and only sync routes check it (every phone pulls), not every request.
 - 2026-12-19: expo-sqlite can't delete an open database file: close the handle first (`closeUserData`), or mark it and delete on the next launch (`data/forget.ts`).
 - 2026-12-20: Domain times carry their local offset (`isoAtOffset`), so two of them never compare as strings ("10:00+05:30" sorts after "09:00Z" though earlier): use `compareInstants`. The mirror and SQLite binds hold `canonicalInstant` text, which does order as time (ADR 0052 §21).
+- 2026-12-20: `atOnDay(day, now, time)` returns now when `day` is today (an entry logged now): a time the user typed goes through `atTime` (features/lifestyle/time.ts), or today's typed time is lost.
