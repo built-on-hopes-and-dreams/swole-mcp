@@ -141,6 +141,7 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 - [Friends and sharing](docs/features/social.md)
 - [Sync and live updates](docs/features/sync.md)
 - [Your data (export, account deletion)](docs/features/your-data.md)
+- [Diet (food, water, targets)](docs/features/diet.md)
 
 
 
