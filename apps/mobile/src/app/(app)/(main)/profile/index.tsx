@@ -7,6 +7,7 @@ import { profileMutationKey, useProfile } from '../../../../features/profile/dat
 import { useAgents } from '../../../../features/agents/data';
 import { useModel } from '../../../../features/models/registry';
 import { AvatarEditor } from '../../../../features/profile/forms';
+import { healthStore } from '../../../../features/health/service';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -64,6 +65,7 @@ export default function ProfileHub() {
         <NavRow label="Body" value={body || '—'} onPress={() => router.push('/profile/body')} />
         <NavRow label="Units" value={SYSTEM_LABEL[profile.units?.system ?? 'metric']} onPress={() => router.push('/profile/units')} />
         <NavRow label="Lifestyle" value="Meals, water, targets, hide numbers" onPress={() => router.push('/profile/lifestyle')} />
+        {healthStore() ? <NavRow label={healthStore()!.label} value="Scale, watch and apps" onPress={() => router.push('/profile/health')} /> : null}
         <NavRow label="Search" value={searchLine} onPress={() => router.push('/profile/search')} />
         <NavRow label="Privacy and friends" value="Who sees what" onPress={() => router.push('/social/privacy')} />
         <NavRow label="Your public profile" value={profile.username ? `@${profile.username}` : '—'} onPress={() => profile.username && router.push({ pathname: '/social/u/[username]', params: { username: profile.username } })} />

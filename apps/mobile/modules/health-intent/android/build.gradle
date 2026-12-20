@@ -1,0 +1,16 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.swolemcp'
+version = '0.1.0'
+
+// Classic Expo module API: lifecycle listeners (OnNewIntent) and events.
+android {
+  namespace "com.swolemcp.healthintent"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}

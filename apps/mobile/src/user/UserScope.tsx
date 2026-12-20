@@ -21,6 +21,7 @@ import { createLiveRecords, type LiveRecords } from '../features/performance/liv
 import { createRoutineStore, type RoutineStore } from '../features/routines/routines';
 import { createShareStore, type ShareStore } from '../features/social/shares';
 import { startPhotoQueue } from '../features/photos/service';
+import { startHealthSync } from '../features/health/service';
 import { postAnswerNotices } from '../features/sync/answerNotices';
 import { notices } from '../ui/notice/notices';
 
@@ -118,7 +119,10 @@ export function UserScopeProvider({ userId, children }: PropsWithChildren<{ user
     const stopLive = scope.live.start();
     // Progress photos upload on their own queue, beside the outbox (lifestyle 2.4).
     const stopPhotos = startPhotoQueue(scope.engine);
+    // Health Connect or Apple Health: an import on every foreground, writes after changes (lifestyle 2.8).
+    const stopHealth = startHealthSync(scope.engine);
     return () => {
+      stopHealth();
       stopPhotos();
       stopLive();
       stopSync();

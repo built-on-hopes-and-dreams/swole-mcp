@@ -9,3 +9,13 @@ export const env = {
   supabaseUrl: required('EXPO_PUBLIC_SUPABASE_URL', process.env.EXPO_PUBLIC_SUPABASE_URL),
   supabasePublishableKey: required('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY),
 };
+
+/**
+ * Who answers privacy questions and grievances, and the privacy policy (DPDP Act 2023; Play's Health
+ * apps declaration needs the policy). The owner sets both for a build; consent notices show them, and
+ * say plainly when a build has none.
+ */
+export const legalContacts = () => ({
+  grievance: process.env.EXPO_PUBLIC_GRIEVANCE_CONTACT || null,
+  privacyPolicyUrl: process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL || null,
+});

@@ -22,7 +22,27 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.swolemcp.app",
       "permissions": [
-        "android.permission.VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_BODY_FAT",
+        "android.permission.health.READ_LEAN_BODY_MASS",
+        "android.permission.health.READ_BONE_MASS",
+        "android.permission.health.READ_BODY_WATER_MASS",
+        "android.permission.health.READ_BASAL_METABOLIC_RATE",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_HEART_RATE",
+        "android.permission.health.READ_HEART_RATE_VARIABILITY",
+        "android.permission.health.READ_RESPIRATORY_RATE",
+        "android.permission.health.READ_OXYGEN_SATURATION",
+        "android.permission.health.READ_SKIN_TEMPERATURE",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_MENSTRUATION",
+        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",
+        "android.permission.health.READ_HEALTH_DATA_HISTORY",
+        "android.permission.health.WRITE_NUTRITION",
+        "android.permission.health.WRITE_HYDRATION",
+        "android.permission.health.WRITE_WEIGHT",
+        "android.permission.health.WRITE_SLEEP"
       ]
     },
     "web": {
@@ -53,6 +73,25 @@
         }
       ],
       "expo-sqlite",
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 36,
+            "targetSdkVersion": 36
+          }
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Swole reads your weight, body fat, lean mass, sleep, heart rate during sleep, HRV, breathing rate, blood oxygen, steps and, if you turn cycle markers on, period days, to show them beside your training.",
+          "NSHealthUpdateUsageDescription": "Swole writes the food, water, weigh-ins and sleep you log, for the kinds you turn on, so your other health apps see them.",
+          "background": true
+        }
+      ],
+      "expo-background-task",
       [
         "expo-splash-screen",
         {

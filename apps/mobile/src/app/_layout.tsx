@@ -1,6 +1,6 @@
 import '../lib/query-runtime';
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, router, useRootNavigationState } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { StatusBar } from 'expo-status-bar';
@@ -14,6 +14,7 @@ import { PickerHost } from '../ui/picker/PickerHost';
 import { FloatHost } from '../ui/float/FloatHost';
 import { deleteForgotten } from '../data/forget';
 import { openAccounts } from '../data/open';
+import { HealthIntent } from '../../modules/health-intent';
 
 /**
  * Auth gate = two guards derived from one piece of state. The session is read synchronously from
@@ -23,6 +24,7 @@ import { openAccounts } from '../data/open';
 function RootNavigator() {
   const signedIn = useSession((s) => s.user !== null);
   const t = useTheme();
+  useHealthPrivacyIntent();
   return (
     <Stack screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: t.colors.canvas } }}>
       <Stack.Protected guard={signedIn} redirectTo="sign-in">
@@ -31,8 +33,22 @@ function RootNavigator() {
       <Stack.Protected guard={!signedIn} redirectTo="(app)">
         <Stack.Screen name="sign-in" />
       </Stack.Protected>
+      {/* Reachable signed in or out: Health Connect links here from its permission sheet and settings. */}
+      <Stack.Screen name="health-privacy" />
     </Stack>
   );
+}
+
+/** Health Connect's "privacy policy" link opens the app with an intent, not a URL: show what Swole does with health data. */
+function useHealthPrivacyIntent() {
+  const ready = !!useRootNavigationState()?.key;
+  useEffect(() => {
+    if (!ready || !HealthIntent) return;
+    const open = () => router.push('/health-privacy');
+    if (HealthIntent.takeLaunchAction()) open();
+    const sub = HealthIntent.addListener('onHealthIntent', open);
+    return () => sub.remove();
+  }, [ready]);
 }
 
 export default function RootLayout() {
