@@ -6,7 +6,7 @@
  * changes of the staple (water taken up, nutrients lost) are those the table measured.
  *
  * `derived` rows are made from a table row by a stated, reproducible step, where the open tables have
- * no row for an Indian staple: each is listed for the nutritionist review (data/foods/indian/README.md).
+ * no row for an Indian staple: each is listed for the nutritionist review (data/foods/README.md, "Nutritionist review list").
  */
 export const INGREDIENTS = {
   // cereals, flours, breads

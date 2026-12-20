@@ -26,6 +26,7 @@
     "foods:build": "node --conditions=@swole/source --import tsx scripts/foods/build.ts",
     "foods:check": "node --conditions=@swole/source --import tsx scripts/foods/build.ts --check",
     "foods:accept": "node --conditions=@swole/source --import tsx scripts/foods/accept.ts",
+    "foods:embed": "node --conditions=@swole/source --import tsx scripts/foods/embed.ts",
     "catalog:compare": "node --conditions=@swole/source --import tsx scripts/catalog/compare.ts",
     "db:registry": "node --conditions=@swole/source --import tsx scripts/db/registry.ts",
     "db:checks": "node --conditions=@swole/source --import tsx scripts/db/checks.ts",

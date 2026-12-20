@@ -22,7 +22,7 @@ import { NUTRIENT_IDS, NUTRIENTS, type NutrientId } from '../diet/nutrients.ts';
 import { DAY_KINDS, TargetRuleError, guardLines, judgePlan, mifflinStJeorJ, planOn, proposePlan, type Confirmation, type DayKind, type PlanTargets } from '../diet/targets.ts';
 import { recipeValues, totals, type Nutrients } from '../diet/totals.ts';
 import { FOOD_SOURCES, HOUSEHOLD_MEASURES, DIET_TYPES } from '../diet/vocab.ts';
-import { DIET, ENERGY, KCAL, TARGETS, WESTERNMOST_OFFSET_MIN } from '../lifestyle-constants.ts';
+import { BODY, DIET, ENERGY, KCAL, TARGETS, WESTERNMOST_OFFSET_MIN } from '../lifestyle-constants.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { ageOnDay } from '../profile.ts';
 import { happenedAt, isoTime, utcOffsetMinSchema } from './data.ts';
@@ -1023,7 +1023,7 @@ export const calculateTargets = defineCommand({
   name: 'calculate_targets',
   title: 'Calculate proposed targets',
   description:
-    'The setup calculator (it saves nothing): from the latest weigh-in, height, age and calculation basis, resting energy (Mifflin–St Jeor, or Katch–McArdle with a body-fat reading from the last 30 days) × the activity factor, plus the phase rate × 7,700 kcal/kg ÷ 7, with protein g/kg, fat 25% of energy, carbohydrate the rest and fibre 14 g per 1,000 kcal. Shows each formula. Under 18 there is no cut and no deficit.',
+    `The setup calculator (it saves nothing): from the latest weigh-in, height, age and calculation basis, resting energy (Mifflin–St Jeor, or Katch–McArdle with a body-fat reading from the last ${BODY.katchMcArdleMaxAgeDays} days) × the activity factor, plus the phase rate × 7,700 kcal/kg ÷ 7, with protein g/kg, fat 25% of energy, carbohydrate the rest and fibre 14 g per 1,000 kcal. Shows each formula. Under 18 there is no cut and no deficit.`,
   ...reads,
   input: z.strictObject({
     phase: z.enum(['cut', 'maintain', 'gain']),
@@ -1038,8 +1038,8 @@ export const calculateTargets = defineCommand({
     const facts = await bodyFacts(tx);
     let recentBodyFat: number | null = null;
     if (input.method === 'katch_mcardle') {
-      const [bf] = await tx.select('body_fat_readings', { at: { gte: new Date(Date.parse(tx.now) - 30 * 86_400_000).toISOString() } }, [['at', 'desc']], 1);
-      if (!bf) throw new CommandError('invalid', 'Katch–McArdle needs a body-fat reading from the last 30 days', { path: ['method'] });
+      const [bf] = await tx.select('body_fat_readings', { at: { gte: new Date(Date.parse(tx.now) - BODY.katchMcArdleMaxAgeDays * 86_400_000).toISOString() } }, [['at', 'desc']], 1);
+      if (!bf) throw new CommandError('invalid', `Katch–McArdle needs a body-fat reading from the last ${BODY.katchMcArdleMaxAgeDays} days`, { path: ['method'] });
       recentBodyFat = bf.fraction;
     }
     try {

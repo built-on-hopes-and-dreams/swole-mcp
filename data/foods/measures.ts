@@ -7,7 +7,7 @@
  * attached to a food needs the food's density, which each rule states. Dishes in the Indian set carry
  * their own portion weights (data/foods/indian/dishes.ts), so the katori volume here is only for rows
  * of the open tables. Sizes marked `review` are our convention and are on the nutritionist review
- * list (data/foods/indian/README.md).
+ * list (data/foods/README.md, "Nutritionist review list").
  */
 import type { HOUSEHOLD_MEASURES } from '../../packages/shared/src/diet/vocab.ts';
 
@@ -36,6 +36,15 @@ export const MEASURE_SIZES: Partial<Record<MeasureId, MeasureSize>> = {
   scoop: { g: 30, source: 'the 30 g scoop most protein powder labels state', review: true },
 };
 
+/**
+ * Densities (g per mL) are specific gravities from FSANZ's Nutrition Panel Calculator table
+ * "Specific gravities" (Food Standards Australia New Zealand,
+ * foodstandards.gov.au/business/labelling/nutrition-panel-calculator/specific-gravities, read
+ * 2026-12-20; FSANZ calls them indicative). A food that table does not list carries our assumption,
+ * marked `densityReview` and on the review list (data/foods/README.md).
+ */
+const FSANZ = 'FSANZ Nutrition Panel Calculator, Specific gravities';
+
 /** A rule: rows whose name matches (and category, where the row has one) get these measures, at this density (g per mL). */
 export interface MeasureRule {
   name: string;
@@ -47,15 +56,23 @@ export interface MeasureRule {
   measures: MeasureId[];
   density: number;
   densitySource: string;
+  /** Our assumption, not a published value: on the review list. */
+  densityReview?: true;
 }
 
 /** First matching rule wins; rows that match none are logged in grams (and any USDA measures they have). */
 export const MEASURE_RULES: MeasureRule[] = [
-  { name: 'spirits', food: /\b(whisk(e)?y|vodka|rum|gin|brandy|tequila)\b/i, not: /cake|sauce|flavou?r/i, measures: ['peg_30', 'peg_60'], density: 0.95, densitySource: 'about 0.95 g/mL for 40 % alcohol by volume (ethanol–water mixtures)' },
-  { name: 'beer', food: /\bbeer\b/i, not: /bread|batter|cheese/i, measures: ['bottle_330', 'bottle_650', 'glass'], density: 1.01, densitySource: 'about 1.01 g/mL for beer' },
-  { name: 'oils and ghee', category: /fats and oils/i, food: /\b(oil|ghee)\b/i, not: /spray|dressing/i, measures: ['tablespoon', 'teaspoon'], density: 0.92, densitySource: 'about 0.92 g/mL for vegetable oils and melted fats' },
-  { name: 'milk and drinks', category: /beverage|drink|juice/i, food: /\b(milk|juice|lassi|buttermilk|tea|coffee|soda|cola|lemonade|smoothie|drink)\b/i, not: /powder|dry|dried|instant|granules|concentrate|leaves|beans|ground|chocolate|bread|cake|biscuit|pudding|cereal|substitute/i, measures: ['glass', 'cup'], density: 1.0, densitySource: 'taken as 1 g/mL (milk is about 1.03 g/mL)' },
-  { name: 'soups, curries and stews', category: /soup|mixed dish|meals, entrees|prepared dishes|curry/i, food: /\b(soup|curry|stew|dal|dhal|chili|chilli con)\b/i, not: /powder|dry|dehydrated|mix, dry|condensed/i, measures: ['katori', 'bowl'], density: 1.0, densitySource: 'taken as 1 g/mL for soups and curries' },
-  { name: 'yoghurt and curd', food: /\b(yogh?urt|curd|dahi)\b/i, not: /powder|coated|covered|bar\b/i, measures: ['katori'], density: 1.04, densitySource: 'about 1.04 g/mL for yoghurt' },
-  { name: 'sauces and spreads', category: /soups, sauces|sweets/i, food: /\b(sauce|ketchup|honey|jam|syrup|chutney|pickle|mayonnaise)\b/i, not: /powder|dry|mix\b/i, measures: ['tablespoon', 'teaspoon'], density: 1.1, densitySource: 'taken as 1.1 g/mL for sauces, jams and honey (honey is about 1.4 g/mL)' },
+  { name: 'spirits', food: /\b(whisk(e)?y|vodka|rum|gin|brandy|tequila)\b/i, not: /cake|sauce|flavou?r/i, measures: ['peg_30', 'peg_60'], density: 0.95, densitySource: `${FSANZ}: whisky 0.95 (vodka 0.96)` },
+  { name: 'beer', food: /\bbeer\b/i, not: /bread|batter|cheese/i, measures: ['bottle_330', 'bottle_650', 'glass'], density: 1.01, densitySource: `${FSANZ}: beer 1.01` },
+  { name: 'oils', category: /fats and oils/i, food: /\boil\b/i, not: /spray|dressing/i, measures: ['tablespoon', 'teaspoon'], density: 0.92, densitySource: `${FSANZ}: oil, various (not olive or peanut) 0.92; olive 0.91` },
+  { name: 'ghee', category: /fats and oils/i, food: /\bghee\b/i, measures: ['tablespoon', 'teaspoon'], density: 0.92, densitySource: 'taken as the vegetable oils’ 0.92 (FSANZ lists no ghee)', densityReview: true },
+  { name: 'milk and milk drinks', category: /beverage|drink|juice/i, food: /\b(milk|lassi|buttermilk|chaas)\b/i, not: /powder|dry|dried|instant|condensed|evaporated|chocolate|bread|cake|biscuit|pudding|cereal|substitute/i, measures: ['glass', 'cup'], density: 1.03, densitySource: `${FSANZ}: milk, cow, fluid, regular fat 1.03` },
+  { name: 'juices and smoothies', category: /beverage|drink|juice/i, food: /\b(juice|smoothie|nectar)\b/i, not: /powder|dry|concentrate|lemon juice|lime juice/i, measures: ['glass', 'cup'], density: 1.05, densitySource: `${FSANZ}: juice, fruit or vegetable, various 1.05` },
+  { name: 'soft drinks', category: /beverage|drink/i, food: /\b(soda|cola|lemonade|soft drink|carbonated)\b/i, not: /powder|dry|baking|bread|cake/i, measures: ['glass', 'cup'], density: 1.04, densitySource: `${FSANZ}: soft drink, various, sugar sweetened 1.04` },
+  { name: 'tea, coffee and other drinks', category: /beverage|drink/i, food: /\b(tea|coffee|drink)\b/i, not: /powder|dry|dried|instant|granules|concentrate|leaves|beans|ground|chocolate|bread|cake|biscuit|pudding|cereal|substitute/i, measures: ['glass', 'cup'], density: 1.0, densitySource: 'taken as water’s 1.00 (FSANZ lists no brewed tea or coffee)', densityReview: true },
+  { name: 'soups, curries and stews', category: /soup|mixed dish|meals, entrees|prepared dishes|curry/i, food: /\b(soup|curry|stew|dal|dhal|chili|chilli con)\b/i, not: /powder|dry|dehydrated|mix, dry|condensed/i, measures: ['katori', 'bowl'], density: 1.0, densitySource: 'taken as 1.00 (FSANZ lists only condensed canned soups, 1.09)', densityReview: true },
+  { name: 'yoghurt and curd', food: /\b(yogh?urt|curd|dahi)\b/i, not: /powder|coated|covered|bar\b/i, measures: ['katori'], density: 1.04, densitySource: `${FSANZ}: yoghurt, various 1.04` },
+  { name: 'honey', category: /soups, sauces|sweets/i, food: /\bhoney\b/i, not: /powder|dry|roasted|cake|biscuit|cereal|bread/i, measures: ['tablespoon', 'teaspoon'], density: 1.43, densitySource: `${FSANZ}: honey 1.43` },
+  { name: 'sauces', category: /soups, sauces|sweets/i, food: /\b(sauce|ketchup)\b/i, not: /powder|dry|mix\b/i, measures: ['tablespoon', 'teaspoon'], density: 1.04, densitySource: `${FSANZ}: sauce, tomato 1.04 (soy 1.05)` },
+  { name: 'jams, syrups, chutneys and spreads', category: /soups, sauces|sweets/i, food: /\b(jam|syrup|chutney|pickle|mayonnaise)\b/i, not: /powder|dry|mix\b/i, measures: ['tablespoon', 'teaspoon'], density: 1.1, densitySource: 'taken as 1.1 (FSANZ lists none of these)', densityReview: true },
 ];

@@ -41,6 +41,12 @@ export function exerciseSearchText(ex: Pick<Exercise, 'name' | 'aliases' | 'move
   return parts.join('. ').slice(0, SEARCH_TEXT_MAX_CHARS);
 }
 
+/** A food's text to embed (lifestyle 2.5 layer 2): its name, then the names people search it by. */
+export function foodSearchText(f: { name: string; aliases: readonly string[] }): string {
+  const aliases = [...new Set(f.aliases.map((a) => a.trim()).filter(Boolean))];
+  return [f.name.trim(), aliases.join(', ')].filter((p) => p !== '').join('. ').slice(0, SEARCH_TEXT_MAX_CHARS);
+}
+
 /** FNV-1a over UTF-16 code units: the same on the server and the phone, no platform crypto. */
 export function textHash(text: string): string {
   let h = 0x811c9dc5;

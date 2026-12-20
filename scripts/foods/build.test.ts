@@ -7,10 +7,12 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { KCAL } from '@swole/shared';
+import { DatabaseSync } from 'node:sqlite';
+import { EMBEDDING_MODEL, KCAL, foodSearchText, packVector, textHash, type VectorPack } from '@swole/shared';
 import { PG_BIN, schemaFiles, startPg, type Pg } from '../../apps/api/src/db/pg-harness.ts';
 import { GOLDEN_TARGET, runAcceptance } from './accept.ts';
-import { EMPTY_LOCK, buildFoods, catalogueItems, familyKey, foodIdOf, loadSource, mapNutrients, seedSql, writePack, type Item } from './build.ts';
+import { EMPTY_LOCK, buildFoods, catalogueItems, familyKey, foodIdOf, loadSource, mapNutrients, seedSql, vectorSeed, writePack, type Item } from './build.ts';
+import { foodVectorTexts, packFoodVectors } from './embed.ts';
 
 const item = (id: string, over: Partial<Item> = {}): Item => ({
   id,
@@ -122,6 +124,50 @@ describe('revisions', () => {
     const t = gone.foods.find((f) => f.id === 'f-in-egg-dish')!;
     assert.deepEqual([t.retired, t.replacedBy, t.revision], [true, 'f-cofid-egg', 1]);
     assert.throws(() => buildFoods({ items: [egg, other], lock: first.lock, retired: [dish], replacements: { 'f-in-egg-dish': 'f-in-nowhere' } }), /not in the catalogue/);
+  });
+});
+
+describe('food meaning vectors (npm run foods:embed)', () => {
+  const egg = item('f-cofid-egg', { aliases: [{ alias: 'anda', lang: 'hinglish' }] });
+  const other = item('f-cofid-other');
+  const vec = (k: number) => Array.from({ length: EMBEDDING_MODEL.dims }, (_, i) => Math.sin((i + 1) * k));
+  const plain = buildFoods({ items: [egg, other], lock: EMPTY_LOCK, retired: [], replacements: {}, today: '2026-12-01', vectors: null });
+  const texts = foodVectorTexts(plain.version, [egg, other].map((f) => ({ id: f.id, name: f.name, aliases: f.aliases.map((a) => a.alias) })));
+  const vectors: VectorPack = packFoodVectors(texts, { model: EMBEDDING_MODEL.id, version: plain.version, rows: { 'f-cofid-egg': vec(1), 'f-cofid-other': vec(2) }, probes: Object.fromEntries(texts.probes.map((p, i) => [p, vec(i + 3)])) });
+  test('texts are each food’s name and aliases, embedded with the phone’s model', () => {
+    assert.equal(texts.model, EMBEDDING_MODEL.id);
+    assert.deepEqual(texts.rows.find((r) => r.id === 'f-cofid-egg'), { id: 'f-cofid-egg', text: 'f-cofid-egg. anda', textHash: textHash(foodSearchText({ name: 'f-cofid-egg', aliases: ['anda'] })) });
+    assert.throws(() => packFoodVectors(texts, { model: 'other', version: 1, rows: {}, probes: {} }), /expected/);
+  });
+  test('without vectors: no vector seed, the pack is the release (words only)', () => {
+    assert.equal(Object.keys(plain.files).some((f) => /vectors-/.test(f)), false);
+    assert.equal(plain.packHash, plain.hash);
+  });
+  test('with vectors: the pack and a seed carry them; a food whose text changed fails the build', () => {
+    const b = buildFoods({ items: [egg, other], lock: plain.lock, retired: [], replacements: {}, today: '2026-12-01', vectors });
+    assert.equal(b.version, plain.version, 'vectors are not a new release of the foods');
+    assert.notEqual(b.packHash, b.hash);
+    const seed = vectorSeed(b.version, vectors, b.foods);
+    assert.ok(Object.keys(b.files).some((f) => f.endsWith(seed.name)));
+    assert.match(seed.name, /^20_foods_v1\.vectors-[0-9a-f]{8}\.sql$/);
+    const dir = mkdtempSync(join(tmpdir(), 'swole-vectors-'));
+    try {
+      writePack(b, join(dir, 'pack.db'));
+      const db = new DatabaseSync(join(dir, 'pack.db'), { readOnly: true });
+      const rows = db.prepare('SELECT food_id, model, length(data) AS n FROM food_search_vectors ORDER BY food_id').all();
+      db.close();
+      assert.deepEqual(rows.map((r) => ({ ...r })), [
+        { food_id: 'f-cofid-egg', model: EMBEDDING_MODEL.id, n: EMBEDDING_MODEL.dims },
+        { food_id: 'f-cofid-other', model: EMBEDDING_MODEL.id, n: EMBEDDING_MODEL.dims },
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    assert.throws(() => buildFoods({ items: [{ ...egg, aliases: [{ alias: 'ande', lang: 'hinglish' }] }, other], lock: plain.lock, retired: [], replacements: {}, vectors }), /need new vectors/);
+  });
+  test('the vectors seed stores packed vectors as their bytes', () => {
+    assert.ok(vectorSeed(1, vectors, plain.foods).sql.includes(`'${EMBEDDING_MODEL.id}'`));
+    assert.deepEqual(packVector(vec(1)), { scale: vectors.rows['f-cofid-egg']!.scale, data: vectors.rows['f-cofid-egg']!.data });
   });
 });
 

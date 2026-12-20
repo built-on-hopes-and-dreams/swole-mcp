@@ -8,7 +8,7 @@
  * Weights are for one pot in grams; `yield` is the cooked weight when cooking loses water (fried and
  * griddled doughs and batters), else the pot weighs the sum of its parts (the staples are cooked
  * rows). Portion weights are per dish. Every recipe, yield and portion weight is written by us and is
- * on the nutritionist review list (data/foods/indian/README.md): the owner arranges that review.
+ * on the nutritionist review list (data/foods/README.md, "Nutritionist review list"): the owner arranges that review.
  */
 import type { IngredientKey } from './ingredients.ts';
 

@@ -20,13 +20,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { CATALOGUE_ACCOUNT, DIET, HOUSEHOLD_MEASURES, KCAL, NUTRIENT_IDS, recipeValues, uuidv5, type NutrientId, type Nutrients } from '@swole/shared';
+import { CATALOGUE_ACCOUNT, DIET, HOUSEHOLD_MEASURES, KCAL, NUTRIENT_IDS, recipeValues, uuidv5, type NutrientId, type Nutrients, type VectorPack } from '@swole/shared';
 import { CATALOG_DDL, CATALOG_SCHEMA_HASH } from '../../apps/mobile/src/data/mirror.gen.ts';
 import { DISHES, type Dish } from '../../data/foods/indian/dishes.ts';
 import { DERIVED, DERIVED_SOURCES, INGREDIENTS, type IngredientKey } from '../../data/foods/indian/ingredients.ts';
 import { INGREDIENT_ALIASES } from '../../data/foods/aliases.ts';
 import { MEASURE_RULES, MEASURE_SIZES } from '../../data/foods/measures.ts';
 import { SUPPLEMENTS } from '../../data/foods/supplements.ts';
+import { foodVectorProblems, readFoodVectors } from './embed.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SOURCE = join(root, 'data/foods/source/foods.ndjson.gz');
@@ -38,6 +39,8 @@ export const MANIFEST = join(root, 'apps/mobile/src/features/diet/food-pack.json
 export const PACK = join(root, 'apps/mobile/assets/foods/food-pack.db');
 const SEED_FILE = /^20_foods_v\d+\.sql$/;
 export const seedName = (version: number) => `20_foods_v${version}.sql`;
+/** The food vectors' seed (scripts/foods/embed.ts): named by release and contents, since an applied seed never runs again. */
+const VECTOR_SEED_FILE = /^20_foods_v\d+\.vectors-[0-9a-f]{8}\.sql$/;
 
 /** How the build stores foods: part of the hash, so a new storage shape is a new release. */
 const FORMAT = 'rows-1';
@@ -419,9 +422,16 @@ export interface Revisioned extends Item {
 export interface FoodBuild {
   version: number;
   hash: string;
+  /** The pack's identity: the release hash, and the vectors' when there are any. */
+  packHash: string;
   foods: Revisioned[];
+  /** The meaning vectors (data/foods/vectors.json), null until they are first made. */
+  vectors: VectorPack | null;
   files: Record<string, string>;
 }
+
+/** The foods that get a meaning vector: the catalogue's live foods, by the text search shows. */
+export const vectorFoods = (foods: readonly Revisioned[]) => foods.filter((f) => !f.retired).map((f) => ({ id: f.id, name: f.name, aliases: f.aliases.map((a) => a.alias) }));
 
 function readJson<T>(path: string, empty: T): T {
   return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as T) : empty;
@@ -431,7 +441,7 @@ export const EMPTY_LOCK: Lock = { version: 0, hash: '', released: {}, foods: {} 
 
 /** The build from data/foods; tests pass items and the lock in place of the files. */
 export function buildFoods(
-  o: { items?: Item[]; lock?: Lock; retired?: Item[]; replacements?: Record<string, string>; today?: string } = {},
+  o: { items?: Item[]; lock?: Lock; retired?: Item[]; replacements?: Record<string, string>; today?: string; vectors?: VectorPack | null } = {},
 ): FoodBuild & { lock: Lock } {
   const today = o.today ?? new Date().toISOString().slice(0, 10);
   const items = o.items ?? catalogueItems();
@@ -498,7 +508,16 @@ export function buildFoods(
   if (tombstones.length || existsSync(RETIRED)) files[RETIRED] = `${JSON.stringify(tombstones.map(({ retired: _, replacedBy: __, ...r }) => r), null, 1)}\n`;
   files[join(SEED_DIR, seedName(version))] = seedSql(version, foods);
   files[MANIFEST] = `${JSON.stringify(manifest(version, hash, foods), null, 2)}\n`;
-  return { version, hash, foods, files, lock: nextLock };
+  const vectors = o.vectors !== undefined ? o.vectors : readFoodVectors();
+  let packHash = hash;
+  if (vectors) {
+    const problems = foodVectorProblems(vectors, vectorFoods(foods));
+    if (problems.length) throw new Error(`data/foods/vectors.json:\n  ${problems.join('\n  ')}`);
+    const seed = vectorSeed(version, vectors, foods);
+    files[join(SEED_DIR, seed.name)] = seed.sql;
+    packHash = h({ hash, vectors: seed.name });
+  }
+  return { version, hash, packHash, foods, vectors, files, lock: nextLock };
 }
 
 function manifest(version: number, hash: string, foods: readonly Revisioned[]) {
@@ -514,6 +533,34 @@ function manifest(version: number, hash: string, foods: readonly Revisioned[]) {
     families: new Set(foods.map((f) => f.familyId).filter(Boolean)).size,
     coverage,
   };
+}
+
+/** The live foods' vectors as rows of food_search_vectors (the pack's, and the seed's). */
+export function vectorRows(vectors: VectorPack, foods: readonly Revisioned[]) {
+  return vectorFoods(foods).map((f) => {
+    const v = vectors.rows[f.id]!;
+    return { owner_id: CATALOGUE_ACCOUNT, food_id: f.id, model: vectors.model, text_hash: v.textHash, scale: v.scale, data: v.data };
+  });
+}
+
+/** The seed storing the vectors in app.food_search_vectors, which GET /v1/catalog/foods sends with a changed food. */
+export function vectorSeed(version: number, vectors: VectorPack, foods: readonly Revisioned[]): { name: string; sql: string } {
+  const body = JSON.stringify(vectorRows(vectors, foods).map((r) => [r.food_id, r.text_hash, r.scale, r.data]));
+  if (body.includes('$vectors$')) throw new Error('vector text contains the dollar-quote tag');
+  const name = `20_foods_v${version}.vectors-${createHash('sha256').update(`${vectors.model}\n${body}`).digest('hex').slice(0, 8)}.sql`;
+  const sql = `-- GENERATED by scripts/foods/build.ts from data/foods/vectors.json (npm run foods:embed). Do not edit.
+-- Meaning-search vectors of food release ${version} (${vectors.model}). A vector whose text_hash no longer
+-- matches its food is ignored by the phone. Safe to run any number of times.
+insert into app.food_search_vectors (owner_id, food_id, model, text_hash, scale, data)
+select '${CATALOGUE_ACCOUNT}', v->>0, '${vectors.model}', v->>1, (v->>2)::real, decode(v->>3, 'base64')
+from jsonb_array_elements($vectors$${body}$vectors$::jsonb) as v
+where exists (select 1 from app.foods f where f.owner_id = '${CATALOGUE_ACCOUNT}' and f.id = v->>0)
+on conflict (owner_id, food_id) do update
+  set model = excluded.model, text_hash = excluded.text_hash, scale = excluded.scale, data = excluded.data
+  where (app.food_search_vectors.model, app.food_search_vectors.text_hash, app.food_search_vectors.scale, app.food_search_vectors.data)
+        is distinct from (excluded.model, excluded.text_hash, excluded.scale, excluded.data);
+`;
+  return { name, sql };
 }
 
 // ── rows: the same rows in the seed and the pack ────────────────────────────────────────────────
@@ -663,18 +710,19 @@ export function writePack(build: FoodBuild, path = PACK): void {
     }
     db.exec('CREATE TABLE pack_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
     db.exec('BEGIN');
-    const rows = foodRows(build.foods) as Record<string, Record<string, unknown>[]>;
+    const vectors = build.vectors ? vectorRows(build.vectors, build.foods).map((r) => ({ ...r, data: Buffer.from(r.data, 'base64') })) : [];
+    const rows = { ...foodRows(build.foods), food_search_vectors: vectors } as Record<string, Record<string, unknown>[]>;
     for (const table of PACK_TABLES) {
       const list = rows[table] ?? [];
       if (!list.length) continue;
       const cols = Object.keys(list[0]!);
       const stmt = db.prepare(`INSERT INTO "${table}" (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`);
-      for (const r of list) stmt.run(...cols.map((c) => (typeof r[c] === 'boolean' ? (r[c] ? 1 : 0) : (r[c] as string | number | null))));
+      for (const r of list) stmt.run(...cols.map((c) => (typeof r[c] === 'boolean' ? (r[c] ? 1 : 0) : (r[c] as string | number | null | Uint8Array))));
     }
     const meta = db.prepare('INSERT INTO pack_meta (key, value) VALUES (?, ?)');
     meta.run('domain', 'foods');
     meta.run('rev', String(build.version));
-    meta.run('hash', build.hash);
+    meta.run('hash', build.packHash);
     meta.run('schema_hash', CATALOG_SCHEMA_HASH);
     db.exec('COMMIT');
     db.exec('VACUUM');
@@ -702,13 +750,14 @@ export function staleFiles(build: FoodBuild): string[] {
   const stale = Object.entries(build.files)
     .filter(([path, text]) => !existsSync(path) || readFileSync(path, 'utf8') !== text)
     .map(([path]) => path);
-  for (const f of existsSync(SEED_DIR) ? readdirSync(SEED_DIR) : []) if (SEED_FILE.test(f) && f !== seedName(build.version)) stale.push(join(SEED_DIR, f));
-  if (packHash() !== build.hash) stale.push(PACK);
+  const generated = (f: string) => (SEED_FILE.test(f) || VECTOR_SEED_FILE.test(f)) && !(join(SEED_DIR, f) in build.files);
+  for (const f of existsSync(SEED_DIR) ? readdirSync(SEED_DIR) : []) if (generated(f)) stale.push(join(SEED_DIR, f));
+  if (packHash() !== build.packHash) stale.push(PACK);
   return stale;
 }
 
 function write(build: FoodBuild) {
-  for (const f of readdirSync(SEED_DIR)) if (SEED_FILE.test(f) && f !== seedName(build.version)) rmSync(join(SEED_DIR, f));
+  for (const f of readdirSync(SEED_DIR)) if ((SEED_FILE.test(f) || VECTOR_SEED_FILE.test(f)) && !(join(SEED_DIR, f) in build.files)) rmSync(join(SEED_DIR, f));
   for (const [path, text] of Object.entries(build.files)) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text);
@@ -727,7 +776,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.log(`Food catalogue v${build.version} (${build.foods.length} foods) is in sync.`);
   } else {
     write(build);
-    if (packHash() !== build.hash) writePack(build);
+    if (packHash() !== build.packHash) writePack(build);
     console.log(`Food catalogue v${build.version}: ${build.foods.length} foods, hash ${build.hash}.`);
   }
 }
