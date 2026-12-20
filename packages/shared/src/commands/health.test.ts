@@ -156,6 +156,11 @@ test('steps: one count per day and source, updated in place; the day shows the p
   assert.equal(s.db.all('step_counts').length, 2);
   await s.run('update_lifestyle_settings', { sourcePreferences: [{ dataKind: 'steps', sourceId: derivedUuid(OWNER, 'health_connect', 'com.sec.android.app.shealth') }] });
   assert.equal((await s.run('get_day', { day: '2026-12-15' })).steps, 9500);
+  // Beside the expenditure estimate (X-12): the preferred count per day and their mean over the estimate's window.
+  await s.imp([{ kind: 'steps', origin: 'com.sec.android.app.shealth', day: '2026-12-14', steps: 6500 }]);
+  const sum = await s.run('get_nutrition_summary', { fromDay: '2026-12-14', toDay: '2026-12-15' });
+  assert.deepEqual(sum.days.map((d: { steps: number | null }) => d.steps), [6500, 9500]);
+  assert.deepEqual(sum.steps, { mean: 8000, days: 2, windowDays: 28 });
 });
 
 test('cycle markers import only while the user keeps them, one per day and source', async () => {

@@ -18,7 +18,9 @@ import { nightsOf } from '../../../../features/sleep/types';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { useAggregate } from '../../../../data/hooks';
+import { useAggregate, useLocal } from '../../../../data/hooks';
+import { HEALTH_LINK_TABLE, readLink } from '../../../../features/health/link';
+import { healthStore } from '../../../../features/health/service';
 import { LiveRow } from '../../../../ui/AgentEdit';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
@@ -61,6 +63,9 @@ function LifestyleDay() {
   const sleepAgent = useLiveMarksOf(marks, 'sleep_sessions', nightsOf(sleep).map((n) => n.id));
   const bodyAgent = useLiveMarksOf(marks, 'weigh_ins', body?.weighIns.map((w) => w.id) ?? []);
   useEffect(() => followAutoStacks(engine, day), [engine, day]);
+  // Steps come only from the health store: with none linked, the line offers to link it.
+  const linked = useLocal(engine, [HEALTH_LINK_TABLE], () => !!readLink(engine));
+  const linkSteps = !linked && healthStore() ? () => router.push('/profile/health') : undefined;
   const water = (add: boolean | 'bottle') => {
     if (!food) return;
     if (add === 'bottle') void quiet(engine, 'log_water', { bottles: 1, at: atOnDay(day, engine.now()) });
@@ -114,7 +119,7 @@ function LifestyleDay() {
       ) : (
         <Skeleton width="100%" height={96} />
       )}
-      <StepsLine steps={food?.steps ?? null} target={settings?.stepTarget ?? null} />
+      <StepsLine steps={food?.steps ?? null} target={settings?.stepTarget ?? null} onLink={linkSteps} />
     </View>
   );
 }

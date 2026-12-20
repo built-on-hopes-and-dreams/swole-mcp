@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { formatSI, rateDirection, type CommandOutput, type ResolvedUnits } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
+import { TextButton } from '../../ui/TextButton';
 import { Body, Display, Kicker, Label } from '../../ui/Text';
 import { HIDDEN } from '../diet/format';
 import { StageBar } from '../sleep/SleepParts';
@@ -124,13 +125,21 @@ export const BodyCard = memo(function BodyCard({
   );
 });
 
-/** Steps for the day (X-12), against the step target when one is set. Imported from Health Connect (stage P2-D). */
-export function StepsLine({ steps, target }: { steps: number | null; target: number | null }) {
+/**
+ * Steps for the day (X-12), against the step target when one is set: the preferred source's count,
+ * imported from Health Connect or Apple Health. With none, `onLink` (when the phone has a health store)
+ * offers to link it.
+ */
+export function StepsLine({ steps, target, onLink }: { steps: number | null; target: number | null; onLink?: () => void }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
       <Label>Steps</Label>
-      <Body weight="500">{steps == null ? 'None imported' : `${steps.toLocaleString('en')}${target ? ` / ${target.toLocaleString('en')}` : ''}`}</Body>
+      {steps == null && onLink ? (
+        <TextButton label="Link steps" onPress={onLink} />
+      ) : (
+        <Body weight="500">{steps == null ? 'None imported' : `${steps.toLocaleString('en')}${target ? ` / ${target.toLocaleString('en')}` : ''}`}</Body>
+      )}
     </View>
   );
 }

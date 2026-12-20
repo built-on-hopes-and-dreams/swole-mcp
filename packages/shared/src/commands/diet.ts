@@ -877,13 +877,20 @@ async function referencesFor(tx: BaseTx, d: string): Promise<Map<string, { amoun
   return out;
 }
 
+/** Each day's steps from the preferred source (one truth per day, never a sum of sources), for days in [from, to]. */
+async function stepsByDay(tx: BaseTx, from: string, to: string): Promise<Map<string, number>> {
+  const [rows, sources, settings] = await Promise.all([tx.select('step_counts', { day: { gte: from, lte: to } }), tx.select('data_sources', {}, [['seq', 'asc']]), tx.aggregate('lifestyle_settings', {})]);
+  const rank = rankFor('steps', settings?.sourcePreferences ?? [], sources);
+  const byDay = new Map<string, { sourceId: string; steps: number }[]>();
+  for (const r of rows) (byDay.get(r.day) ?? byDay.set(r.day, []).get(r.day)!).push({ sourceId: r.source_id, steps: r.steps });
+  return new Map([...byDay].map(([d, xs]) => [d, preferredSteps(xs, rank)!.steps]));
+}
+
 async function dayView(tx: BaseTx, d: string) {
-  const [entries, water, steps, sources, settings, status, plans, slotsLive] = await Promise.all([
+  const [entries, water, steps, status, plans, slotsLive] = await Promise.all([
     tx.aggregateList('food_entry', { day: d }, [['at', 'asc'], ['id', 'asc']]),
     tx.aggregates('water_entry', { day: d }),
-    tx.select('step_counts', { day: d }),
-    tx.select('data_sources', {}, [['seq', 'asc']]),
-    tx.aggregate('lifestyle_settings', {}),
+    stepsByDay(tx, d, d),
     dayKindOf(tx, d),
     tx.aggregates('nutrition_plan', { status: 'active', effective_from: { lte: d } }),
     shownMealSlots(tx),
@@ -920,7 +927,7 @@ async function dayView(tx: BaseTx, d: string) {
     totals: NUTRIENTS.map((x) => ({ nutrient: x.id, unit: x.unit, total: t[x.id].total, missing: t[x.id].missing, reference: refs.get(x.id)?.amount ?? null, referenceKind: refs.get(x.id)?.kind ?? null })),
     waterM3: water.reduce((a, w) => a + w.volumeM3, 0),
     water: water.map((w) => ({ id: w.id, at: w.at, volumeM3: w.volumeM3 })),
-    steps: preferredSteps(steps.map((s) => ({ sourceId: s.source_id, steps: s.steps })), rankFor('steps', settings?.sourcePreferences ?? [], sources))?.steps ?? null,
+    steps: steps.get(d) ?? null,
     workouts: workouts.map((w) => ({ id: w.id, startedAt: w.started_at, endedAt: w.ended_at })),
   };
 }
@@ -959,10 +966,10 @@ export const getNutritionSummary = defineCommand({
   name: 'get_nutrition_summary',
   title: 'Get a nutrition summary',
   description:
-    `A range of days (at most ${SUMMARY_MAX_DAYS}): each day’s energy, protein, fat, carbohydrate and fibre, kind, completeness and energy target; the averages over complete days; adherence (complete days within ${DIET.adherenceBand * 100}% of their energy target); and the expenditure estimate from the weight trend and the log over the ${ENERGY.expenditureWindowDays} days ending on toDay (with its 80% range, or what it still needs). The estimate is in terms of the log: an under-report lowers it by the same amount.`,
+    `A range of days (at most ${SUMMARY_MAX_DAYS}): each day’s energy, protein, fat, carbohydrate and fibre, kind, completeness and energy target; the averages over complete days; adherence (complete days within ${DIET.adherenceBand * 100}% of their energy target); each day’s steps (the preferred source’s count) and their mean over the expenditure window; and the expenditure estimate from the weight trend and the log over the ${ENERGY.expenditureWindowDays} days ending on toDay (with its 80% range, or what it still needs). The estimate is in terms of the log: an under-report lowers it by the same amount.`,
   ...reads,
   input: z.strictObject({ fromDay: day, toDay: day }),
-  output: z.object({ days: z.array(z.unknown()), averages: z.record(z.string(), z.number()).nullable(), adherence: z.object({ within: z.number(), of: z.number() }), expenditure: z.unknown() }),
+  output: z.object({ days: z.array(z.unknown()), averages: z.record(z.string(), z.number()).nullable(), adherence: z.object({ within: z.number(), of: z.number() }), steps: z.object({ mean: z.number(), days: z.number(), windowDays: z.number() }).nullable(), expenditure: z.unknown() }),
   annotations: readOnly,
   async run(input, tx) {
     if (input.toDay < input.fromDay) throw new CommandError('invalid', 'toDay is before fromDay', { path: ['toDay'] });
@@ -980,6 +987,8 @@ export const getNutritionSummary = defineCommand({
       (byDay.get(d) ?? byDay.set(d, []).get(d)!).push(entryNutrients(e, revs));
     }
     const statusOf = new Map(statuses.map((s) => [s.day, s]));
+    const expFrom = addDays(input.toDay, -(ENERGY.expenditureWindowDays - 1));
+    const steps = await stepsByDay(tx, from < expFrom ? from : expFrom, input.toDay);
     const days = [];
     for (let d = from; d <= input.toDay; d = addDays(d, 1)) {
       const t = totals(byDay.get(d) ?? []);
@@ -988,16 +997,19 @@ export const getNutritionSummary = defineCommand({
       const plan = planOn(plans, d);
       // One rule for a day's kind (get_day's): its stored status, else what it starts as from the routine's plan.
       const kind: DayKind = s ? s.kind : (await dayKindOf(tx, d)).kind;
-      days.push({ day: d, kind, complete, entries: t.energy_j.of, energyJ: t.energy_j.total, proteinG: t.protein_g.total, fatG: t.fat_g.total, carbohydrateG: t.carbohydrate_g.total, fibreG: t.fibre_g.total, targetEnergyJ: plan?.targets[kind].energyJ ?? null });
+      days.push({ day: d, kind, complete, entries: t.energy_j.of, energyJ: t.energy_j.total, proteinG: t.protein_g.total, fatG: t.fat_g.total, carbohydrateG: t.carbohydrate_g.total, fibreG: t.fibre_g.total, targetEnergyJ: plan?.targets[kind].energyJ ?? null, steps: steps.get(d) ?? null });
     }
     const done = days.filter((d) => d.complete);
     const avg = (k: 'energyJ' | 'proteinG' | 'fatG' | 'carbohydrateG' | 'fibreG') => done.reduce((a, d) => a + d[k], 0) / done.length;
     const withTarget = done.filter((d) => d.targetEnergyJ != null);
     const exp = await estimateExpenditure(tx, input.toDay);
+    // Steps beside the estimate (X-12): the mean over the estimate's own window, of the days that have a count.
+    const windowSteps = [...steps].filter(([d]) => d >= expFrom).map(([, n]) => n);
     return {
       days,
       averages: done.length ? { energyJ: avg('energyJ'), proteinG: avg('proteinG'), fatG: avg('fatG'), carbohydrateG: avg('carbohydrateG'), fibreG: avg('fibreG'), days: done.length } : null,
       adherence: { within: withTarget.filter((d) => Math.abs(d.energyJ - d.targetEnergyJ!) <= DIET.adherenceBand * d.targetEnergyJ!).length, of: withTarget.length },
+      steps: windowSteps.length ? { mean: windowSteps.reduce((a, b) => a + b, 0) / windowSteps.length, days: windowSteps.length, windowDays: ENERGY.expenditureWindowDays } : null,
       expenditure: exp.ok ? { energyJ: exp.value.energyJ, lowJ: exp.value.lowJ, highJ: exp.value.highJ, completeDays: exp.value.completeDays, weighInDays: exp.value.weighInDays } : { notYet: true, completeDays: exp.completeDays, weighInDays: exp.weighInDays, needs: exp.needs },
     };
   },

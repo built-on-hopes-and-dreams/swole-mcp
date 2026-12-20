@@ -128,6 +128,13 @@ export default function LifestyleSettingsScreen() {
             <Label>Social jet lag compares your sleep on work days with free days.</Label>
           </View>
           <View style={{ gap: t.space.sm }}>
+            <Kicker>Steps</Kicker>
+            <FieldFrame label="Daily step target">
+              <NumberCell si={s.stepTarget ?? undefined} unit={null} locked={false} label="Daily step target" onCommit={(n) => set({ stepTarget: n != null && n > 0 ? Math.round(n) : null })} />
+            </FieldFrame>
+            <Label>Steps come from your phone's health store. Leave it empty for no target.</Label>
+          </View>
+          <View style={{ gap: t.space.sm }}>
             <Kicker>Body</Kicker>
             <NavList>
               <NavRow label="Measurements" value={`${s.trackedSites.length} ${s.trackedSites.length === 1 ? 'site' : 'sites'}${s.measurementCadenceDays ? `, every ${s.measurementCadenceDays} days` : ''}`} onPress={() => router.push('/profile/sites')} />

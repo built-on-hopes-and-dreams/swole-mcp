@@ -15,7 +15,7 @@ import { createLiveMarks } from '../../data/marks';
 import { BodyFatPanel, MeasurementsPanel, TrendPanel, WeighInList } from '../body/BodyParts';
 import { MetricGrid, OverTime, TagChips } from '../sleep/SleepParts';
 import { nightsOf } from '../sleep/types';
-import { BodyCard, SleepCard } from './cards';
+import { BodyCard, SleepCard, StepsLine } from './cards';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -160,4 +160,14 @@ test('automatic tags show their rule; the user tags are there to add', async (t)
   const s = text(await render(t, <TagChips tags={main.tags} onToggle={noop} />));
   assert.match(s, /Late meal: Food logged within 2 h before you fell asleep/);
   assert.match(s, /Screens in bed/);
+});
+
+test('the steps line: the count against the target, Link steps when none and a health store can be linked, else None imported', async (t) => {
+  const withTarget = await render(t, <StepsLine steps={8123} target={10000} />);
+  assert.match(text(withTarget), /8,123 \/ 10,000/);
+  let linked = 0;
+  const none = await render(t, <StepsLine steps={null} target={null} onLink={() => linked++} />);
+  await act(async () => none.root.findByProps({ label: 'Link steps' }).props.onPress());
+  assert.equal(linked, 1);
+  assert.match(text(await render(t, <StepsLine steps={null} target={null} />)), /None imported/);
 });

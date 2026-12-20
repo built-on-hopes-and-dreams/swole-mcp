@@ -130,6 +130,7 @@ function Expenditure({ units, hide, onMatch }: { units: DietUnits; hide: boolean
       ) : (
         <Label>{`Shows once there are 14 complete days and 10 weigh-in days in four weeks (now ${e.completeDays} and ${e.weighInDays}). Tick “everything I ate is logged” on a day to count it.`}</Label>
       )}
+      {s.steps ? <Label tone="ink">{`Steps: ${Math.round(s.steps.mean).toLocaleString()} a day on average over the same ${s.steps.windowDays} days (${s.steps.days} with a count).`}</Label> : null}
     </View>
   );
 }
