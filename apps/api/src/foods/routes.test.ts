@@ -40,12 +40,14 @@ describe('food routes', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_B
 
   test('a report of a catalogue food revision is stored for review; an unknown revision or a bad body is refused', async () => {
     const post = (body: unknown) => app.inject({ method: 'POST', url: '/v1/foods/reports', headers: auth(), payload: body as object });
-    const ok = await post({ foodId: 'f-in-roti', revision: 1, nutrientId: 'protein_g', valueSeen: 9, valueExpected: 11, note: 'label says 11' });
+    // The current revision of the shipped roti, whatever release the seed is on.
+    const revision = Number(pg.sql(`select max(revision) from app.food_revisions where food_id = 'f-in-roti';`));
+    const ok = await post({ foodId: 'f-in-roti', revision, nutrientId: 'protein_g', valueSeen: 9, valueExpected: 11, note: 'label says 11' });
     assert.equal(ok.statusCode, 201, ok.body);
     assert.equal(pg.sql(`select food_id || ':' || nutrient_id || ':' || value_expected || ':' || status from app.food_reports where owner_id = '${USER}';`), 'f-in-roti:protein_g:11:open');
     assert.equal((await post({ foodId: 'f-in-roti', revision: 99 })).statusCode, 404);
-    assert.equal((await post({ foodId: 'f-in-roti', revision: 1, nutrientId: 'unobtainium' })).statusCode, 400);
-    assert.equal((await app.inject({ method: 'POST', url: '/v1/foods/reports', payload: { foodId: 'f-in-roti', revision: 1 } })).statusCode, 401);
+    assert.equal((await post({ foodId: 'f-in-roti', revision, nutrientId: 'unobtainium' })).statusCode, 400);
+    assert.equal((await app.inject({ method: 'POST', url: '/v1/foods/reports', payload: { foodId: 'f-in-roti', revision } })).statusCode, 401);
   });
 
   test('GET /v1/catalog/foods sends a changed food with its revisions, recipe, portions and aliases', async () => {
