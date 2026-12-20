@@ -12,3 +12,6 @@ export const Path = el('Path');
 export const Rect = el('Rect');
 export const G = el('G');
 export const Line = el('Line');
+export const Polyline = el('Polyline');
+export const Polygon = el('Polygon');
+export const Text = el('SvgText');

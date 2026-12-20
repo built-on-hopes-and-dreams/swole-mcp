@@ -3,12 +3,15 @@ import * as SystemUI from 'expo-system-ui';
 import type { GlyphSlot, ThemeTokens } from '@swole/shared';
 import { volt } from './volt';
 import { voltGlyphs, type GlyphProps, type GlyphSet } from './glyphs';
+import { voltBodyArt, type BodyArt, type PoseArtProps, type PoseId, type SiteArtProps, type SiteId } from './bodyArt';
 
 export interface Theme extends ThemeTokens {
   glyphs: GlyphSet;
+  /** Measurement-site pictures and photo pose outlines (B-2, B-4). */
+  art: BodyArt;
 }
 
-const bundledDefault: Theme = { ...volt, glyphs: voltGlyphs };
+const bundledDefault: Theme = { ...volt, glyphs: voltGlyphs, art: voltBodyArt };
 const ThemeContext = createContext<Theme>(bundledDefault);
 
 /**
@@ -39,4 +42,16 @@ export function Glyph({ name, ...props }: { name: GlyphSlot } & Partial<GlyphPro
 export function useThemedStyles<T>(factory: (t: Theme) => T): T {
   const theme = useTheme();
   return useMemo(() => factory(theme), [theme, factory]);
+}
+
+/** The active theme's picture of where the tape goes at a measurement site. */
+export function SiteArt({ site, ...p }: { site: SiteId } & SiteArtProps) {
+  const Art = useTheme().art.site[site];
+  return <Art {...p} />;
+}
+
+/** The active theme's outline for a progress photo pose. */
+export function PoseArt({ pose, ...p }: { pose: PoseId } & PoseArtProps) {
+  const Art = useTheme().art.pose[pose];
+  return <Art {...p} />;
 }

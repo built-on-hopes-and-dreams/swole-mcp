@@ -11,10 +11,14 @@ import { atOnDay, useShownDay } from '../../../../features/diet/days';
 import { FoodCard } from '../../../../features/diet/FoodCard';
 import { useDietUnits, useFoodDay, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
 import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
+import { measurementDue } from '../../../../features/body/BodyParts';
+import { useLastMeasurementDay } from '../../../../features/body/hooks';
 import { BodyCard, SleepCard, StepsLine } from '../../../../features/lifestyle/cards';
+import { nightsOf } from '../../../../features/sleep/types';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { useAggregate } from '../../../../data/hooks';
 import { LiveRow } from '../../../../ui/AgentEdit';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
@@ -51,7 +55,11 @@ function LifestyleDay() {
   const plans = useNutritionPlans(day).data;
   const sleep = useQuery(engine, 'list_sleep', { fromDay: day, toDay: day }).data;
   const body = useQuery(engine, 'list_body', { fromDay: addDays(day, -27), toDay: day }).data;
+  const checkin = useAggregate(engine, 'sleep_checkin', { day }, ['sleep_checkins', 'sleep_checkin_tags']);
+  const lastTape = useLastMeasurementDay();
   const agent = useLiveMarksOf(marks, 'food_entries', food?.entries.map((e) => e.id) ?? []);
+  const sleepAgent = useLiveMarksOf(marks, 'sleep_sessions', nightsOf(sleep).map((n) => n.id));
+  const bodyAgent = useLiveMarksOf(marks, 'weigh_ins', body?.weighIns.map((w) => w.id) ?? []);
   useEffect(() => followAutoStacks(engine, day), [engine, day]);
   const water = (add: boolean | 'bottle') => {
     if (!food) return;
@@ -67,6 +75,8 @@ function LifestyleDay() {
       <DayHeader day={day} />
       {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}
       <AgentAdding root="food_entries" thing="food" />
+      <AgentAdding root="sleep_sessions" thing="a night of sleep" />
+      <AgentAdding root="weigh_ins" thing="a weigh-in" />
       {food ? (
         <LiveRow editing={agent.editing} shown={agent.shown} radius={t.radius.md}>
           <FoodCard
@@ -83,8 +93,27 @@ function LifestyleDay() {
       ) : (
         <Skeleton width="100%" height={300} />
       )}
-      {sleep !== null ? <SleepCard sleep={sleep} /> : <Skeleton width="100%" height={96} />}
-      {body !== null ? <BodyCard body={body} units={resolved} hide={hide} /> : <Skeleton width="100%" height={96} />}
+      {sleep !== null ? (
+        <LiveRow editing={sleepAgent.editing} shown={sleepAgent.shown} radius={t.radius.md}>
+          <SleepCard sleep={sleep} checkedIn={!!checkin} onOpen={() => router.push('/sleep/day')} onCheckIn={() => router.push('/sleep/checkin')} onLog={() => router.push('/sleep/log')} />
+        </LiveRow>
+      ) : (
+        <Skeleton width="100%" height={96} />
+      )}
+      {body !== null ? (
+        <LiveRow editing={bodyAgent.editing} shown={bodyAgent.shown} radius={t.radius.md}>
+          <BodyCard
+          body={body}
+          units={resolved}
+          hide={hide}
+          due={measurementDue(settings?.measurementCadenceDays ?? null, lastTape, day)}
+          onOpen={() => router.push('/body')}
+          onWeighIn={() => router.push('/body/weigh')}
+          />
+        </LiveRow>
+      ) : (
+        <Skeleton width="100%" height={96} />
+      )}
       <StepsLine steps={food?.steps ?? null} target={settings?.stepTarget ?? null} />
     </View>
   );

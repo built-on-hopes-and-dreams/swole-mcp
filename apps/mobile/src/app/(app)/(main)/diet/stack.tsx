@@ -23,7 +23,7 @@ import { TextButton } from '../../../../ui/TextButton';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { useUserScope } from '../../../../user/UserScope';
 
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+import { CLOCK_TIME as TIME } from '../../../../features/lifestyle/time';
 
 /** A daily stack (D-11): name, items, the meal and time it is logged at, and whether it logs itself each day. Live. */
 export default function StackEditor() {

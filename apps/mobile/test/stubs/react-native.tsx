@@ -83,3 +83,6 @@ export const Animated = {
   sequence: still,
   timing: still,
 };
+
+/** A phone-sized window. */
+export const useWindowDimensions = () => ({ width: 400, height: 800, scale: 2, fontScale: 1 });

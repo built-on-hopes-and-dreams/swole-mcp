@@ -6,3 +6,5 @@ import { volt } from '../../src/theme/volt';
 
 export const useTheme = () => volt;
 export const Glyph = (props: Record<string, unknown>) => createElement('Glyph', props);
+export const SiteArt = (props: Record<string, unknown>) => createElement('SiteArt', props);
+export const PoseArt = (props: Record<string, unknown>) => createElement('PoseArt', props);

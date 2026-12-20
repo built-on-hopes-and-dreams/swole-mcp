@@ -31,6 +31,7 @@ import {
   type VitalId,
 } from '../sleep/metrics.ts';
 import { SLEEP_STAGES, SLEEP_TAGS, SLEEP_VITALS } from '../sleep/vocab.ts';
+import { preferredSleep, rankFor } from '../sources.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { happenedAt, isoTime } from './data.ts';
 import { CommandError, checkVersion, defineCommand, found, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
@@ -275,7 +276,7 @@ export const listSleep = defineCommand({
   name: 'list_sleep',
   title: 'List sleep',
   description:
-    'Nights in a range (at most 92 days), each with its figures where the data allows (time in bed, total sleep, latency, awake after falling asleep, awakenings, efficiency, stages, start, end and midpoint, vitals), its tags (automatic ones from food, caffeine, alcohol and workouts, plus yours) and the check-in; daily totals (main plus naps); 7- and 28-day averages; sleep debt against the need; regularity (circular SD of start, end, midpoint) and the Sleep Regularity Index when one source recorded every night; social jet lag; each vital and total sleep against the user’s own normal (7-night mean vs 60 earlier nights, per source); and tag comparisons once there is enough data. Absent figures are absent, never zero. Durations in s, clock times in minutes after local midnight.',
+    'Nights in a range (at most 92 days; when two sources report one night, the preferred source’s night counts and the other comes with shown: false), each with its figures where the data allows (time in bed, total sleep, latency, awake after falling asleep, awakenings, efficiency, stages, start, end and midpoint, vitals), its tags (automatic ones from food, caffeine, alcohol and workouts, plus yours) and the check-in; daily totals (main plus naps); 7- and 28-day averages; sleep debt against the need; regularity (circular SD of start, end, midpoint) and the Sleep Regularity Index when one source recorded every night; social jet lag; each vital and total sleep against the user’s own normal (7-night mean vs 60 earlier nights, per source); and tag comparisons once there is enough data. Absent figures are absent, never zero. Durations in s, clock times in minutes after local midnight.',
   actors: ['app', 'agent'],
   runsOn: 'both',
   scopes: ['read:health'],
@@ -307,7 +308,12 @@ export const listSleep = defineCommand({
       tx.select('workouts', { day: { gte: addDays(from, -1), lte: input.toDay }, ended_at: { ne: null } }),
     ]);
     const manualSources = new Set(sources.filter((s) => s.kind === 'manual').map((s) => s.id));
-    const blocks: SleepBlock[] = sessions.map(({ value: s }) => sleepBlockOf(s, manualSources));
+    const all: SleepBlock[] = sessions.map(({ value: s }) => sleepBlockOf(s, manualSources));
+    // One truth per night (principle 8): of two sources reporting one night, the preferred one's counts;
+    // the other is returned with shown: false. Baselines stay per source.
+    const rank = rankFor('sleep', settings?.sourcePreferences ?? [], [...sources].sort((a, b) => Number(a.seq) - Number(b.seq)).map((x) => ({ id: String(x.id), kind: String(x.kind) })));
+    const shownIds = new Set(preferredSleep(all, rank).shown.map((b) => b.id));
+    const blocks = all.filter((b) => shownIds.has(b.id));
     const revs = await revisionsFor(tx, foods.flatMap((e) => (e.food ? [e.food] : [])));
     const foodTimes = foods.map((e) => {
       const n = entryNutrients(e, revs);
@@ -316,7 +322,7 @@ export const listSleep = defineCommand({
     const workoutEnds = workouts.map((w) => String(w.ended_at));
     const nightTags = new Map(
       sessions.map(({ value: s }) => {
-        const m = nightMetrics(blocks.find((b) => b.id === s.id)!);
+        const m = nightMetrics(all.find((b) => b.id === s.id)!);
         const auto = m.sleepPeriod ? automaticTags(m.sleepPeriod.start, foodTimes, workoutEnds) : [];
         return [s.id, effectiveTags(auto, s.tags)];
       }),
@@ -329,7 +335,7 @@ export const listSleep = defineCommand({
     // Baselines per source and signal: each night's value of the main sleep (2.8).
     const baselines = [];
     const bySource = new Map<string, SleepBlock[]>();
-    for (const b of blocks) if (b.isMain && b.day <= input.toDay) (bySource.get(b.sourceId) ?? bySource.set(b.sourceId, []).get(b.sourceId)!).push(b);
+    for (const b of all) if (b.isMain && b.day <= input.toDay) (bySource.get(b.sourceId) ?? bySource.set(b.sourceId, []).get(b.sourceId)!).push(b);
     for (const [sourceId, list] of bySource) {
       for (const v of vitalIds) {
         const nights = list.filter((b) => b.vitals[v] != null).map((b) => ({ day: b.day, value: b.vitals[v]! }));
@@ -352,7 +358,7 @@ export const listSleep = defineCommand({
       if (c) comparisons.push(c);
     }
     return {
-      nights: blocks
+      nights: all
         .filter((b) => inRange(b.day))
         .map((b) => {
           const s = sessions.find((x) => x.value.id === b.id)!;
@@ -361,6 +367,7 @@ export const listSleep = defineCommand({
             version: String(s.root.version),
             day: b.day,
             isMain: b.isMain,
+            shown: shownIds.has(b.id),
             sourceId: b.sourceId,
             manual: b.manual,
             startAt: b.startAt,

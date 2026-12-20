@@ -37,6 +37,8 @@ export const VOLT_COLORS: ThemeSourceColors = {
     failure: '#FF5A4E',
     cooldown: '#4BE08A',
   },
+  // Cool and deep for sleep, warm for waking (lifestyle 2.10 hypnogram).
+  sleepStage: { awake: '#FFB020', light: '#5AA9FF', deep: '#3D5AFE', rem: '#B394FF', asleep: '#7FB2FF', out_of_bed: '#939CAB' },
 };
 
 /**

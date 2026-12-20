@@ -21,7 +21,7 @@ import { Display, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
-const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+import { CLOCK_TIME as TIME } from '../../../../features/lifestyle/time';
 
 /**
  * Change one entry (lifestyle 2.10, D-1 "edit any past day"): how much, the time, the meal, a note; a

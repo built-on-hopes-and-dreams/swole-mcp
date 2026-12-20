@@ -55,6 +55,8 @@ export interface ThemeTokens {
      * keeps its type's colour when done. Each clears 4.5:1 on surface and raised.
      */
     setType: Record<SetTypeId, string>;
+    /** One colour per sleep stage (the hypnogram, the stage bar): deep the darkest-reading, awake the warmest. */
+    sleepStage: { awake: string; light: string; deep: string; rem: string; asleep: string; out_of_bed: string };
   };
   /**
    * Platform font family names (bundled via the expo-font config plugin). `display` is the heavy
@@ -115,6 +117,21 @@ export interface ThemeTokens {
     /** A choice's marks, px (ADR 0045): the radio ring at its end and the glyph or number that leads it. */
     mark: number;
     caps: { size: number; tracking: number };
+  };
+  /** Sizes of drawn figures, px (lifestyle body and sleep screens). */
+  size: {
+    /** Height of a chart over time (the weight trend, body fat, a measurement). */
+    chart: number;
+    /** Height of a night's stage chart (the hypnogram). */
+    hypnogram: number;
+    /** Height of a measurement site's picture. */
+    sitePicture: number;
+    /** A photo's tile in the timeline grid: its height (width follows the photo's shape). */
+    photoTile: number;
+    /** The dot of one data point on a chart. */
+    dot: number;
+    /** Width of a trend line, and of the slider wipe's handle line. */
+    line: number;
   };
   motion: {
     fast: number;

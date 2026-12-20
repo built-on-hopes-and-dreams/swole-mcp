@@ -1,79 +1,113 @@
 import { memo } from 'react';
-import { View } from 'react-native';
-import { formatSI, type CommandOutput, type NightMetrics, type ResolvedUnits } from '@swole/shared';
+import { Pressable, View } from 'react-native';
+import { formatSI, rateDirection, type CommandOutput, type ResolvedUnits } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
+import { GhostButton } from '../../ui/Button';
 import { Body, Display, Kicker, Label } from '../../ui/Text';
 import { HIDDEN } from '../diet/format';
+import { StageBar } from '../sleep/SleepParts';
+import { durationText, verdictText } from '../sleep/format';
+import { baselinesOf, nightsOf, type SleepList } from '../sleep/types';
+import { clockText } from './time';
 
-/** The card frame every Lifestyle section shares (the Food card draws the same). */
-function Card({ title, aside, children, label }: { title: string; aside?: string; children: React.ReactNode; label: string }) {
+/** The card frame every Lifestyle section shares (the Food card draws the same); the whole card opens its section. */
+function Card({ title, aside, children, label, onOpen }: { title: string; aside?: string; children: React.ReactNode; label: string; onOpen: () => void }) {
   const t = useTheme();
   return (
-    <View accessible accessibilityLabel={label} style={{ gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.md, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.line }}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onOpen}
+      style={({ pressed }) => ({ gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.md, backgroundColor: pressed ? t.colors.raised : t.colors.surface, borderWidth: 1, borderColor: t.colors.line })}
+    >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Kicker>{title}</Kicker>
         {aside ? <Label>{aside}</Label> : null}
       </View>
       {children}
-    </View>
+    </Pressable>
   );
 }
 
-const hm = (s: number) => `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')} min`;
-const clock = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(Math.round(min % 60)).padStart(2, '0')}`;
-
-interface Night {
-  isMain: boolean;
-  metrics: NightMetrics;
-}
-interface Baseline {
-  signal: string;
-  verdict: 'within' | 'lower' | 'higher';
-}
-
 /**
- * Last night (lifestyle 2.10 Sleep card): total sleep, efficiency, bed to wake, and HRV against the
- * user's own normal, from list_sleep. The sleep screens (check-in, manual entry, sleep day) open from
- * here once they are built (stage P2-C).
+ * Last night (lifestyle 2.10 Sleep card): the day's total sleep (main plus naps), efficiency, bed to
+ * wake, the stage bar when the source stages, and HRV against the user's own normal, from list_sleep.
+ * The card opens the sleep day; Check in shows until the morning check-in is done, Log sleep when
+ * there is no night.
  */
-export const SleepCard = memo(function SleepCard({ sleep }: { sleep: CommandOutput<'list_sleep'> | null }) {
+export const SleepCard = memo(function SleepCard({
+  sleep,
+  checkedIn,
+  onOpen,
+  onCheckIn,
+  onLog,
+}: {
+  sleep: SleepList | null;
+  checkedIn: boolean;
+  onOpen: () => void;
+  onCheckIn: () => void;
+  onLog: () => void;
+}) {
   const t = useTheme();
-  const main = (sleep?.nights as Night[] | undefined)?.find((n) => n.isMain) ?? null;
+  const main = nightsOf(sleep).find((n) => n.isMain) ?? null;
   const m = main?.metrics ?? null;
-  const hrv = (sleep?.baselines as Baseline[] | undefined)?.find((b) => b.signal === 'hrv_rmssd') ?? null;
-  const total = m?.totalSleepS != null ? `${m.totalSleepUpTo ? 'up to ' : ''}${hm(m.totalSleepS)}` : null;
+  const day = sleep?.days[0] ?? null;
+  const hrv = baselinesOf(sleep).find((b) => b.signal === 'hrv_rmssd' && b.sourceId === main?.sourceId) ?? null;
+  const total = day ? `${day.upTo ? 'up to ' : ''}${durationText(day.totalSleepS)}` : null;
   return (
-    <Card title="Sleep" aside={hrv ? (hrv.verdict === 'within' ? 'HRV within your normal' : `HRV ${hrv.verdict} than your normal`) : undefined} label={total ? `Sleep ${total}` : 'No sleep recorded'}>
+    <Card title="Sleep" aside={hrv ? `HRV ${verdictText(hrv.verdict)}` : undefined} label={total ? `Sleep ${total}` : 'No sleep recorded'} onOpen={onOpen}>
       {m && total ? (
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.lg }}>
-          <Display size={28}>{total}</Display>
-          <View style={{ gap: 2 }}>
-            {m.efficiency != null ? <Label tone="ink">{`${Math.round(m.efficiency * 100)}% efficiency`}</Label> : null}
-            {m.startMin != null && m.endMin != null ? <Label>{`${clock(m.startMin)} – ${clock(m.endMin)}`}</Label> : null}
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.lg }}>
+            <Display size={28}>{total}</Display>
+            <View style={{ gap: t.space.xs }}>
+              {m.efficiency != null ? <Label tone="ink">{`${Math.round(m.efficiency * 100)}% efficiency`}</Label> : null}
+              {m.startMin != null && m.endMin != null ? <Label>{`${clockText(m.startMin)} – ${clockText(m.endMin)}`}</Label> : null}
+            </View>
           </View>
-        </View>
+          {m.stages ? <StageBar stages={m.stages} /> : null}
+          {day && day.naps > 0 ? <Label>{`Includes ${day.naps} ${day.naps === 1 ? 'nap' : 'naps'}`}</Label> : null}
+        </>
       ) : (
         <Body tone="muted">No sleep recorded for this night.</Body>
       )}
+      <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+        {!main ? <GhostButton label="Log sleep" tone="accent" glyph="plus" onPress={onLog} /> : null}
+        {!checkedIn ? <GhostButton label="Check in" tone="accent" onPress={onCheckIn} /> : null}
+      </View>
     </Card>
   );
 });
 
 /**
  * The latest weight and its trend (lifestyle 2.10 Body card), from list_body: the smoothed trend
- * weight, its direction and weekly rate. Hide numbers keeps the direction and hides every weight
- * (X-6). Weigh-in, measurements and photos open from here once built (stage P2-C).
+ * weight, its direction and weekly rate, and when the next measurements are due. Hide numbers keeps
+ * the direction and hides every weight (X-6). The card opens Body; Weigh in opens the sheet.
  */
-export const BodyCard = memo(function BodyCard({ body, units, hide }: { body: CommandOutput<'list_body'> | null; units: ResolvedUnits; hide: boolean }) {
+export const BodyCard = memo(function BodyCard({
+  body,
+  units,
+  hide,
+  due,
+  onOpen,
+  onWeighIn,
+}: {
+  body: CommandOutput<'list_body'> | null;
+  units: ResolvedUnits;
+  hide: boolean;
+  due: string | null;
+  onOpen: () => void;
+  onWeighIn: () => void;
+}) {
   const t = useTheme();
   const last = body?.trend[body.trend.length - 1] ?? null;
   const rate = body?.rate ?? null;
-  const dir = rate == null ? null : rate.lowKgPerWeek > 0 ? 'up' : rate.highKgPerWeek < 0 ? 'down' : 'steady';
+  const dir = rate ? rateDirection(rate) : null;
   const arrow = dir === 'up' ? '↑' : dir === 'down' ? '↓' : dir === 'steady' ? '→' : '';
   const weight = last ? (hide ? HIDDEN : formatSI(units.body_mass, last.trendKg)) : null;
   const rateText = rate == null ? null : hide ? `trend ${dir}` : `${arrow} ${formatSI(units.body_mass, Math.abs(rate.kgPerWeek))} a week`;
   return (
-    <Card title="Body" aside={rateText ?? undefined} label={weight ? `Trend weight ${weight}${rateText ? `, ${rateText}` : ''}` : 'No weigh-ins yet'}>
+    <Card title="Body" aside={rateText ?? undefined} label={weight ? `Trend weight ${weight}${rateText ? `, ${rateText}` : ''}` : 'No weigh-ins yet'} onOpen={onOpen}>
       {weight ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.md }}>
           <Display size={28}>{weight}</Display>
@@ -82,6 +116,10 @@ export const BodyCard = memo(function BodyCard({ body, units, hide }: { body: Co
       ) : (
         <Body tone="muted">No weigh-ins in the last weeks.</Body>
       )}
+      {due ? <Label tone="ink">{due}</Label> : null}
+      <View style={{ flexDirection: 'row' }}>
+        <GhostButton label="Weigh in" tone="accent" glyph="plus" onPress={onWeighIn} />
+      </View>
     </Card>
   );
 });
