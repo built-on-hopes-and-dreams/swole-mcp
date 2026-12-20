@@ -50,6 +50,9 @@ export function ageOn(birthDate: string, today = new Date()): number {
   return age;
 }
 
+/** Whole years of age on a civil date (one rule for every age by day: references, under-18). */
+export const ageOnDay = (birthDate: string, day: string): number => ageOn(birthDate, new Date(`${day}T12:00:00Z`));
+
 export const birthDateSchema = z.iso.date('Enter a valid date').refine(
   (s) => {
     const a = ageOn(s);

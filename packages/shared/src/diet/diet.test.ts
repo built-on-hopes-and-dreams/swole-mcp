@@ -6,7 +6,7 @@ import { addDays } from '../calendar.ts';
 import { dailyWeights } from '../body/trend.ts';
 import { expenditure, type IntakeDay } from './expenditure.ts';
 import { countsAsComplete, dayEndsAt, effectiveKind, isDayFixed, localDay } from './day.ts';
-import { entryAmount, recipeValues, scaled, totals } from './totals.ts';
+import { entryAmount, proteinByMeal, recipeValues, scaled, totals } from './totals.ts';
 import { TargetRuleError, guardLines, judgePlan, macrosFor, mifflinStJeorJ, planOn, proposePlan, proposedRate } from './targets.ts';
 import { fromSI, toSI } from '../units.ts';
 
@@ -165,4 +165,14 @@ test('expenditure needs 14 complete days and 10 weigh-in days in the window', ()
   const ok = expenditure(intake, weights, '2026-11-28');
   assert.ok(ok.ok);
   close(ok.value.energyJ, 2000 * KCAL, 1e-3);
+});
+
+test('protein per meal: missing protein is never zero, the total is "at least"', () => {
+  const m = proteinByMeal([
+    { mealSlotId: 'lunch', nutrients: { protein_g: 20 } },
+    { mealSlotId: 'lunch', nutrients: { energy_j: 400_000 } },
+    { mealSlotId: 'dinner', nutrients: { energy_j: 100_000 } },
+  ]);
+  assert.deepEqual(m.get('lunch'), { total: 20, missing: 1, of: 2 });
+  assert.deepEqual(m.get('dinner'), { total: 0, missing: 1, of: 1 });
 });

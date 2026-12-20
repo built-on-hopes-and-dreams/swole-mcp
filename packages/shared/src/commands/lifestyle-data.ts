@@ -13,7 +13,8 @@ import { freshKeys } from '../db/positions.ts';
 import { localDay } from '../diet/day.ts';
 import { entryAmount, scaled, type Nutrients } from '../diet/totals.ts';
 import type { CalcBasis } from '../body/navy.ts';
-import { ageOn } from '../profile.ts';
+import { ageOn, ageOnDay } from '../profile.ts';
+import { TARGETS } from '../lifestyle-constants.ts';
 import { resolveRoutine } from '../routines.ts';
 import { CommandError } from './define.ts';
 import { latestWeighIn, routineDone } from './data.ts';
@@ -149,7 +150,7 @@ export async function bodyFacts(tx: BaseTx, path: (string | number)[] = []): Pro
 export async function isMinorOn(tx: BaseTx, day: string): Promise<boolean> {
   const p = await tx.aggregate('profile', {});
   if (!p?.birthDate) return true;
-  return ageOn(p.birthDate, new Date(`${day}T12:00:00Z`)) < 18;
+  return ageOnDay(p.birthDate, day) < TARGETS.adultAge;
 }
 
 /** Does an active routine plan a workout on this day (its own zone)? Decides a new day's kind (D-6). */

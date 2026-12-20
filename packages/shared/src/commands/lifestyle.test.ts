@@ -98,6 +98,13 @@ test('log_food: catalogue food by amount and by portion, a quick add, default me
   assert.equal(s.db.all('meal_slots').length, 4);
 });
 
+test('reference values use age by birthday (one rule): 18 on the 18th birthday, not 17.999 years', async () => {
+  const s = store('2026-12-20T06:00:00.000Z', '2008-12-20');
+  const iron = async (day: string) => (await s.run('get_day', { day })).out.totals.find((t: { nutrient: string }) => t.nutrient === 'iron_mg').reference;
+  assert.equal(await iron('2026-12-19'), null, 'under 18: the ICMR under-18 values are not entered');
+  assert.equal(await iron('2026-12-20'), 19, 'ICMR-NIN 2020 adult male iron from the birthday');
+});
+
 test('log_food input rules', async () => {
   const s = store();
   await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10 }] }, 'invalid', 'at');

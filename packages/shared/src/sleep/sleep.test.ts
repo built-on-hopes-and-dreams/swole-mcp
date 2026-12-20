@@ -123,8 +123,10 @@ test('SRI: 100 for identical days, lower for shifted ones, null without a main s
   close(sleepRegularityIndex(same, 'manual', '2026-12-07')!, 100, 1e-9);
   const shifted = Array.from({ length: 7 }, (_, i) => night(addDays('2026-12-01', i), i % 2 ? 1 : 23, 8));
   const s = sleepRegularityIndex(shifted, 'manual', '2026-12-07')!;
-  // Each 24 h pair disagrees for 2 h of 24 at each end: (20/24)·200 − 100.
-  close(s, (200 * 20) / 24 - 100, 1e-9);
+  // Each 24 h pair disagrees for 2 h of 24 at each end: 100 × 20/24, on lifestyle's 0–100 scale.
+  close(s, (100 * 20) / 24, 1e-9);
+  const flipped = Array.from({ length: 7 }, (_, i) => night(addDays('2026-12-01', i), i % 2 ? 11 : 23, 8));
+  assert.ok(sleepRegularityIndex(flipped, 'manual', '2026-12-07')! >= 0, 'never below 0');
   assert.equal(sleepRegularityIndex(same.slice(1), 'manual', '2026-12-07'), null);
   assert.equal(sleepRegularityIndex(same, 'watch', '2026-12-07'), null);
 });

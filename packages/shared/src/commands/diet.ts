@@ -24,6 +24,7 @@ import { recipeValues, totals, type Nutrients } from '../diet/totals.ts';
 import { FOOD_SOURCES, HOUSEHOLD_MEASURES, DIET_TYPES } from '../diet/vocab.ts';
 import { DIET, ENERGY, KCAL, TARGETS, WESTERNMOST_OFFSET_MIN } from '../lifestyle-constants.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
+import { ageOnDay } from '../profile.ts';
 import { happenedAt, isoTime, utcOffsetMinSchema } from './data.ts';
 import { CommandError, checkVersion, defineCommand, found, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import {
@@ -854,7 +855,7 @@ async function referencesFor(tx: BaseTx, d: string): Promise<Map<string, { amoun
   const settings = await tx.aggregate('lifestyle_settings', {});
   const basis = p?.sex === 'female' || p?.sex === 'male' ? p.sex : settings?.calcBasis;
   if (!basis || !p?.birthDate) return out;
-  const age = Math.floor((dayNumber(d) - dayNumber(p.birthDate)) / 365.2425);
+  const age = ageOnDay(p.birthDate, d);
   for (const r of NUTRIENT_REFERENCES) if (r.set === 'icmr_nin_2020' && r.sexBasis === basis && age >= r.ageFrom && age < r.ageTo) out.set(r.nutrientId, { amount: r.amount, kind: r.kind });
   return out;
 }

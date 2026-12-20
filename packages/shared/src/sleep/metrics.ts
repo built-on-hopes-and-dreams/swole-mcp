@@ -240,7 +240,9 @@ export function regularity(blocks: readonly SleepBlock[]): Regularity | null {
 /**
  * Sleep Regularity Index (Phillips A.J.K. et al. 2017, "Irregular sleep/wake patterns are associated
  * with poorer academic performance…", Sci Rep 7:3216): the chance of being in the same state
- * (asleep or awake) at two moments 24 h apart, scaled to −100…100. Computed minute by minute over
+ * (asleep or awake) at two moments 24 h apart. Lifestyle 2.8 reports it 0–100: 100 × that chance
+ * (Phillips' own scale is −100…100, which is 2 × this − 100; 50 here is Phillips' 0, a pattern no
+ * more regular than chance agreement of two random states). Computed minute by minute over
  * the 7 days ending on `endDay`, only when one source wrote a main sleep for each of them; time
  * outside that source's recorded sleep counts as awake.
  */
@@ -265,7 +267,7 @@ export function sleepRegularityIndex(blocks: readonly SleepBlock[], sourceId: st
   let same = 0;
   const pairs = minutes - 1440;
   for (let m = 0; m < pairs; m++) if (asleep[m] === asleep[m + 1440]) same++;
-  return (200 * same) / pairs - 100;
+  return (100 * same) / pairs;
 }
 
 /**

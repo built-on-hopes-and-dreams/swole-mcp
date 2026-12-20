@@ -97,11 +97,14 @@ export function recipeValues(ings: readonly RecipeIngredient[], o: { yieldG: num
 /** Grams of raw ingredients (those weighed in grams), the yield's starting point. */
 export const rawMassG = (ings: readonly RecipeIngredient[]): number => ings.filter((i) => i.basisUnit === 'g').reduce((a, i) => a + i.amount, 0);
 
-/** Protein per meal (D-10): grams of protein of each meal slot's entries. */
-export function proteinByMeal(entries: readonly { mealSlotId: string; nutrients: Nutrients }[]): Map<string, number> {
-  const m = new Map<string, number>();
-  for (const e of entries) m.set(e.mealSlotId, (m.get(e.mealSlotId) ?? 0) + (e.nutrients.protein_g ?? 0));
-  return m;
+/**
+ * Protein per meal (D-10): each meal slot's protein as a total over the entries that state it, with
+ * how many entries don't (missing is never zero: the total is then "at least"), as `totals` does for a day.
+ */
+export function proteinByMeal(entries: readonly { mealSlotId: string; nutrients: Nutrients }[]): Map<string, NutrientTotal> {
+  const bySlot = new Map<string, Nutrients[]>();
+  for (const e of entries) (bySlot.get(e.mealSlotId) ?? bySlot.set(e.mealSlotId, []).get(e.mealSlotId)!).push(e.nutrients);
+  return new Map([...bySlot].map(([slot, ns]) => [slot, totals(ns).protein_g]));
 }
 
 /** Share of a reference value (D-8), or null without a reference. */
