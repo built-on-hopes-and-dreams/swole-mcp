@@ -15,7 +15,7 @@ import type { DayKind, Phase, PlanTargets } from '../diet/targets.ts';
 import { DAY_KINDS } from '../diet/targets.ts';
 import type { SleepStage, VitalId } from '../sleep/metrics.ts';
 import type { Rec } from './sql.ts';
-import { isoAtOffset, offsetOf } from './time.ts';
+import { canonicalInstant, isoAtOffset, offsetOf } from './time.ts';
 import type { ReferenceSet } from './references.gen.ts';
 
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
@@ -608,7 +608,7 @@ export const sleepSessionAggregate: AggregateDef<SleepSession> = {
       },
     ],
     // Segment keys are their start instants: normalized so a re-save of the same segment is the same key.
-    sleep_segments: s.segments.map((g) => ({ owner_id: owner, session_id: s.id, start_at: new Date(g.start).toISOString(), end_at: new Date(g.end).toISOString(), stage_id: g.stage })),
+    sleep_segments: s.segments.map((g) => ({ owner_id: owner, session_id: s.id, start_at: canonicalInstant(g.start), end_at: canonicalInstant(g.end), stage_id: g.stage })),
     sleep_session_vitals: s.vitals.map((v) => ({ owner_id: owner, session_id: s.id, vital_id: v.vitalId, value: v.value, method: v.method })),
     sleep_session_tags: s.tags.map((t) => ({ owner_id: owner, session_id: s.id, tag_id: t.tagId, state: t.state })),
   }),
@@ -628,7 +628,7 @@ export const sleepSessionAggregate: AggregateDef<SleepSession> = {
       reported: { trySleepAt: at(s.reported_try_sleep_at, so), awakenings: num(s.reported_awakenings), awakeS: num(s.reported_awake_s) },
       segments: [...(rows.sleep_segments ?? [])]
         .sort((a, b) => Date.parse(String(a.start_at)) - Date.parse(String(b.start_at)))
-        .map((g) => ({ start: new Date(String(g.start_at)).toISOString(), end: new Date(String(g.end_at)).toISOString(), stage: g.stage_id as SleepStage })),
+        .map((g) => ({ start: canonicalInstant(String(g.start_at)), end: canonicalInstant(String(g.end_at)), stage: g.stage_id as SleepStage })),
       vitals: (rows.sleep_session_vitals ?? []).map((v) => ({ vitalId: v.vital_id as VitalId, value: Number(v.value), method: v.method as SleepVital['method'] })).sort((a, b) => a.vitalId.localeCompare(b.vitalId)),
       tags: (rows.sleep_session_tags ?? []).map((t) => ({ tagId: String(t.tag_id), state: t.state as 'added' | 'removed' })).sort((a, b) => a.tagId.localeCompare(b.tagId)),
       sourceId: String(s.source_id),

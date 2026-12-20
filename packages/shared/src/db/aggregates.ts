@@ -45,7 +45,7 @@ const defineAggregate = <D>(a: AggregateDef<D>): AggregateDef<D> => a;
 
 export { offsetOf, isoAtOffset } from './time.ts';
 export * from './lifestyle-aggregates.ts';
-import { offsetOf, isoAtOffset } from './time.ts';
+import { canonicalInstant, offsetOf, isoAtOffset } from './time.ts';
 
 /** The metric columns of a set table, in bit order. */
 export const metricColumn = (m: MetricId) => `m_${m}`;
@@ -285,8 +285,8 @@ export const templateAggregate = defineAggregate<Template>({
       id: String(t.id),
       name: String(t.name),
       note: String(t.note ?? ''),
-      createdAt: new Date(String(t.created_at)).toISOString(),
-      updatedAt: new Date(String(t.updated_at)).toISOString(),
+      createdAt: canonicalInstant(String(t.created_at)),
+      updatedAt: canonicalInstant(String(t.updated_at)),
       exercises: planFromRows(rows, TEMPLATE_TABLES, null) as TemplateExercise[],
     };
   },
@@ -331,7 +331,7 @@ export const routineAggregate = defineAggregate<Routine>({
   },
   fromRows(rows) {
     const r = rows.routines![0]!;
-    const time = (v: unknown) => (v == null ? null : new Date(String(v)).toISOString());
+    const time = (v: unknown) => (v == null ? null : canonicalInstant(String(v)));
     const weekly = [...(rows.routine_weekly_days ?? [])].sort((a, b) => Number(a.weekday) - Number(b.weekday));
     return {
       id: String(r.id),
@@ -419,7 +419,7 @@ export const exerciseAggregate = defineAggregate<Exercise & { updatedAt?: string
       forkedFromId: (e.forked_from_id as string | null) ?? null,
       ...(e.replaced_by_id ? { replacedBy: String(e.replaced_by_id) } : {}),
     };
-    if (e.updated_at != null) out.updatedAt = new Date(String(e.updated_at)).toISOString();
+    if (e.updated_at != null) out.updatedAt = canonicalInstant(String(e.updated_at));
     return out;
   },
 });
@@ -496,8 +496,8 @@ export const shareAggregate = defineAggregate<Share>({
       includeNote: s.include_note === true || s.include_note === 1,
       hideWeights: s.hide_weights === true || s.hide_weights === 1,
       contentKey: String(s.content_key ?? ''),
-      createdAt: new Date(String(s.created_at)).toISOString(),
-      updatedAt: new Date(String(s.updated_at)).toISOString(),
+      createdAt: canonicalInstant(String(s.created_at)),
+      updatedAt: canonicalInstant(String(s.updated_at)),
     };
   },
 });
@@ -553,8 +553,8 @@ export const profileAggregate = defineAggregate<ProfileData>({
       sex: (p.sex as ProfileData['sex']) ?? null,
       statureM: p.stature_m == null ? null : Number(p.stature_m),
       units: { system: p.unit_system as UnitPrefs['system'], custom: Object.fromEntries((rows.unit_preferences ?? []).map((u) => [u.quantity_id, u.unit_id])) } as UnitPrefs,
-      onboardedAt: p.onboarded_at == null ? null : new Date(String(p.onboarded_at)).toISOString(),
-      createdAt: new Date(String(p.created_at)).toISOString(),
+      onboardedAt: p.onboarded_at == null ? null : canonicalInstant(String(p.onboarded_at)),
+      createdAt: canonicalInstant(String(p.created_at)),
     };
   },
 });

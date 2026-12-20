@@ -1,5 +1,16 @@
 /** Instants written with the offset they happened at (lifestyle 2.3): rows store UTC plus whole minutes. */
 
+/**
+ * The one stored and wire form of an instant (every `timestamptz` column, ADR 0047): ISO 8601 UTC
+ * with milliseconds. The API sends rows in it, the phone's mirror stores and binds it, so text in this
+ * form orders and compares as time, as Postgres does; the offset an instant happened at lives in its
+ * row's `utc_offset_min`. An instant that isn't one throws.
+ */
+export const canonicalInstant = (v: string): string => new Date(v).toISOString();
+
+/** Two instants in time order, whatever offset each is written at (a sort comparator; 0 = the same instant). */
+export const compareInstants = (a: string, b: string): number => Date.parse(a) - Date.parse(b);
+
 /** The whole-minute UTC offset an ISO time was written with (Z = 0). */
 export function offsetOf(iso: string): number {
   const m = /([+-])(\d{2}):?(\d{2})$/.exec(iso);

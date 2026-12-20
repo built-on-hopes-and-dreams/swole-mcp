@@ -6,6 +6,7 @@
  */
 import { effectiveLoadKg, metric, type MetricId } from './metrics.ts';
 import { setType } from './set-types.ts';
+import { compareInstants } from './db/time.ts';
 import { recordAchievements, setVolumeKg, type Workout } from './workout.ts';
 
 /** What the summary reads from the exercise itself. Changing any of these changes the summary. */
@@ -89,7 +90,7 @@ export function summarizeExercise(
     lastMedal: null,
     progress: { kind, best: null, bestAt: null, points: [] },
   };
-  const ordered = [...workouts].sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
+  const ordered = [...workouts].sort((a, b) => compareInstants(a.startedAt, b.startedAt) || a.id.localeCompare(b.id));
   const points: { at: string; value: number }[] = [];
   for (const w of ordered) {
     const bodyMassKg = w.bodyMassKg ?? fallbackBodyMassKg;

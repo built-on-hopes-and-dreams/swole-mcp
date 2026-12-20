@@ -16,6 +16,7 @@ import {
   type Routine,
 } from '../routines.ts';
 import type { BaseTx } from '../db/tx.ts';
+import { compareInstants } from '../db/time.ts';
 import { textInput } from '../db/limits.ts';
 import { liveRoutine, routineDone } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
@@ -109,7 +110,7 @@ export const listRoutines = defineCommand({
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
   async run(_, tx) {
     const all = await tx.aggregateList('routine', { archived_at: null });
-    return { routines: all.sort((a, b) => b.value.updatedAt.localeCompare(a.value.updatedAt)).map((r) => routineView(r.value, String(r.root.version))) };
+    return { routines: all.sort((a, b) => compareInstants(b.value.updatedAt, a.value.updatedAt)).map((r) => routineView(r.value, String(r.root.version))) };
   },
 });
 

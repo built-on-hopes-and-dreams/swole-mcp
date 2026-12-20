@@ -11,6 +11,7 @@ import {
   BaseTx,
   CATALOGUE_ACCOUNT,
   buildSelect,
+  olderThan,
   compareBy,
   registered,
   SQL_IN_CHUNK,
@@ -26,7 +27,7 @@ import {
   type Where,
 } from '@swole/shared';
 import { CATALOG_DB_TABLES } from './mirror.gen';
-import { fromStored, keyColumns, keyFromText, keyText, storedWhere } from './rows';
+import { fromStored, keyColumns, keyFromText, keyText } from './rows';
 import { readMeta } from './schema';
 import type { SqlDb, SqlValue } from './sqlite';
 
@@ -52,7 +53,7 @@ export class LocalStore {
       return limit == null ? rows : rows.slice(0, limit);
     }
     const schema = owners?.length === 1 && owners[0] === CATALOGUE_ACCOUNT && CAT_TABLES.has(table) ? 'cat' : undefined;
-    const q = buildSelect('sqlite', table, storedWhere(table, where), { order: this.fullOrder(table, order), limit, schema });
+    const q = buildSelect('sqlite', table, where, { order: this.fullOrder(table, order), limit, schema });
     return this.sql.getAllSync<Rec>(q.text, ...(q.params as SqlValue[])).map((r) => fromStored(table, r));
   }
 
@@ -119,7 +120,7 @@ export class LocalStore {
     const rows = q.groupId
       ? this.sql.getAllSync<ChangeRecord>('SELECT * FROM _changes WHERE group_id = ? ORDER BY mutation_id DESC LIMIT ?', q.groupId, q.limit)
       : this.sql.getAllSync<ChangeRecord>('SELECT * FROM _changes ORDER BY mutation_id DESC LIMIT ?', q.limit);
-    return rows.map((r) => changeView(r, clientId)).filter((c) => !q.before || c.committedAt < q.before.at || (c.committedAt === q.before.at && c.id < q.before.id));
+    return rows.map((r) => changeView(r, clientId)).filter((c) => olderThan(c, q.before));
   }
 
   /** The phone's log holds only the app's own changes, all of which it reads. */

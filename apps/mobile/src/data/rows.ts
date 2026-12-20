@@ -1,11 +1,11 @@
 /**
- * Rows as the mirror stores them (build spec §6.2): the wire form of the generated row codecs, with
+ * Rows as the mirror stores them (build spec §6.2): the wire form of the generated row codecs (`sqliteValue`), with
  * booleans as 0/1 and every timestamp as ISO 8601 UTC with milliseconds, so SQLite compares and
  * sorts them as text in time order. bytea stays base64 text. Keys are the registry key, written as
  * a JSON array in key order (`keyText`), so the server's jsonb row_key and the phone's own writes
  * name a row the same way.
  */
-import { SCHEMA, ownedTable, type Rec, type Scalar, type Where } from '@swole/shared';
+import { SCHEMA, ownedTable, sqliteValue, type Rec } from '@swole/shared';
 import type { SqlDb, SqlValue } from './sqlite';
 
 interface ColumnDef {
@@ -28,9 +28,6 @@ export const tableDef = (t: string): TableDef => {
   return d;
 };
 
-const TS = 'timestamp with time zone';
-const typeOf = (t: string, c: string) => tableDef(t).columns.find((x) => x.name === c)?.type;
-
 /** Columns a stored row holds that a write may name: every column but the generated ones (seq and version included). */
 const storable = new Map<string, readonly string[]>();
 export const storableColumns = (t: string): readonly string[] => {
@@ -39,14 +36,10 @@ export const storableColumns = (t: string): readonly string[] => {
   return cols;
 };
 
-/** One value as SQLite stores it. */
+/** One value as SQLite stores it (the builder's one rule, `sqliteValue`, for a table the mirror knows). */
 export function storeValue(t: string, c: string, v: unknown): SqlValue {
-  if (v === null || v === undefined) return null;
-  if (typeof v === 'boolean') return v ? 1 : 0;
-  const type = typeOf(t, c);
-  if (type === TS) return new Date(String(v)).toISOString();
-  if (typeof v === 'object' && !(v instanceof Uint8Array)) throw new Error(`${t}.${c}: not a column value`);
-  return v as SqlValue;
+  tableDef(t);
+  return sqliteValue(t, c, v);
 }
 
 /** A row's named columns as stored (only columns the table has and a write may name). */
@@ -61,19 +54,6 @@ export function toStored(t: string, row: Rec): Rec {
 export function fromStored(t: string, row: Rec): Rec {
   const out: Rec = { ...row };
   for (const c of tableDef(t).columns) if (c.type === 'boolean' && out[c.name] != null) out[c.name] = out[c.name] === 1 || out[c.name] === true;
-  return out;
-}
-
-/** A Where's values as stored, so SQLite compares like with like (timestamps as UTC text, booleans as 0/1). */
-export function storedWhere(t: string, where: Where): Where {
-  const out: Record<string, Where[string]> = {};
-  const v = (c: string, x: Scalar | undefined) => (x === undefined ? undefined : (storeValue(t, c, x) as Scalar));
-  for (const [c, cond] of Object.entries(where)) {
-    if (cond === undefined) continue;
-    if (cond === null || typeof cond !== 'object') out[c] = v(c, cond as Scalar);
-    else if ('in' in cond) out[c] = { in: cond.in.map((x) => v(c, x) as Scalar) };
-    else out[c] = Object.fromEntries(Object.entries(cond).map(([op, x]) => [op, v(c, x as Scalar)])) as Where[string];
-  }
   return out;
 }
 

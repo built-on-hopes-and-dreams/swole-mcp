@@ -26,6 +26,7 @@ import {
   OWNED_TABLES,
   SYNC_PROTOCOL,
   SYNC_PUSH_MAX,
+  canonicalInstant,
   commandByName,
   registered,
   type AggregateName,
@@ -975,7 +976,7 @@ export function createEngine(deps: EngineDeps): Engine {
         'SELECT 1 FROM _undo u JOIN _changes c ON c.change_id = u.change_id WHERE u.tbl = ? AND u.row_key = ? AND c.issued_at > ? AND c.undone_by_id IS NULL LIMIT 1',
         tbl,
         keyText(tbl, { owner_id: owner, ...key }),
-        since,
+        canonicalInstant(since),
       );
     },
     foreignVersion(root, key) {

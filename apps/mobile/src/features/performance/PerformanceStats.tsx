@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { useStore } from 'zustand';
-import { exerciseSeries, perfMetric, type Medal as MedalRank, type PerfSeries, type ResolvedUnits, type Workout, type WorkoutExercise } from '@swole/shared';
+import { compareInstants, exerciseSeries, perfMetric, type Medal as MedalRank, type PerfSeries, type ResolvedUnits, type Workout, type WorkoutExercise } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { useUserScope } from '../../user/UserScope';
 import { Chip } from '../../ui/Chip';
@@ -32,7 +32,7 @@ export function usePerformanceSeries(exerciseId: string) {
     () => {
       const workouts = workoutsWith(engine, exerciseId);
       // Values read in the units the exercise was last shown in (its kg/lb choice).
-      const latest = workouts.reduce<(typeof workouts)[number] | null>((a, w) => (!a || w.startedAt > a.startedAt ? w : a), null);
+      const latest = workouts.reduce<(typeof workouts)[number] | null>((a, w) => (!a || compareInstants(w.startedAt, a.startedAt) > 0 ? w : a), null);
       const display = latest?.exercises.find((e) => e.exerciseId === exerciseId)?.display ?? {};
       return { series: exerciseSeries(workouts, exerciseId, lookupFacts(library), kg), names: new Map(workouts.map((w) => [w.id, w.name])), display };
     },

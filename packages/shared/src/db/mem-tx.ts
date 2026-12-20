@@ -9,8 +9,9 @@ import { CommandError, type CommandDef, type Notice } from '../commands/define.t
 import { AGGREGATES, keyOfRow, type AggregateName, type DomainOf } from './aggregates.ts';
 import { OWNED_TABLES, CATALOGUE_ACCOUNT } from './registry.ts';
 import { SCHEMA } from './schema.gen.ts';
+import { compareInstants } from './time.ts';
 import { compareBy, matches, sameCell, type Order, type Rec, type Where } from './sql.ts';
-import { BaseTx, writeOrder, type ChangeRowView, type ChangeSetQuery, type ChangeSetView, type TxActor } from './tx.ts';
+import { BaseTx, olderThan, writeOrder, type ChangeRowView, type ChangeSetQuery, type ChangeSetView, type TxActor } from './tx.ts';
 
 /** Rows and change sets are plain JSON values, so a JSON round trip is an exact copy. */
 const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -79,8 +80,8 @@ export class MemTx extends BaseTx {
   async changeSets(q: ChangeSetQuery) {
     return this.db.sets
       .filter((s) => s.owner === this.owner && s.seq != null && (!q.actorKind || s.actorKind === q.actorKind) && (!q.actorId || s.actorId === q.actorId) && (!q.groupId || s.groupId === q.groupId))
-      .filter((s) => !q.before || s.committedAt < q.before.at || (s.committedAt === q.before.at && s.id < q.before.id))
-      .sort((a, b) => b.committedAt.localeCompare(a.committedAt) || b.id.localeCompare(a.id))
+      .filter((s) => olderThan(s, q.before))
+      .sort((a, b) => compareInstants(b.committedAt, a.committedAt) || b.id.localeCompare(a.id))
       .slice(0, q.limit);
   }
   async groupUndoSize(groupId: string) {

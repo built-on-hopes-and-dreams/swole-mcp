@@ -7,7 +7,9 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOGUE_ACCOUNT, type Notice } from '@swole/shared';
+import { toWire } from '../../../api/src/db/wire.ts';
 import { PG_BIN, mirrorState, startSyncKit, type Phone, type SyncKit } from '../../test/sync-kit';
+import { fromStored, keyText } from './rows';
 import type { MutationAnswer } from './engine';
 
 const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -434,5 +436,37 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
     assert.equal(edit.by, 'Claude');
     assert.deepEqual(edit.changes.find((c) => c.tbl === 'templates')?.cols, ['name', 'updated_at']);
     assert.equal(p.engine.foreignVersion('templates', { id })?.by.name, 'Claude');
+  });
+
+  test('times written at mixed offsets round-trip: the pushing phone, a pulling phone and the server hold the same strings', async () => {
+    const me = user();
+    const a = await phone(me);
+    await a.engine.run('log_weight', { at: '2026-12-19T10:00:00+05:30', massKg: 80 });
+    await a.engine.run('log_weight', { at: '2026-12-19T01:00:00.250-08:00', massKg: 81 });
+    await a.engine.run('log_water', { at: '2026-12-19T23:59:00+05:30', volumeM3: 0.00025 });
+    // A sleep session: its segments are keyed by start_at, a timestamptz.
+    await a.engine.run('log_sleep', { startAt: '2026-12-18T23:30:00+05:30', endAt: '2026-12-19T07:00:00+05:30' });
+    await agentOk(me, 'log_weight', { at: '2026-12-19T12:00:00-03:30', massKg: 82 });
+    const tables = ['weigh_ins', 'water_entries', 'sleep_sessions', 'sleep_segments'] as const;
+    const raw = (p: Phone, t: string) => p.sql.getAllSync<Record<string, unknown>>(`SELECT * FROM "${t}" WHERE owner_id = ?`, me).map((r) => fromStored(t, r));
+    const byKey = (t: string) => (x: Record<string, unknown>, y: Record<string, unknown>) => keyText(t, x).localeCompare(keyText(t, y));
+    const before = Object.fromEntries(tables.map((t) => [t, raw(a, t)]));
+    await a.engine.sync();
+    converged(a, me);
+    const b = await phone(me);
+    converged(b, me);
+    for (const t of tables) {
+      const server = k.serverRows(me, t).map((r) => toWire(t, r) as Record<string, unknown>).sort(byKey(t));
+      assert.ok(server.length > 0, `${t} reached the server`);
+      assert.deepEqual(raw(a, t).sort(byKey(t)), server, `${t}: the pushing phone holds the server's strings`);
+      assert.deepEqual(raw(b, t).sort(byKey(t)), server, `${t}: a phone that pulled them holds the same`);
+    }
+    // The echo of its own push changed no value on the pushing phone (only the server's seq and version).
+    const strip = (rows: Record<string, unknown>[]) => rows.map(({ seq: _s, version: _v, ...r }) => r);
+    for (const t of tables) assert.deepEqual(strip(raw(a, t).filter((r) => before[t]!.some((x) => keyText(t, x) === keyText(t, r)))).sort(byKey(t)), strip(before[t]!).sort(byKey(t)), `${t}: no change from formatting`);
+    assert.deepEqual(
+      a.sql.getAllSync<{ at: string }>('SELECT at FROM weigh_ins WHERE owner_id = ? ORDER BY at', me).map((r) => r.at),
+      ['2026-12-19T04:30:00.000Z', '2026-12-19T09:00:00.250Z', '2026-12-19T15:30:00.000Z'],
+    );
   });
 });

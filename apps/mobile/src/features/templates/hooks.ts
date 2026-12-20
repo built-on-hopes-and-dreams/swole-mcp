@@ -1,5 +1,5 @@
 import { useStore } from 'zustand';
-import type { Template, Workout } from '@swole/shared';
+import { compareInstants, type Template, type Workout } from '@swole/shared';
 import { useLocal } from '../../data/hooks';
 import { useUserScope } from '../../user/UserScope';
 import { WORKOUT_TABLES, finishedRev, finishedWorkouts } from '../workout/read';
@@ -30,7 +30,7 @@ export function useTemplates(): TemplateRow[] {
       return engine
         .aggregates('template', { archived_at: null }, [['updated_at', 'desc']])
         .map(({ value }) => ({ template: value, lastUsed: used.get(value.id)?.last_used ?? null, uses: used.get(value.id)?.uses ?? 0 }))
-        .sort((a, b) => (a.lastUsed == null ? 1 : 0) - (b.lastUsed == null ? 1 : 0) || (a.lastUsed && b.lastUsed ? b.lastUsed.localeCompare(a.lastUsed) : 0));
+        .sort((a, b) => (a.lastUsed == null ? 1 : 0) - (b.lastUsed == null ? 1 : 0) || (a.lastUsed && b.lastUsed ? compareInstants(b.lastUsed, a.lastUsed) : 0));
     },
     [],
     () => `${engine.version(TEMPLATE_TABLES)}|${finishedRev(engine)}`,

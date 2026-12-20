@@ -15,6 +15,7 @@ import { setTypeIdSchema } from './set-types.ts';
 import { setType } from './set-types.ts';
 import { customExerciseSchema } from './exercises.ts';
 import { lengthOf } from './db/limits.ts';
+import { compareInstants } from './db/time.ts';
 
 // ── limits ────────────────────────────────────────────────────────────────────
 
@@ -339,7 +340,7 @@ export type RecordBest = z.infer<typeof recordBestSchema>;
  */
 export function recordsBoard(workouts: readonly SharedWorkout[]): RecordBest[] {
   const best = new Map<string, RecordBest>();
-  const ordered = [...workouts].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const ordered = [...workouts].sort((a, b) => compareInstants(a.startedAt, b.startedAt));
   for (const w of ordered) {
     for (const r of w.records) {
       const def = perfMetric(r.kind);
@@ -366,7 +367,7 @@ export type RecordEvent = { kind: string; value: number; at: string };
 export function recordEvents(workouts: readonly SharedWorkout[], exerciseId: string): RecordEvent[] {
   return workouts
     .flatMap((w) => w.records.flatMap((r) => (r.exerciseId === exerciseId && r.value != null ? [{ kind: r.kind, value: r.value, at: w.startedAt }] : [])))
-    .sort((a, b) => a.at.localeCompare(b.at));
+    .sort((a, b) => compareInstants(a.at, b.at));
 }
 
 /** Monday 00:00 of the week holding `at`, in a fixed UTC offset (minutes east). */

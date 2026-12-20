@@ -16,6 +16,7 @@
  */
 import { effectiveLoadKg, type MetricId } from './metrics.ts';
 import { setType } from './set-types.ts';
+import { compareInstants } from './db/time.ts';
 import { e1rmKg } from './exercise-stats.ts';
 import type { Workout, WorkoutRecord, WorkoutSet } from './workout.ts';
 
@@ -188,7 +189,7 @@ function countedSets(w: Pick<Workout, 'exercises'>, exerciseId: string) {
       if (s.doneAt && setType(s.type).counts) out.push({ e, s, i });
     }
   }
-  return out.sort((a, b) => a.s.doneAt!.localeCompare(b.s.doneAt!) || a.i - b.i);
+  return out.sort((a, b) => compareInstants(a.s.doneAt!, b.s.doneAt!) || a.i - b.i);
 }
 
 /** Every entry one workout adds to an exercise's boards: its sets, then its session totals. */
@@ -391,7 +392,7 @@ export interface PerfSeries {
 /** Every chartable metric of one exercise over the given finished workouts. */
 export function exerciseSeries(workouts: readonly Workout[], exerciseId: string, lookup: (exerciseId: string) => PerfFacts | undefined, fallbackBodyMassKg: number | null): PerfSeries[] {
   const factsOf = factsOrLogged(lookup);
-  const ordered = [...workouts].sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
+  const ordered = [...workouts].sort((a, b) => compareInstants(a.startedAt, b.startedAt) || a.id.localeCompare(b.id));
   const byMetric = new Map<PerfMetricId, { points: PerfPoint[]; all: PerfPoint[] }>();
   for (const w of ordered) {
     const entries = workoutEntries(w, exerciseId, factsOf(exerciseId, w), w.bodyMassKg ?? fallbackBodyMassKg);

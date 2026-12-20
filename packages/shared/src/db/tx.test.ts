@@ -6,6 +6,7 @@ import { AGGREGATES, diffRows, isoAtOffset, offsetOf } from './aggregates.ts';
 import { commandUuid, uuidv5 } from './ids.ts';
 import { assignPositions, freshKeys, keyBetween } from './positions.ts';
 import { buildDelete, buildInsert, buildSelect, buildUpdate, matches } from './sql.ts';
+import { olderThan } from './tx.ts';
 import { workoutSchema, type Workout } from '../workout.ts';
 
 test('uuidv5 matches RFC 4122 (the DNS example) and a command makes the same ids on every side', () => {
@@ -57,6 +58,18 @@ test('the SQL builder writes Postgres and SQLite from one Where', () => {
   assert.ok(!matches('workouts', { started_at: '2026-01-10T10:00:00+05:30' }, { started_at: { gt: '2026-01-10T04:30:00Z' } }));
 });
 
+test('the SQLite dialect binds what the mirror stores: timestamptz values as their canonical instant, booleans as 0/1', () => {
+  const q = buildSelect('sqlite', 'weigh_ins', { owner_id: 'o', at: { gt: '2026-01-10T10:00:00+05:30', lte: '2026-01-10T09:00:00.5-08:00' }, id: { in: ['a'] } });
+  assert.deepEqual(q.params, ['o', '2026-01-10T04:30:00.000Z', '2026-01-10T17:00:00.500Z', 'a']);
+  assert.deepEqual(buildSelect('sqlite', 'workouts', { started_at: '2026-01-10T10:00:00+05:30' }).params, ['2026-01-10T04:30:00.000Z']);
+  assert.deepEqual(buildSelect('sqlite', 'sleep_sessions', { is_main: true }).params, [1]);
+  assert.deepEqual(buildInsert('sqlite', 'weigh_ins', { at: '2026-01-10T10:00:00+05:30' }).params, ['2026-01-10T04:30:00.000Z']);
+  assert.deepEqual(buildUpdate('sqlite', 'workouts', { owner_id: 'o', id: 'i' }, { ended_at: '2026-01-10T10:00:00-01:00' }).params, ['2026-01-10T11:00:00.000Z', 'o', 'i']);
+  assert.throws(() => buildSelect('sqlite', 'weigh_ins', { at: { lte: 'yesterday' } }), /Invalid time value/);
+  // Postgres takes the value as it is and compares instants itself.
+  assert.deepEqual(buildSelect('pg', 'weigh_ins', { at: { lte: '2026-01-10T10:00:00+05:30' } }).params, ['2026-01-10T10:00:00+05:30']);
+});
+
 test('times keep their offset; a workout round-trips through its rows and an unchanged one diffs to nothing', () => {
   assert.equal(offsetOf('2026-12-19T10:00:00+05:30'), 330);
   assert.equal(offsetOf('2026-12-19T10:00:00-03:00'), -180);
@@ -98,4 +111,13 @@ test('times keep their offset; a workout round-trips through its rows and an unc
     [['update', 'workout_sets']],
     'moving a set rewrites only that set',
   );
+});
+
+test('a change-log page cursor compares instants, then ids', () => {
+  const before = { at: '2026-01-10T10:00:00+05:30', id: 'm' };
+  assert.ok(olderThan({ committedAt: '2026-01-10T04:29:59.999Z', id: 'z' }, before));
+  assert.ok(olderThan({ committedAt: '2026-01-10T04:30:00.000Z', id: 'a' }, before), 'the same instant, a lower id');
+  assert.ok(!olderThan({ committedAt: '2026-01-10T04:30:00.000Z', id: 'z' }, before));
+  assert.ok(!olderThan({ committedAt: '2026-01-10T05:00:00.000Z', id: 'a' }, before), 'later, though "05:00Z" < "10:00+05:30" as text');
+  assert.ok(olderThan({ committedAt: '2026-01-10T05:00:00.000Z', id: 'a' }, null));
 });

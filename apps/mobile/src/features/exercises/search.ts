@@ -1,5 +1,6 @@
 import {
   MOVEMENT_PATTERNS,
+  compareInstants,
   muscleGroupShares,
   type CategoryId,
   type EquipmentId,
@@ -655,7 +656,7 @@ export function emptyBox(items: readonly LibraryExercise[], filters: ExerciseFil
   const favorites = usable.filter((e) => ctx.favorites.has(e.id)).sort((a, b) => a.name.localeCompare(b.name));
   const recent = usable
     .filter((e) => ctx.lastDone.has(e.id))
-    .sort((a, b) => ctx.lastDone.get(b.id)!.localeCompare(ctx.lastDone.get(a.id)!))
+    .sort((a, b) => compareInstants(ctx.lastDone.get(b.id)!, ctx.lastDone.get(a.id)!))
     .slice(0, limit);
   return { suggested, favorites, recent };
 }

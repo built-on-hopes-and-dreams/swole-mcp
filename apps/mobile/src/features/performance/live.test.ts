@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { exerciseSchema, type TemplateExercise, type Workout } from '@swole/shared';
+import { exerciseSchema, isoAtOffset, type TemplateExercise, type Workout } from '@swole/shared';
 import { catalogOf, testEngine } from '../../../test/node-sqlite';
 import { createExerciseLibrary, LIBRARY_TABLES } from '../exercises/library';
 import { createTemplateStore } from '../templates/templates';
@@ -119,7 +119,8 @@ test('live medals: the finish stores what the live ranking showed, with the body
   const { engine, library, active, live, start, finish, act, clockIso } = await setup({ exerciseId: 'cat-dip', name: 'Dips', metrics: ['added_load', 'reps'], setTypes: ['main'], display: {}, note: '' }, { added_load: 10, reps: 8 });
   // The account's manual source, as sign-up makes it on the server (the snapshot brings it).
   engine.sql.runSync(`INSERT INTO data_sources (owner_id, id, kind, label) VALUES (?, ?, 'manual', 'Swole')`, ME, randomUUID());
-  await engine.run('log_weight', { massKg: 80, at: '2026-12-01T08:00:00.000Z' });
+  // Weigh-ins written at other offsets than the workouts: the phone orders and compares them by instant.
+  await engine.run('log_weight', { massKg: 80, at: '2026-12-01T13:30:00.000+05:30' });
   const session = async (loads: number[]) => {
     const { e } = await start();
     for (const [i, s] of e.sets.entries()) await act(() => active.actions.setValue(e.id, s.id, 'added_load', loads[i]!));
@@ -128,9 +129,10 @@ test('live medals: the finish stores what the live ranking showed, with the body
     return { done: await finish(), ranks };
   };
   await session([10, 10]);
-  // A weigh-in after the start doesn't move this workout's body weight, live or finished.
+  // A weigh-in 30 s after the start doesn't move this workout's body weight, live or finished, though
+  // its text at -08:00 sorts before the start's (as text, "02:11:30-08:00" < "10:11:00Z").
   const second = session([15, 12.5]);
-  await engine.run('log_weight', { massKg: 95, at: clockIso() });
+  await engine.run('log_weight', { massKg: 95, at: isoAtOffset(new Date(Date.parse(clockIso()) + 30_000).toISOString(), -480) });
   const { done, ranks } = await second;
   assert.equal(done.bodyMassKg, 80, 'the finish took the latest weigh-in');
   assert.ok(done.records.length > 0, 'a heavier session earns medals');

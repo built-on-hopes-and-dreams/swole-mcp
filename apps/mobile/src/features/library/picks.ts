@@ -1,4 +1,4 @@
-import type { ExerciseSummary } from '@swole/shared';
+import { compareInstants, type ExerciseSummary } from '@swole/shared';
 import type { LibraryExercise } from '../exercises/library';
 
 /**
@@ -13,14 +13,15 @@ export function shelfExercises(
   stats: ReadonlyMap<string, ExerciseSummary>,
   limit: number,
 ): LibraryExercise[] {
-  const touched = (e: LibraryExercise) => {
-    const trained = (stats.get(e.id)?.sessions ?? 0) > 0 ? (stats.get(e.id)?.lastAt ?? '') : '';
-    const saved = e.changedAt ?? '';
-    return trained > saved ? trained : saved;
+  /** When it was last trained or saved, whichever is later (null: never). */
+  const touched = (e: LibraryExercise): string | null => {
+    const trained = (stats.get(e.id)?.sessions ?? 0) > 0 ? (stats.get(e.id)?.lastAt ?? null) : null;
+    const saved = e.changedAt ?? null;
+    return trained && saved ? (compareInstants(trained, saved) > 0 ? trained : saved) : (trained ?? saved);
   };
   const live = all.filter((e) => !e.deleted);
   const groups = [
-    live.filter((e) => touched(e) !== '').sort((a, b) => touched(b).localeCompare(touched(a))),
+    live.filter((e) => touched(e) !== null).sort((a, b) => compareInstants(touched(b)!, touched(a)!)),
     live.filter((e) => favorites.has(e.id)),
     live,
   ];

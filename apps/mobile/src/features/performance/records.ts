@@ -1,4 +1,4 @@
-import { factsOrLogged, rankWorkout, workoutEntries, type Board, type PerfEntry, type PerfFacts, type Workout, type WorkoutRanks } from '@swole/shared';
+import { compareInstants, factsOrLogged, rankWorkout, workoutEntries, type Board, type PerfEntry, type PerfFacts, type Workout, type WorkoutRanks } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { workoutsWith } from '../workout/read';
 import type { ExerciseLibrary } from '../exercises/library';
@@ -19,7 +19,10 @@ export const lookupFacts =
 
 /** Finished workouts with the exercise that started before `w` (by start, then id), not `w` itself. */
 export function workoutsBefore(engine: Engine, exerciseId: string, w: Pick<Workout, 'id' | 'startedAt'>): Workout[] {
-  return workoutsWith(engine, exerciseId).filter((x) => x.id !== w.id && (x.startedAt < w.startedAt || (x.startedAt === w.startedAt && x.id < w.id)));
+  return workoutsWith(engine, exerciseId).filter((x) => {
+    const d = compareInstants(x.startedAt, w.startedAt);
+    return x.id !== w.id && (d < 0 || (d === 0 && x.id < w.id));
+  });
 }
 
 /** Every board entry of an exercise's earlier workouts. */

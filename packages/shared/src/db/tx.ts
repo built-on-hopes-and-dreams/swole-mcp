@@ -14,6 +14,7 @@ import type { ActorKind } from './registry.ts';
 import { WRITE, type Row, type RowTable, type WriteRow } from './rows.gen.ts';
 import { SCHEMA } from './schema.gen.ts';
 import { SQL_IN_CHUNK, type Order, type Rec, type Where } from './sql.ts';
+import { compareInstants } from './time.ts';
 
 export interface TxActor {
   kind: ActorKind;
@@ -68,6 +69,13 @@ export interface ChangeSetQuery {
   actorId?: string | null;
   /** The change sets of one app action (an editor save). */
   groupId?: string;
+}
+
+/** A change set is strictly older than a page's `before`: an earlier instant, or the same one and a lower id (the server's row comparison). */
+export function olderThan(s: Pick<ChangeSetView, 'committedAt' | 'id'>, before: ChangeSetQuery['before']): boolean {
+  if (!before) return true;
+  const d = compareInstants(s.committedAt, before.at);
+  return d < 0 || (d === 0 && s.id < before.id);
 }
 
 /** Marks where a handler's output names a version it just wrote; `resolveVersions` puts the stored one there. */
