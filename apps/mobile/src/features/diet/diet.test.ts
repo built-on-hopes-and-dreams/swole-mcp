@@ -4,7 +4,7 @@
 // exactly as on the phone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLabel } from '@swole/shared';
+import { parseLabel, type CommandOutput } from '@swole/shared';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { snackbar } from '../../ui/snackbar/snackbar';
 import { autoLogStacks } from './autoStacks';
@@ -22,7 +22,7 @@ const DAY = '2026-12-19';
 const at = (hm: string, day = DAY) => `${day}T${hm}:00.000+05:30`;
 
 async function dayOf(engine: ReturnType<typeof lifestyleEngine>['engine'], day = DAY) {
-  return (await engine.query('get_day', { day })).output as { entries: { id: string; name: string; mealSlotId: string; at: string; foodId: string | null; quantity: number; portion: { label: string; basisAmount: number } | null; values: Record<string, number>; origin: string; note: string; version: string; revision: number | null }[]; mealSlots: { id: string; name: string; usualTime: string | null }[] };
+  return (await engine.query('get_day', { day })).output as CommandOutput<'get_day'>;
 }
 
 test('Recent lists each food once, newest first, with the portion it was last logged with', async () => {
