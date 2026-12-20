@@ -31,6 +31,7 @@ import {
   type VitalId,
 } from '../sleep/metrics.ts';
 import { SLEEP_STAGES, SLEEP_TAGS, SLEEP_VITALS } from '../sleep/vocab.ts';
+import { SLEEP_SESSION_MAX_MS, VITAL_RANGE } from '../health.ts';
 import { preferredSleep, rankFor } from '../sources.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { happenedAt, isoTime } from './data.ts';
@@ -46,8 +47,6 @@ const day = z.iso.date();
 const stageIds = SLEEP_STAGES.map((s) => s.id) as [string, ...string[]];
 const userTagIds = SLEEP_TAGS.map((t) => t.id) as [string, ...string[]];
 const vitalIds = SLEEP_VITALS.map((v) => v.id) as [VitalId, ...VitalId[]];
-/** A session at most this long: two sleep periods merged by mistake are refused. */
-const SESSION_MAX_MS = 24 * 3_600_000;
 
 const segmentInput = z.strictObject({ start: isoTime, end: isoTime, stage: z.enum(stageIds) });
 const vitalInput = z.strictObject({ vitalId: z.enum(vitalIds), value: z.number() });
@@ -67,7 +66,7 @@ function checkTimes(tx: BaseTx, s: Pick<SleepSession, 'startAt' | 'endAt' | 'inB
   const start = Date.parse(s.startAt);
   const end = Date.parse(s.endAt);
   if (end <= start) throw new CommandError('invalid', 'It ends before it starts', { path: ['endAt'] });
-  if (end - start > SESSION_MAX_MS) throw new CommandError('invalid', 'A sleep lasts at most 24 hours', { path: ['endAt'] });
+  if (end - start > SLEEP_SESSION_MAX_MS) throw new CommandError('invalid', 'A sleep lasts at most 24 hours', { path: ['endAt'] });
   if (end > Date.parse(tx.now) + ISSUED_AT_SKEW_MS) throw new CommandError('invalid', `It ends in the future (now is ${tx.now})`, { path: ['endAt'] });
   if (s.inBedAt && s.outOfBedAt && Date.parse(s.outOfBedAt) <= Date.parse(s.inBedAt)) throw new CommandError('invalid', 'Out of bed before into bed', { path: ['outOfBedAt'] });
   const segs = [...s.segments].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
@@ -78,20 +77,11 @@ function checkTimes(tx: BaseTx, s: Pick<SleepSession, 'startAt' | 'endAt' | 'inB
   }
 }
 
-const vitalRange: Record<VitalId, [number, number]> = {
-  min_hr_5m: [20, 250],
-  hrv_rmssd: [1, 500],
-  respiratory_rate: [4, 60],
-  spo2_avg: [0.5, 1],
-  spo2_min: [0.5, 1],
-  skin_temp_delta: [-10, 10],
-};
-
 /**
  * Marks the main sleep of each touched day for one source: the session the user marked, else the
  * longest. Other sessions are unmarked first (one main per day and source is a unique index).
  */
-async function settleMain(tx: BaseTx, session: SleepSession, prev: SleepSession | null): Promise<boolean> {
+export async function settleMain(tx: BaseTx, session: SleepSession, prev: SleepSession | null): Promise<boolean> {
   const days = new Set([dayOf(session.endAt), ...(prev ? [dayOf(prev.endAt)] : [])]);
   const others: SleepSession[] = [];
   for (const d of days) for (const s of await tx.aggregates('sleep_session', { day: d, source_id: session.sourceId })) if (s.id !== session.id) others.push(s);
@@ -124,7 +114,7 @@ function sessionFrom(tx: BaseTx, base: SleepSession | null, input: z.infer<z.Zod
       : manualSegments;
   const pick = <T>(v: T | undefined, b: T) => (v !== undefined ? v : b);
   for (const [i, v] of (input.vitals ?? []).entries()) {
-    const [lo, hi] = vitalRange[v.vitalId];
+    const [lo, hi] = VITAL_RANGE[v.vitalId];
     if (v.value < lo || v.value > hi) throw new CommandError('invalid', `${v.vitalId} must be ${lo}–${hi}`, { path: ['vitals', i, 'value'] });
   }
   const userTags = input.tags ? input.tags.map((t) => ({ tagId: t, state: 'added' as const })) : (base?.tags.filter((t) => t.state === 'added') ?? []);
@@ -203,6 +193,15 @@ export const updateSleep = defineCommand({
   },
 });
 
+/** Deletes a sleep; when it was the day's main one, the longest other sleep of that day and source becomes main. */
+export async function removeSleep(tx: BaseTx, cur: SleepSession): Promise<void> {
+  tx.delete('sleep_sessions', { id: cur.id });
+  if (!cur.isMain) return;
+  const rest = (await tx.aggregates('sleep_session', { day: dayOf(cur.endAt), source_id: cur.sourceId })).filter((s) => s.id !== cur.id);
+  const longest = rest.sort((a, b) => Date.parse(b.endAt) - Date.parse(b.startAt) - (Date.parse(a.endAt) - Date.parse(a.startAt)))[0];
+  if (longest) await tx.put('sleep_session', longest, { ...longest, isMain: true });
+}
+
 export const deleteSleep = defineCommand({
   name: 'delete_sleep',
   title: 'Delete a sleep',
@@ -213,12 +212,7 @@ export const deleteSleep = defineCommand({
   annotations: destructive,
   async run(input, tx) {
     const cur = await sleepToChange(tx, input.sleepId, input.version);
-    tx.delete('sleep_sessions', { id: cur.id });
-    if (cur.isMain) {
-      const rest = (await tx.aggregates('sleep_session', { day: dayOf(cur.endAt), source_id: cur.sourceId })).filter((s) => s.id !== cur.id);
-      const longest = rest.sort((a, b) => Date.parse(b.endAt) - Date.parse(b.startAt) - (Date.parse(a.endAt) - Date.parse(a.startAt)))[0];
-      if (longest) await tx.put('sleep_session', longest, { ...longest, isMain: true });
-    }
+    await removeSleep(tx, cur);
     return { notices: [] };
   },
 });

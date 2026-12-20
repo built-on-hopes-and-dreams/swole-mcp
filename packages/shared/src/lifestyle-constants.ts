@@ -145,8 +145,23 @@ export const SLEEP = {
 } as const;
 
 export const IMPORT = {
-  /** First Health Connect read: its default read window. */
+  /** First Health Connect read: its default read window. An expired change token re-reads the same window. */
   firstReadDays: 30,
+  /**
+   * Records in one import_health_records command (a night with its stages goes alone): each is one
+   * pushed mutation, and a push of SYNC_PUSH_MAX mutations stays well inside the API's 1 MiB request
+   * limit (Fastify's default) at about 200 bytes a record.
+   */
+  batchRecords: 20,
+  /** "Not imported" records the phone keeps listed (newest first): enough to see a pattern, small enough to read. */
+  notImportedKept: 100,
+  /** Import runs the Health Connect screen lists (newest first): about a week of daily runs. */
+  historyKept: 20,
+  /**
+   * A written-back food entry or glass of water is a moment, but Health Connect's nutrition and
+   * hydration records are intervals that must end after they start: they end this long after the entry.
+   */
+  writeSpanMs: 60_000,
 } as const;
 
 export const PHOTOS = {

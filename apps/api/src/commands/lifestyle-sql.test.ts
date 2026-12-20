@@ -5,7 +5,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AGENT_SCOPES, KCAL, commandByName, type AgentScope } from '@swole/shared';
+import { AGENT_SCOPES, CONSENT_NOTICES, KCAL, commandByName, type AgentScope } from '@swole/shared';
 import { PG_BIN } from '../db/pg-harness.js';
 import { CATALOGUE, manualSource, q, u } from '../db/sql-fixtures.js';
 import { startKit, type Kit } from '../db/test-kit.js';
@@ -138,6 +138,33 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
         (${q(USER)}, ${q(randomUUID())}, now(), 330, 80, 'scale', ${manualSource(USER)}, 'hc-1'),
         (${q(USER)}, ${q(randomUUID())}, now(), 330, 80.1, 'scale', ${manualSource(USER)}, 'hc-1'); commit;`;
     assert.throws(() => kit.pg.sql(dup), /weigh_ins_import|duplicate key/);
+  });
+
+  test('health store imports on Postgres: the writing app as a source, a re-import the same row, steps per source, deletions, consents; agents never import', async () => {
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    const day = at.slice(0, 10);
+    const input = {
+      platform: 'health_connect',
+      origins: [],
+      records: [
+        { kind: 'weight', externalId: 'hc-w1', origin: 'com.example.scale', at, massKg: 80.4, method: 'scale' },
+        { kind: 'steps', origin: 'com.google.android.apps.fitness', day, steps: 7000 },
+        { kind: 'composition', externalId: 'hc-c1', origin: 'com.example.scale', at, composition: 'bmr', value: 82 },
+      ],
+      deletions: [],
+    };
+    await push('import_health_records', input);
+    await push('import_health_records', input);
+    assert.equal(one(`select count(*) from app.weigh_ins where external_id = 'hc-w1';`), '1');
+    assert.equal(one(`select kind || ':' || package_name from app.data_sources where owner_id = ${q(USER)} and package_name = 'com.example.scale';`), 'health_connect:com.example.scale');
+    assert.equal(one(`select steps from app.step_counts where owner_id = ${q(USER)} and day = ${q(day)};`), '7000');
+    await push('import_health_records', { platform: 'health_connect', origins: [], records: [], deletions: [{ kind: 'weight', externalId: 'hc-w1' }] });
+    assert.equal(one(`select count(*) from app.weigh_ins where external_id = 'hc-w1';`), '0');
+    const refused = await err('import_health_records', input);
+    assert.equal(refused.error, 'forbidden');
+    await push('give_consent', { purpose: 'health_connect', noticeVersion: CONSENT_NOTICES.health_connect.version });
+    await push('withdraw_consent', { purpose: 'health_connect' });
+    assert.equal(one(`select count(*) || ':' || count(withdrawn_at) from app.consents where owner_id = ${q(USER)} and purpose = 'health_connect';`), '1:1');
   });
 
   test('the private photo bucket refuses agent tokens; the owner uses their own folder', () => {

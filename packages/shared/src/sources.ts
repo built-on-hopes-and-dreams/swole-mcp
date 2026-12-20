@@ -59,3 +59,9 @@ export function overlapShare(a: { startAt: string; endAt: string }, b: { startAt
 export function preferredSleep<T extends { sourceId: string; startAt: string; endAt: string }>(items: readonly T[], rank: SourceRank) {
   return pick(items, (a, b) => overlapShare(a, b) > SLEEP.sameSleepOverlap, rank);
 }
+
+/** A day's steps: the preferred source's count when several sources counted that day (one truth per day; nothing is added up). */
+export function preferredSteps<T extends { sourceId: string; steps: number }>(items: readonly T[], rank: SourceRank): T | null {
+  const order = sourceOrder(rank);
+  return [...items].sort((a, b) => order(a.sourceId) - order(b.sourceId) || a.sourceId.localeCompare(b.sourceId))[0] ?? null;
+}

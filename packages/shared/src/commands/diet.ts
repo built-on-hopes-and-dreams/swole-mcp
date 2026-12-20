@@ -24,6 +24,7 @@ import { recipeValues, totals, type Nutrients } from '../diet/totals.ts';
 import { FOOD_SOURCES, HOUSEHOLD_MEASURES, DIET_TYPES } from '../diet/vocab.ts';
 import { BODY, DIET, ENERGY, KCAL, TARGETS, WESTERNMOST_OFFSET_MIN } from '../lifestyle-constants.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
+import { preferredSteps, rankFor } from '../sources.ts';
 import { ageOnDay } from '../profile.ts';
 import { happenedAt, isoTime, utcOffsetMinSchema } from './data.ts';
 import { CommandError, checkVersion, defineCommand, found, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
@@ -877,10 +878,12 @@ async function referencesFor(tx: BaseTx, d: string): Promise<Map<string, { amoun
 }
 
 async function dayView(tx: BaseTx, d: string) {
-  const [entries, water, steps, status, plans, slotsLive] = await Promise.all([
+  const [entries, water, steps, sources, settings, status, plans, slotsLive] = await Promise.all([
     tx.aggregateList('food_entry', { day: d }, [['at', 'asc'], ['id', 'asc']]),
     tx.aggregates('water_entry', { day: d }),
     tx.select('step_counts', { day: d }),
+    tx.select('data_sources', {}, [['seq', 'asc']]),
+    tx.aggregate('lifestyle_settings', {}),
     dayKindOf(tx, d),
     tx.aggregates('nutrition_plan', { status: 'active', effective_from: { lte: d } }),
     shownMealSlots(tx),
@@ -917,7 +920,7 @@ async function dayView(tx: BaseTx, d: string) {
     totals: NUTRIENTS.map((x) => ({ nutrient: x.id, unit: x.unit, total: t[x.id].total, missing: t[x.id].missing, reference: refs.get(x.id)?.amount ?? null, referenceKind: refs.get(x.id)?.kind ?? null })),
     waterM3: water.reduce((a, w) => a + w.volumeM3, 0),
     water: water.map((w) => ({ id: w.id, at: w.at, volumeM3: w.volumeM3 })),
-    steps: steps.length ? Math.max(...steps.map((s) => s.steps)) : null,
+    steps: preferredSteps(steps.map((s) => ({ sourceId: s.source_id, steps: s.steps })), rankFor('steps', settings?.sourcePreferences ?? [], sources))?.steps ?? null,
     workouts: workouts.map((w) => ({ id: w.id, startedAt: w.started_at, endedAt: w.ended_at })),
   };
 }
