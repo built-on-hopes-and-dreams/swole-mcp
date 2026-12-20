@@ -11,7 +11,7 @@ import { atOnDay, useShownDay } from '../../../../features/diet/days';
 import { FoodCard } from '../../../../features/diet/FoodCard';
 import { useDietUnits, useFoodDay, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
 import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
-import { measurementDue } from '../../../../features/body/BodyParts';
+import { measurementDue } from '../../../../features/body/rounds';
 import { useLastMeasurementDay } from '../../../../features/body/hooks';
 import { BodyCard, SleepCard, StepsLine } from '../../../../features/lifestyle/cards';
 import { nightsOf } from '../../../../features/sleep/types';

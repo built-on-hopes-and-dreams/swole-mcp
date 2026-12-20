@@ -1,0 +1,100 @@
+// The body screens' commands as the screens run them, through the phone's engine (lifestyle B-1…B-3,
+// B-7): a weigh-in and its fix and Undo, body fat with its method and the saved Navy estimate, a
+// round of measurements from the tracked sites (both sides), cycle markers on and off with Undo,
+// and the figures the screens print (rate with its range, hide numbers, measurements due).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { resolveUnits, type CommandOutput } from '@swole/shared';
+import { lifestyleEngine } from '../../../test/lifestyle-kit';
+import { changeText, rateText, siteLabel, weightText } from './format';
+import { measurementDue, roundSeries, tracksBothSides } from './rounds';
+
+const NOW = new Date('2026-12-20T03:00:00.000Z');
+const DAY = '2026-12-20';
+const at = (day: string, hhmm = '07:00') => `${day}T${hhmm}:00.000+05:30`;
+const dayBefore = (n: number) => new Date(Date.parse(`${DAY}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+const units = resolveUnits({ system: 'metric', custom: {} });
+type Engine = ReturnType<typeof lifestyleEngine>['engine'];
+const listBody = async (engine: Engine): Promise<CommandOutput<'list_body'>> => (await engine.query('list_body', { fromDay: dayBefore(27), toDay: DAY })).output as CommandOutput<'list_body'>;
+
+test('weigh-ins: logged, fixed and undone through the engine; list_body gives the trend and a rate with its range', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  for (let i = 13; i >= 0; i--) await engine.run('log_weight', { massKg: 80 - (13 - i) * 0.07, at: at(dayBefore(i)), method: 'manual', note: '' });
+  const body = await listBody(engine);
+  assert.equal(body.weighIns.length, 14);
+  assert.equal(body.trend.length, 14);
+  assert.ok(body.rate && body.rate.kgPerWeek < 0, 'losing');
+  const r = rateText(units, body.rate!, false);
+  assert.match(r.value, /^−0\.\d kg a week$/);
+  assert.match(r.range, /^likely −.* to .* \(14 weigh-in days in 14\)$/);
+  assert.deepEqual(rateText(units, body.rate!, true), { value: 'losing', range: 'over 14 days' }, 'hide numbers keeps the direction only');
+  assert.equal(weightText(units, 80, true), '•••');
+  assert.equal(changeText(units, -1.2, true), 'down');
+
+  const last = body.weighIns[body.weighIns.length - 1]!;
+  await engine.run('update_weigh_in', { weighInId: last.id, version: last.version, massKg: 79.5, note: 'new scale' });
+  const fixed = engine.aggregate('weigh_in', { id: last.id })!.value;
+  assert.equal(fixed.massKg, 79.5);
+  assert.equal(fixed.note, 'new scale');
+  const del = await engine.run('delete_weigh_in', { weighInId: last.id });
+  assert.equal(engine.aggregate('weigh_in', { id: last.id }), null);
+  await engine.undo(del.changeId!);
+  assert.equal(engine.aggregate('weigh_in', { id: last.id })!.value.massKg, 79.5, 'Undo writes it back');
+});
+
+test('body fat keeps its method; the Navy estimate needs the tape and saves only when asked', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW, sex: 'male', statureM: 1.78 });
+  await engine.run('log_weight', { massKg: 80, at: at(DAY, '07:00'), method: 'manual', note: '' });
+  await engine.run('log_body_fat', { fraction: 0.2, method: 'bia', at: at(DAY, '07:05'), note: '' });
+  let body = await listBody(engine);
+  assert.deepEqual(body.bodyFat.map((b) => [b.method, b.fraction]), [['bia', 0.2]]);
+  assert.equal(body.navyEstimate, null, 'no tape yet');
+  await engine.run('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.39 }, { siteId: 'waist_navel', lengthM: 0.86 }], at: at(DAY, '07:10'), note: '' });
+  body = await listBody(engine);
+  assert.ok(body.navyEstimate && body.navyEstimate.fraction > 0.1 && body.navyEstimate.fraction < 0.3);
+  assert.equal(body.bodyFat.length, 1, 'shown, not saved');
+  await engine.run('log_body_fat', { fraction: body.navyEstimate!.fraction, method: 'navy', at: at(DAY, '07:20'), note: '' });
+  body = await listBody(engine);
+  assert.deepEqual(body.bodyFat.map((b) => b.method), ['bia', 'navy']);
+});
+
+test('a round of measurements from the tracked sites: both sides adds the other side; previous values come back', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  const tracked = [
+    { siteId: 'waist_navel', side: 'none', pose: 'none' },
+    { siteId: 'upper_arm', side: 'left', pose: 'flexed' },
+    { siteId: 'thigh', side: 'right', pose: 'none' },
+  ] as const;
+  await engine.run('update_lifestyle_settings', { trackedSites: [...tracked] });
+  assert.equal(tracksBothSides([...tracked]), false);
+  const rows = roundSeries([...tracked], true);
+  assert.deepEqual(rows.map(siteLabel), ['Waist at navel', 'Upper arm, left, flexed', 'Upper arm, right, flexed', 'Thigh, right', 'Thigh, left']);
+  assert.equal(roundSeries([...tracked], false).length, 3);
+  await engine.run('log_measurements', { readings: rows.map((r, i) => ({ ...r, lengthM: 0.3 + i * 0.01 })), at: at(DAY), note: '' });
+  const saved = engine.aggregates('circumference_reading', {}, [['at', 'asc']]);
+  assert.equal(saved.length, 5);
+  assert.equal(new Set(saved.map((s) => s.value.at)).size, 1, 'one round, one time');
+  const body = await listBody(engine);
+  assert.equal(body.measurements.length, 5);
+});
+
+test('measurements due follows the cadence from the last round', () => {
+  assert.equal(measurementDue(null, '2026-12-01', DAY), null);
+  assert.equal(measurementDue(14, null, DAY), 'No measurements yet: your first round is due.');
+  assert.equal(measurementDue(14, '2026-12-10', DAY), 'Next measurements in 4 days');
+  assert.equal(measurementDue(14, '2026-12-07', DAY), 'Next measurements tomorrow');
+  assert.equal(measurementDue(7, '2026-12-01', DAY), 'Measurements are due');
+});
+
+test('cycle markers: a period day marked, its flow changed in place, taken off with Undo; one per day', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  await engine.run('update_lifestyle_settings', { cycleMarkersEnabled: true });
+  await engine.run('log_cycle_marker', { day: DAY, flow: 'light' });
+  await engine.run('log_cycle_marker', { day: DAY, flow: 'heavy' });
+  const marks = engine.read('cycle_markers');
+  assert.deepEqual(marks.map((m) => m.flow_id), ['heavy']);
+  const off = await engine.run('delete_cycle_marker', { markerId: String(marks[0]!.id) });
+  assert.equal(engine.read('cycle_markers').length, 0);
+  await engine.undo(off.changeId!);
+  assert.deepEqual(engine.read('cycle_markers').map((m) => m.flow_id), ['heavy']);
+});

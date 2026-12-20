@@ -16,8 +16,7 @@ import { TimeChart } from '../../ui/TimeChart';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { AgentRow } from '../live/AgentRow';
 import { dayTitle } from '../diet/days';
-import { dayOfAt } from './hooks';
-import { HIDDEN, METHOD_LABEL, changeText, directionWord, lengthText, percentText, rateText, seriesKey, siteLabel, weightText } from './format';
+import { HIDDEN, METHOD_LABEL, dayOfAt, changeText, directionWord, lengthText, percentText, rateText, seriesKey, siteLabel, weightText } from './format';
 
 export type BodyData = CommandOutput<'list_body'>;
 
@@ -263,11 +262,3 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
     </View>
   );
 });
-
-/** When the next round of measurements is due, from the cadence and the last round (lifestyle 2.10). */
-export function measurementDue(cadenceDays: number | null, lastDay: string | null, today: string): string | null {
-  if (!cadenceDays) return null;
-  if (!lastDay) return 'No measurements yet: your first round is due.';
-  const left = dayNumber(lastDay) + cadenceDays - dayNumber(today);
-  return left > 1 ? `Next measurements in ${left} days` : left === 1 ? 'Next measurements tomorrow' : 'Measurements are due';
-}

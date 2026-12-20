@@ -5,7 +5,10 @@
  * markers as rows (B-7, the app's own; agents never see them).
  */
 import { useMemo } from 'react';
-import { addDays, localDay, offsetOf } from '@swole/shared';
+import { addDays } from '@swole/shared';
+import { dayOfAt } from './format';
+
+export { dayOfAt };
 import { useLocal } from '../../data/hooks';
 import { useQuery } from '../../data/query';
 import { useUserScope } from '../../user/UserScope';
@@ -44,9 +47,6 @@ export function useCycleDays(from: string, to: string): CycleDay[] {
     [on, from, to],
   );
 }
-
-/** The local day of an instant written with its offset (lifestyle 2.3). */
-export const dayOfAt = (at: string) => localDay(at, offsetOf(at));
 
 /** The day the current plan's phase started (the trend's "change over the phase"), from get_nutrition_plan. */
 export function usePhaseStart(day: string): { from: string; phase: string } | null {

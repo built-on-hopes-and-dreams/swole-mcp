@@ -3,7 +3,7 @@
  * their body-length unit. Hide numbers hides body weight, the rate in kg (its direction stays), lean
  * and fat mass and body fat % (lifestyle 2.6); tape measurements stay.
  */
-import { MEASUREMENT_SITES, formatSI, rateDirection, type ResolvedUnits, type WeightRate } from '@swole/shared';
+import { MEASUREMENT_SITES, formatSI, localDay, offsetOf, rateDirection, type ResolvedUnits, type WeightRate } from '@swole/shared';
 import { HIDDEN } from '../diet/format';
 
 export { HIDDEN };
@@ -38,3 +38,6 @@ export function siteLabel(t: { siteId: string; side: string; pose: string }): st
 export const seriesKey = (t: { siteId: string; side: string; pose: string }) => `${t.siteId}:${t.side}:${t.pose}`;
 
 export const METHOD_LABEL: Record<string, string> = { scale: 'Scale', bia: 'BIA', dexa: 'DEXA', calipers: 'Calipers', navy: 'Navy estimate', estimate: 'Estimate' };
+
+/** The local day of an instant written with its offset (lifestyle 2.3). */
+export const dayOfAt = (at: string) => localDay(at, offsetOf(at));

@@ -1,0 +1,163 @@
+/// <reference types="node" />
+// The body and sleep screens' parts rendered in Node from real reads (list_body and list_sleep on the
+// phone's engine): the Body card with its due line and hide numbers; the trend panel's rate with its
+// range, and hide numbers dropping the chart and weights; body fat with lean and fat mass from the
+// same day's weigh-in and the Navy estimate's Save; measurements with their change; an agent's edit
+// lighting a weigh-in row; the Sleep card's Check in and Log sleep; a manual night's figures with no
+// stage tiles; sleep over time in plain words; automatic tags with their rule.
+import { test, type TestContext } from 'node:test';
+import assert from 'node:assert/strict';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { resolveUnits, type CommandOutput } from '@swole/shared';
+import { scope } from '../../../test/stubs/user-scope';
+import { lifestyleEngine } from '../../../test/lifestyle-kit';
+import { createLiveMarks } from '../../data/marks';
+import { BodyFatPanel, MeasurementsPanel, TrendPanel, WeighInList } from '../body/BodyParts';
+import { MetricGrid, OverTime, TagChips } from '../sleep/SleepParts';
+import { nightsOf } from '../sleep/types';
+import { BodyCard, SleepCard } from './cards';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const NOW = new Date('2026-12-20T06:00:00.000Z');
+const DAY = '2026-12-20';
+const FROM = '2026-11-23';
+const units = resolveUnits({ system: 'metric', custom: {} });
+const text = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
+const noop = () => {};
+const dayBefore = (n: number) => new Date(Date.parse(`${DAY}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+
+async function aBody() {
+  const t = lifestyleEngine({ now: () => NOW, sex: 'male', statureM: 1.78 });
+  const { engine } = t;
+  for (let i = 13; i >= 0; i--) await engine.run('log_weight', { massKg: 80 - (13 - i) * 0.07, at: `${dayBefore(i)}T07:00:00.000+05:30`, method: 'manual', note: '' });
+  await engine.run('log_body_fat', { fraction: 0.2, method: 'bia', at: `${DAY}T07:05:00.000+05:30`, note: '' });
+  await engine.run('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.39 }, { siteId: 'waist_navel', lengthM: 0.87 }], at: `${dayBefore(7)}T07:10:00.000+05:30`, note: '' });
+  await engine.run('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.39 }, { siteId: 'waist_navel', lengthM: 0.86 }], at: `${DAY}T07:10:00.000+05:30`, note: '' });
+  const body = (await engine.query('list_body', { fromDay: FROM, toDay: DAY })).output as CommandOutput<'list_body'>;
+  scope.engine = engine;
+  scope.marks = createLiveMarks({ versionOf: (root, id) => (engine.read(root, { id }, [], 1)[0]?.version as number | undefined)?.toString() ?? null });
+  return { engine, body };
+}
+
+const render = async (t: TestContext, el: React.ReactElement) => {
+  let r!: ReactTestRenderer;
+  await act(async () => {
+    r = create(el);
+  });
+  t.after(() => act(async () => r.unmount()));
+  return r;
+};
+
+test('Body card: the trend weight and rate, the due line; hide numbers keeps only the direction', async (t) => {
+  const { body } = await aBody();
+  let r = await render(t, <BodyCard body={body} units={units} hide={false} due="Next measurements in 4 days" onOpen={noop} onWeighIn={noop} />);
+  let s = text(r);
+  assert.match(s, /79\.\d kg/);
+  assert.match(s, /a week/);
+  assert.match(s, /Next measurements in 4 days/);
+  assert.match(s, /Weigh in/);
+  r = await render(t, <BodyCard body={body} units={units} hide due={null} onOpen={noop} onWeighIn={noop} />);
+  s = text(r);
+  assert.doesNotMatch(s, /\d kg/);
+  assert.match(s, /trend down/);
+});
+
+test('trend panel: the rate with its range and window; hide numbers drops the chart and every weight', async (t) => {
+  const { body } = await aBody();
+  const props = { body, units, width: 360, from: FROM, to: DAY, cycleDays: [dayBefore(3)], phase: { from: dayBefore(10), phase: 'cut' }, rateWindow: 14 as const, onRateWindow: noop };
+  let s = text(await render(t, <TrendPanel {...props} hide={false} />));
+  assert.match(s, /Rate over 14 days: likely −/);
+  assert.match(s, /Since cut/);
+  assert.match(s, /"Polyline"/, 'the smoothed line');
+  assert.match(s, /Shaded days are marked period days/);
+  s = text(await render(t, <TrendPanel {...props} hide />));
+  assert.doesNotMatch(s, /"Polyline"/);
+  assert.doesNotMatch(s, /\d kg/);
+  assert.match(s, /losing/);
+});
+
+test('body fat: the reading by its method, lean and fat mass from the same day, the Navy estimate to save', async (t) => {
+  const { body } = await aBody();
+  let saved: number | null = null;
+  const r = await render(t, <BodyFatPanel body={body} units={units} hide={false} width={360} from={FROM} to={DAY} onOpen={noop} onSaveEstimate={(f) => (saved = f)} />);
+  const s = text(r);
+  assert.match(s, /BIA/);
+  assert.match(s, /20%/);
+  assert.match(s, /Lean mass/);
+  assert.match(s, /63\.\d kg/, 'lean = 79.1 × 0.8');
+  assert.match(s, /US Navy estimate/);
+  const save = r.root.findAll((n) => n.props.label === 'Save estimate')[0]!;
+  await act(async () => save.props.onPress());
+  assert.ok(saved && saved > 0.1);
+  const hidden = text(await render(t, <BodyFatPanel body={body} units={units} hide width={360} from={FROM} to={DAY} onOpen={noop} onSaveEstimate={noop} />));
+  assert.doesNotMatch(hidden, /20%|\d kg/);
+});
+
+test('measurements: the latest of each tracked site and its change; an agent editing a weigh-in lights its row', async (t) => {
+  const { engine, body } = await aBody();
+  const s = text(await render(t, <MeasurementsPanel body={body} units={units} tracked={[{ siteId: 'waist_navel', side: 'none', pose: 'none' }, { siteId: 'hips', side: 'none', pose: 'none' }]} due={null} />));
+  assert.match(s, /Waist at navel/);
+  assert.match(s, /86 cm/);
+  assert.match(s, /−1 cm/);
+  assert.match(s, /Hips/);
+  const w = body.weighIns[body.weighIns.length - 1]!;
+  const r = await render(t, <WeighInList body={body} units={units} hide={false} limit={3} onOpen={noop} />);
+  await act(async () => scope.marks!.hint({ by: 'Claude', docs: [{ entity: 'weigh_ins', id: w.id, base: String(engine.read('weigh_ins', { id: w.id }, [], 1)[0]!.version) }] }));
+  assert.match(text(r), /Claude is editing/);
+});
+
+async function aNight() {
+  const t = lifestyleEngine({ now: () => NOW });
+  const { engine } = t;
+  await engine.run('log_food', { at: '2026-12-19T22:30:00.000+05:30', items: [{ quick: { label: 'Late dinner', values: { energy_j: 2_000_000 } } }] });
+  await engine.run('log_sleep', { startAt: '2026-12-19T23:40:00.000+05:30', endAt: '2026-12-20T07:10:00.000+05:30', inBedAt: '2026-12-19T23:15:00.000+05:30', outOfBedAt: '2026-12-20T07:30:00.000+05:30' });
+  await engine.run('update_lifestyle_settings', { sleepNeedS: 8 * 3600, workDays: [1, 2, 3, 4, 5] });
+  const sleep = (await engine.query('list_sleep', { fromDay: DAY, toDay: DAY })).output as CommandOutput<'list_sleep'>;
+  scope.engine = engine;
+  scope.marks = createLiveMarks({ versionOf: () => null });
+  return { engine, sleep };
+}
+
+test('Sleep card: the day total "up to" for a manual night without minutes awake, Check in until done', async (t) => {
+  const { sleep } = await aNight();
+  let s = text(await render(t, <SleepCard sleep={sleep} checkedIn={false} onOpen={noop} onCheckIn={noop} onLog={noop} />));
+  assert.match(s, /up to 7 h 30 min/);
+  assert.match(s, /Check in/);
+  assert.doesNotMatch(s, /Log sleep/);
+  s = text(await render(t, <SleepCard sleep={{ ...sleep, nights: [], days: [] }} checkedIn onOpen={noop} onCheckIn={noop} onLog={noop} />));
+  assert.match(s, /No sleep recorded/);
+  assert.match(s, /Log sleep/);
+  assert.doesNotMatch(s, /Check in/);
+});
+
+test('a manual night shows the figures it has and no stage tiles; a tap asks for the definition', async (t) => {
+  const { sleep } = await aNight();
+  const main = nightsOf(sleep)[0]!;
+  const picked: string[] = [];
+  const r = await render(t, <MetricGrid metrics={main.metrics} onPick={(id) => picked.push(id)} />);
+  const s = text(r);
+  for (const label of ['Total sleep', 'Time in bed', 'Time to fall asleep', 'Efficiency', 'Fell asleep', 'Woke up', 'Midpoint']) assert.match(s, new RegExp(label));
+  for (const label of ['"Deep"', '"REM"', '"Light"', 'Awakenings']) assert.doesNotMatch(s, new RegExp(label), `${label} is absent, not zero`);
+  await act(async () => r.root.findAll((n) => n.props.accessibilityHint && typeof n.props.onPress === 'function')[0]!.props.onPress());
+  assert.deepEqual(picked, ['totalSleep']);
+});
+
+test('over time in plain words: averages, need and debt, and what each figure still needs', async (t) => {
+  const { sleep } = await aNight();
+  const s = text(await render(t, <OverTime sleep={sleep} />));
+  assert.match(s, /7-day average/);
+  assert.match(s, /You need 8 h 00 min/);
+  assert.match(s, /30 min short/);
+  assert.match(s, /Your normal needs 14 nights/);
+  assert.match(s, /After 4 weeks/);
+});
+
+test('automatic tags show their rule; the user tags are there to add', async (t) => {
+  const { sleep } = await aNight();
+  const main = nightsOf(sleep)[0]!;
+  assert.ok(main.tags.includes('late_meal'));
+  const s = text(await render(t, <TagChips tags={main.tags} onToggle={noop} />));
+  assert.match(s, /Late meal: Food logged within 2 h before you fell asleep/);
+  assert.match(s, /Screens in bed/);
+});
