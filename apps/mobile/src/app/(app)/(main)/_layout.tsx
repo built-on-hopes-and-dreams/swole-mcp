@@ -25,6 +25,9 @@ export default function MainLayout() {
         {/* Drawers: transparent modal routes; the Drawer component animates them (ui/drawer). */}
         <Stack.Screen name="workout/add" options={DRAWER_SCREEN} />
         <Stack.Screen name="exercise/[id]" options={DRAWER_SCREEN} />
+        <Stack.Screen name="diet/portion" options={DRAWER_SCREEN} />
+        <Stack.Screen name="diet/entry" options={DRAWER_SCREEN} />
+        <Stack.Screen name="diet/quick" options={DRAWER_SCREEN} />
         {/* One screen per person: opening a profile that is already in the stack brings that one
             forward instead of stacking another copy, so friend-of-friend hops never pile up (ADR 0045). */}
         <Stack.Screen name="social/u/[username]" getId={profileId} />

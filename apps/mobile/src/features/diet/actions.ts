@@ -10,7 +10,7 @@ import { snackbar } from '../../ui/snackbar/snackbar';
 
 /** Runs one command and offers to undo it. Returns its output, or null when nothing changed. */
 export async function undoable<N extends CommandName>(engine: Engine, name: N, input: CommandInput<N>, message: string): Promise<unknown> {
-  const r = await run(() => engine.run(name, input));
+  const r = await guarded(() => engine.run(name, input));
   if (r?.changeId) snackbar.show({ message, undo: () => engine.undo(r.changeId!) });
   return r?.output ?? null;
 }
@@ -18,13 +18,13 @@ export async function undoable<N extends CommandName>(engine: Engine, name: N, i
 /** Runs several commands as one change (one SQLite transaction, one group) and offers to undo them all. */
 export async function undoableAll(engine: Engine, commands: readonly GroupCommand[], message: string): Promise<void> {
   if (!commands.length) return;
-  const rs = await run(() => engine.runAll(commands, { groupId: engine.uuid() }));
+  const rs = await guarded(() => engine.runAll(commands, { groupId: engine.uuid() }));
   const first = rs?.find((r) => r.changeId);
   if (first?.changeId) snackbar.show({ message, undo: () => engine.undo(first.changeId!) });
 }
 
 /** A command the phone refuses says why, as a notice; anything else is a fault and throws. */
-async function run<T>(fn: () => Promise<T>): Promise<T | null> {
+export async function guarded<T>(fn: () => Promise<T>): Promise<T | null> {
   try {
     return await fn();
   } catch (e) {
@@ -35,4 +35,4 @@ async function run<T>(fn: () => Promise<T>): Promise<T | null> {
 }
 
 /** Runs a command that needs no Undo (a log the user sees land), reporting a refusal the same way. */
-export const quiet = <N extends CommandName>(engine: Engine, name: N, input: CommandInput<N>) => run(() => engine.run(name, input));
+export const quiet = <N extends CommandName>(engine: Engine, name: N, input: CommandInput<N>) => guarded(() => engine.run(name, input));

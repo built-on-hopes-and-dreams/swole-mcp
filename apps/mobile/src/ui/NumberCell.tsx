@@ -9,21 +9,21 @@ import { keypad } from './keypad/keypadState';
 import { useRevealAbovePad } from './keypad/KeypadScrollView';
 
 /** SI → what the cell shows: plain number (unit lives in the column header), or m:ss for clock. */
-export function cellText(si: number | undefined, unit: UnitId | null): string {
+export function cellText(si: number | undefined, unit: UnitId | null, fraction = false): string {
   if (si == null) return '';
-  if (unit == null) return String(Math.round(si));
+  if (unit == null) return String(fraction ? Math.round(si * 100) / 100 : Math.round(si));
   if (unit === 'clock') return formatSI('clock', si);
   const parts = splitSI(unit, si);
   return UNITS[unit].parts ? parts.join(' ') : String(parts[0]);
 }
 
 /** Typed text → SI. Compound units accept "1:30" or "1 30" (parts right-aligned). null = empty/invalid. */
-export function parseCell(text: string, unit: UnitId | null): number | null {
+export function parseCell(text: string, unit: UnitId | null, fraction = false): number | null {
   const clean = text.trim().replace(',', '.');
   if (!clean) return null;
   const nums = clean.split(/[:\s]+/).map(Number);
   if (nums.some((n) => !Number.isFinite(n) || n < 0)) return null;
-  if (unit == null) return Math.round(nums[0]!);
+  if (unit == null) return fraction ? nums[0]! : Math.round(nums[0]!);
   const parts = UNITS[unit].parts;
   if (!parts) return joinToSI(unit, [nums[0]!]);
   const padded = [...Array(Math.max(0, parts.length - nums.length)).fill(0), ...nums].slice(-parts.length);
@@ -46,11 +46,14 @@ export function NumberCell({
   group,
   order,
   hidden,
+  fraction,
 }: {
   si: number | undefined;
   unit: UnitId | null;
   locked: boolean;
   placeholder?: string;
+  /** A count that takes a fraction (1.5 katori), with no unit. */
+  fraction?: boolean;
   /** Every keystroke, cheaply (a buffered store write that renders nothing). Defaults to onCommit. */
   onType?: (si: number | null) => void;
   /** The final value: wheels closed, or the typed field blurred/unmounted after a change. */
@@ -65,7 +68,7 @@ export function NumberCell({
 }) {
   if (unit === 'clock') return <DurationCell sec={si} locked={locked} placeholder={placeholder} title={label} onCommit={onCommit} />;
   return (
-    <TypedCell si={si} unit={unit} locked={locked} placeholder={placeholder} onType={onType ?? onCommit} onCommit={onCommit} label={label} group={group} order={order} hidden={hidden} />
+    <TypedCell si={si} unit={unit} fraction={!!fraction} locked={locked} placeholder={placeholder} onType={onType ?? onCommit} onCommit={onCommit} label={label} group={group} order={order} hidden={hidden} />
   );
 }
 
@@ -89,6 +92,7 @@ const color = (c: string) => processColor(c) as number;
 function TypedCell({
   si,
   unit,
+  fraction,
   locked,
   placeholder,
   onType,
@@ -100,6 +104,7 @@ function TypedCell({
 }: {
   si: number | undefined;
   unit: UnitId | null;
+  fraction: boolean;
   locked: boolean;
   placeholder?: string;
   onType: (si: number | null) => void;
@@ -114,19 +119,19 @@ function TypedCell({
   const reveal = useRevealAbovePad();
   const box = useRef<ComponentRef<typeof View>>(null);
   const field = useRef<KeypadFieldHandle>(null);
-  const saved = cellText(si, unit);
-  const extra: Extra = unit != null && UNITS[unit].parts ? 'sep' : unit != null ? 'dot' : null;
+  const saved = cellText(si, unit, fraction);
+  const extra: Extra = unit != null && UNITS[unit].parts ? 'sep' : unit != null || fraction ? 'dot' : null;
   const step = stepFor(unit);
 
   // What was typed since the last save. Refs: a key renders nothing.
   const edit = useRef({ text: saved, dirty: false });
-  const latest = useRef({ unit, onType, onCommit });
-  latest.current = { unit, onType, onCommit };
+  const latest = useRef({ unit, fraction, onType, onCommit });
+  latest.current = { unit, fraction, onType, onCommit };
   const commit = () => {
     const e = edit.current;
     if (!e.dirty) return;
     e.dirty = false;
-    latest.current.onCommit(parseCell(e.text, latest.current.unit));
+    latest.current.onCommit(parseCell(e.text, latest.current.unit, latest.current.fraction));
   };
   // The system keyboard's field (no native keypad field) shows `shown`: it takes the saved value only
   // while not focused, so a value that lands mid-typing (sent after a pause) never remounts the field
@@ -170,7 +175,7 @@ function TypedCell({
         defaultValue={shown}
         onChangeText={(text) => {
           edit.current = { text, dirty: true };
-          onType(parseCell(text, unit));
+          onType(parseCell(text, unit, fraction));
         }}
         onFocus={() => {
           systemFocused.current = true;
@@ -216,7 +221,7 @@ function TypedCell({
         fontSize={18}
         onChangeText={(e) => {
           edit.current = { text: e.nativeEvent.text, dirty: true };
-          latest.current.onType(parseCell(e.nativeEvent.text, latest.current.unit));
+          latest.current.onType(parseCell(e.nativeEvent.text, latest.current.unit, latest.current.fraction));
           // Typing into a field the user scrolled away brings it back into view.
           reveal?.follow(box.current);
         }}
