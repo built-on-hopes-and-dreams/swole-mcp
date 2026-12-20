@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { unitPrefsSchema } from './units.ts';
+import { deviceDay } from './db/time.ts';
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 20;
@@ -41,21 +42,19 @@ export const displayNameSchema = z
   .transform((s) => s.trim().replace(/\s+/g, ' '))
   .pipe(z.string().min(1, 'Add a display name').max(DISPLAY_NAME_MAX, `At most ${DISPLAY_NAME_MAX} characters`));
 
-/** Whole years between an ISO date (YYYY-MM-DD) and `today`. */
-export function ageOn(birthDate: string, today = new Date()): number {
+/**
+ * Whole years of age on a civil date (one rule for every age by day: the profile's age, references,
+ * under-18). Both are local dates; today's is `deviceDay(new Date())` on the phone.
+ */
+export function ageOnDay(birthDate: string, day: string): number {
   const [y, m, d] = birthDate.split('-').map(Number) as [number, number, number];
-  let age = today.getUTCFullYear() - y;
-  const beforeBirthday = today.getUTCMonth() + 1 < m || (today.getUTCMonth() + 1 === m && today.getUTCDate() < d);
-  if (beforeBirthday) age -= 1;
-  return age;
+  const [ty, tm, td] = day.split('-').map(Number) as [number, number, number];
+  return ty - y - (tm < m || (tm === m && td < d) ? 1 : 0);
 }
-
-/** Whole years of age on a civil date (one rule for every age by day: references, under-18). */
-export const ageOnDay = (birthDate: string, day: string): number => ageOn(birthDate, new Date(`${day}T12:00:00Z`));
 
 export const birthDateSchema = z.iso.date('Enter a valid date').refine(
   (s) => {
-    const a = ageOn(s);
+    const a = ageOnDay(s, deviceDay(new Date()));
     return a >= AGE_YEARS.min && a <= AGE_YEARS.max;
   },
   { message: `You must be ${AGE_YEARS.min} or older` },

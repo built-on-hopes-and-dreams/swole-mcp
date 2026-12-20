@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMutationState } from '@tanstack/react-query';
 import { View } from 'react-native';
-import { ageOn, formatSI } from '@swole/shared';
+import { ageOnDay, deviceDay, formatSI } from '@swole/shared';
 import { signOut } from '../../../../auth/session';
 import { profileMutationKey, useProfile } from '../../../../features/profile/data';
 import { useAgents } from '../../../../features/agents/data';
@@ -43,7 +43,7 @@ export default function ProfileHub() {
   const body = [
     profile.statureM !== null ? formatSI(units.stature, profile.statureM) : null,
     profile.bodyMassKg !== null ? formatSI(units.body_mass, profile.bodyMassKg) : null,
-    profile.birthDate ? `${ageOn(profile.birthDate)} yrs` : null,
+    profile.birthDate ? `${ageOnDay(profile.birthDate, deviceDay(new Date()))} yrs` : null,
   ].filter(Boolean).join(' · ');
 
   return (

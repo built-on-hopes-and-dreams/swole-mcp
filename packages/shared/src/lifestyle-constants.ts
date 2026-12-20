@@ -86,6 +86,18 @@ export const DIET = {
    * that much), narrow enough that "on target" still means something.
    */
   adherenceBand: 0.1,
+  /**
+   * Nutrients pinned on top of the day's nutrients, proposed from the diet type (D-8: "vegetarian and
+   * vegan propose B12, iron, zinc, calcium, vitamin D, omega-3"). Eggetarian takes the vegetarian list
+   * (eggs do not cover iron, zinc or omega-3); non-vegetarian proposes none beyond the macros the day
+   * always shows. The plan's own pinned list replaces the proposal once set.
+   */
+  pinnedByDiet: {
+    vegetarian: ['vitamin_b12_ug', 'iron_mg', 'zinc_mg', 'calcium_mg', 'vitamin_d_ug', 'omega3_g'],
+    vegan: ['vitamin_b12_ug', 'iron_mg', 'zinc_mg', 'calcium_mg', 'vitamin_d_ug', 'omega3_g'],
+    eggetarian: ['vitamin_b12_ug', 'iron_mg', 'zinc_mg', 'calcium_mg', 'vitamin_d_ug', 'omega3_g'],
+    non_vegetarian: [],
+  } as const,
 } as const;
 
 /**

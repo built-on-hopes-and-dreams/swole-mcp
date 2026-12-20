@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatSI, joinToSI, resolveUnits, splitSI, toSI, fromSI, unitPrefsSchema } from './units.ts';
 import { effectiveLoadKg } from './metrics.ts';
-import { ageOn, onboardingStep, usernameSchema } from './profile.ts';
+import { ageOnDay, onboardingStep, usernameSchema } from './profile.ts';
 import { updateProfile } from './commands/profile.ts';
 
 const close = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
@@ -47,8 +47,9 @@ test('profile rules', () => {
   assert.equal(usernameSchema.parse('  Iron_Mike '), 'iron_mike');
   assert.equal(usernameSchema.safeParse('1abc').success, false);
   assert.equal(usernameSchema.safeParse('ab').success, false);
-  assert.equal(ageOn('2000-06-15', new Date('2026-06-14T00:00:00Z')), 25);
-  assert.equal(ageOn('2000-06-15', new Date('2026-06-15T00:00:00Z')), 26);
+  assert.equal(ageOnDay('2000-06-15', '2026-06-14'), 25);
+  assert.equal(ageOnDay('2000-06-15', '2026-06-15'), 26);
+  assert.equal(ageOnDay('2000-02-29', '2027-02-28'), 26);
   assert.equal(updateProfile.input.safeParse({ birthDate: '2020-01-01' }).success, false);
   assert.equal(updateProfile.input.safeParse({ email: 'x@y.z' }).success, false); // strict
   const base = { username: null, displayName: null, avatarUrl: null, birthDate: null, sex: null, statureM: null, bodyMassKg: null, units: null, onboardedAt: null };

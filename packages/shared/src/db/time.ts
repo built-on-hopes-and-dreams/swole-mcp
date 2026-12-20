@@ -36,3 +36,6 @@ export function isoAtOffset(instant: string, offsetMin: number): string {
 export function localIsoTime(d: Date): string {
   return isoAtOffset(d.toISOString(), 0 - d.getTimezoneOffset() || 0);
 }
+
+/** The civil date of a clock reading at that clock's own offset (the phone's local day): YYYY-MM-DD. */
+export const deviceDay = (d: Date): string => localIsoTime(d).slice(0, 10);

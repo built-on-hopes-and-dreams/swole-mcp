@@ -10,6 +10,7 @@ import {
   type CustomMetricId,
 } from './exercises.ts';
 import { MUSCLE_TOP_LEVEL_GROUP_IDS, type MuscleGroupId } from './muscles/index.ts';
+import { HOUSEHOLD_MEASURES } from './diet/vocab.ts';
 
 /**
  * The on-device assistant, layer 3 of search (ADR 0027): Hammer 2.1 0.5B answers two small jobs
@@ -158,3 +159,46 @@ export function customExerciseMessages(name: string): ChatMessage[] {
     { role: 'user', content: name },
   ];
 }
+
+// ── Describe it in words (lifestyle D-5, 2.5 layer 3) ────────────────────────
+
+/** Units a described item may name: grams, millilitres, a count of pieces, or a household measure. */
+export const DESCRIBE_UNITS = ['g', 'ml', 'piece', ...HOUSEHOLD_MEASURES.map((m) => m.id)] as const;
+export type DescribeUnit = (typeof DESCRIBE_UNITS)[number];
+
+/**
+ * Describe job: the foods a sentence names, each as the words to search the catalogue for and how
+ * much. The model never gives nutrient values (2.5: "The model never invents nutrient values"); each
+ * item is searched on the phone and shown as a draft entry for the user to confirm.
+ */
+export const foodDescriptionAnswerSchema = z
+  .object({
+    items: z
+      .array(z.object({ query: z.string().min(1).max(60), amount: z.number().gt(0).max(5000), unit: z.enum(DESCRIBE_UNITS as unknown as [DescribeUnit, ...DescribeUnit[]]) }).strict())
+      .max(12),
+  })
+  .strict();
+export type FoodDescriptionAnswer = z.infer<typeof foodDescriptionAnswerSchema>;
+export const foodDescriptionJsonSchema = z.toJSONSchema(foodDescriptionAnswerSchema, { target: 'draft-2020-12' });
+
+/** The Describe job's messages: English, Hindi words in Latin letters (Hinglish) and mixes of both. */
+export function foodDescriptionMessages(text: string): ChatMessage[] {
+  return [
+    {
+      role: 'system',
+      content:
+        'You split a description of what someone ate into foods. For each food give "query" (the food\'s usual name, singular, in English or its common Indian name, without amounts), "amount" and "unit". ' +
+        `Units: g, ml, piece, or one of ${list(HOUSEHOLD_MEASURES)}. Hindi number words count: ek 1, do 2, teen 3, char 4, aadha 0.5. ` +
+        'When no amount is said, use 1 of the food\'s usual measure. Never give calories or nutrients. Answer with JSON only.',
+    },
+    { role: 'user', content: text },
+  ];
+}
+
+/**
+ * The least total memory a phone needs for the assistant to be offered (D-5: "on phones below its
+ * memory floor Describe is not offered, the screen says why"). ADR 0027 sets the floor after
+ * measuring on a mid-tier phone; until that measurement, this is the line Android itself draws for
+ * low-RAM devices (Android Go is for 2 GB and under) plus room for the 0.4 GB model and its runtime.
+ */
+export const ASSISTANT_MIN_MEMORY_BYTES = 3 * 1024 ** 3;

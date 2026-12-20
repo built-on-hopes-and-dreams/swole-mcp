@@ -845,6 +845,20 @@ export const deleteWaterEntry = defineCommand({
 
 // ── reading a day ─────────────────────────────────────────────────────────────
 
+const dayEntryOut = z.object({
+  id: z.string(),
+  version: z.string(),
+  at: z.string(),
+  mealSlotId: z.string(),
+  name: z.string(),
+  foodId: z.string().nullable(),
+  revision: z.number().nullable(),
+  quantity: z.number(),
+  portion: z.object({ label: z.string(), basisAmount: z.number() }).nullable(),
+  origin: z.enum(ENTRY_ORIGIN_IDS),
+  note: z.string(),
+  values: nutrientOut,
+});
 const totalOut = z.object({ nutrient: z.string(), unit: z.string(), total: z.number(), missing: z.number(), reference: z.number().nullable(), referenceKind: z.string().nullable() });
 const targetOut = z.object({ energyJ: z.number(), proteinG: z.number(), fatG: z.number(), carbohydrateG: z.number(), fibreG: z.number(), waterM3: z.number().nullable() });
 
@@ -922,7 +936,7 @@ export const getDay = defineCommand({
     target: targetOut.nullable(),
     planId: z.string().nullable(),
     mealSlots: z.array(z.object({ id: z.string(), name: z.string(), usualTime: z.string().nullable() })),
-    entries: z.array(z.unknown()),
+    entries: z.array(dayEntryOut),
     totals: z.array(totalOut),
     waterM3: z.number(),
     water: z.array(z.object({ id: z.string(), at: z.string(), volumeM3: z.number() })),
