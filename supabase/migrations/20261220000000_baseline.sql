@@ -1686,13 +1686,18 @@ create trigger a_site_shape before insert or update on app.tracked_sites for eac
 create function app.check_nutrition_plan() returns trigger language plpgsql security definer set search_path = '' as $$
 declare o uuid := coalesce(new.owner_id, old.owner_id);
         pid uuid := coalesce(to_jsonb(new) ->> 'plan_id', to_jsonb(new) ->> 'id', to_jsonb(old) ->> 'plan_id', to_jsonb(old) ->> 'id')::uuid;
-        p app.nutrition_plans; low double precision;
+        p app.nutrition_plans; low double precision; c_floor double precision; c_loss double precision;
 begin
   select * into p from app.nutrition_plans where owner_id = o and id = pid;
   if p.id is null then return null; end if;
   select min(energy_j) into low from app.nutrition_plan_targets where owner_id = o and plan_id = pid and day_kind in ('training','rest');
+  -- The confirmation in force (lifestyle 2.6, X-6; confirmationFor in commands/diet.ts): the plan's own,
+  -- else that of the latest confirmed active plan starting on or before it.
+  select q.confirmed_energy_floor_j, q.confirmed_loss_kg_per_week into c_floor, c_loss from app.nutrition_plans q
+   where q.owner_id = o and q.confirmed_at is not null and (q.id = p.id or (q.status = 'active' and q.effective_from <= p.effective_from))
+   order by (q.id = p.id) desc, q.effective_from desc limit 1;
   if p.status = 'active' and (low < p.energy_floor_j or -p.rate_kg_per_week > p.loss_line_kg_per_week)
-     and (p.confirmed_at is null or low < p.confirmed_energy_floor_j or -p.rate_kg_per_week > p.confirmed_loss_kg_per_week) then
+     and (c_floor is null or low < c_floor or -p.rate_kg_per_week > c_loss) then
     raise exception 'plan past the guardrail needs the user''s confirmation' using errcode = 'check_violation', constraint = 'nutrition_plans__status__confirmed';
   end if;
   if app.is_minor_on(o, p.effective_from) and (p.phase = 'cut' or p.rate_kg_per_week < 0) then

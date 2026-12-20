@@ -19,15 +19,16 @@ import { dailyWeights } from '../body/trend.ts';
 import { countsAsComplete, effectiveKind, isDayFixed } from '../diet/day.ts';
 import { expenditure } from '../diet/expenditure.ts';
 import { NUTRIENT_IDS, NUTRIENTS, type NutrientId } from '../diet/nutrients.ts';
-import { DAY_KINDS, TargetRuleError, guardLines, judgePlan, mifflinStJeorJ, planOn, proposePlan, type DayKind, type PlanTargets } from '../diet/targets.ts';
+import { DAY_KINDS, TargetRuleError, guardLines, judgePlan, mifflinStJeorJ, planOn, proposePlan, type Confirmation, type DayKind, type PlanTargets } from '../diet/targets.ts';
 import { recipeValues, totals, type Nutrients } from '../diet/totals.ts';
 import { FOOD_SOURCES, HOUSEHOLD_MEASURES, DIET_TYPES } from '../diet/vocab.ts';
-import { DIET, TARGETS, WESTERNMOST_OFFSET_MIN } from '../lifestyle-constants.ts';
+import { DIET, ENERGY, KCAL, TARGETS, WESTERNMOST_OFFSET_MIN } from '../lifestyle-constants.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { happenedAt, isoTime, utcOffsetMinSchema } from './data.ts';
 import { CommandError, checkVersion, defineCommand, found, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import {
   bodyFacts,
+  type BodyFacts,
   dayOf,
   entryName,
   entryNutrients,
@@ -938,7 +939,7 @@ export const getNutritionSummary = defineCommand({
   name: 'get_nutrition_summary',
   title: 'Get a nutrition summary',
   description:
-    `A range of days (at most ${SUMMARY_MAX_DAYS}): each day’s energy, protein, fat, carbohydrate and fibre, kind, completeness and energy target; the averages over complete days; adherence (complete days within ${DIET.adherenceBand * 100}% of their energy target); and the expenditure estimate from the weight trend and the log over the 28 days ending on toDay (with its 80% range, or what it still needs). The estimate is in terms of the log: an under-report lowers it by the same amount.`,
+    `A range of days (at most ${SUMMARY_MAX_DAYS}): each day’s energy, protein, fat, carbohydrate and fibre, kind, completeness and energy target; the averages over complete days; adherence (complete days within ${DIET.adherenceBand * 100}% of their energy target); and the expenditure estimate from the weight trend and the log over the ${ENERGY.expenditureWindowDays} days ending on toDay (with its 80% range, or what it still needs). The estimate is in terms of the log: an under-report lowers it by the same amount.`,
   ...reads,
   input: z.strictObject({ fromDay: day, toDay: day }),
   output: z.object({ days: z.array(z.unknown()), averages: z.record(z.string(), z.number()).nullable(), adherence: z.object({ within: z.number(), of: z.number() }), expenditure: z.unknown() }),
@@ -946,13 +947,11 @@ export const getNutritionSummary = defineCommand({
   async run(input, tx) {
     if (input.toDay < input.fromDay) throw new CommandError('invalid', 'toDay is before fromDay', { path: ['toDay'] });
     if (dayNumber(input.toDay) - dayNumber(input.fromDay) >= SUMMARY_MAX_DAYS) throw new CommandError('invalid', `At most ${SUMMARY_MAX_DAYS} days`, { path: ['toDay'] });
-    const windowFrom = addDays(input.toDay, -27);
-    const from = windowFrom < input.fromDay ? windowFrom : input.fromDay;
-    const [entries, statuses, plans, weighIns] = await Promise.all([
+    const from = input.fromDay;
+    const [entries, statuses, plans] = await Promise.all([
       tx.aggregates('food_entry', { day: { gte: from, lte: input.toDay } }),
       tx.aggregates('day_status', { day: { gte: from, lte: input.toDay } }),
       tx.aggregates('nutrition_plan', { status: 'active', effective_from: { lte: input.toDay } }),
-      tx.select('weigh_ins', { day: { gte: from, lte: input.toDay } }),
     ]);
     const revs = await revisionsFor(tx, entries.flatMap((e) => (e.food ? [e.food] : [])));
     const byDay = new Map<string, Nutrients[]>();
@@ -962,13 +961,10 @@ export const getNutritionSummary = defineCommand({
     }
     const statusOf = new Map(statuses.map((s) => [s.day, s]));
     const days = [];
-    const intake = [];
     for (let d = from; d <= input.toDay; d = addDays(d, 1)) {
       const t = totals(byDay.get(d) ?? []);
       const s = statusOf.get(d) ?? null;
       const complete = countsAsComplete(s);
-      intake.push({ day: d, energyJ: t.energy_j.total, complete });
-      if (d < input.fromDay) continue;
       const plan = planOn(plans, d);
       // One rule for a day's kind (get_day's): its stored status, else what it starts as from the routine's plan.
       const kind: DayKind = s ? s.kind : (await dayKindOf(tx, d)).kind;
@@ -977,7 +973,7 @@ export const getNutritionSummary = defineCommand({
     const done = days.filter((d) => d.complete);
     const avg = (k: 'energyJ' | 'proteinG' | 'fatG' | 'carbohydrateG' | 'fibreG') => done.reduce((a, d) => a + d[k], 0) / done.length;
     const withTarget = done.filter((d) => d.targetEnergyJ != null);
-    const exp = expenditure(intake, dailyWeights(weighIns.map((w) => ({ day: String(w.day), at: w.at, massKg: w.mass_kg }))), input.toDay);
+    const exp = await estimateExpenditure(tx, input.toDay);
     return {
       days,
       averages: done.length ? { energyJ: avg('energyJ'), proteinG: avg('proteinG'), fatG: avg('fatG'), carbohydrateG: avg('carbohydrateG'), fibreG: avg('fibreG'), days: done.length } : null,
@@ -1076,12 +1072,69 @@ export const getNutritionPlan = defineCommand({
   },
 });
 
-/** The plan as judged against the guardrail now (lines from the latest weigh-in and resting energy). */
-async function judged(tx: BaseTx, p: { rateKgPerWeek: number; targets: PlanTargets; effectiveFrom: string; phase: string }, confirmed: NutritionPlan['confirmed']) {
+/** The expenditure estimate (D-7) for the window ending on `toDay`, from the log and the weigh-ins. */
+async function estimateExpenditure(tx: BaseTx, toDay: string) {
+  const from = addDays(toDay, -(ENERGY.expenditureWindowDays - 1));
+  const [entries, statuses, weighIns] = await Promise.all([
+    tx.aggregates('food_entry', { day: { gte: from, lte: toDay } }),
+    tx.aggregates('day_status', { day: { gte: from, lte: toDay } }),
+    tx.select('weigh_ins', { day: { gte: from, lte: toDay } }),
+  ]);
+  const revs = await revisionsFor(tx, entries.flatMap((e) => (e.food ? [e.food] : [])));
+  const energy = new Map<string, Nutrients[]>();
+  for (const e of entries) (energy.get(dayOf(e.at)) ?? energy.set(dayOf(e.at), []).get(dayOf(e.at))!).push(entryNutrients(e, revs));
+  const statusOf = new Map(statuses.map((x) => [x.day, x]));
+  const intake = [];
+  for (let d = from; d <= toDay; d = addDays(d, 1)) intake.push({ day: d, energyJ: totals(energy.get(d) ?? []).energy_j.total, complete: countsAsComplete(statusOf.get(d) ?? null) });
+  return expenditure(intake, dailyWeights(weighIns.map((w) => ({ day: String(w.day), at: w.at, massKg: w.mass_kg }))), toDay);
+}
+
+/**
+ * Under 18 (X-6, O-14): no cut, no loss and no deficit. A deficit is training or rest energy below
+ * what the user spends: the expenditure estimate up to the day before the plan starts once there is
+ * one, else the starting expenditure (resting × the activity factor from lifestyle settings), which a
+ * minor's plan therefore needs. Fasting-day targets are a fast by choice and are not checked (O7).
+ */
+async function refuseMinorDeficit(tx: BaseTx, p: { rateKgPerWeek: number; targets: PlanTargets; effectiveFrom: string; phase: string }, facts: BodyFacts) {
+  if (!(await isMinorOn(tx, p.effectiveFrom))) return;
+  if (p.phase === 'cut' || p.rateKgPerWeek < 0) throw new CommandError('invalid', 'No cut or loss target under 18', { path: ['phase'], reason: 'minor' });
+  const est = await estimateExpenditure(tx, addDays(p.effectiveFrom, -1));
+  let spendJ: number;
+  let what: string;
+  if (est.ok) {
+    spendJ = est.value.energyJ;
+    what = 'the expenditure estimate';
+  } else {
+    const factor = (await tx.aggregate('lifestyle_settings', {}))?.activityFactor;
+    if (factor == null) throw new CommandError('invalid', 'Under 18 a plan is checked against expenditure: set an activity factor in lifestyle settings first', { path: ['targets'], reason: 'facts_missing', missing: ['activity factor'] });
+    spendJ = mifflinStJeorJ(facts) * factor;
+    what = `starting expenditure (resting × ${factor})`;
+  }
+  const low = Math.min(p.targets.training.energyJ, p.targets.rest.energyJ);
+  if (low < spendJ) throw new CommandError('invalid', `No deficit under 18: training and rest energy must be at least ${what}, ${Math.round(spendJ / KCAL)} kcal`, { path: ['targets'], reason: 'minor_deficit' });
+}
+
+/**
+ * The user's confirmation in force for a plan (X-6, lifestyle 2.6: "changes within the confirmed range
+ * don't need a new confirmation"): the plan's own, else that of the latest confirmed active plan
+ * starting on or before it. One rule with app.check_nutrition_plan, which refuses an active plan past
+ * the line and past this confirmation. Confirmations are only ever written by the app
+ * (confirm_nutrition_plan; the confirmed columns' writers), so an agent carries one forward without
+ * copying it.
+ */
+async function confirmationFor(tx: BaseTx, p: { id: string | null; effectiveFrom: string; confirmed: NutritionPlan['confirmed'] }): Promise<Confirmation | null> {
+  if (p.confirmed) return { energyFloorJ: p.confirmed.energyFloorJ, lossKgPerWeek: p.confirmed.lossKgPerWeek };
+  const earlier = (await tx.aggregates('nutrition_plan', { status: 'active', effective_from: { lte: p.effectiveFrom } })).filter((q) => q.confirmed && q.id !== p.id);
+  const latest = earlier.sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : a.effectiveFrom > b.effectiveFrom ? -1 : 0))[0];
+  return latest?.confirmed ? { energyFloorJ: latest.confirmed.energyFloorJ, lossKgPerWeek: latest.confirmed.lossKgPerWeek } : null;
+}
+
+/** The plan as judged against the guardrail now (lines from the latest weigh-in and resting energy) and the confirmation in force. */
+async function judged(tx: BaseTx, p: { rateKgPerWeek: number; targets: PlanTargets; effectiveFrom: string; phase: string }, confirmed: Confirmation | null) {
   const facts = await bodyFacts(tx);
-  if ((await isMinorOn(tx, p.effectiveFrom)) && (p.phase === 'cut' || p.rateKgPerWeek < 0)) throw new CommandError('invalid', 'No cut or loss target under 18', { path: ['phase'], reason: 'minor' });
+  await refuseMinorDeficit(tx, p, facts);
   const lines = guardLines(facts.basis, mifflinStJeorJ(facts), facts.massKg);
-  return { lines, judgement: judgePlan(p, lines, confirmed ? { energyFloorJ: confirmed.energyFloorJ, lossKgPerWeek: confirmed.lossKgPerWeek } : null) };
+  return { lines, judgement: judgePlan(p, lines, confirmed) };
 }
 
 export const setNutritionPlan = defineCommand({
@@ -1103,9 +1156,12 @@ export const setNutritionPlan = defineCommand({
   async run(input, tx) {
     if (input.phase === 'cut' && input.rateKgPerWeek >= 0) throw new CommandError('invalid', 'A cut loses weight: rateKgPerWeek must be negative', { path: ['rateKgPerWeek'] });
     if (input.phase === 'gain' && input.rateKgPerWeek <= 0) throw new CommandError('invalid', 'A gain adds weight: rateKgPerWeek must be positive', { path: ['rateKgPerWeek'] });
-    const { lines, judgement } = await judged(tx, input, null);
+    // The active plan that starts the same day is replaced in place (it keeps its own confirmation).
+    const [sameDay] = await tx.aggregateList('nutrition_plan', { status: 'active', effective_from: input.effectiveFrom });
+    const confirmation = await confirmationFor(tx, { id: sameDay?.value.id ?? null, effectiveFrom: input.effectiveFrom, confirmed: sameDay?.value.confirmed ?? null });
+    const { lines, judgement } = await judged(tx, input, confirmation);
     const status: 'active' | 'proposed' = judgement.needsConfirmation ? 'proposed' : 'active';
-    const [existing] = status === 'active' ? await tx.aggregateList('nutrition_plan', { status: 'active', effective_from: input.effectiveFrom }) : [];
+    const existing = status === 'active' ? sameDay : undefined;
     const plan: NutritionPlan = {
       id: existing?.value.id ?? tx.uuid(),
       effectiveFrom: input.effectiveFrom,
@@ -1114,7 +1170,7 @@ export const setNutritionPlan = defineCommand({
       status,
       energyFloorJ: lines.energyFloorJ,
       lossLineKgPerWeek: lines.lossLineKgPerWeek,
-      confirmed: null,
+      confirmed: existing?.value.confirmed ?? null,
       proposedBy: tx.actor.kind === 'agent' ? tx.actor.name.slice(0, 80) : null,
       createdAt: tx.now,
       targets: input.targets,
@@ -1141,6 +1197,7 @@ export const confirmNutritionPlan = defineCommand({
   annotations: write,
   async run(input, tx) {
     const p = found(await tx.aggregate('nutrition_plan', { id: input.planId }), 'nutrition_plan', input.planId, ['planId']);
+    if (p.status !== 'proposed') throw new CommandError('conflict', 'This plan is not waiting for a confirmation', { path: ['planId'], reason: 'not_proposed' });
     const { judgement } = await judged(tx, p, null);
     const [same] = await tx.aggregates('nutrition_plan', { status: 'active', effective_from: p.effectiveFrom });
     if (same && same.id !== p.id) tx.delete('nutrition_plans', { id: same.id });

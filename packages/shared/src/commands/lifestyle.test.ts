@@ -230,7 +230,40 @@ test('under 18: no cut or loss target', async () => {
   await s.fails('calculate_targets', { phase: 'cut', activityFactor: 1.55 }, 'invalid', 'phase');
   const t = { energyJ: 2400 * KCAL, proteinG: 90, fatG: 70, carbohydrateG: 300, fibreG: 30 };
   await s.fails('set_nutrition_plan', { effectiveFrom: '2026-12-14', phase: 'maintain', rateKgPerWeek: -0.2, targets: { training: t, rest: t, fasting: t } }, 'invalid', 'phase');
-  assert.equal((await s.run('set_nutrition_plan', { effectiveFrom: '2026-12-14', phase: 'gain', rateKgPerWeek: 0.1, targets: { training: t, rest: t, fasting: t } })).out.plan.status, 'active');
+  // No deficit: a plan is checked against expenditure, which needs an activity factor until there is an estimate.
+  const maintain = (kcal: number) => ({ effectiveFrom: '2026-12-14', phase: 'maintain', rateKgPerWeek: 0, targets: { training: { ...t, energyJ: kcal * KCAL }, rest: { ...t, energyJ: kcal * KCAL }, fasting: t } });
+  await s.fails('set_nutrition_plan', maintain(2400), 'invalid', 'targets');
+  await s.run('update_lifestyle_settings', { activityFactor: 1.2 }, { actor: APP });
+  // Starting expenditure: Mifflin–St Jeor (male, 60 kg, 180 cm, 16 years) 1,650 kcal × 1.2 = 1,980 kcal.
+  await s.fails('set_nutrition_plan', maintain(1900), 'invalid', 'targets');
+  await s.fails('set_nutrition_plan', { ...maintain(2400), phase: 'gain', rateKgPerWeek: 0.1, targets: { ...maintain(2400).targets, rest: { ...t, energyJ: 1900 * KCAL } } }, 'invalid', 'targets');
+  assert.equal((await s.run('set_nutrition_plan', maintain(2000))).out.plan.status, 'active');
+  assert.equal((await s.run('set_nutrition_plan', { effectiveFrom: '2026-12-15', phase: 'gain', rateKgPerWeek: 0.1, targets: { training: t, rest: t, fasting: t } })).out.plan.status, 'active');
+});
+
+test('the guardrail carries a confirmation forward: within the confirmed range is active, further needs a new one', async () => {
+  const s = store();
+  await s.run('log_weight', { massKg: 80, at: AT });
+  const t = (kcal: number) => ({ energyJ: kcal * KCAL, proteinG: 160, fatG: 50, carbohydrateG: 150, fibreG: 25 });
+  const plan = (from: string, kcal: number, rate = -0.4) => ({ effectiveFrom: from, phase: 'cut', rateKgPerWeek: rate, targets: { training: t(kcal), rest: t(kcal), fasting: t(800) } });
+  const low = (await s.run('set_nutrition_plan', plan('2026-12-21', 1400))).out.plan;
+  assert.equal(low.status, 'proposed');
+  await s.run('confirm_nutrition_plan', { planId: low.id }, { actor: APP });
+  await s.fails('confirm_nutrition_plan', { planId: low.id }, 'conflict', 'planId', { actor: APP });
+  // A later plan inside what the user confirmed (energy at or above 1,400 kcal, loss no faster) needs no new confirmation.
+  const within = await s.run('set_nutrition_plan', plan('2026-12-28', 1450));
+  assert.equal(within.out.plan.status, 'active');
+  assert.ok(!within.notices.some((n) => n.code === 'needs_confirmation'));
+  // Replacing the confirmed plan on its own day within its range keeps it active and keeps its confirmation.
+  assert.equal((await s.run('set_nutrition_plan', plan('2026-12-21', 1420))).out.plan.status, 'active');
+  assert.equal(s.db.all('nutrition_plans').find((r) => r.id === low.id)!.confirmed_energy_floor_j, 1400 * KCAL);
+  // Further past the line than confirmed: proposed again, and confirming it confirms the new range.
+  const further = (await s.run('set_nutrition_plan', plan('2027-01-04', 1300))).out.plan;
+  assert.equal(further.status, 'proposed');
+  const faster = (await s.run('set_nutrition_plan', plan('2027-01-04', 1450, -1.0))).out.plan;
+  assert.equal(faster.status, 'proposed', 'losing faster than confirmed');
+  await s.run('confirm_nutrition_plan', { planId: further.id }, { actor: APP });
+  assert.equal((await s.run('set_nutrition_plan', plan('2027-01-11', 1300))).out.plan.status, 'active');
 });
 
 test('water by volume or glasses; nutrition summary and expenditure needs', async () => {

@@ -112,6 +112,13 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
     assert.equal(one(`select status || ' ' || (confirmed_at is not null) from app.nutrition_plans where id = ${q(p.id)};`), 'active true');
     const ok2 = (await ok('set_nutrition_plan', { effectiveFrom: '2026-12-28', phase: 'maintain', rateKgPerWeek: 0, targets: { training: t(2600), rest: t(2400), fasting: t(900) } })).plan;
     assert.equal(ok2.status, 'active');
+    // Within the confirmed range the agent's plan is active, and the database's check accepts it (the confirmation in force is the earlier plan's).
+    const within = (await ok('set_nutrition_plan', { effectiveFrom: '2027-01-04', phase: 'cut', rateKgPerWeek: -0.5, targets: { training: t(1350), rest: t(1350), fasting: t(700) } })).plan;
+    assert.equal(within.status, 'active');
+    assert.equal(one(`select status || ' ' || (confirmed_at is null) from app.nutrition_plans where id = ${q(within.id)};`), 'active true');
+    const again = await runMutation(kit.db, USER, { id: CLIENT, deviceId: DEVICE }, { id: ++mutation, changeId: randomUUID(), command: 'confirm_nutrition_plan', input: { planId: p.id }, issuedAt: new Date().toISOString() }, 0, { commands: commandByName });
+    assert.equal(again.status, 'rejected', JSON.stringify(again));
+    assert.match(JSON.stringify(again), /not waiting for a confirmation/);
   });
 
   test('sleep on Postgres: one main per day and source, moved by a mark, import keys unique', async () => {
