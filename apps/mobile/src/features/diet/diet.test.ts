@@ -1,0 +1,155 @@
+// The diet screens' logic on a phone's engine over the food pack: the empty-box lists of Log food, the
+// multi-add tray and its one Undo, move, copy and delete with Undo, stacks that log themselves, the
+// Describe drafts, Open Food Facts and the label reader's rows. Handlers run through the engine
+// exactly as on the phone.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseLabel } from '@swole/shared';
+import { lifestyleEngine } from '../../../test/lifestyle-kit';
+import { snackbar } from '../../ui/snackbar/snackbar';
+import { autoLogStacks } from './autoStacks';
+import { amountFor, draftsFor, describeOffered } from './describe';
+import { copyEntries, deleteEntries, moveEntry } from './entryActions';
+import { labelToDraft } from './foodDraft';
+import { labelRows } from './labelRows';
+import { foodBriefs, frequentForSlot, myFoods, ownFoodByBarcode, recentFoods, supplements } from './lists';
+import { lookupBarcode, offToDraft } from './openFoodFacts';
+import { localeRegion, regionOrder, findFoods } from './search';
+import { trayCommands, logTray, type TrayItem } from './tray';
+
+const NOW = new Date('2026-12-19T16:00:00.000Z');
+const DAY = '2026-12-19';
+const at = (hm: string, day = DAY) => `${day}T${hm}:00.000+05:30`;
+
+async function dayOf(engine: ReturnType<typeof lifestyleEngine>['engine'], day = DAY) {
+  return (await engine.query('get_day', { day })).output as { entries: { id: string; name: string; mealSlotId: string; at: string; foodId: string | null; quantity: number; portion: { label: string; basisAmount: number } | null; values: Record<string, number>; origin: string; note: string; version: string; revision: number | null }[]; mealSlots: { id: string; name: string; usualTime: string | null }[] };
+}
+
+test('Recent lists each food once, newest first, with the portion it was last logged with', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  await engine.run('log_food', { at: at('08:10'), items: [{ foodId: 'f-in-roti', amount: 40 }] });
+  await engine.run('log_food', { at: at('13:05'), items: [{ foodId: 'f-in-roti', amount: 80 }, { foodId: 'f-in-dal-tadka', amount: 150 }] });
+  const r = recentFoods(engine.sql, engine.owner);
+  assert.deepEqual(r.map((x) => x.id).sort(), ['f-in-dal-tadka', 'f-in-roti']);
+  assert.equal(r.find((x) => x.id === 'f-in-roti')!.last.quantity, 80, 'the last use');
+  const slot = (await dayOf(engine)).entries[1]!.mealSlotId;
+  const f = frequentForSlot(engine.sql, engine.owner, slot, DAY);
+  assert.ok(f.some((x) => x.id === 'f-in-roti'));
+  assert.ok(supplements(engine.sql, engine.owner).length > 0, 'the catalogue supplements');
+  assert.equal(myFoods(engine.sql, engine.owner).length, 0);
+  await engine.run('create_food', { kind: 'food', name: 'Mum’s ladoo', values: { energy_j: 1.8e6 }, barcode: '8901234567890' });
+  assert.equal(myFoods(engine.sql, engine.owner)[0]!.name, 'Mum’s ladoo');
+  assert.ok(ownFoodByBarcode(engine.sql, engine.owner, '8901234567890'));
+  assert.equal(foodBriefs(engine.sql, engine.owner, ['f-in-roti', 'f-gone']).length, 1, 'a food that is gone is left out');
+});
+
+test('the tray logs each way of finding as its own command, as one change that one Undo takes back', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  const slot = (await dayOf(engine)).mealSlots[1]!.id;
+  const item = (foodId: string, origin: TrayItem['origin']): TrayItem => ({ key: foodId, foodId, name: foodId, amount: 100, portionId: null, quantity: null, text: '100 g', energyJ: null, proteinG: null, origin });
+  const items = [item('f-in-roti', 'search'), item('f-in-dal-tadka', 'recent'), item('f-in-curd-rice', 'search')];
+  const cmds = trayCommands(items, at('13:00'), slot);
+  assert.equal(cmds.length, 2);
+  assert.equal((cmds[0]!.input as { items: unknown[] }).items.length, 2);
+  const rs = await logTray(engine, items, at('13:00'), slot);
+  assert.equal((await dayOf(engine)).entries.length, 3);
+  await engine.undo(rs.find((r) => r.changeId)!.changeId!);
+  assert.equal((await dayOf(engine)).entries.length, 0, 'one Undo takes them all back');
+});
+
+test('move, copy and delete each offer Undo that puts the day back', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  await engine.run('log_food', { at: at('08:10'), items: [{ foodId: 'f-in-roti', amount: 40 }, { foodId: 'f-in-dal-tadka', amount: 150 }] });
+  const day = await dayOf(engine);
+  const [roti, dal] = day.entries;
+  const dinner = day.mealSlots.find((s) => s.name === 'Dinner')!;
+  await moveEntry(engine, roti!, { day: DAY, mealSlotId: dinner.id }, 'Dinner');
+  assert.equal((await dayOf(engine)).entries.find((e) => e.id === roti!.id)!.mealSlotId, dinner.id);
+  await snackbar.getState().snack!.undo();
+  assert.equal((await dayOf(engine)).entries.find((e) => e.id === roti!.id)!.mealSlotId, roti!.mealSlotId, 'Undo moves it back');
+  await moveEntry(engine, dal!, { day: '2026-12-18', mealSlotId: dinner.id }, 'yesterday');
+  assert.equal((await dayOf(engine, '2026-12-18')).entries.length, 1, 'moved to another day, same local time');
+  assert.equal((await dayOf(engine, '2026-12-18')).entries[0]!.at.slice(11, 16), '08:10');
+  await copyEntries(engine, [roti!], { day: '2026-12-17', mealSlotId: dinner.id }, 'Thursday');
+  assert.equal((await dayOf(engine, '2026-12-17')).entries[0]!.origin, 'copy');
+  await deleteEntries(engine, (await dayOf(engine)).entries, 'breakfast');
+  assert.equal((await dayOf(engine)).entries.length, 0);
+  await snackbar.getState().snack!.undo();
+  assert.equal((await dayOf(engine)).entries.length, 1, 'Undo of the bulk delete');
+});
+
+test('a stack that logs itself does so once a day on this phone, and a deleted entry stays deleted', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  const slot = (await dayOf(engine)).mealSlots[0]!.id;
+  const supp = supplements(engine.sql, engine.owner)[0]!;
+  await engine.run('log_food', { at: at('07:00'), items: [{ foodId: supp.id, amount: 1 }] }); // makes the slots real
+  await engine.run('create_stack', { name: 'Morning', items: [{ foodId: supp.id, amount: 1 }], mealSlotId: slot, localTime: '07:30', autoLog: true });
+  await engine.run('create_stack', { name: 'By hand', items: [{ foodId: supp.id, amount: 1 }], mealSlotId: slot, localTime: null, autoLog: false });
+  assert.equal(await autoLogStacks(engine, DAY), 1);
+  const stacked = (await dayOf(engine)).entries.filter((e) => e.origin === 'stack');
+  assert.equal(stacked.length, 1);
+  await engine.run('delete_food_entry', { entryId: stacked[0]!.id });
+  assert.equal(await autoLogStacks(engine, DAY), 0, 'not again today');
+  assert.equal((await dayOf(engine)).entries.filter((e) => e.origin === 'stack').length, 0);
+  assert.equal(await autoLogStacks(engine, '2026-12-18'), 0, 'only today');
+});
+
+test('Describe drafts: each food searched on the phone, with the portion the sentence named', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  const drafts = draftsFor(engine, { items: [{ query: 'roti', amount: 2, unit: 'roti' }, { query: 'chicken curry', amount: 150, unit: 'g' }, { query: 'zzqx', amount: 1, unit: 'piece' }] }, DAY);
+  assert.equal(drafts.length, 3);
+  assert.match(drafts[0]!.matches[drafts[0]!.pick!]!.name.toLowerCase(), /roti|chapati/);
+  assert.equal(drafts[0]!.quantity, 2);
+  assert.ok(drafts[0]!.portion, 'two rotis by the roti portion');
+  assert.equal(drafts[1]!.portion, null);
+  assert.equal(drafts[1]!.quantity, 150);
+  assert.equal(drafts[2]!.pick, null, 'nothing matched');
+  const dal = findFoods(engine, 'dal', DAY, 1)[0]!;
+  const a = amountFor(engine, dal, { amount: 1, unit: 'katori' });
+  assert.ok(a.portion && /katori/i.test(a.portion.label));
+  assert.equal(describeOffered(2 * 1024 ** 3), false, 'below the memory floor');
+  assert.equal(describeOffered(null), false);
+  assert.equal(describeOffered(6 * 1024 ** 3), true);
+});
+
+test('Open Food Facts: a product becomes the user’s own food per 100 g, with its attribution', async () => {
+  const d = offToDraft({ product_name: 'Masala oats', brands: 'Saffola, Marico', quantity: '500 g', serving_quantity: '40', nutriments: { 'energy-kj_100g': 1600, 'proteins_100g': 12, 'sodium_100g': 0.8, 'vitamin-b12_100g': 0.0000012 } }, '8901138511265')!;
+  assert.equal(d.values.energy_j, 1.6e6);
+  assert.equal(d.values.protein_g, 12);
+  assert.equal(d.values.sodium_mg, 800);
+  assert.ok(Math.abs(d.values.vitamin_b12_ug! - 1.2) < 1e-9);
+  assert.equal(d.brand, 'Saffola');
+  assert.deepEqual(d.portions, [{ measureId: null, label: 'Serving', basisAmount: 40 }]);
+  assert.equal(d.source, 'off');
+  assert.equal(offToDraft({ quantity: '1 l', nutriments: { 'energy-kcal_100g': 42 } }, '1')!.basis.unit, 'ml');
+  assert.equal(offToDraft({ nutriments: {} }, '1'), null, 'no energy, no food');
+  const reply = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
+  assert.equal((await lookupBarcode('123', '1.0', reply(404, {}))).kind, 'unknown');
+  assert.equal((await lookupBarcode('123', '1.0', reply(200, { status: 0 }))).kind, 'unknown');
+  assert.equal((await lookupBarcode('123', '1.0', (async () => { throw new TypeError('offline'); }) as typeof fetch)).kind, 'offline');
+  let agent = '';
+  const found = await lookupBarcode('8901138511265', '1.0', (async (_u: string, init: RequestInit) => {
+    agent = (init.headers as Record<string, string>)['User-Agent']!;
+    return new Response(JSON.stringify({ status: 1, product: { product_name: 'X', nutriments: { 'energy-kcal_100g': 100 } } }), { status: 200 });
+  }) as unknown as typeof fetch);
+  assert.equal(found.kind, 'found');
+  assert.match(agent, /^Swole\/1\.0/, 'names the app, as Open Food Facts asks');
+});
+
+test('label lines read column by column go back into rows the parser reads', () => {
+  const line = (text: string, left: number, top: number) => ({ text, left, top, right: left + 100, bottom: top + 20 });
+  const rows = labelRows([line('Energy (kcal)', 0, 100), line('Protein (g)', 0, 130), line('Total Fat (g)', 0, 160), line('Carbohydrate (g)', 0, 190), line('Per 100 g', 200, 70), line('450', 200, 102), line('12.5', 200, 131), line('20', 200, 159), line('55', 200, 192)]);
+  assert.equal(rows.split('\n')[1], 'Energy (kcal)  450');
+  const draft = labelToDraft(parseLabel(rows), '8901234567890');
+  assert.ok(draft.read.includes('energy_j') && draft.read.includes('protein_g'));
+  assert.equal(draft.values.protein_g, 12.5);
+  assert.equal(draft.barcode, '8901234567890');
+});
+
+test('the source order follows the phone’s locale region', () => {
+  assert.equal(localeRegion('en-IN'), 'IN');
+  assert.equal(localeRegion('hi_IN'), 'IN');
+  assert.equal(localeRegion('en'), null);
+  assert.equal(regionOrder('IN')[0], 'indian_set');
+  assert.equal(regionOrder('GB')[0], 'usda_fdc');
+});
