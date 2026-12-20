@@ -12,7 +12,7 @@ import type { BaseTx } from '../db/tx.ts';
 import type { SleepSession } from '../db/lifestyle-aggregates.ts';
 import { isoAtOffset, offsetOf } from '../db/time.ts';
 import { SLEEP } from '../lifestyle-constants.ts';
-import { ageOn } from '../profile.ts';
+import { ageOnDay } from '../profile.ts';
 import {
   automaticTags,
   averageSleep,
@@ -323,7 +323,7 @@ export const listSleep = defineCommand({
     );
     const inRange = (d: string) => d >= input.fromDay && d <= input.toDay;
     const totals = dailyTotals(blocks);
-    const age = profile?.birthDate ? ageOn(profile.birthDate, new Date(tx.now)) : null;
+    const age = profile?.birthDate ? ageOnDay(profile.birthDate, input.toDay) : null;
     const needS = settings?.sleepNeedS ?? (age != null ? proposedNeedS(age) : null);
     const mainSources = blocks.filter((b) => b.isMain && b.day === input.toDay).map((b) => b.sourceId);
     // Baselines per source and signal: each night's value of the main sleep (2.8).

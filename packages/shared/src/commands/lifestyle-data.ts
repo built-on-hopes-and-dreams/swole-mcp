@@ -13,7 +13,7 @@ import { freshKeys } from '../db/positions.ts';
 import { localDay } from '../diet/day.ts';
 import { entryAmount, scaled, type Nutrients } from '../diet/totals.ts';
 import type { CalcBasis } from '../body/navy.ts';
-import { ageOn, ageOnDay } from '../profile.ts';
+import { ageOnDay } from '../profile.ts';
 import { TARGETS } from '../lifestyle-constants.ts';
 import { resolveRoutine } from '../routines.ts';
 import { CommandError } from './define.ts';
@@ -138,12 +138,12 @@ export interface BodyFacts {
   ageYears: number;
 }
 
-/** What the calculator and the guardrail need, or `invalid` naming what is missing. */
-export async function bodyFacts(tx: BaseTx, path: (string | number)[] = []): Promise<BodyFacts> {
+/** What the calculator and the guardrail need on a local day (age is on that day), or `invalid` naming what is missing. */
+export async function bodyFacts(tx: BaseTx, day: string, path: (string | number)[] = []): Promise<BodyFacts> {
   const [p, basis, w] = await Promise.all([tx.aggregate('profile', {}), calcBasis(tx), latestWeighIn(tx)]);
   const missing = [!basis && 'calculation basis (lifestyle settings)', !w && 'a weigh-in', p?.statureM == null && 'height', !p?.birthDate && 'birth date'].filter(Boolean);
   if (missing.length) throw new CommandError('invalid', `Targets need ${missing.join(', ')} first`, { path, reason: 'facts_missing', missing });
-  return { basis: basis!, massKg: w!.massKg, heightM: p!.statureM!, ageYears: ageOn(p!.birthDate!, new Date(tx.now)) };
+  return { basis: basis!, massKg: w!.massKg, heightM: p!.statureM!, ageYears: ageOnDay(p!.birthDate!, day) };
 }
 
 /** Under 18 on a day (one rule, `app.is_minor_on`): no birth date counts as a minor. */

@@ -240,3 +240,16 @@ test('a start from a template that is not on the phone starts nothing: never a p
   await engine.settled();
   assert.equal(engine.status().pending, 0);
 });
+
+test('a workout starts at the phone’s own UTC offset, so its day is the local one', async () => {
+  // 20:00 UTC on 14 Dec is 01:30 on 15 Dec in India (UTC+05:30).
+  const ist = () => Object.assign(new Date('2026-12-14T20:00:00.000Z'), { getTimezoneOffset: () => -330 });
+  const { engine } = testEngine(ME, { catalog: CATALOG, now: ist });
+  const active = createActiveWorkoutStore(engine);
+  active.actions.start();
+  await engine.settled();
+  const [row] = engine.read('workouts');
+  assert.equal(row!.utc_offset_min, 330);
+  assert.equal(row!.day, '2026-12-15');
+  assert.equal(active.getState().workout!.startedAt, '2026-12-15T01:30:00.000+05:30');
+});

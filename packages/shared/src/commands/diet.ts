@@ -1027,6 +1027,7 @@ export const calculateTargets = defineCommand({
     `The setup calculator (it saves nothing): from the latest weigh-in, height, age and calculation basis, resting energy (Mifflin–St Jeor, or Katch–McArdle with a body-fat reading from the last ${BODY.katchMcArdleMaxAgeDays} days) × the activity factor, plus the phase rate × 7,700 kcal/kg ÷ 7, with protein g/kg, fat 25% of energy, carbohydrate the rest and fibre 14 g per 1,000 kcal. Shows each formula. Under 18 there is no cut and no deficit.`,
   ...reads,
   input: z.strictObject({
+    day: day.describe("The user's local date the targets are for (required: Swole keeps no time zone); age is taken on it."),
     phase: z.enum(['cut', 'maintain', 'gain']),
     activityFactor: z.union(TARGETS.activityFactors.map((f) => z.literal(f)) as unknown as [z.ZodLiteral<1.2>, z.ZodLiteral<1.375>]).describe('1.2 sedentary, 1.375 light, 1.55 moderate, 1.725 very active, 1.9 extra active.'),
     rateKgPerWeek: z.number().min(-5).max(5).optional().describe('Default: cut 0.5% of body weight a week, gain 0.25%.'),
@@ -1036,7 +1037,7 @@ export const calculateTargets = defineCommand({
   output: z.object({ restingJ: z.number(), expenditureJ: z.number(), rateKgPerWeek: z.number(), targets: z.record(z.string(), targetOut), workings: z.array(z.string()), guard: z.object({ energyFloorJ: z.number(), lossLineKgPerWeek: z.number(), needsConfirmation: z.boolean() }) }),
   annotations: readOnly,
   async run(input, tx) {
-    const facts = await bodyFacts(tx);
+    const facts = await bodyFacts(tx, input.day);
     let recentBodyFat: number | null = null;
     if (input.method === 'katch_mcardle') {
       const [bf] = await tx.select('body_fat_readings', { at: { gte: new Date(Date.parse(tx.now) - BODY.katchMcArdleMaxAgeDays * 86_400_000).toISOString() } }, [['at', 'desc']], 1);
@@ -1133,7 +1134,7 @@ async function confirmationFor(tx: BaseTx, p: { id: string | null; effectiveFrom
 
 /** The plan as judged against the guardrail now (lines from the latest weigh-in and resting energy) and the confirmation in force. */
 async function judged(tx: BaseTx, p: { rateKgPerWeek: number; targets: PlanTargets; effectiveFrom: string; phase: string }, confirmed: Confirmation | null) {
-  const facts = await bodyFacts(tx);
+  const facts = await bodyFacts(tx, p.effectiveFrom);
   await refuseMinorDeficit(tx, p, facts);
   const lines = guardLines(facts.basis, mifflinStJeorJ(facts), facts.massKg);
   return { lines, judgement: judgePlan(p, lines, confirmed) };

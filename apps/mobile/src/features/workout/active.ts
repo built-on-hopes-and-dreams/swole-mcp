@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from 'zustand';
-import { commandUuid, exerciseOwner, startedWorkout, toLibraryEntry, type LibraryEntry, type MetricId, type Notice, type ScheduledRef, type Template, type Workout } from '@swole/shared';
+import { commandUuid, exerciseOwner, localIsoTime, startedWorkout, toLibraryEntry, type LibraryEntry, type MetricId, type Notice, type ScheduledRef, type Template, type Workout } from '@swole/shared';
 import type { Engine, RunOptions } from '../../data/engine';
 import type { PlanLinkIds } from '../templates/templates';
 import { keepEqual } from '../../lib/keepEqual';
@@ -193,7 +193,8 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
       act(() => {
         if (current() || store.getState().starting) return; // one running workout at a time; resume instead
         const changeId = engine.uuid();
-        const startedAt = engine.now().toISOString();
+        // At the phone's own offset: the workout's day, and every later time of it, are local (atWorkoutOffset).
+        const startedAt = localIsoTime(engine.now());
         const preview = optimisticStart(engine, changeId, startedAt, template, scheduled ?? null);
         // No preview: the template isn't on the phone or was deleted, so the start would be refused. Nothing starts, and the screen never waits on it blank.
         if (!preview) return warn('start_workout')(new Error(`No template with id ${template?.id} on this phone`));

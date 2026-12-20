@@ -214,9 +214,9 @@ test('stacks log once a day with name-based ids; saved meals; copy a day', async
 
 test('targets: calculator, guardrail proposals confirmed in the app, minors, fixed days', async () => {
   const s = store();
-  await s.fails('calculate_targets', { phase: 'cut', activityFactor: 1.55 }, 'invalid');
+  await s.fails('calculate_targets', { day: '2026-12-14', phase: 'cut', activityFactor: 1.55 }, 'invalid');
   await s.run('log_weight', { massKg: 80, at: AT });
-  const calc = (await s.run('calculate_targets', { phase: 'cut', activityFactor: 1.55 })).out;
+  const calc = (await s.run('calculate_targets', { day: '2026-12-14', phase: 'cut', activityFactor: 1.55 })).out;
   assert.equal(calc.rateKgPerWeek, -0.4);
   assert.equal(calc.guard.needsConfirmation, false);
   const t = (kcal: number) => ({ energyJ: kcal * KCAL, proteinG: 160, fatG: 60, carbohydrateG: 200, fibreG: 30 });
@@ -242,10 +242,22 @@ test('targets: calculator, guardrail proposals confirmed in the app, minors, fix
   assert.equal(day.target.energyJ, 2300 * KCAL);
 });
 
+test('age is taken on the local day the figures are for, not the UTC day of the command', async () => {
+  // 18th birthday 21 Dec; at 01:30 on 21 Dec in India it is still 20 Dec in UTC.
+  const s = store('2026-12-20T20:00:00.000Z', '2008-12-21');
+  await s.run('log_weight', { massKg: 80, at: '2026-12-21T01:00:00+05:30' });
+  const calc = (await s.run('calculate_targets', { day: '2026-12-21', phase: 'cut', activityFactor: 1.55 })).out;
+  // Mifflin–St Jeor, male basis: 10 × 80 kg + 6.25 × 180 cm − 5 × 18 y + 5 = 1,840 kcal; a cut is allowed at 18.
+  assert.equal(calc.restingJ, 1840 * KCAL);
+  await s.fails('calculate_targets', { day: '2026-12-20', phase: 'cut', activityFactor: 1.55 }, 'invalid', 'phase');
+  assert.equal((await s.run('list_sleep', { fromDay: '2026-12-21', toDay: '2026-12-21' })).out.needS, 8 * 3600, 'an adult’s need on the 18th birthday');
+  assert.equal((await s.run('list_sleep', { fromDay: '2026-12-20', toDay: '2026-12-20' })).out.needS, 9 * 3600, 'a teenager’s the day before');
+});
+
 test('under 18: no cut or loss target', async () => {
   const s = store('2026-12-14T04:00:00.000Z', '2010-01-01');
   await s.run('log_weight', { massKg: 60, at: '2026-12-14T08:00:00+05:30' });
-  await s.fails('calculate_targets', { phase: 'cut', activityFactor: 1.55 }, 'invalid', 'phase');
+  await s.fails('calculate_targets', { day: '2026-12-14', phase: 'cut', activityFactor: 1.55 }, 'invalid', 'phase');
   const t = { energyJ: 2400 * KCAL, proteinG: 90, fatG: 70, carbohydrateG: 300, fibreG: 30 };
   await s.fails('set_nutrition_plan', { effectiveFrom: '2026-12-14', phase: 'maintain', rateKgPerWeek: -0.2, targets: { training: t, rest: t, fasting: t } }, 'invalid', 'phase');
   // No deficit: a plan is checked against expenditure, which needs an activity factor until there is an estimate.

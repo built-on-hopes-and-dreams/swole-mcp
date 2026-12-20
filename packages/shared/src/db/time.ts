@@ -29,9 +29,9 @@ export function isoAtOffset(instant: string, offsetMin: number): string {
 
 
 /**
- * A clock reading written at that clock's own UTC offset (the phone's local time): a mutation's
- * issuedAt, so every command the phone runs, and the server's re-run of it, knows the local day
- * and time where it happened (lifestyle 2.3).
+ * A clock reading written at that clock's own UTC offset (the phone's local time): the `at` of a
+ * dated write and a workout's `startedAt`, so the command, and the server's re-run of it, know the
+ * local day and time where it happened (lifestyle 2.3). A mutation's issuedAt is the instant only.
  */
 export function localIsoTime(d: Date): string {
   return isoAtOffset(d.toISOString(), 0 - d.getTimezoneOffset() || 0);
