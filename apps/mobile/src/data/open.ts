@@ -10,6 +10,7 @@ import * as Crypto from 'expo-crypto';
 import { defaultDatabaseDirectory, openDatabaseSync } from 'expo-sqlite';
 import { bundledExerciseRelease, deviceId, prepareCatalog, type BundledExercises, type BundledVectors } from './catalog';
 import { createEngine, type Engine } from './engine';
+import { engineRegistry } from './inUse';
 import { foodPackPath } from './foodPack';
 import { prepareUserDb } from './schema';
 import { apiTransport } from './transport';
@@ -35,7 +36,17 @@ export function closeUserData(userId: string): void {
   opened.delete(userId);
 }
 
+/**
+ * Engines in use now (UserScope while signed in, a background run while it runs): a second opener of
+ * the same user's file gets the engine already open (data/inUse.ts).
+ */
+const inUse = engineRegistry({ open: (userId) => openUserData(userId), close: closeUserData });
+export const holdEngine = inUse.hold;
+export const withUserData = inUse.withEngine;
+
 export function openUserData(userId: string): Engine {
+  const open = inUse.engineOf(userId);
+  if (open) return open;
   const sql = openDatabaseSync(`user-${userId}.rel.db`);
   opened.set(userId, sql);
   sql.execSync('PRAGMA journal_mode = WAL');

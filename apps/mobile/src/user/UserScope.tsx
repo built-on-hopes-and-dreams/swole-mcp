@@ -5,7 +5,7 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { API_CONTRACT_VERSION, type Where } from '@swole/shared';
 import type { Engine } from '../data/engine';
-import { closeUserData, openAccounts, openUserData, startSync } from '../data/open';
+import { closeUserData, holdEngine, openAccounts, openUserData, startSync } from '../data/open';
 import { deleteForgotten, isForgotten } from '../data/forget';
 import { createLive, type Live } from '../data/live';
 import { createLiveMarks, rootKey, rootOf, type LiveMarks } from '../data/marks';
@@ -22,6 +22,7 @@ import { createRoutineStore, type RoutineStore } from '../features/routines/rout
 import { createShareStore, type ShareStore } from '../features/social/shares';
 import { startPhotoQueue } from '../features/photos/service';
 import { startHealthSync } from '../features/health/service';
+import { registerBackgroundTask } from '../features/background/task';
 import { postAnswerNotices } from '../features/sync/answerNotices';
 import { notices } from '../ui/notice/notices';
 
@@ -115,13 +116,18 @@ export function UserScopeProvider({ userId, children }: PropsWithChildren<{ user
   // syncing is stopped on sign-out so it can't push with the next user's token.
   // The live channel likewise closes on sign-out, so it can't hold the last user's token.
   useEffect(() => {
+    // While signed in, the background task uses this engine instead of opening another on the same file.
+    const release = holdEngine(scope.engine);
     const stopSync = startSync(scope.engine);
     const stopLive = scope.live.start();
     // Progress photos upload on their own queue, beside the outbox (lifestyle 2.4).
     const stopPhotos = startPhotoQueue(scope.engine);
     // Health Connect or Apple Health: an import on every foreground, writes after changes (lifestyle 2.8).
     const stopHealth = startHealthSync(scope.engine);
+    // The OS wakes the app now and then for the signed-in user (stacks, imports, reminders, a sync).
+    void registerBackgroundTask().catch((e) => console.warn('background: register failed', e));
     return () => {
+      release();
       stopHealth();
       stopPhotos();
       stopLive();

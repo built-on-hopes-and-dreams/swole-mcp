@@ -1,4 +1,6 @@
 import '../lib/query-runtime';
+// Defines the background task at the top of the bundle, where expo-task-manager needs it.
+import '../features/background/task';
 import { useEffect } from 'react';
 import { Stack, router, useRootNavigationState } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';

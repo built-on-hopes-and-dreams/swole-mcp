@@ -1,0 +1,64 @@
+// The background task's run and the one-engine-per-file rule: a run uses the screens' engine when they
+// hold one, else opens its own and closes it after (unless a screen took it up meanwhile); the run logs
+// today's automatic stacks once, imports, re-plans reminders and syncs, in that order.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { testEngine } from '../../../test/node-sqlite';
+import type { Engine } from '../../data/engine';
+import { engineRegistry } from '../../data/inUse';
+import { backgroundRun } from './run';
+
+const OWNER = '00000000-0000-4000-8000-00000000bb01';
+
+function registry() {
+  const opened: string[] = [];
+  const closed: string[] = [];
+  const r = engineRegistry({
+    open: (id) => {
+      opened.push(id);
+      return testEngine(id).engine;
+    },
+    close: (id) => void closed.push(id),
+  });
+  return { r, opened, closed };
+}
+
+test('a background run opens the file only when no screen holds it, and closes what it opened', async () => {
+  const { r, opened, closed } = registry();
+  await r.withEngine(OWNER, async () => undefined);
+  assert.deepEqual([opened.length, closed.length], [1, 1]);
+  const screens = testEngine(OWNER).engine;
+  const release = r.hold(screens);
+  let used: Engine | null = null;
+  await r.withEngine(OWNER, async (e) => void (used = e));
+  assert.equal(used, screens, 'the screens’ engine, not a second one');
+  assert.deepEqual([opened.length, closed.length], [1, 1]);
+  release();
+  assert.equal(r.engineOf(OWNER), null);
+});
+
+test('a screen that takes up the background run’s engine keeps it open', async () => {
+  const { r, closed } = registry();
+  await r.withEngine(OWNER, async (e) => {
+    r.hold(e);
+  });
+  assert.deepEqual(closed, []);
+  assert.ok(r.engineOf(OWNER));
+});
+
+test('the run: after today’s automatic stacks, the health store, reminders, then a sync', async () => {
+  const now = new Date('2026-12-15T03:00:00.000Z');
+  const { engine, sql } = testEngine(OWNER, { now: () => now });
+  sql.runSync(`INSERT INTO main.data_sources (owner_id, id, kind, package_name, label, seq, version) VALUES (?, ?, 'manual', NULL, 'Entered by hand', 1, 1)`, OWNER, randomUUID());
+  const steps: string[] = [];
+  const syncs: string[] = [];
+  const real = engine.sync.bind(engine);
+  engine.sync = async () => {
+    syncs.push('sync');
+    await real();
+  };
+  const order = { syncHealth: async () => void steps.push('health'), planReminders: async () => void steps.push('reminders') };
+  await backgroundRun(engine, order);
+  assert.deepEqual([...steps, ...syncs], ['health', 'reminders', 'sync']);
+});
