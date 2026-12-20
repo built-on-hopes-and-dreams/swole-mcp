@@ -49,7 +49,7 @@ export const SleepCard = memo(function SleepCard({
   onLog: () => void;
 }) {
   const t = useTheme();
-  const main = nightsOf(sleep).find((n) => n.isMain) ?? null;
+  const main = nightsOf(sleep).find((n) => n.isMain && n.shown) ?? null;
   const m = main?.metrics ?? null;
   const day = sleep?.days[0] ?? null;
   const hrv = baselinesOf(sleep).find((b) => b.signal === 'hrv_rmssd' && b.sourceId === main?.sourceId) ?? null;
