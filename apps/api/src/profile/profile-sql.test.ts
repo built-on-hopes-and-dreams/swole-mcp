@@ -83,7 +83,7 @@ describe('profile', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)'
     assert.equal((await push('update_profile', { displayName: '  Mike   T ', birthDate: '1995-04-02', sex: 'male', statureM: 1.8 })).status, 'committed');
     const noWeight = await push('complete_onboarding', {});
     assert.deepEqual(noWeight.error?.detail.missing, ['weighIn']);
-    assert.equal((await push('log_weight', { massKg: 80 })).status, 'committed');
+    assert.equal((await push('log_weight', { massKg: 80, at: '2026-12-19T08:00:00+05:30' })).status, 'committed');
     assert.equal((await push('complete_onboarding', {})).status, 'committed');
     const m = await me();
     assert.ok(m.profile.onboardedAt);

@@ -12,7 +12,7 @@ import { birthDateSchema, displayNameSchema, statureSchema, usernameSchema, SEXE
 import { PRIVACY_KINDS, PRIVACY_KIND_AUDIENCES, SOCIAL_LIMITS, SOCIAL_NOTIFICATION_KINDS, privacySettingsSchema, type Audience } from '../social.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { unitPrefsSchema } from '../units.ts';
-import { isoTime, profileView } from './data.ts';
+import { happenedAt, isoTime, profileView } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 
 const doneOut = z.object({ notices: z.array(noticeSchema) });
@@ -143,7 +143,7 @@ export const logWeight = defineCommand({
   scopes: ['write:body'],
   input: z.strictObject({
     massKg,
-    at: isoTime.optional().describe('When (ISO with offset). Defaults to now.'),
+    at: happenedAt('When the user weighed'),
     method: z.enum(['scale', 'manual', 'estimate']).default('manual'),
     note: weighInNote.default(''),
     idempotencyKey: idempotencyKeySchema,
@@ -151,7 +151,7 @@ export const logWeight = defineCommand({
   output: z.object({ weighIn: z.object({ id: z.string(), version: z.string(), at: z.string(), massKg: z.number() }), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
-    const at = input.at ?? tx.now;
+    const at = input.at;
     // A weigh-in may be as far ahead of the command's time as a phone's clock may be ahead of the server's.
     if (Date.parse(at) > Date.parse(tx.now) + ISSUED_AT_SKEW_MS) throw new CommandError('invalid', `It is in the future (now is ${tx.now})`, { path: ['at'] });
     const id = tx.uuid();

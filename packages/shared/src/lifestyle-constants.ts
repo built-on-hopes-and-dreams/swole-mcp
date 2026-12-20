@@ -79,7 +79,21 @@ export const DIET = {
   familyOrderIndia: ['indian_set', 'supplements', 'cofid', 'usda_sr', 'usda_fdc', 'cnf', 'bls', 'fsvo'] as const,
   /** Elsewhere: USDA first (the deepest nutrient coverage). */
   familyOrderDefault: ['usda_fdc', 'usda_sr', 'cnf', 'cofid', 'bls', 'fsvo', 'indian_set', 'supplements'] as const,
+  /**
+   * Adherence (get_nutrition_summary): a complete day is on target when its energy is within ±10% of
+   * the day's energy target. A product choice, not a published figure: wide enough to absorb the
+   * error of a carefully kept log (table and label energy values differ from what was eaten by about
+   * that much), narrow enough that "on target" still means something.
+   */
+  adherenceBand: 0.1,
 } as const;
+
+/**
+ * The westernmost civil UTC offset (UTC−12:00). A day nothing was written on yet carries no offset of
+ * its own (2.3: the offset of the first write decides when a day ends), so it counts as ended only
+ * once it has ended everywhere.
+ */
+export const WESTERNMOST_OFFSET_MIN = -720;
 
 export const SLEEP = {
   /** An awake run inside the sleep period counts as an awakening from this long: 2 × 30-s scoring epochs. */

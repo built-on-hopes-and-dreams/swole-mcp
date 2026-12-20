@@ -16,3 +16,12 @@ export function isoAtOffset(instant: string, offsetMin: number): string {
   return `${local}${offsetMin < 0 ? '-' : '+'}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
 }
 
+
+/**
+ * A clock reading written at that clock's own UTC offset (the phone's local time): a mutation's
+ * issuedAt, so every command the phone runs, and the server's re-run of it, knows the local day
+ * and time where it happened (lifestyle 2.3).
+ */
+export function localIsoTime(d: Date): string {
+  return isoAtOffset(d.toISOString(), 0 - d.getTimezoneOffset() || 0);
+}

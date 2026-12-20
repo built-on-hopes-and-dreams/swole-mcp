@@ -19,11 +19,11 @@ test('diet, body and sleep commands run on the phone and queue for push', async 
   const recipe = (await run('create_food', { kind: 'recipe', name: 'My dal', ingredients: [{ foodId: 'f-in-masoor-dal', amount: 300 }, { foodId: 'f-cnf-7829', amount: 10 }], yieldG: 310 })) as { food: { id: string } };
   await run('log_food', { at: '2026-12-19T20:00:00+05:30', items: [{ foodId: recipe.food.id, amount: 200 }] });
   await run('log_water', { at: '2026-12-19T10:00:00+05:30', volumeM3: 0.00025 });
-  await run('set_day_status', { day: '2026-12-19', complete: true });
+  await run('set_day_status', { day: '2026-12-19', utcOffsetMin: 330, complete: true });
   await run('log_body_fat', { at: '2026-12-19T08:00:00+05:30', fraction: 0.18, method: 'scale' });
   await run('log_measurements', { at: '2026-12-19T08:05:00+05:30', readings: [{ siteId: 'waist_navel', lengthM: 0.84 }] });
   await run('log_sleep', { startAt: '2026-12-18T23:30:00+05:30', endAt: '2026-12-19T07:00:00+05:30' });
-  await run('log_sleep_checkin', { day: '2026-12-19', rested: 3, quality: 4 });
+  await run('log_sleep_checkin', { at: '2026-12-19T08:30:00+05:30', rested: 3, quality: 4 });
   const n = (t: string) => sql.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM main."${t}" WHERE owner_id = ?`, OWNER)!.n;
   assert.equal(n('food_entries'), 3);
   assert.equal(n('meal_slots'), 4, 'the default slots, made on first use');

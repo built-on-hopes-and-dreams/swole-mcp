@@ -13,7 +13,7 @@ import { textInput } from '../db/limits.ts';
 import { assignPositions } from '../db/positions.ts';
 import { NUTRIENT_REFERENCES } from '../db/references.gen.ts';
 import type { BaseTx } from '../db/tx.ts';
-import { ENTRY_ORIGIN_IDS, type FoodEntry, type FoodRevision, type MealItem, type NutritionPlan } from '../db/lifestyle-aggregates.ts';
+import { ENTRY_ORIGIN_IDS, type DayStatus, type FoodEntry, type FoodRevision, type MealItem, type NutritionPlan } from '../db/lifestyle-aggregates.ts';
 import { offsetOf, isoAtOffset } from '../db/time.ts';
 import { dailyWeights } from '../body/trend.ts';
 import { countsAsComplete, effectiveKind, isDayFixed } from '../diet/day.ts';
@@ -22,9 +22,9 @@ import { NUTRIENT_IDS, NUTRIENTS, type NutrientId } from '../diet/nutrients.ts';
 import { DAY_KINDS, TargetRuleError, guardLines, judgePlan, mifflinStJeorJ, planOn, proposePlan, type DayKind, type PlanTargets } from '../diet/targets.ts';
 import { recipeValues, totals, type Nutrients } from '../diet/totals.ts';
 import { FOOD_SOURCES, HOUSEHOLD_MEASURES, DIET_TYPES } from '../diet/vocab.ts';
-import { TARGETS } from '../lifestyle-constants.ts';
+import { DIET, TARGETS, WESTERNMOST_OFFSET_MIN } from '../lifestyle-constants.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
-import { isoTime } from './data.ts';
+import { happenedAt, isoTime, utcOffsetMinSchema } from './data.ts';
 import { CommandError, checkVersion, defineCommand, found, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import {
   bodyFacts,
@@ -393,11 +393,11 @@ export const logFood = defineCommand({
   name: 'log_food',
   title: 'Log food',
   description:
-    'Logs what was eaten: one or more items (a food id with an amount in its basis unit or a portion and quantity, or a quick add with a label and values), at a time (default now) in a meal slot (default: the slot whose usual time is nearest). "Log lunch: two rotis, dal, 150 g chicken" is one call with three items. Returns each entry with its version.',
+    'Logs what was eaten: one or more items (a food id with an amount in its basis unit or a portion and quantity, or a quick add with a label and values), at a time with the user\'s UTC offset (required: it decides the day) in a meal slot (default: the slot whose usual time is nearest that local time). "Log lunch: two rotis, dal, 150 g chicken" is one call with three items. Returns each entry with its version.',
   ...writes,
   input: z.strictObject({
     items: z.array(logItem).min(1).max(50),
-    at: isoTime.optional().describe('When it was eaten (ISO with offset). Defaults to now.'),
+    at: happenedAt('When it was eaten'),
     mealSlotId: z.uuid().optional().describe('A meal slot from get_day. Default: by time.'),
     origin: z.enum(ENTRY_ORIGIN_IDS).optional().describe('How it was logged (the app says; agents leave it out).'),
     idempotencyKey: idempotencyKeySchema,
@@ -405,7 +405,7 @@ export const logFood = defineCommand({
   output: z.object({ entries: z.array(entryRef), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
-    const at = input.at ?? tx.now;
+    const at = input.at;
     notFuture(tx, at, ['at']);
     const mealSlotId = await slotFor(tx, at, input.mealSlotId, ['mealSlotId']);
     const origin = tx.actor.kind === 'agent' ? 'agent' : (input.origin ?? 'search');
@@ -619,14 +619,14 @@ export const deleteSavedMeal = defineCommand({
 export const logSavedMeal = defineCommand({
   name: 'log_saved_meal',
   title: 'Log a saved meal',
-  description: 'Logs every item of a saved meal, at a time (default now) in a meal slot (default by time).',
+  description: "Logs every item of a saved meal, at a time with the user's UTC offset (required: it decides the day) in a meal slot (default by that local time).",
   ...writes,
-  input: z.strictObject({ savedMealId: z.uuid(), at: isoTime.optional(), mealSlotId: z.uuid().optional(), idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ savedMealId: z.uuid(), at: happenedAt('When it was eaten'), mealSlotId: z.uuid().optional(), idempotencyKey: idempotencyKeySchema }),
   output: z.object({ entries: z.array(entryRef), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
     const meal = await liveSavedMeal(tx, input.savedMealId, undefined, false);
-    const at = input.at ?? tx.now;
+    const at = input.at;
     notFuture(tx, at, ['at']);
     const mealSlotId = await slotFor(tx, at, input.mealSlotId, ['mealSlotId']);
     const out = [];
@@ -721,18 +721,18 @@ export const stackEntryId = (tx: BaseTx, stackId: string, day: string, position:
 export const logStack = defineCommand({
   name: 'log_stack',
   title: 'Log a daily stack',
-  description: 'Logs a daily stack for a day (default today), at its local time. Logging it again the same day adds nothing.',
+  description:
+    "Logs a daily stack on the day of `at` (a time with the user's UTC offset, required: it decides the day), at the stack's own local time when it has one, else at `at`. Logging it again the same day adds nothing.",
   ...writes,
-  input: z.strictObject({ stackId: z.uuid(), day: day.optional(), idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ stackId: z.uuid(), at: happenedAt('When it was taken (its day; the time too when the stack has no local time)'), idempotencyKey: idempotencyKeySchema }),
   output: z.object({ entries: z.array(entryRef), added: z.number(), notices: z.array(noticeSchema) }),
   annotations: { ...write, idempotentHint: true },
   async run(input, tx) {
     const s = await liveStack(tx, input.stackId, undefined, false);
-    const off = offsetOf(tx.now);
-    const d = input.day ?? dayOf(tx.now);
-    const hm = s.localTime ?? isoAtOffset(tx.now, off).slice(11, 16);
-    const at = isoAtOffset(new Date(Date.parse(`${d}T${hm}:00Z`) - off * 60_000).toISOString(), off);
-    notFuture(tx, at, ['day']);
+    const off = offsetOf(input.at);
+    const d = dayOf(input.at);
+    const at = s.localTime ? isoAtOffset(new Date(Date.parse(`${d}T${s.localTime}:00Z`) - off * 60_000).toISOString(), off) : isoAtOffset(input.at, off);
+    notFuture(tx, at, ['at']);
     const entries = await itemEntries(tx, s.items, { at, mealSlotId: s.mealSlotId, origin: 'stack', stackId: s.id }, (i) => stackEntryId(tx, s.id, d, i));
     const out = [];
     let added = 0;
@@ -750,8 +750,12 @@ export const logStack = defineCommand({
 
 // ── days: kind, completeness, water ───────────────────────────────────────────
 
-/** The day's stored status, else the kind it starts with (from the routine's plan). */
-async function dayKindOf(tx: BaseTx, d: string) {
+/**
+ * The day's stored status, else the kind it starts with (from the routine's plan): one rule for every
+ * command that reads a day's kind (get_day, get_nutrition_summary, set_day_status). `offset` is the
+ * stored status's offset (when the day ends), null while the day has none.
+ */
+export async function dayKindOf(tx: BaseTx, d: string): Promise<{ kind: DayKind; complete: boolean; stored: DayStatus | null; offset: number | null }> {
   const stored = await tx.aggregate('day_status', { day: d });
   if (stored) return { kind: stored.kind, complete: stored.complete, stored, offset: stored.utcOffsetMin };
   const [settings, planned, workouts] = await Promise.all([
@@ -763,7 +767,7 @@ async function dayKindOf(tx: BaseTx, d: string) {
     kind: effectiveKind({ stored: null, routinePlansWorkout: planned, workoutDone: workouts.length > 0, workoutMakesTrainingDay: settings?.workoutMakesTrainingDay ?? false }),
     complete: false,
     stored: null,
-    offset: offsetOf(tx.now),
+    offset: null,
   };
 }
 
@@ -771,17 +775,18 @@ export const setDayStatus = defineCommand({
   name: 'set_day_status',
   title: "Set a day's kind or mark it complete",
   description:
-    "Sets a day's kind (training, rest or fasting: a fasting day counts as complete and uses its own targets) or marks it complete (every food that day is logged; only complete days count toward the expenditure estimate). A day is fixed once it has ended: its kind and completeness no longer change.",
+    "Sets a day's kind (training, rest or fasting: a fasting day counts as complete and uses its own targets) or marks it complete (every food that day is logged; only complete days count toward the expenditure estimate). A day is fixed once it has ended at the user's UTC offset (utcOffsetMin, required; the offset of the day's first status is kept): its kind and completeness no longer change.",
   ...writes,
-  input: z.strictObject({ day, kind: z.enum(DAY_KINDS).optional(), complete: z.boolean().optional(), version: optionalVersionSchema, idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ day, utcOffsetMin: utcOffsetMinSchema, kind: z.enum(DAY_KINDS).optional(), complete: z.boolean().optional(), version: optionalVersionSchema, idempotencyKey: idempotencyKeySchema }),
   output: z.object({ day: z.string(), kind: z.enum(DAY_KINDS), complete: z.boolean(), notices: z.array(noticeSchema) }),
   annotations: write,
   coalesceKey: (i) => `day_status:${i.day}:${[i.kind != null && 'k', i.complete != null && 'c'].filter(Boolean).join('')}`,
   async run(input, tx) {
     const cur = await dayKindOf(tx, input.day);
     if (cur.stored && input.version != null) await checkVersion(tx, 'day_statuses', { day: input.day }, input.version, 'day_status');
-    if (isDayFixed(input.day, cur.offset, tx.now)) throw new CommandError('conflict', `${input.day} has ended: its kind and completeness are fixed`, { path: ['day'], reason: 'day_fixed' });
-    const next = { day: input.day, kind: input.kind ?? cur.kind, complete: input.complete ?? cur.complete, utcOffsetMin: cur.stored?.utcOffsetMin ?? offsetOf(tx.now) };
+    const offset = cur.offset ?? input.utcOffsetMin;
+    if (isDayFixed(input.day, offset, tx.now)) throw new CommandError('conflict', `${input.day} has ended: its kind and completeness are fixed`, { path: ['day'], reason: 'day_fixed' });
+    const next = { day: input.day, kind: input.kind ?? cur.kind, complete: input.complete ?? cur.complete, utcOffsetMin: offset };
     await tx.put('day_status', cur.stored, next);
     return { day: next.day, kind: next.kind, complete: next.complete, notices: [] };
   },
@@ -797,7 +802,7 @@ export const logWater = defineCommand({
       volumeM3: z.number().gt(0).max(0.005).optional(),
       glasses: z.number().int().min(1).max(20).optional(),
       bottles: z.number().int().min(1).max(10).optional(),
-      at: isoTime.optional(),
+      at: happenedAt('When it was drunk'),
       idempotencyKey: idempotencyKeySchema,
     }),
   output: z.object({ entry: entryRef, notices: z.array(noticeSchema) }),
@@ -812,7 +817,7 @@ export const logWater = defineCommand({
       if (!size) throw new CommandError('invalid', `No ${input.glasses != null ? 'glass' : 'bottle'} size is set: send volumeM3`, { path: [input.glasses != null ? 'glasses' : 'bottles'] });
       volume = size * (input.glasses ?? input.bottles!);
     }
-    const at = input.at ?? tx.now;
+    const at = input.at;
     notFuture(tx, at, ['at']);
     const id = tx.uuid();
     await tx.put('water_entry', null, { id, at, volumeM3: volume });
@@ -872,7 +877,8 @@ async function dayView(tx: BaseTx, d: string) {
     day: d,
     kind: status.kind,
     complete: countsAsComplete(status),
-    fixed: isDayFixed(d, status.offset, tx.now),
+    // A day ends at its status's offset, else at its first entry's; a day nothing was written on ends once it has ended everywhere.
+    fixed: isDayFixed(d, status.offset ?? (entries[0] ? offsetOf(entries[0].value.at) : WESTERNMOST_OFFSET_MIN), tx.now),
     target: plan ? plan.targets[status.kind] : null,
     planId: plan?.id ?? null,
     mealSlots: slotsLive.map((s) => ({ id: s.value.id, name: s.value.name, usualTime: s.value.usualTime })),
@@ -932,7 +938,7 @@ export const getNutritionSummary = defineCommand({
   name: 'get_nutrition_summary',
   title: 'Get a nutrition summary',
   description:
-    'A range of days (at most 92): each day’s energy, protein, fat, carbohydrate and fibre, kind, completeness and energy target; the averages over complete days; adherence (complete days within 10% of their energy target); and the expenditure estimate from the weight trend and the log over the 28 days ending on toDay (with its 80% range, or what it still needs). The estimate is in terms of the log: an under-report lowers it by the same amount.',
+    `A range of days (at most ${SUMMARY_MAX_DAYS}): each day’s energy, protein, fat, carbohydrate and fibre, kind, completeness and energy target; the averages over complete days; adherence (complete days within ${DIET.adherenceBand * 100}% of their energy target); and the expenditure estimate from the weight trend and the log over the 28 days ending on toDay (with its 80% range, or what it still needs). The estimate is in terms of the log: an under-report lowers it by the same amount.`,
   ...reads,
   input: z.strictObject({ fromDay: day, toDay: day }),
   output: z.object({ days: z.array(z.unknown()), averages: z.record(z.string(), z.number()).nullable(), adherence: z.object({ within: z.number(), of: z.number() }), expenditure: z.unknown() }),
@@ -964,7 +970,8 @@ export const getNutritionSummary = defineCommand({
       intake.push({ day: d, energyJ: t.energy_j.total, complete });
       if (d < input.fromDay) continue;
       const plan = planOn(plans, d);
-      const kind: DayKind = s?.kind ?? 'rest';
+      // One rule for a day's kind (get_day's): its stored status, else what it starts as from the routine's plan.
+      const kind: DayKind = s ? s.kind : (await dayKindOf(tx, d)).kind;
       days.push({ day: d, kind, complete, entries: t.energy_j.of, energyJ: t.energy_j.total, proteinG: t.protein_g.total, fatG: t.fat_g.total, carbohydrateG: t.carbohydrate_g.total, fibreG: t.fibre_g.total, targetEnergyJ: plan?.targets[kind].energyJ ?? null });
     }
     const done = days.filter((d) => d.complete);
@@ -974,7 +981,7 @@ export const getNutritionSummary = defineCommand({
     return {
       days,
       averages: done.length ? { energyJ: avg('energyJ'), proteinG: avg('proteinG'), fatG: avg('fatG'), carbohydrateG: avg('carbohydrateG'), fibreG: avg('fibreG'), days: done.length } : null,
-      adherence: { within: withTarget.filter((d) => Math.abs(d.energyJ - d.targetEnergyJ!) <= 0.1 * d.targetEnergyJ!).length, of: withTarget.length },
+      adherence: { within: withTarget.filter((d) => Math.abs(d.energyJ - d.targetEnergyJ!) <= DIET.adherenceBand * d.targetEnergyJ!).length, of: withTarget.length },
       expenditure: exp.ok ? { energyJ: exp.value.energyJ, lowJ: exp.value.lowJ, highJ: exp.value.highJ, completeDays: exp.value.completeDays, weighInDays: exp.value.weighInDays } : { notYet: true, completeDays: exp.completeDays, weighInDays: exp.weighInDays, needs: exp.needs },
     };
   },
@@ -1052,15 +1059,14 @@ export const calculateTargets = defineCommand({
 export const getNutritionPlan = defineCommand({
   name: 'get_nutrition_plan',
   title: 'Get targets',
-  description: 'The plan in force on a day (default today), proposed plans waiting for the user to confirm in the app, and the plan history.',
+  description: "The plan in force on a day (the user's local date: required, Swole keeps no time zone), proposed plans waiting for the user to confirm in the app, and the plan history.",
   ...reads,
-  input: z.strictObject({ day: day.optional() }),
+  input: z.strictObject({ day }),
   output: z.object({ current: planOut.nullable(), proposed: z.array(planOut), history: z.array(planOut) }),
   annotations: readOnly,
   async run(input, tx) {
     const all = await tx.aggregateList('nutrition_plan', {}, [['effective_from', 'desc'], ['id', 'asc']]);
-    const d = input.day ?? dayOf(tx.now);
-    const current = planOn(all.map((x) => x.value), d);
+    const current = planOn(all.map((x) => x.value), input.day);
     const view = (x: (typeof all)[number]) => planView(x.value, String(x.root.version));
     return {
       current: current ? view(all.find((x) => x.value.id === current.id)!) : null,

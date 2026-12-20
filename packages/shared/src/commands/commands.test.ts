@@ -456,7 +456,7 @@ test('profile: onboarding needs every step and a weigh-in; a username is set onc
   await s.fails('set_username', { username: 'other' }, 'conflict', undefined, { actor: APP });
   await s.run('update_profile', { displayName: 'Lifter', birthDate: '1990-01-01', sex: 'male', statureM: 1.8, units: { system: 'imperial', custom: {} } }, { actor: APP });
   await assert.rejects(() => s.run('complete_onboarding', {}, { actor: APP }), /weighIn/);
-  await s.run('log_weight', { massKg: 82 }, { actor: APP });
+  await s.run('log_weight', { massKg: 82, at: '2026-12-14T08:00:00+05:30' }, { actor: APP });
   await s.run('complete_onboarding', {}, { actor: APP });
   const p = (await s.run('get_profile', {})).out;
   assert.deepEqual([p.bodyMassKg, p.statureM, p.units.system], [82, 1.8, 'imperial']);

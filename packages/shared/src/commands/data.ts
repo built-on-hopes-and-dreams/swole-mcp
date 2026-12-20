@@ -134,6 +134,22 @@ export async function checkScheduled(tx: BaseTx, ref: ScheduledRef | null, selfI
 
 export const isoTime = z.iso.datetime({ offset: true });
 
+/**
+ * When a dated thing happened, at the UTC offset where it happened (lifestyle 2.3): its day and clock
+ * time are local to that offset. Required on every dated write: Swole keeps no time zone, and the
+ * server's clock (an agent's command time) reads UTC, so there is no "now" to stand in for it.
+ */
+export const happenedAt = (what: string) =>
+  isoTime.describe(`${what}: ISO 8601 with the UTC offset where the user was, e.g. 2026-12-19T13:05:00+05:30 (that offset decides its day and meal slot). Required.`);
+
+/** The UTC offset where the user is, for a dated write that names a day rather than a time (2.3). */
+export const utcOffsetMinSchema = z
+  .number()
+  .int()
+  .min(-840)
+  .max(840)
+  .describe('The UTC offset where the user is, in minutes (India 330, London 0 or 60, New York -300 or -240). Required: Swole keeps no time zone.');
+
 /** Your profile as commands and GET /me read it: the profile rows, your latest weigh-in, your privacy settings. */
 export async function profileView(tx: BaseTx): Promise<{ profile: ProfileData; bodyMassKg: number | null; privacy: PrivacySettings; bio: string }> {
   const [profile, privacy, weighIn] = await Promise.all([tx.aggregate('profile', {}), tx.aggregate('privacy', {}), latestWeighIn(tx)]);

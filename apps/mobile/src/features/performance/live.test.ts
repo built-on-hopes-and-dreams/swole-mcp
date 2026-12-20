@@ -53,7 +53,9 @@ async function setup(exercise: Omit<TemplateExercise, 'id' | 'sets' | 'templateE
     fn();
     await engine.settled();
   };
-  return { engine, library, active, live, start, finish, act };
+  /** The engine's clock as the phone reads it (the last command's time). */
+  const clockIso = () => new Date(clock).toISOString();
+  return { engine, library, active, live, start, finish, act, clockIso };
 }
 
 test('live medals: a tick makes news, a reset clears it, finishing keeps the medals', async () => {
@@ -114,7 +116,7 @@ test('live medals: a tick makes news, a reset clears it, finishing keeps the med
 });
 
 test('live medals: the finish stores what the live ranking showed, with the body weight of the latest weigh-in by the start', async () => {
-  const { engine, library, active, live, start, finish, act } = await setup({ exerciseId: 'cat-dip', name: 'Dips', metrics: ['added_load', 'reps'], setTypes: ['main'], display: {}, note: '' }, { added_load: 10, reps: 8 });
+  const { engine, library, active, live, start, finish, act, clockIso } = await setup({ exerciseId: 'cat-dip', name: 'Dips', metrics: ['added_load', 'reps'], setTypes: ['main'], display: {}, note: '' }, { added_load: 10, reps: 8 });
   // The account's manual source, as sign-up makes it on the server (the snapshot brings it).
   engine.sql.runSync(`INSERT INTO data_sources (owner_id, id, kind, label) VALUES (?, ?, 'manual', 'Swole')`, ME, randomUUID());
   await engine.run('log_weight', { massKg: 80, at: '2026-12-01T08:00:00.000Z' });
@@ -128,7 +130,7 @@ test('live medals: the finish stores what the live ranking showed, with the body
   await session([10, 10]);
   // A weigh-in after the start doesn't move this workout's body weight, live or finished.
   const second = session([15, 12.5]);
-  await engine.run('log_weight', { massKg: 95 });
+  await engine.run('log_weight', { massKg: 95, at: clockIso() });
   const { done, ranks } = await second;
   assert.equal(done.bodyMassKg, 80, 'the finish took the latest weigh-in');
   assert.ok(done.records.length > 0, 'a heavier session earns medals');

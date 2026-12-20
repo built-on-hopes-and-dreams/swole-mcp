@@ -29,6 +29,8 @@ const catFood = (id: string, name: string, values: Food['current']['values'], po
 });
 
 const ROTI_PORTION = '22222222-2222-4222-8222-222222222222';
+/** A local time in India (UTC+05:30), as the phone and agents send it. */
+const AT = '2026-12-14T13:05:00+05:30';
 
 function store(start = '2026-12-14T16:00:00.000Z', birthDate = '1995-05-01') {
   const db = new MemDb();
@@ -98,17 +100,51 @@ test('log_food: catalogue food by amount and by portion, a quick add, default me
 
 test('log_food input rules', async () => {
   const s = store();
-  await s.fails('log_food', { items: [{ foodId: 'f-roti' }] }, 'invalid', 'amount');
-  await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10, portionId: ROTI_PORTION }] }, 'invalid', 'amount');
-  await s.fails('log_food', { items: [{ quick: { label: 'x', values: { protein_g: 3 } } }] }, 'invalid', 'energy_j');
-  await s.fails('log_food', { items: [{ foodId: 'f-nope', amount: 10 }] }, 'not_found', 'foodId');
+  await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10 }] }, 'invalid', 'at');
+  await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10 }], at: '2026-12-14T13:05:00' }, 'invalid', 'at');
+  await s.fails('log_food', { items: [{ foodId: 'f-roti' }], at: AT }, 'invalid', 'amount');
+  await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10, portionId: ROTI_PORTION }], at: AT }, 'invalid', 'amount');
+  await s.fails('log_food', { items: [{ quick: { label: 'x', values: { protein_g: 3 } } }], at: AT }, 'invalid', 'energy_j');
+  await s.fails('log_food', { items: [{ foodId: 'f-nope', amount: 10 }], at: AT }, 'not_found', 'foodId');
   await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10 }], at: '2027-01-01T00:00:00Z' }, 'invalid', 'at');
-  await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10, extra: 1 }] }, 'invalid');
+  await s.fails('log_food', { items: [{ foodId: 'f-roti', amount: 10, extra: 1 }], at: AT }, 'invalid');
+});
+
+test('dated writes take the offset where they happened: the local day and slot, never the UTC one', async () => {
+  // 01:30 on the 15th in India is 20:00 on the 14th in UTC.
+  const s = store('2026-12-14T21:00:00.000Z');
+  await s.fails('log_food', { items: [{ foodId: 'f-dal', amount: 100 }] }, 'invalid', 'at');
+  await s.run('log_food', { items: [{ foodId: 'f-dal', amount: 100 }], at: '2026-12-15T01:30:00+05:30' });
+  assert.equal((await s.run('get_day', { day: '2026-12-15' })).out.entries.length, 1, 'on the local day');
+  assert.equal((await s.run('get_day', { day: '2026-12-14' })).out.entries.length, 0, 'not on the UTC day');
+  await s.fails('log_water', { glasses: 1 }, 'invalid', 'at');
+  await s.run('log_water', { glasses: 1, at: '2026-12-15T01:31:00+05:30' });
+  assert.equal(s.db.all('water_entries')[0]!.day, '2026-12-15');
+  await s.fails('log_weight', { massKg: 80 }, 'invalid', 'at');
+  await s.run('log_weight', { massKg: 80, at: '2026-12-15T01:32:00+05:30' });
+  assert.equal(s.db.all('weigh_ins')[0]!.day, '2026-12-15');
+  await s.fails('log_body_fat', { fraction: 0.2, method: 'scale' }, 'invalid', 'at');
+  await s.fails('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.38 }] }, 'invalid', 'at');
+  // A stack is logged on the local day of `at`, at its own local time on that day.
+  const slots = (await s.run('get_day', { day: '2026-12-15' })).out.mealSlots;
+  const st = (await s.run('create_stack', { name: 'Night', items: [{ foodId: 'f-dal', amount: 10 }], mealSlotId: slots[3].id, localTime: '01:00' })).out.stack;
+  await s.fails('log_stack', { stackId: st.id }, 'invalid', 'at');
+  await s.run('log_stack', { stackId: st.id, at: '2026-12-15T01:33:00+05:30' });
+  const stacked = s.db.all('food_entries').filter((r) => r.stack_id === st.id);
+  assert.deepEqual(stacked.map((r) => [r.day, r.utc_offset_min]), [['2026-12-15', 330]]);
+  // A check-in's day is the local date of when it was answered.
+  await s.fails('log_sleep_checkin', { rested: 3, quality: 3 }, 'invalid', 'at');
+  assert.equal((await s.run('log_sleep_checkin', { rested: 3, quality: 3, at: '2026-12-15T01:34:00+05:30' })).out.day, '2026-12-15');
+  // A day's kind needs the offset where the user is; the day ends at that offset.
+  await s.fails('set_day_status', { day: '2026-12-15', kind: 'training' }, 'invalid', 'utcOffsetMin', { actor: APP });
+  await s.run('set_day_status', { day: '2026-12-15', utcOffsetMin: 330, kind: 'training' }, { actor: APP });
+  assert.equal(s.db.all('day_statuses')[0]!.utc_offset_min, 330);
+  await s.fails('get_nutrition_plan', {}, 'invalid', 'day');
 });
 
 test('entries: versions, stale, undo', async () => {
   const s = store();
-  const [e] = (await s.run('log_food', { items: [{ foodId: 'f-dal', amount: 100 }] })).out.entries;
+  const [e] = (await s.run('log_food', { items: [{ foodId: 'f-dal', amount: 100 }], at: AT })).out.entries;
   await s.fails('update_food_entry', { entryId: e.id, amount: 200 }, 'invalid', 'version');
   const upd = await s.run('update_food_entry', { entryId: e.id, version: e.version, amount: 200 });
   await s.fails('update_food_entry', { entryId: e.id, version: e.version, amount: 300 }, 'stale', 'version');
@@ -127,7 +163,7 @@ test('own foods: recipes are computed, edits make revisions, past entries keep t
   assert.equal(got.values.protein_g, ((7 * 3 + 9 * 0.5) * 100) / 400);
   assert.equal(got.values.iron_mg, undefined, 'roti lists no iron: unknown for the recipe');
   const tab = (await s.run('create_food', { kind: 'supplement', name: 'B12 500', basis: { amount: 1, unit: 'unit' }, values: { energy_j: 0, vitamin_b12_ug: 500 } })).out.food;
-  const [e] = (await s.run('log_food', { items: [{ foodId: tab.id, amount: 1 }] })).out.entries;
+  const [e] = (await s.run('log_food', { items: [{ foodId: tab.id, amount: 1 }], at: AT })).out.entries;
   const v1 = (await s.run('get_food', { foodId: tab.id })).out.food.version;
   assert.equal((await s.run('update_food', { foodId: tab.id, version: v1, values: { energy_j: 0, vitamin_b12_ug: 1000 } })).out.revision, 2);
   const b12 = async () => (await s.run('get_day', { day: '2026-12-14' })).out.totals.find((t: { nutrient: string }) => t.nutrient === 'vitamin_b12_ug').total;
@@ -138,17 +174,17 @@ test('own foods: recipes are computed, edits make revisions, past entries keep t
   await s.fails('update_food', { foodId: 'f-roti', version: '1', name: 'x' }, 'invalid');
   const v2 = (await s.run('get_food', { foodId: tab.id })).out.food.version;
   await s.run('delete_food', { foodId: tab.id, version: v2 });
-  await s.fails('log_food', { items: [{ foodId: tab.id, amount: 1 }] }, 'not_found');
+  await s.fails('log_food', { items: [{ foodId: tab.id, amount: 1 }], at: AT }, 'not_found');
 });
 
 test('stacks log once a day with name-based ids; saved meals; copy a day', async () => {
   const s = store();
-  await s.run('log_food', { items: [{ foodId: 'f-dal', amount: 100 }] });
+  await s.run('log_food', { items: [{ foodId: 'f-dal', amount: 100 }], at: AT });
   const slots = (await s.run('get_day', { day: '2026-12-14' })).out.mealSlots;
   const st = (await s.run('create_stack', { name: 'Morning', items: [{ foodId: 'f-roti', amount: 40 }, { foodId: 'f-dal', amount: 50 }], mealSlotId: slots[0].id, localTime: '07:30' })).out.stack;
-  const a = (await s.run('log_stack', { stackId: st.id, day: '2026-12-14' })).out;
+  const a = (await s.run('log_stack', { stackId: st.id, at: AT })).out;
   assert.equal(a.added, 2);
-  const b = (await s.run('log_stack', { stackId: st.id, day: '2026-12-14' }, { actor: APP })).out;
+  const b = (await s.run('log_stack', { stackId: st.id, at: '2026-12-14T21:00:00+05:30' }, { actor: APP })).out;
   assert.equal(b.added, 0);
   assert.deepEqual(b.entries.map((x: { id: string }) => x.id), a.entries.map((x: { id: string }) => x.id));
   const meal = (await s.run('create_saved_meal', { name: 'Usual lunch', items: [{ foodId: 'f-roti', portionId: ROTI_PORTION, quantity: 3 }] })).out.savedMeal;
@@ -161,7 +197,7 @@ test('stacks log once a day with name-based ids; saved meals; copy a day', async
 test('targets: calculator, guardrail proposals confirmed in the app, minors, fixed days', async () => {
   const s = store();
   await s.fails('calculate_targets', { phase: 'cut', activityFactor: 1.55 }, 'invalid');
-  await s.run('log_weight', { massKg: 80 });
+  await s.run('log_weight', { massKg: 80, at: AT });
   const calc = (await s.run('calculate_targets', { phase: 'cut', activityFactor: 1.55 })).out;
   assert.equal(calc.rateKgPerWeek, -0.4);
   assert.equal(calc.guard.needsConfirmation, false);
@@ -181,8 +217,8 @@ test('targets: calculator, guardrail proposals confirmed in the app, minors, fix
   await assert.rejects(() => s.run('confirm_nutrition_plan', { planId: fast.id }), 'agents cannot confirm');
   await s.fails('set_nutrition_plan', { effectiveFrom: '2026-12-21', phase: 'cut', rateKgPerWeek: 0.2, targets: { training: t(2000), rest: t(2000), fasting: t(800) } }, 'invalid', 'rateKgPerWeek');
   // Day kind: fixed once the day ends at its offset.
-  await s.run('set_day_status', { day: '2026-12-14', kind: 'training' }, { now: '2026-12-14T10:00:00+05:30', actor: APP });
-  await s.fails('set_day_status', { day: '2026-12-14', complete: true }, 'conflict', 'day', { now: '2026-12-15T00:00:01+05:30', actor: APP });
+  await s.run('set_day_status', { day: '2026-12-14', utcOffsetMin: 330, kind: 'training' }, { now: '2026-12-14T10:00:00+05:30', actor: APP });
+  await s.fails('set_day_status', { day: '2026-12-14', utcOffsetMin: 330, complete: true }, 'conflict', 'day', { now: '2026-12-15T00:00:01+05:30', actor: APP });
   const day = (await s.run('get_day', { day: '2026-12-14' })).out;
   assert.equal(day.kind, 'training');
   assert.equal(day.target.energyJ, 2300 * KCAL);
@@ -190,7 +226,7 @@ test('targets: calculator, guardrail proposals confirmed in the app, minors, fix
 
 test('under 18: no cut or loss target', async () => {
   const s = store('2026-12-14T04:00:00.000Z', '2010-01-01');
-  await s.run('log_weight', { massKg: 60 });
+  await s.run('log_weight', { massKg: 60, at: '2026-12-14T08:00:00+05:30' });
   await s.fails('calculate_targets', { phase: 'cut', activityFactor: 1.55 }, 'invalid', 'phase');
   const t = { energyJ: 2400 * KCAL, proteinG: 90, fatG: 70, carbohydrateG: 300, fibreG: 30 };
   await s.fails('set_nutrition_plan', { effectiveFrom: '2026-12-14', phase: 'maintain', rateKgPerWeek: -0.2, targets: { training: t, rest: t, fasting: t } }, 'invalid', 'phase');
@@ -199,9 +235,9 @@ test('under 18: no cut or loss target', async () => {
 
 test('water by volume or glasses; nutrition summary and expenditure needs', async () => {
   const s = store();
-  await s.run('log_water', { glasses: 2 });
-  await s.fails('log_water', { volumeM3: 0.001, glasses: 1 }, 'invalid');
-  await s.fails('log_water', { bottles: 1 }, 'invalid', 'bottles');
+  await s.run('log_water', { glasses: 2, at: AT });
+  await s.fails('log_water', { volumeM3: 0.001, glasses: 1, at: AT }, 'invalid');
+  await s.fails('log_water', { bottles: 1, at: AT }, 'invalid', 'bottles');
   const day = (await s.run('get_day', { day: '2026-12-14' })).out;
   assert.equal(day.waterM3, 0.0005);
   const sum = (await s.run('get_nutrition_summary', { fromDay: '2026-12-08', toDay: '2026-12-14' })).out;
@@ -210,14 +246,26 @@ test('water by volume or glasses; nutrition summary and expenditure needs', asyn
   await s.fails('get_nutrition_summary', { fromDay: '2026-01-01', toDay: '2026-12-14' }, 'invalid', 'toDay');
 });
 
+test("a day's kind is one rule: get_nutrition_summary and get_day agree on a day with no stored status", async () => {
+  const s = store();
+  await s.run('update_lifestyle_settings', { workoutMakesTrainingDay: true }, { actor: APP });
+  // A finished workout on the 13th, no day status stored: the day starts as a training day.
+  const id = randomUUID();
+  s.db.table('workouts').set(JSON.stringify([OWNER, id]), { owner_id: OWNER, id, day: '2026-12-13', started_at: '2026-12-13T06:00:00.000Z', ended_at: '2026-12-13T07:00:00.000Z' });
+  const day = (await s.run('get_day', { day: '2026-12-13' })).out;
+  assert.equal(day.kind, 'training');
+  const sum = (await s.run('get_nutrition_summary', { fromDay: '2026-12-12', toDay: '2026-12-13' })).out;
+  assert.deepEqual(sum.days.map((d: { day: string; kind: string }) => [d.day, d.kind]), [['2026-12-12', 'rest'], ['2026-12-13', 'training']]);
+});
+
 test('body: body fat with method, measurement shapes, list_body trend and rate', async () => {
   const s = store('2026-12-14T04:00:00.000Z');
   for (let i = 0; i < 10; i++) await s.run('log_weight', { massKg: 80 - i * 0.1, at: new Date(Date.parse('2026-12-01T07:00:00+05:30') + i * 86_400_000).toISOString() });
-  await s.run('log_body_fat', { fraction: 0.18, method: 'dexa' });
-  await s.fails('log_body_fat', { fraction: 0.9, method: 'dexa' }, 'invalid');
-  await s.fails('log_measurements', { readings: [{ siteId: 'thigh', lengthM: 0.6 }] }, 'invalid', 'side');
-  await s.fails('log_measurements', { readings: [{ siteId: 'neck', side: 'left', lengthM: 0.4 }] }, 'invalid', 'side');
-  await s.run('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.38 }, { siteId: 'waist_navel', lengthM: 0.86 }, { siteId: 'upper_arm', side: 'left', pose: 'flexed', lengthM: 0.38 }] });
+  await s.run('log_body_fat', { fraction: 0.18, method: 'dexa', at: '2026-12-14T08:00:00+05:30' });
+  await s.fails('log_body_fat', { fraction: 0.9, method: 'dexa', at: '2026-12-14T08:00:00+05:30' }, 'invalid');
+  await s.fails('log_measurements', { readings: [{ siteId: 'thigh', lengthM: 0.6 }], at: '2026-12-14T08:00:00+05:30' }, 'invalid', 'side');
+  await s.fails('log_measurements', { readings: [{ siteId: 'neck', side: 'left', lengthM: 0.4 }], at: '2026-12-14T08:00:00+05:30' }, 'invalid', 'side');
+  await s.run('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.38 }, { siteId: 'waist_navel', lengthM: 0.86 }, { siteId: 'upper_arm', side: 'left', pose: 'flexed', lengthM: 0.38 }], at: '2026-12-14T08:00:00+05:30' });
   const b = (await s.run('list_body', { fromDay: '2026-12-01', toDay: '2026-12-14' })).out;
   assert.equal(b.weighIns.length, 10);
   assert.ok(Math.abs(b.rate.kgPerWeek + 0.7) < 1e-9);
@@ -236,8 +284,8 @@ test('sleep: manual nights, main sleep and naps, check-ins, metrics', async () =
   assert.equal(nap.isMain, false);
   await s.fails('log_sleep', { startAt: '2026-12-14T08:00:00+05:30', endAt: '2026-12-14T07:00:00+05:30' }, 'invalid', 'endAt');
   await s.fails('log_sleep', { startAt: '2026-12-13T08:00:00+05:30', endAt: '2026-12-14T09:00:00+05:30' }, 'invalid', 'endAt');
-  await s.run('log_sleep_checkin', { rested: 4, quality: 3, tags: ['stress'] });
-  await s.run('log_sleep_checkin', { rested: 5, quality: 4 });
+  await s.run('log_sleep_checkin', { rested: 4, quality: 3, tags: ['stress'], at: '2026-12-14T08:40:00+05:30' });
+  await s.run('log_sleep_checkin', { rested: 5, quality: 4, at: '2026-12-14T08:45:00+05:30' });
   const l = (await s.run('list_sleep', { fromDay: '2026-12-14', toDay: '2026-12-14' })).out;
   assert.equal(l.days[0].totalSleepS, 7.5 * 3600 - 1200 + 1800);
   const main = l.nights.find((n: { isMain: boolean }) => n.isMain);

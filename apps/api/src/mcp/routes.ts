@@ -16,6 +16,8 @@ Targets: set_nutrition_plan below the energy floor or losing faster than 1% of b
 
 Foods: refer to them by id (find_foods, get_food). An amount is in the food's basis unit (grams for most foods, ml for drinks, units for tablets), or use one of its portions. Always show the source attribution of a food to the user; Open Food Facts data must be attributed. Progress photos and cycle markers are never available to agents.
 
+Dates and times: Swole keeps no time zone. Every dated write takes the time it happened with the user's UTC offset (\`at\`, e.g. 2026-12-19T08:30:00+05:30; set_day_status takes \`day\` and \`utcOffsetMin\`), and that offset decides its day and meal slot; there is no default "now". Reads by day take the user's local date. Ask the user where they are if you don't know their offset.
+
 Body weight is a weigh-in (log_weight), not a profile field: a workout takes the latest weigh-in at or before its start.
 
 Units: every value is SI, except nutrient masses, whose unit is in their key (protein_g, iron_mg, vitamin_b12_ug), and food amounts, in the food's basis unit. Load and body mass in kg, distance and body measurements in m, duration, rest and sleep in s, height in m, energy in J (1 kcal = 4184 J), water in m³ (250 ml = 0.00025). Convert from and to the user's own units (get_profile gives them) when you talk to them.

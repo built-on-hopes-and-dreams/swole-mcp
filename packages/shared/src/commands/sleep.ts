@@ -31,7 +31,7 @@ import {
 } from '../sleep/metrics.ts';
 import { SLEEP_STAGES, SLEEP_TAGS, SLEEP_VITALS } from '../sleep/vocab.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
-import { isoTime } from './data.ts';
+import { happenedAt, isoTime } from './data.ts';
 import { CommandError, checkVersion, defineCommand, found, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import { dayOf, entryNutrients, manualSourceId, revisionsFor } from './lifestyle-data.ts';
 
@@ -228,18 +228,20 @@ const score = z.number().int().min(1).max(5);
 export const logSleepCheckin = defineCommand({
   name: 'log_sleep_checkin',
   title: 'Morning check-in',
-  description: 'How rested (1–5) and sleep quality (1–5) this morning (or another day), with optional tags and a note. One per day: a second replaces the first.',
+  description:
+    "How rested (1–5) and sleep quality (1–5) this morning (or an earlier `day`), with optional tags and a note. `at` is when the user answered, with their UTC offset (required: its local date is the check-in's day unless `day` names an earlier one). One per day: a second replaces the first.",
   ...writes,
-  input: z.strictObject({ day: day.optional(), rested: score, quality: score, tags: z.array(z.enum(userTagIds)).max(SLEEP_TAGS.length).default([]), note: textInput('sleep_checkins', 'note').default(''), idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ at: happenedAt('When the user answered'), day: day.optional().describe('An earlier day this check-in is for. Default: the local date of `at`.'), rested: score, quality: score, tags: z.array(z.enum(userTagIds)).max(SLEEP_TAGS.length).default([]), note: textInput('sleep_checkins', 'note').default(''), idempotencyKey: idempotencyKeySchema }),
   output: z.object({ day: z.string(), version: z.string(), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
-    const today = dayOf(tx.now);
+    if (Date.parse(input.at) > Date.parse(tx.now) + ISSUED_AT_SKEW_MS) throw new CommandError('invalid', `It is in the future (now is ${tx.now})`, { path: ['at'] });
+    const today = dayOf(input.at);
     const d = input.day ?? today;
-    if (d > today) throw new CommandError('invalid', `It is in the future (today is ${today})`, { path: ['day'] });
-    const off = offsetOf(tx.now);
-    // The check-in's time lies on its day (a CHECK): now for today, local noon for an earlier day.
-    const at = d === today ? isoAtOffset(tx.now, off) : isoAtOffset(new Date(Date.parse(`${d}T12:00:00Z`) - off * 60_000).toISOString(), off);
+    if (d > today) throw new CommandError('invalid', `It is after the day of \`at\` (${today})`, { path: ['day'] });
+    const off = offsetOf(input.at);
+    // The check-in's time lies on its day (a CHECK): when it was answered, or local noon of an earlier day at the same offset.
+    const at = d === today ? input.at : isoAtOffset(new Date(Date.parse(`${d}T12:00:00Z`) - off * 60_000).toISOString(), off);
     const cur = await tx.aggregate('sleep_checkin', { day: d });
     await tx.put('sleep_checkin', cur, { day: d, at: cur?.at ?? at, rested: input.rested, quality: input.quality, note: input.note, tags: [...new Set(input.tags)].sort() });
     return { day: d, version: tx.newVersion(), notices: [] };

@@ -29,7 +29,7 @@ test('a CSV cell is quoted only when it must be', () => {
 test('the export has one CSV per table of the registry, in rank order, with the schema columns and the rows', async () => {
   const { engine } = testEngine(ME, { catalog: [catalogOf([exerciseSchema.parse({ id: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'] })])] });
   engine.sql.runSync(`INSERT INTO data_sources (owner_id, id, kind, label) VALUES (?, ?, 'manual', 'Swole')`, ME, randomUUID());
-  await engine.run('log_weight', { massKg: 81.5 });
+  await engine.run('log_weight', { massKg: 81.5, at: '2026-12-01T08:00:00+05:30' });
   const { workoutId } = (await engine.run<{ workoutId: string }>('start_workout', { name: 'Push, heavy' })).output;
   await engine.run('add_workout_exercise', { workoutId, exerciseId: 'cat-bench' });
   const photos: string[] = [];

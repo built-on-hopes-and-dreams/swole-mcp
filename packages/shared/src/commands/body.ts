@@ -13,7 +13,7 @@ import { navyBodyFat } from '../body/navy.ts';
 import { dailyWeights, trendChange, weightRate, weightTrend } from '../body/trend.ts';
 import { preferredWeighIns } from '../sources.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
-import { isoTime } from './data.ts';
+import { happenedAt, isoTime } from './data.ts';
 import { CommandError, checkVersion, defineCommand, found, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import { calcBasis, dayOf, manualSourceId } from './lifestyle-data.ts';
 
@@ -39,11 +39,11 @@ export const logBodyFat = defineCommand({
   title: 'Log body fat',
   description: 'Adds a body-fat reading with the method it came from (scale, bia, dexa, calipers, navy, estimate): methods disagree by several points, so charts keep them apart.',
   ...writes,
-  input: z.strictObject({ fraction, method: z.enum(BODY_FAT_METHODS), at: isoTime.optional(), note: bodyNote.default(''), idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ fraction, method: z.enum(BODY_FAT_METHODS), at: happenedAt('When it was measured'), note: bodyNote.default(''), idempotencyKey: idempotencyKeySchema }),
   output: z.object({ reading: ref, notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
-    const at = input.at ?? tx.now;
+    const at = input.at;
     notFuture(tx, at, ['at']);
     const id = tx.uuid();
     await tx.put('body_fat_reading', null, { id, at, fraction: input.fraction, methodId: input.method, sourceId: await manualSourceId(tx), externalId: null, note: input.note });
@@ -110,11 +110,11 @@ export const logMeasurements = defineCommand({
   title: 'Log tape measurements',
   description: 'Adds a round of tape measurements (one or more sites) at one time. Sites: ' + MEASUREMENT_SITES.map((s) => `${s.id}${s.sided ? ' (left/right)' : ''}${s.posed ? ' (relaxed/flexed)' : ''}`).join(', ') + '.',
   ...writes,
-  input: z.strictObject({ readings: z.array(reading).min(1).max(30), at: isoTime.optional(), note: textInput('circumference_readings', 'note').default(''), idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ readings: z.array(reading).min(1).max(30), at: happenedAt('When they were measured'), note: textInput('circumference_readings', 'note').default(''), idempotencyKey: idempotencyKeySchema }),
   output: z.object({ readings: z.array(ref), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
-    const at = input.at ?? tx.now;
+    const at = input.at;
     notFuture(tx, at, ['at']);
     const sourceId = await manualSourceId(tx);
     const out = [];

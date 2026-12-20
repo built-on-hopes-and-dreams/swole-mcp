@@ -157,7 +157,7 @@ describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binarie
     const tpl = await push('create_template', { name: 'Grouped', exercises: [bench(50, 5)] }, { groupId: group });
     assert.equal(tpl.status, 'committed', JSON.stringify(tpl));
     const created = lastChange;
-    const weight = await push('log_weight', { massKg: 81 }, { groupId: group });
+    const weight = await push('log_weight', { massKg: 81, at: '2026-12-19T08:00:00+05:30' }, { groupId: group });
     assert.equal(weight.status, 'committed', JSON.stringify(weight));
     const plain = agent(['read', 'write:templates']);
     const undo = await call('undo_change', { changeId: created }, plain);

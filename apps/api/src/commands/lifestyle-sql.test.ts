@@ -81,19 +81,19 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
   });
 
   test('log_food on Postgres: default slots, frozen revision, scopes', async () => {
-    const out = await ok('log_food', { items: [{ foodId: 'f-test-roti', amount: 80 }, { quick: { label: 'Chai', values: { energy_j: 300000, caffeine_mg: 40 } } }] });
+    const out = await ok('log_food', { at: '2026-12-19T13:05:00+05:30', items: [{ foodId: 'f-test-roti', amount: 80 }, { quick: { label: 'Chai', values: { energy_j: 300000, caffeine_mg: 40 } } }] });
     assert.equal(out.entries.length, 2);
     assert.equal(one(`select count(*) from app.meal_slots where owner_id = ${q(USER)};`), '4');
     assert.equal(one(`select count(*) from app.food_entry_quick_values where owner_id = ${q(USER)};`), '1');
     const day = await ok('get_day', { day: one(`select day from app.food_entries where id = ${q(out.entries[0].id)};`) });
     assert.equal(day.totals.find((t: { nutrient: string }) => t.nutrient === 'energy_j').total, 960000 + 300000);
-    assert.equal((await err('log_food', { items: [{ foodId: 'f-test-roti', amount: 80 }] }, agent(['read', 'read:health']))).error, 'forbidden');
+    assert.equal((await err('log_food', { at: '2026-12-19T13:05:00+05:30', items: [{ foodId: 'f-test-roti', amount: 80 }] }, agent(['read', 'read:health']))).error, 'forbidden');
     assert.equal((await err('get_day', { day: '2026-12-19' }, agent(['read', 'write:workouts']))).error, 'forbidden');
   });
 
   test('own foods: an edit adds a revision (revisions are immutable), entries keep theirs until applied', async () => {
     const f = (await ok('create_food', { kind: 'food', name: 'Paneer, homemade', values: { energy_j: 1100000, protein_g: 18 } })).food;
-    const [e] = (await ok('log_food', { items: [{ foodId: f.id, amount: 100 }] })).entries;
+    const [e] = (await ok('log_food', { at: '2026-12-19T13:05:00+05:30', items: [{ foodId: f.id, amount: 100 }] })).entries;
     const got = (await ok('get_food', { foodId: f.id })).food;
     await ok('update_food', { foodId: f.id, version: got.version, values: { energy_j: 1150000, protein_g: 19 } });
     assert.equal(one(`select count(*) from app.food_revisions where owner_id = ${q(USER)} and food_id = ${q(f.id)};`), '2');
@@ -103,7 +103,7 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
   });
 
   test('the guardrail on Postgres: proposed past the line, active once the app confirms it', async () => {
-    await ok('log_weight', { massKg: 80 });
+    await ok('log_weight', { massKg: 80, at: '2026-12-19T08:00:00+05:30' });
     const t = (kcal: number) => ({ energyJ: kcal * KCAL, proteinG: 160, fatG: 50, carbohydrateG: 150, fibreG: 25 });
     const p = (await ok('set_nutrition_plan', { effectiveFrom: '2026-12-21', phase: 'cut', rateKgPerWeek: -0.5, targets: { training: t(1300), rest: t(1300), fasting: t(700) } })).plan;
     assert.equal(p.status, 'proposed');
@@ -122,7 +122,7 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
     const v = one(`select version from app.sleep_sessions where id = ${q(nap.id)};`);
     await ok('update_sleep', { sleepId: nap.id, version: v, main: true });
     assert.equal(one(`select string_agg(id::text || ':' || is_main, ',' order by start_at) from app.sleep_sessions where owner_id = ${q(USER)};`), `${night.id}:false,${nap.id}:true`);
-    await ok('log_sleep_checkin', { day: '2026-12-19', rested: 4, quality: 4, tags: ['stress'] });
+    await ok('log_sleep_checkin', { at: '2026-12-19T08:30:00+05:30', rested: 4, quality: 4, tags: ['stress'] });
     const list = await ok('list_sleep', { fromDay: '2026-12-19', toDay: '2026-12-19' });
     assert.equal(list.days[0].naps, 1);
     // Imported records: one row per (source, external id).

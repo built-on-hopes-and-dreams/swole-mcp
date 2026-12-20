@@ -5,6 +5,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { decode } from 'base64-arraybuffer';
 import {
   aggregateTables,
+  localIsoTime,
   resolveUnits,
   usernameAvailabilitySchema,
   usernameSchema,
@@ -90,7 +91,7 @@ export function useUpdateProfile() {
       const { username, bodyMassKg, completeOnboarding, units, ...fields } = patch;
       if (username !== undefined) await engine.online('set_username', { username });
       const latest = readProfile(engine)?.bodyMassKg ?? null;
-      if (bodyMassKg !== undefined && bodyMassKg !== latest) await engine.run('log_weight', { massKg: bodyMassKg });
+      if (bodyMassKg !== undefined && bodyMassKg !== latest) await engine.run('log_weight', { massKg: bodyMassKg, at: localIsoTime(new Date()) });
       if (units) engine.drafts.put(UNITS_CHOSEN.kind, UNITS_CHOSEN.id, true);
       const profile = { ...fields, ...(units ? { units } : {}) };
       if (Object.keys(profile).length) await engine.run('update_profile', profile);

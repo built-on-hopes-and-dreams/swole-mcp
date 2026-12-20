@@ -57,3 +57,4 @@ export * from './db/sql.ts';
 export * from './db/aggregates.ts';
 export * from './db/tx.ts';
 export * from './db/mem-tx.ts';
+export * from './db/time.ts';
