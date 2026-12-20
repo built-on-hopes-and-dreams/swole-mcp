@@ -6,8 +6,9 @@
  * ingredients (lifestyle 2.6 recipe arithmetic) and cites every ingredient row in its source note.
  *
  * Weights are for one pot in grams; `yield` is the cooked weight when cooking loses water (fried and
- * griddled doughs and batters), else the pot weighs the sum of its parts (the staples are cooked
- * rows). Portion weights are per dish. Every recipe, yield and portion weight is written by us and is
+ * griddled doughs and batters), else the pot weighs the sum of its parts after cooking: the staples
+ * are cooked rows, and the raw ingredients it cooks take their published yields and retention factors
+ * (data/foods/cooking.ts). Portion weights are per dish. Every recipe, yield and portion weight is written by us and is
  * on the nutritionist review list (data/foods/README.md, "Nutritionist review list"): the owner arranges that review.
  */
 import type { IngredientKey } from './ingredients.ts';
@@ -112,10 +113,27 @@ const DALS: Dish[] = [
 
 // ── sabzis (home) ─────────────────────────────────────────────────────────────
 
+/**
+ * A sabzi's vegetables are stewed in the pan with the masala, not boiled and drained: they are the raw
+ * rows, with the stewed yield and retention of data/foods/cooking.ts where Bognár gives a yield for
+ * them; the other vegetables stay the tables' boiled rows.
+ */
+const STEWED: Partial<Record<IngredientKey, IngredientKey>> = {
+  cauliflower: 'cauliflower_raw',
+  cabbage: 'cabbage_raw',
+  peas: 'peas_raw',
+  potato: 'potato_raw',
+  spinach: 'spinach_raw',
+  carrot: 'carrot_raw',
+  beans: 'beans_raw',
+  eggplant: 'eggplant_raw',
+};
+const stewed = (veg: Ing): Ing => Object.fromEntries(Object.entries(veg).map(([k, g]) => [STEWED[k as IngredientKey] ?? k, g]));
+
 const dry = (slug: string, name: string, aliases: string[], veg: Ing, extra: Ing = {}) =>
-  home(slug, name, aliases, 'sabzi', add(veg, { oil: 10, onion: 20, cumin: 1, turmeric: 0.5, chilli: 0.5, coriander_seed: 1, salt: 2, coriander: 2 }, extra), [katori(100)]);
+  home(slug, name, aliases, 'sabzi', add(stewed(veg), { oil: 10, onion: 20, cumin: 1, turmeric: 0.5, chilli: 0.5, coriander_seed: 1, salt: 2, coriander: 2 }, extra), [katori(100)]);
 const curry = (slug: string, name: string, aliases: string[], veg: Ing, extra: Ing = {}) =>
-  home(slug, name, aliases, 'sabzi', add(veg, onionTomato, masala, { oil: 12, water: 50 }, extra), [katori()]);
+  home(slug, name, aliases, 'sabzi', add(stewed(veg), onionTomato, masala, { oil: 12, water: 50 }, extra), [katori()]);
 
 const SABZIS: Dish[] = [
   dry('aloo-gobi', 'Aloo gobi', ['aloo gobhi', 'gobi aloo', 'potato cauliflower'], { potato: 100, cauliflower: 120 }),

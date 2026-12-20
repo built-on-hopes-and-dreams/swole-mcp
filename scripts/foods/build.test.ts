@@ -79,6 +79,26 @@ describe('the shipped catalogue', () => {
     assert.equal(roti.ingredients.length, 1);
     assert.ok(Math.abs(roti.values.energy_j! - rice.values.energy_j!) < 1);
   });
+  test('raw ingredients a dish cooks take their USDA retention and Bognár yield; cooked rows and uncooked dishes do not', () => {
+    const vitC = (id: string) => byId.get(id)!.values.vitamin_c_mg!;
+    const gobi = byId.get('f-in-gobi-masala')!;
+    const cauli = gobi.ingredients.find((g) => g.foodId === 'f-usda-sr-169986')!;
+    assert.equal(cauli.amount, 200, 'a sabzi stews the raw cauliflower');
+    assert.match(gobi.sourceNote!, /cauliflower_raw 200 g \(usda-sr 169986; retention 3776; yield 0\.92\)/);
+    assert.match(gobi.sourceNote!, /onion 40 g \([^)]*retention 3456; yield 0\.83\)/);
+    // The cooked weight: raw parts at their yields, the rest as weighed.
+    const expectYield = gobi.ingredients.reduce((a, g) => a + g.amount * (g.foodId === 'f-usda-sr-169986' ? 0.92 : g.foodId === 'f-usda-sr-170000' ? 0.83 : 1), 0);
+    assert.ok(Math.abs(gobi.yieldG! - expectYield) < 0.01, `${gobi.yieldG} vs ${expectYield}`);
+    // Vitamin C: each part times its retention (3776 other vegetables 85 %, 3456 roots and bulbs 75 %), per 100 g of the cooked weight.
+    const factor: Record<string, number> = { 'f-usda-sr-169986': 0.85, 'f-usda-sr-170000': 0.75, 'f-usda-sr-170457': 0.85, 'f-usda-sr-169230': 0.75, 'f-usda-sr-169231': 0.75 };
+    const c = gobi.ingredients.reduce((a, g) => a + (vitC(g.foodId) * g.amount * (factor[g.foodId] ?? 1)) / 100, 0);
+    assert.ok(Math.abs(gobi.values.vitamin_c_mg! - (c * 100) / gobi.yieldG!) < 1e-3, `${gobi.values.vitamin_c_mg} vs ${(c * 100) / gobi.yieldG!}`);
+    // A salad cooks nothing: its vitamin C is the plain sum.
+    const k = byId.get('f-in-kachumber')!;
+    const plain = k.ingredients.reduce((a, g) => a + (vitC(g.foodId) * g.amount) / 100, 0);
+    assert.ok(Math.abs(k.values.vitamin_c_mg! - (plain * 100) / k.yieldG!) < 1e-3);
+    assert.doesNotMatch(k.sourceNote!, /retention/);
+  });
   test('supplements per tablet where labels state a strength; whey per 100 g of its source row', () => {
     assert.deepEqual([byId.get('f-supp-vitamin-d3-60000')!.basisUnit, byId.get('f-supp-vitamin-d3-60000')!.values.vitamin_d_ug], ['unit', 1500]);
     assert.equal(byId.get('f-supp-whey-protein-concentrate')!.basisUnit, 'g');

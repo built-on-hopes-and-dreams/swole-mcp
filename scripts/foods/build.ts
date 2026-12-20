@@ -27,6 +27,7 @@ import { DERIVED, DERIVED_SOURCES, INGREDIENTS, type IngredientKey } from '../..
 import { INGREDIENT_ALIASES } from '../../data/foods/aliases.ts';
 import { MEASURE_RULES, MEASURE_SIZES } from '../../data/foods/measures.ts';
 import { SUPPLEMENTS } from '../../data/foods/supplements.ts';
+import { COOKED_AS, MILK_HEATED, RETENTION, UNCOOKED, YIELDS, type RetentionCode } from '../../data/foods/cooking.ts';
 import { foodVectorProblems, readFoodVectors } from './embed.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -287,15 +288,18 @@ function indianItems(byRow: Map<string, Item>): Item[] {
     valuesOf.set(id, it);
     ingredientId.set(k, id);
   }
+  const slugs = new Set(DISHES.map((d) => d.slug));
+  for (const slug of [...Object.keys(UNCOOKED), ...Object.keys(MILK_HEATED)]) if (!slugs.has(slug)) throw new Error(`cooking.ts: no dish ${slug}`);
+  for (const k of [...Object.keys(COOKED_AS), ...Object.keys(YIELDS)]) if (!ingredientId.has(k)) throw new Error(`cooking.ts: ${k} is not an ingredient`);
   for (const dish of DISHES) out.push(dishItem(dish, ingredientId, valuesOf));
   return out;
 }
 
-function recipeOf(ings: readonly { foodId: string; amount: number }[], yieldG: number, valuesOf: Map<string, Item>): Nutrients {
+function recipeOf(ings: readonly { foodId: string; amount: number; retention?: Partial<Record<NutrientId, number>> }[], yieldG: number, valuesOf: Map<string, Item>): Nutrients {
   const r = recipeValues(
     ings.map((i) => {
       const f = valuesOf.get(i.foodId)!;
-      return { values: f.values, basisAmount: f.basisAmount, basisUnit: f.basisUnit, amount: i.amount };
+      return { values: f.values, basisAmount: f.basisAmount, basisUnit: f.basisUnit, amount: i.amount, retention: i.retention };
     }),
     { yieldG },
   );
@@ -310,9 +314,20 @@ function dishItem(dish: Dish, ingredientId: Map<string, string>, valuesOf: Map<s
     return { foodId: id, amount: g };
   });
   const sum = parts.reduce((a, [, g]) => a + g, 0);
-  const yieldG = dish.yield ?? sum;
-  const cites = parts.map(([k, g]) => `${k} ${round(g)} g (${k in INGREDIENTS ? sourceLabel(INGREDIENTS[k as keyof typeof INGREDIENTS]) : 'derived'})`).join('; ');
-  const note = `Recipe by Swole, values computed from open tables: ${cites}. Pot ${round(sum)} g${dish.yield ? `, cooked weight ${dish.yield} g (water lost in cooking)` : ', cooked weight = sum of parts (staples are cooked rows)'}. Recipe and portion weights: nutritionist review pending (O-1).`;
+  // What cooking does to the raw ingredients this dish cooks (data/foods/cooking.ts): retention, and the yield where published.
+  const uncooked = UNCOOKED[dish.slug];
+  const cooked = (k: string) => uncooked !== 'all' && !uncooked?.includes(k as IngredientKey);
+  const codeOf = (k: string): RetentionCode | undefined => (!cooked(k) ? undefined : /^milk/.test(k) && MILK_HEATED[dish.slug] ? MILK_HEATED[dish.slug] : COOKED_AS[k as IngredientKey]);
+  const yieldOf = (k: string) => (cooked(k) ? (YIELDS[k as IngredientKey]?.factor ?? 1) : 1);
+  const yieldG = dish.yield ?? round(parts.reduce((a, [k, g]) => a + g * yieldOf(k), 0));
+  const withCooking = ingredients.map((i, n) => {
+    const code = codeOf(parts[n]![0]);
+    return code ? { ...i, retention: RETENTION[code].factors } : i;
+  });
+  const cites = parts.map(([k, g]) => `${k} ${round(g)} g (${k in INGREDIENTS ? sourceLabel(INGREDIENTS[k as keyof typeof INGREDIENTS]) : 'derived'}${codeOf(k) ? `; retention ${codeOf(k)}` : ''}${!dish.yield && yieldOf(k) !== 1 ? `; yield ${yieldOf(k)}` : ''})`).join('; ');
+  const cooking = parts.some(([k]) => codeOf(k)) ? ' Retention: USDA Table of Nutrient Retention Factors Release 6 (codes above).' : '';
+  const yields = !dish.yield && parts.some(([k]) => yieldOf(k) !== 1) ? ' Yields: Bognár 2002, BFE-R-02-03.' : '';
+  const note = `Recipe by Swole, values computed from open tables: ${cites}. Pot ${round(sum)} g${dish.yield ? `, cooked weight ${dish.yield} g (water lost in cooking)` : `, cooked weight ${yieldG} g (cooked rows as measured; raw ingredients at their cooking yield)`}.${cooking}${yields} Recipe and portion weights: nutritionist review pending (O-1).`;
   if (note.length > 2000) throw new Error(`${dish.slug}: source note too long`);
   return {
     id: `f-in-${dish.slug}`,
@@ -324,7 +339,7 @@ function dishItem(dish: Dish, ingredientId: Map<string, string>, valuesOf: Map<s
     basisUnit: 'g',
     yieldG,
     servings: null,
-    values: recipeOf(ingredients, yieldG, valuesOf),
+    values: recipeOf(withCooking, yieldG, valuesOf),
     ingredients,
     sourceNote: note,
     portions: dish.portions.map((p) => ({ measureId: p.measure, label: label40(p.label ?? MEASURE_LABEL[p.measure]!), basisAmount: p.grams })),

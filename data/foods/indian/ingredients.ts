@@ -93,6 +93,15 @@ export const INGREDIENTS = {
   raw_banana: 'usda-sr:168216', // Plantains, green, boiled
   jackfruit: 'usda-sr:174687', // raw
   corn: 'usda-sr:169999', // sweet, boiled
+  // raw vegetables stewed in sabzis (their yield and retention: data/foods/cooking.ts)
+  cauliflower_raw: 'usda-sr:169986',
+  cabbage_raw: 'usda-sr:169975',
+  peas_raw: 'usda-sr:170419', // green
+  potato_raw: 'usda-sr:170026', // flesh and skin (no flesh-only raw row)
+  spinach_raw: 'usda-sr:168462',
+  carrot_raw: 'usda-sr:170393',
+  beans_raw: 'usda-sr:169961', // snap, green
+  eggplant_raw: 'usda-sr:169228',
   // meat, fish, eggs
   chicken: 'cnf:842', // Chicken, broiler, breast, meat, roasted
   chicken_thigh: 'usda-sr:172388', // thigh, meat only, roasted

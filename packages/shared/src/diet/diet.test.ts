@@ -45,6 +45,11 @@ test('recipes: per 100 g of the cooked yield, per serving otherwise; a missing i
   close(s.values.protein_g!, 12, 1e-9);
   const kept = recipeValues([{ ...dal, retention: { iron_mg: 0.9 } }], { yieldG: 100 });
   close(kept.values.iron_mg!, 3.6, 1e-9);
+  // Weight lost in cooking is water: 200 g of a 90 % water vegetable cooked down to 160 g keeps 140 g water (87.5 %).
+  const veg = { values: { energy_j: 100_000, water_g: 90 }, basisAmount: 100, basisUnit: 'g' as const, amount: 200 };
+  const down = recipeValues([veg], { yieldG: 160 });
+  close(down.values.water_g!, (140 * 100) / 160, 1e-9);
+  close(down.values.energy_j!, (200_000 * 100) / 160, 1e-6);
 });
 
 test('Mifflin–St Jeor and the proposal show their working; macros add up', () => {
