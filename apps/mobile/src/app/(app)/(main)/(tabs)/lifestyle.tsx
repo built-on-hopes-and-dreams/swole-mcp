@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { addDays } from '@swole/shared';
 import { useQuery } from '../../../../data/query';
 import { useLiveMarksOf } from '../../../../data/useMarks';
 import { quiet, undoable } from '../../../../features/diet/actions';
+import { followAutoStacks } from '../../../../features/diet/autoStacks';
 import { DayHeader } from '../../../../features/diet/DayHeader';
 import { atOnDay, useShownDay } from '../../../../features/diet/days';
 import { FoodCard } from '../../../../features/diet/FoodCard';
@@ -50,6 +52,7 @@ function LifestyleDay() {
   const sleep = useQuery(engine, 'list_sleep', { fromDay: day, toDay: day }).data;
   const body = useQuery(engine, 'list_body', { fromDay: addDays(day, -27), toDay: day }).data;
   const agent = useLiveMarksOf(marks, 'food_entries', food?.entries.map((e) => e.id) ?? []);
+  useEffect(() => followAutoStacks(engine, day), [engine, day]);
   const water = (add: boolean) => {
     if (!food) return;
     if (add) void quiet(engine, 'log_water', { glasses: 1, at: atOnDay(day, engine.now()) });
