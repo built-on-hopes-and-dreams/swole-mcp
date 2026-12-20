@@ -9,6 +9,9 @@
 import { SLEEP } from '../lifestyle-constants.ts';
 import { circularMeanMin, circularSdMin, clockDiffMin, mean, median, sd } from '../stats.ts';
 import { SLEEP_STAGES } from './vocab.ts';
+import type { SleepSession } from '../db/lifestyle-aggregates.ts';
+import { localDay } from '../diet/day.ts';
+import { offsetOf } from '../db/time.ts';
 
 export type SleepStage = (typeof SLEEP_STAGES)[number]['id'];
 export type VitalId = 'min_hr_5m' | 'hrv_rmssd' | 'respiratory_rate' | 'spo2_avg' | 'spo2_min' | 'skin_temp_delta';
@@ -43,6 +46,30 @@ export interface SleepBlock {
 
 const ms = (iso: string) => Date.parse(iso);
 const sec = (a: number, b: number) => (b - a) / 1000;
+
+/**
+ * A stored night as the metrics read it (one rule for list_sleep and friends' summaries): its day is
+ * the local date of waking; a manual night is one hand-entered asleep segment from the account's
+ * manual source.
+ */
+export function sleepBlockOf(s: SleepSession, manualSources: ReadonlySet<string>): SleepBlock {
+  return {
+    id: s.id,
+    day: localDay(s.endAt, offsetOf(s.endAt)),
+    startAt: s.startAt,
+    startOffsetMin: offsetOf(s.startAt),
+    endAt: s.endAt,
+    endOffsetMin: offsetOf(s.endAt),
+    isMain: s.isMain,
+    inBedAt: s.inBedAt,
+    outOfBedAt: s.outOfBedAt,
+    reported: s.reported,
+    segments: s.segments,
+    vitals: Object.fromEntries(s.vitals.map((v) => [v.vitalId, v.value])),
+    sourceId: s.sourceId,
+    manual: manualSources.has(s.sourceId) && s.segments.length === 1 && s.segments[0]!.stage === 'asleep',
+  };
+}
 
 export interface NightMetrics {
   /** Time in bed, s (null without in-bed times). */

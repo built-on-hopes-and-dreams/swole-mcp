@@ -25,6 +25,7 @@ import {
   regularity,
   sleepDebt,
   sleepRegularityIndex,
+  sleepBlockOf,
   socialJetLag,
   type SleepBlock,
   type VitalId,
@@ -306,22 +307,7 @@ export const listSleep = defineCommand({
       tx.select('workouts', { day: { gte: addDays(from, -1), lte: input.toDay }, ended_at: { ne: null } }),
     ]);
     const manualSources = new Set(sources.filter((s) => s.kind === 'manual').map((s) => s.id));
-    const blocks: SleepBlock[] = sessions.map(({ value: s }) => ({
-      id: s.id,
-      day: dayOf(s.endAt),
-      startAt: s.startAt,
-      startOffsetMin: offsetOf(s.startAt),
-      endAt: s.endAt,
-      endOffsetMin: offsetOf(s.endAt),
-      isMain: s.isMain,
-      inBedAt: s.inBedAt,
-      outOfBedAt: s.outOfBedAt,
-      reported: s.reported,
-      segments: s.segments,
-      vitals: Object.fromEntries(s.vitals.map((v) => [v.vitalId, v.value])),
-      sourceId: s.sourceId,
-      manual: manualSources.has(s.sourceId) && s.segments.length === 1 && s.segments[0]!.stage === 'asleep',
-    }));
+    const blocks: SleepBlock[] = sessions.map(({ value: s }) => sleepBlockOf(s, manualSources));
     const revs = await revisionsFor(tx, foods.flatMap((e) => (e.food ? [e.food] : [])));
     const foodTimes = foods.map((e) => {
       const n = entryNutrients(e, revs);

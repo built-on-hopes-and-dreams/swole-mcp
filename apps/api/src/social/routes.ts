@@ -12,6 +12,12 @@ import {
   usernameSchema,
   viewerCopy,
   weekStart,
+  localDay,
+  summaryWindow,
+  friendDietSummary,
+  friendSleepSummary,
+  friendBodySummary,
+  rankFor,
   weeklyTotals,
   shareContentKey,
   PREVIEW_VIEWER,
@@ -35,7 +41,7 @@ import {
   type Workout,
 } from '@swole/shared';
 import { z } from 'zod';
-import { exerciseOf, shareOf, workoutOf, type RowSetJson, type SocialStore } from './store.js';
+import { exerciseOf, foodEntriesOf, revisionsOf, shareOf, sleepSessionsOf, weighInsOf, workoutOf, type LifestyleRows, type RowSetJson, type SocialStore } from './store.js';
 
 const fail = (reply: FastifyReply, status: number, body: ApiError) => reply.code(status).send(body);
 const notFound = (reply: FastifyReply) => fail(reply, 404, { error: 'not_found', message: 'Not found' });
@@ -250,8 +256,27 @@ export const socialRoutes =
         const rows = (await store.call<RowSetJson[]>('social_stat_workouts', { viewer, owner: p.ownerId, since: since.toISOString() })) ?? [];
         stats = weeklyTotals(rows.map(workoutOf).filter((w): w is Workout => w != null), now(), tz, SOCIAL_LIMITS.statsWeeks);
       }
+      // Friends' lifestyle summaries (lifestyle 2.12): rows under the access rule, figures by the shared functions.
+      const endDay = localDay(now().toISOString(), tzOf(req.query));
+      const rows = async <K extends keyof LifestyleRows>(kind: K, days: number): Promise<LifestyleRows[K] | null> =>
+        store.call<LifestyleRows[K]>('social_lifestyle_rows', { viewer, owner: p.ownerId, data_kind: kind, from_day: summaryWindow(endDay, days).since, to_day: endDay });
+      const [diet, sleep, body] = await Promise.all([
+        p.can.diet ? rows('diet', SOCIAL_LIMITS.summaryDays) : null,
+        p.can.sleep ? rows('sleep', SOCIAL_LIMITS.summaryDays) : null,
+        // The rate needs the owner's whole rate window (14 or 28 days, never more than the summary's).
+        p.can.body ? rows('body', SOCIAL_LIMITS.summaryDays) : null,
+      ]);
       const { ownerId: _ownerId, user, ...rest } = p;
-      return { ...rest, user: card(user), stats };
+      return {
+        ...rest,
+        user: card(user),
+        stats,
+        diet: diet && friendDietSummary(foodEntriesOf(diet.entries), revisionsOf(diet.revisions), endDay, SOCIAL_LIMITS.summaryDays),
+        sleep: sleep && friendSleepSummary(sleepSessionsOf(sleep.sessions), new Set(sleep.manualSources), endDay, SOCIAL_LIMITS.summaryDays),
+        bodyTrend:
+          body &&
+          friendBodySummary(weighInsOf(body.weighIns), { rank: rankFor('weight', body.preferences, body.sources), endDay, windowDays: body.rateWindowDays, hideNumbers: body.hideNumbers }),
+      };
     });
 
     app.get<{ Params: { username: string }; Querystring: { cursor?: string } }>('/v1/social/users/:username/items', async (req, reply) => {

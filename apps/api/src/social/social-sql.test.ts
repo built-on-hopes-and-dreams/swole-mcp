@@ -248,7 +248,21 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     assert.ok(shown.diet.proteinAvgG > 5, JSON.stringify(shown.diet));
     assert.equal(shown.sleep.nights, 1);
     assert.ok(Math.abs(shown.sleep.avgTotalSleepS - 8 * 3600) < 1, JSON.stringify(shown.sleep));
+    assert.equal(shown.sleep.upTo, true, 'a hand-entered night without awake time');
+    assert.equal(shown.diet.proteinAtLeast, false);
     assert.ok(!JSON.stringify(shown).includes('f-in-roti'), 'never the foods');
+    // Body: the trend's direction and rate, the rate hidden when the owner hides numbers.
+    for (let i = 0; i < 10; i++)
+      assert.ok((await runCommand(kit.db, commandByName('log_weight')!, agentB, { massKg: 80 - i * 0.2, at: new Date(now - (10 - i) * 86_400_000).toISOString(), idempotencyKey: randomUUID() })).ok);
+    await appCmd(B, 'update_privacy', { audiences: { body: 'friends' } });
+    const body = (await http(A, 'GET', '/v1/social/users/bobby')).body;
+    assert.equal(body.bodyTrend.direction, 'down', JSON.stringify(body.bodyTrend));
+    assert.ok(Math.abs(body.bodyTrend.rateKgPerWeek + 1.4) < 1e-6, JSON.stringify(body.bodyTrend));
+    await appCmd(B, 'update_lifestyle_settings', { hideNumbers: true });
+    const hiddenRate = (await http(A, 'GET', '/v1/social/users/bobby')).body.bodyTrend;
+    assert.deepEqual([hiddenRate.direction, hiddenRate.rateKgPerWeek], ['down', null]);
+    await appCmd(B, 'update_privacy', { audiences: { body: 'only_me' } });
+    assert.equal((await http(A, 'GET', '/v1/social/users/bobby')).body.bodyTrend, null);
   });
 
   test('my privacy reads my own rows; minors are flagged', async () => {

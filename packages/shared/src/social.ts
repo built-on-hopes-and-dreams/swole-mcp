@@ -432,10 +432,26 @@ export type UserCard = z.infer<typeof userCardSchema>;
 
 export const searchResponseSchema = z.object({ users: z.array(userCardSchema) });
 
-/** A friend's diet over SOCIAL_LIMITS.summaryDays: days logged and average protein of those days ("at least"). */
-export const dietSummarySchema = z.object({ days: z.number().int(), daysLogged: z.number().int(), proteinAvgG: z.number().nullable() });
-/** A friend's sleep over SOCIAL_LIMITS.summaryDays: nights, average total sleep (s), spread of the sleep midpoint (min). */
-export const sleepSummarySchema = z.object({ days: z.number().int(), nights: z.number().int(), avgTotalSleepS: z.number().nullable(), midpointSdMin: z.number().nullable() });
+/**
+ * A friend's diet over SOCIAL_LIMITS.summaryDays (lifestyle 2.12; computed by social-lifestyle.ts):
+ * days logged and the average protein of those days, "at least" when some entries state no protein.
+ */
+export const dietSummarySchema = z.object({ days: z.number().int(), daysLogged: z.number().int(), proteinAvgG: z.number().nullable(), proteinAtLeast: z.boolean() });
+export type DietSummary = z.infer<typeof dietSummarySchema>;
+/**
+ * A friend's sleep over SOCIAL_LIMITS.summaryDays: days with sleep, the average daily total sleep (s;
+ * "up to" when a hand-entered night gave no awake time) and regularity (the circular SD of the sleep
+ * midpoint, min), as their own sleep screen shows them.
+ */
+export const sleepSummarySchema = z.object({ days: z.number().int(), nights: z.number().int(), avgTotalSleepS: z.number().nullable(), upTo: z.boolean(), midpointSdMin: z.number().nullable() });
+export type SleepSummary = z.infer<typeof sleepSummarySchema>;
+/**
+ * A friend's weight trend (lifestyle 2.12: "body → trend direction and rate"): the direction of the
+ * rate over the owner's rate window (down or up when its 80% range is all on one side of zero, else
+ * steady), and the rate in kg/week unless the owner hides numbers (X-6: the direction stays).
+ */
+export const bodySummarySchema = z.object({ windowDays: z.number().int(), weighInDays: z.number().int(), direction: z.enum(['down', 'steady', 'up']).nullable(), rateKgPerWeek: z.number().nullable() });
+export type BodySummary = z.infer<typeof bodySummarySchema>;
 
 export const bodyDataSchema = z.object({ bodyMassKg: z.number().nullable(), statureM: z.number().nullable(), sex: z.string().nullable() });
 
@@ -450,6 +466,7 @@ export const profileViewSchema = z.object({
   body: bodyDataSchema.nullable(),
   diet: dietSummarySchema.nullable(),
   sleep: sleepSummarySchema.nullable(),
+  bodyTrend: bodySummarySchema.nullable(),
   stats: z.array(weekTotalsSchema).nullable(),
   muted: z.boolean(),
 });

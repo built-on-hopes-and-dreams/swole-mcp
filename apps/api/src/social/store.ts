@@ -8,6 +8,11 @@ import {
   AGGREGATES,
   SOCIAL_LIMITS,
   type Exercise,
+  type FoodEntry,
+  type FoodRevision,
+  type SleepSession,
+  type WeighIn,
+  revisionOf,
   type PrivacySettings,
   type RowTable,
   type Share,
@@ -23,6 +28,7 @@ import type { PushClaim } from './push.js';
 const ARG_TYPES: Record<string, string> = {
   viewer: 'uuid', owner: 'uuid', uid: 'uuid', other: 'uuid', profile_owner: 'uuid', item: 'uuid', cheerer: 'uuid', request_id: 'uuid',
   comment_id: 'uuid', workout: 'uuid', target: 'uuid', item_owner: 'uuid', comment: 'uuid', p_id: 'uuid', only_id: 'uuid',
+  data_kind: 'text', from_day: 'date', to_day: 'date',
   q: 'text', uname: 'text', item_kind: 'text', body: 'text', p_status: 'text', p_reason: 'text', p_note: 'text', only_kind: 'text', before_key: 'text',
   before_at: 'timestamptz', since: 'timestamptz',
   accept: 'boolean', cheer: 'boolean', muted: 'boolean',
@@ -54,6 +60,7 @@ export type SocialFn =
   | 'social_item'
   | 'social_record_workouts'
   | 'social_stat_workouts'
+  | 'social_lifestyle_rows'
   | 'social_leaderboard'
   | 'social_copy_source'
   | 'social_body_fractions'
@@ -97,6 +104,21 @@ export const workoutOf = (set: RowSetJson): Workout | null => (set.workouts?.len
 export const shareOf = (row: Record<string, unknown>): Share => AGGREGATES.share.fromRows({ shares: [toWire('shares', row) as Record<string, unknown>] }) as Share;
 /** An exercise from its rows. */
 export const exerciseOf = (set: RowSetJson): Exercise => AGGREGATES.exercise.fromRows(wireSet(set)) as Exercise;
+
+/** A friend's lifestyle rows (app.social_lifestyle_rows) as domain objects, for the summaries in social-lifestyle.ts. */
+export interface LifestyleRows {
+  diet: { entries: RowSetJson[]; revisions: Record<string, unknown>[] };
+  sleep: { sessions: RowSetJson[]; manualSources: string[] };
+  body: { weighIns: Record<string, unknown>[]; sources: { id: string; kind: string }[]; preferences: { dataKind: string; sourceId: string }[]; rateWindowDays: number; hideNumbers: boolean };
+}
+export const foodEntriesOf = (sets: readonly RowSetJson[]): FoodEntry[] => sets.map((set) => AGGREGATES.food_entry.fromRows(wireSet(set)) as FoodEntry);
+export const revisionsOf = (rows: readonly Record<string, unknown>[]): Map<string, FoodRevision> =>
+  new Map(rows.map((r) => {
+    const rev = revisionOf(toWire('food_revisions', r) as Record<string, unknown>, []);
+    return [`${String(r.food_id)}#${rev.revision}`, rev];
+  }));
+export const sleepSessionsOf = (sets: readonly RowSetJson[]): SleepSession[] => sets.map((set) => AGGREGATES.sleep_session.fromRows(wireSet(set)) as SleepSession);
+export const weighInsOf = (rows: readonly Record<string, unknown>[]): WeighIn[] => rows.map((r) => AGGREGATES.weigh_in.fromRows({ weigh_ins: [toWire('weigh_ins', r) as Record<string, unknown>] }) as WeighIn);
 
 export const pgSocialStore = (db: () => Db, avatarUrl: (path: string) => string): SocialStore => ({
   async call<T>(fn: SocialFn, args: Record<string, unknown>) {

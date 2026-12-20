@@ -14,6 +14,17 @@ export interface SourceRank {
   linked: readonly string[];
 }
 
+/**
+ * The rank for a data kind: the user's pick (source_preferences), then the linked sources in the
+ * order they were linked, the account's manual source last. `sources` in linking order.
+ */
+export function rankFor(dataKind: string, preferences: readonly { dataKind: string; sourceId: string }[], sources: readonly { id: string; kind: string }[]): SourceRank {
+  return {
+    preferred: preferences.find((p) => p.dataKind === dataKind)?.sourceId ?? null,
+    linked: [...sources.filter((s) => s.kind !== 'manual'), ...sources.filter((s) => s.kind === 'manual')].map((s) => s.id),
+  };
+}
+
 /** Lower is better: the pick, then linking order, then any unknown source. */
 export function sourceOrder(rank: SourceRank): (sourceId: string) => number {
   return (s) => (s === rank.preferred ? -1 : rank.linked.indexOf(s) >= 0 ? rank.linked.indexOf(s) : rank.linked.length);

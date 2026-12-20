@@ -26,6 +26,7 @@ export * from './agents.ts';
 export * from './search-vectors.ts';
 export * from './assistant.ts';
 export * from './social.ts';
+export * from './social-lifestyle.ts';
 export * from './body.ts';
 export * from './lifestyle.ts';
 export * from './diet/nutrients.ts';

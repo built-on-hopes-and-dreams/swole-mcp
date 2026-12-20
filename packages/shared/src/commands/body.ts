@@ -11,7 +11,7 @@ import type { BaseTx } from '../db/tx.ts';
 import { MEASUREMENT_SITES, BODY_FAT_METHODS, PHOTO_POSES, CYCLE_FLOWS } from '../body.ts';
 import { navyBodyFat } from '../body/navy.ts';
 import { dailyWeights, trendChange, weightRate, weightTrend } from '../body/trend.ts';
-import { preferredWeighIns } from '../sources.ts';
+import { preferredWeighIns, rankFor } from '../sources.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { happenedAt, isoTime } from './data.ts';
 import { CommandError, checkVersion, defineCommand, found, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
@@ -203,10 +203,9 @@ export const listBody = defineCommand({
       tx.select('body_composition_readings', { day: { gte: input.fromDay, lte: input.toDay } }, [['at', 'asc']]),
       tx.select('data_sources', {}, [['seq', 'asc']]),
     ]);
-    const prefer = settings?.sourcePreferences.find((p) => p.dataKind === 'weight')?.sourceId ?? null;
     const shown = preferredWeighIns(
       weighIns.map((w) => ({ ...w.value, version: String(w.root.version) })),
-      { preferred: prefer, linked: sources.filter((s) => s.kind !== 'manual').map((s) => s.id).concat(sources.filter((s) => s.kind === 'manual').map((s) => s.id)) },
+      rankFor('weight', settings?.sourcePreferences ?? [], sources.map((s) => ({ id: String(s.id), kind: String(s.kind) }))),
     ).shown;
     const days = dailyWeights(shown.map((w) => ({ day: dayOf(w.at), at: w.at, massKg: w.massKg })));
     const trend = weightTrend(days);
