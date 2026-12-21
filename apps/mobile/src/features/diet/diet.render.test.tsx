@@ -12,6 +12,7 @@ import { scope } from '../../../test/stubs/user-scope';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
 import { FoodCard, type FoodDay } from './FoodCard';
+import { rowAmount } from './FoodRow';
 import { KindSwitch, MealSection, NutrientsSheet, TotalsBand, timeline } from './DayParts';
 import { EntryMenu, LiveNutrientsSheet, MealMenu } from './menus';
 import type { DietUnits } from './format';
@@ -173,4 +174,10 @@ test('the tray shows what waits, and Add logs it all with one Undo', async (t) =
   assert.match(snackbar.getState().snack!.message, /Logged 2 foods/);
   await act(async () => void (await snackbar.getState().snack!.undo()));
   assert.equal(((await engine.query('get_day', { day: DAY })).output as FoodDay).entries.length, 2);
+});
+
+test('a row re-logs by the portion it was last logged with, also when that is not the first portion', () => {
+  const food = { id: 'f-milk', kind: 'food' as const, name: 'Milk', brand: null, sourceId: 'bls', basisAmount: 100, basisUnit: 'ml' as const, energyJ: 270_000, proteinG: 3.4, portion: { id: 'p-glass', label: 'Glass', basisAmount: 250 } };
+  const a = rowAmount(food, { quantity: 2, portion: { label: 'Cup', basisAmount: 240 }, portionId: 'p-cup' }, UNITS);
+  assert.deepEqual([a.portionId, a.quantity, a.basisAmount, a.text], ['p-cup', 2, 480, '2 × Cup']);
 });

@@ -48,6 +48,15 @@ test('Recent lists each food once, newest first, with the portion it was last lo
   assert.equal(foodBriefs(engine.sql, engine.owner, ['f-in-roti', 'f-gone']).length, 1, 'a food that is gone is left out');
 });
 
+test('a food last logged by a portion that is not its first re-logs by that portion', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  const cup = engine.sql.getFirstSync<{ id: string }>("SELECT id FROM cat.food_portions WHERE food_id = 'f-bls-c650000' AND label = 'Cup'")!.id;
+  await engine.run('log_food', { at: at('08:10'), items: [{ foodId: 'f-bls-c650000', portionId: cup, quantity: 2 }] });
+  const r = recentFoods(engine.sql, engine.owner).find((x) => x.id === 'f-bls-c650000')!;
+  assert.notEqual(r.portion?.id, cup, 'the cup is not the first portion');
+  assert.deepEqual(r.last, { quantity: 2, portion: { label: 'Cup', basisAmount: 240 }, portionId: cup });
+});
+
 test('the tray logs each way of finding as its own command, as one change that one Undo takes back', async () => {
   const { engine } = lifestyleEngine({ now: () => NOW });
   const slot = (await dayOf(engine)).mealSlots[1]!.id;

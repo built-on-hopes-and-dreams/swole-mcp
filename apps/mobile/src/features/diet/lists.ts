@@ -29,6 +29,8 @@ export interface FoodBrief {
 export interface LastUse {
   quantity: number;
   portion: { label: string; basisAmount: number } | null;
+  /** The food's portion that last use was (same label and amount), to log by it again; null when it no longer has one. */
+  portionId: string | null;
 }
 
 export interface UsedFood extends FoodBrief {
@@ -91,13 +93,26 @@ interface UseRow {
   portion_basis_amount: number | null;
 }
 
+/** Every portion of these foods (catalogue and own), by food. */
+function portionsOf(sql: SqlDb, owner: string, ids: readonly string[]): Map<string, { id: string; label: string; basis_amount: number }[]> {
+  const q = (db: 'main' | 'cat', of: string, list: readonly string[]) =>
+    list.length ? sql.getAllSync<{ food_id: string; id: string; label: string; basis_amount: number }>(`SELECT food_id, id, label, basis_amount FROM ${db}.food_portions WHERE owner_id = ? AND food_id IN (SELECT value FROM json_each(?)) ORDER BY position`, of, JSON.stringify(list)) : [];
+  const rows = [...q('cat', CATALOGUE_ACCOUNT, ids.filter((id) => id.startsWith('f-'))), ...q('main', owner, ids.filter((id) => !id.startsWith('f-')))];
+  const out = new Map<string, { id: string; label: string; basis_amount: number }[]>();
+  for (const r of rows) (out.get(r.food_id) ?? out.set(r.food_id, []).get(r.food_id)!).push(r);
+  return out;
+}
+
 function withLast(sql: SqlDb, owner: string, uses: readonly UseRow[]): UsedFood[] {
-  const briefs = new Map(foodBriefs(sql, owner, uses.map((u) => u.food_id)).map((b) => [b.id, b]));
+  const ids = uses.map((u) => u.food_id);
+  const briefs = new Map(foodBriefs(sql, owner, ids).map((b) => [b.id, b]));
+  const portions = portionsOf(sql, owner, ids);
   return uses.flatMap((u) => {
     const b = briefs.get(u.food_id);
     if (!b) return [];
     const portion = u.portion_label != null && u.portion_basis_amount != null ? { label: u.portion_label, basisAmount: u.portion_basis_amount } : null;
-    return [{ ...b, last: { quantity: u.quantity, portion } }];
+    const same = portion ? (portions.get(u.food_id) ?? []).find((p) => p.label === portion.label && p.basis_amount === portion.basisAmount) : undefined;
+    return [{ ...b, last: { quantity: u.quantity, portion, portionId: same?.id ?? null } }];
   });
 }
 

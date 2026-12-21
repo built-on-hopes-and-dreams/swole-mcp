@@ -10,8 +10,8 @@ import { defaultAmount, type FoodBrief, type LastUse } from './lists';
 /** The amount a row adds in one tap, and how it reads: the last use, else the first portion, else the basis amount. */
 export function rowAmount(b: FoodBrief, last: LastUse | null, units: DietUnits): { basisAmount: number; text: string; portionId: string | null; quantity: number | null } {
   if (last?.portion) {
-    const p = b.portion && b.portion.label === last.portion.label ? b.portion : null;
-    return { basisAmount: last.quantity * last.portion.basisAmount, text: `${Math.round(last.quantity * 10) / 10} × ${last.portion.label}`, portionId: p?.id ?? null, quantity: p ? last.quantity : null };
+    const byPortion = last.portionId !== null;
+    return { basisAmount: last.quantity * last.portion.basisAmount, text: `${Math.round(last.quantity * 10) / 10} × ${last.portion.label}`, portionId: last.portionId, quantity: byPortion ? last.quantity : null };
   }
   if (last) return { basisAmount: last.quantity, text: basisAmountText(last.quantity, b.basisUnit, units), portionId: null, quantity: null };
   const d = defaultAmount(b);
