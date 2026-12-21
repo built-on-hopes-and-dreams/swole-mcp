@@ -13,6 +13,7 @@ import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
 import { FoodCard, type FoodDay } from './FoodCard';
 import { rowAmount } from './FoodRow';
+import { QuickValues } from './QuickValues';
 import { KindSwitch, MealSection, NutrientsSheet, TotalsBand, timeline } from './DayParts';
 import { EntryMenu, LiveNutrientsSheet, MealMenu } from './menus';
 import type { DietUnits } from './format';
@@ -180,4 +181,10 @@ test('a row re-logs by the portion it was last logged with, also when that is no
   const food = { id: 'f-milk', kind: 'food' as const, name: 'Milk', brand: null, sourceId: 'bls', basisAmount: 100, basisUnit: 'ml' as const, energyJ: 270_000, proteinG: 3.4, portion: { id: 'p-glass', label: 'Glass', basisAmount: 250 } };
   const a = rowAmount(food, { quantity: 2, portion: { label: 'Cup', basisAmount: 240 }, portionId: 'p-cup' }, UNITS);
   assert.deepEqual([a.portionId, a.quantity, a.basisAmount, a.text], ['p-cup', 2, 480, '2 × Cup']);
+});
+
+test('a quick add is changed with the same cells it was added with: energy and each macro', async (t) => {
+  const r = await render(t, <QuickValues values={{ energy_j: 250 * KCAL, protein_g: 12 }} units={UNITS} group="entry-quick" onChange={noop} />);
+  const labels = r.root.findAll((n) => typeof n.props?.label === 'string' && n.props?.group === 'entry-quick').map((n) => n.props.label as string);
+  assert.deepEqual([...new Set(labels)], ['Energy', 'Protein (g)', 'Carbohydrate (g)', 'Fat (g)', 'Alcohol (g)']);
 });

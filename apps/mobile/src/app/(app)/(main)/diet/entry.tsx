@@ -1,12 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { UNITS, type FoodEntry } from '@swole/shared';
+import type { FoodEntry } from '@swole/shared';
 import { useAggregate, useLiveDraft } from '../../../../data/hooks';
 import { useLiveMarkView } from '../../../../data/useMarks';
 import { guarded, undoable } from '../../../../features/diet/actions';
 import { basisCellUnit, basisToSI, siToBasis } from '../../../../features/diet/format';
 import { useDietUnits, useFood, useFoodDay } from '../../../../features/diet/hooks';
+import { QuickValues, type QuickNumbers } from '../../../../features/diet/QuickValues';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -99,9 +100,7 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
       {quick ? (
         <>
           <Field label="Label" value={form.label} onChangeText={(v) => set('label', v)} maxLength={80} />
-          <FieldFrame label={`Energy (${UNITS[units.energy].symbol})`}>
-            <NumberCell si={(form.quick.energy_j as number | undefined) ?? undefined} unit={units.energy} locked={false} label="Energy" onCommit={(si) => set('quick', { ...form.quick, energy_j: si ?? undefined })} />
-          </FieldFrame>
+          <QuickValues values={form.quick as QuickNumbers} units={units} group="entry-quick" onChange={(v) => set('quick', v)} />
         </>
       ) : (
         <FieldFrame label={entry.portion ? `How many ${entry.portion.label.toLowerCase()}` : 'How much'}>
