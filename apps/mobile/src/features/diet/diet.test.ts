@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { CONSENT_NOTICES, parseLabel, type CommandOutput } from '@swole/shared';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { snackbar } from '../../ui/snackbar/snackbar';
-import { logStack } from './actions';
+import { notices } from '../../ui/notice/notices';
+import { logStack, undoable } from './actions';
 import { autoLogStacks } from './autoStacks';
 import { amountFor, draftsFor, describeOffered } from './describe';
 import { copyEntries, deleteEntries, moveEntry } from './entryActions';
@@ -77,6 +78,18 @@ test('move, copy and delete each offer Undo that puts the day back', async () =>
   assert.equal((await dayOf(engine)).entries.length, 0);
   await snackbar.getState().snack!.undo();
   assert.equal((await dayOf(engine)).entries.length, 1, 'Undo of the bulk delete');
+});
+
+test('an Undo refused because the rows changed since says why, and throws nothing', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  notices.clear();
+  const out = (await undoable(engine, 'log_food', { at: at('08:10'), items: [{ foodId: 'f-in-roti', amount: 40 }] }, 'Logged roti')) as CommandOutput<'log_food'>;
+  const e = out.entries[0]!;
+  await engine.run('update_food_entry', { entryId: e.id, version: e.version, amount: 80 }); // an agent's edit, say
+  const undo = snackbar.getState().snack!.undo;
+  assert.equal(await undo(), null);
+  assert.equal(notices.getState().queue[0]?.key, 'diet:conflict');
+  assert.equal((await dayOf(engine)).entries.length, 1, 'the edit stays');
 });
 
 test('a stack that logs itself does so once a day on this phone, and a deleted entry stays deleted', async () => {

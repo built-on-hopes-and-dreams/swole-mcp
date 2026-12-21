@@ -12,7 +12,7 @@ import { atOnDay } from './days';
 /** Runs one command and offers to undo it. Returns its output, or null when nothing changed. */
 export async function undoable<N extends CommandName>(engine: Engine, name: N, input: CommandInput<N>, message: string): Promise<unknown> {
   const r = await guarded(() => engine.run(name, input));
-  if (r?.changeId) snackbar.show({ message, undo: () => engine.undo(r.changeId!) });
+  if (r?.changeId) snackbar.show({ message, undo: () => undoChange(engine, r.changeId!) });
   return r?.output ?? null;
 }
 
@@ -21,8 +21,14 @@ export async function undoableAll(engine: Engine, commands: readonly GroupComman
   if (!commands.length) return;
   const rs = await guarded(() => engine.runAll(commands, { groupId: engine.uuid() }));
   const first = rs?.find((r) => r.changeId);
-  if (first?.changeId) snackbar.show({ message, undo: () => engine.undo(first.changeId!) });
+  if (first?.changeId) snackbar.show({ message, undo: () => undoChange(engine, first.changeId!) });
 }
+
+/**
+ * The snackbar's Undo: puts a change back through undo_change. When the rows changed since (an
+ * agent's edit, another phone's), undo_change refuses and the notice says why, as for any refusal.
+ */
+export const undoChange = (engine: Engine, changeId: string) => guarded(() => engine.undo(changeId));
 
 /** A command the phone refuses says why, as a notice; anything else is a fault and throws. */
 export async function guarded<T>(fn: () => Promise<T>): Promise<T | null> {

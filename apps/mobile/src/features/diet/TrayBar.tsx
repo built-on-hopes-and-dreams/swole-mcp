@@ -6,7 +6,7 @@ import { PrimaryButton } from '../../ui/Button';
 import { Label } from '../../ui/Text';
 import { snackbar } from '../../ui/snackbar/snackbar';
 import { useUserScope } from '../../user/UserScope';
-import { guarded } from './actions';
+import { guarded, undoChange } from './actions';
 import { energyText, grams, type DietUnits } from './format';
 import { logTray, tray } from './tray';
 
@@ -29,7 +29,7 @@ export function TrayBar({ slotId, at, units, hide }: { day: string; slotId: stri
     if (!rs) return;
     tray.clear();
     const id = rs.find((r) => r.changeId)?.changeId;
-    if (id) snackbar.show({ message: `Logged ${list.length} ${list.length === 1 ? 'food' : 'foods'}`, undo: () => engine.undo(id) });
+    if (id) snackbar.show({ message: `Logged ${list.length} ${list.length === 1 ? 'food' : 'foods'}`, undo: () => undoChange(engine, id) });
     router.back();
   };
   return (
