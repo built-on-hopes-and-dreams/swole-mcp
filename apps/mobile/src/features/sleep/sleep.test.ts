@@ -9,6 +9,7 @@ import { localIsoTime, manualPrefill, sleepBlockOf, type CommandOutput } from '@
 import { lifestyleEngine, OWNER } from '../../../test/lifestyle-kit';
 import { manualInstants } from './entry';
 import { comparisonText, durationText, recoveryText, shiftText } from './format';
+import { clockText } from '../lifestyle/time';
 import { nightsOf } from './types';
 
 const NOW = new Date('2026-12-20T06:00:00.000Z');
@@ -127,6 +128,8 @@ test('two sources for one night: the preferred one counts, the other is returned
 test('the words the sleep screens print', () => {
   assert.equal(durationText(7 * 3600 + 25 * 60), '7 h 25 min');
   assert.equal(durationText(45 * 60), '45 min');
+  assert.equal(durationText(7 * 3600 + 59 * 60 + 45), '8 h 00 min', 'minutes rounded before the hours split (never "7 h 60 min")');
+  assert.equal(clockText(6 * 60 + 59.6), '07:00', 'never "06:60"');
   assert.equal(shiftText(70), '1 h 10 min later');
   assert.equal(shiftText(-25), '25 min earlier');
   assert.equal(
