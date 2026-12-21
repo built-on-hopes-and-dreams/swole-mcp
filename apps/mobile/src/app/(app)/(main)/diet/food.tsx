@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { DIET, FOOD_SOURCES, HOUSEHOLD_MEASURES, NUTRIENTS, UNITS, foodOwner, recipeValues, type Food, type FoodKind, type NutrientId } from '@swole/shared';
+import { DIET, FOOD_SOURCES, HOUSEHOLD_MEASURES, NUTRIENTS, UNITS, foodOwner, recipeValues, type CommandOutput, type Food, type FoodKind, type NutrientId } from '@swole/shared';
 import { useLiveDraft } from '../../../../data/hooks';
 import { useLiveMarkView } from '../../../../data/useMarks';
 import { guarded, undoable } from '../../../../features/diet/actions';
@@ -79,7 +79,7 @@ function formOf(f: Food | null, o: { kind?: FoodKind; name?: string; draft?: Foo
     name: d?.name ?? o.name ?? '',
     brand: d?.brand ?? '',
     barcode: d?.barcode ?? '',
-    basisAmount: d?.basis.amount ?? (kind === 'supplement' ? 1 : 100),
+    basisAmount: d?.basis.amount ?? (kind === 'supplement' ? DIET.supplementBasisAmount : DIET.foodBasisAmount),
     basisUnit: d?.basis.unit ?? (kind === 'supplement' ? 'unit' : 'g'),
     values: d?.values ?? {},
     portions: (d?.portions ?? []).map((p) => ({ key: k(), ...p })),
@@ -160,7 +160,10 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
       if (!own) {
         const source = copyOf ? 'copy' : (draft?.source ?? 'own');
         const r = await guarded(() => engine.run('create_food', { kind: form.kind, ...fields, source, sourceRef: copyOf?.id ?? draft?.sourceRef ?? null }));
-        if (r) router.back();
+        if (!r) return;
+        // A scanned food, once checked and saved, goes on to how much was eaten (D-4).
+        if (draft) router.replace({ pathname: '/diet/portion', params: { food: (r.output as CommandOutput<'create_food'>).food.id, origin: draft.source === 'off' ? 'barcode' : 'label' } });
+        else router.back();
         return;
       }
       const before = own.current.revision;
@@ -223,7 +226,7 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
             {!recipe ? <Field label="Brand" value={form.brand} onChangeText={(v) => set('brand', v)} maxLength={80} /> : null}
           </LiveMark>
           {!recipe ? <Field label="Barcode" value={form.barcode} onChangeText={(v) => set('barcode', v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={14} error={barcodeError} /> : null}
-          {recipe ? <Ingredients form={form} set={set} units={units} hide={hide} tried={tried} error={recipeError} /> : <Values form={form} set={set} units={units} read={read} more={more} setMore={setMore} tried={tried} energyError={energyError} />}
+          {recipe ? <Ingredients form={form} set={set} units={units} hide={hide} tried={tried} error={recipeError} /> : <Values form={form} set={set} units={units} read={read} readFrom={draft?.source === 'off' ? 'from Open Food Facts' : 'read from the label'} more={more} setMore={setMore} tried={tried} energyError={energyError} />}
           <LiveMark field={{ tbl: 'food_portions' }}>
             <Portions form={form} set={set} units={units} />
           </LiveMark>
@@ -237,7 +240,7 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
 
 type SetField = <K extends keyof Form>(key: K, v: Form[K]) => void;
 
-function Values({ form, set, units, read, more, setMore, tried, energyError }: { form: Form; set: SetField; units: DietUnits; read: ReadonlySet<string>; more: boolean; setMore: (v: boolean) => void; tried: boolean; energyError: string | null }) {
+function Values({ form, set, units, read, readFrom, more, setMore, tried, energyError }: { form: Form; set: SetField; units: DietUnits; read: ReadonlySet<string>; readFrom: string; more: boolean; setMore: (v: boolean) => void; tried: boolean; energyError: string | null }) {
   const t = useTheme();
   const cell = (id: NutrientId, order: number) => {
     const def = NUTRIENTS.find((n) => n.id === id)!;
@@ -245,7 +248,7 @@ function Values({ form, set, units, read, more, setMore, tried, energyError }: {
     const highlight = read.has(id);
     return (
       <View key={id} style={{ flexBasis: '45%', flexGrow: 1 }}>
-        <FieldFrame label={`${def.label} (${unit})${highlight ? ' · read from the label' : ''}`} active={highlight} error={id === 'energy_j' && tried ? energyError : null}>
+        <FieldFrame label={`${def.label} (${unit})${highlight ? ` · ${readFrom}, check it` : ''}`} active={highlight} error={id === 'energy_j' && tried ? energyError : null}>
           <NumberCell
             si={form.values[id]}
             unit={def.unit === 'J' ? units.energy : null}

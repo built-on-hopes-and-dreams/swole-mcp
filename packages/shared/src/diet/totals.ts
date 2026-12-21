@@ -8,6 +8,7 @@
  * unknown parts says how many entries it is missing ("at least").
  */
 import { NUTRIENT_IDS, type NutrientId } from './nutrients.ts';
+import { DIET } from '../lifestyle-constants.ts';
 
 export type Nutrients = Partial<Record<NutrientId, number | null>>;
 
@@ -93,7 +94,7 @@ export function recipeValues(ings: readonly RecipeIngredient[], o: { yieldG: num
   // The weight cooking lost (or took up) is water (the standard recipe calculation): the cooked
   // weight minus the raw weight comes off (or onto) the water, when every ingredient was weighed.
   if ('yieldG' in o && sum.water_g != null && ings.every((i) => i.basisUnit === 'g')) sum.water_g = Math.max(0, sum.water_g + o.yieldG - rawMassG(ings));
-  if ('yieldG' in o) return { values: scaled(sum, { basisAmount: o.yieldG, basisUnit: 'g' }, 100), basis: { basisAmount: 100, basisUnit: 'g' } };
+  if ('yieldG' in o) return { values: scaled(sum, { basisAmount: o.yieldG, basisUnit: 'g' }, DIET.foodBasisAmount), basis: { basisAmount: DIET.foodBasisAmount, basisUnit: 'g' } };
   return { values: scaled(sum, { basisAmount: o.servings, basisUnit: 'unit' }, 1), basis: { basisAmount: 1, basisUnit: 'unit' } };
 }
 

@@ -62,6 +62,13 @@ export const TARGETS = {
 } as const;
 
 export const DIET = {
+  /**
+   * The basis a food's values are per: 100 g or 100 ml, the basis every food table, Open Food Facts'
+   * per-100 g fields and nutrition labels (per 100 g / 100 ml column) use; a supplement's values are per
+   * 1 unit (a tablet, a capsule, a scoop), as its label gives them per serving.
+   */
+  foodBasisAmount: 100,
+  supplementBasisAmount: 1,
   /** Recap windows around a workout (peri-workout window): food in the 4 h before and 2 h after. */
   recapBeforeMs: 4 * 3_600_000,
   recapAfterMs: 2 * 3_600_000,

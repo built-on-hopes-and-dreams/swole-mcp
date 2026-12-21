@@ -25,6 +25,7 @@ import { trayCommands, logTray, type TrayItem } from './tray';
 
 const NOW = new Date('2026-12-19T16:00:00.000Z');
 const DAY = '2026-12-19';
+const ANDROID = { version: '1.0', platform: 'android' as const };
 const at = (hm: string, day = DAY) => `${day}T${hm}:00.000+05:30`;
 
 async function dayOf(engine: ReturnType<typeof lifestyleEngine>['engine'], day = DAY) {
@@ -221,16 +222,17 @@ test('Open Food Facts: a product becomes the user’s own food per 100 g, with i
   assert.equal(offToDraft({ quantity: '1 l', nutriments: { 'energy-kcal_100g': 42 } }, '1')!.basis.unit, 'ml');
   assert.equal(offToDraft({ nutriments: {} }, '1'), null, 'no energy, no food');
   const reply = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as typeof fetch;
-  assert.equal((await lookupBarcode('123', '1.0', reply(404, {}))).kind, 'unknown');
-  assert.equal((await lookupBarcode('123', '1.0', reply(200, { status: 0 }))).kind, 'unknown');
-  assert.equal((await lookupBarcode('123', '1.0', (async () => { throw new TypeError('offline'); }) as typeof fetch)).kind, 'offline');
+  assert.equal((await lookupBarcode('123', ANDROID, reply(404, {}))).kind, 'unknown');
+  assert.equal((await lookupBarcode('123', ANDROID, reply(200, { status: 0 }))).kind, 'unknown');
+  assert.equal((await lookupBarcode('123', ANDROID, (async () => { throw new TypeError('offline'); }) as typeof fetch)).kind, 'offline');
   let agent = '';
-  const found = await lookupBarcode('8901138511265', '1.0', (async (_u: string, init: RequestInit) => {
+  const found = await lookupBarcode('8901138511265', { version: '1.0', platform: 'ios' }, (async (_u: string, init: RequestInit) => {
     agent = (init.headers as Record<string, string>)['User-Agent']!;
     return new Response(JSON.stringify({ status: 1, product: { product_name: 'X', nutriments: { 'energy-kcal_100g': 100 } } }), { status: 200 });
   }) as unknown as typeof fetch);
   assert.equal(found.kind, 'found');
-  assert.match(agent, /^Swole\/1\.0/, 'names the app, as Open Food Facts asks');
+  assert.equal(agent, 'Swole/1.0 (iOS app; food logging)', 'names the app, its version and the platform it runs on, as Open Food Facts asks');
+  assert.equal(found.kind === 'found' && found.draft.read.join(), 'energy_j', 'every value it gives is highlighted to check');
 });
 
 test('label lines read column by column go back into rows the parser reads', () => {

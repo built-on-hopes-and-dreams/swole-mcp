@@ -3,7 +3,7 @@
  * the bundled release and the food pack on first launch) attached to the user's `user-<id>.rel.db`, both brought to this
  * build's layout, and the engine over them.
  */
-import { AppState, Platform } from 'react-native';
+import { AppState } from 'react-native';
 import { onlineManager } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
@@ -13,6 +13,7 @@ import { createEngine, type Engine } from './engine';
 import { engineRegistry } from './inUse';
 import { foodPackPath } from './foodPack';
 import { prepareUserDb } from './schema';
+import { appPlatform, appVersion } from '../lib/appInfo';
 import { apiTransport } from './transport';
 
 /** The exercise catalogue and its meaning-search vectors as this build bundles them (scripts/catalog). */
@@ -60,9 +61,9 @@ export function openUserData(userId: string): Engine {
     transport: apiTransport,
     device: {
       id: deviceId(sql, Crypto.randomUUID),
-      platform: Platform.OS === 'ios' ? 'ios' : Platform.OS === 'web' ? 'web' : 'android',
+      platform: appPlatform(),
       name: String(Constants.deviceName ?? ''),
-      appVersion: Constants.expoConfig?.version ?? '0.0.0',
+      appVersion: appVersion(),
     },
     uuid: Crypto.randomUUID,
   });

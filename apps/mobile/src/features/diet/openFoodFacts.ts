@@ -4,7 +4,7 @@
  * `off`, sourceRef the barcode) with Open Food Facts' attribution (ODbL, X-10); we never copy the
  * database in bulk. The mapping is pure and tested; `lookupBarcode` is the one network call.
  */
-import { NUTRIENTS, toSI, type NutrientId } from '@swole/shared';
+import { DIET, NUTRIENTS, toSI, type NutrientId } from '@swole/shared';
 import type { FoodDraft } from './foodDraft';
 
 /** Open Food Facts' product endpoint (API v2), asking only for the fields we map. */
@@ -79,23 +79,30 @@ export function offToDraft(p: OffProduct, barcode: string): FoodDraft | null {
     name: name.slice(0, 120),
     brand: p.brands?.split(',')[0]?.trim().slice(0, 80) || null,
     barcode,
-    basis: { amount: 100, unit },
+    basis: { amount: DIET.foodBasisAmount, unit },
     values,
-    read: [],
+    // Every value came from Open Food Facts' community data: each is highlighted for the user to check against the pack (2.10 Scan).
+    read: Object.keys(values) as NutrientId[],
     portions: serve ? [{ measureId: null, label: 'Serving', basisAmount: serve }] : [],
     source: 'off',
     sourceRef: barcode,
-    note: 'From Open Food Facts (ODbL), saved as your own food. Check the values against the pack.',
+    note: 'From Open Food Facts (ODbL). Check each highlighted value against the pack, then save it as your own food.',
   };
 }
 
 export type BarcodeLookup = { kind: 'found'; draft: FoodDraft } | { kind: 'unknown' } | { kind: 'no_energy' } | { kind: 'offline' };
 
-/** Looks a barcode up on Open Food Facts, with a User-Agent naming the app as their API asks. */
-export async function lookupBarcode(barcode: string, appVersion: string, fetcher: typeof fetch = fetch): Promise<BarcodeLookup> {
+/** The app as Open Food Facts' User-Agent names it: its version and platform. */
+export interface OffClient {
+  version: string;
+  platform: 'android' | 'ios';
+}
+
+/** Looks a barcode up on Open Food Facts, with a User-Agent naming the app, its version and platform, as their API asks. */
+export async function lookupBarcode(barcode: string, client: OffClient, fetcher: typeof fetch = fetch): Promise<BarcodeLookup> {
   let res: Response;
   try {
-    res = await fetcher(`${PRODUCT_URL}/${barcode}?fields=${FIELDS}`, { headers: { 'User-Agent': `Swole/${appVersion} (Android app; food logging)` } });
+    res = await fetcher(`${PRODUCT_URL}/${barcode}?fields=${FIELDS}`, { headers: { 'User-Agent': `Swole/${client.version} (${client.platform === 'ios' ? 'iOS' : 'Android'} app; food logging)` } });
   } catch {
     return { kind: 'offline' };
   }

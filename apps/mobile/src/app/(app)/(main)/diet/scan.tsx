@@ -1,16 +1,15 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import RNBlobUtil from 'react-native-blob-util';
 import { parseLabel } from '@swole/shared';
 import { LabelText } from '../../../../../modules/label-text';
-import { guarded } from '../../../../features/diet/actions';
 import { foodDraft, labelToDraft } from '../../../../features/diet/foodDraft';
 import { labelRows } from '../../../../features/diet/labelRows';
 import { ownFoodByBarcode } from '../../../../features/diet/lists';
 import { lookupBarcode } from '../../../../features/diet/openFoodFacts';
+import { appPlatform, appVersion } from '../../../../lib/appInfo';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -40,12 +39,11 @@ export default function Scan() {
     const own = ownFoodByBarcode(engine.sql, engine.owner, barcode);
     if (own) return router.replace({ pathname: '/diet/portion', params: { food: own, origin: 'barcode' } });
     setMode({ kind: 'looking', barcode });
-    const found = await lookupBarcode(barcode, Constants.expoConfig?.version ?? '0');
+    const found = await lookupBarcode(barcode, { version: appVersion(), platform: appPlatform() });
     if (found.kind === 'found') {
-      const d = found.draft;
-      const r = await guarded(() => engine.run('create_food', { kind: 'food', name: d.name, brand: d.brand, barcode, basis: d.basis, values: d.values, portions: d.portions, source: 'off', sourceRef: barcode }));
-      if (r) return router.replace({ pathname: '/diet/portion', params: { food: (r.output as { food: { id: string } }).food.id, origin: 'barcode' } });
-      return setMode({ kind: 'label', barcode, why: null });
+      // The product opens in the food editor with each value highlighted to check against the pack (2.10); Save goes on to the portion sheet.
+      foodDraft.setState({ draft: found.draft });
+      return router.replace({ pathname: '/diet/food', params: { draft: '1' } });
     }
     setMode({
       kind: 'label',
@@ -98,7 +96,7 @@ export default function Scan() {
           ) : mode.kind === 'barcode' ? (
             <GhostButton label="No barcode: photograph the label" onPress={() => setMode({ kind: 'label', barcode: null, why: null })} />
           ) : null}
-          <Label>Barcode results come from Open Food Facts (ODbL) and are saved as your own food.</Label>
+          <Label>Barcode results come from Open Food Facts (ODbL): you check them, then they are saved as your own food.</Label>
         </View>
       )}
     </Screen>

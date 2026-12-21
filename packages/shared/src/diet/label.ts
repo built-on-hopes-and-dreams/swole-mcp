@@ -7,7 +7,7 @@
  * column, which is ignored. The draft highlights each read value for the user to check; nothing is
  * saved without them. Pure: text in, draft out.
  */
-import { KCAL } from '../lifestyle-constants.ts';
+import { DIET, KCAL } from '../lifestyle-constants.ts';
 import type { NutrientId } from './nutrients.ts';
 
 export interface LabelDraft {
@@ -153,9 +153,9 @@ export function parseLabel(text: string): LabelDraft {
     if (h.serveAmount) {
       const k = 100 / h.serveAmount;
       for (const id of Object.keys(values) as NutrientId[]) values[id] = values[id]! * k;
-      return { basis: { amount: 100, unit: h.basisUnit }, values, read, serveAmount: h.serveAmount, unread };
+      return { basis: { amount: DIET.foodBasisAmount, unit: h.basisUnit }, values, read, serveAmount: h.serveAmount, unread };
     }
     return { basis: { amount: 1, unit: 'unit' }, values, read, serveAmount: null, unread };
   }
-  return { basis: { amount: 100, unit: h.basisUnit }, values, read, serveAmount: h.serveAmount, unread };
+  return { basis: { amount: DIET.foodBasisAmount, unit: h.basisUnit }, values, read, serveAmount: h.serveAmount, unread };
 }
