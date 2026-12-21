@@ -5,7 +5,7 @@
  * MenstruationFlowRecord.FLOW_*, Metadata.RECORDING_METHOD_*), which react-native-health-connect
  * passes through unchanged.
  */
-import { CYCLE_FLOWS, KCAL, isoAtOffset, type ImportRecord } from '@swole/shared';
+import { CYCLE_FLOWS, KCAL, canonicalInstant, isoAtOffset, offsetOf, type ImportRecord } from '@swole/shared';
 import type { WriteRecord } from './store';
 import { phoneOffsetAt } from './store';
 
@@ -167,13 +167,31 @@ const NUTRITION_FIELDS: Record<string, { field: string; toGrams: number }> = {
   caffeine_mg: { field: 'caffeine', toGrams: 1e-3 },
 };
 
-/** Health Connect's write shape for one of our rows; `span` is how long a moment's record lasts (IMPORT.writeSpanMs). */
+/**
+ * A row's UTC offset as Health Connect's ZoneOffset (the library's `{ id, totalSeconds }`): every row
+ * keeps the offset it was entered at, and a record written without one shows in the reader's own zone.
+ */
+export function hcZone(iso: string): { id: string; totalSeconds: number } {
+  const min = offsetOf(iso);
+  const abs = Math.abs(min);
+  const id = min === 0 ? 'Z' : `${min < 0 ? '-' : '+'}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`;
+  return { id, totalSeconds: min * 60 };
+}
+
+/** Health Connect's write shape for one of our rows, at the row's own offset; `span` is how long a moment's record lasts (IMPORT.writeSpanMs). */
 export function toHc(r: WriteRecord, span: number): Record<string, unknown> {
   const meta = { clientRecordId: r.id, clientRecordVersion: r.version };
-  const zone = (iso: string) => ({ startTime: new Date(iso).toISOString(), endTime: new Date(Date.parse(iso) + span).toISOString() });
+  const interval = (start: string, end: string) => ({
+    startTime: canonicalInstant(start),
+    startZoneOffset: hcZone(start),
+    endTime: canonicalInstant(end),
+    endZoneOffset: hcZone(end),
+  });
+  /** A moment as a short interval, ending at the same offset. */
+  const moment = (iso: string) => ({ ...interval(iso, iso), endTime: new Date(Date.parse(iso) + span).toISOString() });
   switch (r.kind) {
     case 'food': {
-      const out: Record<string, unknown> = { recordType: 'Nutrition', ...zone(r.at), name: r.name, mealType: 0, metadata: meta };
+      const out: Record<string, unknown> = { recordType: 'Nutrition', ...moment(r.at), name: r.name, mealType: 0, metadata: meta };
       if (r.values.energy_j != null) out.energy = { value: r.values.energy_j / KCAL, unit: 'kilocalories' };
       for (const [k, f] of Object.entries(NUTRITION_FIELDS)) {
         const v = r.values[k];
@@ -182,15 +200,14 @@ export function toHc(r: WriteRecord, span: number): Record<string, unknown> {
       return out;
     }
     case 'water':
-      return { recordType: 'Hydration', ...zone(r.at), volume: { value: r.volumeM3 * 1000, unit: 'liters' }, metadata: meta };
+      return { recordType: 'Hydration', ...moment(r.at), volume: { value: r.volumeM3 * 1000, unit: 'liters' }, metadata: meta };
     case 'weight':
-      return { recordType: 'Weight', time: new Date(r.at).toISOString(), weight: { value: r.massKg, unit: 'kilograms' }, metadata: meta };
+      return { recordType: 'Weight', time: canonicalInstant(r.at), zoneOffset: hcZone(r.at), weight: { value: r.massKg, unit: 'kilograms' }, metadata: meta };
     case 'sleep':
       return {
         recordType: 'SleepSession',
-        startTime: new Date(r.startAt).toISOString(),
-        endTime: new Date(r.endAt).toISOString(),
-        stages: r.segments.map((g) => ({ startTime: g.start, endTime: g.end, stage: HC_STAGE_OUT[g.stage] ?? 2 })),
+        ...interval(r.startAt, r.endAt),
+        stages: r.segments.map((g) => ({ startTime: canonicalInstant(g.start), endTime: canonicalInstant(g.end), stage: HC_STAGE_OUT[g.stage] ?? 2 })),
         metadata: meta,
       };
   }

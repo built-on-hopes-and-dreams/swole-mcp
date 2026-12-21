@@ -5,6 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { CONSENT_NOTICES, IMPORT, type ImportKind, type ImportRecord, type WriteKind } from '@swole/shared';
 import { testEngine } from '../../../test/node-sqlite';
 import type { Engine } from '../../data/engine';
@@ -265,6 +268,29 @@ test('Health Connect writes: our id and version as the client record, energy in 
   assert.equal(r.endTime, '2026-12-15T02:31:00.000Z');
   assert.equal('water' in r, false, 'no Health Connect field for food water');
   assert.deepEqual(toHc({ kind: 'water', id: 'w', version: 1, at: '2026-12-15T08:00:00Z', volumeM3: 0.00025 }, 60_000).volume, { value: 0.25, unit: 'liters' });
+});
+
+test('Health Connect writes keep the row’s own offset as the zone offsets (others show the record at the time it was entered)', () => {
+  const food = toHc({ kind: 'food', id: 'e1', version: 1, at: '2026-12-15T08:00:00+05:30', name: 'Chai', values: {} }, 60_000);
+  assert.deepEqual([food.startZoneOffset, food.endZoneOffset], [{ id: '+05:30', totalSeconds: 19_800 }, { id: '+05:30', totalSeconds: 19_800 }]);
+  const weightRec = toHc({ kind: 'weight', id: 'w', version: 1, at: '2026-12-15T07:45:00-03:30', massKg: 80 }, 60_000);
+  assert.deepEqual(weightRec.zoneOffset, { id: '-03:30', totalSeconds: -12_600 });
+  assert.equal(weightRec.time, '2026-12-15T11:15:00.000Z');
+  // A night that crosses a clock change ends at its own offset.
+  const night = toHc({ kind: 'sleep', id: 's', version: 1, startAt: '2026-10-24T23:00:00+01:00', endAt: '2026-10-25T07:00:00+00:00', segments: [] }, 60_000);
+  assert.deepEqual([night.startZoneOffset, night.endZoneOffset], [{ id: '+01:00', totalSeconds: 3600 }, { id: 'Z', totalSeconds: 0 }]);
+});
+
+test('the Health Connect library reads those zone offsets when it writes (patches/react-native-health-connect+5.2.0.patch)', () => {
+  const root = join(dirname(createRequire(import.meta.url).resolve('react-native-health-connect/package.json')), 'android/src/main/java/dev/matinzd/healthconnect/records');
+  const reads = (file: string, ...keys: string[]) => {
+    const src = readFileSync(join(root, file), 'utf8');
+    for (const k of keys) assert.ok(src.includes(`${k} = map.getZoneOffset("${k}")`), `${file} ${k}`);
+  };
+  reads('ReactNutritionRecord.kt', 'startZoneOffset', 'endZoneOffset');
+  reads('ReactHydrationRecord.kt', 'startZoneOffset', 'endZoneOffset');
+  reads('ReactWeightRecord.kt', 'zoneOffset');
+  reads('ReactSleepSessionRecord.kt', 'startZoneOffset', 'endZoneOffset');
 });
 
 // ── Apple Health mapping ───────────────────────────────────────────────────────

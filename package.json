@@ -9,6 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "postinstall": "patch-package",
     "build": "turbo run build",
     "dev:api": "turbo run dev --filter=@swole/api",
     "dev:mobile": "turbo run dev --filter=@swole/mobile",
@@ -44,6 +45,7 @@
     "deploy": "npm run deploy:db && npm run deploy:api && npm run deploy:mobile"
   },
   "devDependencies": {
+    "patch-package": "^8.0.1",
     "supabase": "^3.6.0",
     "tsx": "^4.23.15",
     "turbo": "^2.11.14",

@@ -1,0 +1,76 @@
+diff --git a/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactHydrationRecord.kt b/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactHydrationRecord.kt
+index 75a0e85..9ce07ea 100644
+--- a/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactHydrationRecord.kt
++++ b/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactHydrationRecord.kt
+@@ -23,8 +23,8 @@ class ReactHydrationRecord : ReactHealthRecordImpl<HydrationRecord> {
+         startTime = Instant.parse(map.getString("startTime")),
+         endTime = Instant.parse(map.getString("endTime")),
+         volume = getVolumeFromJsMap(map.getMap("volume")),
+-        endZoneOffset = null,
+-        startZoneOffset = null,
++        endZoneOffset = map.getZoneOffset("endZoneOffset"),
++        startZoneOffset = map.getZoneOffset("startZoneOffset"),
+         metadata = convertMetadataFromJSMap(map.getMap("metadata"))
+       )
+     }
+diff --git a/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactNutritionRecord.kt b/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactNutritionRecord.kt
+index 3dd85a6..29e2d74 100644
+--- a/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactNutritionRecord.kt
++++ b/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactNutritionRecord.kt
+@@ -64,8 +64,8 @@ class ReactNutritionRecord : ReactHealthRecordImpl<NutritionRecord> {
+       NutritionRecord(
+         startTime = Instant.parse(map.getString("startTime")),
+         endTime = Instant.parse(map.getString("endTime")),
+-        startZoneOffset = null,
+-        endZoneOffset = null,
++        startZoneOffset = map.getZoneOffset("startZoneOffset"),
++        endZoneOffset = map.getZoneOffset("endZoneOffset"),
+         biotin = map.getMap("biotin")?.let { getMassFromJsMap(it) },
+         caffeine = map.getMap("caffeine")?.let { getMassFromJsMap(it) },
+         calcium = map.getMap("calcium")?.let { getMassFromJsMap(it) },
+diff --git a/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactSleepSessionRecord.kt b/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactSleepSessionRecord.kt
+index 4f9c375..a46083b 100644
+--- a/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactSleepSessionRecord.kt
++++ b/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactSleepSessionRecord.kt
+@@ -29,8 +29,8 @@ class ReactSleepSessionRecord : ReactHealthRecordImpl<SleepSessionRecord> {
+             stage = stageMap.getSafeInt("stage", SleepSessionRecord.STAGE_TYPE_UNKNOWN),
+           )
+         } ?: emptyList(),
+-        startZoneOffset = null,
+-        endZoneOffset = null,
++        startZoneOffset = map.getZoneOffset("startZoneOffset"),
++        endZoneOffset = map.getZoneOffset("endZoneOffset"),
+         title = map.getString("title"),
+         notes = map.getString("description"),
+         metadata = convertMetadataFromJSMap(map.getMap("metadata"))
+diff --git a/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactWeightRecord.kt b/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactWeightRecord.kt
+index 169a6c0..bef8b59 100644
+--- a/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactWeightRecord.kt
++++ b/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/records/ReactWeightRecord.kt
+@@ -26,7 +26,7 @@ class ReactWeightRecord : ReactHealthRecordImpl<WeightRecord> {
+       WeightRecord(
+         time = Instant.parse(map.getString("time")),
+         weight = getMassFromJsMap(map.getMap("weight")),
+-        zoneOffset = null,
++        zoneOffset = map.getZoneOffset("zoneOffset"),
+         metadata = convertMetadataFromJSMap(map.getMap("metadata"))
+       )
+     }
+diff --git a/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/utils/HealthConnectUtils.kt b/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/utils/HealthConnectUtils.kt
+index 72593b4..d53f54c 100644
+--- a/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/utils/HealthConnectUtils.kt
++++ b/node_modules/react-native-health-connect/android/src/main/java/dev/matinzd/healthconnect/utils/HealthConnectUtils.kt
+@@ -432,6 +432,13 @@ fun lengthToJsMap(length: Length?): WritableNativeMap {
+   }
+ }
+ 
++/** A written record's zone offset, as `{ totalSeconds }` (the shape reads hand back); null when absent. */
++fun ReadableMap.getZoneOffset(key: String): ZoneOffset? {
++  if (!hasKey(key) || isNull(key)) return null
++  val offset = getMap(key) ?: return null
++  return ZoneOffset.ofTotalSeconds(offset.getDouble("totalSeconds").toInt())
++}
++
+ fun zoneOffsetToJsMap(zoneOffset: ZoneOffset?): WritableNativeMap? {
+   if (zoneOffset == null) {
+     return null
