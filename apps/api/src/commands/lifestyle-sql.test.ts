@@ -140,6 +140,19 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
     assert.throws(() => kit.pg.sql(dup), /weigh_ins_import|duplicate key/);
   });
 
+  test('get_workout_fuel on Postgres: the night before, the food windows by instant across offsets, the weigh-in at or before the start', async () => {
+    await ok('log_weight', { massKg: 79.5, at: '2026-12-17T07:00:00+05:30', method: 'manual', note: '' });
+    await ok('log_food', { at: '2026-12-17T14:30:00+05:30', items: [{ quick: { label: 'Lunch', values: { energy_j: 2_000_000, protein_g: 25 } } }] });
+    await ok('log_food', { at: '2026-12-17T13:00:00Z', items: [{ quick: { label: 'Bar', values: { energy_j: 800_000, protein_g: 20 } } }] });
+    const r = await ok('get_workout_fuel', { startedAt: '2026-12-17T17:00:00+05:30', endedAt: '2026-12-17T18:00:00+05:30' });
+    assert.deepEqual([r.before.entries, r.before.energyJ], [1, 2_000_000], 'lunch is 2.5 h before; nothing after');
+    assert.deepEqual([r.after.entries, r.after.energyJ, r.after.proteinG], [1, 800_000, 20], '13:00Z is 18:30 in India, 30 min after the end');
+    assert.equal(r.bodyMassKg, 79.5);
+    const fuel = await ok('get_workout_fuel', { startedAt: '2026-12-19T09:00:00+05:30', endedAt: null });
+    assert.equal(fuel.night.day, '2026-12-19');
+    assert.equal(fuel.after, null);
+  });
+
   test('health store imports on Postgres: the writing app as a source, a re-import the same row, steps per source, deletions, consents; agents never import', async () => {
     const at = new Date(Date.now() - 3_600_000).toISOString();
     const day = at.slice(0, 10);

@@ -9,6 +9,7 @@ import { BODY_COMMANDS } from './body.ts';
 import { DIET_COMMANDS } from './diet.ts';
 import { SLEEP_COMMANDS } from './sleep.ts';
 import { HEALTH_COMMANDS } from './health.ts';
+import { FUEL_COMMANDS } from './fuel.ts';
 import type { CommandDef } from './define.ts';
 import { EXERCISE_COMMANDS } from './exercises.ts';
 import { PROFILE_COMMANDS } from './profile.ts';
@@ -38,6 +39,7 @@ export const COMMANDS: readonly CommandDef[] = [
   ...BODY_COMMANDS,
   ...SLEEP_COMMANDS,
   ...HEALTH_COMMANDS,
+  ...FUEL_COMMANDS,
   ...ACCOUNT_COMMANDS,
 ] as unknown as readonly CommandDef[];
 
@@ -59,6 +61,7 @@ type AnyCommand =
   | (typeof BODY_COMMANDS)[number]
   | (typeof SLEEP_COMMANDS)[number]
   | (typeof HEALTH_COMMANDS)[number]
+  | (typeof FUEL_COMMANDS)[number]
   | (typeof ACCOUNT_COMMANDS)[number];
 export type CommandName = AnyCommand['name'];
 type CommandOf<N extends CommandName> = Extract<AnyCommand, { name: N }>;

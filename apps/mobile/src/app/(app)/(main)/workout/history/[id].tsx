@@ -9,6 +9,7 @@ import { lengthOf, headlineOf, supportingStats, workoutStats } from '../../../..
 import { useWorkout } from '../../../../../features/workout/history';
 import { useWorkoutActions } from '../../../../../features/workout/hooks';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
+import { FuelStrip } from '../../../../../features/workout/FuelStrip';
 import { PlanCards, usePlanCards } from '../../../../../features/workout/PlanCards';
 import { PlanEditorProvider, type PlanEditor } from '../../../../../features/workout/PlanContext';
 import { workoutDate } from '../../../../../features/workout/WorkoutList';
@@ -139,6 +140,10 @@ export default function WorkoutDetail() {
         <View style={{ marginTop: t.space.xl }}>
           <MuscleSummary workout={w} bodyMassKg={w.bodyMassKg ?? profile.bodyMassKg} defaultOpen={false} ready={ready} />
         </View>
+
+        <LiveMark field={[WORKOUT.startedAt, WORKOUT.endedAt]} style={{ marginTop: t.space.xl }}>
+          <FuelStrip startedAt={w.startedAt} endedAt={w.endedAt} units={units} />
+        </LiveMark>
 
         <View style={{ marginTop: t.space.xl }}>
           <WorkoutSharing workout={w} onShare={share} waitFor={agent.editing} />

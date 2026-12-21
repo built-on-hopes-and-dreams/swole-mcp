@@ -27,6 +27,7 @@ import type { ComponentProps, ComponentRef } from 'react';
 import type { TextInput } from 'react-native';
 import { durationOf, workoutStats } from '../../../../features/workout/format';
 import { WorkoutSummary } from '../../../../features/workout/WorkoutSummary';
+import { FuelStrip } from '../../../../features/workout/FuelStrip';
 import { useNow } from '../../../../lib/useNow';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
 import { KeypadScrollView } from '../../../../ui/keypad/KeypadScrollView';
@@ -197,6 +198,7 @@ export default function ActiveWorkout() {
               empty="Empty workout. Add your first exercise."
             />
             <Dimmed style={{ gap: t.space.lg, paddingHorizontal: t.space.md }}>
+              <FuelStrip startedAt={w.startedAt} endedAt={null} units={units} />
               <WorkoutOptions />
             </Dimmed>
             {hold.spacer}

@@ -10,6 +10,7 @@ import { useActiveWorkout } from '../../../../../features/workout/hooks';
 import { useWorkout, useWorkoutForeignVersion } from '../../../../../features/workout/history';
 import { WORKOUT, planFields } from '../../../../../features/live/fields';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
+import { FuelStrip } from '../../../../../features/workout/FuelStrip';
 import { ExerciseRail, ScorePanel } from '../../../../../features/workout/WorkoutSummary';
 import { BlockHead, ExerciseBreakdown, Fact, Headline, RecapBlock, STAT_GLYPH } from '../../../../../features/workout/RecapParts';
 import { changeFrom, changeText, exerciseLines } from '../../../../../features/workout/recap';
@@ -150,6 +151,8 @@ export default function Recap() {
                 false,
               )
             : null}
+
+          {block(<FuelStrip startedAt={w.startedAt} endedAt={w.endedAt} units={units} />)}
 
           {w.records.length
             ? block(

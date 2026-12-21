@@ -394,3 +394,29 @@ test('get_nutrition_summary: nutrient coverage over complete days and, asked for
   assert.equal(r.weeks[1].expenditureJ, null, 'not enough data yet');
   assert.equal((await s.run('get_nutrition_summary', { fromDay: '2026-12-01', toDay: '2026-12-14' })).out.weeks, null);
 });
+
+test('get_workout_fuel: the night before, food in the 4 h before and 2 h after, the body weight the workout uses', async () => {
+  const s = store('2026-12-14T16:00:00.000Z');
+  await s.run('log_sleep', { startAt: '2026-12-13T23:30:00+05:30', endAt: '2026-12-14T06:30:00+05:30' });
+  await s.run('log_weight', { massKg: 80, at: '2026-12-14T07:00:00+05:30', method: 'manual', note: '' });
+  await s.run('log_weight', { massKg: 81, at: '2026-12-14T20:00:00+05:30', method: 'manual', note: '' });
+  await s.run('log_food', { at: '2026-12-14T10:00:00+05:30', items: [{ foodId: 'f-roti', amount: 40 }] });
+  await s.run('log_food', { at: '2026-12-14T15:00:00+05:30', items: [{ foodId: 'f-dal', amount: 200 }, { quick: { label: 'Chai', values: { energy_j: 300_000 } } }] });
+  await s.run('log_food', { at: '2026-12-14T19:30:00+05:30', items: [{ foodId: 'f-roti', amount: 80 }] });
+  const startedAt = '2026-12-14T18:00:00+05:30';
+  const r = (await s.run('get_workout_fuel', { startedAt, endedAt: '2026-12-14T19:00:00+05:30' })).out;
+  assert.equal(r.night.day, '2026-12-14');
+  assert.equal(r.night.totalSleepS, 7 * 3600);
+  assert.equal(r.night.hrvMs, null);
+  assert.equal(r.night.hrvVsNormal, null);
+  assert.deepEqual([r.before.entries, r.before.energyJ, r.before.proteinG, r.before.carbohydrateG], [2, 960_000 + 300_000, 14, 32], 'the 10:00 roti is outside the 4 h');
+  assert.deepEqual(r.before.missing, { energyJ: 0, proteinG: 1, carbohydrateG: 1 }, 'the chai has energy only');
+  assert.deepEqual([r.after.entries, r.after.energyJ], [1, 960_000], '80 g of roti at 1.2 MJ per 100 g');
+  assert.equal(r.bodyMassKg, 80, 'the weigh-in at or before the start, not the later one');
+  const running = (await s.run('get_workout_fuel', { startedAt, endedAt: null })).out;
+  assert.equal(running.after, null);
+  assert.equal(running.before.entries, 2);
+  await s.fails('get_workout_fuel', { startedAt, endedAt: '2026-12-14T17:00:00+05:30' }, 'invalid', 'endedAt');
+  const empty = (await s.run('get_workout_fuel', { startedAt: '2026-12-10T18:00:00+05:30', endedAt: null })).out;
+  assert.deepEqual([empty.night, empty.before.entries, empty.bodyMassKg], [null, 0, null]);
+});
