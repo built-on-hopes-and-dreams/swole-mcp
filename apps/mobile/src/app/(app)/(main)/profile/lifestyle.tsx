@@ -6,6 +6,8 @@ import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
 import { photoLockOn, setPhotoLock } from '../../../../features/photos/service';
+import { ReminderRow } from '../../../../features/notifications/ReminderRow';
+import { askForNotifications } from '../../../../features/notifications/permission';
 import { durationText } from '../../../../features/sleep/format';
 import { useDietUnits, useLifestyleSettings } from '../../../../features/diet/hooks';
 import { useProfile } from '../../../../features/profile/data';
@@ -30,7 +32,7 @@ const REMINDER_LABEL: Record<(typeof REMINDER_KINDS)[number], string> = { weigh_
  * Profile > Lifestyle (lifestyle 2.10 profile additions): meal slots, glass and bottle sizes, diet type
  * (it proposes pinned nutrients), hide numbers (X-6), the calculation basis, the weight rate window,
  * nutrient references, whether a workout makes it a training day, and the reminders (X-11, each off by
- * default; P2-D schedules them), sleep need and work days, tracked measurement sites and cadence,
+ * default, with its time), sleep need and work days, tracked measurement sites and cadence,
  * cycle markers, and the photo lock. Every change is one command and shows at once (the photo lock is
  * this phone's own: it lives in secure storage beside the photo key).
  */
@@ -144,18 +146,20 @@ export default function LifestyleSettingsScreen() {
           <PhotoSettings />
           <View style={{ gap: t.space.sm }}>
             <Kicker>Reminders</Kicker>
-            {REMINDER_KINDS.map((k) => {
-              const r = s.reminders.find((x) => x.kind === k);
-              return (
-                <ToggleRow
-                  key={k}
-                  label={REMINDER_LABEL[k]}
-                  checked={!!r?.enabled}
-                  onToggle={() => set({ reminders: [...s.reminders.filter((x) => x.kind !== k), { kind: k, enabled: !r?.enabled, localTime: r?.localTime ?? null }] })}
-                />
-              );
-            })}
-            <Label>Each is off until you turn it on.</Label>
+            {REMINDER_KINDS.map((k) => (
+              <ReminderRow
+                key={k}
+                kind={k}
+                label={REMINDER_LABEL[k]}
+                setting={s.reminders.find((x) => x.kind === k)}
+                onChange={(next) => {
+                  // Turning one on is the moment to ask for notifications (once; a no is respected).
+                  if (next.enabled) void askForNotifications();
+                  set({ reminders: [...s.reminders.filter((x) => x.kind !== k), next] });
+                }}
+              />
+            ))}
+            <Label>Each is off until you turn it on. They come on this phone at the time you set.</Label>
           </View>
         </View>
       )}

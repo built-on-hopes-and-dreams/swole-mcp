@@ -175,3 +175,23 @@ export const PHOTOS = {
   /** The camera's guide grid: thirds, the usual camera grid, so the body lands in the same place each time. */
   gridLines: 3,
 } as const;
+
+/** Opt-in lifestyle reminders (X-11): local notifications planned on the phone, like routine reminders (ADR 0025). */
+export const REMINDERS = {
+  /**
+   * Days ahead scheduled. The foreground and the background task (BACKGROUND_INTERVAL_MIN) re-plan
+   * them, so a week covers a phone left closed for days while keeping the count low.
+   */
+  horizonDays: 7,
+  /**
+   * Most lifestyle reminders scheduled at once, soonest first. iOS keeps only 64 pending local
+   * notifications per app and routine reminders take up to REMINDER_LIMIT (40) of them: 24 is what is left.
+   */
+  limit: 24,
+  /**
+   * The time a reminder starts at when turned on (the user changes it beside the switch): weigh in on
+   * waking, before breakfast; the check-in after waking; the stack with breakfast; meal logging in the
+   * evening, when most of the day's food is in.
+   */
+  defaultTimes: { weigh_in: '07:00', sleep_checkin: '08:00', daily_stack: '09:00', meal_logging: '21:00' } as const,
+} as const;

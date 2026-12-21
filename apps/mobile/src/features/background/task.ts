@@ -15,6 +15,7 @@ import * as TaskManager from 'expo-task-manager';
 import { onSignOut, useSession } from '../../auth/session';
 import { withUserData } from '../../data/open';
 import { syncHealth } from '../health/service';
+import { planReminders } from '../notifications/lifestyleReminders';
 import { backgroundRun } from './run';
 
 export const BACKGROUND_TASK = 'swole-background-sync';
@@ -30,7 +31,7 @@ TaskManager.defineTask(BACKGROUND_TASK, async () => {
   const userId = useSession.getState().user?.id;
   if (!userId) return BackgroundTask.BackgroundTaskResult.Success;
   try {
-    await withUserData(userId, (engine) => backgroundRun(engine, { syncHealth, planReminders: async () => {} }));
+    await withUserData(userId, (engine) => backgroundRun(engine, { syncHealth, planReminders: (e) => planReminders(e) }));
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch (e) {
     console.warn('background: run failed', e);

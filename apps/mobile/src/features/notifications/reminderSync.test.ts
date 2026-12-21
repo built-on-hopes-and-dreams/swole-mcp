@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { RoutineReminder } from '@swole/shared';
-import { reminderDiff, reminderSig, staleShownReminders } from './reminderSync';
+import { reminderDiff, reminderSig, staleShownLifestyle, staleShownReminders } from './reminderSync';
 
 const r = (id: string, fireAt: number, title = 'Push today'): RoutineReminder => ({ id: `routine:x:${id}`, fireAt, routineId: 'x', occurrence: Number(id), title, body: 'PPL' });
 
@@ -17,14 +17,14 @@ test('schedules new, keeps same, replaces changed, cancels gone, ignores others'
     { id: 'other-thing', sig: null },
     { id: 'routine:x:9', sig: null },
   ];
-  const d = reminderDiff(scheduled, [keep, { ...moved, fireAt: 2500 }, fresh]);
+  const d = reminderDiff(scheduled, [keep, { ...moved, fireAt: 2500 }, fresh], 'routine:');
   assert.deepEqual(d.cancel.sort(), [moved.id, gone.id, 'routine:x:9'].sort());
   assert.deepEqual(d.schedule.map((x) => x.id), [moved.id, fresh.id]);
 });
 
 test('a renamed template replaces the reminder', () => {
   const a = r('1', 1000);
-  const d = reminderDiff([{ id: a.id, sig: reminderSig(a) }], [{ ...a, title: 'Pull today' }]);
+  const d = reminderDiff([{ id: a.id, sig: reminderSig(a) }], [{ ...a, title: 'Pull today' }], 'routine:');
   assert.deepEqual(d.cancel, [a.id]);
   assert.equal(d.schedule.length, 1);
 });
@@ -34,4 +34,17 @@ test('takes down shown reminders whose workout is done or started, or whose rout
   const done = new Map([['a', new Map([[0, '2026-12-14']])]]);
   const stale = staleShownReminders(shown, new Set(['a']), done, { routineId: 'a', occurrence: 1 });
   assert.deepEqual(stale, ['routine:a:0', 'routine:a:1', 'routine:gone:0']);
+});
+
+test('lifestyle reminders: one family never touches the other', () => {
+  const life = { id: 'lifestyle:weigh_in:2026-12-20', fireAt: 1000, title: 'Weigh in', body: '' };
+  const d = reminderDiff([{ id: 'routine:x:1', sig: null }, { id: 'lifestyle:sleep_checkin:2026-12-20', sig: null }], [life], 'lifestyle:');
+  assert.deepEqual(d.cancel, ['lifestyle:sleep_checkin:2026-12-20']);
+  assert.deepEqual(d.schedule.map((x) => x.id), [life.id]);
+});
+
+test('takes down shown lifestyle reminders once done that day or turned off', () => {
+  const shown = ['lifestyle:weigh_in:2026-12-20', 'lifestyle:weigh_in:2026-12-21', 'lifestyle:meal_logging:2026-12-20', 'routine:a:0', 'lifestyle:bad'];
+  const stale = staleShownLifestyle(shown, new Set(['weigh_in']), (kind, day) => kind === 'weigh_in' && day === '2026-12-20');
+  assert.deepEqual(stale, ['lifestyle:weigh_in:2026-12-20', 'lifestyle:meal_logging:2026-12-20']);
 });

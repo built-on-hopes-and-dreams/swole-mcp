@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { REMINDER_KINDS } from './lifestyle.ts';
 import { USERNAME_PATTERN } from './profile.ts';
 
 /**
@@ -15,6 +16,8 @@ export const NOTIFICATION_CHANNELS = {
   timer: { id: 'timer', name: 'Rest timer', importance: 'high' },
   /** Routine workout reminders. */
   reminders: { id: 'reminders', name: 'Workout reminders', importance: 'default' },
+  /** Lifestyle reminders (X-11): weigh-in, meal logging, check-in, daily stack. */
+  lifestyle: { id: 'lifestyle', name: 'Lifestyle reminders', importance: 'default' },
   /** Reserved for friends: requests, cheers. */
   social: { id: 'social', name: 'Friends', importance: 'default' },
 } as const;
@@ -29,6 +32,8 @@ export const notificationRouteSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('requests') }),
   z.object({ kind: z.literal('item'), key: z.string().regex(/^(share|workout)\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/) }),
   z.object({ kind: z.literal('notifications') }),
+  // Lifestyle reminders (X-11): the screen that does what the reminder asks.
+  z.object({ kind: z.literal('lifestyle'), reminder: z.enum(REMINDER_KINDS) }),
 ]);
 export type NotificationRoute = z.infer<typeof notificationRouteSchema>;
 
@@ -44,6 +49,7 @@ const ROUTE_ARG = {
   requests: null,
   item: 'key',
   notifications: null,
+  lifestyle: 'reminder',
 } as const satisfies { [K in NotificationRoute['kind']]: Exclude<keyof Extract<NotificationRoute, { kind: K }>, 'kind'> | null };
 
 export function notificationPath(r: NotificationRoute): string {

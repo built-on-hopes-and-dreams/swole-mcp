@@ -33,6 +33,7 @@ export * from './diet/nutrients.ts';
 export * from './diet/vocab.ts';
 export * from './sleep/vocab.ts';
 export * from './lifestyle-constants.ts';
+export * from './lifestyle-reminders.ts';
 export * from './stats.ts';
 export * from './sources.ts';
 export * from './health.ts';

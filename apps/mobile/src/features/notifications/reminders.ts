@@ -1,6 +1,6 @@
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { NOTIFICATION_CHANNELS, ROUTINE_REMINDER_PREFIX, notificationPath, planRoutineReminders, type DoneOccurrences, type ScheduledRef } from '@swole/shared';
+import { LIFESTYLE_REMINDER_PREFIX, NOTIFICATION_CHANNELS, ROUTINE_REMINDER_PREFIX, notificationPath, planRoutineReminders, type DoneOccurrences, type ScheduledRef } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { ROUTINE_TABLES, type RoutineStore } from '../routines/routines';
 import { TEMPLATE_TABLES, type TemplateStore } from '../templates/templates';
@@ -43,6 +43,7 @@ export function startReminderSync(o: { engine: Engine; routines: RoutineStore; t
     const { cancel, schedule } = reminderDiff(
       scheduled.map((n) => ({ id: n.identifier, sig: typeof n.content.data?.sig === 'string' ? n.content.data.sig : null })),
       planned,
+      ROUTINE_REMINDER_PREFIX,
     );
     if (stopped) return;
     await Promise.all(cancel.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
@@ -119,17 +120,23 @@ async function dismissStale(liveIds: ReadonlySet<string>, done: ReadonlyMap<stri
   await Promise.all(stale.map((id) => Notifications.dismissNotificationAsync(id)));
 }
 
+/** Stops a sync with the others at sign-out (the lifestyle reminders' sync registers here too). */
+export const registerReminderSync = (halt: () => Promise<void>) => {
+  syncs.add(halt);
+  return () => void syncs.delete(halt);
+};
+
 /**
- * Signing out: this user's reminders must not reach whoever signs in next. Stops the syncs first
- * and waits for a run in flight, so nothing is scheduled after the clear.
+ * Signing out: this user's reminders, routine and lifestyle, must not reach whoever signs in next.
+ * Stops the syncs first and waits for a run in flight, so nothing is scheduled after the clear.
  */
 export async function signOutReminders() {
   await Promise.all([...syncs].map((halt) => halt().catch(() => {})));
-  await clearRoutineReminders();
+  await clearReminders();
 }
 
-export async function clearRoutineReminders() {
-  const ours = (id: string) => id.startsWith(ROUTINE_REMINDER_PREFIX);
+export async function clearReminders() {
+  const ours = (id: string) => id.startsWith(ROUTINE_REMINDER_PREFIX) || id.startsWith(LIFESTYLE_REMINDER_PREFIX);
   const [scheduled, shown] = await Promise.all([Notifications.getAllScheduledNotificationsAsync(), Notifications.getPresentedNotificationsAsync()]);
   await Promise.all([
     ...scheduled.filter((n) => ours(n.identifier)).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier)),
@@ -137,9 +144,8 @@ export async function clearRoutineReminders() {
   ]);
 }
 
-/** Android 8+ needs the channel before scheduling; Android 13 asks for permission only after one exists. */
+/** Android 8+ needs the channels before scheduling; Android 13 asks for permission only after one exists. */
 export async function ensureReminderChannel() {
   if (Platform.OS !== 'android') return;
-  const c = NOTIFICATION_CHANNELS.reminders;
-  await Notifications.setNotificationChannelAsync(c.id, { name: c.name, importance: Notifications.AndroidImportance.DEFAULT });
+  for (const c of [NOTIFICATION_CHANNELS.reminders, NOTIFICATION_CHANNELS.lifestyle]) await Notifications.setNotificationChannelAsync(c.id, { name: c.name, importance: Notifications.AndroidImportance.DEFAULT });
 }

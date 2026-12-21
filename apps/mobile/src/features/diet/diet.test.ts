@@ -94,6 +94,19 @@ test('a stack that logs itself does so once a day on this phone, and a deleted e
   assert.equal(await autoLogStacks(engine, '2026-12-18'), 0, 'only today');
 });
 
+test('a stack that logs itself waits for its time and is logged at it', async () => {
+  let now = new Date('2026-12-19T06:00:00.000Z');
+  const { engine } = lifestyleEngine({ now: () => now });
+  const slot = (await dayOf(engine)).mealSlots[0]!.id;
+  const supp = supplements(engine.sql, engine.owner)[0]!;
+  await engine.run('create_stack', { name: 'Evening', items: [{ foodId: supp.id, amount: 1 }], mealSlotId: slot, localTime: '20:00', autoLog: true });
+  assert.equal(await autoLogStacks(engine, DAY), 0, 'not before 20:00');
+  now = new Date('2026-12-19T22:00:00.000Z');
+  assert.equal(await autoLogStacks(engine, DAY), 1);
+  const e = (await dayOf(engine)).entries.find((x) => x.origin === 'stack')!;
+  assert.equal(e.at.slice(11, 16), '20:00', 'at the stack’s time, not when the phone got to it');
+});
+
 test('Describe drafts: each food searched on the phone, with the portion the sentence named', async () => {
   const { engine } = lifestyleEngine({ now: () => NOW });
   const drafts = draftsFor(engine, { items: [{ query: 'roti', amount: 2, unit: 'roti' }, { query: 'chicken curry', amount: 150, unit: 'g' }, { query: 'zzqx', amount: 1, unit: 'piece' }] }, DAY);
