@@ -928,7 +928,8 @@ async function dayView(tx: BaseTx, d: string) {
     waterM3: water.reduce((a, w) => a + w.volumeM3, 0),
     water: water.map((w) => ({ id: w.id, at: w.at, volumeM3: w.volumeM3 })),
     steps: steps.get(d) ?? null,
-    workouts: workouts.map((w) => ({ id: w.id, startedAt: w.started_at, endedAt: w.ended_at })),
+    // At the workout's own offset, as every other reader gives workout times (db/aggregates).
+    workouts: workouts.map((w) => ({ id: w.id, startedAt: isoAtOffset(w.started_at, w.utc_offset_min), endedAt: w.ended_at === null ? null : isoAtOffset(w.ended_at, w.utc_offset_min) })),
   };
 }
 

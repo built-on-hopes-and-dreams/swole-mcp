@@ -333,9 +333,11 @@ test("a day's kind is one rule: get_nutrition_summary and get_day agree on a day
   await s.run('update_lifestyle_settings', { workoutMakesTrainingDay: true }, { actor: APP });
   // A finished workout on the 13th, no day status stored: the day starts as a training day.
   const id = randomUUID();
-  s.db.table('workouts').set(JSON.stringify([OWNER, id]), { owner_id: OWNER, id, day: '2026-12-13', started_at: '2026-12-13T06:00:00.000Z', ended_at: '2026-12-13T07:00:00.000Z' });
+  s.db.table('workouts').set(JSON.stringify([OWNER, id]), { owner_id: OWNER, id, day: '2026-12-13', started_at: '2026-12-13T06:00:00.000Z', ended_at: '2026-12-13T07:00:00.000Z', utc_offset_min: 330 });
   const day = (await s.run('get_day', { day: '2026-12-13' })).out;
   assert.equal(day.kind, 'training');
+  // Its times are at the workout's own offset, as the day's entries are (the Food day's timeline compares local times).
+  assert.deepEqual(day.workouts.map((w: { startedAt: string; endedAt: string }) => [w.startedAt, w.endedAt]), [['2026-12-13T11:30:00.000+05:30', '2026-12-13T12:30:00.000+05:30']]);
   const sum = (await s.run('get_nutrition_summary', { fromDay: '2026-12-12', toDay: '2026-12-13' })).out;
   assert.deepEqual(sum.days.map((d: { day: string; kind: string }) => [d.day, d.kind]), [['2026-12-12', 'rest'], ['2026-12-13', 'training']]);
 });
