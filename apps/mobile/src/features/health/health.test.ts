@@ -9,7 +9,7 @@ import { CONSENT_NOTICES, IMPORT, type ImportKind, type ImportRecord, type Write
 import { testEngine } from '../../../test/node-sqlite';
 import type { Engine } from '../../data/engine';
 import { batches, importHistory, runImport } from './importer';
-import { forgetLink, readLedger, readLink, readNotImported, readRuns, saveLink } from './link';
+import { forgetLink, readLedger, readLink, readNotImported, readRuns, saveLedger, saveLink } from './link';
 import { runWriteBack } from './writer';
 import type { Grants, HealthStore, ReadBatch, WriteRecord } from './store';
 import { HC_STAGE, bodyFatFromHc, cycleFromHc, hcTime, sleepFromHc, sleepPeriod, toHc, vitalsFrom, weightFromHc } from './hcMap';
@@ -59,8 +59,8 @@ class FakeStore implements HealthStore {
 const NOW = new Date('2026-12-15T06:30:00.000Z');
 const weight = (ext: string, massKg: number, origin = SCALE): ImportRecord => ({ kind: 'weight', externalId: ext, origin, at: '2026-12-15T07:30:00+05:30', massKg, method: 'scale' });
 
-async function phone(o: { consent?: boolean; link?: boolean } = {}) {
-  const { engine, sql } = testEngine(OWNER, { now: () => NOW });
+async function phone(o: { consent?: boolean; link?: boolean; now?: () => Date } = {}) {
+  const { engine, sql } = testEngine(OWNER, { now: o.now ?? (() => NOW) });
   sql.runSync(`INSERT INTO main.data_sources (owner_id, id, kind, package_name, label, seq, version) VALUES (?, ?, 'manual', NULL, 'Entered by hand', 1, 1)`, OWNER, randomUUID());
   // The settings row the account is made with (the first sync brings it).
   sql.runSync(`INSERT INTO main.lifestyle_settings (owner_id, hide_numbers, rate_window_days, cycle_markers_enabled, workout_makes_training_day, reference_set, seq, version) VALUES (?, 0, 14, 0, 0, 'icmr_nin_2020', 1, 1)`, OWNER);
@@ -190,6 +190,37 @@ test('write-back writes nothing for a kind the store did not allow', async () =>
   await writer(engine, ['water']);
   await engine.run('log_water', { at: '2026-12-15T09:00:00+05:30', volumeM3: 0.00025 });
   assert.deepEqual(await runWriteBack(engine, store), { written: 0, removed: 0 });
+});
+
+test('write-back writes nothing once a consent is withdrawn (the notice: reads and writes nothing more)', async () => {
+  for (const purpose of ['health_data', 'health_connect'] as const) {
+    const { engine } = await phone();
+    const store = new FakeStore();
+    await writer(engine, ['water']);
+    await engine.run('log_water', { at: '2026-12-15T09:00:00+05:30', volumeM3: 0.00025 });
+    await engine.run('withdraw_consent', { purpose });
+    assert.deepEqual(await runWriteBack(engine, store), { written: 0, removed: 0 }, purpose);
+    assert.deepEqual(store.written, [], purpose);
+  }
+});
+
+test('write-back versions only grow: after the phone forgets what it wrote (app data cleared), a change still outranks the stored record', async () => {
+  let now = NOW.getTime();
+  const { engine } = await phone({ now: () => new Date(now) });
+  const store = new FakeStore();
+  await writer(engine, ['weight']);
+  const w = (await engine.run<{ weighIn: { id: string } }>('log_weight', { at: '2026-12-15T07:45:00+05:30', massKg: 80.3 })).output;
+  await runWriteBack(engine, store);
+  await engine.run('update_weigh_in', { weighInId: w.weighIn.id, massKg: 80.1 });
+  await runWriteBack(engine, store);
+  const [first, second] = store.written.map((r) => r.version);
+  assert.ok(second! > first!);
+  // The ledger is phone-only: a reinstall starts without it.
+  saveLedger(engine, {});
+  now += 60_000;
+  await engine.run('update_weigh_in', { weighInId: w.weighIn.id, massKg: 80 });
+  await runWriteBack(engine, store);
+  assert.ok(store.written.at(-1)!.version > second!, 'the store keeps the higher version, so a lower one would be ignored');
 });
 
 // ── Health Connect mapping ─────────────────────────────────────────────────────

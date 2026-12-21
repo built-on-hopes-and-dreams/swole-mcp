@@ -3,12 +3,13 @@
  * it on, food entries as nutrition, water as hydration, manual weigh-ins and manual sleep. Swole writes
  * what the account holds, not what this phone typed: an entry an agent logged or another phone made is
  * written too, and a row deleted anywhere is deleted from the store. Each record is upserted under our
- * row's id with the row's version (Health Connect's clientRecordId and clientRecordVersion), and a
+ * row's id with a version that only grows (Health Connect's clientRecordId and clientRecordVersion), and a
  * phone-only ledger remembers what went, so a run writes only what changed. The window is the importer's
  * (IMPORT.firstReadDays): older rows stay as they were written.
  */
 import { DAY_MS, IMPORT, type CommandOutput, type WriteKind } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { healthConsented } from './importer';
 import { readLedger, readLink, saveLedger, type WriteLedger } from './link';
 import type { HealthStore, WriteRecord } from './store';
 
@@ -57,11 +58,15 @@ async function recordsFor(engine: Engine, kind: WriteKind, rows: readonly { id: 
 /**
  * One write-back run: for each kind turned on, upsert the rows that changed and remove the ones gone
  * from the account. Answers how many were written and removed. A kind turned off keeps what it wrote.
- * Each write goes out with this phone's next version of the row (Health Connect keeps the higher one).
+ * Each write's version is the time of the write in milliseconds, or one more than this phone's last one
+ * for the row if that is higher: it only grows, so after the ledger is gone (app data cleared, a
+ * reinstall) a new write still outranks what the store holds (Health Connect and Apple Health keep the
+ * higher version). Nothing is written without both consents in force, as nothing is read (the notice:
+ * after a withdrawal Swole "reads and writes nothing more").
  */
 export async function runWriteBack(engine: Engine, store: HealthStore): Promise<{ written: number; removed: number }> {
   const link = readLink(engine);
-  if (!link || link.platform !== store.platform || !link.writes.length) return { written: 0, removed: 0 };
+  if (!link || link.platform !== store.platform || !link.writes.length || !healthConsented(engine)) return { written: 0, removed: 0 };
   const granted = new Set((await store.granted()).write);
   const ledger: WriteLedger = { ...readLedger(engine) };
   const sinceIso = new Date(engine.now().getTime() - IMPORT.firstReadDays * DAY_MS).toISOString();
@@ -72,7 +77,8 @@ export async function runWriteBack(engine: Engine, store: HealthStore): Promise<
     const had = { ...(ledger[kind] ?? {}) };
     const rows = candidates(engine, kind, sinceIso);
     const changed = rows.filter((r) => had[r.id]?.sig !== r.sig);
-    const records = await recordsFor(engine, kind, changed, (id) => (had[id]?.v ?? 0) + 1);
+    const at = engine.now().getTime();
+    const records = await recordsFor(engine, kind, changed, (id) => Math.max(at, (had[id]?.v ?? 0) + 1));
     if (records.length) await store.write(kind, records);
     for (const r of records) had[r.id] = { sig: changed.find((c) => c.id === r.id)!.sig, v: r.version };
     written += records.length;
