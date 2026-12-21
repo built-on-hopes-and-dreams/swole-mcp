@@ -3,7 +3,8 @@
  * kind the user allowed, read what changed since its token (the first time, and after a token expires,
  * the last IMPORT.firstReadDays days), drop what Swole wrote itself, check every record with the rules
  * its manual entry follows (`importProblem`), and run `import_health_records` on the phone with the
- * ones that pass, a few at a time (a night alone). Records that fail are listed under "Not imported"
+ * ones that pass, a few at a time (a night alone; deletions at the source in calls of their own; a refused group
+ * again one record at a time). Records that fail are listed under "Not imported"
  * with the reason, so one bad record never blocks the rest. A token moves on only after its records
  * are in. Every write is the shared command, so the change log, sync and agents see imports as they
  * see any change.
@@ -67,30 +68,36 @@ async function importBatch(engine: Engine, store: HealthStore, kind: ImportKind,
     else good.push(r);
   }
   const origins = (rs: readonly ImportRecord[]) => batch.origins.filter((o) => rs.some((r) => r.origin === o.packageName));
+  const add = (o: { inserted?: number; updated?: number; deleted?: number }) => {
+    sum.inserted += o.inserted ?? 0;
+    sum.updated += o.updated ?? 0;
+    sum.deleted += o.deleted ?? 0;
+  };
+  const send = (records: readonly ImportRecord[], deletions: readonly { kind: ImportKind; externalId: string }[]) =>
+    engine.run<{ inserted: number; updated: number; deleted: number }>('import_health_records', { platform: store.platform, origins: origins(records), records, deletions });
+  // Deletions at the source go in calls of their own, so a refused record never takes them with it. A
+  // refused deletion call throws: the kind's token stays where it was and the next run reads them again.
   const deletions = kind === 'steps' ? [] : batch.deletions.map((externalId) => ({ kind, externalId }));
-  const groups = batches(good);
-  for (let i = 0; i < Math.max(groups.length, deletions.length ? 1 : 0); i++) {
-    const records = groups[i] ?? [];
+  for (let i = 0; i < deletions.length; i += IMPORT.batchRecords) add((await send([], deletions.slice(i, i + IMPORT.batchRecords))).output);
+  for (const group of batches(good)) {
     try {
-      const r = await engine.run<{ inserted: number; updated: number; deleted: number }>('import_health_records', {
-        platform: store.platform,
-        origins: origins(records),
-        records,
-        // Deletions go with the first group (a kind's deletions are few; more than a group's worth go in groups of their own below).
-        deletions: i === 0 ? deletions.slice(0, IMPORT.batchRecords) : [],
-      });
-      sum.inserted += r.output.inserted;
-      sum.updated += r.output.updated;
-      sum.deleted += r.output.deleted;
+      add((await send(group, [])).output);
     } catch (e) {
-      // The phone's run of the command refused it (a rule the pre-check doesn't know): those records are listed, the rest go on.
+      // The phone's run of the command refused the group (a rule the pre-check doesn't know): each record
+      // is tried alone, so only the ones refused are listed and the rest come in.
       if (!(e instanceof CommandError)) throw e;
-      for (const rec of records) rejected.push({ seenAt, kind, origin: rec.origin, externalId: 'externalId' in rec ? rec.externalId : null, when: whenOf(rec), reason: e.message });
+      for (const rec of group) {
+        let refusal: CommandError | null = group.length === 1 ? e : null;
+        if (!refusal)
+          try {
+            add((await send([rec], [])).output);
+          } catch (one) {
+            if (!(one instanceof CommandError)) throw one;
+            refusal = one;
+          }
+        if (refusal) rejected.push({ seenAt, kind, origin: rec.origin, externalId: 'externalId' in rec ? rec.externalId : null, when: whenOf(rec), reason: refusal.message });
+      }
     }
-  }
-  for (let i = IMPORT.batchRecords; i < deletions.length; i += IMPORT.batchRecords) {
-    const r = await engine.run<{ deleted: number }>('import_health_records', { platform: store.platform, origins: [], records: [], deletions: deletions.slice(i, i + IMPORT.batchRecords) });
-    sum.deleted += r.output.deleted;
   }
   sum.notImported = rejected.length;
   return { ...sum, rejected };

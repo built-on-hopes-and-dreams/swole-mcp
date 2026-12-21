@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { CONSENT_NOTICES, IMPORT, type ImportKind, type ImportRecord, type WriteKind } from '@swole/shared';
+import { CONSENT_NOTICES, CommandError, IMPORT, type ImportKind, type ImportRecord, type WriteKind } from '@swole/shared';
 import { testEngine } from '../../../test/node-sqlite';
 import type { Engine } from '../../data/engine';
 import { batches, importHistory, runImport } from './importer';
@@ -122,6 +122,24 @@ test('later runs read changes since the token; a deletion at the source deletes 
   await runImport(engine, store);
   assert.ok(store.reads.includes('range:weight:window'), 'expired: the window again');
   assert.equal(n('weigh_ins'), 2);
+});
+
+test('a record the command refuses is listed alone: the rest of its group comes in, and the deletions at the source still apply', async () => {
+  const { engine, n } = await phone();
+  const store = new FakeStore();
+  store.range.weight = [weight('w1', 80.2)];
+  await runImport(engine, store);
+  // A rule only the command knows refuses one record (the pre-check passes it).
+  const run = engine.run.bind(engine);
+  engine.run = (async (name: string, input: { records?: { externalId?: string }[] }) => {
+    if (name === 'import_health_records' && input.records?.some((r) => r.externalId === 'w-refused')) throw new CommandError('invalid', 'refused by the command');
+    return run(name as never, input as never);
+  }) as typeof engine.run;
+  store.pending.weight = { records: [weight('w2', 80.4), weight('w-refused', 80.5), weight('w3', 80.6)], deletions: ['w1'], origins: [] };
+  const sum = await runImport(engine, store);
+  assert.deepEqual(sum, { inserted: 2, updated: 0, deleted: 1, notImported: 1 });
+  assert.equal(n('weigh_ins'), 2);
+  assert.deepEqual(readNotImported(engine).map((r) => [r.externalId, r.reason]), [['w-refused', 'refused by the command']]);
 });
 
 test('cycle markers are read only while the user keeps them', async () => {
