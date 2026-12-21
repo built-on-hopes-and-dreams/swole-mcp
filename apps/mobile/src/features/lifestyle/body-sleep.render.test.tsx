@@ -49,11 +49,12 @@ const render = async (t: TestContext, el: React.ReactElement) => {
   return r;
 };
 
-test('Body card: the trend weight and rate, the due line; hide numbers keeps only the direction', async (t) => {
+test('Body card: the latest weight, the trend and rate, the due line; hide numbers keeps only the direction', async (t) => {
   const { body } = await aBody();
   let r = await render(t, <BodyCard body={body} units={units} hide={false} due="Next measurements in 4 days" onOpen={noop} onWeighIn={noop} />);
   let s = text(r);
-  assert.match(s, /79\.\d kg/);
+  assert.match(s, /"79\.1 kg"/, 'the latest weigh-in, large');
+  assert.match(s, /trend 79\.\d kg/);
   assert.match(s, /a week/);
   assert.match(s, /Next measurements in 4 days/);
   assert.match(s, /Weigh in/);

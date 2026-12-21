@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Pressable, View } from 'react-native';
-import { formatSI, rateDirection, type CommandOutput, type ResolvedUnits } from '@swole/shared';
+import { compareInstants, formatSI, rateDirection, type CommandOutput, type ResolvedUnits } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { TextButton } from '../../ui/TextButton';
@@ -81,8 +81,8 @@ export const SleepCard = memo(function SleepCard({
 });
 
 /**
- * The latest weight and its trend (lifestyle 2.10 Body card), from list_body: the smoothed trend
- * weight, its direction and weekly rate, and when the next measurements are due. Hide numbers keeps
+ * The latest weight and its trend (lifestyle 2.10 Body card), from list_body: the latest weigh-in,
+ * the smoothed trend weight, its direction and weekly rate, and when the next measurements are due. Hide numbers keeps
  * the direction and hides every weight (X-6). The card opens Body; Weigh in opens the sheet.
  */
 export const BodyCard = memo(function BodyCard({
@@ -101,18 +101,20 @@ export const BodyCard = memo(function BodyCard({
   onWeighIn: () => void;
 }) {
   const t = useTheme();
+  const latest = body?.weighIns.reduce<(typeof body.weighIns)[number] | null>((a, w) => (!a || compareInstants(w.at, a.at) > 0 ? w : a), null) ?? null;
   const last = body?.trend[body.trend.length - 1] ?? null;
   const rate = body?.rate ?? null;
   const dir = rate ? rateDirection(rate) : null;
   const arrow = dir === 'up' ? '↑' : dir === 'down' ? '↓' : dir === 'steady' ? '→' : '';
-  const weight = last ? (hide ? HIDDEN : formatSI(units.body_mass, last.trendKg)) : null;
+  const weight = latest ? (hide ? HIDDEN : formatSI(units.body_mass, latest.massKg)) : null;
+  const trend = last && !hide ? `trend ${formatSI(units.body_mass, last.trendKg)}` : 'trend';
   const rateText = rate == null ? null : hide ? `trend ${dir}` : `${arrow} ${formatSI(units.body_mass, Math.abs(rate.kgPerWeek))} a week`;
   return (
-    <Card title="Body" aside={rateText ?? undefined} label={weight ? `Trend weight ${weight}${rateText ? `, ${rateText}` : ''}` : 'No weigh-ins yet'} onOpen={onOpen}>
+    <Card title="Body" aside={rateText ?? undefined} label={weight ? `Latest weight ${weight}${rateText ? `, ${rateText}` : ''}` : 'No weigh-ins yet'} onOpen={onOpen}>
       {weight ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.md }}>
           <Display size={28}>{weight}</Display>
-          <Label>{`trend${dir ? ` · ${dir}` : ''}`}</Label>
+          <Label>{`${trend}${dir ? ` · ${dir}` : ''}`}</Label>
         </View>
       ) : (
         <Body tone="muted">No weigh-ins in the last weeks.</Body>
