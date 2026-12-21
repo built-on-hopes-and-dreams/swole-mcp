@@ -147,6 +147,9 @@ export const importHealthRecords = defineCommand({
   output: z.object({ inserted: z.number(), updated: z.number(), unchanged: z.number(), skipped: z.number(), deleted: z.number(), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
+    // Nothing is imported from a health store without the consent to linking it (DPDP; withdraw_consent says so).
+    const [linked] = await tx.select('consents', { purpose: 'health_connect', withdrawn_at: null }, [], 1);
+    if (!linked) throw new CommandError('forbidden', 'Link the health store again and agree to its notice first: its consent was not given or was withdrawn.', { consent: 'health_connect' });
     const counts = { inserted: 0, updated: 0, unchanged: 0, skipped: 0, deleted: 0 };
     const labels = new Map(input.origins.map((o) => [o.packageName, o.label]));
     const settings = await tx.aggregate('lifestyle_settings', {});

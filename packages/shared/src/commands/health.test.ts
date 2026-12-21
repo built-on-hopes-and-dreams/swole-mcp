@@ -31,6 +31,8 @@ function store(now = '2026-12-15T08:00:00.000Z') {
   db.table('data_sources').set(JSON.stringify([OWNER, MANUAL]), { owner_id: OWNER, id: MANUAL, kind: 'manual', package_name: null, label: 'Entered by hand', seq: 0, version: 0 });
   // The user agreed to the health-data notice (DPDP): lifestyle writes need it.
   db.table('consents').set(JSON.stringify([OWNER, 'c0']), { owner_id: OWNER, id: 'c0', purpose: 'health_data', notice_version: '2026-12-21', granted_at: '2026-01-01T00:00:00.000Z', withdrawn_at: null, seq: 0, version: 0 });
+  // And to linking the health store.
+  db.table('consents').set(JSON.stringify([OWNER, 'c1']), { owner_id: OWNER, id: 'c1', purpose: 'health_connect', notice_version: '2026-12-21', granted_at: '2026-01-01T00:00:00.000Z', withdrawn_at: null, seq: 0, version: 0 });
   let clock = Date.parse(now);
   const run = async (name: string, input: Record<string, unknown>, actor: TxActor = APP) => {
     const cmd = commandByName(name)!;
@@ -217,8 +219,15 @@ test('consents: one open per purpose and notice version; a new version replaces 
   assert.equal(a.consentId, b.consentId);
   await assert.rejects(() => s.run('give_consent', { purpose: 'health_data', noticeVersion: 'old' }), (e: unknown) => e instanceof CommandError && e.code === 'invalid');
   await s.run('withdraw_consent', { purpose: 'health_data' });
-  const [c] = s.db.all('consents');
-  assert.ok(c!.withdrawn_at);
+  const data = () => s.db.all('consents').filter((x) => x.purpose === 'health_data');
+  assert.ok(data()[0]!.withdrawn_at);
   await s.run('give_consent', { purpose: 'health_data', noticeVersion: v });
-  assert.equal(s.db.all('consents').filter((x) => x.withdrawn_at == null).length, 1);
+  assert.equal(data().filter((x) => x.withdrawn_at == null).length, 1);
+});
+
+test('nothing is imported without the consent to linking the health store', async () => {
+  const s = store();
+  await s.run('withdraw_consent', { purpose: 'health_connect' });
+  await assert.rejects(() => s.imp([weight('w1', 80.2)]), (e: unknown) => e instanceof CommandError && e.code === 'forbidden');
+  assert.equal(s.db.all('weigh_ins').length, 0);
 });
