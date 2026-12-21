@@ -29,6 +29,15 @@ export function engineRegistry(o: { open: (userId: string) => Engine; close: (us
     hold,
     /** The engine in use for this user, if any. */
     engineOf: (userId: string): Engine | null => live.get(userId)?.engine ?? null,
+    /**
+     * The user's engine, held from this moment until release: the one in use (a background run's
+     * included), else one opened for it. Taking and holding are one step, so a run that ends in between
+     * can't close the engine the caller just got.
+     */
+    take(userId: string): { engine: Engine; release: () => void } {
+      const engine = live.get(userId)?.engine ?? o.open(userId);
+      return { engine, release: hold(engine) };
+    },
     /** Runs `fn` on the user's engine in use, else on one opened for it and closed after (unless a screen holds it by then). */
     async withEngine<T>(userId: string, fn: (engine: Engine) => Promise<T>): Promise<T> {
       const existing = live.get(userId)?.engine ?? null;

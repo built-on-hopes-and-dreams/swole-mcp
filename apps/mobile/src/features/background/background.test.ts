@@ -47,6 +47,18 @@ test('a screen that takes up the background run’s engine keeps it open', async
   assert.ok(r.engineOf(OWNER));
 });
 
+test('the screens take the background run’s engine and hold it in one step, so the run’s end does not close it', async () => {
+  const { r, opened, closed } = registry();
+  let taken: { engine: Engine; release: () => void } | null = null;
+  await r.withEngine(OWNER, async (e) => {
+    taken = r.take(OWNER); // the user opens the app while the run works
+    assert.equal(taken.engine, e, 'the run’s engine, not a second one on the same file');
+  });
+  assert.deepEqual([opened.length, closed], [1, []], 'still open: the screens hold it');
+  taken!.release();
+  assert.equal(r.engineOf(OWNER), null);
+});
+
 test('the run: after today’s automatic stacks, the health store, reminders, then a sync', async () => {
   const now = new Date('2026-12-15T03:00:00.000Z');
   const { engine, sql } = testEngine(OWNER, { now: () => now });

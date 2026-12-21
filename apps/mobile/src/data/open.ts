@@ -44,10 +44,10 @@ export function closeUserData(userId: string): void {
 const inUse = engineRegistry({ open: (userId) => openUserData(userId), close: closeUserData });
 export const holdEngine = inUse.hold;
 export const withUserData = inUse.withEngine;
+/** The signed-in user's engine, held from the moment it is taken (UserScope): see engineRegistry.take. */
+export const takeUserData = inUse.take;
 
-export function openUserData(userId: string): Engine {
-  const open = inUse.engineOf(userId);
-  if (open) return open;
+function openUserData(userId: string): Engine {
   const sql = openDatabaseSync(`user-${userId}.rel.db`);
   opened.set(userId, sql);
   sql.execSync('PRAGMA journal_mode = WAL');

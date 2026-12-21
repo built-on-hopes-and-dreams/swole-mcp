@@ -5,7 +5,7 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import { API_CONTRACT_VERSION, type Where } from '@swole/shared';
 import type { Engine } from '../data/engine';
-import { closeUserData, holdEngine, openAccounts, openUserData, startSync } from '../data/open';
+import { closeUserData, holdEngine, openAccounts, startSync, takeUserData } from '../data/open';
 import { deleteForgotten, isForgotten } from '../data/forget';
 import { createLive, type Live } from '../data/live';
 import { createLiveMarks, rootKey, rootOf, type LiveMarks } from '../data/marks';
@@ -65,13 +65,14 @@ const UserScopeContext = createContext<UserScope | null>(null);
 
 const MAX_CACHE_AGE = 1000 * 60 * 60 * 24 * 30; // 30 days of offline-ready data
 
-function createUserScope(userId: string): UserScope & { persister: ReturnType<typeof createAsyncStoragePersister> } {
+function createUserScope(userId: string): UserScope & { persister: ReturnType<typeof createAsyncStoragePersister>; releaseOpen: () => void } {
   const storage = new SQLiteStorage(`user-${userId}.db`);
   const queryClient = new QueryClient({
     defaultOptions: { queries: { gcTime: MAX_CACHE_AGE, staleTime: 30_000, retry: 2 } },
   });
   const persister = createAsyncStoragePersister({ storage, key: 'query-cache' });
-  const engine = openUserData(userId);
+  // Held from here, before any effect runs: a background run that ends meanwhile leaves it open.
+  const { engine, release: releaseOpen } = takeUserData(userId);
   const marks = createLiveMarks({
     versionOf: (root, id) => {
       const [r] = engine.read(root, rootKey(root, id) as Where, [], 1);
@@ -108,7 +109,7 @@ function createUserScope(userId: string): UserScope & { persister: ReturnType<ty
   const shares = createShareStore(engine);
   // The server's word on a pushed command the user should hear (a replaced edit, a renamed template).
   postAnswerNotices(engine, notices, (text) => AccessibilityInfo.announceForAccessibility(text));
-  return { userId, storage, queryClient, persister, engine, live, marks, library, activeWorkout, templates, liveRecords, routines, shares };
+  return { userId, storage, queryClient, persister, engine, live, marks, library, activeWorkout, templates, liveRecords, routines, shares, releaseOpen };
 }
 
 export function UserScopeProvider({ userId, children }: PropsWithChildren<{ userId: string }>) {
@@ -119,6 +120,8 @@ export function UserScopeProvider({ userId, children }: PropsWithChildren<{ user
   useEffect(() => {
     // While signed in, the background task uses this engine instead of opening another on the same file.
     const release = holdEngine(scope.engine);
+    // The effect's hold now keeps the engine: the one taken at open time is given back (once).
+    scope.releaseOpen();
     const stopSync = startSync(scope.engine);
     const stopLive = scope.live.start();
     // Progress photos upload on their own queue, beside the outbox (lifestyle 2.4).
