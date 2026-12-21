@@ -62,6 +62,8 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
       insert into app.food_aliases (owner_id, food_id, alias, lang) values (${q(CATALOGUE)}, 'f-test-dal', 'zorbmasoor dal', 'hinglish');
       commit;`);
     kit.pg.sql(`update app.profiles set birth_date = '1995-05-01', sex = 'male', stature_m = 1.8 where owner_id = ${q(USER)};`.replace('update', `begin; select set_config('swole.purging','on',true); update`) + ' commit;');
+    // The user agreed to the health-data notice (DPDP): lifestyle writes need it.
+    await push('give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version });
   });
   after(async () => {
     await kit?.stop();

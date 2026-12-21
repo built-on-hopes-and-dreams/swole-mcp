@@ -20,9 +20,13 @@ export interface ImportSummary {
   notImported: number;
 }
 
-/** Only with the health-store consent in force (DPDP, lifestyle 2.12) does anything come in. */
+/**
+ * Only with both consents in force (DPDP, lifestyle 2.12) does anything come in: the health store's
+ * and the health-data one (without it import_health_records refuses, so nothing is read for nothing).
+ */
 export function healthConsented(engine: Engine): boolean {
-  return engine.read('consents', { purpose: 'health_connect', withdrawn_at: null }, [], 1).length > 0;
+  const open = (purpose: string) => engine.read('consents', { purpose, withdrawn_at: null }, [], 1).length > 0;
+  return open('health_connect') && open('health_data');
 }
 
 /** The kinds this run reads: what the user allowed, cycle markers only while they keep them (B-7). */

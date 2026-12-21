@@ -209,3 +209,31 @@ export const withdrawConsent = defineCommand({
 });
 
 export const HEALTH_COMMANDS = [importHealthRecords, giveConsent, withdrawConsent];
+
+/**
+ * Commands that record food, body and sleep data (DPDP, lifestyle X-7): each needs the user's open
+ * consent to the health-data notice, from the app or an agent alike, so after a withdrawal nothing more
+ * is recorded. Reading, deleting (erasing is the user's right), settings, meal slots and weigh-ins are
+ * not here: a weigh-in is also the body weight workouts use (O-13), and onboarding asks for one.
+ */
+export const HEALTH_DATA_WRITES: ReadonlySet<string> = new Set([
+  'create_food', 'update_food', 'restore_food', 'apply_food_to_past', 'log_food', 'update_food_entry', 'copy_meal', 'copy_day',
+  'create_saved_meal', 'update_saved_meal', 'log_saved_meal', 'create_stack', 'update_stack', 'log_stack', 'set_day_status', 'log_water',
+  'set_nutrition_plan', 'confirm_nutrition_plan',
+  'log_body_fat', 'update_body_fat', 'log_measurements', 'update_measurement', 'log_cycle_marker', 'record_body_photo',
+  'log_sleep', 'update_sleep', 'log_sleep_checkin',
+  'import_health_records',
+]);
+
+/** Refuses a health-data write without the user's open consent (any version: a newer notice is asked for in the app, not by refusing). */
+export async function requireHealthDataConsent(tx: BaseTx): Promise<void> {
+  const [open] = await tx.select('consents', { purpose: 'health_data', withdrawn_at: null }, [], 1);
+  if (!open)
+    throw new CommandError(
+      'forbidden',
+      tx.actor.kind === 'agent'
+        ? 'The user has not agreed to Swole keeping their food, body and sleep data, or has withdrawn it. They can agree on the Lifestyle tab in the app.'
+        : 'Agree to the notice on the Lifestyle tab first.',
+      { consent: 'health_data' },
+    );
+}

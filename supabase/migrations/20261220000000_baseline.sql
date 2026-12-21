@@ -1756,7 +1756,7 @@ insert into sync.tables (name, rank, root, root_fk, root_key, root_key_type, key
   ('privacy_settings', 3, null, null, null, null, array['owner_id'], 'training', null, 'never', false),
   ('privacy_audiences', 4, 'privacy_settings', null, null, 'uuid', array['owner_id','privacy_kind'], 'training', null, 'hard', false),
   ('notification_preferences', 5, 'privacy_settings', null, null, 'uuid', array['owner_id','kind'], 'training', null, 'hard', false),
-  ('consents', 6, null, null, null, null, array['owner_id','id'], 'private', null, 'never', false),
+  ('consents', 6, null, null, null, null, array['owner_id','id'], 'health', null, 'never', false),
   ('data_sources', 7, null, null, null, null, array['owner_id','id'], 'health', null, 'never', false),
   ('lifestyle_settings', 8, null, null, null, null, array['owner_id'], 'health', null, 'never', false),
   ('work_days', 9, 'lifestyle_settings', null, null, 'uuid', array['owner_id','weekday'], 'health', null, 'hard', false),

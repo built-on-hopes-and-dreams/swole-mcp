@@ -74,7 +74,7 @@ export const REGISTRY: readonly TableDef[] = [
   root('privacy_settings', 3, { key: ['owner_id'], readClass: 'training', writeScope: null, deleteMode: 'never' }),
   ownerChild('privacy_audiences', 4, 'privacy_settings', { key: ['owner_id', 'privacy_kind'], readClass: 'training', writeScope: null, deleteMode: 'hard' }),
   ownerChild('notification_preferences', 5, 'privacy_settings', { key: ['owner_id', 'kind'], readClass: 'training', writeScope: null, deleteMode: 'hard' }),
-  root('consents', 6, { key: OI, readClass: 'private', writeScope: null, deleteMode: 'never' }),
+  root('consents', 6, { key: OI, readClass: 'health', writeScope: null, deleteMode: 'never' }),
   root('data_sources', 7, { key: OI, readClass: 'health', writeScope: null, deleteMode: 'never' }),
   root('lifestyle_settings', 8, { key: ['owner_id'], readClass: 'health', writeScope: null, deleteMode: 'never' }),
   ownerChild('work_days', 9, 'lifestyle_settings', { key: ['owner_id', 'weekday'], readClass: 'health', writeScope: null, deleteMode: 'hard' }),

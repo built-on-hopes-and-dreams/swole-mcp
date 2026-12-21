@@ -64,6 +64,7 @@ async function phone(o: { consent?: boolean; link?: boolean } = {}) {
   sql.runSync(`INSERT INTO main.data_sources (owner_id, id, kind, package_name, label, seq, version) VALUES (?, ?, 'manual', NULL, 'Entered by hand', 1, 1)`, OWNER, randomUUID());
   // The settings row the account is made with (the first sync brings it).
   sql.runSync(`INSERT INTO main.lifestyle_settings (owner_id, hide_numbers, rate_window_days, cycle_markers_enabled, workout_makes_training_day, reference_set, seq, version) VALUES (?, 0, 14, 0, 0, 'icmr_nin_2020', 1, 1)`, OWNER);
+  await engine.run('give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version });
   if (o.consent !== false) await engine.run('give_consent', { purpose: 'health_connect', noticeVersion: CONSENT_NOTICES.health_connect.version });
   if (o.link !== false) saveLink(engine, { platform: 'health_connect', linkedAt: NOW.toISOString(), tokens: {}, writes: [], historyReadAt: null, lastRunAt: null, lastError: null });
   const n = (t: string) => sql.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM main."${t}"`)!.n;

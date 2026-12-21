@@ -9,7 +9,8 @@ import type { TxActor } from '../db/tx.ts';
 import type { Food } from '../db/lifestyle-aggregates.ts';
 import { DEFAULT_PRIVACY } from '../social.ts';
 import { KCAL } from '../lifestyle-constants.ts';
-import { AGENT_COMMANDS, AGENT_SCOPES, COMMANDS, CommandError, commandByName, commandReadClass } from './index.ts';
+import { AGENT_COMMANDS, AGENT_SCOPES, COMMANDS, CommandError, HEALTH_DATA_WRITES, commandByName, commandReadClass } from './index.ts';
+import { CONSENT_NOTICES } from '../consents.ts';
 import { SCOPE_OF_TABLE } from '../db/scopes.gen.ts';
 
 const OWNER = '7d8f1a52-3c3e-4b8a-9a40-2f8f0c1d2e3f';
@@ -44,6 +45,8 @@ function store(start = '2026-12-14T16:00:00.000Z', birthDate = '1995-05-01') {
     OWNER,
   );
   db.table('data_sources').set(JSON.stringify([OWNER, SOURCE]), { owner_id: OWNER, id: SOURCE, kind: 'manual', package_name: null, label: 'Entered by hand', seq: 0, version: 0 });
+  // The user agreed to the health-data notice (DPDP): lifestyle writes need it.
+  db.table('consents').set(JSON.stringify([OWNER, 'c0']), { owner_id: OWNER, id: 'c0', purpose: 'health_data', notice_version: '2026-12-21', granted_at: '2026-01-01T00:00:00.000Z', withdrawn_at: null, seq: 0, version: 0 });
   let clock = Date.parse(start);
   const run = async (name: string, raw: Record<string, unknown>, o: { actor?: TxActor; now?: string } = {}) => {
     const cmd = commandByName(name);
@@ -419,4 +422,20 @@ test('get_workout_fuel: the night before, food in the 4 h before and 2 h after, 
   await s.fails('get_workout_fuel', { startedAt, endedAt: '2026-12-14T17:00:00+05:30' }, 'invalid', 'endedAt');
   const empty = (await s.run('get_workout_fuel', { startedAt: '2026-12-10T18:00:00+05:30', endedAt: null })).out;
   assert.deepEqual([empty.night, empty.before.entries, empty.bodyMassKg], [null, 0, null]);
+});
+
+test('health-data consent (DPDP): withdrawn, no lifestyle write from the app or an agent; deleting, reading, weigh-ins and settings go on; agreeing again opens it', async () => {
+  const s = store();
+  const entry = (await s.run('log_food', { at: AT, items: [{ foodId: 'f-roti', amount: 40 }] })).out.entries[0];
+  await s.run('withdraw_consent', { purpose: 'health_data' }, { actor: APP });
+  await s.fails('log_food', { at: AT, items: [{ foodId: 'f-roti', amount: 40 }] }, 'forbidden');
+  await s.fails('log_sleep', { startAt: '2026-12-13T23:30:00+05:30', endAt: '2026-12-14T06:30:00+05:30' }, 'forbidden', undefined, { actor: APP });
+  await s.fails('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.39 }], at: AT, note: '' }, 'forbidden');
+  await s.run('log_weight', { massKg: 80, at: AT, method: 'manual', note: '' });
+  await s.run('update_lifestyle_settings', { stepTarget: 9000 }, { actor: APP });
+  await s.run('get_day', { day: '2026-12-14' });
+  await s.run('delete_food_entry', { entryId: entry.id, version: entry.version });
+  for (const name of HEALTH_DATA_WRITES) assert.ok(commandByName(name), name);
+  await s.run('give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version }, { actor: APP });
+  await s.run('log_food', { at: AT, items: [{ foodId: 'f-roti', amount: 40 }] });
 });

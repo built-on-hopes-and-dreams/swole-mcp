@@ -9,6 +9,7 @@
  */
 import { CommandError, compareInstants, localIsoTime } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { healthDataAllowed } from '../lifestyle/consent';
 import { atTime } from '../lifestyle/time';
 
 const MARK = 'auto-stack';
@@ -18,6 +19,8 @@ export async function autoLogStacks(engine: Engine, day: string): Promise<number
   const now = engine.now();
   const at = localIsoTime(now);
   if (at.slice(0, 10) !== day) return 0;
+  // Without the health-data consent nothing is recorded (log_stack would refuse); try again once it is given.
+  if (!healthDataAllowed(engine)) return 0;
   let n = 0;
   for (const { value: s } of engine.aggregates('daily_stack', { archived_at: null, auto_log: true })) {
     const key = `${s.id}:${day}`;

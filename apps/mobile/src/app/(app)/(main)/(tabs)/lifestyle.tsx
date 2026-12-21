@@ -14,6 +14,7 @@ import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { measurementDue } from '../../../../features/body/rounds';
 import { useLastMeasurementDay } from '../../../../features/body/hooks';
 import { BodyCard, SleepCard, StepsLine } from '../../../../features/lifestyle/cards';
+import { HealthDataGate } from '../../../../features/lifestyle/HealthDataGate';
 import { nightsOf } from '../../../../features/sleep/types';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useProfile } from '../../../../features/profile/data';
@@ -39,7 +40,10 @@ export default function Lifestyle() {
     <Screen>
       <TabHeader title="Lifestyle" sub="Food, sleep and body, day by day." />
       <TabBody tab="lifestyle">
-        <LifestyleDay />
+        {/* First use asks for the health-data consent (DPDP); the day shows once it is given. */}
+        <HealthDataGate>
+          <LifestyleDay />
+        </HealthDataGate>
       </TabBody>
     </Screen>
   );

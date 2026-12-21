@@ -50,6 +50,8 @@ export const Pressable = ({ children, ...props }: { children?: ReactNode } & Rec
   createElement('Pressable', props, children);
 export const View = ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => createElement('View', props, children);
 export const Text = View;
+export const ActivityIndicator = (props: Record<string, unknown>) => createElement('ActivityIndicator', props);
+export const Linking = { openURL: async (_url: string) => {} };
 /** Colors stay strings in tests: the fake native field compares them as given. */
 export const processColor = (c: string) => c;
 /** Screen-reader announcements, kept so a test can read them. */

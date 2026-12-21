@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { testEngine } from '../../test/node-sqlite';
+import { consentTo } from '../../test/lifestyle-kit';
 
 const OWNER = '00000000-0000-4000-8000-00000000ab01';
 const PACK = join(import.meta.dirname, '../../assets/foods/food-pack.db');
@@ -14,6 +15,7 @@ test('diet, body and sleep commands run on the phone and queue for push', async 
   const { engine, sql } = testEngine(OWNER, { packs: [{ path: PACK }], now: () => now });
   // The account's manual source, as the first sync brings it (the server makes it with the account).
   sql.runSync(`INSERT INTO main.data_sources (owner_id, id, kind, package_name, label, seq, version) VALUES (?, ?, 'manual', NULL, 'Manual', 1, 1)`, OWNER, randomUUID());
+  consentTo(sql, OWNER);
   const run = async (name: string, input: unknown) => (await engine.run(name, input)).output as Record<string, unknown>;
   await run('log_food', { at: '2026-12-19T13:05:00+05:30', items: [{ foodId: 'f-in-roti', amount: 80 }, { quick: { label: 'Chai', values: { energy_j: 300_000 } } }] });
   const recipe = (await run('create_food', { kind: 'recipe', name: 'My dal', ingredients: [{ foodId: 'f-in-masoor-dal', amount: 300 }, { foodId: 'f-cnf-7829', amount: 10 }], yieldG: 310 })) as { food: { id: string } };

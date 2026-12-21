@@ -53,3 +53,11 @@ test('done today leaves today out: a weigh-in, the check-in, the stack logged', 
   assert.equal(p.done('weigh_in', '2026-12-21'), false);
   assert.equal(reminderInputs(engine, '2026-12-20', '2026-12-20').done.stacksLogged.get('2026-12-20')?.has(stackId), true);
 });
+
+test('without the health-data consent only the weigh-in reminder stays', async () => {
+  const engine = await aPhone();
+  await engine.run('withdraw_consent', { purpose: 'health_data' });
+  const { planned, on } = lifestylePlan(engine, TZ);
+  assert.deepEqual([...on], ['weigh_in']);
+  assert.ok(planned.length > 0 && planned.every((p) => p.kind === 'weigh_in'));
+});

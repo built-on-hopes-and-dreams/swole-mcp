@@ -6,7 +6,7 @@
 // Node SQLite files, the server the API on the harness Postgres. Skips without Postgres binaries.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOGUE_ACCOUNT, type Notice } from '@swole/shared';
+import { CATALOGUE_ACCOUNT, CONSENT_NOTICES, type Notice } from '@swole/shared';
 import { toWire } from '../../../api/src/db/wire.ts';
 import { PG_BIN, mirrorState, startSyncKit, type Phone, type SyncKit } from '../../test/sync-kit';
 import { fromStored, keyText } from './rows';
@@ -443,6 +443,7 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
     const a = await phone(me);
     await a.engine.run('log_weight', { at: '2026-12-19T10:00:00+05:30', massKg: 80 });
     await a.engine.run('log_weight', { at: '2026-12-19T01:00:00.250-08:00', massKg: 81 });
+    await a.engine.run('give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version });
     await a.engine.run('log_water', { at: '2026-12-19T23:59:00+05:30', volumeM3: 0.00025 });
     // A sleep session: its segments are keyed by start_at, a timestamptz.
     await a.engine.run('log_sleep', { startAt: '2026-12-18T23:30:00+05:30', endAt: '2026-12-19T07:00:00+05:30' });

@@ -5,7 +5,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AGENT_SCOPES, SOCIAL_LIMITS, commandByName, commandUuid, copySourceSchema, type FeedPage } from '@swole/shared';
+import { AGENT_SCOPES, CONSENT_NOTICES, SOCIAL_LIMITS, commandByName, commandUuid, copySourceSchema, type FeedPage } from '@swole/shared';
 import { buildApp } from '../app.js';
 import { runCommand, runMutation } from '../commands/runner.js';
 import { PG_BIN } from '../db/pg-harness.js';
@@ -233,6 +233,7 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
 
   test("friends see diet and sleep summaries only when the owner shares them, never the foods", async () => {
     const agentB = { userId: B, kind: 'agent' as const, clientId: 'claude', name: 'Claude', scopes: AGENT_SCOPES };
+    await appCmd(B, 'give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version });
     const now = Date.now();
     const r = await runCommand(kit.db, commandByName('log_food')!, agentB, { at: new Date(now - 3600_000).toISOString(), items: [{ foodId: 'f-in-roti', amount: 100 }], idempotencyKey: randomUUID() });
     assert.ok(r.ok, JSON.stringify(r));

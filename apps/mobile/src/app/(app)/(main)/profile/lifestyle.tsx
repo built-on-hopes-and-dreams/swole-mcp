@@ -7,6 +7,7 @@ import { quiet } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
 import { photoLockOn, setPhotoLock } from '../../../../features/photos/service';
 import { ReminderRow } from '../../../../features/notifications/ReminderRow';
+import { ConsentSettings } from '../../../../features/lifestyle/ConsentSettings';
 import { askForNotifications } from '../../../../features/notifications/permission';
 import { durationText } from '../../../../features/sleep/format';
 import { useDietUnits, useLifestyleSettings } from '../../../../features/diet/hooks';
@@ -33,7 +34,7 @@ const REMINDER_LABEL: Record<(typeof REMINDER_KINDS)[number], string> = { weigh_
  * (it proposes pinned nutrients), hide numbers (X-6), the calculation basis, the weight rate window,
  * nutrient references, whether a workout makes it a training day, and the reminders (X-11, each off by
  * default, with its time), sleep need and work days, tracked measurement sites and cadence,
- * cycle markers, and the photo lock. Every change is one command and shows at once (the photo lock is
+ * cycle markers, the photo lock, and the health-data consent (DPDP: read the notice, withdraw or agree). Every change is one command and shows at once (the photo lock is
  * this phone's own: it lives in secure storage beside the photo key).
  */
 export default function LifestyleSettingsScreen() {
@@ -144,6 +145,7 @@ export default function LifestyleSettingsScreen() {
             <ToggleRow label="Cycle markers" detail="Mark period days so weight changes across your cycle show on the weight chart. Never shared, never seen by an agent." checked={s.cycleMarkersEnabled} onToggle={() => set({ cycleMarkersEnabled: !s.cycleMarkersEnabled })} />
           </View>
           <PhotoSettings />
+          <ConsentSettings />
           <View style={{ gap: t.space.sm }}>
             <Kicker>Reminders</Kicker>
             {REMINDER_KINDS.map((k) => (

@@ -4,7 +4,7 @@
 // exactly as on the phone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseLabel, type CommandOutput } from '@swole/shared';
+import { CONSENT_NOTICES, parseLabel, type CommandOutput } from '@swole/shared';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { snackbar } from '../../ui/snackbar/snackbar';
 import { autoLogStacks } from './autoStacks';
@@ -105,6 +105,18 @@ test('a stack that logs itself waits for its time and is logged at it', async ()
   assert.equal(await autoLogStacks(engine, DAY), 1);
   const e = (await dayOf(engine)).entries.find((x) => x.origin === 'stack')!;
   assert.equal(e.at.slice(11, 16), '20:00', 'at the stack’s time, not when the phone got to it');
+});
+
+test('without the health-data consent no stack logs itself, and it does once consent is given', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW, consented: false });
+  const supp = supplements(engine.sql, engine.owner)[0]!;
+  const slot = (await dayOf(engine)).mealSlots[0]!.id;
+  await engine.run('give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version });
+  await engine.run('create_stack', { name: 'Morning', items: [{ foodId: supp.id, amount: 1 }], mealSlotId: slot, localTime: null, autoLog: true });
+  await engine.run('withdraw_consent', { purpose: 'health_data' });
+  assert.equal(await autoLogStacks(engine, DAY), 0);
+  await engine.run('give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version });
+  assert.equal(await autoLogStacks(engine, DAY), 1, 'not marked as done while it could not log');
 });
 
 test('Describe drafts: each food searched on the phone, with the portion the sentence named', async () => {

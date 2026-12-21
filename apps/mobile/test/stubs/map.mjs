@@ -16,6 +16,7 @@ const bySuffix = [
   ['/src/auth/session.ts', here('session.ts')],
   ['/src/user/UserScope.tsx', here('user-scope.tsx')],
   ['/src/user/me.ts', here('me.ts')],
+  ['/src/lib/env.ts', here('env.ts')],
 ];
 
 /** The stub file for a resolved file path or file:// URL, or undefined. Windows paths use

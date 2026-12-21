@@ -25,24 +25,24 @@ export interface ConsentNotice {
 }
 
 const RIGHTS =
-  'You can see, correct, export or erase your data at any time in Profile > Your data, and nominate someone to act for you. Questions and grievances go to our grievance contact below; we answer within the time the DPDP Rules set. If you are not satisfied, you may complain to the Data Protection Board of India.';
+  'You can see and correct your data where you logged it, and export or erase all of it at any time in Profile > Your data. To nominate someone to act for you, or for any question or grievance, write to our grievance contact below; we answer within the time the DPDP Rules set. If you are not satisfied, you may complain to the Data Protection Board of India.';
 
 export const CONSENT_NOTICES: Record<ConsentPurpose, ConsentNotice> = {
   health_data: {
-    version: '2026-12-20',
+    version: '2026-12-21',
     title: 'Your food, body and sleep data',
     items: [
       { data: 'Food and drink you log, water, supplements, recipes and your nutrition targets', purpose: 'Showing your day against your targets, your nutrients and your energy expenditure' },
-      { data: 'Body weight, body fat, tape measurements and cycle markers if you turn them on', purpose: 'Your weight trend, rate of change and body composition, and body weight on your workouts' },
+      { data: 'Body fat, tape measurements and cycle markers if you turn them on, and body weight (weigh-ins are also your workouts’ body weight, so they are kept with your training too)', purpose: 'Your weight trend, rate of change and body composition, and body weight on your workouts' },
       { data: 'Sleep, overnight heart rate, HRV, breathing rate, blood oxygen and skin temperature, and morning check-ins', purpose: 'Your sleep figures, your normal ranges and how sleep and training relate' },
       { data: 'Progress photos (sealed on your phone before upload; we cannot open them)', purpose: 'Comparing how you look over time' },
     ],
     enables: 'The Lifestyle tab, the Body, Diet, Sleep and Together sections of Progress, and the fuel and rest line on your workouts. Agents you connect see this data only if you give them the health permission; they never see photos or cycle markers.',
-    withdraw: 'Withdraw in Profile > Lifestyle > Consent. Swole then stops recording lifestyle data; what you logged stays yours to export or erase in Profile > Your data.',
+    withdraw: 'Withdraw in Profile > Lifestyle. Swole and your agents then record no more food, body fat, measurements, cycle markers, photos or sleep, and nothing is imported from your phone’s health store; weigh-ins go on, as your workouts use them. What you logged stays yours to export or erase in Profile > Your data.',
     rights: RIGHTS,
   },
   health_connect: {
-    version: '2026-12-20',
+    version: '2026-12-21',
     title: 'Reading and writing your phone’s health data',
     items: [
       { data: 'Weight, body fat, lean, bone and water mass and BMR from scales and apps', purpose: 'Weigh-ins and body composition without typing them' },

@@ -5,6 +5,7 @@ import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { useLifestyleSettings } from '../../../../features/diet/hooks';
 import { ConsentNotice } from '../../../../features/health/ConsentNotice';
+import { HealthDataGate } from '../../../../features/lifestyle/HealthDataGate';
 import { importHistory, runImport } from '../../../../features/health/importer';
 import { HEALTH_LINK_TABLE, forgetLink, readLink, readNotImported, readRuns, saveLink } from '../../../../features/health/link';
 import { healthStore, syncHealth } from '../../../../features/health/service';
@@ -72,7 +73,10 @@ export default function HealthScreen() {
           <GhostButton label={`Open ${title}`} onPress={() => store.openSettings()} />
         </View>
       ) : !link ? (
-        <ConsentNotice purpose="health_connect" agreeLabel={`Agree and link ${title}`} busy={busy} onAgree={() => void linkNow()} />
+        // Linking stores what it reads as lifestyle data: the health-data notice comes first, then the store's own.
+        <HealthDataGate>
+          <ConsentNotice purpose="health_connect" agreeLabel={`Agree and link ${title}`} busy={busy} onAgree={() => void linkNow()} />
+        </HealthDataGate>
       ) : (
         <Linked status={status} title={title} />
       )}

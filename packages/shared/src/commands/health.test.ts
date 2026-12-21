@@ -29,6 +29,8 @@ function store(now = '2026-12-15T08:00:00.000Z') {
     OWNER,
   );
   db.table('data_sources').set(JSON.stringify([OWNER, MANUAL]), { owner_id: OWNER, id: MANUAL, kind: 'manual', package_name: null, label: 'Entered by hand', seq: 0, version: 0 });
+  // The user agreed to the health-data notice (DPDP): lifestyle writes need it.
+  db.table('consents').set(JSON.stringify([OWNER, 'c0']), { owner_id: OWNER, id: 'c0', purpose: 'health_data', notice_version: '2026-12-21', granted_at: '2026-01-01T00:00:00.000Z', withdrawn_at: null, seq: 0, version: 0 });
   let clock = Date.parse(now);
   const run = async (name: string, input: Record<string, unknown>, actor: TxActor = APP) => {
     const cmd = commandByName(name)!;

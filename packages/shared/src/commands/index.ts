@@ -8,7 +8,7 @@ import { ACCOUNT_COMMANDS } from './account.ts';
 import { BODY_COMMANDS } from './body.ts';
 import { DIET_COMMANDS } from './diet.ts';
 import { SLEEP_COMMANDS } from './sleep.ts';
-import { HEALTH_COMMANDS } from './health.ts';
+import { HEALTH_COMMANDS, HEALTH_DATA_WRITES, requireHealthDataConsent } from './health.ts';
 import { FUEL_COMMANDS } from './fuel.ts';
 import type { CommandDef } from './define.ts';
 import { EXERCISE_COMMANDS } from './exercises.ts';
@@ -19,6 +19,7 @@ import { TEMPLATE_COMMANDS } from './templates.ts';
 import { WORKOUT_COMMANDS } from './workouts.ts';
 
 export * from './define.ts';
+export { HEALTH_DATA_WRITES } from './health.ts';
 export { CHANGE_ACTIONS, agentChanges, changeSummary, changeSummarySchema, changesCursor, type ChangeSummary } from './account.ts';
 export { profileView, weighInQuery, type WorkoutQuery } from './data.ts';
 export { exerciseEdits, routineEdits, templateEdits, type Edit, type TemplateDraftContent } from './edits.ts';
@@ -28,7 +29,19 @@ export { nutrientValuesSchema, stackEntryId } from './diet.ts';
 export { DEFAULT_MEAL_SLOTS, defaultMealSlots, entryNutrients, foodOwner, nearestSlot, revisionsFor } from './lifestyle-data.ts';
 export { exerciseOwner, toLibraryEntry, type LibraryEntry } from './plan.ts';
 
-export const COMMANDS: readonly CommandDef[] = [
+/** A health-data write runs only with the user's consent (HEALTH_DATA_WRITES), whoever calls it and wherever it runs. */
+function withConsent(c: CommandDef): CommandDef {
+  if (!HEALTH_DATA_WRITES.has(c.name)) return c;
+  return {
+    ...c,
+    async run(input, tx) {
+      await requireHealthDataConsent(tx);
+      return c.run(input, tx);
+    },
+  };
+}
+
+export const COMMANDS: readonly CommandDef[] = ([
   ...EXERCISE_COMMANDS,
   ...WORKOUT_COMMANDS,
   ...TEMPLATE_COMMANDS,
@@ -41,7 +54,7 @@ export const COMMANDS: readonly CommandDef[] = [
   ...HEALTH_COMMANDS,
   ...FUEL_COMMANDS,
   ...ACCOUNT_COMMANDS,
-] as unknown as readonly CommandDef[];
+] as unknown as readonly CommandDef[]).map(withConsent);
 
 export const commandByName = (name: string): CommandDef | undefined => COMMANDS.find((c) => c.name === name);
 

@@ -16,6 +16,7 @@ import {
   type RemindersDone,
 } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { healthDataAllowed } from '../lifestyle/consent';
 
 /** The tables whose change can move a lifestyle reminder. */
 export const LIFESTYLE_REMINDER_TABLES = ['lifestyle_settings', 'reminder_settings', 'daily_stacks', 'food_entries', 'weigh_ins', 'sleep_checkins', 'day_statuses'] as const;
@@ -48,7 +49,9 @@ export function lifestylePlan(engine: Engine, tz: string): { planned: LifestyleR
   const now = engine.now().getTime();
   const today = dateKeyAt(now, tz);
   // A day before today too: a reminder shown last night is judged by its own day.
-  const inputs = reminderInputs(engine, addDays(today, -1), addDays(today, REMINDERS.horizonDays));
+  const read = reminderInputs(engine, addDays(today, -1), addDays(today, REMINDERS.horizonDays));
+  // Without the health-data consent nothing but a weigh-in can be recorded, so only its reminder stays.
+  const inputs = healthDataAllowed(engine) ? read : { ...read, reminders: read.reminders.filter((r) => r.kind === 'weigh_in') };
   const planned = planLifestyleReminders({ ...inputs, now, tz });
   const on = new Set(inputs.reminders.filter((r) => r.enabled && r.localTime && (REMINDER_KINDS as readonly string[]).includes(r.kind)).map((r) => r.kind as ReminderKind));
   return { planned, on, done: (kind, day) => reminderDone(kind, day, inputs.done, inputs.stacks) };
