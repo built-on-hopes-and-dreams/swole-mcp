@@ -92,6 +92,7 @@ test('guardrail: floor, loss line, confirmed once per plan and again only furthe
   assert.equal(judgePlan(plan(1240, -0.5), lines, confirmed).needsConfirmation, true, 'further past the line');
   assert.deepEqual(judgePlan(plan(1500, -0.9), lines, confirmed).reasons, ['loss_rate']);
   assert.equal(judgePlan(plan(1500, -0.9), lines, confirmed).needsConfirmation, true);
+  assert.deepEqual(judgePlan(plan(1260, -0.9), lines, confirmed).reasons, ['loss_rate'], 'energy within the confirmed range is not asked about again');
   close(guardLines('male', 1400 * KCAL, 80).energyFloorJ, 1500 * KCAL, 1e-6);
 });
 

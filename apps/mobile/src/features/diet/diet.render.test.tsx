@@ -21,7 +21,7 @@ import type { DietUnits } from './format';
 
 const NOW = new Date('2026-12-19T16:00:00.000Z');
 const DAY = '2026-12-19';
-const UNITS: DietUnits = { energy: 'kcal', food: 'g', fluid: 'ml' };
+const UNITS: DietUnits = { energy: 'kcal', food: 'g', fluid: 'ml', bodyMass: 'kg' };
 const text = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
 const noop = () => {};
 

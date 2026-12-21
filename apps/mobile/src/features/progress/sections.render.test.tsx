@@ -22,7 +22,7 @@ const NOW = new Date('2026-12-20T06:00:00.000Z');
 const DAY = '2026-12-20';
 const FROM = '2026-11-23';
 const units = resolveUnits({ system: 'metric', custom: {} });
-const diet: DietUnits = { energy: 'kcal', food: 'g', fluid: 'ml' };
+const diet: DietUnits = { energy: 'kcal', food: 'g', fluid: 'ml', bodyMass: 'kg' };
 const text = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
 const noop = () => {};
 const dayBefore = (n: number) => new Date(Date.parse(`${DAY}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);

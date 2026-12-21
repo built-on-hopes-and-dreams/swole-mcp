@@ -20,9 +20,9 @@ import {
 import { useQuery } from '../../../../data/query';
 import { guarded, quiet } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
-import { energyText, grams, HIDDEN, waterText, type DietUnits } from '../../../../features/diet/format';
+import { energyText, grams, guardReasons, HIDDEN, rateText, waterText, type DietUnits } from '../../../../features/diet/format';
 import { useDietUnits, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
-import { guardReasons, ProposedPlans } from '../../../../features/diet/ProposedPlans';
+import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
@@ -100,7 +100,7 @@ function PlanCard({ plan, units, hide, title }: { plan: Plan; units: DietUnits; 
   return (
     <View style={{ gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface }}>
       <Kicker>{title}</Kicker>
-      <Body weight="700">{`${PHASES.find((p) => p.id === plan.phase)?.label ?? plan.phase} from ${plan.effectiveFrom}${plan.rateKgPerWeek && !hide ? ` · ${plan.rateKgPerWeek > 0 ? '+' : ''}${plan.rateKgPerWeek.toFixed(2)} kg a week` : ''}`}</Body>
+      <Body weight="700">{`${PHASES.find((p) => p.id === plan.phase)?.label ?? plan.phase} from ${plan.effectiveFrom}${plan.rateKgPerWeek ? ` · ${rateText(plan.rateKgPerWeek, units, hide)}` : ''}`}</Body>
       {DAY_KINDS.map((k) => {
         const d = plan.targets[k]!;
         return <Label key={k} tone="ink">{`${KIND_LABEL[k]}: ${hide ? '' : `${energyText(d.energyJ, units.energy, false)} · `}protein ${grams(d.proteinG)} · carbohydrate ${grams(d.carbohydrateG)} · fat ${grams(d.fatG)} · fibre ${grams(d.fibreG)}${d.waterM3 ? ` · water ${waterText(d.waterM3, units)}` : ''}`}</Label>;
@@ -257,7 +257,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         ) : result ? (
           <View style={{ gap: t.space.xs }}>
             {hide ? <Label>Energy figures are hidden (Hide numbers). The protein, carbohydrate and fat it proposes are filled in below.</Label> : result.workings.map((w) => <Label key={w} tone="ink">{w}</Label>)}
-            {result.guard.needsConfirmation ? <Label>This plan is past the guardrail for unsupervised diets; it asks you to confirm before it takes effect.</Label> : null}
+            {result.guard.needsConfirmation ? <Label>{`${guardReasons(result, units, hide).join('. ')}. It asks you to confirm before it takes effect.`}</Label> : null}
             <GhostButton label="Use these numbers" tone="accent" solid onPress={use} />
           </View>
         ) : (

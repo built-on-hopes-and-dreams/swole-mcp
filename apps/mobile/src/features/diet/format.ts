@@ -4,15 +4,27 @@
  * in ml or fl oz, water in the fluid unit. Hide numbers hides energy and every figure that reveals
  * it (lifestyle 2.6); food names, portions and protein grams stay.
  */
-import { NUTRIENTS, UNITS, fromSI, type NutrientId, type ResolvedUnits } from '@swole/shared';
+import { NUTRIENTS, TARGETS, UNITS, formatSI, fromSI, type GuardReason, type NutrientId, type ResolvedUnits, type UnitId } from '@swole/shared';
 
 export interface DietUnits {
   energy: 'kcal' | 'kj';
   food: 'g' | 'oz';
   fluid: 'l' | 'ml' | 'fl_oz';
+  /** Body weight, for a plan's weekly rate (X-9). */
+  bodyMass: UnitId;
 }
 
-export const dietUnits = (u: ResolvedUnits): DietUnits => ({ energy: u.energy as DietUnits['energy'], food: u.food_mass as DietUnits['food'], fluid: u.fluid_volume as DietUnits['fluid'] });
+export const dietUnits = (u: ResolvedUnits): DietUnits => ({ energy: u.energy as DietUnits['energy'], food: u.food_mass as DietUnits['food'], fluid: u.fluid_volume as DietUnits['fluid'], bodyMass: u.body_mass });
+
+/**
+ * A plan's weekly rate in the user's body-weight unit ("−0.40 kg a week", "+0.5 lb a week"); with Hide
+ * numbers only its direction stays (lifestyle 2.6: "the weight rate in kg (direction stays)").
+ */
+export function rateText(kgPerWeek: number, units: DietUnits, hide: boolean): string {
+  if (kgPerWeek === 0) return 'holding weight';
+  if (hide) return kgPerWeek < 0 ? 'losing weight' : 'gaining weight';
+  return `${kgPerWeek > 0 ? '+' : '−'}${formatSI(units.bodyMass, Math.abs(kgPerWeek))} a week`;
+}
 
 /** Shown in place of a hidden figure. */
 export const HIDDEN = '•••';
@@ -83,3 +95,25 @@ export const siToBasis = (si: number, unit: 'g' | 'ml' | 'unit'): number => (uni
 /** The keypad unit for a basis unit in the user's units; null: a bare count (tablets, pieces). */
 export const basisCellUnit = (unit: 'g' | 'ml' | 'unit', units: DietUnits): 'g' | 'oz' | 'ml' | 'fl_oz' | null =>
   unit === 'g' ? units.food : unit === 'ml' ? (units.fluid === 'fl_oz' ? 'fl_oz' : 'ml') : null;
+
+/**
+ * Why a plan waits for the user (X-6), in plain words: never failure language. The reasons are the
+ * command's (get_nutrition_plan judges each plan against its lines and the confirmation in force); the
+ * screen only words them.
+ */
+export function guardReasons(
+  p: { targets: Record<string, { energyJ: number }>; rateKgPerWeek: number; guard: { energyFloorJ: number; lossLineKgPerWeek: number; reasons: readonly GuardReason[] } },
+  units: DietUnits,
+  hide: boolean,
+): string[] {
+  const share = `${TARGETS.lossLineShare * 100}%`;
+  return p.guard.reasons.map((r) => {
+    if (r === 'energy_floor') {
+      const low = Math.min(p.targets.training!.energyJ, p.targets.rest!.energyJ);
+      return hide ? 'Energy is under the floor for unsupervised diets' : `Energy goes to ${energyNumber(low, units.energy, false)} ${UNITS[units.energy].symbol}, under the floor of ${energyNumber(p.guard.energyFloorJ, units.energy, false)} for unsupervised diets`;
+    }
+    return hide
+      ? `The loss rate is faster than ${share} of body weight a week`
+      : `It loses ${formatSI(units.bodyMass, Math.abs(p.rateKgPerWeek))} a week, faster than ${share} of your body weight (${formatSI(units.bodyMass, p.guard.lossLineKgPerWeek)})`;
+  });
+}

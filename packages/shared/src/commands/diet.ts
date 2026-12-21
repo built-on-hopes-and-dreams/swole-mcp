@@ -19,7 +19,7 @@ import { dailyWeights } from '../body/trend.ts';
 import { countsAsComplete, effectiveKind, isDayFixed } from '../diet/day.ts';
 import { expenditure } from '../diet/expenditure.ts';
 import { NUTRIENT_IDS, NUTRIENTS, type NutrientId } from '../diet/nutrients.ts';
-import { DAY_KINDS, TargetRuleError, guardLines, judgePlan, mifflinStJeorJ, planOn, proposePlan, type Confirmation, type DayKind, type PlanTargets } from '../diet/targets.ts';
+import { DAY_KINDS, GUARD_REASONS, TargetRuleError, guardLines, judgePlan, mifflinStJeorJ, planOn, proposePlan, type Confirmation, type DayKind, type GuardReason, type PlanTargets } from '../diet/targets.ts';
 import { recipeValues, totals, type Nutrients } from '../diet/totals.ts';
 import { FOOD_SOURCES, HOUSEHOLD_MEASURES, DIET_TYPES } from '../diet/vocab.ts';
 import { BODY, DIET, ENERGY, KCAL, TARGETS, WESTERNMOST_OFFSET_MIN } from '../lifestyle-constants.ts';
@@ -1054,9 +1054,17 @@ const planOut = z.object({
   targets: z.record(z.string(), targetOut),
   pinned: z.array(z.string()),
   proposedBy: z.string().nullable(),
-  guard: z.object({ energyFloorJ: z.number(), lossLineKgPerWeek: z.number(), confirmed: z.boolean() }),
+  guard: z.object({
+    energyFloorJ: z.number(),
+    lossLineKgPerWeek: z.number(),
+    confirmed: z.boolean(),
+    reasons: z.array(z.enum(GUARD_REASONS)).describe('The guardrail lines (X-6) this plan is past further than the confirmation in force: what a proposed plan asks the user to confirm.'),
+  }),
 });
-const planView = (p: NutritionPlan, version: string) => ({
+/** A judgement as the reads give it. */
+const pick = (j: { needsConfirmation: boolean; reasons: GuardReason[] }) => ({ needsConfirmation: j.needsConfirmation, reasons: j.reasons });
+
+const planView = (p: NutritionPlan, version: string, reasons: GuardReason[]) => ({
   id: p.id,
   version,
   effectiveFrom: p.effectiveFrom,
@@ -1066,7 +1074,7 @@ const planView = (p: NutritionPlan, version: string) => ({
   targets: p.targets,
   pinned: p.pinned,
   proposedBy: p.proposedBy,
-  guard: { energyFloorJ: p.energyFloorJ, lossLineKgPerWeek: p.lossLineKgPerWeek, confirmed: p.confirmed != null },
+  guard: { energyFloorJ: p.energyFloorJ, lossLineKgPerWeek: p.lossLineKgPerWeek, confirmed: p.confirmed != null, reasons },
 });
 
 export const calculateTargets = defineCommand({
@@ -1083,7 +1091,7 @@ export const calculateTargets = defineCommand({
     method: z.enum(['mifflin_st_jeor', 'katch_mcardle']).default('mifflin_st_jeor'),
     proteinPerKg: z.number().optional(),
   }),
-  output: z.object({ restingJ: z.number(), expenditureJ: z.number(), rateKgPerWeek: z.number(), targets: z.record(z.string(), targetOut), workings: z.array(z.string()), guard: z.object({ energyFloorJ: z.number(), lossLineKgPerWeek: z.number(), needsConfirmation: z.boolean() }) }),
+  output: z.object({ restingJ: z.number(), expenditureJ: z.number(), rateKgPerWeek: z.number(), targets: z.record(z.string(), targetOut), workings: z.array(z.string()), guard: z.object({ energyFloorJ: z.number(), lossLineKgPerWeek: z.number(), needsConfirmation: z.boolean(), reasons: z.array(z.enum(GUARD_REASONS)) }) }),
   annotations: readOnly,
   async run(input, tx) {
     const facts = await bodyFacts(tx, input.day);
@@ -1096,7 +1104,7 @@ export const calculateTargets = defineCommand({
     try {
       const p = proposePlan({ ...facts, activityFactor: input.activityFactor as 1.2, phase: input.phase, rateKgPerWeek: input.rateKgPerWeek, method: input.method, proteinPerKg: input.proteinPerKg, recentBodyFat });
       const lines = guardLines(facts.basis, mifflinStJeorJ(facts), facts.massKg);
-      return { restingJ: p.restingJ, expenditureJ: p.expenditureJ, rateKgPerWeek: p.rateKgPerWeek, targets: p.targets, workings: p.workings, guard: { ...lines, needsConfirmation: judgePlan(p, lines, null).needsConfirmation } };
+      return { restingJ: p.restingJ, expenditureJ: p.expenditureJ, rateKgPerWeek: p.rateKgPerWeek, targets: p.targets, workings: p.workings, guard: { ...lines, ...pick(judgePlan(p, lines, null)) } };
     } catch (e) {
       if (e instanceof TargetRuleError) throw new CommandError('invalid', e.message, { path: [e.reason === 'protein_range' ? 'proteinPerKg' : e.reason === 'activity' ? 'activityFactor' : 'phase'], reason: e.reason });
       throw e;
@@ -1115,11 +1123,17 @@ export const getNutritionPlan = defineCommand({
   async run(input, tx) {
     const all = await tx.aggregateList('nutrition_plan', {}, [['effective_from', 'desc'], ['id', 'asc']]);
     const current = planOn(all.map((x) => x.value), input.day);
-    const view = (x: (typeof all)[number]) => planView(x.value, String(x.root.version));
+    // Each plan judged against the lines it was saved with and the confirmation in force for it (one rule with set_nutrition_plan).
+    const views = new Map<string, ReturnType<typeof planView>>();
+    for (const x of all) {
+      const confirmed = await confirmationFor(tx, x.value);
+      const { reasons } = judgePlan(x.value, { energyFloorJ: x.value.energyFloorJ, lossLineKgPerWeek: x.value.lossLineKgPerWeek }, confirmed);
+      views.set(x.value.id, planView(x.value, String(x.root.version), reasons));
+    }
     return {
-      current: current ? view(all.find((x) => x.value.id === current.id)!) : null,
-      proposed: all.filter((x) => x.value.status === 'proposed').map(view),
-      history: all.filter((x) => x.value.status === 'active').map(view),
+      current: current ? views.get(current.id)! : null,
+      proposed: all.filter((x) => x.value.status === 'proposed').map((x) => views.get(x.value.id)!),
+      history: all.filter((x) => x.value.status === 'active').map((x) => views.get(x.value.id)!),
     };
   },
 });

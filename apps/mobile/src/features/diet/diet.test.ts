@@ -19,6 +19,7 @@ import { labelToDraft } from './foodDraft';
 import { labelRows } from './labelRows';
 import { foodBriefs, frequentForSlot, myFoods, ownFoodByBarcode, recentFoods, supplements } from './lists';
 import { lookupBarcode, offToDraft } from './openFoodFacts';
+import { guardReasons, rateText } from './format';
 import { localeRegion, regionOrder, findFoods } from './search';
 import { trayCommands, logTray, type TrayItem } from './tray';
 
@@ -110,7 +111,7 @@ test('taking back water takes back the newest entry and names how much it was', 
   await engine.run('log_water', { volumeM3: 0.00025, at: at('08:26') });
   await engine.run('log_water', { volumeM3: 0.001, at: at('08:25') });
   for (let i = 0; i < 4; i++) await engine.run('log_water', { volumeM3: 0.0005, at: at(`07:0${i}`) });
-  await takeBackWater(engine, (await dayOf(engine)).water, { energy: 'kcal', food: 'g', fluid: 'ml' });
+  await takeBackWater(engine, (await dayOf(engine)).water, { energy: 'kcal', food: 'g', fluid: 'ml', bodyMass: 'kg' });
   assert.equal(snackbar.getState().snack?.message, 'Took back 250 mL of water');
   assert.ok(!(await dayOf(engine)).water.some((w) => w.at.slice(11, 16) === '08:26'));
 });
@@ -244,4 +245,18 @@ test('the tray, the picked day and the Undo snackbar end with the user scope', (
   assert.equal(trayStore.getState().items.length, 0);
   assert.equal(lifestyleDay.getState().picked, null);
   assert.equal(snackbar.getState().snack, null);
+});
+
+test('a proposal says what the command asks to confirm, with the rate in the user’s body-weight unit', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  await engine.run('log_weight', { at: at('07:00'), massKg: 80 });
+  const d = (kcal: number) => ({ energyJ: kcal * 4184, proteinG: 150, fatG: 60, carbohydrateG: 200, fibreG: 30, waterM3: null });
+  await engine.run('set_nutrition_plan', { effectiveFrom: DAY, phase: 'cut', rateKgPerWeek: -1.0, targets: { training: d(2200), rest: d(2200), fasting: d(800) } });
+  const plans = (await engine.query('get_nutrition_plan', { day: DAY })).output as CommandOutput<'get_nutrition_plan'>;
+  const p = plans.proposed[0]!;
+  const lb = { energy: 'kcal' as const, food: 'g' as const, fluid: 'ml' as const, bodyMass: 'lb' as const };
+  assert.deepEqual(guardReasons(p, lb, false), ['It loses 2.2 lb a week, faster than 1% of your body weight (1.8 lb)']);
+  assert.deepEqual(guardReasons(p, lb, true), ['The loss rate is faster than 1% of body weight a week']);
+  assert.equal(rateText(p.rateKgPerWeek, lb, false), '−2.2 lb a week');
+  assert.equal(rateText(p.rateKgPerWeek, lb, true), 'losing weight', 'Hide numbers keeps the direction');
 });

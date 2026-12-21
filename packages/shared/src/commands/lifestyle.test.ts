@@ -251,6 +251,9 @@ test('targets: calculator, guardrail proposals confirmed in the app, minors, fix
   assert.equal(plan.current.id, low.out.plan.id);
   assert.equal(plan.current.guard.confirmed, true);
   assert.equal(plan.proposed.length, 1);
+  // The reads say what each proposal asks the user to confirm: the confirmed floor no longer counts, the loss line does.
+  assert.deepEqual(plan.proposed[0].guard.reasons, ['loss_rate']);
+  assert.deepEqual(plan.current.guard.reasons, [], 'confirmed');
   await assert.rejects(() => s.run('confirm_nutrition_plan', { planId: fast.id }), 'agents cannot confirm');
   await s.fails('set_nutrition_plan', { effectiveFrom: '2026-12-21', phase: 'cut', rateKgPerWeek: 0.2, targets: { training: t(2000), rest: t(2000), fasting: t(800) } }, 'invalid', 'rateKgPerWeek');
   // Day kind: fixed once the day ends at its offset.

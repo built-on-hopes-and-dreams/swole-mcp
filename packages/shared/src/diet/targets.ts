@@ -166,19 +166,24 @@ export interface Judgement {
   needsConfirmation: boolean;
   /** What a confirmation now records (the plan's own lowest energy and loss). */
   confirms: Confirmation;
-  reasons: ('energy_floor' | 'loss_rate')[];
+  /** The lines the plan is past further than any confirmation: what the user is asked to confirm (X-6). */
+  reasons: GuardReason[];
 }
+
+export type GuardReason = 'energy_floor' | 'loss_rate';
+export const GUARD_REASONS = ['energy_floor', 'loss_rate'] as const satisfies readonly GuardReason[];
 
 /** Fasting-day targets are not checked against the floor (owner's answer O7). */
 export function judgePlan(plan: { rateKgPerWeek: number; targets: Pick<PlanTargets, 'training' | 'rest'> }, lines: GuardLines, confirmed: Confirmation | null): Judgement {
   const low = Math.min(plan.targets.training.energyJ, plan.targets.rest.energyJ);
   const loss = Math.max(0, -plan.rateKgPerWeek);
-  const reasons: Judgement['reasons'] = [];
-  if (low < lines.energyFloorJ) reasons.push('energy_floor');
-  if (loss > lines.lossLineKgPerWeek) reasons.push('loss_rate');
-  const pastLine = reasons.length > 0;
-  const beyondConfirmed = !confirmed || low < confirmed.energyFloorJ || loss > confirmed.lossKgPerWeek;
-  return { pastLine, needsConfirmation: pastLine && beyondConfirmed, confirms: { energyFloorJ: low, lossKgPerWeek: loss }, reasons };
+  const pastFloor = low < lines.energyFloorJ;
+  const pastLoss = loss > lines.lossLineKgPerWeek;
+  // A change within the confirmed range needs no new confirmation (2.6): only a line passed further than confirmed counts.
+  const reasons: GuardReason[] = [];
+  if (pastFloor && (!confirmed || low < confirmed.energyFloorJ)) reasons.push('energy_floor');
+  if (pastLoss && (!confirmed || loss > confirmed.lossKgPerWeek)) reasons.push('loss_rate');
+  return { pastLine: pastFloor || pastLoss, needsConfirmation: reasons.length > 0, confirms: { energyFloorJ: low, lossKgPerWeek: loss }, reasons };
 }
 
 /** The plan in force on a day: the active plan with the latest `effectiveFrom` at or before it. */

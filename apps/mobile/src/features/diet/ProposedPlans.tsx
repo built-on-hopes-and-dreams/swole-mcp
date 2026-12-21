@@ -8,18 +8,9 @@ import { useDialog } from '../../ui/dialog/DialogHost';
 import { AgentRow } from '../live/AgentRow';
 import { useUserScope } from '../../user/UserScope';
 import { quiet } from './actions';
-import { energyNumber, grams, type DietUnits } from './format';
+import { energyNumber, grams, guardReasons, type DietUnits } from './format';
 
 type Plan = CommandOutput<'get_nutrition_plan'>['proposed'][number];
-
-/** Why a plan waits for the user (X-6), in plain words: never failure language. */
-export function guardReasons(p: Plan, units: DietUnits, hide: boolean): string[] {
-  const out: string[] = [];
-  const low = Math.min(p.targets.training!.energyJ, p.targets.rest!.energyJ);
-  if (low < p.guard.energyFloorJ) out.push(hide ? 'Energy is under the floor for unsupervised diets' : `Energy goes to ${energyNumber(low, units.energy, false)} ${UNITS[units.energy].symbol}, under the floor of ${energyNumber(p.guard.energyFloorJ, units.energy, false)} for unsupervised diets`);
-  if (-p.rateKgPerWeek > p.guard.lossLineKgPerWeek) out.push(hide ? 'The loss rate is faster than 1% of body weight a week' : `It loses ${Math.abs(p.rateKgPerWeek).toFixed(2)} kg a week, faster than 1% of your body weight (${p.guard.lossLineKgPerWeek.toFixed(2)} kg)`);
-  return out;
-}
 
 /**
  * Plans an agent (or the user) proposed that wait for the user in the app (X-6, lifestyle 2.6): each

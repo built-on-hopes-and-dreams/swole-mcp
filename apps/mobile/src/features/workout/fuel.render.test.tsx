@@ -17,7 +17,7 @@ import { FuelAndRest } from './FuelAndRest';
 
 const NOW = new Date('2026-12-20T16:00:00.000Z');
 const units = resolveUnits({ system: 'metric', custom: {} });
-const diet: DietUnits = { energy: 'kcal', food: 'g', fluid: 'ml' };
+const diet: DietUnits = { energy: 'kcal', food: 'g', fluid: 'ml', bodyMass: 'kg' };
 const text = (r: ReactTestRenderer) => JSON.stringify(r.toJSON());
 const START = '2026-12-20T18:00:00.000+05:30';
 const END = '2026-12-20T19:00:00.000+05:30';
