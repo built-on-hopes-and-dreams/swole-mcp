@@ -889,7 +889,7 @@ async function stepsByDay(tx: BaseTx, from: string, to: string): Promise<Map<str
 async function dayView(tx: BaseTx, d: string) {
   const [entries, water, steps, status, plans, slotsLive] = await Promise.all([
     tx.aggregateList('food_entry', { day: d }, [['at', 'asc'], ['id', 'asc']]),
-    tx.aggregates('water_entry', { day: d }),
+    tx.aggregates('water_entry', { day: d }, [['at', 'asc'], ['id', 'asc']]),
     stepsByDay(tx, d, d),
     dayKindOf(tx, d),
     tx.aggregates('nutrition_plan', { status: 'active', effective_from: { lte: d } }),

@@ -206,6 +206,14 @@ test('a stack is logged when it was taken, also before its own time (a morning t
   assert.deepEqual(s.db.all('food_entries').filter((r) => r.stack_id === night.id).map((r) => r.at), ['2026-12-14T08:30:00.000+05:30']);
 });
 
+test("get_day lists water in the order it was drunk (the phone takes back the newest)", async () => {
+  const s = store();
+  const times = ['08:20', '08:25', '08:26', '09:00', '09:01', '09:02'];
+  for (const [i, hm] of times.entries()) await s.run('log_water', { volumeM3: 0.0001 * (i + 1), at: `2026-12-14T${hm}:00+05:30` });
+  const water = (await s.run('get_day', { day: '2026-12-14' })).out.water as { at: string }[];
+  assert.deepEqual(water.map((w) => w.at.slice(11, 16)), times);
+});
+
 test('stacks log once a day with name-based ids; saved meals; copy a day', async () => {
   const s = store();
   await s.run('log_food', { items: [{ foodId: 'f-dal', amount: 100 }], at: AT });

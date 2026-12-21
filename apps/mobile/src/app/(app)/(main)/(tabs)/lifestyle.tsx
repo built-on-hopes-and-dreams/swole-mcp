@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { addDays } from '@swole/shared';
 import { useQuery } from '../../../../data/query';
 import { useLiveMarksOf } from '../../../../data/useMarks';
-import { quiet, undoable } from '../../../../features/diet/actions';
+import { quiet, takeBackWater } from '../../../../features/diet/actions';
 import { followAutoStacks } from '../../../../features/diet/autoStacks';
 import { DayHeader } from '../../../../features/diet/DayHeader';
 import { atOnDay, useShownDay } from '../../../../features/diet/days';
@@ -74,10 +74,7 @@ function LifestyleDay() {
     if (!food) return;
     if (add === 'bottle') void quiet(engine, 'log_water', { bottles: 1, at: atOnDay(day, engine.now()) });
     else if (add) void quiet(engine, 'log_water', { glasses: 1, at: atOnDay(day, engine.now()) });
-    else {
-      const last = food.water[food.water.length - 1];
-      if (last) void undoable(engine, 'delete_water_entry', { entryId: last.id }, 'Took back a glass of water');
-    }
+    else void takeBackWater(engine, food.water, units);
   };
   return (
     <View style={{ gap: t.space.lg }}>

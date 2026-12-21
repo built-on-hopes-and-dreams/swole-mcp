@@ -8,7 +8,7 @@ import { CONSENT_NOTICES, parseLabel, type CommandOutput } from '@swole/shared';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { snackbar } from '../../ui/snackbar/snackbar';
 import { notices } from '../../ui/notice/notices';
-import { logStack, undoable } from './actions';
+import { logStack, takeBackWater, undoable } from './actions';
 import { autoLogStacks } from './autoStacks';
 import { amountFor, draftsFor, describeOffered } from './describe';
 import { copyEntries, deleteEntries, moveEntry } from './entryActions';
@@ -90,6 +90,17 @@ test('an Undo refused because the rows changed since says why, and throws nothin
   assert.equal(await undo(), null);
   assert.equal(notices.getState().queue[0]?.key, 'diet:conflict');
   assert.equal((await dayOf(engine)).entries.length, 1, 'the edit stays');
+});
+
+test('taking back water takes back the newest entry and names how much it was', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  await engine.run('log_water', { volumeM3: 0.0005, at: at('08:20') });
+  await engine.run('log_water', { volumeM3: 0.00025, at: at('08:26') });
+  await engine.run('log_water', { volumeM3: 0.001, at: at('08:25') });
+  for (let i = 0; i < 4; i++) await engine.run('log_water', { volumeM3: 0.0005, at: at(`07:0${i}`) });
+  await takeBackWater(engine, (await dayOf(engine)).water, { energy: 'kcal', food: 'g', fluid: 'ml' });
+  assert.equal(snackbar.getState().snack?.message, 'Took back 250 mL of water');
+  assert.ok(!(await dayOf(engine)).water.some((w) => w.at.slice(11, 16) === '08:26'));
 });
 
 test('a stack that logs itself does so once a day on this phone, and a deleted entry stays deleted', async () => {
