@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { OWNED_TABLES, SCHEMA, exerciseSchema } from '@swole/shared';
 import { catalogOf, testEngine } from '../../../test/node-sqlite';
+import { lifestyleEngine } from '../../../test/lifestyle-kit';
+import { addNotImported } from '../health/link';
 import { ExportNotReady, csvCell, readyForExport, tableCsv, writeExport } from './export';
 
 /** The export's files, collected in order. */
@@ -34,7 +36,7 @@ test('the export has one CSV per table of the registry, in rank order, with the 
   await engine.run('add_workout_exercise', { workoutId, exerciseId: 'cat-bench' });
   const photos: string[] = [];
   const { entries, missingPhotos } = await exportEntries(engine, async (p) => (photos.push(p.storagePath), null));
-  assert.deepEqual(entries.map((e) => e.name), ['README.txt', ...OWNED_TABLES.map((t) => `${t.name}.csv`)]);
+  assert.deepEqual(entries.map((e) => e.name), ['README.txt', ...OWNED_TABLES.map((t) => `${t.name}.csv`), 'catalogue-foods.csv', 'this-phone/health-store-not-imported.csv', 'this-phone/health-store-imports.csv']);
   assert.equal(missingPhotos, 0);
   const csv = (name: string) => text(entries.find((e) => e.name === `${name}.csv`)!.data).split('\r\n');
   assert.equal(csv('workouts')[0], SCHEMA.workouts.columns.map((c) => c.name).join(','));
@@ -66,4 +68,23 @@ test("an export waits for nothing unsent: offline or with changes waiting, it sa
   const { engine } = testEngine(ME);
   await engine.run('start_workout', { name: 'Push' });
   await assert.rejects(readyForExport(engine), ExportNotReady);
+});
+
+test('lifestyle in the export: its tables, the catalogue foods the log names with source and licence, and this phone’s health-store lists', async () => {
+  const { engine } = lifestyleEngine({ now: () => new Date('2026-12-20T16:00:00.000Z') });
+  await engine.run('log_food', { at: '2026-12-20T13:00:00.000+05:30', items: [{ foodId: 'f-in-roti', amount: 80 }, { quick: { label: 'Chai', values: { energy_j: 300_000 } } }] });
+  await engine.run('log_sleep', { startAt: '2026-12-19T23:30:00.000+05:30', endAt: '2026-12-20T06:30:00.000+05:30' });
+  addNotImported(engine, [{ seenAt: '2026-12-20T08:00:00.000Z', kind: 'weight', origin: 'com.example.scale', externalId: 'w9', when: '2026-12-20T07:00:00+05:30', reason: 'massKg: at most 400' }]);
+  const { entries } = await exportEntries(engine, async () => null);
+  const csv = (name: string) => text(entries.find((e) => e.name === name)!.data).split('\r\n').filter(Boolean);
+  assert.equal(csv('food_entries.csv').length, 3, 'header and two entries');
+  assert.equal(csv('sleep_sessions.csv').length, 2);
+  assert.equal(csv('consents.csv').length, 2, 'the health-data consent is the user’s data too');
+  const foods = csv('catalogue-foods.csv');
+  assert.match(foods[0]!, /^food_id,revision,name,brand,basis_amount,basis_unit,source_id,source,licence,energy_j,/);
+  assert.equal(foods.length, 2, 'the roti, once; the quick add names no food');
+  assert.match(foods[1]!, /^f-in-roti,\d+,/);
+  assert.match(foods[1]!, /Swole Indian dish set/);
+  assert.deepEqual(csv('this-phone/health-store-not-imported.csv'), ['seenAt,kind,origin,externalId,when,reason', '2026-12-20T08:00:00.000Z,weight,com.example.scale,w9,2026-12-20T07:00:00+05:30,massKg: at most 400']);
+  assert.match(text(entries[0]!.data), /catalogue-foods\.csv/);
 });

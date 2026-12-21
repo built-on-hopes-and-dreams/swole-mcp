@@ -5,9 +5,10 @@
  * is exported with no code here. It waits for nothing unsent: the mirror must hold everything, so it
  * syncs first and refuses while changes still wait. RN-free (the share sheet is in share.ts).
  */
-import { OWNED_TABLES, SCHEMA, type TableName } from '@swole/shared';
+import { FOOD_SOURCES, NUTRIENT_IDS, OWNED_TABLES, SCHEMA, type TableName } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { utf8 } from '../../lib/zip';
+import { readNotImported, readRuns } from '../health/link';
 
 /** Why an export can't be made now, in the phone's words. */
 export class ExportNotReady extends Error {}
@@ -32,6 +33,15 @@ distance in m, time and rest in s, energy in J; nutrients carry their unit in th
 (protein_g, iron_mg). Times are UTC with the local offset in its own column (utc_offset_min).
 Ids link the tables: a workout_sets row names its workout_id and workout_exercise_id.
 Exercises and foods named by an id starting cat- or f- are from Swole's catalogue.
+Lifestyle: food_entries (with food_revisions for your own foods and recipes), water_entries,
+day_statuses, nutrition_plans, saved_meals, daily_stacks, weigh_ins, body_fat_readings,
+body_composition_readings, circumference_readings, cycle_markers, body_photos, sleep_sessions with
+their segments, vitals and tags, sleep_checkins, step_counts, consents and data_sources (where each
+imported row came from). A row's day is the local date it belongs to.
+catalogue-foods.csv lists every catalogue food your entries, recipes, saved meals and stacks use, at
+the revision they use, with its values per basis amount and its source and licence.
+this-phone holds what only the phone that made the export keeps about its health store link: the
+records it did not import, with the reason, and its import runs.
 body-photos holds your progress photos as JPEG files, opened with the photo key on the phone that
 made the export (a photo sealed with a key that phone doesn't hold is left out and counted).
 `;
@@ -57,6 +67,9 @@ export interface ExportTarget {
 export async function writeExport(engine: Engine, photo: (p: { id: string; keyId: string; storagePath: string }) => Promise<Uint8Array | null>, out: ExportTarget): Promise<{ missingPhotos: number }> {
   await out.add('README.txt', utf8(README));
   for (const t of OWNED_TABLES) await out.add(`${t.name}.csv`, utf8(tableCsv(t.name as TableName, engine.read(t.name, {}, t.key.map((c) => [c, 'asc'] as const)))));
+  await out.add('catalogue-foods.csv', utf8(catalogueFoodsCsv(engine)));
+  await out.add('this-phone/health-store-not-imported.csv', utf8(rowsCsv(['seenAt', 'kind', 'origin', 'externalId', 'when', 'reason'], readNotImported(engine))));
+  await out.add('this-phone/health-store-imports.csv', utf8(rowsCsv(['at', 'background', 'inserted', 'updated', 'deleted', 'notImported', 'error'], readRuns(engine))));
   let missingPhotos = 0;
   for (const p of engine.read('body_photos', {}, [['at', 'asc'], ['id', 'asc']])) {
     const path = String(p.storage_path);
@@ -65,4 +78,43 @@ export async function writeExport(engine: Engine, photo: (p: { id: string; keyId
     else missingPhotos++;
   }
   return { missingPhotos };
+}
+
+/** Rows of named fields as CSV, a header first. */
+export function rowsCsv<R extends object>(cols: readonly (keyof R & string)[], rows: readonly R[]): string {
+  return [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+/**
+ * The catalogue foods the user's own rows name (entries and recipe ingredients at their revision;
+ * saved meal and stack items at the current one), each with its values per basis amount and its
+ * source and licence, so an export reads without Swole (X-10: every food shows its source).
+ */
+export function catalogueFoodsCsv(engine: Engine): string {
+  const cat = `food_id GLOB 'f-*'`;
+  const used = engine.sql.getAllSync<{ food_id: string; revision: number | null }>(
+    `SELECT food_id, food_revision AS revision FROM main.food_entries WHERE owner_id = ?1 AND ${cat}
+     UNION SELECT ingredient_food_id, ingredient_revision FROM main.recipe_ingredients WHERE owner_id = ?1 AND ingredient_food_id GLOB 'f-*'
+     UNION SELECT food_id, NULL FROM main.saved_meal_items WHERE owner_id = ?1 AND ${cat}
+     UNION SELECT food_id, NULL FROM main.daily_stack_items WHERE owner_id = ?1 AND ${cat}`,
+    engine.owner,
+  );
+  const nutrientCols = NUTRIENT_IDS.filter((id) => SCHEMA.food_revisions.columns.some((c) => c.name === id));
+  const cols = ['food_id', 'revision', 'name', 'brand', 'basis_amount', 'basis_unit', 'source_id', 'source', 'licence', ...nutrientCols];
+  const seen = new Set<string>();
+  const rows: Record<string, unknown>[] = [];
+  for (const u of used) {
+    const r = engine.sql.getFirstSync<Record<string, unknown>>(
+      `SELECT r.*, f.source_id AS source_id FROM cat.foods f JOIN cat.food_revisions r ON r.owner_id = f.owner_id AND r.food_id = f.id
+       WHERE f.id = ? AND r.revision = COALESCE(?, f.current_revision)`,
+      u.food_id,
+      u.revision,
+    );
+    if (!r || seen.has(`${r.food_id}:${r.revision}`)) continue;
+    seen.add(`${r.food_id}:${r.revision}`);
+    const src = FOOD_SOURCES.find((x) => x.id === r.source_id);
+    rows.push({ ...r, source: src?.attribution ?? null, licence: src?.licence ?? null });
+  }
+  rows.sort((a, b) => String(a.food_id).localeCompare(String(b.food_id)) || Number(a.revision) - Number(b.revision));
+  return [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
