@@ -228,6 +228,17 @@ export const HEALTH_DATA_WRITES: ReadonlySet<string> = new Set([
   'import_health_records',
 ]);
 
+/**
+ * The rows those commands record. An undo that brings such a row back or puts its old values back
+ * records health data again, so it needs the same consent (undo_change); one that only deletes them doesn't.
+ */
+export const HEALTH_DATA_TABLES: ReadonlySet<string> = new Set([
+  'foods', 'food_revisions', 'recipe_ingredients', 'food_portions', 'saved_meals', 'saved_meal_items', 'daily_stacks', 'daily_stack_items',
+  'food_entries', 'food_entry_quick_values', 'nutrition_plans', 'nutrition_plan_targets', 'nutrition_plan_pinned_nutrients', 'day_statuses', 'water_entries',
+  'body_fat_readings', 'body_composition_readings', 'circumference_readings', 'cycle_markers', 'body_photos',
+  'sleep_sessions', 'sleep_segments', 'sleep_session_vitals', 'sleep_session_tags', 'sleep_checkins', 'sleep_checkin_tags', 'step_counts',
+]);
+
 /** Refuses a health-data write without the user's open consent (any version: a newer notice is asked for in the app, not by refusing). */
 export async function requireHealthDataConsent(tx: BaseTx): Promise<void> {
   const [open] = await tx.select('consents', { purpose: 'health_data', withdrawn_at: null }, [], 1);

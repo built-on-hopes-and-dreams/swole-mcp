@@ -11,6 +11,7 @@ import { SCHEMA } from '../db/schema.gen.ts';
 import { textInput } from '../db/limits.ts';
 import type { BaseTx, ChangeRowView, ChangeSetView } from '../db/tx.ts';
 import { CommandError, WRITE_SCOPES, defineCommand, idempotencyKeySchema, noticeSchema } from './define.ts';
+import { HEALTH_DATA_TABLES, requireHealthDataConsent } from './health.ts';
 
 export const CHANGE_ACTIONS = ['created', 'changed', 'deleted', 'restored'] as const;
 
@@ -132,7 +133,7 @@ export const undoChange = defineCommand({
   name: 'undo_change',
   title: 'Undo a change',
   description:
-    "Puts every row a change wrote back as it was before it: created ones are deleted, changed ones get their old values, deleted ones come back (a deleted workout comes back with its shares, not friends' cheers and comments). An app edit saved in several steps is undone whole. It fails with `conflict`, writing nothing, if any of them changed since (on the phone or by another call), if something was added under a document it created, or if the change is older than the record of later edits (app edits are kept 90 days); then read them and fix by hand. Needs the write permission for each kind of row. An undo can't itself be undone: make the change again instead.",
+    "Puts every row a change wrote back as it was before it: created ones are deleted, changed ones get their old values, deleted ones come back (a deleted workout comes back with its shares, not friends' cheers and comments). An app edit saved in several steps is undone whole. It fails with `conflict`, writing nothing, if any of them changed since (on the phone or by another call), if something was added under a document it created, or if the change is older than the record of later edits (app edits are kept 90 days); then read them and fix by hand. Needs the write permission for each kind of row; bringing back food, body or sleep rows also needs the user's health-data consent. An undo can't itself be undone: make the change again instead.",
   actors: ['app', 'agent'],
   runsOn: 'both',
   scopes: WRITE_SCOPES,
@@ -201,6 +202,8 @@ export const undoChange = defineCommand({
         }
       }
     }
+    // Bringing back or restoring food, body or sleep rows records them again: it needs the consent.
+    if (group.some((c) => ownRows.get(c.id)!.some((r) => r.op !== 'i' && HEALTH_DATA_TABLES.has(r.tbl)))) await requireHealthDataConsent(tx);
     for (const c of group)
       for (const r of [...ownRows.get(c.id)!].reverse()) {
         const key = keyOf(r);

@@ -11,6 +11,7 @@ import { DEFAULT_PRIVACY } from '../social.ts';
 import { KCAL } from '../lifestyle-constants.ts';
 import { AGENT_COMMANDS, AGENT_SCOPES, COMMANDS, CommandError, HEALTH_DATA_WRITES, commandByName, commandReadClass } from './index.ts';
 import { CONSENT_NOTICES } from '../consents.ts';
+import { HEALTH_DATA_TABLES } from './health.ts';
 import { SCOPE_OF_TABLE } from '../db/scopes.gen.ts';
 
 const OWNER = '7d8f1a52-3c3e-4b8a-9a40-2f8f0c1d2e3f';
@@ -463,4 +464,31 @@ test('health-data consent (DPDP): withdrawn, no lifestyle write from the app or 
   for (const name of HEALTH_DATA_WRITES) assert.ok(commandByName(name), name);
   await s.run('give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version }, { actor: APP });
   await s.run('log_food', { at: AT, items: [{ foodId: 'f-roti', amount: 40 }] });
+});
+
+test('undo_change needs the health-data consent to bring food, body or sleep rows back, not to take them away', async () => {
+  for (const t of HEALTH_DATA_TABLES) assert.ok(t in SCOPE_OF_TABLE, t);
+  const s = store();
+  const logged = await s.run('log_food', { at: AT, items: [{ foodId: 'f-roti', amount: 40 }] });
+  const entry = logged.out.entries[0];
+  const deleted = await s.run('delete_food_entry', { entryId: entry.id, version: entry.version });
+  await s.run('withdraw_consent', { purpose: 'health_data' }, { actor: APP });
+  // Undoing the delete would record the entry again.
+  await s.fails('undo_change', { changeId: deleted.changeId }, 'forbidden', undefined, { actor: APP });
+  await s.fails('undo_change', { changeId: deleted.changeId }, 'forbidden');
+  assert.equal([...s.db.table('food_entries').values()].length, 0);
+  // Weigh-ins are not health-data writes (O-13): their undo goes on.
+  const weighed = await s.run('log_weight', { massKg: 80, at: AT, method: 'manual', note: '' });
+  await s.run('undo_change', { changeId: weighed.changeId });
+  await s.run('give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version }, { actor: APP });
+  await s.run('undo_change', { changeId: deleted.changeId });
+  assert.equal([...s.db.table('food_entries').values()].length, 1);
+});
+
+test('undo_change of a log after the consent is withdrawn deletes the rows (erasing needs no consent)', async () => {
+  const s = store();
+  const logged = await s.run('log_food', { at: AT, items: [{ foodId: 'f-roti', amount: 40 }] });
+  await s.run('withdraw_consent', { purpose: 'health_data' }, { actor: APP });
+  await s.run('undo_change', { changeId: logged.changeId });
+  assert.equal([...s.db.table('food_entries').values()].length, 0);
 });
