@@ -168,6 +168,10 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
       ],
       deletions: [],
     };
+    // Linking the store is consented to first: without it nothing is imported.
+    const unlinked = await runMutation(kit.db, USER, { id: CLIENT, deviceId: DEVICE }, { id: ++mutation, changeId: randomUUID(), command: 'import_health_records', input, issuedAt: new Date().toISOString() }, 0, { commands: commandByName });
+    assert.equal(unlinked.status, 'rejected');
+    await push('give_consent', { purpose: 'health_connect', noticeVersion: CONSENT_NOTICES.health_connect.version });
     await push('import_health_records', input);
     await push('import_health_records', input);
     assert.equal(one(`select count(*) from app.weigh_ins where external_id = 'hc-w1';`), '1');
@@ -177,7 +181,6 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
     assert.equal(one(`select count(*) from app.weigh_ins where external_id = 'hc-w1';`), '0');
     const refused = await err('import_health_records', input);
     assert.equal(refused.error, 'forbidden');
-    await push('give_consent', { purpose: 'health_connect', noticeVersion: CONSENT_NOTICES.health_connect.version });
     await push('withdraw_consent', { purpose: 'health_connect' });
     assert.equal(one(`select count(*) || ':' || count(withdrawn_at) from app.consents where owner_id = ${q(USER)} and purpose = 'health_connect';`), '1:1');
   });
