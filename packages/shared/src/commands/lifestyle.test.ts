@@ -238,6 +238,10 @@ test('targets: calculator, guardrail proposals confirmed in the app, minors, fix
   const calc = (await s.run('calculate_targets', { day: '2026-12-14', phase: 'cut', activityFactor: 1.55 })).out;
   assert.equal(calc.rateKgPerWeek, -0.4);
   assert.equal(calc.guard.needsConfirmation, false);
+  assert.equal(calc.katchMcArdleOffered, false, 'no body-fat reading yet');
+  await s.fails('calculate_targets', { day: '2026-12-14', phase: 'cut', activityFactor: 1.55, method: 'katch_mcardle' }, 'invalid', 'method');
+  await s.run('log_body_fat', { fraction: 0.2, method: 'scale', at: AT });
+  assert.equal((await s.run('calculate_targets', { day: '2026-12-14', phase: 'cut', activityFactor: 1.55 })).out.katchMcArdleOffered, true);
   const t = (kcal: number) => ({ energyJ: kcal * KCAL, proteinG: 160, fatG: 60, carbohydrateG: 200, fibreG: 30 });
   const ok = (await s.run('set_nutrition_plan', { effectiveFrom: '2026-12-14', phase: 'cut', rateKgPerWeek: -0.4, targets: { training: t(2300), rest: t(2100), fasting: t(800) } })).out.plan;
   assert.equal(ok.status, 'active', 'fasting days are not checked against the floor (O7)');

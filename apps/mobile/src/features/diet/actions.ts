@@ -3,7 +3,7 @@
  * Undo snackbar (lifestyle principle 10, 2.10); Undo writes the previous version back as a new change
  * through the same `undo_change` agents use, whether or not the first change has been pushed yet.
  */
-import { CommandError, type CommandInput, type CommandName } from '@swole/shared';
+import { CommandError, type CommandInput, type CommandName, type CommandOutput } from '@swole/shared';
 import type { Engine, GroupCommand } from '../../data/engine';
 import { notices } from '../../ui/notice/notices';
 import { snackbar } from '../../ui/snackbar/snackbar';
@@ -57,4 +57,13 @@ export const logStack = (engine: Engine, s: { id: string; name: string; localTim
 export function takeBackWater(engine: Engine, water: readonly { id: string; volumeM3: number }[], units: DietUnits) {
   const last = water[water.length - 1];
   return last ? undoable(engine, 'delete_water_entry', { entryId: last.id }, `Took back ${waterText(last.volumeM3, units)} of water`) : Promise.resolve(null);
+}
+
+/**
+ * Saves a plan; editing a proposal also deletes the proposal, in the same change (one group): both or
+ * neither, so a refusal never leaves two plans. Returns the saved plan, or null when refused.
+ */
+export async function savePlan(engine: Engine, input: CommandInput<'set_nutrition_plan'>, replaces: string | null) {
+  const rs = await guarded(() => engine.runAll([{ name: 'set_nutrition_plan', input }, ...(replaces ? [{ name: 'delete_nutrition_plan' as const, input: { planId: replaces } }] : [])], { groupId: engine.uuid() }));
+  return rs ? (rs[0]!.output as CommandOutput<'set_nutrition_plan'>).plan : null;
 }

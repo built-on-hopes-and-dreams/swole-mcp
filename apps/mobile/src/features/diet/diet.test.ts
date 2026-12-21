@@ -8,7 +8,7 @@ import { CONSENT_NOTICES, parseLabel, type CommandOutput } from '@swole/shared';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { snackbar } from '../../ui/snackbar/snackbar';
 import { notices } from '../../ui/notice/notices';
-import { logStack, takeBackWater, undoable } from './actions';
+import { logStack, savePlan, takeBackWater, undoable } from './actions';
 import { autoLogStacks } from './autoStacks';
 import { endLifestyleSession } from '../lifestyle/session';
 import { lifestyleDay, pickDay } from './days';
@@ -259,4 +259,23 @@ test('a proposal says what the command asks to confirm, with the rate in the use
   assert.deepEqual(guardReasons(p, lb, true), ['The loss rate is faster than 1% of body weight a week']);
   assert.equal(rateText(p.rateKgPerWeek, lb, false), '−2.2 lb a week');
   assert.equal(rateText(p.rateKgPerWeek, lb, true), 'losing weight', 'Hide numbers keeps the direction');
+});
+
+test('editing a proposal saves the new plan and deletes the proposal as one change: a refusal leaves neither', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  await engine.run('log_weight', { at: at('07:00'), massKg: 80 });
+  const d = (kcal: number) => ({ energyJ: kcal * 4184, proteinG: 150, fatG: 60, carbohydrateG: 200, fibreG: 30, waterM3: null });
+  const input = { effectiveFrom: DAY, phase: 'maintain' as const, rateKgPerWeek: 0, targets: { training: d(2400), rest: d(2200), fasting: d(800) }, pinned: [] };
+  const proposal = ((await engine.run('set_nutrition_plan', { ...input, targets: { ...input.targets, rest: d(1000) } })).output as CommandOutput<'set_nutrition_plan'>).plan;
+  const plans = async () => (await engine.query('get_nutrition_plan', { day: DAY })).output as CommandOutput<'get_nutrition_plan'>;
+  // An agent deleted the proposal meanwhile: the delete is refused, and so is the new plan.
+  await engine.run('delete_nutrition_plan', { planId: proposal.id });
+  notices.clear();
+  assert.equal(await savePlan(engine, input, proposal.id), null);
+  assert.equal((await plans()).history.length, 0, 'nothing saved');
+  assert.equal(notices.getState().queue[0]?.key, 'diet:not_found');
+  const again = ((await engine.run('set_nutrition_plan', { ...input, targets: { ...input.targets, rest: d(1000) } })).output as CommandOutput<'set_nutrition_plan'>).plan;
+  assert.equal((await savePlan(engine, input, again.id))?.status, 'active');
+  const after = await plans();
+  assert.deepEqual([after.history.length, after.proposed.length], [1, 0]);
 });

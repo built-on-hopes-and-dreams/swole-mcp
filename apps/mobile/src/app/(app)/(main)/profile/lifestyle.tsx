@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useEffect, useState } from 'react';
-import { DIET_TYPES, REFERENCE_SETS, REMINDER_KINDS, UNITS, ageOnDay, proposedNeedS, type CommandInput } from '@swole/shared';
+import { BODY, DEFAULT_MEAL_SLOTS, DIET_TYPES, REFERENCE_SETS, REMINDER_KINDS, UNITS, ageOnDay, proposedNeedS, type CommandInput } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
@@ -56,7 +56,7 @@ export default function LifestyleSettingsScreen() {
       ) : (
         <View style={{ gap: t.space.xl }}>
           <NavList>
-            <NavRow label="Meal slots" value={slots.length ? slots.join(', ') : 'Breakfast, Lunch, Snacks, Dinner'} onPress={() => router.push('/profile/meal-slots')} />
+            <NavRow label="Meal slots" value={(slots.length ? slots : DEFAULT_MEAL_SLOTS.map((d) => d.name)).join(', ')} onPress={() => router.push('/profile/meal-slots')} />
             <NavRow label="Targets" value="Calculator and plans" onPress={() => router.push('/diet/targets')} />
           </NavList>
           <View style={{ gap: t.space.md }}>
@@ -103,10 +103,11 @@ export default function LifestyleSettingsScreen() {
           <View style={{ gap: t.space.sm }}>
             <Kicker>Weight rate window</Kicker>
             <View style={{ flexDirection: 'row', gap: t.space.sm }}>
-              <Chip label="14 days" active={s.rateWindowDays === 14} onPress={() => set({ rateWindowDays: 14 })} />
-              <Chip label="28 days" active={s.rateWindowDays === 28} onPress={() => set({ rateWindowDays: 28 })} />
+              {BODY.rateWindows.map((w) => (
+                <Chip key={w} label={`${w} days`} active={s.rateWindowDays === w} onPress={() => set({ rateWindowDays: w })} />
+              ))}
             </View>
-            <Label>14 days reacts within two weeks; 28 covers a full menstrual cycle.</Label>
+            <Label>{`${BODY.rateWindows[0]} days reacts within two weeks; ${BODY.rateWindows[1]} covers a full menstrual cycle.`}</Label>
           </View>
           <View style={{ gap: t.space.sm }}>
             <Kicker>Nutrient references</Kicker>

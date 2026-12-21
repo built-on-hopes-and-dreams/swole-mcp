@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import {
   DAY_KINDS,
   DIET,
+  ENERGY,
   NUTRIENTS,
   TARGETS,
   UNITS,
@@ -18,7 +19,7 @@ import {
   type PlanTargets,
 } from '@swole/shared';
 import { useQuery } from '../../../../data/query';
-import { guarded, quiet } from '../../../../features/diet/actions';
+import { quiet, savePlan } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
 import { energyText, grams, guardReasons, HIDDEN, rateText, waterText, type DietUnits } from '../../../../features/diet/format';
 import { useDietUnits, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
@@ -37,8 +38,9 @@ import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 
 type Plan = CommandOutput<'get_nutrition_plan'>['history'][number];
+type Activity = (typeof TARGETS.activityFactors)[number];
 
-const ACTIVITY: Record<(typeof TARGETS.activityFactors)[number], string> = { 1.2: 'Sedentary', 1.375: 'Light', 1.55: 'Moderate', 1.725: 'Very active', 1.9: 'Extra active' };
+const ACTIVITY: Record<Activity, string> = { 1.2: 'Sedentary', 1.375: 'Light', 1.55: 'Moderate', 1.725: 'Very active', 1.9: 'Extra active' };
 const PHASES: { id: Phase; label: string }[] = [
   { id: 'cut', label: 'Cut' },
   { id: 'maintain', label: 'Maintain' },
@@ -115,7 +117,7 @@ function Expenditure({ units, hide, onMatch }: { units: DietUnits; hide: boolean
   const t = useTheme();
   const { engine } = useUserScope();
   const day = today();
-  const s = useQuery(engine, 'get_nutrition_summary', { fromDay: addDays(day, -27), toDay: day }).data;
+  const s = useQuery(engine, 'get_nutrition_summary', { fromDay: addDays(day, -(ENERGY.expenditureWindowDays - 1)), toDay: day }).data;
   if (!s) return <Skeleton width="100%" height={72} />;
   const e = s.expenditure as { energyJ?: number; lowJ?: number; highJ?: number; notYet?: boolean; completeDays: number; weighInDays: number; needs?: { completeDays: number; weighInDays: number } };
   return (
@@ -123,12 +125,12 @@ function Expenditure({ units, hide, onMatch }: { units: DietUnits; hide: boolean
       <Kicker>What you spend</Kicker>
       {e.energyJ != null ? (
         <>
-          <Body weight="700">{hide ? HIDDEN : `${energyText(e.energyJ, units.energy, false)} a day (${energyText(e.lowJ!, units.energy, false)}–${energyText(e.highJ!, units.energy, false)}, 80% range)`}</Body>
+          <Body weight="700">{hide ? HIDDEN : `${energyText(e.energyJ, units.energy, false)} a day (${energyText(e.lowJ!, units.energy, false)}–${energyText(e.highJ!, units.energy, false)}, ${ENERGY.expenditureInterval * 100}% range)`}</Body>
           <Label>{`From your weight trend and ${e.completeDays} complete days. It is in terms of your log: if you log less than you eat, it reads lower by the same amount, which is what your targets need.`}</Label>
           <GhostButton label="Update targets to match" onPress={() => onMatch(e.energyJ!)} />
         </>
       ) : (
-        <Label>{`Shows once there are 14 complete days and 10 weigh-in days in four weeks (now ${e.completeDays} and ${e.weighInDays}). Tick “everything I ate is logged” on a day to count it.`}</Label>
+        <Label>{`Shows once there are ${e.needs!.completeDays} complete days and ${e.needs!.weighInDays} weigh-in days in ${ENERGY.expenditureWindowDays} days (now ${e.completeDays} and ${e.weighInDays}). Tick “everything I ate is logged” on a day to count it.`}</Label>
       )}
       {s.steps ? <Label tone="ink">{`Steps: ${Math.round(s.steps.mean).toLocaleString()} a day on average over the same ${s.steps.windowDays} days (${s.steps.days} with a count).`}</Label> : null}
     </View>
@@ -150,7 +152,9 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
   const day = today();
   const minor = profile.birthDate ? ageOnDay(profile.birthDate, day) < TARGETS.adultAge : false;
   const [phase, setPhase] = useState<Phase>((from?.phase as Phase) ?? 'maintain');
-  const [activity, setActivity] = useState<(typeof TARGETS.activityFactors)[number]>((settings?.activityFactor as (typeof TARGETS.activityFactors)[number]) ?? 1.55);
+  // The user picks the activity step (2.6); nothing is calculated until they have. A stored one is theirs from before.
+  const [picked, setActivity] = useState<Activity | null>(null);
+  const activity = picked ?? (settings?.activityFactor as Activity | null | undefined) ?? null;
   const [rate, setRate] = useState<number | null>(from ? from.rateKgPerWeek : null);
   const [proteinPerKg, setProteinPerKg] = useState<number | null>(null);
   const [method, setMethod] = useState<'mifflin_st_jeor' | 'katch_mcardle'>('mifflin_st_jeor');
@@ -163,7 +167,11 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
   });
   const [pinned, setPinned] = useState<string[]>(() => from?.pinned ?? (settings?.dietType ? [...DIET.pinnedByDiet[settings.dietType as keyof typeof DIET.pinnedByDiet]] : []));
   const [effective, setEffective] = useState(from && from.effectiveFrom > day ? from.effectiveFrom : day);
-  const calc = useQuery(engine, 'calculate_targets', { day, phase, activityFactor: activity, method, ...(rate != null && rate !== 0 && phase !== 'maintain' ? { rateKgPerWeek: rate } : {}), ...(proteinPerKg != null ? { proteinPerKg } : {}) } as never);
+  const calc = useQuery(
+    engine,
+    'calculate_targets',
+    activity == null ? null : ({ day, phase, activityFactor: activity, method, ...(rate != null && rate !== 0 && phase !== 'maintain' ? { rateKgPerWeek: rate } : {}), ...(proteinPerKg != null ? { proteinPerKg } : {}) } as never),
+  );
   const result = calc.data as CommandOutput<'calculate_targets'> | null;
   const missing = (calc.error?.detail as { missing?: string[] } | undefined)?.missing;
   const needsBasis = profile.sex !== 'female' && profile.sex !== 'male' && !settings?.calcBasis;
@@ -171,21 +179,20 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
     if (!result) return;
     setTargets(result.targets as PlanTargets);
     setRate(result.rateKgPerWeek);
-    if (settings?.activityFactor !== activity) void quiet(engine, 'update_lifestyle_settings', { activityFactor: activity as 1.2 });
+    if (activity != null && settings?.activityFactor !== activity) void quiet(engine, 'update_lifestyle_settings', { activityFactor: activity as 1.2 });
   };
   const setDay = (k: DayKind, key: keyof DayTargets, v: number | null) => setTargets((x) => ({ ...x, [k]: { ...x[k], [key]: key === 'waterM3' ? v : (v ?? 0) } }));
-  const ok = targets.training.energyJ > 0 && targets.rest.energyJ > 0 && targets.fasting.energyJ >= 0;
+  const hasEnergy = targets.training.energyJ > 0 && targets.rest.energyJ > 0;
+  const ok = hasEnergy && targets.fasting.energyJ >= 0;
   const signedRate = phase === 'maintain' ? 0 : phase === 'cut' ? -Math.abs(rate ?? result?.rateKgPerWeek ?? 0) : Math.abs(rate ?? result?.rateKgPerWeek ?? 0);
   const save = async () => {
     if (!ok) return;
     const input = { effectiveFrom: effective, phase, rateKgPerWeek: signedRate, targets, pinned: pinned as never };
-    const r = await guarded(() => engine.run('set_nutrition_plan', input));
-    if (!r) return;
-    const out = r.output as { plan: { id: string; status: 'active' | 'proposed' } };
-    if (replaces) await quiet(engine, 'delete_nutrition_plan', { planId: replaces });
-    if (out.plan.status === 'proposed') {
+    const out = await savePlan(engine, input, replaces);
+    if (!out) return;
+    if (out.status === 'proposed') {
       // Past the guardrail (X-6): saved as proposed; it takes effect once the user confirms it here.
-      const p = ((await engine.query('get_nutrition_plan', { day: effective })).output as CommandOutput<'get_nutrition_plan'>).proposed.find((x) => x.id === out.plan.id);
+      const p = ((await engine.query('get_nutrition_plan', { day: effective })).output as CommandOutput<'get_nutrition_plan'>).proposed.find((x) => x.id === out.id);
       const reasons = p ? guardReasons(p, units, hide) : [];
       const yes = await dialog.confirm({
         title: 'Confirm this plan?',
@@ -193,7 +200,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         confirmLabel: 'Confirm plan',
         cancelLabel: 'Not now',
       });
-      if (yes) await quiet(engine, 'confirm_nutrition_plan', { planId: out.plan.id });
+      if (yes) await quiet(engine, 'confirm_nutrition_plan', { planId: out.id });
     }
     onDone();
   };
@@ -227,7 +234,10 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
             <Chip key={a} label={`${ACTIVITY[a]} ×${a}`} active={activity === a} onPress={() => setActivity(a)} />
           ))}
         </View>
-        {phase !== 'maintain' ? (
+        {activity == null ? <Label>Pick how active you are on a usual day: the calculator multiplies your resting energy by it.</Label> : null}
+        {phase !== 'maintain' && hide ? (
+          <Label>{`Rate: ${phase === 'cut' ? 'losing' : 'gaining'} weight at the proposed rate (the figure is hidden by Hide numbers).`}</Label>
+        ) : phase !== 'maintain' ? (
           <FieldFrame label={`Rate a week (${UNITS[resolved.body_mass].symbol}), ${phase === 'cut' ? 'loss' : 'gain'}`}>
             <NumberCell si={rate == null ? (result ? Math.abs(result.rateKgPerWeek) : undefined) : Math.abs(rate)} unit={resolved.body_mass} locked={false} label="Rate a week" onCommit={(si) => setRate(si)} />
           </FieldFrame>
@@ -237,7 +247,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         </FieldFrame>
         <View style={{ flexDirection: 'row', gap: t.space.sm }}>
           <Chip label="Mifflin–St Jeor" active={method === 'mifflin_st_jeor'} onPress={() => setMethod('mifflin_st_jeor')} />
-          <Chip label="Katch–McArdle" active={method === 'katch_mcardle'} onPress={() => setMethod('katch_mcardle')} />
+          {result?.katchMcArdleOffered || method === 'katch_mcardle' ? <Chip label="Katch–McArdle" active={method === 'katch_mcardle'} onPress={() => setMethod('katch_mcardle')} /> : null}
         </View>
         {needsBasis ? (
           <View style={{ gap: t.space.sm }}>
@@ -260,9 +270,9 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
             {result.guard.needsConfirmation ? <Label>{`${guardReasons(result, units, hide).join('. ')}. It asks you to confirm before it takes effect.`}</Label> : null}
             <GhostButton label="Use these numbers" tone="accent" solid onPress={use} />
           </View>
-        ) : (
+        ) : activity != null ? (
           <Skeleton width="100%" height={96} />
-        )}
+        ) : null}
       </View>
       {DAY_KINDS.map((k) => (
         <View key={k} style={{ gap: t.space.sm }}>
@@ -295,9 +305,10 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         </View>
         <Label>Past days keep the targets they had.</Label>
       </View>
+      {hide && !hasEnergy ? <Label>Energy is hidden (Hide numbers), so it can't be typed here: fill it with “Use these numbers” in the calculator, then save.</Label> : null}
       <PrimaryButton label={replaces ? 'Save changes' : 'Save targets'} disabled={!ok} onPress={() => void save()} />
       <GhostButton label="Cancel" onPress={onDone} />
-      {signedRate && !hide ? <Label>{`Energy change for ${formatSI(resolved.body_mass, Math.abs(signedRate))} a week: ${energyText(Math.abs(dailyEnergyChangeJ(signedRate)), units.energy, false)} a day (7,700 kcal per kg, an approximation).`}</Label> : null}
+      {signedRate && !hide ? <Label>{`Energy change for ${formatSI(resolved.body_mass, Math.abs(signedRate))} a week: ${energyText(Math.abs(dailyEnergyChangeJ(signedRate)), units.energy, false)} a day (${energyText(ENERGY.perKgJ, units.energy, false)} per ${UNITS.kg.symbol}, an approximation).`}</Label> : null}
     </View>
   );
 }

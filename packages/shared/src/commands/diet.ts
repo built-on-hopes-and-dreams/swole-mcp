@@ -22,7 +22,7 @@ import { NUTRIENT_IDS, NUTRIENTS, type NutrientId } from '../diet/nutrients.ts';
 import { DAY_KINDS, GUARD_REASONS, TargetRuleError, guardLines, judgePlan, mifflinStJeorJ, planOn, proposePlan, type Confirmation, type DayKind, type GuardReason, type PlanTargets } from '../diet/targets.ts';
 import { recipeValues, totals, type Nutrients } from '../diet/totals.ts';
 import { FOOD_SOURCES, HOUSEHOLD_MEASURES, DIET_TYPES } from '../diet/vocab.ts';
-import { BODY, DIET, ENERGY, KCAL, TARGETS, WESTERNMOST_OFFSET_MIN } from '../lifestyle-constants.ts';
+import { BODY, DAY_MS, DIET, ENERGY, KCAL, TARGETS, WESTERNMOST_OFFSET_MIN } from '../lifestyle-constants.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { preferredSteps, rankFor } from '../sources.ts';
 import { ageOnDay } from '../profile.ts';
@@ -967,7 +967,7 @@ export const getNutritionSummary = defineCommand({
   name: 'get_nutrition_summary',
   title: 'Get a nutrition summary',
   description:
-    `A range of days (at most ${SUMMARY_MAX_DAYS}): each day’s energy, protein, fat, carbohydrate and fibre, kind, completeness and energy target; the averages over complete days; adherence (complete days within ${DIET.adherenceBand * 100}% of their energy target); each day’s steps (the preferred source’s count) and their mean over the expenditure window; nutrient coverage over the complete days (mean total, the reference, the share of entries with no value); with weekly, the expenditure estimate at the end of each week; and the expenditure estimate from the weight trend and the log over the ${ENERGY.expenditureWindowDays} days ending on toDay (with its 80% range, or what it still needs). The estimate is in terms of the log: an under-report lowers it by the same amount.`,
+    `A range of days (at most ${SUMMARY_MAX_DAYS}): each day’s energy, protein, fat, carbohydrate and fibre, kind, completeness and energy target; the averages over complete days; adherence (complete days within ${DIET.adherenceBand * 100}% of their energy target); each day’s steps (the preferred source’s count) and their mean over the expenditure window; nutrient coverage over the complete days (mean total, the reference, the share of entries with no value); with weekly, the expenditure estimate at the end of each week; and the expenditure estimate from the weight trend and the log over the ${ENERGY.expenditureWindowDays} days ending on toDay (with its ${ENERGY.expenditureInterval * 100}% range, or what it still needs). The estimate is in terms of the log: an under-report lowers it by the same amount.`,
   ...reads,
   input: z.strictObject({ fromDay: day, toDay: day, weekly: z.boolean().optional().describe('Also the expenditure estimate at the end of each week (7 days back from toDay) in the range.') }),
   output: z.object({ days: z.array(z.unknown()), averages: z.record(z.string(), z.number()).nullable(), adherence: z.object({ within: z.number(), of: z.number() }), nutrients: z.array(z.object({ nutrient: z.string(), unit: z.string(), meanTotal: z.number(), reference: z.number().nullable(), missingShare: z.number() })), weeks: z.array(z.object({ toDay: z.string(), expenditureJ: z.number().nullable(), lowJ: z.number().nullable(), highJ: z.number().nullable() })).nullable(), steps: z.object({ mean: z.number(), days: z.number(), windowDays: z.number() }).nullable(), expenditure: z.unknown() }),
@@ -1061,6 +1061,9 @@ const planOut = z.object({
     reasons: z.array(z.enum(GUARD_REASONS)).describe('The guardrail lines (X-6) this plan is past further than the confirmation in force: what a proposed plan asks the user to confirm.'),
   }),
 });
+/** A design constant in joules as the kcal figure the design wrote ("7,700"). */
+const kcalText = (j: number) => Math.round(j / KCAL).toLocaleString('en');
+
 /** A judgement as the reads give it. */
 const pick = (j: { needsConfirmation: boolean; reasons: GuardReason[] }) => ({ needsConfirmation: j.needsConfirmation, reasons: j.reasons });
 
@@ -1081,30 +1084,38 @@ export const calculateTargets = defineCommand({
   name: 'calculate_targets',
   title: 'Calculate proposed targets',
   description:
-    `The setup calculator (it saves nothing): from the latest weigh-in, height, age and calculation basis, resting energy (Mifflin–St Jeor, or Katch–McArdle with a body-fat reading from the last ${BODY.katchMcArdleMaxAgeDays} days) × the activity factor, plus the phase rate × 7,700 kcal/kg ÷ 7, with protein g/kg, fat 25% of energy, carbohydrate the rest and fibre 14 g per 1,000 kcal. Shows each formula. Under 18 there is no cut and no deficit.`,
+    `The setup calculator (it saves nothing): from the latest weigh-in, height, age and calculation basis, resting energy (Mifflin–St Jeor, or Katch–McArdle with a body-fat reading from the last ${BODY.katchMcArdleMaxAgeDays} days) × the activity factor, plus the phase rate × ${kcalText(ENERGY.perKgJ)} kcal/kg ÷ 7, with protein g/kg, fat ${TARGETS.fatShare * 100}% of energy, carbohydrate the rest and fibre ${TARGETS.fibrePerKcal * 1000} g per 1,000 kcal. Shows each formula. Under ${TARGETS.adultAge} there is no cut and no deficit.`,
   ...reads,
   input: z.strictObject({
     day: day.describe("The user's local date the targets are for (required: Swole keeps no time zone); age is taken on it."),
     phase: z.enum(['cut', 'maintain', 'gain']),
     activityFactor: z.union(TARGETS.activityFactors.map((f) => z.literal(f)) as unknown as [z.ZodLiteral<1.2>, z.ZodLiteral<1.375>]).describe('1.2 sedentary, 1.375 light, 1.55 moderate, 1.725 very active, 1.9 extra active.'),
-    rateKgPerWeek: z.number().min(-5).max(5).optional().describe('Default: cut 0.5% of body weight a week, gain 0.25%.'),
+    rateKgPerWeek: z.number().min(-5).max(5).optional().describe(`Default: cut ${TARGETS.cutRateShare * 100}% of body weight a week, gain ${TARGETS.gainRateShare * 100}%.`),
     method: z.enum(['mifflin_st_jeor', 'katch_mcardle']).default('mifflin_st_jeor'),
     proteinPerKg: z.number().optional(),
   }),
-  output: z.object({ restingJ: z.number(), expenditureJ: z.number(), rateKgPerWeek: z.number(), targets: z.record(z.string(), targetOut), workings: z.array(z.string()), guard: z.object({ energyFloorJ: z.number(), lossLineKgPerWeek: z.number(), needsConfirmation: z.boolean(), reasons: z.array(z.enum(GUARD_REASONS)) }) }),
+  output: z.object({
+    restingJ: z.number(),
+    expenditureJ: z.number(),
+    rateKgPerWeek: z.number(),
+    targets: z.record(z.string(), targetOut),
+    workings: z.array(z.string()),
+    guard: z.object({ energyFloorJ: z.number(), lossLineKgPerWeek: z.number(), needsConfirmation: z.boolean(), reasons: z.array(z.enum(GUARD_REASONS)) }),
+    katchMcArdleOffered: z.boolean().describe(`Whether Katch–McArdle can be used: a body-fat reading from the last ${BODY.katchMcArdleMaxAgeDays} days.`),
+  }),
   annotations: readOnly,
   async run(input, tx) {
     const facts = await bodyFacts(tx, input.day);
+    const [bf] = await tx.select('body_fat_readings', { at: { gte: new Date(Date.parse(tx.now) - BODY.katchMcArdleMaxAgeDays * DAY_MS).toISOString() } }, [['at', 'desc']], 1);
     let recentBodyFat: number | null = null;
     if (input.method === 'katch_mcardle') {
-      const [bf] = await tx.select('body_fat_readings', { at: { gte: new Date(Date.parse(tx.now) - BODY.katchMcArdleMaxAgeDays * 86_400_000).toISOString() } }, [['at', 'desc']], 1);
       if (!bf) throw new CommandError('invalid', `Katch–McArdle needs a body-fat reading from the last ${BODY.katchMcArdleMaxAgeDays} days`, { path: ['method'] });
       recentBodyFat = bf.fraction;
     }
     try {
       const p = proposePlan({ ...facts, activityFactor: input.activityFactor as 1.2, phase: input.phase, rateKgPerWeek: input.rateKgPerWeek, method: input.method, proteinPerKg: input.proteinPerKg, recentBodyFat });
       const lines = guardLines(facts.basis, mifflinStJeorJ(facts), facts.massKg);
-      return { restingJ: p.restingJ, expenditureJ: p.expenditureJ, rateKgPerWeek: p.rateKgPerWeek, targets: p.targets, workings: p.workings, guard: { ...lines, ...pick(judgePlan(p, lines, null)) } };
+      return { restingJ: p.restingJ, expenditureJ: p.expenditureJ, rateKgPerWeek: p.rateKgPerWeek, targets: p.targets, workings: p.workings, guard: { ...lines, ...pick(judgePlan(p, lines, null)) }, katchMcArdleOffered: !!bf };
     } catch (e) {
       if (e instanceof TargetRuleError) throw new CommandError('invalid', e.message, { path: [e.reason === 'protein_range' ? 'proteinPerKg' : e.reason === 'activity' ? 'activityFactor' : 'phase'], reason: e.reason });
       throw e;
@@ -1207,7 +1218,7 @@ export const setNutritionPlan = defineCommand({
   name: 'set_nutrition_plan',
   title: 'Set or propose targets',
   description:
-    'Sets daily targets from a day on (past days keep theirs): the phase (cut, maintain, gain) with its weekly rate (kg/week, negative for loss) and energy (J), protein, fat, carbohydrate, fibre (g) and water (m³) for training, rest and fasting days, and pinned nutrients. A plan below the energy floor (the higher of 1,200 kcal female / 1,500 kcal male basis and resting energy) or losing faster than 1% of body weight a week is saved as proposed and takes effect only when the user confirms it in the app; the result says so with a notice — tell the user. Under 18 there is no cut and no loss.',
+    `Sets daily targets from a day on (past days keep theirs): the phase (cut, maintain, gain) with its weekly rate (kg/week, negative for loss) and energy (J), protein, fat, carbohydrate, fibre (g) and water (m³) for training, rest and fasting days, and pinned nutrients. A plan below the energy floor (the higher of ${kcalText(TARGETS.energyFloorJ.female)} kcal female / ${kcalText(TARGETS.energyFloorJ.male)} kcal male basis and resting energy) or losing faster than ${TARGETS.lossLineShare * 100}% of body weight a week is saved as proposed and takes effect only when the user confirms it in the app; the result says so with a notice — tell the user. Under ${TARGETS.adultAge} there is no cut and no loss.`,
   ...writes,
   input: z.strictObject({
     effectiveFrom: day,
@@ -1246,7 +1257,7 @@ export const setNutritionPlan = defineCommand({
     if (status === 'proposed')
       tx.notice({
         code: 'needs_confirmation',
-        message: `This plan is past the health guardrail (${judgement.reasons.map((r) => (r === 'energy_floor' ? 'energy below the floor' : 'loss faster than 1% of body weight a week')).join(' and ')}). It is saved as proposed: the user must confirm it in the Swole app before it takes effect.`,
+        message: `This plan is past the health guardrail (${judgement.reasons.map((r) => (r === 'energy_floor' ? 'energy below the floor' : `loss faster than ${TARGETS.lossLineShare * 100}% of body weight a week`)).join(' and ')}). It is saved as proposed: the user must confirm it in the Swole app before it takes effect.`,
         detail: { reasons: judgement.reasons },
       });
     return { plan: { id: plan.id, version: tx.newVersion(), status }, notices: [] };
