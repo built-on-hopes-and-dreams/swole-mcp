@@ -1,8 +1,10 @@
-import type { Workout } from '@swole/shared';
+import type { DateKey, Workout } from '@swole/shared';
+import { useLocal } from '../../data/hooks';
 import { useUserScope } from '../../user/UserScope';
 import { useFinishedLocal } from '../workout/history';
 import { finishedWorkouts } from '../workout/read';
-import { gridSpan, type MonthKey } from './month';
+import { dayMarks, MARK_TABLES, type DayMarks } from './marks';
+import { gridSpan, monthGrid, type MonthKey } from './month';
 
 /**
  * When the first finished workout started (ISO), or null with none. The calendar's arrows go back
@@ -31,4 +33,21 @@ export function useMonthWorkouts(month: MonthKey, tz: string): Workout[] {
         return at >= from && at < to;
       });
   }, [month, tz]);
+}
+
+/**
+ * Food, sleep and weigh-in marks for a month's page (lifestyle X-4), kept live: a food entry, sleep
+ * or weigh-in an agent logs through MCP marks its day as it syncs.
+ */
+export function useMonthMarks(month: MonthKey): Map<DateKey, DayMarks> {
+  const { engine } = useUserScope();
+  return useLocal(
+    engine,
+    MARK_TABLES,
+    () => {
+      const grid = monthGrid(month);
+      return dayMarks(engine, grid[0]!.day, grid[grid.length - 1]!.day);
+    },
+    [month],
+  );
 }
