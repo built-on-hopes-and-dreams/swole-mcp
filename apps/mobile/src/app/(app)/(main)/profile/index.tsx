@@ -75,6 +75,7 @@ export default function ProfileHub() {
           onPress={() => router.push('/profile/agents')}
         />
         <NavRow label="Your data" value="Export or delete" onPress={() => router.push('/profile/data')} />
+        <NavRow label="Attributions" value="Food data and references" onPress={() => router.push('/profile/attributions')} />
       </NavList>
       <View style={{ marginTop: t.space.xl }}>
         <NavList>

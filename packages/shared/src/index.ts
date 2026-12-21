@@ -38,6 +38,7 @@ export * from './stats.ts';
 export * from './sources.ts';
 export * from './health.ts';
 export * from './consents.ts';
+export * from './attributions.ts';
 export * from './progress.ts';
 export * from './body/trend.ts';
 export * from './body/navy.ts';
