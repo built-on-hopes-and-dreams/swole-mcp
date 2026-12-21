@@ -966,10 +966,10 @@ export const getNutritionSummary = defineCommand({
   name: 'get_nutrition_summary',
   title: 'Get a nutrition summary',
   description:
-    `A range of days (at most ${SUMMARY_MAX_DAYS}): each day’s energy, protein, fat, carbohydrate and fibre, kind, completeness and energy target; the averages over complete days; adherence (complete days within ${DIET.adherenceBand * 100}% of their energy target); each day’s steps (the preferred source’s count) and their mean over the expenditure window; and the expenditure estimate from the weight trend and the log over the ${ENERGY.expenditureWindowDays} days ending on toDay (with its 80% range, or what it still needs). The estimate is in terms of the log: an under-report lowers it by the same amount.`,
+    `A range of days (at most ${SUMMARY_MAX_DAYS}): each day’s energy, protein, fat, carbohydrate and fibre, kind, completeness and energy target; the averages over complete days; adherence (complete days within ${DIET.adherenceBand * 100}% of their energy target); each day’s steps (the preferred source’s count) and their mean over the expenditure window; nutrient coverage over the complete days (mean total, the reference, the share of entries with no value); with weekly, the expenditure estimate at the end of each week; and the expenditure estimate from the weight trend and the log over the ${ENERGY.expenditureWindowDays} days ending on toDay (with its 80% range, or what it still needs). The estimate is in terms of the log: an under-report lowers it by the same amount.`,
   ...reads,
-  input: z.strictObject({ fromDay: day, toDay: day }),
-  output: z.object({ days: z.array(z.unknown()), averages: z.record(z.string(), z.number()).nullable(), adherence: z.object({ within: z.number(), of: z.number() }), steps: z.object({ mean: z.number(), days: z.number(), windowDays: z.number() }).nullable(), expenditure: z.unknown() }),
+  input: z.strictObject({ fromDay: day, toDay: day, weekly: z.boolean().optional().describe('Also the expenditure estimate at the end of each week (7 days back from toDay) in the range.') }),
+  output: z.object({ days: z.array(z.unknown()), averages: z.record(z.string(), z.number()).nullable(), adherence: z.object({ within: z.number(), of: z.number() }), nutrients: z.array(z.object({ nutrient: z.string(), unit: z.string(), meanTotal: z.number(), reference: z.number().nullable(), missingShare: z.number() })), weeks: z.array(z.object({ toDay: z.string(), expenditureJ: z.number().nullable(), lowJ: z.number().nullable(), highJ: z.number().nullable() })).nullable(), steps: z.object({ mean: z.number(), days: z.number(), windowDays: z.number() }).nullable(), expenditure: z.unknown() }),
   annotations: readOnly,
   async run(input, tx) {
     if (input.toDay < input.fromDay) throw new CommandError('invalid', 'toDay is before fromDay', { path: ['toDay'] });
@@ -987,6 +987,8 @@ export const getNutritionSummary = defineCommand({
       (byDay.get(d) ?? byDay.set(d, []).get(d)!).push(entryNutrients(e, revs));
     }
     const statusOf = new Map(statuses.map((s) => [s.day, s]));
+    // Nutrient coverage over the complete days (D-8): the mean total, the reference and how much of the food had no value.
+    const coverage = NUTRIENTS.map((x) => ({ nutrient: x.id, unit: x.unit, total: 0, missing: 0, of: 0 }));
     const expFrom = addDays(input.toDay, -(ENERGY.expenditureWindowDays - 1));
     const steps = await stepsByDay(tx, from < expFrom ? from : expFrom, input.toDay);
     const days = [];
@@ -994,6 +996,13 @@ export const getNutritionSummary = defineCommand({
       const t = totals(byDay.get(d) ?? []);
       const s = statusOf.get(d) ?? null;
       const complete = countsAsComplete(s);
+      if (complete)
+        for (const c of coverage) {
+          const n = t[c.nutrient as NutrientId];
+          c.total += n.total;
+          c.missing += n.missing;
+          c.of += n.of;
+        }
       const plan = planOn(plans, d);
       // One rule for a day's kind (get_day's): its stored status, else what it starts as from the routine's plan.
       const kind: DayKind = s ? s.kind : (await dayKindOf(tx, d)).kind;
@@ -1003,12 +1012,21 @@ export const getNutritionSummary = defineCommand({
     const avg = (k: 'energyJ' | 'proteinG' | 'fatG' | 'carbohydrateG' | 'fibreG') => done.reduce((a, d) => a + d[k], 0) / done.length;
     const withTarget = done.filter((d) => d.targetEnergyJ != null);
     const exp = await estimateExpenditure(tx, input.toDay);
+    const refs = await referencesFor(tx, input.toDay);
+    const weeks = [];
+    if (input.weekly)
+      for (let end = input.toDay; end >= from; end = addDays(end, -7)) {
+        const e = end === input.toDay ? exp : await estimateExpenditure(tx, end);
+        weeks.unshift({ toDay: end, expenditureJ: e.ok ? e.value.energyJ : null, lowJ: e.ok ? e.value.lowJ : null, highJ: e.ok ? e.value.highJ : null });
+      }
     // Steps beside the estimate (X-12): the mean over the estimate's own window, of the days that have a count.
     const windowSteps = [...steps].filter(([d]) => d >= expFrom).map(([, n]) => n);
     return {
       days,
       averages: done.length ? { energyJ: avg('energyJ'), proteinG: avg('proteinG'), fatG: avg('fatG'), carbohydrateG: avg('carbohydrateG'), fibreG: avg('fibreG'), days: done.length } : null,
       adherence: { within: withTarget.filter((d) => Math.abs(d.energyJ - d.targetEnergyJ!) <= DIET.adherenceBand * d.targetEnergyJ!).length, of: withTarget.length },
+      nutrients: done.length ? coverage.map((c) => ({ nutrient: c.nutrient, unit: c.unit, meanTotal: c.total / done.length, reference: refs.get(c.nutrient)?.amount ?? null, missingShare: c.of ? c.missing / c.of : 0 })) : [],
+      weeks: input.weekly ? weeks : null,
       steps: windowSteps.length ? { mean: windowSteps.reduce((a, b) => a + b, 0) / windowSteps.length, days: windowSteps.length, windowDays: ENERGY.expenditureWindowDays } : null,
       expenditure: exp.ok ? { energyJ: exp.value.energyJ, lowJ: exp.value.lowJ, highJ: exp.value.highJ, completeDays: exp.value.completeDays, weighInDays: exp.value.weighInDays } : { notYet: true, completeDays: exp.completeDays, weighInDays: exp.weighInDays, needs: exp.needs },
     };

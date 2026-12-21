@@ -20,7 +20,7 @@ export const volt = defineTheme({
   radius: { sm: 8, md: 16, pill: 999 },
   effects: { gradientAngle: 115, glow: { sm: 8, md: 14, lg: 22 }, stroke: 1.5, typeBox: { fill: 0.12, border: 0.3, pressed: 0.24 }, rail: 4, focusDim: 0.55, doneTint: { from: 0.04, to: 0.3 }, wash: 60, slash: { height: 14, strength: 0.5 } },
   type: { posterMin: 20, posterTracking: 0.02, posterLeading: 1.06, boldLeading: 1.18, stat: 26, hero: 40, kicker: { size: 12, tracking: 1.6 }, kickerGlyph: 14, mark: 18, caps: { size: 15, tracking: 0.8 } },
-  size: { chart: 180, hypnogram: 104, sitePicture: 96, photoTile: 132, dot: 6, line: 3 },
+  size: { chart: 180, chartSmall: 96, hypnogram: 104, sitePicture: 96, photoTile: 132, dot: 6, line: 3 },
   motion: {
     fast: 110,
     base: 200,

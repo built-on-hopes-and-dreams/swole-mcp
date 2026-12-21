@@ -122,6 +122,8 @@ export interface ThemeTokens {
   size: {
     /** Height of a chart over time (the weight trend, body fat, a measurement). */
     chart: number;
+    /** Height of a small chart drawn beside others (the Progress tab's measurement small multiples). */
+    chartSmall: number;
     /** Height of a night's stage chart (the hypnogram). */
     hypnogram: number;
     /** Height of a measurement site's picture. */

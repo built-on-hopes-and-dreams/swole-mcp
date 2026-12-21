@@ -21,9 +21,12 @@ export function pickDay(day: string, now = new Date()): void {
 /** The day shown: the one picked, else today. Re-renders at midnight while it follows today. */
 export function useShownDay(): string {
   const picked = useStore(lifestyleDay, (s) => s.picked);
-  const now = useSyncExternalStore(subscribeMidnight, () => today());
+  const now = useToday();
   return picked ?? now;
 }
+
+/** Today on this phone, re-rendering at midnight (the Progress tab's ranges end on it). */
+export const useToday = (): string => useSyncExternalStore(subscribeMidnight, () => today());
 
 let midnightTimer: ReturnType<typeof setTimeout> | null = null;
 const midnightFns = new Set<() => void>();

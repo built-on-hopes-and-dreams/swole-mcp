@@ -382,3 +382,15 @@ test('app-only lifestyle commands: settings, meal slots, cycle markers, photo re
   await s.run('delete_body_photo', { photoId }, { actor: APP });
   assert.equal(s.db.all('body_photos').length, 0);
 });
+
+test('get_nutrition_summary: nutrient coverage over complete days and, asked for, the expenditure at each week’s end', async () => {
+  const s = store('2026-12-14T16:00:00.000Z');
+  await s.run('log_food', { at: AT, items: [{ foodId: 'f-dal', amount: 200 }, { quick: { label: 'Chai', values: { energy_j: 300_000 } } }] });
+  await s.run('set_day_status', { day: '2026-12-14', utcOffsetMin: 330, complete: true }, { actor: APP });
+  const r = (await s.run('get_nutrition_summary', { fromDay: '2026-12-01', toDay: '2026-12-14', weekly: true })).out;
+  const iron = r.nutrients.find((n: { nutrient: string }) => n.nutrient === 'iron_mg');
+  assert.deepEqual([iron.meanTotal, iron.reference, iron.missingShare], [4, 19, 0.5], 'dal has iron, the chai has no value for it');
+  assert.deepEqual(r.weeks.map((w: { toDay: string }) => w.toDay), ['2026-12-07', '2026-12-14']);
+  assert.equal(r.weeks[1].expenditureJ, null, 'not enough data yet');
+  assert.equal((await s.run('get_nutrition_summary', { fromDay: '2026-12-01', toDay: '2026-12-14' })).out.weeks, null);
+});

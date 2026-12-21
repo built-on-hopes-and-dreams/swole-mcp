@@ -29,8 +29,11 @@ export const TimeChart = memo(function TimeChart({
   onSelect,
   format,
   summary,
+  height: tall,
 }: {
   width: number;
+  /** The chart's height; the theme's `size.chart` when left out (`size.chartSmall` for small multiples). */
+  height?: number;
   /** First and last day number shown. */
   from: number;
   to: number;
@@ -45,7 +48,7 @@ export const TimeChart = memo(function TimeChart({
   summary: string;
 }) {
   const t = useTheme();
-  const height = t.size.chart;
+  const height = tall ?? t.size.chart;
   const axis = t.space.xl + t.space.md;
   const pad = t.space.sm;
   const plotW = Math.max(t.space.xl, width - axis);
