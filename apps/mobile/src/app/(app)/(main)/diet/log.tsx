@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
-import { addDays, nearestSlot, scaled, type EntryOrigin } from '@swole/shared';
+import { DIET, addDays, nearestSlot, scaled, type EntryOrigin } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { logStack, undoable } from '../../../../features/diet/actions';
 import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
@@ -59,7 +59,7 @@ export default function LogFood() {
   );
   const meals = useLocal(engine, ['saved_meals', 'saved_meal_items'], () => engine.aggregates('saved_meal', { archived_at: null }, [['name', 'asc']]).map((x) => x.value), []);
   const { stacks, logged } = useStacks(engine, day);
-  const results = useMemo(() => (q ? findFoods(engine, q, day) : null), [engine, q, day]);
+  const results = useMemo(() => (q ? findFoods(engine, q, day, DIET.searchResults) : null), [engine, q, day]);
 
   const at = () => atOnDay(day, engine.now(), slot?.usualTime);
   const open = (f: FoodBrief, origin: EntryOrigin) => router.push({ pathname: '/diet/portion', params: { food: f.id, origin } });

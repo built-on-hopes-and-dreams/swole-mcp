@@ -72,6 +72,17 @@ export const DIET = {
   frequentPerMeal: 10,
   frequentWindowDays: 56,
   /**
+   * Search list sizes the design leaves open (numbers chosen in the phase 2 review, ADR 0055): Log
+   * food shows the best 40 (a few screens of rows; past them a longer query finds it faster); an
+   * inline picker (recipe ingredients, saved-meal and stack items) the best 8 under its field once 2
+   * characters are typed (one letter matches too much to help); Describe offers 5 matches per food
+   * said (the first is picked, the rest one tap away in one row of chips).
+   */
+  searchResults: 40,
+  pickerResults: 8,
+  pickerMinChars: 2,
+  describeMatches: 5,
+  /**
    * Family main food order for India (closest cooking style and measures). AFCD is dropped (owner's
    * O-2 recommendation: share-alike would bind the whole pack). The Indian set ranks first: it is the
    * dishes as eaten.

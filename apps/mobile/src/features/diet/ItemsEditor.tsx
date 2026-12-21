@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { foodOwner, type CommandInput, type Food, type MealItem } from '@swole/shared';
+import { DIET, foodOwner, type CommandInput, type Food, type MealItem } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { useTheme } from '../../theme/ThemeProvider';
 import { FieldFrame } from '../../ui/FieldFrame';
@@ -43,7 +43,7 @@ export function itemInputs(engine: Engine, items: readonly EditItem[]): ItemInpu
 export function ItemsEditor({ engine, items, onChange, units, placeholder }: { engine: Engine; items: readonly EditItem[]; onChange: (items: EditItem[]) => void; units: DietUnits; placeholder: string }) {
   const t = useTheme();
   const [q, setQ] = useState('');
-  const found = useMemo(() => (q.trim().length > 1 ? findFoods(engine, q.trim(), today(), 8) : []), [engine, q]);
+  const found = useMemo(() => (q.trim().length >= DIET.pickerMinChars ? findFoods(engine, q.trim(), today(), DIET.pickerResults) : []), [engine, q]);
   const foods = useMemo(() => new Map<string, Food | null>(items.map((i) => [i.foodId, engine.aggregate('food', { id: i.foodId }, { owner: foodOwner(engine.owner, i.foodId) })?.value ?? null])), [engine, items]);
   const update = (key: string, quantity: number) => onChange(items.map((x) => (x.key === key ? { ...x, quantity } : x)));
   return (

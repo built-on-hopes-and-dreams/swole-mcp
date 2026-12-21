@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { FOOD_SOURCES, HOUSEHOLD_MEASURES, NUTRIENTS, UNITS, foodOwner, recipeValues, type Food, type FoodKind, type NutrientId } from '@swole/shared';
+import { DIET, FOOD_SOURCES, HOUSEHOLD_MEASURES, NUTRIENTS, UNITS, foodOwner, recipeValues, type Food, type FoodKind, type NutrientId } from '@swole/shared';
 import { useLiveDraft } from '../../../../data/hooks';
 import { useLiveMarkView } from '../../../../data/useMarks';
 import { guarded, undoable } from '../../../../features/diet/actions';
@@ -333,7 +333,7 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
   const t = useTheme();
   const { engine } = useUserScope();
   const [q, setQ] = useState('');
-  const found = useMemo(() => (q.trim().length > 1 ? findFoods(engine, q.trim(), today(), 8) : []), [engine, q]);
+  const found = useMemo(() => (q.trim().length >= DIET.pickerMinChars ? findFoods(engine, q.trim(), today(), DIET.pickerResults) : []), [engine, q]);
   const foods = useMemo(() => new Map(form.ingredients.map((i) => [i.foodId, engine.aggregate('food', { id: i.foodId }, { owner: foodOwner(engine.owner, i.foodId) })?.value ?? null])), [engine, form.ingredients]);
   const preview = useMemo(() => {
     const ings = form.ingredients.flatMap((i) => {

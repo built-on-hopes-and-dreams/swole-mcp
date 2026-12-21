@@ -18,7 +18,7 @@ export function localeRegion(locale = Intl.DateTimeFormat().resolvedOptions().lo
 export const regionOrder = (region = localeRegion()): readonly string[] => (region === 'IN' ? DIET.familyOrderIndia : DIET.familyOrderDefault);
 
 /** Results for a query as list rows, best first. */
-export function findFoods(engine: Engine, query: string, today: string, limit = 40): FoodBrief[] {
+export function findFoods(engine: Engine, query: string, today: string, limit: number): FoodBrief[] {
   const ranked = searchFoods(engine.sql, engine.owner, query, { history: foodHistory(engine.sql, engine.owner, today), order: regionOrder(), limit });
   return foodBriefs(engine.sql, engine.owner, ranked.map((r) => r.id));
 }

@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { ASSISTANT_MIN_MEMORY_BYTES, nearestSlot, scaled } from '@swole/shared';
 import { undoableAll } from '../../../../features/diet/actions';
 import { atOnDay, dayTitle, today, useShownDay } from '../../../../features/diet/days';
-import { amountFor, describe, describeOffered, draftsFor, type DescribeDraft } from '../../../../features/diet/describe';
+import { amountFor, describe, describeOffered, draftsFor, readyDrafts, type DescribeDraft } from '../../../../features/diet/describe';
 import { basisAmountText, basisCellUnit, basisToSI, energyText, siToBasis } from '../../../../features/diet/format';
 import { useDietUnits, useFoodDay, useHideNumbers } from '../../../../features/diet/hooks';
 import { useAssistant } from '../../../../features/exercises/useAssistant';
@@ -80,7 +80,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
     }
   };
   const update = (key: string, patch: Partial<DescribeDraft>) => setDrafts((d) => d.map((x) => (x.key === key ? { ...x, ...patch } : x)));
-  const ready = drafts.filter((d) => d.pick != null && d.quantity > 0);
+  const ready = readyDrafts(drafts);
   const addAll = async () => {
     if (!slot || !ready.length) return;
     await undoableAll(
@@ -152,7 +152,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
                     </View>
                     <Label>{`${basisAmountText(amount, f.basisUnit, units)}${energy == null ? '' : ` · ${energyText(energy, units.energy, hide)}`}`}</Label>
                   </View>
-                  {d.check ? <Label tone="accent">Check the amount: this food has no portion for what you said.</Label> : null}
+                  {d.check ? <Label tone="accent">Check the amount: this food has no portion for what you said. Add all leaves it out until you set it.</Label> : null}
                 </>
               ) : (
                 <Label>Nothing in the catalogue matched. Remove it, or search for it.</Label>

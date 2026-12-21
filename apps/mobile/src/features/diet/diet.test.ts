@@ -13,7 +13,7 @@ import { autoLogStacks } from './autoStacks';
 import { endLifestyleSession } from '../lifestyle/session';
 import { lifestyleDay, pickDay } from './days';
 import { tray as trayStore } from './tray';
-import { amountFor, draftsFor, describeOffered } from './describe';
+import { amountFor, draftsFor, describeOffered, readyDrafts } from './describe';
 import { copyEntries, deleteEntries, moveEntry } from './entryActions';
 import { labelToDraft } from './foodDraft';
 import { labelRows } from './labelRows';
@@ -193,6 +193,20 @@ test('Describe drafts: each food searched on the phone, with the portion the sen
   assert.equal(describeOffered(2 * 1024 ** 3), false, 'below the memory floor');
   assert.equal(describeOffered(null), false);
   assert.equal(describeOffered(6 * 1024 ** 3), true);
+});
+
+test('Describe: grams or millilitres said against a food of another basis start at one portion, to be checked, and stay out of Add all', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  const dal = foodBriefs(engine.sql, engine.owner, ['f-in-dal-tadka'])[0]!; // per 100 g, a katori of 150 g
+  const ml = amountFor(engine, dal, { amount: 200, unit: 'ml' });
+  assert.deepEqual([ml.portion?.label, ml.quantity, ml.check], ['Katori', 1, true], 'not 200 katori (30 kg)');
+  const unitFood = supplements(engine.sql, engine.owner).find((f) => f.basisUnit === 'unit')!;
+  const g = amountFor(engine, unitFood, { amount: 150, unit: 'g' });
+  assert.equal(g.check, true);
+  assert.equal((g.portion ? g.quantity * g.portion.basisAmount : g.quantity) <= unitFood.basisAmount * (g.portion ? g.portion.basisAmount : 1), true, 'one portion or the basis amount, never 150 of them');
+  const drafts = draftsFor(engine, { items: [{ query: 'dal tadka', amount: 200, unit: 'ml' }, { query: 'roti', amount: 2, unit: 'roti' }] }, DAY);
+  assert.deepEqual(readyDrafts(drafts).map((d) => d.key), ['d1'], 'the one to check waits until its amount is set');
+  assert.equal(readyDrafts(drafts.map((d) => ({ ...d, check: false }))).length, 2);
 });
 
 test('Open Food Facts: a product becomes the user’s own food per 100 g, with its attribution', async () => {
