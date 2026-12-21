@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { DIET, localIsoTime, offsetOf, type DayKind } from '@swole/shared';
+import { localIsoTime, offsetOf, type DayKind } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { DayHeader } from '../../../../features/diet/DayHeader';
-import { KindSwitch, MealSection, NutrientsSheet, TotalsBand, WorkoutMarker, timeline, type DayEntry } from '../../../../features/diet/DayParts';
+import { KindSwitch, MealSection, TotalsBand, WorkoutMarker, timeline, type DayEntry } from '../../../../features/diet/DayParts';
 import { dayTitle, useShownDay } from '../../../../features/diet/days';
-import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
+import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers, useNutritionPlans } from '../../../../features/diet/hooks';
 import { foodBriefs } from '../../../../features/diet/lists';
-import { EntryMenu, MealMenu, copyDaySheet, type Then } from '../../../../features/diet/menus';
+import { EntryMenu, LiveNutrientsSheet, MealMenu, copyDaySheet, type Then } from '../../../../features/diet/menus';
 import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { StackPicker } from '../../../../features/diet/StackPicker';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
@@ -35,13 +35,11 @@ export default function FoodDayScreen() {
   const day = useShownDay();
   const units = useDietUnits();
   const hide = useHideNumbers();
-  const settings = useLifestyleSettings();
   const food = useFoodDay(day).data;
   const plans = useNutritionPlans(day).data;
   const ids = food ? [...new Set(food.entries.flatMap((e) => (e.foodId ? [e.foodId] : [])))] : [];
   const basis = useLocal(engine, FOOD_TABLES, () => new Map(foodBriefs(engine.sql, engine.owner, ids).map((b) => [b.id, b.basisUnit])), [ids.join(',')]);
   const then: Then = (render) => dialog.sheet(render);
-  const pinned: readonly string[] = plans?.current?.pinned.length ? plans.current.pinned : settings?.dietType ? DIET.pinnedByDiet[settings.dietType as keyof typeof DIET.pinnedByDiet] : [];
   const offset = offsetOf(localIsoTime(engine.now()));
   const setStatus = (x: { kind?: DayKind; complete?: boolean }) => void quiet(engine, 'set_day_status', { day, utcOffsetMin: offset, ...x });
   const log = (slotId?: string) => router.push({ pathname: '/diet/log', params: slotId ? { slot: slotId } : {} });
@@ -67,7 +65,7 @@ export default function FoodDayScreen() {
         {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}
         {food ? (
           <>
-            <TotalsBand day={food} units={units} hide={hide} onOpen={() => dialog.sheet(() => <NutrientsSheet day={food} pinned={pinned} units={units} hide={hide} onPin={null} />)} />
+            <TotalsBand day={food} units={units} hide={hide} onOpen={() => dialog.sheet(() => <LiveNutrientsSheet engine={engine} day={day} units={units} />)} />
             {!food.target ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
                 <Label style={{ flex: 1 }}>No targets yet.</Label>
@@ -118,10 +116,10 @@ function Meals({ day, basis, units, hide, then, onLog }: { day: NonNullable<Retu
             hide={hide}
             basisUnit={(id) => (id ? (basis.get(id) ?? null) : null)}
             onEntry={edit}
-            onEntryMenu={(e) => then((close) => <EntryMenu engine={engine} e={e} day={day.day} slots={day.mealSlots} close={close} then={then} onEdit={() => edit(e)} />)}
+            onEntryMenu={(e) => then((close) => <EntryMenu engine={engine} entryId={e.id} day={day.day} close={close} then={then} onEdit={() => edit(e)} />)}
             onMealMenu={
               x.slot.id && bySlot.get(x.slot.id)?.length
-                ? () => then((close) => <MealMenu engine={engine} slot={x.slot} entries={bySlot.get(x.slot.id)!} day={day.day} slots={day.mealSlots} close={close} then={then} />)
+                ? () => then((close) => <MealMenu engine={engine} slotId={x.slot.id} day={day.day} close={close} then={then} />)
                 : null
             }
             onAdd={() => onLog(x.slot.id || undefined)}

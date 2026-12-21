@@ -6,7 +6,7 @@
  */
 import { memo } from 'react';
 import { Pressable, View } from 'react-native';
-import { NUTRIENTS, UNITS, shareOfReference, type DayKind, type NutrientId } from '@swole/shared';
+import { DIET, NUTRIENTS, UNITS, shareOfReference, type CommandOutput, type DayKind, type LifestyleSettings, type NutrientId } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Checkbox } from '../../ui/Checkbox';
 import { Chip } from '../../ui/Chip';
@@ -20,6 +20,12 @@ import { atLeast, energyNumber, energyText, grams, HIDDEN, nutrientAmount, porti
 
 export type DayEntry = FoodDay['entries'][number];
 const total = (day: FoodDay, id: string) => day.totals.find((t) => t.nutrient === id)!;
+
+/** The nutrients pinned first (D-8): the plan's, else the ones the user's diet type pins. */
+export function pinnedNutrients(plans: CommandOutput<'get_nutrition_plan'> | null | undefined, settings: LifestyleSettings | null): readonly string[] {
+  if (plans?.current?.pinned.length) return plans.current.pinned;
+  return settings?.dietType ? DIET.pinnedByDiet[settings.dietType as keyof typeof DIET.pinnedByDiet] : [];
+}
 
 /** Energy, protein, carbohydrate, fat and fibre against the day's target (ADR 0033 band). Tap: Nutrients. */
 export const TotalsBand = memo(function TotalsBand({ day, units, hide, onOpen }: { day: FoodDay; units: DietUnits; hide: boolean; onOpen: () => void }) {

@@ -10,14 +10,14 @@ import { useQuery } from '../../data/query';
 import { useProfile } from '../profile/data';
 import { useUserScope } from '../../user/UserScope';
 import { dietUnits, type DietUnits } from './format';
+import { useSettingsOf } from './settings';
 
-export const SETTINGS_TABLES = ['lifestyle_settings', 'work_days', 'tracked_sites', 'source_preferences', 'reminder_settings'] as const;
 export const FOOD_TABLES = ['foods', 'food_revisions', 'recipe_ingredients', 'food_portions'] as const;
 
 /** The user's lifestyle settings (made with the account; null only before the first sync lands). */
 export function useLifestyleSettings(): LifestyleSettings | null {
   const { engine } = useUserScope();
-  return useAggregate(engine, 'lifestyle_settings', {}, SETTINGS_TABLES)?.value ?? null;
+  return useSettingsOf(engine);
 }
 
 /** Whether figures that reveal energy or body weight are hidden (X-6). */

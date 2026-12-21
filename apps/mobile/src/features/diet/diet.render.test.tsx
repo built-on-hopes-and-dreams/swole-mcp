@@ -13,6 +13,7 @@ import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
 import { FoodCard, type FoodDay } from './FoodCard';
 import { KindSwitch, MealSection, NutrientsSheet, TotalsBand, timeline } from './DayParts';
+import { EntryMenu, LiveNutrientsSheet, MealMenu } from './menus';
 import type { DietUnits } from './format';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -118,6 +119,29 @@ test('Nutrients sheet: pinned first, coverage, and "at least" where an entry lis
   assert.ok(s.indexOf('Vitamin B12') < s.indexOf('Protein'), 'pinned on top');
   assert.match(s, /at least/, 'the quick add lists no iron');
   assert.match(s, /of 3 foods list it/);
+});
+
+test('an open Nutrients sheet and entry and meal menus follow what an agent logs or deletes', async (t) => {
+  const { engine, day } = await aDay();
+  const r = await render(t, <LiveNutrientsSheet engine={engine} day={DAY} units={UNITS} />);
+  await act(async () => void (await engine.settled()));
+  assert.match(text(r), /of 2 foods list it|All 2 foods list it/);
+  await act(async () => {
+    await engine.run('log_food', { at: `${DAY}T19:00:00.000+05:30`, items: [{ foodId: 'f-in-roti', amount: 40 }] });
+    await engine.settled();
+  });
+  assert.match(text(r), /of 3 foods list it|All 3 foods list it/, 'the new entry counts');
+  const e = day.entries[0]!;
+  const menu = await render(t, <EntryMenu engine={engine} entryId={e.id} day={DAY} close={noop} then={noop} onEdit={noop} />);
+  const meal = await render(t, <MealMenu engine={engine} slotId={e.mealSlotId} day={DAY} close={noop} then={noop} />);
+  await act(async () => void (await engine.settled()));
+  assert.match(text(menu), new RegExp(e.name.split(',')[0]!));
+  await act(async () => {
+    for (const x of day.entries.filter((y) => y.mealSlotId === e.mealSlotId)) await engine.run('delete_food_entry', { entryId: x.id });
+    await engine.settled();
+  });
+  assert.match(text(menu), /Not there any more/);
+  assert.match(text(meal), /nothing logged in it now/);
 });
 
 test('an agent editing an entry shows on its row', async (t) => {
