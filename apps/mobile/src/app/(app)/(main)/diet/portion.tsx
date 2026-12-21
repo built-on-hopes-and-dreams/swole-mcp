@@ -110,7 +110,7 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
           <TextButton label="Change this food" onPress={() => drawer.close(() => router.push({ pathname: '/diet/food', params: { id: food.id } }))} />
         ) : (
           <>
-            <TextButton label="Report a value" tone="muted" onPress={() => dialog.sheet((close) => <ReportSheet food={food} units={units} close={close} />)} />
+            <TextButton label="Report a value" tone="muted" onPress={() => dialog.sheet((close) => <ReportSheet food={food} units={units} hide={hide} close={close} />)} />
             <TextButton label="Correct it in my copy" tone="muted" onPress={() => drawer.close(() => router.push({ pathname: '/diet/food', params: { copyOf: food.id } }))} />
           </>
         )}

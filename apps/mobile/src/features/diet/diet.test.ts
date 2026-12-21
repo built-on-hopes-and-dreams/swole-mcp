@@ -19,7 +19,7 @@ import { labelToDraft } from './foodDraft';
 import { labelRows } from './labelRows';
 import { foodBriefs, frequentForSlot, myFoods, ownFoodByBarcode, recentFoods, supplements } from './lists';
 import { lookupBarcode, offToDraft } from './openFoodFacts';
-import { guardReasons, rateText } from './format';
+import { guardReasons, listedText, rateText } from './format';
 import { localeRegion, regionOrder, findFoods } from './search';
 import { trayCommands, logTray, type TrayItem } from './tray';
 
@@ -294,4 +294,12 @@ test('editing a proposal saves the new plan and deletes the proposal as one chan
   assert.equal((await savePlan(engine, input, again.id))?.status, 'active');
   const after = await plans();
   assert.deepEqual([after.history.length, after.proposed.length], [1, 0]);
+});
+
+test('Report a value hides the listed energy with Hide numbers, and shows other nutrients', () => {
+  const food = { current: { basisAmount: 100, basisUnit: 'g' } };
+  const u = { energy: 'kcal' as const, food: 'g' as const, fluid: 'ml' as const, bodyMass: 'kg' as const };
+  assert.equal(listedText('energy_j', 120 * 4184, food, u, true), 'Listed: ••• per 100 g');
+  assert.equal(listedText('energy_j', 120 * 4184, food, u, false), 'Listed: 120 kcal per 100 g');
+  assert.equal(listedText('protein_g', 7, food, u, true), 'Listed: 7 g per 100 g');
 });

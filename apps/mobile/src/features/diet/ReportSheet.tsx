@@ -9,7 +9,7 @@ import { Field } from '../../ui/Field';
 import { SelectField } from '../../ui/SelectField';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { Body, Label } from '../../ui/Text';
-import { nutrientAmount, type DietUnits } from './format';
+import { listedText, type DietUnits } from './format';
 
 const reported = z.object({ id: z.string() });
 const WHOLE = 'whole';
@@ -19,7 +19,7 @@ const WHOLE = 'whole';
  * insert-only for the user); we fix the seed, and "apply to past entries" then reaches the user's
  * days. Online only: a report needs the server, and the sheet says when it can't reach it.
  */
-export function ReportSheet({ food, units, close }: { food: Food; units: DietUnits; close: (after?: () => void) => void }) {
+export function ReportSheet({ food, units, hide, close }: { food: Food; units: DietUnits; hide: boolean; close: (after?: () => void) => void }) {
   const t = useTheme();
   const [nutrient, setNutrient] = useState<NutrientId | typeof WHOLE>('energy_j');
   const [expected, setExpected] = useState('');
@@ -62,7 +62,7 @@ export function ReportSheet({ food, units, close }: { food: Food; units: DietUni
             options={[{ value: WHOLE, label: 'The food as a whole (name, portions)' }, ...NUTRIENTS.map((n) => ({ value: n.id, label: n.label }))]}
             onChange={(v) => setNutrient(v as NutrientId | typeof WHOLE)}
           />
-          {def ? <Label>{`Listed: ${seen == null ? 'not listed' : nutrientAmount(def.id, seen, units, false)} per ${food.current.basisAmount} ${food.current.basisUnit}`}</Label> : null}
+          {def ? <Label>{listedText(def.id, seen, food, units, hide)}</Label> : null}
           {def ? <Field label={`What it should be (${shownUnit})`} value={expected} onChangeText={setExpected} keyboardType="decimal-pad" error={bad ? 'A number, 0 or more' : null} /> : null}
           <Field label="Note" value={note} onChangeText={setNote} maxLength={500} placeholder="Where the right value comes from (a label, a table)" multiline />
           {state === 'failed' ? <Label tone="danger">Couldn't send it. Check the connection and try again.</Label> : null}

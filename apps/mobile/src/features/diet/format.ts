@@ -53,6 +53,11 @@ export function nutrientAmount(id: NutrientId, v: number, units: DietUnits, hide
   return `${shown.toLocaleString('en')} ${sym}`;
 }
 
+/** A food's listed value for one nutrient, per its basis ("Listed: 120 kcal per 100 g"); energy hidden with Hide numbers (X-6). */
+export function listedText(id: NutrientId, seen: number | null, food: { current: { basisAmount: number; basisUnit: string } }, units: DietUnits, hide: boolean): string {
+  return `Listed: ${seen == null ? 'not listed' : nutrientAmount(id, seen, units, hide)} per ${food.current.basisAmount} ${food.current.basisUnit}`;
+}
+
 /** An amount of a food's basis unit in the user's units: "150 g", "5.3 oz", "250 ml", "2 units". */
 export function basisAmountText(amount: number, unit: 'g' | 'ml' | 'unit', units: DietUnits): string {
   if (unit === 'unit') return `${round1(amount)} ${amount === 1 ? 'unit' : 'units'}`;
