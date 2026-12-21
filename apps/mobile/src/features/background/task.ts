@@ -16,6 +16,7 @@ import { onSignOut, useSession } from '../../auth/session';
 import { withUserData } from '../../data/open';
 import { syncHealth } from '../health/service';
 import { planReminders } from '../notifications/lifestyleReminders';
+import { registerReminderSync } from '../notifications/reminders';
 import { backgroundRun } from './run';
 
 export const BACKGROUND_TASK = 'swole-background-sync';
@@ -30,12 +31,24 @@ export const BACKGROUND_INTERVAL_MIN = 60;
 TaskManager.defineTask(BACKGROUND_TASK, async () => {
   const userId = useSession.getState().user?.id;
   if (!userId) return BackgroundTask.BackgroundTaskResult.Success;
+  // Stops with the reminder syncs at sign-out (signOutReminders waits for the run before it clears), and
+  // whenever the signed-in user is no longer the one the run started for.
+  let halted = false;
+  let running: Promise<void> | null = null;
+  const unregister = registerReminderSync(() => {
+    halted = true;
+    return running ?? Promise.resolve();
+  });
+  const stopped = () => halted || useSession.getState().user?.id !== userId;
   try {
-    await withUserData(userId, (engine) => backgroundRun(engine, { syncHealth, planReminders: (e) => planReminders(e) }));
+    running = withUserData(userId, (engine) => backgroundRun(engine, { syncHealth, planReminders }, stopped));
+    await running;
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch (e) {
     console.warn('background: run failed', e);
     return BackgroundTask.BackgroundTaskResult.Failed;
+  } finally {
+    unregister();
   }
 });
 

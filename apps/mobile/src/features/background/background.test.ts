@@ -59,6 +59,22 @@ test('the run: after today’s automatic stacks, the health store, reminders, th
     await real();
   };
   const order = { syncHealth: async () => void steps.push('health'), planReminders: async () => void steps.push('reminders') };
-  await backgroundRun(engine, order);
+  await backgroundRun(engine, order, () => false);
   assert.deepEqual([...steps, ...syncs], ['health', 'reminders', 'sync']);
+});
+
+test('a sign-out during the run stops it before its next step: no reminders planned, nothing sent', async () => {
+  const { engine } = testEngine(OWNER, { now: () => new Date('2026-12-15T03:00:00.000Z') });
+  const steps: string[] = [];
+  let signedOut = false;
+  engine.sync = async () => void steps.push('sync');
+  const order = {
+    syncHealth: async () => {
+      steps.push('health');
+      signedOut = true; // the user signs out while the import runs
+    },
+    planReminders: async () => void steps.push('reminders'),
+  };
+  await backgroundRun(engine, order, () => signedOut);
+  assert.deepEqual(steps, ['health']);
 });
