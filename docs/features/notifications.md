@@ -4,12 +4,13 @@
 **Owner area:** mobile (native + JS) + shared
 
 ## What
-A sticky notification for the running workout (time, sets done, rest countdown with a moving bar), a heads-up when a rest ends while the app is in the background, and routine reminders on workout days. Tapping opens the active workout, or the routine.
+A sticky notification for the running workout (time, sets done, rest countdown with a moving bar), a heads-up when a rest ends while the app is in the background, routine reminders on workout days, and lifestyle reminders (weigh-in, meal logging, morning check-in, daily stack; each off until turned on with its time in Profile → Lifestyle). Tapping opens the active workout, the routine, or the screen the reminder asks for.
 
 ## Where
 - shared: `packages/shared/src/notifications.ts` (channels, route kinds, `notificationPath`, `parseNotificationPath`).
 - native: `apps/mobile/modules/workout-session` (Kotlin foreground service, channels, notification builders).
-- mobile: `src/features/notifications/` (`NotificationsHost.tsx`, `session.ts` + `sessionView.ts`, `reminders.ts` + `reminderSync.ts`, `permission.ts`, `route.ts`); `src/app/+native-intent.tsx`; host mounted in `(main)/_layout.tsx`.
+- mobile: `src/features/notifications/` (`NotificationsHost.tsx`, `session.ts` + `sessionView.ts`, `reminders.ts` + `reminderSync.ts`, `lifestyleReminders.ts` + `lifestylePlan.ts` + `ReminderRow.tsx`, `permission.ts`, `route.ts`); `src/app/+native-intent.tsx`; host mounted in `(main)/_layout.tsx`; the background task re-plans lifestyle reminders.
+- shared: `lifestyle-reminders.ts` (`planLifestyleReminders`), `REMINDERS` in `lifestyle-constants.ts`.
 - config: `expo-notifications` plugin in `app.json` (icon `assets/notification-icon.png`, accent, default channel `reminders`).
 
 ## Decisions
@@ -24,3 +25,4 @@ A sticky notification for the running workout (time, sets done, rest countdown w
 - Sign-out (button or dead session) stops the service, stops the reminder sync, waits for a run in flight, then clears scheduled and shown `routine:` reminders (`signOutReminders`).
 - React unmounting (activity destroyed, app swiped away) must not stop the service: only the workout ending or sign-out does.
 - Reminders are inexact (no exact-alarm permission): Doze can delay them a few minutes. Under carry only the first names its workout, since a missed day moves the rest.
+- Lifestyle reminders (`lifestyle:<kind>:<day>` ids, channel `lifestyle`) cover a week ahead, 24 at most (iOS keeps 64 pending and routines take up to 40); a day's reminder is left out, or taken down if shown, once what it asks for is done. Without the health-data consent only the weigh-in reminder is kept.

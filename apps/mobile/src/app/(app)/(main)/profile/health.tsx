@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { CONSENT_NOTICES, DATA_KINDS, IMPORT_KINDS, WRITE_KINDS, rankFor, sourceOrder, type ImportKind, type WriteKind } from '@swole/shared';
+import { CONSENT_NOTICES, DATA_KINDS, IMPORT, IMPORT_KINDS, WRITE_KINDS, rankFor, sourceOrder, type ImportKind, type WriteKind } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { useLifestyleSettings } from '../../../../features/diet/hooks';
@@ -66,7 +66,7 @@ export default function HealthScreen() {
     <Screen>
       <PageHeader eyebrow="Profile" title={title} sub="Weigh-ins, sleep and steps from your scale, watch and apps." />
       {status === null ? (
-        <Skeleton width="100%" height={240} />
+        <Skeleton width="100%" height={t.size.chart} />
       ) : status.availability !== 'available' ? (
         <View style={{ gap: t.space.md }}>
           <Body>{status.availability === 'update_required' ? `${title} needs an update before Swole can use it.` : `${title} isn't on this phone.`}</Body>
@@ -143,7 +143,7 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
       </View>
       <View style={{ gap: t.space.sm }}>
         <Kicker>Older history</Kicker>
-        <Body tone="muted">{link.historyReadAt ? `Read ${when(link.historyReadAt)}.` : 'Swole reads the last 30 days when you link. Older records come in only when you ask.'}</Body>
+        <Body tone="muted">{link.historyReadAt ? `Read ${when(link.historyReadAt)}.` : `Swole reads the last ${IMPORT.firstReadDays} days when you link. Older records come in only when you ask.`}</Body>
         <GhostButton
           label={busy === 'history' ? 'Reading…' : 'Read older history'}
           disabled={!!busy}

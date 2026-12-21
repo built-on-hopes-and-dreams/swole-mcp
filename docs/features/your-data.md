@@ -13,7 +13,7 @@ Under Profile → Your data the user takes a copy of everything (one zip through
 - db: `app.delete_account()` in the baseline (purge flag, storage jobs, owned rows children first, then the account)
 
 ## Decisions
-- Export is generic over the registry: every `OWNED_TABLES` entry, in rank order, with the columns of `schema.gen.ts`; a new table is exported with no code. It syncs first and refuses while changes wait or the sync fails, so the copy is the server's truth.
+- Export is generic over the registry: every `OWNED_TABLES` entry, in rank order, with the columns of `schema.gen.ts`; a new table is exported with no code. Lifestyle adds `catalogue-foods.csv` (the catalogue foods the log names, at the revision used, with source and licence) and `this-phone/` (the health store's Not imported list and import runs, kept only on the phone). It syncs first and refuses while changes wait or the sync fails, so the copy is the server's truth.
 - Body photos are downloaded from the private bucket by signed link (the phone keeps no copies in phase 1); one that can't be had is counted and said.
 - One stored zip (no compression library): CSVs and JPEGs gain little from deflate.
 - Deletion order: rows in one unit of work, then the Auth user (sessions and OAuth grants). A repeat after a failed second step skips the first, so the call is safe to retry.
