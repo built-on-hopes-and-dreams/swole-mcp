@@ -23,6 +23,7 @@ import { createShareStore, type ShareStore } from '../features/social/shares';
 import { startPhotoQueue } from '../features/photos/service';
 import { startHealthSync } from '../features/health/service';
 import { registerBackgroundTask } from '../features/background/task';
+import { endLifestyleSession } from '../features/lifestyle/session';
 import { postAnswerNotices } from '../features/sync/answerNotices';
 import { notices } from '../ui/notice/notices';
 
@@ -127,6 +128,7 @@ export function UserScopeProvider({ userId, children }: PropsWithChildren<{ user
     // The OS wakes the app now and then for the signed-in user (stacks, imports, reminders, a sync).
     void registerBackgroundTask().catch((e) => console.warn('background: register failed', e));
     return () => {
+      endLifestyleSession();
       release();
       stopHealth();
       stopPhotos();

@@ -10,6 +10,9 @@ import { snackbar } from '../../ui/snackbar/snackbar';
 import { notices } from '../../ui/notice/notices';
 import { logStack, takeBackWater, undoable } from './actions';
 import { autoLogStacks } from './autoStacks';
+import { endLifestyleSession } from '../lifestyle/session';
+import { lifestyleDay, pickDay } from './days';
+import { tray as trayStore } from './tray';
 import { amountFor, draftsFor, describeOffered } from './describe';
 import { copyEntries, deleteEntries, moveEntry } from './entryActions';
 import { labelToDraft } from './foodDraft';
@@ -222,4 +225,14 @@ test('the source order follows the phone’s locale region', () => {
   assert.equal(localeRegion('en'), null);
   assert.equal(regionOrder('IN')[0], 'indian_set');
   assert.equal(regionOrder('GB')[0], 'usda_fdc');
+});
+
+test('the tray, the picked day and the Undo snackbar end with the user scope', () => {
+  trayStore.add({ foodId: 'own-food-of-account-a', name: 'Ladoo', amount: 40, portionId: null, quantity: null, text: '40 g', energyJ: null, proteinG: null, origin: 'search' });
+  pickDay('2026-12-01', NOW);
+  snackbar.show({ message: 'Deleted Roti', undo: () => {} });
+  endLifestyleSession();
+  assert.equal(trayStore.getState().items.length, 0);
+  assert.equal(lifestyleDay.getState().picked, null);
+  assert.equal(snackbar.getState().snack, null);
 });
