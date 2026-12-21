@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { quiet } from '../../../../features/diet/actions';
-import { atOnDay, useShownDay } from '../../../../features/diet/days';
+import { logStack } from '../../../../features/diet/actions';
+import { useShownDay } from '../../../../features/diet/days';
 import { useStacks } from '../../../../features/diet/StackPicker';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
@@ -43,7 +43,7 @@ export default function Stacks() {
                   tone="accent"
                   solid={!logged.has(s.id)}
                   disabled={logged.has(s.id)}
-                  onPress={() => void quiet(engine, 'log_stack', { stackId: s.id, at: atOnDay(day, engine.now()) })}
+                  onPress={() => void logStack(engine, s, day)}
                 />
               </View>
             </AgentRow>

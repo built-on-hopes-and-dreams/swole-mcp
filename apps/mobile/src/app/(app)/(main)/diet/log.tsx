@@ -3,7 +3,7 @@ import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { addDays, nearestSlot, scaled, type EntryOrigin } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
-import { quiet, undoable } from '../../../../features/diet/actions';
+import { logStack, undoable } from '../../../../features/diet/actions';
 import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
 import { FoodRow, rowAmount } from '../../../../features/diet/FoodRow';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers } from '../../../../features/diet/hooks';
@@ -134,7 +134,7 @@ export default function LogFood() {
         node: (
           <Pressable
             accessibilityRole="button"
-            onPress={() => void quiet(engine, 'log_stack', { stackId: s.id, at: atOnDay(day, engine.now()) })}
+            onPress={() => void logStack(engine, s, day)}
             onLongPress={() => router.push({ pathname: '/diet/stack', params: { id: s.id } })}
             style={{ paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}
           >

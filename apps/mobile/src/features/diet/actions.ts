@@ -7,6 +7,7 @@ import { CommandError, type CommandInput, type CommandName } from '@swole/shared
 import type { Engine, GroupCommand } from '../../data/engine';
 import { notices } from '../../ui/notice/notices';
 import { snackbar } from '../../ui/snackbar/snackbar';
+import { atOnDay } from './days';
 
 /** Runs one command and offers to undo it. Returns its output, or null when nothing changed. */
 export async function undoable<N extends CommandName>(engine: Engine, name: N, input: CommandInput<N>, message: string): Promise<unknown> {
@@ -36,3 +37,11 @@ export async function guarded<T>(fn: () => Promise<T>): Promise<T | null> {
 
 /** Runs a command that needs no Undo (a log the user sees land), reporting a refusal the same way. */
 export const quiet = <N extends CommandName>(engine: Engine, name: N, input: CommandInput<N>) => guarded(() => engine.run(name, input));
+
+/**
+ * Logs a daily stack by hand (D-11's one tap), with Undo (a stack is several entries: a bulk action,
+ * principle 10). It is logged when the tap happens on today, also before the stack's own time; on
+ * another day, at the stack's own time (else the time now) on that day.
+ */
+export const logStack = (engine: Engine, s: { id: string; name: string; localTime: string | null }, day: string) =>
+  undoable(engine, 'log_stack', { stackId: s.id, at: atOnDay(day, engine.now(), s.localTime) }, `Logged ${s.name}`);

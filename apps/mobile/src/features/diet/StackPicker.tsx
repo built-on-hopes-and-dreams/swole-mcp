@@ -7,8 +7,7 @@ import { GhostButton } from '../../ui/Button';
 import { NavList, NavRow } from '../../ui/NavRow';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { Body } from '../../ui/Text';
-import { quiet } from './actions';
-import { atOnDay } from './days';
+import { logStack } from './actions';
 
 export const STACK_TABLES = ['daily_stacks', 'daily_stack_items', 'food_entries'] as const;
 
@@ -43,7 +42,7 @@ export function StackPicker({ engine, day, close }: { engine: Engine; day: strin
               key={s.id}
               label={s.name}
               value={logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}${s.autoLog ? ' · logs itself' : ''}`}
-              onPress={() => close(() => void quiet(engine, 'log_stack', { stackId: s.id, at: atOnDay(day, engine.now()) }))}
+              onPress={() => close(() => void logStack(engine, s, day))}
             />
           ))}
         </NavList>

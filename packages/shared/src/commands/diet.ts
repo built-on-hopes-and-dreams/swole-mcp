@@ -726,16 +726,16 @@ export const logStack = defineCommand({
   name: 'log_stack',
   title: 'Log a daily stack',
   description:
-    "Logs a daily stack on the day of `at` (a time with the user's UTC offset, required: it decides the day), at the stack's own local time when it has one, else at `at`. Logging it again the same day adds nothing.",
+    "Logs a daily stack at `at`, when it was taken (a time with the user's UTC offset, required: it decides the day and the hour). The stack's own local time is when the app logs a stack that logs itself; send `at` at that time to log it there. Logging it again the same day adds nothing.",
   ...writes,
-  input: z.strictObject({ stackId: z.uuid(), at: happenedAt('When it was taken (its day; the time too when the stack has no local time)'), idempotencyKey: idempotencyKeySchema }),
+  input: z.strictObject({ stackId: z.uuid(), at: happenedAt('When it was taken (its day and time)'), idempotencyKey: idempotencyKeySchema }),
   output: z.object({ entries: z.array(entryRef), added: z.number(), notices: z.array(noticeSchema) }),
   annotations: { ...write, idempotentHint: true },
   async run(input, tx) {
     const s = await liveStack(tx, input.stackId, undefined, false);
     const off = offsetOf(input.at);
     const d = dayOf(input.at);
-    const at = s.localTime ? isoAtOffset(new Date(Date.parse(`${d}T${s.localTime}:00Z`) - off * 60_000).toISOString(), off) : isoAtOffset(input.at, off);
+    const at = isoAtOffset(input.at, off);
     notFuture(tx, at, ['at']);
     const entries = await itemEntries(tx, s.items, { at, mealSlotId: s.mealSlotId, origin: 'stack', stackId: s.id }, (i) => stackEntryId(tx, s.id, d, i));
     const out = [];

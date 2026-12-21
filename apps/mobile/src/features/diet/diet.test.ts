@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { CONSENT_NOTICES, parseLabel, type CommandOutput } from '@swole/shared';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { snackbar } from '../../ui/snackbar/snackbar';
+import { logStack } from './actions';
 import { autoLogStacks } from './autoStacks';
 import { amountFor, draftsFor, describeOffered } from './describe';
 import { copyEntries, deleteEntries, moveEntry } from './entryActions';
@@ -105,6 +106,26 @@ test('a stack that logs itself waits for its time and is logged at it', async ()
   assert.equal(await autoLogStacks(engine, DAY), 1);
   const e = (await dayOf(engine)).entries.find((x) => x.origin === 'stack')!;
   assert.equal(e.at.slice(11, 16), '20:00', 'at the stack’s time, not when the phone got to it');
+});
+
+test('a stack tapped before its own time logs at the tap, with an Undo that takes every item back', async () => {
+  const now = new Date('2026-12-19T08:30:00.000Z'); // the phone's clock (the test runs at UTC)
+  const { engine } = lifestyleEngine({ now: () => now });
+  const slot = (await dayOf(engine)).mealSlots[0]!.id;
+  const [a, b] = supplements(engine.sql, engine.owner);
+  const s = (await engine.run('create_stack', { name: 'Night', items: [{ foodId: a!.id, amount: 1 }, { foodId: b!.id, amount: 1 }], mealSlotId: slot, localTime: '21:00', autoLog: false })).output as { stack: { id: string } };
+  const stack = { id: s.stack.id, name: 'Night', localTime: '21:00' };
+  snackbar.dismiss();
+  await logStack(engine, stack, DAY);
+  const logged = (await dayOf(engine)).entries.filter((e) => e.origin === 'stack');
+  assert.equal(logged.length, 2);
+  assert.equal(logged[0]!.at.slice(11, 16), '08:30', 'when it was taken');
+  const snack = snackbar.getState().snack;
+  assert.equal(snack?.message, 'Logged Night');
+  await snack!.undo();
+  assert.equal((await dayOf(engine)).entries.length, 0, 'one Undo takes the whole stack back');
+  await logStack(engine, stack, '2026-12-18');
+  assert.equal((await dayOf(engine, '2026-12-18')).entries[0]!.at.slice(11, 16), '21:00', 'on a past day, at the stack’s own time');
 });
 
 test('without the health-data consent no stack logs itself, and it does once consent is given', async () => {

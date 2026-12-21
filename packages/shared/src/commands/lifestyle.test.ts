@@ -146,7 +146,7 @@ test('dated writes take the offset where they happened: the local day and slot, 
   assert.equal(s.db.all('weigh_ins')[0]!.day, '2026-12-15');
   await s.fails('log_body_fat', { fraction: 0.2, method: 'scale' }, 'invalid', 'at');
   await s.fails('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.38 }] }, 'invalid', 'at');
-  // A stack is logged on the local day of `at`, at its own local time on that day.
+  // A stack is logged on the local day of `at`, at `at`.
   const slots = (await s.run('get_day', { day: '2026-12-15' })).out.mealSlots;
   const st = (await s.run('create_stack', { name: 'Night', items: [{ foodId: 'f-dal', amount: 10 }], mealSlotId: slots[3].id, localTime: '01:00' })).out.stack;
   await s.fails('log_stack', { stackId: st.id }, 'invalid', 'at');
@@ -196,6 +196,14 @@ test('own foods: recipes are computed, edits make revisions, past entries keep t
   const v2 = (await s.run('get_food', { foodId: tab.id })).out.food.version;
   await s.run('delete_food', { foodId: tab.id, version: v2 });
   await s.fails('log_food', { items: [{ foodId: tab.id, amount: 1 }], at: AT }, 'not_found');
+});
+
+test('a stack is logged when it was taken, also before its own time (a morning tap on an evening stack)', async () => {
+  const s = store('2026-12-14T03:00:00.000Z');
+  const slots = (await s.run('get_day', { day: '2026-12-14' })).out.mealSlots;
+  const night = (await s.run('create_stack', { name: 'Night', items: [{ foodId: 'f-dal', amount: 10 }], mealSlotId: slots[3].id, localTime: '21:00' })).out.stack;
+  await s.run('log_stack', { stackId: night.id, at: '2026-12-14T08:30:00+05:30' }, { now: '2026-12-14T03:00:00.000Z' });
+  assert.deepEqual(s.db.all('food_entries').filter((r) => r.stack_id === night.id).map((r) => r.at), ['2026-12-14T08:30:00.000+05:30']);
 });
 
 test('stacks log once a day with name-based ids; saved meals; copy a day', async () => {
