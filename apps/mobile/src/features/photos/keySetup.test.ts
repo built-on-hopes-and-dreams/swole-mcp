@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { keyIdOf, newPhotoKey } from './crypto';
 import { CommandError } from '@swole/shared';
 import { checkKeySetup, nameNewPhotoKey, otherKeyNamed, restorePhotoKey, type KeySetupEngine } from './keySetup';
-import { refusedPhotoIds, settleRefusedRecords, WATCHED_DRAFT, type Refusal } from './queue';
+import { createPhotoQueue, refusedPhotoIds, settleRefusedRecords, WATCHED_DRAFT, type Http, type Refusal } from './queue';
 
 /** A phone and the server's one photo_keys row: run writes the mirror at once (optimistic) and queues; sync pushes then pulls. */
 function fakeEngine(o: { offline?: boolean } = {}) {
@@ -152,4 +152,43 @@ test('a refusal a retry might change keeps the copy until Try again records it o
   assert.deepEqual(r.forgot, ['p2']);
   assert.deepEqual(r.told, [], 'the user discarded it: no notice');
   assert.deepEqual(r.drafts.get(`${WATCHED_DRAFT.kind}/${WATCHED_DRAFT.id}`), []);
+});
+
+test('a refusal keeps its record and sealed copy until the bucket says the object is gone (2xx or 404), not on a failed or refused delete', async () => {
+  let answer: number | 'offline' = 'offline';
+  const deletes: string[] = [];
+  const http: Http = async (method, url) => {
+    if (method !== 'DELETE') throw new Error(`unexpected ${method}`);
+    deletes.push(url);
+    if (answer === 'offline') throw new Error('network down');
+    const status = answer;
+    return { status, header: () => null };
+  };
+  const copies = new Set(['p1']);
+  const store = new Map<string, unknown>();
+  const queue = createPhotoQueue({
+    owner: 'u1',
+    storageUrl: 'https://store',
+    token: async () => 'jwt',
+    http,
+    files: { read: async () => null, write: async () => {}, remove: async (id) => void copies.delete(id), list: async () => [...copies] },
+    drafts: { get: <T,>(k: string, id: string) => (store.get(`${k}/${id}`) ?? null) as T | null, put: (k, id, v) => void store.set(`${k}/${id}`, v) },
+    run: async () => null,
+    held: () => [],
+    refused: () => {},
+  });
+  const r = refusals([rec('c1', 'p1', 'forbidden')]);
+  for (const a of ['offline', 500, 403] as const) {
+    answer = a;
+    await settleRefusedRecords(r.deps, queue);
+    assert.deepEqual(r.discarded, [], `${a}: the refusal stays listed`);
+    assert.ok(copies.has('p1'), `${a}: the sealed copy stays`);
+    assert.deepEqual(r.told, []);
+  }
+  answer = 404;
+  await settleRefusedRecords(r.deps, queue);
+  assert.deepEqual(r.discarded, ['c1'], 'nothing in the bucket: settled');
+  assert.ok(!copies.has('p1'));
+  assert.deepEqual(r.told, ['p1']);
+  assert.equal(deletes.length, 4);
 });

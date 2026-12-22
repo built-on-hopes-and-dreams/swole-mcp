@@ -73,7 +73,7 @@ export interface PhotoQueue {
   /**
    * Removes a photo whose record the server refused after this phone had run it (it passed here, so
    * it already left the queue): its object leaves the bucket and its sealed copy the phone. False
-   * when signed out (nothing removed; try later).
+   * when signed out or the bucket's delete didn't succeed (the copy is kept; try later).
    */
   forget(photoId: string): Promise<boolean>;
   /** Uploads what is waiting, one at a time, past photos whose delete is held. Resolves when nothing else waits or a step failed (retry later). */
@@ -148,10 +148,15 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
     return true;
   }
 
-  /** Ends a TUS upload and removes the object it made, if any. */
-  async function removeUploaded(photoId: string, uploadUrl: string | null, headers: Record<string, string>) {
-    if (uploadUrl) await d.http('DELETE', uploadUrl, { ...headers, 'tus-resumable': '1.0.0' }).catch(() => null);
-    await d.http('DELETE', `${d.storageUrl}/object/${PHOTO_BUCKET}/${path(photoId)}`, headers).catch(() => null);
+  /**
+   * Ends a TUS upload and removes the object it made, if any. True only once the bucket answered that
+   * it is gone (2xx, or 404: nothing there); a failed request or any other answer is false.
+   */
+  async function removeUploaded(photoId: string, uploadUrl: string | null, headers: Record<string, string>): Promise<boolean> {
+    const gone = (r: HttpResponse | null) => r !== null && ((r.status >= 200 && r.status < 300) || r.status === 404);
+    const ended = uploadUrl ? gone(await d.http('DELETE', uploadUrl, { ...headers, 'tus-resumable': '1.0.0' }).catch(() => null)) : true;
+    const removed = gone(await d.http('DELETE', `${d.storageUrl}/object/${PHOTO_BUCKET}/${path(photoId)}`, headers).catch(() => null));
+    return ended && removed;
   }
 
   async function drain(): Promise<'done' | 'waiting'> {
@@ -189,8 +194,7 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
     },
     async forget(photoId) {
       const headers = await auth();
-      if (!headers) return false;
-      await removeUploaded(photoId, null, headers);
+      if (!headers || !(await removeUploaded(photoId, null, headers))) return false;
       await d.files.remove(photoId);
       return true;
     },
