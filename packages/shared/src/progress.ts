@@ -236,7 +236,7 @@ export function weeklyTraining(sessions: readonly TrainingSession[], weeks: read
       sessions: own.length,
       sets: sum((s) => stat('sets').compute(s.workout, ctx(s.workout))),
       volumeKg: sum((s) => stat('volume').compute(s.workout, ctx(s.workout))),
-      timeS: sum((s) => stat('time').compute(s.workout)),
+      timeS: sum((s) => stat('time').compute(s.workout, ctx(s.workout))),
       records: sum((s) => s.workout.records.length),
     };
   });
