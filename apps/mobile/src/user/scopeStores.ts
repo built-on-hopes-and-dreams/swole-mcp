@@ -3,18 +3,19 @@
  * its lease from the user data host is ready, and disposed before that lease ends. The files outlive
  * a scope (a remount makes a new scope over the same open files), so a scope takes back everything it
  * registered on the engine and every timer it started, and writes what was typed before it goes.
+ *
+ * RN-free: what the scope needs of the phone (the live channel's transport, the app's foreground and
+ * background, the screen reader, the services it starts) comes in as ScopeServices (user/scopeServices.ts
+ * on the phone), so render tests make the real scope over the real host.
  */
-import { AccessibilityInfo, AppState } from 'react-native';
 import { QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { Where } from '@swole/shared';
-import { startSync } from '../data/open';
+import type { Engine } from '../data/engine';
 import type { KvStore, UserFiles } from '../data/userFiles';
-import { createLive } from '../data/live';
+import { createLive, type Foreground, type LiveTransport } from '../data/live';
 import { createLiveMarks, rootKey, rootOf } from '../data/marks';
 import { createServerViews } from '../features/live/serverViews';
-import { appForeground, supabaseLiveTransport } from '../data/liveSupabase';
-import { supabase } from '../auth/supabase';
 import { createActiveWorkoutStore } from '../features/workout/active';
 import { LIBRARY_TABLES, createExerciseLibrary } from '../features/exercises/library';
 import { WORKOUT_TABLES } from '../features/workout/read';
@@ -22,14 +23,22 @@ import { createTemplateStore } from '../features/templates/templates';
 import { createLiveRecords } from '../features/performance/live';
 import { createRoutineStore } from '../features/routines/routines';
 import { createShareStore } from '../features/social/shares';
-import { startPhotoQueue } from '../features/photos/service';
-import { startHealthSync } from '../features/health/service';
-import { registerBackgroundTask } from '../features/background/task';
-import { endLifestyleSession } from '../features/lifestyle/session';
 import { postAnswerNotices } from '../features/sync/answerNotices';
 import { notices } from '../ui/notice/notices';
 import type { UserScope } from './UserScope';
 import type { ScopeParts } from './useLeasedScope';
+
+/** What a scope needs of the phone. */
+export interface ScopeServices {
+  /** The live channel's transport and the app's foreground (data/liveSupabase.ts). */
+  live: { transport: LiveTransport; foreground: Foreground };
+  /** Calls `fn` whenever the app leaves the foreground; returns stop. */
+  onBackground: (fn: () => void) => () => void;
+  /** Says a notice to the screen reader. */
+  announce: (text: string) => void;
+  /** Starts the services that run while the scope's screens are up (sync, the photo queue, health sync, the background task's registration). Returns stop. */
+  start: (engine: Engine) => () => void;
+}
 
 const MAX_CACHE_AGE = 1000 * 60 * 60 * 24 * 30; // 30 days of offline-ready data
 
@@ -40,11 +49,11 @@ export interface UserScopeParts extends ScopeParts {
   maxCacheAge: number;
   /** Starts syncing, the live channel, the photo queue, health sync and the background task's registration. Returns stop. */
   start(): () => void;
-  /** Takes back the engine listeners and timers, writes what was typed, and waits for the cache's writes in flight. */
+  /** Writes what was typed (the workout's values, then the template draft), takes back the engine listeners and timers, and resolves once those writes are on the file and the cache's writes in flight are done. */
   dispose(): Promise<void>;
 }
 
-export function createUserScope(files: UserFiles): UserScopeParts {
+export function createUserScope(files: UserFiles, services: ScopeServices): UserScopeParts {
   const { userId, engine } = files;
   const cache = scopedCache(files.storage);
   const queryClient = new QueryClient({
@@ -68,18 +77,13 @@ export function createUserScope(files: UserFiles): UserScopeParts {
   });
   // Live: a change made elsewhere (an agent over MCP, another phone) pulls at once, and so does a
   // (re)join of the channel, which may follow missed hints. Every screen re-reads the tables it lands in.
-  const live = createLive(userId, { transport: supabaseLiveTransport(supabase), foreground: appForeground });
+  const live = createLive(userId, services.live);
   live.on('sync', (p) => engine.signal(p));
   live.on('editing', marks.hint);
   live.onCatchUp(() => void engine.sync());
   const library = createExerciseLibrary(engine);
   const liveRecords = createLiveRecords(engine, library);
-  const activeWorkout = createActiveWorkoutStore(engine, {
-    onBackground: (fn) => {
-      const sub = AppState.addEventListener('change', (s) => s !== 'active' && fn());
-      return () => sub.remove();
-    },
-  });
+  const activeWorkout = createActiveWorkoutStore(engine, { onBackground: services.onBackground });
   const templates = createTemplateStore(engine, { prefs: (id) => library.prefs().get(id) });
   const routines = createRoutineStore(engine);
   // Re-rank on every change to the running workout (cheap unless its done sets changed) and to the log.
@@ -89,37 +93,31 @@ export function createUserScope(files: UserFiles): UserScopeParts {
   const firstRanks = setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
   const shares = createShareStore(engine);
   // The server's word on a pushed command the user should hear (a replaced edit, a renamed template).
-  const offNotices = postAnswerNotices(engine, notices, (text) => AccessibilityInfo.announceForAccessibility(text));
+  const offNotices = postAnswerNotices(engine, notices, services.announce);
 
   return {
     scope: { userId, queryClient, engine, live, marks, library, activeWorkout, templates, liveRecords, routines, shares },
     persister,
     maxCacheAge: MAX_CACHE_AGE,
     start() {
-      const stopSync = startSync(engine);
+      const stopServices = services.start(engine);
       const stopLive = live.start();
-      // Progress photos upload on their own queue, beside the outbox (lifestyle 2.4).
-      const stopPhotos = startPhotoQueue(engine);
-      // Health Connect or Apple Health: an import on every foreground, writes after changes (lifestyle 2.8).
-      const stopHealth = startHealthSync(engine);
-      // The OS wakes the app now and then for the signed-in user (stacks, imports, reminders, a sync).
-      void registerBackgroundTask().catch((e: unknown) => console.warn('background: register failed', e));
       return () => {
-        endLifestyleSession();
-        stopHealth();
-        stopPhotos();
         stopLive();
-        stopSync();
+        stopServices();
       };
     },
     async dispose() {
       clearTimeout(firstRanks);
+      // What was typed goes first: the running workout's values, then the template editor's draft.
       activeWorkout.dispose();
       templates.dispose();
       offRecords();
       offApplied();
       offNotices();
       marks.dispose();
+      // The lease ends only once those writes are on the file, and the query cache's last writes are done.
+      await engine.settled();
       await cache.seal();
     },
   };
