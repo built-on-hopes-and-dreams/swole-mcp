@@ -8,7 +8,7 @@ Log food fast (search in English, Indian names and Hinglish, recents, frequent p
 
 ## Where
 - mobile routes `apps/mobile/src/app/(app)/(main)/diet/`: `day` (Food day), `log` (Log food), `portion`, `quick`, `entry` (drawers), `food` (food/recipe/supplement editor), `meals`/`meal`, `stacks`/`stack`, `targets`, `describe`, `scan`; `profile/lifestyle`, `profile/meal-slots`; the tab `(tabs)/lifestyle.tsx`.
-- mobile features `apps/mobile/src/features/diet/`: `hooks.ts` (reads), `actions.ts` (Undo), `lists.ts`, `search.ts`, `tray.ts`/`TrayBar.tsx`, `entryActions.ts`, `menus.tsx`, `DayParts.tsx`, `FoodCard.tsx`, `ProposedPlans.tsx`, `autoStacks.ts`, `describe.ts`, `openFoodFacts.ts`, `labelRows.ts`, `foodDraft.ts`, `ReportSheet.tsx`.
+- mobile features `apps/mobile/src/features/diet/`: `hooks.ts` (reads), `actions.ts` (Undo), `lists.ts`, `search.ts`, `tray.ts`/`TrayBar.tsx`, `entryActions.ts`, `menus.tsx`, `DayParts.tsx`, `FoodCard.tsx`, `ProposedPlans.tsx`, `autoStacks.ts`, `describe.ts`, `openFoodFacts.ts`, `labelRows.ts`, `foodDraft.ts`, `ReportSheet.tsx`, `useFoodMeaning.ts` (meaning search); `data/foodSearch.ts` and `data/foodMeaning.ts` (the pack's search, by words and by meaning).
 - native `apps/mobile/modules/label-text` (ML Kit text recognition, bundled model).
 - shared: `commands/diet.ts`, `diet/*` (targets, totals, search, label parser), `assistant.ts` (Describe job).
 
@@ -19,3 +19,4 @@ Log food fast (search in English, Indian names and Hinglish, recents, frequent p
 - Dialog sheets render outside the user scope and the keypad: pass the engine in; use a drawer route for keypad fields.
 - Food amounts are in the food's basis unit; the keypad's SI for grams is grams, for ml it is m³ (`basisToSI`).
 - `nearestSlot` is the one rule for which meal a time falls in.
+- Meaning search waits for the food vectors (`npm run foods:embed`, ADR 0053 Open): until the pack has them, search is words alone and `FOOD_MEANING` is untuned.

@@ -9,6 +9,7 @@ import { FoodRow, rowAmount } from '../../../../features/diet/FoodRow';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers } from '../../../../features/diet/hooks';
 import { frequentForSlot, myFoods, recentFoods, supplements, type FoodBrief, type LastUse } from '../../../../features/diet/lists';
 import { findFoods } from '../../../../features/diet/search';
+import { useFoodMeaning } from '../../../../features/diet/useFoodMeaning';
 import { useStacks } from '../../../../features/diet/StackPicker';
 import { TrayBar } from '../../../../features/diet/TrayBar';
 import { tray } from '../../../../features/diet/tray';
@@ -59,7 +60,8 @@ export default function LogFood() {
   );
   const meals = useLocal(engine, ['saved_meals', 'saved_meal_items'], () => engine.aggregates('saved_meal', { archived_at: null }, [['name', 'asc']]).map((x) => x.value), []);
   const { stacks, logged } = useStacks(engine, day);
-  const results = useMemo(() => (q ? findFoods(engine, q, day, DIET.searchResults) : null), [engine, q, day]);
+  const meaning = useFoodMeaning(q);
+  const results = useMemo(() => (q ? findFoods(engine, q, day, DIET.searchResults, meaning) : null), [engine, q, day, meaning]);
 
   const at = () => atOnDay(day, engine.now(), slot?.usualTime);
   const open = (f: FoodBrief, origin: EntryOrigin) => router.push({ pathname: '/diet/portion', params: { food: f.id, origin } });

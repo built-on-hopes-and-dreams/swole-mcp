@@ -5,6 +5,10 @@
 //   1. npm run foods:embed -- texts /tmp/food-texts.json         every food's text (foodSearchText) + hash
 //   2. python3 -I scripts/catalog/embed.py /tmp/food-texts.json <model.pte> <tokenizer.json> /tmp/food-vectors.json
 //   3. npm run foods:embed -- pack /tmp/food-vectors.json        writes data/foods/vectors.json
+// To tune the meaning blend (FOOD_MEANING, lifestyle 2.5: on the food golden set), embed the golden
+// queries the same way and let the acceptance script search with them:
+//   npm run foods:embed -- queries /tmp/golden-texts.json; python3 -I scripts/catalog/embed.py /tmp/golden-texts.json <model.pte> <tokenizer.json> /tmp/golden-vectors.json
+//   npm run foods:accept -- --tune /tmp/golden-vectors.json
 // then `npm run foods:build`, which puts the vectors in the food pack's food_search_vectors and writes
 // supabase/seeds/20_foods_v<N>.vectors-<hash>.sql for the server. Until data/foods/vectors.json exists
 // the pack has no vectors and search is words only (layer 1): the vectors are a missing input, not a
@@ -92,6 +96,11 @@ async function main() {
     const pack = packFoodVectors(foodVectorTexts(build.version, vectorFoods(build.foods)), JSON.parse(readFileSync(file, 'utf8')) as EmbeddedVectors);
     writeFileSync(FOOD_VECTORS, `${JSON.stringify(pack)}\n`);
     console.log(`wrote ${Object.keys(pack.rows).length} vectors to ${FOOD_VECTORS}; now run npm run foods:build`);
+  } else if (cmd === 'queries' && file) {
+    const golden = (JSON.parse(readFileSync(join(root, 'data/foods/golden.json'), 'utf8')) as { queries: { q: string }[] }).queries;
+    const texts: VectorTexts = { model: EMBEDDING_MODEL.id, version: build.version, probes: [], rows: golden.map((g) => ({ id: g.q, text: g.q, textHash: textHash(g.q) })) };
+    writeFileSync(file, JSON.stringify(texts));
+    console.log(`wrote ${file}: ${golden.length} golden queries to embed`);
   } else if (cmd === 'check') {
     const pack = readFoodVectors();
     const problems = pack ? foodVectorProblems(pack, vectorFoods(build.foods)) : [];
@@ -101,7 +110,7 @@ async function main() {
     }
     console.log(pack ? 'food vectors are current' : 'no food vectors made yet: search is words only');
   } else {
-    console.error('usage: embed.ts texts <out.json> | pack <vectors.json> | check');
+    console.error('usage: embed.ts texts <out.json> | pack <vectors.json> | queries <out.json> | check');
     process.exit(2);
   }
 }

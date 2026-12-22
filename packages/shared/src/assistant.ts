@@ -197,8 +197,11 @@ export function foodDescriptionMessages(text: string): ChatMessage[] {
 
 /**
  * The least total memory a phone needs for the assistant to be offered (D-5: "on phones below its
- * memory floor Describe is not offered, the screen says why"). ADR 0027 sets the floor after
- * measuring on a mid-tier phone; until that measurement, this is the line Android itself draws for
- * low-RAM devices (Android Go is for 2 GB and under) plus room for the 0.4 GB model and its runtime.
+ * memory floor Describe is not offered, the screen says why").
+ *
+ * UNMEASURED. ADR 0027 sets the floor after measuring the model on a mid-tier phone, and that
+ * measurement has not been made: 3 GiB is a placeholder, the line Android itself draws for low-RAM
+ * devices (Android Go is for 2 GB and under) plus room for the 0.4 GB model and its runtime. Replace
+ * it with the measured floor (ADR 0027; recorded as unmeasured in ADR 0055).
  */
 export const ASSISTANT_MIN_MEMORY_BYTES = 3 * 1024 ** 3;

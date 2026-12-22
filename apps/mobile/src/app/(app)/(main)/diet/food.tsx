@@ -9,6 +9,7 @@ import { takeFoodDraft, type FoodDraft } from '../../../../features/diet/foodDra
 import { basisAmountText, basisCellUnit, basisToSI, energyText, grams, siToBasis, type DietUnits } from '../../../../features/diet/format';
 import { useDietUnits, useFood, useHideNumbers } from '../../../../features/diet/hooks';
 import { findFoods } from '../../../../features/diet/search';
+import { useFoodMeaning } from '../../../../features/diet/useFoodMeaning';
 import { today } from '../../../../features/diet/days';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
@@ -337,7 +338,8 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
   const t = useTheme();
   const { engine } = useUserScope();
   const [q, setQ] = useState('');
-  const found = useMemo(() => (q.trim().length >= DIET.pickerMinChars ? findFoods(engine, q.trim(), today(), DIET.pickerResults) : []), [engine, q]);
+  const meaning = useFoodMeaning(q.trim().length >= DIET.pickerMinChars ? q : '');
+  const found = useMemo(() => (q.trim().length >= DIET.pickerMinChars ? findFoods(engine, q.trim(), today(), DIET.pickerResults, meaning) : []), [engine, q, meaning]);
   const foods = useMemo(() => new Map(form.ingredients.map((i) => [i.foodId, engine.aggregate('food', { id: i.foodId }, { owner: foodOwner(engine.owner, i.foodId) })?.value ?? null])), [engine, form.ingredients]);
   const preview = useMemo(() => {
     const ings = form.ingredients.flatMap((i) => {

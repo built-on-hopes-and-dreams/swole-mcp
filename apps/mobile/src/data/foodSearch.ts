@@ -1,6 +1,6 @@
 /**
- * Food search on the phone (lifestyle 2.5, layer 1): always the local catalogue made from the food
- * pack, never the server. Candidates come from the two FTS5 tables (word prefixes; letter trigrams for
+ * Food search on the phone (lifestyle 2.5, layers 1 and 2): always the local catalogue made from the
+ * food pack, never the server. Candidates come from the two FTS5 tables (word prefixes; letter trigrams for
  * spellings), plus the user's own foods; @swole/shared's rankFoods orders them with the user's history.
  * The acceptance scripts (scripts/foods/accept.ts) run this same function on a catalogue made from the pack.
  */
@@ -49,14 +49,18 @@ export function foodHistory(sql: SqlDb, owner: string, today: string): Map<strin
   return new Map([...out].map(([id, daysAgo]) => [id, { daysAgo }]));
 }
 
-/** Search the catalogue and the user's own foods; `order`: the region's source order. */
+/**
+ * Search the catalogue and the user's own foods; `order`: the region's source order. `meaning`: the
+ * foods closest to the query by meaning with their cosine (foodMeaning.ts), once the phone's model has
+ * answered: they join the candidates and their cosine joins the score (layer 2).
+ */
 export function searchFoods(
   sql: SqlDb,
   owner: string,
   query: string,
-  o: { history?: ReadonlyMap<string, FoodUse>; order?: readonly string[]; limit?: number } = {},
+  o: { history?: ReadonlyMap<string, FoodUse>; order?: readonly string[]; limit?: number; meaning?: ReadonlyMap<string, number>; blend?: { weight: number; floor: number } } = {},
 ): RankedFood[] {
-  const ids = new Set<string>();
+  const ids = new Set<string>(o.meaning?.keys());
   const words = wordQuery(query);
   if (words) for (const r of sql.getAllSync<{ food_id: string }>(`SELECT food_id FROM cat.food_search WHERE food_search MATCH ? ORDER BY bm25(food_search, 0, 10, 6) LIMIT ${CANDIDATES}`, words)) ids.add(r.food_id);
   const tri = trigramQuery(query);

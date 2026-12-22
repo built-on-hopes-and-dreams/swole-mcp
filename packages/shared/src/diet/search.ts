@@ -108,31 +108,53 @@ export const FOOD_RANK = {
   length: 0.004,
 } as const;
 
-/** Ranks candidates; one per family. `order`: the region's source order (DIET.familyOrderIndia for India). */
+/**
+ * Layer 2, meaning (lifestyle 2.5): the query's cosine with each food's vector (the phone's MiniLM,
+ * the shipped food vectors) added into the layer-1 score. UNTUNED: the design tunes these on the food
+ * golden set, which needs the food vectors (`npm run foods:embed`, not run yet: no food vectors ship,
+ * so no phone uses them). Tune with `npm run foods:accept -- --tune <query-vectors.json>` and set them
+ * here. The starting values put a close meaning (cosine 0.6) level with a prefix word match.
+ */
+export const FOOD_MEANING = {
+  /** Score per unit of cosine, beside a word match's 0–3. */
+  weight: 2.5,
+  /** A food no word matches is listed only from this cosine up. */
+  floor: 0.35,
+  /** Foods read by meaning before ranking, best cosine first (as many as each FTS table gives). */
+  candidates: 300,
+} as const;
+
+/**
+ * Ranks candidates; one per family. `order`: the region's source order (DIET.familyOrderIndia for
+ * India). `meaning`: the query's cosine per food, once the phone's model has answered (layer 2).
+ */
 export function rankFoods(
   query: string,
   candidates: readonly FoodCandidate[],
-  o: { history?: ReadonlyMap<string, FoodUse>; order?: readonly string[]; limit?: number } = {},
+  o: { history?: ReadonlyMap<string, FoodUse>; order?: readonly string[]; limit?: number; meaning?: ReadonlyMap<string, number>; blend?: { weight: number; floor: number } } = {},
 ): RankedFood[] {
   const order = o.order ?? DIET.familyOrderIndia;
+  const blend = o.blend ?? FOOD_MEANING;
   const scored = candidates.map((c) => {
     const match = Math.max(textMatch(query, c.name), ...c.aliases.map((a) => textMatch(query, a)));
+    const cos = o.meaning?.get(c.id) ?? 0;
     const idx = order.indexOf(c.sourceId as never);
     const source = idx < 0 ? 0 : (FOOD_RANK.source * (order.length - idx)) / order.length;
-    const score = match + FOOD_RANK.history * historyWeight(o.history?.get(c.id)) + source + (c.familyMain ? FOOD_RANK.familyMain : 0) - FOOD_RANK.length * c.name.length;
-    return { c, match, score };
+    const score = match + blend.weight * cos + FOOD_RANK.history * historyWeight(o.history?.get(c.id)) + source + (c.familyMain ? FOOD_RANK.familyMain : 0) - FOOD_RANK.length * c.name.length;
+    return { c, match, cos, found: match > 0 || cos >= blend.floor, score };
   });
-  // One per family: the member whose words match best (an alias can sit on any member), the main
-  // among equal matches; ranked by the family's best score.
+  // One per family: the member whose words match best (an alias can sit on any member), then the
+  // closest in meaning, the main among equals; ranked by the family's best score.
   const families = new Map<string, { best: number; pick: (typeof scored)[number] }>();
   for (const s of scored) {
-    if (s.match <= 0) continue;
+    if (!s.found) continue;
     const key = s.c.familyId ?? s.c.id;
     const f = families.get(key);
     if (!f) families.set(key, { best: s.score, pick: s });
     else {
       f.best = Math.max(f.best, s.score);
-      if (s.match > f.pick.match || (s.match === f.pick.match && s.c.familyMain)) f.pick = s;
+      const p = f.pick;
+      if (s.match > p.match || (s.match === p.match && (s.cos > p.cos || (s.cos === p.cos && s.c.familyMain)))) f.pick = s;
     }
   }
   return [...families.values()]

@@ -725,7 +725,8 @@ export function writePack(build: FoodBuild, path = PACK): void {
     }
     db.exec('CREATE TABLE pack_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
     db.exec('BEGIN');
-    const vectors = build.vectors ? vectorRows(build.vectors, build.foods).map((r) => ({ ...r, data: Buffer.from(r.data, 'base64') })) : [];
+    // A vector's bytes stay base64 text, as the catalogue deltas bring them (the API sends bytea as base64) and as the exercise vectors are kept: one form on the phone.
+    const vectors = build.vectors ? vectorRows(build.vectors, build.foods) : [];
     const rows = { ...foodRows(build.foods), food_search_vectors: vectors } as Record<string, Record<string, unknown>[]>;
     for (const table of PACK_TABLES) {
       const list = rows[table] ?? [];

@@ -11,6 +11,7 @@ import { Body, Label } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
 import { basisAmountText, basisCellUnit, basisToSI, siToBasis, type DietUnits } from './format';
 import { findFoods } from './search';
+import { useFoodMeaning } from './useFoodMeaning';
 import { today } from './days';
 
 /** One item of a saved meal or a stack, as an editor holds it. */
@@ -43,7 +44,8 @@ export function itemInputs(engine: Engine, items: readonly EditItem[]): ItemInpu
 export function ItemsEditor({ engine, items, onChange, units, placeholder }: { engine: Engine; items: readonly EditItem[]; onChange: (items: EditItem[]) => void; units: DietUnits; placeholder: string }) {
   const t = useTheme();
   const [q, setQ] = useState('');
-  const found = useMemo(() => (q.trim().length >= DIET.pickerMinChars ? findFoods(engine, q.trim(), today(), DIET.pickerResults) : []), [engine, q]);
+  const meaning = useFoodMeaning(q.trim().length >= DIET.pickerMinChars ? q : '');
+  const found = useMemo(() => (q.trim().length >= DIET.pickerMinChars ? findFoods(engine, q.trim(), today(), DIET.pickerResults, meaning) : []), [engine, q, meaning]);
   const foods = useMemo(() => new Map<string, Food | null>(items.map((i) => [i.foodId, engine.aggregate('food', { id: i.foodId }, { owner: foodOwner(engine.owner, i.foodId) })?.value ?? null])), [engine, items]);
   const update = (key: string, quantity: number) => onChange(items.map((x) => (x.key === key ? { ...x, quantity } : x)));
   return (

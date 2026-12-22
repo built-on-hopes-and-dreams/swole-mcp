@@ -8,12 +8,14 @@
 //      CoFID's South Asian dishes are mostly recipe-calculated by its authors; the IFCT check waits on
 //      the owner's licence ask (O-1) and is reported as not done.
 // Run: npm run foods:accept   (after npm run foods:build, which writes the pack). Exits 1 when 1 or 2 fail.
+// npm run foods:accept -- --tune <golden-vectors.json> tunes the meaning blend instead (tuneMeaning).
 import { existsSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATALOGUE_ACCOUNT } from '@swole/shared';
 import { prepareCatalog } from '../../apps/mobile/src/data/catalog.ts';
+import { foodMeaningIndex } from '../../apps/mobile/src/data/foodMeaning.ts';
 import { searchFoods } from '../../apps/mobile/src/data/foodSearch.ts';
 import { prepareUserDb } from '../../apps/mobile/src/data/schema.ts';
 import type { SqlDb, SqlValue } from '../../apps/mobile/src/data/sqlite.ts';
@@ -126,7 +128,46 @@ export function runAcceptance(log: (s: string) => void = console.log, pack = PAC
   return { listOk: misses.length === 0 && incomplete.length === 0, goldenRate, cofidWithin: within };
 }
 
+/** The blends the tuning tries (lifestyle 2.5: the meaning blend is tuned on the golden set): score per unit of cosine, and the floor. */
+export const TUNE_GRID = { weights: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], floors: [0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5] } as const;
+
+/**
+ * Tunes FOOD_MEANING on the golden set: every query searched with its vector (embedded by
+ * scripts/catalog/embed.py from `npm run foods:embed -- queries`) and the pack's food vectors, for each
+ * blend in TUNE_GRID; logs the top-3 rate of each and returns the best (ties: the lower weight, then
+ * the higher floor, so words keep the lead). Set FOOD_MEANING to it by hand.
+ */
+export function tuneMeaning(queryVectors: { model: string; rows: Record<string, number[]> }, log: (s: string) => void = console.log, pack = PACK, goldenFile = GOLDEN): { weight: number; floor: number; rate: number } {
+  if (!existsSync(pack)) throw new Error('no food pack: run `npm run foods:build` first');
+  const sql = catalogueFromPack(pack);
+  const index = foodMeaningIndex(sql, 0, queryVectors.model);
+  if (index.size === 0) throw new Error(`the pack has no food vectors of ${queryVectors.model}: run npm run foods:embed and npm run foods:build first`);
+  const golden = (JSON.parse(readFileSync(goldenFile, 'utf8')) as { queries: { q: string; expect: string[] }[] }).queries;
+  const missing = golden.filter((g) => !queryVectors.rows[g.q]).map((g) => g.q);
+  if (missing.length) throw new Error(`no vector for ${missing.length} golden queries (embed them again): ${missing.slice(0, 5).join(', ')}`);
+  let best = { weight: 0, floor: 0, rate: -1 };
+  for (const floor of [...TUNE_GRID.floors].reverse())
+    for (const weight of TUNE_GRID.weights) {
+      const hits = golden.filter((g) => {
+        const meaning = index.nearest(queryVectors.rows[g.q]!, floor);
+        return searchFoods(sql, OWNER, g.q, { limit: 3, meaning, blend: { weight, floor } }).some((r) => g.expect.includes(r.id));
+      }).length;
+      const rate = hits / golden.length;
+      log(`weight ${weight}, floor ${floor}: ${hits}/${golden.length} (${(rate * 100).toFixed(1)} %)`);
+      if (rate > best.rate || (rate === best.rate && weight < best.weight)) best = { weight, floor, rate };
+    }
+  log(`best: weight ${best.weight}, floor ${best.floor} (${(best.rate * 100).toFixed(1)} %): set FOOD_MEANING in packages/shared/src/diet/search.ts`);
+  return best;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const r = runAcceptance();
-  if (!r.listOk || r.goldenRate < GOLDEN_TARGET) process.exit(1);
+  const tune = process.argv.indexOf('--tune');
+  if (tune >= 0) {
+    const file = process.argv[tune + 1];
+    if (!file) throw new Error('usage: accept.ts --tune <golden-vectors.json>');
+    tuneMeaning(JSON.parse(readFileSync(file, 'utf8')) as { model: string; rows: Record<string, number[]> });
+  } else {
+    const r = runAcceptance();
+    if (!r.listOk || r.goldenRate < GOLDEN_TARGET) process.exit(1);
+  }
 }

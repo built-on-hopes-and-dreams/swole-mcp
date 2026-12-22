@@ -68,3 +68,44 @@ test('the pack fills the catalogue; search, families, history and releases', () 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('meaning (layer 2): the pack’s vectors find a food no word matches, and add to the score; a stale vector is never used', async () => {
+  const { foodVectorTexts, packFoodVectors } = await import('../../../../scripts/foods/embed.ts');
+  const { vectorFoods } = await import('../../../../scripts/foods/build.ts');
+  const { EMBEDDING_MODEL, AGREEMENT_PROBES, FOOD_MEANING } = await import('@swole/shared');
+  const { foodMeaningIndex } = await import('./foodMeaning');
+  const dir = mkdtempSync(join(tmpdir(), 'swole-pack-'));
+  try {
+    const items = [item('f-cofid-curd', 'Curd'), item('f-cofid-milk', 'Milk, whole'), item('f-cofid-rice', 'Rice, boiled')];
+    // Each food points along its own axis; the query "yogurt" points mostly along curd's.
+    const axis = (i: number, w = 1) => Array.from({ length: EMBEDDING_MODEL.dims }, (_, j) => (j === i ? w : 0));
+    const plain = buildFoods({ items, lock: EMPTY_LOCK, retired: [], replacements: {}, today: '2026-12-01', vectors: null });
+    const texts = foodVectorTexts(plain.version, vectorFoods(plain.foods));
+    const vectors = packFoodVectors(texts, {
+      model: texts.model,
+      version: texts.version,
+      rows: { 'f-cofid-curd': axis(0), 'f-cofid-milk': axis(1), 'f-cofid-rice': axis(2) },
+      probes: Object.fromEntries(AGREEMENT_PROBES.map((p) => [p, axis(3)])),
+    });
+    const build = buildFoods({ items, lock: EMPTY_LOCK, retired: [], replacements: {}, today: '2026-12-01', vectors });
+    writePack(build, join(dir, 'pack.db'));
+    const owner = '00000000-0000-4000-8000-0000000000aa';
+    const { sql } = testEngine(owner, { packs: [{ path: join(dir, 'pack.db') }] });
+    const index = foodMeaningIndex(sql, catalogRev(sql, 'foods'));
+    assert.equal(index.size, 3);
+    const yogurt = axis(0, 0.9).map((x, j) => (j === 1 ? 0.3 : x));
+    const near = index.nearest(yogurt);
+    assert.deepEqual([...near.keys()], ['f-cofid-curd'], `only foods from FOOD_MEANING.floor (${FOOD_MEANING.floor}) up`);
+    assert.deepEqual(searchFoods(sql, owner, 'yogurt').map((r) => r.id), [], 'words alone find nothing');
+    assert.deepEqual(searchFoods(sql, owner, 'yogurt', { meaning: near }).map((r) => r.id), ['f-cofid-curd']);
+    // A word match still counts, and meaning adds to it: "milk" with a query vector between milk and curd lists both, milk first.
+    const both = index.nearest(axis(0, 1).map((x, j) => (j === 1 ? 0.95 : x)));
+    assert.deepEqual(searchFoods(sql, owner, 'milk', { meaning: both }).map((r) => r.id), ['f-cofid-milk', 'f-cofid-curd']);
+
+    // A food renamed by a later release keeps its old vector until it is embedded again: not used.
+    sql.runSync(`UPDATE cat.food_revisions SET name = 'Dahi' WHERE food_id = 'f-cofid-curd'`);
+    assert.equal(foodMeaningIndex(sql, catalogRev(sql, 'foods') + 1).size, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -104,6 +104,11 @@ export function useQueryMeaning(query: string): ReadonlyMap<string, number> | un
   return answer && answer.query === text && embedder ? answer.scores : undefined;
 }
 
+/** The phone's MiniLM once it agrees with the shipped vectors, or null: meaning search beyond exercises (foods) embeds with it. */
+export function useAgreedEmbedder(): Embedder | null {
+  return use(MeaningContext)?.embedder ?? null;
+}
+
 /** The meaning index over the library and the agreed model, for jobs beyond search (the form fill). */
 export function useMeaningTools(): { index: MeaningIndex | null; embedder: Embedder | null } {
   const meaning = use(MeaningContext);
