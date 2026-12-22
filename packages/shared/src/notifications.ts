@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { REMINDER_KINDS } from './lifestyle.ts';
+import { LIFESTYLE_REMINDER_KINDS } from './lifestyle-reminders.ts';
 import { USERNAME_PATTERN } from './profile.ts';
 
 /**
@@ -33,7 +33,7 @@ export const notificationRouteSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('item'), key: z.string().regex(/^(share|workout)\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/) }),
   z.object({ kind: z.literal('notifications') }),
   // Lifestyle reminders (X-11): the screen that does what the reminder asks.
-  z.object({ kind: z.literal('lifestyle'), reminder: z.enum(REMINDER_KINDS) }),
+  z.object({ kind: z.literal('lifestyle'), reminder: z.enum(LIFESTYLE_REMINDER_KINDS) }),
 ]);
 export type NotificationRoute = z.infer<typeof notificationRouteSchema>;
 

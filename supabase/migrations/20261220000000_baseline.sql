@@ -89,7 +89,7 @@ create table app.sleep_stages (id text primary key, asleep boolean not null); --
 create table app.sleep_vitals (id text primary key, unit text not null);      -- min_hr_5m (bpm), hrv_rmssd (ms), respiratory_rate (/min), spo2_avg, spo2_min (ratio), skin_temp_delta (K)
 create table app.sleep_tags (id text primary key, automatic boolean not null); -- late_caffeine, alcohol, late_meal, late_training (automatic); stress, illness, travel, screens
 create table app.data_kinds (id text primary key);            -- sleep, weight, body_fat, body_composition, circumference, steps, cycle
-create table app.reminder_kinds (id text primary key);        -- weigh_in, meal_logging, sleep_checkin, daily_stack
+create table app.reminder_kinds (id text primary key);        -- weigh_in, sleep_checkin, daily_stack (meal logging: meal_slots.reminder_time)
 create table app.cycle_flows (id text primary key);           -- spotting, light, medium, heavy, unspecified
 grant select on all tables in schema app to swole_api;        -- (only lookups exist at this point)
 
@@ -226,6 +226,7 @@ create table app.meal_slots (                                 -- root; renamable
   owner_id uuid not null references app.accounts on delete cascade, id uuid not null,
   name text not null check (name = btrim(name) and char_length(name) between 1 and 40),
   usual_time time, position text collate "C" not null check (position ~ '^[0-9A-Za-z]+$'),
+  reminder_time time,                                         -- X-11: the slot's meal-logging reminder, null = off (like routines.reminder_time)
   archived_at timestamptz,
   seq bigint not null default 0, version bigint not null default 0,
   primary key (owner_id, id));

@@ -71,7 +71,7 @@ function store(start = '2026-12-14T16:00:00.000Z', birthDate = '1995-05-01') {
 test('scopes: lifestyle tools need read:health or a lifestyle write scope; photos and cycle markers are app-only', () => {
   const lifestyle = ['find_foods', 'get_day', 'log_food', 'set_nutrition_plan', 'log_body_fat', 'list_body', 'log_sleep', 'list_sleep'];
   for (const n of lifestyle) assert.equal(commandReadClass(commandByName(n)!), 'health', n);
-  for (const n of ['log_cycle_marker', 'set_photo_key', 'record_body_photo', 'delete_body_photo', 'confirm_nutrition_plan', 'update_lifestyle_settings', 'update_meal_slots'])
+  for (const n of ['log_cycle_marker', 'set_photo_key', 'record_body_photo', 'delete_body_photo', 'confirm_nutrition_plan', 'update_lifestyle_settings', 'update_meal_slots', 'set_meal_reminder'])
     assert.deepEqual(commandByName(n)!.actors, ['app'], n);
   assert.equal(SCOPE_OF_TABLE.body_photos, null);
   assert.equal(SCOPE_OF_TABLE.cycle_markers, null);

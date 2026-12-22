@@ -43,10 +43,25 @@ test('lifestyle reminders: one family never touches the other', () => {
   assert.deepEqual(d.schedule.map((x) => x.id), [life.id]);
 });
 
-test('takes down shown lifestyle reminders once done that day or turned off', () => {
-  const shown = ['lifestyle:weigh_in:2026-12-20', 'lifestyle:weigh_in:2026-12-21', 'lifestyle:meal_logging:2026-12-20', 'routine:a:0', 'lifestyle:bad'];
-  const stale = staleShownLifestyle(shown, new Set(['weigh_in']), (kind, day) => kind === 'weigh_in' && day === '2026-12-20');
-  assert.deepEqual(stale, ['lifestyle:weigh_in:2026-12-20', 'lifestyle:meal_logging:2026-12-20']);
+test('takes down shown lifestyle reminders once done that day or turned off (a meal slot’s by its own switch)', () => {
+  const LUNCH = '6f0c1c3e-1b1a-4c55-9a0e-2b7f7e2f0a01';
+  const DINNER = '6f0c1c3e-1b1a-4c55-9a0e-2b7f7e2f0a02';
+  const shown = [
+    'lifestyle:weigh_in:2026-12-20',
+    'lifestyle:weigh_in:2026-12-21',
+    'lifestyle:sleep_checkin:2026-12-20',
+    `lifestyle:meal:${LUNCH}:2026-12-20`,
+    `lifestyle:meal:${LUNCH}:2026-12-21`,
+    `lifestyle:meal:${DINNER}:2026-12-21`,
+    'routine:a:0',
+    'lifestyle:bad',
+  ];
+  const stale = staleShownLifestyle(
+    shown,
+    (t) => t.kind === 'weigh_in' || (t.kind === 'meal' && t.slotId === LUNCH),
+    (t, day) => (t.kind === 'weigh_in' || t.kind === 'meal') && day === '2026-12-20',
+  );
+  assert.deepEqual(stale, ['lifestyle:weigh_in:2026-12-20', 'lifestyle:sleep_checkin:2026-12-20', `lifestyle:meal:${LUNCH}:2026-12-20`, `lifestyle:meal:${DINNER}:2026-12-21`]);
 });
 
 test('a sign-out’s clear runs before the next user’s first scheduling: a late clear never wipes their reminders', async () => {

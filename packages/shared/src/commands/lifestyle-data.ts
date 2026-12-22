@@ -85,7 +85,7 @@ export const DEFAULT_MEAL_SLOTS = [
 /** The default slots of an account, with the ids every phone and the server derive for them. */
 export function defaultMealSlots(owner: string): MealSlot[] {
   const positions = freshKeys(DEFAULT_MEAL_SLOTS.length);
-  return DEFAULT_MEAL_SLOTS.map((d, i) => ({ id: derivedUuid(owner, 'meal_slot', d.name), name: d.name, usualTime: d.usualTime, position: positions[i]! }));
+  return DEFAULT_MEAL_SLOTS.map((d, i) => ({ id: derivedUuid(owner, 'meal_slot', d.name), name: d.name, usualTime: d.usualTime, position: positions[i]!, reminderTime: null }));
 }
 
 /** The slots a day shows: the live ones, else (none ever made) the defaults the first entry makes. Reads only. */
@@ -103,7 +103,7 @@ export async function mealSlots(tx: BaseTx): Promise<MealSlot[]> {
   if (any.length) return [];
   const made: MealSlot[] = [];
   for (const slot of defaultMealSlots(tx.owner)) {
-    if (await tx.insertIfAbsent('meal_slots', { id: slot.id, name: slot.name, usual_time: timeCol(slot.usualTime), position: slot.position, archived_at: null })) made.push(slot);
+    if (await tx.insertIfAbsent('meal_slots', { id: slot.id, name: slot.name, usual_time: timeCol(slot.usualTime), position: slot.position, reminder_time: null, archived_at: null })) made.push(slot);
   }
   return made;
 }

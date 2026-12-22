@@ -1,6 +1,6 @@
 /**
- * Lifestyle reminders on the phone (X-11): weigh-in, meal logging, morning check-in and the daily
- * stack, each off until turned on in Profile, Lifestyle. Local notifications through expo-notifications
+ * Lifestyle reminders on the phone (X-11): weigh-in, meal logging (one per meal slot), morning
+ * check-in and the daily stack, each off until turned on in Profile, Lifestyle. Local notifications through expo-notifications
  * like routine reminders (ADR 0025), planned by the shared planLifestyleReminders from this phone's
  * store and kept exactly in step: re-planned when the settings, the stacks or what they ask for
  * change (a weigh-in or check-in an agent logs through MCP included), each time the app comes to the

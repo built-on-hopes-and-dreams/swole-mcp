@@ -523,6 +523,7 @@ const meal_slotsShape = {
     name: z.string().refine((v) => sql.and(sql.and(sql.eq(v, sql.btrim(v)), sql.not(sql.lt(sql.len(v), 1))), sql.not(sql.lt(40, sql.len(v)))) !== false, { message: "check meal_slots_name_check" }).meta({"minLength":1,"maxLength":40}),
     usual_time: z.iso.time().nullable(),
     position: z.string().regex(new RegExp("^[0-9A-Za-z]+$")),
+    reminder_time: z.iso.time().nullable(),
     archived_at: z.iso.datetime({ offset: true }).nullable(),
     seq: z.int(),
     version: z.int(),

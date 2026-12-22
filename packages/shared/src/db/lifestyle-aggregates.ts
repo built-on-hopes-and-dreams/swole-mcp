@@ -425,6 +425,8 @@ export interface MealSlot {
   name: string;
   usualTime: string | null;
   position: string;
+  /** The slot's meal-logging reminder (X-11), local HH:MM; null = off. */
+  reminderTime: string | null;
 }
 
 export const mealSlotAggregate: AggregateDef<MealSlot> = {
@@ -433,10 +435,10 @@ export const mealSlotAggregate: AggregateDef<MealSlot> = {
   children: [],
   keep: ['archived_at'],
   keyOf: (m) => ({ id: m.id }),
-  toRows: (owner, m) => ({ meal_slots: [{ owner_id: owner, id: m.id, name: m.name, usual_time: timeCol(m.usualTime), position: m.position, archived_at: null }] }),
+  toRows: (owner, m) => ({ meal_slots: [{ owner_id: owner, id: m.id, name: m.name, usual_time: timeCol(m.usualTime), position: m.position, reminder_time: timeCol(m.reminderTime), archived_at: null }] }),
   fromRows: (rows) => {
     const m = rows.meal_slots![0]!;
-    return { id: String(m.id), name: String(m.name), usualTime: hhmm(m.usual_time), position: String(m.position) };
+    return { id: String(m.id), name: String(m.name), usualTime: hhmm(m.usual_time), position: String(m.position), reminderTime: hhmm(m.reminder_time) };
   },
 };
 

@@ -30,8 +30,8 @@ test('off: no time; turning on starts at the default time', async (t) => {
 
 test('on: a typed time saves on leaving the field; a bad one says what it wants', async (t) => {
   const got: ReminderSetting[] = [];
-  const r = await render(t, <ReminderRow kind="meal_logging" label="Meal logging" setting={{ kind: 'meal_logging', enabled: true, localTime: '21:00' }} onChange={(n) => got.push(n)} />);
-  assert.match(text(r), /Meal logging time/);
+  const r = await render(t, <ReminderRow kind="sleep_checkin" label="Morning check-in" setting={{ kind: 'sleep_checkin', enabled: true, localTime: '21:00' }} onChange={(n) => got.push(n)} />);
+  assert.match(text(r), /Morning check-in time/);
   const field = () => r.root.findAll((n) => typeof n.props.onChangeText === 'function' && n.props.maxLength === 5)[0]!;
   await act(async () => field().props.onChangeText('25:00'));
   assert.match(text(r), /A time like 07:30/);
@@ -39,5 +39,5 @@ test('on: a typed time saves on leaving the field; a bad one says what it wants'
   assert.equal(got.length, 0);
   await act(async () => field().props.onChangeText('20:30'));
   await act(async () => field().props.onBlur?.({}));
-  assert.deepEqual(got, [{ kind: 'meal_logging', enabled: true, localTime: '20:30' }]);
+  assert.deepEqual(got, [{ kind: 'sleep_checkin', enabled: true, localTime: '20:30' }]);
 });

@@ -1,5 +1,5 @@
 import type { DoneOccurrences, ScheduledRef } from '@swole/shared';
-import { ROUTINE_REMINDER_PREFIX, parseLifestyleReminderId, type ReminderKind } from '@swole/shared';
+import { ROUTINE_REMINDER_PREFIX, parseLifestyleReminderId, type ReminderTarget } from '@swole/shared';
 
 /** A reminder as scheduled: its id, when, and what it says. */
 export interface Planned {
@@ -51,12 +51,12 @@ export function staleShownReminders(
 
 /**
  * Lifestyle reminders still on screen that no longer apply (X-11): what they asked for is done that
- * day (`done`), or their kind was turned off.
+ * day (`done`), or their kind or meal slot reminder was turned off.
  */
-export function staleShownLifestyle(shownIds: readonly string[], on: ReadonlySet<ReminderKind>, done: (kind: ReminderKind, day: string) => boolean): string[] {
+export function staleShownLifestyle(shownIds: readonly string[], on: (target: ReminderTarget) => boolean, done: (target: ReminderTarget, day: string) => boolean): string[] {
   return shownIds.filter((id) => {
     const r = parseLifestyleReminderId(id);
-    return r != null && (!on.has(r.kind) || done(r.kind, r.day));
+    return r != null && (!on(r) || done(r, r.day));
   });
 }
 

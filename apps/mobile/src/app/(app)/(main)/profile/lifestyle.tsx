@@ -6,11 +6,11 @@ import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
 import { photoLockOn, setPhotoLock } from '../../../../features/photos/service';
-import { ReminderRow } from '../../../../features/notifications/ReminderRow';
+import { MealReminderRow, ReminderRow } from '../../../../features/notifications/ReminderRow';
 import { ConsentSettings } from '../../../../features/lifestyle/ConsentSettings';
 import { askForNotifications } from '../../../../features/notifications/permission';
 import { durationText } from '../../../../features/sleep/format';
-import { useDietUnits, useLifestyleSettings } from '../../../../features/diet/hooks';
+import { useDietUnits, useFoodDay, useLifestyleSettings } from '../../../../features/diet/hooks';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
@@ -27,7 +27,7 @@ import { useUserScope } from '../../../../user/UserScope';
 const DIET_LABEL: Record<(typeof DIET_TYPES)[number], string> = { vegetarian: 'Vegetarian', eggetarian: 'Eggetarian', vegan: 'Vegan', non_vegetarian: 'Non-vegetarian' };
 const REFERENCE_LABEL: Record<(typeof REFERENCE_SETS)[number], string> = { icmr_nin_2020: 'ICMR-NIN 2020 (India)', us_dri: 'US DRI', eu_drv: 'EU DRV' };
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const REMINDER_LABEL: Record<(typeof REMINDER_KINDS)[number], string> = { weigh_in: 'Weigh-in', meal_logging: 'Meal logging', sleep_checkin: 'Morning check-in', daily_stack: 'Daily stack' };
+const REMINDER_LABEL: Record<(typeof REMINDER_KINDS)[number], string> = { weigh_in: 'Weigh-in', sleep_checkin: 'Morning check-in', daily_stack: 'Daily stack' };
 
 /**
  * Profile > Lifestyle (lifestyle 2.10 profile additions): meal slots, glass and bottle sizes, diet type
@@ -162,11 +162,35 @@ export default function LifestyleSettingsScreen() {
                 }}
               />
             ))}
+            <MealReminders />
             <Label>Each is off until you turn it on. They come on this phone at the time you set.</Label>
           </View>
         </View>
       )}
     </Screen>
+  );
+}
+
+/** Meal logging (X-11): one reminder per meal slot, each at its own time. */
+function MealReminders() {
+  const t = useTheme();
+  const { engine } = useUserScope();
+  const day = useFoodDay(today()).data;
+  if (!day) return <Skeleton width="100%" height={t.size.skeleton.row} />;
+  return (
+    <View style={{ gap: t.space.sm }}>
+      <Label>Meal logging</Label>
+      {day.mealSlots.map((slot) => (
+        <MealReminderRow
+          key={slot.id}
+          slot={slot}
+          onChange={(reminderTime) => {
+            if (reminderTime) void askForNotifications();
+            void quiet(engine, 'set_meal_reminder', { mealSlotId: slot.id, reminderTime });
+          }}
+        />
+      ))}
+    </View>
   );
 }
 

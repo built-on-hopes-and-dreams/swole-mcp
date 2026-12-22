@@ -93,6 +93,19 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
     assert.equal((await err('get_day', { day: '2026-12-19' }, agent(['read', 'write:workouts']))).error, 'forbidden');
   });
 
+  test('a meal slot’s reminder on Postgres: set by the app, kept through update_meal_slots, never by an agent', async () => {
+    const slot = one(`select id from app.meal_slots where owner_id = ${q(USER)} and name = 'Lunch';`);
+    await push('set_meal_reminder', { mealSlotId: slot, reminderTime: '13:30' });
+    assert.equal(one(`select reminder_time from app.meal_slots where id = ${q(slot)};`), '13:30:00');
+    const slots = (await ok('get_day', { day: '2026-12-19' })).mealSlots as { id: string; name: string; usualTime: string | null; reminderTime: string | null }[];
+    assert.equal(slots.find((s) => s.id === slot)!.reminderTime, '13:30');
+    await push('update_meal_slots', { slots: slots.map((s) => ({ id: s.id, name: s.name, usualTime: s.usualTime })) });
+    assert.equal(one(`select reminder_time from app.meal_slots where id = ${q(slot)};`), '13:30:00', 'kept');
+    await push('set_meal_reminder', { mealSlotId: slot, reminderTime: null });
+    assert.equal(one(`select coalesce(reminder_time::text, 'off') from app.meal_slots where id = ${q(slot)};`), 'off');
+    assert.equal((await err('set_meal_reminder', { mealSlotId: slot, reminderTime: '13:30' })).error, 'forbidden');
+  });
+
   test('own foods: an edit adds a revision (revisions are immutable), entries keep theirs until applied', async () => {
     const f = (await ok('create_food', { kind: 'food', name: 'Paneer, homemade', values: { energy_j: 1100000, protein_g: 18 } })).food;
     const [e] = (await ok('log_food', { at: '2026-12-19T13:05:00+05:30', items: [{ foodId: f.id, amount: 100 }] })).entries;

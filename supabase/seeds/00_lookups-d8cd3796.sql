@@ -1230,7 +1230,6 @@ on conflict (id) do nothing;
 
 insert into app.reminder_kinds (id) values
   ('weigh_in'),
-  ('meal_logging'),
   ('sleep_checkin'),
   ('daily_stack')
 on conflict (id) do nothing;

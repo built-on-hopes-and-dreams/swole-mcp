@@ -4,7 +4,7 @@
 **Owner area:** mobile (native + JS) + shared
 
 ## What
-A sticky notification for the running workout (time, sets done, rest countdown with a moving bar), a heads-up when a rest ends while the app is in the background, routine reminders on workout days, and lifestyle reminders (weigh-in, meal logging, morning check-in, daily stack; each off until turned on with its time in Profile → Lifestyle). Tapping opens the active workout, the routine, or the screen the reminder asks for.
+A sticky notification for the running workout (time, sets done, rest countdown with a moving bar), a heads-up when a rest ends while the app is in the background, routine reminders on workout days, and lifestyle reminders (weigh-in, meal logging per meal slot at the slot's own time, morning check-in, daily stack; each off until turned on with its time in Profile → Lifestyle). Tapping opens the active workout, the routine, or the screen the reminder asks for.
 
 ## Where
 - shared: `packages/shared/src/notifications.ts` (channels, route kinds, `notificationPath`, `parseNotificationPath`).

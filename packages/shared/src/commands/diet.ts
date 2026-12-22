@@ -13,7 +13,7 @@ import { textInput } from '../db/limits.ts';
 import { assignPositions } from '../db/positions.ts';
 import { NUTRIENT_REFERENCES, REFERENCE_SETS } from '../db/references.gen.ts';
 import type { BaseTx } from '../db/tx.ts';
-import { ENTRY_ORIGIN_IDS, type DayStatus, type FoodEntry, type FoodRevision, type MealItem, type NutritionPlan } from '../db/lifestyle-aggregates.ts';
+import { ENTRY_ORIGIN_IDS, timeCol, type DayStatus, type FoodEntry, type FoodRevision, type MealItem, type NutritionPlan } from '../db/lifestyle-aggregates.ts';
 import { offsetOf, isoAtOffset } from '../db/time.ts';
 import { dailyWeights } from '../body/trend.ts';
 import { countsAsComplete, effectiveKind, isDayFixed } from '../diet/day.ts';
@@ -39,6 +39,7 @@ import {
   liveFood,
   revisionsFor,
   routinePlansWorkout,
+  mealSlots,
   shownMealSlots,
   slotFor,
 } from './lifestyle-data.ts';
@@ -909,7 +910,7 @@ async function dayView(tx: BaseTx, d: string) {
     fixed: isDayFixed(d, status.offset ?? (entries[0] ? offsetOf(entries[0].value.at) : WESTERNMOST_OFFSET_MIN), tx.now),
     target: plan ? plan.targets[status.kind] : null,
     planId: plan?.id ?? null,
-    mealSlots: slotsLive.map((s) => ({ id: s.id, name: s.name, usualTime: s.usualTime })),
+    mealSlots: slotsLive.map((s) => ({ id: s.id, name: s.name, usualTime: s.usualTime, reminderTime: s.reminderTime })),
     entries: scaledEntries.map(({ e, version, n }) => ({
       id: e.id,
       version,
@@ -947,7 +948,7 @@ export const getDay = defineCommand({
     fixed: z.boolean(),
     target: targetOut.nullable(),
     planId: z.string().nullable(),
-    mealSlots: z.array(z.object({ id: z.string(), name: z.string(), usualTime: z.string().nullable() })),
+    mealSlots: z.array(z.object({ id: z.string(), name: z.string(), usualTime: z.string().nullable(), reminderTime: z.string().nullable() })),
     entries: z.array(dayEntryOut),
     totals: z.array(totalOut),
     waterM3: z.number(),
@@ -1322,11 +1323,31 @@ export const updateMealSlots = defineCommand({
       const prev = s.id ? live.find((x) => x.value.id === s.id)?.value ?? null : null;
       if (s.id && !prev) throw new CommandError('not_found', `No meal slot with id ${s.id}`, { path: ['slots', i, 'id'] });
       const id = s.id ?? tx.uuid();
-      await tx.put('meal_slot', prev, { id, name: s.name, usualTime: s.usualTime, position: keys[i]! });
+      // A slot keeps its reminder (set_meal_reminder sets it); a new one starts without.
+      await tx.put('meal_slot', prev, { id, name: s.name, usualTime: s.usualTime, position: keys[i]!, reminderTime: prev?.reminderTime ?? null });
       out.push({ id });
     }
     for (const x of live) if (!input.slots.some((s) => s.id === x.value.id)) tx.update('meal_slots', { id: x.value.id }, { archived_at: tx.now });
     return { slots: out, notices: [] };
+  },
+});
+
+export const setMealReminder = defineCommand({
+  name: 'set_meal_reminder',
+  title: 'Set a meal slot’s reminder',
+  description: 'Turns a meal slot’s meal-logging reminder on at a local time, or off with null (X-11). One reminder per slot; it skips a day once that slot has food or the day is complete. The starting slots are made if none exist yet.',
+  ...appOnly,
+  input: z.strictObject({ mealSlotId: z.uuid(), reminderTime: localTimeSchema.nullable() }),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    // The day view shows the starting slots before any is made: naming one makes them, as logging a meal does.
+    const slot = (await mealSlots(tx)).find((x) => x.id === input.mealSlotId);
+    if (!slot) throw new CommandError('not_found', `No meal slot with id ${input.mealSlotId}`, { entity: 'meal_slot', id: input.mealSlotId, path: ['mealSlotId'] });
+    if (slot.reminderTime === input.reminderTime) return { notices: [] };
+    // One column of the slot (it may have been made a moment ago, in this same change).
+    tx.update('meal_slots', { id: slot.id }, { reminder_time: timeCol(input.reminderTime) });
+    return { notices: [] };
   },
 });
 
@@ -1399,6 +1420,7 @@ export const DIET_COMMANDS = [
   confirmNutritionPlan,
   deleteNutritionPlan,
   updateMealSlots,
+  setMealReminder,
   updateLifestyleSettings,
 ];
 
