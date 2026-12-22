@@ -43,15 +43,27 @@ the revision they use, with its values per basis amount and its source and licen
 this-phone holds what only the phone that made the export keeps about its health store link: the
 records it did not import, with the reason, and its import runs.
 body-photos holds your progress photos as JPEG files, opened with the photo key on the phone that
-made the export (a photo sealed with a key that phone doesn't hold is left out and counted).
+made the export (a photo sealed with a key that phone doesn't hold, or one that won't open, is left
+out and counted).
 `;
 
-/** Pushes what waits and pulls to the head; refuses when the phone can't (offline, or changes still waiting). */
-export async function readyForExport(engine: Engine): Promise<void> {
+/**
+ * Pushes what waits and pulls to the head, and sends the photos still on the upload queue; refuses
+ * when the phone can't (offline, changes or photos still waiting). A photo on the queue has no row
+ * yet, so it is waited for rather than exported apart from body_photos.csv: the export stays one
+ * consistent copy of what the account holds.
+ */
+export async function readyForExport(engine: Engine, photos: { run(): Promise<unknown>; pending(): readonly unknown[] }): Promise<void> {
   await engine.sync();
   const s = engine.status();
   if (s.lastError) throw new ExportNotReady(`Swole couldn't sync just now, so the export could miss something. ${s.lastError}`);
   if (s.pending > 0) throw new ExportNotReady(`${s.pending} ${s.pending === 1 ? 'change is' : 'changes are'} still waiting to sync. Try again once they have.`);
+  await photos.run();
+  const waiting = photos.pending().length;
+  if (waiting > 0) throw new ExportNotReady(`${waiting} progress ${waiting === 1 ? 'photo is' : 'photos are'} still waiting to upload. Try again once they have.`);
+  // Recording an uploaded photo is a change of its own: it goes up too.
+  await engine.sync();
+  if (engine.status().pending > 0) throw new ExportNotReady('Changes are still waiting to sync. Try again once they have.');
 }
 
 /** Where the export's files go, one at a time (a zip written to a file on the phone). */
@@ -73,7 +85,8 @@ export async function writeExport(engine: Engine, photo: (p: { id: string; keyId
   let missingPhotos = 0;
   for (const p of engine.read('body_photos', {}, [['at', 'asc'], ['id', 'asc']])) {
     const path = String(p.storage_path);
-    const bytes = await photo({ id: String(p.id), keyId: String(p.key_id), storagePath: path });
+    // A photo that won't open (damaged, or tampered with) is counted, never the end of the export.
+    const bytes = await photo({ id: String(p.id), keyId: String(p.key_id), storagePath: path }).catch(() => null);
     if (bytes) await out.add(`body-photos/${path.slice(path.indexOf('/') + 1)}`, bytes);
     else missingPhotos++;
   }

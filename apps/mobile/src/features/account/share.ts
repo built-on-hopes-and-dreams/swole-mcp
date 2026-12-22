@@ -8,13 +8,13 @@ import * as Sharing from 'expo-sharing';
 import { encode } from 'base64-arraybuffer';
 import type { Engine } from '../../data/engine';
 import { ZipWriter } from '../../lib/zip';
-import { photoForExport } from '../photos/service';
+import { photoForExport, photoQueue } from '../photos/service';
 import { ExportNotReady, readyForExport, writeExport } from './export';
 
 /** Makes the export and opens the share sheet. The zip is written to its file as each table and photo is added. Resolves with how many photos couldn't be included. */
 export async function shareExport(engine: Engine): Promise<{ missingPhotos: number }> {
   if (!(await Sharing.isAvailableAsync())) throw new ExportNotReady("This phone can't share files.");
-  await readyForExport(engine);
+  await readyForExport(engine, photoQueue(engine));
   const dir = RNBlobUtil.fs.dirs.CacheDir;
   // An earlier export's file goes now (the app that took it may read it after the share sheet closes).
   for (const f of await RNBlobUtil.fs.ls(dir).catch(() => [] as string[])) if (/^swole-data-.*\.zip$/.test(f)) await RNBlobUtil.fs.unlink(`${dir}/${f}`).catch(() => {});

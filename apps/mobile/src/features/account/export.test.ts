@@ -67,7 +67,36 @@ test('body photos are added by their stored file; one that cannot be had is coun
 test("an export waits for nothing unsent: offline or with changes waiting, it says why and isn't made", async () => {
   const { engine } = testEngine(ME);
   await engine.run('start_workout', { name: 'Push' });
-  await assert.rejects(readyForExport(engine), ExportNotReady);
+  await assert.rejects(readyForExport(engine, { run: async () => 'done', pending: () => [] }), ExportNotReady);
+});
+
+test('an export waits for photos still on the upload queue (they have no row yet), after trying to send them', async () => {
+  const { engine } = testEngine(ME);
+  engine.sync = async () => {};
+  let tried = 0;
+  const queued = [{ photoId: 'p1' }];
+  await assert.rejects(readyForExport(engine, { run: async () => void tried++, pending: () => queued }), (e: unknown) => e instanceof ExportNotReady && /1 progress photo is still waiting/.test(e.message));
+  assert.equal(tried, 1);
+  await readyForExport(engine, { run: async () => 'done', pending: () => [] });
+});
+
+test('a photo that won’t open is counted as missing; the export goes on', async () => {
+  const { engine } = testEngine(ME);
+  const ids = [randomUUID(), randomUUID()];
+  for (const [i, id] of ids.entries())
+    engine.sql.runSync(
+      `INSERT INTO body_photos (owner_id, id, at, utc_offset_min, pose_id, storage_path, width, height, cipher, key_id) VALUES (?, ?, ?, 0, 'front', ?, 10, 10, 'aes-256-gcm', 'k1')`,
+      ME,
+      id,
+      `2026-12-1${i}T08:00:00.000Z`,
+      `${ME}/${id}.jpg`,
+    );
+  const { entries, missingPhotos } = await exportEntries(engine, async (p) => {
+    if (p.id === ids[0]) throw new Error('invalid tag');
+    return new Uint8Array([7]);
+  });
+  assert.equal(missingPhotos, 1);
+  assert.deepEqual(entries.filter((e) => e.name.startsWith('body-photos/')).map((e) => e.name), [`body-photos/${ids[1]}.jpg`]);
 });
 
 test('lifestyle in the export: its tables, the catalogue foods the log names with source and licence, and this phone’s health-store lists', async () => {
