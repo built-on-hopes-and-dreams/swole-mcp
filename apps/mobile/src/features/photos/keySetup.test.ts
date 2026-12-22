@@ -101,6 +101,21 @@ test('Try again after an offline "I’ve saved it" keeps that key: the account n
   assert.equal(phone.calls.filter((c) => c === 'set_photo_key').length, 1, 'named once');
 });
 
+test('Try again after an offline "I’ve saved it" finds another phone’s key: the refused naming leaves "Couldn’t sync", as the screen says so', async () => {
+  const key = newPhotoKey();
+  let offline = true;
+  const phone = fakeEngine({
+    get offline() {
+      return offline;
+    },
+  });
+  assert.equal((await nameNewPhotoKey(phone.e, key, async () => {})).kind, 'offline');
+  phone.e.server('k-other');
+  offline = false;
+  assert.equal((await checkKeySetup(phone.e, keyIdOf(key))).kind, 'taken');
+  assert.deepEqual(phone.rejected, [], 'not also under "Couldn’t sync"');
+});
+
 test('a restored key is kept only once a sync shows the account naming it', async () => {
   const key = newPhotoKey();
   const kept: string[] = [];

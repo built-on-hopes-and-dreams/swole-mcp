@@ -27,6 +27,11 @@ const accountKey = (e: KeySetupEngine): string | null => {
   return row ? String(row.key_id) : null;
 };
 
+/** Drops a refused naming of `keyId` from "Couldn't sync": the screen says another key is named. */
+function discardRefusedNaming(engine: KeySetupEngine, keyId: string): void {
+  for (const r of engine.rejected()) if (r.command === 'set_photo_key' && (r.input as { keyId: string }).keyId === keyId) engine.discard(r.changeId);
+}
+
 /** Syncs; null when it failed (why, in the phone's words). */
 async function synced(engine: KeySetupEngine): Promise<string | null> {
   await engine.sync();
@@ -39,13 +44,16 @@ async function synced(engine: KeySetupEngine): Promise<string | null> {
 /**
  * Pulls to the head, then answers whether the key this screen made (`ownKeyId`) may be named and kept
  * now: `ready` when the account names no key, or names this one (an "I've saved it" that went out
- * offline named it; saving it again keeps it), `taken` when it names another.
+ * offline named it; saving it again keeps it), `taken` when it names another (a refused offline naming
+ * of this key then leaves "Couldn't sync", since the screen says so).
  */
 export async function checkKeySetup(engine: KeySetupEngine, ownKeyId: string): Promise<Exclude<KeySetup, { kind: 'checking' }>> {
   const offline = await synced(engine);
   if (offline) return { kind: 'offline', reason: offline };
   const named = accountKey(engine);
-  return named === null || named === ownKeyId ? { kind: 'ready' } : { kind: 'taken' };
+  if (named === null || named === ownKeyId) return { kind: 'ready' };
+  discardRefusedNaming(engine, ownKeyId);
+  return { kind: 'taken' };
 }
 
 /**
@@ -67,7 +75,7 @@ export async function nameNewPhotoKey(engine: KeySetupEngine, key: Uint8Array, k
   const offline = await synced(engine);
   if (offline) return { kind: 'offline', reason: offline };
   if (accountKey(engine) !== keyId) {
-    for (const r of engine.rejected()) if (r.command === 'set_photo_key' && (r.input as { keyId: string }).keyId === keyId) engine.discard(r.changeId);
+    discardRefusedNaming(engine, keyId);
     return { kind: 'taken' };
   }
   await keep(key);
