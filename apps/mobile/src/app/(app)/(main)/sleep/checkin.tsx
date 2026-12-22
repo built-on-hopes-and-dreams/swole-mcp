@@ -31,11 +31,11 @@ export default function CheckinSheet() {
   const day = useShownDay();
   return (
     <Drawer
-      heightRatio={0.72}
+      heightRatio={t.size.drawer.sm}
       header={
         <View style={{ gap: t.space.xs }}>
           <Label>{dayTitle(day)}</Label>
-          <Display size={24}>Check in</Display>
+          <Display size={t.type.title}>Check in</Display>
         </View>
       }
     >

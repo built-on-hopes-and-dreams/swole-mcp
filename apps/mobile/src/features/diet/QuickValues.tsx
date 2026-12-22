@@ -30,7 +30,7 @@ export function QuickValues({ values, units, group, onChange }: { values: QuickN
       </FieldFrame>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>
         {GRAMS.map((g, i) => (
-          <View key={g.id} style={{ flexBasis: '45%', flexGrow: 1 }}>
+          <View key={g.id} style={{ flexBasis: t.size.columns.two, flexGrow: 1 }}>
             <FieldFrame label={g.label}>
               <NumberCell si={values[g.id]} unit={null} fraction locked={false} label={g.label} group={group} order={i + 1} onCommit={(si) => set(g.id, si)} />
             </FieldFrame>

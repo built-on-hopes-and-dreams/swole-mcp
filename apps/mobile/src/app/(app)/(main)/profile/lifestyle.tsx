@@ -52,7 +52,7 @@ export default function LifestyleSettingsScreen() {
     <Screen>
       <PageHeader eyebrow="Profile" title="Lifestyle" sub="Food, water, sleep, body and what the numbers show." />
       {!s ? (
-        <Skeleton width="100%" height={320} />
+        <Skeleton width="100%" height={t.size.skeleton.page} />
       ) : (
         <View style={{ gap: t.space.xl }}>
           <NavList>

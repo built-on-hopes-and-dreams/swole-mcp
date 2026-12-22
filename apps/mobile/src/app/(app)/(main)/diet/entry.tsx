@@ -38,17 +38,17 @@ export default function EntrySheet() {
   const name = entry ? (entry.value.food ? (food?.current.name ?? '') : (entry.value.quickLabel ?? 'Quick add')) : '';
   return (
     <Drawer
-      heightRatio={0.8}
+      heightRatio={t.size.drawer.lg}
       header={
         <View style={{ gap: t.space.xs }}>
           <Label>Change</Label>
-          <Display size={24} numberOfLines={2}>
+          <Display size={t.type.title} numberOfLines={2}>
             {name || ' '}
           </Display>
         </View>
       }
     >
-      {entry ? <EntryForm entry={entry.value} version={String(entry.root.version)} basisUnit={food?.current.basisUnit ?? null} /> : <Skeleton width="100%" height={200} />}
+      {entry ? <EntryForm entry={entry.value} version={String(entry.root.version)} basisUnit={food?.current.basisUnit ?? null} /> : <Skeleton width="100%" height={t.size.skeleton.form} />}
     </Drawer>
   );
 }

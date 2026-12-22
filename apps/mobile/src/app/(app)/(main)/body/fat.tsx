@@ -34,15 +34,15 @@ export default function BodyFatSheet() {
   const saved = useAggregate(engine, 'body_fat_reading', id ? { id } : null, ['body_fat_readings']);
   return (
     <Drawer
-      heightRatio={0.78}
+      heightRatio={t.size.drawer.md}
       header={
         <View style={{ gap: t.space.xs }}>
           <Label>{id ? 'Change' : 'Body'}</Label>
-          <Display size={24}>Body fat</Display>
+          <Display size={t.type.title}>Body fat</Display>
         </View>
       }
     >
-      {id && !saved ? <Skeleton width="100%" height={200} /> : <BodyFatForm saved={saved ? { value: saved.value, version: String(saved.root.version) } : null} />}
+      {id && !saved ? <Skeleton width="100%" height={t.size.skeleton.form} /> : <BodyFatForm saved={saved ? { value: saved.value, version: String(saved.root.version) } : null} />}
     </Drawer>
   );
 }

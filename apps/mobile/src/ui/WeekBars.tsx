@@ -54,7 +54,7 @@ export const WeekBars = memo(function WeekBars({ width, bars, first, last, forma
               </G>
             );
           })}
-          <Line x1={0} y1={base} x2={plotW} y2={base} stroke={t.colors.line} strokeWidth={1} />
+          <Line x1={0} y1={base} x2={plotW} y2={base} stroke={t.colors.line} strokeWidth={t.effects.hairline} />
         </Svg>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginLeft: axis }} importantForAccessibility="no-hide-descendants">

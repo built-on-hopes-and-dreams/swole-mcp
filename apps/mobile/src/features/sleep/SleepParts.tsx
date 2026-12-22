@@ -63,7 +63,7 @@ export const Hypnogram = memo(function Hypnogram({ segments, width, startMin, en
     <View style={{ gap: t.space.xs }} accessible accessibilityLabel={`Stages through the night, ${segments.length} segments`}>
       <Svg width={width} height={h}>
         {[1, 2, 3].map((i) => (
-          <Line key={i} x1={0} y1={i * row} x2={width} y2={i * row} stroke={t.colors.line} strokeWidth={1} />
+          <Line key={i} x1={0} y1={i * row} x2={width} y2={i * row} stroke={t.colors.line} strokeWidth={t.effects.hairline} />
         ))}
         {segments.map((s, i) => (
           <Rect
@@ -126,7 +126,7 @@ export const MetricGrid = memo(function MetricGrid({ metrics, onPick }: { metric
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.md }}>
       {shown.map((m) => (
-        <Pressable key={m.id} accessibilityRole="button" accessibilityHint="Shows what it means and where it came from" onPress={() => onPick(m.id)} style={{ width: '50%', paddingRight: t.space.sm }}>
+        <Pressable key={m.id} accessibilityRole="button" accessibilityHint="Shows what it means and where it came from" onPress={() => onPick(m.id)} style={{ width: t.size.columns.half, paddingRight: t.space.sm }}>
           <StatCell stat={{ label: m.label, value: values[m.id]! }} />
         </Pressable>
       ))}

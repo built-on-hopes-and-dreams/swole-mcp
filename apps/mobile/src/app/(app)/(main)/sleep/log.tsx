@@ -36,15 +36,15 @@ export default function SleepSheet() {
   const saved = useSleepSession(id ?? null);
   return (
     <Drawer
-      heightRatio={0.86}
+      heightRatio={t.size.drawer.xl}
       header={
         <View style={{ gap: t.space.xs }}>
           <Label>{id ? 'Change' : 'Sleep'}</Label>
-          <Display size={24}>{id ? 'Night' : 'Log sleep'}</Display>
+          <Display size={t.type.title}>{id ? 'Night' : 'Log sleep'}</Display>
         </View>
       }
     >
-      {id && !saved ? <Skeleton width="100%" height={240} /> : <SleepForm saved={saved ? { value: saved.value, version: String(saved.root.version) } : null} />}
+      {id && !saved ? <Skeleton width="100%" height={t.size.skeleton.sheet} /> : <SleepForm saved={saved ? { value: saved.value, version: String(saved.root.version) } : null} />}
     </Drawer>
   );
 }

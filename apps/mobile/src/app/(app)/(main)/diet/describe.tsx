@@ -122,7 +122,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
           const amount = f ? (portion ? d.quantity * portion.basisAmount : d.quantity) : 0;
           const energy = f?.energyJ != null ? scaled({ energy_j: f.energyJ }, f, amount).energy_j! : null;
           return (
-            <View key={d.key} style={{ gap: t.space.sm, paddingBottom: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line }}>
+            <View key={d.key} style={{ gap: t.space.sm, paddingBottom: t.space.md, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
                 <Kicker style={{ flex: 1 }}>{`“${d.said.amount} ${d.said.unit} ${d.said.query}”`}</Kicker>
                 <IconButton glyph="trash" accessibilityLabel={`Remove ${d.said.query}`} onPress={() => setDrafts((x) => x.filter((y) => y.key !== d.key))} />

@@ -78,8 +78,8 @@ export const TimeChart = memo(function TimeChart({
           {shade.map((x) => (
             <Rect key={`s${x}`} x={xOf(x) - dayW / 2} y={0} width={dayW} height={height} fill={t.colors.accentSoft} />
           ))}
-          <Line x1={0} y1={height - pad} x2={plotW} y2={height - pad} stroke={t.colors.line} strokeWidth={1} />
-          {marker != null && marker >= from && marker <= to ? <Line x1={xOf(marker)} y1={0} x2={xOf(marker)} y2={height} stroke={t.colors.edge} strokeWidth={1} strokeDasharray="4 4" /> : null}
+          <Line x1={0} y1={height - pad} x2={plotW} y2={height - pad} stroke={t.colors.line} strokeWidth={t.effects.hairline} />
+          {marker != null && marker >= from && marker <= to ? <Line x1={xOf(marker)} y1={0} x2={xOf(marker)} y2={height} stroke={t.colors.edge} strokeWidth={t.effects.hairline} strokeDasharray={t.effects.dash.guide} /> : null}
           {line && line.length > 1 ? (
             <Polyline points={line.map((p) => `${xOf(p.x)},${yOf(p.y)}`).join(' ')} stroke={t.colors.accent} strokeWidth={t.size.line} fill="none" strokeLinejoin="round" />
           ) : null}

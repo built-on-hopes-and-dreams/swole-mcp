@@ -38,7 +38,7 @@ function Words({ words }: { words: readonly string[] }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.sm }} accessibilityLabel={`Recovery phrase: ${words.join(' ')}`}>
       {words.map((w, i) => (
-        <View key={i} style={{ width: '33%', flexDirection: 'row', gap: t.space.xs }}>
+        <View key={i} style={{ width: t.size.columns.three, flexDirection: 'row', gap: t.space.xs }}>
           <Label>{`${i + 1}.`}</Label>
           <Body weight="500">{w}</Body>
         </View>
@@ -127,7 +127,7 @@ function Show() {
       ) : open ? (
         <>
           <Words words={phraseOf(key.key)} />
-          <Display size={14}>{`Key ${key.keyId}`}</Display>
+          <Display size={t.type.detail}>{`Key ${key.keyId}`}</Display>
         </>
       ) : (
         <PrimaryButton label="Show the phrase" onPress={() => void unlockPhotos(engine.owner).then(setOpen)} />

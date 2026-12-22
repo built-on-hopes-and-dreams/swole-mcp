@@ -1,7 +1,8 @@
 import { memo } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { compareInstants, formatSI, rateDirection, type CommandOutput, type ResolvedUnits } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
+import { Card as Frame } from '../../ui/Card';
 import { GhostButton } from '../../ui/Button';
 import { TextButton } from '../../ui/TextButton';
 import { Body, Display, Kicker, Label } from '../../ui/Text';
@@ -13,20 +14,14 @@ import { clockText } from './time';
 
 /** The card frame every Lifestyle section shares (the Food card draws the same); the whole card opens its section. */
 function Card({ title, aside, children, label, onOpen }: { title: string; aside?: string; children: React.ReactNode; label: string; onOpen: () => void }) {
-  const t = useTheme();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onOpen}
-      style={({ pressed }) => ({ gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.md, backgroundColor: pressed ? t.colors.raised : t.colors.surface, borderWidth: 1, borderColor: t.colors.line })}
-    >
+    <Frame onPress={onOpen} label={label}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Kicker>{title}</Kicker>
         {aside ? <Label>{aside}</Label> : null}
       </View>
       {children}
-    </Pressable>
+    </Frame>
   );
 }
 
@@ -60,7 +55,7 @@ export const SleepCard = memo(function SleepCard({
       {m && total ? (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.lg }}>
-            <Display size={28}>{total}</Display>
+            <Display size={t.type.cardValue}>{total}</Display>
             <View style={{ gap: t.space.xs }}>
               {m.efficiency != null ? <Label tone="ink">{`${Math.round(m.efficiency * 100)}% efficiency`}</Label> : null}
               {m.startMin != null && m.endMin != null ? <Label>{`${clockText(m.startMin)} – ${clockText(m.endMin)}`}</Label> : null}
@@ -113,7 +108,7 @@ export const BodyCard = memo(function BodyCard({
     <Card title="Body" aside={rateText ?? undefined} label={weight ? `Latest weight ${weight}${rateText ? `, ${rateText}` : ''}` : 'No weigh-ins yet'} onOpen={onOpen}>
       {weight ? (
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.md }}>
-          <Display size={28}>{weight}</Display>
+          <Display size={t.type.cardValue}>{weight}</Display>
           <Label>{`${trend}${dir ? ` · ${dir}` : ''}`}</Label>
         </View>
       ) : (
@@ -135,7 +130,7 @@ export const BodyCard = memo(function BodyCard({
 export function StepsLine({ steps, target, onLink }: { steps: number | null; target: number | null; onLink?: () => void }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
       <Label>Steps</Label>
       {steps == null && onLink ? (
         <TextButton label="Link steps" onPress={onLink} />

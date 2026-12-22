@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { Pressable, View } from 'react-native';
 import type { CommandOutput } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
+import { Card } from '../../ui/Card';
 import { GhostButton } from '../../ui/Button';
 import { TextButton } from '../../ui/TextButton';
 import { TargetBar } from '../../ui/TargetBar';
@@ -13,7 +14,6 @@ import { UNITS } from '@swole/shared';
 export type FoodDay = CommandOutput<'get_day'>;
 
 const total = (day: FoodDay, id: string) => day.totals.find((t) => t.nutrient === id)!;
-const RING = 120;
 
 /**
  * Today's food at a glance (lifestyle 2.10 Lifestyle tab): energy against the day's target as a ring,
@@ -56,7 +56,7 @@ export const FoodCard = memo(function FoodCard({
   const dots = Math.max(goalGlasses ?? 0, glasses + 1);
   const energyLine = hide ? HIDDEN : `${atLeast(energyNumber(energy.total, units.energy, false), energy.missing)}`;
   return (
-    <View style={{ gap: t.space.md, padding: t.space.md, borderRadius: t.radius.md, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.line }}>
+    <Card gap="md">
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel="Open food for this day" style={{ gap: t.space.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Kicker>Food</Kicker>
@@ -65,10 +65,10 @@ export const FoodCard = memo(function FoodCard({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.lg }}>
           <TargetRing
             share={hide ? null : share}
-            size={RING}
+            size={t.size.ring}
             accessibilityLabel={hide ? 'Energy hidden' : `Energy ${energyLine} ${unit}${target ? ` of ${energyNumber(target.energyJ, units.energy, false)}` : ''}`}
           >
-            <Display size={energyLine.length > 6 ? 18 : 24} tabular>
+            <Display size={energyLine.length >= t.type.ring.longFrom ? t.type.ring.longSize : t.type.ring.size} tabular>
               {energyLine}
             </Display>
             <Label>{hide ? 'hidden' : target ? `of ${energyNumber(target.energyJ, units.energy, false)} ${unit}` : unit}</Label>
@@ -109,6 +109,6 @@ export const FoodCard = memo(function FoodCard({
         {bottleM3 ? <TextButton label={`Add a bottle (${waterText(bottleM3, units)})`} glyph="plus" onPress={() => onWater('bottle')} /> : null}
       </View>
       <GhostButton label="Log food" tone="accent" solid onPress={onLog} />
-    </View>
+    </Card>
   );
 });

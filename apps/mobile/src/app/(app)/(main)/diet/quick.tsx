@@ -25,11 +25,11 @@ export default function QuickAdd() {
   const day = useShownDay();
   return (
     <Drawer
-      heightRatio={0.86}
+      heightRatio={t.size.drawer.xl}
       header={
         <View style={{ gap: t.space.xs }}>
           <Label>{dayTitle(day)}</Label>
-          <Display size={24}>Quick add</Display>
+          <Display size={t.type.title}>Quick add</Display>
         </View>
       }
     >

@@ -42,7 +42,7 @@ export const TotalsBand = memo(function TotalsBand({ day, units, hide, onOpen }:
       onPress={onOpen}
       accessibilityRole="button"
       accessibilityHint="Opens every nutrient"
-      style={{ flexDirection: 'row', gap: t.space.sm, paddingVertical: t.space.sm, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.colors.line }}
+      style={{ flexDirection: 'row', gap: t.space.sm, paddingVertical: t.space.sm, borderTopWidth: t.effects.hairline, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
     >
       {cell('energy_j', 'Energy', tg?.energyJ, true)}
       {cell('protein_g', 'Protein', tg?.proteinG)}
@@ -77,7 +77,7 @@ export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: 
           <Label>A fasting day counts as complete.</Label>
         ) : (
           <>
-            <Checkbox checked={day.complete} onPress={() => !day.fixed && onComplete(!day.complete)} label="Everything I ate is logged" size={24} />
+            <Checkbox checked={day.complete} onPress={() => !day.fixed && onComplete(!day.complete)} label="Everything I ate is logged" size={t.size.checkSmall} />
             <Body style={{ flex: 1 }}>Everything I ate is logged</Body>
           </>
         )}
@@ -105,13 +105,13 @@ export const EntryRow = memo(function EntryRow({ e, basisUnit, units, hide, onPr
         onAccessibilityAction={onMenu}
         style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, paddingVertical: t.space.sm }}
       >
-        <View style={{ flex: 1, gap: 2 }}>
+        <View style={{ flex: 1, gap: t.space.xxs }}>
           <Body weight="500" numberOfLines={2}>
             {e.name}
           </Body>
           <Label numberOfLines={1}>{`${localTime(e.at)} · ${e.foodId ? portionText(e, basisUnit, units) : 'Quick add'}${e.note ? ` · ${e.note}` : ''}`}</Label>
         </View>
-        <View style={{ alignItems: 'flex-end', gap: 2 }}>
+        <View style={{ alignItems: 'flex-end', gap: t.space.xxs }}>
           <Body weight="500">{energy == null ? '–' : energyText(energy, units.energy, hide)}</Body>
           <Label>{protein == null ? 'protein –' : `${grams(protein)} protein`}</Label>
         </View>
@@ -171,7 +171,7 @@ export function WorkoutMarker({ startedAt, endedAt }: { startedAt: string; ended
     <View accessible accessibilityLabel={`Workout ${localTime(startedAt)}${endedAt ? ` to ${localTime(endedAt)}` : ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.xs }}>
       <View style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent }} />
       <Label tone="accent">{`Workout ${localTime(startedAt)}${endedAt ? `–${localTime(endedAt)}` : ''}`}</Label>
-      <View style={{ flex: 1, height: 1, backgroundColor: t.colors.accent }} />
+      <View style={{ flex: 1, height: t.effects.hairline, backgroundColor: t.colors.accent }} />
     </View>
   );
 }
@@ -206,7 +206,7 @@ export function NutrientsSheet({ day, pinned, units, hide, onPin }: { day: FoodD
     const share = shareOfReference(x.total, x.reference);
     const amount = atLeast(nutrientAmount(def.id, x.total, units, hide && id === 'energy_j'), x.missing);
     return (
-      <View key={id} accessible accessibilityLabel={`${def.label}, ${amount}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.xs, borderBottomWidth: 1, borderColor: t.colors.line }}>
+      <View key={id} accessible accessibilityLabel={`${def.label}, ${amount}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.xs, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
         <View style={{ flex: 1 }}>
           <Body weight={pinned.includes(id) ? '700' : '400'}>{def.label}</Body>
           <Label>{n === 0 ? 'Nothing logged' : x.missing ? `${n - x.missing} of ${n} foods list it` : `All ${n} foods list it`}</Label>

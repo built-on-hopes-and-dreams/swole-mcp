@@ -32,17 +32,17 @@ export default function PortionSheet() {
   const t = useTheme();
   return (
     <Drawer
-      heightRatio={0.8}
+      heightRatio={t.size.drawer.lg}
       header={
         <View style={{ gap: t.space.xs }}>
           <Label>{food ? (FOOD_SOURCES.find((s) => s.id === food.sourceId)?.attribution ?? 'Your food') : ' '}</Label>
-          <Display size={24} numberOfLines={2}>
+          <Display size={t.type.title} numberOfLines={2}>
             {food?.current.name ?? ' '}
           </Display>
         </View>
       }
     >
-      {food ? <Portion food={food} origin={origin ?? 'search'} /> : <Skeleton width="100%" height={240} />}
+      {food ? <Portion food={food} origin={origin ?? 'search'} /> : <Skeleton width="100%" height={t.size.skeleton.sheet} />}
     </Drawer>
   );
 }

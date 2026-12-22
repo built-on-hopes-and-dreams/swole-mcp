@@ -22,6 +22,7 @@ import { useUserScope } from '../../../../user/UserScope';
 
 /** A saved meal's name and foods (D-2). A live editor: an agent's change while it is open reloads or asks (ADR 0030). */
 export default function SavedMealEditor() {
+  const t = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { engine } = useUserScope();
   const meal = useAggregate(engine, 'saved_meal', id ? { id } : null, ['saved_meals', 'saved_meal_items']);
@@ -29,7 +30,7 @@ export default function SavedMealEditor() {
     return (
       <Screen>
         <PageHeader eyebrow="Saved meal" title="Edit" />
-        <Skeleton width="100%" height={200} />
+        <Skeleton width="100%" height={t.size.skeleton.form} />
       </Screen>
     );
   return <Editor key={id ?? 'new'} meal={meal?.value ?? null} version={meal ? String(meal.root.version) : null} />;

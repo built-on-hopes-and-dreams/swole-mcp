@@ -49,6 +49,12 @@ const BANDS: Record<SiteId, { y: number; x1: number; x2: number; sided?: boolean
   calf: { y: 96, x1: 31, x2: 39, sided: true },
 };
 
+/**
+ * Volt's art strokes, in the art's own drawing units (its viewBox, scaled with the picture): the site
+ * picture's figure, its measuring mark and the dot that ends it, and a pose's dashed outline.
+ */
+const ART = { figure: 2.2, mark: 3.2, markEnd: 2.2, pose: 1.6, poseDash: '5 4' } as const;
+
 function voltSite(id: SiteId) {
   return function SiteArt({ size, color, mark, side }: SiteArtProps) {
     const b = BANDS[id];
@@ -57,9 +63,9 @@ function voltSite(id: SiteId) {
     const [x1, x2] = mirror ? [60 - b.x2, 60 - b.x1] : [b.x1, b.x2];
     return (
       <Svg width={size / 2} height={size} viewBox="0 0 60 120">
-        <Path d={FIGURE} stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
-        <Line x1={x1 - 2} y1={b.y} x2={x2 + 2} y2={b.y} stroke={mark} strokeWidth={3.2} strokeLinecap="square" />
-        <Circle cx={x2 + 2} cy={b.y} r={2.2} fill={mark} />
+        <Path d={FIGURE} stroke={color} strokeWidth={ART.figure} fill="none" strokeLinejoin="miter" />
+        <Line x1={x1 - 2} y1={b.y} x2={x2 + 2} y2={b.y} stroke={mark} strokeWidth={ART.mark} strokeLinecap="square" />
+        <Circle cx={x2 + 2} cy={b.y} r={ART.markEnd} fill={mark} />
       </Svg>
     );
   };
@@ -77,7 +83,7 @@ function voltPose(id: PoseId) {
   return function PoseArt({ width, height, color }: PoseArtProps) {
     return (
       <Svg width={width} height={height} viewBox="0 0 100 200" preserveAspectRatio="xMidYMid meet">
-        <Path d={POSES[id]} stroke={color} strokeWidth={1.6} strokeDasharray="5 4" fill="none" />
+        <Path d={POSES[id]} stroke={color} strokeWidth={ART.pose} strokeDasharray={ART.poseDash} fill="none" />
       </Svg>
     );
   };

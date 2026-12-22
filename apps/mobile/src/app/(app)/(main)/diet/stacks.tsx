@@ -6,6 +6,7 @@ import { useStacks } from '../../../../features/diet/StackPicker';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { Card } from '../../../../ui/Card';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
@@ -30,7 +31,7 @@ export default function Stacks() {
         {stacks.length ? (
           stacks.map((s) => (
             <AgentRow key={s.id} root="daily_stacks" id={s.id} radius={t.radius.md}>
-              <View style={{ gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface }}>
+              <Card>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Body weight="700" style={{ flex: 1 }}>
                     {s.name}
@@ -45,7 +46,7 @@ export default function Stacks() {
                   disabled={logged.has(s.id)}
                   onPress={() => void logStack(engine, s, day)}
                 />
-              </View>
+              </Card>
             </AgentRow>
           ))
         ) : (

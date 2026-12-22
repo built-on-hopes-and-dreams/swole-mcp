@@ -169,7 +169,7 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
           <Body tone="muted">Every record so far met Swole's rules.</Body>
         ) : (
           notImported.map((n) => (
-            <View key={`${n.kind}|${n.origin}|${n.externalId ?? n.when}`} style={{ gap: t.space.xs, paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
+            <View key={`${n.kind}|${n.origin}|${n.externalId ?? n.when}`} style={{ gap: t.space.xs, paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
               <Body weight="500">{`${READ_LABEL[n.kind].split(',')[0]} · ${n.when.slice(0, 10)}`}</Body>
               <Label>{`${n.reason} · from ${n.origin}`}</Label>
             </View>

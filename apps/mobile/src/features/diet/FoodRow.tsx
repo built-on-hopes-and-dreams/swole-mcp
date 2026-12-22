@@ -28,13 +28,13 @@ export const FoodRow = memo(function FoodRow({ food, last, units, hide, onOpen, 
   const a = rowAmount(food, last, units);
   const energy = food.energyJ == null ? null : scaled({ energy_j: food.energyJ }, food, a.basisAmount).energy_j!;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
-      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityHint="Choose how much" style={{ flex: 1, gap: 2 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
+      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityHint="Choose how much" style={{ flex: 1, gap: t.space.xxs }}>
         <Body weight="500" numberOfLines={2}>
           {food.name}
         </Body>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, flexWrap: 'wrap' }}>
-          <View style={{ paddingHorizontal: t.space.xs, borderRadius: t.radius.sm, borderWidth: 1, borderColor: t.colors.edge }}>
+          <View style={{ paddingHorizontal: t.space.xs, borderRadius: t.radius.sm, borderWidth: t.effects.hairline, borderColor: t.colors.edge }}>
             <Label>{SOURCE_BADGE[food.sourceId] ?? food.sourceId}</Label>
           </View>
           <Label numberOfLines={1} style={{ flexShrink: 1 }}>

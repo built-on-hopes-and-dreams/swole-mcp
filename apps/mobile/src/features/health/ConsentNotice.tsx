@@ -22,7 +22,7 @@ export function ConsentNotice({ purpose, agreeLabel, busy, onAgree }: { purpose:
       <Kicker>{n.title}</Kicker>
       <View style={{ gap: t.space.sm }}>
         {n.items.map((i) => (
-          <View key={i.data} style={{ gap: t.space.xs, paddingBottom: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
+          <View key={i.data} style={{ gap: t.space.xs, paddingBottom: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
             <Body weight="500">{i.data}</Body>
             <Label>{`For: ${i.purpose}`}</Label>
           </View>

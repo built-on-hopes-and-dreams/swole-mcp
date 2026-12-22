@@ -99,13 +99,14 @@ function formOf(f: Food | null, o: { kind?: FoodKind; name?: string; draft?: Foo
  */
 export default function FoodEditor() {
   const params = useLocalSearchParams<{ id?: string; kind?: FoodKind; name?: string; copyOf?: string; draft?: string }>();
+  const t = useTheme();
   const own = useFood(params.id ?? null);
   const copyOf = useFood(params.copyOf ?? null)?.value ?? null;
   if ((params.id && !own) || (params.copyOf && !copyOf))
     return (
       <Screen>
         <PageHeader eyebrow={params.id ? 'Your food' : 'Your copy'} title={params.id ? 'Edit' : 'Correct'} />
-        <Skeleton width="100%" height={240} />
+        <Skeleton width="100%" height={t.size.skeleton.sheet} />
       </Screen>
     );
   return <Editor key={params.id ?? params.copyOf ?? 'new'} own={own?.value ?? null} version={own ? String(own.root.version) : null} copyOf={copyOf} params={params} />;
@@ -247,7 +248,7 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
     const unit = def.unit === 'J' ? UNITS[units.energy].symbol : def.unit === 'ug' ? 'µg' : def.unit;
     const highlight = read.has(id);
     return (
-      <View key={id} style={{ flexBasis: '45%', flexGrow: 1 }}>
+      <View key={id} style={{ flexBasis: t.size.columns.two, flexGrow: 1 }}>
         <FieldFrame label={`${def.label} (${unit})${highlight ? ` · ${readFrom}, check it` : ''}`} active={highlight} error={id === 'energy_j' && tried ? energyError : null}>
           <NumberCell
             si={form.values[id]}
@@ -269,7 +270,7 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
       <Kicker>Values</Kicker>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, alignItems: 'center' }}>
         <Label>Per</Label>
-        <View style={{ width: '30%' }}>
+        <View style={{ width: t.size.columns.narrow }}>
           <NumberCell
             si={basisToSI(form.basisAmount, form.basisUnit)}
             unit={basisCellUnit(form.basisUnit, units)}
@@ -301,7 +302,7 @@ function Portions({ form, set, units }: { form: Form; set: SetField; units: Diet
       <Kicker>Portions</Kicker>
       <Label>{`Household measures you log it by ("1 katori", "1 roti"), each as an amount of ${form.kind === 'recipe' ? 'the recipe' : basisAmountText(form.basisAmount, form.basisUnit, units).replace(/^[\d.]+ /, '')}.`}</Label>
       {form.portions.map((p) => (
-        <View key={p.key} style={{ gap: t.space.sm, paddingBottom: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
+        <View key={p.key} style={{ gap: t.space.sm, paddingBottom: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.sm }}>
             <View style={{ flex: 1 }}>
               <SelectField
@@ -359,7 +360,7 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
             <Body style={{ flex: 1 }} numberOfLines={2}>
               {f?.current.name ?? 'A food that is gone'}
             </Body>
-            <View style={{ width: '28%' }}>
+            <View style={{ width: t.size.columns.amount }}>
               <NumberCell
                 si={basisToSI(i.amount, unit)}
                 unit={basisCellUnit(unit, units)}

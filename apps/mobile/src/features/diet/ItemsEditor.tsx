@@ -52,12 +52,12 @@ export function ItemsEditor({ engine, items, onChange, units, placeholder }: { e
         const f = foods.get(i.foodId);
         const unit = f?.current.basisUnit ?? 'g';
         return (
-          <View key={i.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingBottom: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}>
-            <View style={{ flex: 1, gap: 2 }}>
+          <View key={i.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingBottom: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
+            <View style={{ flex: 1, gap: t.space.xxs }}>
               <Body numberOfLines={2}>{f?.current.name ?? 'A food that is gone'}</Body>
               <Label>{i.portion ? `× ${i.portion.label} (${basisAmountText(i.portion.basisAmount, unit, units)})` : basisAmountText(i.quantity, unit, units)}</Label>
             </View>
-            <View style={{ width: '28%' }}>
+            <View style={{ width: t.size.columns.amount }}>
               <FieldFrame label={i.portion ? 'How many' : 'How much'}>
                 <NumberCell
                   si={i.portion ? i.quantity : basisToSI(i.quantity, unit)}

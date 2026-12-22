@@ -97,14 +97,14 @@ function LifestyleDay() {
           />
         </LiveRow>
       ) : (
-        <Skeleton width="100%" height={300} />
+        <Skeleton width="100%" height={t.size.skeleton.foodCard} />
       )}
       {sleep !== null ? (
         <LiveRow editing={sleepAgent.editing} shown={sleepAgent.shown} radius={t.radius.md}>
           <SleepCard sleep={sleep} checkedIn={!!checkin} onOpen={() => router.push('/sleep/day')} onCheckIn={() => router.push('/sleep/checkin')} onLog={() => router.push('/sleep/log')} />
         </LiveRow>
       ) : (
-        <Skeleton width="100%" height={96} />
+        <Skeleton width="100%" height={t.size.skeleton.card} />
       )}
       {body !== null ? (
         <LiveRow editing={bodyAgent.editing} shown={bodyAgent.shown} radius={t.radius.md}>
@@ -118,7 +118,7 @@ function LifestyleDay() {
           />
         </LiveRow>
       ) : (
-        <Skeleton width="100%" height={96} />
+        <Skeleton width="100%" height={t.size.skeleton.card} />
       )}
       <StepsLine steps={food?.steps ?? null} target={settings?.stepTarget ?? null} onLink={linkSteps} />
     </View>

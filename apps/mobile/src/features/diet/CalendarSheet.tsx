@@ -34,7 +34,7 @@ export function CalendarSheet({ engine, day, onPick, title = 'Pick a day' }: { e
       <SheetTitle glyph="calendar" kicker="Lifestyle" title={title} />
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <IconButton glyph="arrow.back" accessibilityLabel="Month before" onPress={() => setMonth(addMonths(month, -1))} />
-        <Display size={18} style={{ flex: 1, textAlign: 'center' }}>
+        <Display size={t.type.heading} style={{ flex: 1, textAlign: 'center' }}>
           {monthTitle(month, now.slice(0, 4))}
         </Display>
         <IconButton glyph="arrow.forward" accessibilityLabel="Month after" disabled={month >= monthOf(now)} onPress={() => setMonth(addMonths(month, 1))} />
@@ -58,12 +58,12 @@ export function CalendarSheet({ engine, day, onPick, title = 'Pick a day' }: { e
               accessibilityRole="button"
               accessibilityState={{ selected: picked, disabled: future }}
               accessibilityLabel={`${dayTitle(g.day)}${logged.has(g.day) ? ', food logged' : ''}`}
-              style={{ width: cell, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.sm, backgroundColor: picked ? t.colors.accentSoft : 'transparent', opacity: g.inMonth ? 1 : 0.4 }}
+              style={{ width: cell, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.sm, backgroundColor: picked ? t.colors.accentSoft : 'transparent', opacity: g.inMonth ? 1 : t.effects.faded }}
             >
               <Body tone={future ? 'muted' : 'ink'} weight={g.day === now ? '700' : '400'}>
                 {String(Number(g.day.slice(8)))}
               </Body>
-              <View style={{ width: 4, height: 4, borderRadius: t.radius.pill, marginTop: 2, backgroundColor: logged.has(g.day) ? t.colors.accent : 'transparent' }} />
+              <View style={{ width: t.size.calendarDot, height: t.size.calendarDot, borderRadius: t.radius.pill, marginTop: t.space.xxs, backgroundColor: logged.has(g.day) ? t.colors.accent : 'transparent' }} />
             </Pressable>
           );
         })}

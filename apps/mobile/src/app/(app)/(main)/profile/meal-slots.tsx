@@ -30,12 +30,13 @@ let keys = 0;
  * goes in the slot nearest its time.
  */
 export default function MealSlots() {
+  const t = useTheme();
   const day = useFoodDay(today()).data;
   if (!day)
     return (
       <Screen>
         <PageHeader eyebrow="Lifestyle" title="Meal slots" />
-        <Skeleton width="100%" height={240} />
+        <Skeleton width="100%" height={t.size.skeleton.sheet} />
       </Screen>
     );
   return <Editor slots={day.mealSlots} />;
@@ -66,7 +67,7 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
       <PageHeader eyebrow="Lifestyle" title="Meal slots" sub="The meals your day is split into, in order, with their usual times." />
       <View style={{ gap: t.space.lg }}>
         {rows.map((r, i) => (
-          <View key={r.key} style={{ gap: t.space.sm, paddingBottom: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line }}>
+          <View key={r.key} style={{ gap: t.space.sm, paddingBottom: t.space.md, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.sm }}>
               <View style={{ flex: 2 }}>
                 <Field label="Name" value={r.name} onChangeText={(v) => update(r.key, { name: v })} maxLength={40} />

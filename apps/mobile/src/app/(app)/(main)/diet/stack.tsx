@@ -27,6 +27,7 @@ import { CLOCK_TIME as TIME } from '../../../../features/lifestyle/time';
 
 /** A daily stack (D-11): name, items, the meal and time it is logged at, and whether it logs itself each day. Live. */
 export default function StackEditor() {
+  const t = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { engine } = useUserScope();
   const stack = useAggregate(engine, 'daily_stack', id ? { id } : null, ['daily_stacks', 'daily_stack_items']);
@@ -34,7 +35,7 @@ export default function StackEditor() {
     return (
       <Screen>
         <PageHeader eyebrow="Daily stack" title="Edit" />
-        <Skeleton width="100%" height={200} />
+        <Skeleton width="100%" height={t.size.skeleton.form} />
       </Screen>
     );
   return <Editor key={id ?? 'new'} stack={stack?.value ?? null} version={stack ? String(stack.root.version) : null} />;

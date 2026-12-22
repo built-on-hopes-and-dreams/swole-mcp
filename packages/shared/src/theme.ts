@@ -64,7 +64,8 @@ export interface ThemeTokens {
    * keep their width (running timers, keys).
    */
   fonts: { display: string; body: string; mono: string };
-  space: { xs: number; sm: number; md: number; lg: number; xl: number; xxl: number };
+  /** xxs: the gap between a row's name and its detail line. */
+  space: { xxs: number; xs: number; sm: number; md: number; lg: number; xl: number; xxl: number };
   /** sm: keys, cells, chips, buttons. md: cards, sheets. pill: tags and counts. */
   radius: { sm: number; md: number; pill: number };
   /** How lit things are drawn (ADR 0032). */
@@ -75,6 +76,10 @@ export interface ThemeTokens {
     glow: { sm: number; md: number; lg: number };
     /** Width of a bold outline: active chips, lit panels, the agent-edit frame. */
     stroke: number;
+    /** Width of a thin rule: a row's divider, a card's frame, a chart's axis. */
+    hairline: number;
+    /** Dash pattern (SVG strokeDasharray, px) of a chart's guide line: a marked day, a reference value. */
+    dash: { guide: string };
     /**
      * A set type's mark in its colour (ADR 0039): the colour's opacity (0–1) for its fill and
      * border in menus and lists, and for a hold-menu option under the finger.
@@ -89,6 +94,8 @@ export interface ThemeTokens {
     doneTint: { from: number; to: number };
     /** Opacity of what fades back while a field elsewhere is being typed in (the spotlight, ui/focus/FocusDim). */
     focusDim: number;
+    /** Opacity of what is shown but out of scope: a calendar day outside the month shown. */
+    faded: number;
     /** A panel's accent wash (`colors.wash`): how far down it reaches before it is gone, as a share (%) of the panel's height. */
     wash: number;
     /**
@@ -117,6 +124,16 @@ export interface ThemeTokens {
     /** A choice's marks, px (ADR 0045): the radio ring at its end and the glyph or number that leads it. */
     mark: number;
     caps: { size: number; tracking: number };
+    /** A drawer's or sheet's title (the weigh-in, quick add and log sleep drawers). */
+    title: number;
+    /** A small heading in a sheet (the calendar's month). */
+    heading: number;
+    /** A card's headline figure (the Sleep card's total, the Body card's weight). */
+    cardValue: number;
+    /** A fine detail set in the display face (the photo key's id). */
+    detail: number;
+    /** The figure inside the Food card's energy ring, and the smaller size once it is longer than `longFrom` characters. */
+    ring: { size: number; longSize: number; longFrom: number };
   };
   /** Sizes of drawn figures, px (lifestyle body and sleep screens). */
   size: {
@@ -134,6 +151,22 @@ export interface ThemeTokens {
     dot: number;
     /** Width of a trend line, and of the slider wipe's handle line. */
     line: number;
+    /** The Food card's energy ring (its diameter). */
+    ring: number;
+    /** A day's "logged" dot under the calendar sheet's date. */
+    calendarDot: number;
+    /** A checkbox inside a row (the Food day's "Everything I ate is logged"). */
+    checkSmall: number;
+    /**
+     * Placeholder heights while a screen's reads load, one per shape it stands in for, so a screen and
+     * its tab's skeleton (ui/TabSkeleton) draw the same: a line of text, the day's arrows, a row, a
+     * stat, a card, a list, a form, a sheet's body, the Food card, a whole settings page.
+     */
+    skeleton: { line: number; dayBar: number; row: number; stat: number; card: number; list: number; form: number; sheet: number; foodCard: number; page: number };
+    /** Widths as a share of the row: a field two or three to a row, a narrow cell beside a wide one, an amount cell, a title's placeholder, a short line's. */
+    columns: { two: `${number}%`; three: `${number}%`; half: `${number}%`; narrow: `${number}%`; amount: `${number}%`; title: `${number}%`; short: `${number}%` };
+    /** A drawer's height as a share of the screen, by how much it holds (xl is the default). */
+    drawer: { xs: number; sm: number; md: number; lg: number; xl: number };
   };
   motion: {
     fast: number;

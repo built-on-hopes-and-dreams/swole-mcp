@@ -125,7 +125,7 @@ function PhotoTimeline({ days, from, to, width, onOpen }: { days: readonly strin
     <Pressable accessibilityRole="button" accessibilityLabel={summary} onPress={onOpen} style={{ gap: t.space.xs }}>
       <Label>Photos</Label>
       <Svg width={width} height={h}>
-        <Line x1={0} y1={h / 2} x2={width} y2={h / 2} stroke={t.colors.line} strokeWidth={1} />
+        <Line x1={0} y1={h / 2} x2={width} y2={h / 2} stroke={t.colors.line} strokeWidth={t.effects.hairline} />
         {days.map((d) => (
           <Circle key={d} cx={xOf(d)} cy={h / 2} r={t.size.dot / 2} fill={t.colors.accent} />
         ))}

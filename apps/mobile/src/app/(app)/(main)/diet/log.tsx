@@ -99,7 +99,7 @@ export default function LogFood() {
           <Pressable
             accessibilityRole="button"
             onPress={() => void undoable(engine, 'copy_meal', { fromDay: addDays(day, -1), mealSlotId: slot.id, toDay: day, toMealSlotId: slot.id }, `Logged yesterday's ${slot.name.toLowerCase()}`).then(() => router.back())}
-            style={{ paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line }}
+            style={{ paddingVertical: t.space.md, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
           >
             <Body weight="500">{`Yesterday's ${slot.name.toLowerCase()}`}</Body>
             <Label>{`${lists.yesterday} ${lists.yesterday === 1 ? 'food' : 'foods'}, logged again in one tap`}</Label>
@@ -119,7 +119,7 @@ export default function LogFood() {
               accessibilityHint="Logs it now. Hold to change it"
               onPress={() => slotId && void undoable(engine, 'log_saved_meal', { savedMealId: m.id, at: at(), mealSlotId: slotId }, `Logged ${m.name}`).then(() => router.back())}
               onLongPress={() => router.push({ pathname: '/diet/meal', params: { id: m.id } })}
-              style={{ paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}
+              style={{ paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
             >
               <Body weight="500">{m.name}</Body>
               <Label>{`${m.items.length} ${m.items.length === 1 ? 'food' : 'foods'} · one tap`}</Label>
@@ -136,7 +136,7 @@ export default function LogFood() {
             accessibilityRole="button"
             onPress={() => void logStack(engine, s, day)}
             onLongPress={() => router.push({ pathname: '/diet/stack', params: { id: s.id } })}
-            style={{ paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}
+            style={{ paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
           >
             <Body weight="500">{s.name}</Body>
             <Label>{logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'} · one tap`}</Label>
@@ -169,7 +169,7 @@ export default function LogFood() {
             ))}
           </View>
         ) : (
-          <Skeleton width="70%" height={32} />
+          <Skeleton width={t.size.columns.title} height={t.size.skeleton.line} />
         )}
         <SearchField value={query} onChangeText={setQuery} placeholder="Roti, dal, paneer…" accessibilityLabel="Search foods" autoFocus />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>

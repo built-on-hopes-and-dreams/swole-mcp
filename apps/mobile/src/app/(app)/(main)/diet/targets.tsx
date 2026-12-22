@@ -26,6 +26,7 @@ import { useDietUnits, useHideNumbers, useLifestyleSettings, useNutritionPlans }
 import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { Card } from '../../../../ui/Card';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { FieldFrame } from '../../../../ui/FieldFrame';
@@ -69,7 +70,7 @@ export default function TargetsScreen() {
     <Screen>
       <PageHeader eyebrow="Food" title="Targets" sub="Daily targets for training, rest and fasting days. Swole never changes them by itself." />
       {!plans ? (
-        <Skeleton width="100%" height={240} />
+        <Skeleton width="100%" height={t.size.skeleton.sheet} />
       ) : shown ? (
         <PlanEditor key={shown.from?.id ?? 'new'} from={shown.from} matchJ={open?.matchJ ?? null} replaces={editing?.id ?? null} units={units} hide={hide} onDone={() => (edit ? router.back() : setOpen(null))} />
       ) : (
@@ -98,9 +99,8 @@ export default function TargetsScreen() {
 }
 
 function PlanCard({ plan, units, hide, title }: { plan: Plan; units: DietUnits; hide: boolean; title: string }) {
-  const t = useTheme();
   return (
-    <View style={{ gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.md, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface }}>
+    <Card>
       <Kicker>{title}</Kicker>
       <Body weight="700">{`${PHASES.find((p) => p.id === plan.phase)?.label ?? plan.phase} from ${plan.effectiveFrom}${plan.rateKgPerWeek ? ` · ${rateText(plan.rateKgPerWeek, units, hide)}` : ''}`}</Body>
       {DAY_KINDS.map((k) => {
@@ -108,7 +108,7 @@ function PlanCard({ plan, units, hide, title }: { plan: Plan; units: DietUnits; 
         return <Label key={k} tone="ink">{`${KIND_LABEL[k]}: ${hide ? '' : `${energyText(d.energyJ, units.energy, false)} · `}protein ${grams(d.proteinG)} · carbohydrate ${grams(d.carbohydrateG)} · fat ${grams(d.fatG)} · fibre ${grams(d.fibreG)}${d.waterM3 ? ` · water ${waterText(d.waterM3, units)}` : ''}`}</Label>;
       })}
       {plan.pinned.length ? <Label>{`Pinned: ${plan.pinned.map((id) => NUTRIENTS.find((n) => n.id === id)?.label ?? id).join(', ')}`}</Label> : null}
-    </View>
+    </Card>
   );
 }
 
@@ -118,7 +118,7 @@ function Expenditure({ units, hide, onMatch }: { units: DietUnits; hide: boolean
   const { engine } = useUserScope();
   const day = today();
   const s = useQuery(engine, 'get_nutrition_summary', { fromDay: addDays(day, -(ENERGY.expenditureWindowDays - 1)), toDay: day }).data;
-  if (!s) return <Skeleton width="100%" height={72} />;
+  if (!s) return <Skeleton width="100%" height={t.size.skeleton.stat} />;
   const e = s.expenditure as { energyJ?: number; lowJ?: number; highJ?: number; notYet?: boolean; completeDays: number; weighInDays: number; needs?: { completeDays: number; weighInDays: number } };
   return (
     <View style={{ gap: t.space.xs }}>
@@ -205,7 +205,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
     onDone();
   };
   const cell = (k: DayKind, key: keyof DayTargets, label: string) => (
-    <View key={key} style={{ flexBasis: '45%', flexGrow: 1 }}>
+    <View key={key} style={{ flexBasis: t.size.columns.two, flexGrow: 1 }}>
       <FieldFrame label={label}>
         <NumberCell
           si={key === 'waterM3' ? (targets[k].waterM3 ?? undefined) : targets[k][key] || undefined}
@@ -271,7 +271,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
             <GhostButton label="Use these numbers" tone="accent" solid onPress={use} />
           </View>
         ) : activity != null ? (
-          <Skeleton width="100%" height={96} />
+          <Skeleton width="100%" height={t.size.skeleton.card} />
         ) : null}
       </View>
       {DAY_KINDS.map((k) => (

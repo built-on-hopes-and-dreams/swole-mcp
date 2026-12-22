@@ -27,11 +27,12 @@ export function useDrawer() {
   return c;
 }
 
-export function Drawer({ header, children, heightRatio = 0.86 }: { header?: ReactNode; children: ReactNode; heightRatio?: number }) {
+/** `heightRatio`: a share of the screen, one of the theme's `size.drawer` steps (default `xl`). */
+export function Drawer({ header, children, heightRatio }: { header?: ReactNode; children: ReactNode; heightRatio?: number }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
-  const h = Math.min(screenH * heightRatio, screenH - insets.top - t.space.md);
+  const h = Math.min(screenH * (heightRatio ?? t.size.drawer.xl), screenH - insets.top - t.space.md);
   const popRoute = useCallback(() => {
     if (router.canGoBack()) router.back();
   }, []);

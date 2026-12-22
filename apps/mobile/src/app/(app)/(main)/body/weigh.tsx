@@ -35,15 +35,15 @@ export default function WeighInSheet() {
   const saved = useAggregate(engine, 'weigh_in', id ? { id } : null, ['weigh_ins']);
   return (
     <Drawer
-      heightRatio={0.7}
+      heightRatio={t.size.drawer.xs}
       header={
         <View style={{ gap: t.space.xs }}>
           <Label>{id ? 'Change' : 'Body'}</Label>
-          <Display size={24}>{id ? 'Weigh-in' : 'Weigh in'}</Display>
+          <Display size={t.type.title}>{id ? 'Weigh-in' : 'Weigh in'}</Display>
         </View>
       }
     >
-      {id && !saved ? <Skeleton width="100%" height={200} /> : <WeighInForm saved={saved ? { value: saved.value, version: String(saved.root.version) } : null} />}
+      {id && !saved ? <Skeleton width="100%" height={t.size.skeleton.form} /> : <WeighInForm saved={saved ? { value: saved.value, version: String(saved.root.version) } : null} />}
     </Drawer>
   );
 }

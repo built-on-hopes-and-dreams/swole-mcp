@@ -112,7 +112,7 @@ export const WeighInList = memo(function WeighInList({ body, units, hide, onOpen
             accessibilityRole="button"
             accessibilityLabel={`${dayTitle(dayOfAt(w.at))} ${w.at.slice(11, 16)}, ${weightText(units, w.massKg, hide)}`}
             onPress={() => onOpen(w.id)}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
           >
             <View style={{ flex: 1 }}>
               <Body weight="500">{weightText(units, w.massKg, hide)}</Body>

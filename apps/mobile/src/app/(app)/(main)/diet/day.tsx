@@ -80,10 +80,10 @@ export default function FoodDayScreen() {
           </>
         ) : (
           <View style={{ gap: t.space.md }}>
-            <Skeleton width="100%" height={64} />
-            <Skeleton width="60%" height={32} />
-            <Skeleton width="100%" height={160} />
-            <Skeleton width="100%" height={160} />
+            <Skeleton width="100%" height={t.size.skeleton.row} />
+            <Skeleton width={t.size.columns.short} height={t.size.skeleton.line} />
+            <Skeleton width="100%" height={t.size.skeleton.list} />
+            <Skeleton width="100%" height={t.size.skeleton.list} />
           </View>
         )}
       </View>
