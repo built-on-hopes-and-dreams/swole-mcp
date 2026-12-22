@@ -49,7 +49,7 @@
     "react-native-blob-util": "^1.2.0",
     "react-native-executorch": "1.0.0",
     "react-native-gesture-handler": "~3.3.0",
-    "react-native-health-connect": "^5.2.0",
+    "react-native-health-connect": "5.2.0",
     "react-native-keyboard-controller": "1.22.7",
     "react-native-nitro-modules": "^0.37.2",
     "react-native-pager-view": "9.0.7",
