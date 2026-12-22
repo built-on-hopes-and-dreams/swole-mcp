@@ -18,6 +18,9 @@ export interface HeldDelete {
   until: string;
 }
 
+/** The ids of the photos whose delete is held now (hidden, not uploaded, not exported). */
+export const heldPhotoIds = (drafts: { get<T>(kind: string, id: string): T | null }): string[] => (drafts.get<HeldDelete[]>(HELD_DRAFT.kind, HELD_DRAFT.id) ?? []).map((h) => h.photoId);
+
 export interface DeleteDeps {
   drafts: { get<T>(kind: string, id: string): T | null; put(kind: string, id: string, value: unknown): void };
   now: () => Date;

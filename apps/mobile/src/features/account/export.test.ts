@@ -8,9 +8,9 @@ import { addNotImported } from '../health/link';
 import { ExportNotReady, csvCell, readyForExport, tableCsv, writeExport } from './export';
 
 /** The export's files, collected in order. */
-async function exportEntries(engine: Parameters<typeof writeExport>[0], photo: Parameters<typeof writeExport>[1]) {
+async function exportEntries(engine: Parameters<typeof writeExport>[0], photo: Parameters<typeof writeExport>[1], held: readonly string[] = []) {
   const entries: { name: string; data: Uint8Array }[] = [];
-  const { missingPhotos } = await writeExport(engine, photo, { add: async (name, data) => void entries.push({ name, data }) });
+  const { missingPhotos } = await writeExport(engine, photo, { add: async (name, data) => void entries.push({ name, data }) }, held);
   return { entries, missingPhotos };
 }
 
@@ -67,7 +67,7 @@ test('body photos are added by their stored file; one that cannot be had is coun
 test("an export waits for nothing unsent: offline or with changes waiting, it says why and isn't made", async () => {
   const { engine } = testEngine(ME);
   await engine.run('start_workout', { name: 'Push' });
-  await assert.rejects(readyForExport(engine, { run: async () => 'done', pending: () => [] }), ExportNotReady);
+  await assert.rejects(readyForExport(engine, { run: async () => 'done', pending: () => [] }, () => []), ExportNotReady);
 });
 
 test('an export waits for photos still on the upload queue (they have no row yet), after trying to send them', async () => {
@@ -75,9 +75,31 @@ test('an export waits for photos still on the upload queue (they have no row yet
   engine.sync = async () => {};
   let tried = 0;
   const queued = [{ photoId: 'p1' }];
-  await assert.rejects(readyForExport(engine, { run: async () => void tried++, pending: () => queued }), (e: unknown) => e instanceof ExportNotReady && /1 progress photo is still waiting/.test(e.message));
+  await assert.rejects(readyForExport(engine, { run: async () => void tried++, pending: () => queued }, () => []), (e: unknown) => e instanceof ExportNotReady && /1 progress photo is still waiting/.test(e.message));
   assert.equal(tried, 1);
-  await readyForExport(engine, { run: async () => 'done', pending: () => [] });
+  await readyForExport(engine, { run: async () => 'done', pending: () => [] }, () => []);
+});
+
+test('a photo whose delete is held for Undo is neither waited for nor exported (row or file)', async () => {
+  const { engine } = testEngine(ME);
+  engine.sync = async () => {};
+  // Still queued, its delete held: the export doesn't wait for it.
+  await readyForExport(engine, { run: async () => 'done', pending: () => [{ photoId: 'p1' }] }, () => ['p1']);
+  const ids = [randomUUID(), randomUUID()];
+  for (const [i, id] of ids.entries())
+    engine.sql.runSync(
+      `INSERT INTO body_photos (owner_id, id, at, utc_offset_min, pose_id, storage_path, width, height, cipher, key_id) VALUES (?, ?, ?, 0, 'front', ?, 10, 10, 'aes-256-gcm', 'k1')`,
+      ME,
+      id,
+      `2026-12-1${i}T08:00:00.000Z`,
+      `${ME}/${id}.jpg`,
+    );
+  const asked: string[] = [];
+  const { entries } = await exportEntries(engine, async (p) => (asked.push(p.id), new Uint8Array([1])), [ids[0]!]);
+  assert.deepEqual(asked, [ids[1]]);
+  assert.deepEqual(entries.filter((e) => e.name.startsWith('body-photos/')).map((e) => e.name), [`body-photos/${ids[1]}.jpg`]);
+  const csv = text(entries.find((e) => e.name === 'body_photos.csv')!.data);
+  assert.ok(!csv.includes(ids[0]!) && csv.includes(ids[1]!));
 });
 
 test('a photo that won’t open is counted as missing; the export goes on', async () => {

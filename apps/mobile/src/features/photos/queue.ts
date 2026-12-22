@@ -55,6 +55,8 @@ export interface QueueDeps {
   files: PhotoFiles;
   drafts: { get<T>(kind: string, id: string): T | null; put(kind: string, id: string, value: unknown): void };
   run: <N extends CommandName>(name: N, input: CommandInput<N>) => Promise<unknown>;
+  /** Photos whose delete is held for Undo: not uploaded meanwhile (the delete may remove them; Undo kicks the queue). */
+  held: () => readonly string[];
   /** A photo the record command refused for good (no consent, a key the account doesn't name): it is gone everywhere, and said so. */
   refused: (item: UploadItem, reason: string) => void;
 }
@@ -65,7 +67,7 @@ export interface PhotoQueue {
   add(item: Omit<UploadItem, 'uploadUrl' | 'attempts'>): void;
   /** Cancels an upload (a photo deleted before it finished): stops it, removes what reached the bucket, forgets it. */
   cancel(photoId: string): Promise<void>;
-  /** Uploads what is waiting, one at a time. Resolves when the queue is empty or a step failed (retry later). */
+  /** Uploads what is waiting, one at a time, past photos whose delete is held. Resolves when nothing else waits or a step failed (retry later). */
   run(): Promise<'done' | 'waiting'>;
 }
 
@@ -145,7 +147,8 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
 
   async function drain(): Promise<'done' | 'waiting'> {
     for (;;) {
-      const next = list().find((i) => !cancelled.has(i.photoId));
+      const held = new Set(d.held());
+      const next = list().find((i) => !cancelled.has(i.photoId) && !held.has(i.photoId));
       if (!next) return 'done';
       let ok = false;
       try {

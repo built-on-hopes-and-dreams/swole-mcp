@@ -5,7 +5,7 @@
  * is exported with no code here. It waits for nothing unsent: the mirror must hold everything, so it
  * syncs first and refuses while changes still wait. RN-free (the share sheet is in share.ts).
  */
-import { FOOD_SOURCES, NUTRIENT_IDS, OWNED_TABLES, SCHEMA, type TableName } from '@swole/shared';
+import { FOOD_SOURCES, NUTRIENT_IDS, OWNED_TABLES, SCHEMA, type Order, type TableName } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { utf8 } from '../../lib/zip';
 import { readNotImported, readRuns } from '../health/link';
@@ -53,13 +53,15 @@ out and counted).
  * yet, so it is waited for rather than exported apart from body_photos.csv: the export stays one
  * consistent copy of what the account holds.
  */
-export async function readyForExport(engine: Engine, photos: { run(): Promise<unknown>; pending(): readonly unknown[] }): Promise<void> {
+export async function readyForExport(engine: Engine, photos: { run(): Promise<unknown>; pending(): readonly { photoId: string }[] }, held: () => readonly string[]): Promise<void> {
   await engine.sync();
   const s = engine.status();
   if (s.lastError) throw new ExportNotReady(`Swole couldn't sync just now, so the export could miss something. ${s.lastError}`);
   if (s.pending > 0) throw new ExportNotReady(`${s.pending} ${s.pending === 1 ? 'change is' : 'changes are'} still waiting to sync. Try again once they have.`);
   await photos.run();
-  const waiting = photos.pending().length;
+  // One whose delete is held for Undo isn't sent meanwhile, and isn't waited for.
+  const skip = new Set(held());
+  const waiting = photos.pending().filter((p) => !skip.has(p.photoId)).length;
   if (waiting > 0) throw new ExportNotReady(`${waiting} progress ${waiting === 1 ? 'photo is' : 'photos are'} still waiting to upload. Try again once they have.`);
   // Recording an uploaded photo is a change of its own: it goes up too.
   await engine.sync();
@@ -74,16 +76,19 @@ export interface ExportTarget {
 /**
  * Writes the export's files to `out`, one at a time, so only one table's CSV or one photo is held.
  * `photo` gives a body photo's JPEG, opened with the user's key (downloaded when the phone has no
- * copy), or null when it can't be had. Resolves with how many photos couldn't be included.
+ * copy), or null when it can't be had. `held`: photos whose delete is held for Undo, left out (row and
+ * file) as the screens leave them out. Resolves with how many photos couldn't be included.
  */
-export async function writeExport(engine: Engine, photo: (p: { id: string; keyId: string; storagePath: string }) => Promise<Uint8Array | null>, out: ExportTarget): Promise<{ missingPhotos: number }> {
+export async function writeExport(engine: Engine, photo: (p: { id: string; keyId: string; storagePath: string }) => Promise<Uint8Array | null>, out: ExportTarget, held: readonly string[]): Promise<{ missingPhotos: number }> {
+  const skip = new Set(held);
+  const rows = (table: string, order: Order) => engine.read(table, {}, order).filter((r) => table !== 'body_photos' || !skip.has(String(r.id)));
   await out.add('README.txt', utf8(README));
-  for (const t of OWNED_TABLES) await out.add(`${t.name}.csv`, utf8(tableCsv(t.name as TableName, engine.read(t.name, {}, t.key.map((c) => [c, 'asc'] as const)))));
+  for (const t of OWNED_TABLES) await out.add(`${t.name}.csv`, utf8(tableCsv(t.name as TableName, rows(t.name, t.key.map((c) => [c, 'asc'] as const)))));
   await out.add('catalogue-foods.csv', utf8(catalogueFoodsCsv(engine)));
   await out.add('this-phone/health-store-not-imported.csv', utf8(rowsCsv(['seenAt', 'kind', 'origin', 'externalId', 'when', 'reason'], readNotImported(engine))));
   await out.add('this-phone/health-store-imports.csv', utf8(rowsCsv(['at', 'background', 'inserted', 'updated', 'deleted', 'notImported', 'error'], readRuns(engine))));
   let missingPhotos = 0;
-  for (const p of engine.read('body_photos', {}, [['at', 'asc'], ['id', 'asc']])) {
+  for (const p of rows('body_photos', [['at', 'asc'], ['id', 'asc']])) {
     const path = String(p.storage_path);
     // A photo that won't open (damaged, or tampered with) is counted, never the end of the export.
     const bytes = await photo({ id: String(p.id), keyId: String(p.key_id), storagePath: path }).catch(() => null);

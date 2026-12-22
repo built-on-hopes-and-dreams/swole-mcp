@@ -10,7 +10,7 @@ import { keyIdOf, newPhotoKey, openPhoto, photoAad, sealPhoto } from './crypto';
 import { hasMetadata, headerMarkers, NotAJpeg, stripJpegMetadata } from './jpeg';
 import { keyOfPhrase, phraseOf } from './phrase';
 import { createPhotoQueue, QUEUE_DRAFT, TUS_CHUNK_BYTES, type Http, type PhotoFiles, type UploadItem } from './queue';
-import { createPhotoDeletes } from './deletes';
+import { createPhotoDeletes, heldPhotoIds } from './deletes';
 import { createPhotoLock } from './lock';
 import { keepPhoto, photoKeyStep, readPhoto, sweepPhotoFiles } from './store';
 import { WORDS } from './wordlist';
@@ -171,6 +171,7 @@ async function setup(o: { failPatchOnce?: boolean; token?: string | null; consen
     http: store.http,
     files: mem.files,
     drafts: engine.drafts,
+    held: () => heldPhotoIds(engine.drafts),
     run: async (name, input) => {
       ran.push({ name, input });
       return engine.run(name, input);
@@ -344,9 +345,10 @@ test('a delete asked while the photo showed as uploading, run after its upload w
   const now = { ms: Date.parse('2026-12-20T03:00:00.000Z') };
   await keepPhoto({ owner: OWNER, item: t.item(PHOTO), jpeg: fakeJpeg(), key: t.key, files: t.mem.files, queue: t.queue });
   const d = deletesFor(t, now);
+  // The upload was under way when the delete was asked, and finishes during the Undo time.
+  const uploading = t.queue.run();
   d.hold(PHOTO, 6000);
-  // The upload finishes during the Undo time.
-  await t.queue.run();
+  await uploading;
   assert.equal(t.engine.read('body_photos').length, 1);
   now.ms += 6000;
   await d.settle();
@@ -360,6 +362,20 @@ test('a delete asked while the photo showed as uploading, run after its upload w
   assert.ok(!t.mem.m.has(second));
   assert.equal(await t.queue.run(), 'done');
   assert.equal(t.engine.read('body_photos').length, 0);
+});
+
+test('a queued photo whose delete is held is not uploaded meanwhile; after Undo it is', async () => {
+  const t = await setup();
+  const now = { ms: Date.parse('2026-12-20T03:00:00.000Z') };
+  await keepPhoto({ owner: OWNER, item: t.item(PHOTO), jpeg: fakeJpeg(), key: t.key, files: t.mem.files, queue: t.queue });
+  const d = deletesFor(t, now);
+  d.hold(PHOTO, 6000);
+  assert.equal(await t.queue.run(), 'done', 'nothing else waits');
+  assert.equal(t.store.requests.length, 0, 'not a byte sent');
+  assert.equal(t.engine.read('body_photos').length, 0, 'not recorded');
+  assert.ok(d.undo(PHOTO));
+  assert.equal(await t.queue.run(), 'done');
+  assert.equal(t.engine.read('body_photos').length, 1);
 });
 
 test('sealed copies of photos that are gone leave the phone; recorded, queued and held ones stay', async () => {

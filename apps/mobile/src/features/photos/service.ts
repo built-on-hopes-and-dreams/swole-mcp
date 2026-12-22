@@ -23,7 +23,7 @@ import { notices } from '../../ui/notice/notices';
 import { SNACK_MS, snackbar } from '../../ui/snackbar/snackbar';
 import { keyIdOf } from './crypto';
 import { createPhotoQueue, PHOTO_BUCKET, type Http, type PhotoFiles, type PhotoQueue } from './queue';
-import { createPhotoDeletes, type PhotoDeletes } from './deletes';
+import { createPhotoDeletes, heldPhotoIds, type PhotoDeletes } from './deletes';
 import { createPhotoLock } from './lock';
 import { readPhoto, sweepPhotoFiles, type PhotoKey, type PhotoRead } from './store';
 
@@ -128,6 +128,7 @@ export function photoQueue(engine: Engine): PhotoQueue {
       http,
       files: photoFiles(engine.owner),
       drafts: engine.drafts,
+      held: () => heldPhotoIds(engine.drafts),
       run: (name, input) => engine.run(name, input),
       refused: (item, reason) => notices.show({ key: `photo:refused:${item.photoId}`, group: 'photos', title: 'A progress photo wasn’t kept', body: `Your ${item.pose} photo from ${item.at.slice(0, 10)} was removed: ${reason}` }),
     });
@@ -162,7 +163,8 @@ export function photoDeletes(engine: Engine): PhotoDeletes {
 export function deletePhoto(engine: Engine, photoId: string, message: string): void {
   const deletes = photoDeletes(engine);
   deletes.hold(photoId, SNACK_MS);
-  snackbar.show({ message, undo: () => void deletes.undo(photoId), ttlMs: SNACK_MS });
+  // Undo puts a photo still to upload back in line.
+  snackbar.show({ message, undo: () => void (deletes.undo(photoId) && kickPhotoQueue(engine)), ttlMs: SNACK_MS });
   const seq = snackbar.getState().snack?.seq;
   setTimeout(() => {
     snackbar.dismiss(seq);
