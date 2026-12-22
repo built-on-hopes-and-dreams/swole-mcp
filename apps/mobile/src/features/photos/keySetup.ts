@@ -1,0 +1,89 @@
+/**
+ * Making or restoring the user's photo key on a phone (lifestyle O-6 (b)): one key per account, ever,
+ * and no photo sealed with a key the server hasn't named. The phone pulls first, so a key another
+ * phone named is known; "I've saved it" waits for that pull and is refused offline. `set_photo_key`
+ * runs through the engine like every write, and the phone keeps the key only after a sync (its push
+ * answered, the pull to the head) shows the account naming exactly that key: a sync that fails keeps
+ * nothing (Try again syncs again), and one that brings another phone's key sends this one to restore.
+ * A restored key is kept on the same condition. RN-free.
+ */
+import { CommandError } from '@swole/shared';
+import { keyIdOf } from './crypto';
+
+export interface KeySetupEngine {
+  sync(): Promise<void>;
+  status(): { lastError: string | null; upgradeRequired: boolean };
+  run(name: string, input: unknown): Promise<{ changeId: string | null }>;
+  read(table: string): Record<string, unknown>[];
+  rejected(): readonly { changeId: string; command: string; input: unknown }[];
+  discard(changeId: string): void;
+}
+
+/** Where making a key stands: `ready` (pulled, the account names none), `taken` (it names another), `offline`. */
+export type KeySetup = { kind: 'checking' } | { kind: 'ready' } | { kind: 'taken' } | { kind: 'offline'; reason: string };
+
+const accountKey = (e: KeySetupEngine): string | null => {
+  const row = e.read('photo_keys')[0];
+  return row ? String(row.key_id) : null;
+};
+
+/** Syncs; null when it failed (why, in the phone's words). */
+async function synced(engine: KeySetupEngine): Promise<string | null> {
+  await engine.sync();
+  const s = engine.status();
+  if (s.upgradeRequired) return 'Update Swole to set up your photo key.';
+  if (s.lastError) return 'Connect to the internet to set up your photo key: your account has to record it first.';
+  return null;
+}
+
+/** Pulls to the head, then answers whether a key may be made here now. */
+export async function checkKeySetup(engine: KeySetupEngine): Promise<Exclude<KeySetup, { kind: 'checking' }>> {
+  const offline = await synced(engine);
+  if (offline) return { kind: 'offline', reason: offline };
+  return accountKey(engine) ? { kind: 'taken' } : { kind: 'ready' };
+}
+
+/**
+ * Names `key` for the account and keeps it (`keep`) once a sync shows the account naming it.
+ * `taken`: another phone named a key first (nothing kept; the refused naming leaves "Couldn't sync",
+ * since this screen says so). `offline`: the sync failed; nothing kept, and Try again finishes it (the
+ * same key again is accepted).
+ */
+export async function nameNewPhotoKey(engine: KeySetupEngine, key: Uint8Array, keep: (key: Uint8Array) => Promise<unknown>): Promise<Exclude<KeySetup, { kind: 'checking' | 'ready' }> | { kind: 'kept' }> {
+  const keyId = keyIdOf(key);
+  if (accountKey(engine) !== keyId) {
+    try {
+      await engine.run('set_photo_key', { keyId });
+    } catch (e) {
+      if (e instanceof CommandError && e.code === 'conflict') return { kind: 'taken' };
+      throw e;
+    }
+  }
+  const offline = await synced(engine);
+  if (offline) return { kind: 'offline', reason: offline };
+  if (accountKey(engine) !== keyId) {
+    for (const r of engine.rejected()) if (r.command === 'set_photo_key' && (r.input as { keyId: string }).keyId === keyId) engine.discard(r.changeId);
+    return { kind: 'taken' };
+  }
+  await keep(key);
+  return { kind: 'kept' };
+}
+
+/**
+ * Keeps a key typed back from its phrase once a sync shows the account naming it (a key named here a
+ * moment ago and not yet answered is never kept: a photo sealed with it could still be refused).
+ */
+export async function restorePhotoKey(engine: KeySetupEngine, key: Uint8Array, keep: (key: Uint8Array) => Promise<unknown>): Promise<{ kind: 'kept' } | { kind: 'offline'; reason: string } | { kind: 'other' }> {
+  const offline = await synced(engine);
+  if (offline) return { kind: 'offline', reason: offline };
+  if (accountKey(engine) !== keyIdOf(key)) return { kind: 'other' };
+  await keep(key);
+  return { kind: 'kept' };
+}
+
+/**
+ * Whether the Create screen says the account already has a key: when the account names a key other
+ * than the one this screen made, or naming it was refused. The screen's own key landing (after keep
+ * named it, before the screen closes) is not "already has a key".
+ */
+export const otherKeyNamed = (account: string | null, ownKeyId: string, setup: KeySetup): boolean => setup.kind === 'taken' || (account !== null && account !== ownKeyId);

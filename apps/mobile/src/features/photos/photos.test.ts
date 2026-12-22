@@ -180,8 +180,8 @@ async function setup(o: { failPatchOnce?: boolean; token?: string | null; consen
   });
   const key = { key: newPhotoKey(), keyId: '' };
   key.keyId = keyIdOf(key.key);
-  // The account names the key (the phone that made it did, set_photo_key).
-  await engine.run('set_photo_key', { keyId: key.keyId });
+  // The account names the key (the phone that made it did, online: set_photo_key), as the pull brings it.
+  engine.sql.runSync(`INSERT INTO main.photo_keys (owner_id, key_id, created_at, seq, version) VALUES (?, ?, '2026-12-01T00:00:00.000Z', 1, 1)`, OWNER, key.keyId);
   const item = (id: string): Omit<UploadItem, 'uploadUrl' | 'attempts' | 'keyId'> => ({ photoId: id, at: '2026-12-20T08:30:00.000+05:30', pose: 'front', width: 1200, height: 1600 });
   return { engine, store, mem, ran, queue, key, item, refused };
 }
@@ -386,12 +386,12 @@ test('sealed copies of photos that are gone leave the phone; recorded, queued an
   assert.deepEqual([...mem.m.keys()].sort(), ['held', 'queued', 'row']);
 });
 
-test('the photo key step: set up only while the account names no key; restore when it names one this phone lacks or differs from', () => {
+test('the photo key step: set up only while the account names no key; restore when it names one this phone lacks or differs from; open only once the mirror shows its own', () => {
   assert.equal(photoKeyStep(null, null), 'set_up');
   assert.equal(photoKeyStep(null, 'k1'), 'restore', 'a second phone never makes a second key');
   assert.equal(photoKeyStep('k2', 'k1'), 'restore', 'made offline on a second phone');
   assert.equal(photoKeyStep('k1', 'k1'), 'open');
-  assert.equal(photoKeyStep('k1', null), 'open', 'its set_photo_key still on its way');
+  assert.equal(photoKeyStep('k1', null), 'waiting', 'named online, its row not pulled yet: no photo is taken (its record would be refused here)');
 });
 
 test('the photo lock is passed per user: another account on the phone checks its own, and signing out forgets it', async () => {

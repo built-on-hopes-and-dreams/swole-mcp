@@ -16,6 +16,6 @@ Weigh in in a few taps and see the smoothed trend, the weekly rate with its rang
 
 ## Gotchas
 - Photos are never plain on disk or on the wire: only `keepPhoto` writes them, sealed; `openPhotoUri` opens them in memory.
-- One photo key per account (`photo_keys`, `set_photo_key`): a phone without it restores it from the 24-word phrase, which must match the account's key id; a new key is made only while the account names none.
+- One photo key per account (`photo_keys`, `set_photo_key`): a phone without it restores it from the 24-word phrase, which must match the account's key id; a new key is made only after a pull shows the account naming none (never offline), and a made or restored key is kept only once a sync shows the account naming it (`photos/keySetup.ts`), so no photo is sealed with a key the server could refuse. Photos open only once the mirror shows the account's key. A `record_body_photo` the server refuses after the phone ran it is settled when it comes back through sync (`settleRefusedRecords`): a final refusal removes the object and copy and says so; any other keeps the copy under "Couldn't sync" until Try again records it or Discard drops it.
 - Deleting a photo has Undo: it is held in the `photo-delete` draft for the snackbar's time, then deleted (`features/photos/deletes.ts`).
 - `record_body_photo` runs only after the upload; the queue's state is a phone-only draft (`photo-upload`).

@@ -18,6 +18,9 @@ export const TUS_CHUNK_BYTES = 6 * 1024 * 1024;
 /** The queue lives in one phone-only draft (engine.drafts): kind and id. */
 export const QUEUE_DRAFT = { kind: 'photo-upload', id: 'queue' } as const;
 
+/** Refusals of `record_body_photo` a retry can't change (no consent, a key the account doesn't name, a time in the future). */
+export const FINAL_REFUSALS: readonly string[] = ['forbidden', 'invalid'];
+
 export interface UploadItem {
   photoId: string;
   at: string;
@@ -67,6 +70,12 @@ export interface PhotoQueue {
   add(item: Omit<UploadItem, 'uploadUrl' | 'attempts'>): void;
   /** Cancels an upload (a photo deleted before it finished): stops it, removes what reached the bucket, forgets it. */
   cancel(photoId: string): Promise<void>;
+  /**
+   * Removes a photo whose record the server refused after this phone had run it (it passed here, so
+   * it already left the queue): its object leaves the bucket and its sealed copy the phone. False
+   * when signed out (nothing removed; try later).
+   */
+  forget(photoId: string): Promise<boolean>;
   /** Uploads what is waiting, one at a time, past photos whose delete is held. Resolves when nothing else waits or a step failed (retry later). */
   run(): Promise<'done' | 'waiting'>;
 }
@@ -128,7 +137,7 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
     } catch (e) {
       // Refused for a reason a retry doesn't change: the object leaves the bucket and the photo this
       // phone, and the user is told. Anything else (offline, a server error) waits for the next run.
-      if (!(e instanceof CommandError) || (e.code !== 'forbidden' && e.code !== 'invalid')) throw e;
+      if (!(e instanceof CommandError) || !FINAL_REFUSALS.includes(e.code)) throw e;
       save(list().filter((i) => i.photoId !== item.photoId));
       await removeUploaded(item.photoId, url, headers);
       await d.files.remove(item.photoId);
@@ -178,6 +187,13 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
       if (headers) await removeUploaded(photoId, item?.uploadUrl ?? null, headers);
       await d.files.remove(photoId);
     },
+    async forget(photoId) {
+      const headers = await auth();
+      if (!headers) return false;
+      await removeUploaded(photoId, null, headers);
+      await d.files.remove(photoId);
+      return true;
+    },
     run() {
       running ??= drain().finally(() => {
         running = null;
@@ -185,4 +201,59 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
       return running;
     },
   };
+}
+
+// ── refusals that come back through sync ──────────────────────────────────────
+
+/** A refused command as the engine lists it under "Couldn't sync". */
+export interface Refusal {
+  changeId: string;
+  command: string;
+  input: unknown;
+  error: { error: string; message: string };
+}
+
+/** The photos whose `record_body_photo` the server refused and the phone still lists: their sealed copies are kept (the sweep must not take them). */
+export const refusedPhotoIds = (rejected: readonly Refusal[]): string[] =>
+  rejected.filter((r) => r.command === 'record_body_photo').map((r) => (r.input as { photoId: string }).photoId);
+
+/** Photos refused for a reason a retry might change, last seen listed (phone-only draft): one that leaves the list unrecorded was discarded. */
+export const WATCHED_DRAFT = { kind: 'photo-refused', id: 'watched' } as const;
+
+export interface RefusalDeps {
+  rejected(): readonly Refusal[];
+  discard(changeId: string): void;
+  /** Whether the photo's row is there now (a Try again recorded it). */
+  recorded(photoId: string): boolean;
+  drafts: { get<T>(kind: string, id: string): T | null; put(kind: string, id: string, value: unknown): void };
+  refused: (item: Pick<UploadItem, 'photoId' | 'at' | 'pose'>, reason: string) => void;
+}
+
+/**
+ * Settles `record_body_photo` commands the server refused after the phone ran them (the photo passed
+ * here, so the queue had let it go, and the refusal arrives with a sync): no sealed copy is lost
+ * while it can still be recorded, and nothing is left in the bucket once it can't.
+ * - A final refusal (FINAL_REFUSALS) is the queue's own refusal, arrived later: the object leaves the
+ *   bucket and the copy the phone, the user is told, and it leaves "Couldn't sync".
+ * - Any other stays under "Couldn't sync" with its sealed copy kept (refusedPhotoIds), so Try again
+ *   records it; once it leaves the list unrecorded (Discard), the object and copy go.
+ */
+export async function settleRefusedRecords(d: RefusalDeps, queue: Pick<PhotoQueue, 'forget'>): Promise<void> {
+  const records = d.rejected().filter((r) => r.command === 'record_body_photo');
+  const watching = new Set<string>();
+  for (const r of records) {
+    const input = r.input as Pick<UploadItem, 'photoId' | 'at' | 'pose'>;
+    if (!FINAL_REFUSALS.includes(r.error.error)) {
+      watching.add(input.photoId);
+      continue;
+    }
+    if (!(await queue.forget(input.photoId))) {
+      continue;
+    }
+    d.discard(r.changeId);
+    d.refused(input, r.error.message);
+  }
+  for (const id of d.drafts.get<string[]>(WATCHED_DRAFT.kind, WATCHED_DRAFT.id) ?? [])
+    if (!watching.has(id) && !d.recorded(id) && !(await queue.forget(id))) watching.add(id);
+  d.drafts.put(WATCHED_DRAFT.kind, WATCHED_DRAFT.id, [...watching]);
 }

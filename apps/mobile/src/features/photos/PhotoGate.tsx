@@ -42,6 +42,13 @@ export function PhotoGate({ children }: { children: ReactNode }) {
       </View>
     );
   const step = photoKeyStep(key?.keyId ?? null, account);
+  if (step === 'waiting')
+    return (
+      <View style={{ gap: t.space.md }}>
+        <Body>Your photo key is saved. Photos open once this phone has synced with your account.</Body>
+        <PrimaryButton label="Sync now" onPress={() => void engine.sync()} />
+      </View>
+    );
   if (step !== 'open') {
     const restore = step === 'restore';
     return (

@@ -22,7 +22,7 @@ import { env } from '../../lib/env';
 import { notices } from '../../ui/notice/notices';
 import { SNACK_MS, snackbar } from '../../ui/snackbar/snackbar';
 import { keyIdOf } from './crypto';
-import { createPhotoQueue, PHOTO_BUCKET, type Http, type PhotoFiles, type PhotoQueue } from './queue';
+import { createPhotoQueue, PHOTO_BUCKET, refusedPhotoIds, settleRefusedRecords, type Http, type PhotoFiles, type PhotoQueue, type UploadItem } from './queue';
 import { createPhotoDeletes, heldPhotoIds, type PhotoDeletes } from './deletes';
 import { createPhotoLock } from './lock';
 import { readPhoto, sweepPhotoFiles, type PhotoKey, type PhotoRead } from './store';
@@ -118,6 +118,9 @@ async function download(owner: string, id: string): Promise<Uint8Array | null> {
 
 const queues = new WeakMap<Engine, PhotoQueue>();
 
+const refusedNotice = (item: Pick<UploadItem, 'photoId' | 'at' | 'pose'>, reason: string) =>
+  notices.show({ key: `photo:refused:${item.photoId}`, group: 'photos', title: 'A progress photo wasn’t kept', body: `Your ${item.pose} photo from ${item.at.slice(0, 10)} was removed: ${reason}` });
+
 export function photoQueue(engine: Engine): PhotoQueue {
   let q = queues.get(engine);
   if (!q) {
@@ -130,7 +133,7 @@ export function photoQueue(engine: Engine): PhotoQueue {
       drafts: engine.drafts,
       held: () => heldPhotoIds(engine.drafts),
       run: (name, input) => engine.run(name, input),
-      refused: (item, reason) => notices.show({ key: `photo:refused:${item.photoId}`, group: 'photos', title: 'A progress photo wasn’t kept', body: `Your ${item.pose} photo from ${item.at.slice(0, 10)} was removed: ${reason}` }),
+      refused: (item, reason) => refusedNotice(item, reason),
     });
     queues.set(engine, q);
   }
@@ -177,8 +180,12 @@ async function settle(engine: Engine): Promise<void> {
   try {
     await photoDeletes(engine).settle();
     // Read at each file, so a photo taken meanwhile is kept.
+    // A photo whose record the server refused keeps its copy while "Couldn't sync" lists it (Try again records it).
     const kept = (id: string) =>
-      engine.read('body_photos', { id }, [], 1).length > 0 || photoQueue(engine).pending().some((i) => i.photoId === id) || photoDeletes(engine).held().some((h) => h.photoId === id);
+      engine.read('body_photos', { id }, [], 1).length > 0 ||
+      photoQueue(engine).pending().some((i) => i.photoId === id) ||
+      photoDeletes(engine).held().some((h) => h.photoId === id) ||
+      refusedPhotoIds(engine.rejected()).includes(id);
     await sweepPhotoFiles(photoFiles(engine.owner), kept);
   } catch (e) {
     notices.show({ key: 'photo:delete', group: 'photos', title: "A photo didn't delete", body: e instanceof Error ? e.message : String(e) });
@@ -206,9 +213,18 @@ export function startPhotoQueue(engine: Engine): () => void {
   kicks.set(engine, go);
   go();
   const sub = AppState.addEventListener('change', (s) => s === 'active' && go());
+  // Records the server refused after this phone ran them arrive with a sync (and may wait from the last run).
+  const refusals = () =>
+    void settleRefusedRecords(
+      { rejected: () => engine.rejected(), discard: (id) => engine.discard(id), recorded: (id) => engine.read('body_photos', { id }, [], 1).length > 0, drafts: engine.drafts, refused: refusedNotice },
+      q,
+    ).catch((e: unknown) => notices.show({ key: 'photo:refusals', group: 'photos', title: "A refused photo couldn't be removed", body: e instanceof Error ? e.message : String(e) }));
+  refusals();
+  const unRejected = engine.subscribe(['_rejected'], refusals);
   return () => {
     stopped = true;
     kicks.delete(engine);
+    unRejected();
     sub.remove();
     if (timer) clearTimeout(timer);
   };

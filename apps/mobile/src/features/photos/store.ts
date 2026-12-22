@@ -68,9 +68,11 @@ export async function sweepPhotoFiles(files: PhotoFiles, keep: (photoId: string)
 /**
  * What a phone with or without a photo key may do, by the key the account names (set_photo_key): a
  * phone with none sets one up only while the account has none, else it restores the account's key
- * from its phrase; a phone whose key isn't the account's (made offline on a second phone) restores too.
+ * from its phrase. A phone with a key opens photos only once its mirror shows the account naming that
+ * key (`waiting` until the pull brings it: a photo recorded before would be refused here).
  */
-export function photoKeyStep(phoneKeyId: string | null, accountKeyId: string | null): 'set_up' | 'restore' | 'open' {
+export function photoKeyStep(phoneKeyId: string | null, accountKeyId: string | null): 'set_up' | 'restore' | 'waiting' | 'open' {
   if (!phoneKeyId) return accountKeyId ? 'restore' : 'set_up';
-  return accountKeyId && accountKeyId !== phoneKeyId ? 'restore' : 'open';
+  if (!accountKeyId) return 'waiting';
+  return accountKeyId === phoneKeyId ? 'open' : 'restore';
 }

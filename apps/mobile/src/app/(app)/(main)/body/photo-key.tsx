@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { guarded } from '../../../../features/diet/actions';
 import { keyIdOf, newPhotoKey } from '../../../../features/photos/crypto';
 import { usePhotoKey } from '../../../../features/photos/hooks';
+import { checkKeySetup, nameNewPhotoKey, otherKeyNamed, restorePhotoKey, type KeySetup } from '../../../../features/photos/keySetup';
 import { useAccountPhotoKey } from '../../../../features/photos/PhotoGate';
 import { keyOfPhrase, phraseOf, PHRASE_WORDS } from '../../../../features/photos/phrase';
 import { savePhotoKey, unlockPhotos } from '../../../../features/photos/service';
@@ -22,7 +23,8 @@ const CHECK_WORDS = 2;
  * The photo key's recovery phrase (lifestyle O-6 (b)). `new`: a key is made, its 24 words are shown,
  * and it is kept only once the user types back two of them. `restore`: the phrase typed in (whole
  * words or their first four letters) gives the key back on a new phone; it must be the key the account
- * names. A key is made only while the account names none, and the account names it before it is kept. `show`: this phone's phrase again, behind the photo lock.
+ * names. A key is made only once a pull shows the account naming none (never offline), and a key is
+ * kept only once a sync shows the account naming it (features/photos/keySetup.ts). `show`: this phone's phrase again, behind the photo lock.
  */
 export default function PhotoKeyScreen() {
   const { mode } = useLocalSearchParams<{ mode: 'new' | 'restore' | 'show' }>();
@@ -61,17 +63,22 @@ function Create() {
   }, []);
   const [typed, setTyped] = useState<string[]>(ask.map(() => ''));
   const account = useAccountPhotoKey();
-  // Pull first, so a key another phone already named is known before a second one is made.
-  useEffect(() => void engine.sync().catch(() => {}), [engine]);
+  const [setup, setSetup] = useState<KeySetup>({ kind: 'checking' });
+  // Pull first, so a key another phone already named is known before a second one is made; offline, no key is made.
+  const check = useCallback(() => {
+    setSetup({ kind: 'checking' });
+    void checkKeySetup(engine).then(setSetup);
+  }, [engine]);
+  useEffect(check, [check]);
   const ok = ask.every((pos, i) => typed[i]!.trim().toLowerCase() === words[pos]);
   const keep = async () => {
-    // The account names the key first (refused when it already names another), then this phone keeps it.
-    const named = await guarded(() => engine.run('set_photo_key', { keyId: keyIdOf(key) }));
-    if (!named) return;
-    await savePhotoKey(engine.owner, key);
-    router.back();
+    // The account names the key first (refused when it already names another); this phone keeps it once a sync shows that.
+    const r = await guarded(() => nameNewPhotoKey(engine, key, (k) => savePhotoKey(engine.owner, k)));
+    if (!r) return;
+    if (r.kind === 'kept') router.back();
+    else setSetup(r);
   };
-  if (account)
+  if (otherKeyNamed(account, keyIdOf(key), setup))
     return (
       <View style={{ gap: t.space.lg }}>
         <PageHeader eyebrow="Progress photos" title="Recovery phrase" />
@@ -87,7 +94,12 @@ function Create() {
       {ask.map((pos, i) => (
         <Field key={pos} label={`Word ${pos + 1}`} value={typed[i]} onChangeText={(v) => setTyped(typed.map((x, j) => (j === i ? v : x)))} autoCapitalize="none" autoCorrect={false} />
       ))}
-      <PrimaryButton label="I’ve saved it" disabled={!ok} onPress={() => void keep()} />
+      {setup.kind === 'offline' && <Body tone="muted">{setup.reason}</Body>}
+      {setup.kind === 'offline' ? (
+        <PrimaryButton label="Try again" onPress={check} />
+      ) : (
+        <PrimaryButton label="I’ve saved it" disabled={!ok || setup.kind !== 'ready'} onPress={() => void keep()} />
+      )}
     </View>
   );
 }
@@ -97,12 +109,14 @@ function Restore() {
   const { engine } = useUserScope();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const account = useAccountPhotoKey();
   const restore = async () => {
     const r = keyOfPhrase(text);
     if (!r.ok) return setError(r.reason);
-    if (keyIdOf(r.key) !== account) return setError('That phrase is a real one, but it isn’t the key your photos were sealed with.');
-    await savePhotoKey(engine.owner, r.key);
+    // Kept once a sync shows the account naming this key.
+    const kept = await guarded(() => restorePhotoKey(engine, r.key, (k) => savePhotoKey(engine.owner, k)));
+    if (!kept) return;
+    if (kept.kind === 'offline') return setError(kept.reason);
+    if (kept.kind === 'other') return setError('That phrase is a real one, but it isn’t the key your photos were sealed with.');
     router.back();
   };
   return (

@@ -290,7 +290,8 @@ export const recordBodyPhoto = defineCommand({
 export const setPhotoKey = defineCommand({
   name: 'set_photo_key',
   title: 'Name the photo key',
-  description: 'Records which key the user’s progress photos are sealed with (O-6 (b)), once, from the phone that made it: another phone then restores that key from its recovery phrase instead of making a second one. The key itself never leaves the phone.',
+  description:
+    'Records which key the user’s progress photos are sealed with (O-6 (b)), once, from the phone that made it: another phone then restores that key from its recovery phrase instead of making a second one. The phone keeps the key only once a sync shows the account naming it. The key itself never leaves the phone.',
   ...appOnly,
   input: z.strictObject({ keyId: z.string().min(1).max(80) }),
   output: doneOut,
