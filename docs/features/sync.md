@@ -63,6 +63,7 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 - The live signal pulls unless it names this phone's own push; foreground, rejoin, reconnect and every push pull too.
 - `catalog.db` is device-wide (ADR 0051), attached as `cat`, filled on first launch from the release bundled with the app (`bundledExerciseRelease` over the catalogue snapshot and vectors), then deltas.
 - A new baseline (mirror hash) drops the mirror and its overlay and takes a snapshot, keeping unsent commands; a new engine layout starts the file over. In development nothing is migrated.
+- A change to the engine's own tables (`ENGINE_SCHEMA_HASH`, as dropping `_pending.awaited` did) starts the file over on upgrade, so a phone's unsent changes are lost: ship such a build only to phones with an empty queue (the no-migration rule).
 
 - A deleted account: sync answers 401 `account_deleted`; the phone forgets the account's files and signs out (`docs/features/your-data.md`).
 
