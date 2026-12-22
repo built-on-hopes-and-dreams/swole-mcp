@@ -1161,6 +1161,11 @@ create table app.body_photos (                                -- root (B-4); met
   check (storage_path = owner_id::text || '/' || id::text || '.jpg'));
 create index body_photos_day on app.body_photos (owner_id, day);
 -- A row is written only after its upload succeeds; deleting a row queues a delete_storage job.
+create table app.photo_keys (                                 -- root (O-6 (b)); which key the user's photos are sealed with, set once by the phone that made it
+  owner_id uuid primary key references app.accounts on delete cascade,
+  key_id text not null check (char_length(key_id) between 1 and 80),
+  created_at timestamptz not null,
+  seq bigint not null default 0, version bigint not null default 0);
 
 -- ════════════════════════════════════════════════════════════════════════════
 -- 12. Sleep and steps
@@ -1818,7 +1823,8 @@ insert into sync.tables (name, rank, root, root_fk, root_key, root_key_type, key
   ('sleep_session_tags', 65, 'sleep_sessions', 'session_id', 'id', 'uuid', array['owner_id','session_id','tag_id'], 'health', 'write:sleep', 'hard', false),
   ('sleep_checkins', 66, null, null, null, null, array['owner_id','day'], 'health', 'write:sleep', 'hard', false),
   ('sleep_checkin_tags', 67, 'sleep_checkins', 'day', 'day', 'date', array['owner_id','day','tag_id'], 'health', 'write:sleep', 'hard', false),
-  ('step_counts', 68, null, null, null, null, array['owner_id','day','source_id'], 'health', null, 'hard', false);
+  ('step_counts', 68, null, null, null, null, array['owner_id','day','source_id'], 'health', null, 'hard', false),
+  ('photo_keys', 69, null, null, null, null, array['owner_id'], 'private', null, 'never', false);
 insert into sync.column_writers (table_name, column_name, actor_kind) values
   ('nutrition_plans','confirmed_at','app'), ('nutrition_plans','confirmed_energy_floor_j','app'), ('nutrition_plans','confirmed_loss_kg_per_week','app');
 select sync.register(name) from sync.tables order by rank;

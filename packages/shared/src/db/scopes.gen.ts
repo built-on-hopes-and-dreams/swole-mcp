@@ -71,5 +71,6 @@ export const SCOPE_OF_TABLE = {
   sleep_checkins: 'write:sleep',
   sleep_checkin_tags: 'write:sleep',
   step_counts: null,
+  photo_keys: null,
 } as const satisfies Record<string, WriteScope | null>;
 export type OwnedTableName = keyof typeof SCOPE_OF_TABLE;

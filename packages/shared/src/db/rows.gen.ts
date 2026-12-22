@@ -588,6 +588,16 @@ const nutrition_plansRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) 
 const nutrition_plansRow = z.strictObject(nutrition_plansShape).superRefine(nutrition_plansRules);
 const nutrition_plansWrite = z.strictObject(omit(nutrition_plansShape, ["seq","version"])).superRefine(nutrition_plansRules);
 
+const photo_keysShape = {
+    owner_id: z.guid(),
+    key_id: z.string().refine((v) => sql.and(sql.not(sql.lt(sql.len(v), 1)), sql.not(sql.lt(80, sql.len(v)))) !== false, { message: "check photo_keys_key_id_check" }).meta({"minLength":1,"maxLength":80}),
+    created_at: z.iso.datetime({ offset: true }),
+    seq: z.int(),
+    version: z.int(),
+};
+const photo_keysRow = z.strictObject(photo_keysShape);
+const photo_keysWrite = z.strictObject(omit(photo_keysShape, ["seq","version"]));
+
 const privacy_audiencesShape = {
     owner_id: z.guid(),
     privacy_kind: z.string(),
@@ -1201,6 +1211,7 @@ export const ROW = {
   nutrition_plan_pinned_nutrients: nutrition_plan_pinned_nutrientsRow,
   nutrition_plan_targets: nutrition_plan_targetsRow,
   nutrition_plans: nutrition_plansRow,
+  photo_keys: photo_keysRow,
   privacy_audiences: privacy_audiencesRow,
   privacy_settings: privacy_settingsRow,
   profiles: profilesRow,
@@ -1275,6 +1286,7 @@ export const WRITE = {
   nutrition_plan_pinned_nutrients: nutrition_plan_pinned_nutrientsWrite,
   nutrition_plan_targets: nutrition_plan_targetsWrite,
   nutrition_plans: nutrition_plansWrite,
+  photo_keys: photo_keysWrite,
   privacy_audiences: privacy_audiencesWrite,
   privacy_settings: privacy_settingsWrite,
   profiles: profilesWrite,

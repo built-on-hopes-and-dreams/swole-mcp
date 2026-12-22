@@ -276,8 +276,30 @@ export const recordBodyPhoto = defineCommand({
   annotations: write,
   async run(input, tx) {
     notFuture(tx, input.at, ['at']);
+    // Every photo is sealed with the one key the account names (set_photo_key): one sealed with
+    // another (a second phone's own key) could never be opened by the others, so it is refused.
+    const [key] = await tx.select('photo_keys', {}, [], 1);
+    if (key?.key_id !== input.keyId)
+      throw new CommandError('invalid', key ? 'This photo is sealed with a photo key that isn’t your account’s. Enter your recovery phrase on this phone.' : 'Set up your photo key first.', { path: ['keyId'] });
     const cur = await tx.aggregate('body_photo', { id: input.photoId });
     await tx.put('body_photo', cur, { id: input.photoId, at: input.at, poseId: input.pose, width: input.width, height: input.height, keyId: input.keyId });
+    return { notices: [] };
+  },
+});
+
+export const setPhotoKey = defineCommand({
+  name: 'set_photo_key',
+  title: 'Name the photo key',
+  description: 'Records which key the user’s progress photos are sealed with (O-6 (b)), once, from the phone that made it: another phone then restores that key from its recovery phrase instead of making a second one. The key itself never leaves the phone.',
+  ...appOnly,
+  input: z.strictObject({ keyId: z.string().min(1).max(80) }),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    const [cur] = await tx.select('photo_keys', {}, [], 1);
+    if (cur?.key_id === input.keyId) return { notices: [] };
+    if (cur) throw new CommandError('conflict', 'Your account already has a photo key: enter its recovery phrase on this phone.', { path: ['keyId'] });
+    tx.insert('photo_keys', { key_id: input.keyId, created_at: tx.now });
     return { notices: [] };
   },
 });
@@ -298,4 +320,4 @@ export const deleteBodyPhoto = defineCommand({
   },
 });
 
-export const BODY_COMMANDS = [logBodyFat, updateBodyFat, deleteBodyFat, logMeasurements, updateMeasurement, deleteMeasurement, listBody, logCycleMarker, deleteCycleMarker, recordBodyPhoto, deleteBodyPhoto];
+export const BODY_COMMANDS = [logBodyFat, updateBodyFat, deleteBodyFat, logMeasurements, updateMeasurement, deleteMeasurement, listBody, logCycleMarker, deleteCycleMarker, setPhotoKey, recordBodyPhoto, deleteBodyPhoto];

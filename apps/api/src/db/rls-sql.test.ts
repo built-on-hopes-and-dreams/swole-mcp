@@ -28,7 +28,8 @@ describe('row-level security', { skip: PG_BIN ? false : 'no Postgres binaries (s
         `insert into app.consents (owner_id, id, purpose, notice_version, granted_at) values (${q(A)}, ${q(u(7))}, 'health_data', 'v1', now());
          insert into app.cycle_markers (owner_id, id, day, flow_id, source_id) values (${q(A)}, ${q(u(8))}, '2026-12-19', 'light', ${manualSource(A)});
          insert into app.body_photos (owner_id, id, at, utc_offset_min, pose_id, storage_path, width, height, cipher, key_id)
-           values (${q(A)}, ${q(u(9))}, now(), 330, 'front', '${A}/${u(9)}.jpg', 1200, 1600, 'aes-256-gcm', 'k1');`,
+           values (${q(A)}, ${q(u(9))}, now(), 330, 'front', '${A}/${u(9)}.jpg', 1200, 1600, 'aes-256-gcm', 'k1');
+         insert into app.photo_keys (owner_id, key_id, created_at) values (${q(A)}, 'k1', now());`,
     );
   });
   after(async () => {
@@ -51,7 +52,7 @@ describe('row-level security', { skip: PG_BIN ? false : 'no Postgres binaries (s
     assert.ok(n(health, `select 1 from sync.change_rows where read_class = 'health'`) > 0);
   });
 
-  test('an agent never reads private rows (consents, cycle markers, photos), whatever it was granted', () => {
+  test('an agent never reads private rows (consents, cycle markers, photos and their key), whatever it was granted', () => {
     const all = agent(['read', 'read:health', 'write:workouts', 'write:templates', 'write:routines', 'write:exercises', 'write:diet', 'write:body', 'write:sleep']);
     for (const t of OWNED_TABLES.filter((x) => x.readClass === 'private')) {
       assert.equal(n(all, `select 1 from app.${t.name}`), 0, t.name);

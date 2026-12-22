@@ -151,6 +151,8 @@ export const REGISTRY: readonly TableDef[] = [
   root('sleep_checkins', 66, { key: ['owner_id', 'day'], readClass: 'health', writeScope: 'write:sleep', deleteMode: 'hard', dateColumn: 'day' }),
   child('sleep_checkin_tags', 67, 'sleep_checkins', { rootFk: 'day', rootKey: 'day', rootKeyType: 'date', key: ['owner_id', 'day', 'tag_id'], readClass: 'health', writeScope: 'write:sleep', deleteMode: 'hard' }),
   root('step_counts', 68, { key: ['owner_id', 'day', 'source_id'], readClass: 'health', writeScope: null, deleteMode: 'hard', dateColumn: 'day' }),
+  // ── photo key ──
+  root('photo_keys', 69, { key: ['owner_id'], readClass: 'private', writeScope: null, deleteMode: 'never' }),
 
   // ── server-owned: written by API routes and app.social_* security-definer functions; never mirrored ──
   ...other(

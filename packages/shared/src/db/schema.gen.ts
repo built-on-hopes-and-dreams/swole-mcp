@@ -1399,6 +1399,24 @@ export const SCHEMA = {
     exclusions: [],
     indexes: [{"name":"perf_metrics_pkey","unique":true,"method":"btree","keys":["id"],"desc":[false],"predicate":null}],
   },
+  photo_keys: {
+    kind: "owned",
+    columns: [
+      { name: "owner_id", type: "uuid", nullable: false, generated: null, default: null },
+      { name: "key_id", type: "text", nullable: false, generated: null, default: null },
+      { name: "created_at", type: "timestamp with time zone", nullable: false, generated: null, default: null },
+      { name: "seq", type: "bigint", nullable: false, generated: null, default: "0" },
+      { name: "version", type: "bigint", nullable: false, generated: null, default: "0" },
+    ],
+    /** Columns a write names: no generated column, no seq or version. */
+    write: ["owner_id","key_id","created_at"],
+    primaryKey: ["owner_id"],
+    uniques: [],
+    foreignKeys: [{"name":"photo_keys_owner_id_fkey","columns":["owner_id"],"refSchema":"app","refTable":"accounts","refColumns":["id"],"onDelete":"cascade","onUpdate":"no action","setNullColumns":null,"deferrable":false}],
+    checks: [{"name":"photo_keys_key_id_check","def":"CHECK (((char_length(key_id) >= 1) AND (char_length(key_id) <= 80)))"}],
+    exclusions: [],
+    indexes: [{"name":"photo_keys_pkey","unique":true,"method":"btree","keys":["owner_id"],"desc":[false],"predicate":null}],
+  },
   photo_poses: {
     kind: "lookup",
     columns: [

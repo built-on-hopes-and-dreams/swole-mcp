@@ -71,7 +71,7 @@ function store(start = '2026-12-14T16:00:00.000Z', birthDate = '1995-05-01') {
 test('scopes: lifestyle tools need read:health or a lifestyle write scope; photos and cycle markers are app-only', () => {
   const lifestyle = ['find_foods', 'get_day', 'log_food', 'set_nutrition_plan', 'log_body_fat', 'list_body', 'log_sleep', 'list_sleep'];
   for (const n of lifestyle) assert.equal(commandReadClass(commandByName(n)!), 'health', n);
-  for (const n of ['log_cycle_marker', 'record_body_photo', 'delete_body_photo', 'confirm_nutrition_plan', 'update_lifestyle_settings', 'update_meal_slots'])
+  for (const n of ['log_cycle_marker', 'set_photo_key', 'record_body_photo', 'delete_body_photo', 'confirm_nutrition_plan', 'update_lifestyle_settings', 'update_meal_slots'])
     assert.deepEqual(commandByName(n)!.actors, ['app'], n);
   assert.equal(SCOPE_OF_TABLE.body_photos, null);
   assert.equal(SCOPE_OF_TABLE.cycle_markers, null);
@@ -406,10 +406,25 @@ test('app-only lifestyle commands: settings, meal slots, cycle markers, photo re
   await s.run('log_cycle_marker', { day: '2026-12-10', flow: 'light' }, { actor: APP });
   assert.equal(s.db.all('cycle_markers').length, 1);
   const photoId = randomUUID();
+  await s.run('set_photo_key', { keyId: 'k1' }, { actor: APP });
   await s.run('record_body_photo', { photoId, at: '2026-12-14T08:00:00+05:30', pose: 'front', width: 1200, height: 1600, keyId: 'k1' }, { actor: APP });
   assert.equal(s.db.all('body_photos')[0]!.storage_path, `${OWNER}/${photoId}.jpg`);
   await s.run('delete_body_photo', { photoId }, { actor: APP });
   assert.equal(s.db.all('body_photos').length, 0);
+});
+
+test('the photo key is named once: a second phone’s own key is refused, and so is a photo sealed with a key the account doesn’t name', async () => {
+  const s = store();
+  const photo = (keyId: string) => s.run('record_body_photo', { photoId: randomUUID(), at: '2026-12-14T08:00:00+05:30', pose: 'front', width: 1200, height: 1600, keyId }, { actor: APP });
+  await assert.rejects(() => photo('k1'), (e: unknown) => e instanceof CommandError && e.code === 'invalid', 'no key named yet');
+  await s.run('set_photo_key', { keyId: 'k1' }, { actor: APP });
+  await s.run('set_photo_key', { keyId: 'k1' }, { actor: APP });
+  assert.equal(s.db.all('photo_keys').length, 1, 'the same key again is nothing');
+  await assert.rejects(() => s.run('set_photo_key', { keyId: 'k2' }, { actor: APP }), (e: unknown) => e instanceof CommandError && e.code === 'conflict');
+  await assert.rejects(() => photo('k2'), (e: unknown) => e instanceof CommandError && e.code === 'invalid');
+  await photo('k1');
+  assert.equal(s.db.all('body_photos').length, 1);
+  assert.equal(SCOPE_OF_TABLE.photo_keys, null);
 });
 
 test('get_nutrition_summary: nutrient coverage over complete days and, asked for, the expenditure at each week’s end', async () => {
