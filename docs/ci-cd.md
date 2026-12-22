@@ -34,11 +34,11 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 3. `npm run deploy` (all) or `npm run deploy:db` / `deploy:api` / `deploy:mobile`.
 
 ## One-time move to the single baseline (relational schema, ADR 0047)
-The hosted database still has the 13 old migrations; this branch replaces them with one baseline, so `deploy:db` would stop on the history mismatch. Once, from the laptop (with `.env.deploy` and Docker running for `supabase db dump`):
-1. `npm run deploy:cutover -- --yes-reset-hosted-database`: backs up schema and data to `~/swole-backups/<project>-<time>/` (outside the repo; private), drops the old avatar storage policies and auth trigger that a reset keeps, runs `supabase db reset --remote` (the baseline and seeds), checks the history, sets a new swole_api password and writes the API's `DATABASE_URL` to `render-DATABASE_URL.txt` in that folder, then copies missing exercise photos.
+The hosted database still has the 12 old migrations; this branch replaces them with one baseline, so `deploy:db` would stop on the history mismatch. Once, from the laptop (`.env.deploy`, `npx supabase login`, Docker running for `supabase db dump`):
+1. `npm run deploy:cutover -- --yes-replace-hosted-schema`. It backs up schema and data (sign-in accounts included) to `~/swole-backups/<project>-<time>/`, outside the repo; in one transaction drops every old object in `public`, the old storage and realtime policies and the old auth trigger; marks the 12 old migrations reverted and pushes the baseline and seeds; checks the history and that every sign-in account has an app account; sets swole_api's password (sent as a SCRAM verifier) and writes the API's `DATABASE_URL` to `render-DATABASE_URL.txt` in the backup folder; copies missing exercise photos. It never runs `supabase db reset --remote`, which empties the auth tables.
 2. Render → swole-mcp-api → Environment → `DATABASE_URL` = that file's line.
 3. `npm run deploy`.
-What it wipes: every table of the old app schema (workouts, templates, routines, profiles, feed, agent grants). What it keeps: sign-in accounts (`auth.users`; the reset leaves Supabase's own `auth` and `storage` schemas, and the baseline gives each account an app account) and storage files (avatars, exercise photos). Rollback: restore `schema.sql` and `data.sql` from the backup folder with psql into a fresh project, then deploy the old commit.
+Wiped: every table of the old app in `public` (workouts, templates, routines, profiles, feed, agent grants). Kept: sign-in accounts (`auth.users`; everyone onboards again) and storage files (avatars, exercise photos). Rollback: restore `schema.sql` and `data.sql` from the backup folder with psql into a fresh project, then deploy the old commit.
 
 ## Configuration
 
