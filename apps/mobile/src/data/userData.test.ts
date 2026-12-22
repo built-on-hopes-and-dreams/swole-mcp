@@ -8,13 +8,28 @@ import assert from 'node:assert/strict';
 import { fakeExpoSqlite } from '../../test/fake-expo-sqlite';
 import { phoneKit, settle } from '../../test/phone-kit';
 import { backgroundRunFor, runStop } from '../features/background/run';
-import { AccountDeletedError, endWhenSignedOut } from './userData';
+import { AccountDeletedError, deleteDeletedAtLaunch, followSignedInUser } from './userData';
 import { FilesLeftOpenError } from './userFiles';
 
 const A = '00000000-0000-4000-8000-0000000000a1';
 const B = '00000000-0000-4000-8000-0000000000b2';
 const fileA = `user-${A}.rel.db`;
 const opensOf = (log: string[], file: string) => log.filter((l) => l.startsWith(`open ${file}`)).length;
+
+type SessionState = { user: { id: string } | null };
+/** The session store as the host follows it (auth/session.ts's zustand store): `set` signs in or out. */
+function fakeSession(first: string | null) {
+  let user: { id: string } | null = first ? { id: first } : null;
+  const listeners = new Set<(s: SessionState, p: SessionState) => void>();
+  return {
+    subscribe: (fn: (s: SessionState, p: SessionState) => void) => (listeners.add(fn), () => void listeners.delete(fn)),
+    set: (id: string | null) => {
+      const prev = user;
+      user = id ? { id } : null;
+      listeners.forEach((fn) => fn({ user }, { user: prev }));
+    },
+  };
+}
 
 test('the native rule the app lives by: a second plain open of an open file gets its connection, where attaching the catalogue again fails', () => {
   const files = phoneKit().files;
@@ -73,20 +88,13 @@ test('after a close the next lease opens the file afresh: the closed engine is n
 
 test('sign-out closes the user’s data at once: holders halted, their leases awaited, engine stopped, files closed; signing in again opens afresh', async () => {
   const k = phoneKit();
-  let user: { id: string } | null = { id: A };
-  const listeners = new Set<(s: { user: { id: string } | null }, p: { user: { id: string } | null }) => void>();
-  const session = { subscribe: (fn: (s: { user: { id: string } | null }, p: { user: { id: string } | null }) => void) => (listeners.add(fn), () => void listeners.delete(fn)) };
-  const set = (next: { id: string } | null) => {
-    const prev = user;
-    user = next;
-    listeners.forEach((fn) => fn({ user }, { user: prev }));
-  };
-  endWhenSignedOut(session, k.userData);
+  const session = fakeSession(A);
+  followSignedInUser(session, k.userData);
   const halted: string[] = [];
   const screens = k.userData.acquire(A, { name: 'screens', halt: () => void halted.push('screens') });
   const run = k.userData.acquire(A, { name: 'background run', halt: () => void halted.push('background run') });
   await screens.ready;
-  set(null);
+  session.set(null);
   await settle();
   assert.deepEqual(halted.sort(), ['background run', 'screens']);
   assert.equal(k.userData.state(A), 'open', 'still open: both leases are held');
@@ -158,8 +166,9 @@ test('a deleted account’s files go once closed, never while open; a launch del
   assert.ok(k.files.log.indexOf(`close ${fileA}`) < k.files.log.indexOf(`delete ${fileA}`));
   assert.equal(await k.files.exists(`user-${A}.db`), false);
   assert.equal(await k.files.exists(fileA), false);
-  assert.equal(k.forgotten.has(A), true, 'marked for good');
+  assert.equal(k.forgotten.has(A), true, 'still marked: a lease from before may come');
   await k.userData.deleteForgotten(); // the next launch: nothing left, nothing fails
+  assert.equal(k.forgotten.has(A), false, 'the next launch ends the mark: its files are gone');
 });
 
 test('a deleted account is never opened again: a lease that waited on its close is refused, and its files are gone before the close resolves', async () => {
@@ -250,4 +259,133 @@ test('the fake refuses a delete while another connection has the file open', () 
   const files = fakeExpoSqlite(phoneKit().files.directory);
   files.openSync('x.db', { useNewConnection: true });
   assert.throws(() => files.deleteSync('x.db'), /currently open/);
+});
+
+/** What the app does on a 401 `account_deleted` (api/client.ts): mark the account, then sign out. */
+function accountGone(k: ReturnType<typeof phoneKit>, session: ReturnType<typeof fakeSession>, userId: string) {
+  k.forgotten.add(userId);
+  session.set(null);
+}
+
+test('a 401 account_deleted, then the same account signs in again: its old files are deleted and it opens a new, empty mirror', async () => {
+  const k = phoneKit();
+  const session = fakeSession(A);
+  followSignedInUser(session, k.userData);
+  const screens = k.userData.acquire(A, { name: 'screens', halt: () => screens.release() });
+  const old = await screens.ready;
+  await old.engine.run('start_workout', { name: 'before the cutover' });
+  accountGone(k, session, A); // the server had no account rows for a valid sign-in (a cutover)
+  await settle();
+  assert.equal(k.userData.state(A), 'closed');
+  assert.equal(await k.files.exists(fileA), false, 'the old mirror is gone');
+  session.set(A); // signs in again: the sign-in proves the account exists
+  const again = k.userData.acquire(A, { name: 'screens' });
+  const fresh = await again.ready;
+  assert.notEqual(fresh.engine, old.engine);
+  assert.notEqual(fresh.engine.clientId, old.engine.clientId, 'a new mirror, registered anew');
+  assert.deepEqual(fresh.engine.read('workouts'), [], 'no stale rows: it syncs from the server');
+  assert.equal(k.forgotten.has(A), false, 'the mark ended');
+  assert.equal(k.userData.state(A), 'open');
+  again.release();
+  await settle();
+  assert.deepEqual(k.files.open(), []);
+});
+
+test('signing in again while the sign-out still closes the data: the new lease waits for the close and the deletion, then opens anew', async () => {
+  const k = phoneKit();
+  const session = fakeSession(A);
+  followSignedInUser(session, k.userData);
+  // A holder that lets go only later: the close waits on it.
+  const run = k.userData.acquire(A, { name: 'background run' });
+  const old = await run.ready;
+  await old.engine.run('start_workout', { name: 'stale' });
+  accountGone(k, session, A);
+  session.set(A);
+  const again = k.userData.acquire(A, { name: 'screens' });
+  await settle();
+  assert.equal(again.current(), null, 'waits: the old data is still closing');
+  run.release();
+  const fresh = await again.ready;
+  assert.ok(k.files.log.indexOf(`delete ${fileA}`) < k.files.log.findLastIndex((l) => l.startsWith(`open ${fileA}`)), 'deleted before it opened again');
+  assert.equal(opensOf(k.files.log, fileA), 2);
+  assert.deepEqual(fresh.engine.read('workouts'), []);
+  assert.equal(k.forgotten.has(A), false);
+  again.release();
+  await settle();
+  assert.deepEqual(k.files.open(), []);
+});
+
+test('a real deletion: the files go, a late lease is refused, nothing reopens them; another account signing in changes nothing; the next launch ends the mark', async () => {
+  const k = phoneKit();
+  const session = fakeSession(A);
+  followSignedInUser(session, k.userData);
+  const screens = k.userData.acquire(A, { name: 'screens', halt: () => screens.release() });
+  await screens.ready;
+  accountGone(k, session, A);
+  // A background run that read the user id before the sign-out.
+  const late = k.userData.acquire(A, { name: 'background run' });
+  await assert.rejects(late.ready, AccountDeletedError);
+  await settle();
+  assert.equal(await k.files.exists(fileA), false);
+  assert.equal(await k.files.exists(`user-${A}.db`), false);
+  session.set(B); // a deleted account never signs in again; someone else may
+  const b = k.userData.acquire(B, { name: 'screens' });
+  await b.ready;
+  await assert.rejects(k.userData.acquire(A, { name: 'background run' }).ready, AccountDeletedError);
+  assert.equal(opensOf(k.files.log, fileA), 1, 'never reopened');
+  assert.equal(k.forgotten.has(A), true);
+  await deleteDeletedAtLaunch({ signedIn: B, forgotten: { list: () => [...k.forgotten] }, signOut: async () => assert.fail('B is not marked'), host: k.userData });
+  assert.equal(k.forgotten.size, 0, 'the list holds only accounts marked since the last launch');
+  b.release();
+  await settle();
+  assert.deepEqual(k.files.open(), []);
+});
+
+test('at launch a marked account still signed in (the app ended between the mark and its sign-out) is signed out before its files go', async () => {
+  const k = phoneKit();
+  const l = k.userData.acquire(A, { name: 'screens' });
+  await l.ready;
+  l.release();
+  await settle();
+  k.forgotten.add(A); // marked; the app ended before the sign-out
+  const log: string[] = [];
+  await deleteDeletedAtLaunch({
+    signedIn: A,
+    forgotten: { list: () => [...k.forgotten] },
+    signOut: async () => {
+      log.push('signed out');
+      assert.ok(await k.files.exists(fileA), 'the files go after the sign-out');
+    },
+    host: k.userData,
+  });
+  assert.deepEqual(log, ['signed out']);
+  assert.equal(await k.files.exists(fileA), false);
+  assert.equal(k.forgotten.has(A), false);
+});
+
+test('signing in again when the old files cannot be deleted yet: the mark stays and the lease gets the error; Try again readmits', async () => {
+  const k = phoneKit();
+  const session = fakeSession(null);
+  const l = k.userData.acquire(A, { name: 'screens' });
+  await l.ready;
+  l.release();
+  await settle();
+  k.forgotten.add(A);
+  const holder = k.files.openSync(fileA, { useNewConnection: true }); // something keeps the file: its delete is refused
+  const opened = opensOf(k.files.log, fileA);
+  const warned: string[] = [];
+  followSignedInUser(session, k.userData, (m) => void warned.push(m));
+  session.set(A);
+  await assert.rejects(k.userData.acquire(A, { name: 'screens' }).ready, /currently open/);
+  assert.equal(k.forgotten.has(A), true, 'still marked: its old files are there');
+  assert.equal(opensOf(k.files.log, fileA), opened, 'the old file was not opened by the host');
+  assert.ok(warned.some((m) => /signed in again failed/.test(m)), 'the failure is logged');
+  holder.closeSync();
+  const retry = k.userData.acquire(A, { name: 'screens' }); // Try again
+  const fresh = await retry.ready;
+  assert.deepEqual(fresh.engine.read('workouts'), []);
+  assert.equal(k.forgotten.has(A), false);
+  retry.release();
+  await settle();
+  assert.deepEqual(k.files.open(), []);
 });

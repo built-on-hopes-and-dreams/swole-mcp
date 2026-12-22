@@ -13,14 +13,14 @@ import * as Crypto from 'expo-crypto';
 import { defaultDatabaseDirectory, deleteDatabaseSync, openDatabaseAsync, openDatabaseSync } from 'expo-sqlite';
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import RNBlobUtil from 'react-native-blob-util';
-import { useSession } from '../auth/session';
+import { signOut, useSession } from '../auth/session';
 import { bundledExercises, deviceId, type BundledExercises, type BundledVectors } from './catalog';
 import { createEngine, type Engine } from './engine';
 import { forgottenAccounts } from './forget';
 import { loadFoodPack } from './foodPack';
 import type { SqliteFiles } from './sqlite';
 import { createPhoneData } from './phoneData';
-import { endWhenSignedOut } from './userData';
+import { deleteDeletedAtLaunch, followSignedInUser } from './userData';
 import { appPlatform, appVersion } from '../lib/appInfo';
 import { apiTransport } from './transport';
 
@@ -64,8 +64,16 @@ export const { deviceCatalog, userData } = createPhoneData({
   forgotten: forgottenAccounts,
 });
 
-// Sign-out or another account: the one before's data closes at once (screens and background halted first).
-endWhenSignedOut(useSession, userData);
+// Sign-out or another account: the one before's data closes at once (screens and background halted
+// first). An account signing in that the server had said was gone: its old files go, then it opens anew.
+followSignedInUser(useSession, userData);
+
+/**
+ * At launch (root layout): a deleted account still signed in is signed out, and the files left of
+ * deleted accounts go (data/userData.ts `deleteDeletedAtLaunch`).
+ */
+export const deleteDeletedAccounts = () =>
+  deleteDeletedAtLaunch({ signedIn: useSession.getState().user?.id ?? null, forgotten: forgottenAccounts, signOut, host: userData });
 
 /** A failed sync is tried again after this long, doubling up to the cap (ADR 0008's backoff). */
 const backoffMs = (attempt: number) => Math.min(15 * 60_000, 5_000 * 2 ** Math.max(0, attempt - 1));

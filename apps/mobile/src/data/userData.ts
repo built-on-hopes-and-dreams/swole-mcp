@@ -12,6 +12,11 @@
  *       └──next acquire── failed ◀──open failed (what it opened closed; its leases get the error)
  *                         stuck ◀──a file didn't close (on open or close): nothing opens again until the app restarts
  *
+ * An account the server says is gone (data/forget.ts marks it) is not opened while marked:
+ *
+ *     marked ──its data closes──▶ files deleted ──the account signs in again here (readmit)──▶ not marked ──acquire──▶ a new, empty mirror
+ *                                               └──the next launch (deleteForgotten)──▶ not marked
+ *
  * - One opening per user: leases taken while it opens (the screens and a background run starting
  *   together) wait for the same promise, so there is never a second connection to one file.
  * - The last lease's end closes the files a turn later, so a remount in the same commit (React
@@ -22,9 +27,12 @@
  *   lease to end, then closes: the engine and its timers stop before the file closes. Leases taken
  *   meanwhile wait for the close and get a fresh open.
  * - Files closed are never handed out again: a lease only ever gets the files of the open it waited for.
- * - A deleted account (marked for good, data/forget.ts) is never opened again: its leases are refused,
- *   those that waited on its close too. Its files are deleted in the `deleting` state, after the close
- *   and before the data counts as closed; or at the next launch.
+ * - A marked account (data/forget.ts: deleted here, or the server answered 401 `account_deleted`) is
+ *   never opened while marked: its leases are refused, those that waited on its close too. Its files are
+ *   deleted in the `deleting` state, after the close and before the data counts as closed; or at the
+ *   next launch. The mark ends only once its files are gone: when the account signs in again on this
+ *   phone (`readmit`; its leases wait for that), which a deleted account can't, or at the next launch
+ *   (`deleteForgotten`), when no lease from before can come. Its old files are never reopened.
  * - Closed means every connection closed: when a file doesn't close, the user's data stays `stuck`
  *   (its leases get the error) rather than open a second connection to the file. A JS reload or a
  *   restart closes every connection (the native module's onDestroy).
@@ -66,8 +74,19 @@ export interface UserDataHost {
    * failed (the data is closed all the same, unless it is `stuck`).
    */
   end(userId: string): Promise<void>;
-  /** Deletes the files left of every account deleted on this phone (closed ones; an open one's go with its close). */
+  /**
+   * At launch, once a marked account still signed in was signed out (`deleteDeletedAtLaunch`): deletes
+   * the files left of every marked account (closed ones; an open one's go with its close), and ends the
+   * mark of each whose files are gone. Rejects with what failed after trying them all (those stay marked).
+   */
   deleteForgotten(): Promise<void>;
+  /**
+   * The account signed in on this phone (not a session restored at launch): proof that it exists. If
+   * it is marked, its data closes, its old files are deleted, and then its mark ends, so its next lease
+   * opens a new, empty mirror that syncs from the server; its leases wait for this. Rejects with what
+   * failed (the mark stays; the account's next lease tries again).
+   */
+  readmit(userId: string): Promise<void>;
   state(userId: string): UserDataState;
   /** Users whose data is not closed (stuck included). */
   users(): ReadonlySet<string>;
@@ -118,8 +137,8 @@ function deferred<T>(): Deferred<T> {
 export function createUserDataHost(deps: {
   /** Opens the user's files (data/userFiles.ts behind the device catalogue); closes what it opened when it fails. */
   open: (userId: string) => Promise<UserFiles>;
-  /** Accounts deleted on this phone (data/forget.ts): never opened again, their files deleted. */
-  forgotten: { list: () => readonly string[] };
+  /** Marked accounts (data/forget.ts): never opened while marked, their files deleted; `remove` ends a mark. */
+  forgotten: { list: () => readonly string[]; remove: (userId: string) => void };
   /** Deletes a closed user's files (both, those still there); rejects if one can't go. */
   deleteFiles: (userId: string) => Promise<void>;
   /** Runs `fn` on a later turn (the deferred close). */
@@ -134,6 +153,10 @@ export function createUserDataHost(deps: {
   const sessions = new Map<string, Session>();
   /** Users whose last open failed, with its error, until the next acquire tries again from scratch. */
   const failed = new Map<string, unknown>();
+  /** Marked accounts that signed in again: their leases wait for `readmitting` and then open anew. */
+  const signedInAgain = new Set<string>();
+  /** A readmission under way, per user. */
+  const readmitting = new Map<string, Promise<void>>();
 
   const isForgotten = (userId: string) => deps.forgotten.list().includes(userId);
 
@@ -244,10 +267,43 @@ export function createUserDataHost(deps: {
     return s;
   };
 
+  /**
+   * Ends a marked account's mark once its data is over and its files are deleted. When a file can't go
+   * (or didn't close: stuck), the mark stays and this rejects; the next readmission tries again.
+   */
+  const readmitNow = (userId: string): Promise<void> => {
+    const under = readmitting.get(userId);
+    if (under) return under;
+    const p = (async () => {
+      const s = sessions.get(userId);
+      if (s) {
+        // The sign-out before this sign-in ended it already (endWhenSignedOut); else end it now. Its
+        // close deletes the files (it is marked); a failed engine stop still closes them.
+        await end(s).catch((e: unknown) => {
+          if (!(e instanceof FilesLeftOpenError)) warn("closing a deleted account's data failed", e);
+        });
+        await s.over.promise;
+        if (sessions.get(userId) === s) throw s.error; // stuck: a file didn't close
+      }
+      await deps.deleteFiles(userId);
+      deps.forgotten.remove(userId);
+      signedInAgain.delete(userId);
+    })().finally(() => readmitting.delete(userId));
+    readmitting.set(userId, p);
+    return p;
+  };
+
   const join = (lease: Lease, userId: string) => {
     if (lease.ended) return;
     if (isForgotten(userId)) {
-      lease.ready.reject(new AccountDeletedError());
+      if (!signedInAgain.has(userId)) {
+        lease.ready.reject(new AccountDeletedError());
+        return;
+      }
+      readmitNow(userId).then(
+        () => join(lease, userId),
+        (e: unknown) => lease.ready.reject(e),
+      );
       return;
     }
     const s = sessions.get(userId);
@@ -326,8 +382,23 @@ export function createUserDataHost(deps: {
       await end(s);
     },
     async deleteForgotten() {
-      // An account with a session is deleted by its close (or stays, stuck); leases of all of them are refused.
-      for (const id of deps.forgotten.list()) if (!sessions.has(id)) await deleteFiles(id);
+      const errors: unknown[] = [];
+      for (const id of deps.forgotten.list()) {
+        // An account with data not closed is deleted by its close (or stays, stuck); one signing in again is readmitted.
+        if (sessions.has(id) || readmitting.has(id)) continue;
+        try {
+          await deps.deleteFiles(id);
+          deps.forgotten.remove(id);
+        } catch (e) {
+          errors.push(e);
+        }
+      }
+      if (errors.length) throw new AggregateError(errors, "the files of a deleted account couldn't be deleted yet; the next launch tries again");
+    },
+    readmit(userId) {
+      if (!isForgotten(userId)) return Promise.resolve();
+      signedInAgain.add(userId);
+      return readmitNow(userId);
     },
     state: (userId) => sessions.get(userId)?.state ?? (failed.has(userId) ? 'failed' : 'closed'),
     users: () => new Set(sessions.keys()),
@@ -335,16 +406,37 @@ export function createUserDataHost(deps: {
 }
 
 /**
- * The auth side of the host: when the signed-in user changes (sign-out, or another account signs in),
- * the one before's data closes at once (its screens and background run halted first). Returns stop.
+ * The auth side of the host. When the signed-in user changes (sign-out, or another account signs in),
+ * the one before's data closes at once (its screens and background run halted first). When an account
+ * signs in (the user becomes it; a session restored at launch is not a change), it is readmitted: a
+ * marked account's old files go and its mark ends before its data opens. Returns stop.
  */
-export function endWhenSignedOut(
+export function followSignedInUser(
   session: { subscribe: (fn: (s: { user: { id: string } | null }, prev: { user: { id: string } | null }) => void) => () => void },
-  host: Pick<UserDataHost, 'end'>,
+  host: Pick<UserDataHost, 'end' | 'readmit'>,
   warn: (message: string, e: unknown) => void = (m, e) => console.warn(`[user data] ${m}`, e),
 ): () => void {
   return session.subscribe((s, prev) => {
     const was = prev.user?.id;
-    if (was && was !== s.user?.id) host.end(was).catch((e: unknown) => warn("closing the signed-out user's data failed", e));
+    const now = s.user?.id;
+    if (was === now) return;
+    if (was) host.end(was).catch((e: unknown) => warn("closing the signed-out user's data failed", e));
+    // Synchronously, before the signed-in screens take their lease: they wait for it.
+    if (now) host.readmit(now).catch((e: unknown) => warn("deleting the old data of an account that signed in again failed", e));
   });
+}
+
+/**
+ * At launch: a marked account still signed in (the app ended between the mark and its sign-out, or the
+ * session was restored) is signed out first, as the mark asked; then the files left of marked accounts
+ * go and their marks end (`deleteForgotten`). Before any lease of a marked account could open it again.
+ */
+export async function deleteDeletedAtLaunch(o: {
+  signedIn: string | null;
+  forgotten: { list: () => readonly string[] };
+  signOut: () => Promise<void>;
+  host: Pick<UserDataHost, 'deleteForgotten'>;
+}): Promise<void> {
+  if (o.signedIn && o.forgotten.list().includes(o.signedIn)) await o.signOut();
+  await o.host.deleteForgotten();
 }

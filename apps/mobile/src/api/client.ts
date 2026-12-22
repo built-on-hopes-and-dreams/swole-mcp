@@ -50,7 +50,9 @@ export async function api<S extends z.ZodType>(path: string, schema: S, init?: R
     throw new ApiError(0, "Can't reach Swole right now. Check your connection.");
   });
   if (res.status === 401) {
-    // The account was deleted (from another device, or this one): its data leaves this phone too.
+    // The server has no account rows for this sign-in: deleted (from another device, or this one), or
+    // briefly missing (a database cutover). Its data leaves this phone; signing in again opens it anew
+    // from the server (data/forget.ts).
     const gone = apiErrorSchema.safeParse(await res.json().catch(() => null)).data?.code === ACCOUNT_DELETED;
     const user = useSession.getState().user?.id;
     if (gone && user) forgetAccount(user);

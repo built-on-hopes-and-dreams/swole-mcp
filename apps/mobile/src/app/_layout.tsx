@@ -14,7 +14,7 @@ import { KeypadHost } from '../ui/keypad/Keypad';
 import { NoticeHost } from '../ui/notice/NoticeHost';
 import { PickerHost } from '../ui/picker/PickerHost';
 import { FloatHost } from '../ui/float/FloatHost';
-import { deviceCatalog, userData } from '../data/open';
+import { deleteDeletedAccounts, deviceCatalog } from '../data/open';
 import { HealthIntent } from '../../modules/health-intent';
 
 /**
@@ -57,8 +57,9 @@ export default function RootLayout() {
     // The device catalogue is made now, before anyone signs in (first launch, a new layout); a failure
     // shows when the signed-in area opens the user's data, which tries again.
     deviceCatalog.ready().catch((e: unknown) => console.warn('[catalogue] making the device catalogue failed', e));
-    // A deleted account's files whose deletion didn't finish (the app closed first) go now.
-    void userData.deleteForgotten();
+    // A deleted account's files whose deletion didn't finish (the app closed first) go now, and a
+    // deleted account still signed in signs out. What can't go yet is tried again at the next launch.
+    deleteDeletedAccounts().catch((e: unknown) => console.warn("[user data] deleting a deleted account's data failed", e));
   }, []);
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

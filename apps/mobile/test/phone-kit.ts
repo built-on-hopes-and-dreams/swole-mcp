@@ -43,7 +43,7 @@ export function phoneKit(o: { catalog?: readonly CatalogRelease[]; packs?: reado
       packsAsked++;
       return o.packs ?? [];
     },
-    forgotten: { list: () => [...forgotten] },
+    forgotten: { list: () => [...forgotten], remove: (id) => void forgotten.delete(id) },
     defer: o.defer,
   });
   return {
