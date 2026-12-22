@@ -16,7 +16,7 @@ export function StepHeader({ step, total, kicker, title, lede }: { step: number;
       <Kicker>
         {String(step).padStart(2, '0')} / {String(total).padStart(2, '0')} · {kicker}
       </Kicker>
-      <Display size={32}>{title}</Display>
+      <Display size={t.type.page}>{title}</Display>
       {lede ? <Body tone="muted" style={{ maxWidth: 320 }}>{lede}</Body> : null}
     </View>
   );

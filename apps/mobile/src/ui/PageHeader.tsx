@@ -22,7 +22,7 @@ export function PageHeader({ eyebrow, title, sub, lead, meta }: { eyebrow: strin
         <TextButton label="Back" glyph="arrow.back" onPress={() => router.back()} />
       </View>
       {lead ? <View style={{ marginTop: t.space.xs }}>{lead}</View> : null}
-      <Display size={32} numberOfLines={2}>
+      <Display size={t.type.page} numberOfLines={2}>
         {title}
       </Display>
       {sub ? <Body tone="muted">{sub}</Body> : null}

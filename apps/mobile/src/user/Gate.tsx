@@ -23,11 +23,12 @@ export function GateSkeleton({ progress }: { progress?: { label: string; value: 
             <Body tone="muted">{progress.label}</Body>
           </View>
         ) : (
-          <Skeleton width="100%" height={3} />
+          // Where the progress bar goes, as high as it is.
+          <Skeleton width="100%" height={t.size.line} />
         )}
-        <Skeleton width="40%" height={12} />
-        <Skeleton width="80%" height={58} />
-        <Skeleton width="60%" height={58} />
+        <Skeleton width={t.size.columns.narrow} height={t.type.kicker.size} />
+        <Skeleton width={t.size.columns.title} height={t.size.skeleton.row} />
+        <Skeleton width={t.size.columns.short} height={t.size.skeleton.row} />
       </View>
     </Screen>
   );
@@ -40,7 +41,7 @@ export function GateError({ title, children, retry, retrying }: { title: string;
     <Screen scroll={false} footer={<PrimaryButton label="Try again" busy={retrying} onPress={retry} />}>
       <Masthead right={<TextButton label="Sign out" onPress={signOut} />} />
       <View style={{ marginTop: t.space.xl, gap: t.space.md }}>
-        <Display size={32}>{title}</Display>
+        <Display size={t.type.page}>{title}</Display>
         <Body tone="muted">{children}</Body>
       </View>
     </Screen>

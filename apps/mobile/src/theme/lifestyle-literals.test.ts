@@ -1,4 +1,4 @@
-// Sizes, strokes, dashes, widths and drawer heights in the lifestyle screens come from the theme
+// Sizes, strokes, dashes, widths and drawer heights in the lifestyle screens and the signed-in gate come from the theme
 // (ADR 0002): no number or percentage in a style, a size prop, a chart stroke or a drawer's height.
 // The theme files themselves, and the art's own drawing units (theme/bodyArt), are where they live.
 import { test } from 'node:test';
@@ -28,6 +28,11 @@ const ROOTS = [
   'ui/ScatterChart.tsx',
   'ui/WeekBars.tsx',
   'ui/Card.tsx',
+  'ui/ProgressBar.tsx',
+  'ui/PageHeader.tsx',
+  'ui/TabHeader.tsx',
+  'ui/StepHeader.tsx',
+  'user',
 ];
 const RULES: [string, RegExp][] = [
   ['a border width', /border(Top|Bottom|Left|Right)?Width: ?\d/],
@@ -48,7 +53,7 @@ function files(path: string): string[] {
   return readdirSync(full).flatMap((f) => files(join(path, f)));
 }
 
-test('the lifestyle screens take their sizes, strokes, widths and drawer heights from the theme', () => {
+test('the lifestyle screens and the signed-in gate take their sizes, strokes, widths and drawer heights from the theme', () => {
   const found: string[] = [];
   for (const f of ROOTS.flatMap(files).filter((f) => f.endsWith('.tsx') && !f.includes('.test.')))
     readFileSync(f, 'utf8')

@@ -11,7 +11,7 @@ export function ProgressBar({ value, accessibilityLabel }: { value: number; acce
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(v * 100) }}
-      style={{ height: 3, borderRadius: t.radius.pill, backgroundColor: t.colors.raised, overflow: 'hidden' }}
+      style={{ height: t.size.line, borderRadius: t.radius.pill, backgroundColor: t.colors.raised, overflow: 'hidden' }}
     >
       <View style={{ width: `${v * 100}%`, height: '100%', borderRadius: t.radius.pill, ...accentFill(t) }} />
     </View>

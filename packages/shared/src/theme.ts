@@ -124,6 +124,8 @@ export interface ThemeTokens {
     /** A choice's marks, px (ADR 0045): the radio ring at its end and the glyph or number that leads it. */
     mark: number;
     caps: { size: number; tracking: number };
+    /** A page's title (a tab's header, a page header, a step, the signed-in gate's error). */
+    page: number;
     /** A drawer's or sheet's title (the weigh-in, quick add and log sleep drawers). */
     title: number;
     /** A small heading in a sheet (the calendar's month). */

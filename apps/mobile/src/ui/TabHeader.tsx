@@ -27,7 +27,7 @@ export function TabHeader({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
         <View style={{ flex: 1 }}>
           {kicker ? <Kicker>{kicker}</Kicker> : null}
-          <Display size={32} numberOfLines={lines} adjustsFontSizeToFit={lines === 1} minimumFontScale={0.7}>
+          <Display size={t.type.page} numberOfLines={lines} adjustsFontSizeToFit={lines === 1} minimumFontScale={0.7}>
             {title}
           </Display>
         </View>
