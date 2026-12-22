@@ -60,8 +60,6 @@ export interface SyncTransport {
   pull(q: { clientId: string; cursor: number }): Promise<SyncPullResponse>;
   snapshot(q: { table: string; after: Rec | null; s: number | null }): Promise<SyncSnapshotResponse>;
   catalog(domain: CatalogDomain, since: number): Promise<CatalogRelease>;
-  /** An online-only command (`runsOn: 'server'`). */
-  command(name: string, input: unknown): Promise<unknown>;
 }
 
 /** What a transport throws: `status` 0 never reached the server; `code` is the API's reason. */
@@ -133,6 +131,14 @@ export interface RunResult<O = unknown> {
   changeId: string | null;
 }
 
+/** A server-only command's answer (`Engine.online`): the server ran it, and its rows are in the mirror. */
+export interface OnlineResult {
+  changeId: string;
+  /** The change number its writes took; null when it changed nothing. */
+  seq: number | null;
+  notices: Notice[];
+}
+
 export interface RunOptions {
   groupId?: string;
   dryRun?: boolean;
@@ -177,8 +183,18 @@ export interface Engine {
   queue(name: string, input: unknown): Promise<string>;
   /** Undoes a change (an editor save's whole group): the same command agents use. */
   undo(changeId: string): Promise<RunResult>;
-  /** An online-only command (`runsOn: 'server'`): sent now, never queued. */
-  online<O = unknown>(name: string, input: unknown): Promise<O>;
+  /**
+   * A server-only command (`runsOn: 'server'`: the phone can't run its handler, for instance a username
+   * that must be unique across accounts). It is this client's next numbered mutation, like any other
+   * (one order, exactly once, an app change set in the log), numbered only once a sync has just reached
+   * the server, and sent at once. It resolves when the server has run it and the pull has brought its
+   * rows; a refusal is thrown as a CommandError for the caller to show (it is not listed under "Couldn't
+   * sync"). Out of reach before it is numbered: the sync's failure is thrown and nothing is kept. The
+   * connection lost after: that failure is thrown, the mutation stays queued for the next sync (the
+   * server may already have it; a retry of the same mutation never writes twice), and a later refusal
+   * is listed like any other command's.
+   */
+  online(name: string, input: unknown): Promise<OnlineResult>;
   /** The owner's rows of a table (name `owner_id` for the catalogue's), synchronously. */
   read(table: string, where?: Where, order?: Order, limit?: number): Rec[];
   /** An aggregate's domain object and stored root row, synchronously. */
@@ -328,6 +344,8 @@ export function createEngine(deps: EngineDeps): Engine {
   const cursor = () => store.cursor();
   let upgradeRequired = false;
   let lastError: string | null = null;
+  /** What the last sync failed with (a transport failure as thrown), null after a good one. */
+  let lastFailure: unknown = null;
   let snapshotting = false;
 
   const nextMutationId = () => {
@@ -506,6 +524,51 @@ export function createEngine(deps: EngineDeps): Engine {
     notify(['_pending']);
     kick();
     return changeId;
+  }
+
+  async function online(name: string, input: unknown): Promise<OnlineResult> {
+    const def = commandFor(name);
+    if (def.runsOn !== 'server') throw new Error(`${name} runs on the phone: use engine.run`);
+    if (def.annotations.readOnlyHint) throw new Error(`${name} only reads: call it through the API client's command`);
+    parse(def, input);
+    // Reach the server first: out of reach, nothing is numbered, so nothing is left to go later.
+    await sync();
+    if (lastFailure) throw lastFailure;
+    const changeId = deps.uuid();
+    let answer: MutationAnswer | null = null;
+    const hear = (id: string, a: MutationAnswer) => {
+      if (id === changeId) answer = a;
+    };
+    answerFns.add(hear);
+    let acked: boolean;
+    try {
+      await transaction(() => {
+        sql.runSync(
+          'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq, awaited) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, 1)',
+          nextMutationId(),
+          changeId,
+          def.name,
+          json(input ?? {}),
+          now().toISOString(),
+          cursor(),
+        );
+      });
+      notify(['_pending']);
+      await sync();
+      acked = await locked(() => {
+        const row = sql.getFirstSync<{ result: string | null }>('SELECT result FROM _pending WHERE change_id = ?', changeId);
+        if (row?.result) answer ??= JSON.parse(row.result) as MutationAnswer;
+        // No answer reached the caller: it goes with the next sync, and a refusal is listed like any other.
+        if (row && !answer) sql.runSync('UPDATE _pending SET awaited = 0 WHERE change_id = ?', changeId);
+        return !row;
+      });
+    } finally {
+      answerFns.delete(hear);
+    }
+    const a = answer as MutationAnswer | null;
+    if (a?.status === 'rejected') throw new CommandError(a.error.error, a.error.message, a.error.detail);
+    if (a && acked) return { changeId, seq: a.seq, notices: a.notices };
+    throw lastFailure ?? new Error(`${name} was sent but its answer has not arrived yet`);
   }
 
   // ── push (§5.2) ──────────────────────────────────────────────────────────────────────────────
@@ -735,8 +798,8 @@ export function createEngine(deps: EngineDeps): Engine {
       }
       let acked = false;
       if (page.lastMutationId != null) {
-        const done = sql.getAllSync<{ id: number; change_id: string; command: string; input: string; issued_at: string; result: string }>(
-          'SELECT id, change_id, command, input, issued_at, result FROM _pending WHERE id <= ? AND result IS NOT NULL ORDER BY id',
+        const done = sql.getAllSync<{ id: number; change_id: string; command: string; input: string; issued_at: string; result: string; awaited: number }>(
+          'SELECT id, change_id, command, input, issued_at, result, awaited FROM _pending WHERE id <= ? AND result IS NOT NULL ORDER BY id',
           page.lastMutationId,
         );
         for (const m of done) {
@@ -745,14 +808,16 @@ export function createEngine(deps: EngineDeps): Engine {
           sql.runSync('DELETE FROM _pending WHERE id = ?', m.id);
           const answer = JSON.parse(m.result) as MutationAnswer;
           if (answer.status === 'rejected') {
-            sql.runSync(
-              'INSERT INTO _rejected (change_id, command, input, error, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (change_id) DO NOTHING',
-              m.change_id,
-              m.command,
-              m.input,
-              json(answer.error),
-              m.issued_at,
-            );
+            // A server-only command whose caller had its answer showed the refusal there.
+            if (!m.awaited)
+              sql.runSync(
+                'INSERT INTO _rejected (change_id, command, input, error, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (change_id) DO NOTHING',
+                m.change_id,
+                m.command,
+                m.input,
+                json(answer.error),
+                m.issued_at,
+              );
             sql.runSync('DELETE FROM _undo WHERE change_id = ?', m.change_id);
             sql.runSync('DELETE FROM _changes WHERE change_id = ?', m.change_id);
             // A refused undo undid nothing: what it named can be undone again.
@@ -904,7 +969,9 @@ export function createEngine(deps: EngineDeps): Engine {
           await pull();
           if (pushFailed) throw pushFailed;
           lastError = null;
+          lastFailure = null;
         } catch (e) {
+          lastFailure = e;
           const f = failure(e);
           lastError = f ? `${f.status}${f.code ? ` ${f.code}` : ''}${f.message ? `: ${f.message}` : ''}` : e instanceof Error ? e.message : String(e);
           if (!f || (f.status !== 0 && f.status !== 426)) log('sync failed', e);
@@ -943,11 +1010,7 @@ export function createEngine(deps: EngineDeps): Engine {
     runAll,
     queue,
     undo: (changeId) => run('undo_change', { changeId }),
-    online: async <O>(name: string, input: unknown) => {
-      const def = commandFor(name);
-      parse(def, input);
-      return (await transport.command(def.name, input)) as O;
-    },
+    online,
     read: (table, where = {}, order = [], limit) => store.read(table, { owner_id: owner, ...where }, order, limit),
     aggregate: (a, key, o = {}) => store.aggregate(a, key, o.owner),
     aggregates: (a, where = {}, order = [], o = {}) => store.aggregateList(a, where, order, o.limit, o.owner),
@@ -976,9 +1039,14 @@ export function createEngine(deps: EngineDeps): Engine {
     async retry(changeId) {
       const r = readRejected().find((x) => x.changeId === changeId);
       if (!r) throw new CommandError('not_found', 'That change is no longer in the list');
-      // Undoing an agent's change was queued unpreviewed (the phone's log doesn't hold it): so is its retry.
+      // Undoing an agent's change was queued unpreviewed (the phone's log doesn't hold it): so is its retry. A server-only command is sent again and awaited.
       const unpreviewed = r.command === 'undo_change' && !store.changeSet(String((r.input as { changeId?: unknown }).changeId), me);
-      const out: RunResult = unpreviewed ? { output: null, notices: [], changeId: await queue(r.command, r.input) } : await run(r.command, r.input);
+      const out: RunResult =
+        commandFor(r.command).runsOn === 'server'
+          ? await online(r.command, r.input).then((o) => ({ output: null, notices: o.notices, changeId: o.changeId }))
+          : unpreviewed
+            ? { output: null, notices: [], changeId: await queue(r.command, r.input) }
+            : await run(r.command, r.input);
       await locked(() => sql.runSync('DELETE FROM _rejected WHERE change_id = ?', changeId));
       notify(['_rejected']);
       return out;

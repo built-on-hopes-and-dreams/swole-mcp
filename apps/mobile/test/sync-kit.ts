@@ -119,7 +119,6 @@ export async function startSyncKit(users: string[]): Promise<SyncKit> {
         snapshot: (q) =>
           call('GET', `/v1/sync/snapshot?table=${q.table}${q.after ? `&after=${encodeURIComponent(JSON.stringify(q.after))}` : ''}${q.s != null ? `&s=${q.s}` : ''}`) as never,
         catalog: (d: CatalogDomain, since) => call('GET', `/v1/catalog/${d}?since=${since}`) as never,
-        command: (name, input) => call('POST', `/v1/commands/${name}`, input),
       };
       const engine = createEngine({
         sql,

@@ -2,18 +2,19 @@
 // conflict rule of §5.6, the rebuild from shadow, refused commands leaving no ghost and reverting,
 // a server-resolved difference flipping at acknowledgement, a row whose parent is gone marked
 // "Waiting on sync", coalescing, cascades recorded, dry run, Undo before acknowledgement, the
-// catalogue before the rows that need it, snapshot and reset. Each test has its own user; phones are
+// catalogue before the rows that need it, snapshot and reset, and a server-only command (set_username)
+// as the client's next mutation, awaited. Each test has its own user; phones are
 // Node SQLite files, the server the API on the harness Postgres. Skips without Postgres binaries.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOGUE_ACCOUNT, CONSENT_NOTICES, type Notice } from '@swole/shared';
+import { CATALOGUE_ACCOUNT, CONSENT_NOTICES, CommandError, type Notice } from '@swole/shared';
 import { toWire } from '../../../api/src/db/wire.ts';
 import { PG_BIN, mirrorState, startSyncKit, type Phone, type SyncKit } from '../../test/sync-kit';
 import { fromStored, keyText } from './rows';
 import type { MutationAnswer } from './engine';
 
 const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const USERS = Array.from({ length: 24 }, (_, i) => u(i + 1));
+const USERS = Array.from({ length: 28 }, (_, i) => u(i + 1));
 const BENCH = 'cat-bench-press-powerlifting';
 const SQUAT = 'cat-barbell-full-squat';
 
@@ -469,5 +470,51 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
       a.sql.getAllSync<{ at: string }>('SELECT at FROM weigh_ins WHERE owner_id = ? ORDER BY at', me).map((r) => r.at),
       ['2026-12-19T04:30:00.000Z', '2026-12-19T09:00:00.250Z', '2026-12-19T15:30:00.000Z'],
     );
+  });
+  test('a server-only command is the next mutation, sent at once: set_username resolves with its row pulled, so onboarding finishes on the phone', async () => {
+    const me = user();
+    const p = await phone(me);
+    await p.engine.run('update_profile', { displayName: 'Mike', birthDate: '1995-04-02', sex: 'male', statureM: 1.8 });
+    p.calls.length = 0;
+    const r = await p.engine.online('set_username', { username: 'Phone_Mike' });
+    assert.equal(p.engine.read('profiles')[0]!.username, 'phone_mike', 'the server ran it and the pull brought it before it resolved');
+    assert.deepEqual(r.notices, []);
+    assert.ok(!p.calls.some((c) => c.startsWith('POST /v1/commands')), 'not a command call: the app writes through its sync client');
+    assert.equal(
+      k.kit.pg.sql(`select string_agg(command || ':' || client_mutation_id, ',' order by client_mutation_id) from sync.change_sets where owner_id = '${me}' and client_id = '${p.engine.clientId}';`),
+      'update_profile:1,set_username:2',
+      'numbered after what was queued before it, in the change log as an app change set',
+    );
+    await p.engine.run('log_weight', { massKg: 80, at: '2026-12-19T08:00:00+05:30' });
+    await p.engine.run('complete_onboarding', {});
+    await p.engine.sync();
+    converged(p, me);
+    assert.ok(k.serverRows(me, 'profiles')[0]!.onboarded_at, 'onboarded on the server too');
+    assert.equal(p.engine.rejected().length, 0);
+  });
+
+  test("a server-only command's refusal is thrown to its caller, not listed; unreachable before it is numbered, nothing is kept; lost after, the next sync settles it", async () => {
+    const [a, b] = [user(), user()];
+    const pa = await phone(a);
+    const pb = await phone(b);
+    await pa.engine.online('set_username', { username: 'same_name' });
+    await assert.rejects(pb.engine.online('set_username', { username: 'same_name' }), (e) => e instanceof CommandError && e.code === 'conflict' && e.detail.reason === 'taken');
+    assert.equal(pb.engine.status().pending, 0, 'acknowledged');
+    assert.equal(pb.engine.rejected().length, 0, 'its caller showed the refusal: not under "Couldn\'t sync"');
+    assert.equal(pb.engine.read('profiles')[0]!.username, null);
+
+    pb.fail('offline');
+    await assert.rejects(pb.engine.online('set_username', { username: 'b_name' }), (e) => (e as { status?: number }).status === 0);
+    assert.equal(pb.engine.status().pending, 0, 'the server was out of reach before it was numbered: nothing kept');
+    assert.equal(k.kit.pg.sql(`select count(*) from sync.change_sets where owner_id = '${b}' and command = 'set_username';`), '1', 'only the refused one');
+
+    pb.fail('drop', 1, 'push');
+    await assert.rejects(pb.engine.online('set_username', { username: 'b_name' }), (e) => (e as { status?: number }).status === 0);
+    assert.equal(pb.engine.status().pending, 1, 'the server may have it: kept, numbered, to go with the next sync');
+    await pb.engine.sync();
+    assert.equal(pb.engine.status().pending, 0);
+    assert.equal(pb.engine.read('profiles')[0]!.username, 'b_name', 'the retry of the same mutation answered with what the server kept');
+    assert.equal(k.kit.pg.sql(`select count(*) from sync.change_sets where owner_id = '${b}' and command = 'set_username' and status = 'committed';`), '1', 'written once');
+    converged(pb, b);
   });
 });

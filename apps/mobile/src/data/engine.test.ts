@@ -1,9 +1,10 @@
 // The engine with no server (test/node-sqlite.ts testEngine): commands run, show and queue offline;
 // a failed sync keeps the queue; a new mirror layout drops the mirror and its overlay but keeps the
-// unsent commands; the catalogue bundle fills the device catalogue once.
+// unsent commands; the catalogue bundle fills the device catalogue once; a server-only command is a
+// pushed mutation, awaited.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOGUE_ACCOUNT } from '@swole/shared';
+import { CATALOGUE_ACCOUNT, CommandError, type SyncPushRequest } from '@swole/shared';
 import { nodeSqlite, testEngine } from '../../test/node-sqlite';
 import { applyRelease, catalogRev, forgetCatalogRevs, prepareCatalog } from './catalog';
 import { draftsTable } from './engine';
@@ -147,4 +148,48 @@ test('a server on another protocol (426): "Update Swole to keep syncing" is hear
   assert.equal(engine.status().pending, 1, 'the queue is kept');
   await engine.sync();
   assert.equal(pushes, 1, 'nothing is sent until the app is updated');
+});
+
+test('a server-only command (set_username) is pushed as the next mutation and awaited; a refusal is thrown, not listed; out of reach, nothing is queued', async () => {
+  const pushed: SyncPushRequest['mutations'] = [];
+  let last = 0;
+  const { engine, sql } = testEngine(ME, {
+    transport: {
+      register: async (b) => ({ clientId: b.clientId, lastMutationId: 0 }),
+      push: async (b) => {
+        pushed.push(...b.mutations);
+        last = b.mutations.at(-1)!.id;
+        return {
+          lastMutationId: last,
+          results: b.mutations.map((m) =>
+            (m.input as { username?: string }).username === 'taken'
+              ? { id: m.id, status: 'rejected' as const, notices: [], error: { error: 'conflict' as const, message: 'That already exists.', detail: { path: ['username'], reason: 'taken' } } }
+              : { id: m.id, status: 'committed' as const, seq: m.id, notices: [] },
+          ),
+        };
+      },
+      pull: async () => ({ rows: [], cursor: 0, more: false, lastMutationId: last, catalog: { exercises: 0, foods: 0 } }),
+    },
+  });
+  writeMeta(sql, 'cursor', '0');
+  await assert.rejects(engine.run('set_username', { username: 'mike_t' }), /server only/);
+  await assert.rejects(engine.online('update_profile', { displayName: 'Mike' }), /runs on the phone/);
+  await engine.run('start_workout', { name: 'Garage' });
+  const r = await engine.online('set_username', { username: 'mike_t' });
+  assert.equal(r.seq, 2);
+  assert.deepEqual(
+    pushed.map((m) => [m.id, m.command]),
+    [
+      [1, 'start_workout'],
+      [2, 'set_username'],
+    ],
+    'one numbering for every app write: what was queued goes first',
+  );
+  await assert.rejects(engine.online('set_username', { username: 'taken' }), (e) => e instanceof CommandError && e.code === 'conflict' && e.detail.reason === 'taken');
+  assert.equal(engine.status().pending, 0);
+  assert.equal(engine.rejected().length, 0, 'its caller shows the refusal');
+
+  const offline = testEngine(ME);
+  await assert.rejects(offline.engine.online('set_username', { username: 'mike_t' }), (e) => (e as { status?: number }).status === 0);
+  assert.equal(offline.engine.status().pending, 0, 'not numbered while the server is out of reach');
 });

@@ -38,7 +38,7 @@ export function testEngine(
   const engine = createEngine({
     sql,
     owner,
-    transport: { register: offline, push: offline, pull: offline, snapshot: offline, catalog: offline, command: offline, ...o.transport },
+    transport: { register: offline, push: offline, pull: offline, snapshot: offline, catalog: offline, ...o.transport },
     device: { id: randomUUID(), platform: 'android', name: 'Test phone', appVersion: '1.0.0' },
     uuid: randomUUID,
     now: o.now,

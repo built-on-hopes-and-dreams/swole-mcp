@@ -81,7 +81,11 @@ export function useLocalProfile(): Profile | null {
   return useLocal(engine, PROFILE_TABLES, () => readProfile(engine));
 }
 
-/** Runs one profile save as the commands it is made of, in order. */
+/**
+ * Runs one profile save as the commands it is made of, in order. The username first and awaited
+ * (server-only: unique across accounts): it resolves with the row on the phone, so a later
+ * complete_onboarding, run on the phone, sees it.
+ */
 export function useUpdateProfile() {
   const { engine } = useUserScope();
   return useMutation({

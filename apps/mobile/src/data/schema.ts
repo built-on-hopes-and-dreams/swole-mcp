@@ -13,7 +13,8 @@ import type { SqlDb } from './sqlite';
 /**
  * The engine's tables (§6.3). JSON appears only here: an outbox and a cache of messages, never domain
  * storage. Beyond the spec's list: `_pending.result` keeps a push's answer until a pull acknowledges
- * the mutation; `_changes` and `_undo.cols/after` let an app change be undone on the phone after its
+ * the mutation; `_pending.awaited` marks a server-only command whose caller waits for its answer and
+ * shows a refusal itself (engine.online), so it is not listed under "Couldn't sync"; `_changes` and `_undo.cols/after` let an app change be undone on the phone after its
  * acknowledgement too (90 days, as the server keeps it); `_authors` keeps who last changed each root
  * from elsewhere, so an editor tells another writer's change from its own save's echo.
  */
@@ -24,7 +25,7 @@ export const ENGINE_DDL: readonly string[] = [
      change_id TEXT NOT NULL UNIQUE, command TEXT NOT NULL, input TEXT NOT NULL, issued_at TEXT NOT NULL,
      group_id TEXT, coalesce_key TEXT, base_seq INTEGER NOT NULL,
      state TEXT NOT NULL DEFAULT 'queued' CHECK (state IN ('queued', 'sent', 'conflicted')),
-     result TEXT)`,
+     result TEXT, awaited INTEGER NOT NULL DEFAULT 0 CHECK (awaited IN (0, 1)))`,
   `CREATE TABLE _pending_writes (
      mutation_id INTEGER NOT NULL, ord INTEGER NOT NULL, tbl TEXT NOT NULL, row_key TEXT NOT NULL,
      op TEXT NOT NULL CHECK (op IN ('i', 'u', 'd')), cols TEXT,

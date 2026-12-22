@@ -1,11 +1,11 @@
 /**
- * The engine's server (build spec §5): the sync endpoints, the catalogue releases and the online-only
- * commands, through the app's one API client (a 401 signs out there; an `ApiError` carries the status
- * and the API's code, which the engine reads as a TransportError).
+ * The engine's server (build spec §5): the sync endpoints and the catalogue releases, through the
+ * app's one API client (a 401 signs out there; an `ApiError` carries the status and the API's code,
+ * which the engine reads as a TransportError). A server-only command is a pushed mutation too
+ * (engine.online).
  */
 import { z } from 'zod';
 import {
-  commandByName,
   exerciseReleaseSchema,
   foodReleaseSchema,
   syncPullResponseSchema,
@@ -26,9 +26,4 @@ export const apiTransport: SyncTransport = {
   snapshot: ({ table, after, s }) =>
     api(`/v1/sync/snapshot?table=${encodeURIComponent(table)}${after ? `&after=${encodeURIComponent(JSON.stringify(after))}` : ''}${s != null ? `&s=${s}` : ''}`, syncSnapshotResponseSchema),
   catalog: async (domain, since) => (await api(`/v1/catalog/${domain}?since=${since}`, RELEASES[domain])) as unknown as CatalogRelease,
-  command: (name, input) => {
-    const def = commandByName(name);
-    if (!def) throw new Error(`No command called ${name}`);
-    return api(`/v1/commands/${name}`, def.output, json('POST', input));
-  },
 };
