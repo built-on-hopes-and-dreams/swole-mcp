@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { guarded } from '../../../../features/diet/actions';
 import { keyIdOf, newPhotoKey } from '../../../../features/photos/crypto';
 import { usePhotoKey } from '../../../../features/photos/hooks';
-import { checkKeySetup, nameNewPhotoKey, otherKeyNamed, restorePhotoKey, type KeySetup } from '../../../../features/photos/keySetup';
+import { checkKeySetup, discardUnkeptNaming, nameNewPhotoKey, otherKeyNamed, restorePhotoKey, type KeySetup } from '../../../../features/photos/keySetup';
 import { useAccountPhotoKey } from '../../../../features/photos/PhotoGate';
 import { keyOfPhrase, phraseOf, PHRASE_WORDS } from '../../../../features/photos/phrase';
 import { savePhotoKey, unlockPhotos } from '../../../../features/photos/service';
@@ -24,7 +24,8 @@ const CHECK_WORDS = 2;
  * and it is kept only once the user types back two of them. `restore`: the phrase typed in (whole
  * words or their first four letters) gives the key back on a new phone; it must be the key the account
  * names. A key is made only once a pull shows the account naming none (never offline), and a key is
- * kept only once a sync shows the account naming it (features/photos/keySetup.ts). `show`: this phone's phrase again, behind the photo lock.
+ * kept only once a sync shows the account naming it (features/photos/keySetup.ts); leaving after an
+ * offline "I've saved it" takes that naming back. `show`: this phone's phrase again, behind the photo lock.
  */
 export default function PhotoKeyScreen() {
   const { mode } = useLocalSearchParams<{ mode: 'new' | 'restore' | 'show' }>();
@@ -64,10 +65,28 @@ function Create() {
   const [typed, setTyped] = useState<string[]>(ask.map(() => ''));
   const account = useAccountPhotoKey();
   const [setup, setSetup] = useState<KeySetup>({ kind: 'checking' });
+  // A naming an offline "I've saved it" queued, its key not kept yet: taken back if the user leaves (the next visit makes another key).
+  const naming = useRef<string | null>(null);
+  const left = useRef(false);
+  const takeBack = useCallback(() => {
+    const id = naming.current;
+    naming.current = null;
+    if (id) void guarded(() => discardUnkeptNaming(engine, id));
+  }, [engine]);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+      takeBack();
+    };
+  }, [takeBack]);
   // Pull first, so a key another phone already named is known before a second one is made; offline, no key is made.
   const check = useCallback(() => {
     setSetup({ kind: 'checking' });
-    void checkKeySetup(engine, keyIdOf(key)).then(setSetup);
+    void checkKeySetup(engine, keyIdOf(key)).then((s) => {
+      if (s.kind === 'taken') naming.current = null;
+      setSetup(s);
+    });
   }, [engine, key]);
   useEffect(check, [check]);
   const ok = ask.every((pos, i) => typed[i]!.trim().toLowerCase() === words[pos]);
@@ -75,6 +94,9 @@ function Create() {
     // The account names the key first (refused when it already names another); this phone keeps it once a sync shows that.
     const r = await guarded(() => nameNewPhotoKey(engine, key, (k) => savePhotoKey(engine.owner, k)));
     if (!r) return;
+    naming.current = r.kind === 'offline' ? (r.naming ?? naming.current) : null;
+    // Left while it ran: nothing on screen to finish it with.
+    if (left.current) return takeBack();
     if (r.kind === 'kept') router.back();
     else setSetup(r);
   };

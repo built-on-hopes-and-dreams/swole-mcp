@@ -5,7 +5,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { keyIdOf, newPhotoKey } from './crypto';
 import { CommandError } from '@swole/shared';
-import { checkKeySetup, nameNewPhotoKey, otherKeyNamed, restorePhotoKey, type KeySetupEngine } from './keySetup';
+import { testEngine } from '../../../test/node-sqlite';
+import { checkKeySetup, discardUnkeptNaming, nameNewPhotoKey, otherKeyNamed, restorePhotoKey, type KeySetupEngine } from './keySetup';
+
+const OWNER_ID = '00000000-0000-4000-8000-0000000000b7';
 import { createPhotoQueue, refusedPhotoIds, settleRefusedRecords, WATCHED_DRAFT, type Http, type Refusal } from './queue';
 
 /** A phone and the server's one photo_keys row: run writes the mirror at once (optimistic) and queues; sync pushes then pulls. */
@@ -39,6 +42,9 @@ function fakeEngine(o: { offline?: boolean } = {}) {
     read: () => (mirror ? [{ key_id: mirror }] : []),
     rejected: () => rejected,
     discard: (id) => void rejected.splice(rejected.findIndex((r) => r.changeId === id), 1),
+    async undo() {
+      throw new Error('a refused naming is dropped, not undone');
+    },
     server: (k) => void (server = k),
     mirror: () => mirror,
   };
@@ -114,6 +120,36 @@ test('Try again after an offline "I’ve saved it" finds another phone’s key: 
   offline = false;
   assert.equal((await checkKeySetup(phone.e, keyIdOf(key))).kind, 'taken');
   assert.deepEqual(phone.rejected, [], 'not also under "Couldn’t sync"');
+});
+
+test('leaving the Create screen with an offline naming whose key the phone never kept takes the naming back: undone while queued, dropped once refused', async () => {
+  const key = newPhotoKey();
+  const { engine, sql } = testEngine(OWNER_ID);
+  const r = await nameNewPhotoKey(engine, key, async () => assert.fail('nothing is kept offline'));
+  assert.equal(r.kind, 'offline');
+  assert.ok(r.kind === 'offline' && r.naming, 'the naming this call queued');
+  await discardUnkeptNaming(engine, r.naming!);
+  assert.deepEqual(engine.read('photo_keys'), [], 'the phone shows no key named');
+  assert.deepEqual(
+    sql.getAllSync<{ command: string }>('SELECT command FROM _pending ORDER BY id').map((x) => x.command),
+    ['set_photo_key', 'undo_change'],
+    'the server ends naming no key either',
+  );
+
+  // Refused already (another phone's key): the refusal leaves "Couldn’t sync".
+  let offline = true;
+  const phone = fakeEngine({
+    get offline() {
+      return offline;
+    },
+  });
+  const named = await nameNewPhotoKey(phone.e, key, async () => {});
+  phone.e.server('k-other');
+  offline = false;
+  await phone.e.sync();
+  assert.equal(phone.rejected.length, 1);
+  await discardUnkeptNaming(phone.e, (named as { naming: string }).naming);
+  assert.deepEqual(phone.rejected, []);
 });
 
 test('a restored key is kept only once a sync shows the account naming it', async () => {

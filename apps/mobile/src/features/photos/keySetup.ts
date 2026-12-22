@@ -17,6 +17,7 @@ export interface KeySetupEngine {
   read(table: string): Record<string, unknown>[];
   rejected(): readonly { changeId: string; command: string; input: unknown }[];
   discard(changeId: string): void;
+  undo(changeId: string): Promise<unknown>;
 }
 
 /** Where making a key stands: `ready` (pulled, the account names none or this screen's own), `taken` (it names another), `offline`. */
@@ -60,26 +61,42 @@ export async function checkKeySetup(engine: KeySetupEngine, ownKeyId: string): P
  * Names `key` for the account and keeps it (`keep`) once a sync shows the account naming it.
  * `taken`: another phone named a key first (nothing kept; the refused naming leaves "Couldn't sync",
  * since this screen says so). `offline`: the sync failed; nothing kept, and Try again (checkKeySetup,
- * which counts this key as the screen's own) brings "I've saved it" back to finish it.
+ * which counts this key as the screen's own) brings "I've saved it" back to finish it. `naming` is the
+ * change this call queued (null when the phone already showed the key named), for discardUnkeptNaming.
  */
-export async function nameNewPhotoKey(engine: KeySetupEngine, key: Uint8Array, keep: (key: Uint8Array) => Promise<unknown>): Promise<Exclude<KeySetup, { kind: 'checking' | 'ready' }> | { kind: 'kept' }> {
+export async function nameNewPhotoKey(
+  engine: KeySetupEngine,
+  key: Uint8Array,
+  keep: (key: Uint8Array) => Promise<unknown>,
+): Promise<{ kind: 'taken' } | { kind: 'offline'; reason: string; naming: string | null } | { kind: 'kept' }> {
   const keyId = keyIdOf(key);
+  let naming: string | null = null;
   if (accountKey(engine) !== keyId) {
     try {
-      await engine.run('set_photo_key', { keyId });
+      naming = (await engine.run('set_photo_key', { keyId })).changeId;
     } catch (e) {
       if (e instanceof CommandError && e.code === 'conflict') return { kind: 'taken' };
       throw e;
     }
   }
   const offline = await synced(engine);
-  if (offline) return { kind: 'offline', reason: offline };
+  if (offline) return { kind: 'offline', reason: offline, naming };
   if (accountKey(engine) !== keyId) {
     discardRefusedNaming(engine, keyId);
     return { kind: 'taken' };
   }
   await keep(key);
   return { kind: 'kept' };
+}
+
+/**
+ * Takes back a naming the Create screen queued for a key the phone never kept (the user left after an
+ * offline "I've saved it"): undone, so the account never names a key no phone holds, or, once the
+ * server refused it, dropped from "Couldn't sync".
+ */
+export async function discardUnkeptNaming(engine: KeySetupEngine, changeId: string): Promise<void> {
+  if (engine.rejected().some((r) => r.changeId === changeId)) return engine.discard(changeId);
+  await engine.undo(changeId);
 }
 
 /**
