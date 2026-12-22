@@ -10,22 +10,22 @@ its button (ADR 0043). Dashboard shows a month of training as a calendar: tap a 
 done on it, then a workout to open it; under each day, marks for food (outlined while logged, filled
 once the day is complete), sleep and a weigh-in. Lifestyle shows one day of food, sleep, body and
 steps (behind the health-data consent on first use). Progress leads with the Workouts shelf, then
-Body, Diet, Sleep and Together over 4 or 12 weeks.
+Training, Body, Diet, Sleep and Together over 4 or 12 weeks.
 
 ## Where
 - mobile: `apps/mobile/src/app/(app)/(main)/(tabs)/` (layout + one file per tab; Dashboard is `index.tsx`)
 - mobile: `apps/mobile/src/navigation/tabs.ts` (order, labels, glyphs, raised)
 - mobile: `apps/mobile/src/ui/ControlPane.tsx`, `ui/PlannedList.tsx`, `features/tabs/TabPlaceholder.tsx`
 - mobile: `apps/mobile/src/ui/TabSkeleton.tsx` (`TabBody`: a tab's content, a skeleton until first opened), `features/calendar/` (Home's calendar, month by arrows; `MonthPage.tsx`, `marks.ts` lifestyle marks)
-- mobile: `features/progress/` (`sections.tsx` Body, Diet, Sleep, Together; `lifts.ts` lifts to follow, phone-only), `app/(app)/(main)/progress/lifts.tsx`, `ui/WeekBars.tsx`, `ui/ScatterChart.tsx`
-- shared: `progress.ts` (weeks, weekly diet and sleep, relative strength, sessions against the night before)
+- mobile: `features/progress/` (`sections.tsx` Training, Body, Diet, Sleep, Together; `lifts.ts` lifts to follow, phone-only), `app/(app)/(main)/progress/lifts.tsx`, `ui/WeekBars.tsx`, `ui/ScatterChart.tsx`
+- shared: `progress.ts` (weeks, weekly training and where the work went, weekly diet and sleep, relative strength, sessions against the night before)
 - shared: `packages/shared/src/theme.ts` (glyph slots `tab.*`); art in `apps/mobile/src/theme/glyphs.tsx`
 
 ## Per tab
 - Network: friends.
 - Lifestyle: food, sleep, body and steps for a day (diet.md, body.md, sleep.md).
 - Dashboard: summary, calendar with lifestyle marks, start workout.
-- Progress: a Workouts shelf (newest ten, See all; ADR 0045); Body (trend with phase and cycle shading, tracked sites as small charts, photo days), Diet (weekly intake against target and the expenditure estimate, protein per kg, steps, nutrient coverage), Sleep (daily total, efficiency, regularity, HRV by week), Together (chosen lifts' e1RM beside the weight trend, relative strength, sessions against the night before with counts). Workout analysis is still to come.
+- Progress: a Workouts shelf (newest ten, See all; ADR 0045); Training, the workouts' analysis (the range's workouts, sets, volume and time; volume and sets a week; medals by week; where the work went by muscle group, from the recap's own figures); Body (trend with phase and cycle shading, tracked sites as small charts, photo days), Diet (weekly intake against target and the expenditure estimate, protein per kg, steps, nutrient coverage), Sleep (daily total, efficiency, regularity, HRV by week), Together (chosen lifts' e1RM beside the weight trend, relative strength, sessions against the night before with counts).
 - Library: templates, routines, exercises.
 
 ## Decisions

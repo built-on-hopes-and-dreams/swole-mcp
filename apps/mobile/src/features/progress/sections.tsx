@@ -1,6 +1,6 @@
 /**
- * The Progress tab's lifestyle sections (lifestyle X-3, B-5, S-6, 2.9): Body, Diet, Sleep and
- * Together. Each figure is the shared reads' (list_body, get_nutrition_summary, list_sleep, the
+ * The Progress tab's sections (lifestyle X-3, B-5, S-6, 2.9): Training (the workouts' analysis), Body,
+ * Diet, Sleep and Together. Each figure is the shared reads' (list_body, get_nutrition_summary, list_sleep, the
  * performance series) or the shared progress functions' over them; nothing here computes a figure of
  * its own. Pure props in, so render tests draw them from a real engine. Hide numbers (X-6) hides body
  * weight, energy, expenditure, protein per kg and relative strength; sleep, steps, protein grams and
@@ -9,7 +9,7 @@
 import { memo } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
-import { NUTRIENTS, dayNumber, formatSI, type DietWeek, type NutrientId, type ResolvedUnits, type SleepPerformance, type SleepWeek } from '@swole/shared';
+import { NUTRIENTS, dayNumber, formatSI, type DietWeek, type FocusGroup, type NutrientId, type ResolvedUnits, type SleepPerformance, type SleepWeek, type TrainingWeek } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
 import { ScatterChart } from '../../ui/ScatterChart';
@@ -23,6 +23,7 @@ import { dayOfAt, lengthText, seriesKey, siteLabel, weightText } from '../body/f
 import { dayTitle } from '../diet/days';
 import { HIDDEN, energyNumber, energyText, nutrientAmount, type DietUnits } from '../diet/format';
 import { durationText } from '../sleep/format';
+import { formatStat } from '../workout/format';
 import type { LiftView } from './lifts';
 
 const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -39,6 +40,68 @@ export function Section({ title, children }: { title: string; children: React.Re
     </View>
   );
 }
+
+// ── Training ──────────────────────────────────────────────────────────────────
+
+/**
+ * Training over the range (X-3, tabs.md "analysis"): the range's sessions, sets, volume and time, the
+ * weekly volume and sets as bars, medals by week, and where the work went by muscle group. Every
+ * figure is the recap's own (WORKOUT_STATS, muscleStimulus) summed by the shared progress functions.
+ */
+export const TrainingProgress = memo(function TrainingProgress({ weeks, focus, units, width }: { weeks: readonly TrainingWeek[]; focus: readonly FocusGroup[]; units: ResolvedUnits; width: number }) {
+  const t = useTheme();
+  const first = weeks[0];
+  const last = weeks[weeks.length - 1];
+  const sum = (f: (w: TrainingWeek) => number) => weeks.reduce((a, w) => a + f(w), 0);
+  const sessions = sum((w) => w.sessions);
+  const records = sum((w) => w.records);
+  const bars = (f: (w: TrainingWeek) => number) => weeks.map((w) => ({ key: w.to, value: w.sessions ? f(w) : null }));
+  return (
+    <Section title="Training">
+      <StatStrip
+        stats={[
+          { label: 'Workouts', value: String(sessions) },
+          { label: 'Sets', value: String(sum((w) => w.sets)) },
+          { label: 'Volume', value: formatStat('load', sum((w) => w.volumeKg), units) },
+          { label: 'Time', value: durationText(sum((w) => w.durationS)) },
+        ]}
+      />
+      {sessions === 0 ? (
+        <Body tone="muted">No finished workouts in these weeks yet.</Body>
+      ) : (
+        <>
+          <Label>Volume a week</Label>
+          <WeekBars
+            width={width}
+            first={first ? shortDay(first.to) : ''}
+            last={last ? shortDay(last.to) : ''}
+            bars={bars((w) => w.volumeKg)}
+            format={(kg) => formatStat('load', kg, units)}
+            summary={`Volume over ${weeks.length} weeks${last?.sessions ? `; last week ${formatStat('load', last.volumeKg, units)}` : ''}`}
+          />
+          <Label>Sets a week</Label>
+          <WeekBars
+            width={width}
+            height={t.size.chartSmall}
+            first={first ? shortDay(first.to) : ''}
+            last={last ? shortDay(last.to) : ''}
+            bars={bars((w) => w.sets)}
+            format={(n) => String(Math.round(n))}
+            summary={`Sets over ${weeks.length} weeks, ${sum((w) => w.sets)} in all`}
+          />
+          <Label>{records ? `${records} ${records === 1 ? 'medal' : 'medals'} in these weeks: ${weeks.filter((w) => w.records).map((w) => `${w.records} in the week to ${shortDay(w.to)}`).join(', ')}.` : 'No medals in these weeks.'}</Label>
+          <Label>Where the work went</Label>
+          <View style={{ gap: t.space.sm }}>
+            {focus.map((g) => (
+              <TargetBar key={g.groupId} label={g.label} value={g.share} target={focus[0]!.share} text={pct(g.share)} />
+            ))}
+          </View>
+          <Label>Each set’s volume split over its exercise’s muscles, as on the body map; the longest bar is the most-worked group.</Label>
+        </>
+      )}
+    </Section>
+  );
+});
 
 // ── Body ──────────────────────────────────────────────────────────────────────
 

@@ -15,6 +15,8 @@ const ROOTS = [
   'app/(app)/(main)/profile/lifestyle.tsx',
   'app/(app)/(main)/profile/meal-slots.tsx',
   'app/(app)/(main)/profile/health.tsx',
+  'app/(app)/(main)/(tabs)/progress.tsx',
+  'features/notifications/ReminderRow.tsx',
   'features/diet',
   'features/body',
   'features/sleep',

@@ -14,7 +14,7 @@ import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
 import type { DietUnits } from '../diet/format';
 import { nightsOf } from '../sleep/types';
-import { BodyProgress, DietProgress, SleepProgress, TogetherProgress, type DietSummary } from './sections';
+import { BodyProgress, DietProgress, SleepProgress, TogetherProgress, TrainingProgress, type DietSummary } from './sections';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -126,4 +126,28 @@ test('Together: asks for lifts; a lift’s e1RM with relative strength; the comp
   s = text(await render(t, <TogetherProgress {...props} lifts={[lift]} hide perf={{ ...perf, comparison: cmp }} />));
   assert.match(s, /sessions averaged −1% \(6 sessions\); after the rest, \+2% \(7 sessions\)/);
   assert.doesNotMatch(s, /Relative strength/, 'hidden with numbers');
+});
+
+test('Training: the range’s workouts, sets, volume and time, weekly bars, medals by week and where the work went; empty weeks say so', async (t) => {
+  const weeks = weeksEnding(DAY, 2).map((w, i) => ({ ...w, sessions: i + 1, sets: 10 * (i + 1), volumeKg: 2000 * (i + 1), durationS: 3600 * (i + 1), records: i }));
+  const focus = [
+    { groupId: 'quads', label: 'Quads', share: 0.6 },
+    { groupId: 'chest', label: 'Chest', share: 0.4 },
+  ];
+  let r = await render(t, <TrainingProgress weeks={weeks} focus={focus} units={units} width={320} />);
+  let s = text(r);
+  assert.match(s, /Training/);
+  assert.match(s, /"Workouts"/);
+  assert.match(s, /"3"/, 'three workouts in the range');
+  assert.match(s, /"30"/, 'thirty sets');
+  assert.match(s, /6,?000 kg|6000 kg|6 t/, 'volume in the user’s unit');
+  assert.match(s, /3 h/);
+  assert.match(s, /1 medal in these weeks: 1 in the week to/);
+  assert.match(s, /Quads/);
+  assert.match(s, /60%/);
+  assert.match(s, /Volume over 2 weeks; last week/);
+  r.unmount();
+  r = await render(t, <TrainingProgress weeks={weeks.map((w) => ({ ...w, sessions: 0, sets: 0, volumeKg: 0, durationS: 0, records: 0 }))} focus={[]} units={units} width={320} />);
+  s = text(r);
+  assert.match(s, /No finished workouts in these weeks yet/);
 });

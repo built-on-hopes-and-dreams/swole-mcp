@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SLEEP } from './lifestyle-constants.ts';
-import { relativeSeries, sessionChanges, sleepVsPerformance, trendOn, weeklyDiet, weeklySleep, weeksEnding } from './progress.ts';
+import { relativeSeries, sessionChanges, sleepVsPerformance, trainingFocus, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type TrainingSession } from './progress.ts';
+import type { ExerciseFacts, StatContext, Workout } from './workout.ts';
 
 test('weeks end on the last day shown, oldest first, whole', () => {
   assert.deepEqual(weeksEnding('2026-12-20', 2), [
@@ -66,4 +67,53 @@ test('session changes against each lift’s previous session, averaged over the 
   const cmp = sleepVsPerformance(days, many, (d) => (Number(d.slice(1)) % 2 ? 8 * 3600 : 6 * 3600), 8 * 3600).comparison!;
   assert.deepEqual([cmp.short.n, cmp.rested.n], [SLEEP.compareMinEach, SLEEP.compareMinEach]);
   assert.ok(cmp.short.mean < cmp.rested.mean);
+});
+
+// ── Workouts analysis (X-3) ───────────────────────────────────────────────────
+
+const trainSet = (values: Record<string, number>, done = true, type = 'main') =>
+  ({ id: crypto.randomUUID(), type, values, doneAt: done ? '2026-12-01T10:10:00.000Z' : null }) as Workout['exercises'][number]['sets'][number];
+function session(day: string, exercises: [string, ReturnType<typeof trainSet>[]][], minutes = 60, records = 0): TrainingSession {
+  const at = `${day}T10:00:00.000Z`;
+  const workout = {
+    id: crypto.randomUUID(), name: 'W', templateId: null, templateVersion: null, bodyMassWeighInId: null, scheduled: null,
+    records: Array.from({ length: records }, () => ({}) as Workout['records'][number]),
+    startedAt: at, endedAt: new Date(Date.parse(at) + minutes * 60_000).toISOString(), note: '', bodyMassKg: 80, audience: 'default', companions: [], updatedAt: at,
+    exercises: exercises.map(([exerciseId, sets]) => ({ id: crypto.randomUUID(), exerciseId, name: exerciseId, metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: '', sets }) as unknown as Workout['exercises'][number]),
+  } as Workout;
+  return { day, workout };
+}
+const facts: Record<string, ExerciseFacts> = {
+  bench: { muscles: [{ slug: 'chest', share: 0.7 }, { slug: 'triceps', share: 0.3 }], bodyFraction: 0 },
+  squat: { muscles: [{ slug: 'quadriceps', share: 1 }], bodyFraction: 0 },
+};
+const ctx = (w: Workout): StatContext => ({ facts: (id) => facts[id], bodyMassKg: w.bodyMassKg });
+
+test('weekly training: sessions, counted sets, volume, time and medals per week, as the recap counts them', () => {
+  const weeks = weeksEnding('2026-12-14', 2);
+  const sessions = [
+    session('2026-12-02', [['bench', [trainSet({ load: 100, reps: 5 }), trainSet({ load: 60, reps: 10 }, true, 'warmup'), trainSet({ load: 200, reps: 1 }, false)]]], 50, 1),
+    session('2026-12-09', [['bench', [trainSet({ load: 100, reps: 5 })]], ['squat', [trainSet({ load: 140, reps: 5 }), trainSet({ load: 140, reps: 5 })]]], 70),
+    session('2026-12-12', [['squat', [trainSet({ load: 150, reps: 3 })]]], 30, 2),
+    session('2026-11-20', [['squat', [trainSet({ load: 150, reps: 3 })]]]),
+  ];
+  const w = weeklyTraining(sessions, weeks, ctx);
+  assert.deepEqual(
+    w.map((x) => [x.from, x.to, x.sessions, x.sets, x.volumeKg, x.durationS, x.records]),
+    [
+      ['2026-12-01', '2026-12-07', 1, 1, 500, 3000, 1],
+      ['2026-12-08', '2026-12-14', 2, 4, 500 + 1400 + 450, 6000, 2],
+    ],
+    'warm-ups and undone sets count nowhere; a session outside the weeks is left out',
+  );
+});
+
+test('training focus: the muscle stimulus summed over the range by group, as shares of the whole', () => {
+  const sessions = [session('2026-12-09', [['bench', [trainSet({ load: 100, reps: 10 })]], ['squat', [trainSet({ load: 100, reps: 10 })]]])];
+  const f = trainingFocus(sessions, ctx);
+  const total = f.reduce((a, g) => a + g.share, 0);
+  assert.ok(Math.abs(total - 1) < 1e-9);
+  assert.deepEqual(f.map((g) => g.share).slice().sort((a, b) => b - a), f.map((g) => g.share), 'biggest first');
+  assert.equal(f[0]!.share, 0.5, 'the squat’s whole volume on one group');
+  assert.deepEqual(trainingFocus([], ctx), []);
 });

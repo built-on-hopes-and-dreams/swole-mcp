@@ -1,6 +1,6 @@
 /**
- * Progress over weeks (lifestyle X-3, 2.9 "Progress tab"): figures the Body, Diet, Sleep and Together
- * sections draw, from what the shared reads already return (get_nutrition_summary, list_body,
+ * Progress over weeks (lifestyle X-3, 2.9 "Progress tab"): figures the Workouts, Body, Diet, Sleep and
+ * Together sections draw, from the finished workouts and from what the shared reads already return (get_nutrition_summary, list_body,
  * list_sleep, a lift's performance series). Pure; nothing derived is stored. Weeks are 7-day blocks
  * ending on the last day shown, so the latest week is always whole.
  */
@@ -8,6 +8,7 @@ import { addDays } from './calendar.ts';
 import { SLEEP } from './lifestyle-constants.ts';
 import { circularSdMin } from './stats.ts';
 import { relativeStrength } from './body/trend.ts';
+import { WORKOUT_STATS, muscleStimulus, stimulusByGroup, type StatContext, type Workout, type WorkoutStatId } from './workout.ts';
 
 export interface Week {
   from: string;
@@ -196,4 +197,68 @@ export function sleepVsPerformance(
   const rested = points.filter((p) => p.nightS >= needS).map((p) => p.change);
   const enough = short.length >= SLEEP.compareMinEach && rested.length >= SLEEP.compareMinEach;
   return { points, comparison: enough ? { short: { mean: mean(short)!, n: short.length }, rested: { mean: mean(rested)!, n: rested.length } } : null };
+}
+
+// ── Workouts (X-3: history and analysis) ──────────────────────────────────────
+
+/** A finished workout and the lifestyle day it belongs to. */
+export interface TrainingSession {
+  day: string;
+  workout: Workout;
+}
+
+/** One week's training: the same totals a workout's recap shows (WORKOUT_STATS), summed over the week's finished workouts. */
+export interface TrainingWeek extends Week {
+  sessions: number;
+  /** Completed sets that count (warm-ups and cool-downs don't). */
+  sets: number;
+  /** Load × reps of those sets, kg (bodyweight sets at the body mass that workout used). */
+  volumeKg: number;
+  /** Time from start to finish, seconds. */
+  durationS: number;
+  /** Medals earned (its records). */
+  records: number;
+}
+
+const stat = (id: WorkoutStatId) => WORKOUT_STATS.find((s) => s.id === id)!;
+
+/**
+ * Weekly training over `weeks` (lifestyle X-3, "volume, strength and trends over weeks"): sessions,
+ * sets, volume, time and medals per week, each from the definitions the recap uses, so a week is the
+ * sum of its workouts' own figures. `ctx` gives each workout's exercise facts and body mass.
+ */
+export function weeklyTraining(sessions: readonly TrainingSession[], weeks: readonly Week[], ctx: (w: Workout) => StatContext): TrainingWeek[] {
+  return weeks.map((wk) => {
+    const own = sessions.filter((s) => inWeek(wk, s.day));
+    const sum = (f: (s: TrainingSession) => number) => own.reduce((a, s) => a + f(s), 0);
+    return {
+      ...wk,
+      sessions: own.length,
+      sets: sum((s) => stat('sets').compute(s.workout, ctx(s.workout))),
+      volumeKg: sum((s) => stat('volume').compute(s.workout, ctx(s.workout))),
+      durationS: sum((s) => (s.workout.endedAt ? Math.max(0, (Date.parse(s.workout.endedAt) - Date.parse(s.workout.startedAt)) / 1000) : 0)),
+      records: sum((s) => s.workout.records.length),
+    };
+  });
+}
+
+/** A muscle group's part of the work over a range. */
+export interface FocusGroup {
+  groupId: string;
+  label: string;
+  /** Of all the range's work (0–1). */
+  share: number;
+}
+
+/**
+ * Where the work went over a range: the muscle stimulus the body map draws (muscleStimulus, by the
+ * exercises' muscle shares), summed over the sessions and rolled into top-level groups, each as its
+ * share of the whole, biggest first.
+ */
+export function trainingFocus(sessions: readonly TrainingSession[], ctx: (w: Workout) => StatContext): FocusGroup[] {
+  const total: Record<string, number> = {};
+  for (const s of sessions) for (const [slug, v] of Object.entries(muscleStimulus(s.workout, ctx(s.workout)))) total[slug] = (total[slug] ?? 0) + v;
+  const groups = stimulusByGroup(total);
+  const all = groups.reduce((a, g) => a + g.value, 0);
+  return all > 0 ? groups.map((g) => ({ groupId: g.groupId, label: g.label, share: g.value / all })) : [];
 }

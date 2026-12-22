@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import { SLEEP, addDays, sessionChanges, sleepVsPerformance, trendOn, weeklyDiet, weeklySleep, weeksEnding, type SummaryDay } from '@swole/shared';
+import { SLEEP, addDays, sessionChanges, sleepVsPerformance, trainingFocus, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type StatContext, type SummaryDay, type Workout } from '@swole/shared';
 import { useQuery } from '../../../../data/query';
 import { quiet } from '../../../../features/diet/actions';
 import { useToday } from '../../../../features/diet/days';
@@ -12,9 +12,12 @@ import { usePhotos } from '../../../../features/photos/hooks';
 import { useProfile } from '../../../../features/profile/data';
 import { useChosenLifts } from '../../../../features/progress/hooks';
 import { PROGRESS_RANGES, liftsOf } from '../../../../features/progress/lifts';
-import { BodyProgress, DietProgress, SleepProgress, TogetherProgress, type DietSummary } from '../../../../features/progress/sections';
+import { BodyProgress, DietProgress, SleepProgress, TogetherProgress, TrainingProgress, type DietSummary } from '../../../../features/progress/sections';
 import { nightsOf } from '../../../../features/sleep/types';
 import { useFinishedLocal } from '../../../../features/workout/history';
+import { finishedWorkouts } from '../../../../features/workout/read';
+import { useExerciseFacts } from '../../../../features/exercises/catalog';
+import { dayOfAt } from '../../../../features/body/format';
 import { useUserScope } from '../../../../user/UserScope';
 import { Chip } from '../../../../ui/Chip';
 import { Skeleton } from '../../../../ui/Skeleton';
@@ -24,11 +27,10 @@ import { Shelf, useShelfWidths } from '../../../../features/library/Shelf';
 import { WorkoutTile } from '../../../../features/library/tiles';
 import { useWorkoutCount, useWorkoutHistory } from '../../../../features/workout/history';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { PlannedList } from '../../../../ui/PlannedList';
 import { Screen } from '../../../../ui/Screen';
 import { TabHeader } from '../../../../ui/TabHeader';
 import { TabBody } from '../../../../ui/TabSkeleton';
-import { Body, Label } from '../../../../ui/Text';
+import { Body } from '../../../../ui/Text';
 
 /** How many finished workouts the shelf shows before See all. */
 const WORKOUT_SHELF = 10;
@@ -36,7 +38,7 @@ const WORKOUT_SHELF = 10;
 /**
  * Where your training is heading (ADR 0045). Your finished workouts lead it, on a shelf like the
  * Library's: newest first, each card opens that workout, See all lists every one. Under it, over four
- * or twelve weeks (lifestyle 2.9): Body, Diet, Sleep and Together. Everything reads the local store
+ * or twelve weeks (lifestyle 2.9): Training (the workouts' analysis), Body, Diet, Sleep and Together. Everything reads the local store
  * through live reads, so what an agent logs or changes through MCP shows as soon as it syncs.
  */
 export default function Progress() {
@@ -76,10 +78,6 @@ function ProgressContent() {
           ))
         )}
       </Shelf>
-      <View style={{ gap: t.space.sm }}>
-        <Label>Coming to this tab</Label>
-        <PlannedList items={[{ title: 'Analysis', line: 'Volume, strength and trends over weeks' }]} />
-      </View>
       <LifestyleProgress />
     </View>
   );
@@ -106,18 +104,28 @@ function LifestyleProgress() {
   const photos = usePhotos();
   const chosen = useChosenLifts();
   const together = useFinishedLocal(() => liftsOf(engine, library, chosen), [chosen.join(','), library], LIBRARY_TABLES);
+  const facts = useExerciseFacts();
+  // The range's finished workouts, live: one an agent adds or edits through MCP shows as it syncs.
+  const training = useFinishedLocal(
+    () => finishedWorkouts(engine, { day: { gte: from, lte: day } }).map((w) => ({ day: dayOfAt(w.startedAt), workout: w })),
+    [from, day],
+    LIBRARY_TABLES,
+  );
   const figures = useMemo(() => {
     if (!body || !summary || !sleep) return null;
     const weeks = weeksEnding(day, range / 7);
     const nights = nightsOf(sleep);
     const nightOn = (d: string) => nights.find((n) => n.isMain && n.shown && n.day === d)?.metrics.totalSleepS ?? null;
     const sessions = together.sessions.filter((s) => s.day >= from && s.day <= day);
+    const ctx = (w: Workout): StatContext => ({ facts, bodyMassKg: w.bodyMassKg });
     return {
+      training: weeklyTraining(training, weeks, ctx),
+      focus: trainingFocus(training, ctx),
       diet: weeklyDiet(summary.days as SummaryDay[], weeks, trendOn(body.trend)),
       sleep: weeklySleep(nights, sleep.days, weeks),
       perf: sleepVsPerformance(sessions, sessionChanges(together.lifts.map((l) => l.points)), nightOn, sleep.needS),
     };
-  }, [body, summary, sleep, together, day, from, range]);
+  }, [body, summary, sleep, together, training, facts, day, from, range]);
   const photoDays = [...new Set(photos.filter((p) => p.day >= from && p.day <= day).map((p) => p.day))];
   return (
     <View style={{ gap: t.space.xl }}>
@@ -128,6 +136,7 @@ function LifestyleProgress() {
       </View>
       {body && settings && summary && sleep && figures ? (
         <>
+          <TrainingProgress weeks={figures.training} focus={figures.focus} units={units} width={chartW} />
           <BodyProgress
             body={body}
             units={units}
