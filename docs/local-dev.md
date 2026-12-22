@@ -43,7 +43,7 @@ Local, no EAS quota: `npm run android:local` (`-- --clean` to re-run prebuild). 
 | Red box `Cannot read property 'bytecode' of undefined` | Stale Metro cache after adding a native/Babel-plugin package. Stop dev, run `npx expo start -c` once in `apps/mobile` (or delete `%TEMP%\metro-cache`), then `npm run dev`. |
 | Cold start of the app takes ~50 s | Dev client on a 2 GB emulator. Don't force-stop: press `r` in the Metro terminal to reload JS (seconds). Optional: more RAM for the AVD in Android Studio → Device Manager → Edit (speedup unverified). |
 | Gradle `Unable to delete ... classes.jar` | `cd apps/mobile/android; ./gradlew --stop`, end any `KotlinCompileDaemon` java process, rerun `npm run android:local`. |
-| Port 8081/3000 already in use, or `npm run dev` says "The API can't start" / "did not answer" | A previous dev run is still alive: stop it, or end the `node` processes holding those ports. Otherwise the message shows the API's last output; `npm run dev:api` runs it alone. |
+| Port 8081/3000 already in use, or `npm run dev` says "The API can't start" / "did not answer" / "After dev stopped, port 3000 …" | A previous dev run is still alive: stop it, or end the `node` processes holding those ports (Windows: `netstat -ano | findstr :3000`, then `taskkill /pid <PID> /T /F`). Dev ends its whole process tree when it stops (Ctrl+C waits up to 10 s first). Otherwise the message shows the API's last output; `npm run dev:api` runs it alone. |
 
 ## Before pushing
 `npm run typecheck && npm test`

@@ -21,6 +21,6 @@ Under Profile → Your data the user takes a copy of everything (one zip through
 
 ## Gotchas
 - Access tokens are verified locally (JWKS), so a deleted account's token still verifies until it expires: sync answers 401 `account_deleted` from the missing `app.accounts` row, and the phone forgets the account then signs out.
-- A database file can't be deleted while open: `forgetAccount` marks the account in device storage; the sign-out that follows makes the user data host close the files, and it deletes them once closed (ADR 0058), or the root layout does on the next launch.
+- A database file can't be deleted while open: `forgetAccount` marks the account in device storage, for good; the user data host never opens a marked account again (its leases get `AccountDeletedError`), and the sign-out that follows makes it close the files and delete them before the close resolves (ADR 0058), or the root layout does on the next launch.
 - The zip stays in the cache until the next export (the receiving app may read it after the sheet closes).
 - Tests: `apps/api/src/account/account-sql.test.ts`, `apps/mobile/src/features/account/export.test.ts`, `src/lib/zip.test.ts`.
