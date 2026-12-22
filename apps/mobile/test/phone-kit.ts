@@ -5,7 +5,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { CatalogPack, CatalogRelease } from '../src/data/catalog';
+import { bundledRelease, type CatalogPack, type CatalogRelease } from '../src/data/catalog';
 import type { Engine, SyncTransport } from '../src/data/engine';
 import { createPhoneData } from '../src/data/phoneData';
 import { fakeExpoSqlite, fakeKvStore } from './fake-expo-sqlite';
@@ -38,7 +38,7 @@ export function phoneKit(o: { catalog?: readonly CatalogRelease[]; packs?: reado
       engines.push(e);
       return e;
     },
-    bundled: () => o.catalog ?? [],
+    bundled: () => (o.catalog ?? []).map(bundledRelease),
     packs: async () => {
       packsAsked++;
       return o.packs ?? [];

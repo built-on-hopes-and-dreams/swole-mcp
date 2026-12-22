@@ -3,7 +3,7 @@
  * user data host, whose every open waits for the catalogue and then opens the user's files. data/open.ts
  * builds it over expo-sqlite; tests build it over test/fake-expo-sqlite.ts, so they run this same path.
  */
-import type { CatalogPack, CatalogRelease } from './catalog';
+import type { BundledRelease, CatalogPack } from './catalog';
 import { createDeviceCatalog } from './deviceCatalog';
 import type { Engine } from './engine';
 import type { SqlDb, SqliteFiles } from './sqlite';
@@ -14,7 +14,7 @@ export function createPhoneData(deps: {
   files: SqliteFiles;
   kv: (name: string) => KvStore;
   engine: (sql: SqlDb, userId: string) => Engine;
-  bundled: () => readonly CatalogRelease[];
+  bundled: () => readonly BundledRelease[];
   packs: () => Promise<readonly CatalogPack[]>;
   forgotten: { list: () => readonly string[] };
   defer?: (fn: () => void) => void;

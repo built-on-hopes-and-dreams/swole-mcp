@@ -14,7 +14,7 @@ import { defaultDatabaseDirectory, deleteDatabaseSync, openDatabaseAsync, openDa
 import { SQLiteStorage } from 'expo-sqlite/kv-store';
 import RNBlobUtil from 'react-native-blob-util';
 import { useSession } from '../auth/session';
-import { bundledExerciseRelease, deviceId, type BundledExercises, type BundledVectors } from './catalog';
+import { bundledExercises, deviceId, type BundledExercises, type BundledVectors } from './catalog';
 import { createEngine, type Engine } from './engine';
 import { forgottenAccounts } from './forget';
 import { loadFoodPack } from './foodPack';
@@ -24,13 +24,13 @@ import { endWhenSignedOut } from './userData';
 import { appPlatform, appVersion } from '../lib/appInfo';
 import { apiTransport } from './transport';
 
-/** The exercise catalogue and its meaning-search vectors as this build bundles them (scripts/catalog). */
+/** The exercise catalogue and its meaning-search vectors as this build bundles them (scripts/catalog); their rows are made a slice at a time. */
 function bundled() {
   /* eslint-disable @typescript-eslint/no-require-imports */
   const base = require('../features/exercises/catalog-snapshot.json') as BundledExercises;
   const vectors = require('../features/exercises/catalog-vectors.json') as BundledVectors;
   /* eslint-enable @typescript-eslint/no-require-imports */
-  return [bundledExerciseRelease(base, vectors.version === base.version ? vectors : null)];
+  return [bundledExercises(base, vectors.version === base.version ? vectors : null)];
 }
 
 const directory = String(defaultDatabaseDirectory).replace(/^file:\/\//, '');

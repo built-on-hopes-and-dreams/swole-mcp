@@ -11,7 +11,8 @@
  * step done).
  */
 import { CATALOG_FILE } from './userFiles';
-import { prepareCatalogAsync, type CatalogPack, type CatalogRelease } from './catalog';
+import { prepareCatalogAsync, type BundledRelease, type CatalogPack } from './catalog';
+import { finallyBothAsync } from './cleanup';
 import type { SqliteFiles } from './sqlite';
 
 export interface CatalogProgress {
@@ -29,8 +30,8 @@ export interface DeviceCatalog {
 
 export function createDeviceCatalog(deps: {
   files: SqliteFiles;
-  /** The bundled releases (parsed only when the catalogue has to be made). */
-  bundled: () => readonly CatalogRelease[];
+  /** The bundled releases (read only when the catalogue has to be made; their rows made a slice at a time). */
+  bundled: () => readonly BundledRelease[];
   /** The bundled packs' files (made available only when the catalogue has to be made). */
   packs: () => Promise<readonly CatalogPack[]>;
 }): DeviceCatalog {
@@ -46,12 +47,15 @@ export function createDeviceCatalog(deps: {
   const make = async () => {
     // Its own connection: a plain open of ':memory:' would share the one any other plain open has.
     const db = await deps.files.openAsync(':memory:', { useNewConnection: true });
-    try {
-      await db.execAsync(`ATTACH DATABASE '${`${deps.files.directory}/${CATALOG_FILE}`.replace(/'/g, "''")}' AS cat`);
-      await prepareCatalogAsync(db, deps.bundled, deps.packs, (p) => tell({ done: p.done, total: p.total }));
-    } finally {
-      await db.closeAsync();
-    }
+    // A close that fails after a failed step must not hide why the step failed: both are thrown.
+    await finallyBothAsync(
+      async () => {
+        await db.execAsync(`ATTACH DATABASE '${`${deps.files.directory}/${CATALOG_FILE}`.replace(/'/g, "''")}' AS cat`);
+        await prepareCatalogAsync(db, deps.bundled, deps.packs, { progress: (p) => tell({ done: p.done, total: p.total }) });
+      },
+      () => db.closeAsync(),
+      "Making the device catalogue failed, and closing its connection failed too",
+    );
   };
 
   return {

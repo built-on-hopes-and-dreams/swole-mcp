@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { Exercise } from '@swole/shared';
-import { bundledExerciseRelease, prepareCatalogSync, type BundledVectors, type CatalogPack, type CatalogRelease } from '../src/data/catalog';
+import { bundledExerciseRelease, bundledRelease, prepareCatalogSync, type BundledVectors, type CatalogPack, type CatalogRelease } from '../src/data/catalog';
 import { createEngine, type Engine, type SyncTransport } from '../src/data/engine';
 import { prepareUserDb } from '../src/data/schema';
 import type { SqlDb, SqlValue } from '../src/data/sqlite';
@@ -34,7 +34,7 @@ export function testEngine(
   const sql = o.sql ?? nodeSqlite();
   if (!o.sql) sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
   prepareUserDb(sql);
-  prepareCatalogSync(sql, () => o.catalog ?? [], o.packs ?? []);
+  prepareCatalogSync(sql, () => (o.catalog ?? []).map(bundledRelease), o.packs ?? []);
   return { engine: offlineEngine(sql, owner, o), sql };
 }
 
