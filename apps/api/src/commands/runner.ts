@@ -66,9 +66,11 @@ interface PgError {
 }
 
 /**
- * Database refusals as command errors (§7.3). A CHECK named `<table>__<column>__<rule>` (or
- * Postgres's own `<table>_<column>_check`) names the column in `detail.path`. Anything else (a
- * dropped connection, a serialization failure) is not the caller's doing: null, and it is `internal`.
+ * Database refusals as command errors (§7.3). A constraint named `<table>__<column>__<rule>` names
+ * the column in `detail.path` and the rule in `detail.reason` (`profiles__username__taken`: the
+ * username is someone else's); Postgres's own `<table>_<column>_check` names the column. Anything
+ * else (a dropped connection, a serialization failure) is not the caller's doing: null, and it is
+ * `internal`.
  */
 export function commandErrorOf(e: unknown): CommandError | null {
   if (e instanceof CommandError) return e;
@@ -77,10 +79,10 @@ export function commandErrorOf(e: unknown): CommandError | null {
   const table = pg.table_name ?? null;
   const constraint = pg.constraint_name ?? null;
   let column: string | null = pg.column_name ?? null;
-  const named = constraint?.match(/^([a-z0-9_]+?)__([a-z0-9_]+?)__/);
+  const named = constraint?.match(/^([a-z0-9_]+?)__([a-z0-9_]+?)__([a-z0-9_]+)$/);
   if (named) column = named[2]!;
   else if (constraint && table && constraint.startsWith(`${table}_`) && constraint.endsWith('_check')) column = constraint.slice(table.length + 1, -'_check'.length) || null;
-  const detail = { table, constraint, ...(column ? { path: [column] } : {}) };
+  const detail = { table, constraint, ...(column ? { path: [column] } : {}), ...(named ? { reason: named[3]! } : {}) };
   switch (pg.code) {
     case '23514': // check
     case '23P01': // exclusion

@@ -108,7 +108,7 @@ insert into app.accounts (id, kind) values ('00000000-0000-0000-0000-0000000000c
 
 create table app.profiles (                                   -- root; one per person
   owner_id uuid primary key references app.accounts on delete cascade,
-  username text unique check (username ~ '^[a-z][a-z0-9_]{2,19}$'),
+  username text constraint profiles__username__taken unique check (username ~ '^[a-z][a-z0-9_]{2,19}$'),   -- a refusal names the field and why
   display_name text check (char_length(display_name) between 1 and 40),
   provider_avatar_url text,
   avatar_path text check (split_part(avatar_path, '/', 1) = owner_id::text),

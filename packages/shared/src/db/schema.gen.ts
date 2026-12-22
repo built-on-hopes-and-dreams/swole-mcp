@@ -1521,11 +1521,11 @@ export const SCHEMA = {
     /** Columns a write names: no generated column, no seq or version. */
     write: ["owner_id","username","display_name","provider_avatar_url","avatar_path","birth_date","sex","stature_m","unit_system","onboarded_at","created_at"],
     primaryKey: ["owner_id"],
-    uniques: [{"name":"profiles_username_key","columns":["username"],"deferrable":false,"nullsNotDistinct":false}],
+    uniques: [{"name":"profiles__username__taken","columns":["username"],"deferrable":false,"nullsNotDistinct":false}],
     foreignKeys: [{"name":"profiles_owner_id_fkey","columns":["owner_id"],"refSchema":"app","refTable":"accounts","refColumns":["id"],"onDelete":"cascade","onUpdate":"no action","setNullColumns":null,"deferrable":false}],
     checks: [{"name":"profiles_birth_date_check","def":"CHECK ((birth_date >= '1900-01-01'::date))"},{"name":"profiles_check","def":"CHECK ((split_part(avatar_path, '/'::text, 1) = (owner_id)::text))"},{"name":"profiles_check1","def":"CHECK (((onboarded_at IS NULL) OR ((username IS NOT NULL) AND (display_name IS NOT NULL) AND (birth_date IS NOT NULL) AND (sex IS NOT NULL) AND (stature_m IS NOT NULL))))"},{"name":"profiles_display_name_check","def":"CHECK (((char_length(display_name) >= 1) AND (char_length(display_name) <= 40)))"},{"name":"profiles_sex_check","def":"CHECK ((sex = ANY (ARRAY['female'::text, 'male'::text, 'unspecified'::text])))"},{"name":"profiles_stature_m_check","def":"CHECK (((stature_m >= (0.5)::double precision) AND (stature_m <= (2.75)::double precision)))"},{"name":"profiles_unit_system_check","def":"CHECK ((unit_system = ANY (ARRAY['metric'::text, 'imperial'::text, 'custom'::text])))"},{"name":"profiles_username_check","def":"CHECK ((username ~ '^[a-z][a-z0-9_]{2,19}$'::text))"}],
     exclusions: [],
-    indexes: [{"name":"profiles_pkey","unique":true,"method":"btree","keys":["owner_id"],"desc":[false],"predicate":null},{"name":"profiles_username_key","unique":true,"method":"btree","keys":["username"],"desc":[false],"predicate":null}],
+    indexes: [{"name":"profiles__username__taken","unique":true,"method":"btree","keys":["username"],"desc":[false],"predicate":null},{"name":"profiles_pkey","unique":true,"method":"btree","keys":["owner_id"],"desc":[false],"predicate":null}],
   },
   quantities: {
     kind: "lookup",
