@@ -6,6 +6,7 @@
 import type { BundledRelease, CatalogPack } from './catalog';
 import { createDeviceCatalog } from './deviceCatalog';
 import type { Engine } from './engine';
+import type { ForgottenAccounts } from './forgottenAccounts';
 import type { SqlDb, SqliteFiles } from './sqlite';
 import { createUserDataHost } from './userData';
 import { openUserFiles, userFileNames, type KvStore } from './userFiles';
@@ -16,7 +17,7 @@ export function createPhoneData(deps: {
   engine: (sql: SqlDb, userId: string) => Engine;
   bundled: () => readonly BundledRelease[];
   packs: () => Promise<readonly CatalogPack[]>;
-  forgotten: { list: () => readonly string[]; remove: (userId: string) => void };
+  forgotten: ForgottenAccounts;
   defer?: (fn: () => void) => void;
 }) {
   const { files } = deps;

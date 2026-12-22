@@ -9,24 +9,16 @@
  * mark ends only once those files are gone: when the account signs in again on this phone (proof that
  * it exists; a deleted account can't), so it opens a new, empty mirror that syncs from the server; or
  * at the next launch. So the list holds only accounts marked since the last launch.
+ *
+ * Each mark is a new generation (data/forgottenAccounts.ts), also for an account marked already: a
+ * readmission or launch deletion under way ends only the mark it began with, and a sign-in readmits
+ * only the mark it answered, so a 401 that comes meanwhile is never lost.
  */
 import Storage from 'expo-sqlite/kv-store';
+import { createForgottenAccounts } from './forgottenAccounts';
 
-const KEY = 'forgotten-accounts';
-
-const marked = (): string[] => JSON.parse(Storage.getItemSync(KEY) ?? '[]') as string[];
+/** The marks, for the user data host. */
+export const forgottenAccounts = createForgottenAccounts(Storage);
 
 /** The account is gone: its data on this phone is not opened again while marked, and its files are to go. */
-export function forgetAccount(userId: string): void {
-  const list = marked();
-  if (!list.includes(userId)) Storage.setItemSync(KEY, JSON.stringify([...list, userId]));
-}
-
-/** The marked accounts, for the host, which ends a mark once the account's files are gone. */
-export const forgottenAccounts = {
-  list: (): readonly string[] => marked(),
-  remove: (userId: string): void => {
-    const list = marked();
-    if (list.includes(userId)) Storage.setItemSync(KEY, JSON.stringify(list.filter((id) => id !== userId)));
-  },
-};
+export const forgetAccount = (userId: string): void => forgottenAccounts.mark(userId);

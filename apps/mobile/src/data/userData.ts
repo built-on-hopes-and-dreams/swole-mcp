@@ -17,6 +17,10 @@
  *     marked ──its data closes──▶ files deleted ──the account signs in again here (readmit)──▶ not marked ──acquire──▶ a new, empty mirror
  *                                               └──the next launch (deleteForgotten)──▶ not marked
  *
+ *   Each mark has a generation (data/forgottenAccounts.ts), new each time the account is marked. A
+ *   sign-in readmits the generation it answered, and a readmission or launch deletion ends only the
+ *   generation it began with: a 401 `account_deleted` that comes meanwhile is a new mark, and it stays.
+ *
  * - One opening per user: leases taken while it opens (the screens and a background run starting
  *   together) wait for the same promise, so there is never a second connection to one file.
  * - The last lease's end closes the files a turn later, so a remount in the same commit (React
@@ -37,6 +41,7 @@
  *   (its leases get the error) rather than open a second connection to the file. A JS reload or a
  *   restart closes every connection (the native module's onDestroy).
  */
+import type { ForgottenAccounts } from './forgottenAccounts';
 import { FilesLeftOpenError, type UserFiles } from './userFiles';
 
 /** A lease of an account deleted on this phone: its data is never opened again. */
@@ -77,14 +82,17 @@ export interface UserDataHost {
   /**
    * At launch, once a marked account still signed in was signed out (`deleteDeletedAtLaunch`): deletes
    * the files left of every marked account (closed ones; an open one's go with its close), and ends the
-   * mark of each whose files are gone. Rejects with what failed after trying them all (those stay marked).
+   * mark of each whose files are gone, unless it was marked again meanwhile. Rejects with what failed
+   * after trying them all (those stay marked).
    */
   deleteForgotten(): Promise<void>;
   /**
    * The account signed in on this phone (not a session restored at launch): proof that it exists. If
-   * it is marked, its data closes, its old files are deleted, and then its mark ends, so its next lease
-   * opens a new, empty mirror that syncs from the server; its leases wait for this. Rejects with what
-   * failed (the mark stays; the account's next lease tries again).
+   * it is marked, its data closes, its old files are deleted, and then the mark this sign-in answered
+   * ends, so its next lease opens a new, empty mirror that syncs from the server; its leases wait for
+   * this. A mark recorded meanwhile (a 401 `account_deleted` for this sign-in) stays, and its leases are
+   * refused. Rejects with what failed (the mark stays; the account's next lease tries again, until the
+   * account is marked again).
    */
   readmit(userId: string): Promise<void>;
   state(userId: string): UserDataState;
@@ -137,8 +145,8 @@ function deferred<T>(): Deferred<T> {
 export function createUserDataHost(deps: {
   /** Opens the user's files (data/userFiles.ts behind the device catalogue); closes what it opened when it fails. */
   open: (userId: string) => Promise<UserFiles>;
-  /** Marked accounts (data/forget.ts): never opened while marked, their files deleted; `remove` ends a mark. */
-  forgotten: { list: () => readonly string[]; remove: (userId: string) => void };
+  /** Marked accounts (data/forget.ts): never opened while marked, their files deleted; a mark ends by its generation. */
+  forgotten: ForgottenAccounts;
   /** Deletes a closed user's files (both, those still there); rejects if one can't go. */
   deleteFiles: (userId: string) => Promise<void>;
   /** Runs `fn` on a later turn (the deferred close). */
@@ -153,12 +161,15 @@ export function createUserDataHost(deps: {
   const sessions = new Map<string, Session>();
   /** Users whose last open failed, with its error, until the next acquire tries again from scratch. */
   const failed = new Map<string, unknown>();
-  /** Marked accounts that signed in again: their leases wait for `readmitting` and then open anew. */
-  const signedInAgain = new Set<string>();
-  /** A readmission under way, per user. */
-  const readmitting = new Map<string, Promise<void>>();
+  /**
+   * Marked accounts that signed in again, with the generation of the mark the sign-in answered: their
+   * leases wait for its readmission and then open anew. A newer mark is not readmitted by it.
+   */
+  const signedInAgain = new Map<string, number>();
+  /** A readmission under way, per user, with the generation it ends. */
+  const readmitting = new Map<string, { generation: number; done: Promise<void> }>();
 
-  const isForgotten = (userId: string) => deps.forgotten.list().includes(userId);
+  const isForgotten = (userId: string) => deps.forgotten.generation(userId) !== null;
 
   /** Deletes a deleted account's closed files; when one can't go, the next launch tries again (root layout). */
   const deleteFiles = async (userId: string) => {
@@ -268,39 +279,51 @@ export function createUserDataHost(deps: {
   };
 
   /**
-   * Ends a marked account's mark once its data is over and its files are deleted. When a file can't go
-   * (or didn't close: stuck), the mark stays and this rejects; the next readmission tries again.
+   * Ends the account's mark of this generation once its data is over and its files are deleted. A newer
+   * mark stays, and so does this one when a file can't go (or didn't close: stuck): then this rejects,
+   * and the next lease tries again while the sign-in's generation is the mark's. Done (without ending
+   * anything) when the mark is no longer this generation.
    */
-  const readmitNow = (userId: string): Promise<void> => {
+  const readmitNow = (userId: string, generation: number): Promise<void> => {
     const under = readmitting.get(userId);
-    if (under) return under;
-    const p = (async () => {
-      const s = sessions.get(userId);
-      if (s) {
-        // The sign-out before this sign-in ended it already (endWhenSignedOut); else end it now. Its
-        // close deletes the files (it is marked); a failed engine stop still closes them.
-        await end(s).catch((e: unknown) => {
-          if (!(e instanceof FilesLeftOpenError)) warn("closing a deleted account's data failed", e);
-        });
-        await s.over.promise;
-        if (sessions.get(userId) === s) throw s.error; // stuck: a file didn't close
+    if (under?.generation === generation) return under.done;
+    const done = (async () => {
+      // Ended by the launch deletion, or marked again since the sign-in: nothing of this mark to readmit.
+      if (deps.forgotten.generation(userId) === generation) {
+        const s = sessions.get(userId);
+        if (s) {
+          // The sign-out before this sign-in ended it already (endWhenSignedOut); else end it now. Its
+          // close deletes the files (it is marked); a failed engine stop still closes them.
+          await end(s).catch((e: unknown) => {
+            if (!(e instanceof FilesLeftOpenError)) warn("closing a deleted account's data failed", e);
+          });
+          await s.over.promise;
+          if (sessions.get(userId) === s) throw s.error; // stuck: a file didn't close
+        }
+        await deps.deleteFiles(userId);
+        // Only the mark this sign-in answered: one recorded meanwhile (a 401 during the readmission) stays.
+        deps.forgotten.end(userId, generation);
       }
-      await deps.deleteFiles(userId);
-      deps.forgotten.remove(userId);
-      signedInAgain.delete(userId);
-    })().finally(() => readmitting.delete(userId));
-    readmitting.set(userId, p);
-    return p;
+      if (signedInAgain.get(userId) === generation) signedInAgain.delete(userId);
+    })().finally(() => {
+      if (readmitting.get(userId)?.done === done) readmitting.delete(userId);
+    });
+    readmitting.set(userId, { generation, done });
+    return done;
   };
 
   const join = (lease: Lease, userId: string) => {
     if (lease.ended) return;
-    if (isForgotten(userId)) {
-      if (!signedInAgain.has(userId)) {
+    const generation = deps.forgotten.generation(userId);
+    if (generation !== null) {
+      const answered = signedInAgain.get(userId);
+      if (answered !== generation) {
+        // Not signed in again since this mark: a sign-in that answered an earlier mark doesn't readmit it.
+        if (answered !== undefined) signedInAgain.delete(userId);
         lease.ready.reject(new AccountDeletedError());
         return;
       }
-      readmitNow(userId).then(
+      readmitNow(userId, generation).then(
         () => join(lease, userId),
         (e: unknown) => lease.ready.reject(e),
       );
@@ -384,11 +407,12 @@ export function createUserDataHost(deps: {
     async deleteForgotten() {
       const errors: unknown[] = [];
       for (const id of deps.forgotten.list()) {
+        const generation = deps.forgotten.generation(id);
         // An account with data not closed is deleted by its close (or stays, stuck); one signing in again is readmitted.
-        if (sessions.has(id) || readmitting.has(id)) continue;
+        if (generation === null || sessions.has(id) || readmitting.has(id)) continue;
         try {
           await deps.deleteFiles(id);
-          deps.forgotten.remove(id);
+          deps.forgotten.end(id, generation);
         } catch (e) {
           errors.push(e);
         }
@@ -396,9 +420,10 @@ export function createUserDataHost(deps: {
       if (errors.length) throw new AggregateError(errors, "the files of a deleted account couldn't be deleted yet; the next launch tries again");
     },
     readmit(userId) {
-      if (!isForgotten(userId)) return Promise.resolve();
-      signedInAgain.add(userId);
-      return readmitNow(userId);
+      const generation = deps.forgotten.generation(userId);
+      if (generation === null) return Promise.resolve();
+      signedInAgain.set(userId, generation);
+      return readmitNow(userId, generation);
     },
     state: (userId) => sessions.get(userId)?.state ?? (failed.has(userId) ? 'failed' : 'closed'),
     users: () => new Set(sessions.keys()),

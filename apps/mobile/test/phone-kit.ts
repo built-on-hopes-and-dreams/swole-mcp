@@ -7,13 +7,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bundledRelease, type CatalogPack, type CatalogRelease } from '../src/data/catalog';
 import type { Engine, SyncTransport } from '../src/data/engine';
+import { createForgottenAccounts } from '../src/data/forgottenAccounts';
 import { createPhoneData } from '../src/data/phoneData';
 import { fakeExpoSqlite, fakeKvStore } from './fake-expo-sqlite';
 import { offlineEngine } from './node-sqlite';
 
 export function phoneKit(o: { catalog?: readonly CatalogRelease[]; packs?: readonly CatalogPack[]; transport?: Partial<SyncTransport>; defer?: (fn: () => void) => void } = {}) {
   const files = fakeExpoSqlite(mkdtempSync(join(tmpdir(), 'swole-phone-')));
-  const forgotten = new Set<string>();
+  // The marks over a store in memory, as device storage keeps them.
+  const stored = new Map<string, string>();
+  const forgotten = createForgottenAccounts({ getItemSync: (key) => stored.get(key) ?? null, setItemSync: (key, value) => void stored.set(key, value) });
   /** Every engine made; each stop is logged with the fake's opens and closes, so order shows. */
   const engines: Engine[] = [];
   let packsAsked = 0;
@@ -43,13 +46,16 @@ export function phoneKit(o: { catalog?: readonly CatalogRelease[]; packs?: reado
       packsAsked++;
       return o.packs ?? [];
     },
-    forgotten: { list: () => [...forgotten], remove: (id) => void forgotten.delete(id) },
+    forgotten,
     defer: o.defer,
   });
   return {
     ...phone,
     files,
     forgotten,
+    /** What forgetAccount does (data/forget.ts): marks the account. */
+    forget: (id: string) => forgotten.mark(id),
+    marked: (id: string) => forgotten.generation(id) !== null,
     engines,
     packsAsked: () => packsAsked,
     failNextStop: (e: unknown) => void (stopFails = e),
