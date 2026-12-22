@@ -129,7 +129,7 @@ test('Together: asks for lifts; a lift’s e1RM with relative strength; the comp
 });
 
 test('Training: the range’s workouts, sets, volume and time, weekly bars, medals by week and where the work went; empty weeks say so', async (t) => {
-  const weeks = weeksEnding(DAY, 2).map((w, i) => ({ ...w, sessions: i + 1, sets: 10 * (i + 1), volumeKg: 2000 * (i + 1), durationS: 3600 * (i + 1), records: i }));
+  const weeks = weeksEnding(DAY, 2).map((w, i) => ({ ...w, sessions: i + 1, sets: 10 * (i + 1), volumeKg: 2000 * (i + 1), timeS: 3600 * (i + 1), records: i }));
   const focus = [
     { groupId: 'quads', label: 'Quads', share: 0.6 },
     { groupId: 'chest', label: 'Chest', share: 0.4 },
@@ -147,7 +147,7 @@ test('Training: the range’s workouts, sets, volume and time, weekly bars, meda
   assert.match(s, /60%/);
   assert.match(s, /Volume over 2 weeks; last week/);
   r.unmount();
-  r = await render(t, <TrainingProgress weeks={weeks.map((w) => ({ ...w, sessions: 0, sets: 0, volumeKg: 0, durationS: 0, records: 0 }))} focus={[]} units={units} width={320} />);
+  r = await render(t, <TrainingProgress weeks={weeks.map((w) => ({ ...w, sessions: 0, sets: 0, volumeKg: 0, timeS: 0, records: 0 }))} focus={[]} units={units} width={320} />);
   s = text(r);
   assert.match(s, /No finished workouts in these weeks yet/);
 });

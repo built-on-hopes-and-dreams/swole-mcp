@@ -63,7 +63,7 @@ export const TrainingProgress = memo(function TrainingProgress({ weeks, focus, u
           { label: 'Workouts', value: String(sessions) },
           { label: 'Sets', value: String(sum((w) => w.sets)) },
           { label: 'Volume', value: formatStat('load', sum((w) => w.volumeKg), units) },
-          { label: 'Time', value: durationText(sum((w) => w.durationS)) },
+          { label: 'Time', value: durationText(sum((w) => w.timeS)) },
         ]}
       />
       {sessions === 0 ? (

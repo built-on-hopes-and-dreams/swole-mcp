@@ -214,8 +214,8 @@ export interface TrainingWeek extends Week {
   sets: number;
   /** Load × reps of those sets, kg (bodyweight sets at the body mass that workout used). */
   volumeKg: number;
-  /** Time from start to finish, seconds. */
-  durationS: number;
+  /** The recap's Time (WORKOUT_STATS 'time'): the durations of those sets, seconds. */
+  timeS: number;
   /** Medals earned (its records). */
   records: number;
 }
@@ -236,7 +236,7 @@ export function weeklyTraining(sessions: readonly TrainingSession[], weeks: read
       sessions: own.length,
       sets: sum((s) => stat('sets').compute(s.workout, ctx(s.workout))),
       volumeKg: sum((s) => stat('volume').compute(s.workout, ctx(s.workout))),
-      durationS: sum((s) => (s.workout.endedAt ? Math.max(0, (Date.parse(s.workout.endedAt) - Date.parse(s.workout.startedAt)) / 1000) : 0)),
+      timeS: sum((s) => stat('time').compute(s.workout)),
       records: sum((s) => s.workout.records.length),
     };
   });
