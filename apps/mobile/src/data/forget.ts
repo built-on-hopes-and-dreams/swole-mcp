@@ -1,28 +1,23 @@
 /**
- * Deleted accounts whose data is still to leave the phone (build spec §11): the account is marked here
- * (device storage) the moment it is deleted, and the user data host (data/userData.ts) deletes its
- * mirror `user-<id>.rel.db` and query cache `user-<id>.db` once they are closed, or at the next launch.
+ * Accounts deleted on this phone (build spec §11, ADR 0058): an account is marked here (device
+ * storage) the moment it is deleted, and stays marked. The user data host (data/userData.ts) never
+ * opens a marked account's data again, and deletes its mirror `user-<id>.rel.db` and query cache
+ * `user-<id>.db` once they are closed, or at the next launch. A deleted account never signs in again,
+ * so the list grows by one id per account deleted here.
  */
 import Storage from 'expo-sqlite/kv-store';
 
 const KEY = 'forgotten-accounts';
 
-const marked = (): string[] => {
-  try {
-    return JSON.parse(Storage.getItemSync(KEY) ?? '[]') as string[];
-  } catch {
-    return [];
-  }
-};
+const marked = (): string[] => JSON.parse(Storage.getItemSync(KEY) ?? '[]') as string[];
 
-/** The account was deleted: its files on this phone are to go. */
+/** The account was deleted: its data on this phone is never opened again, and its files are to go. */
 export function forgetAccount(userId: string): void {
   const list = marked();
   if (!list.includes(userId)) Storage.setItemSync(KEY, JSON.stringify([...list, userId]));
 }
 
-/** The marked accounts, for the host: it removes one once its files are gone. */
+/** The accounts deleted on this phone, for the host. */
 export const forgottenAccounts = {
   list: (): readonly string[] => marked(),
-  remove: (userId: string): void => Storage.setItemSync(KEY, JSON.stringify(marked().filter((id) => id !== userId))),
 };

@@ -16,7 +16,7 @@ export function createPhoneData(deps: {
   engine: (sql: SqlDb, userId: string) => Engine;
   bundled: () => readonly CatalogRelease[];
   packs: () => Promise<readonly CatalogPack[]>;
-  forgotten: { list: () => readonly string[]; remove: (userId: string) => void };
+  forgotten: { list: () => readonly string[] };
   defer?: (fn: () => void) => void;
 }) {
   const { files } = deps;

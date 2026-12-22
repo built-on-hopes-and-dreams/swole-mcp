@@ -17,6 +17,8 @@ export function phoneKit(o: { catalog?: readonly CatalogRelease[]; packs?: reado
   /** Every engine made; each stop is logged with the fake's opens and closes, so order shows. */
   const engines: Engine[] = [];
   let packsAsked = 0;
+  /** Makes the next engine stop fail with this, after it has stopped (engine.stop's own contract). */
+  let stopFails: unknown = null;
   const phone = createPhoneData({
     files,
     kv: (name) => fakeKvStore(files, name),
@@ -27,6 +29,11 @@ export function phoneKit(o: { catalog?: readonly CatalogRelease[]; packs?: reado
         files.log.push(`stop engine ${engines.indexOf(e)}`);
         await stop();
         files.log.push(`engine ${engines.indexOf(e)} stopped`);
+        if (stopFails) {
+          const f = stopFails;
+          stopFails = null;
+          throw f;
+        }
       };
       engines.push(e);
       return e;
@@ -36,10 +43,17 @@ export function phoneKit(o: { catalog?: readonly CatalogRelease[]; packs?: reado
       packsAsked++;
       return o.packs ?? [];
     },
-    forgotten: { list: () => [...forgotten], remove: (id) => void forgotten.delete(id) },
+    forgotten: { list: () => [...forgotten] },
     defer: o.defer,
   });
-  return { ...phone, files, forgotten, engines, packsAsked: () => packsAsked };
+  return {
+    ...phone,
+    files,
+    forgotten,
+    engines,
+    packsAsked: () => packsAsked,
+    failNextStop: (e: unknown) => void (stopFails = e),
+  };
 }
 
 /** Lets the host's deferred close (a turn later) and the fake's async calls run. */

@@ -25,6 +25,17 @@ export interface KvStore {
   closeSync(): void;
 }
 
+/**
+ * Closing a user's files failed (`errors` says why, an engine stop's failure first): a connection may
+ * still be open, so the host opens nothing more for this user until the app restarts (ADR 0058).
+ */
+export class FilesLeftOpenError extends AggregateError {
+  constructor(errors: readonly unknown[], message: string) {
+    super(errors, message);
+    this.name = 'FilesLeftOpenError';
+  }
+}
+
 /** A user's open files. */
 export interface UserFiles {
   userId: string;
@@ -33,7 +44,8 @@ export interface UserFiles {
   storage: KvStore;
   /**
    * Stops the engine and waits for the work under way (engine.stop), then closes the cache's file and
-   * the user's file. Once: later calls get the same promise.
+   * the user's file, even when the stop failed. Rejects with the stop's failure once both files closed,
+   * or with FilesLeftOpenError when a file didn't close. Once: later calls get the same promise.
    */
   close(): Promise<void>;
 }
@@ -55,8 +67,11 @@ export function openUserFiles(
   const sql = deps.files.openSync(names.data, { useNewConnection: true });
   let engine: Engine | null = null;
   let storage: KvStore | null = null;
-  /** Closes what was opened, in the reverse order; every close is tried, and the first failure is thrown after. */
-  const closeOpened = () => {
+  /**
+   * Closes what was opened, in the reverse order; every close is tried. Returns why each failed close
+   * failed (none: everything is closed).
+   */
+  const closeOpened = (): unknown[] => {
     const failures: unknown[] = [];
     for (const close of [() => storage?.closeSync(), () => sql.closeSync()]) {
       try {
@@ -65,8 +80,7 @@ export function openUserFiles(
         failures.push(e);
       }
     }
-    if (failures.length === 1) throw failures[0];
-    if (failures.length) throw new AggregateError(failures, "Closing the user's files failed");
+    return failures;
   };
   try {
     sql.execSync('PRAGMA journal_mode = WAL');
@@ -77,11 +91,8 @@ export function openUserFiles(
     // Last: nothing after it can fail, so a failed open never leaves an engine to stop.
     engine = deps.engine(sql, userId);
   } catch (e) {
-    try {
-      closeOpened();
-    } catch (c) {
-      throw new AggregateError([e, c], "Opening the user's data failed, and closing what it had opened failed too");
-    }
+    const left = closeOpened();
+    if (left.length) throw new FilesLeftOpenError([e, ...left], "Opening the user's data failed, and closing what it had opened failed too");
     throw e;
   }
   let closing: Promise<void> | null = null;
@@ -92,8 +103,16 @@ export function openUserFiles(
     storage,
     close: () =>
       (closing ??= (async () => {
-        await opened.stop();
-        closeOpened();
+        let stopFailed: { error: unknown } | null = null;
+        try {
+          await opened.stop();
+        } catch (error) {
+          // The engine counts as stopped all the same (engine.stop): its file closes now.
+          stopFailed = { error };
+        }
+        const left = closeOpened();
+        if (left.length) throw new FilesLeftOpenError(stopFailed ? [stopFailed.error, ...left] : left, "Closing the user's files failed");
+        if (stopFailed) throw stopFailed.error;
       })()),
   };
 }

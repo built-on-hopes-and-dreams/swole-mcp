@@ -7,7 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeExpoSqlite } from '../../test/fake-expo-sqlite';
 import { phoneKit, settle } from '../../test/phone-kit';
-import { endWhenSignedOut } from './userData';
+import { backgroundRunFor, runStop } from '../features/background/run';
+import { AccountDeletedError, endWhenSignedOut } from './userData';
+import { FilesLeftOpenError } from './userFiles';
 
 const A = '00000000-0000-4000-8000-0000000000a1';
 const B = '00000000-0000-4000-8000-0000000000b2';
@@ -151,12 +153,97 @@ test('a deleted account’s files go once closed, never while open; a launch del
   await l.ready;
   k.forgotten.add(A);
   await k.userData.deleteForgotten();
-  assert.equal(k.forgotten.has(A), true, 'open: not deleted, still marked');
+  assert.ok(await k.files.exists(fileA), 'open: not deleted');
   await k.userData.end(A);
   assert.ok(k.files.log.indexOf(`close ${fileA}`) < k.files.log.indexOf(`delete ${fileA}`));
   assert.equal(await k.files.exists(`user-${A}.db`), false);
-  assert.equal(k.forgotten.has(A), false);
   assert.equal(await k.files.exists(fileA), false);
+  assert.equal(k.forgotten.has(A), true, 'marked for good');
+  await k.userData.deleteForgotten(); // the next launch: nothing left, nothing fails
+});
+
+test('a deleted account is never opened again: a lease that waited on its close is refused, and its files are gone before the close resolves', async () => {
+  const k = phoneKit();
+  const screens = k.userData.acquire(A, { name: 'screens', halt: () => screens.release() });
+  await screens.ready;
+  k.forgotten.add(A);
+  const ending = k.userData.end(A);
+  // A background run that read the user id before the sign-out.
+  const late = k.userData.acquire(A, { name: 'background run' });
+  await ending;
+  await assert.rejects(late.ready, AccountDeletedError);
+  assert.equal(await k.files.exists(fileA), false, 'deleted, not opened again');
+  assert.equal(opensOf(k.files.log, fileA), 1);
+  assert.equal(k.userData.state(A), 'closed');
+  await assert.rejects(k.userData.acquire(A, { name: 'screens' }).ready, AccountDeletedError);
+  assert.equal(opensOf(k.files.log, fileA), 1);
+  await settle();
+  assert.deepEqual(k.files.open(), []);
+});
+
+test('sign-out does not wait on a background run stuck in a sync: its server call is aborted with the halts', { timeout: 5_000 }, async () => {
+  let signal: AbortSignal | null = null;
+  // A server that never answers: a connection gone quiet.
+  const k = phoneKit({
+    transport: {
+      register: (_b, o) => {
+        signal = o.signal;
+        return new Promise(() => {});
+      },
+    },
+  });
+  const run = backgroundRunFor(k.userData, A, { syncHealth: async () => {} }, runStop(async () => {}), () => A);
+  for (let i = 0; i < 100 && !signal; i++) await settle(1);
+  assert.ok(signal, 'the run waits on the server');
+  await k.userData.end(A);
+  await run;
+  assert.equal((signal as AbortSignal).aborted, true, 'the call was aborted, not left running');
+  assert.equal(k.userData.state(A), 'closed');
+  assert.deepEqual(k.files.open(), []);
+});
+
+test('an engine stop that fails still closes the files: the end says why, and the next lease opens one connection afresh', async () => {
+  const k = phoneKit();
+  const l = k.userData.acquire(A, { name: 'screens', halt: () => l.release() });
+  await l.ready;
+  const broken = new Error('the stop failed (on purpose)');
+  k.failNextStop(broken);
+  await assert.rejects(k.userData.end(A), broken);
+  assert.deepEqual(k.files.open(), [], 'every connection closed');
+  assert.equal(k.userData.state(A), 'closed');
+  const again = k.userData.acquire(A, { name: 'screens' });
+  await again.ready;
+  assert.equal(k.files.open().filter((c) => c.path === fileA).length, 1);
+  again.release();
+  await settle();
+});
+
+test('a file that does not close leaves the data stuck, never closed: no second connection to it, and its leases get the error', async () => {
+  const k = phoneKit();
+  const l = k.userData.acquire(A, { name: 'screens', halt: () => l.release() });
+  await l.ready;
+  k.files.failNextClose(fileA);
+  await assert.rejects(k.userData.end(A), FilesLeftOpenError);
+  assert.equal(k.userData.state(A), 'stuck');
+  assert.deepEqual(k.userData.users(), new Set([A]), 'not closed');
+  assert.equal(k.files.open().filter((c) => c.path === fileA).length, 1, 'the connection the close left');
+  await assert.rejects(k.userData.acquire(A, { name: 'screens' }).ready, FilesLeftOpenError);
+  await assert.rejects(k.userData.end(A), FilesLeftOpenError);
+  assert.equal(opensOf(k.files.log, fileA), 1, 'never opened a second time');
+  k.files.destroy(); // a reload
+});
+
+test('an open whose cleanup leaves a file open is stuck, not failed: Try again does not open a second connection', async () => {
+  const k = phoneKit();
+  await k.deviceCatalog.ready();
+  k.files.failNext(/CREATE TABLE/, 'disk I/O error (on purpose)');
+  k.files.failNextClose(fileA);
+  const l1 = k.userData.acquire(A, { name: 'screens' });
+  await assert.rejects(l1.ready, FilesLeftOpenError);
+  assert.equal(k.userData.state(A), 'stuck');
+  await assert.rejects(k.userData.acquire(A, { name: 'screens' }).ready, FilesLeftOpenError);
+  assert.equal(opensOf(k.files.log, fileA), 1);
+  k.files.destroy();
 });
 
 test('the fake refuses a delete while another connection has the file open', () => {

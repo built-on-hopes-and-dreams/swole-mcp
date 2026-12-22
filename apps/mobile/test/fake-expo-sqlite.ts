@@ -34,6 +34,8 @@ export interface FakeExpoSqlite extends SqliteFiles {
   log: string[];
   /** Makes the next statement matching `pattern` throw, once: a step that fails partway. */
   failNext(pattern: RegExp, message?: string): void;
+  /** Makes the next close of `name` throw and leave the connection open, once (SQLite's close refused while statements are live). */
+  failNextClose(name: string, message?: string): void;
   /** Closes everything, as the module's onDestroy does on a reload. */
   destroy(): void;
 }
@@ -68,8 +70,11 @@ export function fakeExpoSqlite(directory: string): FakeExpoSqlite {
     log.push(`open ${short(path)}${o.useNewConnection ? ' (new connection)' : ''}`);
     return c;
   };
+  const closeFailures: { path: string; message: string }[] = [];
   const release = (c: Connection) => {
     if (c.closed) throw new Error('Access to closed resource');
+    const f = closeFailures.findIndex((x) => x.path === c.path);
+    if (f >= 0) throw new Error(closeFailures.splice(f, 1)[0]!.message);
     if (--c.refs > 0) return;
     c.db.close();
     c.closed = true;
@@ -131,6 +136,7 @@ export function fakeExpoSqlite(directory: string): FakeExpoSqlite {
     open: () => cache.map((c) => ({ path: short(c.path), refs: c.refs, newConnection: c.newConnection })),
     log,
     failNext: (pattern, message = `fails on purpose: ${pattern}`) => void failures.push({ pattern, message }),
+    failNextClose: (name, message = `unable to close ${name} (on purpose)`) => void closeFailures.push({ path: pathOf(name), message }),
     destroy: () => {
       for (const c of [...cache]) {
         c.refs = 1;
