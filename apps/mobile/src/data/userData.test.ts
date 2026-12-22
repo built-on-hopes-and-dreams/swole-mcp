@@ -462,3 +462,28 @@ test('a sign-in while the launch deletes a marked account\'s files: the deletion
   assert.deepEqual(k.files.open(), []);
   assert.ok(await k.files.exists(fileA), 'the new mirror stays');
 });
+
+test('the launch deletion of one account does not wait on another account’s readmission', async () => {
+  const k = phoneKit();
+  const b = k.userData.acquire(B, { name: 'screens' });
+  await b.ready;
+  b.release();
+  await settle();
+  const session = fakeSession(A);
+  followSignedInUser(session, k.userData);
+  const run = k.userData.acquire(A, { name: 'background run' }); // lets go only later
+  await run.ready;
+  accountGone(k, session, A);
+  k.forget(B); // B's files are left from before, marked after A
+  session.set(A); // A's readmission waits on the run
+  const launch = k.userData.deleteForgotten();
+  await settle(20);
+  assert.equal(await k.files.exists(`user-${B}.rel.db`), false, "B's turn is its own");
+  assert.equal(k.marked(B), false);
+  assert.equal(k.marked(A), true, 'A waits for its readmission');
+  run.release();
+  await launch;
+  await settle();
+  assert.equal(k.marked(A), false, 'readmitted');
+  assert.deepEqual(k.files.open(), []);
+});

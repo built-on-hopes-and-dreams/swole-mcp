@@ -424,20 +424,19 @@ export function createUserDataHost(deps: {
       await end(s);
     },
     async deleteForgotten() {
-      const errors: unknown[] = [];
-      for (const id of deps.forgotten.list()) {
-        try {
-          await inTurn(id, async () => {
+      // Each account in its own turn, side by side: one waiting on its readmission holds up no other.
+      const results = await Promise.allSettled(
+        deps.forgotten.list().map((id) =>
+          inTurn(id, async () => {
             const generation = deps.forgotten.generation(id);
             // Readmitted in an earlier turn; or its data is not closed, and its close deletes its files (or it stays, stuck).
             if (generation === null || sessions.has(id)) return;
             await deps.deleteFiles(id);
             deps.forgotten.end(id, generation);
-          });
-        } catch (e) {
-          errors.push(e);
-        }
-      }
+          }),
+        ),
+      );
+      const errors = results.flatMap((r) => (r.status === 'rejected' ? [r.reason as unknown] : []));
       if (errors.length) throw new AggregateError(errors, "the files of a deleted account couldn't be deleted yet; the next launch tries again");
     },
     readmit(userId) {
