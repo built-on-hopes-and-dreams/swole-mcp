@@ -8,7 +8,7 @@ import { SESSION_STORAGE_KEY, supabase } from './supabase';
  *
  *   stored session ──sync read──▶ user (instant gate decision, no network)
  *   supabase events (SIGNED_IN/OUT, TOKEN_REFRESHED) ──▶ user
- *   any API 401 ──▶ signOut ──▶ SIGNED_OUT ──▶ user = null
+ *   an API 401 for the signed-in user's token ──▶ signOut ──▶ SIGNED_OUT ──▶ user = null
  *
  * Screens never navigate on auth changes: the router's guards derive from `user`.
  */

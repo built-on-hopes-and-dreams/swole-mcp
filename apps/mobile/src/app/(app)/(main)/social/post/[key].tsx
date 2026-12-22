@@ -10,7 +10,7 @@ import { FeedCard, FeedSkeleton, PostSets } from '../../../../../features/social
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { BlockHead, RecapBlock } from '../../../../../features/workout/RecapParts';
 import { useOwnPostWorkout } from '../../../../../features/social/ownPostWorkout';
-import { ApiError } from '../../../../../api/client';
+import { ApiError } from '../../../../../api/request';
 import { AgentRow } from '../../../../../features/live/AgentRow';
 import { countOf, nameOf, sharedPlan } from '../../../../../features/social/present';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';

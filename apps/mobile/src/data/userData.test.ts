@@ -261,7 +261,7 @@ test('the fake refuses a delete while another connection has the file open', () 
   assert.throws(() => files.deleteSync('x.db'), /currently open/);
 });
 
-/** What the app does on a 401 `account_deleted` (api/client.ts): mark the account, then sign out. */
+/** What the app does on a 401 `account_deleted` (api/request.ts): mark the account, then sign out. */
 function accountGone(k: ReturnType<typeof phoneKit>, session: ReturnType<typeof fakeSession>, userId: string) {
   k.forget(userId);
   session.set(null);

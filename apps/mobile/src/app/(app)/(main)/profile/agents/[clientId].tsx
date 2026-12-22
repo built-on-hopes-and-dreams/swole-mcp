@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { AGENT_SCOPES, SCOPE_LABELS, toggledScopes, type AgentScope, type ConnectedAgent } from '@swole/shared';
-import { ApiError } from '../../../../../api/client';
+import { ApiError } from '../../../../../api/request';
 import { ChangeList } from '../../../../../features/agents/ChangeList';
 import { useAgents, useDisconnectAgent, useOlderChanges, useSetAgentScopes, useUndoChange } from '../../../../../features/agents/data';
 import { undoErrorMessage } from '../../../../../features/agents/present';
