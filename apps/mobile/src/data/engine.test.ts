@@ -193,3 +193,41 @@ test('a server-only command (set_username) is pushed as the next mutation and aw
   await assert.rejects(offline.engine.online('set_username', { username: 'mike_t' }), (e) => (e as { status?: number }).status === 0);
   assert.equal(offline.engine.status().pending, 0, 'not numbered while the server is out of reach');
 });
+
+test('a server-only command whose caller is gone (the app was killed while it waited) is not awaited after the restart: its refusal is listed under "Couldn\'t sync"', async () => {
+  const quiet = { rows: [], cursor: 0, more: false, lastMutationId: 0, catalog: { exercises: 0, foods: 0 } };
+  const first = testEngine(ME, {
+    transport: {
+      register: async (b) => ({ clientId: b.clientId, lastMutationId: 0 }),
+      // The push never answers: the app is killed while "Saving…" shows.
+      push: () => new Promise(() => {}),
+      pull: async () => quiet,
+    },
+  });
+  writeMeta(first.sql, 'cursor', '0');
+  void first.engine.online('set_username', { username: 'taken' });
+  while (first.engine.status().pending === 0) await new Promise((r) => setImmediate(r));
+
+  let last = 0;
+  const { engine } = testEngine(ME, {
+    sql: first.sql,
+    transport: {
+      register: async (b) => ({ clientId: b.clientId, lastMutationId: 0 }),
+      push: async (b) => {
+        last = b.mutations.at(-1)!.id;
+        return {
+          lastMutationId: last,
+          results: b.mutations.map((m) => ({ id: m.id, status: 'rejected' as const, notices: [], error: { error: 'conflict' as const, message: 'That already exists.', detail: { path: ['username'], reason: 'taken' } } })),
+        };
+      },
+      pull: async () => ({ ...quiet, lastMutationId: last }),
+    },
+  });
+  await engine.sync();
+  assert.equal(engine.status().pending, 0);
+  assert.deepEqual(
+    engine.rejected().map((r) => r.command),
+    ['set_username'],
+    'no caller showed it',
+  );
+});

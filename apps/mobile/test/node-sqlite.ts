@@ -25,13 +25,14 @@ export function nodeSqlite(path = ':memory:'): SqlDb {
  * A phone with no server, for unit tests of code built on the engine: a fresh in-memory user database
  * with an in-memory device catalogue holding `catalog` (bundled releases), every server call failing as
  * offline unless `transport` answers it. Commands run, show and queue exactly as on a phone that has not synced yet.
+ * `sql` opens an earlier engine's database again, as the app does after it was killed.
  */
 export function testEngine(
   owner: string,
-  o: { catalog?: readonly CatalogRelease[]; packs?: readonly CatalogPack[]; now?: () => Date; transport?: Partial<SyncTransport> } = {},
+  o: { catalog?: readonly CatalogRelease[]; packs?: readonly CatalogPack[]; now?: () => Date; transport?: Partial<SyncTransport>; sql?: SqlDb } = {},
 ): { engine: Engine; sql: SqlDb } {
-  const sql = nodeSqlite();
-  sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
+  const sql = o.sql ?? nodeSqlite();
+  if (!o.sql) sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
   prepareUserDb(sql);
   prepareCatalog(sql, () => o.catalog ?? [], o.packs ?? []);
   const offline = () => Promise.reject(Object.assign(new Error('offline'), { status: 0 }));

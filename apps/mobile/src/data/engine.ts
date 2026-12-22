@@ -295,6 +295,12 @@ export function createEngine(deps: EngineDeps): Engine {
   const listeners = new Map<string, Set<() => void>>();
   const appliedFns = new Set<(rows: readonly AppliedRow[], o: { quiet: boolean }) => void>();
   const answerFns = new Set<(changeId: string, a: MutationAnswer) => void>();
+  /**
+   * Server-only commands whose caller is waiting for the answer (engine.online), by change id. Held in
+   * memory, never stored: once the app is killed no caller is left, so a refusal acknowledged after a
+   * restart is listed under "Couldn't sync" like any other command's.
+   */
+  const awaited = new Set<string>();
   const safely = (f: () => void) => {
     try {
       f();
@@ -540,11 +546,12 @@ export function createEngine(deps: EngineDeps): Engine {
       if (id === changeId) answer = a;
     };
     answerFns.add(hear);
+    awaited.add(changeId);
     let acked: boolean;
     try {
       await transaction(() => {
         sql.runSync(
-          'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq, awaited) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, 1)',
+          'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)',
           nextMutationId(),
           changeId,
           def.name,
@@ -559,9 +566,12 @@ export function createEngine(deps: EngineDeps): Engine {
         const row = sql.getFirstSync<{ result: string | null }>('SELECT result FROM _pending WHERE change_id = ?', changeId);
         if (row?.result) answer ??= JSON.parse(row.result) as MutationAnswer;
         // No answer reached the caller: it goes with the next sync, and a refusal is listed like any other.
-        if (row && !answer) sql.runSync('UPDATE _pending SET awaited = 0 WHERE change_id = ?', changeId);
+        if (row && !answer) awaited.delete(changeId);
         return !row;
       });
+    } catch (e) {
+      if (!answer) awaited.delete(changeId);
+      throw e;
     } finally {
       answerFns.delete(hear);
     }
@@ -798,8 +808,8 @@ export function createEngine(deps: EngineDeps): Engine {
       }
       let acked = false;
       if (page.lastMutationId != null) {
-        const done = sql.getAllSync<{ id: number; change_id: string; command: string; input: string; issued_at: string; result: string; awaited: number }>(
-          'SELECT id, change_id, command, input, issued_at, result, awaited FROM _pending WHERE id <= ? AND result IS NOT NULL ORDER BY id',
+        const done = sql.getAllSync<{ id: number; change_id: string; command: string; input: string; issued_at: string; result: string }>(
+          'SELECT id, change_id, command, input, issued_at, result FROM _pending WHERE id <= ? AND result IS NOT NULL ORDER BY id',
           page.lastMutationId,
         );
         for (const m of done) {
@@ -807,9 +817,10 @@ export function createEngine(deps: EngineDeps): Engine {
           sql.runSync('DELETE FROM _pending_writes WHERE mutation_id = ?', m.id);
           sql.runSync('DELETE FROM _pending WHERE id = ?', m.id);
           const answer = JSON.parse(m.result) as MutationAnswer;
+          const shown = awaited.delete(m.change_id);
           if (answer.status === 'rejected') {
             // A server-only command whose caller had its answer showed the refusal there.
-            if (!m.awaited)
+            if (!shown)
               sql.runSync(
                 'INSERT INTO _rejected (change_id, command, input, error, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (change_id) DO NOTHING',
                 m.change_id,
