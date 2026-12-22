@@ -1,30 +1,36 @@
-import { useEffect, useState } from 'react';
-import { foodMeaningIndex } from '../../data/foodMeaning';
+import { useEffect, useMemo, useState } from 'react';
+import { foodMeaningSource, type FoodMeaningSource } from '../../data/foodMeaning';
 import { useUserScope } from '../../user/UserScope';
 import { MEANING_DEBOUNCE_MS, useAgreedEmbedder } from '../exercises/MeaningSearch';
 
 /**
- * The foods nearest a query by meaning (lifestyle 2.5 layer 2), once the user pauses typing: the
- * query embedded by the phone's MiniLM (the same model the exercise search uses, after it agreed with
- * the shipped vectors) against the food pack's vectors. Undefined while there is no model, no food
- * vectors, an empty box, or no answer yet for this exact query, so a stale answer never ranks a newer
- * one; search is then words alone.
+ * The one meaning path for food queries (lifestyle 2.5 layer 2): the phone's MiniLM, once it agreed
+ * with the shipped vectors (the same model the exercise search uses), against the catalogue's and the
+ * user's own foods. Null with no agreed model.
  */
-export function useFoodMeaning(query: string): ReadonlyMap<string, number> | undefined {
+export function useFoodMeaningSource(): FoodMeaningSource | null {
   const { engine } = useUserScope();
   const embedder = useAgreedEmbedder();
+  return useMemo(() => (embedder ? foodMeaningSource(engine.sql, engine.owner, () => engine.catalogRev('foods'), embedder) : null), [engine, embedder]);
+}
+
+/**
+ * The foods nearest a query by meaning, once the user pauses typing. Undefined while there is no
+ * model, no food vectors, an empty box, or no answer yet for this exact query, so a stale answer never
+ * ranks a newer one; search is then words alone.
+ */
+export function useFoodMeaning(query: string): ReadonlyMap<string, number> | undefined {
+  const source = useFoodMeaningSource();
   const text = query.trim();
   const [answer, setAnswer] = useState<{ query: string; nearest: ReadonlyMap<string, number> } | null>(null);
   useEffect(() => {
-    if (!embedder || text === '') return;
-    const index = foodMeaningIndex(engine.sql, engine.catalogRev('foods'), embedder.model);
-    if (index.size === 0) return;
+    if (!source || text === '') return;
     let live = true;
     const timer = setTimeout(() => {
-      embedder
-        .embed(text)
-        .then((v) => {
-          if (live) setAnswer({ query: text, nearest: index.nearest(v) });
+      source
+        .nearest(text)
+        .then((nearest) => {
+          if (live && nearest) setAnswer({ query: text, nearest });
         })
         .catch((e: unknown) => console.warn('[meaning] food query embedding failed:', e));
     }, MEANING_DEBOUNCE_MS);
@@ -32,6 +38,6 @@ export function useFoodMeaning(query: string): ReadonlyMap<string, number> | und
       live = false;
       clearTimeout(timer);
     };
-  }, [embedder, engine, text]);
-  return answer && answer.query === text && embedder ? answer.nearest : undefined;
+  }, [source, text]);
+  return answer && answer.query === text && source ? answer.nearest : undefined;
 }

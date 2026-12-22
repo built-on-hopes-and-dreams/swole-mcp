@@ -5,6 +5,7 @@ import { useExercises } from './catalog';
 import type { LibraryExercise } from './library';
 import { checkAgreement, createMeaningStore, embedOwnExercises, embedSaved, type Embedder, type MeaningIndex, type MeaningStore } from './meaning';
 import { wantedText } from './search';
+import { embedOwnFoods } from '../../data/foodMeaning';
 
 /** Typing pause before the query is embedded (design: ~150 ms). */
 export const MEANING_DEBOUNCE_MS = 150;
@@ -67,7 +68,18 @@ export function MeaningProvider({ embedder, children }: PropsWithChildren<{ embe
   }, [agreed, store, all]);
 
   const value = useMemo(() => ({ store, embedder: agreed }), [store, agreed]);
-  return <MeaningContext value={value}>{children}</MeaningContext>;
+  return (
+    <MeaningContext value={value}>
+      <OwnFoodVectors />
+      {children}
+    </MeaningContext>
+  );
+}
+
+/** The user's own foods kept embedded with the agreed model, so food search finds them by meaning too (lifestyle 2.5 layer 2). */
+function OwnFoodVectors() {
+  useOwnFoodVectors();
+  return null;
 }
 
 /**
@@ -135,4 +147,46 @@ export function useEmbedOnSave(): (exercise: LibraryExercise) => void {
     },
     [meaning],
   );
+}
+
+/** The tables whose change can leave an own food without a current vector. */
+const OWN_FOOD_TABLES = ['foods', 'food_revisions'] as const;
+
+/**
+ * Keeps the user's own foods embedded (lifestyle 2.5 layer 2 covers them too): once the model agreed,
+ * and again whenever a food is saved, renamed or arrives from another phone or an agent, the foods
+ * without a current vector are embedded with the query's model. One pass at a time; stops with the
+ * model or the session.
+ */
+function useOwnFoodVectors(): void {
+  const { engine } = useUserScope();
+  const embedder = useAgreedEmbedder();
+  useEffect(() => {
+    if (!embedder) return;
+    const ac = new AbortController();
+    let running: Promise<unknown> | null = null;
+    let again = false;
+    const pass = () => {
+      if (ac.signal.aborted) return;
+      if (running) {
+        again = true;
+        return;
+      }
+      running = embedOwnFoods(engine.sql, engine.owner, embedder, ac.signal)
+        .catch((e: unknown) => console.warn('[meaning] embedding own foods failed:', e))
+        .finally(() => {
+          running = null;
+          if (again) {
+            again = false;
+            pass();
+          }
+        });
+    };
+    pass();
+    const off = engine.subscribe(OWN_FOOD_TABLES, pass);
+    return () => {
+      ac.abort();
+      off();
+    };
+  }, [engine, embedder]);
 }

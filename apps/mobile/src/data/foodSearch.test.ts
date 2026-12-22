@@ -91,7 +91,7 @@ test('meaning (layer 2): the pack’s vectors find a food no word matches, and a
     writePack(build, join(dir, 'pack.db'));
     const owner = '00000000-0000-4000-8000-0000000000aa';
     const { sql } = testEngine(owner, { packs: [{ path: join(dir, 'pack.db') }] });
-    const index = foodMeaningIndex(sql, catalogRev(sql, 'foods'));
+    const index = foodMeaningIndex(sql, owner, catalogRev(sql, 'foods'), EMBEDDING_MODEL.id);
     assert.equal(index.size, 3);
     const yogurt = axis(0, 0.9).map((x, j) => (j === 1 ? 0.3 : x));
     const near = index.nearest(yogurt);
@@ -104,8 +104,41 @@ test('meaning (layer 2): the pack’s vectors find a food no word matches, and a
 
     // A food renamed by a later release keeps its old vector until it is embedded again: not used.
     sql.runSync(`UPDATE cat.food_revisions SET name = 'Dahi' WHERE food_id = 'f-cofid-curd'`);
-    assert.equal(foodMeaningIndex(sql, catalogRev(sql, 'foods') + 1).size, 2);
+    assert.equal(foodMeaningIndex(sql, owner, catalogRev(sql, 'foods') + 1, EMBEDDING_MODEL.id).size, 2);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('meaning covers the user’s own foods: embedded on the phone with the query’s model, found by meaning, re-embedded when renamed, dropped when gone', async () => {
+  const { EMBEDDING_MODEL } = await import('@swole/shared');
+  const { embedOwnFoods, foodMeaningIndex, foodMeaningSource, ownFoodsToEmbed } = await import('./foodMeaning');
+  const { lifestyleEngine } = await import('../../test/lifestyle-kit');
+  const { engine } = lifestyleEngine({ now: () => new Date('2026-12-20T06:00:00.000Z') });
+  const axis = (i: number) => Float32Array.from({ length: EMBEDDING_MODEL.dims }, (_, j) => (j === i ? 1 : 0));
+  // A stand-in model: "ladoo" and "sweet" point one way, everything else another.
+  const embedded: string[] = [];
+  const embedder = { model: EMBEDDING_MODEL.id, embed: async (text: string) => (embedded.push(text), /ladoo|laddu|sweet/i.test(text) ? axis(7) : axis(8)) };
+  await engine.run('create_food', { kind: 'food', name: 'Mum’s ladoo', values: { energy_j: 1.8e6 } });
+  const foodId = String(engine.read('foods', { archived_at: null })[0]!.id);
+  assert.deepEqual(ownFoodsToEmbed(engine.sql, engine.owner, embedder.model).map((f) => f.id), [foodId]);
+  assert.equal(await embedOwnFoods(engine.sql, engine.owner, embedder), 1);
+  assert.equal(await embedOwnFoods(engine.sql, engine.owner, embedder), 0, 'nothing left to embed');
+  const rev = engine.catalogRev('foods');
+  const source = foodMeaningSource(engine.sql, engine.owner, () => rev, embedder);
+  const near = (await source.nearest('a sweet'))!;
+  assert.ok(near.has(foodId), 'found by meaning');
+  assert.deepEqual(searchFoods(engine.sql, engine.owner, 'a sweet').map((r) => r.id).includes(foodId), false, 'words alone miss it');
+  assert.ok(searchFoods(engine.sql, engine.owner, 'a sweet', { meaning: near }).some((r) => r.id === foodId), 'meaning brings it in');
+  // Renamed: its old vector no longer counts until it is embedded again.
+  await engine.run('update_food', { foodId, name: 'Besan laddu' });
+  assert.ok(!foodMeaningIndex(engine.sql, engine.owner, rev, embedder.model).nearest(axis(7)).has(foodId));
+  assert.equal(await embedOwnFoods(engine.sql, engine.owner, embedder), 1);
+  assert.ok(foodMeaningIndex(engine.sql, engine.owner, rev, embedder.model).nearest(axis(7)).has(foodId));
+  // A vector of another model is never mixed in.
+  assert.equal(foodMeaningIndex(engine.sql, engine.owner, rev, 'another-model').nearest(axis(7)).has(foodId), false);
+  // Gone: its vector leaves too.
+  await engine.run('delete_food', { foodId });
+  await embedOwnFoods(engine.sql, engine.owner, embedder);
+  assert.equal(engine.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM main.food_vectors')!.n, 0);
 });

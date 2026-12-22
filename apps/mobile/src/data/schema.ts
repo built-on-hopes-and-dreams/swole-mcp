@@ -97,10 +97,12 @@ export const LOCAL_DDL: readonly string[] = [
        WHERE e.owner_id = NEW.owner_id AND e.workout_id = NEW.id AND e.exercise_id NOT IN (SELECT exercise_id FROM stats_dirty);
    END`,
   `CREATE TABLE exercise_vectors (exercise_id TEXT PRIMARY KEY NOT NULL, model TEXT NOT NULL, text_hash TEXT NOT NULL, vector TEXT NOT NULL)`,
+  // The user's own foods' MiniLM vectors, made on this phone (lifestyle 2.5 layer 2): a cache, never synced.
+  `CREATE TABLE food_vectors (food_id TEXT PRIMARY KEY NOT NULL, model TEXT NOT NULL, text_hash TEXT NOT NULL, vector TEXT NOT NULL)`,
   `CREATE TABLE drafts (kind TEXT NOT NULL, id TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, id))`,
 ];
 
-export const LOCAL_TABLES = ['exercise_stats', 'stats_dirty', 'finished_rev', 'exercise_vectors', 'drafts'] as const;
+export const LOCAL_TABLES = ['exercise_stats', 'stats_dirty', 'finished_rev', 'exercise_vectors', 'food_vectors', 'drafts'] as const;
 
 /** Changes whenever the engine's or the phone-only tables' layout does. */
 function layoutHash(ddl: readonly string[]): string {

@@ -66,7 +66,7 @@ export function searchFoods(
   const tri = trigramQuery(query);
   if (tri) for (const r of sql.getAllSync<{ food_id: string }>(`SELECT food_id FROM cat.food_trigram WHERE food_trigram MATCH ? ORDER BY rank LIMIT ${CANDIDATES}`, tri)) ids.add(r.food_id);
   const cat = ids.size ? sql.getAllSync<CandidateRow>(`${DETAILS('cat')} AND f.id IN (SELECT value FROM json_each(?))`, CATALOGUE_ACCOUNT, JSON.stringify([...ids])) : [];
-  // The user's own foods are few: every one is matched in full.
-  const own = sql.getAllSync<CandidateRow>(DETAILS('main'), owner).filter((r) => textMatch(query, r.name) > 0);
+  // The user's own foods are few: every one is matched in full, by words or (embedded on the phone) by meaning.
+  const own = sql.getAllSync<CandidateRow>(DETAILS('main'), owner).filter((r) => textMatch(query, r.name) > 0 || !!o.meaning?.has(r.id));
   return rankFoods(query, [...cat, ...own].map(candidate), o);
 }

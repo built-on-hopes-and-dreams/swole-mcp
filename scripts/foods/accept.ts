@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATALOGUE_ACCOUNT } from '@swole/shared';
 import { prepareCatalog } from '../../apps/mobile/src/data/catalog.ts';
-import { foodMeaningIndex } from '../../apps/mobile/src/data/foodMeaning.ts';
+import { catalogueMeaningIndex } from '../../apps/mobile/src/data/foodMeaning.ts';
 import { searchFoods } from '../../apps/mobile/src/data/foodSearch.ts';
 import { prepareUserDb } from '../../apps/mobile/src/data/schema.ts';
 import type { SqlDb, SqlValue } from '../../apps/mobile/src/data/sqlite.ts';
@@ -140,7 +140,7 @@ export const TUNE_GRID = { weights: [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], floors: [0
 export function tuneMeaning(queryVectors: { model: string; rows: Record<string, number[]> }, log: (s: string) => void = console.log, pack = PACK, goldenFile = GOLDEN): { weight: number; floor: number; rate: number } {
   if (!existsSync(pack)) throw new Error('no food pack: run `npm run foods:build` first');
   const sql = catalogueFromPack(pack);
-  const index = foodMeaningIndex(sql, 0, queryVectors.model);
+  const index = catalogueMeaningIndex(sql, 0, queryVectors.model);
   if (index.size === 0) throw new Error(`the pack has no food vectors of ${queryVectors.model}: run npm run foods:embed and npm run foods:build first`);
   const golden = (JSON.parse(readFileSync(goldenFile, 'utf8')) as { queries: { q: string; expect: string[] }[] }).queries;
   const missing = golden.filter((g) => !queryVectors.rows[g.q]).map((g) => g.q);

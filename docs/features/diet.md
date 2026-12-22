@@ -19,4 +19,4 @@ Log food fast (search in English, Indian names and Hinglish, recents, frequent p
 - Dialog sheets render outside the user scope and the keypad: pass the engine in; use a drawer route for keypad fields.
 - Food amounts are in the food's basis unit; the keypad's SI for grams is grams, for ml it is m³ (`basisToSI`).
 - `nearestSlot` is the one rule for which meal a time falls in.
-- Meaning search waits for the food vectors (`npm run foods:embed`, ADR 0053 Open): until the pack has them, search is words alone and `FOOD_MEANING` is untuned.
+- Meaning search covers the catalogue (the pack's vectors, waiting for `npm run foods:embed`, ADR 0053 Open) and the user's own foods (embedded on the phone with the same MiniLM as they are saved, phone-only `food_vectors`); Log food, the pickers and Describe ask it through one `foodMeaningSource`. `FOOD_MEANING` is untuned until the pack has vectors.
