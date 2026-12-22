@@ -67,8 +67,8 @@ function Create() {
   // Pull first, so a key another phone already named is known before a second one is made; offline, no key is made.
   const check = useCallback(() => {
     setSetup({ kind: 'checking' });
-    void checkKeySetup(engine).then(setSetup);
-  }, [engine]);
+    void checkKeySetup(engine, keyIdOf(key)).then(setSetup);
+  }, [engine, key]);
   useEffect(check, [check]);
   const ok = ask.every((pos, i) => typed[i]!.trim().toLowerCase() === words[pos]);
   const keep = async () => {

@@ -27,10 +27,10 @@ describe('photo key and records with the server', { skip: PG_BIN ? false : 'no P
     const me = USERS[0]!;
     const a = await k.phone(me);
     const b = await k.phone(me);
-    assert.equal((await checkKeySetup(a.engine)).kind, 'ready');
-    assert.equal((await checkKeySetup(b.engine)).kind, 'ready', 'both pulled before either named a key');
     const ka = newPhotoKey();
     const kb = newPhotoKey();
+    assert.equal((await checkKeySetup(a.engine, keyIdOf(ka))).kind, 'ready');
+    assert.equal((await checkKeySetup(b.engine, keyIdOf(kb))).kind, 'ready', 'both pulled before either named a key');
     const kept: Record<string, string> = {};
     assert.equal((await nameNewPhotoKey(a.engine, ka, async (key) => void (kept.a = keyIdOf(key)))).kind, 'kept');
     assert.equal((await nameNewPhotoKey(b.engine, kb, async (key) => void (kept.b = keyIdOf(key)))).kind, 'taken');
@@ -38,10 +38,10 @@ describe('photo key and records with the server', { skip: PG_BIN ? false : 'no P
     assert.equal(b.engine.read('photo_keys')[0]?.key_id, keyIdOf(ka), 'b pulled the account’s key');
     assert.equal(b.engine.rejected().length, 0, 'nothing under "Couldn’t sync"');
     assert.deepEqual(k.serverRows(me, 'photo_keys').map((r) => r.key_id), [keyIdOf(ka)]);
-    // Offline, nothing is kept: the naming waits in the queue and Try again finishes it.
+    // Offline, no key may be made.
     const c = await k.phone(USERS[0]!);
     c.fail('offline', 50);
-    assert.equal((await checkKeySetup(c.engine)).kind, 'offline');
+    assert.equal((await checkKeySetup(c.engine, keyIdOf(newPhotoKey()))).kind, 'offline');
   });
 
   test('a photo recorded here but refused by the server comes back through sync and is settled: object and copy go, the user is told', async () => {

@@ -19,7 +19,7 @@ export interface KeySetupEngine {
   discard(changeId: string): void;
 }
 
-/** Where making a key stands: `ready` (pulled, the account names none), `taken` (it names another), `offline`. */
+/** Where making a key stands: `ready` (pulled, the account names none or this screen's own), `taken` (it names another), `offline`. */
 export type KeySetup = { kind: 'checking' } | { kind: 'ready' } | { kind: 'taken' } | { kind: 'offline'; reason: string };
 
 const accountKey = (e: KeySetupEngine): string | null => {
@@ -36,18 +36,23 @@ async function synced(engine: KeySetupEngine): Promise<string | null> {
   return null;
 }
 
-/** Pulls to the head, then answers whether a key may be made here now. */
-export async function checkKeySetup(engine: KeySetupEngine): Promise<Exclude<KeySetup, { kind: 'checking' }>> {
+/**
+ * Pulls to the head, then answers whether the key this screen made (`ownKeyId`) may be named and kept
+ * now: `ready` when the account names no key, or names this one (an "I've saved it" that went out
+ * offline named it; saving it again keeps it), `taken` when it names another.
+ */
+export async function checkKeySetup(engine: KeySetupEngine, ownKeyId: string): Promise<Exclude<KeySetup, { kind: 'checking' }>> {
   const offline = await synced(engine);
   if (offline) return { kind: 'offline', reason: offline };
-  return accountKey(engine) ? { kind: 'taken' } : { kind: 'ready' };
+  const named = accountKey(engine);
+  return named === null || named === ownKeyId ? { kind: 'ready' } : { kind: 'taken' };
 }
 
 /**
  * Names `key` for the account and keeps it (`keep`) once a sync shows the account naming it.
  * `taken`: another phone named a key first (nothing kept; the refused naming leaves "Couldn't sync",
- * since this screen says so). `offline`: the sync failed; nothing kept, and Try again finishes it (the
- * same key again is accepted).
+ * since this screen says so). `offline`: the sync failed; nothing kept, and Try again (checkKeySetup,
+ * which counts this key as the screen's own) brings "I've saved it" back to finish it.
  */
 export async function nameNewPhotoKey(engine: KeySetupEngine, key: Uint8Array, keep: (key: Uint8Array) => Promise<unknown>): Promise<Exclude<KeySetup, { kind: 'checking' | 'ready' }> | { kind: 'kept' }> {
   const keyId = keyIdOf(key);

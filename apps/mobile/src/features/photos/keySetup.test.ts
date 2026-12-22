@@ -46,11 +46,11 @@ function fakeEngine(o: { offline?: boolean } = {}) {
 }
 
 test('a key may be made only after a good pull shows the account naming none; offline it may not', async () => {
-  assert.equal((await checkKeySetup(fakeEngine().e)).kind, 'ready');
-  assert.equal((await checkKeySetup(fakeEngine({ offline: true }).e)).kind, 'offline');
+  assert.equal((await checkKeySetup(fakeEngine().e, 'k-own')).kind, 'ready');
+  assert.equal((await checkKeySetup(fakeEngine({ offline: true }).e, 'k-own')).kind, 'offline');
   const named = fakeEngine();
   named.e.server('k-other');
-  assert.equal((await checkKeySetup(named.e)).kind, 'taken', 'the pull brought another phone’s key');
+  assert.equal((await checkKeySetup(named.e, 'k-own')).kind, 'taken', 'the pull brought another phone’s key');
 });
 
 test('the phone keeps the key only once a sync shows the account naming it: a race lost or a failed sync keeps nothing', async () => {
@@ -77,6 +77,28 @@ test('the phone keeps the key only once a sync shows the account naming it: a ra
   assert.equal((await nameNewPhotoKey(offline.e, key, keep)).kind, 'offline');
   assert.equal(offline.e.mirror(), keyIdOf(key), 'the mirror shows it (optimistic), but the phone keeps nothing yet');
   assert.deepEqual(kept, []);
+});
+
+test('Try again after an offline "I’ve saved it" keeps that key: the account naming it is this screen’s own, not "already has a key"', async () => {
+  const key = newPhotoKey();
+  const keyId = keyIdOf(key);
+  const kept: string[] = [];
+  const keep = async (k: Uint8Array) => void kept.push(keyIdOf(k));
+  let offline = true;
+  const phone = fakeEngine({
+    get offline() {
+      return offline;
+    },
+  });
+  assert.equal((await nameNewPhotoKey(phone.e, key, keep)).kind, 'offline');
+  offline = false;
+  // Try again: the pull brings the naming this phone pushed.
+  const again = await checkKeySetup(phone.e, keyId);
+  assert.equal(again.kind, 'ready');
+  assert.equal(otherKeyNamed(phone.e.mirror(), keyId, again), false, 'the screen does not send the user to type 24 words');
+  assert.equal((await nameNewPhotoKey(phone.e, key, keep)).kind, 'kept');
+  assert.deepEqual(kept, [keyId]);
+  assert.equal(phone.calls.filter((c) => c === 'set_photo_key').length, 1, 'named once');
 });
 
 test('a restored key is kept only once a sync shows the account naming it', async () => {
