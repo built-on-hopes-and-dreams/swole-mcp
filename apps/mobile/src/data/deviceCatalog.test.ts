@@ -6,7 +6,8 @@
 // per-row path (applyRelease, as releases from the server are applied) makes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { CATALOGUE_ACCOUNT } from '@swole/shared';
@@ -14,7 +15,6 @@ import {
   applyRelease,
   bundledExerciseRelease,
   bundledExercises,
-  bundledRelease,
   prepareCatalogAsync,
   prepareCatalogSync,
   SLICE_MS,
@@ -25,8 +25,6 @@ import {
 import { fakeExpoSqlite } from '../../test/fake-expo-sqlite';
 import { phoneKit } from '../../test/phone-kit';
 import { nodeSqlite } from '../../test/node-sqlite';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 
 const PACK = join(import.meta.dirname, '../../assets/foods/food-pack.db');
 const SNAPSHOT = JSON.parse(readFileSync(join(import.meta.dirname, '../features/exercises/catalog-snapshot.json'), 'utf8')) as BundledExercises;
