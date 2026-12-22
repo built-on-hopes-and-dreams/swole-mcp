@@ -167,23 +167,29 @@ test('steps: one count per day and source, updated in place; the day shows the p
   assert.deepEqual(sum.steps, { mean: 8000, days: 2, windowDays: 28 });
 });
 
-test('steps: a day counted again in full removes the platform’s counts of apps it no longer has, and nothing else', async () => {
+test('steps: a recount removes only the counts the recounting phone wrote and no longer finds; another phone’s stay', async () => {
   const s = store();
   const SH = 'com.sec.android.app.shealth';
+  const WATCH = 'com.example.watch';
   await s.imp([
     { kind: 'steps', origin: FIT, day: '2026-12-15', steps: 8000 },
     { kind: 'steps', origin: SH, day: '2026-12-15', steps: 9500 },
     { kind: 'steps', origin: SH, day: '2026-12-14', steps: 6500 },
   ]);
+  // A second phone on the same platform imported a watch's count of the 15th.
+  await s.imp([{ kind: 'steps', origin: WATCH, day: '2026-12-15', steps: 7000 }]);
   await s.imp([{ kind: 'steps', origin: FIT, day: '2026-12-15', steps: 8000 }], [], 'healthkit');
-  // Samsung Health's steps of the 15th were deleted at the source: the recount of that day has Fit alone.
-  const r = await s.imp([], [{ kind: 'steps', day: '2026-12-15', origins: [FIT] }]);
+  // Samsung Health's steps of the 15th were deleted at the source on the first phone: its recount names that count.
+  const r = await s.imp([], [{ kind: 'steps', day: '2026-12-15', gone: [{ origin: SH, steps: 9500 }] }]);
   assert.equal(r.deleted, 1);
-  const left = s.db.all('step_counts').map((c) => `${c.day} ${c.source_id === derivedUuid(OWNER, 'health_connect', FIT) ? 'fit' : c.source_id === derivedUuid(OWNER, 'health_connect', SH) ? 'shealth' : 'other'}`);
-  assert.deepEqual(left.sort(), ['2026-12-14 shealth', '2026-12-15 fit', '2026-12-15 other'], 'the other day and the other platform keep theirs');
-  assert.equal((await s.run('get_day', { day: '2026-12-15' })).steps, 8000);
-  // A day with no steps left from any app of the platform.
-  assert.equal((await s.imp([], [{ kind: 'steps', day: '2026-12-15', origins: [] }])).deleted, 1);
+  const name = (id: unknown) =>
+    id === derivedUuid(OWNER, 'health_connect', FIT) ? 'fit' : id === derivedUuid(OWNER, 'health_connect', SH) ? 'shealth' : id === derivedUuid(OWNER, 'health_connect', WATCH) ? 'watch' : 'other';
+  const left = s.db.all('step_counts').map((c) => `${c.day} ${name(c.source_id)}`);
+  assert.deepEqual(left.sort(), ['2026-12-14 shealth', '2026-12-15 fit', '2026-12-15 other', '2026-12-15 watch'], 'the other day, the other platform and the other phone’s watch keep theirs');
+  // A count another phone rewrote since is not the one this phone wrote: it stays.
+  await s.imp([{ kind: 'steps', origin: FIT, day: '2026-12-15', steps: 8200 }]);
+  assert.equal((await s.imp([], [{ kind: 'steps', day: '2026-12-15', gone: [{ origin: FIT, steps: 8000 }] }])).deleted, 0);
+  assert.equal((await s.imp([], [{ kind: 'steps', day: '2026-12-15', gone: [{ origin: FIT, steps: 8200 }] }])).deleted, 1);
 });
 
 test('cycle markers import only while the user keeps them, one per day and source', async () => {

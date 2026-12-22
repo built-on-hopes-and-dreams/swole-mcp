@@ -4,7 +4,7 @@
  * account signing in on this phone starts unlinked and asks again, and one person's data never lands
  * in another's account. Change tokens are this phone's (a store's history is per device), so none of
  * this syncs: it lives in the engine's phone-only drafts, one entry each for the link, the records not
- * imported, the run history and the ledger of what Swole wrote back.
+ * imported, the run history, the ledger of what Swole wrote back and the step counts it imported.
  */
 import { IMPORT, type ImportKind, type ImportRecord, type WriteKind } from '@swole/shared';
 import { draftsTable, type Engine } from '../../data/engine';
@@ -52,6 +52,15 @@ export interface ImportRun {
 /** Rows Swole wrote back, by kind: what each held when written and the version it went out as. */
 export type WriteLedger = Partial<Record<WriteKind, Record<string, { sig: string; v: number }>>>;
 
+/**
+ * The step counts this phone imported, by day and app: a recount removes only these (another phone on
+ * the same platform imports its own apps' counts, which this phone's recount must never wipe). Days
+ * older than the recount window (IMPORT.firstReadDays) leave it.
+ */
+export type StepsLedger = Record<string, Record<string, number>>;
+export const readStepsLedger = (engine: Engine) => engine.drafts.get<StepsLedger>(KIND, 'steps') ?? {};
+export const saveStepsLedger = (engine: Engine, ledger: StepsLedger) => engine.drafts.put(KIND, 'steps', ledger);
+
 export const readLink = (engine: Engine) => engine.drafts.get<HealthLink>(KIND, 'link');
 export const saveLink = (engine: Engine, link: HealthLink | null) => (link ? engine.drafts.put(KIND, 'link', link) : engine.drafts.remove(KIND, 'link'));
 export const readNotImported = (engine: Engine) => engine.drafts.get<NotImported[]>(KIND, 'not-imported') ?? [];
@@ -73,7 +82,7 @@ export function addRun(engine: Engine, run: ImportRun) {
 
 /** Unlinking forgets this phone's tokens, lists and ledger; what was imported stays in the account. */
 export function forgetLink(engine: Engine) {
-  for (const id of ['link', 'not-imported', 'runs', 'written']) engine.drafts.remove(KIND, id);
+  for (const id of ['link', 'not-imported', 'runs', 'written', 'steps']) engine.drafts.remove(KIND, id);
 }
 
 /** When a record happened, for the "Not imported" list. */

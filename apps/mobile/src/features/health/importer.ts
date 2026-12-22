@@ -11,7 +11,7 @@
  */
 import { CommandError, DAY_MS, IMPORT, addDays, importProblem, type ImportDeletion, type ImportKind, type ImportRecord } from '@swole/shared';
 import type { Engine } from '../../data/engine';
-import { addNotImported, addRun, readLink, saveLink, whenOf, type NotImported } from './link';
+import { addNotImported, addRun, readLink, readStepsLedger, saveLink, saveStepsLedger, whenOf, type NotImported, type StepsLedger } from './link';
 import type { HealthStore, ReadBatch } from './store';
 
 export interface ImportSummary {
@@ -56,14 +56,37 @@ export function batches(records: readonly ImportRecord[]): ImportRecord[][] {
 }
 
 /**
- * Steps carry no record id: each day a store counted again in full names the apps it found that day
- * (refused counts included), and the command removes the platform's count of any other app that day.
+ * Steps carry no record id: for each day a store counted again in full, the apps whose count this phone
+ * imported (`ledger`) and the recount no longer has (refused counts still count as there) are named
+ * with the count this phone wrote, and the command removes those rows while they still hold it.
+ * Another phone's counts are never named.
  */
-export function recountDeletions(batch: ReadBatch): ImportDeletion[] {
+export function recountDeletions(batch: ReadBatch, ledger: StepsLedger): ImportDeletion[] {
   if (!batch.recounted) return [];
   const out: ImportDeletion[] = [];
-  for (let day = batch.recounted.from; day <= batch.recounted.to; day = addDays(day, 1))
-    out.push({ kind: 'steps', day, origins: [...new Set(batch.records.filter((r) => r.kind === 'steps' && r.day === day).map((r) => r.origin))] });
+  for (let day = batch.recounted.from; day <= batch.recounted.to; day = addDays(day, 1)) {
+    const here = new Set(batch.records.filter((r) => r.kind === 'steps' && r.day === day).map((r) => r.origin));
+    const gone = Object.entries(ledger[day] ?? {})
+      .filter(([origin]) => !here.has(origin))
+      .map(([origin, steps]) => ({ origin, steps }));
+    if (gone.length) out.push({ kind: 'steps', day, gone });
+  }
+  return out;
+}
+
+/** The oldest day the steps ledger keeps: the recount window (IMPORT.firstReadDays) and one day more, so a day in any time zone stays. */
+const ledgerFrom = (now: Date) => addDays(now.toISOString().slice(0, 10), -(IMPORT.firstReadDays + 1));
+
+/** The ledger after counts this phone imported and deletions it sent, without days older than the recount window. */
+export function nextStepsLedger(ledger: StepsLedger, imported: readonly ImportRecord[], deleted: readonly ImportDeletion[], oldestDay: string): StepsLedger {
+  const out: StepsLedger = {};
+  for (const [day, apps] of Object.entries(ledger)) if (day >= oldestDay) out[day] = { ...apps };
+  for (const r of imported) if (r.kind === 'steps' && r.day >= oldestDay) (out[r.day] ??= {})[r.origin] = r.steps;
+  for (const d of deleted)
+    if (d.kind === 'steps' && 'gone' in d && out[d.day]) {
+      for (const g of d.gone) if (out[d.day]![g.origin] === g.steps) delete out[d.day]![g.origin];
+      if (!Object.keys(out[d.day]!).length) delete out[d.day];
+    }
   return out;
 }
 
@@ -91,27 +114,43 @@ async function importBatch(engine: Engine, store: HealthStore, kind: ImportKind,
   // refused deletion call throws: the kind's token stays where it was and the next run reads them again.
   // A night rebuilt under another id: the row under its old id goes (only ids this phone holds a row for, so nothing is sent for the rest).
   const replaced = (batch.replaced ?? []).filter((id) => engine.read('sleep_sessions', { external_id: id }, [], 1).length > 0);
-  const deletions = kind === 'steps' ? recountDeletions(batch) : [...batch.deletions, ...replaced].map((externalId) => ({ kind, externalId }) as ImportDeletion);
-  for (let i = 0; i < deletions.length; i += IMPORT.batchRecords) add((await send([], deletions.slice(i, i + IMPORT.batchRecords))).output);
-  for (const group of batches(good)) {
-    try {
-      add((await send(group, [])).output);
-    } catch (e) {
-      // The phone's run of the command refused the group (a rule the pre-check doesn't know): each record
-      // is tried alone, so only the ones refused are listed and the rest come in.
-      if (!(e instanceof CommandError)) throw e;
-      for (const rec of group) {
-        let refusal: CommandError | null = group.length === 1 ? e : null;
-        if (!refusal)
-          try {
-            add((await send([rec], [])).output);
-          } catch (one) {
-            if (!(one instanceof CommandError)) throw one;
-            refusal = one;
-          }
-        if (refusal) rejected.push({ seenAt, kind, origin: rec.origin, externalId: 'externalId' in rec ? rec.externalId : null, when: whenOf(rec), reason: refusal.message });
+  const deletions = kind === 'steps' ? recountDeletions(batch, readStepsLedger(engine)) : [...batch.deletions, ...replaced].map((externalId) => ({ kind, externalId }) as ImportDeletion);
+  // The step counts this phone wrote and removed, for its ledger (only what the command took).
+  const imported: ImportRecord[] = [];
+  const removed: ImportDeletion[] = [];
+  const settleLedger = () => {
+    if (kind === 'steps') saveStepsLedger(engine, nextStepsLedger(readStepsLedger(engine), imported, removed, ledgerFrom(now)));
+  };
+  try {
+    for (let i = 0; i < deletions.length; i += IMPORT.batchRecords) {
+      const part = deletions.slice(i, i + IMPORT.batchRecords);
+      add((await send([], part)).output);
+      removed.push(...part);
+    }
+    for (const group of batches(good)) {
+      try {
+        add((await send(group, [])).output);
+        imported.push(...group);
+      } catch (e) {
+        // The phone's run of the command refused the group (a rule the pre-check doesn't know): each record
+        // is tried alone, so only the ones refused are listed and the rest come in.
+        if (!(e instanceof CommandError)) throw e;
+        for (const rec of group) {
+          let refusal: CommandError | null = group.length === 1 ? e : null;
+          if (!refusal)
+            try {
+              add((await send([rec], [])).output);
+              imported.push(rec);
+            } catch (one) {
+              if (!(one instanceof CommandError)) throw one;
+              refusal = one;
+            }
+          if (refusal) rejected.push({ seenAt, kind, origin: rec.origin, externalId: 'externalId' in rec ? rec.externalId : null, when: whenOf(rec), reason: refusal.message });
+        }
       }
     }
+  } finally {
+    settleLedger();
   }
   sum.notImported = rejected.length;
   return { ...sum, rejected };

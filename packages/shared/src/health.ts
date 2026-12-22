@@ -79,12 +79,14 @@ export type ImportRecord = z.infer<typeof importRecordSchema>;
 
 /**
  * A record removed at its source: deleted here too (it was imported under this platform). Steps are a
- * day's count per app with no record id, so a day counted again in full names the apps that still have
- * steps that day: the platform's count of any other app for that day was deleted at its source.
+ * day's count per app with no record id: when a day counted again in full no longer has an app whose
+ * count this phone imported, the deletion names that app and the count this phone wrote (`gone`), and
+ * the row goes only while it still holds that count. A count another phone wrote (an app this phone
+ * never imported that day, or a newer count) is never removed by this phone's recount.
  */
 export const importDeletionSchema = z.union([
   z.strictObject({ kind: z.enum(IMPORT_KINDS.filter((k) => k !== 'steps') as [ImportKind, ...ImportKind[]]), externalId }),
-  z.strictObject({ kind: z.literal('steps'), day: z.iso.date(), origins: z.array(origin).max(IMPORT.batchRecords) }),
+  z.strictObject({ kind: z.literal('steps'), day: z.iso.date(), gone: z.array(z.strictObject({ origin, steps: ROW.step_counts.shape.steps })).min(1).max(IMPORT.batchRecords) }),
 ]);
 export type ImportDeletion = z.infer<typeof importDeletionSchema>;
 

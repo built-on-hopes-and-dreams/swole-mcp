@@ -160,6 +160,28 @@ test('steps: an app whose count of a recounted day is gone at the source loses t
   assert.deepEqual(left.map((r) => `${r.day} ${r.package_name}`), [`2026-12-13 ${SCALE}`, `2026-12-14 ${FIT}`]);
 });
 
+test('steps: a recount never removes a count this phone did not import (another phone on the platform wrote it)', async () => {
+  const { engine, sql, n } = await phone();
+  const store = new FakeStore();
+  const FIT = 'com.google.android.apps.fitness';
+  const WATCH = 'com.example.watch';
+  store.range.steps = [{ kind: 'steps', origin: FIT, day: '2026-12-14', steps: 5000 }];
+  await runImport(engine, store);
+  // Another phone's import of a watch's count of the 14th arrives with a sync (its own Health Connect).
+  const watch = randomUUID();
+  sql.runSync(`INSERT INTO main.data_sources (owner_id, id, kind, package_name, label, seq, version) VALUES (?, ?, 'health_connect', ?, 'Watch', 2, 1)`, OWNER, watch, WATCH);
+  sql.runSync(`INSERT INTO main.step_counts (owner_id, day, source_id, steps, seq, version) VALUES (?, '2026-12-14', ?, 7000, 3, 1)`, OWNER, watch);
+  assert.equal(n('step_counts'), 2);
+  // This phone's store recounts the 14th: Fit only. The watch was never on this phone.
+  store.pending.steps = { records: [{ kind: 'steps', origin: FIT, day: '2026-12-14', steps: 5000 }], deletions: [], origins: [], recounted: { from: '2026-12-14', to: '2026-12-15' } };
+  assert.equal((await runImport(engine, store))!.deleted, 0);
+  assert.equal(n('step_counts'), 2, 'the other phone’s count stays');
+  // Fit's count goes from this phone's store: only that one leaves.
+  store.pending.steps = { records: [], deletions: [], origins: [], recounted: { from: '2026-12-14', to: '2026-12-15' } };
+  assert.equal((await runImport(engine, store))!.deleted, 1);
+  assert.deepEqual(sql.getAllSync<{ source_id: string }>(`SELECT source_id FROM main.step_counts`).map((r) => r.source_id), [watch]);
+});
+
 test('a stages-only Apple Health night rebuilt under another id (an earlier stage arrived) replaces its old row', async () => {
   const { engine, sql, n } = await phone();
   const store = new FakeStore();

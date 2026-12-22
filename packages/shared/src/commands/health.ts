@@ -135,7 +135,7 @@ export const importHealthRecords = defineCommand({
   name: 'import_health_records',
   title: 'Import from a health store',
   description:
-    'Writes records read from Health Connect or Apple Health: weigh-ins, body fat, composition, sleep sessions with stages and vitals, daily steps and cycle markers, each under its writing app as a data source and keyed by the platform record id (a second import is the same row; a changed record updates it). Deletions remove what a source deleted (steps: a day counted again names the apps that still have steps; the platform’s other counts of that day are removed). App only.',
+    'Writes records read from Health Connect or Apple Health: weigh-ins, body fat, composition, sleep sessions with stages and vitals, daily steps and cycle markers, each under its writing app as a data source and keyed by the platform record id (a second import is the same row; a changed record updates it). Deletions remove what a source deleted (steps: a day counted again names the apps whose count this phone imported and no longer finds, with that count; a row goes only while it still holds it, so another phone’s counts stay). App only.',
   ...appOnly,
   input: z.strictObject({
     platform: z.enum(HEALTH_PLATFORMS),
@@ -164,11 +164,12 @@ export const importHealthRecords = defineCommand({
       for (const d of input.deletions) {
         if (!sources.length) break;
         if (d.kind === 'steps' && 'day' in d) {
-          // The day was counted again in full: an app of this platform it no longer has deleted its steps.
-          for (const s of sources) {
-            if (s.package_name !== null && d.origins.includes(s.package_name)) continue;
+          // The day was counted again in full on the phone that imported these apps' counts, and they are gone there: each row goes while it still holds the count that phone wrote.
+          for (const g of d.gone) {
+            const s = sources.find((x) => x.package_name === g.origin);
+            if (!s) continue;
             const [row] = await tx.select('step_counts', { day: d.day, source_id: s.id }, [], 1);
-            if (!row) continue;
+            if (!row || row.steps !== g.steps) continue;
             tx.delete('step_counts', { day: d.day, source_id: s.id });
             counts.deleted++;
           }
