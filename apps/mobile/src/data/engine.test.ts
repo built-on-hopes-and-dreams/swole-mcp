@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { CATALOGUE_ACCOUNT, CommandError, type SyncPushRequest } from '@swole/shared';
 import { nodeSqlite, testEngine } from '../../test/node-sqlite';
 import { applyRelease, catalogRev, forgetCatalogRevs, prepareCatalogSync } from './catalog';
-import { draftsTable, EngineStoppedError, SavedNotShownError } from './engine';
+import { draftsTable, EngineStoppedError, SavedNotShownError, SERVER_CALL_TIMEOUT_MS, ServerTimeoutError } from './engine';
 import { prepareUserDb, readMeta, writeMeta } from './schema';
 
 const ME = '00000000-0000-4000-8000-000000000001';
@@ -291,4 +291,87 @@ test('stop: a sync waiting on the server ends there, a command under way finishe
   assert.throws(() => engine.read('workouts'), EngineStoppedError);
   await engine.sync(); // after the stop: does nothing
   assert.equal(asked, 1);
+});
+
+test('endServerCalls: the call in flight is aborted and its sync ends at once; local commands still run, and nothing reaches the server again', async () => {
+  let signal!: AbortSignal;
+  let asked = 0;
+  const { engine } = testEngine(ME, {
+    transport: {
+      // A server that never answers (a connection gone quiet): only the abort ends it.
+      register: (_b, o) => {
+        asked++;
+        signal = o.signal;
+        return new Promise(() => {});
+      },
+    },
+  });
+  await engine.run('start_workout', { name: 'Before' });
+  const syncing = engine.sync();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(asked, 1);
+  engine.endServerCalls();
+  await syncing; // ends with the call, its answer never read
+  assert.equal(signal.aborted, true, 'the transport call was aborted, not left running');
+  assert.equal(engine.status().lastError, null, 'an ended call is no sync failure');
+  await engine.run('start_workout', { name: 'After' }); // a screen's last write still lands
+  assert.equal(engine.read('workouts').length, 2);
+  await engine.sync();
+  engine.kick();
+  await assert.rejects(engine.online('set_username', { username: 'late' }), EngineStoppedError);
+  assert.equal(asked, 1, 'no server call after the end');
+  await engine.stop();
+});
+
+test(`a server call that gets no answer ends after ${SERVER_CALL_TIMEOUT_MS / 1000} s: aborted, the sync fails as unreachable and the next sync can run`, async () => {
+  const timers = new Map<number, { fn: () => void; ms: number }>();
+  let next = 0;
+  const signals: AbortSignal[] = [];
+  const { engine } = testEngine(ME, {
+    setTimeout: (fn, ms) => (timers.set(++next, { fn, ms }), next),
+    clearTimeout: (t) => void timers.delete(t as number),
+    transport: {
+      register: (_b, o) => {
+        signals.push(o.signal);
+        return new Promise(() => {});
+      },
+    },
+  });
+  await engine.run('start_workout', { name: 'Queued' });
+  // The run's kick armed the push batch timer: drop it, only the call's deadline matters here.
+  timers.clear();
+  const syncing = engine.sync();
+  await new Promise((r) => setTimeout(r, 0));
+  const deadline = [...timers.values()].find((t) => t.ms === SERVER_CALL_TIMEOUT_MS);
+  assert.ok(deadline, 'the call has a deadline');
+  deadline.fn();
+  await syncing;
+  assert.equal(signals[0]!.aborted, true);
+  assert.equal(engine.status().lastError, `0 timeout: ${new ServerTimeoutError().message}`);
+  assert.equal(engine.status().pending, 1, 'the command waits for the next sync');
+  const again = engine.sync();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(signals.length, 2, 'the sync lock was given back: the next sync calls the server');
+  engine.endServerCalls();
+  await again;
+  await engine.stop();
+});
+
+test('a stop whose work under way failed still stops: it rejects with that failure, and nothing touches the file after', async () => {
+  const broken = new Error('a log that throws (on purpose)');
+  let stopped: Promise<void> | null = null;
+  const { engine } = testEngine(ME, {
+    // The stop comes while the sync is failing, and the log of that failure throws out of the sync.
+    log: () => {
+      stopped = engine.stop();
+      throw broken;
+    },
+    // Not a transport failure: the engine logs it.
+    transport: { register: () => Promise.reject(new Error('a bug in the transport')) },
+  });
+  await engine.run('start_workout', { name: 'Kept' });
+  await assert.rejects(engine.sync(), broken);
+  assert.ok(stopped);
+  await assert.rejects(stopped, broken, "the stop says what failed under it");
+  assert.throws(() => engine.read('workouts'), EngineStoppedError, 'counts as closed: the host closes the file next');
 });

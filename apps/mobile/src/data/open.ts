@@ -74,7 +74,8 @@ const backoffMs = (attempt: number) => Math.min(15 * 60_000, 5_000 * 2 ** Math.m
  * Keeps the user's data syncing while their screens are up: at once, whenever the app comes to the
  * front or the network comes back, and again with backoff after a failure the server caused. A local
  * command kicks a push itself; the live signal pulls (user/scopeStores.ts). Returns stop, which ends
- * these triggers; the engine itself stops when the host closes its file.
+ * these triggers; the host ends the engine's server calls when the user's data must close, and stops
+ * the engine before it closes the file.
  */
 export function startSync(engine: Engine): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -84,8 +85,9 @@ export function startSync(engine: Engine): () => void {
     if (timer) clearTimeout(timer);
     timer = null;
     await engine.sync();
-    const s = engine.status();
+    // Stopped meanwhile: the engine may be stopped too, and nothing is to be planned.
     if (stopped) return;
+    const s = engine.status();
     if (s.lastError && !s.upgradeRequired && onlineManager.isOnline()) timer = setTimeout(() => void run(), backoffMs(++attempt));
     else attempt = 0;
   };

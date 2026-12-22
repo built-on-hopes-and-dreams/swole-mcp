@@ -54,15 +54,34 @@ import { LocalWriter, referencingRows, referrersOf } from './writer';
 
 // ── the server, as the engine needs it ─────────────────────────────────────────────────────────
 
+/**
+ * How the engine calls its server. Every call gets a signal that aborts it when the engine ends its
+ * server calls (the user's data is closing) or when the server hasn't answered in SERVER_CALL_TIMEOUT_MS;
+ * the engine stops waiting at that moment whether or not the call heeds the signal.
+ */
 export interface SyncTransport {
-  register(body: SyncRegister): Promise<{ clientId: string; lastMutationId: number }>;
-  push(body: SyncPushRequest): Promise<SyncPushResponse>;
-  pull(q: { clientId: string; cursor: number }): Promise<SyncPullResponse>;
-  snapshot(q: { table: string; after: Rec | null; s: number | null }): Promise<SyncSnapshotResponse>;
-  catalog(domain: CatalogDomain, since: number): Promise<CatalogRelease>;
+  register(body: SyncRegister, o: ServerCall): Promise<{ clientId: string; lastMutationId: number }>;
+  push(body: SyncPushRequest, o: ServerCall): Promise<SyncPushResponse>;
+  pull(q: { clientId: string; cursor: number }, o: ServerCall): Promise<SyncPullResponse>;
+  snapshot(q: { table: string; after: Rec | null; s: number | null }, o: ServerCall): Promise<SyncSnapshotResponse>;
+  catalog(domain: CatalogDomain, since: number, o: ServerCall): Promise<CatalogRelease>;
 }
 
-/** What a transport throws: `status` 0 never reached the server; `code` is the API's reason. */
+/** What each server call is given: the signal that aborts it. */
+export interface ServerCall {
+  signal: AbortSignal;
+}
+
+/**
+ * How long the engine waits for one server call's answer. React Native's HTTP client (OkHttp, no call
+ * timeout) would wait for ever on a connection that went quiet, and a sync waiting for ever holds the
+ * sync lock (every later sync joins it) and the user's data lease (a background run). The API runs on
+ * Render's free plan, whose service sleeps when idle and takes up to about a minute to wake: 90 s lets
+ * a waking server answer and still ends a dead call.
+ */
+export const SERVER_CALL_TIMEOUT_MS = 90_000;
+
+/** What a transport throws: `status` 0 got no answer (never reached the server, or no answer in time); `code` is the API's reason. */
 export interface TransportError {
   status: number;
   code?: string;
@@ -122,6 +141,16 @@ export class EngineStoppedError extends Error {
   constructor() {
     super("This account's data on the phone is closed");
     this.name = 'EngineStoppedError';
+  }
+}
+
+/** A server call that got no answer in SERVER_CALL_TIMEOUT_MS: a transport failure with status 0, code `timeout`. */
+export class ServerTimeoutError extends Error implements TransportError {
+  readonly status = 0;
+  readonly code = 'timeout';
+  constructor() {
+    super(`The server didn't answer within ${SERVER_CALL_TIMEOUT_MS / 1000} s`);
+    this.name = 'ServerTimeoutError';
   }
 }
 
@@ -270,10 +299,17 @@ export interface Engine {
     remove(kind: string, id: string): void;
   };
   /**
-   * Stops the engine for good (the user data host, before it closes the file): no timer fires, no new
-   * sync starts, and a sync waiting on the server ends there, its answer unread. Resolves once the
-   * work already under way (a command, a page being applied) has finished; from then on every call
-   * that would touch the file throws EngineStoppedError.
+   * Ends the engine's server calls for good (the user data host, the moment a user's data must close,
+   * beside the halts of its holders): the call in flight is aborted and the sync waiting on it ends
+   * there, its answer unread; no sync or timer starts again, and engine.online throws
+   * EngineStoppedError. Commands and reads still run on the phone, so a screen's last writes land.
+   */
+  endServerCalls(): void;
+  /**
+   * Stops the engine for good (the user data host, before it closes the file): ends the server calls,
+   * refuses new work, and resolves once the work already under way (a command, a page being applied)
+   * has finished. From then on, even when that work failed (the stop rejects with its error), every
+   * call that would touch the file throws EngineStoppedError.
    */
   stop(): Promise<void>;
 }
@@ -307,27 +343,56 @@ const json = (v: unknown) => JSON.stringify(v);
 
 export function createEngine(deps: EngineDeps): Engine {
   const { owner } = deps;
-  // Stopping (ADR 0058): `stopping` refuses new work at once; `closed` follows once the work under way
-  // is done, and from then on the file is not touched (the host closes it next).
+  // Stopping (ADR 0058), in two steps: `serverCallsEnded` ends every server call (endServerCalls);
+  // `stopping` then refuses new work, and `closed` follows once the work under way is done, from when
+  // the file is not touched (the host closes it next).
+  let serverCallsEnded = false;
   let stopping = false;
   let closed = false;
   const sql = closedAfterStop(deps.sql, () => closed);
-  let haltServerCalls!: (e: unknown) => void;
-  const serverCallsHalted = new Promise<never>((_, reject) => (haltServerCalls = reject));
-  serverCallsHalted.catch(() => {});
-  /** A server call that ends with the stop: the sync waiting on it goes no further. */
-  const untilStop = <T>(p: Promise<T>): Promise<T> => Promise.race([p, serverCallsHalted]);
-  const t = deps.transport;
-  const transport: SyncTransport = {
-    register: (b) => untilStop(t.register(b)),
-    push: (b) => untilStop(t.push(b)),
-    pull: (q) => untilStop(t.pull(q)),
-    snapshot: (q) => untilStop(t.snapshot(q)),
-    catalog: (d, since) => untilStop(t.catalog(d, since)),
-  };
   const now = deps.now ?? (() => new Date());
   const later = deps.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
   const cancel = deps.clearTimeout ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
+
+  // ── server calls ─────────────────────────────────────────────────────────────────────────────
+  /** Each call in flight, by the function that ends it with an error (and aborts it). */
+  const inFlight = new Set<(e: unknown) => void>();
+  /**
+   * One server call: aborted, and its wait ended with EngineStoppedError, when the server calls end;
+   * ended with ServerTimeoutError when no answer came in SERVER_CALL_TIMEOUT_MS. A late answer is not read.
+   */
+  function serverCall<T>(call: (o: ServerCall) => Promise<T>): Promise<T> {
+    if (serverCallsEnded) return Promise.reject(new EngineStoppedError());
+    const controller = new AbortController();
+    return new Promise<T>((resolve, reject) => {
+      const settle = (): boolean => {
+        if (!inFlight.delete(end)) return false;
+        cancel(deadline);
+        return true;
+      };
+      const end = (e: unknown) => {
+        if (!settle()) return;
+        reject(e);
+        controller.abort();
+      };
+      inFlight.add(end);
+      const deadline = later(() => end(new ServerTimeoutError()), SERVER_CALL_TIMEOUT_MS);
+      Promise.resolve()
+        .then(() => call({ signal: controller.signal }))
+        .then(
+          (v) => settle() && resolve(v),
+          (e: unknown) => settle() && reject(e),
+        );
+    });
+  }
+  const t = deps.transport;
+  const transport = {
+    register: (b: SyncRegister) => serverCall((o) => t.register(b, o)),
+    push: (b: SyncPushRequest) => serverCall((o) => t.push(b, o)),
+    pull: (q: { clientId: string; cursor: number }) => serverCall((o) => t.pull(q, o)),
+    snapshot: (q: { table: string; after: Rec | null; s: number | null }) => serverCall((o) => t.snapshot(q, o)),
+    catalog: (d: CatalogDomain, since: number) => serverCall((o) => t.catalog(d, since, o)),
+  };
   const log = deps.log ?? ((m, e) => console.warn(`[sync] ${m}`, e ?? ''));
   const store = new LocalStore(sql, owner);
 
@@ -583,13 +648,20 @@ export function createEngine(deps: EngineDeps): Engine {
     return changeId;
   }
 
+  /** A sync for a caller waiting on the server (engine.online): once the server calls have ended, none is left to wait for. */
+  async function reach(): Promise<void> {
+    if (serverCallsEnded) throw new EngineStoppedError();
+    await sync();
+    if (serverCallsEnded) throw new EngineStoppedError();
+  }
+
   async function online(name: string, input: unknown): Promise<OnlineResult> {
     const def = commandFor(name);
     if (def.runsOn !== 'server') throw new Error(`${name} runs on the phone: use engine.run`);
     if (def.annotations.readOnlyHint) throw new Error(`${name} only reads: call it through the API client's command`);
     parse(def, input);
     // Reach the server first: out of reach, nothing is numbered, so nothing is left to go later.
-    await sync();
+    await reach();
     if (lastFailure) throw lastFailure;
     const changeId = deps.uuid();
     let answer: MutationAnswer | null = null;
@@ -612,7 +684,7 @@ export function createEngine(deps: EngineDeps): Engine {
         );
       });
       notify(['_pending']);
-      await sync();
+      await reach();
       acked = await locked(() => {
         const row = sql.getFirstSync<{ result: string | null }>('SELECT result FROM _pending WHERE change_id = ?', changeId);
         if (row?.result) answer ??= JSON.parse(row.result) as MutationAnswer;
@@ -631,7 +703,7 @@ export function createEngine(deps: EngineDeps): Engine {
     if (a && acked) return { changeId, seq: a.seq, notices: a.notices };
     if (a) {
       // Committed, but the pull that brings its rows failed: one more sync, then it is saved but not shown.
-      await sync();
+      await reach();
       if (await locked(() => !sql.getFirstSync('SELECT 1 FROM _pending WHERE change_id = ?', changeId))) return { changeId, seq: a.seq, notices: a.notices };
       throw new SavedNotShownError();
     }
@@ -1015,7 +1087,7 @@ export function createEngine(deps: EngineDeps): Engine {
   let timer: unknown = null;
 
   function sync(): Promise<void> {
-    if (stopping) return Promise.resolve();
+    if (serverCallsEnded) return Promise.resolve();
     if (running) {
       again = true;
       return running;
@@ -1039,7 +1111,7 @@ export function createEngine(deps: EngineDeps): Engine {
           lastError = null;
           lastFailure = null;
         } catch (e) {
-          // Stopped mid-way: the sync ends where it was, nothing to report.
+          // Server calls ended mid-way: the sync ends where it was, nothing to report.
           if (e instanceof EngineStoppedError) return;
           lastFailure = e;
           const f = failure(e);
@@ -1049,15 +1121,23 @@ export function createEngine(deps: EngineDeps): Engine {
         } finally {
           notify(['_status']);
         }
-      } while (again && !stopping);
+      } while (again && !serverCallsEnded);
     })().finally(() => {
       running = null;
     });
     return running;
   }
 
+  function endServerCalls() {
+    if (serverCallsEnded) return;
+    serverCallsEnded = true;
+    if (timer) cancel(timer);
+    timer = null;
+    for (const end of [...inFlight]) end(new EngineStoppedError());
+  }
+
   function kick() {
-    if (stopping || timer) return;
+    if (serverCallsEnded || timer) return;
     timer = later(() => {
       timer = null;
       void sync();
@@ -1159,16 +1239,16 @@ export function createEngine(deps: EngineDeps): Engine {
         notify([draftsTable(kind)]);
       },
     },
+    endServerCalls,
     async stop() {
-      if (!stopping) {
-        stopping = true;
-        if (timer) cancel(timer);
-        timer = null;
-        haltServerCalls(new EngineStoppedError());
+      endServerCalls();
+      stopping = true;
+      try {
+        await running;
+        await chain;
+      } finally {
+        closed = true;
       }
-      await running;
-      await chain;
-      closed = true;
     },
   };
 }

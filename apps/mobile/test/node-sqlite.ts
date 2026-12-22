@@ -29,7 +29,7 @@ export function nodeSqlite(path = ':memory:'): SqlDb {
  */
 export function testEngine(
   owner: string,
-  o: { catalog?: readonly CatalogRelease[]; packs?: readonly CatalogPack[]; now?: () => Date; transport?: Partial<SyncTransport>; sql?: SqlDb } = {},
+  o: { catalog?: readonly CatalogRelease[]; packs?: readonly CatalogPack[]; sql?: SqlDb } & EngineOptions = {},
 ): { engine: Engine; sql: SqlDb } {
   const sql = o.sql ?? nodeSqlite();
   if (!o.sql) sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
@@ -38,8 +38,17 @@ export function testEngine(
   return { engine: offlineEngine(sql, owner, o), sql };
 }
 
-/** The engine over a prepared file, every server call failing as offline unless `transport` answers it; no timers. */
-export function offlineEngine(sql: SqlDb, owner: string, o: { now?: () => Date; transport?: Partial<SyncTransport> } = {}): Engine {
+interface EngineOptions {
+  now?: () => Date;
+  transport?: Partial<SyncTransport>;
+  /** The engine's timers (no timer fires unless given); `log` hears what the engine logs. */
+  setTimeout?: (fn: () => void, ms: number) => unknown;
+  clearTimeout?: (t: unknown) => void;
+  log?: (message: string, e?: unknown) => void;
+}
+
+/** The engine over a prepared file, every server call failing as offline unless `transport` answers it; no timers unless given. */
+export function offlineEngine(sql: SqlDb, owner: string, o: EngineOptions = {}): Engine {
   const offline = () => Promise.reject(Object.assign(new Error('offline'), { status: 0 }));
   return createEngine({
     sql,
@@ -48,9 +57,9 @@ export function offlineEngine(sql: SqlDb, owner: string, o: { now?: () => Date; 
     device: { id: randomUUID(), platform: 'android', name: 'Test phone', appVersion: '1.0.0' },
     uuid: randomUUID,
     now: o.now,
-    setTimeout: () => null,
-    clearTimeout: () => {},
-    log: () => {},
+    setTimeout: o.setTimeout ?? (() => null),
+    clearTimeout: o.clearTimeout ?? (() => {}),
+    log: o.log ?? (() => {}),
   });
 }
 
