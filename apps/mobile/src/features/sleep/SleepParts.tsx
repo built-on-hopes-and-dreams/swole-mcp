@@ -147,7 +147,7 @@ export const VitalsPanel = memo(function VitalsPanel({ night, baselines }: { nig
             <Label>{SIGNAL_LABEL[v.vitalId] ?? v.vitalId}</Label>
             <View style={{ alignItems: 'flex-end' }}>
               <Body weight="500">{vitalText(v.vitalId, v.value)}</Body>
-              <Label>{b ? `this week ${verdictText(b.verdict)}` : 'your normal needs 14 nights'}</Label>
+              <Label>{b ? `this week ${verdictText(b.verdict)}` : `your normal needs ${SLEEP.baselineMinNights} nights`}</Label>
             </View>
           </View>
         );
@@ -193,10 +193,10 @@ export const OverTime = memo(function OverTime({ sleep }: { sleep: SleepList }) 
   return (
     <View style={{ gap: t.space.lg }}>
       <View style={{ flexDirection: 'row' }}>
-        <StatCell stat={{ label: '7-day average', value: week ? durationText(week.meanS) : '—' }} />
-        <StatCell stat={{ label: '28-day average', value: month ? durationText(month.meanS) : '—' }} />
+        <StatCell stat={{ label: `${SLEEP.averageWindows[0]}-day average`, value: week ? durationText(week.meanS) : '—' }} />
+        <StatCell stat={{ label: `${SLEEP.averageWindows[1]}-day average`, value: month ? durationText(month.meanS) : '—' }} />
       </View>
-      {week || month ? <Label>{`Averages over the days with sleep: ${week?.days ?? 0} of 7, ${month?.days ?? 0} of 28.`}</Label> : null}
+      {week || month ? <Label>{`Averages over the days with sleep: ${week?.days ?? 0} of ${SLEEP.averageWindows[0]}, ${month?.days ?? 0} of ${SLEEP.averageWindows[1]}.`}</Label> : null}
       <View style={{ gap: t.space.xs }}>
         <Kicker tone="muted">Need and debt</Kicker>
         {sleep.needS != null ? (
@@ -212,19 +212,19 @@ export const OverTime = memo(function OverTime({ sleep }: { sleep: SleepList }) 
         ) : (
           <Label>Regularity needs a few nights.</Label>
         )}
-        {sleep.sleepRegularityIndex != null ? <Body>{`Sleep Regularity Index: ${Math.round(sleep.sleepRegularityIndex)} of 100 over 7 days (100 is the same sleep and wake times every day).`}</Body> : <Label>The Sleep Regularity Index needs one source to record each of the last 7 nights.</Label>}
+        {sleep.sleepRegularityIndex != null ? <Body>{`Sleep Regularity Index: ${Math.round(sleep.sleepRegularityIndex)} of 100 over ${SLEEP.sriDays} days (100 is the same sleep and wake times every day).`}</Body> : <Label>{`The Sleep Regularity Index needs one source to record each of the last ${SLEEP.sriDays} nights.`}</Label>}
       </View>
       <View style={{ gap: t.space.xs }}>
         <Kicker tone="muted">Social jet lag</Kicker>
         {jet ? (
-          <Body>{`On free days your sleep midpoint is ${shiftText(jet.minutes)} than on work days (${jet.freeNights} free nights, ${jet.workNights} work nights in 28 days).`}</Body>
+          <Body>{`On free days your sleep midpoint is ${shiftText(jet.minutes)} than on work days (${jet.freeNights} free nights, ${jet.workNights} work nights in ${SLEEP.socialJetLagWindowDays} days).`}</Body>
         ) : (
           <Label>Needs your work days (Profile, Lifestyle) and nights on both kinds of day.</Label>
         )}
       </View>
       <View style={{ gap: t.space.xs }}>
         <Kicker tone="muted">Recovery signals</Kicker>
-        {signals.length ? signals.map((b) => <Body key={`${b.signal}:${b.sourceId}`}>{recoveryText(b)}</Body>) : <Label>Your normal needs 14 nights from one source; one night alone swings too much to judge.</Label>}
+        {signals.length ? signals.map((b) => <Body key={`${b.signal}:${b.sourceId}`}>{recoveryText(b)}</Body>) : <Label>{`Your normal needs ${SLEEP.baselineMinNights} nights from one source; one night alone swings too much to judge.`}</Label>}
       </View>
       <View style={{ gap: t.space.xs }}>
         <Kicker tone="muted">What affects your sleep</Kicker>

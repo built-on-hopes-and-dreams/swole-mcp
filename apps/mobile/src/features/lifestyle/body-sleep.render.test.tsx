@@ -8,7 +8,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { resolveUnits, type CommandOutput } from '@swole/shared';
+import { SLEEP, resolveUnits, type CommandOutput } from '@swole/shared';
 import { scope } from '../../../test/stubs/user-scope';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
@@ -152,6 +152,21 @@ test('over time in plain words: averages, need and debt, and what each figure st
   assert.match(s, /30 min short/);
   assert.match(s, /Your normal needs 14 nights/);
   assert.match(s, /After 4 weeks/);
+});
+
+test('over time words its windows from SLEEP: another window reads in every line that names it', async (t) => {
+  const { sleep } = await aNight();
+  const k = SLEEP as unknown as Record<string, unknown>;
+  const was = { averageWindows: k.averageWindows, sriDays: k.sriDays, baselineMinNights: k.baselineMinNights, socialJetLagWindowDays: k.socialJetLagWindowDays };
+  Object.assign(k, { averageWindows: [5, 21], sriDays: 9, baselineMinNights: 11, socialJetLagWindowDays: 35 });
+  t.after(() => Object.assign(k, was));
+  const s = text(await render(t, <OverTime sleep={{ ...sleep, sleepRegularityIndex: null }} />));
+  assert.match(s, /5-day average/);
+  assert.match(s, /21-day average/);
+  assert.match(s, /of 5, \d+ of 21/);
+  assert.match(s, /each of the last 9 nights/);
+  assert.match(s, /Your normal needs 11 nights/);
+  assert.doesNotMatch(s, /7-day|28-day|of 28|last 7 nights|needs 14 nights/);
 });
 
 test('automatic tags show their rule; the user tags are there to add', async (t) => {
