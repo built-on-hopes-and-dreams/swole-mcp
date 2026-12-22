@@ -12,7 +12,7 @@ const OWNER_ID = '00000000-0000-4000-8000-0000000000b7';
 import { createPhotoQueue, refusedPhotoIds, settleRefusedRecords, WATCHED_DRAFT, type Http, type Refusal } from './queue';
 
 /** A phone and the server's one photo_keys row: run writes the mirror at once (optimistic) and queues; sync pushes then pulls. */
-function fakeEngine(o: { offline?: boolean } = {}) {
+function fakeEngine(o: { offline?: boolean; slow?: boolean } = {}) {
   let mirror: string | null = null;
   let server: string | null = null;
   const queued: { changeId: string; keyId: string }[] = [];
@@ -22,14 +22,14 @@ function fakeEngine(o: { offline?: boolean } = {}) {
   const e: KeySetupEngine & { server(k: string): void; mirror(): string | null } = {
     async sync() {
       calls.push('sync');
-      if (o.offline) return;
+      if (o.offline || o.slow) return;
       for (const q of queued.splice(0)) {
         if (server && server !== q.keyId) rejected.push({ changeId: q.changeId, command: 'set_photo_key', input: { keyId: q.keyId } });
         else server = q.keyId;
       }
       mirror = server;
     },
-    status: () => ({ lastError: o.offline ? '0: offline' : null, upgradeRequired: false }),
+    status: () => ({ lastError: o.slow ? '0 timeout' : o.offline ? '0: offline' : null, timedOut: !!o.slow, upgradeRequired: false }),
     async run(name, input) {
       calls.push(name);
       const keyId = (input as { keyId: string }).keyId;
@@ -57,6 +57,13 @@ test('a key may be made only after a good pull shows the account naming none; of
   const named = fakeEngine();
   named.e.server('k-other');
   assert.equal((await checkKeySetup(named.e, 'k-own')).kind, 'taken', 'the pull brought another phone’s key');
+});
+
+test('a sync whose server call got no answer in time says so, not "connect to the internet"', async () => {
+  const offline = await checkKeySetup(fakeEngine({ offline: true }).e, 'k-own');
+  const slow = await checkKeySetup(fakeEngine({ slow: true }).e, 'k-own');
+  assert.ok(offline.kind === 'offline' && /Connect to the internet/.test(offline.reason));
+  assert.ok(slow.kind === 'offline' && /didn't answer in time/.test(slow.reason) && !/internet/.test(slow.reason));
 });
 
 test('the phone keeps the key only once a sync shows the account naming it: a race lost or a failed sync keeps nothing', async () => {

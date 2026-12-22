@@ -12,7 +12,7 @@ import { keyIdOf } from './crypto';
 
 export interface KeySetupEngine {
   sync(): Promise<void>;
-  status(): { lastError: string | null; upgradeRequired: boolean };
+  status(): { lastError: string | null; timedOut: boolean; upgradeRequired: boolean };
   run(name: string, input: unknown): Promise<{ changeId: string | null }>;
   read(table: string): Record<string, unknown>[];
   rejected(): readonly { changeId: string; command: string; input: unknown }[];
@@ -38,6 +38,7 @@ async function synced(engine: KeySetupEngine): Promise<string | null> {
   await engine.sync();
   const s = engine.status();
   if (s.upgradeRequired) return 'Update Swole to set up your photo key.';
+  if (s.timedOut) return "Swole's server didn't answer in time. Try again in a minute: your account has to record your photo key first.";
   if (s.lastError) return 'Connect to the internet to set up your photo key: your account has to record it first.';
   return null;
 }

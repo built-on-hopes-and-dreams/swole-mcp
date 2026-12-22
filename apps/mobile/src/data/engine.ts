@@ -173,6 +173,11 @@ export interface SyncStatus {
   upgradeRequired: boolean;
   /** The last sync's failure, null after a good one. */
   lastError: string | null;
+  /**
+   * The last sync failed because a server call got no answer within SERVER_CALL_TIMEOUT_MS
+   * (ServerTimeoutError): the phone reached out but nothing came back, as opposed to offline.
+   */
+  timedOut: boolean;
   /** A snapshot is filling the mirror (first sign-in, or the log no longer reaches the cursor). */
   snapshotting: boolean;
 }
@@ -1116,7 +1121,9 @@ export function createEngine(deps: EngineDeps): Engine {
           lastFailure = e;
           const f = failure(e);
           lastError = f ? `${f.status}${f.code ? ` ${f.code}` : ''}${f.message ? `: ${f.message}` : ''}` : e instanceof Error ? e.message : String(e);
-          if (!f || (f.status !== 0 && f.status !== 426)) log('sync failed', e);
+          // Offline and 426 are states the screens show; a call that got no answer in time is logged too:
+          // the backoff tries the same page again, and a page too slow for every try must leave a trace.
+          if (!f || (f.status !== 0 && f.status !== 426) || e instanceof ServerTimeoutError) log('sync failed', e);
           return;
         } finally {
           notify(['_status']);
@@ -1183,7 +1190,7 @@ export function createEngine(deps: EngineDeps): Engine {
     status() {
       const c = sql.getFirstSync<{ n: number; k: number }>(`SELECT count(*) AS n, coalesce(sum(state = 'conflicted'), 0) AS k FROM _pending`)!;
       const r = sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _rejected')!;
-      return { pending: c.n, conflicted: c.k, rejected: r.n, upgradeRequired, lastError, snapshotting };
+      return { pending: c.n, conflicted: c.k, rejected: r.n, upgradeRequired, lastError, timedOut: lastFailure instanceof ServerTimeoutError, snapshotting };
     },
     rejected: readRejected,
     async retry(changeId) {

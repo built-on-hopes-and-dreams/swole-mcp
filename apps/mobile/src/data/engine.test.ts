@@ -327,7 +327,9 @@ test(`a server call that gets no answer ends after ${SERVER_CALL_TIMEOUT_MS / 10
   const timers = new Map<number, { fn: () => void; ms: number }>();
   let next = 0;
   const signals: AbortSignal[] = [];
+  const logged: unknown[] = [];
   const { engine } = testEngine(ME, {
+    log: (_m, e) => void logged.push(e),
     setTimeout: (fn, ms) => (timers.set(++next, { fn, ms }), next),
     clearTimeout: (t) => void timers.delete(t as number),
     transport: {
@@ -348,12 +350,25 @@ test(`a server call that gets no answer ends after ${SERVER_CALL_TIMEOUT_MS / 10
   await syncing;
   assert.equal(signals[0]!.aborted, true);
   assert.equal(engine.status().lastError, `0 timeout: ${new ServerTimeoutError().message}`);
+  assert.equal(engine.status().timedOut, true, 'told apart from offline');
+  assert.equal(logged.length, 1, 'logged, unlike offline');
+  assert.ok(logged[0] instanceof ServerTimeoutError);
   assert.equal(engine.status().pending, 1, 'the command waits for the next sync');
   const again = engine.sync();
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(signals.length, 2, 'the sync lock was given back: the next sync calls the server');
   engine.endServerCalls();
   await again;
+  await engine.stop();
+});
+
+test('offline is not a timeout: a call that never reached the server fails as status 0, not timed out, and is not logged', async () => {
+  const logged: unknown[] = [];
+  const { engine } = testEngine(ME, { log: (_m, e) => void logged.push(e), transport: { register: () => Promise.reject(Object.assign(new Error('Network request failed'), { status: 0 })) } });
+  await engine.sync();
+  assert.match(engine.status().lastError ?? '', /^0/);
+  assert.equal(engine.status().timedOut, false);
+  assert.deepEqual(logged, []);
   await engine.stop();
 });
 

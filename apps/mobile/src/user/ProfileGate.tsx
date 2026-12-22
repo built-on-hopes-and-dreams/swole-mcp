@@ -53,23 +53,30 @@ const AppStack = memo(function AppStack({ onboarded }: { onboarded: boolean }) {
   );
 });
 
-/** Before the first load: the skeleton, or "Can't reach Swole" once a sync failed with nothing to show. Hears only the sync's own state changes. */
+/**
+ * Before the first load: the skeleton, or "Can't reach Swole" once a sync failed with nothing to show
+ * ("Swole is slow to answer" when the server's answer didn't come in time: the connection works). Hears
+ * only the sync's own state changes.
+ */
 function FirstLoad({ engine, me, hasProfile }: { engine: Engine; me: ReturnType<typeof useMe>; hasProfile: boolean }) {
   const sync = useLocal(engine, ['_status'], () => engine.status(), [], () => {
     const s = engine.status();
-    return `${s.lastError != null}|${s.snapshotting}`;
+    return `${s.lastError != null}|${s.timedOut}|${s.snapshotting}`;
   });
   const failed = me.isError || (!hasProfile && sync.lastError != null && !sync.snapshotting);
+  const slow = !me.isError && sync.timedOut;
   return failed ? (
     <GateError
-      title="Can't reach Swole."
+      title={slow ? 'Swole is slow to answer.' : "Can't reach Swole."}
       retry={() => {
         if (me.isError) void me.refetch();
         if (!hasProfile) void engine.sync();
       }}
       retrying={me.isFetching || sync.snapshotting}
     >
-      We need to load your profile once before you start. Check your connection and try again.
+      {slow
+        ? "We need to load your profile once before you start. Swole's server didn't answer in time. Try again in a minute."
+        : 'We need to load your profile once before you start. Check your connection and try again.'}
     </GateError>
   ) : (
     <GateSkeleton />

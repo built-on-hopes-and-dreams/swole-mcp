@@ -13,20 +13,30 @@ export function usePendingCount(engine: Engine): number {
   return useLocal(engine, ['_pending'], () => engine.status().pending, [], () => engine.status().pending);
 }
 
-/** The server speaks a newer protocol: the queue is kept until the app is updated (build spec §5.2). Hears only the sync's state. */
-function useUpgradeRequired(engine: Engine): boolean {
-  return useLocal(engine, ['_status'], () => engine.status().upgradeRequired, [], () => String(engine.status().upgradeRequired));
+/**
+ * What stops the sync that the user can't fix by connecting: the server speaks a newer protocol (the
+ * queue is kept until the app is updated, build spec §5.2), or its last call got no answer in time
+ * (the phone reached out, the server didn't answer; the sync tries again). Hears only the sync's state.
+ */
+function useSyncBlocked(engine: Engine): 'upgrade' | 'timeout' | null {
+  const read = () => {
+    const s = engine.status();
+    return s.upgradeRequired ? 'upgrade' : s.timedOut ? 'timeout' : null;
+  };
+  return useLocal(engine, ['_status'], read, [], () => String(read()));
 }
 
 /**
- * "3 waiting to sync", or "Update Swole to keep syncing" when the server answered 426: its own
- * component, so a command's round trip re-renders this line alone.
+ * "3 waiting to sync", "Update Swole to keep syncing" when the server answered 426, or "Swole's server
+ * is slow to answer" when its last call timed out (not offline): its own component, so a command's
+ * round trip re-renders this line alone.
  */
 export function WaitingToSync() {
   const { engine } = useUserScope();
   const pending = usePendingCount(engine);
-  const upgrade = useUpgradeRequired(engine);
-  if (upgrade) return <Label tone="accent">Update Swole to keep syncing</Label>;
+  const blocked = useSyncBlocked(engine);
+  if (blocked === 'upgrade') return <Label tone="accent">Update Swole to keep syncing</Label>;
+  if (blocked === 'timeout') return <Label tone="accent">{pending > 0 ? `${pending} waiting to sync: Swole's server is slow to answer` : "Swole's server is slow to answer"}</Label>;
   return pending > 0 ? <Label>{`${pending} waiting to sync`}</Label> : null;
 }
 

@@ -12,7 +12,7 @@ import { stack } from '../../test/stubs/expo-router';
 import { me } from '../../test/stubs/me';
 import { scope } from '../../test/stubs/user-scope';
 import { MIRROR_TABLES } from '../data/mirror.gen';
-import type { SyncTransport } from '../data/engine';
+import { ServerTimeoutError, type SyncTransport } from '../data/engine';
 import { ProfileGate } from './ProfileGate';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -107,4 +107,28 @@ test('finishing onboarding swaps the stacks without remounting the app', async (
   assert.deepEqual(guards(), [true, false]);
   assert.equal(stack.mounts, 1);
   assert.equal(stack.unmounts, 0);
+});
+
+/** The gate's words when the first sync fails with nothing on the phone yet. */
+async function firstLoadFails(t: TestContext, failure: unknown): Promise<string> {
+  const { engine } = testEngine(ME, { transport: { register: () => Promise.reject(failure) }, log: () => {} });
+  scope.engine = engine;
+  me.set({ data: { id: ME }, isError: false, isFetching: false });
+  let r!: ReturnType<typeof create>;
+  closeAfter(t, () => r);
+  await act(async () => {
+    r = create(<ProfileGate />);
+  });
+  await act(async () => engine.sync());
+  return JSON.stringify(r.toJSON());
+}
+
+test('a first load whose server call got no answer in time says the server is slow, not to check the connection', async (t) => {
+  const offline = await firstLoadFails(t, Object.assign(new Error('Network request failed'), { status: 0 }));
+  assert.match(offline, /Can't reach Swole\./);
+  assert.match(offline, /Check your connection/);
+  const slow = await firstLoadFails(t, new ServerTimeoutError());
+  assert.match(slow, /Swole is slow to answer\./);
+  assert.match(slow, /didn't answer in time/);
+  assert.doesNotMatch(slow, /Check your connection/);
 });
