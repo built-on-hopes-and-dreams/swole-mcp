@@ -25,6 +25,11 @@ export interface ReadBatch {
   deletions: string[];
   /** The apps the records came from, with the name the platform gives each (Health Connect gives none). */
   origins: { packageName: string; label: string }[];
+  /**
+   * Steps only: the phone's local days counted again in full, first and last (steps have no record id,
+   * so an app's count of such a day missing from `records` was deleted at its source).
+   */
+  recounted?: { from: string; to: string };
 }
 
 /** Our rows as a platform record: upserted under our id (Health Connect's clientRecordId) with our version. */

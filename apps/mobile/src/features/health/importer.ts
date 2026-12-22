@@ -3,13 +3,13 @@
  * kind the user allowed, read what changed since its token (the first time, and after a token expires,
  * the last IMPORT.firstReadDays days), drop what Swole wrote itself, check every record with the rules
  * its manual entry follows (`importProblem`), and run `import_health_records` on the phone with the
- * ones that pass, a few at a time (a night alone; deletions at the source in calls of their own; a refused group
+ * ones that pass, a few at a time (a night alone; deletions at the source, and steps of days counted again, in calls of their own; a refused group
  * again one record at a time). Records that fail are listed under "Not imported"
  * with the reason, so one bad record never blocks the rest. A token moves on only after its records
  * are in. Every write is the shared command, so the change log, sync and agents see imports as they
  * see any change.
  */
-import { CommandError, DAY_MS, IMPORT, importProblem, type ImportKind, type ImportRecord } from '@swole/shared';
+import { CommandError, DAY_MS, IMPORT, addDays, importProblem, type ImportDeletion, type ImportKind, type ImportRecord } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { addNotImported, addRun, readLink, saveLink, whenOf, type NotImported } from './link';
 import type { HealthStore, ReadBatch } from './store';
@@ -55,6 +55,18 @@ export function batches(records: readonly ImportRecord[]): ImportRecord[][] {
   return out;
 }
 
+/**
+ * Steps carry no record id: each day a store counted again in full names the apps it found that day
+ * (refused counts included), and the command removes the platform's count of any other app that day.
+ */
+export function recountDeletions(batch: ReadBatch): ImportDeletion[] {
+  if (!batch.recounted) return [];
+  const out: ImportDeletion[] = [];
+  for (let day = batch.recounted.from; day <= batch.recounted.to; day = addDays(day, 1))
+    out.push({ kind: 'steps', day, origins: [...new Set(batch.records.filter((r) => r.kind === 'steps' && r.day === day).map((r) => r.origin))] });
+  return out;
+}
+
 /** One kind's batch through the command. Returns its counts and what wasn't imported. */
 async function importBatch(engine: Engine, store: HealthStore, kind: ImportKind, batch: ReadBatch, now: Date): Promise<ImportSummary & { rejected: NotImported[] }> {
   const sum = { inserted: 0, updated: 0, deleted: 0, notImported: 0 };
@@ -73,11 +85,11 @@ async function importBatch(engine: Engine, store: HealthStore, kind: ImportKind,
     sum.updated += o.updated ?? 0;
     sum.deleted += o.deleted ?? 0;
   };
-  const send = (records: readonly ImportRecord[], deletions: readonly { kind: ImportKind; externalId: string }[]) =>
+  const send = (records: readonly ImportRecord[], deletions: readonly ImportDeletion[]) =>
     engine.run<{ inserted: number; updated: number; deleted: number }>('import_health_records', { platform: store.platform, origins: origins(records), records, deletions });
   // Deletions at the source go in calls of their own, so a refused record never takes them with it. A
   // refused deletion call throws: the kind's token stays where it was and the next run reads them again.
-  const deletions = kind === 'steps' ? [] : batch.deletions.map((externalId) => ({ kind, externalId }));
+  const deletions = kind === 'steps' ? recountDeletions(batch) : batch.deletions.map((externalId) => ({ kind, externalId }) as ImportDeletion);
   for (let i = 0; i < deletions.length; i += IMPORT.batchRecords) add((await send([], deletions.slice(i, i + IMPORT.batchRecords))).output);
   for (const group of batches(good)) {
     try {
@@ -178,7 +190,8 @@ export async function importHistory(engine: Engine, store: HealthStore): Promise
   const rejected: NotImported[] = [];
   const now = engine.now();
   for (const kind of kindsToRead(engine, grants.read)) {
-    const r = await importBatch(engine, store, kind, { ...(await store.readRange(kind, new Date(0), to)), deletions: [] }, now);
+    // Older days were never imported, so nothing of them is removed (and no recount from 1970 is listed).
+    const r = await importBatch(engine, store, kind, { ...(await store.readRange(kind, new Date(0), to)), deletions: [], recounted: undefined }, now);
     total.inserted += r.inserted;
     total.updated += r.updated;
     total.notImported += r.notImported;

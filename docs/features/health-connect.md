@@ -21,5 +21,6 @@ Profile → Health Connect (Apple Health on iPhone) links the phone's health sto
 - Native modules: react-native-health-connect 5.2 (+ its plugin, expo-build-properties), @kingstinct/react-native-healthkit + react-native-nitro-modules, expo-background-task, expo-task-manager. Any change needs a native rebuild.
 - Play requires the Health apps declaration, the Data safety form and a live privacy policy (EXPO_PUBLIC_PRIVACY_POLICY_URL) plus a grievance contact (EXPO_PUBLIC_GRIEVANCE_CONTACT); a build without them says so on the notice.
 - react-native-health-connect 5.2 dropped zone offsets on write; `patches/react-native-health-connect+5.2.0.patch` (patch-package, root `postinstall`) makes Nutrition, Hydration, Weight and SleepSession writes read the offsets `toHc` sends (each row's own). 6.x reads them itself but needs React Native 0.89; drop the patch with that upgrade.
+- Steps have no record id: a store's change read counts the touched days again in full (`recounted`), and an app's count of such a day that is no longer there is removed (`{ kind: 'steps', day, origins }` deletions).
 - Records whose origin is our own package are skipped, so write-back never comes back as an import.
 - Tests: `features/health/health.test.ts` (fake store), `packages/shared/src/commands/health.test.ts`, `apps/api/src/commands/lifestyle-sql.test.ts`.

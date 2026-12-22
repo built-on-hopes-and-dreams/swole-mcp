@@ -28,8 +28,8 @@ export async function healthSource(tx: BaseTx, platform: HealthPlatformId, packa
 }
 
 /** The ids of a platform's sources (a deletion names the record, not the app it came from). */
-async function platformSources(tx: BaseTx, platform: HealthPlatformId): Promise<string[]> {
-  return (await tx.select('data_sources', { kind: platform })).map((s) => s.id);
+async function platformSources(tx: BaseTx, platform: HealthPlatformId): Promise<{ id: string; package_name: string | null }[]> {
+  return (await tx.select('data_sources', { kind: platform })).map((s) => ({ id: s.id, package_name: s.package_name }));
 }
 
 type Outcome = 'inserted' | 'updated' | 'unchanged' | 'skipped';
@@ -135,7 +135,7 @@ export const importHealthRecords = defineCommand({
   name: 'import_health_records',
   title: 'Import from a health store',
   description:
-    'Writes records read from Health Connect or Apple Health: weigh-ins, body fat, composition, sleep sessions with stages and vitals, daily steps and cycle markers, each under its writing app as a data source and keyed by the platform record id (a second import is the same row; a changed record updates it). Deletions remove what a source deleted. App only.',
+    'Writes records read from Health Connect or Apple Health: weigh-ins, body fat, composition, sleep sessions with stages and vitals, daily steps and cycle markers, each under its writing app as a data source and keyed by the platform record id (a second import is the same row; a changed record updates it). Deletions remove what a source deleted (steps: a day counted again names the apps that still have steps; the platform’s other counts of that day are removed). App only.',
   ...appOnly,
   input: z.strictObject({
     platform: z.enum(HEALTH_PLATFORMS),
@@ -163,8 +163,19 @@ export const importHealthRecords = defineCommand({
       const sources = await platformSources(tx, input.platform);
       for (const d of input.deletions) {
         if (!sources.length) break;
+        if (d.kind === 'steps' && 'day' in d) {
+          // The day was counted again in full: an app of this platform it no longer has deleted its steps.
+          for (const s of sources) {
+            if (s.package_name !== null && d.origins.includes(s.package_name)) continue;
+            const [row] = await tx.select('step_counts', { day: d.day, source_id: s.id }, [], 1);
+            if (!row) continue;
+            tx.delete('step_counts', { day: d.day, source_id: s.id });
+            counts.deleted++;
+          }
+          continue;
+        }
         const table = TABLE_OF[d.kind as Exclude<ImportKind, 'steps'>];
-        const [row] = await tx.select(table, { source_id: { in: sources }, external_id: d.externalId }, [], 1);
+        const [row] = await tx.select(table, { source_id: { in: sources.map((s) => s.id) }, external_id: (d as { externalId: string }).externalId }, [], 1);
         if (!row) continue;
         if (table === 'sleep_sessions') await removeSleep(tx, (await tx.aggregate('sleep_session', { id: row.id }))!);
         else tx.delete(table, { id: row.id });

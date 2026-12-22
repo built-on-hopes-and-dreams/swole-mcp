@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import { COMPOSITION_KINDS, CYCLE_FLOWS } from './body.ts';
+import { IMPORT } from './lifestyle-constants.ts';
 import { ROW } from './db/rows.gen.ts';
 import { ISSUED_AT_SKEW_MS } from './sync.ts';
 import { SLEEP_STAGES, SLEEP_VITALS } from './sleep/vocab.ts';
@@ -76,8 +77,15 @@ export const importRecordSchema = z.discriminatedUnion('kind', [
 ]);
 export type ImportRecord = z.infer<typeof importRecordSchema>;
 
-/** A record removed at its source: deleted here too (it was imported under this platform). */
-export const importDeletionSchema = z.strictObject({ kind: z.enum(IMPORT_KINDS.filter((k) => k !== 'steps') as [ImportKind, ...ImportKind[]]), externalId });
+/**
+ * A record removed at its source: deleted here too (it was imported under this platform). Steps are a
+ * day's count per app with no record id, so a day counted again in full names the apps that still have
+ * steps that day: the platform's count of any other app for that day was deleted at its source.
+ */
+export const importDeletionSchema = z.union([
+  z.strictObject({ kind: z.enum(IMPORT_KINDS.filter((k) => k !== 'steps') as [ImportKind, ...ImportKind[]]), externalId }),
+  z.strictObject({ kind: z.literal('steps'), day: z.iso.date(), origins: z.array(origin).max(IMPORT.batchRecords) }),
+]);
 export type ImportDeletion = z.infer<typeof importDeletionSchema>;
 
 /** The record's time, for the "not in the future" rule every dated write follows. */

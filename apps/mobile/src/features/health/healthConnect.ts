@@ -217,6 +217,7 @@ export function createHealthConnect(): HealthStore {
         const now = new Date();
         const first = deletions.length ? deviceDay(new Date(now.getTime() - IMPORT.firstReadDays * DAY_MS)) : [...touched].sort()[0]!;
         records.push(...(await dailySteps(localMidnight(first), now)));
+        return { records, deletions: [], origins: originsOf(records), recounted: { from: first, to: deviceDay(now) }, token: JSON.stringify(next), expired: false };
       }
       return { records, deletions: kind === 'steps' ? [] : deletions, origins: originsOf(records), token: JSON.stringify(next), expired: false };
     },
@@ -225,7 +226,7 @@ export function createHealthConnect(): HealthStore {
       await refreshGrants();
       if (kind === 'steps') {
         const records = await dailySteps(localMidnight(deviceDay(from)), to);
-        return { records, deletions: [], origins: originsOf(records) };
+        return { records, deletions: [], origins: originsOf(records), recounted: { from: deviceDay(from), to: deviceDay(to) } };
       }
       const records: ImportRecord[] = [];
       for (const t of types(kind)) records.push(...(await toRecords(t, await readAll(t, from, to))));

@@ -44,7 +44,7 @@ class FakeStore implements HealthStore {
     this.reads.push(`changes:${kind}:${token}`);
     const c = this.pending[kind];
     delete this.pending[kind];
-    return { records: c?.records ?? [], deletions: c?.deletions ?? [], origins: c?.origins ?? [], token: `${kind}:${++this.n}`, expired: !!c?.expired };
+    return { records: c?.records ?? [], deletions: c?.deletions ?? [], origins: c?.origins ?? [], recounted: c?.recounted, token: `${kind}:${++this.n}`, expired: !!c?.expired };
   }
   async readRange(kind: ImportKind, from: Date) {
     this.reads.push(`range:${kind}:${from.getTime() === 0 ? 'all' : 'window'}`);
@@ -140,6 +140,24 @@ test('a record the command refuses is listed alone: the rest of its group comes 
   assert.deepEqual(sum, { inserted: 2, updated: 0, deleted: 1, notImported: 1 });
   assert.equal(n('weigh_ins'), 2);
   assert.deepEqual(readNotImported(engine).map((r) => [r.externalId, r.reason]), [['w-refused', 'refused by the command']]);
+});
+
+test('steps: an app whose count of a recounted day is gone at the source loses that day here; days outside the recount keep theirs', async () => {
+  const { engine, sql, n } = await phone();
+  const store = new FakeStore();
+  const FIT = 'com.google.android.apps.fitness';
+  store.range.steps = [
+    { kind: 'steps', origin: SCALE, day: '2026-12-13', steps: 3000 },
+    { kind: 'steps', origin: SCALE, day: '2026-12-14', steps: 4000 },
+    { kind: 'steps', origin: FIT, day: '2026-12-14', steps: 5000 },
+  ];
+  await runImport(engine, store);
+  assert.equal(n('step_counts'), 3);
+  // The scale's steps of the 14th were deleted in Health Connect: the 14th and 15th are counted again.
+  store.pending.steps = { records: [{ kind: 'steps', origin: FIT, day: '2026-12-14', steps: 5000 }], deletions: [], origins: [], recounted: { from: '2026-12-14', to: '2026-12-15' } };
+  assert.equal((await runImport(engine, store))!.deleted, 1);
+  const left = sql.getAllSync<{ day: string; package_name: string }>(`SELECT c.day, s.package_name FROM main.step_counts c JOIN main.data_sources s ON s.id = c.source_id ORDER BY c.day, s.package_name`);
+  assert.deepEqual(left.map((r) => `${r.day} ${r.package_name}`), [`2026-12-13 ${SCALE}`, `2026-12-14 ${FIT}`]);
 });
 
 test('cycle markers are read only while the user keeps them', async () => {

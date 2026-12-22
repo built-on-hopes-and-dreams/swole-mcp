@@ -41,7 +41,7 @@ function store(now = '2026-12-15T08:00:00.000Z') {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return r.output as any;
   };
-  const imp = (records: ImportRecord[], deletions: { kind: string; externalId: string }[] = [], platform = 'health_connect') => run('import_health_records', { platform, origins: [], records, deletions });
+  const imp = (records: ImportRecord[], deletions: Record<string, unknown>[] = [], platform = 'health_connect') => run('import_health_records', { platform, origins: [], records, deletions });
   return { db, run, imp };
 }
 
@@ -165,6 +165,25 @@ test('steps: one count per day and source, updated in place; the day shows the p
   const sum = await s.run('get_nutrition_summary', { fromDay: '2026-12-14', toDay: '2026-12-15' });
   assert.deepEqual(sum.days.map((d: { steps: number | null }) => d.steps), [6500, 9500]);
   assert.deepEqual(sum.steps, { mean: 8000, days: 2, windowDays: 28 });
+});
+
+test('steps: a day counted again in full removes the platform’s counts of apps it no longer has, and nothing else', async () => {
+  const s = store();
+  const SH = 'com.sec.android.app.shealth';
+  await s.imp([
+    { kind: 'steps', origin: FIT, day: '2026-12-15', steps: 8000 },
+    { kind: 'steps', origin: SH, day: '2026-12-15', steps: 9500 },
+    { kind: 'steps', origin: SH, day: '2026-12-14', steps: 6500 },
+  ]);
+  await s.imp([{ kind: 'steps', origin: FIT, day: '2026-12-15', steps: 8000 }], [], 'healthkit');
+  // Samsung Health's steps of the 15th were deleted at the source: the recount of that day has Fit alone.
+  const r = await s.imp([], [{ kind: 'steps', day: '2026-12-15', origins: [FIT] }]);
+  assert.equal(r.deleted, 1);
+  const left = s.db.all('step_counts').map((c) => `${c.day} ${c.source_id === derivedUuid(OWNER, 'health_connect', FIT) ? 'fit' : c.source_id === derivedUuid(OWNER, 'health_connect', SH) ? 'shealth' : 'other'}`);
+  assert.deepEqual(left.sort(), ['2026-12-14 shealth', '2026-12-15 fit', '2026-12-15 other'], 'the other day and the other platform keep theirs');
+  assert.equal((await s.run('get_day', { day: '2026-12-15' })).steps, 8000);
+  // A day with no steps left from any app of the platform.
+  assert.equal((await s.imp([], [{ kind: 'steps', day: '2026-12-15', origins: [] }])).deleted, 1);
 });
 
 test('cycle markers import only while the user keeps them, one per day and source', async () => {

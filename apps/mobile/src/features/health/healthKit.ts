@@ -126,7 +126,7 @@ async function dailySteps(from: Date, to: Date): Promise<{ records: ImportRecord
 async function rangeOf(kind: ImportKind, from: Date, to: Date): Promise<ReadBatch> {
   if (kind === 'sleep' || kind === 'steps') {
     const { records, labels } = kind === 'sleep' ? await sleepRecords(from, to) : await dailySteps(from, to);
-    return { records, deletions: [], origins: originsOf(records, labels) };
+    return { records, deletions: [], origins: originsOf(records, labels), ...(kind === 'steps' ? { recounted: { from: deviceDay(from), to: deviceDay(to) } } : {}) };
   }
   if (kind === 'cycle') {
     const xs = ((await queryCategorySamples(q(MENSTRUAL_FLOW), { limit: 0, filter: { date: { startDate: from, endDate: to } } })) as unknown[]).map(sample);
