@@ -23,12 +23,12 @@ export function GateSkeleton({ progress }: { progress?: { label: string; value: 
             <Body tone="muted">{progress.label}</Body>
           </View>
         ) : (
-          // Where the progress bar goes, as high as it is.
-          <Skeleton width="100%" height={t.size.line} />
+          // Where the progress bar goes.
+          <Skeleton width="100%" height={t.size.gate.bar} />
         )}
-        <Skeleton width={t.size.columns.narrow} height={t.type.kicker.size} />
-        <Skeleton width={t.size.columns.title} height={t.size.skeleton.row} />
-        <Skeleton width={t.size.columns.short} height={t.size.skeleton.row} />
+        <Skeleton width={t.size.gate.kickerWidth} height={t.size.gate.kicker} />
+        <Skeleton width={t.size.gate.titleWidth} height={t.size.gate.row} />
+        <Skeleton width={t.size.gate.lineWidth} height={t.size.gate.row} />
       </View>
     </Screen>
   );

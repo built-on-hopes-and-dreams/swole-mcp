@@ -33,6 +33,7 @@ export const volt = defineTheme({
     checkSmall: 24,
     skeleton: { line: 32, dayBar: 36, row: 64, stat: 72, card: 96, list: 160, form: 200, sheet: 240, foodCard: 300, page: 320 },
     columns: { two: '45%', three: '33%', half: '50%', narrow: '30%', amount: '28%', title: '70%', short: '60%' },
+    gate: { bar: 3, kicker: 12, row: 58, kickerWidth: '40%', titleWidth: '80%', lineWidth: '60%' },
     drawer: { xs: 0.7, sm: 0.72, md: 0.78, lg: 0.8, xl: 0.86 },
   },
   motion: {
