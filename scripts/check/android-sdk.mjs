@@ -1,36 +1,43 @@
 /**
  * Who owns the Android SDK levels (ADR 0058). React Native's version catalog
- * (node_modules/react-native/gradle/libs.versions.toml) and Expo's root project plugin, which falls back
- * to the same numbers, set compileSdk, targetSdk and minSdk for every module of the build; each Expo SDK
- * moves them together with the modules that need them (Expo 58's need compileSdk 37). So:
+ * (node_modules/react-native/gradle/libs.versions.toml) sets compileSdk, targetSdk and minSdk for every
+ * module of the build: the app's settings read it as `libs`, and Expo's root project plugin takes its
+ * numbers (its own defaults apply only when the catalog names none). Each Expo SDK moves them together
+ * with the modules that need them (Expo 58's need compileSdk 37). So:
  *
  * - the app never pins compileSdkVersion or targetSdkVersion (expo-build-properties in app.json): a pin
  *   outlives the SDK it was written for, which is how compileSdk 36 broke checkDebugAarMetadata;
- * - the app's minSdk (its own, else the catalog's) is at least every native library's own: the floor a
- *   library declares as its default is the one it is built and published for (Health Connect and
- *   ExecuTorch: 26);
+ * - the app's minSdk (its own, else the catalog's) is at least that of every native project the build
+ *   links: the floor a library declares as its default is the one it is built and published for
+ *   (Health Connect and ExecuTorch: 26). The projects are the ones autolinking itself resolves (Expo
+ *   modules and React Native libraries, the app's own modules, and dependencies of dependencies, which
+ *   Expo's autolinking links too), not the app's package.json;
  * - the app sets its minSdk in one place, expo-build-properties: none of its own config plugins writes
  *   an android.*SdkVersion gradle property.
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** compileSdk, targetSdk and minSdk of React Native's version catalog. */
+/** compileSdk, targetSdk and minSdk of React Native's version catalog: its `[versions]` table's `key = "N"` entries. */
 export function catalogLevels(toml) {
+  const versions = new Map();
+  let table = null;
+  for (const raw of toml.split('\n')) {
+    const line = raw.replace(/#.*$/, '').trim();
+    if (!line) continue;
+    const header = /^\[([^\]]+)\]$/.exec(line);
+    if (header) {
+      table = header[1].trim();
+      continue;
+    }
+    const entry = /^([\w.-]+)\s*=\s*"([^"]*)"$/.exec(line);
+    if (table === 'versions' && entry) versions.set(entry[1], entry[2]);
+  }
   const level = (name) => {
-    const m = new RegExp(`^${name}\\s*=\\s*"(\\d+)"`, 'm').exec(toml);
-    if (!m) throw new Error(`React Native's version catalog names no ${name}`);
-    return Number(m[1]);
-  };
-  return { compileSdk: level('compileSdk'), targetSdk: level('targetSdk'), minSdk: level('minSdk') };
-}
-
-/** The defaults Expo's root project plugin falls back to (getVersionOrDefault("compileSdk", "37")). */
-export function expoDefaults(kotlin) {
-  const level = (name) => {
-    const m = new RegExp(`getVersionOrDefault\\("${name}",\\s*"(\\d+)"\\)`).exec(kotlin);
-    if (!m) throw new Error(`Expo's root project plugin names no default ${name}`);
-    return Number(m[1]);
+    const v = versions.get(name);
+    if (v === undefined || !/^\d+$/.test(v)) throw new Error(`React Native's version catalog names no ${name} in [versions] (found ${v ?? 'none'})`);
+    return Number(v);
   };
   return { compileSdk: level('compileSdk'), targetSdk: level('targetSdk'), minSdk: level('minSdk') };
 }
@@ -53,13 +60,25 @@ export function libraryMinSdk(gradle, properties) {
   return fromGradle ? Number(fromGradle[1]) : null;
 }
 
+/**
+ * The Android projects the build links, as autolinking resolves them: `resolve` (Expo modules) and
+ * `react-native-config` (React Native libraries), each a name and its android directory.
+ */
+export function linkedProjects(resolved, reactNative) {
+  const out = new Map();
+  for (const m of resolved.modules ?? []) for (const p of m.projects ?? []) out.set(p.sourceDir, `${m.packageName}${m.projects.length > 1 ? ` (${p.name})` : ''}`);
+  for (const [name, d] of Object.entries(reactNative.dependencies ?? {})) {
+    const android = d.platforms?.android;
+    if (android?.sourceDir && !out.has(android.sourceDir)) out.set(android.sourceDir, name);
+  }
+  return [...out].map(([dir, name]) => ({ name, dir }));
+}
+
 /** What breaks the rules above, as sentences (empty: none). `plugins`: the app's own config plugins, by file name. */
-export function sdkProblems({ catalog, expo, android, libraries, plugins = [] }) {
+export function sdkProblems({ catalog, android, libraries, plugins = [] }) {
   const out = [];
   for (const { name, source } of plugins)
     for (const m of source.matchAll(/android\.(minSdk|compileSdk|targetSdk)Version/g)) out.push(`plugins/${name} writes ${m[0]}: the app sets SDK levels only in app.json (expo-build-properties)`);
-  for (const level of ['compileSdk', 'targetSdk'])
-    if (catalog[level] !== expo[level]) out.push(`React Native's catalog has ${level} ${catalog[level]} but Expo's plugin falls back to ${expo[level]}: this Expo SDK and React Native don't match`);
   for (const key of ['compileSdkVersion', 'targetSdkVersion'])
     if (android[key] !== undefined) out.push(`app.json pins android ${key} ${android[key]} (expo-build-properties): the Expo SDK sets it (now ${catalog[key.replace('Version', '')]}), remove the pin`);
   const minSdk = android.minSdkVersion ?? catalog.minSdk;
@@ -69,23 +88,24 @@ export function sdkProblems({ catalog, expo, android, libraries, plugins = [] })
   return out;
 }
 
-/** The repo's numbers: the catalog, Expo's defaults, app.json and every native library the app depends on (and its own modules). */
+/** Runs autolinking's own resolution for Android in the app (JSON out). */
+function autolinking(app, command) {
+  const bin = join(app, '../../node_modules/expo-modules-autolinking/bin/expo-modules-autolinking.js');
+  return JSON.parse(execFileSync(process.execPath, [bin, command, '-p', 'android', '--json'], { cwd: app, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
+}
+
+/** The repo's numbers: the catalog, app.json, every native project the build links and the app's config plugins. */
 export function repoSdk(root) {
   const read = (p) => readFileSync(join(root, p), 'utf8');
-  const tryRead = (p) => (existsSync(join(root, p)) ? read(p) : null);
-  const app = JSON.parse(read('apps/mobile/package.json'));
-  const names = Object.keys(app.dependencies ?? {});
-  const libraries = [];
-  const add = (name, dir) => {
-    const gradle = tryRead(`${dir}/android/build.gradle`) ?? tryRead(`${dir}/android/build.gradle.kts`);
-    if (gradle === null) return;
-    libraries.push({ name, minSdk: libraryMinSdk(gradle, tryRead(`${dir}/android/gradle.properties`)) });
-  };
-  for (const name of names) add(name, existsSync(join(root, 'apps/mobile/node_modules', name)) ? `apps/mobile/node_modules/${name}` : `node_modules/${name}`);
-  for (const d of readdirSync(join(root, 'apps/mobile/modules'), { withFileTypes: true })) if (d.isDirectory()) add(`modules/${d.name}`, `apps/mobile/modules/${d.name}`);
+  const app = join(root, 'apps/mobile');
+  const tryRead = (p) => (existsSync(p) ? readFileSync(p, 'utf8') : null);
+  const libraries = linkedProjects(autolinking(app, 'resolve'), autolinking(app, 'react-native-config')).map(({ name, dir }) => {
+    const gradle = tryRead(join(dir, 'build.gradle')) ?? tryRead(join(dir, 'build.gradle.kts'));
+    if (gradle === null) throw new Error(`${name}: autolinking links ${dir}, which has no build.gradle`);
+    return { name, minSdk: libraryMinSdk(gradle, tryRead(join(dir, 'gradle.properties'))) };
+  });
   return {
     catalog: catalogLevels(read('node_modules/react-native/gradle/libs.versions.toml')),
-    expo: expoDefaults(read('node_modules/expo-modules-autolinking/android/expo-gradle-plugin/expo-autolinking-plugin/src/main/kotlin/expo/modules/plugin/ExpoRootProjectPlugin.kt')),
     android: buildProperties(JSON.parse(read('apps/mobile/app.json'))),
     libraries,
     plugins: readdirSync(join(root, 'apps/mobile/plugins'))
