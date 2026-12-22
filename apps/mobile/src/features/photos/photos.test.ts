@@ -123,7 +123,7 @@ function fakeStorage(o: { failPatchOnce?: boolean } = {}) {
   let failed = false;
   const http: Http = async (method, url, headers, body) => {
     requests.push({ method, url, headers, body });
-    const res = (status: number, h: Record<string, string> = {}) => ({ status, header: (k: string) => h[k.toLowerCase()] ?? null });
+    const res = (status: number, h: Record<string, string> = {}) => ({ status, header: (k: string) => h[k.toLowerCase()] ?? null, text: async () => '' });
     if (method === 'POST' && url.endsWith('/upload/resumable')) {
       const meta = Object.fromEntries(headers['upload-metadata']!.split(',').map((kv) => kv.split(' ')).map(([k, v]) => [k, atob(v!)]));
       if (meta.bucketName !== 'body-photos') return res(400);

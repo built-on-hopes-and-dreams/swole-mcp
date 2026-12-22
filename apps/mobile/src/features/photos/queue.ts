@@ -45,6 +45,28 @@ export interface PhotoFiles {
 export interface HttpResponse {
   status: number;
   header(name: string): string | null;
+  text(): Promise<string>;
+}
+
+/**
+ * Supabase Storage's error code for a key that isn't there. Storage renders every 4xx error as HTTP 400
+ * with the real status in the body (storage-api error-handler: `{"statusCode":"404","code":"NoSuchKey",
+ * "error":"not_found"}` for DELETE /object of a missing object); storage-js's `exists()` reads it the same way.
+ */
+export const STORAGE_NO_SUCH_KEY = 'NoSuchKey';
+
+/**
+ * The one "gone" rule for removing from the bucket: a 2xx answer, HTTP 404 (a TUS upload that isn't
+ * there), or Storage's NoSuchKey error whatever its status. Anything else, a refusal included, is not gone.
+ */
+export async function storageGone(r: HttpResponse): Promise<boolean> {
+  if ((r.status >= 200 && r.status < 300) || r.status === 404) return true;
+  const body = await r.text().catch(() => '');
+  try {
+    return (JSON.parse(body) as { code?: unknown } | null)?.code === STORAGE_NO_SUCH_KEY;
+  } catch {
+    return false;
+  }
 }
 export type Http = (method: 'POST' | 'HEAD' | 'PATCH' | 'DELETE', url: string, headers: Record<string, string>, body?: Uint8Array) => Promise<HttpResponse>;
 
@@ -150,12 +172,15 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
 
   /**
    * Ends a TUS upload and removes the object it made, if any. True only once the bucket answered that
-   * it is gone (2xx, or 404: nothing there); a failed request or any other answer is false.
+   * both are gone (storageGone); a failed request or any other answer is false.
    */
   async function removeUploaded(photoId: string, uploadUrl: string | null, headers: Record<string, string>): Promise<boolean> {
-    const gone = (r: HttpResponse | null) => r !== null && ((r.status >= 200 && r.status < 300) || r.status === 404);
-    const ended = uploadUrl ? gone(await d.http('DELETE', uploadUrl, { ...headers, 'tus-resumable': '1.0.0' }).catch(() => null)) : true;
-    const removed = gone(await d.http('DELETE', `${d.storageUrl}/object/${PHOTO_BUCKET}/${path(photoId)}`, headers).catch(() => null));
+    const gone = async (req: Promise<HttpResponse>) => {
+      const r = await req.catch(() => null);
+      return r !== null && (await storageGone(r));
+    };
+    const ended = uploadUrl ? await gone(d.http('DELETE', uploadUrl, { ...headers, 'tus-resumable': '1.0.0' })) : true;
+    const removed = await gone(d.http('DELETE', `${d.storageUrl}/object/${PHOTO_BUCKET}/${path(photoId)}`, headers));
     return ended && removed;
   }
 

@@ -98,7 +98,7 @@ export function photoFiles(owner: string): PhotoFiles {
 
 const http: Http = async (method, url, headers, body) => {
   const res = await fetch(url, { method, headers, body: body as BodyInit | undefined });
-  return { status: res.status, header: (n) => res.headers.get(n) };
+  return { status: res.status, header: (n) => res.headers.get(n), text: () => res.text() };
 };
 
 async function token(): Promise<string | null> {

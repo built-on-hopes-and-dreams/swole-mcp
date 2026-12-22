@@ -176,15 +176,17 @@ test('a refusal a retry might change keeps the copy until Try again records it o
   assert.deepEqual(r.drafts.get(`${WATCHED_DRAFT.kind}/${WATCHED_DRAFT.id}`), []);
 });
 
-test('a refusal keeps its record and sealed copy until the bucket says the object is gone (2xx or 404), not on a failed or refused delete', async () => {
-  let answer: number | 'offline' = 'offline';
+test('a refusal keeps its record and sealed copy until the bucket says the object is gone (2xx, 404, or 400 NoSuchKey), not on a failed or refused delete', async () => {
+  let answer: number | 'offline' | 'no such key' = 'offline';
   const deletes: string[] = [];
   const http: Http = async (method, url) => {
     if (method !== 'DELETE') throw new Error(`unexpected ${method}`);
     deletes.push(url);
     if (answer === 'offline') throw new Error('network down');
+    // Supabase Storage's answer for an object that isn't there (storage-api renders a 4xx error as HTTP 400).
+    if (answer === 'no such key') return { status: 400, header: () => null, text: async () => JSON.stringify({ statusCode: '404', code: 'NoSuchKey', error: 'not_found', message: 'Object not found' }) };
     const status = answer;
-    return { status, header: () => null };
+    return { status, header: () => null, text: async () => (status === 403 ? JSON.stringify({ statusCode: '403', code: 'AccessDenied', error: 'Unauthorized', message: 'Access denied' }) : '') };
   };
   const copies = new Set(['p1']);
   const store = new Map<string, unknown>();
@@ -213,4 +215,12 @@ test('a refusal keeps its record and sealed copy until the bucket says the objec
   assert.ok(!copies.has('p1'));
   assert.deepEqual(r.told, ['p1']);
   assert.equal(deletes.length, 4);
+
+  // The same, with Storage's own answer for a missing object.
+  copies.add('p2');
+  const r2 = refusals([rec('c2', 'p2', 'forbidden')]);
+  answer = 'no such key';
+  await settleRefusedRecords(r2.deps, queue);
+  assert.deepEqual(r2.discarded, ['c2'], 'Storage says no such object: settled');
+  assert.ok(!copies.has('p2'));
 });
