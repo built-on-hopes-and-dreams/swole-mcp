@@ -89,7 +89,9 @@ async function importBatch(engine: Engine, store: HealthStore, kind: ImportKind,
     engine.run<{ inserted: number; updated: number; deleted: number }>('import_health_records', { platform: store.platform, origins: origins(records), records, deletions });
   // Deletions at the source go in calls of their own, so a refused record never takes them with it. A
   // refused deletion call throws: the kind's token stays where it was and the next run reads them again.
-  const deletions = kind === 'steps' ? recountDeletions(batch) : batch.deletions.map((externalId) => ({ kind, externalId }) as ImportDeletion);
+  // A night rebuilt under another id: the row under its old id goes (only ids this phone holds a row for, so nothing is sent for the rest).
+  const replaced = (batch.replaced ?? []).filter((id) => engine.read('sleep_sessions', { external_id: id }, [], 1).length > 0);
+  const deletions = kind === 'steps' ? recountDeletions(batch) : [...batch.deletions, ...replaced].map((externalId) => ({ kind, externalId }) as ImportDeletion);
   for (let i = 0; i < deletions.length; i += IMPORT.batchRecords) add((await send([], deletions.slice(i, i + IMPORT.batchRecords))).output);
   for (const group of batches(good)) {
     try {

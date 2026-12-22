@@ -30,6 +30,11 @@ export interface ReadBatch {
    * so an app's count of such a day missing from `records` was deleted at its source).
    */
   recounted?: { from: string; to: string };
+  /**
+   * Sleep from Apple Health: ids a night may have been imported under before it was rebuilt under
+   * another (an earlier stage arrived, two runs joined, an in-bed sample came). Such a row is removed.
+   */
+  replaced?: string[];
 }
 
 /** Our rows as a platform record: upserted under our id (Health Connect's clientRecordId) with our version. */

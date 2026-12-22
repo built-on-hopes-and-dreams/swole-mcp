@@ -43,6 +43,11 @@ export const IN_BED = 0;
 export interface Night {
   /** The in-bed sample's id, else the first stage's: the night's id at its source. */
   externalId: string;
+  /**
+   * The night's other sample ids: a night rebuilt when an earlier stage arrives, or when two runs join
+   * or an in-bed sample comes, was imported before under one of these, and that row is replaced.
+   */
+  replaces: string[];
   origin: string;
   label: string;
   start: Date;
@@ -68,17 +73,18 @@ export function nightsFromHk(samples: readonly (HkSample & { value: number })[])
     for (const b of beds) {
       const inside = stages.filter((g) => g.startDate >= b.startDate && g.endDate <= b.endDate);
       inside.forEach((g) => used.add(g.uuid));
-      nights.push({ externalId: b.uuid, origin: src, label, start: b.startDate, end: b.endDate, stages: inside.map((g) => ({ start: g.startDate, end: g.endDate, stage: HK_STAGE[g.value]! })) });
+      nights.push({ externalId: b.uuid, replaces: inside.map((g) => g.uuid), origin: src, label, start: b.startDate, end: b.endDate, stages: inside.map((g) => ({ start: g.startDate, end: g.endDate, stage: HK_STAGE[g.value]! })) });
     }
     let run: Night | null = null;
     for (const g of stages.filter((x) => !used.has(x.uuid))) {
       if (run && g.startDate.getTime() <= run.end.getTime()) {
         run.stages.push({ start: g.startDate, end: g.endDate, stage: HK_STAGE[g.value]! });
+        run.replaces.push(g.uuid);
         if (g.endDate > run.end) run.end = g.endDate;
         continue;
       }
       if (run) nights.push(run);
-      run = { externalId: g.uuid, origin: src, label, start: g.startDate, end: g.endDate, stages: [{ start: g.startDate, end: g.endDate, stage: HK_STAGE[g.value]! }] };
+      run = { externalId: g.uuid, replaces: [], origin: src, label, start: g.startDate, end: g.endDate, stages: [{ start: g.startDate, end: g.endDate, stage: HK_STAGE[g.value]! }] };
     }
     if (run) nights.push(run);
   }

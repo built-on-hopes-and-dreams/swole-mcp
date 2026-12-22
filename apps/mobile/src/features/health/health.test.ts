@@ -44,7 +44,7 @@ class FakeStore implements HealthStore {
     this.reads.push(`changes:${kind}:${token}`);
     const c = this.pending[kind];
     delete this.pending[kind];
-    return { records: c?.records ?? [], deletions: c?.deletions ?? [], origins: c?.origins ?? [], recounted: c?.recounted, token: `${kind}:${++this.n}`, expired: !!c?.expired };
+    return { records: c?.records ?? [], deletions: c?.deletions ?? [], origins: c?.origins ?? [], recounted: c?.recounted, replaced: c?.replaced, token: `${kind}:${++this.n}`, expired: !!c?.expired };
   }
   async readRange(kind: ImportKind, from: Date) {
     this.reads.push(`range:${kind}:${from.getTime() === 0 ? 'all' : 'window'}`);
@@ -158,6 +158,20 @@ test('steps: an app whose count of a recounted day is gone at the source loses t
   assert.equal((await runImport(engine, store))!.deleted, 1);
   const left = sql.getAllSync<{ day: string; package_name: string }>(`SELECT c.day, s.package_name FROM main.step_counts c JOIN main.data_sources s ON s.id = c.source_id ORDER BY c.day, s.package_name`);
   assert.deepEqual(left.map((r) => `${r.day} ${r.package_name}`), [`2026-12-13 ${SCALE}`, `2026-12-14 ${FIT}`]);
+});
+
+test('a stages-only Apple Health night rebuilt under another id (an earlier stage arrived) replaces its old row', async () => {
+  const { engine, sql, n } = await phone();
+  const store = new FakeStore();
+  const night = (id: string, startAt: string): ImportRecord => ({ kind: 'sleep', externalId: id, origin: SCALE, startAt, endAt: '2026-12-15T06:00:00.000+05:30', segments: [], vitals: [] });
+  store.range.sleep = [night('a', '2026-12-14T23:30:00.000+05:30')];
+  await runImport(engine, store);
+  assert.equal(n('sleep_sessions'), 1);
+  // The watch's first stage came late: the night now starts with it and is keyed by it; 'a' is inside.
+  store.pending.sleep = { records: [night('z', '2026-12-14T23:00:00.000+05:30')], deletions: [], origins: [], replaced: ['a', 'never-imported'] };
+  const sum = await runImport(engine, store);
+  assert.equal(sum!.deleted, 1);
+  assert.deepEqual(sql.getAllSync<{ external_id: string }>(`SELECT external_id FROM main.sleep_sessions`).map((r) => r.external_id), ['z']);
 });
 
 test('cycle markers are read only while the user keeps them', async () => {
@@ -351,6 +365,8 @@ test('Apple Health: an in-bed sample with the stages inside is one night; stages
   ]);
   assert.deepEqual(nights.map((n) => [n.externalId, n.stages.length]).sort(), [['bed', 3], ['nap1', 2], ['other', 1]]);
   assert.equal(nights.find((n) => n.externalId === 'bed')!.stages[0]!.stage, 'light', 'core sleep is light sleep');
+  assert.deepEqual(nights.find((n) => n.externalId === 'bed')!.replaces, ['a', 'b', 'c'], 'a night may have been imported under any of its other samples');
+  assert.deepEqual(nights.find((n) => n.externalId === 'nap1')!.replaces, ['nap2']);
   assert.equal(cycleFromHk({ ...hk('m', 5, '2026-12-14T10:00:00Z', '2026-12-14T10:00:00Z') }), null, 'no flow marks nothing');
   assert.deepEqual(
     bucketAverages(

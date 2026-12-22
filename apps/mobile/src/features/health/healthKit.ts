@@ -106,11 +106,12 @@ async function vitalsFor(n: Night) {
   });
 }
 
-async function sleepRecords(from: Date, to: Date): Promise<{ records: ImportRecord[]; labels: Map<string, string> }> {
+async function sleepRecords(from: Date, to: Date): Promise<{ records: ImportRecord[]; labels: Map<string, string>; replaced: string[] }> {
   const samples = ((await queryCategorySamples(q(SLEEP_ANALYSIS), { limit: 0, filter: { date: { startDate: from, endDate: to } } })) as unknown[]).map(sample);
   const records: ImportRecord[] = [];
-  for (const n of nightsFromHk(samples)) records.push(sleepFromNight(n, await vitalsFor(n)));
-  return { records, labels: labelsOf(samples) };
+  const nights = nightsFromHk(samples);
+  for (const n of nights) records.push(sleepFromNight(n, await vitalsFor(n)));
+  return { records, labels: labelsOf(samples), replaced: nights.flatMap((n) => n.replaces) };
 }
 
 async function dailySteps(from: Date, to: Date): Promise<{ records: ImportRecord[]; labels: Map<string, string> }> {
@@ -124,9 +125,13 @@ async function dailySteps(from: Date, to: Date): Promise<{ records: ImportRecord
 }
 
 async function rangeOf(kind: ImportKind, from: Date, to: Date): Promise<ReadBatch> {
-  if (kind === 'sleep' || kind === 'steps') {
-    const { records, labels } = kind === 'sleep' ? await sleepRecords(from, to) : await dailySteps(from, to);
-    return { records, deletions: [], origins: originsOf(records, labels), ...(kind === 'steps' ? { recounted: { from: deviceDay(from), to: deviceDay(to) } } : {}) };
+  if (kind === 'sleep') {
+    const { records, labels, replaced } = await sleepRecords(from, to);
+    return { records, deletions: [], origins: originsOf(records, labels), replaced };
+  }
+  if (kind === 'steps') {
+    const { records, labels } = await dailySteps(from, to);
+    return { records, deletions: [], origins: originsOf(records, labels), recounted: { from: deviceDay(from), to: deviceDay(to) } };
   }
   if (kind === 'cycle') {
     const xs = ((await queryCategorySamples(q(MENSTRUAL_FLOW), { limit: 0, filter: { date: { startDate: from, endDate: to } } })) as unknown[]).map(sample);
