@@ -16,8 +16,8 @@ export function useFoodMeaningSource(): FoodMeaningSource | null {
 
 /**
  * The foods nearest a query by meaning, once the user pauses typing. Undefined while there is no
- * model, no food vectors, an empty box, or no answer yet for this exact query, so a stale answer never
- * ranks a newer one; search is then words alone.
+ * model, no food vectors, a failed lookup, an empty box, or no answer yet for this exact query, so a
+ * stale answer never ranks a newer one; search is then words alone.
  */
 export function useFoodMeaning(query: string): ReadonlyMap<string, number> | undefined {
   const source = useFoodMeaningSource();
@@ -27,12 +27,9 @@ export function useFoodMeaning(query: string): ReadonlyMap<string, number> | und
     if (!source || text === '') return;
     let live = true;
     const timer = setTimeout(() => {
-      source
-        .nearest(text)
-        .then((nearest) => {
-          if (live && nearest) setAnswer({ query: text, nearest });
-        })
-        .catch((e: unknown) => console.warn('[meaning] food query embedding failed:', e));
+      void source.nearest(text).then((nearest) => {
+        if (live && nearest) setAnswer({ query: text, nearest });
+      });
     }, MEANING_DEBOUNCE_MS);
     return () => {
       live = false;

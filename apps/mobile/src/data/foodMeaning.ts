@@ -171,19 +171,30 @@ export async function embedOwnFoods(sql: SqlDb, owner: string, embedder: FoodEmb
 
 /** Where a food query's meaning comes from: the query embedded by the phone's model against this index. */
 export interface FoodMeaningSource {
-  /** The foods nearest `query` by meaning with their cosine; null when no food has a vector (search is words alone). */
+  /**
+   * The foods nearest `query` by meaning with their cosine; null when no food has a vector or the
+   * lookup failed (logged): search is then words alone. Never rejects.
+   */
   nearest: (query: string) => Promise<ReadonlyMap<string, number> | null>;
 }
 
-/** The one meaning path for food queries (Log food, the pickers, Describe). */
+/**
+ * The one meaning path for food queries (Log food, the pickers, Describe), so a failed lookup is met
+ * the same way everywhere: logged, and the query searched by words alone.
+ */
 export function foodMeaningSource(sql: SqlDb, owner: string, catalogRev: () => number, embedder: FoodEmbedder): FoodMeaningSource {
   return {
     nearest: async (query) => {
       const text = query.trim();
       if (!text) return null;
-      const index = foodMeaningIndex(sql, owner, catalogRev(), embedder.model);
-      if (index.size === 0) return null;
-      return index.nearest(await embedder.embed(text));
+      try {
+        const index = foodMeaningIndex(sql, owner, catalogRev(), embedder.model);
+        if (index.size === 0) return null;
+        return index.nearest(await embedder.embed(text));
+      } catch (e) {
+        console.warn('[meaning] food query embedding failed:', e);
+        return null;
+      }
     },
   };
 }

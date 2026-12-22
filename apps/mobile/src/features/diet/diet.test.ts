@@ -212,6 +212,34 @@ test('Describe matches by meaning as well as words, through the same meaning sou
   assert.match(drafts[1]!.matches[drafts[1]!.pick!]!.name.toLowerCase(), /roti|chapati/, 'words still lead where they match');
 });
 
+test('Describe keeps the answer when a meaning lookup fails: that item is searched by words alone, as Log food does', async (t) => {
+  const { EMBEDDING_MODEL } = await import('@swole/shared');
+  const { embedOwnFoods, foodMeaningSource } = await import('../../data/foodMeaning');
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  await engine.run('create_food', { kind: 'food', name: 'Mum’s ladoo', values: { energy_j: 1.8e6 } });
+  let down = false;
+  const embedder = {
+    model: EMBEDDING_MODEL.id,
+    embed: async () => {
+      if (down) throw new Error('model unloaded');
+      return Float32Array.from({ length: EMBEDDING_MODEL.dims }, (_, j) => (j === 0 ? 1 : 0));
+    },
+  };
+  assert.equal(await embedOwnFoods(engine.sql, engine.owner, embedder), 1, 'the index has a vector, so the query is embedded');
+  down = true;
+  const warn = t.mock.method(console, 'warn', () => {});
+  const meaning = foodMeaningSource(engine.sql, engine.owner, () => engine.catalogRev('foods'), embedder);
+  const said = { items: [{ query: 'roti', amount: 2, unit: 'roti' as const }] };
+  const drafts = await draftsFor(engine, said, DAY, meaning);
+  assert.deepEqual(
+    drafts.map((d) => d.matches.map((m) => m.id)),
+    (await draftsFor(engine, said, DAY, null)).map((d) => d.matches.map((m) => m.id)),
+    'the same drafts as words alone',
+  );
+  assert.ok(drafts[0]!.pick != null);
+  assert.equal(warn.mock.callCount(), 1, 'logged, as Log food logs it');
+});
+
 test('Describe: grams or millilitres said against a food of another basis start at one portion, to be checked, and stay out of Add all', async () => {
   const { engine } = lifestyleEngine({ now: () => NOW });
   const dal = foodBriefs(engine.sql, engine.owner, ['f-in-dal-tadka'])[0]!; // per 100 g, a katori of 150 g

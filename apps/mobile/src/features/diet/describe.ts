@@ -54,7 +54,8 @@ export const readyDrafts = (drafts: readonly DescribeDraft[]) => drafts.filter((
 /**
  * Draft entries for the assistant's answer, each searched on the phone by words and, through
  * `meaning` (the phone's model once it agreed with the shipped vectors, else null: words alone), by
- * meaning, exactly as Log food searches.
+ * meaning, exactly as Log food searches: an item whose meaning lookup failed is searched by words
+ * alone, never failing the answer.
  */
 export async function draftsFor(engine: Engine, answer: FoodDescriptionAnswer, today: string, meaning: FoodMeaningSource | null): Promise<DescribeDraft[]> {
   const out: DescribeDraft[] = [];
