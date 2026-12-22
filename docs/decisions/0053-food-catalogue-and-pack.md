@@ -1,6 +1,6 @@
 # 0053 — The food catalogue: one build, the server seed and the food pack
 
-**Date:** 2026-12-19 · **Status:** accepted (branch claude/relational-schema, P2-A) · **Builds on:** 0021, 0027, 0047, 0051 · **Departs from:** 0008's "only through UserScope", as 0051 already does for the catalogue
+**Date:** 2026-12-19 · **Status:** accepted (branch claude/relational-schema, P2-A); since 0058 the catalogue is made at launch by resumable steps on expo-sqlite's async API, not by `prepareCatalog` when a user's file opens · **Builds on:** 0021, 0027, 0047, 0051 · **Departs from:** 0008's "only through UserScope", as 0051 already does for the catalogue
 
 ## Decision
 - `npm run foods:build` (scripts/foods/build.ts) makes every form of the food catalogue from data/foods: the open tables (swole-gpt's pinned extract, AFCD dropped), the Indian dish set as recipes of open-table rows (O-1 (b)), the supplement list, our measures table and aliases. Outputs: `supabase/seeds/20_foods_v<N>.sql` (release N of domain `foods`), `apps/mobile/assets/foods/food-pack.db` (the food pack) and its manifest, `data/foods/catalog-lock.json`. `npm run foods:check` (in `npm test`) fails when any is stale, the pack included (its `pack_meta.hash`).
