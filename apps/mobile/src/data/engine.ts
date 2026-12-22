@@ -113,6 +113,18 @@ export class SavedNotShownError extends Error {
   }
 }
 
+/**
+ * What the engine throws once it is stopped (its user's data is closing or closed, ADR 0058): a command
+ * or a read that comes after the stop, from a screen or a service that outlived it. Work already under
+ * way when the stop came finishes first; the stop waits for it.
+ */
+export class EngineStoppedError extends Error {
+  constructor() {
+    super("This account's data on the phone is closed");
+    this.name = 'EngineStoppedError';
+  }
+}
+
 /** A command the server refused: shown under "Couldn't sync" with Try again and Discard. */
 export interface RejectedChange {
   changeId: string;
@@ -257,7 +269,13 @@ export interface Engine {
     put(kind: string, id: string, value: unknown): void;
     remove(kind: string, id: string): void;
   };
-  stop(): void;
+  /**
+   * Stops the engine for good (the user data host, before it closes the file): no timer fires, no new
+   * sync starts, and a sync waiting on the server ends there, its answer unread. Resolves once the
+   * work already under way (a command, a page being applied) has finished; from then on every call
+   * that would touch the file throws EngineStoppedError.
+   */
+  stop(): Promise<void>;
 }
 
 export interface EngineDeps {
@@ -288,7 +306,25 @@ const isRoot = (t: string) => !registered(t).root;
 const json = (v: unknown) => JSON.stringify(v);
 
 export function createEngine(deps: EngineDeps): Engine {
-  const { sql, owner, transport } = deps;
+  const { owner } = deps;
+  // Stopping (ADR 0058): `stopping` refuses new work at once; `closed` follows once the work under way
+  // is done, and from then on the file is not touched (the host closes it next).
+  let stopping = false;
+  let closed = false;
+  const sql = closedAfterStop(deps.sql, () => closed);
+  let haltServerCalls!: (e: unknown) => void;
+  const serverCallsHalted = new Promise<never>((_, reject) => (haltServerCalls = reject));
+  serverCallsHalted.catch(() => {});
+  /** A server call that ends with the stop: the sync waiting on it goes no further. */
+  const untilStop = <T>(p: Promise<T>): Promise<T> => Promise.race([p, serverCallsHalted]);
+  const t = deps.transport;
+  const transport: SyncTransport = {
+    register: (b) => untilStop(t.register(b)),
+    push: (b) => untilStop(t.push(b)),
+    pull: (q) => untilStop(t.pull(q)),
+    snapshot: (q) => untilStop(t.snapshot(q)),
+    catalog: (d, since) => untilStop(t.catalog(d, since)),
+  };
   const now = deps.now ?? (() => new Date());
   const later = deps.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
   const cancel = deps.clearTimeout ?? ((t) => clearTimeout(t as ReturnType<typeof setTimeout>));
@@ -339,6 +375,8 @@ export function createEngine(deps: EngineDeps): Engine {
   // ── one SQLite transaction at a time ─────────────────────────────────────────────────────────
   let chain: Promise<unknown> = Promise.resolve();
   const locked = <T>(fn: () => Promise<T> | T): Promise<T> => {
+    // Work asked for before a stop still runs (the stop waits for it); after it, none is taken.
+    if (stopping) return Promise.reject(new EngineStoppedError());
     const p = chain.then(fn, fn) as Promise<T>;
     chain = p.catch(() => {});
     return p;
@@ -974,10 +1012,10 @@ export function createEngine(deps: EngineDeps): Engine {
 
   let running: Promise<void> | null = null;
   let again = false;
-  let stopped = false;
   let timer: unknown = null;
 
   function sync(): Promise<void> {
+    if (stopping) return Promise.resolve();
     if (running) {
       again = true;
       return running;
@@ -1001,6 +1039,8 @@ export function createEngine(deps: EngineDeps): Engine {
           lastError = null;
           lastFailure = null;
         } catch (e) {
+          // Stopped mid-way: the sync ends where it was, nothing to report.
+          if (e instanceof EngineStoppedError) return;
           lastFailure = e;
           const f = failure(e);
           lastError = f ? `${f.status}${f.code ? ` ${f.code}` : ''}${f.message ? `: ${f.message}` : ''}` : e instanceof Error ? e.message : String(e);
@@ -1009,7 +1049,7 @@ export function createEngine(deps: EngineDeps): Engine {
         } finally {
           notify(['_status']);
         }
-      } while (again && !stopped);
+      } while (again && !stopping);
     })().finally(() => {
       running = null;
     });
@@ -1017,7 +1057,7 @@ export function createEngine(deps: EngineDeps): Engine {
   }
 
   function kick() {
-    if (stopped || timer) return;
+    if (stopping || timer) return;
     timer = later(() => {
       timer = null;
       void sync();
@@ -1119,10 +1159,29 @@ export function createEngine(deps: EngineDeps): Engine {
         notify([draftsTable(kind)]);
       },
     },
-    stop() {
-      stopped = true;
-      if (timer) cancel(timer);
-      timer = null;
+    async stop() {
+      if (!stopping) {
+        stopping = true;
+        if (timer) cancel(timer);
+        timer = null;
+        haltServerCalls(new EngineStoppedError());
+      }
+      await running;
+      await chain;
+      closed = true;
     },
+  };
+}
+
+/** The connection as the engine uses it: once `closed()`, every call throws EngineStoppedError instead of reaching a file that is closing. */
+function closedAfterStop(sql: SqlDb, closed: () => boolean): SqlDb {
+  const check = () => {
+    if (closed()) throw new EngineStoppedError();
+  };
+  return {
+    execSync: (source) => (check(), sql.execSync(source)),
+    runSync: (source, ...params) => (check(), sql.runSync(source, ...params)),
+    getFirstSync: <T,>(source: string, ...params: SqlValue[]) => (check(), sql.getFirstSync<T>(source, ...params)),
+    getAllSync: <T,>(source: string, ...params: SqlValue[]) => (check(), sql.getAllSync<T>(source, ...params)),
   };
 }

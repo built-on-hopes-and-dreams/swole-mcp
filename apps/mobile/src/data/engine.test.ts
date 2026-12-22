@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { CATALOGUE_ACCOUNT, CommandError, type SyncPushRequest } from '@swole/shared';
 import { nodeSqlite, testEngine } from '../../test/node-sqlite';
 import { applyRelease, catalogRev, forgetCatalogRevs, prepareCatalog } from './catalog';
-import { draftsTable, SavedNotShownError } from './engine';
+import { draftsTable, EngineStoppedError, SavedNotShownError } from './engine';
 import { prepareUserDb, readMeta, writeMeta } from './schema';
 
 const ME = '00000000-0000-4000-8000-000000000001';
@@ -262,4 +262,33 @@ test('a server-only command whose caller is gone (the app was killed while it wa
     ['set_username'],
     'no caller showed it',
   );
+});
+
+test('stop: a sync waiting on the server ends there, a command under way finishes first, and nothing touches the file after', async () => {
+  let answer!: () => void;
+  let asked = 0;
+  const { engine } = testEngine(ME, {
+    transport: {
+      register: () => {
+        asked++;
+        return new Promise((resolve) => (answer = () => resolve({ clientId: 'c1', lastMutationId: 0 })));
+      },
+    },
+  });
+  await engine.run('start_workout', { name: 'Before' });
+  const syncing = engine.sync(); // waits on the server
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(asked, 1);
+  let ran = false;
+  const running = engine.run('start_workout', { name: 'Under way' }).then(() => (ran = true));
+  const stopped = engine.stop();
+  await syncing; // ends at the stop, the answer unread
+  answer(); // the server answers late: nothing reads it
+  await stopped;
+  assert.equal(ran, true, 'asked for before the stop: it ran, and the stop waited for it');
+  await running;
+  await assert.rejects(engine.run('start_workout', { name: 'After' }), EngineStoppedError);
+  assert.throws(() => engine.read('workouts'), EngineStoppedError);
+  await engine.sync(); // after the stop: does nothing
+  assert.equal(asked, 1);
 });
