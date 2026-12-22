@@ -33,6 +33,13 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 2. Push your commit (Render and EAS build from what's on GitHub / your checkout).
 3. `npm run deploy` (all) or `npm run deploy:db` / `deploy:api` / `deploy:mobile`.
 
+## One-time move to the single baseline (relational schema, ADR 0047)
+The hosted database still has the 13 old migrations; this branch replaces them with one baseline, so `deploy:db` would stop on the history mismatch. Once, from the laptop (with `.env.deploy` and Docker running for `supabase db dump`):
+1. `npm run deploy:cutover -- --yes-reset-hosted-database`: backs up schema and data to `~/swole-backups/<project>-<time>/` (outside the repo; private), drops the old avatar storage policies and auth trigger that a reset keeps, runs `supabase db reset --remote` (the baseline and seeds), checks the history, sets a new swole_api password and writes the API's `DATABASE_URL` to `render-DATABASE_URL.txt` in that folder, then copies missing exercise photos.
+2. Render → swole-mcp-api → Environment → `DATABASE_URL` = that file's line.
+3. `npm run deploy`.
+What it wipes: every table of the old app schema (workouts, templates, routines, profiles, feed, agent grants). What it keeps: sign-in accounts (`auth.users`; the reset leaves Supabase's own `auth` and `storage` schemas, and the baseline gives each account an app account) and storage files (avatars, exercise photos). Rollback: restore `schema.sql` and `data.sql` from the backup folder with psql into a fresh project, then deploy the old commit.
+
 ## Configuration
 
 **GitHub** → repo Settings → Environments → `preview`
