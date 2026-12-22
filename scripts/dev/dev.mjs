@@ -2,12 +2,26 @@
 // WSL stops a distro ~15 s after its last session ends (`instanceIdleTimeout`,
 // https://learn.microsoft.com/en-us/windows/wsl/wsl-config), taking Docker with it. So while dev
 // runs we hold one idle WSL session open; closing dev releases it.
+//
+// Then it checks the API is up: its port must be free before anything starts, and it must answer
+// GET /health within API_START_MS of turbo starting; otherwise dev stops everything and prints why
+// (the API's own output, kept by scripts/dev/api.mjs in apps/api/.turbo/dev.log).
 import { spawn, spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { API_DIR, API_LOG, apiAddress, logTail, portProblem, waitForHealth } from './health.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const win = process.platform === 'win32';
+/** How long the API has to answer /health once turbo starts (tsx compiles on the first run). */
+const API_START_MS = 60_000;
+
+const api = apiAddress(join(API_DIR, '.env'));
+const busy = await portProblem(api);
+if (busy) {
+  console.error(`The API can't start: ${busy}. A previous dev run may still be alive: stop it (or the process holding the port), or set PORT in apps/api/.env.`);
+  process.exit(1);
+}
 
 const keepAlive = win ? spawn('wsl', ['-d', 'Ubuntu', '--', 'sleep', 'infinity'], { stdio: 'ignore' }) : null;
 
@@ -35,8 +49,46 @@ if (images.status !== 0) console.warn('Exercise photos were not copied to the lo
 
 // `--prod` (npm run dev:prod): Metro serves production JavaScript to the same dev build (scripts/dev/metro.mjs).
 const env = { ...process.env, ...(process.argv.includes('--prod') ? { SWOLE_PROD_JS: '1' } : {}) };
-const turbo = spawn('npx', ['turbo', 'run', 'dev'], { cwd: root, stdio: 'inherit', shell: win, env });
-const stop = () => { turbo.kill(); keepAlive?.kill(); };
+// turbo's own entry run by node (no npx or shell between), with its terminal UI named here, where the
+// interactive command is: on Windows turbo's npm wrapper reads the console itself unless `--ui=tui` is
+// on its command line (node_modules/turbo/bin/turbo, shouldOwnWindowsCtrlC), and two readers of one
+// console split the keys between them.
+const turbo = spawn(process.execPath, [join(root, 'node_modules/turbo/bin/turbo'), 'run', 'dev', '--ui=tui'], { cwd: root, stdio: 'inherit', env });
+let ending = false;
+// SIGTERM: turbo's wrapper hands it to turbo, which stops its tasks (a SIGINT it leaves to the terminal's process group).
+const stop = () => {
+  ending = true;
+  turbo.kill('SIGTERM');
+  keepAlive?.kill();
+};
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
-turbo.on('exit', (code) => { keepAlive?.kill(); process.exit(code ?? 0); });
+let exited = null;
+const turboExit = new Promise((r) => turbo.on('exit', (code) => r((exited = { code }).code)));
+
+const health = `http://127.0.0.1:${api.port}/health`;
+let why = await waitForHealth(health, { timeoutMs: API_START_MS, stopped: () => ending || exited !== null });
+if (exited && !ending) why = `turbo exited with code ${exited.code} first`;
+if (why && !ending) {
+  // Stop everything, give the terminal back (turbo's UI may not get to), then say why.
+  ending = true;
+  if (win) spawnSync('taskkill', ['/pid', String(turbo.pid), '/T', '/F'], { stdio: 'ignore' });
+  else turbo.kill('SIGTERM');
+  await turboExit;
+  keepAlive?.kill();
+  process.stdout.write('\x1b[?1049l\x1b[?25h\n');
+  const holder = await portProblem(api);
+  console.error(
+    [
+      `The API did not answer ${health} within ${API_START_MS / 1000} s (last: ${why}), so dev stopped.`,
+      holder ? `Now: ${holder}.` : `Nothing is listening on port ${api.port}: the API exited or never got that far.`,
+      `Its output (${API_LOG}):`,
+      logTail(API_LOG),
+      'Run it alone to see it live: npm run dev:api',
+    ].join('\n'),
+  );
+  process.exit(1);
+}
+const code = await turboExit;
+keepAlive?.kill();
+process.exit(code ?? 0);

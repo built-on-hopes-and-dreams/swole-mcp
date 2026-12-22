@@ -1,6 +1,5 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
-  "ui": "tui",
   "globalPassThroughEnv": [
     "NODE_USE_SYSTEM_CA",
     "NODE_EXTRA_CA_CERTS",
@@ -26,7 +25,10 @@
     "test": {},
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": [
+        "*"
+      ]
     }
   }
 }

@@ -8,8 +8,9 @@ Test every change on the emulator (or your phone) before pushing. Local dev **ne
    - starts local Supabase (Docker in WSL) and keeps WSL awake while dev runs;
    - applies migrations and seed files the local database hasn't had yet (`npm run db:migrate`; keeps your data);
    - copies exercise photos into the local `exercise-images` bucket (`npm run catalog:images`; about 865 downloads the first time, then only new ones; a failure only warns);
-   - starts the API on :3000 (watch mode) and Metro on :8081;
-   - runs `adb reverse` for 8081, 3000 and 54321, so `127.0.0.1` on the device reaches this PC.
+   - starts the API on :3000 (watch mode) and Metro on :8081, in turbo's terminal UI (arrow keys pick a task, Enter types into it);
+   - runs `adb reverse` for 8081, 3000 and 54321, so `127.0.0.1` on the device reaches this PC;
+   - checks the API: port 3000 must be free before anything starts, and the API must answer `/health` within 60 s, or dev stops and prints why with the API's own output (kept in `apps/api/.turbo/dev.log`). Dev tasks get your whole environment (`passThroughEnv: ["*"]` in turbo.json: they are never cached, so turbo's strict filtering would only take variables away).
 3. Open the **Swole** dev app. A bundle takes about 3 s (`Android Bundled` in the dev output). Edits hot-reload.
 - Local test account: see the comment at the bottom of `apps/mobile/.env.example`. Supabase Studio: http://127.0.0.1:54323.
 - DB: `npm run db:reset` re-applies migrations and seed. `npm run db:status` shows URLs and keys. `npm run db:stop` stops Docker containers.
@@ -42,7 +43,7 @@ Local, no EAS quota: `npm run android:local` (`-- --clean` to re-run prebuild). 
 | Red box `Cannot read property 'bytecode' of undefined` | Stale Metro cache after adding a native/Babel-plugin package. Stop dev, run `npx expo start -c` once in `apps/mobile` (or delete `%TEMP%\metro-cache`), then `npm run dev`. |
 | Cold start of the app takes ~50 s | Dev client on a 2 GB emulator. Don't force-stop: press `r` in the Metro terminal to reload JS (seconds). Optional: more RAM for the AVD in Android Studio → Device Manager → Edit (speedup unverified). |
 | Gradle `Unable to delete ... classes.jar` | `cd apps/mobile/android; ./gradlew --stop`, end any `KotlinCompileDaemon` java process, rerun `npm run android:local`. |
-| Port 8081/3000 already in use | A previous dev run is still alive. Stop it, or end the `node` processes holding those ports. |
+| Port 8081/3000 already in use, or `npm run dev` says "The API can't start" / "did not answer" | A previous dev run is still alive: stop it, or end the `node` processes holding those ports. Otherwise the message shows the API's last output; `npm run dev:api` runs it alone. |
 
 ## Before pushing
 `npm run typecheck && npm test`
