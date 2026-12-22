@@ -23,7 +23,7 @@
 9. **Typed clock times keep the typed time on today**: `atTime` (features/lifestyle/time.ts) builds the instant from the day and the time, at the phone's zone offset at that day and time for a new entry and at the saved entry's own offset for a change (so editing a past weigh-in, body fat reading or night elsewhere moves it by the typed difference only); `atOnDay` returns now on today by design and is not for typed times. `CLOCK_TIME` is the one HH:MM rule for every lifestyle form.
 
 ## Numbers chosen here (not in lifestyle 2.14)
-`PHOTOS.timerSeconds` 3 and 10 s and `PHOTOS.gridLines` 3 (shared constants); upload retry waits 5, 30, 120, 600 s; 24 opened photos kept in memory; pinch zoom up to 4×; body ranges 4 weeks, 3, 6 and 12 months; 7 weigh-ins before "All"; 2 words typed back; TUS chunk 6 MB (Supabase's rule); the theme sizes above.
+`PHOTOS.timerSeconds` 3 and 10 s and `PHOTOS.gridLines` 3 (shared constants); upload retry waits 5, 30, 120, 600 s; 24 opened photos kept in memory; pinch zoom up to 4×; body ranges 4 weeks, 3, 6 and 12 months; 7 weigh-ins before "All"; 2 words typed back; TUS chunk 6 MB (Supabase's rule); the theme sizes above (their values are the ones the screens drew before they became tokens); a photo's delete is held for the snackbar's own time (`SNACK_MS`).
 
 ## Not measured here
 B-2's 90 s for 8 sites, B-4's 60 s three-pose session and the camera, lock, share sheet and secure store need the owner's phone and a native build (expo-local-authentication is a new native module).
