@@ -180,7 +180,7 @@ test('without the health-data consent no stack logs itself, and it does once con
 
 test('Describe drafts: each food searched on the phone, with the portion the sentence named', async () => {
   const { engine } = lifestyleEngine({ now: () => NOW });
-  const drafts = draftsFor(engine, { items: [{ query: 'roti', amount: 2, unit: 'roti' }, { query: 'chicken curry', amount: 150, unit: 'g' }, { query: 'zzqx', amount: 1, unit: 'piece' }] }, DAY);
+  const drafts = await draftsFor(engine, { items: [{ query: 'roti', amount: 2, unit: 'roti' }, { query: 'chicken curry', amount: 150, unit: 'g' }, { query: 'zzqx', amount: 1, unit: 'piece' }] }, DAY, null);
   assert.equal(drafts.length, 3);
   assert.match(drafts[0]!.matches[drafts[0]!.pick!]!.name.toLowerCase(), /roti|chapati/);
   assert.equal(drafts[0]!.quantity, 2);
@@ -196,6 +196,22 @@ test('Describe drafts: each food searched on the phone, with the portion the sen
   assert.equal(describeOffered(6 * 1024 ** 3), true);
 });
 
+test('Describe matches by meaning as well as words, through the same meaning source as Log food', async () => {
+  const { engine } = lifestyleEngine({ now: () => NOW });
+  await engine.run('create_food', { kind: 'food', name: 'Mum’s ladoo', values: { energy_j: 1.8e6 } });
+  const ladoo = String(engine.read('foods', { archived_at: null })[0]!.id);
+  const asked: string[] = [];
+  // A stand-in meaning source: the description (no word of it in any food) is near the user's ladoo.
+  const meaning = { nearest: async (q: string) => (asked.push(q), /zzqx/.test(q) ? new Map([[ladoo, 0.8]]) : null) };
+  const said = { items: [{ query: 'zzqx vvkw', amount: 1, unit: 'piece' as const }, { query: 'roti', amount: 2, unit: 'roti' as const }] };
+  const words = await draftsFor(engine, said, DAY, null);
+  assert.equal(words[0]!.pick, null, 'words alone find nothing for it');
+  const drafts = await draftsFor(engine, said, DAY, meaning);
+  assert.deepEqual(asked, ['zzqx vvkw', 'roti'], 'each item asked by meaning');
+  assert.equal(drafts[0]!.matches[drafts[0]!.pick!]!.id, ladoo, 'matched by meaning');
+  assert.match(drafts[1]!.matches[drafts[1]!.pick!]!.name.toLowerCase(), /roti|chapati/, 'words still lead where they match');
+});
+
 test('Describe: grams or millilitres said against a food of another basis start at one portion, to be checked, and stay out of Add all', async () => {
   const { engine } = lifestyleEngine({ now: () => NOW });
   const dal = foodBriefs(engine.sql, engine.owner, ['f-in-dal-tadka'])[0]!; // per 100 g, a katori of 150 g
@@ -205,7 +221,7 @@ test('Describe: grams or millilitres said against a food of another basis start 
   const g = amountFor(engine, unitFood, { amount: 150, unit: 'g' });
   assert.equal(g.check, true);
   assert.equal((g.portion ? g.quantity * g.portion.basisAmount : g.quantity) <= unitFood.basisAmount * (g.portion ? g.portion.basisAmount : 1), true, 'one portion or the basis amount, never 150 of them');
-  const drafts = draftsFor(engine, { items: [{ query: 'dal tadka', amount: 200, unit: 'ml' }, { query: 'roti', amount: 2, unit: 'roti' }] }, DAY);
+  const drafts = await draftsFor(engine, { items: [{ query: 'dal tadka', amount: 200, unit: 'ml' }, { query: 'roti', amount: 2, unit: 'roti' }] }, DAY, null);
   assert.deepEqual(readyDrafts(drafts).map((d) => d.key), ['d1'], 'the one to check waits until its amount is set');
   assert.equal(readyDrafts(drafts.map((d) => ({ ...d, check: false }))).length, 2);
 });

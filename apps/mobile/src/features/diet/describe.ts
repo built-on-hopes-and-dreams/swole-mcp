@@ -1,11 +1,13 @@
 /**
  * Describe it in words (lifestyle D-5, 2.5 layer 3): the on-device assistant (ADR 0027) splits a
  * sentence into foods with amounts under the Describe job's JSON schema; each food is then searched
- * on the phone (layer 1) and becomes a draft entry for the user to check. The model never gives
+ * on the phone by words and by meaning (layers 1 and 2, the same search and meaning index as Log food)
+ * and becomes a draft entry for the user to check. The model never gives
  * values: every number logged comes from the catalogue. RN-free.
  */
 import { ASSISTANT_MIN_MEMORY_BYTES, DIET, HOUSEHOLD_MEASURES, foodDescriptionAnswerSchema, foodDescriptionJsonSchema, foodDescriptionMessages, foodOwner, readAnswer, type FoodDescriptionAnswer } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import type { FoodMeaningSource } from '../../data/foodMeaning';
 import type { Assistant } from '../exercises/assistant';
 import type { FoodBrief } from './lists';
 import { findFoods } from './search';
@@ -49,14 +51,21 @@ export function amountFor(engine: Engine, food: FoodBrief, said: { amount: numbe
 /** What Add all logs: drafts with a match and an amount, except those still to be checked (the user sets their amount first). */
 export const readyDrafts = (drafts: readonly DescribeDraft[]) => drafts.filter((d) => d.pick != null && d.quantity > 0 && !d.check);
 
-/** Draft entries for the assistant's answer, each searched on the phone. */
-export function draftsFor(engine: Engine, answer: FoodDescriptionAnswer, today: string): DescribeDraft[] {
-  return answer.items.map((it, i) => {
-    const matches = findFoods(engine, it.query, today, DIET.describeMatches);
+/**
+ * Draft entries for the assistant's answer, each searched on the phone by words and, through
+ * `meaning` (the phone's model once it agreed with the shipped vectors, else null: words alone), by
+ * meaning, exactly as Log food searches.
+ */
+export async function draftsFor(engine: Engine, answer: FoodDescriptionAnswer, today: string, meaning: FoodMeaningSource | null): Promise<DescribeDraft[]> {
+  const out: DescribeDraft[] = [];
+  for (const [i, it] of answer.items.entries()) {
+    const near = meaning ? await meaning.nearest(it.query) : null;
+    const matches = findFoods(engine, it.query, today, DIET.describeMatches, near ?? undefined);
     const first = matches[0];
     const a = first ? amountFor(engine, first, it) : { portion: null, quantity: it.amount, check: true };
-    return { key: `d${i}`, said: it, matches, pick: first ? 0 : null, ...a };
-  });
+    out.push({ key: `d${i}`, said: it, matches, pick: first ? 0 : null, ...a });
+  }
+  return out;
 }
 
 /** Asks the assistant; null when its answer fails the schema (the screen says so and keeps the text). */
