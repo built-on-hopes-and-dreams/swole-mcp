@@ -20,6 +20,8 @@
  *   Each mark has a generation (data/forgottenAccounts.ts), new each time the account is marked. A
  *   sign-in readmits the generation it answered, and a readmission or launch deletion ends only the
  *   generation it began with: a 401 `account_deleted` that comes meanwhile is a new mark, and it stays.
+ *   An account's readmissions and launch deletions take turns (one queue per account), so the two never
+ *   delete its files at once, nor does one delete the files of a mirror the other let open.
  *
  * - One opening per user: leases taken while it opens (the screens and a background run starting
  *   together) wait for the same promise, so there is never a second connection to one file.
@@ -82,8 +84,9 @@ export interface UserDataHost {
   /**
    * At launch, once a marked account still signed in was signed out (`deleteDeletedAtLaunch`): deletes
    * the files left of every marked account (closed ones; an open one's go with its close), and ends the
-   * mark of each whose files are gone, unless it was marked again meanwhile. Rejects with what failed
-   * after trying them all (those stay marked).
+   * mark of each whose files are gone, unless it was marked again meanwhile. Each account's turn waits
+   * for its readmission, if one is under way. Rejects with what failed after trying them all (those stay
+   * marked).
    */
   deleteForgotten(): Promise<void>;
   /**
@@ -166,10 +169,26 @@ export function createUserDataHost(deps: {
    * leases wait for its readmission and then open anew. A newer mark is not readmitted by it.
    */
   const signedInAgain = new Map<string, number>();
-  /** A readmission under way, per user, with the generation it ends. */
+  /** A readmission under way or waiting for its turn, per user, with the generation it ends. */
   const readmitting = new Map<string, { generation: number; done: Promise<void> }>();
+  /** Per user, the end of the queue its readmissions and launch deletions run through, one at a time. */
+  const turns = new Map<string, Promise<void>>();
 
   const isForgotten = (userId: string) => deps.forgotten.generation(userId) !== null;
+
+  /** Runs `op` once the user's earlier readmissions and launch deletions are over (whether or not they failed). */
+  const inTurn = (userId: string, op: () => Promise<void>): Promise<void> => {
+    const result = (turns.get(userId) ?? Promise.resolve()).then(op);
+    const over = result.then(
+      () => {},
+      () => {},
+    );
+    turns.set(userId, over);
+    void over.then(() => {
+      if (turns.get(userId) === over) turns.delete(userId);
+    });
+    return result;
+  };
 
   /** Deletes a deleted account's closed files; when one can't go, the next launch tries again (root layout). */
   const deleteFiles = async (userId: string) => {
@@ -279,15 +298,15 @@ export function createUserDataHost(deps: {
   };
 
   /**
-   * Ends the account's mark of this generation once its data is over and its files are deleted. A newer
-   * mark stays, and so does this one when a file can't go (or didn't close: stuck): then this rejects,
-   * and the next lease tries again while the sign-in's generation is the mark's. Done (without ending
-   * anything) when the mark is no longer this generation.
+   * Ends the account's mark of this generation once its data is over and its files are deleted, in the
+   * account's turn. A newer mark stays, and so does this one when a file can't go (or didn't close:
+   * stuck): then this rejects, and the next lease tries again while the sign-in's generation is the
+   * mark's. Done (without ending anything) when the mark is no longer this generation by its turn.
    */
   const readmitNow = (userId: string, generation: number): Promise<void> => {
     const under = readmitting.get(userId);
     if (under?.generation === generation) return under.done;
-    const done = (async () => {
+    const done = inTurn(userId, async () => {
       // Ended by the launch deletion, or marked again since the sign-in: nothing of this mark to readmit.
       if (deps.forgotten.generation(userId) === generation) {
         const s = sessions.get(userId);
@@ -305,7 +324,7 @@ export function createUserDataHost(deps: {
         deps.forgotten.end(userId, generation);
       }
       if (signedInAgain.get(userId) === generation) signedInAgain.delete(userId);
-    })().finally(() => {
+    }).finally(() => {
       if (readmitting.get(userId)?.done === done) readmitting.delete(userId);
     });
     readmitting.set(userId, { generation, done });
@@ -407,12 +426,14 @@ export function createUserDataHost(deps: {
     async deleteForgotten() {
       const errors: unknown[] = [];
       for (const id of deps.forgotten.list()) {
-        const generation = deps.forgotten.generation(id);
-        // An account with data not closed is deleted by its close (or stays, stuck); one signing in again is readmitted.
-        if (generation === null || sessions.has(id) || readmitting.has(id)) continue;
         try {
-          await deps.deleteFiles(id);
-          deps.forgotten.end(id, generation);
+          await inTurn(id, async () => {
+            const generation = deps.forgotten.generation(id);
+            // Readmitted in an earlier turn; or its data is not closed, and its close deletes its files (or it stays, stuck).
+            if (generation === null || sessions.has(id)) return;
+            await deps.deleteFiles(id);
+            deps.forgotten.end(id, generation);
+          });
         } catch (e) {
           errors.push(e);
         }

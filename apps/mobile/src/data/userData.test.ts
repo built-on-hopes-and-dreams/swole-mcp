@@ -436,3 +436,29 @@ test('a readmission that failed does not readmit a later mark: the sign-in it an
   assert.equal(await k.files.exists(fileA), false);
   assert.equal(k.marked(A), false);
 });
+
+test('a sign-in while the launch deletes a marked account\'s files: the deletion and the readmission take turns, and a new mirror opens', async () => {
+  const k = phoneKit();
+  const l = k.userData.acquire(A, { name: 'screens' });
+  const old = await l.ready;
+  await old.engine.run('start_workout', { name: 'before the mark' });
+  l.release();
+  await settle();
+  k.forget(A);
+  const session = fakeSession(null);
+  const warned: string[] = [];
+  followSignedInUser(session, k.userData, (m) => void warned.push(m));
+  const launch = k.userData.deleteForgotten();
+  session.set(A); // signs in while the launch deletion is between the two files
+  const screens = k.userData.acquire(A, { name: 'screens' });
+  await launch;
+  const fresh = await screens.ready;
+  assert.deepEqual(warned, []);
+  assert.deepEqual(fresh.engine.read('workouts'), [], 'a new mirror');
+  assert.equal(k.marked(A), false);
+  assert.equal(opensOf(k.files.log, fileA), 2);
+  screens.release();
+  await settle();
+  assert.deepEqual(k.files.open(), []);
+  assert.ok(await k.files.exists(fileA), 'the new mirror stays');
+});
