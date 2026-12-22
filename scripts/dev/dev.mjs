@@ -9,7 +9,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { API_DIR, API_LOG, apiAddress, logTail, portProblem, waitForHealth } from './health.mjs';
+import { API_DIR, API_LOG, apiAddress, healthUrl, logTail, portProblem, waitForHealth } from './health.mjs';
+import { processStopper, restoreTerminal } from './processes.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const win = process.platform === 'win32';
@@ -55,28 +56,38 @@ const env = { ...process.env, ...(process.argv.includes('--prod') ? { SWOLE_PROD
 // console split the keys between them.
 const turbo = spawn(process.execPath, [join(root, 'node_modules/turbo/bin/turbo'), 'run', 'dev', '--ui=tui'], { cwd: root, stdio: 'inherit', env });
 let ending = false;
-// SIGTERM: turbo's wrapper hands it to turbo, which stops its tasks (a SIGINT it leaves to the terminal's process group).
-const stop = () => {
+// Stopping ends turbo, its tasks and what they started (the API server under tsx), on every platform
+// (scripts/dev/processes.mjs): Ctrl+C on Windows reaches them through the console (or turbo's UI), so
+// dev waits for turbo before it ends the tree; a stop asked for ends it at once.
+const stopper = processStopper(turbo);
+const interrupt = () => {
   ending = true;
-  turbo.kill('SIGTERM');
+  stopper.interrupt();
   keepAlive?.kill();
 };
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
+const terminate = () => {
+  ending = true;
+  stopper.terminate();
+  keepAlive?.kill();
+};
+process.on('SIGINT', interrupt);
+process.on('SIGTERM', terminate);
+// The console window closing (Windows), the terminal hanging up (elsewhere).
+process.on(win ? 'SIGBREAK' : 'SIGHUP', terminate);
 let exited = null;
 const turboExit = new Promise((r) => turbo.on('exit', (code) => r((exited = { code }).code)));
 
-const health = `http://127.0.0.1:${api.port}/health`;
+const health = healthUrl(api);
 let why = await waitForHealth(health, { timeoutMs: API_START_MS, stopped: () => ending || exited !== null });
 if (exited && !ending) why = `turbo exited with code ${exited.code} first`;
 if (why && !ending) {
   // Stop everything, give the terminal back (turbo's UI may not get to), then say why.
   ending = true;
-  if (win) spawnSync('taskkill', ['/pid', String(turbo.pid), '/T', '/F'], { stdio: 'ignore' });
-  else turbo.kill('SIGTERM');
+  stopper.terminate();
   await turboExit;
   keepAlive?.kill();
-  process.stdout.write('\x1b[?1049l\x1b[?25h\n');
+  restoreTerminal();
+  process.stdout.write('\n');
   const holder = await portProblem(api);
   console.error(
     [
@@ -91,4 +102,9 @@ if (why && !ending) {
 }
 const code = await turboExit;
 keepAlive?.kill();
+// Ended by force, turbo's UI never gave the console back.
+if (stopper.endedHard()) restoreTerminal();
+// Nothing dev started may outlive it on the API's port: if something does, say so.
+const left = await portProblem(api);
+if (left) console.error(`After dev stopped, ${left}: a process dev started may still be running (Windows: find it with netstat -ano | findstr :${api.port}).`);
 process.exit(code ?? 0);

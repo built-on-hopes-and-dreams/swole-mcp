@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { apiAddress, logTail, portProblem, waitForHealth } from './health.mjs';
+import { apiAddress, healthUrl, logTail, portProblem, waitForHealth } from './health.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'swole-dev-'));
 
@@ -50,4 +50,12 @@ test("the log's tail, or a note that the API's process never wrote one", () => {
   writeFileSync(file, Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n') + '\n');
   assert.equal(logTail(file, 2), 'line 48\nline 49');
   assert.match(logTail(join(dir, 'none.log')), /never started/);
+});
+
+test('the health check asks where the API listens: its own host, or the loopback when it listens on every interface', () => {
+  assert.equal(healthUrl({ port: 3000, host: '0.0.0.0' }), 'http://127.0.0.1:3000/health');
+  assert.equal(healthUrl({ port: 3000, host: '::' }), 'http://[::1]:3000/health');
+  assert.equal(healthUrl({ port: 3000, host: '192.168.1.20' }), 'http://192.168.1.20:3000/health');
+  assert.equal(healthUrl({ port: 3001, host: '::1' }), 'http://[::1]:3001/health');
+  assert.equal(healthUrl({ port: 3000, host: 'localhost' }), 'http://localhost:3000/health');
 });

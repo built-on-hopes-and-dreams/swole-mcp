@@ -18,6 +18,15 @@ export function apiAddress(envFile, env = process.env) {
   return { port, host: env.HOST ?? file.HOST ?? '0.0.0.0' };
 }
 
+/**
+ * Where to ask the API for /health: the host it listens on, unless that is a wildcard (every
+ * interface), where its loopback answers (IPv4 for 0.0.0.0, IPv6 for ::). An IPv6 host is bracketed.
+ */
+export function healthUrl({ port, host }) {
+  const target = host === '0.0.0.0' || host === '' ? '127.0.0.1' : host === '::' ? '::1' : host;
+  return `http://${target.includes(':') ? `[${target}]` : target}:${port}/health`;
+}
+
 /** Null when the port can be listened on now, else why not (EADDRINUSE: another process has it). */
 export function portProblem({ port, host }) {
   return new Promise((resolve) => {
