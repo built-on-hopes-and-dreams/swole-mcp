@@ -25,7 +25,7 @@ export async function autoLogStacks(engine: Engine, day: string): Promise<number
   for (const { value: s } of engine.aggregates('daily_stack', { archived_at: null, auto_log: true })) {
     const key = `${s.id}:${day}`;
     if (engine.drafts.get<boolean>(MARK, key)) continue;
-    const when = s.localTime ? atTime(day, s.localTime, now) : at;
+    const when = s.localTime ? atTime(day, s.localTime) : at;
     if (compareInstants(when, at) > 0) continue; // not its time yet: a later run logs it
     engine.drafts.put(MARK, key, true);
     try {

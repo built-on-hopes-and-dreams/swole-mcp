@@ -17,17 +17,21 @@ export interface ManualTimes {
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
-/** The instants of a manual night that wakes on `day`, with the phone's offset now. */
-export function manualInstants(day: string, x: ManualTimes, now: Date) {
+/**
+ * The instants of a manual night that wakes on `day`. A new night takes the phone's zone offset at
+ * each time; a saved night being changed keeps its own offsets (`keep`: the times before waking keep
+ * its start's, waking and getting up keep its end's).
+ */
+export function manualInstants(day: string, x: ManualTimes, keep: { startAt: string; endAt: string } | null = null) {
   const end = minutes(x.end);
   // Before waking: later on the clock than waking means the day before.
-  const before = (hhmm: string) => atTime(minutes(hhmm) > end ? addDays(day, -1) : day, hhmm, now);
+  const before = (hhmm: string) => atTime(minutes(hhmm) > end ? addDays(day, -1) : day, hhmm, keep?.startAt);
   return {
     startAt: before(x.start),
-    endAt: atTime(day, x.end, now),
+    endAt: atTime(day, x.end, keep?.endAt),
     inBedAt: x.inBed ? before(x.inBed) : null,
     trySleepAt: x.trySleep ? before(x.trySleep) : null,
     // Getting up comes after waking: earlier on the clock than waking means the next day.
-    outOfBedAt: x.outOfBed ? atTime(minutes(x.outOfBed) < end ? addDays(day, 1) : day, x.outOfBed, now) : null,
+    outOfBedAt: x.outOfBed ? atTime(minutes(x.outOfBed) < end ? addDays(day, 1) : day, x.outOfBed, keep?.endAt) : null,
   };
 }

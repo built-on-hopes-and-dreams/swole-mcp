@@ -69,7 +69,7 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
   const save = async () => {
     if (!ok) return;
     const fraction = f.form.percent! / 100;
-    const at = atTime(day, f.form.time, engine.now());
+    const at = atTime(day, f.form.time, saved?.value.at);
     const r = saved
       ? await guarded(() =>
           engine.run('update_body_fat', {

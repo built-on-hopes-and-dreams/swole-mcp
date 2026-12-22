@@ -9,7 +9,7 @@ import { localIsoTime, manualPrefill, sleepBlockOf, type CommandOutput } from '@
 import { lifestyleEngine, OWNER } from '../../../test/lifestyle-kit';
 import { manualInstants } from './entry';
 import { comparisonText, durationText, recoveryText, shiftText } from './format';
-import { clockText } from '../lifestyle/time';
+import { atTime, clockText } from '../lifestyle/time';
 import { nightsOf } from './types';
 
 const NOW = new Date('2026-12-20T06:00:00.000Z');
@@ -21,15 +21,34 @@ const now = new Date('2026-12-20T06:00:00.000+05:30');
 test('the manual sheet places a night by its waking: an evening time is the day before; getting up after waking', () => {
   // The phone's own offset now, as every lifestyle write carries it (2.3).
   const off = localIsoTime(now).slice(23);
-  const x = manualInstants(DAY, { start: '23:40', end: '07:10', inBed: '23:15', outOfBed: '07:30', trySleep: '23:20' }, now);
+  const x = manualInstants(DAY, { start: '23:40', end: '07:10', inBed: '23:15', outOfBed: '07:30', trySleep: '23:20' });
   assert.equal(x.startAt, `2026-12-19T23:40:00.000${off}`);
   assert.equal(x.endAt, `2026-12-20T07:10:00.000${off}`);
   assert.equal(x.inBedAt, `2026-12-19T23:15:00.000${off}`);
   assert.equal(x.trySleepAt, `2026-12-19T23:20:00.000${off}`);
   assert.equal(x.outOfBedAt, `2026-12-20T07:30:00.000${off}`);
-  const nap = manualInstants(DAY, { start: '14:00', end: '14:40', inBed: '', outOfBed: '', trySleep: '' }, now);
+  const nap = manualInstants(DAY, { start: '14:00', end: '14:40', inBed: '', outOfBed: '', trySleep: '' });
   assert.equal(nap.startAt.slice(0, 10), DAY, 'a nap the same day');
   assert.equal(nap.inBedAt, null);
+});
+
+test('typed times: a new one takes the zone’s offset at that day and time; a changed saved one keeps its own offset', (t) => {
+  const tz = process.env.TZ;
+  process.env.TZ = 'Europe/London';
+  t.after(() => {
+    process.env.TZ = tz;
+  });
+  // A night across the clocks going forward (29 Mar 2026, 01:00 GMT → 02:00 BST): each time its own offset.
+  const spring = manualInstants('2026-03-29', { start: '23:30', end: '07:00', inBed: '', outOfBed: '', trySleep: '' });
+  assert.equal(spring.startAt, '2026-03-28T23:30:00.000Z');
+  assert.equal(spring.endAt, '2026-03-29T07:00:00.000+01:00');
+  assert.equal(Date.parse(spring.endAt) - Date.parse(spring.startAt), 6.5 * 3_600_000, 'six and a half hours, not seven and a half');
+  // A weigh-in saved in India, its time changed in London: it moves by the typed difference only.
+  assert.equal(atTime('2026-12-15', '07:45', '2026-12-15T07:30:00.000+05:30'), '2026-12-15T07:45:00.000+05:30');
+  // A night saved in India, changed in London.
+  const kept = manualInstants('2026-12-20', { start: '23:40', end: '07:20', inBed: '', outOfBed: '', trySleep: '' }, { startAt: '2026-12-19T23:40:00.000+05:30', endAt: '2026-12-20T07:10:00.000+05:30' });
+  assert.equal(kept.startAt, '2026-12-19T23:40:00.000+05:30');
+  assert.equal(kept.endAt, '2026-12-20T07:20:00.000+05:30');
 });
 
 test('a manual night: its figures, absent ones absent, the day total; deleting it with Undo', async () => {

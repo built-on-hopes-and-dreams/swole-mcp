@@ -68,7 +68,7 @@ function WeighInForm({ saved }: { saved: { value: WeighIn; version: string } | n
   const ok = f.form.massKg != null && timeOk && (!saved || f.dirty);
   const save = async () => {
     if (!ok) return;
-    const at = atTime(day, f.form.time, engine.now());
+    const at = atTime(day, f.form.time, saved?.value.at);
     const r = saved
       ? await guarded(() =>
           engine.run('update_weigh_in', {

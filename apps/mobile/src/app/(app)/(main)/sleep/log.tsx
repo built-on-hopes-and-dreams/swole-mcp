@@ -82,7 +82,7 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
   const ok = CLOCK_TIME.test(v.start) && CLOCK_TIME.test(v.end) && v.start !== v.end && optOk(v.inBed) && optOk(v.outOfBed) && optOk(v.trySleep) && (!saved || f.dirty);
   const save = async () => {
     if (!ok) return;
-    const at = manualInstants(day, v, engine.now());
+    const at = manualInstants(day, v, saved?.value ?? null);
     const reported = { awakenings: v.awakenings, awakeS: v.awakeMin != null ? v.awakeMin * 60 : null };
     const r = saved
       ? await guarded(() =>
