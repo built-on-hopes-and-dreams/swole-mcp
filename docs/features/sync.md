@@ -31,7 +31,7 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 - `{ dryRun: true }` → the notices only (the delete-template dialog names the routines that plan it from `used_by_routine`, `templates.usedBy`). Works offline.
 - A command whose writes change nothing the mirror shows queues nothing (`changeId` null).
 - `engine.undo(changeId)`: the generic `undo_change`, offline too (from the phone's own log, kept 90 days like the server's).
-- `engine.online(name, input)`: a `runsOn: 'server'` command (`set_username`, `list_changes`): sent now, never queued.
+- `engine.online(name, input)` → `Promise<{ changeId, seq, notices }>`: a write the phone can't run (`runsOn: 'server'`; today `set_username`). It is the client's next numbered mutation, pushed at once after a sync has just reached the server, and resolves once the pull has brought its rows; a refusal throws `CommandError` for the caller to show (never listed under "Couldn't sync"). Out of reach before it is numbered, nothing is kept; the connection lost after, it goes with the next sync (ADR 0048, amendment). The app's server-only reads (`list_changes`) go through the API client's `command` (`POST /v1/commands`).
 - Commands with a `coalesceKey` (set values, notes) merge into the unsent one with the same key: type freely.
 
 **Reading: synchronous, live.**

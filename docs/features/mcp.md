@@ -7,7 +7,7 @@ AI agents (Claude and others) connect to Swole as a custom MCP connector at `<AP
 
 ## Where
 - shared: `packages/shared/src/commands/*` (every command: input, scopes, actors, handler; `AGENT_COMMANDS` are the MCP tools), `agents.ts` (consent and Connected agents contracts), `db/registry.ts` (which agent scope writes each table)
-- api: `commands/runner.ts` (`runCommand` for agents and the app's online commands, `runMutation` for the app's pushes), `commands/routes.ts` (`/v1/commands/<name>`), `mcp/routes.ts` (`/mcp`, server instructions, metadata), `oauth/*` (consent page, `/oauth/approve`), `agents/routes.ts` + `store.ts` (`/v1/agents`, `app.access_grants`)
+- api: `commands/runner.ts` (`runCommand` for agents and the app's reads, `runMutation` for every app write: its pushes, server-only commands included), `commands/routes.ts` (`/v1/commands/<name>`), `mcp/routes.ts` (`/mcp`, server instructions, metadata), `oauth/*` (consent page, `/oauth/approve`), `agents/routes.ts` + `store.ts` (`/v1/agents`, `app.access_grants`)
 - db: `supabase/migrations/20261220000000_baseline.sql`: `app.access_grants` + `access_grant_scopes` (permissions per agent), `sync.change_sets` + `change_rows` (audit, idempotency, undo), `app.touch_access_grant`; `supabase/config.toml` `[auth.oauth_server]`
 - mobile: `app/(app)/(main)/profile/agents/*`, `features/agents/*` (list, permissions, change list, undo), live marks in `data/marks.ts`
 
