@@ -27,13 +27,25 @@ export function healthStore(): HealthStore | null {
 /** The tables whose rows Swole writes back (a change to one starts a write-back). */
 export const WRITE_TABLES = ['food_entries', 'food_entry_quick_values', 'water_entries', 'weigh_ins', 'sleep_sessions', 'sleep_segments'] as const;
 
-/** Import, then write back. Never throws: a failure is kept on the link and in the run history. */
-export async function syncHealth(engine: Engine, o: { background?: boolean } = {}): Promise<void> {
+/** How many of the app's sessions run health sync on an engine (startHealthSync): at 0 after one ran, its user's session here ended. */
+const sessions = new WeakMap<Engine, number>();
+
+/** Whether this engine's health work should stop now (its user's session here ended), with the caller's own stop. */
+export const healthStopped = (engine: Engine, also: () => boolean = () => false) => () => sessions.get(engine) === 0 || also();
+
+/**
+ * Import, then write back. Never throws: a failure is kept on the link and in the run history. Stops
+ * between kinds and batches once `stopped()` (a background run at sign-out) or the user's session
+ * here has ended.
+ */
+export async function syncHealth(engine: Engine, o: { background?: boolean; stopped?: () => boolean } = {}): Promise<void> {
   const s = healthStore();
   if (!s || !readLink(engine)) return;
+  const stopped = healthStopped(engine, o.stopped);
   try {
-    await runImport(engine, s, o);
-    await runWriteBack(engine, s);
+    await runImport(engine, s, { background: o.background, stopped });
+    if (stopped()) return;
+    await runWriteBack(engine, s, stopped);
   } catch (e) {
     const link = readLink(engine);
     if (link) saveLink(engine, { ...link, lastError: e instanceof Error ? e.message : String(e) });
@@ -48,14 +60,16 @@ export function startHealthSync(engine: Engine): () => void {
   const s = healthStore();
   if (!s) return () => {};
   let timer: ReturnType<typeof setTimeout> | null = null;
+  sessions.set(engine, (sessions.get(engine) ?? 0) + 1);
   void syncHealth(engine);
   const app = AppState.addEventListener('change', (st) => st === 'active' && void syncHealth(engine));
   const off = engine.subscribe(WRITE_TABLES, () => {
     if (!readLink(engine)?.writes.length) return;
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => void runWriteBack(engine, s).catch(() => undefined), PUSH_BATCH_MS);
+    timer = setTimeout(() => void runWriteBack(engine, s, healthStopped(engine)).catch(() => undefined), PUSH_BATCH_MS);
   });
   return () => {
+    sessions.set(engine, sessions.get(engine)! - 1);
     if (timer) clearTimeout(timer);
     app.remove();
     off();

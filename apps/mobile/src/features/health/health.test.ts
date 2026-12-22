@@ -60,6 +60,8 @@ class FakeStore implements HealthStore {
 }
 
 const NOW = new Date('2026-12-15T06:30:00.000Z');
+/** A run nobody stops. */
+const GO = { stopped: () => false };
 const weight = (ext: string, massKg: number, origin = SCALE): ImportRecord => ({ kind: 'weight', externalId: ext, origin, at: '2026-12-15T07:30:00+05:30', massKg, method: 'scale' });
 
 async function phone(o: { consent?: boolean; link?: boolean; now?: () => Date } = {}) {
@@ -77,8 +79,8 @@ async function phone(o: { consent?: boolean; link?: boolean; now?: () => Date } 
 test('nothing comes in unlinked or without the consent in force', async () => {
   const store = new FakeStore();
   store.range.weight = [weight('w1', 80)];
-  assert.equal(await runImport((await phone({ link: false })).engine, store), null);
-  assert.equal(await runImport((await phone({ consent: false })).engine, store), null);
+  assert.equal(await runImport((await phone({ link: false })).engine, store, GO), null);
+  assert.equal(await runImport((await phone({ consent: false })).engine, store, GO), null);
   assert.deepEqual(store.reads, []);
 });
 
@@ -87,7 +89,7 @@ test('first run reads the window, imports through the command, skips our own rec
   const store = new FakeStore();
   store.range.weight = [weight('w1', 80.2), weight('w-own', 81, OWN), weight('w-bad', 12)];
   store.range.steps = [{ kind: 'steps', origin: SCALE, day: '2026-12-15', steps: 4000 }];
-  const sum = await runImport(engine, store);
+  const sum = await runImport(engine, store, GO);
   assert.deepEqual(sum, { inserted: 2, updated: 0, deleted: 0, notImported: 1 });
   assert.equal(n('weigh_ins'), 1);
   assert.equal(n('step_counts'), 1);
@@ -107,19 +109,19 @@ test('later runs read changes since the token; a deletion at the source deletes 
   const { engine, n } = await phone();
   const store = new FakeStore();
   store.range.weight = [weight('w1', 80.2)];
-  await runImport(engine, store);
+  await runImport(engine, store, GO);
   store.reads = [];
   store.pending.weight = { records: [weight('w2', 80.4)], deletions: [], origins: [] };
-  await runImport(engine, store);
+  await runImport(engine, store, GO);
   assert.ok(store.reads.some((r) => r.startsWith('changes:weight:')));
   assert.equal(n('weigh_ins'), 2);
   store.pending.weight = { records: [], deletions: ['w1'], origins: [] };
-  assert.equal((await runImport(engine, store))!.deleted, 1);
+  assert.equal((await runImport(engine, store, GO))!.deleted, 1);
   assert.equal(n('weigh_ins'), 1);
   store.reads = [];
   store.pending.weight = { records: [], deletions: [], origins: [], expired: true };
   store.range.weight = [weight('w2', 80.4), weight('w3', 79.9)];
-  await runImport(engine, store);
+  await runImport(engine, store, GO);
   assert.ok(store.reads.includes('range:weight:window'), 'expired: the window again');
   assert.equal(n('weigh_ins'), 2);
 });
@@ -128,7 +130,7 @@ test('a record the command refuses is listed alone: the rest of its group comes 
   const { engine, n } = await phone();
   const store = new FakeStore();
   store.range.weight = [weight('w1', 80.2)];
-  await runImport(engine, store);
+  await runImport(engine, store, GO);
   // A rule only the command knows refuses one record (the pre-check passes it).
   const run = engine.run.bind(engine);
   engine.run = (async (name: string, input: { records?: { externalId?: string }[] }) => {
@@ -136,7 +138,7 @@ test('a record the command refuses is listed alone: the rest of its group comes 
     return run(name as never, input as never);
   }) as typeof engine.run;
   store.pending.weight = { records: [weight('w2', 80.4), weight('w-refused', 80.5), weight('w3', 80.6)], deletions: ['w1'], origins: [] };
-  const sum = await runImport(engine, store);
+  const sum = await runImport(engine, store, GO);
   assert.deepEqual(sum, { inserted: 2, updated: 0, deleted: 1, notImported: 1 });
   assert.equal(n('weigh_ins'), 2);
   assert.deepEqual(readNotImported(engine).map((r) => [r.externalId, r.reason]), [['w-refused', 'refused by the command']]);
@@ -151,11 +153,11 @@ test('steps: an app whose count of a recounted day is gone at the source loses t
     { kind: 'steps', origin: SCALE, day: '2026-12-14', steps: 4000 },
     { kind: 'steps', origin: FIT, day: '2026-12-14', steps: 5000 },
   ];
-  await runImport(engine, store);
+  await runImport(engine, store, GO);
   assert.equal(n('step_counts'), 3);
   // The scale's steps of the 14th were deleted in Health Connect: the 14th and 15th are counted again.
   store.pending.steps = { records: [{ kind: 'steps', origin: FIT, day: '2026-12-14', steps: 5000 }], deletions: [], origins: [], recounted: { from: '2026-12-14', to: '2026-12-15' } };
-  assert.equal((await runImport(engine, store))!.deleted, 1);
+  assert.equal((await runImport(engine, store, GO))!.deleted, 1);
   const left = sql.getAllSync<{ day: string; package_name: string }>(`SELECT c.day, s.package_name FROM main.step_counts c JOIN main.data_sources s ON s.id = c.source_id ORDER BY c.day, s.package_name`);
   assert.deepEqual(left.map((r) => `${r.day} ${r.package_name}`), [`2026-12-13 ${SCALE}`, `2026-12-14 ${FIT}`]);
 });
@@ -166,7 +168,7 @@ test('steps: a recount never removes a count this phone did not import (another 
   const FIT = 'com.google.android.apps.fitness';
   const WATCH = 'com.example.watch';
   store.range.steps = [{ kind: 'steps', origin: FIT, day: '2026-12-14', steps: 5000 }];
-  await runImport(engine, store);
+  await runImport(engine, store, GO);
   // Another phone's import of a watch's count of the 14th arrives with a sync (its own Health Connect).
   const watch = randomUUID();
   sql.runSync(`INSERT INTO main.data_sources (owner_id, id, kind, package_name, label, seq, version) VALUES (?, ?, 'health_connect', ?, 'Watch', 2, 1)`, OWNER, watch, WATCH);
@@ -174,12 +176,39 @@ test('steps: a recount never removes a count this phone did not import (another 
   assert.equal(n('step_counts'), 2);
   // This phone's store recounts the 14th: Fit only. The watch was never on this phone.
   store.pending.steps = { records: [{ kind: 'steps', origin: FIT, day: '2026-12-14', steps: 5000 }], deletions: [], origins: [], recounted: { from: '2026-12-14', to: '2026-12-15' } };
-  assert.equal((await runImport(engine, store))!.deleted, 0);
+  assert.equal((await runImport(engine, store, GO))!.deleted, 0);
   assert.equal(n('step_counts'), 2, 'the other phone’s count stays');
   // Fit's count goes from this phone's store: only that one leaves.
   store.pending.steps = { records: [], deletions: [], origins: [], recounted: { from: '2026-12-14', to: '2026-12-15' } };
-  assert.equal((await runImport(engine, store))!.deleted, 1);
+  assert.equal((await runImport(engine, store, GO))!.deleted, 1);
   assert.deepEqual(sql.getAllSync<{ source_id: string }>(`SELECT source_id FROM main.step_counts`).map((r) => r.source_id), [watch]);
+});
+
+test('a run stopped part-way (sign-out) sends nothing more, and a kind cut short is read again next time', async () => {
+  const { engine, n } = await phone();
+  const store = new FakeStore();
+  store.range.weight = [weight('w1', 80), weight('w2', 81)];
+  store.range.steps = [{ kind: 'steps', origin: SCALE, day: '2026-12-14', steps: 4000 }];
+  let calls = 0;
+  const run = engine.run.bind(engine);
+  engine.run = (async (name: string, input: unknown, o?: object) => {
+    if (name === 'import_health_records') calls++;
+    return run(name, input, o);
+  }) as typeof engine.run;
+  // Signed out as soon as the first call went.
+  const sum = await runImport(engine, store, { stopped: () => calls >= 1 });
+  assert.equal(calls, 1, 'one call, then nothing');
+  assert.equal(n('step_counts'), 0, 'the next kind never started');
+  assert.equal(readLink(engine)!.tokens.steps, undefined, 'its token never moved');
+  assert.ok(sum);
+  // A run that shares a going one stops with its caller too.
+  calls = 0;
+  let out = false;
+  const first = runImport(engine, store, GO);
+  const second = runImport(engine, store, { stopped: () => out });
+  out = true;
+  await Promise.all([first, second]);
+  assert.equal(calls, 0, 'the second caller signed out before the first call');
 });
 
 test('a stages-only Apple Health night rebuilt under another id (an earlier stage arrived) replaces its old row', async () => {
@@ -187,11 +216,11 @@ test('a stages-only Apple Health night rebuilt under another id (an earlier stag
   const store = new FakeStore();
   const night = (id: string, startAt: string): ImportRecord => ({ kind: 'sleep', externalId: id, origin: SCALE, startAt, endAt: '2026-12-15T06:00:00.000+05:30', segments: [], vitals: [] });
   store.range.sleep = [night('a', '2026-12-14T23:30:00.000+05:30')];
-  await runImport(engine, store);
+  await runImport(engine, store, GO);
   assert.equal(n('sleep_sessions'), 1);
   // The watch's first stage came late: the night now starts with it and is keyed by it; 'a' is inside.
   store.pending.sleep = { records: [night('z', '2026-12-14T23:00:00.000+05:30')], deletions: [], origins: [], replaced: ['a', 'never-imported'] };
-  const sum = await runImport(engine, store);
+  const sum = await runImport(engine, store, GO);
   assert.equal(sum!.deleted, 1);
   assert.deepEqual(sql.getAllSync<{ external_id: string }>(`SELECT external_id FROM main.sleep_sessions`).map((r) => r.external_id), ['z']);
 });
@@ -201,7 +230,7 @@ test('cycle markers are read only while the user keeps them', async () => {
   await engine.run('update_lifestyle_settings', { cycleMarkersEnabled: true });
   const store = new FakeStore();
   store.range.cycle = [{ kind: 'cycle', externalId: 'm1', origin: SCALE, day: '2026-12-14', flow: 'light' }];
-  await runImport(engine, store);
+  await runImport(engine, store, GO);
   assert.equal(n('cycle_markers'), 1);
 });
 
@@ -240,20 +269,20 @@ test('write-back: food, water and manual weigh-ins go once, again when changed, 
   const { engine } = await phone();
   const store = new FakeStore();
   store.range.weight = [weight('w1', 80.2)];
-  await runImport(engine, store);
+  await runImport(engine, store, GO);
   await writer(engine, ['food', 'water', 'weight']);
   await engine.run('log_food', { at: '2026-12-15T08:00:00+05:30', items: [{ quick: { label: 'Chai', values: { energy_j: 300_000, protein_g: 3 } } }] });
   await engine.run('log_water', { at: '2026-12-15T09:00:00+05:30', volumeM3: 0.00025 });
   const w = (await engine.run<{ weighIn: { id: string } }>('log_weight', { at: '2026-12-15T07:45:00+05:30', massKg: 80.3 })).output;
-  assert.deepEqual(await runWriteBack(engine, store), { written: 3, removed: 0 });
+  assert.deepEqual(await runWriteBack(engine, store, () => false), { written: 3, removed: 0 });
   assert.deepEqual(store.written.map((r) => r.kind).sort(), ['food', 'water', 'weight'], 'the imported weigh-in is not written back');
   const food = store.written.find((r) => r.kind === 'food') as Extract<WriteRecord, { kind: 'food' }>;
   assert.equal(food.values.energy_j, 300_000);
-  assert.deepEqual(await runWriteBack(engine, store), { written: 0, removed: 0 }, 'nothing changed');
+  assert.deepEqual(await runWriteBack(engine, store, () => false), { written: 0, removed: 0 }, 'nothing changed');
   await engine.run('update_weigh_in', { weighInId: w.weighIn.id, massKg: 80.1 });
-  assert.equal((await runWriteBack(engine, store)).written, 1);
+  assert.equal((await runWriteBack(engine, store, () => false)).written, 1);
   await engine.run('delete_weigh_in', { weighInId: w.weighIn.id });
-  assert.deepEqual(await runWriteBack(engine, store), { written: 0, removed: 1 });
+  assert.deepEqual(await runWriteBack(engine, store, () => false), { written: 0, removed: 1 });
   assert.deepEqual(store.removed, [w.weighIn.id]);
   assert.equal(Object.keys(readLedger(engine).weight ?? {}).length, 0);
 });
@@ -264,7 +293,7 @@ test('write-back writes nothing for a kind the store did not allow', async () =>
   store.grants = { ...store.grants, write: [] };
   await writer(engine, ['water']);
   await engine.run('log_water', { at: '2026-12-15T09:00:00+05:30', volumeM3: 0.00025 });
-  assert.deepEqual(await runWriteBack(engine, store), { written: 0, removed: 0 });
+  assert.deepEqual(await runWriteBack(engine, store, () => false), { written: 0, removed: 0 });
 });
 
 test('write-back writes nothing once a consent is withdrawn (the notice: reads and writes nothing more)', async () => {
@@ -274,7 +303,7 @@ test('write-back writes nothing once a consent is withdrawn (the notice: reads a
     await writer(engine, ['water']);
     await engine.run('log_water', { at: '2026-12-15T09:00:00+05:30', volumeM3: 0.00025 });
     await engine.run('withdraw_consent', { purpose });
-    assert.deepEqual(await runWriteBack(engine, store), { written: 0, removed: 0 }, purpose);
+    assert.deepEqual(await runWriteBack(engine, store, () => false), { written: 0, removed: 0 }, purpose);
     assert.deepEqual(store.written, [], purpose);
   }
 });
@@ -285,16 +314,16 @@ test('write-back versions only grow: after the phone forgets what it wrote (app 
   const store = new FakeStore();
   await writer(engine, ['weight']);
   const w = (await engine.run<{ weighIn: { id: string } }>('log_weight', { at: '2026-12-15T07:45:00+05:30', massKg: 80.3 })).output;
-  await runWriteBack(engine, store);
+  await runWriteBack(engine, store, () => false);
   await engine.run('update_weigh_in', { weighInId: w.weighIn.id, massKg: 80.1 });
-  await runWriteBack(engine, store);
+  await runWriteBack(engine, store, () => false);
   const [first, second] = store.written.map((r) => r.version);
   assert.ok(second! > first!);
   // The ledger is phone-only: a reinstall starts without it.
   saveLedger(engine, {});
   now += 60_000;
   await engine.run('update_weigh_in', { weighInId: w.weighIn.id, massKg: 80 });
-  await runWriteBack(engine, store);
+  await runWriteBack(engine, store, () => false);
   assert.ok(store.written.at(-1)!.version > second!, 'the store keeps the higher version, so a lower one would be ignored');
 });
 

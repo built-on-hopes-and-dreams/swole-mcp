@@ -8,7 +8,7 @@ import { ConsentNotice } from '../../../../features/health/ConsentNotice';
 import { HealthDataGate } from '../../../../features/lifestyle/HealthDataGate';
 import { importHistory, runImport } from '../../../../features/health/importer';
 import { HEALTH_LINK_TABLE, forgetLink, readLink, readNotImported, readRuns, saveLink } from '../../../../features/health/link';
-import { healthStore, syncHealth } from '../../../../features/health/service';
+import { healthStopped, healthStore, syncHealth } from '../../../../features/health/service';
 import { useHealthStatus, type HealthStatus } from '../../../../features/health/useHealth';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
@@ -128,7 +128,7 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
         <Body>{link.lastRunAt ? `Last read ${when(link.lastRunAt)}.` : 'Not read yet.'}</Body>
         {link.lastError ? <Body tone="danger">{`The last read stopped: ${link.lastError}`}</Body> : null}
         <View style={{ flexDirection: 'row', gap: t.space.sm }}>
-          <GhostButton label={busy === 'read' ? 'Reading…' : 'Read now'} tone="accent" disabled={!!busy} onPress={() => void work('read', () => runImport(engine, store))} />
+          <GhostButton label={busy === 'read' ? 'Reading…' : 'Read now'} tone="accent" disabled={!!busy} onPress={() => void work('read', () => runImport(engine, store, { stopped: healthStopped(engine) }))} />
           <GhostButton label={`Open ${title}`} onPress={() => store.openSettings()} />
         </View>
       </View>

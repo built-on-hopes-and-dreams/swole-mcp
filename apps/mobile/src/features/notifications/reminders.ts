@@ -6,10 +6,14 @@ import { ROUTINE_TABLES, type RoutineStore } from '../routines/routines';
 import { TEMPLATE_TABLES, type TemplateStore } from '../templates/templates';
 import type { ActiveWorkoutStore } from '../workout/active';
 import { finishedRev } from '../workout/read';
-import { reminderDiff, reminderSig, staleShownReminders } from './reminderSync';
+import { createClearGate, reminderDiff, reminderSig, staleShownReminders } from './reminderSync';
 
 /** Running syncs, so sign-out can stop them and wait before it clears what they scheduled. */
 const syncs = new Set<() => Promise<void>>();
+/** Sign-out's clear, ordered before the next user's first scheduling. */
+const gate = createClearGate();
+/** Resolves once the last sign-out's clear is done: every reminder planning run waits on it first. */
+export const afterSignOutClear = () => gate.ready();
 
 /**
  * Routine reminders (ADR 0025): local notifications scheduled with expo-notifications for the
@@ -28,6 +32,8 @@ export function startReminderSync(o: { engine: Engine; routines: RoutineStore; t
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const run = async () => {
+    await afterSignOutClear();
+    if (stopped) return;
     const live = o.routines.live();
     const done = o.routines.doneByRoutine(live);
     const inProgress = o.active.getState().workout?.scheduled ?? null;
@@ -128,11 +134,11 @@ export const registerReminderSync = (halt: () => Promise<void>) => {
 
 /**
  * Signing out: this user's reminders, routine and lifestyle, must not reach whoever signs in next.
- * Stops the syncs first and waits for a run in flight, so nothing is scheduled after the clear.
+ * Stops the syncs first and waits for planning in flight (never an import), so nothing of theirs is
+ * scheduled after the clear; the next user's planning waits for the clear (afterSignOutClear).
  */
-export async function signOutReminders() {
-  await Promise.all([...syncs].map((halt) => halt().catch(() => {})));
-  await clearReminders();
+export function signOutReminders(): Promise<void> {
+  return gate.signOut([...syncs], clearReminders);
 }
 
 export async function clearReminders() {

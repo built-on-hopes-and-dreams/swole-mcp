@@ -90,8 +90,11 @@ export function nextStepsLedger(ledger: StepsLedger, imported: readonly ImportRe
   return out;
 }
 
-/** One kind's batch through the command. Returns its counts and what wasn't imported. */
-async function importBatch(engine: Engine, store: HealthStore, kind: ImportKind, batch: ReadBatch, now: Date): Promise<ImportSummary & { rejected: NotImported[] }> {
+/** A run stopped between calls (the user signed out): the kind's token stays where it was. */
+class ImportStopped extends Error {}
+
+/** One kind's batch through the command, stopping before a call once `stopped()`. Returns its counts and what wasn't imported. */
+async function importBatch(engine: Engine, store: HealthStore, kind: ImportKind, batch: ReadBatch, now: Date, stopped: () => boolean): Promise<ImportSummary & { rejected: NotImported[] }> {
   const sum = { inserted: 0, updated: 0, deleted: 0, notImported: 0 };
   const rejected: NotImported[] = [];
   const seenAt = now.toISOString();
@@ -108,8 +111,10 @@ async function importBatch(engine: Engine, store: HealthStore, kind: ImportKind,
     sum.updated += o.updated ?? 0;
     sum.deleted += o.deleted ?? 0;
   };
-  const send = (records: readonly ImportRecord[], deletions: readonly ImportDeletion[]) =>
-    engine.run<{ inserted: number; updated: number; deleted: number }>('import_health_records', { platform: store.platform, origins: origins(records), records, deletions });
+  const send = (records: readonly ImportRecord[], deletions: readonly ImportDeletion[]) => {
+    if (stopped()) throw new ImportStopped('stopped');
+    return engine.run<{ inserted: number; updated: number; deleted: number }>('import_health_records', { platform: store.platform, origins: origins(records), records, deletions });
+  };
   // Deletions at the source go in calls of their own, so a refused record never takes them with it. A
   // refused deletion call throws: the kind's token stays where it was and the next run reads them again.
   // A night rebuilt under another id: the row under its old id goes (only ids this phone holds a row for, so nothing is sent for the rest).
@@ -156,23 +161,28 @@ async function importBatch(engine: Engine, store: HealthStore, kind: ImportKind,
   return { ...sum, rejected };
 }
 
-/** The run going on per user (an engine is one signed-in user's). */
-const running = new WeakMap<Engine, Promise<ImportSummary | null>>();
+/** The run going on per user (an engine is one signed-in user's), and the stops of everyone waiting on it. */
+const running = new WeakMap<Engine, { run: Promise<ImportSummary | null>; stops: (() => boolean)[] }>();
 
 /**
  * One import run (on every foreground and from the background task). Runs once at a time: a run asked
- * for while one is going shares it. Answers null when there is nothing to do (not linked, no consent,
- * the store unavailable).
+ * for while one is going shares it, and it stops (between kinds and calls) once any caller's
+ * `stopped()` is true: the user signed out. Answers null when there is nothing to do (not linked, no
+ * consent, the store unavailable).
  */
-export function runImport(engine: Engine, store: HealthStore, o: { background?: boolean } = {}): Promise<ImportSummary | null> {
+export function runImport(engine: Engine, store: HealthStore, o: { background?: boolean; stopped: () => boolean }): Promise<ImportSummary | null> {
   const going = running.get(engine);
-  if (going) return going;
-  const run = importNow(engine, store, !!o.background).finally(() => running.delete(engine));
-  running.set(engine, run);
+  if (going) {
+    going.stops.push(o.stopped);
+    return going.run;
+  }
+  const stops = [o.stopped];
+  const run = importNow(engine, store, !!o.background, () => stops.some((f) => f())).finally(() => running.delete(engine));
+  running.set(engine, { run, stops });
   return run;
 }
 
-async function importNow(engine: Engine, store: HealthStore, background: boolean): Promise<ImportSummary | null> {
+async function importNow(engine: Engine, store: HealthStore, background: boolean, stopped: () => boolean): Promise<ImportSummary | null> {
   const link = readLink(engine);
   if (!link || link.platform !== store.platform || !healthConsented(engine)) return null;
   if ((await store.availability()) !== 'available') return null;
@@ -184,6 +194,7 @@ async function importNow(engine: Engine, store: HealthStore, background: boolean
   let error: string | null = null;
   const tokens = { ...link.tokens };
   for (const kind of kindsToRead(engine, grants.read)) {
+    if (stopped()) break;
     try {
       let batch: ReadBatch;
       let token: string;
@@ -197,7 +208,7 @@ async function importNow(engine: Engine, store: HealthStore, background: boolean
         token = await store.startToken(kind);
         batch = await store.readRange(kind, new Date(now.getTime() - IMPORT.firstReadDays * DAY_MS), now);
       }
-      const r = await importBatch(engine, store, kind, batch, now);
+      const r = await importBatch(engine, store, kind, batch, now, stopped);
       total.inserted += r.inserted;
       total.updated += r.updated;
       total.deleted += r.deleted;
@@ -205,6 +216,8 @@ async function importNow(engine: Engine, store: HealthStore, background: boolean
       rejected.push(...r.rejected);
       tokens[kind] = token;
     } catch (e) {
+      // Stopped part-way (the user signed out): this kind is read again next time, the rest wait.
+      if (e instanceof ImportStopped) break;
       // A store that fails for one kind leaves that kind's token where it was: the next run reads it again.
       error = e instanceof Error ? e.message : String(e);
     }
@@ -232,7 +245,7 @@ export async function importHistory(engine: Engine, store: HealthStore): Promise
   const now = engine.now();
   for (const kind of kindsToRead(engine, grants.read)) {
     // Older days were never imported, so nothing of them is removed (and no recount from 1970 is listed).
-    const r = await importBatch(engine, store, kind, { ...(await store.readRange(kind, new Date(0), to)), deletions: [], recounted: undefined }, now);
+    const r = await importBatch(engine, store, kind, { ...(await store.readRange(kind, new Date(0), to)), deletions: [], recounted: undefined }, now, () => false);
     total.inserted += r.inserted;
     total.updated += r.updated;
     total.notImported += r.notImported;

@@ -64,7 +64,7 @@ async function recordsFor(engine: Engine, kind: WriteKind, rows: readonly { id: 
  * higher version). Nothing is written without both consents in force, as nothing is read (the notice:
  * after a withdrawal Swole "reads and writes nothing more").
  */
-export async function runWriteBack(engine: Engine, store: HealthStore): Promise<{ written: number; removed: number }> {
+export async function runWriteBack(engine: Engine, store: HealthStore, stopped: () => boolean): Promise<{ written: number; removed: number }> {
   const link = readLink(engine);
   if (!link || link.platform !== store.platform || !link.writes.length || !healthConsented(engine)) return { written: 0, removed: 0 };
   const granted = new Set((await store.granted()).write);
@@ -73,6 +73,8 @@ export async function runWriteBack(engine: Engine, store: HealthStore): Promise<
   let written = 0;
   let removed = 0;
   for (const kind of link.writes) {
+    // The user signed out: what is done stays in the ledger, the rest waits.
+    if (stopped()) break;
     if (!granted.has(kind)) continue;
     const had = { ...(ledger[kind] ?? {}) };
     const rows = candidates(engine, kind, sinceIso);

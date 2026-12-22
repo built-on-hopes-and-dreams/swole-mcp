@@ -13,14 +13,17 @@ import { LIFESTYLE_REMINDER_PREFIX, NOTIFICATION_CHANNELS, notificationPath } fr
 import type { Engine } from '../../data/engine';
 import { deviceTimeZone } from '../routines/form';
 import { LIFESTYLE_REMINDER_TABLES, lifestylePlan } from './lifestylePlan';
-import { registerReminderSync } from './reminders';
+import { afterSignOutClear, registerReminderSync } from './reminders';
 import { reminderDiff, reminderSig, staleShownLifestyle } from './reminderSync';
 
 /**
  * Brings the phone's scheduled lifestyle reminders in step with the plan and takes down shown ones
  * that no longer apply. The background task calls this alone; the app runs it through the sync below.
  */
-export async function planReminders(engine: Engine, stopped: () => boolean = () => false): Promise<void> {
+export async function planReminders(engine: Engine, stopped: () => boolean): Promise<void> {
+  // The last sign-out's clear first: this user's reminders are scheduled only after it.
+  await afterSignOutClear();
+  if (stopped()) return;
   const { planned, on, done } = lifestylePlan(engine, deviceTimeZone());
   const shown = await Notifications.getPresentedNotificationsAsync();
   await Promise.all(staleShownLifestyle(shown.map((n) => n.request.identifier), on, done).map((id) => Notifications.dismissNotificationAsync(id)));

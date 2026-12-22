@@ -3,8 +3,8 @@ import type { Engine } from '../../data/engine';
 import { autoLogStacks } from '../diet/autoStacks';
 
 export interface BackgroundSteps {
-  /** Import from the phone's health store and write back (features/health/service.ts). */
-  syncHealth: (engine: Engine, o: { background: boolean }) => Promise<void>;
+  /** Import from the phone's health store and write back (features/health/service.ts); stops between kinds and batches once `stopped()`. */
+  syncHealth: (engine: Engine, o: { background: boolean; stopped: () => boolean }) => Promise<void>;
   /** Re-plan the lifestyle reminders (features/notifications/lifestyleReminders.ts); stops scheduling once `stopped()`. */
   planReminders: (engine: Engine, stopped: () => boolean) => Promise<void>;
 }
@@ -17,13 +17,38 @@ export interface BackgroundSteps {
  */
 export async function backgroundRun(engine: Engine, steps: BackgroundSteps, stopped: () => boolean): Promise<void> {
   // A sign-out while the run is under way stops it before its next step: nothing more is written,
-  // scheduled or sent for the user who left (signOutReminders waits for the run, then clears).
+  // scheduled or sent for the user who left (signOutReminders waits only for reminder planning in flight, then clears).
   if (stopped()) return;
   await autoLogStacks(engine, deviceDay(engine.now()));
   if (stopped()) return;
-  await steps.syncHealth(engine, { background: true });
+  await steps.syncHealth(engine, { background: true, stopped });
   if (stopped()) return;
   await steps.planReminders(engine, stopped);
   if (stopped()) return;
   await engine.sync();
+}
+
+/**
+ * A background run's stop at sign-out: `stopped()` ends the run before its next step (and the import
+ * between kinds and batches); `halt()` resolves as soon as no reminder planning is in flight, so the
+ * sign-out's clear never waits for an import and nothing is scheduled after it. `plan` wraps the
+ * reminder step so the halt knows when it runs.
+ */
+export function runStop(planReminders: BackgroundSteps['planReminders']) {
+  let halted = false;
+  let planning: Promise<void> | null = null;
+  return {
+    stopped: () => halted,
+    halt: (): Promise<void> => {
+      halted = true;
+      return planning ?? Promise.resolve();
+    },
+    plan: (engine: Engine, stopped: () => boolean): Promise<void> => {
+      const p = planReminders(engine, stopped).finally(() => {
+        if (planning === p) planning = null;
+      });
+      planning = p;
+      return p;
+    },
+  };
 }

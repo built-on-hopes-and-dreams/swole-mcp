@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { RoutineReminder } from '@swole/shared';
-import { reminderDiff, reminderSig, staleShownLifestyle, staleShownReminders } from './reminderSync';
+import { createClearGate, reminderDiff, reminderSig, staleShownLifestyle, staleShownReminders } from './reminderSync';
 
 const r = (id: string, fireAt: number, title = 'Push today'): RoutineReminder => ({ id: `routine:x:${id}`, fireAt, routineId: 'x', occurrence: Number(id), title, body: 'PPL' });
 
@@ -47,4 +47,27 @@ test('takes down shown lifestyle reminders once done that day or turned off', ()
   const shown = ['lifestyle:weigh_in:2026-12-20', 'lifestyle:weigh_in:2026-12-21', 'lifestyle:meal_logging:2026-12-20', 'routine:a:0', 'lifestyle:bad'];
   const stale = staleShownLifestyle(shown, new Set(['weigh_in']), (kind, day) => kind === 'weigh_in' && day === '2026-12-20');
   assert.deepEqual(stale, ['lifestyle:weigh_in:2026-12-20', 'lifestyle:meal_logging:2026-12-20']);
+});
+
+test('a sign-out’s clear runs before the next user’s first scheduling: a late clear never wipes their reminders', async () => {
+  const gate = createClearGate();
+  const phone = new Set<string>();
+  // The leaving user's planning is in flight when they sign out.
+  let endPlanning!: () => void;
+  const planning = new Promise<void>((r) => (endPlanning = r));
+  phone.add('lifestyle:weigh_in:old');
+  const out = gate.signOut([() => planning], async () => {
+    for (const id of [...phone]) phone.delete(id);
+  });
+  // The next user signs in at once: their planning waits for the clear.
+  const next = (async () => {
+    await gate.ready();
+    phone.add('lifestyle:weigh_in:new');
+  })();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual([...phone], ['lifestyle:weigh_in:old'], 'nothing scheduled while the clear waits');
+  endPlanning();
+  await out;
+  await next;
+  assert.deepEqual([...phone], ['lifestyle:weigh_in:new'], 'the old one cleared, the new one kept');
 });

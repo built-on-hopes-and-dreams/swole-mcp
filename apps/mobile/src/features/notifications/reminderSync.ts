@@ -59,3 +59,23 @@ export function staleShownLifestyle(shownIds: readonly string[], on: ReadonlySet
     return r != null && (!on.has(r.kind) || done(r.kind, r.day));
   });
 }
+
+/**
+ * Sign-out's clear of the leaving user's reminders, ordered before any scheduling for the next user:
+ * `signOut` halts the running syncs (each resolves once its planning in flight is done, never waiting
+ * for an import), then clears; `ready()` resolves once the last sign-out's clear is done, and every
+ * planning run waits on it before it reads or schedules anything. A late clear can't wipe the next
+ * user's reminders: theirs are scheduled only after it.
+ */
+export function createClearGate() {
+  let clearing: Promise<void> = Promise.resolve();
+  return {
+    signOut(halts: readonly (() => Promise<void>)[], clear: () => Promise<void>): Promise<void> {
+      // Every halt is called now, before anything awaits, so no planning starts for the leaving user after this.
+      const halted = Promise.all(halts.map((h) => h().catch(() => {})));
+      clearing = halted.then(clear).catch((e: unknown) => console.warn('reminders: clear failed', e));
+      return clearing;
+    },
+    ready: (): Promise<void> => clearing,
+  };
+}

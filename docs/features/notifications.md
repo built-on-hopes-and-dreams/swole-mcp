@@ -22,7 +22,7 @@ A sticky notification for the running workout (time, sets done, rest countdown w
 - Needs a native rebuild (`npm run android:local -- --clean`) after any change in the module or plugin.
 - Android 14+: the service starts with type `health`; if a background start is refused it falls back to a plain notification.
 - `redirectSystemPath`: returning `null` on a warm link means "don't navigate"; on the first link `null` or `/` opens Home. The pending route opens once navigation is ready.
-- Sign-out (button or dead session) stops the service, stops the reminder sync, waits for a run in flight, then clears scheduled and shown `routine:` reminders (`signOutReminders`).
+- Sign-out (button or dead session) stops the service, stops the reminder syncs (the background run's too), waits only for reminder planning in flight (never a health import, which stops between kinds and calls), then clears scheduled and shown `routine:` and `lifestyle:` reminders (`signOutReminders`). Every planning run first waits for the last sign-out's clear (`afterSignOutClear`, `createClearGate`), so a late clear never removes the next user's reminders.
 - React unmounting (activity destroyed, app swiped away) must not stop the service: only the workout ending or sign-out does.
 - Reminders are inexact (no exact-alarm permission): Doze can delay them a few minutes. Under carry only the first names its workout, since a missed day moves the rest.
 - Lifestyle reminders (`lifestyle:<kind>:<day>` ids, channel `lifestyle`) cover a week ahead, 24 at most (iOS keeps 64 pending and routines take up to 40); a day's reminder is left out, or taken down if shown, once what it asks for is done. Without the health-data consent only the weigh-in reminder is kept.

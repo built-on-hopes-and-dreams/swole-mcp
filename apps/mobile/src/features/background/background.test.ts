@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { testEngine } from '../../../test/node-sqlite';
 import type { Engine } from '../../data/engine';
 import { engineRegistry } from '../../data/inUse';
-import { backgroundRun } from './run';
+import { backgroundRun, runStop } from './run';
 
 const OWNER = '00000000-0000-4000-8000-00000000bb01';
 
@@ -89,4 +89,44 @@ test('a sign-out during the run stops it before its next step: no reminders plan
   };
   await backgroundRun(engine, order, () => signedOut);
   assert.deepEqual(steps, ['health']);
+});
+
+test('sign-out never waits for an import: the halt resolves while the import still runs, which then stops; planning in flight is waited for', async () => {
+  const { engine } = testEngine(OWNER, { now: () => new Date('2026-12-15T03:00:00.000Z') });
+  engine.sync = async () => {};
+  let release!: () => void;
+  const importing = new Promise<void>((r) => (release = r));
+  let healthSaw: (() => boolean) | null = null;
+  const stop = runStop(async () => {});
+  const run = backgroundRun(
+    engine,
+    {
+      syncHealth: async (_e, o) => {
+        healthSaw = o.stopped;
+        await importing;
+      },
+      planReminders: stop.plan,
+    },
+    stop.stopped,
+  );
+  await new Promise((r) => setTimeout(r, 0));
+  let halted = false;
+  await stop.halt().then(() => (halted = true));
+  assert.ok(halted, 'resolved with the import still going');
+  assert.equal(healthSaw!(), true, 'the import was handed the stop and sees it');
+  release();
+  await run;
+
+  // A halt during planning waits for that planning to end.
+  let endPlan!: () => void;
+  const s2 = runStop(() => new Promise<void>((r) => (endPlan = r)));
+  const planning = s2.plan(engine, s2.stopped);
+  let done = false;
+  const h = s2.halt().then(() => (done = true));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(done, false);
+  endPlan();
+  await planning;
+  await h;
+  assert.ok(done);
 });
