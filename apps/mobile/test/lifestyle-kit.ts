@@ -12,7 +12,7 @@ export const OWNER = '00000000-0000-4000-8000-00000000ab01';
 export const PACK = join(import.meta.dirname, '../assets/foods/food-pack.db');
 
 export function lifestyleEngine(o: { now?: () => Date; birthDate?: string; sex?: 'female' | 'male' | 'unspecified'; statureM?: number; consented?: boolean } = {}) {
-  const t = testEngine(OWNER, { packs: [{ path: PACK }], now: o.now });
+  const t = testEngine(OWNER, { packs: [{ path: PACK, domain: 'foods' }], now: o.now });
   t.sql.runSync(
     `INSERT INTO main.profiles (owner_id, username, display_name, birth_date, sex, stature_m, created_at, seq, version) VALUES (?, 'tester', 'Tester', ?, ?, ?, '2026-01-01T00:00:00.000Z', 1, 1)`,
     OWNER,

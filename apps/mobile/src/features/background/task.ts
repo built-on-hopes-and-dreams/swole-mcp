@@ -13,11 +13,11 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 import { onSignOut, useSession } from '../../auth/session';
-import { withUserData } from '../../data/open';
+import { userData } from '../../data/open';
 import { syncHealth } from '../health/service';
 import { planReminders } from '../notifications/lifestyleReminders';
 import { registerReminderSync } from '../notifications/reminders';
-import { backgroundRun, runStop } from './run';
+import { backgroundRunFor, runStop } from './run';
 
 export const BACKGROUND_TASK = 'swole-background-sync';
 
@@ -32,12 +32,12 @@ TaskManager.defineTask(BACKGROUND_TASK, async () => {
   const userId = useSession.getState().user?.id;
   if (!userId) return BackgroundTask.BackgroundTaskResult.Success;
   // Stops with the reminder syncs at sign-out (signOutReminders waits only for reminder planning in
-  // flight, never for the import), and whenever the signed-in user is no longer the one the run started for.
+  // flight, never for the import), when the user's data closes (the lease's halt), and whenever the
+  // signed-in user is no longer the one the run started for.
   const stop = runStop(planReminders);
   const unregister = registerReminderSync(stop.halt);
-  const stopped = () => stop.stopped() || useSession.getState().user?.id !== userId;
   try {
-    await withUserData(userId, (engine) => backgroundRun(engine, { syncHealth, planReminders: stop.plan }, stopped));
+    await backgroundRunFor(userData, userId, { syncHealth }, stop, () => useSession.getState().user?.id);
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch (e) {
     console.warn('background: run failed', e);

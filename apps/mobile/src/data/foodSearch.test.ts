@@ -30,7 +30,7 @@ test('the pack fills the catalogue; search, families, history and releases', () 
     ];
     const build = buildFoods({ items, lock: EMPTY_LOCK, retired: [], replacements: {}, today: '2026-12-01' });
     writePack(build, join(dir, 'pack.db'));
-    const { sql } = testEngine('00000000-0000-4000-8000-0000000000aa', { packs: [{ path: join(dir, 'pack.db') }] });
+    const { sql } = testEngine('00000000-0000-4000-8000-0000000000aa', { packs: [{ path: join(dir, 'pack.db'), domain: 'foods' }] });
     assert.equal(catalogRev(sql, 'foods'), 1);
     assert.equal(sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM cat.foods')!.n, 5);
     const owner = '00000000-0000-4000-8000-0000000000aa';
@@ -90,7 +90,7 @@ test('meaning (layer 2): the pack’s vectors find a food no word matches, and a
     const build = buildFoods({ items, lock: EMPTY_LOCK, retired: [], replacements: {}, today: '2026-12-01', vectors });
     writePack(build, join(dir, 'pack.db'));
     const owner = '00000000-0000-4000-8000-0000000000aa';
-    const { sql } = testEngine(owner, { packs: [{ path: join(dir, 'pack.db') }] });
+    const { sql } = testEngine(owner, { packs: [{ path: join(dir, 'pack.db'), domain: 'foods' }] });
     const index = foodMeaningIndex(sql, owner, catalogRev(sql, 'foods'), EMBEDDING_MODEL.id);
     assert.equal(index.size, 3);
     const yogurt = axis(0, 0.9).map((x, j) => (j === 1 ? 0.3 : x));

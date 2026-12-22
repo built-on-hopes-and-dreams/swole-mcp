@@ -60,9 +60,15 @@ export interface TemplateEditorActions extends PlanActions {
   close: () => void;
 }
 
-export type TemplateEditorStore = StoreApi<TemplateEditorState> & { actions: TemplateEditorActions };
+export type TemplateEditorStore = StoreApi<TemplateEditorState> & {
+  actions: TemplateEditorActions;
+  /** Writes what was typed and the unsaved draft now; the save timer stops. */
+  dispose: () => void;
+};
 
 export interface TemplateStore {
+  /** The user's scope ended: the editor's typing and unsaved draft are written now, and its timer stops. */
+  dispose: () => void;
   get: (id: string) => StoredTemplate | null;
   /** Templates not deleted, most recently changed first. */
   live: () => Template[];
@@ -121,7 +127,7 @@ export function createTemplateStore(engine: Engine, o: { now?: () => string; /**
       own,
     );
 
-  const store: Omit<TemplateStore, 'editor'> = {
+  const store: Omit<TemplateStore, 'editor' | 'dispose'> = {
     get,
     live,
     uniqueName,
@@ -144,6 +150,7 @@ export function createTemplateStore(engine: Engine, o: { now?: () => string; /**
   const editor = createTemplateEditor(engine, store, now, o.prefs);
   return {
     ...store,
+    dispose: editor.dispose,
     remove: (id) => {
       store.remove(id);
       if (editor.getState().draft?.id === id) editor.actions.discard();
@@ -152,7 +159,7 @@ export function createTemplateStore(engine: Engine, o: { now?: () => string; /**
   };
 }
 
-function createTemplateEditor(engine: Engine, templates: Omit<TemplateStore, 'editor'>, now: () => string, prefs?: PrefLookup): TemplateEditorStore {
+function createTemplateEditor(engine: Engine, templates: Omit<TemplateStore, 'editor' | 'dispose'>, now: () => string, prefs?: PrefLookup): TemplateEditorStore {
   const restored = engine.drafts.get<TemplateDraft>(DRAFT.kind, DRAFT.id);
   const store = createStore<TemplateEditorState>(() => ({ draft: restored, dirty: restored != null }));
 
@@ -169,7 +176,7 @@ function createTemplateEditor(engine: Engine, templates: Omit<TemplateStore, 'ed
     const { draft, dirty } = store.getState();
     write(dirty ? draft : null);
   };
-  store.subscribe(() => {
+  const unsubscribe = store.subscribe(() => {
     if (timer) clearTimeout(timer);
     timer = setTimeout(flush, SAVE_DEBOUNCE_MS);
   });
@@ -275,5 +282,12 @@ function createTemplateEditor(engine: Engine, templates: Omit<TemplateStore, 'ed
       flush();
     },
   };
-  return Object.assign(store, { actions });
+  return Object.assign(store, {
+    actions,
+    dispose: () => {
+      plan.commitTyped();
+      unsubscribe();
+      flush();
+    },
+  });
 }

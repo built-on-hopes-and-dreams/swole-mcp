@@ -20,3 +20,32 @@ export function sqliteFailure(e: unknown): { code: 'not_found' | 'invalid' | 'co
   if (/CHECK constraint failed|NOT NULL constraint failed/i.test(message)) return { code: 'invalid', message };
   return null;
 }
+
+/** A connection the caller opened and must close (expo-sqlite's `SQLiteDatabase`). */
+export interface SqliteConnection extends SqlDb {
+  closeSync(): void;
+}
+
+/** expo-sqlite's async API: each call runs on the module's own thread, so the JS thread is free meanwhile. */
+export interface AsyncSqlDb {
+  execAsync(source: string): Promise<void>;
+  runAsync(source: string, ...params: SqlValue[]): Promise<{ changes: number; lastInsertRowId: number }>;
+  getFirstAsync<T>(source: string, ...params: SqlValue[]): Promise<T | null>;
+  getAllAsync<T>(source: string, ...params: SqlValue[]): Promise<T[]>;
+  closeAsync(): Promise<void>;
+}
+
+/**
+ * The database files of the app's directory, as expo-sqlite opens and deletes them (data/open.ts on the
+ * phone, test/fake-expo-sqlite.ts in tests, which keeps the native module's rules: a plain open of a
+ * path still open returns that connection; `useNewConnection` gets one of its own; a delete refuses a
+ * file any connection has open).
+ */
+export interface SqliteFiles {
+  /** The directory the files are in (an absolute path, no file:// prefix). */
+  directory: string;
+  openSync(name: string, o: { useNewConnection: boolean }): SqliteConnection;
+  openAsync(name: string, o: { useNewConnection: boolean }): Promise<AsyncSqlDb>;
+  exists(name: string): Promise<boolean>;
+  deleteSync(name: string): void;
+}

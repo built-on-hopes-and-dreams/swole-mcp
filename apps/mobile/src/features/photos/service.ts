@@ -17,7 +17,7 @@ import { bytesToHex, hexToBytes } from '@noble/ciphers/utils.js';
 import { PHOTOS, bodyPhotoPath } from '@swole/shared';
 import { onSignOut } from '../../auth/session';
 import { supabase } from '../../auth/supabase';
-import type { Engine } from '../../data/engine';
+import { EngineStoppedError, type Engine } from '../../data/engine';
 import { env } from '../../lib/env';
 import { notices } from '../../ui/notice/notices';
 import { SNACK_MS, snackbar } from '../../ui/snackbar/snackbar';
@@ -204,11 +204,17 @@ export function startPhotoQueue(engine: Engine): () => void {
     if (stopped) return;
     if (timer) clearTimeout(timer);
     timer = null;
-    void q.run().then((r) => {
-      if (stopped) return;
-      failures = r === 'done' ? 0 : failures + 1;
-      if (r === 'waiting') timer = setTimeout(go, RETRY_WAITS_S[Math.min(failures, RETRY_WAITS_S.length) - 1]! * 1000);
-    });
+    void q.run().then(
+      (r) => {
+        if (stopped) return;
+        failures = r === 'done' ? 0 : failures + 1;
+        if (r === 'waiting') timer = setTimeout(go, RETRY_WAITS_S[Math.min(failures, RETRY_WAITS_S.length) - 1]! * 1000);
+      },
+      (e: unknown) => {
+        // The user's data closed under the run (sign-out, ADR 0058): what is left waits for their next sign-in.
+        if (!(e instanceof EngineStoppedError)) throw e;
+      },
+    );
   };
   kicks.set(engine, go);
   go();
@@ -218,7 +224,10 @@ export function startPhotoQueue(engine: Engine): () => void {
     void settleRefusedRecords(
       { rejected: () => engine.rejected(), discard: (id) => engine.discard(id), recorded: (id) => engine.read('body_photos', { id }, [], 1).length > 0, drafts: engine.drafts, refused: refusedNotice },
       q,
-    ).catch((e: unknown) => notices.show({ key: 'photo:refusals', group: 'photos', title: "A refused photo couldn't be removed", body: e instanceof Error ? e.message : String(e) }));
+    ).catch((e: unknown) => {
+      if (stopped || e instanceof EngineStoppedError) return; // the user's data closed meanwhile: not this user's notice any more
+      notices.show({ key: 'photo:refusals', group: 'photos', title: "A refused photo couldn't be removed", body: e instanceof Error ? e.message : String(e) });
+    });
   refusals();
   const unRejected = engine.subscribe(['_rejected'], refusals);
   return () => {

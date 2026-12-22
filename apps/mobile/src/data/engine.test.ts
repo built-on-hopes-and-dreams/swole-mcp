@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CATALOGUE_ACCOUNT, CommandError, type SyncPushRequest } from '@swole/shared';
 import { nodeSqlite, testEngine } from '../../test/node-sqlite';
-import { applyRelease, catalogRev, forgetCatalogRevs, prepareCatalog } from './catalog';
+import { applyRelease, catalogRev, forgetCatalogRevs, prepareCatalogSync } from './catalog';
 import { draftsTable, EngineStoppedError, SavedNotShownError } from './engine';
 import { prepareUserDb, readMeta, writeMeta } from './schema';
 
@@ -57,7 +57,7 @@ test('the device catalogue takes the bundle once and is read for the catalogue a
   const { engine, sql } = testEngine(ME, { catalog: [release] });
   assert.equal(engine.read('exercises', { owner_id: CATALOGUE_ACCOUNT })[0]?.name, 'Test lift');
   assert.equal(engine.read('exercises').length, 0, 'the owner has no exercises of their own');
-  assert.equal(prepareCatalog(sql, () => [release], []).length, 0, 'prepared once');
+  assert.equal(prepareCatalogSync(sql, () => [release], []).length, 0, 'prepared once');
   assert.equal(sql.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM cat.exercise_search WHERE exercise_search MATCH 'tester'`)!.n, 1);
 });
 
@@ -115,7 +115,7 @@ test('the catalogue release is read from the file once and kept by every release
   let reads = 0;
   const counted = { ...sql, getFirstSync: <T,>(q: string, ...p: Parameters<typeof sql.getFirstSync>[1][]) => (q.includes('cat._meta') && reads++, sql.getFirstSync<T>(q, ...p)) };
   counted.execSync(`ATTACH DATABASE ':memory:' AS cat`);
-  prepareCatalog(counted, () => [{ domain: 'exercises', rev: 1, since: 0, tables: {} }], []);
+  prepareCatalogSync(counted, () => [{ domain: 'exercises', rev: 1, since: 0, tables: {} }], []);
   forgetCatalogRevs(counted); // as after a launch: nothing kept yet
   const before = reads;
   assert.equal(catalogRev(counted, 'exercises'), 1);

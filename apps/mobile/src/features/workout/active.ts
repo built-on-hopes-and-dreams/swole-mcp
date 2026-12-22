@@ -62,7 +62,11 @@ export interface ActiveWorkoutActions extends PlanActions {
   planLinked: (workoutId: string, templateId: string, links: PlanLinkIds) => void;
 }
 
-export type ActiveWorkoutStore = StoreApi<ActiveWorkoutState> & { actions: ActiveWorkoutActions };
+export type ActiveWorkoutStore = StoreApi<ActiveWorkoutState> & {
+  actions: ActiveWorkoutActions;
+  /** The user's scope ended (sign-out, its screens gone): what was typed is sent, and the store hears the engine and the app no more. */
+  dispose: () => void;
+};
 
 /** The running workout's rows (the newest, if two devices each started one), or null. */
 export function readRunning(engine: Engine): Workout | null {
@@ -90,8 +94,8 @@ function optimisticStart(engine: Engine, changeId: string, startedAt: string, te
   return startedWorkout({ name: '', scheduled }, { startedAt, uuid: () => commandUuid(changeId, ++n), template: tpl, library });
 }
 
-/** RN-free so node tests can drive it: the caller hands in the engine and a way to hear the app went to the background. */
-export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn: () => void) => void } = {}): ActiveWorkoutStore {
+/** RN-free so node tests can drive it: the caller hands in the engine and a way to hear the app went to the background (returns stop). */
+export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn: () => void) => () => void } = {}): ActiveWorkoutStore {
   const store = createStore<ActiveWorkoutState>(() => ({ workout: readRunning(engine), starting: false, lastPlan: null, lastPlanForeign: null, finishNotice: null }));
   /** A typed name not sent yet: shown over the stored one. */
   let typedName: { workoutId: string; name: string } | null = null;
@@ -105,7 +109,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
     const kept = prev && next ? keepEqual(prev, next) : next;
     if (kept !== prev) store.setState({ workout: kept });
   };
-  engine.subscribe(WORKOUT_TABLES, refresh);
+  const unsubscribe = engine.subscribe(WORKOUT_TABLES, refresh);
 
   const warn = (what: string) => (e: unknown) => console.warn(`[workout] ${what} failed:`, e);
   const run = (command: string, input: unknown, o2?: RunOptions) => engine.run(command, input, o2).catch(warn(command));
@@ -141,7 +145,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
     if (idle) clearTimeout(idle);
     idle = setTimeout(commitTyped, TYPING_IDLE_MS);
   };
-  o.onBackground?.(commitTyped);
+  const stopBackground = o.onBackground?.(commitTyped);
   /** Every action but typing sends what was typed first, so it acts on what was typed. */
   const act = (fn: () => void) => {
     commitTyped();
@@ -271,5 +275,12 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
     },
   };
 
-  return Object.assign(store, { actions });
+  return Object.assign(store, {
+    actions,
+    dispose: () => {
+      commitTyped();
+      unsubscribe();
+      stopBackground?.();
+    },
+  });
 }

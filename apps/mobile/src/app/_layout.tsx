@@ -14,8 +14,7 @@ import { KeypadHost } from '../ui/keypad/Keypad';
 import { NoticeHost } from '../ui/notice/NoticeHost';
 import { PickerHost } from '../ui/picker/PickerHost';
 import { FloatHost } from '../ui/float/FloatHost';
-import { deleteForgotten } from '../data/forget';
-import { openAccounts } from '../data/open';
+import { deviceCatalog, userData } from '../data/open';
 import { HealthIntent } from '../../modules/health-intent';
 
 /**
@@ -54,8 +53,13 @@ function useHealthPrivacyIntent() {
 }
 
 export default function RootLayout() {
-  // A deleted account's files whose deletion didn't finish (the app closed first) go now.
-  useEffect(() => void deleteForgotten(openAccounts()), []);
+  useEffect(() => {
+    // The device catalogue is made now, before anyone signs in (first launch, a new layout); a failure
+    // shows when the signed-in area opens the user's data, which tries again.
+    deviceCatalog.ready().catch((e: unknown) => console.warn('[catalogue] making the device catalogue failed', e));
+    // A deleted account's files whose deletion didn't finish (the app closed first) go now.
+    void userData.deleteForgotten();
+  }, []);
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>

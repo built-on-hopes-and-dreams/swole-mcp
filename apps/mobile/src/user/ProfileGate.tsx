@@ -1,17 +1,10 @@
 import { memo, useMemo, useRef } from 'react';
 import { Stack } from 'expo-router';
-import { View } from 'react-native';
-import { signOut } from '../auth/session';
 import type { Engine } from '../data/engine';
 import { useLocal } from '../data/hooks';
 import { useTheme } from '../theme/ThemeProvider';
-import { PrimaryButton } from '../ui/Button';
-import { Masthead } from '../ui/Masthead';
-import { Screen } from '../ui/Screen';
-import { Skeleton } from '../ui/Skeleton';
-import { Body, Display } from '../ui/Text';
-import { TextButton } from '../ui/TextButton';
 import { useMe } from './me';
+import { GateError, GateSkeleton } from './Gate';
 import { useUserScope } from './UserScope';
 
 /** What the gate reads of the profile row: whether the first sync brought it, and whether onboarding is done. */
@@ -69,44 +62,16 @@ function FirstLoad({ engine, me, hasProfile }: { engine: Engine; me: ReturnType<
   const failed = me.isError || (!hasProfile && sync.lastError != null && !sync.snapshotting);
   return failed ? (
     <GateError
+      title="Can't reach Swole."
       retry={() => {
         if (me.isError) void me.refetch();
         if (!hasProfile) void engine.sync();
       }}
       retrying={me.isFetching || sync.snapshotting}
-    />
+    >
+      We need to load your profile once before you start. Check your connection and try again.
+    </GateError>
   ) : (
     <GateSkeleton />
-  );
-}
-
-function GateSkeleton() {
-  const t = useTheme();
-  return (
-    <Screen scroll={false}>
-      <Masthead />
-      <View style={{ marginTop: t.space.xl, gap: t.space.md }}>
-        <Skeleton width="100%" height={3} />
-        <Skeleton width="40%" height={12} />
-        <Skeleton width="80%" height={58} />
-        <Skeleton width="60%" height={58} />
-      </View>
-    </Screen>
-  );
-}
-
-function GateError({ retry, retrying }: { retry: () => void; retrying: boolean }) {
-  const t = useTheme();
-  return (
-    <Screen
-      scroll={false}
-      footer={<PrimaryButton label="Try again" busy={retrying} onPress={retry} />}
-    >
-      <Masthead right={<TextButton label="Sign out" onPress={signOut} />} />
-      <View style={{ marginTop: t.space.xl, gap: t.space.md }}>
-        <Display size={32}>Can't reach Swole.</Display>
-        <Body tone="muted">We need to load your profile once before you start. Check your connection and try again.</Body>
-      </View>
-    </Screen>
   );
 }

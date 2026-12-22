@@ -20,8 +20,8 @@ import {
   type Rec,
 } from '@swole/shared';
 import { CATALOG_DDL, CATALOG_DB_TABLES, CATALOG_SCHEMA_HASH } from './mirror.gen';
-import { upsertStored } from './rows';
-import type { SqlDb, SqlValue } from './sqlite';
+import { keyColumns, toStored, upsertStored } from './rows';
+import type { AsyncSqlDb, SqlDb, SqlValue } from './sqlite';
 
 /** A catalogue release as the API sends it (exerciseReleaseSchema, generic over domains). */
 export interface CatalogRelease {
@@ -36,11 +36,6 @@ const SEARCH = `CREATE VIRTUAL TABLE cat.exercise_search USING fts5(exercise_id 
 const FOOD_SEARCH = `CREATE VIRTUAL TABLE cat.food_search USING fts5(food_id UNINDEXED, name, aliases, tokenize = 'unicode61 remove_diacritics 2')`;
 const FOOD_TRIGRAM = `CREATE VIRTUAL TABLE cat.food_trigram USING fts5(food_id UNINDEXED, text, tokenize = 'trigram')`;
 const SEARCH_TABLES = ['exercise_search', 'food_search', 'food_trigram'];
-
-/** A pack file bundled with the app (scripts/foods/build.ts writes it): its tables are catalogue tables of one domain. */
-export interface CatalogPack {
-  path: string;
-}
 
 const catMeta = (sql: SqlDb, key: string) => sql.getFirstSync<{ value: string | null }>('SELECT value FROM cat._meta WHERE key = ?', key)?.value ?? null;
 const setCatMeta = (sql: SqlDb, key: string, value: string) =>
@@ -75,67 +70,305 @@ export function deviceId(sql: SqlDb, uuid: () => string): string {
   return made;
 }
 
+// ── preparing the catalogue ────────────────────────────────────────────────────────────────────
+//
+// A fresh catalogue (first launch, or a new layout) is made from what the app bundles: the exercise
+// release (JSON) and the food pack (a SQLite file). That is some 24,000 rows and three search indexes,
+// seconds of work on a phone, so it is done once per layout, on its own connection with the async API
+// before anyone signs in (data/deviceCatalog.ts), never while a screen waits on the JS thread.
+//
+// The work is one list of steps, each one transaction that records itself done in `cat._meta`
+// (`prepare:<layout>` = steps done), so a launch killed halfway goes on from the step it was on, and
+// the catalogue counts as ready only once its last step wrote `schema_hash`. A domain's tables refer
+// to each other (a food to its current revision), so the steps write with foreign keys off and the
+// last step checks every reference at once. Steps yield their
+// statements; an executor runs them on a synchronous connection (Node: tests, scripts) or an async
+// one (the phone): the same steps either way.
+
+/** A pack file bundled with the app (scripts/foods/build.ts writes it): its tables are catalogue tables of one domain. */
+export interface CatalogPack {
+  path: string;
+  domain: CatalogDomain;
+}
+
+/** One statement of a step: a write, or a read whose rows go back to the step. */
+export interface CatalogStatement {
+  sql: string;
+  params?: readonly SqlValue[];
+  read?: true;
+}
+
+export interface CatalogStep {
+  name: string;
+  /** Files the step reads, attached before its transaction and detached after (SQLite attaches only outside one). */
+  attach?: readonly { alias: string; path: string }[];
+  statements: () => Generator<CatalogStatement, void, Rec[]>;
+}
+
+const PREPARED = `prepare:${CATALOG_SCHEMA_HASH}`;
+/** Rows per statement when the bundled release is written: one JSON array each, so a step is a few statements, not thousands. */
+const ROWS_PER_STATEMENT = 1000;
+
 /**
- * Makes `cat` what this build expects (it must already be attached). A catalogue of another layout
- * is rebuilt; an empty one takes the bundled release. Returns the catalogue tables it filled.
+ * What is left to make the catalogue this build's: null when it is (its `schema_hash` is this
+ * build's), else the steps and how many of them a run cut short already did. `meta` is `cat._meta`.
  */
-export function prepareCatalog(sql: SqlDb, bundled: () => readonly CatalogRelease[], packs: readonly CatalogPack[]): string[] {
-  sql.execSync(CAT_META);
-  if (catMeta(sql, 'schema_hash') === CATALOG_SCHEMA_HASH) return [];
-  // SQLite attaches only outside a transaction: the packs are attached first, read inside it, detached after.
-  packs.forEach((p, i) => sql.runSync(`ATTACH DATABASE ? AS pack${i}`, p.path));
-  try {
-    sql.execSync('BEGIN');
-    try {
-      for (const t of [...SEARCH_TABLES, ...[...CATALOG_DB_TABLES].reverse()]) sql.execSync(`DROP TABLE IF EXISTS cat."${t}"`);
-      sql.runSync(`DELETE FROM cat._meta WHERE key LIKE 'rev:%'`);
-      revs.delete(sql);
-      for (const s of CATALOG_DDL) sql.execSync(s);
-      for (const s of [SEARCH, FOOD_SEARCH, FOOD_TRIGRAM]) sql.execSync(s);
-      for (const r of bundled()) applyRelease(sql, r);
-      packs.forEach((_, i) => importPack(sql, `pack${i}`));
-      setCatMeta(sql, 'schema_hash', CATALOG_SCHEMA_HASH);
-      sql.execSync('COMMIT');
-    } catch (e) {
-      sql.execSync('ROLLBACK');
-      forgetCatalogRevs(sql);
-      throw e;
+export function catalogWork(meta: ReadonlyMap<string, string>, bundled: () => readonly CatalogRelease[], packs: readonly CatalogPack[]): { steps: CatalogStep[]; done: number } | null {
+  if (meta.get('schema_hash') === CATALOG_SCHEMA_HASH) return null;
+  const steps: CatalogStep[] = [resetStep()];
+  for (const r of bundled()) steps.push(...releaseSteps(r));
+  packs.forEach((p, i) => steps.push(...packSteps(p, `pack${i}`)));
+  steps.push({
+    name: 'ready',
+    *statements() {
+      // Steps commit apart, so references are checked here, once, over the whole catalogue (the executors write with foreign keys off).
+      const broken = yield { sql: 'PRAGMA cat.foreign_key_check', read: true };
+      if (broken.length) throw new Error(`The catalogue's rows refer to rows it lacks: ${JSON.stringify(broken.slice(0, 5))}`);
+      yield { sql: `DELETE FROM cat._meta WHERE key LIKE 'prepare:%'` };
+      yield setMetaStatement('schema_hash', CATALOG_SCHEMA_HASH);
+    },
+  });
+  // Every step but the last records itself done in its own transaction; the last clears the record.
+  const marked = steps.map((s, i) => (i === steps.length - 1 ? s : markedDone(s, i + 1)));
+  const done = Number(meta.get(PREPARED) ?? 0);
+  return { steps: marked, done: Number.isInteger(done) && done > 0 && done < steps.length ? done : 0 };
+}
+
+/** The step with its last statement recording it done (`done` steps of the list are). */
+function markedDone(step: CatalogStep, done: number): CatalogStep {
+  return {
+    ...step,
+    *statements() {
+      yield* step.statements();
+      yield setMetaStatement(PREPARED, String(done));
+    },
+  };
+}
+export const READ_CAT_META: CatalogStatement = { sql: 'SELECT key, value FROM cat._meta', read: true };
+
+const setMetaStatement = (key: string, value: string): CatalogStatement => ({
+  sql: 'INSERT INTO cat._meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+  params: [key, value],
+});
+
+/** Drops whatever layout was there and makes this build's, empty (the device id in `_meta` stays). */
+function resetStep(): CatalogStep {
+  return {
+    name: 'layout',
+    *statements() {
+      for (const t of [...SEARCH_TABLES, ...[...CATALOG_DB_TABLES].reverse()]) yield { sql: `DROP TABLE IF EXISTS cat."${t}"` };
+      yield { sql: `DELETE FROM cat._meta WHERE key = 'schema_hash' OR key LIKE 'rev:%' OR (key LIKE 'prepare:%' AND key <> ?)`, params: [PREPARED] };
+      for (const s of CATALOG_DDL) yield { sql: s };
+      for (const s of [SEARCH, FOOD_SEARCH, FOOD_TRIGRAM]) yield { sql: s };
+    },
+  };
+}
+
+/** A bundled release, one step per table, then its search index and its release number: what applyRelease writes, in a few statements. */
+function releaseSteps(r: CatalogRelease): CatalogStep[] {
+  const { parent, children } = CATALOG_TABLES[r.domain];
+  const tables = [parent, ...children].filter((t) => (r.tables[t]?.length ?? 0) > 0);
+  return [
+    ...tables.map((t) => ({ name: `${r.domain}:${t}`, statements: () => upsertRows(t, r.tables[t]!) })),
+    {
+      name: `${r.domain}:search`,
+      *statements() {
+        if (r.domain === 'exercises') yield* indexExercisesStatements();
+        else yield* indexFoodsStatements();
+        yield setMetaStatement(`rev:${r.domain}`, String(r.rev));
+      },
+    },
+  ];
+}
+
+/** Rows written as applyRelease's upsertStored writes them, ROWS_PER_STATEMENT at a time (rows naming the same columns share a statement). */
+function* upsertRows(t: string, rows: readonly Rec[]): Generator<CatalogStatement, void, Rec[]> {
+  const key = keyColumns(t);
+  for (let i = 0; i < rows.length; i += ROWS_PER_STATEMENT) {
+    const groups = new Map<string, { cols: string[]; values: SqlValue[][] }>();
+    for (const row of rows.slice(i, i + ROWS_PER_STATEMENT)) {
+      const s = toStored(t, row);
+      const cols = Object.keys(s);
+      const sig = cols.join(',');
+      let g = groups.get(sig);
+      if (!g) groups.set(sig, (g = { cols, values: [] }));
+      g.values.push(cols.map((c) => s[c] as SqlValue));
     }
+    for (const { cols, values } of groups.values()) {
+      const rest = cols.filter((c) => !key.includes(c));
+      yield {
+        sql:
+          `INSERT INTO cat."${t}" (${cols.map((c) => `"${c}"`).join(', ')}) SELECT ${cols.map((_, j) => `json_extract(value, '$[${j}]')`).join(', ')} FROM json_each(?) WHERE true` +
+          ` ON CONFLICT (${key.map((c) => `"${c}"`).join(', ')}) DO ${rest.length ? `UPDATE SET ${rest.map((c) => `"${c}" = excluded."${c}"`).join(', ')}` : 'NOTHING'}`,
+        params: [JSON.stringify(values)],
+      };
+    }
+  }
+}
+
+/** The exercise search rows of every exercise (applyRelease's, for all at once). */
+function* indexExercisesStatements(): Generator<CatalogStatement, void, Rec[]> {
+  yield { sql: 'DELETE FROM cat.exercise_search' };
+  yield {
+    sql: `INSERT INTO cat.exercise_search (exercise_id, name, aliases)
+      SELECT e.id, e.name, coalesce((SELECT group_concat(a.alias, char(10)) FROM cat.exercise_aliases a WHERE a.exercise_id = e.id), '') FROM cat.exercises e`,
+  };
+}
+
+/** A pack copied in: one step per table (the first checks the pack is this layout's), then its search indexes and release number. */
+function packSteps(p: CatalogPack, alias: string): CatalogStep[] {
+  const { parent, children } = CATALOG_TABLES[p.domain];
+  const attach = [{ alias, path: p.path }];
+  const tables = [parent, ...children];
+  return [
+    ...tables.map((t, i) => ({
+      name: `${p.domain}:${t}`,
+      attach,
+      *statements(): Generator<CatalogStatement, void, Rec[]> {
+        if (i === 0) {
+          const meta = Object.fromEntries((yield { sql: `SELECT key, value FROM ${alias}.pack_meta`, read: true }).map((m) => [m.key, m.value]));
+          // The pack was built for this layout (the build checks it): another layout, or another domain, is a build fault.
+          if (meta.schema_hash !== CATALOG_SCHEMA_HASH) throw new Error(`The ${String(meta.domain)} pack was built for catalogue layout ${String(meta.schema_hash)}, this app has ${CATALOG_SCHEMA_HASH}`);
+          if (meta.domain !== p.domain) throw new Error(`The pack at ${p.path} holds ${String(meta.domain)}, not ${p.domain}`);
+        }
+        // Stored columns only: generated ones (a catalogue reference's owner) are computed again.
+        const cols = (yield { sql: `SELECT name FROM pragma_table_xinfo(?, 'cat') WHERE hidden = 0`, params: [t], read: true }).map((c) => `"${String(c.name)}"`).join(', ');
+        yield { sql: `INSERT INTO cat."${t}" (${cols}) SELECT ${cols} FROM ${alias}."${t}"` };
+      },
+    })),
+    {
+      name: `${p.domain}:search`,
+      attach,
+      *statements(): Generator<CatalogStatement, void, Rec[]> {
+        const [rev] = yield { sql: `SELECT value FROM ${alias}.pack_meta WHERE key = 'rev'`, read: true };
+        if (p.domain === 'foods') yield* indexFoodsStatements();
+        else yield* indexExercisesStatements();
+        yield setMetaStatement(`rev:${p.domain}`, String(Number(rev?.value)));
+      },
+    },
+  ];
+}
+
+function* indexFoodsStatements(): Generator<CatalogStatement, void, Rec[]> {
+  yield { sql: 'DELETE FROM cat.food_search' };
+  yield { sql: 'DELETE FROM cat.food_trigram' };
+  yield { sql: `INSERT INTO cat.food_search (food_id, name, aliases) SELECT id, name, aliases FROM (${foodSearchRows('')})` };
+  yield { sql: `INSERT INTO cat.food_trigram (food_id, text) SELECT id, name || char(10) || aliases FROM (${foodSearchRows('')})` };
+}
+
+/**
+ * Runs the steps left on a synchronous connection with `cat` attached (Node: tests and scripts; the
+ * phone uses prepareCatalogAsync, the same steps). Returns the catalogue tables it filled ([] when the
+ * catalogue was this build's already).
+ */
+export function prepareCatalogSync(sql: SqlDb, bundled: () => readonly CatalogRelease[], packs: readonly CatalogPack[]): string[] {
+  sql.execSync(CAT_META);
+  const meta = new Map(sql.getAllSync<{ key: string; value: string }>(READ_CAT_META.sql).map((m) => [m.key, m.value]));
+  const work = catalogWork(meta, bundled, packs);
+  if (!work) return [];
+  const run = (s: CatalogStatement): Rec[] => {
+    if (s.read) return sql.getAllSync<Rec>(s.sql, ...(s.params ?? []));
+    sql.runSync(s.sql, ...(s.params ?? []));
+    return [];
+  };
+  const fk = sql.getFirstSync<{ foreign_keys: number }>('PRAGMA foreign_keys')?.foreign_keys ?? 0;
+  sql.execSync('PRAGMA foreign_keys = OFF');
+  try {
+    for (const step of work.steps.slice(work.done)) runStepSync(sql, step, run);
   } finally {
-    packs.forEach((_, i) => sql.execSync(`DETACH DATABASE pack${i}`));
+    sql.execSync(`PRAGMA foreign_keys = ${fk ? 'ON' : 'OFF'}`);
   }
   return [...CATALOG_DB_TABLES];
 }
 
-/** Copies an attached pack's tables into the catalogue and indexes them for search. */
-function importPack(sql: SqlDb, alias: string): void {
-  const meta = Object.fromEntries(sql.getAllSync<{ key: string; value: string }>(`SELECT key, value FROM ${alias}.pack_meta`).map((m) => [m.key, m.value]));
-  // The pack was built for this layout (the build checks it): another layout is a build fault.
-  if (meta.schema_hash !== CATALOG_SCHEMA_HASH) throw new Error(`The ${meta.domain} pack was built for catalogue layout ${meta.schema_hash}, this app has ${CATALOG_SCHEMA_HASH}`);
-  const domain = meta.domain as CatalogDomain;
-  const { parent, children } = CATALOG_TABLES[domain];
-  for (const t of [parent, ...children]) {
-    // Stored columns only: generated ones (a catalogue reference's owner) are computed again.
-    const cols = sql.getAllSync<{ name: string }>(`SELECT name FROM pragma_table_xinfo(?, 'cat') WHERE hidden = 0`, t).map((c) => `"${c.name}"`).join(', ');
-    sql.execSync(`INSERT INTO cat."${t}" (${cols}) SELECT ${cols} FROM ${alias}."${t}"`);
+function runStepSync(sql: SqlDb, step: CatalogStep, run: (s: CatalogStatement) => Rec[]): void {
+  for (const a of step.attach ?? []) sql.runSync(`ATTACH DATABASE ? AS ${a.alias}`, a.path);
+  try {
+    sql.execSync('BEGIN');
+    try {
+      const g = step.statements();
+      for (let r = g.next([]); !r.done; r = g.next(run(r.value)));
+      sql.execSync('COMMIT');
+    } catch (e) {
+      sql.execSync('ROLLBACK');
+      throw e;
+    }
+  } finally {
+    forgetCatalogRevs(sql);
+    for (const a of step.attach ?? []) sql.execSync(`DETACH DATABASE ${a.alias}`);
   }
-  if (domain === 'foods') indexFoods(sql, null);
-  setCatalogRev(sql, domain, Number(meta.rev));
 }
 
-/** Rebuilds the food search rows of some foods (null: all). Archived foods are not searched. */
-function indexFoods(sql: SqlDb, ids: readonly string[] | null): void {
-  const where = ids ? `AND f.id IN (SELECT value FROM json_each(?))` : '';
-  const params: SqlValue[] = ids ? [JSON.stringify(ids)] : [];
-  if (ids) {
-    sql.runSync('DELETE FROM cat.food_search WHERE food_id IN (SELECT value FROM json_each(?))', ...params);
-    sql.runSync('DELETE FROM cat.food_trigram WHERE food_id IN (SELECT value FROM json_each(?))', ...params);
+/**
+ * The same steps with expo-sqlite's async API (the phone): each statement runs on the module's
+ * thread and the JS thread only builds the next batch, so screens keep drawing. `db` has `cat`
+ * attached and nothing else uses it meanwhile. `packs` is asked for only when there is work. Hears
+ * each step done (`done` of `total`).
+ */
+export async function prepareCatalogAsync(
+  db: AsyncSqlDb,
+  bundled: () => readonly CatalogRelease[],
+  packs: () => Promise<readonly CatalogPack[]>,
+  progress: (p: { done: number; total: number; step: string }) => void = () => {},
+): Promise<string[]> {
+  await db.execAsync(CAT_META);
+  const meta = new Map((await db.getAllAsync<{ key: string; value: string }>(READ_CAT_META.sql)).map((m) => [m.key, m.value]));
+  if (meta.get('schema_hash') === CATALOG_SCHEMA_HASH) return [];
+  // Only now are the bundled files read: a made catalogue never needs them.
+  const work = catalogWork(meta, bundled, await packs())!;
+  const run = async (s: CatalogStatement): Promise<Rec[]> => {
+    if (s.read) return db.getAllAsync<Rec>(s.sql, ...(s.params ?? []));
+    await db.runAsync(s.sql, ...(s.params ?? []));
+    return [];
+  };
+  const total = work.steps.length;
+  progress({ done: work.done, total, step: work.steps[work.done]!.name });
+  const fk = (await db.getFirstAsync<{ foreign_keys: number }>('PRAGMA foreign_keys'))?.foreign_keys ?? 0;
+  await db.execAsync('PRAGMA foreign_keys = OFF');
+  try {
+    for (let i = work.done; i < total; i++) await runStepAsync(db, work.steps[i]!, run, () => progress({ done: i + 1, total, step: work.steps[i]!.name }));
+  } finally {
+    await db.execAsync(`PRAGMA foreign_keys = ${fk ? 'ON' : 'OFF'}`);
   }
-  const rows = `SELECT f.id AS id, r.name AS name, coalesce((SELECT group_concat(a.alias, char(10)) FROM cat.food_aliases a WHERE a.owner_id = f.owner_id AND a.food_id = f.id), '') AS aliases
+  return [...CATALOG_DB_TABLES];
+}
+
+async function runStepAsync(db: AsyncSqlDb, step: CatalogStep, run: (s: CatalogStatement) => Promise<Rec[]>, heard: () => void): Promise<void> {
+  for (const a of step.attach ?? []) await db.runAsync(`ATTACH DATABASE ? AS ${a.alias}`, a.path);
+  try {
+    await db.execAsync('BEGIN');
+    try {
+      const g = step.statements();
+      for (let r = g.next([]); !r.done; r = g.next(await run(r.value)));
+      await db.execAsync('COMMIT');
+    } catch (e) {
+      await db.execAsync('ROLLBACK');
+      throw e;
+    }
+  } finally {
+    for (const a of step.attach ?? []) await db.execAsync(`DETACH DATABASE ${a.alias}`);
+  }
+  heard();
+}
+
+/** Whether `cat` is this build's catalogue, made to the end (a user's file opens only over one). */
+export function catalogReady(sql: SqlDb): boolean {
+  return catMeta(sql, 'schema_hash') === CATALOG_SCHEMA_HASH;
+}
+
+/** The food search rows (archived foods are not searched), of the foods `where` picks ('' for all). */
+const foodSearchRows = (where: string) => `SELECT f.id AS id, r.name AS name, coalesce((SELECT group_concat(a.alias, char(10)) FROM cat.food_aliases a WHERE a.owner_id = f.owner_id AND a.food_id = f.id), '') AS aliases
     FROM cat.foods f JOIN cat.food_revisions r ON r.owner_id = f.owner_id AND r.food_id = f.id AND r.revision = f.current_revision
     WHERE f.archived_at IS NULL ${where}`;
-  sql.runSync(`INSERT INTO cat.food_search (food_id, name, aliases) SELECT id, name, aliases FROM (${rows})`, ...params);
-  sql.runSync(`INSERT INTO cat.food_trigram (food_id, text) SELECT id, name || char(10) || aliases FROM (${rows})`, ...params);
+
+/** Rebuilds the food search rows of these foods (a release's changed items). */
+function indexFoods(sql: SqlDb, ids: readonly string[]): void {
+  const where = `AND f.id IN (SELECT value FROM json_each(?))`;
+  const list = JSON.stringify(ids);
+  sql.runSync('DELETE FROM cat.food_search WHERE food_id IN (SELECT value FROM json_each(?))', list);
+  sql.runSync('DELETE FROM cat.food_trigram WHERE food_id IN (SELECT value FROM json_each(?))', list);
+  sql.runSync(`INSERT INTO cat.food_search (food_id, name, aliases) SELECT id, name, aliases FROM (${foodSearchRows(where)})`, list);
+  sql.runSync(`INSERT INTO cat.food_trigram (food_id, text) SELECT id, name || char(10) || aliases FROM (${foodSearchRows(where)})`, list);
 }
 
 /**

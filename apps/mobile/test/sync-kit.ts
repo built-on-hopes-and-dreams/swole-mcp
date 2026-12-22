@@ -11,7 +11,7 @@ import { buildApp } from '../../api/src/app.ts';
 import { runCommand, type Principal } from '../../api/src/commands/runner.ts';
 import { PG_BIN } from '../../api/src/db/pg-harness.ts';
 import { startKit, type Kit } from '../../api/src/db/test-kit.ts';
-import { bundledExerciseRelease, deviceId, prepareCatalog, type BundledExercises, type CatalogRelease } from '../src/data/catalog';
+import { bundledExerciseRelease, deviceId, prepareCatalogSync, type BundledExercises, type CatalogRelease } from '../src/data/catalog';
 import { createEngine, type Engine, type SyncTransport } from '../src/data/engine';
 import { MIRROR_TABLES } from '../src/data/mirror.gen';
 import { completeRow } from '../src/data/rows';
@@ -85,7 +85,7 @@ export async function startSyncKit(users: string[]): Promise<SyncKit> {
       sql.execSync(`ATTACH DATABASE '${join(dir, `catalog-${randomUUID()}.db`)}' AS cat`);
       prepareUserDb(sql);
       // The food pack the app bundles: the server's food release is the pack's, so nothing is downloaded.
-      prepareCatalog(sql, () => o.bundle ?? [loadSmallCatalog()], [{ path: FOOD_PACK }]);
+      prepareCatalogSync(sql, () => o.bundle ?? [loadSmallCatalog()], [{ path: FOOD_PACK, domain: 'foods' }]);
       let mode: 'drop' | 'offline' | 'error' | null = null;
       let left = 0;
       let only: string | undefined;

@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import type { Exercise } from '@swole/shared';
-import { bundledExerciseRelease, prepareCatalog, type BundledVectors, type CatalogPack, type CatalogRelease } from '../src/data/catalog';
+import { bundledExerciseRelease, prepareCatalogSync, type BundledVectors, type CatalogPack, type CatalogRelease } from '../src/data/catalog';
 import { createEngine, type Engine, type SyncTransport } from '../src/data/engine';
 import { prepareUserDb } from '../src/data/schema';
 import type { SqlDb, SqlValue } from '../src/data/sqlite';
@@ -34,9 +34,14 @@ export function testEngine(
   const sql = o.sql ?? nodeSqlite();
   if (!o.sql) sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
   prepareUserDb(sql);
-  prepareCatalog(sql, () => o.catalog ?? [], o.packs ?? []);
+  prepareCatalogSync(sql, () => o.catalog ?? [], o.packs ?? []);
+  return { engine: offlineEngine(sql, owner, o), sql };
+}
+
+/** The engine over a prepared file, every server call failing as offline unless `transport` answers it; no timers. */
+export function offlineEngine(sql: SqlDb, owner: string, o: { now?: () => Date; transport?: Partial<SyncTransport> } = {}): Engine {
   const offline = () => Promise.reject(Object.assign(new Error('offline'), { status: 0 }));
-  const engine = createEngine({
+  return createEngine({
     sql,
     owner,
     transport: { register: offline, push: offline, pull: offline, snapshot: offline, catalog: offline, ...o.transport },
@@ -47,7 +52,6 @@ export function testEngine(
     clearTimeout: () => {},
     log: () => {},
   });
-  return { engine, sql };
 }
 
 /** A catalogue of these exercises, as the bundled release `version` (for testEngine's `catalog`). */

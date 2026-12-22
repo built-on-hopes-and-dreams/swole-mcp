@@ -12,7 +12,7 @@ const PACK = join(import.meta.dirname, '../../assets/foods/food-pack.db');
 
 test('diet, body and sleep commands run on the phone and queue for push', async () => {
   const now = new Date('2026-12-19T16:00:00.000Z');
-  const { engine, sql } = testEngine(OWNER, { packs: [{ path: PACK }], now: () => now });
+  const { engine, sql } = testEngine(OWNER, { packs: [{ path: PACK, domain: 'foods' }], now: () => now });
   // The account's manual source, as the first sync brings it (the server makes it with the account).
   sql.runSync(`INSERT INTO main.data_sources (owner_id, id, kind, package_name, label, seq, version) VALUES (?, ?, 'manual', NULL, 'Manual', 1, 1)`, OWNER, randomUUID());
   consentTo(sql, OWNER);

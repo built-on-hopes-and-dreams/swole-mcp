@@ -96,6 +96,8 @@ export interface LiveMarks {
   /** Roots of this table an agent is creating now (none on the phone yet), for a list to show. */
   adding(root: string): readonly LiveAdding[];
   subscribeAdding(root: string, fn: () => void): () => void;
+  /** The scope ended: every mark's timer stops. */
+  dispose(): void;
 }
 
 type Timer = ReturnType<typeof setTimeout>;
@@ -208,6 +210,10 @@ export function createLiveMarks(deps: {
     subscribe: (root, id, fn) => subscribeTo(listeners, keyOf(root, id), fn),
     adding: (root) => adds.get(root) ?? NO_ADDING,
     subscribeAdding: (root, fn) => subscribeTo(addListeners, root, fn),
+    dispose: () => {
+      for (const t of timers.values()) for (const timer of [t.editing, t.edit]) if (timer) cancel(timer);
+      timers.clear();
+    },
   };
 }
 

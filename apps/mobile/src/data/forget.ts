@@ -1,11 +1,9 @@
 /**
- * A deleted account's data leaves the phone (build spec §11): its mirror `user-<id>.rel.db` and its
- * query cache `user-<id>.db`. The account is marked first (device storage), so a file still open when
- * the account goes is deleted once it closes, or on the next launch.
+ * Deleted accounts whose data is still to leave the phone (build spec §11): the account is marked here
+ * (device storage) the moment it is deleted, and the user data host (data/userData.ts) deletes its
+ * mirror `user-<id>.rel.db` and query cache `user-<id>.db` once they are closed, or at the next launch.
  */
-import RNBlobUtil from 'react-native-blob-util';
 import Storage from 'expo-sqlite/kv-store';
-import { defaultDatabaseDirectory, deleteDatabaseSync } from 'expo-sqlite';
 
 const KEY = 'forgotten-accounts';
 
@@ -23,25 +21,8 @@ export function forgetAccount(userId: string): void {
   if (!list.includes(userId)) Storage.setItemSync(KEY, JSON.stringify([...list, userId]));
 }
 
-export const isForgotten = (userId: string): boolean => marked().includes(userId);
-
-/** Deletes the files of every marked account that isn't open (`open`); an account leaves the list once its files are gone. */
-export async function deleteForgotten(open: ReadonlySet<string> = new Set()): Promise<void> {
-  const dir = String(defaultDatabaseDirectory).replace(/^file:\/\//, '');
-  const left: string[] = [];
-  const seen = marked();
-  for (const id of seen) {
-    if (open.has(id)) {
-      left.push(id);
-      continue;
-    }
-    try {
-      for (const name of [`user-${id}.rel.db`, `user-${id}.db`]) if (await RNBlobUtil.fs.exists(`${dir}/${name}`)) deleteDatabaseSync(name);
-    } catch (e) {
-      console.warn('[account] could not delete the data of a deleted account yet:', e);
-      left.push(id);
-    }
-  }
-  // An account marked while this ran stays marked.
-  Storage.setItemSync(KEY, JSON.stringify([...left, ...marked().filter((id) => !seen.includes(id))]));
-}
+/** The marked accounts, for the host: it removes one once its files are gone. */
+export const forgottenAccounts = {
+  list: (): readonly string[] => marked(),
+  remove: (userId: string): void => Storage.setItemSync(KEY, JSON.stringify(marked().filter((id) => id !== userId))),
+};

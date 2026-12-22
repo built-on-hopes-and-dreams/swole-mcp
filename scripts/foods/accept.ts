@@ -14,7 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATALOGUE_ACCOUNT } from '@swole/shared';
-import { prepareCatalog } from '../../apps/mobile/src/data/catalog.ts';
+import { prepareCatalogSync } from '../../apps/mobile/src/data/catalog.ts';
 import { catalogueMeaningIndex } from '../../apps/mobile/src/data/foodMeaning.ts';
 import { searchFoods } from '../../apps/mobile/src/data/foodSearch.ts';
 import { prepareUserDb } from '../../apps/mobile/src/data/schema.ts';
@@ -57,7 +57,7 @@ function catalogueFromPack(pack: string): SqlDb {
   };
   sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
   prepareUserDb(sql);
-  prepareCatalog(sql, () => [], [{ path: pack }]);
+  prepareCatalogSync(sql, () => [], [{ path: pack, domain: 'foods' }]);
   return sql;
 }
 

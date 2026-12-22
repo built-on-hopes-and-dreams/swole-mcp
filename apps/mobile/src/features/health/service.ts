@@ -7,7 +7,7 @@
  */
 import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
-import { PUSH_BATCH_MS, type Engine } from '../../data/engine';
+import { EngineStoppedError, PUSH_BATCH_MS, type Engine } from '../../data/engine';
 import { runImport } from './importer';
 import { runWriteBack } from './writer';
 import { createHealthConnect } from './healthConnect';
@@ -47,6 +47,8 @@ export async function syncHealth(engine: Engine, o: { background?: boolean; stop
     if (stopped()) return;
     await runWriteBack(engine, s, stopped);
   } catch (e) {
+    // The user's data closed under the run (sign-out, ADR 0058): nothing to record, and nowhere to.
+    if (e instanceof EngineStoppedError) return;
     const link = readLink(engine);
     if (link) saveLink(engine, { ...link, lastError: e instanceof Error ? e.message : String(e) });
   }

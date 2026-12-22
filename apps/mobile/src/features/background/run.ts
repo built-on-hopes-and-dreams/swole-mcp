@@ -1,5 +1,6 @@
 import { deviceDay } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import type { UserDataHost } from '../../data/userData';
 import { autoLogStacks } from '../diet/autoStacks';
 
 export interface BackgroundSteps {
@@ -51,4 +52,27 @@ export function runStop(planReminders: BackgroundSteps['planReminders']) {
       return p;
     },
   };
+}
+
+/**
+ * The background task's run for a user, on a lease from the user data host (ADR 0058): the files the
+ * screens have open when they are up, else an open of its own that screens starting meanwhile share
+ * (one opening, one connection). Sign-out or another account halts it through the lease (`stop.halt`);
+ * it also stops once `signedInAs()` is someone else. The lease ends with the run, and the files close
+ * a turn later if nothing else holds them.
+ */
+export async function backgroundRunFor(
+  host: Pick<UserDataHost, 'acquire'>,
+  userId: string,
+  steps: Omit<BackgroundSteps, 'planReminders'>,
+  stop: ReturnType<typeof runStop>,
+  signedInAs: () => string | undefined,
+): Promise<void> {
+  const lease = host.acquire(userId, { name: 'background run', halt: stop.halt });
+  try {
+    const { engine } = await lease.ready;
+    await backgroundRun(engine, { ...steps, planReminders: stop.plan }, () => stop.stopped() || signedInAs() !== userId);
+  } finally {
+    lease.release();
+  }
 }

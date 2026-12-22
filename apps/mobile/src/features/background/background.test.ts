@@ -1,62 +1,88 @@
-// The background task's run and the one-engine-per-file rule: a run uses the screens' engine when they
-// hold one, else opens its own and closes it after (unless a screen took it up meanwhile); the run logs
-// today's automatic stacks once, imports, re-plans reminders and syncs, in that order.
+// The background task's run and the one-owner-per-file rule (ADR 0058): a run takes a lease from the
+// user data host, so it shares the screens' open files when they are up and otherwise opens them for
+// itself, closed a turn after it ends unless the screens took them up meanwhile; a sign-out halts it
+// through its lease. The run logs today's automatic stacks once, imports, re-plans reminders and
+// syncs, in that order.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { testEngine } from '../../../test/node-sqlite';
+import { phoneKit, settle } from '../../../test/phone-kit';
 import type { Engine } from '../../data/engine';
-import { engineRegistry } from '../../data/inUse';
-import { backgroundRun, runStop } from './run';
+import { backgroundRun, backgroundRunFor, runStop } from './run';
 
 const OWNER = '00000000-0000-4000-8000-00000000bb01';
+const FILE = `user-${OWNER}.rel.db`;
+const opens = (log: string[]) => log.filter((l) => l.startsWith(`open ${FILE}`)).length;
 
-function registry() {
-  const opened: string[] = [];
-  const closed: string[] = [];
-  const r = engineRegistry({
-    open: (id) => {
-      opened.push(id);
-      return testEngine(id).engine;
-    },
-    close: (id) => void closed.push(id),
-  });
-  return { r, opened, closed };
-}
-
-test('a background run opens the file only when no screen holds it, and closes what it opened', async () => {
-  const { r, opened, closed } = registry();
-  await r.withEngine(OWNER, async () => undefined);
-  assert.deepEqual([opened.length, closed.length], [1, 1]);
-  const screens = testEngine(OWNER).engine;
-  const release = r.hold(screens);
+test('a background run with no screens up opens the user’s data for itself and closes it after', async () => {
+  const k = phoneKit();
   let used: Engine | null = null;
-  await r.withEngine(OWNER, async (e) => void (used = e));
-  assert.equal(used, screens, 'the screens’ engine, not a second one');
-  assert.deepEqual([opened.length, closed.length], [1, 1]);
-  release();
-  assert.equal(r.engineOf(OWNER), null);
+  await backgroundRunFor(k.userData, OWNER, { syncHealth: async (e) => void (used = e) }, runStop(async () => {}), () => OWNER);
+  assert.ok(used);
+  await settle();
+  assert.equal(k.userData.state(OWNER), 'closed');
+  assert.deepEqual(k.files.open(), []);
+  assert.ok(k.files.log.indexOf('stop engine 0') < k.files.log.indexOf(`close ${FILE}`));
 });
 
-test('a screen that takes up the background run’s engine keeps it open', async () => {
-  const { r, closed } = registry();
-  await r.withEngine(OWNER, async (e) => {
-    r.hold(e);
-  });
-  assert.deepEqual(closed, []);
-  assert.ok(r.engineOf(OWNER));
+test('a background run while the screens are up uses their engine: no second open of the file, and it stays open after', async () => {
+  const k = phoneKit();
+  const screens = k.userData.acquire(OWNER, { name: 'screens' });
+  const { engine } = await screens.ready;
+  let used: Engine | null = null;
+  await backgroundRunFor(k.userData, OWNER, { syncHealth: async (e) => void (used = e) }, runStop(async () => {}), () => OWNER);
+  assert.equal(used, engine);
+  await settle();
+  assert.equal(k.userData.state(OWNER), 'open');
+  assert.equal(opens(k.files.log), 1);
+  screens.release();
+  await settle();
 });
 
-test('the screens take the background run’s engine and hold it in one step, so the run’s end does not close it', async () => {
-  const { r, opened, closed } = registry();
-  let taken: { engine: Engine; release: () => void } | null = null;
-  await r.withEngine(OWNER, async (e) => {
-    taken = r.take(OWNER); // the user opens the app while the run works
-    assert.equal(taken.engine, e, 'the run’s engine, not a second one on the same file');
-  });
-  assert.deepEqual([opened.length, closed], [1, []], 'still open: the screens hold it');
-  taken!.release();
-  assert.equal(r.engineOf(OWNER), null);
+test('the screens coming up while a run works take its open files, so the run’s end does not close them', async () => {
+  const k = phoneKit();
+  let screens: ReturnType<typeof k.userData.acquire> | null = null;
+  await backgroundRunFor(
+    k.userData,
+    OWNER,
+    {
+      syncHealth: async (e) => {
+        screens = k.userData.acquire(OWNER, { name: 'screens' }); // the user opens the app mid-run
+        assert.equal((await screens.ready).engine, e);
+      },
+    },
+    runStop(async () => {}),
+    () => OWNER,
+  );
+  await settle();
+  assert.equal(k.userData.state(OWNER), 'open', 'the screens hold it');
+  assert.equal(opens(k.files.log), 1);
+  screens!.release();
+  await settle();
+  assert.equal(k.userData.state(OWNER), 'closed');
+});
+
+test('signing out mid-run halts the run through its lease: it stops before its next step and the data closes', async () => {
+  const k = phoneKit();
+  const steps: string[] = [];
+  let ending: Promise<void> | null = null;
+  await backgroundRunFor(
+    k.userData,
+    OWNER,
+    {
+      syncHealth: async () => {
+        steps.push('health');
+        ending = k.userData.end(OWNER); // the sign-out: it waits for this run's lease, so not awaited here
+        await settle(1); // the host halts the run's lease
+      },
+    },
+    runStop(async () => void steps.push('reminders')),
+    () => OWNER,
+  );
+  await ending;
+  assert.deepEqual(steps, ['health']);
+  assert.equal(k.userData.state(OWNER), 'closed');
 });
 
 test('the run: after today’s automatic stacks, the health store, reminders, then a sync', async () => {
