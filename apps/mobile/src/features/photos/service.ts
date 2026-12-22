@@ -15,12 +15,17 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { decode, encode } from 'base64-arraybuffer';
 import { bytesToHex, hexToBytes } from '@noble/ciphers/utils.js';
 import { PHOTOS, bodyPhotoPath } from '@swole/shared';
+import { onSignOut } from '../../auth/session';
 import { supabase } from '../../auth/supabase';
 import type { Engine } from '../../data/engine';
 import { env } from '../../lib/env';
+import { notices } from '../../ui/notice/notices';
+import { SNACK_MS, snackbar } from '../../ui/snackbar/snackbar';
 import { keyIdOf } from './crypto';
 import { createPhotoQueue, PHOTO_BUCKET, type Http, type PhotoFiles, type PhotoQueue } from './queue';
-import { readPhoto, type PhotoKey, type PhotoRead } from './store';
+import { createPhotoDeletes, type PhotoDeletes } from './deletes';
+import { createPhotoLock } from './lock';
+import { readPhoto, sweepPhotoFiles, type PhotoKey, type PhotoRead } from './store';
 
 const STORAGE_URL = `${env.supabaseUrl}/storage/v1`;
 /** Waits between upload retries after a failure, seconds: the last repeats. */
@@ -82,6 +87,10 @@ export function photoFiles(owner: string): PhotoFiles {
       await RNBlobUtil.fs.unlink(file(id)).catch(() => {});
       opened.delete(id);
     },
+    async list() {
+      if (!(await RNBlobUtil.fs.isDir(dir(owner)))) return [];
+      return (await RNBlobUtil.fs.ls(dir(owner))).filter((f) => f.endsWith('.sealed')).map((f) => f.slice(0, -'.sealed'.length));
+    },
   };
 }
 
@@ -112,15 +121,73 @@ const queues = new WeakMap<Engine, PhotoQueue>();
 export function photoQueue(engine: Engine): PhotoQueue {
   let q = queues.get(engine);
   if (!q) {
-    q = createPhotoQueue({ owner: engine.owner, storageUrl: STORAGE_URL, token, http, files: photoFiles(engine.owner), drafts: engine.drafts, run: (name, input) => engine.run(name, input) });
+    q = createPhotoQueue({
+      owner: engine.owner,
+      storageUrl: STORAGE_URL,
+      token,
+      http,
+      files: photoFiles(engine.owner),
+      drafts: engine.drafts,
+      run: (name, input) => engine.run(name, input),
+      refused: (item, reason) => notices.show({ key: `photo:refused:${item.photoId}`, group: 'photos', title: 'A progress photo wasn’t kept', body: `Your ${item.pose} photo from ${item.at.slice(0, 10)} was removed: ${reason}` }),
+    });
     queues.set(engine, q);
   }
   return q;
 }
 
+const deleters = new WeakMap<Engine, PhotoDeletes>();
+
+/** The user's held photo deletes (deleted with Undo). */
+export function photoDeletes(engine: Engine): PhotoDeletes {
+  let x = deleters.get(engine);
+  if (!x) {
+    x = createPhotoDeletes({
+      drafts: engine.drafts,
+      now: () => engine.now(),
+      queue: photoQueue(engine),
+      files: photoFiles(engine.owner),
+      recorded: (id) => engine.read('body_photos', { id }, [], 1).length > 0,
+      deleteRow: (id) => engine.run('delete_body_photo', { photoId: id }),
+    });
+    deleters.set(engine, x);
+  }
+  return x;
+}
+
+/**
+ * Deletes a photo with Undo: it is hidden now and deleted once the snackbar's time has passed (the
+ * snackbar closes first, so its Undo is never pressed after the delete ran).
+ */
+export function deletePhoto(engine: Engine, photoId: string, message: string): void {
+  const deletes = photoDeletes(engine);
+  deletes.hold(photoId, SNACK_MS);
+  snackbar.show({ message, undo: () => void deletes.undo(photoId), ttlMs: SNACK_MS });
+  const seq = snackbar.getState().snack?.seq;
+  setTimeout(() => {
+    snackbar.dismiss(seq);
+    void settle(engine);
+  }, SNACK_MS);
+}
+
+/** Runs the held deletes that are due, then removes sealed copies of photos that are gone. */
+async function settle(engine: Engine): Promise<void> {
+  try {
+    await photoDeletes(engine).settle();
+    // Read at each file, so a photo taken meanwhile is kept.
+    const kept = (id: string) =>
+      engine.read('body_photos', { id }, [], 1).length > 0 || photoQueue(engine).pending().some((i) => i.photoId === id) || photoDeletes(engine).held().some((h) => h.photoId === id);
+    await sweepPhotoFiles(photoFiles(engine.owner), kept);
+  } catch (e) {
+    notices.show({ key: 'photo:delete', group: 'photos', title: "A photo didn't delete", body: e instanceof Error ? e.message : String(e) });
+  }
+}
+
 /** Runs the queue now, on each return to the foreground and after failures (growing waits). Returns stop. */
 export function startPhotoQueue(engine: Engine): () => void {
   const q = photoQueue(engine);
+  // Deletes held when the app last closed, and copies of photos deleted on another phone.
+  void settle(engine);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let failures = 0;
   let stopped = false;
@@ -204,13 +271,16 @@ export async function photoForExport(owner: string, photo: { id: string; keyId: 
 // ── the lock ──────────────────────────────────────────────────────────────────
 
 const lockName = (owner: string) => `swole.photoLock.${owner}`;
-let unlocked = false;
-AppState.addEventListener('change', (s) => {
-  if (s === 'background') unlocked = false;
-});
 
 /** Whether this phone asks for the fingerprint, face or screen lock before showing photos (O-6). */
 export const photoLockOn = async (owner: string) => (await SecureStore.getItemAsync(lockName(owner))) === '1';
+
+const lock = createPhotoLock({ isOn: photoLockOn, check: async () => (await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock progress photos' })).success });
+AppState.addEventListener('change', (s) => {
+  if (s === 'background') lock.forget();
+});
+// The next account on the phone passes its own lock.
+onSignOut(() => lock.forget());
 
 /** Turns the lock on (after a successful check, so the user can pass it) or off. Resolves whether it is on. */
 export async function setPhotoLock(owner: string, on: boolean): Promise<boolean> {
@@ -218,16 +288,11 @@ export async function setPhotoLock(owner: string, on: boolean): Promise<boolean>
     if (!(await LocalAuthentication.hasHardwareAsync()) || !(await LocalAuthentication.isEnrolledAsync())) return false;
     const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Lock progress photos' });
     if (!r.success) return false;
-    unlocked = true;
+    lock.passed(owner);
   }
   await SecureStore.setItemAsync(lockName(owner), on ? '1' : '0');
   return on;
 }
 
-/** Passes the lock: true when it is off, already passed since the app came to the front, or passed now. */
-export async function unlockPhotos(owner: string): Promise<boolean> {
-  if (unlocked || !(await photoLockOn(owner))) return true;
-  const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock progress photos' });
-  unlocked = r.success;
-  return unlocked;
-}
+/** Passes the lock: true when it is off, already passed by this user since the app came to the front, or passed now. */
+export const unlockPhotos = (owner: string): Promise<boolean> => lock.unlock(owner);

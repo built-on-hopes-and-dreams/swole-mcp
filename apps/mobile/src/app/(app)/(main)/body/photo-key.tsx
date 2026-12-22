@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useRows } from '../../../../data/hooks';
+import { guarded } from '../../../../features/diet/actions';
 import { keyIdOf, newPhotoKey } from '../../../../features/photos/crypto';
 import { usePhotoKey } from '../../../../features/photos/hooks';
+import { useAccountPhotoKey } from '../../../../features/photos/PhotoGate';
 import { keyOfPhrase, phraseOf, PHRASE_WORDS } from '../../../../features/photos/phrase';
 import { savePhotoKey, unlockPhotos } from '../../../../features/photos/service';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -20,8 +21,8 @@ const CHECK_WORDS = 2;
 /**
  * The photo key's recovery phrase (lifestyle O-6 (b)). `new`: a key is made, its 24 words are shown,
  * and it is kept only once the user types back two of them. `restore`: the phrase typed in (whole
- * words or their first four letters) gives the key back on a new phone; it must open the account's
- * photos. `show`: this phone's phrase again, behind the photo lock.
+ * words or their first four letters) gives the key back on a new phone; it must be the key the account
+ * names. A key is made only while the account names none, and the account names it before it is kept. `show`: this phone's phrase again, behind the photo lock.
  */
 export default function PhotoKeyScreen() {
   const { mode } = useLocalSearchParams<{ mode: 'new' | 'restore' | 'show' }>();
@@ -59,7 +60,25 @@ function Create() {
     return [...a].sort((x, y) => x - y);
   }, []);
   const [typed, setTyped] = useState<string[]>(ask.map(() => ''));
+  const account = useAccountPhotoKey();
+  // Pull first, so a key another phone already named is known before a second one is made.
+  useEffect(() => void engine.sync().catch(() => {}), [engine]);
   const ok = ask.every((pos, i) => typed[i]!.trim().toLowerCase() === words[pos]);
+  const keep = async () => {
+    // The account names the key first (refused when it already names another), then this phone keeps it.
+    const named = await guarded(() => engine.run('set_photo_key', { keyId: keyIdOf(key) }));
+    if (!named) return;
+    await savePhotoKey(engine.owner, key);
+    router.back();
+  };
+  if (account)
+    return (
+      <View style={{ gap: t.space.lg }}>
+        <PageHeader eyebrow="Progress photos" title="Recovery phrase" />
+        <Body>Your account already has a photo key. Type its recovery phrase on this phone to open your photos.</Body>
+        <PrimaryButton label="Enter recovery phrase" onPress={() => router.replace({ pathname: '/body/photo-key', params: { mode: 'restore' } })} />
+      </View>
+    );
   return (
     <View style={{ gap: t.space.lg }}>
       <PageHeader eyebrow="Progress photos" title="Recovery phrase" sub="Write these 24 words down, in order, and keep them somewhere safe." />
@@ -68,13 +87,7 @@ function Create() {
       {ask.map((pos, i) => (
         <Field key={pos} label={`Word ${pos + 1}`} value={typed[i]} onChangeText={(v) => setTyped(typed.map((x, j) => (j === i ? v : x)))} autoCapitalize="none" autoCorrect={false} />
       ))}
-      <PrimaryButton
-        label="I’ve saved it"
-        disabled={!ok}
-        onPress={() => {
-          void savePhotoKey(engine.owner, key).then(() => router.back());
-        }}
-      />
+      <PrimaryButton label="I’ve saved it" disabled={!ok} onPress={() => void keep()} />
     </View>
   );
 }
@@ -84,11 +97,11 @@ function Restore() {
   const { engine } = useUserScope();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const used = useRows(engine, 'body_photos').map((r) => String(r.key_id));
+  const account = useAccountPhotoKey();
   const restore = async () => {
     const r = keyOfPhrase(text);
     if (!r.ok) return setError(r.reason);
-    if (used.length && !used.includes(keyIdOf(r.key))) return setError('That phrase is a real one, but it isn’t the key your photos were sealed with.');
+    if (keyIdOf(r.key) !== account) return setError('That phrase is a real one, but it isn’t the key your photos were sealed with.');
     await savePhotoKey(engine.owner, r.key);
     router.back();
   };

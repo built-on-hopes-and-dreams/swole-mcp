@@ -10,7 +10,9 @@ import { keyIdOf, newPhotoKey, openPhoto, photoAad, sealPhoto } from './crypto';
 import { hasMetadata, headerMarkers, NotAJpeg, stripJpegMetadata } from './jpeg';
 import { keyOfPhrase, phraseOf } from './phrase';
 import { createPhotoQueue, QUEUE_DRAFT, TUS_CHUNK_BYTES, type Http, type PhotoFiles, type UploadItem } from './queue';
-import { keepPhoto, readPhoto } from './store';
+import { createPhotoDeletes } from './deletes';
+import { createPhotoLock } from './lock';
+import { keepPhoto, photoKeyStep, readPhoto, sweepPhotoFiles } from './store';
 import { WORDS } from './wordlist';
 
 const seg = (marker: number, payload: number[]) => [0xff, marker, ((payload.length + 2) >> 8) & 0xff, (payload.length + 2) & 0xff, ...payload];
@@ -107,6 +109,7 @@ function memFiles() {
     read: async (id) => m.get(id) ?? null,
     write: async (id, b) => void (m.set(id, b), writes.push(b)),
     remove: async (id) => void m.delete(id),
+    list: async () => [...m.keys()],
   };
   return { files, m, writes };
 }
@@ -154,9 +157,10 @@ function fakeStorage(o: { failPatchOnce?: boolean } = {}) {
   return { http, uploads, objects, requests };
 }
 
-async function setup(o: { failPatchOnce?: boolean; token?: string | null } = {}) {
-  const t = lifestyleEngine({ now: () => new Date('2026-12-20T03:00:00.000Z') });
+async function setup(o: { failPatchOnce?: boolean; token?: string | null; consented?: boolean } = {}) {
+  const t = lifestyleEngine({ now: () => new Date('2026-12-20T03:00:00.000Z'), consented: o.consented });
   const { engine } = t;
+  const refused: { photoId: string; reason: string }[] = [];
   const store = fakeStorage(o);
   const mem = memFiles();
   const ran: { name: string; input: unknown }[] = [];
@@ -171,11 +175,14 @@ async function setup(o: { failPatchOnce?: boolean; token?: string | null } = {})
       ran.push({ name, input });
       return engine.run(name, input);
     },
+    refused: (item, reason) => refused.push({ photoId: item.photoId, reason }),
   });
   const key = { key: newPhotoKey(), keyId: '' };
   key.keyId = keyIdOf(key.key);
+  // The account names the key (the phone that made it did, set_photo_key).
+  await engine.run('set_photo_key', { keyId: key.keyId });
   const item = (id: string): Omit<UploadItem, 'uploadUrl' | 'attempts' | 'keyId'> => ({ photoId: id, at: '2026-12-20T08:30:00.000+05:30', pose: 'front', width: 1200, height: 1600 });
-  return { engine, store, mem, ran, queue, key, item };
+  return { engine, store, mem, ran, queue, key, item, refused };
 }
 
 const PHOTO = '0b8a3f8e-6b47-4d3f-9a59-6c3c8a7d1e01';
@@ -271,4 +278,120 @@ test('the photo row never reaches agents: record and delete are app-only command
   const { COMMANDS } = await import('@swole/shared');
   for (const name of ['record_body_photo', 'delete_body_photo', 'log_cycle_marker', 'delete_cycle_marker']) assert.deepEqual(COMMANDS.find((c) => c.name === name)!.actors, ['app'], name);
   assert.ok(engine);
+});
+
+test('a photo the record command refuses (no consent, another key) is gone everywhere and said so, never retried for good', async () => {
+  const { engine, store, mem, queue, key, item, refused } = await setup();
+  // The health-data consent is withdrawn after the photo was taken.
+  await engine.run('withdraw_consent', { purpose: 'health_data' });
+  await keepPhoto({ owner: OWNER, item: item(PHOTO), jpeg: fakeJpeg(), key, files: mem.files, queue });
+  assert.equal(await queue.run(), 'done');
+  assert.deepEqual(queue.pending(), [], 'off the queue');
+  assert.equal(store.objects.size, 0, 'the object left the bucket');
+  assert.equal(store.uploads.size, 0);
+  assert.ok(!mem.m.has(PHOTO), 'and the phone');
+  assert.deepEqual(refused.map((r) => r.photoId), [PHOTO]);
+  assert.match(refused[0]!.reason, /Lifestyle tab/);
+  assert.equal(engine.read('body_photos').length, 0);
+
+  // Sealed with a key the account doesn't name (a second phone's own).
+  await engine.run('give_consent', { purpose: 'health_data', noticeVersion: (await import('@swole/shared')).CONSENT_NOTICES.health_data.version });
+  const other = { key: newPhotoKey(), keyId: '' };
+  other.keyId = keyIdOf(other.key);
+  await keepPhoto({ owner: OWNER, item: item('0b8a3f8e-6b47-4d3f-9a59-6c3c8a7d1e02'), jpeg: fakeJpeg(), key: other, files: mem.files, queue });
+  assert.equal(await queue.run(), 'done');
+  assert.equal(refused.length, 2);
+  assert.equal(store.objects.size, 0);
+});
+
+function deletesFor(t: Awaited<ReturnType<typeof setup>>, now: { ms: number }) {
+  return createPhotoDeletes({
+    drafts: t.engine.drafts,
+    now: () => new Date(now.ms),
+    queue: t.queue,
+    files: t.mem.files,
+    recorded: (id) => t.engine.read('body_photos', { id }, [], 1).length > 0,
+    deleteRow: (id) => t.engine.run('delete_body_photo', { photoId: id }),
+  });
+}
+
+test('delete with Undo: the photo is held, Undo keeps it whole; past its time the row, the object job and the file go', async () => {
+  const t = await setup();
+  const now = { ms: Date.parse('2026-12-20T03:00:00.000Z') };
+  await keepPhoto({ owner: OWNER, item: t.item(PHOTO), jpeg: fakeJpeg(), key: t.key, files: t.mem.files, queue: t.queue });
+  await t.queue.run();
+  const d = deletesFor(t, now);
+  d.hold(PHOTO, 6000);
+  assert.deepEqual(d.held().map((h) => h.photoId), [PHOTO]);
+  assert.equal(await d.settle(), 0, 'not yet');
+  assert.ok(d.undo(PHOTO));
+  now.ms += 7000;
+  assert.equal(await d.settle(), 0, 'undone: nothing runs');
+  assert.equal(t.engine.read('body_photos').length, 1);
+  assert.ok(t.mem.m.has(PHOTO));
+
+  d.hold(PHOTO, 6000);
+  now.ms += 6000;
+  assert.equal(await d.settle(), 1);
+  assert.equal(t.engine.read('body_photos').length, 0);
+  assert.ok(!t.mem.m.has(PHOTO));
+  assert.equal(d.undo(PHOTO), false, 'too late for Undo');
+  assert.deepEqual(d.held(), []);
+});
+
+test('a delete asked while the photo showed as uploading, run after its upload was recorded, deletes the row (no row left pointing at nothing)', async () => {
+  const t = await setup();
+  const now = { ms: Date.parse('2026-12-20T03:00:00.000Z') };
+  await keepPhoto({ owner: OWNER, item: t.item(PHOTO), jpeg: fakeJpeg(), key: t.key, files: t.mem.files, queue: t.queue });
+  const d = deletesFor(t, now);
+  d.hold(PHOTO, 6000);
+  // The upload finishes during the Undo time.
+  await t.queue.run();
+  assert.equal(t.engine.read('body_photos').length, 1);
+  now.ms += 6000;
+  await d.settle();
+  assert.equal(t.engine.read('body_photos').length, 0);
+  // And one still uploading when its time comes leaves the queue with its upload.
+  const second = '0b8a3f8e-6b47-4d3f-9a59-6c3c8a7d1e03';
+  await keepPhoto({ owner: OWNER, item: t.item(second), jpeg: fakeJpeg(), key: t.key, files: t.mem.files, queue: t.queue });
+  d.hold(second, 0);
+  await d.settle();
+  assert.deepEqual(t.queue.pending(), []);
+  assert.ok(!t.mem.m.has(second));
+  assert.equal(await t.queue.run(), 'done');
+  assert.equal(t.engine.read('body_photos').length, 0);
+});
+
+test('sealed copies of photos that are gone leave the phone; recorded, queued and held ones stay', async () => {
+  const { mem } = await setup();
+  for (const id of ['row', 'queued', 'held', 'gone']) mem.m.set(id, new Uint8Array([1]));
+  const keep = new Set(['row', 'queued', 'held']);
+  assert.equal(await sweepPhotoFiles(mem.files, (id) => keep.has(id)), 1);
+  assert.deepEqual([...mem.m.keys()].sort(), ['held', 'queued', 'row']);
+});
+
+test('the photo key step: set up only while the account names no key; restore when it names one this phone lacks or differs from', () => {
+  assert.equal(photoKeyStep(null, null), 'set_up');
+  assert.equal(photoKeyStep(null, 'k1'), 'restore', 'a second phone never makes a second key');
+  assert.equal(photoKeyStep('k2', 'k1'), 'restore', 'made offline on a second phone');
+  assert.equal(photoKeyStep('k1', 'k1'), 'open');
+  assert.equal(photoKeyStep('k1', null), 'open', 'its set_photo_key still on its way');
+});
+
+test('the photo lock is passed per user: another account on the phone checks its own, and signing out forgets it', async () => {
+  let checks = 0;
+  const lock = createPhotoLock({ isOn: async () => true, check: async () => (checks++, true) });
+  assert.ok(await lock.unlock('a'));
+  assert.ok(await lock.unlock('a'));
+  assert.equal(checks, 1);
+  assert.ok(await lock.unlock('b'));
+  assert.equal(checks, 2, 'b passed its own check');
+  lock.forget('a');
+  await lock.unlock('a');
+  assert.equal(checks, 3);
+  lock.forget();
+  await lock.unlock('b');
+  assert.equal(checks, 4, 'backgrounding forgets everyone');
+  const off = createPhotoLock({ isOn: async () => false, check: async () => false });
+  assert.ok(await off.unlock('a'));
 });

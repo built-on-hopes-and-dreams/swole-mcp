@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { PHOTO_POSES, PHOTOS, localIsoTime } from '@swole/shared';
 import { usePhotoKey, usePhotos, useOpenedPhoto } from '../../../../features/photos/hooks';
+import { HealthDataGate } from '../../../../features/lifestyle/HealthDataGate';
 import { PhotoGate } from '../../../../features/photos/PhotoGate';
 import { POSE_LABEL } from '../../../../features/photos/poses';
 import { kickPhotoQueue, photoFiles, photoQueue, preparePicture } from '../../../../features/photos/service';
@@ -28,9 +29,12 @@ type Pose = (typeof PHOTO_POSES)[number];
 export default function CameraScreen() {
   return (
     <Screen scroll={false}>
-      <PhotoGate>
-        <Camera />
-      </PhotoGate>
+      {/* A photo is health data: without the consent record_body_photo refuses it, so the camera waits for it. */}
+      <HealthDataGate>
+        <PhotoGate>
+          <Camera />
+        </PhotoGate>
+      </HealthDataGate>
     </Screen>
   );
 }

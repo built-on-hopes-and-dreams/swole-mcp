@@ -8,7 +8,7 @@ Weigh in in a few taps and see the smoothed trend, the weekly rate with its rang
 
 ## Where
 - mobile routes `apps/mobile/src/app/(app)/(main)/body/`: `index` (Body), `weigh`, `fat` (drawers), `measure`, `photos`, `camera`, `photo`, `compare`, `photo-key` (recovery phrase); `profile/sites`, rows in `profile/lifestyle`.
-- mobile features `apps/mobile/src/features/body/` (`BodyParts.tsx`, `CycleMarks.tsx`, `format.ts`, `hooks.ts`, `rounds.ts`), `features/photos/` (`crypto.ts`, `phrase.ts` + `wordlist.ts`, `jpeg.ts`, `store.ts`, `queue.ts`, `service.ts` (phone glue), `hooks.ts`, `PhotoGate.tsx`, `PhotoView.tsx`), `features/lifestyle/cards.tsx` (Body card), `ui/TimeChart.tsx`, `theme/bodyArt.tsx`.
+- mobile features `apps/mobile/src/features/body/` (`BodyParts.tsx`, `CycleMarks.tsx`, `format.ts`, `hooks.ts`, `rounds.ts`), `features/photos/` (`crypto.ts`, `phrase.ts` + `wordlist.ts`, `jpeg.ts`, `store.ts`, `queue.ts`, `deletes.ts`, `lock.ts`, `service.ts` (phone glue), `hooks.ts`, `PhotoGate.tsx`, `PhotoView.tsx`), `features/lifestyle/cards.tsx` (Body card), `ui/TimeChart.tsx`, `theme/bodyArt.tsx`.
 - shared: `body.ts`, `body/trend.ts`, `body/navy.ts`, `commands/body.ts`, `commands/profile.ts` (weigh-ins), `PHOTOS` in `lifestyle-constants.ts`.
 
 ## Decisions
@@ -16,5 +16,6 @@ Weigh in in a few taps and see the smoothed trend, the weekly rate with its rang
 
 ## Gotchas
 - Photos are never plain on disk or on the wire: only `keepPhoto` writes them, sealed; `openPhotoUri` opens them in memory.
-- A phone without the key sees photos as locked until the 24-word phrase is entered; the phrase must match a photo's `key_id`.
+- One photo key per account (`photo_keys`, `set_photo_key`): a phone without it restores it from the 24-word phrase, which must match the account's key id; a new key is made only while the account names none.
+- Deleting a photo has Undo: it is held in the `photo-delete` draft for the snackbar's time, then deleted (`features/photos/deletes.ts`).
 - `record_body_photo` runs only after the upload; the queue's state is a phone-only draft (`photo-upload`).

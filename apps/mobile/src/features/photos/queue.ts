@@ -10,7 +10,7 @@
  * TUS: https://supabase.com/docs/guides/storage/uploads/resumable-uploads (POST creates the upload
  * and answers its Location; HEAD gives the offset reached; PATCH sends from it; chunks of 6 MB).
  */
-import { bodyPhotoPath, type CommandInput, type CommandName } from '@swole/shared';
+import { CommandError, bodyPhotoPath, type CommandInput, type CommandName } from '@swole/shared';
 
 export const PHOTO_BUCKET = 'body-photos';
 /** Supabase's resumable uploads take 6 MB chunks (all but the last exactly this size). */
@@ -35,6 +35,8 @@ export interface PhotoFiles {
   read(photoId: string): Promise<Uint8Array | null>;
   write(photoId: string, sealed: Uint8Array): Promise<void>;
   remove(photoId: string): Promise<void>;
+  /** The ids of every sealed file kept. */
+  list(): Promise<string[]>;
 }
 
 export interface HttpResponse {
@@ -53,6 +55,8 @@ export interface QueueDeps {
   files: PhotoFiles;
   drafts: { get<T>(kind: string, id: string): T | null; put(kind: string, id: string, value: unknown): void };
   run: <N extends CommandName>(name: N, input: CommandInput<N>) => Promise<unknown>;
+  /** A photo the record command refused for good (no consent, a key the account doesn't name): it is gone everywhere, and said so. */
+  refused: (item: UploadItem, reason: string) => void;
 }
 
 export interface PhotoQueue {
@@ -117,9 +121,26 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
       offset = Number(r.header('upload-offset') ?? offset + chunk.length);
     }
     if (cancelled.has(item.photoId)) return true;
-    await d.run('record_body_photo', { photoId: item.photoId, at: item.at, pose: item.pose, width: item.width, height: item.height, keyId: item.keyId });
+    try {
+      await d.run('record_body_photo', { photoId: item.photoId, at: item.at, pose: item.pose, width: item.width, height: item.height, keyId: item.keyId });
+    } catch (e) {
+      // Refused for a reason a retry doesn't change: the object leaves the bucket and the photo this
+      // phone, and the user is told. Anything else (offline, a server error) waits for the next run.
+      if (!(e instanceof CommandError) || (e.code !== 'forbidden' && e.code !== 'invalid')) throw e;
+      save(list().filter((i) => i.photoId !== item.photoId));
+      await removeUploaded(item.photoId, url, headers);
+      await d.files.remove(item.photoId);
+      d.refused(item, e.message);
+      return true;
+    }
     save(list().filter((i) => i.photoId !== item.photoId));
     return true;
+  }
+
+  /** Ends a TUS upload and removes the object it made, if any. */
+  async function removeUploaded(photoId: string, uploadUrl: string | null, headers: Record<string, string>) {
+    if (uploadUrl) await d.http('DELETE', uploadUrl, { ...headers, 'tus-resumable': '1.0.0' }).catch(() => null);
+    await d.http('DELETE', `${d.storageUrl}/object/${PHOTO_BUCKET}/${path(photoId)}`, headers).catch(() => null);
   }
 
   async function drain(): Promise<'done' | 'waiting'> {
@@ -150,9 +171,8 @@ export function createPhotoQueue(d: QueueDeps): PhotoQueue {
       save(list().filter((i) => i.photoId !== photoId));
       await running?.catch(() => 'waiting');
       const headers = await auth();
-      if (headers && item?.uploadUrl) await d.http('DELETE', item.uploadUrl, { ...headers, 'tus-resumable': '1.0.0' }).catch(() => null);
       // A finished upload left an object behind: remove it too.
-      if (headers) await d.http('DELETE', `${d.storageUrl}/object/${PHOTO_BUCKET}/${path(photoId)}`, headers).catch(() => null);
+      if (headers) await removeUploaded(photoId, item?.uploadUrl ?? null, headers);
       await d.files.remove(photoId);
     },
     run() {

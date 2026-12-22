@@ -50,3 +50,27 @@ export async function readPhoto(o: {
   }
   return { kind: 'ok', jpeg: openPhoto(o.key.key, photoAad(o.owner, o.photoId), sealed) };
 }
+
+/**
+ * Removes this phone's sealed copies of photos that are gone (deleted on another phone, or refused):
+ * every file `keep` doesn't name (a recorded photo, one on the upload queue, one whose delete is held).
+ */
+export async function sweepPhotoFiles(files: PhotoFiles, keep: (photoId: string) => boolean): Promise<number> {
+  let n = 0;
+  for (const id of await files.list())
+    if (!keep(id)) {
+      await files.remove(id);
+      n++;
+    }
+  return n;
+}
+
+/**
+ * What a phone with or without a photo key may do, by the key the account names (set_photo_key): a
+ * phone with none sets one up only while the account has none, else it restores the account's key
+ * from its phrase; a phone whose key isn't the account's (made offline on a second phone) restores too.
+ */
+export function photoKeyStep(phoneKeyId: string | null, accountKeyId: string | null): 'set_up' | 'restore' | 'open' {
+  if (!phoneKeyId) return accountKeyId ? 'restore' : 'set_up';
+  return accountKeyId && accountKeyId !== phoneKeyId ? 'restore' : 'open';
+}

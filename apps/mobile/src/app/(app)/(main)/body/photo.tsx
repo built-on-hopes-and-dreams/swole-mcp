@@ -1,12 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { View, useWindowDimensions } from 'react-native';
-import { guarded } from '../../../../features/diet/actions';
 import { dayTitle } from '../../../../features/diet/days';
 import { usePhotos } from '../../../../features/photos/hooks';
 import { PhotoGate } from '../../../../features/photos/PhotoGate';
 import { PhotoView } from '../../../../features/photos/PhotoView';
 import { POSE_LABEL } from '../../../../features/photos/poses';
-import { photoFiles, photoQueue, sharePhoto } from '../../../../features/photos/service';
+import { deletePhoto, sharePhoto } from '../../../../features/photos/service';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -19,7 +18,7 @@ import { useUserScope } from '../../../../user/UserScope';
 /**
  * One progress photo (lifestyle B-4): the photo, Compare from it, Share (on purpose, after a
  * confirmation, through the system share sheet; it never goes through Swole's server or a feed) and
- * Delete (after a confirmation: the bytes leave the bucket, so there is no Undo, ADR 0056).
+ * Delete with Undo (the photo hides at once; it is deleted, bytes and all, once the Undo has gone).
  */
 export default function PhotoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,16 +33,10 @@ export default function PhotoScreen() {
     const ok = await dialog.confirm({ title: 'Share this photo?', message: 'It leaves Swole as a plain photo to the app you pick. Swole can’t take it back from there.', confirmLabel: 'Share' });
     if (ok && !(await sharePhoto(engine.owner, photo))) notices.show({ key: 'photo:share', group: 'photos', title: "Couldn't share", body: 'This phone can’t open or share that photo right now.' });
   };
-  const remove = async () => {
+  const remove = () => {
     if (!photo) return;
-    const ok = await dialog.confirm({ title: 'Delete this photo?', message: 'It is deleted from this phone and from your private storage. This can’t be undone.', confirmLabel: 'Delete', tone: 'danger' });
-    if (!ok) return;
-    if (photo.uploading) await photoQueue(engine).cancel(photo.id);
-    else {
-      const r = await guarded(() => engine.run('delete_body_photo', { photoId: photo.id }));
-      if (!r) return;
-      await photoFiles(engine.owner).remove(photo.id);
-    }
+    // Hidden at once and deleted when the Undo has gone (lifestyle principle 10).
+    deletePhoto(engine, photo.id, `Deleted the ${POSE_LABEL[photo.pose as keyof typeof POSE_LABEL].toLowerCase()} photo`);
     router.back();
   };
   return (
@@ -57,7 +50,7 @@ export default function PhotoScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
               <GhostButton label="Compare" tone="accent" onPress={() => router.push({ pathname: '/body/compare', params: { pose: photo.pose, after: photo.id } })} />
               <GhostButton label="Share" glyph="share" onPress={() => void share()} />
-              <GhostButton label="Delete" tone="danger" glyph="trash" onPress={() => void remove()} />
+              <GhostButton label="Delete" tone="danger" glyph="trash" onPress={remove} />
             </View>
           </View>
         ) : (

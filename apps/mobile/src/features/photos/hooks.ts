@@ -1,6 +1,7 @@
 /**
  * The photo screens' reads: the user's progress photos (rows, which exist once a photo's upload
- * succeeded, plus the ones still on this phone's upload queue), this phone's photo key, and one
+ * succeeded, plus the ones still on this phone's upload queue, less any whose delete is held for
+ * Undo), this phone's photo key, and one
  * photo opened for drawing. Photos are the app's own: no agent reads or writes them (O-5).
  */
 import { useEffect, useState } from 'react';
@@ -8,6 +9,7 @@ import { draftsTable } from '../../data/engine';
 import { useLocal } from '../../data/hooks';
 import { useUserScope } from '../../user/UserScope';
 import { dayOfAt } from '../body/hooks';
+import { HELD_DRAFT, type HeldDelete } from './deletes';
 import { QUEUE_DRAFT, type UploadItem } from './queue';
 import { onPhotoKey, openPhotoUri, photoKey } from './service';
 import type { PhotoKey } from './store';
@@ -29,13 +31,15 @@ export function usePhotos(pose: string | null = null): Photo[] {
   const { engine } = useUserScope();
   return useLocal(
     engine,
-    ['body_photos', draftsTable(QUEUE_DRAFT.kind)],
+    ['body_photos', draftsTable(QUEUE_DRAFT.kind), draftsTable(HELD_DRAFT.kind)],
     () => {
+      // A photo deleted with Undo still pending is hidden.
+      const held = new Set((engine.drafts.get<HeldDelete[]>(HELD_DRAFT.kind, HELD_DRAFT.id) ?? []).map((h) => h.photoId));
       const saved = engine.aggregates('body_photo', {}, [['at', 'desc']]).map(({ value: p }) => ({ id: p.id, at: p.at, day: dayOfAt(p.at), pose: p.poseId, width: p.width, height: p.height, keyId: p.keyId, uploading: false }));
       const queued = (engine.drafts.get<UploadItem[]>(QUEUE_DRAFT.kind, QUEUE_DRAFT.id) ?? [])
         .filter((q) => !saved.some((s) => s.id === q.photoId))
         .map((q) => ({ id: q.photoId, at: q.at, day: dayOfAt(q.at), pose: q.pose, width: q.width, height: q.height, keyId: q.keyId, uploading: true }));
-      return [...queued, ...saved].filter((p) => !pose || p.pose === pose).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+      return [...queued, ...saved].filter((p) => !held.has(p.id) && (!pose || p.pose === pose)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
     },
     [pose],
   );
