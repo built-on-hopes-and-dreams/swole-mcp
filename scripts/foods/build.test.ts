@@ -174,9 +174,11 @@ describe('food meaning vectors (npm run foods:embed)', () => {
     try {
       writePack(b, join(dir, 'pack.db'));
       const db = new DatabaseSync(join(dir, 'pack.db'), { readOnly: true });
-      const rows = db.prepare('SELECT food_id, model, length(data) AS n FROM food_search_vectors ORDER BY food_id').all();
+      // Base64 text, as the catalogue deltas bring a vector (the API sends bytea as base64): one form on the phone.
+      const rows = db.prepare(`SELECT food_id, model, typeof(data) AS t, data FROM food_search_vectors ORDER BY food_id`).all() as { food_id: string; model: string; t: string; data: string }[];
       db.close();
-      assert.deepEqual(rows.map((r) => ({ ...r })), [
+      assert.ok(rows.every((r) => r.t === 'text'));
+      assert.deepEqual(rows.map((r) => ({ food_id: r.food_id, model: r.model, n: Buffer.from(r.data, 'base64').length })), [
         { food_id: 'f-cofid-egg', model: EMBEDDING_MODEL.id, n: EMBEDDING_MODEL.dims },
         { food_id: 'f-cofid-other', model: EMBEDDING_MODEL.id, n: EMBEDDING_MODEL.dims },
       ]);
