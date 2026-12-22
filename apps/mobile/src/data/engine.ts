@@ -101,6 +101,18 @@ export type MutationAnswer =
   | { status: 'committed'; seq: number | null; notices: Notice[] }
   | { status: 'rejected'; seq: number | null; notices: Notice[]; error: CommandErrorBody };
 
+/**
+ * engine.online's answer when the server committed the command but its rows haven't reached the phone
+ * (the pull failed, and once more): the change is saved and shows with a later sync, so its caller
+ * treats it as done (a username is locked) and never sends another.
+ */
+export class SavedNotShownError extends Error {
+  constructor() {
+    super("Saved, but it isn't showing on this phone yet. It will once you're back online.");
+    this.name = 'SavedNotShownError';
+  }
+}
+
 /** A command the server refused: shown under "Couldn't sync" with Try again and Discard. */
 export interface RejectedChange {
   changeId: string;
@@ -192,7 +204,8 @@ export interface Engine {
    * sync"). Out of reach before it is numbered: the sync's failure is thrown and nothing is kept. The
    * connection lost after: that failure is thrown, the mutation stays queued for the next sync (the
    * server may already have it; a retry of the same mutation never writes twice), and a later refusal
-   * is listed like any other command's.
+   * is listed like any other command's. Committed but its rows not pulled: one more sync, and if they
+   * still haven't arrived, SavedNotShownError (the change is saved; its caller must not send another).
    */
   online(name: string, input: unknown): Promise<OnlineResult>;
   /** The owner's rows of a table (name `owner_id` for the catalogue's), synchronously. */
@@ -578,6 +591,12 @@ export function createEngine(deps: EngineDeps): Engine {
     const a = answer as MutationAnswer | null;
     if (a?.status === 'rejected') throw new CommandError(a.error.error, a.error.message, a.error.detail);
     if (a && acked) return { changeId, seq: a.seq, notices: a.notices };
+    if (a) {
+      // Committed, but the pull that brings its rows failed: one more sync, then it is saved but not shown.
+      await sync();
+      if (await locked(() => !sql.getFirstSync('SELECT 1 FROM _pending WHERE change_id = ?', changeId))) return { changeId, seq: a.seq, notices: a.notices };
+      throw new SavedNotShownError();
+    }
     throw lastFailure ?? new Error(`${name} was sent but its answer has not arrived yet`);
   }
 

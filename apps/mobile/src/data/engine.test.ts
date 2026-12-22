@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { CATALOGUE_ACCOUNT, CommandError, type SyncPushRequest } from '@swole/shared';
 import { nodeSqlite, testEngine } from '../../test/node-sqlite';
 import { applyRelease, catalogRev, forgetCatalogRevs, prepareCatalog } from './catalog';
-import { draftsTable } from './engine';
+import { draftsTable, SavedNotShownError } from './engine';
 import { prepareUserDb, readMeta, writeMeta } from './schema';
 
 const ME = '00000000-0000-4000-8000-000000000001';
@@ -192,6 +192,38 @@ test('a server-only command (set_username) is pushed as the next mutation and aw
   const offline = testEngine(ME);
   await assert.rejects(offline.engine.online('set_username', { username: 'mike_t' }), (e) => (e as { status?: number }).status === 0);
   assert.equal(offline.engine.status().pending, 0, 'not numbered while the server is out of reach');
+});
+
+test('a server-only command the server committed while its pull failed: one more sync brings it, or the error says it was saved but is not shown yet', async () => {
+  const quiet = { rows: [], cursor: 0, more: false, catalog: { exercises: 0, foods: 0 } };
+  const phone = (pullFails: (n: number) => boolean) => {
+    let last = 0;
+    let pulls = 0;
+    const t = testEngine(ME, {
+      transport: {
+        register: async (b) => ({ clientId: b.clientId, lastMutationId: 0 }),
+        push: async (b) => {
+          last = b.mutations.at(-1)!.id;
+          return { lastMutationId: last, results: b.mutations.map((m) => ({ id: m.id, status: 'committed' as const, seq: m.id, notices: [] })) };
+        },
+        pull: async () => {
+          if (pullFails(++pulls)) throw Object.assign(new Error('offline'), { status: 0 });
+          return { ...quiet, lastMutationId: last };
+        },
+      },
+    });
+    writeMeta(t.sql, 'cursor', '0');
+    return t.engine;
+  };
+  // Pulls: 1 the sync before numbering, 2 the one after the push (lost), 3 the one more.
+  const once = phone((n) => n === 2);
+  const r = await once.online('set_username', { username: 'mike_t' });
+  assert.equal(r.seq, 1);
+  assert.equal(once.status().pending, 0, 'the one more sync acknowledged it');
+
+  const down = phone((n) => n >= 2);
+  await assert.rejects(down.online('set_username', { username: 'mike_t' }), (e) => e instanceof SavedNotShownError);
+  assert.equal(down.status().pending, 1, 'it is acknowledged with a later pull');
 });
 
 test('a server-only command whose caller is gone (the app was killed while it waited) is not awaited after the restart: its refusal is listed under "Couldn\'t sync"', async () => {

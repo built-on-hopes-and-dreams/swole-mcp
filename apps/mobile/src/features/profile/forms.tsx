@@ -45,8 +45,10 @@ const measureError = (v: number | null, schema: typeof statureSchema, missing: s
 // ── Basics: picture, username (locked once saved), email (fixed), display name ─────────────────
 
 export function useBasicsForm(profile: Profile) {
-  const locked = profile.username !== null;
   const [username, setUsername] = useState(profile.username ?? '');
+  // Saved on the server but its row not on the phone yet (basicsSaveFailure): locked as if it were.
+  const [kept, setKept] = useState(false);
+  const locked = profile.username !== null || kept;
   const [displayName, setDisplayName] = useState(profile.displayName ?? '');
   const [touched, setTouched] = useState(false);
   const status = useUsernameStatus(username, !locked);
@@ -62,6 +64,7 @@ export function useBasicsForm(profile: Profile) {
     locked, username, setUsername, displayName, setDisplayName, status, valid, patch, dirty,
     errors: { username: usernameError, displayName: touched ? firstError(dn) : null },
     touch: () => setTouched(true),
+    keepName: () => setKept(true),
   };
 }
 export type BasicsForm = ReturnType<typeof useBasicsForm>;
