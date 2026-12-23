@@ -1,5 +1,6 @@
 # Render Blueprint for the API. Spec: https://render.com/docs/blueprint-spec
-# Deploys are triggered by CI / `npm run deploy:api` (deploy hook), not by every commit.
+# scripts/deploy/api.mjs makes the service what this file says on every deploy, then deploys main's commit
+# (docs/ci-cd.md). It is also where the pipeline reads the Supabase project from.
 services:
   - type: web
     name: swole-mcp-api
@@ -18,6 +19,6 @@ services:
       - key: SUPABASE_PUBLISHABLE_KEY
         value: sb_publishable_8fWPLCfP8afKxOS6YuYFYA_E6N6-8Ia
       - key: SUPABASE_SECRET_KEY
-        sync: false # entered in the Render Dashboard
+        sync: false # entered in the Render Dashboard once
       - key: DATABASE_URL
-        sync: false # swole_api through the Supavisor pooler (transaction mode), entered in the Render Dashboard
+        sync: false # swole_api through the Supavisor pooler (transaction mode), made and set by the pipeline (api-login.mjs)

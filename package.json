@@ -39,18 +39,21 @@
     "android:local": "node scripts/dev/android-local.mjs",
     "android:build-dev": "npm run build:dev -w @swole/mobile",
     "android:install-dev": "npm run install:dev -w @swole/mobile",
+    "deploy:check": "node --env-file-if-exists=.env.deploy scripts/deploy/check.mjs",
     "deploy:db": "node --env-file-if-exists=.env.deploy scripts/deploy/db.mjs",
     "deploy:api": "node --env-file-if-exists=.env.deploy scripts/deploy/api.mjs",
     "deploy:mobile": "node --env-file-if-exists=.env.deploy scripts/deploy/mobile.mjs",
-    "deploy:cutover": "node --env-file-if-exists=.env.deploy scripts/deploy/cutover.mjs",
-    "deploy": "npm run deploy:db && npm run deploy:api && npm run deploy:mobile"
+    "deploy:photos": "node --env-file-if-exists=.env.deploy scripts/deploy/photos.mjs",
+    "deploy": "npm run deploy:check && npm run deploy:db && npm run deploy:api && npm run deploy:mobile && npm run deploy:photos"
   },
   "devDependencies": {
     "patch-package": "^8.0.1",
+    "postgres": "^4.3.0",
     "supabase": "^3.6.0",
     "tsx": "^4.23.16",
     "turbo": "^2.11.14",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "yaml": "^2.9.1"
   },
   "packageManager": "npm@11.4.2",
   "react-native-executorch": {

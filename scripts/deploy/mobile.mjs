@@ -1,37 +1,56 @@
-// EAS: if no build has this native fingerprint, start a cloud build; then publish an OTA update.
-//   npm run deploy:mobile                  build when native code changed, and always an update
-//   npm run deploy:mobile -- --no-update   the build only: for a first install, whose build already has this
-//                                          commit's JS (an update needs Metro, too much for a small shell)
-// Auth: EXPO_TOKEN (CI) or `npx eas-cli login` (laptop). App env vars come from the EAS "preview" environment.
+// The app step, on Expo: a cloud build (APK) when native code changed since the last one, else an
+// over-the-air update. The app's settings are written to Expo's "preview" environment first, from the
+// same places the API's come from.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { out, run } from './lib.mjs';
+import { head, need, out, run } from './lib.mjs';
+import { findService, renderApi } from './render.mjs';
+import { readSettings } from './settings.mjs';
 
-const profile = process.env.EAS_PROFILE ?? 'preview';
+const PROFILE = 'preview';
 const cwd = new URL('../../apps/mobile/', import.meta.url);
 // eas-cli is not a repo dependency (its optional TS peer breaks the lockfile across OSes); pinned here.
 const EAS_CLI = 'npx -y eas-cli@28.3.1';
-export const eas = (args) => `${EAS_CLI} ${args} --non-interactive`;
-export const easOut = (args) => out(eas(args), { cwd });
-/** The variables of an environment (`env:list` never asks anything and refuses --non-interactive). */
-export const easEnv = (environment, scope) => out(`${EAS_CLI} env:list ${environment} --scope ${scope}`, { cwd });
+const eas = (args) => `${EAS_CLI} ${args} --non-interactive`;
 
-/** Build states that end without an app to install: only these don't count as this fingerprint's build. */
+/** Build states that end without an app to install: only these don't count as this native code's build. */
 const DEAD = ['ERRORED', 'CANCELED', 'PENDING_CANCEL'];
 export const usable = (builds) => builds.filter((b) => !DEAD.includes(String(b.status).toUpperCase()));
 
-/** Starts a cloud build unless one with this native code is done or on its way. */
-export function buildApp() {
-  const fp = JSON.parse(easOut(`fingerprint:generate --platform android --build-profile ${profile} --json`)).hash;
-  if (!fp) throw new Error('Could not compute native fingerprint');
-  const [build] = usable(JSON.parse(easOut(`build:list --platform android --build-profile ${profile} --fingerprint-hash ${fp} --limit 10 --json`)));
-  if (build) console.log(`fingerprint=${fp}: build ${build.id} has this native code (${build.status}), skipping build.`);
-  else run(eas(`build --platform android --profile ${profile} --no-wait`), { cwd });
-}
+/** Expo's "preview" variables: what the app is built with (docs/ci-cd.md). All public. */
+export const appEnv = (settings, apiUrl) => ({
+  EXPO_PUBLIC_API_BASE_URL: apiUrl,
+  EXPO_PUBLIC_SUPABASE_URL: settings.plain.SUPABASE_URL,
+  EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: settings.plain.SUPABASE_PUBLISHABLE_KEY,
+});
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  buildApp();
-  if (!process.argv.includes('--no-update')) {
-    const sha = process.env.GITHUB_SHA ?? out('git rev-parse --short HEAD');
-    run(eas(`update --channel ${profile} --environment ${profile} --platform android --message "OTA ${sha}"`), { cwd });
+function pushEnv(vars) {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-eas-'));
+  try {
+    const file = join(dir, 'preview.env');
+    writeFileSync(file, Object.entries(vars).map(([k, v]) => `${k}=${v}\n`).join(''));
+    // env:push never asks with --force, and refuses --non-interactive.
+    run(`${EAS_CLI} env:push ${PROFILE} --path "${file}" --force`, { cwd });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 }
+
+async function main() {
+  need('EXPO_TOKEN', 'RENDER_API_KEY');
+  const settings = readSettings();
+  const service = await findService(renderApi(process.env.RENDER_API_KEY), settings.service);
+  pushEnv(appEnv(settings, service.url));
+
+  const fp = JSON.parse(out(eas(`fingerprint:generate --platform android --build-profile ${PROFILE} --json`), { cwd })).hash;
+  if (!fp) throw new Error('Could not compute the native fingerprint.');
+  const [build] = usable(JSON.parse(out(eas(`build:list --platform android --build-profile ${PROFILE} --fingerprint-hash ${fp} --limit 10 --json`), { cwd })));
+  // A new build has this commit's JS in it already.
+  if (!build) return run(eas(`build --platform android --profile ${PROFILE} --no-wait`), { cwd });
+  console.log(`The native code hasn't changed since build ${build.id} (${build.status}): sending an update.`);
+  run(eas(`update --channel ${PROFILE} --environment ${PROFILE} --platform android --message "OTA ${head().slice(0, 7)}"`), { cwd });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

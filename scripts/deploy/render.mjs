@@ -1,0 +1,69 @@
+// Render's REST API (https://api-docs.render.com), as far as the pipeline uses it.
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+export function renderApi(key, fetchFn = fetch) {
+  return async (method, path, body) => {
+    const res = await fetchFn(`https://api.render.com/v1${path}`, {
+      method,
+      headers: { authorization: `Bearer ${key}`, accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body && JSON.stringify(body),
+    });
+    const text = await res.text();
+    // Variables hold secrets, and an error might repeat what was sent.
+    if (!res.ok) throw new Error(`Render ${method} ${path}: HTTP ${res.status}${path.includes('/env-vars') ? '' : ` ${text.slice(0, 300)}`}`);
+    return text ? JSON.parse(text) : null;
+  };
+}
+
+/** The one service of that name: its id, branch, auto-deploy setting and public https origin. */
+export async function findService(render, name) {
+  const found = (await render('GET', `/services?name=${encodeURIComponent(name)}&limit=20`)).map((x) => x.service).filter((s) => s.name === name);
+  if (found.length !== 1) throw new Error(`Render shows ${found.length} services named ${name} for this key, not one. Create it once from render.yaml (docs/ci-cd.md).`);
+  const [s] = found;
+  const url = new URL(s.serviceDetails.url).origin;
+  if (!url.startsWith('https://')) throw new Error(`Render gives ${name} the address ${url}, not an https one.`);
+  return { id: s.id, branch: s.branch, autoDeployTrigger: s.autoDeployTrigger, url };
+}
+
+export const readEnv = async (render, id) => Object.fromEntries((await render('GET', `/services/${id}/env-vars?limit=100`)).map(({ envVar }) => [envVar.key, envVar.value]));
+
+/** Makes the service what render.yaml says. Resolves true when something changed that a running API doesn't have yet. */
+export async function applySettings(render, service, { branch, autoDeployTrigger }, wanted, log = console.log) {
+  const patch = {
+    ...(service.branch !== branch ? { branch } : {}),
+    ...(service.autoDeployTrigger !== autoDeployTrigger ? { autoDeployTrigger } : {}),
+  };
+  if (Object.keys(patch).length) {
+    await render('PATCH', `/services/${service.id}`, patch);
+    log(`Render: set ${Object.keys(patch).join(', ')}.`);
+  }
+  const current = await readEnv(render, service.id);
+  const changed = Object.keys(wanted).filter((k) => current[k] !== wanted[k]);
+  for (const k of changed) await render('PUT', `/services/${service.id}/env-vars/${k}`, { value: wanted[k] });
+  if (changed.length) log(`Render: set ${changed.join(', ')}.`);
+  return changed.length > 0;
+}
+
+/** The commit that is live now, or null. */
+export async function liveCommit(render, id) {
+  const live = (await render('GET', `/services/${id}/deploys?status=live&limit=1`))[0]?.deploy;
+  return live?.status === 'live' ? (live.commit?.id ?? null) : null;
+}
+
+const FAILED = ['build_failed', 'update_failed', 'pre_deploy_failed', 'canceled', 'deactivated'];
+
+/** Deploys `commit` and resolves once it is live. */
+export async function deploy(render, id, commit, { pollMs = 10_000, limitMs = 25 * 60_000, log = console.log } = {}) {
+  const started = await render('POST', `/services/${id}/deploys`, { commitId: commit });
+  // A 202 (queued behind another deploy) has no body: the newest deploy of this commit is it.
+  const newest = async () => (await render('GET', `/services/${id}/deploys?limit=20`)).map((x) => x.deploy).find((d) => d.commit?.id === commit);
+  let last = null;
+  for (let waited = 0; ; waited += pollMs) {
+    const d = started?.id ? await render('GET', `/services/${id}/deploys/${started.id}`) : await newest();
+    if (d && d.status !== last) log(`Render: ${(last = d.status).replaceAll('_', ' ')}`);
+    if (d?.status === 'live') return;
+    if (d && FAILED.includes(d.status)) throw new Error(`Render's deploy ended as ${d.status}. Its log is on the service's page in Render.`);
+    if (waited >= limitMs) throw new Error(`Render's deploy is still ${last ?? 'queued'} after ${limitMs / 60_000} minutes.`);
+    await sleep(pollMs);
+  }
+}

@@ -1,75 +1,63 @@
 # CI/CD
 
-One stage only: **preview**. Push to `main` = deploy what changed.
-Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI and on a laptop.
+One stage only: **preview**. A merge to `main` deploys everything that changed: database, API, app. Nobody runs a step by hand, the first deploy included (ADR 0061).
+All logic is in `scripts/deploy/*.mjs`; the workflow only says where, when and with which keys it runs, so another CI can run the same scripts.
 
 | Workflow | When | Does |
 |---|---|---|
-| `ci.yml` | every PR (+ called by deploy) | `npm ci`, typecheck, tests, muscle-atlas check, API bundle, Android JS bundle |
-| `deploy.yml` | push to `main`, manual | verify → **database** → **api** + **mobile**, each only if affected (manual run = all) |
+| `ci.yml` | every PR (+ called by deploy) | `npm ci`, typecheck, tests, muscle-atlas check, API bundle, Android JS bundle. Has no keys |
+| `deploy.yml` | push to `main`; manual run on `main` | `ci.yml`, then the steps below in order, each with only the keys it uses |
 
-| Part | Script | Does |
+| Step | Script | Does |
 |---|---|---|
-| database | `npm run deploy:db` | `supabase link` → `db push --remote --include-seed` → `config push` → edge functions (`--use-api`) → `npm run db:seed` once it exists → `npm run catalog:images -- --remote` (copies exercise photos the bucket lacks, about 865 the first time; fails if any can't be copied, re-run to finish; a photo its source says is gone only warns) |
-| api | `npm run deploy:api` | POST Render deploy hook → Render builds `apps/api/Dockerfile` from the latest commit on `main` |
-| mobile | `npm run deploy:mobile` | native fingerprint unchanged → OTA update only; changed → EAS cloud build (APK) + OTA update. Channel/env `preview` |
+| Keys | `deploy:check` | names every missing key at once, before anything is touched |
+| Database | `deploy:db` | a private, checked backup while the old app is still in place (below) → `supabase db push --include-seed` (migrations and seeds it doesn't have) → `config push` (auth settings from `supabase/config.toml`, Site URL = Render's address) → edge functions |
+| API | `deploy:api` | makes Render's service what `render.yaml` says (branch, auto-deploy, variables) → deploys this exact commit if the API changed since the one that is **live** → waits until it is live and `/health` answers |
+| App | `deploy:mobile` | writes Expo's `preview` variables → an EAS cloud build (APK) if native code changed, else an over-the-air update |
+| Exercise photos | `deploy:photos` | copies the ones the bucket lacks (about 865 the first time). Last, so a slow source holds nothing back; if some fail, the next run copies the rest |
 
-## What triggers what (tested 2026-12-12)
+Every step looks at what is there and does only what is missing, so a failed run is fixed by running it again, and the next merge catches up on whatever a failed one left.
 
-| Change | db | api | mobile |
+## What was one-time and now isn't
+- **The old app's tables.** The 12 old migrations stay in the repo. `20261219000000_archive_old_app.sql` moves the old tables, rows and all, from `public` to the schema `old_app`, where no role, Data API or trigger reaches them; deleting an account still deletes its old rows. The relational schema (`20261220000000_baseline.sql`) follows. A plain `db push` does it, on the hosted database and on a new one alike. Dropping `old_app` is a later migration, when the owner says so.
+- **The backup before it** (`backup.mjs`). While the old tables are still in `public`, the database is dumped to the private bucket `database-backups` (Supabase → Storage), read back, compared, and its row counts checked against the live tables. If any of that fails, the deploy stops before the first migration. Afterwards it does nothing. Never in Actions artifacts or logs: it holds sign-in accounts.
+- **The API's database login** (`api-login.mjs`). If Render's `DATABASE_URL` is missing or its password is refused, a new password is made, given to the database as a SCRAM verifier, tried, and set on Render. Otherwise nothing changes. The URL asks for TLS.
+
+## What triggers what
+
+| Change | Database | API | App |
 |---|---|---|---|
-| `apps/api/**` or an api-only dependency | – | ✓ | – |
-| `apps/mobile/**` or a mobile-only dependency | – | – | ✓ |
-| `packages/shared/**` or a shared dependency | – | ✓ | ✓ |
-| `supabase/**`, `data/**` | ✓ | – | – |
-| `deploy.yml`, `turbo.json`, manual run | ✓/all | ✓ | ✓ |
-| docs only | – | – | – |
+| any merge | checks, applies what is new | checks its settings | an update, at least |
+| `apps/api`, `packages/shared`, their dependencies, `.dockerignore`, `tsconfig.base.json`, root `package.json`, a Render variable | | new deploy | |
+| native code, Expo config or a native dependency | | | new APK to install from expo.dev |
 
-- api/mobile detection: `turbo query affected` (follows the package graph, diffs the lockfile per package).
-- Mobile JS-only change → same native fingerprint → OTA only. Build number is managed by EAS (`appVersionSource: remote`), so it never changes the fingerprint.
+- "API changed" is Turborepo's `query affected` between the commit that is live on Render and this one.
+- The build number is managed by EAS (`appVersionSource: remote`), so it never changes the native fingerprint.
 
-## Manual deploy from the laptop (when Actions can't run)
-1. Once: `npx supabase login`, `npx eas-cli login`, `cp .env.deploy.example .env.deploy` and fill it.
-2. Push your commit (Render and EAS build from what's on GitHub / your checkout).
-3. `npm run deploy` (all) or `npm run deploy:db` / `deploy:api` / `deploy:mobile`.
+## Keys
+GitHub → Settings → Environments → `preview` → secrets. This is the only thing typed by hand, once each: a key can't be in the repo.
 
-## One-time move to the single baseline (relational schema, ADR 0047)
-The hosted database still has the 12 old migrations; this branch replaces them with one baseline, so `deploy:db` would stop on the history mismatch. Once, from the laptop (`.env.deploy`, `npx supabase login`, Docker running for `supabase db dump`):
-1. `npm run deploy:cutover -- --yes-replace-hosted-schema`. It backs up schema and data (sign-in accounts included) to `~/swole-backups/<project>-<time>/`, outside the repo; in one transaction drops every old object in `public`, the old storage and realtime policies and the old auth trigger (with its function); marks the 12 old migrations reverted and pushes the baseline and seeds; checks the history and that every sign-in account has an app account; sets swole_api's password (sent as a SCRAM verifier) and writes the API's `DATABASE_URL` to `render-DATABASE_URL.txt` in the backup folder; copies missing exercise photos. It never runs `supabase db reset --remote`, which empties the auth tables.
-2. Render → swole-mcp-api → Environment → `DATABASE_URL` = that file's line.
-3. `npm run deploy`.
-Wiped: every table of the old app in `public` (workouts, templates, routines, profiles, feed, agent grants). Kept: sign-in accounts (`auth.users`; everyone onboards again) and storage files (avatars, exercise photos). Rollback: restore `schema.sql` and `data.sql` from the backup folder with psql into a fresh project, then deploy the old commit.
+| Secret | From |
+|---|---|
+| `SUPABASE_ACCESS_TOKEN` | Supabase → Account → Access Tokens |
+| `SUPABASE_DB_PASSWORD` | Supabase → project → Database → Settings |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` | Google Cloud → Credentials → the web OAuth client |
+| `RENDER_API_KEY` | Render → Account Settings → API Keys |
+| `EXPO_TOKEN` | Expo org → Access tokens → robot, role Developer |
 
-A run that was cut off is just run again: once the history holds only the baseline, nothing is backed up or dropped any more and the rest finishes (cutover.mjs).
+No GitHub variables are used: the Supabase project, its public key and the service's name are read from `render.yaml`, the API's address from Render.
 
-## First deploy from a phone (repo private, no laptop, no Actions)
-`scripts/deploy/phone.sh` does the cutover, the API and the app build in one run, in [Google Cloud Shell](https://shell.cloud.google.com) (free; a Debian machine with Docker, Node and nvm, `$HOME` kept, the rest gone when the session ends after 40 idle minutes). Paste one line; paste it again after a dropped connection:
+**In a public repo:** a pull request, from a fork too, runs `ci.yml` alone, with no keys and a read-only token. The `deploy` job runs only on `main`. Actions are pinned to a commit. Set once in GitHub, since a workflow can't change its own repo's settings: environment `preview` → deployment branches → `main` only; Actions → approval for all outside contributors; protect `main` from force-pushes.
 
-```
-(command -v gh || (sudo apt-get update && sudo apt-get install -y gh)) && (gh auth status || gh auth login -h github.com -p https -w) && gh auth setup-git && ([ -d ~/swole-mcp ] || git clone -b claude/phone-build --single-branch https://github.com/built-on-hopes-and-dreams/swole-mcp.git ~/swole-mcp) && git -C ~/swole-mcp pull --ff-only && bash ~/swole-mcp/scripts/deploy/phone.sh
-```
+## By hand from a laptop (when CI can't run)
+`cp .env.deploy.example .env.deploy`, fill it, have Docker running (`supabase db dump`), push the commit, then `npm run deploy` (or one `deploy:*` step). Same scripts, same order.
 
-- It asks for a Supabase access token, the database password, a Render API key and an Expo access token, checks them (the password is proven by the backup), the service on Render and Expo's `preview` variables, and only then changes anything. The wipe waits for the word WIPE.
-- It points Render at the branch that was cloned and deploys that exact commit, so nothing is merged. `render.yaml` still says `main`: once the branch is merged, set Render → swole-mcp-api → Settings → Branch back to `main`.
-- It starts the app build only (`deploy:mobile -- --no-update`'s part): a fresh install already has that commit's JS.
-- Expo's website ("Build from GitHub") can't replace it: it needs an `image` in eas.json and the repo linked, and does nothing for the database or Render.
-- Running it again after it has finished gives the API's login a new password, so the API can't reach its data until that run's deploy is live.
-- Afterwards, delete the tokens you made for it on Supabase, Render and Expo.
+## Made once, outside the repo
+These exist already; a new project needs them again. Render service: New → Blueprint → this repo (`render.yaml`), with `SUPABASE_SECRET_KEY` entered there. Android keystore: `npx eas-cli credentials -p android` in `apps/mobile` (EAS makes it, only interactively). The Supabase project, the Expo project and the Google OAuth client.
 
-## Configuration
+**EAS**, optional, by hand: `EXPO_PUBLIC_GRIEVANCE_CONTACT`, `EXPO_PUBLIC_PRIVACY_POLICY_URL` in the `preview` environment.
 
-**GitHub** → repo Settings → Environments → `preview`
-- Secrets: `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_SECRET_KEY`, `EXPO_TOKEN`, `API_DEPLOY_HOOK_URL`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` (`deploy:db` refuses to run without these two and `API_PUBLIC_URL`)
-- Variables: `SUPABASE_PROJECT_ID`, `SUPABASE_URL`, `API_PUBLIC_URL` (the Render URL; becomes Supabase's Site URL)
-
-**EAS** (Expo) → project → Environment variables → `preview` (plain text; used by builds and updates):
-`EXPO_PUBLIC_API_BASE_URL` (Render URL), `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-
-**Render** (API host): defined in `render.yaml` (Blueprint, validated against Render's schema). Create once: Render → **New → Blueprint** → connect `swole-mcp` → **Deploy Blueprint**, enter `DATABASE_URL` (required: the `swole_api` role through the Supavisor pooler in transaction mode; every data route uses it, ADR 0048) and `SUPABASE_SECRET_KEY` (Supabase's admin APIs only: Storage clean-up and Auth). Then copy the service's **Deploy Hook** to `API_DEPLOY_HOOK_URL`.
-
-## One-time setup (not automatable)
-1. Expo robot token: org **swole-mcp** → Access tokens → Add robot → role **Developer** → `EXPO_TOKEN`.
-2. Android keystore on EAS (CI can't create it): from `apps/mobile`, `npx eas-cli credentials -p android` → profile `preview` → new keystore.
+**Local API:** `apps/api/.env` (`.env.example`).
 
 ## Rules
 - Anything repeatable (migrations, seeds, catalog imports, builds) goes in a deploy script, not manual steps.
