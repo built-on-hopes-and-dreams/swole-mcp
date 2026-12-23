@@ -43,7 +43,7 @@ function seen() {
       if (!stuck) return nodes;
       if (/swole/i.test(stuck.text)) throw new Error(`the app froze: ${stuck.text}`);
       console.log(`${since()} s: ${stuck.text}`);
-      const goOn = nodes.find((n) => n.text === 'Wait');
+      const goOn = nodes.find((n) => n.text === 'Close app');
       if (goOn) tap(goOn);
     } catch (e) {
       if (/the app froze/.test(e.message)) throw e;
@@ -125,6 +125,8 @@ try {
   sh('settings', 'put', 'global', 'window_animation_scale', '1');
   // Typed as on a real keyboard, so the one on the screen never covers what is tapped next.
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
+  // From here on the phone shows no such windows; if the app itself freezes, its log says so.
+  sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
   adb(['logcat', '-c']);
   open();
   await find(/^/, { ms: 120_000, kind: 'EditText' });
