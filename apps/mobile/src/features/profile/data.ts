@@ -82,6 +82,22 @@ export function useLocalProfile(): Profile | null {
 }
 
 /**
+ * The user's username, which is permanent once saved: the one on their row, or the one the server has
+ * saved whose row hasn't reached this phone yet. Null while they can still choose. One rule for every
+ * form and visit, read from the engine, so leaving a screen or restarting the app never unlocks it.
+ */
+export function savedUsername(engine: Pick<Engine, 'savedNotShown'>, profile: Pick<Profile, 'username'>): string | null {
+  const [waiting] = engine.savedNotShown('set_username') as { username: string }[];
+  return profile.username ?? waiting?.username ?? null;
+}
+
+/** `savedUsername`, kept live. */
+export function useSavedUsername(profile: Profile): string | null {
+  const { engine } = useUserScope();
+  return useLocal(engine, ['_pending'], () => savedUsername(engine, profile), [profile.username]);
+}
+
+/**
  * Runs one profile save as the commands it is made of, in order. The username first and awaited
  * (server-only: unique across accounts): it resolves with the row on the phone, so a later
  * complete_onboarding, run on the phone, sees it.

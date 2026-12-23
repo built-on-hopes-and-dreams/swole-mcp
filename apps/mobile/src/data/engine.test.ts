@@ -390,3 +390,92 @@ test('a stop whose work under way failed still stops: it rejects with that failu
   await assert.rejects(stopped, broken, "the stop says what failed under it");
   assert.throws(() => engine.read('workouts'), EngineStoppedError, 'counts as closed: the host closes the file next');
 });
+
+/** A phone whose server refuses the commands `refuse` names an error for and commits the rest; offline until `connect`. */
+function refusingPhone(refuse: (m: SyncPushRequest['mutations'][number]) => string | null) {
+  let last = 0;
+  let online = false;
+  const reach = () => {
+    if (!online) throw Object.assign(new Error('offline'), { status: 0 });
+  };
+  const t = testEngine(ME, {
+    transport: {
+      register: async (b) => (reach(), { clientId: b.clientId, lastMutationId: 0 }),
+      push: async (b) => {
+        reach();
+        last = b.mutations.at(-1)!.id;
+        return {
+          lastMutationId: last,
+          results: b.mutations.map((m) => {
+            const error = refuse(m);
+            return error ? { id: m.id, status: 'rejected' as const, notices: [], error: { error: error as 'conflict', message: `refused: ${error}`, detail: {} } } : { id: m.id, status: 'committed' as const, seq: m.id, notices: [] };
+          }),
+        };
+      },
+      pull: async () => (reach(), { rows: [], cursor: 0, more: false, lastMutationId: last, catalog: { exercises: 0, foods: 0 } }),
+    },
+  });
+  writeMeta(t.sql, 'cursor', '0');
+  return { ...t, connect: () => void (online = true) };
+}
+
+test('a change undone offline that the server then refuses is not listed under "Couldn\'t sync", and neither is its undo', async () => {
+  const p = refusingPhone((m) => (m.command === 'set_photo_key' ? 'conflict' : m.command === 'undo_change' ? 'not_found' : null));
+  const named = await p.engine.run('set_photo_key', { keyId: '0123456789abcdef' });
+  await p.engine.undo(named.changeId!);
+  assert.equal(p.engine.status().pending, 2);
+  p.connect();
+  await p.engine.sync();
+  assert.equal(p.engine.status().pending, 0, 'both answered');
+  assert.deepEqual(p.engine.rejected(), [], 'the user had taken it back: nothing to try again');
+  assert.deepEqual(p.engine.read('photo_keys'), []);
+});
+
+test('a refused undo of a change the server did make is listed, whatever the reason', async () => {
+  for (const why of ['conflict', 'not_found']) {
+    const p = refusingPhone((m) => (m.command === 'undo_change' ? why : null));
+    const w = await p.engine.run('start_workout', { name: 'Garage' });
+    await p.engine.undo(w.changeId!);
+    p.connect();
+    await p.engine.sync();
+    assert.deepEqual(p.engine.rejected().map((r) => [r.command, r.error.error]), [['undo_change', why]]);
+  }
+});
+
+test('an undo of a save whose named part was refused is listed naming a part the server has, so Try again can work', async () => {
+  const groupId = '7a1f0c2e-1111-4222-8333-944455556666';
+  const p = refusingPhone((m) => (m.command === 'undo_change' ? 'not_found' : m.command === 'set_photo_key' ? 'conflict' : null));
+  const made = await p.engine.run('start_workout', { name: 'Garage' }, { groupId });
+  const refused = await p.engine.run('set_photo_key', { keyId: '0123456789abcdef' }, { groupId });
+  await p.engine.undo(refused.changeId!);
+  p.connect();
+  await p.engine.sync();
+  assert.deepEqual(p.engine.rejected().map((r) => [r.command, r.input]), [['undo_change', { changeId: made.changeId }]]);
+});
+
+test('a username the server saved but this phone cannot show yet stays known after a restart, and goes once its row arrives', async () => {
+  let last = 0;
+  let pulls = true;
+  const transport = {
+    register: async (b: { clientId: string }) => ({ clientId: b.clientId, lastMutationId: 0 }),
+    push: async (b: SyncPushRequest) => {
+      last = b.mutations.at(-1)!.id;
+      pulls = false;
+      return { lastMutationId: last, results: b.mutations.map((m) => ({ id: m.id, status: 'committed' as const, seq: m.id, notices: [] })) };
+    },
+    pull: async () => {
+      if (!pulls) throw Object.assign(new Error('offline'), { status: 0 });
+      return { rows: [], cursor: 0, more: false, lastMutationId: last, catalog: { exercises: 0, foods: 0 } };
+    },
+  };
+  const first = testEngine(ME, { transport });
+  writeMeta(first.sql, 'cursor', '0');
+  assert.deepEqual(first.engine.savedNotShown('set_username'), []);
+  await assert.rejects(first.engine.online('set_username', { username: 'mike_t' }), (e) => e instanceof SavedNotShownError);
+  assert.deepEqual(first.engine.savedNotShown('set_username'), [{ username: 'mike_t' }]);
+  const again = testEngine(ME, { transport, sql: first.sql });
+  assert.deepEqual(again.engine.savedNotShown('set_username'), [{ username: 'mike_t' }], 'the form is still locked after a restart');
+  pulls = true;
+  await again.engine.sync();
+  assert.deepEqual(again.engine.savedNotShown('set_username'), []);
+});

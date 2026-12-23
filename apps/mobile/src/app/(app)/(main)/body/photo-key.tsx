@@ -25,7 +25,7 @@ const CHECK_WORDS = 2;
  * words or their first four letters) gives the key back on a new phone; it must be the key the account
  * names. A key is made only once a pull shows the account naming none (never offline), and a key is
  * kept only once a sync shows the account naming it (features/photos/keySetup.ts); leaving after an
- * offline "I've saved it" takes that naming back. `show`: this phone's phrase again, behind the photo lock.
+ * offline "I've saved it" takes that naming back (an app killed on the screen can't: it stays queued). `show`: this phone's phrase again, behind the photo lock.
  */
 export default function PhotoKeyScreen() {
   const { mode } = useLocalSearchParams<{ mode: 'new' | 'restore' | 'show' }>();

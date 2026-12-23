@@ -33,6 +33,7 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 - A command whose writes change nothing the mirror shows queues nothing (`changeId` null).
 - `engine.undo(changeId)`: the generic `undo_change`, offline too (from the phone's own log, kept 90 days like the server's).
 - `engine.online(name, input)` → `Promise<{ changeId, seq, notices }>`: a write the phone can't run (`runsOn: 'server'`; today `set_username`). It is the client's next numbered mutation, pushed at once after a sync has just reached the server, and resolves once the pull has brought its rows; a refusal throws `CommandError` for the caller to show (never listed under "Couldn't sync"). Out of reach before it is numbered, nothing is kept; the connection lost after, it goes with the next sync (ADR 0048, amendment). Committed but its pull failed: one more sync, and if its rows still haven't arrived it throws `SavedNotShownError` (saved, not shown yet), so Basics locks the username instead of letting another be tried. The app's server-only reads (`list_changes`) go through the API client's `command` (`POST /v1/commands`).
+- `engine.savedNotShown(name)`: inputs of a command's changes the server saved whose rows haven't reached this phone (from `_pending.result`, so it survives leaving a screen and a restart). The username forms lock on it (`savedUsername`).
 - Commands with a `coalesceKey` (set values, notes) merge into the unsent one with the same key: type freely.
 
 **Reading: synchronous, live.**
@@ -45,7 +46,7 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 **Sync state.**
 - `engine.status()`: `{ pending, conflicted, rejected, upgradeRequired, lastError, snapshotting }`. Read it through `useLocal` with a gate on the part you show (`usePendingCount`): `_pending` changes with every command.
 - `WaitingToSync` (under the calendar): the waiting count, or "Update Swole to keep syncing" after a 426 (the queue is kept). `WaitingOnSync` and `CouldntSync` (Home): commands waiting on sync and those the server refused.
-- `useRejected(engine)` + `engine.retry(changeId)` / `engine.discard(changeId)`: the "Couldn't sync" list (command, input, the server's error), shown under the calendar on Home (`features/sync/CouldntSync.tsx`, with `WaitingToSync`).
+- `useRejected(engine)` + `engine.retry(changeId)` / `engine.discard(changeId)`: the "Couldn't sync" list (command, input, the server's error), shown under the calendar on Home (`features/sync/CouldntSync.tsx`, with `WaitingToSync`). A change the user had already undone on the phone is not listed when the server refuses it, and neither is its undo (`not_found`: the server never made it). When only part of a saved group was refused, a refused undo of the group is listed naming a part the server has, so Try again can work.
 - `engine.queue(name, input)`: queue a command with no preview (Undo of an agent's change, which the phone's log doesn't hold).
 - `engine.changedHereSince(table, key, since)`: whether this phone's own commands after a time wrote that row, synced or not (the template offer's "you also edited this template": a local edit doesn't move `version`).
 - `engine.conflicted()`: commands whose preview can't show ("Waiting on sync": what they change went); their rows are out of the mirror, so they are listed, not marked on a row.

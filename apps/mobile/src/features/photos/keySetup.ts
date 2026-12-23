@@ -92,8 +92,9 @@ export async function nameNewPhotoKey(
 
 /**
  * Takes back a naming the Create screen queued for a key the phone never kept (the user left after an
- * offline "I've saved it"): undone, so the account never names a key no phone holds, or, once the
- * server refused it, dropped from "Couldn't sync".
+ * offline "I've saved it"): undone (if the server then refuses the naming, neither is listed: the
+ * engine drops a refusal of what was already undone), or, once the server refused it, dropped from
+ * "Couldn't sync". Only leaving the screen does this: if the app is killed there, the naming stays queued.
  */
 export async function discardUnkeptNaming(engine: KeySetupEngine, changeId: string): Promise<void> {
   if (engine.rejected().some((r) => r.changeId === changeId)) return engine.discard(changeId);

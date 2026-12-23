@@ -254,6 +254,8 @@ export interface Engine {
    * still haven't arrived, SavedNotShownError (the change is saved; its caller must not send another).
    */
   online(name: string, input: unknown): Promise<OnlineResult>;
+  /** Inputs of a command's changes the server has saved but whose rows haven't reached this phone (oldest first; heard on `_pending`): after SavedNotShownError, and across restarts. */
+  savedNotShown(name: string): unknown[];
   /** The owner's rows of a table (name `owner_id` for the catalogue's), synchronously. */
   read(table: string, where?: Where, order?: Order, limit?: number): Rec[];
   /** An aggregate's domain object and stored root row, synchronously. */
@@ -280,6 +282,10 @@ export interface Engine {
   /** The live signal (§5.8): pull when it names a change past the cursor that another writer made. */
   signal(p: { seq: number; clientId: string | null }): void;
   status(): SyncStatus;
+  /**
+   * What the server refused, newest first, for "Couldn't sync". A change the user had already undone
+   * here is not listed, nor is its undo (the server never made it): both sides already agree.
+   */
   rejected(): RejectedChange[];
   /** Runs a refused command's input again (a new command); it leaves the list when that succeeds locally. */
   retry(changeId: string): Promise<RunResult>;
@@ -953,13 +959,20 @@ export function createEngine(deps: EngineDeps): Engine {
           const answer = JSON.parse(m.result) as MutationAnswer;
           const shown = awaited.delete(m.change_id);
           if (answer.status === 'rejected') {
+            const own = sql.getFirstSync<{ undoes_id: string | null; undone_by_id: string | null }>('SELECT undoes_id, undone_by_id FROM _changes WHERE change_id = ?', m.change_id);
+            // What a refused undo was to take back and the server does hold (a refused change has left `_changes`).
+            const kept = own?.undoes_id ? sql.getAllSync<{ change_id: string }>('SELECT change_id FROM _changes WHERE undone_by_id = ? ORDER BY mutation_id DESC', m.change_id) : [];
+            // Nothing to tell: the user already took this change back, or this is that undo and the server never made what it undoes.
+            const moot = own?.undone_by_id != null || (own?.undoes_id != null && !kept.length && answer.error.error === 'not_found');
+            // An undo of a save whose named part was refused is listed naming a part the server has, so Try again can work.
+            const input = own?.undoes_id && kept.length && !kept.some((k) => k.change_id === own.undoes_id) ? json({ changeId: kept[0]!.change_id }) : m.input;
             // A server-only command whose caller had its answer showed the refusal there.
-            if (!shown)
+            if (!shown && !moot)
               sql.runSync(
                 'INSERT INTO _rejected (change_id, command, input, error, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (change_id) DO NOTHING',
                 m.change_id,
                 m.command,
-                m.input,
+                input,
                 json(answer.error),
                 m.issued_at,
               );
@@ -973,7 +986,8 @@ export function createEngine(deps: EngineDeps): Engine {
         if (acked) {
           const old = new Date(now().getTime() - UNDO_KEEP_MS).toISOString();
           sql.runSync('DELETE FROM _undo WHERE change_id IN (SELECT change_id FROM _changes WHERE issued_at < ?)', old);
-          sql.runSync('DELETE FROM _changes WHERE issued_at < ?', old);
+          // A change whose undo still waits stays, so that undo's answer is read against it.
+          sql.runSync('DELETE FROM _changes WHERE issued_at < ? AND NOT EXISTS (SELECT 1 FROM _pending p WHERE p.change_id = _changes.undone_by_id)', old);
         }
       }
       // Parked rows (no command of their own) and previews that were waiting come back when they can.
@@ -1168,6 +1182,11 @@ export function createEngine(deps: EngineDeps): Engine {
     queue,
     undo: (changeId) => run('undo_change', { changeId }),
     online,
+    savedNotShown: (name) =>
+      sql
+        .getAllSync<{ input: string; result: string }>('SELECT input, result FROM _pending WHERE command = ? AND result IS NOT NULL ORDER BY id', commandFor(name).name)
+        .filter((r) => (JSON.parse(r.result) as MutationAnswer).status === 'committed')
+        .map((r) => JSON.parse(r.input) as unknown),
     read: (table, where = {}, order = [], limit) => store.read(table, { owner_id: owner, ...where }, order, limit),
     aggregate: (a, key, o = {}) => store.aggregate(a, key, o.owner),
     aggregates: (a, where = {}, order = [], o = {}) => store.aggregateList(a, where, order, o.limit, o.owner),

@@ -33,7 +33,7 @@ import { QuantityField } from '../../ui/QuantityField';
 import { SelectField } from '../../ui/SelectField';
 import { Glyph } from '../../theme/ThemeProvider';
 import { Body, Label } from '../../ui/Text';
-import { uploadAvatar, useProfile, useUpdateProfile, useUsernameStatus, type ProfileUpdate, type UsernameStatus } from './data';
+import { uploadAvatar, useProfile, useSavedUsername, useUpdateProfile, useUsernameStatus, type ProfileUpdate, type UsernameStatus } from './data';
 
 const firstError = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
   r.success ? null : (r.error?.issues[0]?.message ?? 'Invalid');
@@ -45,10 +45,10 @@ const measureError = (v: number | null, schema: typeof statureSchema, missing: s
 // ── Basics: picture, username (locked once saved), email (fixed), display name ─────────────────
 
 export function useBasicsForm(profile: Profile) {
-  const [username, setUsername] = useState(profile.username ?? '');
-  // Saved on the server but its row not on the phone yet (basicsSaveFailure): locked as if it were.
-  const [kept, setKept] = useState(false);
-  const locked = profile.username !== null || kept;
+  const [typed, setUsername] = useState('');
+  const saved = useSavedUsername(profile);
+  const locked = saved !== null;
+  const username = saved ?? typed;
   const [displayName, setDisplayName] = useState(profile.displayName ?? '');
   const [touched, setTouched] = useState(false);
   const status = useUsernameStatus(username, !locked);
@@ -64,7 +64,6 @@ export function useBasicsForm(profile: Profile) {
     locked, username, setUsername, displayName, setDisplayName, status, valid, patch, dirty,
     errors: { username: usernameError, displayName: touched ? firstError(dn) : null },
     touch: () => setTouched(true),
-    keepName: () => setKept(true),
   };
 }
 export type BasicsForm = ReturnType<typeof useBasicsForm>;

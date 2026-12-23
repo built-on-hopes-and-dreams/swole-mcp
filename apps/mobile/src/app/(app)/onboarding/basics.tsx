@@ -15,7 +15,7 @@ import { TextButton } from '../../../ui/TextButton';
  * Step 1. Saving here *waits* for the server (the one exception to optimistic saves): only the
  * server can say a username is free, and once saved it is permanent. set_username is a server-only
  * command (engine.online): a taken name comes back as a `conflict` whose reason is `taken`; one saved
- * but not on the phone yet is locked, and Next saves the rest.
+ * but not on the phone yet is locked (savedUsername), and Next saves the rest.
  */
 export default function Basics() {
   const { me, profile } = useProfile();
@@ -31,9 +31,7 @@ export default function Basics() {
       await update.mutateAsync({ patch: form.patch });
       router.push('/onboarding/units');
     } catch (e) {
-      const f = basicsSaveFailure(e);
-      if (f.keepName) form.keepName();
-      setError(f.message);
+      setError(basicsSaveFailure(e));
     }
   };
 
