@@ -87,16 +87,32 @@ So nothing held the API back but time: on the laptop the API alone took 25 s col
 Gradle build and Metro's first bundle it took longer than `API_START_MS` (60 s), so dev gave up with
 ECONNREFUSED while tsx was still compiling. The old wait, run for an API that answers at 120 s, returns
 "ECONNREFUSED" at 60 s.
-**Now a signal:** the API's dev process (`scripts/dev/api.mjs`, the parent of tsx watch) and its server
-process (`scripts/dev/server-state.mjs`, loaded with `--import`) write their state (running, or how
-they ended) to `apps/api/.turbo/dev-watcher.json` and `dev-server.json`, tagged with dev's run id
-(`SWOLE_DEV_RUN`, passed through turbo). `health.mjs` `waitForApi` waits for `/health` as long as both
-live, and ends the moment the server exits (a crash, a taken port, a bad `.env`), tsx watch exits, or
-either is gone without a word for 5 s (tsx watch replaces the server on a save). The loud failure with
-the API's own output stays. Also: tsx watch gets no stdin (it made it a second reader of the console
-beside turbo's UI), and the API's log is written chunk by chunk (`writeSync`), so a stop by force loses
-none of it. Not covered: a server alive that never listens (nothing on our start path waits on the
-network before `listen`); turbo's API pane shows it.
+**Now a signal:** dev waits for `/health` for as long as the API has not ended, and one process says
+whether it has: the API's dev process (`scripts/dev/api-watcher.mjs`, run by `scripts/dev/api.mjs`),
+the parent of tsx watch. It is the only writer of the state dev reads (`apps/api/.turbo/dev-api.json`,
+tagged with dev's run id `SWOLE_DEV_RUN`, passed through turbo): `running`, or `ended` with which
+process ended and how. It knows exactly when tsx watch exits; and each server tsx watch starts reports
+to it alone (`scripts/dev/server-state.mjs`, loaded with `--import`, writing a report file the dev
+process names in `SWOLE_DEV_SERVER_REPORT` and clears as it starts) that it is running and how it
+ended. A server that exits by itself (a crash, a taken port, a bad `.env`) is the end: tsx watch starts
+no other until a file is saved, so the dev process writes `ended` and dev stops at once. A server tsx
+watch replaces on a saved file is not: tsx watch kills it with SIGTERM and starts the next one only
+after it has exited (tsx 4.23 `cli.mjs`); tsx's preflight ends it on SIGTERM (and SIGINT) with exit
+code 128 + the signal's number, which the report records as `signal`; on Windows the kill is
+TerminateProcess and the server writes nothing. Either way the state stays `running`, however long the
+next server takes to start: no time limit applies to a restart. The API itself exits only with its own
+code and handles neither signal (if it ever does, it must end with 128 + the signal's number too). dev
+also stops at once if tsx watch exits, or if the dev process is gone without a word (killed by force;
+it is never replaced, so no grace). The loud failure with the API's own output stays. Also: tsx watch
+gets no stdin (it made it a second reader of the console beside turbo's UI), and the API's log is
+written chunk by chunk (`writeSync`), so a stop by force loses none of it.
+**Before (review H1, M2):** dev read the server's own state file and stopped on `exited`, so a file
+saved during a cold start stopped dev with a false "the API server ended (exit code 143)"; on Windows
+the new server had to report within a 5 s grace (`GONE_GRACE_MS`, now removed).
+Not covered: a server alive that never listens (nothing on our start path waits on the network before
+`listen`); turbo's API pane shows it. A server ended from outside (Task Manager, `kill`) while tsx watch
+lives reads as a restart: tsx watch starts the next one on the next save, and dev waits until then or
+Ctrl+C.
 
 ## 6. A rejected `setBackgroundColorAsync` after Back
 `ThemeProvider` called it on mount with `void`, so a rejection went unhandled. After Back sent the app
@@ -108,7 +124,7 @@ with `console.warn` instead of dropping it.
 ## Tests (each fails on the old code)
 - `templates/choices.render.test.tsx`: the choice, the hook live on a real engine, and every screen that offers templates reading it (the old screens fail).
 - `scripts/check/android-permissions.test.mjs`: the real prebuilt manifest (the old app.json fails with both problems).
-- `scripts/dev/health.test.mjs` (the wait: a two-minute cold start, a server exit, tsx exit, a gone process, another run's state) and `scripts/dev/api-dev.test.mjs` (real turbo with no terminal: up and seen; port taken: the exit seen at once, EADDRINUSE in the log).
+- `scripts/dev/health.test.mjs` (the wait: a two-minute cold start, the server ended, tsx ended, the dev process gone, another run's state), `scripts/dev/api-watcher.test.mjs` (the dev process's decision: `exited 143` then a new `running` for the same run reaches the new server, which d5fea4c's wait stopped on; a silent replacement 30 s long; a real end at once; real tsx watch restarting a still-starting server on a save; server-state.mjs under real tsx) and `scripts/dev/api-dev.test.mjs` (real turbo with no terminal: up and seen; port taken: the exit seen at once, EADDRINUSE in the log).
 - `theme/rootBackground.test.ts`: nothing set before active, once after, a failure reported.
 - 1 and 2: no test; the native cause isn't known (Laptop checks).
 
@@ -120,4 +136,4 @@ After a native rebuild (`npm run android:local -- --clean`):
 2. Whether photos and blur work on a cold start but not after a dev-client re-open: repeat 1 after `adb shell am start -a android.intent.action.VIEW -d "swole://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081"`.
 3. `adb shell dumpsys activity activities | findstr /i swolemcp` (how many MainActivity records, any DevLauncherActivity).
 4. Overlay: `adb shell dumpsys package com.swolemcp.app | findstr SYSTEM_ALERT_WINDOW` lists it for the debug build; for release, `cd apps\mobile\android && gradlew :app:processReleaseMainManifest` and `findstr SYSTEM_ALERT_WINDOW app\build\intermediates\merged_manifest\release\processReleaseMainManifest\AndroidManifest.xml` finds nothing. Camera: Lifestyle > scan a barcode asks for the camera.
-5. Dev: `npm run dev` from a real terminal, and with output to a file while Gradle builds; dev prints "[dev] The API answered … after N s" (no terminal) and no 60 s stop.
+5. Dev: `npm run dev` from a real terminal, and with output to a file while Gradle builds; dev prints "[dev] The API answered … after N s" (no terminal) and no 60 s stop. Save a file under `apps/api/src` before the API answers: tsx watch prints Restarting and dev keeps waiting.
