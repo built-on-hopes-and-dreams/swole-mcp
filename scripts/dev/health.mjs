@@ -1,6 +1,9 @@
 // `npm run dev`'s check that the API is up (scripts/dev/dev.mjs): its port is free before anything
-// starts, and it answers GET /health soon after; otherwise dev stops and says why.
-import { existsSync, readFileSync } from 'node:fs';
+// starts, then dev waits until it answers GET /health, for as long as its processes are alive and
+// starting (ADR 0059). The API's dev process (scripts/dev/api.mjs, tsx watch) and its server
+// (scripts/dev/server-state.mjs, loaded into it) each write what they are doing to a state file
+// tagged with dev's run id; the moment either ends without the API answering, dev stops and says why.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +12,40 @@ import { parseEnv } from 'node:util';
 export const API_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../apps/api');
 /** Where the API's dev process (scripts/dev/api.mjs) keeps its output. */
 export const API_LOG = join(API_DIR, '.turbo', 'dev.log');
+/** What the API's dev process (tsx watch, under api.mjs) and its server process are doing: see writeState. */
+export const API_STATE = { watcher: join(API_DIR, '.turbo', 'dev-watcher.json'), server: join(API_DIR, '.turbo', 'dev-server.json') };
+/** The environment variable that carries dev's run id to the API's processes (through turbo: dev passes all env). */
+export const DEV_RUN = 'SWOLE_DEV_RUN';
+
+/**
+ * A process's state for dev to read: `{ run, pid, phase: 'running' | 'exited', code?, signal? }`. One
+ * writer per file (api.mjs the watcher's, the server its own), whole-file writes; a reader that
+ * catches one half-written reads nothing that turn and reads again on the next.
+ */
+export function writeState(path, state) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(state));
+}
+
+/** The state in `path` if this run wrote it, else null (none yet, a previous run's, or mid-write). */
+export function readState(path, run) {
+  try {
+    const s = JSON.parse(readFileSync(path, 'utf8'));
+    return s && s.run === run ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a process with this id exists (signal 0 only checks; EPERM: it exists, owned by another user). */
+export function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e?.code === 'EPERM';
+  }
+}
 
 /** The API's port and host as its process will see them: the shell's PORT/HOST win over apps/api/.env (as node's --env-file), else 3000 on every interface. */
 export function apiAddress(envFile, env = process.env) {
@@ -40,25 +77,49 @@ export function portProblem({ port, host }) {
   });
 }
 
+/** How long a server process may be gone without saying so before dev counts it ended (tsx watch replaces it on a file change). */
+export const GONE_GRACE_MS = 5_000;
+
+const ended = (who, s) => `${who} ended (${s.signal ? `signal ${s.signal}` : `exit code ${s.code}`})`;
+
 /**
- * Polls `url` until it answers 2xx, up to `timeoutMs`; resolves null then, else the reason (the last
- * failure). `stopped()` ends the wait early (dev is shutting down).
+ * Waits until `url` answers 2xx, for as long as the API's processes of this run are alive: no fixed
+ * time, since a cold start under load (tsx compiling the API and @swole/shared while Gradle and Metro
+ * build) takes as long as it takes. Resolves `{ ready: true, afterMs }`, or `{ ready: false, why }` the
+ * moment the server exits, the watcher (tsx watch) exits, either process is gone without saying so,
+ * or `stopped()` (dev is shutting down, turbo exited). Each turn's /health failure is kept as `last`
+ * for the message.
  */
-export async function waitForHealth(url, { timeoutMs, intervalMs = 500, fetch = globalThis.fetch, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false }) {
-  const until = now() + timeoutMs;
+export async function waitForApi(url, { run, states = API_STATE, intervalMs = 500, fetch = globalThis.fetch, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false, read = readState, isAlive = alive }) {
+  const start = now();
   let last = 'no answer yet';
-  while (now() < until && !stopped()) {
+  const gone = new Map(); // pid -> when it was first seen gone
+  const goneFor = (pid) => {
+    if (isAlive(pid)) {
+      gone.delete(pid);
+      return 0;
+    }
+    if (!gone.has(pid)) gone.set(pid, now());
+    return now() - gone.get(pid);
+  };
+  for (;;) {
+    if (stopped()) return { ready: false, why: `stopped while waiting (last: ${last})` };
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(Math.max(1, Math.min(2_000, until - now()))) });
-      if (res.ok) return null;
+      const res = await fetch(url, { signal: AbortSignal.timeout(2_000) });
+      if (res.ok) return { ready: true, afterMs: now() - start };
       last = `it answered HTTP ${res.status}`;
     } catch (e) {
       // A connection refused names its code; one accepted but never answered ends at the timeout.
       last = e?.name === 'TimeoutError' ? 'a connection was accepted but /health never answered' : (e?.cause?.code ?? e?.message ?? String(e));
     }
+    const server = read(states.server, run);
+    if (server?.phase === 'exited') return { ready: false, why: `${ended('the API server', server)} before answering (last: ${last})` };
+    if (server && goneFor(server.pid) >= GONE_GRACE_MS) return { ready: false, why: `the API server (pid ${server.pid}) is gone without exiting normally (last: ${last})` };
+    const watcher = read(states.watcher, run);
+    if (watcher?.phase === 'exited') return { ready: false, why: `${ended("the API's dev process (tsx watch)", watcher)} (last: ${last})` };
+    if (watcher && goneFor(watcher.pid) >= GONE_GRACE_MS) return { ready: false, why: `the API's dev process (pid ${watcher.pid}) is gone (last: ${last})` };
     await sleep(intervalMs);
   }
-  return last;
 }
 
 /** The last `lines` lines of a log file, or a note that there is none. */

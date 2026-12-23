@@ -3,19 +3,20 @@
 // https://learn.microsoft.com/en-us/windows/wsl/wsl-config), taking Docker with it. So while dev
 // runs we hold one idle WSL session open; closing dev releases it.
 //
-// Then it checks the API is up: its port must be free before anything starts, and it must answer
-// GET /health within API_START_MS of turbo starting; otherwise dev stops everything and prints why
-// (the API's own output, kept by scripts/dev/api.mjs in apps/api/.turbo/dev.log).
+// Then it checks the API is up: its port must be free before anything starts, and dev waits until it
+// answers GET /health for as long as the API's processes are alive (scripts/dev/health.mjs
+// waitForApi: no fixed time, a cold start under load takes what it takes). The moment the API's
+// server or its tsx watch ends first, dev stops everything and prints why (the API's own output,
+// kept by scripts/dev/api.mjs in apps/api/.turbo/dev.log).
 import { spawn, spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { API_DIR, API_LOG, apiAddress, healthUrl, logTail, portProblem, waitForHealth } from './health.mjs';
+import { API_DIR, API_LOG, DEV_RUN, apiAddress, healthUrl, logTail, portProblem, waitForApi } from './health.mjs';
 import { processStopper, restoreTerminal } from './processes.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const win = process.platform === 'win32';
-/** How long the API has to answer /health once turbo starts (tsx compiles on the first run). */
-const API_START_MS = 60_000;
 
 const api = apiAddress(join(API_DIR, '.env'));
 const busy = await portProblem(api);
@@ -49,7 +50,10 @@ const images = spawnSync('npm', ['run', 'catalog:images'], { cwd: root, stdio: '
 if (images.status !== 0) console.warn('Exercise photos were not copied to the local bucket (see above); the app shows none until `npm run catalog:images` works.');
 
 // `--prod` (npm run dev:prod): Metro serves production JavaScript to the same dev build (scripts/dev/metro.mjs).
-const env = { ...process.env, ...(process.argv.includes('--prod') ? { SWOLE_PROD_JS: '1' } : {}) };
+// This run's id reaches the API's processes (turbo passes dev tasks every variable), so dev reads
+// only the state they write now, never a previous run's.
+const run = randomUUID();
+const env = { ...process.env, [DEV_RUN]: run, ...(process.argv.includes('--prod') ? { SWOLE_PROD_JS: '1' } : {}) };
 // turbo's own entry run by node (no npx or shell between), with its terminal UI named here, where the
 // interactive command is: on Windows turbo's npm wrapper reads the console itself unless `--ui=tui` is
 // on its command line (node_modules/turbo/bin/turbo, shouldOwnWindowsCtrlC), and two readers of one
@@ -78,8 +82,11 @@ let exited = null;
 const turboExit = new Promise((r) => turbo.on('exit', (code) => r((exited = { code }).code)));
 
 const health = healthUrl(api);
-let why = await waitForHealth(health, { timeoutMs: API_START_MS, stopped: () => ending || exited !== null });
+const waited = await waitForApi(health, { run, stopped: () => ending || exited !== null });
+let why = waited.ready ? null : waited.why;
 if (exited && !ending) why = `turbo exited with code ${exited.code} first`;
+// Without a terminal turbo prints plain lines (no UI to draw over), so say when the API is up.
+if (waited.ready && !process.stdout.isTTY) console.log(`[dev] The API answered ${health} after ${Math.round(waited.afterMs / 1000)} s.`);
 if (why && !ending) {
   // Stop everything, give the terminal back (turbo's UI may not get to), then say why.
   ending = true;
@@ -91,8 +98,8 @@ if (why && !ending) {
   const holder = await portProblem(api);
   console.error(
     [
-      `The API did not answer ${health} within ${API_START_MS / 1000} s (last: ${why}), so dev stopped.`,
-      holder ? `Now: ${holder}.` : `Nothing is listening on port ${api.port}: the API exited or never got that far.`,
+      `The API never answered ${health}: ${why}. So dev stopped.`,
+      holder ? `Now: ${holder}.` : `Nothing is listening on port ${api.port}.`,
       `Its output (${API_LOG}):`,
       logTail(API_LOG),
       'Run it alone to see it live: npm run dev:api',
