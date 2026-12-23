@@ -94,7 +94,7 @@ try {
   sh('settings', 'put', 'global', 'window_animation_scale', '1');
   adb(['logcat', '-c']);
   open();
-  const email = await find(/^Email$/, { ms: 120_000, kind: 'EditText' }).catch(async () => (await find(/./, { kind: 'EditText' })));
+  const email = await find(/^Email$/, { ms: 120_000, kind: 'EditText' });
   started = pid();
   picture('sign-in');
   tap(email);

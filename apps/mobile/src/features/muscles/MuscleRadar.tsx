@@ -18,7 +18,7 @@ export function MuscleRadar({ values, lit, width }: { values: readonly RadarValu
   const size = t.type.kicker.size * Math.min(useWindowDimensions().fontScale, FIXED_TEXT_MAX);
   const line = size + 3;
   const side = size * 7;
-  const r = Math.max(60, Math.min((width - side * 2) / 2, 120));
+  const r = Math.max(40, Math.min((width - side * 2) / 2, 120));
   const height = r * 2 + line * 5;
   const cx = width / 2;
   const cy = height / 2;

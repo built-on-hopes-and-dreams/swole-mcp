@@ -23,6 +23,8 @@ export interface TrainingWindow {
   totals: Totals;
   /** How each total moved against the days before; null when training began inside this window, so there is nothing to compare with. */
   change: Totals | null;
+  /** Set when training began inside the days compared with, so they hold less than a whole window: when that was. */
+  shortSince: string | null;
   /** Work per muscle in the window. */
   work: Map<MuscleSlug, number>;
 }
@@ -57,7 +59,8 @@ export function trainingWindow(workouts: readonly Workout[], { now, days, firstS
         distanceM: totals.distanceM - before.distanceM,
       }
     : null;
-  return { totals, change, work };
+  const shortSince = change && Date.parse(firstStart!) > comparedSince(now, days) ? firstStart : null;
+  return { totals, change, shortSince, work };
 }
 
 /** "+2", "−1,240 kg": how a total moved, by the text its size has. Null when it reads the same as nothing. */

@@ -22,6 +22,7 @@ export function Field({ label, hint, error, right, leading, trailing, ref, edita
     <FieldFrame label={label} active={focused} hint={hint} error={error} right={right} disabled={!editable}>
       {leading}
       <TextInput
+        accessibilityLabel={label}
         {...p}
         ref={ref}
         editable={editable}

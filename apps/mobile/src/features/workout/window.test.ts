@@ -27,6 +27,9 @@ test('a window holds its own days, and is set against as many days before it', (
   assert.deepEqual(w.totals, { workouts: 2, volumeKg: 2000, durationMs: 90 * 60_000, distanceM: 0 });
   assert.deepEqual(w.change, { workouts: 0, volumeKg: 0, durationMs: -30 * 60_000, distanceM: -5000 });
   assert.equal(w.work.get('mid-chest'), 1500);
+  assert.equal(w.shortSince, null);
+  // The first workout ever lies inside the days compared with: said, since they hold less.
+  assert.equal(trainingWindow(list.slice(0, 3), { now: NOW, days: 7, firstStart: list[2]!.startedAt, ctx }).shortSince, list[2]!.startedAt);
   assert.equal(comparedSince(NOW, 7), NOW - 14 * DAY);
 });
 

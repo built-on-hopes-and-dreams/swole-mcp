@@ -5,6 +5,7 @@ import { haptic } from '../../lib/haptics';
 import { useTheme } from '../../theme/ThemeProvider';
 import { StatCell, type Stat } from '../../ui/StatStrip';
 import { Label } from '../../ui/Text';
+import { shortDate } from '../exercises/present';
 import { formatStat } from './format';
 import { WINDOWS, moved, type Totals, type TrainingWindow, type WindowDays } from './window';
 
@@ -14,7 +15,7 @@ import { WINDOWS, moved, type Totals, type TrainingWindow, type WindowDays } fro
  * minus in red. The move is in the stat's own unit, so it is true after a week off too, when a
  * percentage would have nothing to divide by.
  */
-export function TrainingCard({ days, onDays, window: { totals, change }, units }: { days: WindowDays; onDays: (d: WindowDays) => void; window: TrainingWindow; units: ResolvedUnits }) {
+export function TrainingCard({ days, onDays, window: { totals, change, shortSince }, units }: { days: WindowDays; onDays: (d: WindowDays) => void; window: TrainingWindow; units: ResolvedUnits }) {
   const t = useTheme();
   const cells: { key: keyof Totals; stat: Omit<Stat, 'value'>; text: (n: number) => string }[] = [
     { key: 'workouts', stat: { label: 'Workouts', icon: 'dumbbell' }, text: (n) => formatStat('count', n, units) },
@@ -73,7 +74,7 @@ export function TrainingCard({ days, onDays, window: { totals, change }, units }
         })}
       </View>
       <View style={{ paddingHorizontal: t.space.md, paddingVertical: t.space.sm, borderTopWidth: t.effects.hairline, ...line }}>
-        <Label>{change ? `Compared with the ${days} days before` : `Trends show once you have trained for more than ${days} days`}</Label>
+        <Label>{shortSince ? `Compared with the ${days} days before, when you had only started (${shortDate(shortSince)})` : change ? `Compared with the ${days} days before` : `Trends show once you have trained for more than ${days} days`}</Label>
       </View>
     </View>
   );

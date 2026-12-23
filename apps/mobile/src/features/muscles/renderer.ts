@@ -81,12 +81,16 @@ void main() {
   color = vec4(sqrt(clamp(lightOn, 0.0, 1.0)) * a, a);
 }`;
 
-/** Sends the body to the graphics chip. Throws when this phone can't draw it (no WebGL 2, a refused shader). */
-export function createBodyRenderer(gl: BodyGL, mesh: BodyMesh, rim: readonly [number, number, number]): BodyRenderer {
+/**
+ * Sends the body to the graphics chip. Throws when this phone can't draw it (no WebGL 2, a refused shader).
+ * Null when the view was closed meanwhile: a closed one answers nothing, and Android gives a new one when it opens again.
+ */
+export function createBodyRenderer(gl: BodyGL, mesh: BodyMesh, rim: readonly [number, number, number]): BodyRenderer | null {
   const program = gl.createProgram();
+  if (!program) return null;
   const add = (type: number, source: string) => {
     const s = gl.createShader(type);
-    if (!s || !program) throw new Error('3D view closed while the body was loading');
+    if (!s) return;
     gl.shaderSource(s, source);
     gl.compileShader(s);
     gl.attachShader(program, s);

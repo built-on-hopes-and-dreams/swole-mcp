@@ -15,7 +15,7 @@ const totals: Totals = { workouts: 4, volumeKg: 12450, durationMs: 13_500_000, d
 async function card(t: TestContext, change: Totals | null, onDays: (d: WindowDays) => void = () => {}) {
   let r!: ReactTestRenderer;
   await act(async () => {
-    r = create(<TrainingCard days={7} onDays={onDays} window={{ totals, change, work: new Map() }} units={resolveUnits({ system: 'metric', custom: {} })} />);
+    r = create(<TrainingCard days={7} onDays={onDays} window={{ totals, change, shortSince: null, work: new Map() }} units={resolveUnits({ system: 'metric', custom: {} })} />);
   });
   t.after(() => act(async () => r.unmount()));
   const says = (label: RegExp) => r.root.findAll((n) => typeof n.type === 'string' && label.test(String(n.props.accessibilityLabel ?? '')));

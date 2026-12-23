@@ -16,7 +16,7 @@ our own code, in the muscles box and under Home's calendar with a radar below it
   Workouts are read by date, not by count, so 30 days and the 30 before are whole. Each workout uses its own body weight.
 - **The trend is the difference in the stat's own unit** ("+2", "−1,240 kg", "+1 h 10 min"), not a percentage: after a
   week off a percentage has nothing to divide by. Plus is `done` (green), minus `danger` (red). When training began inside
-  the window there is nothing to compare with, and the card says so.
+  the window there is nothing to compare with, and the card says so; when it began inside the days before, the card says that too.
 - The choice stays on the phone and drives the body and the radar too.
 
 ## Decision: the renderer
@@ -38,7 +38,7 @@ our own code, in the muscles box and under Home's calendar with a radar below it
   screen is covered, or the app goes to the background, and comes back as it was left. Until it draws, a placeholder of the same size stands in.
 - **Contained.** A file that won't read, a refused shader, a failed frame or no picture in 12 s ends the body in its own box, with
   Try again; the numbers beside it stay. What code can't catch is a graphics driver that ends the app: `firstStart.ts` leaves a
-  mark before the first start of a launch, so after such an end the body waits for a tap and can't do it twice in a row. This is
+  mark before the first start of a launch, so after such an end the body waits for a tap and can't do it twice in a row. Closing the app by hand in that first moment leaves the mark as well: one tap starts it. This is
   not a fallback (0031): nothing else is drawn in its place.
 
 ## Decision: touch

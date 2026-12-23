@@ -34,7 +34,7 @@ export const useRevealAbovePad = () => use(RevealContext);
  * - It tells what is in it that it moved (ui/inView), so something heavy can stop while it is off the screen.
  * - `rises`: inside a sheet that moves up for either keyboard, by how much at most (ui/drawer/Drawer).
  */
-export function KeypadScrollView({ children, onScroll, rises = 0, ...props }: KeyboardAwareScrollViewProps & { children?: ReactNode; rises?: number }) {
+export function KeypadScrollView({ children, onScroll, onContentSizeChange, rises = 0, ...props }: KeyboardAwareScrollViewProps & { children?: ReactNode; rises?: number }) {
   const t = useTheme();
   const host = useKeypadHost();
   const win = useWindowDimensions();
@@ -98,6 +98,10 @@ export function KeypadScrollView({ children, onScroll, rises = 0, ...props }: Ke
               y.current = e.nativeEvent.contentOffset.y;
               moves.moved();
               onScroll?.(e);
+            }}
+            onContentSizeChange={(w: number, h: number) => {
+              moves.moved();
+              onContentSizeChange?.(w, h);
             }}
           >
             {children}

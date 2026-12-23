@@ -121,7 +121,7 @@ function useOnStage(inView: boolean): boolean {
 function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyProps & { failed: ReactNode }) {
   const t = useTheme();
   const still = useReducedMotion();
-  const { ref, inView, onLayout } = useInView(height / 2);
+  const { ref, inView, onLayout } = useInView(0);
   const onStage = useOnStage(inView);
   const [mesh, setMesh] = useState<BodyMesh | null>(null);
   const [broke, setBroke] = useState(false);
@@ -192,6 +192,7 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
     close();
     try {
       const renderer = createBodyRenderer(gl, mesh, rgbOf(palette.lit));
+      if (!renderer) return;
       const start = kept.current ?? { ...FRONT, yaw: facing(mesh, work) };
       let first = true;
       scene.current = createScene(
