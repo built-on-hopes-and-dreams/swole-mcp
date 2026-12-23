@@ -39,7 +39,13 @@ All six go in one place, once: GitHub → this repo → **Settings** → **Envir
 
 **`SUPABASE_ACCESS_TOKEN`** · supabase.com → avatar → **Account preferences** → **Access Tokens** → **Generate new token**
 - Name: `swole deploy`. Expiry: your choice; when it lapses, deploys stop at the first step and say so.
-- Permissions: full access to your account (Supabase marks such a token **Legacy**). The pipeline links the project, runs migrations and SQL, pushes auth settings and copies Storage files, all through Supabase's CLI. That is wider than it needs: a token limited to this one project is safer, but which permissions the CLI needs for all of that hasn't been tried.
+- Limited to this one project (not yet used for a whole deploy): **Resource access** → **Project** → Swole's organization and project, then under **Permissions**, all else left at none:
+  - **Read and write**: Project settings, Database, Auth config, Data API config, Storage config.
+  - **Read only**: Connection pooling, Database config, SSL enforcement, Network restrictions, Realtime config, API keys, API key secrets, Add-ons.
+  - Why: linking (Project settings, Connection pooling), SQL (Database), `config push` (the config ones; it writes auth, data API and storage settings, and Supabase asks for Project settings too to write auth), photos and backups in Storage (API keys and their secrets). Migrations and dumps go in with the database password. If `supabase/config.toml` ever sets `db.settings`, `db.ssl_enforcement` or `db.network_restrictions`, that one needs Read and write as well; database webhooks need Database webhooks.
+  - `deploy:check` tries every read and whether the SQL may write. It can't try the four other writes without writing.
+- Or full access: **Resource access** → **Create legacy token**. It works for everything here and reaches every project in the account.
+- A token's permissions can't be changed later: make a new one and replace it here.
 - Signed in as an Owner or Administrator of the project's organization.
 
 **`SUPABASE_DB_PASSWORD`** · supabase.com → the project → **Database** → **Settings** → **Database password**

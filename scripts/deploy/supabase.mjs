@@ -7,7 +7,7 @@ const POOLER_FILE = 'supabase/.temp/pooler-url';
 
 /** One read of Supabase's Management API. A refusal says what the token lacks, in Supabase's words; never what else it answered. */
 export async function management(ref, path, fetchFn = fetch) {
-  const res = await fetchFn(`https://api.supabase.com/v1/projects/${ref}/${path}`, { headers: { authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}` } });
+  const res = await fetchFn(`https://api.supabase.com/v1/projects/${ref}${path && `/${path}`}`, { headers: { authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}` } });
   if (res.ok) {
     return res.json().catch(() => {
       throw new Error('Supabase answered with something that is not JSON'); // the parser's own error would quote it
@@ -41,18 +41,24 @@ export async function link(ref) {
   return readFileSync(POOLER_FILE, 'utf8').trim();
 }
 
-/** What the pipeline reads through the token, by the permission each needs (as `supabase <command> --help` lists them). */
-const READS = {
-  'connection pooling': 'config/database/pooler',
-  'database config': 'config/database/postgres',
-  'database SSL config': 'ssl-enforcement',
-  'database network restrictions': 'network-restrictions',
-  'auth config': 'config/auth',
-  'data API config': 'postgrest',
-  'realtime config': 'config/realtime',
-  'storage config': 'config/storage',
-  'API keys and their secrets': 'api-keys?reveal=true',
-  'infrastructure add-ons': 'billing/addons',
+/**
+ * What the pipeline reads through the token, by the permission's name on Supabase's token screen. `supabase
+ * <command> --help` lists what each command needs. The writes (docs/ci-cd.md) can't be tried without writing,
+ * but Database: see checkWrites.
+ */
+export const READS = {
+  'Project settings': '',
+  'Connection pooling': 'config/database/pooler',
+  'Database config': 'config/database/postgres',
+  'SSL enforcement': 'ssl-enforcement',
+  'Network restrictions': 'network-restrictions',
+  'Auth config': 'config/auth',
+  'Data API config': 'postgrest',
+  'Realtime config': 'config/realtime',
+  'Storage config': 'config/storage',
+  'API keys': 'api-keys',
+  'API key secrets': 'api-keys?reveal=true',
+  'Add-ons': 'billing/addons',
 };
 
 /** Reads each of them once, and throws one error naming all the token may not read. Any other failure says nothing about the token: it is only logged. */
@@ -63,7 +69,13 @@ export async function checkReads(ref, fetchFn = fetch, log = console.log) {
       management(ref, path, fetchFn).catch((e) => ([401, 403].includes(e.status) ? refused.push(`${name}: ${e.message}`) : log(`Supabase ${name}: not checked, ${e.message}.`))),
     ),
   );
-  if (refused.length) throw new Error(`the token works, but can't read ${refused.sort().join('; ')}`);
+  if (refused.length) throw new Error(`the token works, but these permissions on Supabase's token screen are missing: ${refused.sort().join('; ')}`);
+}
+
+/** Whether the token's SQL may change the database, asked with a query that changes nothing: with Database at "Read only" it runs read-only. */
+export function checkWrites(ask = query) {
+  const [row] = ask("select current_setting('transaction_read_only') = 'off' and has_database_privilege(current_database(), 'CREATE') as writes");
+  if (row?.writes !== true) throw new Error("the token works, but its Database permission is read only: it needs Read and write");
 }
 
 /** The rows of `supabase db query --output-format json`, in either of its shapes. */

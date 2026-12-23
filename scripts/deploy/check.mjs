@@ -6,7 +6,7 @@ import { need, out, printOnlyMessages, SECRETS } from './lib.mjs';
 import { EAS_CLI, MOBILE } from './mobile.mjs';
 import { findService, readEnv, runningCommit, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
-import { checkReads, link, query } from './supabase.mjs';
+import { checkReads, checkWrites, link } from './supabase.mjs';
 
 /** Runs every check, whatever the others say, and throws one error naming all that failed. */
 export async function checkAll(checks) {
@@ -44,7 +44,7 @@ async function main() {
       // First what the token may read, so all it lacks is named at once.
       await checkReads(settings.ref);
       pooler = await link(settings.ref);
-      query('select 1 as ok');
+      checkWrites();
     },
     SUPABASE_DB_PASSWORD: async () => {
       if (!pooler) throw new Error("not checked, because the access token didn't work");

@@ -9,7 +9,7 @@ import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
 import { appEnv, usable } from '../deploy/mobile.mjs';
 import { applySettings, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
 import { readSettings } from '../deploy/settings.mjs';
-import { checkReads, sessionPooler } from '../deploy/supabase.mjs';
+import { READS, checkReads, checkWrites, sessionPooler } from '../deploy/supabase.mjs';
 
 const quiet = () => {};
 /** Render, as far as the scripts use it: every call is kept, `answer` gives each reply. */
@@ -150,14 +150,19 @@ test('the workflows are safe in a public repo: keys only on main, only the keys 
 
 test('every permission a Supabase token lacks is named at once, with nothing else Supabase answered', async () => {
   const answers = (refused) => async (url) => {
-    const path = String(url).split('/projects/abcd/')[1];
+    const path = String(url).split('/projects/abcd')[1].slice(1);
     return refused.includes(path) ? new Response(JSON.stringify({ message: 'Forbidden', secret: 'hunter2' }), { status: 403 }) : new Response('{"jwt_secret":"hunter2"}');
   };
   await checkReads('abcd', answers([]));
   const logs = [];
   await checkReads('abcd', async () => new Response('down', { status: 503 }), (l) => logs.push(l));
-  assert.equal(logs.length, 10, 'Supabase being down is not the token lacking something');
-  await assert.rejects(checkReads('abcd', answers(['config/database/pooler', 'config/auth'])), (e) => /can't read auth config: .*403 \(Forbidden\); connection pooling: /.test(e.message) && !e.message.includes('hunter2'));
+  assert.equal(logs.length, Object.keys(READS).length, 'Supabase being down is not the token lacking something');
+  await assert.rejects(checkReads('abcd', answers(['config/database/pooler', 'config/auth'])), (e) => /missing: Auth config: .*403 \(Forbidden\); Connection pooling: /.test(e.message) && !e.message.includes('hunter2'));
+});
+
+test('a token that may only read the database is told apart by a query that changes nothing', () => {
+  checkWrites(() => [{ writes: true }]);
+  for (const rows of [[{ writes: false }], []]) assert.throws(() => checkWrites(() => rows), /Read and write/);
 });
 
 test("the session pooler's URL is the main database's, with no password in it", () => {
