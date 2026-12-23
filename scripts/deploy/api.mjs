@@ -1,11 +1,12 @@
 // The API step: Render's service is made what render.yaml says, its variables included, then builds
-// and runs this exact commit, if the API changed since the one that is live. Resolves once it answers.
-import { apiChangedSince, head, need } from './lib.mjs';
+// and runs this exact commit, if the API or its settings changed, or the last deploy failed. Resolves once it answers.
+import { apiChangedSince, head, need, printOnlyMessages } from './lib.mjs';
 import { workingDatabaseUrl } from './api-login.mjs';
 import { applySettings, deploy, findService, liveCommit, readEnv, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
 import { link } from './supabase.mjs';
 
+printOnlyMessages();
 need('RENDER_API_KEY', 'SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD');
 const settings = readSettings();
 const render = renderApi(process.env.RENDER_API_KEY);

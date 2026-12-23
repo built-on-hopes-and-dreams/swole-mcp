@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { head, need, out, run } from './lib.mjs';
+import { head, need, out, printOnlyMessages, run } from './lib.mjs';
 import { findService, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
 
@@ -57,4 +57,7 @@ async function main() {
   run(eas(`update --channel ${PROFILE} --environment ${PROFILE} --platform android --message "OTA ${head().slice(0, 7)}"`), { cwd });
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  printOnlyMessages();
+  await main();
+}

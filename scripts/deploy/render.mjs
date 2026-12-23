@@ -44,10 +44,13 @@ export async function applySettings(render, service, { branch, autoDeployTrigger
   return changed.length > 0;
 }
 
-/** The commit that is live now, or null. */
+/**
+ * The commit that runs now, or null when the newest deploy isn't the one that is live: it failed, so
+ * variables or code set for it may not have reached the API yet, and it has to be deployed again.
+ */
 export async function liveCommit(render, id) {
-  const live = (await render('GET', `/services/${id}/deploys?status=live&limit=1`))[0]?.deploy;
-  return live?.status === 'live' ? (live.commit?.id ?? null) : null;
+  const newest = (await render('GET', `/services/${id}/deploys?limit=1`))[0]?.deploy;
+  return newest?.status === 'live' ? (newest.commit?.id ?? null) : null;
 }
 
 const FAILED = ['build_failed', 'update_failed', 'pre_deploy_failed', 'canceled', 'deactivated'];

@@ -54,7 +54,7 @@ const samePlace = (a, b) => {
 const REFUSED = ['28P01', '28000', 'XX000'];
 
 /** `current` when it is right and works, else a new password's URL, tried before anything uses it. */
-export async function workingDatabaseUrl({ current, poolerUrl, ref, tries = 12, waitMs = 5000 }) {
+export async function workingDatabaseUrl({ current, poolerUrl, ref, waits = [2, 5, 10, 20, 40] }) {
   if (current && URL.canParse(current) && samePlace(current, apiDatabaseUrl(poolerUrl, ref, ''))) {
     const error = await signInError(current);
     if (!error) return current;
@@ -64,12 +64,12 @@ export async function workingDatabaseUrl({ current, poolerUrl, ref, tries = 12, 
   mask(password);
   execute(`alter role swole_api password '${scramVerifier(password)}'`);
   const url = apiDatabaseUrl(poolerUrl, ref, password);
-  // The pooler can take a moment to see a new password.
+  // The pooler can take a moment to see a new password. Fewer tries, further apart: Supabase blocks an address that is refused too often.
   let error;
-  for (let i = 0; i < tries; i++) {
+  for (const s of waits) {
+    await sleep(s * 1000);
     error = await signInError(url);
     if (!error) return url;
-    await sleep(waitMs);
   }
   throw new Error(`The API can't sign in to the database with its new password: ${error.code} ${error.message}`);
 }

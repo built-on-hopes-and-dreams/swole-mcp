@@ -2,7 +2,7 @@
 // reads. Whether a key may also write can't be seen without writing: docs/ci-cd.md says what to give each.
 import postgres from 'postgres';
 import { pathToFileURL } from 'node:url';
-import { need, out, SECRETS } from './lib.mjs';
+import { need, out, printOnlyMessages, SECRETS } from './lib.mjs';
 import { EAS_CLI, MOBILE } from './mobile.mjs';
 import { findService, readEnv, liveCommit, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
@@ -46,8 +46,9 @@ async function main() {
     },
     SUPABASE_DB_PASSWORD: async () => {
       if (!pooler) throw new Error("not checked, because the access token didn't work");
-      const u = Object.assign(new URL(pooler), { password: env.SUPABASE_DB_PASSWORD, search: '?sslmode=require' });
-      const sql = postgres(u.toString(), { max: 1, prepare: false, connect_timeout: 15 });
+      // As options, not a URL: a password with % in it would be read as an escape.
+      const { hostname, port, username } = new URL(pooler);
+      const sql = postgres({ host: hostname, port: Number(port), username, password: env.SUPABASE_DB_PASSWORD, database: 'postgres', ssl: 'require', max: 1, prepare: false, connect_timeout: 15 });
       try {
         await sql`select 1`;
       } finally {
@@ -68,4 +69,7 @@ async function main() {
   console.log('Every key the deploy needs is set and works.');
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  printOnlyMessages();
+  await main();
+}

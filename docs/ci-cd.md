@@ -12,7 +12,7 @@ All logic is in `scripts/deploy/*.mjs`; the workflow only says where, when and w
 |---|---|---|
 | Keys | `deploy:check` | names every missing key at once, before anything is touched |
 | Database | `deploy:db` | a private, checked backup while the old app is still in place (below) → `supabase db push --include-seed` (migrations and seeds it doesn't have) → `config push` (auth settings from `supabase/config.toml`, Site URL = Render's address) → edge functions |
-| API | `deploy:api` | makes Render's service what `render.yaml` says (branch, auto-deploy, variables) → deploys this exact commit if the API changed since the one that is **live** → waits until it is live and `/health` answers |
+| API | `deploy:api` | makes Render's service what `render.yaml` says (branch, auto-deploy, variables) → deploys this exact commit if the API or a variable changed since the one that is **live**, or the last deploy failed → waits until it is live and `/health` answers |
 | App | `deploy:mobile` | writes Expo's `preview` variables → an EAS cloud build (APK) if native code changed, else an over-the-air update |
 | Exercise photos | `deploy:photos` | copies the ones the bucket lacks (about 865 the first time). Last, so a slow source holds nothing back; if some fail, the next run copies the rest |
 

@@ -27,6 +27,17 @@ export const SECRETS = {
 export function need(...names) {
   const missing = names.filter((n) => !process.env[n]?.trim());
   if (missing.length) throw new Error(`Missing ${missing.map((n) => `${n} (${SECRETS[n]})`).join('; ')}. Add them to the GitHub "preview" environment, or to .env.deploy on a laptop. See docs/ci-cd.md.`);
+  // A key broken over two lines would end up quoted in an HTTP error. The database password may hold spaces.
+  const broken = names.filter((n) => (n === 'SUPABASE_DB_PASSWORD' ? /[\r\n]/ : /\s/).test(process.env[n]));
+  if (broken.length) throw new Error(`${broken.join(', ')} has a space or line break in it: paste it again, alone.`);
+}
+
+/** For the scripts CI runs: a failure prints its message alone. Node would add a failed command's output, which can hold more than a public log should. */
+export function printOnlyMessages() {
+  process.on('uncaughtException', (e) => {
+    console.error(`\n${e.message}`);
+    process.exit(1);
+  });
 }
 
 /** Never let a secret made here show in a CI log (GitHub hides only the ones it stores itself). */

@@ -2,12 +2,13 @@
 // auth settings, edge functions. Every part looks at what is there, so running it again is safe.
 import { existsSync, readdirSync } from 'node:fs';
 import { backUpIfDue } from './backup.mjs';
-import { need, run } from './lib.mjs';
+import { need, printOnlyMessages, run } from './lib.mjs';
 import { findService, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
 import { link, push } from './supabase.mjs';
 
 // Everything this step needs, checked before it changes anything.
+printOnlyMessages();
 need('SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD', 'SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID', 'SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET', 'RENDER_API_KEY');
 const settings = readSettings();
 const service = await findService(renderApi(process.env.RENDER_API_KEY), settings.service);

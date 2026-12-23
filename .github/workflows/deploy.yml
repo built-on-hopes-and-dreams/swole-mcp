@@ -23,7 +23,7 @@ jobs:
   deploy:
     needs: verify
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: preview
     timeout-minutes: 60
     steps:

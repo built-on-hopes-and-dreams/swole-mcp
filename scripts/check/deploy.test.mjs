@@ -66,6 +66,9 @@ test('the service must exist once, at an https address', async () => {
   assert.deepEqual(await findService(of(s, { ...s, id: 'srv-2', name: 'api-old' }), 'api'), { ...service, url: 'https://api.onrender.com' });
   await assert.rejects(findService(of(), 'api'), /0 services/);
   await assert.rejects(findService(of({ ...s, serviceDetails: { url: 'http://x' } }), 'api'), /not an https/);
+  const newest = (status) => liveCommit(fakeRender(() => [{ deploy: { status, commit: { id: 'abc' } } }]).render, 'srv-1');
+  assert.equal(await newest('live'), 'abc');
+  assert.equal(await newest('build_failed'), null, 'its variables never reached the API: deploy again');
   assert.equal(await liveCommit(fakeRender(() => []).render, 'srv-1'), null);
 });
 
@@ -96,7 +99,11 @@ test('missing keys are named all at once', () => {
   for (const k of Object.keys(SECRETS)) delete process.env[k];
   try {
     assert.throws(() => need(...Object.keys(SECRETS)), (e) => Object.keys(SECRETS).every((k) => e.message.includes(k)));
+    Object.assign(process.env, { RENDER_API_KEY: 'rnd_a\nb', SUPABASE_DB_PASSWORD: 'two words%41' });
+    assert.throws(() => need('RENDER_API_KEY'), (e) => /RENDER_API_KEY has a space/.test(e.message) && !e.message.includes('rnd_a'));
+    need('SUPABASE_DB_PASSWORD');
   } finally {
+    for (const k of Object.keys(SECRETS)) delete process.env[k];
     Object.assign(process.env, before);
   }
 });

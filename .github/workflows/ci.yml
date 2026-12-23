@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       # Actions are pinned to a commit: a tag can be moved, a commit can't.
@@ -26,6 +26,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # Without Postgres the SQL tests skip themselves; here that must fail (it comes with the pinned image).
+      - name: Postgres for the SQL tests
+        run: ls /usr/lib/postgresql/*/bin/initdb
       - run: npm ci
       - name: Typecheck
         run: npm run typecheck

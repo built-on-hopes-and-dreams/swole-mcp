@@ -1,5 +1,5 @@
 # Render Blueprint for the API. Spec: https://render.com/docs/blueprint-spec
-# scripts/deploy/api.mjs makes the service what this file says on every deploy, then deploys main's commit
+# scripts/deploy/api.mjs sets the service's branch, auto-deploy and variables from this file on every deploy, then deploys main's commit
 # (docs/ci-cd.md). It is also where the pipeline reads the Supabase project from.
 services:
   - type: web
