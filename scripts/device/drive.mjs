@@ -147,6 +147,38 @@ try {
   }
   await find(/^Last 14 days$/, { ms: 60_000 });
   picture('home-7-days');
+  // TEMPORARY: only the exercise swipe.
+  {
+    const go = async (name, y, ms, dy = 0, x0 = 0.85, x1 = 0.2) => {
+      sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'swole:///exercise/cat-bench', APP);
+      await wait(3500);
+      const start = Date.now();
+      drag(W * x0, H * y, W * x1, H * (y + dy), ms);
+      console.log(`${name}: swipe took ${Date.now() - start} ms`);
+      await wait(1500);
+      picture(name);
+      sh('input', 'keyevent', '4');
+      await wait(1500);
+    };
+    await go('fast-as-before', 0.78, 250, 0.01);
+    await go('fast-level', 0.78, 250);
+    await go('slow-level', 0.78, 900);
+    await go('on-words', 0.65, 600);
+    await go('from-the-middle', 0.78, 600, 0, 0.6, 0.15);
+    sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'swole:///exercise/cat-bench', APP);
+    await wait(3500);
+    tap(await find(/^Your stats$/));
+    await wait(1500);
+    picture('tab-tapped');
+    drag(W * 0.85, H * 0.78, W * 0.2, H * 0.78, 600);
+    await wait(1500);
+    picture('then-swiped');
+    sh('input', 'motionevent', 'DOWN', String(W * 0.8), String(H * 0.7));
+    for (const x of [0.75, 0.7, 0.6, 0.5, 0.45]) sh('input', 'motionevent', 'MOVE', String(W * x), String(H * 0.7));
+    picture('held-half-way');
+    sh('input', 'motionevent', 'UP', String(W * 0.45), String(H * 0.7));
+    throw new Error('done with the swipe trial');
+  }
   tap(await find(/^Last 14 days$/));
   await wait(700);
   picture('home-14-days');
