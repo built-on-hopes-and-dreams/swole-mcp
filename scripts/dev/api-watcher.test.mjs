@@ -242,7 +242,13 @@ async function serverUnderTsx(source, end) {
 }
 
 test("server-state.mjs under real tsx: tsx watch's SIGTERM is reported as a signal (exit code 143), an exit of the server's own as none", { timeout: 30_000 }, async () => {
-  const killed = await serverUnderTsx('setInterval(() => {}, 60_000);\n', (pid) => process.kill(pid, 'SIGTERM'));
+  // tsx's preflight sets its SIGTERM handler once it has connected to tsx's pipe, which happens a moment
+  // after the server starts: a SIGTERM before that ends the server without a word (its report stays
+  // `running`, and the dev process reads it as gone, as for a kill by force). So the kill waits for it.
+  const killed = await serverUnderTsx('setInterval(() => {}, 60_000);\n', async (pid) => {
+    await new Promise((r) => setTimeout(r, 500));
+    process.kill(pid, 'SIGTERM');
+  });
   // On Windows a kill is TerminateProcess: the server writes nothing, and its report stays `running`.
   assert.deepEqual(killed.report, process.platform === 'win32' ? { pid: killed.pid, phase: 'running' } : { pid: killed.pid, phase: 'exited', code: 143, signal: 'SIGTERM' });
   const own = await serverUnderTsx('setTimeout(() => process.exit(1), 200);\n', () => {});
