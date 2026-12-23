@@ -6,6 +6,8 @@ import { PhotoGate } from '../../../../features/photos/PhotoGate';
 import { PhotoView } from '../../../../features/photos/PhotoView';
 import { POSE_LABEL } from '../../../../features/photos/poses';
 import { deletePhoto, sharePhoto } from '../../../../features/photos/service';
+import { useClock } from '../../../../lib/clock';
+import { clockOf } from '../../../../features/lifestyle/time';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -22,6 +24,7 @@ import { useUserScope } from '../../../../user/UserScope';
  */
 export default function PhotoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const clock = useClock();
   const t = useTheme();
   const { engine } = useUserScope();
   const dialog = useDialog();
@@ -41,7 +44,7 @@ export default function PhotoScreen() {
   };
   return (
     <Screen>
-      <PageHeader eyebrow="Progress photo" title={photo ? POSE_LABEL[photo.pose as keyof typeof POSE_LABEL] : 'Photo'} sub={photo ? `${dayTitle(photo.day)} · ${photo.at.slice(11, 16)}` : undefined} />
+      <PageHeader eyebrow="Progress photo" title={photo ? POSE_LABEL[photo.pose as keyof typeof POSE_LABEL] : 'Photo'} sub={photo ? `${dayTitle(photo.day)} · ${clock(clockOf(photo.at))}` : undefined} />
       <PhotoGate>
         {photo ? (
           <View style={{ gap: t.space.lg }}>

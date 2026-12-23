@@ -1,3 +1,4 @@
+import { FIXED_TEXT_MAX } from '../../ui/cellSize';
 import { useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
@@ -84,12 +85,12 @@ export function ActiveWorkoutBar() {
       })}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <Kicker>In progress</Kicker>
-        <Body weight="700" numberOfLines={1}>{w.name}</Body>
+        <Kicker numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>In progress</Kicker>
+        <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{w.name}</Body>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Body weight="700" tone="accent" style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w, now)}</Body>
-        <Label>{done}/{total} sets</Label>
+        <Body weight="700" tone="accent" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w, now)}</Body>
+        <Label numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{done}/{total} sets</Label>
       </View>
       <Glyph name="arrow.forward" size={18} color={t.colors.accent} />
     </Pressable>

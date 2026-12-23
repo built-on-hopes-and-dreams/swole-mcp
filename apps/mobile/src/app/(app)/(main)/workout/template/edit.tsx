@@ -1,3 +1,4 @@
+import { FIXED_TEXT_MAX } from '../../../../../ui/cellSize';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, usePreventRemove } from 'expo-router';
 import { Pressable, View } from 'react-native';
@@ -163,7 +164,7 @@ export default function TemplateEditor() {
                       <Glyph name="chevron.down" size={18} color={t.colors.ink} />
                     </View>
                   </Pressable>
-                  <Label style={{ flex: 1 }}>{draft.isNew ? 'New template' : 'Edit template'}</Label>
+                  <Label numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ flex: 1 }}>{draft.isNew ? 'New template' : 'Edit template'}</Label>
                   {/* Solid only when a press would save. Before that it stays pressable, and a press says what's
                       missing (the name shakes, or a line asks for an exercise), rather than doing nothing. */}
                   <GhostButton
@@ -172,7 +173,7 @@ export default function TemplateEditor() {
                     solid={(dirty || draft.isNew) && draft.name.trim() !== '' && exercises.length > 0}
                     onPress={save}
                     accessibilityHint={draft.name.trim() === '' ? 'Name the template first' : exercises.length === 0 ? 'Add an exercise first' : undefined}
-                    style={{ height: BAR_H, paddingHorizontal: t.space.md }}
+                    style={{ minHeight: BAR_H, paddingHorizontal: t.space.md }}
                   />
                 </Dimmed>
                 <Dimmed owner="template-title" style={{ marginLeft: BACK_W + t.space.sm }}>

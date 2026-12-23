@@ -30,3 +30,6 @@ export const withRepeat = (v: number) => v;
 const fade = { duration: () => fade };
 export const FadeIn = fade;
 export const FadeOut = fade;
+/** Curves are never run here: any of them, however made, is just a value to pass on. */
+const curve = () => curve;
+export const Easing = { linear: curve, quad: curve, cubic: curve, in: curve, out: curve, inOut: curve, back: curve };

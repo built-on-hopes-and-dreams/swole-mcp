@@ -2,11 +2,11 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type Component
 import Animated, { Easing, ReduceMotion, FadeIn, FadeOut, LayoutAnimationConfig, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { Pressable, View, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
-import { UNITS, setLabels, setType, withAlpha, type MetricId, type ResolvedUnits, type SetTypeId, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { UNITS, inSentence, setLabels, setName, setType, withAlpha, type MetricId, type ResolvedUnits, type SetTypeId, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { Glyph, useTheme, type Theme } from '../../theme/ThemeProvider';
 import { Checkbox } from '../../ui/Checkbox';
 import { IconAction } from '../../ui/IconAction';
-import { CELL_H } from '../../ui/cellSize';
+import { CELL_H, FIXED_TEXT_MAX, TWO_LINE_TEXT_MAX } from '../../ui/cellSize';
 import { Collapsible } from '../../ui/Collapsible';
 import { IconButton } from '../../ui/IconButton';
 import { Dimmed } from '../../ui/focus/FocusDim';
@@ -323,7 +323,7 @@ export const ExerciseCard = memo(function ExerciseCard({
                 })}
               >
                 <Glyph name="plus" size={12} color={t.colors.inkMuted} />
-                <Label tone="muted">Add set</Label>
+                <Label tone="muted" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>Add set</Label>
               </Pressable>
             </Dimmed>
           ) : null}
@@ -452,7 +452,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
     }
     const yes = await dialog.confirm({
       title: 'Reset set?',
-      message: `Set ${label} goes back to not done and its values unlock.`,
+      message: `${setName(s.type, label)} goes back to not done and its values unlock.`,
       confirmLabel: 'Reset',
     });
     if (yes) {
@@ -467,7 +467,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
     const performance = ranks ? { ranks, units } : undefined;
     if (a) dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} label={label} actions={a} performance={performance} close={close} restDefault={restDefault} />);
     else if (performance || share)
-      dialog.sheet((close) => <SetPerformanceSheet exercise={e} label={label} ranks={ranks ?? []} units={units} close={close} onShare={share && (() => close(share))} />);
+      dialog.sheet((close) => <SetPerformanceSheet exercise={e} type={s.type} label={label} ranks={ranks ?? []} units={units} close={close} onShare={share && (() => close(share))} />);
   };
   // Your own finished set can be shared from its detail, ranked or not (ADR 0029).
   const share = ed.mode === 'view' && s.doneAt && ed.share ? () => ed.share!.set(e.id, s.id) : undefined;
@@ -500,7 +500,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
               rest after the set. Tap for the set's options (type, rest, note); hold and slide for
               its type. */}
           <View style={{ width: INDEX_W, height: CELL_H }}>
-            <HoldMenuTrigger items={typeItems} value={s.type} title={`Set ${label} type`} onSelect={pickType} enabled={!!a && typeItems.length > 1}>
+            <HoldMenuTrigger items={typeItems} value={s.type} title={`${setName(s.type, label)}: type`} onSelect={pickType} enabled={!!a && typeItems.length > 1}>
               <Pressable
                 onPress={openOptions}
                 // In a finished workout, a hold goes straight to sharing a set of your own (ADR 0029).
@@ -508,7 +508,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
                 disabled={!opens}
                 hitSlop={{ top: 4, bottom: 4, left: 8, right: 4 }}
                 accessibilityRole={opens ? 'button' : 'text'}
-                accessibilityLabel={`Set ${label}, ${setType(s.type).label}${medal ? `, ${MEDAL_NAMES[medal]} medal` : ''}${s.restSec ? `, rest ${formatRest(s.restSec)}` : ''}${a ? '. Options' : opens ? '. Performance' : ''}`}
+                accessibilityLabel={`${setName(s.type, label)}${medal ? `, ${MEDAL_NAMES[medal]} medal` : ''}${s.restSec ? `, rest ${formatRest(s.restSec)}` : ''}${a ? '. Options' : opens ? '. Performance' : ''}`}
                 {...(a && typeItems.length > 1 ? holdMenuActions(typeItems, pickType) : {})}
                 style={({ pressed }) => ({
                   height: CELL_H,
@@ -518,7 +518,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
                   backgroundColor: pressed ? t.colors.raised : 'transparent',
                 })}
               >
-                <Body weight="700" style={{ color: typeColor, fontSize: 15, lineHeight: 18 }}>
+                <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX} style={{ color: typeColor, fontSize: 15, lineHeight: 18 }}>
                   {label}
                 </Body>
                 {s.restSec ? <RestLine workoutId={ed.mode === 'live' ? ed.live?.workoutId : undefined} set={s} /> : null}
@@ -535,7 +535,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
             if (!a)
               return (
                 <View key={m} style={{ flex: 1, height: CELL_H, alignItems: 'center', justifyContent: 'center' }}>
-                  <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'] }} numberOfLines={1}>
+                  <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'] }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
                     {s.values[m] == null ? '–' : cellText(s.values[m], unit)}
                   </Body>
                 </View>
@@ -547,7 +547,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
                 unit={unit}
                 locked={locked}
                 placeholder="–"
-                label={`Set ${label} · ${columnTitle(m, unit)}`}
+                label={`${setName(s.type, label)} · ${columnTitle(m, unit)}`}
                 group={s.id}
                 order={order + mi}
                 hidden={hidden}
@@ -558,7 +558,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
           })}
           {live ? (
             <View style={{ width: CHECK_W }}>
-              <Checkbox checked={locked} onPress={toggle} label={`Set ${label} done`} size={CELL_H} tone="done" />
+              <Checkbox checked={locked} onPress={toggle} label={`${setName(s.type, label)} done`} size={CELL_H} tone="done" />
             </View>
           ) : null}
         </View>
@@ -579,7 +579,7 @@ const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, order, 
         <SwipeToDelete
           confirm={() =>
             dialog.confirm({
-              title: `Delete set ${label}?`,
+              title: `Delete ${inSentence(setName(s.type, label))}?`,
               confirmLabel: 'Delete',
               tone: 'danger',
             })
@@ -611,7 +611,7 @@ function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: W
   const resting = live !== null && left > 0;
   return (
     <View pointerEvents="none" style={{ alignSelf: 'stretch', alignItems: 'center' }}>
-      <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} style={{ fontSize: 11, lineHeight: 12, fontVariant: ['tabular-nums'] }}>
+      <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX} style={{ fontSize: 11, lineHeight: 12, fontVariant: ['tabular-nums'] }}>
         {resting ? formatRestClock(left) : formatRest(s.restSec)}
       </Label>
       {resting ? <RestBar endsAt={live!.endsAt} totalSec={live!.total} /> : null}

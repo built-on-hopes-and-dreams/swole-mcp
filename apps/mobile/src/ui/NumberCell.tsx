@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { CELL_H } from './cellSize';
-import { TextInput, View, processColor } from 'react-native';
+import { CELL_H, FIXED_TEXT_MAX, cellFontSize } from './cellSize';
+import { TextInput, View, processColor, useWindowDimensions } from 'react-native';
 import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 import { DurationCell } from './duration/DurationCell';
@@ -115,6 +115,7 @@ function TypedCell({
   hidden?: boolean;
 }) {
   const t = useTheme();
+  const { fontScale } = useWindowDimensions();
   const id = useId();
   const reveal = useRevealAbovePad();
   const box = useRef<ComponentRef<typeof View>>(null);
@@ -192,6 +193,7 @@ function TypedCell({
         placeholder={placeholder}
         placeholderTextColor={t.colors.inkMuted}
         selectTextOnFocus
+        maxFontSizeMultiplier={FIXED_TEXT_MAX}
         accessibilityLabel={label}
         style={{ flex: 1, height: CELL_H, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.ink, backgroundColor: locked ? 'transparent' : t.colors.raised, borderRadius: t.radius.sm }}
       />
@@ -218,7 +220,7 @@ function TypedCell({
         borderWidth={t.effects.stroke}
         fontFamily={t.fonts.body}
         fontWeight={700}
-        fontSize={18}
+        fontSize={cellFontSize(18, fontScale)}
         onChangeText={(e) => {
           edit.current = { text: e.nativeEvent.text, dirty: true };
           latest.current.onType(parseCell(e.nativeEvent.text, latest.current.unit, latest.current.fraction));

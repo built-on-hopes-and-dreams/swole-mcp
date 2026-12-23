@@ -11,6 +11,7 @@ import { Hypnogram, METRICS, MetricGrid, OverTime, StageBar, TagChips, VitalsPan
 import { durationText, clockText } from '../../../../features/sleep/format';
 import { useCheckin, useSleepDay, useSleepSession, useSourceLabels } from '../../../../features/sleep/hooks';
 import { baselinesOf, nightsOf, type SleepNight } from '../../../../features/sleep/types';
+import { useClock } from '../../../../lib/clock';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
@@ -31,6 +32,7 @@ const AUTOMATIC = new Set<string>(SLEEP_TAGS.filter((x) => x.automatic).map((x) 
  * Live: what an agent logs over MCP lands here and glows (X-5).
  */
 export default function SleepDayScreen() {
+  const clock = useClock();
   const t = useTheme();
   const { engine } = useUserScope();
   const dialog = useDialog();
@@ -135,7 +137,7 @@ export default function SleepDayScreen() {
             {naps.map((n) => (
               <AgentRow key={n.id} root="sleep_sessions" id={n.id}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-                  <Body style={{ flex: 1 }}>{`${n.metrics.startMin != null ? clockText(n.metrics.startMin) : ''} – ${n.metrics.endMin != null ? clockText(n.metrics.endMin) : ''} · ${n.metrics.totalSleepS != null ? durationText(n.metrics.totalSleepS) : ''}`}</Body>
+                  <Body style={{ flex: 1 }}>{`${n.metrics.startMin != null ? clock(clockText(n.metrics.startMin)) : ''} – ${n.metrics.endMin != null ? clock(clockText(n.metrics.endMin)) : ''} · ${n.metrics.totalSleepS != null ? durationText(n.metrics.totalSleepS) : ''}`}</Body>
                   <Chip label="Change" onPress={() => router.push({ pathname: '/sleep/log', params: { id: n.id } })} />
                 </View>
               </AgentRow>

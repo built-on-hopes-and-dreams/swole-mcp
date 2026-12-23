@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WORKOUT_STATS, muscleStimulus, stimulusByGroup, workoutSchema, type StatContext, type Workout } from './workout.ts';
-import { setLabels, setTypesFor } from './set-types.ts';
+import { setLabels, setName, setTypesFor } from './set-types.ts';
 
 const now = '2026-12-13T10:00:00.000Z';
 const w: Workout = {
@@ -91,4 +91,10 @@ test('set types come from data plus metrics; labels pair left/right', () => {
   assert.deepEqual(setTypesFor(['main'], ['added_load', 'reps']), ['main', 'drop', 'failure']);
   const types = ['warmup', 'left', 'right', 'left', 'right', 'drop', 'main'] as const;
   assert.deepEqual(setLabels(types.map((type) => ({ type }))), ['W', '1L', '1R', '2L', '2R', 'D', '3']);
+});
+
+test('a set is named in words, never by the letter of its column alone', () => {
+  const types = ['warmup', 'main', 'left', 'right', 'drop', 'failure', 'cooldown'] as const;
+  const labels = setLabels(types.map((type) => ({ type })));
+  assert.deepEqual(types.map((type, i) => setName(type, labels[i]!)), ['Warm-up set', 'Set 1', 'Set 2, left side', 'Set 2, right side', 'Drop set', 'Set to failure', 'Cool-down set']);
 });

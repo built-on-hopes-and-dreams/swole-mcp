@@ -6,9 +6,9 @@ plugins {
 group = 'com.swolemcp'
 version = '0.1.0'
 
-// Classic Expo module API: it exports a native view (as keypad-field does).
+// Classic Expo module API, framework classes only.
 android {
-  namespace "com.swolemcp.nestedswipe"
+  namespace "com.swolemcp.phoneclock"
   defaultConfig {
     versionCode 1
     versionName "0.1.0"

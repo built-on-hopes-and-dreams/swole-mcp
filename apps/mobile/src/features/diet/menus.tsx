@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import type { Engine } from '../../data/engine';
 import { useQuery } from '../../data/query';
+import { useClock } from '../../lib/clock';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { Field } from '../../ui/Field';
@@ -28,13 +29,14 @@ export type Then = (next: (close: (after?: () => void) => void) => React.ReactNo
 
 /** A meal slot to pick, for move and copy. */
 export function SlotPick({ title, slots, current, onPick }: { title: string; slots: readonly Slot[]; current: string | null; onPick: (s: Slot) => void }) {
+  const clock = useClock();
   const t = useTheme();
   return (
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Meal" title={title} />
       <NavList>
         {slots.map((s) => (
-          <NavRow key={s.id} label={s.name} value={s.id === current ? 'Now here' : (s.usualTime ?? undefined)} onPress={() => onPick(s)} />
+          <NavRow key={s.id} label={s.name} value={s.id === current ? 'Now here' : s.usualTime ? clock(s.usualTime) : undefined} onPress={() => onPick(s)} />
         ))}
       </NavList>
     </View>

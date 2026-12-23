@@ -94,18 +94,32 @@ export const syncPullResponseSchema = z.union([
 ]);
 export type SyncPullResponse = z.infer<typeof syncPullResponseSchema>;
 
-/** GET /v1/sync/snapshot?table=&after=&s= */
+/** Where a snapshot goes on: a table, after the row of that key (null: from its start). */
+export const syncSnapshotPlaceSchema = z.object({ table: z.string(), after: z.record(z.string(), z.unknown()).nullable() });
+export type SyncSnapshotPlace = z.infer<typeof syncSnapshotPlaceSchema>;
+
+/**
+ * GET /v1/sync/snapshot?from=&s= : up to SYNC_SNAPSHOT_LIMIT rows across as many tables as they fill, in
+ * rank order (parents first), so a phone's first load is one request, not one a table. Tables with no
+ * rows are left out.
+ */
 export const syncSnapshotResponseSchema = z.object({
-  table: z.string(),
   /** The change number the snapshot is taken at: pull from it afterwards. */
   s: z.int(),
-  rows: z.array(z.record(z.string(), z.unknown())),
-  /** The key to pass as `after` for the next page; null at the table's end. */
-  after: z.record(z.string(), z.unknown()).nullable(),
-  /** The next table in rank order; null when this was the last. */
-  next: z.string().nullable(),
+  tables: z.array(z.object({ table: z.string(), rows: z.array(z.record(z.string(), z.unknown())) })),
+  /** What to pass as `from` for the next page; null when this was the last. */
+  next: syncSnapshotPlaceSchema.nullable(),
 });
 export type SyncSnapshotResponse = z.infer<typeof syncSnapshotResponseSchema>;
+
+/** GET /v1/sync/snapshot?table=&after=&s= : one table a request, as app build 9 (Dec 23) asks until its update reaches it. */
+export interface SyncSnapshotTableResponse {
+  table: string;
+  s: number;
+  rows: Record<string, unknown>[];
+  after: Record<string, unknown> | null;
+  next: string | null;
+}
 
 /** POST /v1/devices/push-token */
 export const pushTokenSchema = z.strictObject({ deviceId: z.uuid(), token: z.string().min(10).max(200).nullable() });

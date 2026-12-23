@@ -4,7 +4,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AGENT_SCOPES, APP_ACTOR_NAME, commandByName, commandUuid, type AgentScope } from '@swole/shared';
+import { AGENT_COMMANDS, agentOutputSchema, AGENT_SCOPES, APP_ACTOR_NAME, commandByName, commandUuid, type AgentScope } from '@swole/shared';
 import { PG_BIN } from '../db/pg-harness.js';
 import { u, weighIn } from '../db/sql-fixtures.js';
 import { startKit, type Kit } from '../db/test-kit.js';
@@ -70,6 +70,41 @@ describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binarie
     assert.equal(kit.pg.sql(`select count(*) from private.jobs where kind = 'friend_record' and payload ->> 'workoutId' = '${w.id}';`), '1');
     // Every change is logged under the agent's change set, kept 2 years.
     assert.equal(kit.pg.sql(`select actor_name || ' ' || (keep_until > now() + interval '700 days') from sync.change_sets where seq = ${first.seq} and owner_id = '${USER}';`), 'Claude true');
+  });
+
+  test("an agent's write answers with what the database holds, whatever was sent, and nothing is refused for a difference (ADR 0062)", async () => {
+    // The database has the last word: here it rounds a weight and a load, as nothing in Swole does today.
+    kit.pg.sql(`
+      create function app.test_round() returns trigger language plpgsql as $$ begin new.mass_kg := round(new.mass_kg); return new; end $$;
+      create trigger a_test_round before insert or update on app.weigh_ins for each row execute function app.test_round();
+      create function app.test_round_set() returns trigger language plpgsql as $$ begin new.m_load := round(new.m_load); return new; end $$;
+      create trigger a_test_round before insert or update on app.workout_sets for each row execute function app.test_round_set();`);
+    try {
+      const at = '2026-12-10T08:00:00+05:30';
+      const weighed = await ok('log_weight', { massKg: 80.4, at });
+      assert.deepEqual([weighed.saved.length, weighed.savedMore], [1, 0]);
+      const [saved] = weighed.saved;
+      assert.deepEqual([saved.entity, saved.id, saved.version], ['weigh_in', weighed.weighIn.id, weighed.weighIn.version]);
+      assert.equal(saved.document.massKg, 80, 'what is stored, not the 80.4 sent');
+      const w = await ok('log_workout', { ...logged('Rounded'), exercises: [bench(60.4, 5)] });
+      assert.equal(w.workout.exercises[0].sets[0].values.load, 60);
+      assert.ok(!('saved' in w), 'the workout itself is the stored document');
+      assert.equal((await push('log_weight', { massKg: 70.4, at: '2026-12-11T08:00:00+05:30' })).status, 'committed', "the app's save is not compared either");
+      const gone = await ok('delete_weigh_in', { weighInId: saved.id, version: saved.version });
+      assert.deepEqual(gone.saved.find((x: { id: string }) => x.id === saved.id), { entity: 'weigh_in', id: saved.id, version: null, document: null });
+      assert.ok(gone.saved.every((x: { id: string; entity: string }) => x.id === saved.id || x.entity === 'workout'), 'and the workouts that took their weight from it');
+      const renamed = await ok('rename_template', await ok('create_template', { name: 'Saved', exercises: [bench(60, 5)] }).then((t) => ({ templateId: t.template.id, version: t.template.version, name: 'Saved 2' })));
+      assert.deepEqual([renamed.saved[0].entity, renamed.saved[0].document.name], ['template', 'Saved 2']);
+    } finally {
+      kit.pg.sql('drop trigger a_test_round on app.weigh_ins; drop trigger a_test_round on app.workout_sets; drop function app.test_round(); drop function app.test_round_set();');
+    }
+  });
+
+  test('every write an agent can make promises the stored documents', () => {
+    for (const c of AGENT_COMMANDS.filter((x) => !x.annotations.readOnlyHint)) {
+      const keys = Object.keys(agentOutputSchema(c).shape);
+      assert.ok(c.stored || (keys.includes('saved') && keys.includes('savedMore')), c.name);
+    }
   });
 
   test('stale, forbidden and refused calls write nothing and are kept in the audit log as rejected', async () => {

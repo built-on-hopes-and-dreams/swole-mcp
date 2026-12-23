@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { UNITS, equipmentLabel, formatSI, metric, unitChoicesFor, usableUnits, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
 import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
 import { exerciseImageUrl } from '../../../../features/exercises/images';
@@ -19,11 +19,12 @@ import { useLiveMarkView } from '../../../../data/useMarks';
 import { tagHolder, type FieldMark } from '../../../../data/marks';
 import { WORKOUT, planFields } from '../../../../features/live/fields';
 import { AgentEditScope, AgentEditTop, LiveMark } from '../../../../ui/AgentEdit';
-import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
+import { Drawer, DrawerScroll, useDrawer } from '../../../../ui/drawer/Drawer';
 import { IconButton } from '../../../../ui/IconButton';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { TextButton } from '../../../../ui/TextButton';
 import { Skeleton } from '../../../../ui/Skeleton';
+import { SwipePages } from '../../../../ui/pages/SwipePages';
 import { Tabs } from '../../../../ui/Tabs';
 import { Body, Display, Kicker, Label } from '../../../../ui/Text';
 import { Medal } from '../../../../ui/Medal';
@@ -43,7 +44,7 @@ const FAVORITE: FieldMark = { tbl: 'exercise_preferences', col: 'favorite' };
 /**
  * Exercise info drawer: About (how-to, photo, target muscles; Edit for your own), Stats (summary
  * and trend from the stats cache), History (every finished workout that had it). The star in the
- * header favourites it. Opened from a workout card, the add/replace picker and Library > Exercises.
+ * header favourites it. A sideways swipe or a tap on its tab opens each (ADR 0066). Opened from a workout card, the add/replace picker and Library > Exercises.
  *
  * Stats and history belong to ONE lifter: `user` (defaults to the signed-in user). The header
  * says whose they are, so when friends can open each other's exercises it is never ambiguous.
@@ -78,6 +79,7 @@ export default function ExerciseInfo() {
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" bar={false} style={StyleSheet.absoluteFill}>
       <Drawer
+        scroll="pages"
         header={
           <View style={{ gap: t.space.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
@@ -113,33 +115,51 @@ export default function ExerciseInfo() {
           </View>
         }
       >
-        <ScrollView contentContainerStyle={{ padding: t.space.lg, gap: t.space.lg }}>
-          {!ex ? (
+        {ex ? (
+          <SwipePages
+            value={tab}
+            onChange={setTab}
+            ready={ready}
+            pages={[
+              {
+                key: 'about',
+                render: () => (
+                  <Page>
+                    <About ex={ex} />
+                    {mine && !ex.deleted ? (
+                      // Your settings are a document of their own (exercise_pref); the star above shows `favorite`.
+                      <AgentEditScope editing={prefAgent.editing} shown={prefAgent.shown} what="exercise" placed={[FAVORITE]} announce={tab === 'about'}>
+                        <Settings ex={ex} />
+                      </AgentEditScope>
+                    ) : null}
+                  </Page>
+                ),
+              },
+              { key: 'stats', render: () => <Page>{mine ? <Stats exercise={ex} ready={ready} /> : <Theirs />}</Page> },
+              { key: 'history', render: () => <Page>{!mine ? <Theirs /> : ready ? <History exercise={ex} who={me.profile.username ?? 'you'} /> : <Skeleton width="100%" height={120} />}</Page> },
+            ]}
+          />
+        ) : (
+          <Page>
             <Body tone="muted">This exercise is not in your library.</Body>
-          ) : tab === 'about' ? (
-            <>
-              <About ex={ex} />
-              {mine && !ex.deleted ? (
-                // Your settings are a document of their own (exercise_pref); the star above shows `favorite`.
-                <AgentEditScope editing={prefAgent.editing} shown={prefAgent.shown} what="exercise" placed={[FAVORITE]}>
-                  <Settings ex={ex} />
-                </AgentEditScope>
-              ) : null}
-            </>
-          ) : !mine ? (
-            <Body tone="muted">Other lifters' stats and history come with friends.</Body>
-          ) : tab === 'stats' ? (
-            <Stats exercise={ex} ready={ready} />
-          ) : ready ? (
-            <History exercise={ex} who={me.profile.username ?? 'you'} />
-          ) : (
-            <Skeleton width="100%" height={120} />
-          )}
-        </ScrollView>
+          </Page>
+        )}
       </Drawer>
     </AgentEditScope>
   );
 }
+
+/** One tab's page: it scrolls by itself, so it keeps its place while you look at another. */
+function Page({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <DrawerScroll>
+      <View style={{ padding: t.space.lg, gap: t.space.lg }}>{children}</View>
+    </DrawerScroll>
+  );
+}
+
+const Theirs = () => <Body tone="muted">Other lifters' stats and history come with friends.</Body>;
 
 function Stats({ exercise, ready }: { exercise: CatalogExercise; ready: boolean }) {
   const t = useTheme();

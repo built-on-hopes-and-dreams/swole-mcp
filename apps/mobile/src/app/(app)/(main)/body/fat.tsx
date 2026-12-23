@@ -6,7 +6,7 @@ import { guarded, undoable } from '../../../../features/diet/actions';
 import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
 import { dayOfAt } from '../../../../features/body/hooks';
 import { METHOD_LABEL } from '../../../../features/body/format';
-import { CLOCK_TIME, atTime, clockOf } from '../../../../features/lifestyle/time';
+import { atTime, clockOf } from '../../../../features/lifestyle/time';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
@@ -19,6 +19,7 @@ import { FieldFrame } from '../../../../ui/FieldFrame';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Display, Label } from '../../../../ui/Text';
+import { TimeField } from '../../../../ui/TimeField';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
@@ -64,8 +65,7 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
       note: saved?.value.note ?? '',
     }),
   });
-  const timeOk = CLOCK_TIME.test(f.form.time);
-  const ok = f.form.percent != null && timeOk && (!saved || f.dirty);
+  const ok = f.form.percent != null && (!saved || f.dirty);
   const save = async () => {
     if (!ok) return;
     const fraction = f.form.percent! / 100;
@@ -85,7 +85,7 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
     if (r) drawer.close();
   };
   return (
-    <AgentEditScope editing={f.agent.editing} shown={f.agent.shown} what="body-fat reading" style={{ flex: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
+    <AgentEditScope editing={f.agent.editing} shown={f.agent.shown} what="body-fat reading" style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
       {f.live.state.kind === 'changed' || f.live.state.kind === 'deleted' ? (
         <ChangedElsewhere
           kind={f.live.state.kind}
@@ -108,7 +108,7 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
         ))}
       </View>
       <Label>Methods disagree by several points, so each is charted on its own.</Label>
-      <Field label={`Time, ${dayTitle(day).toLowerCase()}`} value={f.form.time} onChangeText={(v) => f.set('time', v)} placeholder="07:30" maxLength={5} keyboardType="numbers-and-punctuation" error={timeOk ? null : 'A time like 07:30'} />
+      <TimeField label={`Time, ${dayTitle(day).toLowerCase()}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
       <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} />
       <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />
       {saved ? (

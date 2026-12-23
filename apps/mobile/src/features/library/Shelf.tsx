@@ -1,10 +1,6 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
-import { router } from 'expo-router';
 import type { GlyphSlot } from '@swole/shared';
-import { NestedSwipeView } from '../../../modules/nested-swipe';
-import { tabBeside } from '../../navigation/tabs';
-import { usePageTab } from '../../ui/TabSkeleton';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { AnimatedPressable, usePressed } from '../../ui/energy';
 import { Body, Display, Label } from '../../ui/Text';
@@ -77,32 +73,23 @@ export function Shelf({
 }
 
 /**
- * The shelf's cards, in a row that scrolls sideways under the page's edges. It sits on a tab page,
- * which swipes sideways too: the row keeps a sideways drag, and one that starts at the row's end
- * moves to the tab that way (ADR 0045).
+ * The shelf's cards, in a row that scrolls sideways under the page's edges. A plain scroll view inside
+ * the page's: Android gives a drag to whichever it moves along, so an up or down drag that starts on a
+ * card scrolls the page (ADR 0064).
  */
 function ShelfRow({ children }: PropsWithChildren) {
   const t = useTheme();
-  const tab = usePageTab();
   return (
-    <NestedSwipeView
-      onEdgeSwipe={(e) => {
-        const next = tabBeside(tab, e.nativeEvent.step);
-        if (next) router.navigate(next.href);
-      }}
-      style={{ marginHorizontal: -t.space.lg, marginVertical: -t.space.sm }}
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      decelerationRate="fast"
+      style={{ flexGrow: 0, marginHorizontal: -t.space.lg, marginVertical: -t.space.sm }}
+      // Room above and below the cards for an agent's tag and glow, which sit just outside a card.
+      contentContainerStyle={{ gap: t.space.md, paddingHorizontal: t.space.lg, paddingVertical: t.space.sm, alignItems: 'stretch' }}
     >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        decelerationRate="fast"
-        // Room above and below the cards for an agent's tag and glow, which sit just outside a card.
-        style={{ flexGrow: 0 }}
-        contentContainerStyle={{ gap: t.space.md, paddingHorizontal: t.space.lg, paddingVertical: t.space.sm, alignItems: 'stretch' }}
-      >
-        {children}
-      </ScrollView>
-    </NestedSwipeView>
+      {children}
+    </ScrollView>
   );
 }
 

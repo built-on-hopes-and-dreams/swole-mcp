@@ -2,6 +2,7 @@ import { ActivityIndicator, View, type PressableProps, type ViewStyle } from 're
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { haptic } from '../lib/haptics';
+import { FIXED_TEXT_MAX } from './cellSize';
 import { AnimatedPressable, accentFill, glow, usePressed } from './energy';
 import { Caps, Display } from './Text';
 
@@ -30,7 +31,8 @@ export function PrimaryButton({ label, busy, disabled, onPress, style, ...p }: O
           ...(off ? null : glow(t, press.pressed ? 'sm' : 'lg')),
           opacity: off ? 0.45 : 1,
           paddingHorizontal: t.space.lg,
-          height: 56,
+          minHeight: 56,
+          paddingVertical: t.space.xs,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -64,7 +66,8 @@ export function OutlineButton({ label, glyph, busy, style, ...p }: Omit<Pressabl
           borderWidth: t.effects.stroke,
           borderColor: press.pressed ? t.colors.accent : t.colors.edge,
           backgroundColor: press.pressed ? t.colors.raised : 'transparent',
-          height: 56,
+          minHeight: 56,
+          paddingVertical: t.space.xs,
           paddingHorizontal: t.space.md,
           flexDirection: 'row',
           alignItems: 'center',
@@ -77,7 +80,7 @@ export function OutlineButton({ label, glyph, busy, style, ...p }: Omit<Pressabl
       ]}
     >
       <Glyph name={glyph} size={22} />
-      <Caps style={{ flex: 1 }}>{label}</Caps>
+      <Caps adjustsFontSizeToFit minimumFontScale={0.75} style={{ flex: 1 }}>{label}</Caps>
       <View>{busy ? <ActivityIndicator color={t.colors.ink} /> : null}</View>
     </AnimatedPressable>
   );
@@ -111,7 +114,8 @@ export function GhostButton({
       {...press.handlers}
       style={[
         {
-          height: 48,
+          minHeight: 48,
+          paddingVertical: t.space.xs,
           borderRadius: t.radius.sm,
           borderWidth: solid ? 0 : t.effects.stroke,
           borderColor: tone === 'ink' ? (press.pressed ? t.colors.ink : t.colors.edge) : color,
@@ -128,7 +132,7 @@ export function GhostButton({
       ]}
     >
       {glyph ? <Glyph name={glyph} size={18} color={fg} /> : null}
-      <Caps style={{ color: fg, flexShrink: 1 }}>{label}</Caps>
+      <Caps maxFontSizeMultiplier={FIXED_TEXT_MAX} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: fg, flexShrink: 1 }}>{label}</Caps>
     </AnimatedPressable>
   );
 }

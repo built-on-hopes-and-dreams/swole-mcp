@@ -20,7 +20,8 @@ function toIso(d: string, m: string, y: string): string | null {
 
 /**
  * Day / month / year boxes with labels (unambiguous across locales), auto-advancing as each fills.
- * Reports ISO dates; `null` while incomplete or impossible.
+ * Reports ISO dates; `null` while incomplete or impossible. For dates decades back (a date of birth);
+ * a day near today is picked from a month (`features/calendar/DayField`).
  */
 export function DateField({
   label,

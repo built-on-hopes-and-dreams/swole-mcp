@@ -10,6 +10,7 @@ import { memo } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 import { SLEEP, SLEEP_TAGS, type Baseline, type NightMetrics, type TagComparison } from '@swole/shared';
+import { useClock } from '../../lib/clock';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
 import { StatCell } from '../../ui/StatStrip';
@@ -51,6 +52,7 @@ const LEVEL: Record<string, number> = { out_of_bed: 0, awake: 0, rem: 1, light: 
 
 /** The night's stages over time (S-2): one row per stage, the night's local start and end under it. */
 export const Hypnogram = memo(function Hypnogram({ segments, width, startMin, endMin }: { segments: readonly { start: string; end: string; stage: string }[]; width: number; startMin: number | null; endMin: number | null }) {
+  const clock = useClock();
   const t = useTheme();
   const h = t.size.hypnogram;
   if (!segments.length) return null;
@@ -77,9 +79,9 @@ export const Hypnogram = memo(function Hypnogram({ segments, width, startMin, en
         ))}
       </Svg>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Label>{startMin != null ? clockText(startMin) : ''}</Label>
+        <Label>{startMin != null ? clock(clockText(startMin)) : ''}</Label>
         <Label>Awake · REM · Light · Deep</Label>
-        <Label>{endMin != null ? clockText(endMin) : ''}</Label>
+        <Label>{endMin != null ? clock(clockText(endMin)) : ''}</Label>
       </View>
     </View>
   );
@@ -103,7 +105,7 @@ export const METRICS = [
 export type MetricId = (typeof METRICS)[number]['id'];
 
 /** The value of each figure a night has; absent figures are left out (S-2: absent, not zero). */
-export function metricValues(m: NightMetrics): Partial<Record<MetricId, string>> {
+export function metricValues(m: NightMetrics, clock: (hhmm: string) => string): Partial<Record<MetricId, string>> {
   const v: Partial<Record<MetricId, string>> = {};
   if (m.totalSleepS != null) v.totalSleep = `${m.totalSleepUpTo ? 'up to ' : ''}${durationText(m.totalSleepS)}`;
   if (m.timeInBedS != null) v.timeInBed = durationText(m.timeInBedS);
@@ -111,17 +113,18 @@ export function metricValues(m: NightMetrics): Partial<Record<MetricId, string>>
   if (m.wasoS != null) v.waso = durationText(m.wasoS);
   if (m.awakenings != null) v.awakenings = String(m.awakenings);
   if (m.efficiency != null) v.efficiency = `${Math.round(m.efficiency * 100)}%`;
-  if (m.startMin != null) v.start = clockText(m.startMin);
-  if (m.endMin != null) v.end = clockText(m.endMin);
-  if (m.midpointMin != null) v.midpoint = clockText(m.midpointMin);
+  if (m.startMin != null) v.start = clock(clockText(m.startMin));
+  if (m.endMin != null) v.end = clock(clockText(m.endMin));
+  if (m.midpointMin != null) v.midpoint = clock(clockText(m.midpointMin));
   if (m.stages && m.stageShares) for (const k of ['deep', 'rem', 'light'] as const) v[k] = `${durationText(m.stages[k])} · ${Math.round(m.stageShares[k] * 100)}%`;
   return v;
 }
 
 /** The night's figures as a grid; a tap opens the figure's definition and source (S-2). */
 export const MetricGrid = memo(function MetricGrid({ metrics, onPick }: { metrics: NightMetrics; onPick: (id: MetricId) => void }) {
+  const clock = useClock();
   const t = useTheme();
-  const values = metricValues(metrics);
+  const values = metricValues(metrics, clock);
   const shown = METRICS.filter((m) => values[m.id] != null);
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.md }}>

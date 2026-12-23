@@ -28,6 +28,7 @@ import {
   type CustomExercise,
 } from '../exercises.ts';
 import { METRICS, type MetricId } from '../metrics.ts';
+import type { ExercisePref } from '../exercises.ts';
 import { MUSCLE_TREE, isMuscleShareSlug, leavesOfShareSlug, type MuscleTreeNode } from '../muscles/taxonomy.ts';
 import { muscleAllocationSchema } from '../muscles/types.ts';
 import { exerciseSeries } from '../performance.ts';
@@ -385,6 +386,11 @@ export const adoptedExercise = (source: CustomExercise, changeId: string) => ({
 
 const writeOut = z.object({ exercise: exerciseOut.extend({ description: z.string() }), notices: z.array(noticeSchema) });
 const ownView = (x: CustomExercise, version: string) => ({ ...exerciseView({ exercise: x, own: true, deleted: false, version }, false), description: x.description });
+type WriteOut = z.input<typeof writeOut>;
+const storedExercise = async (out: WriteOut, tx: BaseTx): Promise<WriteOut> => {
+  const e = (await tx.aggregateEntry('exercise', { id: out.exercise.id }))!;
+  return { ...out, exercise: ownView(e.value as CustomExercise, String(e.root.version)) };
+};
 
 /** O4 unchanged: your own exercises keep a name another has, with a notice. */
 async function sameNameNotice(tx: BaseTx, name: string, own?: string) {
@@ -436,6 +442,7 @@ export const createExercise = defineCommand({
     await tx.put('exercise', null, doc);
     return { exercise: ownView(doc, tx.newVersion()), notices: [] };
   },
+  stored: storedExercise,
 });
 
 export const updateExercise = defineCommand({
@@ -511,6 +518,7 @@ export const updateExercise = defineCommand({
     if (pref) await tx.put('exercise_preference', pref, { ...pref, units: usableUnits(pref.units, doc.metrics) });
     return { exercise: ownView(doc, tx.newVersion()), notices: [] };
   },
+  stored: storedExercise,
 });
 
 export const deleteExercise = defineCommand({
@@ -557,6 +565,8 @@ export const restoreExercise = defineCommand({
     return { notices: [] };
   },
 });
+
+const preferenceView = (p: ExercisePref, metrics: readonly MetricId[], version: string) => ({ exerciseId: p.exerciseId, favorite: p.favorite, note: p.note, units: usableUnits(p.units, metrics), restSec: p.restSec, version });
 
 export const setExercisePreference = defineCommand({
   name: 'set_exercise_preference',
@@ -608,9 +618,13 @@ export const setExercisePreference = defineCommand({
     });
     await tx.put('exercise_preference', current, doc);
     return {
-      preference: { exerciseId: doc.exerciseId, favorite: doc.favorite, note: doc.note, units: usableUnits(doc.units, entry.exercise.metrics), restSec: doc.restSec, version: tx.newVersion() },
+      preference: preferenceView(doc, entry.exercise.metrics, tx.newVersion()),
       notices: [],
     };
+  },
+  async stored(out, tx) {
+    const e = await entryOf(tx, out.preference.exerciseId, ['exerciseId']);
+    return { ...out, preference: preferenceView(e.pref!, e.exercise.metrics, e.prefVersion!) };
   },
 });
 

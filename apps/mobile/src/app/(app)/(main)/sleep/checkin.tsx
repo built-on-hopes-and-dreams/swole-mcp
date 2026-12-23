@@ -79,7 +79,7 @@ function CheckinForm({ day }: { day: string }) {
     </View>
   );
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="check-in" style={{ flex: 1, paddingHorizontal: t.space.lg, gap: t.space.lg }}>
+    <AgentEditScope editing={agent.editing} shown={agent.shown} what="check-in" style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.lg }}>
       {scale('How rested', RESTED, rested, setRested)}
       {scale('Sleep quality', QUALITY, quality, setQuality)}
       <View style={{ gap: t.space.sm }}>

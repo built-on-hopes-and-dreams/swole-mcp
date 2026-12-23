@@ -9,6 +9,8 @@ import { headlineOf, lengthOf, workoutStats } from '../workout/format';
 import { AgentAdding } from '../live/AgentAdding';
 import { WaitingToSync } from '../sync/CouldntSync';
 import { AgentRow } from '../live/AgentRow';
+import { clockText } from '../lifestyle/time';
+import { useClock } from '../../lib/clock';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { IconButton } from '../../ui/IconButton';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
@@ -77,6 +79,7 @@ function DayWorkouts({ day, tz, today }: { day: DateKey; tz: string; today: Date
 }
 
 function DayWorkout({ workout: w }: { workout: Workout }) {
+  const clock = useClock();
   const t = useTheme();
   const { profile, units } = useProfile();
   const facts = useExerciseFacts();
@@ -88,8 +91,8 @@ function DayWorkout({ workout: w }: { workout: Workout }) {
   // Its PRs (ADR 0024), as on a row of the workout list: the best medal and how many hold one.
   const medal = bestMedal(w.records);
   const prs = medal ? recordAchievements(w.records).length : 0;
-  // The phone's own clock, 12- or 24-hour.
-  const time = new Date(w.startedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  const started = new Date(w.startedAt);
+  const time = clock(clockText(started.getHours() * 60 + started.getMinutes()));
   const headline = head.id === 'sets' ? `${head.text} sets` : head.text;
   return (
     <Pressable

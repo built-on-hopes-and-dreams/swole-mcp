@@ -23,6 +23,7 @@ export default function AddExercise() {
   return (
     <Drawer
       heightRatio={0.92}
+      scroll={false}
       header={
         <View style={{ gap: t.space.xs }}>
           <Label>{replace ? 'Replace' : target === 'template' ? 'Add to template' : 'Add'}</Label>

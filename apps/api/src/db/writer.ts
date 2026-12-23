@@ -1,7 +1,7 @@
 // The generic commit (build spec §7.4): applies a command's staged writes in registry rank order
-// (deletes children first, then parents first) with one statement per row, and reads every written
-// row back: what Postgres stored must be what the handler staged, or the unit rolls back with
-// `integrity`. No per-table code: column lists come from schema.gen.ts, keys from the registry.
+// (deletes children first, then parents first) with one statement per row. The database decides what
+// is stored: its types, checks and keys refuse a row, and nothing here compares what it stored with
+// what was sent (ADR 0062). No per-table code: column lists come from schema.gen.ts, keys from the registry.
 import {
   CommandError,
   SCHEMA,
@@ -37,20 +37,6 @@ const run = (sql: Sql, q: Query) => sql.unsafe<{ r: Rec }[]>(q.text, q.params as
 /** The registry key of a row as the change log writes it (`row_key`). */
 const logKey = (table: string, row: Rec): Rec => Object.fromEntries(registered(table).key.map((c) => [c, row[c]]));
 
-function mismatch(table: string, key: Rec, column: string): never {
-  throw new CommandError('integrity', 'What Swole stored differs from what was sent, so nothing was kept. Read the data again and tell the user.', {
-    table,
-    key,
-    column,
-    kept: false,
-  });
-}
-
-/** Every value the handler set is what the row holds now. */
-function readBack(table: string, key: Rec, sent: Rec, stored: Rec): void {
-  for (const [c, v] of Object.entries(sent)) if (!sameCell(table, c, v, stored[c])) mismatch(table, key, c);
-}
-
 export interface FlushOptions {
   /** App commands: the pull cursor the command was made against, for `overwrote` notices (§5.6). */
   baseSeq?: number | null;
@@ -59,8 +45,8 @@ export interface FlushOptions {
 }
 
 /**
- * Writes `tx.staged` and checks each row. An update the stamp trigger skips as a no-op returns no row:
- * the row is read again, and an absent one is `not_found`. A delete of a row already gone (a cascade
+ * Writes `tx.staged`. An update the stamp trigger skips as a no-op returns no row: the row is looked
+ * for, and an absent one is `not_found`. A delete of a row already gone (a cascade
  * from a parent deleted in the same command) is nothing to do.
  */
 export async function flush(sql: Sql, tx: BaseTx, o: FlushOptions = {}): Promise<Notice[]> {
@@ -68,14 +54,11 @@ export async function flush(sql: Sql, tx: BaseTx, o: FlushOptions = {}): Promise
   for (const op of writeOrder(tx.staged)) {
     if (op.op === 'insert') {
       const [r] = await run(sql, buildInsert('pg', op.table, bind(op.table, op.row)));
-      if (!r) mismatch(op.table, logKey(op.table, op.row), '*');
-      readBack(op.table, logKey(op.table, op.row), op.row, toWire(op.table as RowTable, r.r));
+      if (!r) throw new Error(`The insert into ${op.table} stored no row`);
     } else if (op.op === 'update') {
       if (o.baseSeq != null) notices.push(...(await overwritten(sql, tx.owner, op, o.baseSeq, o.clientId ?? null)));
       const [r] = await run(sql, buildUpdate('pg', op.table, op.key, bind(op.table, op.patch)));
-      const stored = r?.r ?? (await run(sql, buildSelect('pg', op.table, op.key as Where, { limit: 1 })))[0]?.r;
-      if (!stored) throw new CommandError('not_found', `That ${op.table.replace(/_/g, ' ').replace(/s$/, '')} no longer exists`, { table: op.table, key: op.key });
-      readBack(op.table, op.key, op.patch, toWire(op.table as RowTable, stored));
+      if (!r && !(await run(sql, buildSelect('pg', op.table, op.key as Where, { limit: 1 }))).length) throw new CommandError('not_found', `That ${op.table.replace(/_/g, ' ').replace(/s$/, '')} no longer exists`, { table: op.table, key: op.key });
     } else {
       await run(sql, buildDelete('pg', op.table, op.key));
     }

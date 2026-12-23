@@ -60,3 +60,17 @@ export function setLabels(sets: readonly { type: SetTypeId }[]): string[] {
     return def.short!;
   });
 }
+
+/**
+ * A set named in a sentence or a title, from its type and its label in the set column: "Set 2",
+ * "Set 2, left side", "Warm-up set". The letter alone ("Set W") is only for the column.
+ */
+export function setName(type: SetTypeId, label: string): string {
+  if (type === 'left' || type === 'right') return `Set ${parseInt(label, 10)}, ${setType(type).label.toLowerCase()}`;
+  if (type === 'main') return `Set ${label}`;
+  if (type === 'failure') return 'Set to failure';
+  return type === 'drop' ? setType(type).label : `${setType(type).label} set`;
+}
+
+/** A name that starts with a capital, as the middle of a sentence has it: "Delete warm-up set?". */
+export const inSentence = (name: string): string => name.charAt(0).toLowerCase() + name.slice(1);

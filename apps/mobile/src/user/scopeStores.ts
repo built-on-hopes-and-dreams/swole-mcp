@@ -24,6 +24,7 @@ import { createLiveRecords } from '../features/performance/live';
 import { createRoutineStore } from '../features/routines/routines';
 import { createShareStore } from '../features/social/shares';
 import { postAnswerNotices } from '../features/sync/answerNotices';
+import { postRefusals } from '../features/sync/refusals';
 import { notices } from '../ui/notice/notices';
 import type { UserScope } from './UserScope';
 import type { ScopeParts } from './useLeasedScope';
@@ -36,6 +37,8 @@ export interface ScopeServices {
   onBackground: (fn: () => void) => () => void;
   /** Says a notice to the screen reader. */
   announce: (text: string) => void;
+  /** Opens Today, where "Couldn't sync" lists what the server refused. */
+  openRefusals: () => void;
   /** Starts the services that run while the scope's screens are up (sync, the photo queue, health sync, the background task's registration). Returns stop. */
   start: (engine: Engine) => () => void;
 }
@@ -94,6 +97,8 @@ export function createUserScope(files: UserFiles, services: ScopeServices): User
   const shares = createShareStore(engine);
   // The server's word on a pushed command the user should hear (a replaced edit, a renamed template).
   const offNotices = postAnswerNotices(engine, notices, services.announce);
+  // A change the server refused after the phone showed it: told on whatever screen is open.
+  const offRefusals = postRefusals(engine, notices, services.announce, services.openRefusals);
 
   return {
     scope: { userId, queryClient, engine, live, marks, library, activeWorkout, templates, liveRecords, routines, shares },
@@ -115,6 +120,7 @@ export function createUserScope(files: UserFiles, services: ScopeServices): User
       offRecords();
       offApplied();
       offNotices();
+      offRefusals();
       marks.dispose();
       // The lease ends only once those writes are on the file, and the query cache's last writes are done.
       await engine.settled();

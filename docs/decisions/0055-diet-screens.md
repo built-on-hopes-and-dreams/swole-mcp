@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-20 · **Status:** accepted (branch claude/relational-schema, phase 2 stage P2-B) · **Builds on:** 0003, 0030, 0032, 0033, 0044, 0046, 0048, 0052, 0053 · **Product contract:** relational/lifestyle.md Part 1 D-1…D-13, X-1, X-2, X-6; 2.10 Screens · **Revised:** 2026-12-22 (phase 2 review fixes: barcode products open the food editor to check, the calculator waits for the user's activity step, the Sleep and Body cards open their screens; those departures are gone)
 
+**Departure 7 (typed times): superseded by 0063.**
+
 ## Decision
 - **Screens read shared commands, never their own rules.** The Lifestyle tab and the Food day draw `get_day`, `get_nutrition_plan`, `get_nutrition_summary`, `calculate_targets` and `list_body`/`list_sleep` through `useQuery` (data/query.ts), live on the tables each read; every change is a command (`engine.run`/`runAll`). Log food's lists are SQL over the mirror and `cat` (features/diet/lists.ts), its search is the food pack's (ADR 0053) through `findFoods` with the locale region's source order (2.14).
 - **Undo for every destructive or bulk action** (principle 10): delete, move, copy (entry, meal, day), save meal, apply to past, the tray and Describe's Add all run through `undoable`/`undoableAll` (features/diet/actions.ts) and show the snackbar; Undo is the generic `undo_change` of the change's group.

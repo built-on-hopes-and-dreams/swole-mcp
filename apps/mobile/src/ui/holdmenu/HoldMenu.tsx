@@ -1,3 +1,4 @@
+import { FIXED_TEXT_MAX } from '../cellSize';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ComponentRef, type PropsWithChildren } from 'react';
 import { BackHandler, Pressable, StyleSheet, View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -254,7 +255,7 @@ function Menu<V extends string>({
         ]}
       >
         <View style={{ height: head, justifyContent: 'center', paddingHorizontal: t.space.md }}>
-          <Kicker tone="muted">{title}</Kicker>
+          <Kicker tone="muted" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{title}</Kicker>
         </View>
         {items.map((item, i) => (
           <Row key={item.value} item={item} index={i} hovered={hovered} current={item.value === current} onPress={() => onChoose(i)} />
@@ -281,7 +282,7 @@ function Row<V extends string>({ item, index, hovered, current, onPress }: { ite
       <Animated.View style={[{ height: ROW, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingRight: t.space.md }, lit]}>
         <Animated.View style={[{ width: 3, alignSelf: 'stretch', backgroundColor: item.color }, bar]} />
         <SetMark mark={item.mark} color={item.color} />
-        <Body weight={current ? '700' : '400'} style={{ flex: 1 }} numberOfLines={1}>
+        <Body weight={current ? '700' : '400'} style={{ flex: 1 }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
           {item.label}
         </Body>
         {current ? <Glyph name="check" size={16} color={item.color} /> : null}

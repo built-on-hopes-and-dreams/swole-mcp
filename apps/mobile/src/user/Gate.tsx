@@ -10,8 +10,8 @@ import { Skeleton } from '../ui/Skeleton';
 import { Body, Display } from '../ui/Text';
 import { TextButton } from '../ui/TextButton';
 
-/** The signed-in area before it can draw: the app's frame in skeleton, with how far a long job is when one runs. */
-export function GateSkeleton({ progress }: { progress?: { label: string; value: number } | null }) {
+/** The signed-in area before it can draw: the app's frame in skeleton, with what it is doing when that can take a while, and how far it is when that is known. */
+export function GateSkeleton({ progress }: { progress?: { label: string; value?: number } | null }) {
   const t = useTheme();
   return (
     <Screen scroll={false}>
@@ -19,7 +19,7 @@ export function GateSkeleton({ progress }: { progress?: { label: string; value: 
       <View style={{ marginTop: t.space.xl, gap: t.space.md }}>
         {progress ? (
           <View style={{ gap: t.space.sm }}>
-            <ProgressBar value={progress.value} accessibilityLabel={progress.label} />
+            {progress.value === undefined ? <Skeleton width="100%" height={t.size.gate.bar} /> : <ProgressBar value={progress.value} accessibilityLabel={progress.label} />}
             <Body tone="muted">{progress.label}</Body>
           </View>
         ) : (

@@ -129,7 +129,7 @@ function LifestyleProgress() {
   const photoDays = [...new Set(photos.filter((p) => p.day >= from && p.day <= day).map((p) => p.day))];
   return (
     <View style={{ gap: t.space.xl }}>
-      <View style={{ flexDirection: 'row', gap: t.space.sm }} accessibilityLabel="Range">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Range">
         {PROGRESS_RANGES.map((r) => (
           <Chip key={r.days} label={r.label} active={range === r.days} onPress={() => setRange(r.days)} />
         ))}

@@ -69,7 +69,7 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
   };
   const own = !isCatalogueFood(food.id);
   return (
-    <View style={{ flex: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
+    <View style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Portion">
         {portions.map((p) => (
           <Chip

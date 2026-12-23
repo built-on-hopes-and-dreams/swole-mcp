@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { perfMetric, recordAchievements, setLabels, type ResolvedUnits, type Workout } from '@swole/shared';
+import { perfMetric, recordAchievements, setLabels, setName, type ResolvedUnits, type Workout } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Medal } from '../../ui/Medal';
 import { Body, Label } from '../../ui/Text';
@@ -39,7 +39,7 @@ export function RecordList({
         const e = instance.get(a.exerciseInstanceId);
         const name = e?.name ?? 'Exercise';
         const i = e && a.setId ? e.sets.findIndex((s) => s.id === a.setId) : -1;
-        const which = a.setId ? (e && i >= 0 ? `Set ${setLabels(e.sets)[i]}` : 'A set') : 'Session total';
+        const which = a.setId ? (e && i >= 0 ? setName(e.sets[i]!.type, setLabels(e.sets)[i]!) : 'A set') : 'Session total';
         const what = a.records
           .slice(0, 3)
           .map((r) => `${perfMetric(r.kind)?.short ?? r.kind} ${perfValueText(r.kind, r.value, units, e)}`)

@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-17 · **Status:** accepted · **Builds on:** 0003, 0040, 0043 · **Supersedes:** 0043 on the skeleton (lazy tabs and `lazyPlaceholder`); 0042 on the skeleton's contents (the page frame and title blocks)
 
+**No swipes, and only the open tab's skeleton pulses (0064).**
+
 ## Context
 With lazy tabs (0043) a tab not visited yet was the tab view's `lazyPlaceholder`, a skeleton with
 grey blocks where the title goes. The tab view swaps a lazy placeholder for the real page as soon

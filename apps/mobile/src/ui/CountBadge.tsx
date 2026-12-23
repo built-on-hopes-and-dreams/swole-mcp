@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { Label } from './Text';
-import { CELL_H } from './cellSize';
+import { CELL_H, FIXED_TEXT_MAX } from './cellSize';
 
 /**
  * "3/5 ⌄" progress pill that doubles as the expand chevron. Turns success-green when done === total.
@@ -31,7 +31,7 @@ export function CountBadge({ done = 0, total = 0, label, open }: { done?: number
         borderRadius: t.radius.pill,
       }}
     >
-      <Label style={{ color: fg, fontVariant: ['tabular-nums'] }}>
+      <Label numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ color: fg, fontVariant: ['tabular-nums'] }}>
         {label ?? `${done}/${total}`}
       </Label>
       <Animated.View style={chevron}>

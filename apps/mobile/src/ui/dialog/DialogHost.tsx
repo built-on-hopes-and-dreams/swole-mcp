@@ -1,13 +1,14 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../Button';
 import { glow } from '../energy';
+import { fieldClearance, sheetRoom, useKeyboardLift } from '../keyboard/covered';
 import { Body, Display } from '../Text';
 import { Backdrop, type BlurTarget } from '../backdrop/Backdrop';
 import { GrabBar, useSheetMotion } from '../sheet/sheetMotion';
@@ -120,24 +121,30 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
     return () => sub.remove();
   }, [dismiss]);
 
-  // Ride up with the keyboard, frame by frame (react-native-keyboard-controller); the safe-area
-  // padding is under the keyboard then, so don't lift by it twice.
-  const kb = useReanimatedKeyboardAnimation();
-  const panel = useAnimatedStyle(() => ({
-    transform: [{ translateY: m.off.value + kb.height.value + insets.bottom * kb.progress.value }],
-  }));
+  // The keyboard adds its height under the content (less the safe-area padding, which it covers), so the
+  // sheet grows up with it, frame by frame, until it fills the window; from there the content scrolls.
+  const { height: screenH } = useWindowDimensions();
+  const top = insets.top + t.space.md;
+  const lift = useKeyboardLift();
+  const [height, setHeight] = useState(0);
+  const panel = useAnimatedStyle(() => ({ transform: [{ translateY: m.off.value }] }));
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Backdrop progress={m.shown} dim blurTarget={blurTarget} onPress={dismiss} />
       <Animated.View
-        onLayout={m.onLayout}
+        onLayout={(e) => {
+          m.onLayout(e);
+          // Its own height, without a keyboard: what is left above it is how far it can rise.
+          if (lift.value === 0) setHeight(e.nativeEvent.layout.height);
+        }}
         style={[
           {
             position: 'absolute',
             left: 0,
             right: 0,
             bottom: 0,
+            maxHeight: screenH - top,
             backgroundColor: t.colors.surface,
             borderTopWidth: 3,
             borderColor: t.colors.accent,
@@ -155,7 +162,15 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
             <GrabBar />
           </View>
         </GestureDetector>
-        {request.render((after) => close(after))}
+        <KeyboardAwareScrollView
+          mode="layout"
+          style={{ flexGrow: 0, flexShrink: 1 }}
+          extraKeyboardSpace={-insets.bottom}
+          bottomOffset={fieldClearance({ air: t.space.lg, rises: sheetRoom(screenH, top, height) })}
+          keyboardShouldPersistTaps="handled"
+        >
+          {request.render((after) => close(after))}
+        </KeyboardAwareScrollView>
       </Animated.View>
     </View>
   );

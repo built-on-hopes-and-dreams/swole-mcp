@@ -92,7 +92,7 @@ export default function LifestyleSettingsScreen() {
               <Label>{`Your profile's sex (${profile.sex}) sets the equations.`}</Label>
             ) : (
               <>
-                <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
                   <Chip label="Female equations" active={s.calcBasis === 'female'} onPress={() => set({ calcBasis: 'female' })} />
                   <Chip label="Male equations" active={s.calcBasis === 'male'} onPress={() => set({ calcBasis: 'male' })} />
                 </View>
@@ -102,7 +102,7 @@ export default function LifestyleSettingsScreen() {
           </View>
           <View style={{ gap: t.space.sm }}>
             <Kicker>Weight rate window</Kicker>
-            <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
               {BODY.rateWindows.map((w) => (
                 <Chip key={w} label={`${w} days`} active={s.rateWindowDays === w} onPress={() => set({ rateWindowDays: w })} />
               ))}

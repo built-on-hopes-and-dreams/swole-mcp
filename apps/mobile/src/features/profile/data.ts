@@ -25,11 +25,11 @@ import { useUserScope } from '../../user/UserScope';
 /**
  * The user's profile (ADR 0047): their profile rows and latest weigh-in on the phone, so a change
  * from anywhere (a weigh-in an agent logs over MCP, another phone) shows at once; who they are
- * (email, sign-in providers, since when) comes from /me. Every change is a command run here first:
- * the username alone waits for the server (it is unique across accounts).
+ * (email, sign-in providers, since when) comes from /me. Every change is a command run here first,
+ * but two that wait for the server: the username (unique across accounts) and finishing onboarding.
  */
 
-/** What the profile forms change: the profile's fields, the username, a new weigh-in, finishing onboarding. */
+/** What the profile forms change: the profile's fields, the username, a new weigh-in. */
 export interface ProfileUpdate {
   username?: string;
   displayName?: string;
@@ -40,7 +40,6 @@ export interface ProfileUpdate {
   /** A weigh-in, logged when it differs from the latest. */
   bodyMassKg?: number;
   units?: UnitPrefs;
-  completeOnboarding?: true;
 }
 
 /** Profile writes share one key, so screens can read the latest save's state (the hub shows a failed save). */
@@ -99,8 +98,7 @@ export function useSavedUsername(profile: Profile): string | null {
 
 /**
  * Runs one profile save as the commands it is made of, in order. The username first and awaited
- * (server-only: unique across accounts): it resolves with the row on the phone, so a later
- * complete_onboarding, run on the phone, sees it.
+ * (server-only: unique across accounts): it resolves with the row on the phone.
  */
 export function useUpdateProfile() {
   const { engine } = useUserScope();
@@ -108,14 +106,35 @@ export function useUpdateProfile() {
     mutationKey: profileMutationKey,
     scope: { id: 'profile' },
     mutationFn: async ({ patch }: { patch: ProfileUpdate }) => {
-      const { username, bodyMassKg, completeOnboarding, units, ...fields } = patch;
+      const { username, bodyMassKg, units, ...fields } = patch;
       if (username !== undefined) await engine.online('set_username', { username });
       const latest = readProfile(engine)?.bodyMassKg ?? null;
       if (bodyMassKg !== undefined && bodyMassKg !== latest) await engine.run('log_weight', { massKg: bodyMassKg, at: localIsoTime(new Date()) });
       if (units) engine.drafts.put(UNITS_CHOSEN.kind, UNITS_CHOSEN.id, true);
       const profile = { ...fields, ...(units ? { units } : {}) };
       if (Object.keys(profile).length) await engine.run('update_profile', profile);
-      if (completeOnboarding) await engine.run('complete_onboarding', {});
+    },
+  });
+}
+
+/**
+ * Onboarding's last step: one command that saves its fields and marks onboarding done, all or nothing,
+ * and waits for the server. The app opens when the server's row arrives, so nothing the server refuses
+ * can open it; a refusal is thrown to the screen, which still holds what was typed.
+ */
+export function useFinishOnboarding() {
+  const { engine } = useUserScope();
+  return useMutation({
+    mutationKey: profileMutationKey,
+    scope: { id: 'profile' },
+    mutationFn: ({ bodyMassKg, birthDate, sex, statureM }: Pick<ProfileUpdate, 'bodyMassKg' | 'birthDate' | 'sex' | 'statureM'>) => {
+      const latest = readProfile(engine)?.bodyMassKg ?? null;
+      return engine.online('complete_onboarding', {
+        birthDate,
+        sex,
+        statureM,
+        ...(bodyMassKg !== undefined && bodyMassKg !== latest ? { weighIn: { massKg: bodyMassKg, at: localIsoTime(new Date()) } } : {}),
+      });
     },
   });
 }

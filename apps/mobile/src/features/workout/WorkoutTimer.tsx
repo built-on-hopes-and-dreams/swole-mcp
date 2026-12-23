@@ -12,6 +12,7 @@ import { formatDuration } from '../../ui/duration/format';
 import { Display, Label } from '../../ui/Text';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { ProgressFrame } from '../../ui/ProgressFrame';
+import { HEADER_TEXT_MAX, timerButtonText } from './headerClock';
 import { useWorkoutTimer, workoutTimer, type TimerRun } from './timer';
 import { useTimerRing } from './useTimerRing';
 
@@ -52,7 +53,7 @@ export function WorkoutTimer({ workoutId, height = 38 }: { workoutId: string; /*
   const now = useNow(1000, clockAnchor(run));
   const ring = useTimerRing(run);
   const v = timerView(run, now, t);
-  const shown = v.finished ? v.text : v.prefix + v.text;
+  const shown = v.finished ? v.text : timerButtonText(v.prefix, v.text);
   const kind = !run ? 'idle' : v.finished ? 'done' : v.paused ? 'stopped' : 'running';
   const morph = useWidthMorph(t.motion.base);
 
@@ -98,7 +99,7 @@ export function WorkoutTimer({ workoutId, height = 38 }: { workoutId: string; /*
         <LayoutAnimationConfig skipEntering>
           <Animated.View key={kind} entering={FadeIn.duration(t.motion.base)} style={row}>
             <Glyph name="timer" size={GLYPH} color={v.color} />
-            <Label style={{ color: v.color, fontVariant: ['tabular-nums'] }}>{shown}</Label>
+            <Label maxFontSizeMultiplier={HEADER_TEXT_MAX} style={{ color: v.color, fontVariant: ['tabular-nums'] }}>{shown}</Label>
           </Animated.View>
         </LayoutAnimationConfig>
       </Pressable>
@@ -106,7 +107,7 @@ export function WorkoutTimer({ workoutId, height = 38 }: { workoutId: string; /*
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: 0, top: 0, width: MEASURE_ROOM, flexDirection: 'row', opacity: 0 }}>
         <View style={row} onLayout={(e) => morph.measured(Math.ceil(e.nativeEvent.layout.width) + 2 * RING)}>
           <View style={{ width: GLYPH, height: GLYPH }} />
-          <Label style={{ fontVariant: ['tabular-nums'] }}>{shapeOf(shown)}</Label>
+          <Label maxFontSizeMultiplier={HEADER_TEXT_MAX} style={{ fontVariant: ['tabular-nums'] }}>{shapeOf(shown)}</Label>
         </View>
       </View>
     </ProgressFrame>
@@ -207,7 +208,7 @@ function LiveTimerSheet({ workoutId, onClose }: { workoutId: string; onClose: ()
       {countdown ? (
         <View style={{ gap: t.space.sm, alignSelf: 'stretch' }}>
           {[1, -1].map((sign) => (
-            <View key={sign} style={{ flexDirection: 'row', gap: t.space.sm, justifyContent: 'center' }}>
+            <View key={sign} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, justifyContent: 'center' }}>
               {STEPS.map((n) => (
                 <Chip
                   key={n}
@@ -246,7 +247,7 @@ function TimerSheet({ initial, onStart }: { initial: number; onStart: (choice: '
   return (
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Timer" glyph="timer" aside={<Display size={24} tabular>{mode === 'countdown' ? formatDuration(sec) : '0:00'}</Display>} />
-      <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
         <Chip label="Countdown" active={mode === 'countdown'} accessibilityState={{ selected: mode === 'countdown' }} onPress={() => setMode('countdown')} />
         <Chip label="Stopwatch" active={mode === 'stopwatch'} accessibilityState={{ selected: mode === 'stopwatch' }} onPress={() => setMode('stopwatch')} />
       </View>

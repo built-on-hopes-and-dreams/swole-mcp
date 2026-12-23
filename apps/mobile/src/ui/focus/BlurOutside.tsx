@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Keyboard, TextInput, View, type GestureResponderEvent } from 'react-native';
+import { TextInput, View, type GestureResponderEvent } from 'react-native';
+import { KeyboardEvents } from 'react-native-keyboard-controller';
 
 import { keypad } from '../keypad/keypadState';
 
@@ -30,7 +31,7 @@ export function BlurOutside({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Only for system-keyboard fields: a keypad field has no system keyboard to hide.
-    const sub = Keyboard.addListener('keyboardDidHide', () => {
+    const sub = KeyboardEvents.addListener('keyboardDidHide', () => {
       if (keypad.active() === null) TextInput.State.currentlyFocusedInput()?.blur();
     });
     return () => sub.remove();

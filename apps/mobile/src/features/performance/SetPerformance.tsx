@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { perfMetric, type PerfRank, type ResolvedUnits, type WorkoutExercise } from '@swole/shared';
+import { perfMetric, setName, type PerfRank, type ResolvedUnits, type SetTypeId, type WorkoutExercise } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Medal } from '../../ui/Medal';
 import { GhostButton } from '../../ui/Button';
@@ -43,6 +43,7 @@ export function SetPerformance({ ranks, exercise, units }: { ranks: readonly Per
 /** A finished workout's set, read-only: its performance alone. Rendered by DialogHost, so data comes as props. */
 export function SetPerformanceSheet({
   exercise: e,
+  type,
   label,
   ranks,
   units,
@@ -50,6 +51,7 @@ export function SetPerformanceSheet({
   onShare,
 }: {
   exercise: Pick<WorkoutExercise, 'name' | 'display'>;
+  type: SetTypeId;
   label: string;
   ranks: readonly PerfRank[];
   units: ResolvedUnits;
@@ -60,7 +62,7 @@ export function SetPerformanceSheet({
   const t = useTheme();
   return (
     <View style={{ gap: t.space.md }}>
-      <SheetTitle kicker={e.name} glyph="trophy" title={`Set ${label}`} />
+      <SheetTitle kicker={e.name} glyph="trophy" title={setName(type, label)} />
       {ranks.length ? <SetPerformance ranks={ranks} exercise={e} units={units} /> : null}
       {onShare ? <GhostButton label="Share this set" glyph="share" onPress={onShare} /> : null}
       <GhostButton label="Done" tone="accent" solid onPress={() => close()} style={{ marginTop: t.space.sm }} />

@@ -79,6 +79,11 @@ const routineView = (r: Routine, version: string) => ({
   endedAt: r.endedAt,
 });
 const writeOut = z.object({ routine: routineOut, notices: z.array(noticeSchema) });
+type WriteOut = z.input<typeof writeOut>;
+const storedRoutine = async (out: WriteOut, tx: BaseTx): Promise<WriteOut> => {
+  const r = await liveRoutine(tx, out.routine.id, ['routineId']);
+  return { ...out, routine: routineView(r.value, r.version) };
+};
 
 async function checkTemplates(tx: BaseTx, r: Pick<Routine, 'schedule'>) {
   const live = new Set((await tx.select('templates', { archived_at: null })).map((t) => t.id));
@@ -189,6 +194,7 @@ export const createRoutine = defineCommand({
     await tx.put('routine', null, doc);
     return { routine: routineView(doc, tx.newVersion()), notices: [] };
   },
+  stored: storedRoutine,
 });
 
 export const updateRoutine = defineCommand({
@@ -233,6 +239,7 @@ export const updateRoutine = defineCommand({
     if (tx.actor.kind === 'app' && routinePlanKey(cur) !== routinePlanKey(doc)) await keepRunningOnPlan(tx, doc);
     return { routine: routineView(doc, version), notices: [] };
   },
+  stored: storedRoutine,
 });
 
 /**
@@ -288,6 +295,7 @@ export const endRoutine = defineCommand({
     await tx.put('routine', cur.value, doc);
     return { routine: routineView(doc, tx.newVersion()), notices: [] };
   },
+  stored: storedRoutine,
 });
 
 export const deleteRoutine = defineCommand({

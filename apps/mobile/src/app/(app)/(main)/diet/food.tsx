@@ -217,7 +217,7 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
             />
           ) : null}
           {!own && !copyOf && !draft ? (
-            <View style={{ flexDirection: 'row', gap: t.space.sm }} accessibilityLabel="Kind">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Kind">
               {(['food', 'supplement', 'recipe'] as const).map((x) => (
                 <Chip key={x} label={x === 'food' ? 'Food' : x === 'supplement' ? 'Supplement' : 'Recipe'} active={form.kind === x} onPress={() => setForm({ ...formOf(null, { kind: x }), name: form.name })} />
               ))}
@@ -392,7 +392,7 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
       ))}
       {tried && error ? <Label tone="danger">{error}</Label> : null}
       <Kicker>It makes</Kicker>
-      <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
         <Chip label="Servings" active={form.cooked === 'servings'} onPress={() => set('cooked', 'servings')} />
         <Chip label="Cooked weight" active={form.cooked === 'yield'} onPress={() => set('cooked', 'yield')} />
       </View>

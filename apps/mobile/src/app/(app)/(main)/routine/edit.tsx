@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { MISSED_POLICIES, WEEKDAYS, type MissedPolicy, type Weekday } from '@swole/shared';
 import { askForNotifications, notificationsAllowed } from '../../../../features/notifications/permission';
+import { DayField } from '../../../../features/calendar/DayField';
 import { useRoutine } from '../../../../features/routines/hooks';
 import {
   deviceTimeZone,
@@ -30,7 +31,6 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { ChipChoice, ChipSelect } from '../../../../ui/ChipSelect';
 import { ChoiceGroup } from '../../../../ui/ChoiceGroup';
-import { DateField } from '../../../../ui/DateField';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { Field } from '../../../../ui/Field';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -221,11 +221,11 @@ export default function RoutineEditor() {
           </LiveMark>
 
           <LiveMark field={F.start}>
-            <DateField label="Starts" value={form.startDate} onChange={(startDate) => set({ startDate })} error={err('no-start')} />
+            <DayField label="Starts" today={today} value={form.startDate} onChange={(startDate) => set({ startDate })} error={err('no-start')} />
           </LiveMark>
           <LiveMark field={F.end} style={{ gap: t.space.xl }}>
             <ChipChoice label="Ends" options={ENDS} value={form.ends} onChange={(ends) => set({ ends, missedPolicy: ends === 'open' && form.missedPolicy === 'carry-extend' ? 'carry' : form.missedPolicy })} />
-            {form.ends === 'date' ? <DateField label="Last day" value={form.endDate} onChange={(endDate) => set({ endDate })} error={err('no-end', 'ends-before-start')} /> : null}
+            {form.ends === 'date' ? <DayField label="Last day" today={today} min={form.startDate} value={form.endDate} onChange={(endDate) => set({ endDate })} error={err('no-end', 'ends-before-start')} /> : null}
           </LiveMark>
 
           <LiveMark field={F.missed}>

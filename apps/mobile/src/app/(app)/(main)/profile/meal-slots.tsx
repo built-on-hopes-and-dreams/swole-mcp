@@ -12,10 +12,10 @@ import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Label } from '../../../../ui/Text';
+import { TimeField } from '../../../../ui/TimeField';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
-import { CLOCK_TIME as TIME } from '../../../../features/lifestyle/time';
 interface Row {
   key: string;
   id: string | null;
@@ -56,7 +56,7 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
       next.splice(i + by, 0, x!);
       return next;
     });
-  const ok = rows.length > 0 && rows.every((r) => r.name.trim() && (!r.time || TIME.test(r.time)));
+  const ok = rows.length > 0 && rows.every((r) => r.name.trim());
   const save = async () => {
     if (!ok) return;
     const r = await guarded(() => engine.run('update_meal_slots', { slots: rows.map((x) => ({ ...(x.id ? { id: x.id } : {}), name: x.name.trim(), usualTime: x.time || null })) }));
@@ -73,7 +73,7 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
                 <Field label="Name" value={r.name} onChangeText={(v) => update(r.key, { name: v })} maxLength={40} />
               </View>
               <View style={{ flex: 1 }}>
-                <Field label="Usual time" value={r.time} onChangeText={(v) => update(r.key, { time: v })} placeholder="13:00" maxLength={5} keyboardType="numbers-and-punctuation" error={!r.time || TIME.test(r.time) ? null : 'HH:MM'} />
+                <TimeField label="Usual time" value={r.time} onChange={(v) => update(r.key, { time: v })} start="13:00" optional />
               </View>
               <IconButton glyph="trash" accessibilityLabel={`Remove ${r.name}`} disabled={rows.length === 1} onPress={() => setRows((x) => x.filter((y) => y.key !== r.key))} />
             </View>

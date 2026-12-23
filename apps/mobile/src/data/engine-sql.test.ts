@@ -14,7 +14,7 @@ import { fromStored, keyText } from './rows';
 import type { MutationAnswer } from './engine';
 
 const u = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const USERS = Array.from({ length: 28 }, (_, i) => u(i + 1));
+const USERS = Array.from({ length: 32 }, (_, i) => u(i + 1));
 const BENCH = 'cat-bench-press-powerlifting';
 const SQUAT = 'cat-barbell-full-squat';
 
@@ -405,8 +405,8 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
     let pages = 0;
     let added: string | null = null;
     p.before = async (call) => {
-      if (call !== 'GET /v1/sync/snapshot' || ++pages !== 3) return;
-      assert.deepEqual(shown(), { templates: 1, running: 1 }, 'the mirror is usable while pages download');
+      if (call !== 'GET /v1/sync/snapshot' || ++pages !== 1) return;
+      assert.deepEqual(shown(), { templates: 1, running: 1 }, 'the mirror is usable while the snapshot downloads');
       added = (await p.engine.run<{ setId: string }>('add_workout_set', { instanceId: inst!.id as string, values: { load: 55, reps: 5 } })).output.setId;
     };
     await p.engine.sync();
@@ -471,7 +471,7 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
       ['2026-12-19T04:30:00.000Z', '2026-12-19T09:00:00.250Z', '2026-12-19T15:30:00.000Z'],
     );
   });
-  test('a server-only command is the next mutation, sent at once: set_username resolves with its row pulled, so onboarding finishes on the phone', async () => {
+  test('a server-only command is the next mutation, sent at once: set_username resolves with its row pulled, so onboarding can go on', async () => {
     const me = user();
     const p = await phone(me);
     await p.engine.run('update_profile', { displayName: 'Mike', birthDate: '1995-04-02', sex: 'male', statureM: 1.8 });
@@ -486,11 +486,72 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
       'numbered after what was queued before it, in the change log as an app change set',
     );
     await p.engine.run('log_weight', { massKg: 80, at: '2026-12-19T08:00:00+05:30' });
-    await p.engine.run('complete_onboarding', {});
-    await p.engine.sync();
+    await p.engine.online('complete_onboarding', {});
     converged(p, me);
     assert.ok(k.serverRows(me, 'profiles')[0]!.onboarded_at, 'onboarded on the server too');
     assert.equal(p.engine.rejected().length, 0);
+  });
+
+  // Supabase writes a double with 15 digits unless asked for all (the harness does too), and 165 cm or 99 lb
+  // need 16 or 17: the server saw another number than was sent and refused the save (ADR 0062).
+  test('a height in cm and weights in pounds that need every digit are kept exactly, and no refusal follows', async () => {
+    const me = user();
+    const p = await phone(me);
+    const LB = 0.45359237;
+    const inexact = [165 * 0.01, 99 * LB, 105.5 * LB];
+    for (const v of inexact) assert.notEqual(Number(v.toPrecision(15)), v, `${v} needs more than 15 digits`);
+    const [height, weight, load] = inexact as [number, number, number];
+    await p.engine.run('update_profile', { statureM: height });
+    await p.engine.run('log_weight', { massKg: weight, at: '2026-12-19T08:00:00+05:30' });
+    await p.engine.run('create_template', { name: 'Pounds', exercises: [{ exerciseId: BENCH, sets: [{ values: { load, reps: 5 } }] }] });
+    await p.engine.sync();
+    assert.deepEqual(p.engine.rejected(), []);
+    assert.equal(p.engine.read('profiles')[0]!.stature_m, height);
+    assert.equal(p.engine.read('weigh_ins')[0]!.mass_kg, weight);
+    assert.equal(p.engine.read('template_sets')[0]!.m_load, load);
+    converged(p, me);
+    // Another phone gets the same numbers from a snapshot, and an agent's read has them too.
+    const other = await phone(me);
+    assert.equal(other.engine.read('profiles')[0]!.stature_m, height);
+    assert.equal((await agentOk(me, 'get_profile', {})).statureM, height);
+  });
+
+  test('onboarding finishes as one command the server confirms: refused, nothing of it is kept and nothing opened; accepted, all of it is', async () => {
+    const me = user();
+    const p = await phone(me);
+    const last = { birthDate: '1995-04-02', sex: 'male', statureM: 165 * 0.01, weighIn: { massKg: 68, at: '2026-12-19T08:00:00+05:30' } };
+    // No username yet: refused as a whole, thrown to the screen, not listed under "Couldn't sync".
+    await assert.rejects(p.engine.online('complete_onboarding', last), (e) => e instanceof CommandError && e.detail.reason === 'profile_incomplete');
+    const row = p.engine.read('profiles')[0]!;
+    assert.deepEqual([row.onboarded_at, row.stature_m, row.birth_date, p.engine.read('weigh_ins').length], [null, null, null, 0]);
+    assert.equal(p.engine.rejected().length, 0);
+    await p.engine.online('set_username', { username: 'one_step' });
+    await p.engine.run('update_profile', { displayName: 'Mike' });
+    await assert.rejects(p.engine.run('complete_onboarding', last), /server only/, 'the phone never marks it done by itself');
+    await p.engine.online('complete_onboarding', last);
+    const done = p.engine.read('profiles')[0]!;
+    assert.ok(done.onboarded_at);
+    assert.deepEqual([done.stature_m, done.birth_date, done.sex, p.engine.read('weigh_ins')[0]!.mass_kg], [last.statureM, '1995-04-02', 'male', 68]);
+    converged(p, me);
+  });
+
+  test('a first load is one snapshot request, and every refusal of a change the phone showed is told once', async () => {
+    const me = user();
+    const p = await k.phone(me);
+    await p.engine.sync();
+    assert.equal(p.calls.filter((c) => c === 'GET /v1/sync/snapshot').length, 1);
+    const id = await template(p, 'Mine');
+    await p.engine.sync();
+    const told: string[] = [];
+    p.engine.onRefused((r) => told.push(...r.map((x) => `${x.command}:${x.error.error}`)));
+    // Deleted elsewhere, and the hint hasn't come: the rename shows here, then the server refuses it.
+    const version = String(tpl(p, id)!.version);
+    await agentOk(me, 'delete_template', { templateId: id, version });
+    await p.engine.run('rename_template', { templateId: id, name: 'Mine 2' });
+    await p.engine.sync();
+    await p.engine.sync();
+    assert.deepEqual(told, p.engine.rejected().map((r) => `${r.command}:${r.error.error}`), 'told as it is listed');
+    assert.equal(told.length, 1);
   });
 
   test("a server-only command's refusal is thrown to its caller, not listed; unreachable before it is numbered, nothing is kept; lost after, the next sync settles it", async () => {

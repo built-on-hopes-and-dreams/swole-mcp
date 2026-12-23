@@ -19,11 +19,11 @@ import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Kicker, Label } from '../../../../ui/Text';
+import { TimeField } from '../../../../ui/TimeField';
 import { TextButton } from '../../../../ui/TextButton';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { useUserScope } from '../../../../user/UserScope';
 
-import { CLOCK_TIME as TIME } from '../../../../features/lifestyle/time';
 
 /** A daily stack (D-11): name, items, the meal and time it is logged at, and whether it logs itself each day. Live. */
 export default function StackEditor() {
@@ -61,8 +61,7 @@ function Editor({ stack, version }: { stack: DailyStack | null; version: string 
   const agent = useLiveMarkView(marks, 'daily_stacks', stack?.id ?? null, dirty);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const slot = form.slot ?? slots[0]?.id ?? null;
-  const timeOk = !form.time || TIME.test(form.time);
-  const ok = form.name.trim().length > 0 && form.items.length > 0 && !!slot && timeOk;
+  const ok = form.name.trim().length > 0 && form.items.length > 0 && !!slot;
   const saving = useRef(false);
   const save = async () => {
     if (!ok || saving.current) return;
@@ -97,7 +96,7 @@ function Editor({ stack, version }: { stack: DailyStack | null; version: string 
                 <Chip key={s.id} label={s.name} active={slot === s.id} onPress={() => set('slot', s.id)} />
               ))}
             </View>
-            <Field label="At (optional)" value={form.time} onChangeText={(v) => set('time', v)} placeholder="07:30" maxLength={5} keyboardType="numbers-and-punctuation" error={timeOk ? null : 'A time like 07:30'} />
+            <TimeField label="At (optional)" value={form.time} onChange={(v) => set('time', v)} start={slots.find((s) => s.id === slot)?.usualTime ?? '08:00'} optional />
             <ToggleRow label="Log it by itself each day" detail="It shows on the day with the others; delete it there on a day you skip." checked={form.auto} onToggle={() => set('auto', !form.auto)} />
           </LiveMark>
           <LiveMark field={{ tbl: 'daily_stack_items' }}>

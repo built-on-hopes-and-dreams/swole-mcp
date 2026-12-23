@@ -24,6 +24,7 @@ const services: ScopeServices = {
   live: { transport: { open: () => () => {} }, foreground: { active: () => true, subscribe: () => () => {} } },
   onBackground: () => () => {},
   announce: () => {},
+  openRefusals: () => {},
   start: () => () => {},
 };
 

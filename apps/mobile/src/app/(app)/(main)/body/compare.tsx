@@ -9,6 +9,8 @@ import { usePhotos, type Photo } from '../../../../features/photos/hooks';
 import { PhotoGate } from '../../../../features/photos/PhotoGate';
 import { PhotoView } from '../../../../features/photos/PhotoView';
 import { POSE_LABEL } from '../../../../features/photos/poses';
+import { useClock } from '../../../../lib/clock';
+import { clockOf } from '../../../../features/lifestyle/time';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -39,12 +41,12 @@ export default function CompareScreen() {
       <PageHeader eyebrow="Progress photos" title="Compare" />
       <PhotoGate>
         <View style={{ gap: t.space.lg }}>
-          <View style={{ flexDirection: 'row', gap: t.space.sm }} accessibilityLabel="Pose">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Pose">
             {PHOTO_POSES.map((p) => (
               <Chip key={p} label={POSE_LABEL[p]} active={pose === p} onPress={() => (setPose(p), setBefore(null), setAfter(null))} />
             ))}
           </View>
-          <View style={{ flexDirection: 'row', gap: t.space.sm }} accessibilityLabel="How to compare">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="How to compare">
             <Chip label="Side by side" active={mode === 'side'} onPress={() => setMode('side')} />
             <Chip label="Slider" active={mode === 'slider'} onPress={() => setMode('slider')} />
           </View>
@@ -65,13 +67,14 @@ export default function CompareScreen() {
 }
 
 function DatePicker({ label, photos, picked, onPick }: { label: string; photos: readonly Photo[]; picked: string; onPick: (id: string) => void }) {
+  const clock = useClock();
   const t = useTheme();
   return (
     <View style={{ gap: t.space.sm }}>
       <Kicker tone="muted">{label}</Kicker>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel={label}>
         {photos.map((p) => (
-          <Chip key={p.id} label={`${dayTitle(p.day)} ${p.at.slice(11, 16)}`} active={p.id === picked} onPress={() => onPick(p.id)} />
+          <Chip key={p.id} label={`${dayTitle(p.day)} ${clock(clockOf(p.at))}`} active={p.id === picked} onPress={() => onPick(p.id)} />
         ))}
       </View>
     </View>

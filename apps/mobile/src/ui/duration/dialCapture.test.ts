@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createDialCapture, toCommit, valueAtOffset, wheelsBackTo } from './dialCapture';
+import { clockSec, createDialCapture, rowAtOffset, secClock, toCommit, valueAtOffset, wheelsBackTo } from './dialCapture';
 
 // Wheels as the picker builds them: 1 blank row each end, step 5 for seconds.
 const minutes = ['', ...Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')), ''];
@@ -72,4 +72,21 @@ test('wheels that settle past a 1-hour max go back to 1:00:00; within it they st
   const d = createDialCapture({ start: 3000, maxSec: 3600 });
   d.settled({ hours: 1, minutes: 30, seconds: 0 });
   assert.equal(d.freeze(), 3600, 'what is saved never passes the max');
+});
+
+test('a clock: every hour row of either clock is that hour of the day, midnight and noon included', () => {
+  const pad = ['', ''];
+  // The hour wheel's rows as the picker builds them: 24-hour, and 12-hour with AM and PM.
+  const h24 = [...pad, ...Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')), ...pad];
+  const h12 = [...pad, ...Array.from({ length: 24 }, (_, i) => `${i % 12 || 12} ${i < 12 ? 'AM' : 'PM'}`), ...pad];
+  const mins = [...pad, ...Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')), ...pad];
+  for (const hours of [h24, h12])
+    for (const [hour, minute, want] of [[0, 0, '00:00'], [12, 5, '12:05'], [22, 30, '22:30'], [23, 59, '23:59']] as const) {
+      const d = createDialCapture({ start: clockSec('07:00'), maxSec: clockSec('23:59'), units: ['hours', 'minutes'] });
+      const [h, m] = [d.unitOf(hours), d.unitOf(mins)];
+      d.scrolled(h, rowAtOffset(hours, hour * ROW, ROW, 2));
+      d.scrolled(m, rowAtOffset(mins, minute * ROW, ROW, 2));
+      assert.equal(secClock(d.freeze()), want);
+    }
+  assert.equal(rowAtOffset(h12, 24 * ROW, ROW, 2), null, 'a blank row is no hour');
 });

@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { REMINDERS, type ReminderKind } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Field } from '../../ui/Field';
+import { TimeField } from '../../ui/TimeField';
 import { ToggleRow } from '../../ui/ToggleRow';
-import { CLOCK_TIME } from '../lifestyle/time';
 
 export interface ReminderSetting {
   kind: string;
@@ -19,9 +18,9 @@ const DETAIL: Record<ReminderKind, string> = {
 };
 
 /**
- * One timed reminder's switch and, while on, its time (typed as HH:MM, ADR 0055). Turning it on starts
- * at its time, else `startTime`; with neither, the time field opens empty and the reminder comes on
- * once a valid time is typed and the field is left. A changed time saves when the field is left.
+ * One timed reminder's switch and, while on, its time (`TimeField`, ADR 0063). Turning it on starts
+ * at its time, else `startTime`; with neither, the time field shows empty and the reminder comes on
+ * once a time is picked. A changed time saves when it is picked.
  */
 export function TimedReminder({
   label,
@@ -41,9 +40,6 @@ export function TimedReminder({
   const t = useTheme();
   const [picking, setPicking] = useState(false);
   const shown = time ?? startTime ?? '';
-  const [typed, setTyped] = useState(shown);
-  useEffect(() => setTyped(shown), [shown]);
-  const valid = CLOCK_TIME.test(typed);
   const on = enabled || picking;
   const toggle = () => {
     if (on) {
@@ -59,19 +55,14 @@ export function TimedReminder({
     <View style={{ gap: t.space.xs }}>
       <ToggleRow label={label} detail={detail} checked={on} onToggle={toggle} />
       {on ? (
-        <Field
+        <TimeField
           label={`${label} time`}
-          value={typed}
-          onChangeText={setTyped}
-          onBlur={() => {
-            if (!valid || (enabled && typed === time)) return;
+          value={shown}
+          onChange={(localTime) => {
             setPicking(false);
-            onChange({ enabled: true, localTime: typed });
+            onChange({ enabled: true, localTime });
           }}
-          placeholder="13:00"
-          maxLength={5}
-          keyboardType="numbers-and-punctuation"
-          error={valid || (picking && !typed) ? null : 'A time like 07:30'}
+          start="13:00"
         />
       ) : null}
     </View>

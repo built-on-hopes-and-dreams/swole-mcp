@@ -116,7 +116,7 @@ function Camera() {
         ) : null}
       </View>
       <View style={{ paddingHorizontal: t.space.lg, gap: t.space.md }}>
-        <View style={{ flexDirection: 'row', gap: t.space.sm }} accessibilityLabel="Pose">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Pose">
           {PHOTO_POSES.map((p) => (
             <Chip key={p} label={`${POSE_LABEL[p]}${taken.includes(p) ? ' ✓' : ''}`} active={pose === p} onPress={() => setPose(p)} />
           ))}

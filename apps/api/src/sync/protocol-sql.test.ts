@@ -6,7 +6,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { AGENT_SCOPES, SYNC_PROTOCOL, commandByName, commandUuid, syncPullResponseSchema, type SyncPullRow } from '@swole/shared';
+import { AGENT_SCOPES, SYNC_PROTOCOL, commandByName, commandUuid, syncPullResponseSchema, syncSnapshotResponseSchema, type SyncPullRow, type SyncSnapshotPlace, type SyncSnapshotTableResponse } from '@swole/shared';
 import { buildApp } from '../app.js';
 import { runCommand, runMutation, MutationGap, type MutationResult } from '../commands/runner.js';
 import { PG_BIN } from '../db/pg-harness.js';
@@ -186,19 +186,19 @@ describe('sync protocol', { skip: PG_BIN ? false : 'no Postgres binaries (set PG
   test('a snapshot taken while writes land converges after a pull from its change number', async () => {
     const tables: Record<string, Record<string, unknown>[]> = {};
     let s: number | undefined;
-    let table: string | null = 'profiles';
-    let after: Record<string, unknown> | null = null;
+    let from: SyncSnapshotPlace | null = { table: 'profiles', after: null };
     let wrote = false;
-    while (table) {
-      const page = await readUnit(kit.db, appActor(USER), async (sql) => snapshotPage(sql, USER, table!, after, s ?? head(), 2));
+    while (from) {
+      const at: SyncSnapshotPlace = from;
+      const page = await readUnit(kit.db, appActor(USER), async (sql) => snapshotPage(sql, USER, at, s ?? head(), 2));
       s ??= page.s;
-      (tables[page.table] ??= []).push(...page.rows);
+      assert.ok(page.tables.reduce((n, t) => n + t.rows.length, 0) <= 2);
+      for (const t of page.tables) (tables[t.table] ??= []).push(...t.rows);
       if (!wrote) {
         wrote = true;
         await run(mutation('start_workout', { name: 'During snapshot' }));
       }
-      after = page.after;
-      table = page.next;
+      from = page.next;
     }
     // Apply the pull from s on top of the snapshot, as the phone does.
     let cursor = s!;
@@ -219,6 +219,29 @@ describe('sync protocol', { skip: PG_BIN ? false : 'no Postgres binaries (set PG
       assert.equal(rows.length, server, t);
     }
     assert.ok(tables.workouts!.some((w) => w.name === 'During snapshot'));
+  });
+
+  test('a whole account comes in one snapshot page, the same rows as one table a request (app build 9)', async () => {
+    const get = async (url: string) => {
+      const r = await app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } });
+      assert.equal(r.statusCode, 200, r.body);
+      return r.json();
+    };
+    const page = syncSnapshotResponseSchema.parse(await get('/v1/sync/snapshot'));
+    assert.equal(page.next, null);
+    assert.ok(page.tables.length > 1);
+    const old: { table: string; rows: unknown[] }[] = [];
+    let requests = 0;
+    for (let table: string | null = 'profiles'; table; ) {
+      const one = (await get(`/v1/sync/snapshot?table=${table}&s=${page.s}`)) as SyncSnapshotTableResponse;
+      requests++;
+      if (one.rows.length) old.push({ table, rows: one.rows });
+      table = one.next;
+    }
+    assert.ok(requests > 50, 'the old form asks once a table');
+    assert.deepEqual(page.tables, old);
+    for (const from of ['nonsense', '{"table":"accounts","after":null}', '{"table":"profiles"}'])
+      assert.equal((await app.inject({ method: 'GET', url: `/v1/sync/snapshot?from=${encodeURIComponent(from)}`, headers: { authorization: `Bearer ${token}` } })).statusCode, 400);
   });
 
   test('retention counts the change sets it drops, so the worker purges every batch (review 1, findings 4 and 11)', async () => {

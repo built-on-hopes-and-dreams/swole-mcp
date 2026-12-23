@@ -24,11 +24,7 @@ export const apiTransport: SyncTransport = {
   register: (body, { signal }) => api('/v1/sync/register', registered, { ...json('POST', body), signal }),
   push: (body, { signal }) => api('/v1/sync/push', syncPushResponseSchema, { ...json('POST', body), signal }),
   pull: ({ clientId, cursor }, { signal }) => api(`/v1/sync/pull?clientId=${clientId}&cursor=${cursor}`, syncPullResponseSchema, { signal }),
-  snapshot: ({ table, after, s }, { signal }) =>
-    api(
-      `/v1/sync/snapshot?table=${encodeURIComponent(table)}${after ? `&after=${encodeURIComponent(JSON.stringify(after))}` : ''}${s != null ? `&s=${s}` : ''}`,
-      syncSnapshotResponseSchema,
-      { signal },
-    ),
+  snapshot: ({ from, s }, { signal }) =>
+    api(`/v1/sync/snapshot${from && s != null ? `?from=${encodeURIComponent(JSON.stringify(from))}&s=${s}` : ''}`, syncSnapshotResponseSchema, { signal }),
   catalog: async (domain, since, { signal }) => (await api(`/v1/catalog/${domain}?since=${since}`, RELEASES[domain], { signal })) as unknown as CatalogRelease,
 };

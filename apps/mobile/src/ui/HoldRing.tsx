@@ -1,3 +1,4 @@
+import { FIXED_TEXT_MAX } from './cellSize';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedReaction, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
@@ -69,7 +70,7 @@ export function HoldRing({ progress, seconds, action }: { progress: SharedValue<
             animatedProps={ring}
           />
         </Svg>
-        <Body weight="700" style={{ fontVariant: ['tabular-nums'] }}>{left}</Body>
+        <Body weight="700" maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontVariant: ['tabular-nums'] }}>{left}</Body>
       </View>
       <View>
         <Label tone="ink">Hold {left} more {left === 1 ? 'second' : 'seconds'}</Label>

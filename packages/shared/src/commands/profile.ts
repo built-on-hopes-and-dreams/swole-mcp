@@ -16,6 +16,7 @@ import { happenedAt, isoTime, profileView } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 
 const doneOut = z.object({ notices: z.array(noticeSchema) });
+const massKg = ROW.weigh_ins.shape.mass_kg.describe('Body weight in kg (20-400).');
 const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false };
 
 export const getProfile = defineCommand({
@@ -100,15 +101,25 @@ export const setUsername = defineCommand({
 export const completeOnboarding = defineCommand({
   name: 'complete_onboarding',
   title: 'Finish onboarding',
-  description: 'Marks onboarding done once every step is: username, display name, birth date, sex, height, units and a first weigh-in.',
-  ...appOnly,
-  input: z.strictObject({}),
+  description:
+    'Saves the last step (birth date, sex, height, a first weigh-in) and marks onboarding done, all or nothing, once every step is: username, display name, birth date, sex, height, units and a weigh-in. Runs on the server, so the app opens only when it is really done.',
+  actors: ['app'],
+  runsOn: 'server',
+  scopes: [],
+  // Every field optional: app build 9 (Dec 23) saves them with commands of their own first.
+  input: z.strictObject({
+    birthDate: birthDateSchema.optional(),
+    sex: z.enum(SEXES).optional(),
+    statureM: statureSchema.optional(),
+    weighIn: z.strictObject({ massKg, at: happenedAt('When the user weighed') }).optional(),
+  }),
   output: doneOut,
   annotations: write,
-  async run(_, tx) {
-    const p = (await tx.aggregate('profile', {}))!;
-    if (p.onboardedAt) return { notices: [] };
-    const weighed = (await tx.select('weigh_ins', {}, [], 1)).length > 0;
+  async run(input, tx) {
+    const cur = (await tx.aggregate('profile', {}))!;
+    if (cur.onboardedAt) return { notices: [] };
+    const p = { ...cur, birthDate: input.birthDate ?? cur.birthDate, sex: input.sex ?? cur.sex, statureM: input.statureM ?? cur.statureM };
+    const weighed = !!input.weighIn || (await tx.select('weigh_ins', {}, [], 1)).length > 0;
     const missing = [
       !p.username && 'username',
       !p.displayName && 'displayName',
@@ -118,6 +129,8 @@ export const completeOnboarding = defineCommand({
       !weighed && 'weighIn',
     ].filter(Boolean) as string[];
     if (missing.length) throw new CommandError('invalid', `Finish every step first: ${missing.join(', ')}`, { path: [missing[0]!], reason: 'profile_incomplete', missing });
+    await tx.put('profile', cur, p);
+    if (input.weighIn) await addWeighIn(tx, { ...input.weighIn, method: 'manual', note: '' });
     tx.update('profiles', {}, { onboarded_at: tx.now });
     return { notices: [] };
   },
@@ -125,13 +138,20 @@ export const completeOnboarding = defineCommand({
 
 // ── weigh-ins ─────────────────────────────────────────────────────────────────
 
-const massKg = ROW.weigh_ins.shape.mass_kg.describe('Body weight in kg (20-400).');
 const weighInNote = textInput('weigh_ins', 'note');
 
 async function manualSource(tx: BaseTx): Promise<string> {
   const [s] = await tx.select('data_sources', { kind: 'manual' }, [], 1);
   if (!s) throw new CommandError('internal', 'Your account has no manual data source');
   return s.id;
+}
+
+async function addWeighIn(tx: BaseTx, w: { at: string; massKg: number; method: 'scale' | 'manual' | 'estimate'; note: string }): Promise<string> {
+  // A weigh-in may be as far ahead of the command's time as a phone's clock may be ahead of the server's.
+  if (Date.parse(w.at) > Date.parse(tx.now) + ISSUED_AT_SKEW_MS) throw new CommandError('invalid', `It is in the future (now is ${tx.now})`, { path: ['at'] });
+  const id = tx.uuid();
+  await tx.put('weigh_in', null, { id, at: w.at, massKg: w.massKg, method: w.method, sourceId: await manualSource(tx), externalId: null, note: w.note });
+  return id;
 }
 
 export const logWeight = defineCommand({
@@ -148,15 +168,11 @@ export const logWeight = defineCommand({
     note: weighInNote.default(''),
     idempotencyKey: idempotencyKeySchema,
   }),
-  output: z.object({ weighIn: z.object({ id: z.string(), version: z.string(), at: z.string(), massKg: z.number() }), notices: z.array(noticeSchema) }),
+  output: z.object({ weighIn: z.object({ id: z.string(), version: z.string() }), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
-    const at = input.at;
-    // A weigh-in may be as far ahead of the command's time as a phone's clock may be ahead of the server's.
-    if (Date.parse(at) > Date.parse(tx.now) + ISSUED_AT_SKEW_MS) throw new CommandError('invalid', `It is in the future (now is ${tx.now})`, { path: ['at'] });
-    const id = tx.uuid();
-    await tx.put('weigh_in', null, { id, at, massKg: input.massKg, method: input.method, sourceId: await manualSource(tx), externalId: null, note: input.note });
-    return { weighIn: { id, version: tx.newVersion(), at, massKg: input.massKg }, notices: [] };
+    const id = await addWeighIn(tx, input);
+    return { weighIn: { id, version: tx.newVersion() }, notices: [] };
   },
 });
 

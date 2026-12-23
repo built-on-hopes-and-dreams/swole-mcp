@@ -22,7 +22,7 @@ export function SetMark({ mark, color, size = 28, style }: { mark: string; color
         borderColor: withAlpha(color, t.effects.typeBox.border),
       }, style]}
     >
-      <Body weight="700" style={{ color, fontSize: size / 2, lineHeight: size * 0.6 }}>
+      <Body weight="700" allowFontScaling={false} style={{ color, fontSize: size / 2, lineHeight: size * 0.6 }}>
         {mark}
       </Body>
     </View>

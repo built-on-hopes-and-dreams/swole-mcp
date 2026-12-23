@@ -11,7 +11,6 @@ import { testEngine } from '../../test/node-sqlite';
 import { stack } from '../../test/stubs/expo-router';
 import { me } from '../../test/stubs/me';
 import { scope } from '../../test/stubs/user-scope';
-import { MIRROR_TABLES } from '../data/mirror.gen';
 import { ServerTimeoutError, type SyncTransport } from '../data/engine';
 import { ProfileGate } from './ProfileGate';
 
@@ -27,10 +26,7 @@ function fakeServer() {
   const transport: Partial<SyncTransport> = {
     register: async () => ({ clientId: randomUUID(), lastMutationId: 0 }),
     catalog: async (domain, since) => ({ domain, rev: 0, since, tables: {} }),
-    snapshot: async ({ table }): Promise<SyncSnapshotResponse> => {
-      const i = MIRROR_TABLES.indexOf(table);
-      return { table, s: s.seq, rows: table === 'profiles' ? [s.row] : [], after: null, next: MIRROR_TABLES[i + 1] ?? null };
-    },
+    snapshot: async (): Promise<SyncSnapshotResponse> => ({ s: s.seq, tables: [{ table: 'profiles', rows: [s.row] }], next: null }),
     pull: async ({ cursor }): Promise<SyncPullResponse> => {
       if (s.reset) {
         s.reset = false;
@@ -64,6 +60,7 @@ async function shown(t: TestContext, row: Rec) {
   });
   // A brand-new phone: the skeleton until the first sync brings the profile row.
   assert.equal(stack.mounts, 0);
+  assert.match(JSON.stringify(r.toJSON()), /Getting your data from Swole/, 'and it says what it waits for');
   await act(async () => engine.sync());
   assert.equal(engine.status().lastError, null);
   assert.equal(stack.mounts, 1, 'the app is shown once the row is on the phone');
@@ -107,6 +104,11 @@ test('finishing onboarding swaps the stacks without remounting the app', async (
   assert.deepEqual(guards(), [true, false]);
   assert.equal(stack.mounts, 1);
   assert.equal(stack.unmounts, 0);
+  // Whatever a later sync brings, an open app is never taken back to onboarding.
+  server.s.next = [profile({ onboarded_at: null, version: 3 })];
+  await act(async () => engine.sync());
+  assert.equal(engine.read('profiles')[0]!.onboarded_at, null);
+  assert.deepEqual(guards(), [true, false]);
 });
 
 /** The gate's words when the first sync fails with nothing on the phone yet. */

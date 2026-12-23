@@ -21,8 +21,9 @@ const profileState = (engine: Engine): ProfileState => {
  * it stays mounted: a snapshot swaps the mirror in one transaction, so the row never goes missing.
  * The gate hears only the row's state (not every profile edit), and the stack re-renders only when
  * onboarding flips or the theme's canvas changes, never on a sync, a command or a /me refetch.
- * Finishing onboarding stamps `onboarded_at` on the phone at once and the guard swaps the stacks —
- * no navigation calls.
+ * Finishing onboarding is the server's to say: its row brings `onboarded_at` and the guard swaps the
+ * stacks, with no navigation calls. It swaps one way only: once the app is open, nothing takes the
+ * user back to onboarding.
  */
 export function ProfileGate() {
   const me = useMe();
@@ -30,7 +31,7 @@ export function ProfileGate() {
   const profile = useLocal(engine, ['profiles'], () => profileState(engine), [], () => profileState(engine));
   // Which stack shows, once both have loaded; kept from then on, so nothing later unmounts the app.
   const onboardedRef = useRef<boolean | null>(null);
-  if (me.data && profile !== 'missing') onboardedRef.current = profile === 'onboarded';
+  if (me.data && profile !== 'missing') onboardedRef.current ||= profile === 'onboarded';
   const onboarded = onboardedRef.current;
   if (onboarded === null) return <FirstLoad engine={engine} me={me} hasProfile={profile !== 'missing'} />;
   return <AppStack onboarded={onboarded} />;
@@ -79,6 +80,6 @@ function FirstLoad({ engine, me, hasProfile }: { engine: Engine; me: ReturnType<
         : 'We need to load your profile once before you start. Check your connection and try again.'}
     </GateError>
   ) : (
-    <GateSkeleton />
+    <GateSkeleton progress={{ label: 'Getting your data from Swole. This happens once on this phone and needs the internet. It can take a minute if the server was asleep.' }} />
   );
 }

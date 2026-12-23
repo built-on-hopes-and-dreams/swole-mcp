@@ -11,8 +11,7 @@ import { dayTitle, pickDay, today } from './days';
 
 /**
  * The day the Lifestyle screens show (X-2): arrows a day back and forward (never past today: nothing
- * is logged ahead), Today, and the day's name opening a calendar. Nothing here scrolls sideways:
- * sideways swipes belong to the tab pager (lifestyle 2.10).
+ * is logged ahead), Today, and the day's name opening a calendar.
  */
 export function DayHeader({ day }: { day: string }) {
   const t = useTheme();

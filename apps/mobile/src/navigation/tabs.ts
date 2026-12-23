@@ -17,22 +17,9 @@ export const isTabPath = (path: string) => TABS.some((tab) => tab.href === path)
 
 export type TabName = (typeof TABS)[number]['name'];
 
-/** True when `tab` is the open tab (at `path`) or next to it, so a swipe can bring it into view. */
-export const besideOpenTab = (path: string, tab: TabName) => {
-  const open = TABS.findIndex((x) => x.href === path);
-  return open >= 0 && Math.abs(open - TABS.findIndex((x) => x.name === tab)) <= 1;
-};
-
 /** A tab's label, as its button shows it. */
 export const tabLabel = (tab: TabName) => {
   const found = TABS.find((x) => x.name === tab);
   if (!found) throw new Error(`No tab named ${tab}`);
   return found.label;
-};
-
-/** The tab `step` places from `tab` (-1 left, 1 right), or null past either end. */
-export const tabBeside = (tab: TabName, step: -1 | 1) => {
-  const at = TABS.findIndex((x) => x.name === tab);
-  if (at < 0) throw new Error(`No tab named ${tab}`);
-  return TABS[at + step] ?? null;
 };

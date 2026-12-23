@@ -4,8 +4,13 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { AnimatedPressable, usePressed } from './energy';
 import { Label } from './Text';
 
-/** Small outlined action with a glyph: card options (note, replace, remove). Active: accent on a soft accent fill. It springs when pressed. */
-export function Chip({ label, glyph, tone = 'ink', active, ...p }: Omit<PressableProps, 'style'> & { label: string; glyph?: GlyphSlot; tone?: 'ink' | 'danger'; active?: boolean }) {
+/**
+ * Small outlined action with a glyph: card options (note, replace, remove). Active: accent on a soft
+ * accent fill. It springs when pressed. Its text is always one whole line: the chip is as wide as its
+ * words and as tall as the user's text size needs, so put chips in a row that wraps or scrolls (ChipRow),
+ * never in equal shares of one. `fill`: chips that share a wrapping row edge to edge (the rest presets).
+ */
+export function Chip({ label, glyph, tone = 'ink', active, fill, ...p }: Omit<PressableProps, 'style'> & { label: string; glyph?: GlyphSlot; tone?: 'ink' | 'danger'; active?: boolean; fill?: boolean }) {
   const t = useTheme();
   const press = usePressed(t, p);
   const color = p.disabled ? t.colors.inkMuted : tone === 'danger' ? t.colors.danger : active ? t.colors.accent : t.colors.ink;
@@ -21,8 +26,11 @@ export function Chip({ label, glyph, tone = 'ink', active, ...p }: Omit<Pressabl
           alignItems: 'center',
           justifyContent: 'center',
           gap: 6,
-          height: 32,
-          paddingHorizontal: 10,
+          minHeight: 32,
+          maxWidth: '100%',
+          flexGrow: fill ? 1 : 0,
+          paddingVertical: 2,
+          paddingHorizontal: fill ? t.space.xs : 10,
           borderRadius: t.radius.sm,
           borderWidth: t.effects.stroke,
           borderColor: active ? t.colors.accent : t.colors.edge,
@@ -33,7 +41,7 @@ export function Chip({ label, glyph, tone = 'ink', active, ...p }: Omit<Pressabl
       ]}
     >
       {glyph ? <Glyph name={glyph} size={14} color={color} /> : null}
-      <Label style={{ color, letterSpacing: 1, fontWeight: '700' }}>{label}</Label>
+      <Label numberOfLines={1} style={{ color, letterSpacing: 1, fontWeight: '700', flexShrink: 1 }}>{label}</Label>
     </AnimatedPressable>
   );
 }

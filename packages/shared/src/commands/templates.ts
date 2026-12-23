@@ -41,6 +41,11 @@ const templateOut = z.object({
 });
 const templateView = (t: Template, version: string) => ({ id: t.id, version, name: t.name, note: t.note, createdAt: t.createdAt, exercises: planOut(t.exercises) });
 const writeOut = z.object({ template: templateOut, notices: z.array(noticeSchema) });
+type WriteOut = z.input<typeof writeOut>;
+const storedTemplate = async (out: WriteOut, tx: BaseTx): Promise<WriteOut> => {
+  const t = await liveTemplate(tx, out.template.id);
+  return { ...out, template: templateView(t.value, t.version) };
+};
 const doneOut = z.object({ notices: z.array(noticeSchema) });
 
 const name = textInput('templates', 'name', { trim: true }).describe('Template name (spaces at either end are removed). If another template already has it, the new one is numbered ("Push 2") and a notice says so.');
@@ -149,6 +154,7 @@ export const createTemplate = defineCommand({
     await tx.put('template', null, t);
     return { template: templateView(t, tx.newVersion()), notices: [] };
   },
+  stored: storedTemplate,
 });
 
 export const renameTemplate = defineCommand({
@@ -187,6 +193,7 @@ export const copyTemplateCommand = defineCommand({
     await tx.put('template', null, t);
     return { template: templateView(t, tx.newVersion()), notices: [] };
   },
+  stored: storedTemplate,
 });
 
 export const updateTemplate = defineCommand({
@@ -232,6 +239,7 @@ export const updateTemplate = defineCommand({
     await tx.put('template', cur.value, t);
     return { template: templateView(t, tx.newVersion()), notices: [] };
   },
+  stored: storedTemplate,
 });
 
 export const deleteTemplate = defineCommand({

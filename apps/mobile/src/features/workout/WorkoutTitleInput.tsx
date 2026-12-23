@@ -1,6 +1,8 @@
 import { useEffect, useState, type ComponentRef, type Ref } from 'react';
-import { TextInput } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
+import { FIXED_TEXT_MAX } from '../../ui/cellSize';
+import { Body } from '../../ui/Text';
 import { useTextSpotlight } from '../../ui/focus/textSpotlight';
 
 /**
@@ -16,7 +18,7 @@ export function WorkoutTitleInput({
   spotlight,
   placeholder = 'Name this workout',
   label = 'Workout name',
-  compact,
+  row,
 }: {
   value: string;
   onChange: (name: string) => void;
@@ -29,8 +31,8 @@ export function WorkoutTitleInput({
   placeholder?: string;
   /** Read by screen readers. */
   label?: string;
-  /** Less padding above and below, for a name tucked under another line (the active workout header). */
-  compact?: boolean;
+  /** One line of exactly this height, a name too long for it ending in "…" until it's edited (the workout header's second row). */
+  row?: number;
 }) {
   const t = useTheme();
   const [draft, setDraft] = useState(value);
@@ -39,7 +41,10 @@ export function WorkoutTitleInput({
     if (!focused) setDraft(value);
   }, [value, focused]);
   const focus = useTextSpotlight(spotlight, { onFocus: () => setFocused(true), onBlur: () => setFocused(false) });
-  return (
+  // A text field can't end in "…" on Android: while it isn't being typed in, its text is drawn over it.
+  const cut = row !== undefined && !focused && draft !== '';
+  const font = { fontFamily: t.fonts.body, fontWeight: '700', fontSize: size } as const;
+  const input = (
     <TextInput
       ref={ref}
       value={draft}
@@ -52,20 +57,32 @@ export function WorkoutTitleInput({
       placeholder={placeholder}
       placeholderTextColor={invalid ? t.colors.danger : t.colors.inkMuted}
       maxLength={80}
+      maxFontSizeMultiplier={row === undefined ? undefined : FIXED_TEXT_MAX}
       returnKeyType="done"
       selectionColor={t.colors.accent}
       cursorColor={t.colors.accent}
       accessibilityLabel={label}
       style={{
-        fontFamily: t.fonts.body,
-        fontWeight: '700',
-        fontSize: size,
-        color: t.colors.ink,
-        paddingVertical: compact ? 1 : 4,
+        ...font,
+        color: cut ? 'transparent' : t.colors.ink,
+        ...(row === undefined ? { paddingVertical: 4 } : { height: row, paddingVertical: 0, textAlignVertical: 'center' }),
         paddingHorizontal: 0,
         borderBottomWidth: t.effects.stroke,
         borderColor: invalid ? t.colors.danger : focused ? t.colors.accent : 'transparent',
       }}
     />
+  );
+  if (row === undefined) return input;
+  return (
+    <View>
+      {input}
+      {cut ? (
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, { justifyContent: 'center' }]}>
+          <Body numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={[font, { lineHeight: undefined, color: t.colors.ink }]}>
+            {draft}
+          </Body>
+        </View>
+      ) : null}
+    </View>
   );
 }

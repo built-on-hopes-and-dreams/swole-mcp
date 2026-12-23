@@ -23,15 +23,14 @@ const RAISED = 56;
 const BAND_EDGE = 10;
 
 /**
- * Bottom control pane: the tab bar of the app's swipeable tabs (ADR 0018, 0042), a solid surface
+ * Bottom control pane: the tab bar of the app's tabs (ADR 0018, 0042), a solid surface
  * docked to the bottom edge holding the sections. One button can stand raised in the middle, set
  * into a canvas-coloured notch.
  *
  * Glyphs and labels are muted; the selected tab is lit by a spotlight that only colours them: a band
  * of the accent, soft at its edges, seen through their shapes (a mask, not a patch of light). The
- * band is placed by the tab view's own `position` (the pager's page, fractional mid-swipe, driven
- * natively), so it is always where the screen is: it slides with a swipe and moves with a tap, and
- * mid-swipe lights part of one tab and part of the next. The raised button's accent fill, its glow
+ * band is placed by the tab view's own `position` (the pager's page, driven natively while it moves to
+ * the tab tapped), so it moves with the screen. The raised button's accent fill, its glow
  * and its onAccent glyph fade with the same position. Switching section gives a firm haptic (ADR 0032).
  *
  * The outer view is LIFT taller than the surface and transparent on top, so the raised button
@@ -53,7 +52,7 @@ export function ControlPane({ state, emitter, position, jumpTo, insets, badges }
     [position, width, count],
   );
 
-  // A swipe or a tap that lands on another section.
+  // Another section opened: a tap, Back, or a link.
   const shown = useRef(state.index);
   useEffect(() => {
     if (shown.current === state.index) return;
@@ -275,7 +274,7 @@ function Dot({ count }: { count: number }) {
         justifyContent: 'center',
       }}
     >
-      <Label style={{ color: t.colors.onAccent, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{count > 99 ? '99+' : String(count)}</Label>
+      <Label allowFontScaling={false} style={{ color: t.colors.onAccent, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{count > 99 ? '99+' : String(count)}</Label>
     </View>
   );
 }

@@ -12,8 +12,9 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
     <View
       style={{
         flexDirection: 'row',
-        alignItems: 'center',
-        height: 32,
+        alignItems: 'stretch',
+        minHeight: 32,
+        maxWidth: '100%',
         borderRadius: t.radius.sm,
         borderWidth: t.effects.stroke,
         borderStyle: 'dashed',
@@ -29,7 +30,8 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
           flexDirection: 'row',
           alignItems: 'center',
           gap: 6,
-          height: '100%',
+          flexShrink: 1,
+          paddingVertical: 2,
           paddingLeft: 10,
           paddingRight: 4,
           borderTopLeftRadius: t.radius.sm,
@@ -38,7 +40,7 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
         })}
       >
         <Glyph name="plus" size={12} color={t.colors.inkMuted} />
-        <Label style={{ color: t.colors.inkMuted, letterSpacing: 1, fontWeight: '700' }}>{label}</Label>
+        <Label numberOfLines={1} style={{ color: t.colors.inkMuted, letterSpacing: 1, fontWeight: '700', flexShrink: 1 }}>{label}</Label>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -46,7 +48,6 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
         hitSlop={4}
         onPress={onRemove}
         style={({ pressed }) => ({
-          height: '100%',
           justifyContent: 'center',
           paddingLeft: 4,
           paddingRight: 8,

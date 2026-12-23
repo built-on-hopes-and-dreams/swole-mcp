@@ -70,6 +70,11 @@ const workoutView = (w: Workout, version: string) => ({
   records: w.records,
 });
 const writeOut = z.object({ workout: workoutOut, notices: z.array(noticeSchema) });
+type WriteOut = z.input<typeof writeOut>;
+const storedWorkout = async (out: WriteOut, tx: BaseTx): Promise<WriteOut> => {
+  const w = (await workoutById(tx, out.workout.id))!;
+  return { ...out, workout: workoutView(w.value, w.version) };
+};
 const doneOut = z.object({ notices: z.array(noticeSchema) });
 
 const factsLookup =
@@ -251,6 +256,7 @@ export const logWorkout = defineCommand({
     announce(tx, w.id);
     return { workout: workoutView(w, tx.newVersion()), notices: [] };
   },
+  stored: storedWorkout,
 });
 
 export const updateWorkout = defineCommand({
@@ -310,6 +316,7 @@ export const updateWorkout = defineCommand({
     announce(tx, w.id);
     return { workout: workoutView(w, tx.newVersion()), notices: [] };
   },
+  stored: storedWorkout,
 });
 
 export const deleteWorkout = defineCommand({

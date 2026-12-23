@@ -1,4 +1,5 @@
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
+import { KeyboardSpace } from '../../ui/keyboard/KeyboardSpace';
 import { AgentAdding } from '../live/AgentAdding';
 import { AgentField } from '../live/AgentField';
 import { AgentRow } from '../live/AgentRow';
@@ -292,6 +293,7 @@ export function ExerciseList({
         contentContainerStyle={{ paddingHorizontal: padded ? t.space.lg : 0, paddingBottom: t.space.xl + overlay }}
         renderItem={renderItem}
         ListHeaderComponent={<AgentAdding root="exercises" thing="an exercise" />}
+        ListFooterComponent={KeyboardSpace}
         ListEmptyComponent={
           <View style={{ paddingVertical: t.space.xl, gap: t.space.sm }}>
             <Body tone="muted">No exercise matches {typed ? `“${typed}”` : 'these filters'}.</Body>

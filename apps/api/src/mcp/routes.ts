@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { McpServer, createMcpHandler, type AuthInfo, type StandardSchemaWithJSON } from '@modelcontextprotocol/server';
-import { AGENT_COMMANDS, SET_TYPES, type ApiError } from '@swole/shared';
+import { AGENT_COMMANDS, SET_TYPES, agentOutputSchema, type ApiError } from '@swole/shared';
 import { bearer, isAgentToken } from '../auth/plugin.js';
 import type { TokenVerifier } from '../auth/verify.js';
 import type { ResolvePrincipal } from '../commands/principal.js';
@@ -10,7 +10,7 @@ import type { Db } from '../db/client.js';
 /** What every agent is told when it connects (MCP server instructions). */
 export const MCP_INSTRUCTIONS = `Swole holds the user's strength and cardio training: logged workouts, workout templates, routines (multi-week plans) and exercises (a shared catalogue plus the user's own). With the user's permission it also holds their diet (food entries, their foods, recipes and supplements, saved meals, daily stacks, water, targets), body (weigh-ins, body fat, tape measurements) and sleep (nights, naps, morning check-ins).
 
-You make every training, diet and sleep decision (exercises, sets, weights, reps, rests, progression, warm-ups, deloads, what to eat, targets). Swole makes none: it records and explains, storing exactly what you send, or nothing, and telling you why. Its figures (weight trend and rate, expenditure, sleep metrics, how this week compares with the user's normal) are descriptive.
+You make every training, diet and sleep decision (exercises, sets, weights, reps, rests, progression, warm-ups, deloads, what to eat, targets). Swole makes none: it records and explains, storing all of what you send, or nothing, and telling you why. Its figures (weight trend and rate, expenditure, sleep metrics, how this week compares with the user's normal) are descriptive.
 
 Targets: set_nutrition_plan below the energy floor or losing faster than 1% of body weight a week saves a proposed plan; it takes effect only when the user confirms it in the Swole app. Tell the user so. Users under 18 get no cut and no loss targets.
 
@@ -32,7 +32,9 @@ Names: template names are unique. Creating, renaming or copying a template to a 
 
 Retries: every write requires an idempotencyKey. Use a new key per intended change; retrying with the same key returns the first result and never writes twice.
 
-Errors: invalid (the input breaks a rule; detail.path says where), not_found, stale, conflict, forbidden (you weren't given that permission; the user can grant it in the app under Profile, Connected agents), in_progress (a workout running on the phone can't be changed until it's finished), integrity (what was stored differs from what was sent: nothing was kept, unless detail.kept is true, which means the change was saved and you should read it again), internal (Swole failed: the write may or may not have been kept, so retry with the same idempotencyKey or read the document). With every other error nothing is written.
+Errors: invalid (the input breaks a rule; detail.path says where), not_found, stale, conflict, forbidden (you weren't given that permission; the user can grant it in the app under Profile, Connected agents), in_progress (a workout running on the phone can't be changed until it's finished), internal (Swole failed: the write may or may not have been kept, so retry with the same idempotencyKey or read the document). With every other error nothing is written.
+
+What was saved: every write answers with the documents it changed as they are stored now, read from the database after the write: in "saved", or as the workout, template, routine or exercise itself. Swole doesn't judge whether that is what you meant: check it, and fix it with another call if it isn't.
 
 Notices: a result may carry notices, things worth telling the user that didn't stop the call.
 
@@ -68,7 +70,7 @@ export function mcpServerFor(principal: Principal, db: () => Db, report: (e: unk
         title: def.title,
         description: def.description,
         inputSchema: listedOnly(def.input),
-        outputSchema: def.output as unknown as StandardSchemaWithJSON,
+        outputSchema: agentOutputSchema(def) as unknown as StandardSchemaWithJSON,
         annotations: { title: def.title, ...def.annotations, openWorldHint: false },
       },
       (async (args: unknown) => {

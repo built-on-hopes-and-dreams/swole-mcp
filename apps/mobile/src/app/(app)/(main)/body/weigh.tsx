@@ -7,9 +7,10 @@ import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
 import { useHideNumbers } from '../../../../features/diet/hooks';
 import { dayOfAt } from '../../../../features/body/hooks';
 import { weightText } from '../../../../features/body/format';
-import { CLOCK_TIME, atTime, clockOf } from '../../../../features/lifestyle/time';
+import { atTime, clockOf } from '../../../../features/lifestyle/time';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { useProfile } from '../../../../features/profile/data';
+import { useClock } from '../../../../lib/clock';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -20,6 +21,7 @@ import { FieldFrame } from '../../../../ui/FieldFrame';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Display, Label } from '../../../../ui/Text';
+import { TimeField } from '../../../../ui/TimeField';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
@@ -49,6 +51,7 @@ export default function WeighInSheet() {
 }
 
 function WeighInForm({ saved }: { saved: { value: WeighIn; version: string } | null }) {
+  const clock = useClock();
   const t = useTheme();
   const { engine } = useUserScope();
   const drawer = useDrawer();
@@ -64,8 +67,7 @@ function WeighInForm({ saved }: { saved: { value: WeighIn; version: string } | n
     version: saved?.version ?? null,
     seed: () => ({ massKg: saved?.value.massKg ?? null, time: clockOf(saved ? saved.value.at : atOnDay(day, engine.now())), note: saved?.value.note ?? '' }),
   });
-  const timeOk = CLOCK_TIME.test(f.form.time);
-  const ok = f.form.massKg != null && timeOk && (!saved || f.dirty);
+  const ok = f.form.massKg != null && (!saved || f.dirty);
   const save = async () => {
     if (!ok) return;
     const at = atTime(day, f.form.time, saved?.value.at);
@@ -83,7 +85,7 @@ function WeighInForm({ saved }: { saved: { value: WeighIn; version: string } | n
     if (r) drawer.close();
   };
   return (
-    <AgentEditScope editing={f.agent.editing} shown={f.agent.shown} what="weigh-in" style={{ flex: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
+    <AgentEditScope editing={f.agent.editing} shown={f.agent.shown} what="weigh-in" style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
       {f.live.state.kind === 'changed' || f.live.state.kind === 'deleted' ? (
         <ChangedElsewhere
           kind={f.live.state.kind}
@@ -100,8 +102,8 @@ function WeighInForm({ saved }: { saved: { value: WeighIn; version: string } | n
       <FieldFrame label={`Weight (${UNITS[units.body_mass].symbol})`}>
         <NumberCell si={f.form.massKg ?? undefined} unit={units.body_mass} locked={false} label="Weight" group="weigh" order={0} onCommit={(si) => f.set('massKg', si != null && si > 0 ? si : null)} />
       </FieldFrame>
-      <Label>{last ? `Last: ${weightText(units, last.massKg, hide)}, ${dayTitle(dayOfAt(last.at)).toLowerCase()} at ${clockOf(last.at)}` : 'Your first weigh-in.'}</Label>
-      <Field label={`Time, ${dayTitle(day).toLowerCase()}`} value={f.form.time} onChangeText={(v) => f.set('time', v)} placeholder="07:30" maxLength={5} keyboardType="numbers-and-punctuation" error={timeOk ? null : 'A time like 07:30'} />
+      <Label>{last ? `Last: ${weightText(units, last.massKg, hide)}, ${dayTitle(dayOfAt(last.at)).toLowerCase()} at ${clock(clockOf(last.at))}` : 'Your first weigh-in.'}</Label>
+      <TimeField label={`Time, ${dayTitle(day).toLowerCase()}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
       <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} placeholder="After a salty dinner, new scale…" />
       <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />
       {saved ? (

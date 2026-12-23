@@ -1,11 +1,11 @@
 # 0026 — MCP-first: one command registry for the app, the API and agents
 
-**Date:** 2026-12-14 · **Status:** accepted · Builds on ADR 0006 (auth), 0008 (local-first sync) · §2 (phone writes through sync_push) superseded by 0048
+**Date:** 2026-12-14 · **Status:** accepted · Builds on ADR 0006 (auth), 0008 (local-first sync) · §2 (phone writes through sync_push) superseded by 0048 · read-back (§2, point 5) superseded by 0062
 
 ## Context
 The user wants AI agents (Claude and others) to read their training data and write to it: templates, routines, logged workouts, later diet and sleep. In the legacy project, agent writes broke in quiet ways: a template saved without its rest timers, a routine whose warm-up sets carried the working weights. The agent's judgement was often fine; the write path lost or bent what it decided. The user can't review code, so correctness has to come from structure, not from care.
 
-All training judgement (weights, set counts, progression, warm-ups, deloads) stays with the agent. The app makes no fitness decisions. What the app guarantees is that what an agent decided is exactly what got stored, or that nothing was stored and the agent was told why.
+All training judgement (weights, set counts, progression, warm-ups, deloads) stays with the agent. The app makes no fitness decisions. What the app guarantees is that all of what an agent decided got stored and the agent sees what is there, or that nothing was stored and the agent was told why.
 
 ## Decision
 
@@ -26,13 +26,13 @@ Handlers reuse the domain functions the phone already uses (`replanRoutine`, `re
 2. **All or nothing.** A command's writes commit in one Postgres transaction (`command_commit`), or none do.
 3. **No stale overwrites.** Updates carry the `version` the agent read; if the phone (or another agent) changed the document since, the call fails with `stale` and the current version.
 4. **Retries are safe.** Every write requires an `idempotencyKey`, unique per (user, agent), so a retry after an unclear failure can't write twice: a repeat returns the first result and writes nothing, and two calls with the same key at once queue on a transaction lock, so the second replays the first. Another agent (or the app) using the same key gets its own change.
-5. **Read-back.** `command_commit` compares each stored document with the one sent inside its transaction (a difference rolls back: `integrity`, nothing kept) and returns them; the runner checks the returned copies too, and a difference there is `integrity` with `detail.kept: true` (saved, read it again). Creating a document that someone else created a moment before fails with `stale`, never overwrites it.
+5. **The agent reads what is stored** (ADR 0062, which replaced a comparison that refused any difference). Every write answers with the documents it changed, read from the database after the write in the same transaction. Creating a document that someone else created a moment before fails with `stale`, never overwrites it.
 6. **Every document is schema-valid.** Staged documents are parsed with the same `SYNC_ENTITIES` schemas the phone and sync use.
 7. **Audit and undo.** Each commit writes an audit row (agent, command, input, each document before and after). `undo_change` restores the "before" documents, but only if nothing changed them since (same version check).
 8. **Disconnected agents read nothing.** Restrictive SELECT policies (`may_read_own_data()`) let an agent's token read the user's rows only while that agent has an `agent_access` row, so an unexpired token kept after a disconnect reads nothing.
 9. **The database only takes writes through the runner.** The runner writes with the server key, after it has checked who is calling and what they may do; every query names the user. Agents' own Supabase tokens are refused write access by restrictive RLS policies (`is_first_party()`), so a token used straight against Supabase's REST API can only read that user's rows. The app's own session keeps its RLS rights for its outbox sync (ADR 0008).
 
-Errors are typed (`invalid` 400, `forbidden` 403, `not_found` 404, `stale`/`conflict`/`in_progress` 409, `integrity`/`internal` 500). An unexpected failure is logged and answers `internal`, which tells the agent to retry with the same key or read the document; its own message never reaches the agent.
+Errors are typed (`invalid` 400, `forbidden` 403, `not_found` 404, `stale`/`conflict`/`in_progress` 409, `internal` 500). An unexpected failure is logged and answers `internal`, which tells the agent to retry with the same key or read the document; its own message never reaches the agent.
 
 `list_changes` pages by an opaque cursor (time + id, so changes made in the same millisecond never skip) and filters by agent; the app uses it to show older changes. `undo_change` refuses (`conflict`) a "before" document that today's schemas would refuse or change (a dropped or filled-in field) instead of writing it.
 

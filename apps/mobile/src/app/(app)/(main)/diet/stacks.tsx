@@ -5,6 +5,7 @@ import { useShownDay } from '../../../../features/diet/days';
 import { useStacks } from '../../../../features/diet/StackPicker';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
+import { useClock } from '../../../../lib/clock';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Card } from '../../../../ui/Card';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
@@ -19,6 +20,7 @@ import { useUserScope } from '../../../../user/UserScope';
  * with one tap here, or by itself each day when the user chose it. Live: an agent's stack glows in.
  */
 export default function Stacks() {
+  const clock = useClock();
   const t = useTheme();
   const { engine } = useUserScope();
   const day = useShownDay();
@@ -38,7 +40,7 @@ export default function Stacks() {
                   </Body>
                   <TextButton label="Edit" onPress={() => router.push({ pathname: '/diet/stack', params: { id: s.id } })} />
                 </View>
-                <Label>{`${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}${s.localTime ? ` at ${s.localTime}` : ''}${s.autoLog ? ' · logs itself each day' : ''}`}</Label>
+                <Label>{`${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}${s.localTime ? ` at ${clock(s.localTime)}` : ''}${s.autoLog ? ' · logs itself each day' : ''}`}</Label>
                 <GhostButton
                   label={logged.has(s.id) ? 'Logged' : 'Log now'}
                   tone="accent"

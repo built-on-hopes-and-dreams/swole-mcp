@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { useProfile, useUpdateProfile } from '../../../features/profile/data';
+import { useFinishOnboarding, useProfile } from '../../../features/profile/data';
+import { saveFailure } from '../../../features/sync/refusals';
 import { BodyFields, useBodyForm } from '../../../features/profile/forms';
 import { PrimaryButton } from '../../../ui/Button';
 import { Masthead } from '../../../ui/Masthead';
@@ -10,13 +11,13 @@ import { Body } from '../../../ui/Text';
 import { TextButton } from '../../../ui/TextButton';
 
 /**
- * Step 3. Finishing waits for the server, then the profile gate (not this screen) swaps to the app
- * as soon as the cached /me has `onboardedAt`.
+ * Step 3. Finishing waits for the server (useFinishOnboarding), then the profile gate (not this
+ * screen) swaps to the app; until then this screen stays, with what was typed and why it failed.
  */
 export default function BodyStep() {
   const { profile, units } = useProfile();
   const form = useBodyForm(profile);
-  const update = useUpdateProfile();
+  const finishing = useFinishOnboarding();
   const [error, setError] = useState<string | null>(null);
 
   const finish = async () => {
@@ -24,14 +25,14 @@ export default function BodyStep() {
     if (!form.valid) return;
     setError(null);
     try {
-      await update.mutateAsync({ patch: { ...form.patch, completeOnboarding: true } });
+      await finishing.mutateAsync(form.patch);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(saveFailure(e));
     }
   };
 
   return (
-    <Screen footer={<PrimaryButton label="Start lifting" busy={update.isPending} onPress={finish} />}>
+    <Screen footer={<PrimaryButton label="Start lifting" busy={finishing.isPending} onPress={finish} />}>
       <Masthead
         right={<TextButton label="Back" glyph="arrow.back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/onboarding/units'))} />}
       />

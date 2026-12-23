@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
+import { useKeyboardsGone } from './keyboard/useKeyboardsGone';
 import { useOpenPicker, type PickerOption } from './picker/PickerHost';
 import { SetMark } from './SetMark';
 import { Body, Label } from './Text';
@@ -32,12 +33,14 @@ export function SelectField<V extends string>({
 }) {
   const t = useTheme();
   const open = useOpenPicker();
+  const keyboardsGone = useKeyboardsGone();
   const labelRef = useRef<ComponentRef<typeof View>>(null);
   const boxRef = useRef<ComponentRef<typeof View>>(null);
   const [isOpen, setOpen] = useState(false);
   const current = options.find((o) => o.value === value);
 
-  const show = () => {
+  const show = async () => {
+    await keyboardsGone();
     labelRef.current?.measureInWindow((lx, ly, lw, lh) =>
       boxRef.current?.measureInWindow((x, y, width, height) => {
         setOpen(true);
@@ -57,7 +60,7 @@ export function SelectField<V extends string>({
   return (
     <FieldFrame label={label} active={isOpen} error={error} hint={hint} labelRef={labelRef} boxRef={boxRef}>
       <Pressable
-        onPress={show}
+        onPress={() => void show()}
         disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.label ?? placeholder}`}

@@ -4,6 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { scheduleOnRN } from 'react-native-worklets';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { accentFill } from './energy';
+import { FIXED_TEXT_MAX } from './cellSize';
 import { Caps } from './Text';
 
 const KNOB = 64;
@@ -79,7 +80,7 @@ export function SlideToConfirm({
     >
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: color, opacity: 0.18 }, fill]} />
       <Animated.View style={[{ position: 'absolute', left: KNOB + t.space.md, right: t.space.md }, hint]} pointerEvents="none">
-        <Caps style={{ color }}>{label}</Caps>
+        <Caps adjustsFontSizeToFit minimumFontScale={0.75} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ color }}>{label}</Caps>
       </Animated.View>
       <Animated.View
         {...responder.panHandlers}

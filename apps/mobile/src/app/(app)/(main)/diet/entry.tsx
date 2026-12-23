@@ -19,10 +19,11 @@ import { FieldFrame } from '../../../../ui/FieldFrame';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Display, Label } from '../../../../ui/Text';
+import { TimeField } from '../../../../ui/TimeField';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
-import { CLOCK_TIME as TIME } from '../../../../features/lifestyle/time';
+import { clockOf } from '../../../../features/lifestyle/time';
 
 /**
  * Change one entry (lifestyle 2.10, D-1 "edit any past day"): how much, the time, the meal, a note; a
@@ -59,7 +60,7 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
   const drawer = useDrawer();
   const units = useDietUnits();
   const slots = useFoodDay(entry.at.slice(0, 10)).data?.mealSlots ?? [];
-  const seedOf = (e: FoodEntry) => ({ quantity: e.quantity, time: e.at.slice(11, 16), slot: e.mealSlotId, note: e.note, label: e.quickLabel ?? '', quick: e.quick ?? {} });
+  const seedOf = (e: FoodEntry) => ({ quantity: e.quantity, time: clockOf(e.at), slot: e.mealSlotId, note: e.note, label: e.quickLabel ?? '', quick: e.quick ?? {} });
   const [seed, setSeed] = useState(() => ({ form: seedOf(entry), version }));
   const [form, setForm] = useState(seed.form);
   const dirty = JSON.stringify(form) !== JSON.stringify(seed.form);
@@ -71,10 +72,9 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
   const live = useLiveDraft(engine, { root: 'food_entries', key: { id: entry.id }, base: seed.version, dirty, reload });
   const agent = useLiveMarkView(marks, 'food_entries', entry.id, dirty);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
-  const timeOk = TIME.test(form.time);
   const quick = !entry.food;
   const save = async () => {
-    if (!timeOk || form.quantity <= 0) return;
+    if (form.quantity <= 0) return;
     const at = form.time !== seed.form.time ? `${entry.at.slice(0, 11)}${form.time}:00.000${entry.at.slice(23)}` : undefined;
     const r = await guarded(() =>
       engine.run('update_food_entry', {
@@ -90,7 +90,7 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
     if (r) drawer.close();
   };
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="food entry" style={{ flex: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
+    <AgentEditScope editing={agent.editing} shown={agent.shown} what="food entry" style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
       {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
         <ChangedElsewhere kind={live.state.kind} what="entry" by={agent.latestBy} onLoad={() => {
             agent.replay();
@@ -114,14 +114,14 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
           />
         </FieldFrame>
       )}
-      <Field label="Time" value={form.time} onChangeText={(v) => set('time', v)} placeholder="13:30" maxLength={5} keyboardType="numbers-and-punctuation" error={timeOk ? null : 'A time like 13:30'} />
+      <TimeField label="Time" value={form.time} onChange={(v) => set('time', v)} start={form.time} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Meal">
         {slots.map((s) => (
           <Chip key={s.id} label={s.name} active={form.slot === s.id} onPress={() => set('slot', s.id)} />
         ))}
       </View>
       <Field label="Note" value={form.note} onChangeText={(v) => set('note', v)} maxLength={500} />
-      <PrimaryButton label="Save" disabled={!dirty || !timeOk} onPress={() => void save()} />
+      <PrimaryButton label="Save" disabled={!dirty} onPress={() => void save()} />
       <TextButton
         label="Delete"
         tone="muted"

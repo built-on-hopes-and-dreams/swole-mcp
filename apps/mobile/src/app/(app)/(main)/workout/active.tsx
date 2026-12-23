@@ -19,6 +19,7 @@ import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../.
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
 import { keypad } from '../../../../ui/keypad/keypadState';
 import { INDEX_W, ROW_GAP, cardContentInset } from '../../../../features/workout/ExerciseCard';
+import { CLOCK_MIN_SCALE, HEADER_TEXT_MAX } from '../../../../features/workout/headerClock';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
 import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
 import { useShake } from '../../../../ui/useShake';
@@ -213,16 +214,14 @@ export default function ActiveWorkout() {
 
 const NO_EXERCISES: Workout['exercises'] = [];
 
-/** Height of every control in the header row. */
+/** Height of the header's two rows and every control in them. */
 const BAR_H = 38;
 /**
  * The header's left side copies an exercise card's row (ADR 0033): inset as far as a card's content,
- * the back button as wide as the card's info column, and the session time and the name starting
- * where the card titles do.
+ * the back button as wide as the card's info column, and the session time starting where the card
+ * titles do.
  */
 const BACK_W = INDEX_W;
-/** The workout name under the clock: smaller than the clock, so the header stays one row. */
-const NAME_SIZE = 15;
 
 /** `topInset`: the status bar's height; the panel's surface runs up under it. */
 function Header({ workout: w, units, topInset }: { workout: Workout; units: ResolvedUnits; topInset: number }) {
@@ -265,7 +264,7 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
   return (
     <View
       style={{
-        // The back button sits over the cards' info column, the clock and name over their titles.
+        // The back button sits over the cards' info column, the clock over their titles.
         paddingLeft: cardContentInset(t),
         paddingRight: t.space.md,
         paddingTop: topInset + t.space.sm,
@@ -277,10 +276,10 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
         borderColor: t.colors.line,
       }}
     >
-      {/* One row: back, the session (clock over name), timer, End. The clock shrinks to fit, so a
-          10-hour-plus session never pushes the buttons off the row. Each part dims on its own, so
-          the name stays lit while it's being edited. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP }}>
+      {/* Two rows of one height (ADR 0065). First: back, the session clock, timer, End. The clock has what
+          the buttons leave and shrinks to fit it (headerClock.render.test.tsx), so it never reaches them. Then the
+          name, the full width. Each part dims on its own, so the name stays lit while it's edited. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, minHeight: BAR_H }}>
         <Dimmed>
           <Pressable
             onPress={back}
@@ -302,21 +301,19 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
             </View>
           </Pressable>
         </Dimmed>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          {/* The session clock, a small accent dot after it: the session is live. */}
-          <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-            <SessionClock workout={w} size={t.type.stat} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flexShrink: 1 }} />
-            <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent, ...glow(t, 'sm') }} />
-          </Dimmed>
-          <Dimmed owner="workout-title">
-            <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" size={NAME_SIZE} compact />
-          </Dimmed>
-        </View>
+        {/* The session clock, a small accent dot after it: the session is live. */}
+        <Dimmed style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+          <SessionClock workout={w} size={t.type.stat} numberOfLines={1} maxFontSizeMultiplier={HEADER_TEXT_MAX} adjustsFontSizeToFit minimumFontScale={CLOCK_MIN_SCALE} style={{ flexShrink: 1 }} />
+          <View accessibilityElementsHidden importantForAccessibility="no" style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent, ...glow(t, 'sm') }} />
+        </Dimmed>
         <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP }}>
           <WorkoutTimer workoutId={w.id} height={BAR_H} />
-          <GhostButton label="End" tone="accent" solid={done} onPress={end} style={{ height: BAR_H, paddingHorizontal: t.space.md }} />
+          <GhostButton label="End" tone="accent" solid={done} onPress={end} style={{ minHeight: BAR_H, paddingHorizontal: t.space.md }} />
         </Dimmed>
       </View>
+      <Dimmed owner="workout-title">
+        <WorkoutTitleInput value={w.name} onChange={actions.rename} spotlight="workout-title" row={BAR_H} />
+      </Dimmed>
     </View>
   );
 }

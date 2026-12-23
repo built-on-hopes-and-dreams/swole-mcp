@@ -1,0 +1,27 @@
+import { useCallback, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+import { PhoneClock } from '../../modules/phone-clock';
+import { clockLabel } from './clockText';
+
+/**
+ * How this phone shows clock times: its own 12- or 24-hour setting, read again whenever the app comes
+ * to the front (the setting is changed outside it). Every time on screen goes through `useClock`, and the
+ * time wheels ask `useIs24Hour`, so they never disagree. Stored times stay "HH:MM".
+ */
+let h24 = PhoneClock.is24Hour();
+const subscribe = (changed: () => void) => {
+  const sub = AppState.addEventListener('change', (s) => {
+    if (s !== 'active') return;
+    h24 = PhoneClock.is24Hour();
+    changed();
+  });
+  return () => sub.remove();
+};
+
+export const useIs24Hour = (): boolean => useSyncExternalStore(subscribe, () => h24);
+
+/** Formats an "HH:MM" as this phone shows times. */
+export function useClock(): (hhmm: string) => string {
+  const is24 = useIs24Hour();
+  return useCallback((hhmm) => clockLabel(hhmm, is24), [is24]);
+}

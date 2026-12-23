@@ -5,6 +5,8 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { glow } from '../energy';
+import { sheetRoom, useCovered } from '../keyboard/covered';
+import { KeypadScrollView } from '../keypad/KeypadScrollView';
 import { GrabBar, useSheetMotion } from '../sheet/sheetMotion';
 import { useTheme } from '../../theme/ThemeProvider';
 
@@ -18,7 +20,7 @@ import { useTheme } from '../../theme/ThemeProvider';
  */
 export const DRAWER_SCREEN = { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const;
 
-const Ctx = createContext<{ close: (after?: () => void) => void } | null>(null);
+const Ctx = createContext<{ close: (after?: () => void) => void; rises: number } | null>(null);
 
 /** Close the drawer this content is in (slides down, then pops the route, then runs `after`). */
 export function useDrawer() {
@@ -27,8 +29,15 @@ export function useDrawer() {
   return c;
 }
 
-/** `heightRatio`: a share of the screen, one of the theme's `size.drawer` steps (default `xl`). */
-export function Drawer({ header, children, heightRatio }: { header?: ReactNode; children: ReactNode; heightRatio?: number }) {
+/**
+ * `heightRatio`: a share of the screen, one of the theme's `size.drawer` steps (default `xl`).
+ *
+ * Its content scrolls, and either keyboard lifts the drawer as far as there is room, then scrolls the
+ * focused field (and what follows it, a Save button) clear. `scroll={false}` for content that is a list
+ * of its own; that list ends with KeyboardSpace. `scroll="pages"` for pages side by side (SwipePages),
+ * each in a `DrawerScroll`, so each keeps its own place.
+ */
+export function Drawer({ header, children, heightRatio, scroll = true }: { header?: ReactNode; children: ReactNode; heightRatio?: number; scroll?: boolean | 'pages' }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
@@ -47,9 +56,11 @@ export function Drawer({ header, children, heightRatio }: { header?: ReactNode; 
     return () => sub.remove();
   }, [close]);
 
-  const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: m.off.value }] }));
+  const room = scroll ? sheetRoom(screenH, insets.top + t.space.md, h) : 0;
+  const covered = useCovered();
+  const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: m.off.value - Math.min(room, covered.value) }] }), [room]);
   const scrim = useAnimatedStyle(() => ({ opacity: m.shown.value }));
-  const ctx = useMemo(() => ({ close }), [close]);
+  const ctx = useMemo(() => ({ close, rises: room }), [close, room]);
 
   return (
     <Ctx value={ctx}>
@@ -82,9 +93,25 @@ export function Drawer({ header, children, heightRatio }: { header?: ReactNode; 
               {header}
             </View>
           </GestureDetector>
-          <View style={{ flex: 1 }}>{children}</View>
+          {scroll === true ? (
+            <DrawerScroll>{children}</DrawerScroll>
+          ) : (
+            <View style={{ flex: 1 }}>{children}</View>
+          )}
         </Animated.View>
       </View>
     </Ctx>
+  );
+}
+
+/** A drawer's scrolling content: all of it, or one page of a `scroll="pages"` drawer. */
+export function DrawerScroll({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  const c = use(Ctx);
+  if (!c) throw new Error('DrawerScroll must be inside a Drawer');
+  return (
+    <KeypadScrollView rises={c.rises} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: t.space.lg }}>
+      {children}
+    </KeypadScrollView>
   );
 }

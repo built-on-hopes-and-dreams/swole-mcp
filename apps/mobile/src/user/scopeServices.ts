@@ -4,6 +4,7 @@
  * while the scope's screens are up.
  */
 import { AccessibilityInfo, AppState } from 'react-native';
+import { router } from 'expo-router';
 import { supabase } from '../auth/supabase';
 import { startSync } from '../data/open';
 import { appForeground, supabaseLiveTransport } from '../data/liveSupabase';
@@ -20,6 +21,7 @@ export const scopeServices: ScopeServices = {
     return () => sub.remove();
   },
   announce: (text) => AccessibilityInfo.announceForAccessibility(text),
+  openRefusals: () => router.navigate('/'),
   start(engine) {
     const stopSync = startSync(engine);
     // Progress photos upload on their own queue, beside the outbox (lifestyle 2.4).

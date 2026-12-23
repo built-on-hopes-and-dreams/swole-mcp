@@ -1,3 +1,4 @@
+import { FIXED_TEXT_MAX } from '../cellSize';
 import { createContext, use, useCallback, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -242,10 +243,11 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
                   tone={(request.tone as Record<string, 'danger'> | undefined)?.[o.value] ?? 'ink'}
                   style={{ flex: 1, fontSize: 18, marginLeft: t.space.sm }}
                   numberOfLines={1}
+                  maxFontSizeMultiplier={FIXED_TEXT_MAX}
                 >
                   {o.label}
                 </Body>
-                {o.detail ? <Label tone={selected ? 'accent' : 'muted'}>{o.detail}</Label> : null}
+                {o.detail ? <Label numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} tone={selected ? 'accent' : 'muted'}>{o.detail}</Label> : null}
                 <View style={{ width: 20 }}>{selected ? <Glyph name="check" size={18} color={t.colors.accent} /> : null}</View>
               </Pressable>
             );

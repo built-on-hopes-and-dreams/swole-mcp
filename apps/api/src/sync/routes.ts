@@ -18,7 +18,10 @@ import {
   type SyncPullResponse,
   type SyncPullRow,
   type SyncPushResponse,
+  type SyncSnapshotPlace,
   type SyncSnapshotResponse,
+  type SyncSnapshotTableResponse,
+  syncSnapshotPlaceSchema,
 } from '@swole/shared';
 import { MutationGap, UnknownClient, runMutation, type MutationResult } from '../commands/runner.js';
 import type { Db } from '../db/client.js';
@@ -30,6 +33,15 @@ const GONE = Symbol('account deleted');
 const bad = (reply: FastifyReply, message: string, code = 'invalid') => reply.code(400).send({ error: 'bad_request', code, message } satisfies ApiError);
 const upgrade = (reply: FastifyReply) =>
   reply.code(426).send({ error: 'upgrade_required', code: 'upgrade_required', message: `This server speaks sync protocol ${SYNC_PROTOCOL}. Update Swole to keep syncing.` });
+
+/** A query value that is JSON, or undefined when it isn't. */
+const jsonOf = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SEQ = /^\d{1,15}$/;
@@ -91,12 +103,11 @@ export async function pullPage(sql: Sql, owner: string, clientId: string, cursor
   };
 }
 
-/** One snapshot page (§5.4): a table's rows at change number `s`, in key order after `after`. */
-export async function snapshotPage(sql: Sql, owner: string, table: string, after: Record<string, unknown> | null, s: number, limit: number): Promise<SyncSnapshotResponse> {
+/** A table's rows of an owner at change number `s` ($1, $2), after a key (its values pushed to `params`), and their key order. */
+function snapshotRows(table: string, after: Record<string, unknown> | null, params: unknown[]) {
   const def = columnsOf(table);
   const keyCols = def.primaryKey.filter((c) => c !== 'owner_id');
   const typeOf = (c: string) => def.columns.find((x) => x.name === c)!.type;
-  const params: unknown[] = [owner, s];
   let cond = '';
   if (after && keyCols.length) {
     const ph = keyCols.map((c) => {
@@ -105,10 +116,68 @@ export async function snapshotPage(sql: Sql, owner: string, table: string, after
     });
     cond = ` and (${keyCols.map((c) => `t."${c}"`).join(', ')}) > (${ph.join(', ')})`;
   }
+  return { keyCols, from: `app."${table}" t where t."owner_id" = $1 and t."seq" <= $2${cond}`, order: keyCols.length ? keyCols.map((c) => `t."${c}"`).join(', ') : 't."owner_id"' };
+}
+
+/**
+ * One snapshot page (§5.4): the owner's rows at change number `s` from a place on, `limit` in all, across
+ * as many tables as they fill. Two statements whatever the number of tables: how many rows each table
+ * has, then the rows of exactly the tables that fit.
+ */
+export async function snapshotPage(sql: Sql, owner: string, from: SyncSnapshotPlace, s: number, limit: number): Promise<SyncSnapshotResponse> {
+  const first = SNAPSHOT_TABLES.indexOf(from.table);
+  const after = (i: number) => (i === first ? from.after : null);
+  const counted: unknown[] = [owner, s];
+  const counts = await sql.unsafe<{ i: number; n: number }[]>(
+    SNAPSHOT_TABLES.slice(first).map((t, k) => `select ${first + k} as i, count(*)::int as n from ${snapshotRows(t, after(first + k), counted).from}`).join(' union all '),
+    counted as never[],
+  );
+  const take: { i: number; n: number }[] = [];
+  let left = limit;
+  let next: number | null = null;
+  for (const c of counts.filter((x) => x.n > 0).sort((a, b) => a.i - b.i)) {
+    if (left === 0) {
+      next = c.i;
+      break;
+    }
+    const n = Math.min(c.n, left);
+    take.push({ i: c.i, n });
+    left -= n;
+    if (n < c.n) {
+      next = c.i;
+      break;
+    }
+  }
+  const params: unknown[] = [owner, s];
+  const rows = take.length
+    ? await sql.unsafe<{ i: number; r: Record<string, unknown> }[]>(
+        `select i, r from (${take
+          .map(({ i, n }) => {
+            const q = snapshotRows(SNAPSHOT_TABLES[i]!, after(i), params);
+            return `(select ${i} as i, row_number() over (order by ${q.order}) as n, to_jsonb(t) as r from ${q.from} order by ${q.order} limit ${n})`;
+          })
+          .join(' union all ')}) p order by i, n`,
+        params as never[],
+      )
+    : [];
+  const tables = take.map(({ i }) => {
+    const table = SNAPSHOT_TABLES[i]!;
+    return { table, rows: rows.filter((x) => x.i === i).map((x) => toWire(table as RowTable, x.r) as Record<string, unknown>) };
+  });
+  const last = tables.at(-1);
+  // Cut inside its last table: the next page goes on after that table's last row.
+  const cut = next !== null && last?.table === SNAPSHOT_TABLES[next];
+  const { keyCols } = snapshotRows(SNAPSHOT_TABLES[next ?? first]!, null, []);
+  return { s, tables, next: next === null ? null : { table: SNAPSHOT_TABLES[next]!, after: cut ? Object.fromEntries(keyCols.map((c) => [c, last!.rows.at(-1)![c]])) : null } };
+}
+
+/** One table's page, as app build 9 asks (SyncSnapshotTableResponse); goes once no phone runs it. */
+async function snapshotTable(sql: Sql, owner: string, table: string, after: Record<string, unknown> | null, s: number, limit: number): Promise<SyncSnapshotTableResponse> {
+  const params: unknown[] = [owner, s];
+  const { keyCols, from, order } = snapshotRows(table, after, params);
   params.push(limit);
-  const order = keyCols.length ? keyCols.map((c) => `t."${c}"`).join(', ') : 't."owner_id"';
   const rows = await sql.unsafe<{ r: Record<string, unknown> }[]>(
-    `select to_jsonb(t) as r from app."${table}" t where t."owner_id" = $1 and t."seq" <= $2${cond} order by ${order} limit $${params.length}`,
+    `select to_jsonb(t) as r from ${from} order by ${order} limit $${params.length}`,
     params as never[],
   );
   const wire = rows.map((x) => toWire(table as RowTable, x.r) as Record<string, unknown>);
@@ -196,9 +265,15 @@ export const syncRoutes =
       return page;
     });
 
-    app.get<{ Querystring: { table?: string; after?: string; s?: string } }>('/v1/sync/snapshot', async (req, reply): Promise<SyncSnapshotResponse | void> => {
-      const table = req.query.table ?? SNAPSHOT_TABLES[0]!;
-      if (!SNAPSHOT_TABLES.includes(table)) return bad(reply, `No table called ${table}`);
+    app.get<{ Querystring: { from?: string; table?: string; after?: string; s?: string } }>('/v1/sync/snapshot', async (req, reply): Promise<SyncSnapshotResponse | SyncSnapshotTableResponse | void> => {
+      const { table } = req.query;
+      let from: SyncSnapshotPlace = { table: SNAPSHOT_TABLES[0]!, after: null };
+      if (req.query.from !== undefined) {
+        const p = syncSnapshotPlaceSchema.safeParse(jsonOf(req.query.from));
+        if (!p.success || !SNAPSHOT_TABLES.includes(p.data.table)) return bad(reply, 'from must be the place the last page gave');
+        from = p.data;
+      }
+      if (table !== undefined && !SNAPSHOT_TABLES.includes(table)) return bad(reply, `No table called ${table}`);
       if (req.query.s !== undefined && !SEQ.test(req.query.s)) return bad(reply, 's must be a change number');
       let after: Record<string, unknown> | null = null;
       if (req.query.after) {
@@ -217,7 +292,7 @@ export const syncRoutes =
           const [st] = await sql<{ seq: string }[]>`select seq::text as seq from sync.state where owner_id = ${user}`;
           s = Number(st?.seq ?? 0);
         }
-        return snapshotPage(sql, user, table, after, s, SYNC_SNAPSHOT_LIMIT);
+        return table === undefined ? snapshotPage(sql, user, from, s, SYNC_SNAPSHOT_LIMIT) : snapshotTable(sql, user, table, after, s, SYNC_SNAPSHOT_LIMIT);
       });
       return page === GONE ? accountGone(reply) : page;
     });

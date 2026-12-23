@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { setType, type PerfRank, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { inSentence, setName, setType, type PerfRank, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { SetPerformance } from '../performance/SetPerformance';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
@@ -52,12 +52,12 @@ export function SetOptionsSheet({
 
   const remove = () =>
     close(async () => {
-      if (await dialog.confirm({ title: `Delete set ${label}?`, confirmLabel: 'Delete', tone: 'danger' })) a.removeSet(e.id, s.id);
+      if (await dialog.confirm({ title: `Delete ${inSentence(setName(type, label))}?`, confirmLabel: 'Delete', tone: 'danger' })) a.removeSet(e.id, s.id);
     });
 
   return (
     <View style={{ gap: t.space.md }}>
-      <SheetTitle kicker={e.name} glyph="dumbbell" title={`Set ${label}`} lead={<SetMark mark={setTypeMark(type)} color={t.colors.setType[type]} />} />
+      <SheetTitle kicker={e.name} glyph="dumbbell" title={setName(type, label)} lead={<SetMark mark={setTypeMark(type)} color={t.colors.setType[type]} />} />
 
       {performance ? (
         <View style={{ gap: t.space.sm }}>
@@ -105,7 +105,7 @@ export function SetOptionsSheet({
 
 /**
  * Rest after a set, picked like any duration (ADR 0045): a field that opens the wheels on itself,
- * with the presets in one row of equal cells under it, edge to edge with the field.
+ * with the presets under it, edge to edge with the field: one row, or two where the text is too large for one.
  */
 function RestPicker({ value, fallback, onChange }: { value: number | null; fallback: number; onChange: (sec: number | null) => void }) {
   const t = useTheme();
@@ -125,11 +125,9 @@ function RestPicker({ value, fallback, onChange }: { value: number | null; fallb
           onCommit={(sec) => onChange(sec && sec > 0 ? sec : null)}
         />
       </View>
-      <View style={{ flexDirection: 'row', gap: t.space.xs }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.xs }}>
         {REST_PRESETS.map((sec) => (
-          <View key={sec} style={{ flex: 1 }}>
-            <Chip label={formatRest(sec)} active={sec === value} accessibilityState={{ selected: sec === value }} onPress={() => onChange(sec)} />
-          </View>
+          <Chip key={sec} fill label={formatRest(sec)} active={sec === value} accessibilityState={{ selected: sec === value }} onPress={() => onChange(sec)} />
         ))}
       </View>
     </View>

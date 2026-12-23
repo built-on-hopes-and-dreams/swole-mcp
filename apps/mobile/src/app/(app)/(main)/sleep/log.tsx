@@ -5,7 +5,7 @@ import { type SleepSession } from '@swole/shared';
 import { guarded, undoable } from '../../../../features/diet/actions';
 import { dayTitle, useShownDay } from '../../../../features/diet/days';
 import { dayOfAt } from '../../../../features/body/hooks';
-import { CLOCK_TIME, clockOf, clockText } from '../../../../features/lifestyle/time';
+import { clockOf, clockText } from '../../../../features/lifestyle/time';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { manualInstants } from '../../../../features/sleep/entry';
 import { useManualPrefill, useSleepSession } from '../../../../features/sleep/hooks';
@@ -16,11 +16,11 @@ import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
 import { Collapsible } from '../../../../ui/Collapsible';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
-import { Field } from '../../../../ui/Field';
 import { FieldFrame } from '../../../../ui/FieldFrame';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Display, Label } from '../../../../ui/Text';
+import { TimeField } from '../../../../ui/TimeField';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
@@ -78,8 +78,8 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
     },
   });
   const v = f.form;
-  const optOk = (x: string) => x === '' || CLOCK_TIME.test(x);
-  const ok = CLOCK_TIME.test(v.start) && CLOCK_TIME.test(v.end) && v.start !== v.end && optOk(v.inBed) && optOk(v.outOfBed) && optOk(v.trySleep) && (!saved || f.dirty);
+  const sameTime = v.start !== '' && v.start === v.end;
+  const ok = v.start !== '' && v.end !== '' && !sameTime && (!saved || f.dirty);
   const save = async () => {
     if (!ok) return;
     const at = manualInstants(day, v, saved?.value ?? null);
@@ -112,19 +112,11 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
         );
     if (r) drawer.close();
   };
-  const time = (label: string, key: 'start' | 'end' | 'inBed' | 'outOfBed' | 'trySleep', placeholder: string, optional = false) => (
-    <Field
-      label={label}
-      value={v[key]}
-      onChangeText={(x) => f.set(key, x)}
-      placeholder={placeholder}
-      maxLength={5}
-      keyboardType="numbers-and-punctuation"
-      error={(optional ? optOk(v[key]) : CLOCK_TIME.test(v[key]) || v[key] === '') ? null : 'A time like 23:30'}
-    />
+  const time = (label: string, key: 'start' | 'end' | 'inBed' | 'outOfBed' | 'trySleep', start: string, optional = false) => (
+    <TimeField label={label} value={v[key]} onChange={(x) => f.set(key, x)} start={start} optional={optional} error={key === 'end' && sameTime ? 'The same as falling asleep' : null} />
   );
   return (
-    <AgentEditScope editing={f.agent.editing} shown={f.agent.shown} what="night" style={{ flex: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
+    <AgentEditScope editing={f.agent.editing} shown={f.agent.shown} what="night" style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
       {f.live.state.kind === 'changed' || f.live.state.kind === 'deleted' ? (
         <ChangedElsewhere
           kind={f.live.state.kind}
@@ -143,7 +135,7 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
         <View style={{ flex: 1 }}>{time('Fell asleep', 'start', '23:30')}</View>
         <View style={{ flex: 1 }}>{time('Woke up', 'end', '07:00')}</View>
       </View>
-      <View style={{ flexDirection: 'row', gap: t.space.sm }} accessibilityLabel="Kind of sleep">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Kind of sleep">
         <Chip label="Main sleep" active={v.main} onPress={() => f.set('main', true)} />
         <Chip label="Nap" active={!v.main} onPress={() => f.set('main', false)} />
       </View>

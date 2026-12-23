@@ -1,0 +1,30 @@
+// Which sideways swipes there are, and that none takes an up or down drag from the page (ADR 0064, 0066;
+// app build 9, Dec 23: Library didn't scroll when the drag started on a card). Touches can't be tried in
+// Node, so this reads the source: who claims sideways drags, and that each gives way to an upright one.
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+
+const SRC = join(import.meta.dirname, '../src');
+const read = (f) => readFileSync(join(SRC, f), 'utf8');
+const files = readdirSync(SRC, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.tsx') && !f.endsWith('.test.tsx'));
+
+test('the tabs are opened by their buttons alone', () => {
+  assert.match(read('app/(app)/(main)/(tabs)/_layout.tsx'), /swipeEnabled: false/);
+  assert.deepEqual(files.filter((f) => /PagerView|pagingEnabled|NestedSwipe/.test(read(f))), []);
+});
+
+test('every sideways pan gives way to an upright drag, or only starts after a hold', () => {
+  const pans = files.flatMap((f) => [...read(f).matchAll(/usePanGesture\(\{([\s\S]*?)\n {2}\}\);/g)].map((m) => ({ f, config: m[1] })));
+  // `compare` has its own full-screen picture and slider, with nothing to scroll under them.
+  const own = ['app/(app)/(main)/body/compare.tsx'];
+  for (const { f, config } of pans) if (!own.includes(f)) assert.match(config, /failOffsetY|activateAfterLongPress|activeOffsetY/, f);
+  assert.ok(pans.length >= 5);
+});
+
+test('a box with its own swipe claims it before the pages around it do', () => {
+  const inner = Number(read('features/workout/MuscleSummary.tsx').match(/activeOffsetX: \[-(\d+)/)[1]);
+  const outer = Number(read('ui/pages/SwipePages.tsx').match(/const SIDEWAYS = (\d+)/)[1]);
+  assert.ok(inner < outer);
+});

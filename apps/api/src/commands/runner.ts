@@ -1,6 +1,6 @@
 // The server runner (build spec §7.3): one function per caller kind, the same commands. Each write
 // is one unit of work: sync.begin, the change set row (its idempotency and ordering checks), the
-// handler against PgTx, the generic writer with read-back, the outcome on the change set, effects as
+// handler against PgTx, the generic writer, for an agent what is stored now, the outcome on the change set, effects as
 // private.jobs rows, commit. The triggers stamp, log, bump versions and queue the live signal.
 import { randomUUID } from 'node:crypto';
 import {
@@ -8,13 +8,16 @@ import {
   CommandError,
   ISSUED_AT_SKEW_MS,
   commandReadClass,
+  AGGREGATE_OF_ROOT,
   OWNED_TABLES,
+  SAVED_MAX,
   sameJson,
   type AgentScope,
   type CommandDef,
   type CommandErrorBody,
   type Notice,
   type ReadClass,
+  type RowTable,
   type SyncMutation,
   type TxActor,
 } from '@swole/shared';
@@ -45,7 +48,6 @@ export const STATUS_OF_ERROR: Record<CommandErrorBody['error'], number> = {
   stale: 409,
   conflict: 409,
   in_progress: 409,
-  integrity: 500,
   internal: 500,
 };
 
@@ -135,7 +137,7 @@ const actorOf = (p: Principal, clientId: string | null): UnitActor => ({
 const txActor = (a: UnitActor, p: Principal): TxActor => ({ kind: a.kind, id: a.id, name: a.name, scopes: p.scopes });
 
 /** Output with the handler's and the writer's notices, versions filled, parsed by the command's schema. */
-async function finish(def: CommandDef, tx: PgTx, out: unknown, extra: Notice[]): Promise<{ output: Record<string, unknown>; notices: Notice[] }> {
+async function finish(def: CommandDef, tx: PgTx, out: unknown, extra: Notice[], saved?: Saved): Promise<{ output: Record<string, unknown>; notices: Notice[] }> {
   const o = { ...(out as Record<string, unknown>) };
   const notices = [...((o.notices as Notice[] | undefined) ?? []), ...tx.notices, ...extra];
   if (tx.notices.length || extra.length) {
@@ -143,7 +145,32 @@ async function finish(def: CommandDef, tx: PgTx, out: unknown, extra: Notice[]):
     o.notices = notices;
   }
   const filled = await tx.resolveVersions(o);
-  return { output: json(def.output.parse(filled)) as Record<string, unknown>, notices };
+  return { output: json({ ...def.output.parse(filled), ...saved }) as Record<string, unknown>, notices };
+}
+
+interface Saved {
+  saved: { entity: string; id: string; version: string | null; document: unknown }[];
+  savedMore: number;
+}
+
+/**
+ * What an agent's change set left in the database (ADR 0062): each aggregate root it touched (a change
+ * to a child row is logged on its root too), whole, as stored now. Read as the agent, so RLS holds.
+ */
+async function savedBy(sql: Sql, tx: PgTx): Promise<Saved> {
+  const roots = await sql<{ tbl: string; row_key: Record<string, unknown>; gone: boolean; total: number }[]>`
+    select tbl, row_key, (array_agg(op order by seq desc, ord desc))[1] = 'd' as gone, count(*) over ()::int as total
+    from sync.change_rows where owner_id = ${tx.owner} and change_set_id = ${tx.changeId} and tbl = any(${ROOT_TABLES}::text[])
+    group by tbl, row_key order by min(seq), min(ord) limit ${SAVED_MAX}`;
+  const saved: Saved['saved'] = [];
+  for (const r of roots) {
+    const { owner_id: _owner, ...key } = r.row_key;
+    const aggregate = AGGREGATE_OF_ROOT[r.tbl];
+    const id = Object.values(key).map(String).join('/') || tx.owner;
+    const now = r.gone ? null : aggregate ? await tx.aggregateEntry(aggregate, key) : await tx.get(r.tbl as RowTable, key).then((row) => row && { value: row, root: row as Record<string, unknown> });
+    saved.push({ entity: aggregate ?? r.tbl, id, version: now ? String(now.root.version) : null, document: now?.value ?? null });
+  }
+  return { saved, savedMore: (roots[0]?.total ?? 0) - roots.length };
 }
 
 /**
@@ -159,7 +186,11 @@ async function commit(sql: Sql, def: CommandDef, tx: PgTx, out: unknown, o: { ba
     await sql`update sync.change_sets set undoes_id = ${tx.undone[0]!} where owner_id = ${tx.owner} and id = ${tx.changeId}`;
   }
   for (const e of tx.effects) await sql`insert into private.jobs (owner_id, kind, payload) values (${tx.owner}, ${e.kind}, ${sql.json(e.payload as never)})`;
-  const { output, notices } = await finish(def, tx, out, extra);
+  // An agent answers for its own work, so it gets what is stored, not the handler's copy; the app's rows come with its next pull.
+  const agent = tx.actor.kind === 'agent';
+  const after = agent ? new PgTx(sql, tx.owner, tx.now, tx.changeId, tx.actor) : null;
+  const answer = after && def.stored ? await def.stored(out as never, after) : out;
+  const { output, notices } = await finish(def, tx, answer, extra, after && !def.stored ? await savedBy(sql, after) : undefined);
   const [cs] = await sql<{ seq: string | null }[]>`
     update sync.change_sets set output = ${sql.json(output as never)}, notices = ${sql.json(notices as never)}
     where owner_id = ${tx.owner} and id = ${tx.changeId} returning seq::text as seq`;

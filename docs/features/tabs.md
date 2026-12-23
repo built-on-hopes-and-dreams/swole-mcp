@@ -5,8 +5,8 @@
 
 ## What
 Five tabs in a bottom control pane: Network, Lifestyle, Dashboard, Progress, Library. The app
-opens on Dashboard, the raised button in the middle. Swipe left or right to the next tab, or tap
-its button (ADR 0043). Dashboard shows a month of training as a calendar: tap a day for what was
+opens on Dashboard, the raised button in the middle. Tap a button to open its tab
+(ADR 0043, 0064: no swiping). Dashboard shows a month of training as a calendar: tap a day for what was
 done on it, then a workout to open it; under each day, marks for food (outlined while logged, filled
 once the day is complete), sleep and a weigh-in. Lifestyle shows one day of food, sleep, body and
 steps (behind the health-data consent on first use). Progress leads with the Workouts shelf, then
@@ -29,9 +29,9 @@ Training, Body, Diet, Sleep and Together over 4 or 12 weeks.
 - Library: templates, routines, exercises.
 
 ## Decisions
-- Expo Router's swipeable tabs (`expo-router/js-top-tabs`: react-native-tab-view over react-native-pager-view) with the bar at the bottom and our `ControlPane` as the bar, so swipes and taps are one navigator's state (ADR 0043). The spotlight uses `@react-native-masked-view/masked-view` (native, ADR 0042).
-- The selected tab is lit by a spotlight that only colours its glyph and label: a soft-edged accent band seen through their shapes (masked view), placed by the tab view's own `position`, so it slides with a swipe and is always where the screen is, so mid-swipe it lights part of two tabs. The raised Dashboard button's accent fill, glow and dark glyph fade in with the same spotlight. Switching section plays the `go` haptic (ADR 0032, 0042).
-- Every tab is preloaded at launch with its real header; its content sits in `TabBody`, which shows a skeleton laid out as that tab's content until the tab is first opened (one UI-thread pulse, only for skeletons beside the open tab), then draws the content a frame after the tab is first focused (ADR 0042, 0044).
+- Expo Router's top tabs, with swiping off (`expo-router/js-top-tabs`: react-native-tab-view over react-native-pager-view) with the bar at the bottom and our `ControlPane` as the bar, so the pane is the navigator's own bar (ADR 0043, 0064). The spotlight uses `@react-native-masked-view/masked-view` (native, ADR 0042).
+- The selected tab is lit by a spotlight that only colours its glyph and label: a soft-edged accent band seen through their shapes (masked view), placed by the tab view's own `position`, so it moves with the screen after a tap. The raised Dashboard button's accent fill, glow and dark glyph fade in with the same spotlight. Switching section plays the `go` haptic (ADR 0032, 0042).
+- Every tab is preloaded at launch with its real header; its content sits in `TabBody`, which shows a skeleton laid out as that tab's content until the tab is first opened (pulsing only while its tab is open), then draws the content a frame after the tab is first focused (ADR 0042, 0044).
 - Pushed screens (workout, profile, exercise) live in the `(main)` stack above the tabs and cover the pane.
 - Progress and the calendar marks read the phone's store live (shared reads, `useLocal` on the mark tables), so what an agent logs through MCP shows as it syncs. Weeks end on today so the latest is whole; the comparison of short nights against the rest waits for `SLEEP.compareMinEach` sessions each side (ADR 0057).
 
@@ -39,5 +39,5 @@ Training, Body, Diet, Sleep and Together over 4 or 12 weeks.
 - The pane's outer view is taller than its surface so the raised button stays inside its parent's
   bounds; Android drops touches outside a parent's bounds.
 - Anything docked to the bottom of a tab screen must sit above `CONTROL_PANE_HEIGHT`.
-- A sideways scroll inside a tab (a Library or Progress shelf) takes the swipe before the pager does (`modules/nested-swipe`, Android); at the shelf's first or last card the swipe moves to the tab beside (ADR 0045).
+- A sideways list inside a tab is a plain sideways `ScrollView`; anything that claims sideways drags itself must give way to an upright one (ADR 0064, `test/swipes.test.mjs`).
 - A new tab needs a route file, an entry in `navigation/tabs.ts` and a `tab.*` glyph in every theme.

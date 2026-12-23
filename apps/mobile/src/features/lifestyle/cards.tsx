@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { View } from 'react-native';
 import { compareInstants, formatSI, rateDirection, type CommandOutput, type ResolvedUnits } from '@swole/shared';
+import { useClock } from '../../lib/clock';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card as Frame } from '../../ui/Card';
 import { GhostButton } from '../../ui/Button';
@@ -44,6 +45,7 @@ export const SleepCard = memo(function SleepCard({
   onCheckIn: () => void;
   onLog: () => void;
 }) {
+  const clock = useClock();
   const t = useTheme();
   const main = nightsOf(sleep).find((n) => n.isMain && n.shown) ?? null;
   const m = main?.metrics ?? null;
@@ -58,7 +60,7 @@ export const SleepCard = memo(function SleepCard({
             <Display size={t.type.cardValue}>{total}</Display>
             <View style={{ gap: t.space.xs }}>
               {m.efficiency != null ? <Label tone="ink">{`${Math.round(m.efficiency * 100)}% efficiency`}</Label> : null}
-              {m.startMin != null && m.endMin != null ? <Label>{`${clockText(m.startMin)} – ${clockText(m.endMin)}`}</Label> : null}
+              {m.startMin != null && m.endMin != null ? <Label>{`${clock(clockText(m.startMin))} – ${clock(clockText(m.endMin))}`}</Label> : null}
             </View>
           </View>
           {m.stages ? <StageBar stages={m.stages} /> : null}

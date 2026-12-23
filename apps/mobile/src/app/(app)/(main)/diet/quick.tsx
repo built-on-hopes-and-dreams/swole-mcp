@@ -55,7 +55,7 @@ function QuickForm({ day, slotParam, label: start }: { day: string; slotParam: s
     if (r) drawer.close();
   };
   return (
-    <View style={{ flex: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
+    <View style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
       <Field label="Label" value={label} onChangeText={setLabel} maxLength={80} placeholder="Wedding buffet, office samosa…" autoFocus={!start} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Meal">
         {slots.map((s) => (

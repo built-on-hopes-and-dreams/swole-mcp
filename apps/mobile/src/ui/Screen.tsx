@@ -1,7 +1,10 @@
 import { useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
-import { KeyboardAvoidingView, RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
+import { KeypadScrollView } from './keypad/KeypadScrollView';
+import { fieldClearance, useKeyboardLift } from './keyboard/covered';
 import { useOverlayInset } from './overlayInset';
 
 /**
@@ -10,7 +13,10 @@ import { useOverlayInset } from './overlayInset';
  * under the status bar. Scroll content and the footer clear anything floating at the bottom (the
  * In progress workout bar, ui/overlayInset); a non-scrolling screen's own list does that itself.
  * When the content runs under the footer, a hairline and a little air separate the two, so the
- * last card never looks glued to the button. `refresh` adds pull-down refresh for server data.
+ * last card never looks glued to the button.
+ *
+ * Keyboard (ui/keyboard/covered): the footer rides on top of it, and the focused field scrolls clear of
+ * both. A non-scrolling screen's content ends at the footer, so its own list shrinks. `refresh` adds pull-down refresh for server data.
  */
 export function Screen({ children, footer, scroll = true, refresh }: PropsWithChildren<{ footer?: ReactNode; scroll?: boolean; refresh?: () => Promise<unknown> }>) {
   const t = useTheme();
@@ -26,11 +32,19 @@ export function Screen({ children, footer, scroll = true, refresh }: PropsWithCh
         void refresh().finally(() => setRefreshing(false));
       }
     : undefined;
+  // The footer's bottom padding clears the navigation bar; on the keyboard it needs only a little air.
+  const rest = Math.max(insets.bottom + t.space.md, overlay);
+  const hidden = footer ? rest - t.space.md : 0;
+  const lift = useKeyboardLift(hidden);
+  const [footerHeight, setFooterHeight] = useState(0);
+  const riding = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.value }] }));
+  const shrinking = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
   const measure = () => setUnder(size.current.content > size.current.viewport + 1);
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: t.colors.canvas, paddingTop: insets.top }}>
+    <Animated.View style={[{ flex: 1, backgroundColor: t.colors.canvas, paddingTop: insets.top }, scroll ? null : shrinking]}>
       {scroll ? (
-        <ScrollView
+        <KeypadScrollView
+          bottomOffset={fieldClearance({ air: t.space.lg, footer: footer ? footerHeight - hidden : 0 })}
           keyboardShouldPersistTaps="handled"
           refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={t.colors.inkMuted} colors={[t.colors.accent]} progressBackgroundColor={t.colors.surface} /> : undefined}
           onLayout={(e) => {
@@ -41,26 +55,31 @@ export function Screen({ children, footer, scroll = true, refresh }: PropsWithCh
             size.current.content = h;
             measure();
           }}
-          contentContainerStyle={{ flexGrow: 1, paddingTop: t.space.md, paddingBottom: t.space.lg + (footer ? 0 : overlay), ...pad }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: t.space.md, paddingBottom: t.space.lg + (footer ? 0 : Math.max(overlay, insets.bottom)), ...pad }}
         >
           {children}
-        </ScrollView>
+        </KeypadScrollView>
       ) : (
         <View style={{ flex: 1, paddingTop: t.space.md, ...pad }}>{children}</View>
       )}
       {footer ? (
-        <View
-          style={{
-            ...pad,
-            paddingTop: under ? t.space.md : t.space.sm,
-            paddingBottom: Math.max(insets.bottom + t.space.md, overlay),
-            borderTopWidth: 1,
-            borderColor: under ? t.colors.line : 'transparent',
-          }}
+        <Animated.View
+          onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
+          style={[
+            {
+              ...pad,
+              paddingTop: under ? t.space.md : t.space.sm,
+              paddingBottom: rest,
+              borderTopWidth: 1,
+              borderColor: under ? t.colors.line : 'transparent',
+              backgroundColor: t.colors.canvas,
+            },
+            scroll ? riding : null,
+          ]}
         >
           {footer}
-        </View>
+        </Animated.View>
       ) : null}
-    </KeyboardAvoidingView>
+    </Animated.View>
   );
 }

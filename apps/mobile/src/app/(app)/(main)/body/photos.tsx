@@ -26,7 +26,7 @@ export default function PhotosScreen() {
   const photos = usePhotos(pose);
   const { width } = useWindowDimensions();
   const footer = (
-    <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
       <PrimaryButton label="Take photos" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/body/camera', params: pose ? { pose } : {} })} />
       <Chip label="Compare" disabled={photos.length < 2} onPress={() => router.push({ pathname: '/body/compare', params: pose ? { pose } : {} })} />
     </View>
@@ -36,7 +36,7 @@ export default function PhotosScreen() {
       <PageHeader eyebrow="Body" title="Progress photos" sub="Only you can see these." />
       <PhotoGate>
         <View style={{ gap: t.space.lg }}>
-          <View style={{ flexDirection: 'row', gap: t.space.sm }} accessibilityLabel="Pose">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Pose">
             <Chip label="All" active={pose === null} onPress={() => setPose(null)} />
             {PHOTO_POSES.map((p) => (
               <Chip key={p} label={POSE_LABEL[p]} active={pose === p} onPress={() => setPose(p)} />

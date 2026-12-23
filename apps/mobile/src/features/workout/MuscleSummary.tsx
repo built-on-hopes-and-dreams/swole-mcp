@@ -7,6 +7,7 @@ import { muscleStimulus, stimulusByGroup, type MuscleGroupStimulus, type MuscleS
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { accentFill } from '../../ui/energy';
 import { Collapsible } from '../../ui/Collapsible';
+import { draggedOffset, settledPage } from '../../ui/pages/settle';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { useExerciseFacts } from '../exercises/catalog';
 
@@ -89,16 +90,11 @@ export function MuscleSummary({
     failOffsetY: [-12, 12],
     onUpdate: (e) => {
       'worklet';
-      const base = -at.value * w.value;
-      // Past either end the strip resists instead of following.
-      const next = base + e.translationX;
-      x.value = next > 0 || next < -w.value * (PAGES.length - 1) ? base + e.translationX * 0.25 : next;
+      x.value = draggedOffset({ at: at.value, count: PAGES.length, dragged: e.translationX, width: w.value });
     },
     onDeactivate: (e) => {
       'worklet';
-      const flick = Math.abs(e.velocityX) > 400 ? -Math.sign(e.velocityX) : 0;
-      const dragged = Math.abs(e.translationX) > w.value / 3 ? -Math.sign(e.translationX) : 0;
-      const target = Math.min(PAGES.length - 1, Math.max(0, at.value + (flick || dragged)));
+      const target = settledPage({ at: at.value, count: PAGES.length, dragged: e.translationX, velocity: e.velocityX, width: w.value });
       if (target !== at.value) {
         // The box eases from this page's height to the next one's, then the next one is in the flow.
         boxH.value = pageH.value[at.value]!;
@@ -129,7 +125,7 @@ export function MuscleSummary({
           alignItems: 'center',
           gap: t.space.sm,
           paddingHorizontal: t.space.md,
-          height: 44,
+          minHeight: 44,
           backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >

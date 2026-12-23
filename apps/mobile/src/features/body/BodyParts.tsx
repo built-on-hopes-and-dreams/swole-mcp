@@ -8,6 +8,8 @@
 import { memo, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { BODY_FAT_METHODS, COMPOSITION_KINDS, DAY_MS, composition, dayNumber, formatSI, type CommandOutput, type ResolvedUnits } from '@swole/shared';
+import { useClock } from '../../lib/clock';
+import { clockOf } from '../lifestyle/time';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
 import { GhostButton } from '../../ui/Button';
@@ -72,7 +74,7 @@ export const TrendPanel = memo(function TrendPanel({
         ]}
       />
       {rate ? <Label>{`Rate over ${body.rate!.windowDays} days: ${rate.range}`}</Label> : <Label>{`A rate needs weigh-ins on a few days in the last ${rateWindow}.`}</Label>}
-      <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
         <Chip label="14-day rate" active={rateWindow === 14} onPress={() => onRateWindow(14)} />
         <Chip label="28-day rate" active={rateWindow === 28} onPress={() => onRateWindow(28)} />
       </View>
@@ -101,6 +103,7 @@ export const TrendPanel = memo(function TrendPanel({
 
 /** The weigh-ins in the range, newest first; each opens the weigh-in sheet. */
 export const WeighInList = memo(function WeighInList({ body, units, hide, onOpen, limit }: { body: BodyData; units: ResolvedUnits; hide: boolean; onOpen: (id: string) => void; limit: number }) {
+  const clock = useClock();
   const t = useTheme();
   const rows = [...body.weighIns].reverse().slice(0, limit);
   if (!rows.length) return <Body tone="muted">No weigh-ins yet.</Body>;
@@ -110,7 +113,7 @@ export const WeighInList = memo(function WeighInList({ body, units, hide, onOpen
         <AgentRow key={w.id} root="weigh_ins" id={w.id}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${dayTitle(dayOfAt(w.at))} ${w.at.slice(11, 16)}, ${weightText(units, w.massKg, hide)}`}
+            accessibilityLabel={`${dayTitle(dayOfAt(w.at))} ${clock(clockOf(w.at))}, ${weightText(units, w.massKg, hide)}`}
             onPress={() => onOpen(w.id)}
             style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
           >
@@ -118,7 +121,7 @@ export const WeighInList = memo(function WeighInList({ body, units, hide, onOpen
               <Body weight="500">{weightText(units, w.massKg, hide)}</Body>
               {w.note ? <Label numberOfLines={1}>{w.note}</Label> : null}
             </View>
-            <Label>{`${dayTitle(dayOfAt(w.at))} · ${w.at.slice(11, 16)}`}</Label>
+            <Label>{`${dayTitle(dayOfAt(w.at))} · ${clock(clockOf(w.at))}`}</Label>
           </Pressable>
         </AgentRow>
       ))}

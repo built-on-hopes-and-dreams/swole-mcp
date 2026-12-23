@@ -245,14 +245,14 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         <FieldFrame label={`Protein (g per kg, ${TARGETS.proteinRangePerKg[0]}–${TARGETS.proteinRangePerKg[1]})`}>
           <NumberCell si={proteinPerKg ?? undefined} unit={null} fraction locked={false} placeholder={String(phase === 'cut' ? TARGETS.proteinPerKgCut : TARGETS.proteinPerKg)} label="Protein per kg" onCommit={(si) => setProteinPerKg(si)} />
         </FieldFrame>
-        <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
           <Chip label="Mifflin–St Jeor" active={method === 'mifflin_st_jeor'} onPress={() => setMethod('mifflin_st_jeor')} />
           {result?.katchMcArdleOffered || method === 'katch_mcardle' ? <Chip label="Katch–McArdle" active={method === 'katch_mcardle'} onPress={() => setMethod('katch_mcardle')} /> : null}
         </View>
         {needsBasis ? (
           <View style={{ gap: t.space.sm }}>
             <Label>The formulas differ by sex. Pick the equations to calculate with; it shows wherever it is used.</Label>
-            <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
               <Chip label="Female equations" onPress={() => void quiet(engine, 'update_lifestyle_settings', { calcBasis: 'female' })} />
               <Chip label="Male equations" onPress={() => void quiet(engine, 'update_lifestyle_settings', { calcBasis: 'male' })} />
             </View>

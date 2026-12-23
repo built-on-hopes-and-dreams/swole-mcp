@@ -4,7 +4,7 @@
 **Owner area:** mobile
 
 ## What
-The (i) on a workout card or an add/replace row, or a row in Library > Exercises, opens a bottom drawer for that exercise. It has three tabs:
+The (i) on a workout card or an add/replace row, or a row in Library > Exercises, opens a bottom drawer for that exercise. It has three pages, turned by a sideways swipe or their tab (ADR 0066), each keeping its scroll place:
 - **About:** photo, the muscles it works grouped by body area with each group's and muscle's share (the same block as a workout's summary, ADR 0040), how-to, "Replaced by …" for a retired exercise, and Your settings (pinned note, unit per column, rest after each set). Your own exercises get Edit.
 - **Stats:** a chip per performance metric, now and best, a chart of each session's best (tap a point to see and open that workout), the top 3 with medals, medal counts, then sessions, sets, volume, first and last (docs/features/performance.md).
 - **History:** every finished workout that included the exercise, with its done sets.

@@ -1,2 +1,13 @@
 /** Height of a value cell in a set row (typed, duration). One number so rows line up and stay compact. */
 export const CELL_H = 36;
+
+/**
+ * Text in a box whose height is fixed (a set row's cell, a keypad key, a menu row the finger is
+ * tracked over) follows the phone's text size up to this many times, then stops, so it is never cut
+ * off. Everything else has no fixed height and grows with its text. `test/text-fit.test.mjs` checks both.
+ */
+export const FIXED_TEXT_MAX = 1.4;
+/** The same for two lines in one cell: the set box's number over its rest. */
+export const TWO_LINE_TEXT_MAX = 1.2;
+/** A native field's font size within that (it takes the phone's text size itself). */
+export const cellFontSize = (size: number, fontScale: number) => (size * Math.min(fontScale, FIXED_TEXT_MAX)) / fontScale;

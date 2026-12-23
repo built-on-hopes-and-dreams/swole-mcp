@@ -56,21 +56,17 @@ export const SCOPE_LABELS: Record<AgentScope, { label: string; detail: string }>
 // ── errors and notices ────────────────────────────────────────────────────────
 
 /**
- * Why a command failed. Nothing was written, except where `integrity` says `detail.kept` or the
- * code is `internal`.
+ * Why a command failed. Nothing was written, except where the code is `internal`.
  * - invalid: the input breaks a rule (the path says where).
  * - not_found: a document it names doesn't exist (or was deleted).
  * - stale: the document changed since the version the agent read; read it again.
  * - conflict: the call contradicts what exists (an idempotency key reused, a change already undone).
  * - forbidden: the agent wasn't given the permission this needs.
  * - in_progress: the workout is running on the phone; it can be changed once it's finished.
- * - integrity: what was stored differs from what was sent. Found inside the save: nothing was
- *   kept. Found when the answer was checked after the save: `detail.kept` is true, the change was
- *   saved, and the document should be read again before anyone relies on it.
  * - internal: Swole failed. A write may or may not have been kept: retry with the same
  *   idempotency key (it never writes twice), or read the document to see.
  */
-export const COMMAND_ERROR_CODES = ['invalid', 'not_found', 'stale', 'conflict', 'forbidden', 'in_progress', 'integrity', 'internal'] as const;
+export const COMMAND_ERROR_CODES = ['invalid', 'not_found', 'stale', 'conflict', 'forbidden', 'in_progress', 'internal'] as const;
 export type CommandErrorCode = (typeof COMMAND_ERROR_CODES)[number];
 
 export interface CommandErrorDetail {
@@ -80,8 +76,6 @@ export interface CommandErrorDetail {
   id?: string;
   /** The current version, for `stale`. */
   version?: string | null;
-  /** For `integrity`: true when the change was saved and only the answer about it is in doubt. */
-  kept?: boolean;
   [k: string]: unknown;
 }
 
@@ -144,7 +138,38 @@ export interface CommandDef<I extends z.ZodObject = z.ZodObject, O extends z.Zod
    */
   coalesceKey?: (input: z.output<I>) => string;
   run(input: z.output<I>, tx: BaseTx): Promise<z.input<O>>;
+  /**
+   * For a command that answers with the document it wrote: that document as the database holds it.
+   * The server calls it after the writes, in their transaction, with a `tx` that reads what they left.
+   * Agents' writes without it answer with `saved` (savedAnswerSchema) instead, added by the runner.
+   */
+  stored?: (out: z.input<O>, tx: BaseTx) => Promise<z.input<O>>;
 }
+
+/** How many documents `saved` holds; `savedMore` counts the rest. */
+export const SAVED_MAX = 50;
+
+/**
+ * What an agent's write left in the database, read back after it in the same transaction, so the agent
+ * checks its own work against what is really there. Swole compares nothing and refuses nothing over it.
+ */
+export const savedAnswerSchema = {
+  saved: z
+    .array(
+      z.object({
+        entity: z.string().describe('What it is, e.g. "food_entry", "weigh_in", "template".'),
+        id: z.string(),
+        version: z.string().nullable().describe('Its version now; null when this deleted it.'),
+        document: z.unknown().describe('The whole document as stored now; null when this deleted it.'),
+      }),
+    )
+    .describe('Everything this call changed, read from the database after the write. Check it is what you meant. Empty: nothing changed.'),
+  savedMore: z.number().describe(`How many more documents it changed than \`saved\` holds (${SAVED_MAX} at most).`),
+};
+
+/** What an agent gets back from a command: its output and, for a write that doesn't answer with the stored document itself, `saved`. */
+export const agentOutputSchema = (def: Pick<CommandDef, 'output' | 'annotations' | 'stored'>): z.ZodObject =>
+  def.annotations.readOnlyHint || def.stored ? def.output : def.output.extend(savedAnswerSchema);
 
 /**
  * Every write by an agent requires this (the runner refuses one without it): a repeat with the same

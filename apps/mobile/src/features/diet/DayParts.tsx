@@ -7,6 +7,8 @@
 import { memo } from 'react';
 import { Pressable, View } from 'react-native';
 import { DIET, NUTRIENTS, UNITS, shareOfReference, type CommandOutput, type DayKind, type LifestyleSettings, type NutrientId } from '@swole/shared';
+import { useClock } from '../../lib/clock';
+import { clockOf } from '../lifestyle/time';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Checkbox } from '../../ui/Checkbox';
 import { Chip } from '../../ui/Chip';
@@ -87,10 +89,9 @@ export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: 
   );
 }
 
-const localTime = (at: string) => at.slice(11, 16);
-
 /** One entry: name, portion, energy and protein; tap to change it, hold for move, copy and delete. */
 export const EntryRow = memo(function EntryRow({ e, basisUnit, units, hide, onPress, onMenu }: { e: DayEntry; basisUnit: 'g' | 'ml' | 'unit' | null; units: DietUnits; hide: boolean; onPress: () => void; onMenu: () => void }) {
+  const clock = useClock();
   const t = useTheme();
   const energy = e.values.energy_j;
   const protein = e.values.protein_g;
@@ -109,7 +110,7 @@ export const EntryRow = memo(function EntryRow({ e, basisUnit, units, hide, onPr
           <Body weight="500" numberOfLines={2}>
             {e.name}
           </Body>
-          <Label numberOfLines={1}>{`${localTime(e.at)} · ${e.foodId ? portionText(e, basisUnit, units) : 'Quick add'}${e.note ? ` · ${e.note}` : ''}`}</Label>
+          <Label numberOfLines={1}>{`${clock(clockOf(e.at))} · ${e.foodId ? portionText(e, basisUnit, units) : 'Quick add'}${e.note ? ` · ${e.note}` : ''}`}</Label>
         </View>
         <View style={{ alignItems: 'flex-end', gap: t.space.xxs }}>
           <Body weight="500">{energy == null ? '–' : energyText(energy, units.energy, hide)}</Body>
@@ -144,13 +145,14 @@ export function MealSection({
   onMealMenu: (() => void) | null;
   onAdd: () => void;
 }) {
+  const clock = useClock();
   const t = useTheme();
   const sum = (id: NutrientId) => entries.reduce((a, e) => a + (e.values[id] ?? 0), 0);
   const missing = (id: NutrientId) => entries.filter((e) => e.values[id] == null).length;
   return (
     <View style={{ gap: t.space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <Kicker style={{ flex: 1 }}>{usualTime ? `${name} · ${usualTime}` : name}</Kicker>
+        <Kicker style={{ flex: 1 }}>{usualTime ? `${name} · ${clock(usualTime)}` : name}</Kicker>
         {entries.length ? <Label tone="ink">{`${hide ? '' : `${atLeast(energyText(sum('energy_j'), units.energy, false), missing('energy_j'))} · `}${atLeast(grams(sum('protein_g')), missing('protein_g'))} protein`}</Label> : null}
       </View>
       {entries.map((e) => (
@@ -166,11 +168,12 @@ export function MealSection({
 
 /** The workout on the food timeline (D-10): what was eaten before and after it reads around it. */
 export function WorkoutMarker({ startedAt, endedAt }: { startedAt: string; endedAt: string | null }) {
+  const clock = useClock();
   const t = useTheme();
   return (
-    <View accessible accessibilityLabel={`Workout ${localTime(startedAt)}${endedAt ? ` to ${localTime(endedAt)}` : ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.xs }}>
+    <View accessible accessibilityLabel={`Workout ${clock(clockOf(startedAt))}${endedAt ? ` to ${clock(clockOf(endedAt))}` : ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.xs }}>
       <View style={{ width: t.space.sm, height: t.space.sm, borderRadius: t.radius.pill, backgroundColor: t.colors.accent }} />
-      <Label tone="accent">{`Workout ${localTime(startedAt)}${endedAt ? `–${localTime(endedAt)}` : ''}`}</Label>
+      <Label tone="accent">{`Workout ${clock(clockOf(startedAt))}${endedAt ? `–${clock(clockOf(endedAt))}` : ''}`}</Label>
       <View style={{ flex: 1, height: t.effects.hairline, backgroundColor: t.colors.accent }} />
     </View>
   );
@@ -184,7 +187,7 @@ export function timeline<S extends { usualTime: string | null }>(slots: readonly
   const out: ({ kind: 'slot'; slot: S } | { kind: 'workout'; w: FoodDay['workouts'][number] })[] = [];
   const left = [...workouts].sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
   for (const slot of slots) {
-    while (left.length && slot.usualTime && localTime(left[0]!.startedAt) < slot.usualTime) out.push({ kind: 'workout', w: left.shift()! });
+    while (left.length && slot.usualTime && clockOf(left[0]!.startedAt) < slot.usualTime) out.push({ kind: 'workout', w: left.shift()! });
     out.push({ kind: 'slot', slot });
   }
   for (const w of left) out.push({ kind: 'workout', w });

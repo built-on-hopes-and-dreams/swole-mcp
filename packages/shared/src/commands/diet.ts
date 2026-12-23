@@ -783,7 +783,7 @@ export const setDayStatus = defineCommand({
     "Sets a day's kind (training, rest or fasting: a fasting day counts as complete and uses its own targets) or marks it complete (every food that day is logged; only complete days count toward the expenditure estimate). A day is fixed once it has ended at the user's UTC offset (utcOffsetMin, required; the offset of the day's first status is kept): its kind and completeness no longer change.",
   ...writes,
   input: z.strictObject({ day, utcOffsetMin: utcOffsetMinSchema, kind: z.enum(DAY_KINDS).optional(), complete: z.boolean().optional(), version: optionalVersionSchema, idempotencyKey: idempotencyKeySchema }),
-  output: z.object({ day: z.string(), kind: z.enum(DAY_KINDS), complete: z.boolean(), notices: z.array(noticeSchema) }),
+  output: doneOut,
   annotations: write,
   coalesceKey: (i) => `day_status:${i.day}:${[i.kind != null && 'k', i.complete != null && 'c'].filter(Boolean).join('')}`,
   async run(input, tx) {
@@ -793,7 +793,7 @@ export const setDayStatus = defineCommand({
     if (isDayFixed(input.day, offset, tx.now)) throw new CommandError('conflict', `${input.day} has ended: its kind and completeness are fixed`, { path: ['day'], reason: 'day_fixed' });
     const next = { day: input.day, kind: input.kind ?? cur.kind, complete: input.complete ?? cur.complete, utcOffsetMin: offset };
     await tx.put('day_status', cur.stored, next);
-    return { day: next.day, kind: next.kind, complete: next.complete, notices: [] };
+    return { notices: [] };
   },
 });
 

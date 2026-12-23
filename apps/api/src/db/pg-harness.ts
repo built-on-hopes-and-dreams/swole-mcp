@@ -28,6 +28,15 @@ function findBin(): string | null {
 
 export const PG_BIN = findBin();
 
+/**
+ * What Supabase sets differently from Postgres's own defaults and a query's answer can depend on
+ * (its postgresql.conf: https://github.com/supabase/postgres, ansible/files/postgresql_config), so a
+ * test meets them before a phone does.
+ */
+const SUPABASE_SETTINGS = '-c extra_float_digits=0 -c timezone=UTC';
+/** The tests' own psql reads every digit: it checks what is stored, not how Supabase would write it. */
+const PSQL_ENV = { ...process.env, PGOPTIONS: '-c extra_float_digits=1' };
+
 const AUTH_STUB = `
 create schema auth;
 create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}');
@@ -137,10 +146,10 @@ export async function startPg(opts: { schema?: boolean } = {}): Promise<Pg> {
     const [c, a] = wrap(join(PG_BIN!, 'pg_ctl'), ['-D', data, ...args]);
     execFileSync(c, a, { stdio: 'ignore' });
   };
-  ctl('start', '-w', '-l', join(dir, 'log'), '-o', `-k ${dir} -c listen_addresses= -c fsync=off`);
+  ctl('start', '-w', '-l', join(dir, 'log'), '-o', `-k ${dir} -c listen_addresses= -c fsync=off ${SUPABASE_SETTINGS}`);
   const psql = (input: string) => {
     const [c, a] = wrap(join(PG_BIN!, 'psql'), ['-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-h', dir, '-U', 'postgres', 'postgres']);
-    return execFileSync(c, a, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
+    return execFileSync(c, a, { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024, env: PSQL_ENV });
   };
   psql(AUTH_STUB);
   if (opts.schema !== false) for (const f of schemaFiles()) psql(readFileSync(f, 'utf8'));

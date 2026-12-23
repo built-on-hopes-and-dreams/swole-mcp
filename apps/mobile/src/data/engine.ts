@@ -41,6 +41,7 @@ import {
   type SyncPushRequest,
   type SyncPushResponse,
   type SyncRegister,
+  type SyncSnapshotPlace,
   type SyncSnapshotResponse,
   type Where,
 } from '@swole/shared';
@@ -63,7 +64,7 @@ export interface SyncTransport {
   register(body: SyncRegister, o: ServerCall): Promise<{ clientId: string; lastMutationId: number }>;
   push(body: SyncPushRequest, o: ServerCall): Promise<SyncPushResponse>;
   pull(q: { clientId: string; cursor: number }, o: ServerCall): Promise<SyncPullResponse>;
-  snapshot(q: { table: string; after: Rec | null; s: number | null }, o: ServerCall): Promise<SyncSnapshotResponse>;
+  snapshot(q: { from: SyncSnapshotPlace | null; s: number | null }, o: ServerCall): Promise<SyncSnapshotResponse>;
   catalog(domain: CatalogDomain, since: number, o: ServerCall): Promise<CatalogRelease>;
 }
 
@@ -304,6 +305,11 @@ export interface Engine {
   onApplied(fn: (rows: readonly AppliedRow[], o: { quiet: boolean }) => void): () => void;
   /** A pushed command's answer (its notices: `overwrote`, `renamed`), as soon as it comes. */
   onAnswer(fn: (changeId: string, answer: MutationAnswer) => void): () => void;
+  /**
+   * Changes that just joined "Couldn't sync", as the mirror goes back to the server's rows: what the user
+   * saw saved is not. The one place a refusal is told, so none can pass unseen.
+   */
+  onRefused(fn: (refused: readonly RejectedChange[]) => void): () => void;
   /** Editor drafts (phone-only). */
   drafts: {
     get<T>(kind: string, id: string): T | null;
@@ -402,7 +408,7 @@ export function createEngine(deps: EngineDeps): Engine {
     register: (b: SyncRegister) => serverCall((o) => t.register(b, o)),
     push: (b: SyncPushRequest) => serverCall((o) => t.push(b, o)),
     pull: (q: { clientId: string; cursor: number }) => serverCall((o) => t.pull(q, o)),
-    snapshot: (q: { table: string; after: Rec | null; s: number | null }) => serverCall((o) => t.snapshot(q, o)),
+    snapshot: (q: { from: SyncSnapshotPlace | null; s: number | null }) => serverCall((o) => t.snapshot(q, o)),
     catalog: (d: CatalogDomain, since: number) => serverCall((o) => t.catalog(d, since, o)),
   };
   const log = deps.log ?? ((m, e) => console.warn(`[sync] ${m}`, e ?? ''));
@@ -420,6 +426,7 @@ export function createEngine(deps: EngineDeps): Engine {
   const versions = new Map<string, number>();
   const listeners = new Map<string, Set<() => void>>();
   const appliedFns = new Set<(rows: readonly AppliedRow[], o: { quiet: boolean }) => void>();
+  const refusedFns = new Set<(refused: readonly RejectedChange[]) => void>();
   const answerFns = new Set<(changeId: string, a: MutationAnswer) => void>();
   /**
    * Server-only commands whose caller is waiting for the answer (engine.online), by change id. Held in
@@ -912,12 +919,13 @@ export function createEngine(deps: EngineDeps): Engine {
     }
   }
 
-  async function applyPage(page: Extract<SyncPullResponse, { rows: unknown }>): Promise<{ tables: Set<string>; applied: AppliedRow[]; acked: boolean }> {
+  async function applyPage(page: Extract<SyncPullResponse, { rows: unknown }>): Promise<{ tables: Set<string>; applied: AppliedRow[]; acked: boolean; refused: RejectedChange[] }> {
     return transaction(() => {
       const tables = new Set<string>();
       const touched = new Map<string, Set<string>>();
       const touch = (t: string, k: string) => (touched.get(t) ?? touched.set(t, new Set()).get(t)!).add(k);
       const applied: AppliedRow[] = [];
+      const refused: RejectedChange[] = [];
       const deletes = page.rows.filter((r) => r.op === 'delete').sort((a, b) => rankOf(b.tbl) - rankOf(a.tbl));
       const upserts = page.rows.filter((r) => r.op === 'upsert').sort((a, b) => rankOf(a.tbl) - rankOf(b.tbl));
       for (const r of [...deletes, ...upserts]) {
@@ -968,7 +976,8 @@ export function createEngine(deps: EngineDeps): Engine {
             // An undo of a save whose named part was refused is listed naming a part the server has, so Try again can work.
             const input = own?.undoes_id && kept.length && !kept.some((k) => k.change_id === own.undoes_id) ? json({ changeId: kept[0]!.change_id }) : m.input;
             // A server-only command whose caller had its answer showed the refusal there.
-            if (!shown && !moot)
+            if (!shown && !moot) {
+              if (!own?.undone_by_id) refused.push({ changeId: m.change_id, command: m.command, input: JSON.parse(input) as unknown, error: answer.error, at: m.issued_at });
               sql.runSync(
                 'INSERT INTO _rejected (change_id, command, input, error, at, undone_by_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (change_id) DO NOTHING',
                 m.change_id,
@@ -979,6 +988,7 @@ export function createEngine(deps: EngineDeps): Engine {
                 // Taken back here already: held until that undo's own answer.
                 own?.undone_by_id ?? null,
               );
+            }
             if (moot) sql.runSync('DELETE FROM _rejected WHERE undone_by_id = ?', m.change_id);
             else sql.runSync('UPDATE _rejected SET undone_by_id = NULL WHERE undone_by_id = ?', m.change_id);
             sql.runSync('DELETE FROM _undo WHERE change_id = ?', m.change_id);
@@ -1007,7 +1017,7 @@ export function createEngine(deps: EngineDeps): Engine {
       for (const t of settleForeignKeys(tables)) tables.add(t);
       markWaiting(tables);
       writeMeta(sql, 'cursor', String(page.cursor));
-      return { tables, applied, acked };
+      return { tables, applied, acked, refused };
     });
   }
 
@@ -1027,8 +1037,9 @@ export function createEngine(deps: EngineDeps): Engine {
         continue;
       }
       for (const d of CATALOG_DOMAINS) if ((page.catalog[d as keyof typeof page.catalog] ?? 0) > catalogRev(sql, d)) await refreshCatalog(d);
-      const { tables, applied, acked } = await applyPage(page);
+      const { tables, applied, acked, refused } = await applyPage(page);
       notify([...tables, ...(acked ? ['_pending', '_rejected', '_changes'] : [])]);
+      if (refused.length) refusedFns.forEach((f) => safely(() => f(refused)));
       if (applied.length) appliedFns.forEach((f) => safely(() => f(applied, { quiet })));
       if (!page.more) return;
     }
@@ -1050,23 +1061,16 @@ export function createEngine(deps: EngineDeps): Engine {
       // The snapshot's rows may name catalogue items newer than this device's: the catalogue comes first.
       for (const d of CATALOG_DOMAINS) await refreshCatalog(d);
       await locked(() => createSnapshotStaging(sql));
-      let table: string | null = MIRROR_TABLES[0]!;
-      let after: Rec | null = null;
-      let s: number | null = null;
-      while (table) {
-        const page = await transport.snapshot({ table, after, s });
-        s = page.s;
+      let at: number | null = null;
+      let from: SyncSnapshotPlace | null = null;
+      do {
+        const page: SyncSnapshotResponse = await transport.snapshot({ from, s: at });
+        at = page.s;
         await transaction(() => {
-          for (const row of page.rows) insertStaged(page.table, completeRow(page.table, row));
+          for (const { table, rows } of page.tables) for (const row of rows) insertStaged(table, completeRow(table, row));
         });
-        if (page.after) after = page.after;
-        else {
-          table = page.next;
-          after = null;
-        }
-      }
-      if (s == null) throw new Error('The server answered the snapshot without its change number');
-      const at = s;
+        from = page.next;
+      } while (from);
       await transaction(() => {
         for (const t of [...MIRROR_TABLES].reverse()) sql.execSync(`DELETE FROM "${t}"`);
         for (const t of MIRROR_TABLES) {
@@ -1251,6 +1255,10 @@ export function createEngine(deps: EngineDeps): Engine {
     onApplied(fn) {
       appliedFns.add(fn);
       return () => appliedFns.delete(fn);
+    },
+    onRefused(fn) {
+      refusedFns.add(fn);
+      return () => refusedFns.delete(fn);
     },
     onAnswer(fn) {
       answerFns.add(fn);

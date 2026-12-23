@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-18 · **Status:** accepted · **Builds on:** 0029, 0033, 0034, 0039, 0040, 0041, 0042, 0043, 0044 · **Supersedes:** 0040 on Finished workouts as a row under the Library shelves and on the feed showing every workout in full; 0041 on a shelf keeping the swipe at its end; 0039 on the choice tiles' size
 
+**Nested swipes: superseded by 0064. The workout header and the presets row: by 0065.**
+
 ## Context
 The user checked the swipeable tabs and the restyle on a device and asked for twelve changes on a
 new branch, as a long-term overhaul rather than patches, with native work where it is the right

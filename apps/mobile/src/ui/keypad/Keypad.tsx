@@ -1,3 +1,4 @@
+import { FIXED_TEXT_MAX } from '../cellSize';
 import { createContext, use, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { BackHandler, Pressable, View } from 'react-native';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -131,7 +132,7 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
       <View style={{ height: BAR, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
         <BarButton glyph="chevron.down" flip label="Previous set" onPress={() => moveSet(-1)} />
         <BarButton glyph="chevron.down" label="Next set" onPress={() => moveSet(1)} />
-        <Label tone="accent" style={{ flex: 1, marginLeft: t.space.sm }} numberOfLines={1}>
+        <Label tone="accent" style={{ flex: 1, marginLeft: t.space.sm }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
           {label}
         </Label>
         <Pressable
@@ -141,7 +142,7 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
           hitSlop={8}
           style={{ paddingHorizontal: t.space.md, height: BAR, justifyContent: 'center' }}
         >
-          <Label tone="accent" style={{ fontSize: 13 }}>
+          <Label tone="accent" maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: 13 }}>
             Next
           </Label>
         </Pressable>
@@ -175,7 +176,7 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
           onPress={closePad}
           style={({ pressed }) => ({ flex: 2, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md') })}
         >
-          <Display size={24} tone="onAccent">
+          <Display size={24} tone="onAccent" maxFontSizeMultiplier={FIXED_TEXT_MAX}>
             Done
           </Display>
         </Pressable>
@@ -235,7 +236,7 @@ function Key({
         style={{ flex: 1, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: t.colors.raised }}
       >
         <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.accentSoft, borderWidth: t.effects.stroke, borderColor: t.colors.accent, borderRadius: t.radius.sm }, highlight]} />
-        {children ?? <Display size={small ? 18 : 24} tabular style={{ color: t.colors.ink }}>{label}</Display>}
+        {children ?? <Display size={small ? 18 : 24} tabular maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ color: t.colors.ink }}>{label}</Display>}
       </View>
     </GestureDetector>
   );

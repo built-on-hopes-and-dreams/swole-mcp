@@ -1,5 +1,5 @@
 import { Pressable } from 'react-native';
-import { CELL_H } from '../cellSize';
+import { CELL_H, FIXED_TEXT_MAX } from '../cellSize';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Body } from '../Text';
 import { useDurationPopover } from './DurationPopover';
@@ -47,7 +47,7 @@ export function DurationCell({
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${empty ? (clearLabel ?? 'empty') : format(sec)}`}
       onPress={() =>
-        picker.open({
+        void picker.open({
           value: sec,
           fallback: start,
           maxSec,
@@ -66,7 +66,7 @@ export function DurationCell({
       })}
     >
       {/* Locked (a done set) keeps full ink: it is finished, not disabled. */}
-      <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'], color: empty ? t.colors.inkMuted : t.colors.ink }}>
+      <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: 18, fontVariant: ['tabular-nums'], color: empty ? t.colors.inkMuted : t.colors.ink }}>
         {empty ? placeholder : format(sec)}
       </Body>
     </Pressable>
