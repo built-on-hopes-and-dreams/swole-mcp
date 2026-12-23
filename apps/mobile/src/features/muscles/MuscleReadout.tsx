@@ -5,7 +5,7 @@ import { Chip } from '../../ui/Chip';
 import { ChipRow } from '../../ui/ChipRow';
 import { Body, Label } from '../../ui/Text';
 import { paletteOf, slugsOf } from './looks';
-import { groupOf, type Selection } from './selection';
+import { groupOf, wholeOf, type Chosen, type Selection } from './selection';
 
 /**
  * Under the 3D body: what is chosen and its part of the work, and every layer under the finger, from the
@@ -21,21 +21,27 @@ export function MuscleReadout({ work, selection, onSelect, none }: { work: Reado
   let mine = 0;
   for (const slug of slugsOf(chosen)) mine += work.get(slug) ?? 0;
   const share = total > 0 ? (mine / total) * 100 : 0;
-  // The group of the front muscle first, then the pile: the chosen group itself when the pile starts elsewhere.
-  const top = topLevelGroupIdOf(layers[0]!);
+  // The group of the front muscle first, unless that muscle is all of it, then the pile.
+  const top = wholeOf(topLevelGroupIdOf(layers[0]!));
+  const chips = [...(top.kind === 'group' ? [top] : []), ...layers.map((slug) => ({ kind: 'muscle', slug }) as const)];
+  const isChosen = (c: Chosen) => (c.kind === 'group' ? chosen.kind === 'group' && c.id === chosen.id : chosen.kind === 'muscle' && c.slug === chosen.slug);
   return (
     <View style={{ gap: t.space.sm }}>
       <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.space.sm }}>
         <View style={{ flex: 1 }}>
-          {chosen.kind === 'muscle' ? <Label>{muscleSlugLabel(group)}</Label> : null}
+          {chosen.kind === 'muscle' && wholeOf(group).kind === 'group' ? <Label>{muscleSlugLabel(group)}</Label> : null}
           <Body weight="700">{muscleSlugLabel(chosen.kind === 'group' ? chosen.id : chosen.slug)}</Body>
         </View>
         <Label tone={mine > 0 ? 'accent' : 'muted'}>{mine > 0 ? `${share < 1 ? 'Under 1' : Math.round(share)}% of the work` : none}</Label>
       </View>
-      <ChipRow accessibilityLabel="Muscles under your finger, from the skin in">
-        <Chip label={`All ${muscleSlugLabel(top).toLowerCase()}`} active={chosen.kind === 'group' && chosen.id === top} onPress={() => onSelect({ ...selection, chosen: { kind: 'group', id: top } })} />
-        {layers.map((slug) => (
-          <Chip key={slug} label={muscleSlugLabel(slug)} active={chosen.kind === 'muscle' && chosen.slug === slug} onPress={() => onSelect({ ...selection, chosen: { kind: 'muscle', slug } })} />
+      <ChipRow accessibilityLabel="Muscles under your finger, from the skin in" shown={Math.max(0, chips.findIndex(isChosen))}>
+        {chips.map((c) => (
+          <Chip
+            key={c.kind === 'group' ? `all ${c.id}` : c.slug}
+            label={c.kind === 'group' ? `All ${muscleSlugLabel(c.id).toLowerCase()}` : muscleSlugLabel(c.slug)}
+            active={isChosen(c)}
+            onPress={() => onSelect({ ...selection, chosen: c })}
+          />
         ))}
       </ChipRow>
     </View>
