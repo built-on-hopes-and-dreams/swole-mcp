@@ -5,7 +5,7 @@ All logic is in `scripts/deploy/*.mjs`; the workflow only says where, when and w
 
 | Workflow | When | Does |
 |---|---|---|
-| `ci.yml` | every PR (+ called by deploy) | `npm ci`, typecheck, tests, muscle-atlas check, API bundle, Android JS bundle. Has no keys |
+| `ci.yml` | every PR; every push to a `claude/` branch (+ called by deploy) | `npm ci`, typecheck, tests, muscle-atlas check, API bundle, Android JS bundle. Has no keys |
 | `deploy.yml` | push to `main`; manual run on `main` | `ci.yml`, then the steps below in order, each with only the keys it uses |
 
 | Step | Script | Does |
