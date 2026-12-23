@@ -80,7 +80,7 @@ async function scrollTo(what, by = 0.45) {
     alive(`scrolling to ${what}`);
     const n = seen().find(like(what));
     if (n && n.y1 < H * 0.86 && n.y0 > H * 0.08) return n;
-    drag(W * 0.03, H * 0.7, W * 0.03, H * (0.7 - by), 500);
+    drag(W * 0.1, H * 0.7, W * 0.1, H * (0.7 - by), 500);
     await wait(500);
   }
   picture('not-found');
@@ -183,7 +183,7 @@ try {
     alive(`leaving the app and coming back, round ${i + 1}`);
   }
   await scrollTo(/^Share of the work by region/, 0.3);
-  drag(W * 0.03, H * 0.4, W * 0.03, H * 0.75, 500);
+  drag(W * 0.1, H * 0.4, W * 0.1, H * 0.75, 500);
   await wait(3500);
   picture('body-after-coming-back');
   if (seen().some(like(FAILED))) throw new Error('the 3D body did not come back');
@@ -210,7 +210,8 @@ try {
   if (bad.length) console.log(bad.slice(0, 60).join('\n'));
   // What the app itself said, and what the phone said about it, last thing first to matter.
   const own = new Set([...log.matchAll(/ActivityManager: Start proc (\d+):com\.swolemcp/g)].map((m) => m[1]));
-  const about = log.split('\n').filter((l) => /swolemcp/.test(l) || (own.has(l.trim().split(/\s+/)[2]) && /^\S+ \S+\s+\d+\s+\d+ [WEFI] /.test(l)));
-  console.log(`the app's log:\n${about.slice(-160).map((l) => l.slice(0, 400)).join('\n')}`);
+  const about = log.split('\n').filter((l) => /swolemcp/.test(l) || (own.has(l.trim().split(/\s+/)[2]) && /^\S+ \S+\s+\d+\s+\d+ [WEFI] /.test(l)))
+    .filter((l) => !/: \tat |already finished thread|nativeloader|CoreBackPreview|before receiving UP/.test(l));
+  console.log(`the app's log:\n${about.slice(-220).map((l) => l.slice(0, 1200)).join('\n')}`);
   if (/FATAL EXCEPTION|Fatal signal|ANR in com\.swolemcp/.test(log)) process.exitCode = 1;
 }
