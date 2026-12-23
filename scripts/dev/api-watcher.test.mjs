@@ -171,3 +171,32 @@ test("server-state.mjs under real tsx: tsx watch's SIGTERM is reported as a sign
   const own = await serverUnderTsx('setTimeout(() => process.exit(1), 200);\n', () => {});
   assert.deepEqual(own.report, { pid: own.pid, phase: 'exited', code: 1, signal: null });
 });
+
+test("output that arrives after tsx watch has exited still reaches the log: it is closed once the child's output has closed, not on its exit", { timeout: 30_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-api-late-'));
+  const marker = join(dir, 'started');
+  // The server starts a process that shares tsx watch's output and writes to it once tsx watch is gone;
+  // the server itself ends when tsx watch does.
+  const late = "const p = Number(process.argv[1]); const t = setInterval(() => { try { process.kill(p, 0); } catch { clearInterval(t); process.stdout.write('a late line\\n'); } }, 20);";
+  writeFileSync(
+    join(dir, 'server.mjs'),
+    `import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+const watcher = process.ppid;
+spawn(process.execPath, ['-e', ${JSON.stringify(late)}, String(watcher)], { stdio: 'inherit' });
+const t = setInterval(() => { try { process.kill(watcher, 0); } catch { clearInterval(t); process.exit(0); } }, 20);
+writeFileSync(${JSON.stringify(marker)}, '');
+`,
+  );
+  const log = join(dir, 'dev.log');
+  const output = [];
+  const sink = { write: (b) => output.push(String(b)) };
+  const api = startApiWatcher({ cwd: dir, args: ['server.mjs'], run: 'r', log, state: join(dir, 'dev-api.json'), report: join(dir, 'dev-server.json'), out: sink, err: sink });
+  await until(() => existsSync(marker));
+  // tsx watch alone, as a stop by force ends it: the server and its child still hold its output.
+  api.child.kill('SIGKILL');
+  await api.ended;
+  await api.closed;
+  assert.match(output.join(''), /a late line/);
+  assert.match(readFileSync(log, 'utf8'), /tsx watch ended \(SIGKILL\)[\s\S]*a late line/);
+});

@@ -66,8 +66,8 @@ export function apiAuthority({ run, state, report, note = () => {} }) {
 /**
  * Starts tsx watch over `args` (node's flags and the server's entry) in `cwd`, with server-state.mjs
  * loaded into each server, and decides from the server's reports (read every `intervalMs`) and tsx
- * watch's exit. Returns the child, a stopper for its tree, and `ended` (resolves with tsx watch's
- * `{ code, signal }`).
+ * watch's exit. Returns the child, a stopper for its tree, `ended` (resolves with tsx watch's
+ * `{ code, signal }` on its exit) and `closed` (resolves once its output has closed and the log with it).
  */
 export function startApiWatcher({ cwd, args, run, log: logPath, state = API_STATE, report = SERVER_REPORT, env = process.env, out = process.stdout, err = process.stderr, intervalMs = 200 }) {
   mkdirSync(dirname(logPath), { recursive: true });
@@ -100,10 +100,18 @@ export function startApiWatcher({ cwd, args, run, log: logPath, state = API_STAT
     child.on('exit', (code, signal) => {
       clearInterval(reading);
       writeSync(log, `\n[dev] tsx watch ended (${signal ?? `exit code ${code}`})\n`);
-      closeSync(log);
       authority.tsxEnded(code, signal);
       resolve({ code, signal });
     });
   });
-  return { child, stopper, ended };
+  // Output can still arrive after tsx watch's exit: what it wrote last, and whatever its server (or a
+  // process the server started) writes while it outlives tsx watch on the same pipes. The log is closed
+  // only once all of it has (`close` always follows `exit`).
+  const closed = new Promise((resolve) => {
+    child.on('close', () => {
+      closeSync(log);
+      resolve();
+    });
+  });
+  return { child, stopper, ended, closed };
 }
