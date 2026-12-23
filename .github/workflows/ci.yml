@@ -1,9 +1,12 @@
 name: ci
 
-# Runs on every PR, and is reused by deploy.yml as the gate before deploying. No secrets: a pull
-# request can change this file and everything it runs.
+# Runs on every PR and every push to a claude/ branch, so work is tested before anyone merges it, and is
+# reused by deploy.yml as the gate before deploying. No secrets: a pull request can change this file and
+# everything it runs.
 on:
   pull_request:
+  push:
+    branches: ['claude/**']
   workflow_call:
 
 concurrency:
