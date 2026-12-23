@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync, utimesSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -159,6 +159,12 @@ const freePort = () =>
   });
 
 /** Polls until `what` is true; gives up after 40 s, so a failed test never keeps the run alive. */
+/**
+ * Saves the server's own file, which tsx watch watches from the start. A file it imports is watched only
+ * once the server has told tsx watch of it, which a server killed as it starts may never have done.
+ */
+const touch = (file) => utimesSync(file, new Date(), new Date());
+
 const until = async (what, ms = 50) => {
   const end = Date.now() + 40_000;
   for (;;) {
@@ -256,7 +262,10 @@ else setInterval(() => {}, 60_000);
   // Saved until tsx watch has started the next one.
   const save = setInterval(() => {
     if (readJson(api.report)?.pid !== first) clearInterval(save);
-    else writeFileSync(step, `export const listen = true; // ${Date.now()}\n`);
+    else {
+      writeFileSync(step, `export const listen = true; // ${Date.now()}\n`);
+      touch(join(dir, 'server.mjs'));
+    }
   }, 1_000);
   t.after(() => clearInterval(save));
   const r = await waitForApi(healthUrl({ port, host: '127.0.0.1' }), { run, state, intervalMs: 100, stopped: () => api.child.exitCode !== null });
@@ -320,7 +329,7 @@ test('tsx watch after its server is killed by a signal (SIGKILL, an out-of-memor
   await until(() => !alive(first));
   // Saved again every 3 s until a new server runs (tsx watch's file watch may still be settling), not
   // faster: each save restarts the server, so on a busy machine it would never get to run.
-  const saveOnce = () => writeFileSync(step, `export const n = ${Date.now()};\n`);
+  const saveOnce = () => touch(join(dir, 'server.mjs'));
   saveOnce();
   const save = setInterval(saveOnce, 3_000);
   t.after(() => clearInterval(save));
