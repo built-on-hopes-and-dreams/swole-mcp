@@ -21,6 +21,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.swolemcp.app",
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "permissions": [
         "android.permission.VIBRATE",
         "android.permission.health.READ_WEIGHT",
@@ -101,7 +102,6 @@
         "expo-image-picker",
         {
           "photosPermission": "Swole uses your photos to set your profile picture.",
-          "cameraPermission": false,
           "microphonePermission": false
         }
       ],
