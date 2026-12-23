@@ -31,8 +31,7 @@ import { useUserScope } from '../../../../user/UserScope';
 
 /**
  * One place for a day (lifestyle X-2, 2.10): food against target, last night's sleep, latest weight
- * and trend, steps. Arrows and a calendar move between days; nothing scrolls sideways (sideways is
- * the tab pager). Everything reads the phone's mirror (X-1: today shows at once from local data), and
+ * and trend, steps. Arrows and a calendar move between days. Everything reads the phone's mirror (X-1: today shows at once from local data), and
  * an agent's change over MCP lands and glows on the card it touches (X-5).
  */
 export default function Lifestyle() {

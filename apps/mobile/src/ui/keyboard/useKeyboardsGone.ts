@@ -17,6 +17,8 @@ export function useKeyboardsGone(): () => Promise<void> {
       keypad.close();
       await new Promise((r) => setTimeout(r, t.motion.fast));
     }
-    if (KeyboardController.isVisible()) await KeyboardController.dismiss();
-  }, [host, t.motion.fast]);
+    // The wait has an end: `dismiss` answers only once it hears the keyboard hide, and a keyboard that went
+    // away unheard (the app was left meanwhile) must not keep a field from opening.
+    if (KeyboardController.isVisible()) await Promise.race([KeyboardController.dismiss(), new Promise((r) => setTimeout(r, t.motion.slow))]);
+  }, [host, t.motion.fast, t.motion.slow]);
 }

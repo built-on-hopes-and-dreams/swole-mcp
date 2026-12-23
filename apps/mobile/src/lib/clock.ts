@@ -9,13 +9,15 @@ import { clockLabel } from './clockText';
  * time wheels ask `useIs24Hour`, so they never disagree. Stored times stay "HH:MM".
  */
 let h24 = PhoneClock.is24Hour();
+const listeners = new Set<() => void>();
+AppState.addEventListener('change', (s) => {
+  if (s !== 'active') return;
+  h24 = PhoneClock.is24Hour();
+  listeners.forEach((changed) => changed());
+});
 const subscribe = (changed: () => void) => {
-  const sub = AppState.addEventListener('change', (s) => {
-    if (s !== 'active') return;
-    h24 = PhoneClock.is24Hour();
-    changed();
-  });
-  return () => sub.remove();
+  listeners.add(changed);
+  return () => void listeners.delete(changed);
 };
 
 export const useIs24Hour = (): boolean => useSyncExternalStore(subscribe, () => h24);

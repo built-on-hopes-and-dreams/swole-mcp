@@ -15,7 +15,7 @@ import { Screen } from '../../../../ui/Screen';
 import { Body, Kicker, Label } from '../../../../ui/Text';
 
 /**
- * Progress photos (lifestyle B-4, 2.10): pose buttons (no swipe: sideways belongs to the tab pager),
+ * Progress photos (lifestyle B-4, 2.10): pose buttons,
  * the camera, the timeline as a grid by day, and Compare. Behind the photo lock and key (PhotoGate);
  * photos live in the app's private files and the private bucket, sealed, never in the gallery or a
  * feed, and no agent sees them.

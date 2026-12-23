@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import { View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { FlatList } from 'react-native-gesture-handler';
 import { valueAtOffset, type createDialCapture } from './dialCapture';
 
@@ -15,9 +15,13 @@ type Props = ComponentProps<typeof FlatList<string>> & { data: readonly string[]
 export function captureFlatList(capture: Capture, rowH: number, pad: number, read: typeof valueAtOffset = valueAtOffset) {
   return function CaptureFlatList(props: Props) {
     const unit = capture.unitOf(props.data);
+    const { renderItem } = props;
     return (
       <FlatList<string>
         {...props}
+        // The blank rows above the first and below the last are just space: the picker would write a clock's
+        // "PM" on them.
+        renderItem={(row) => (row.item ? (renderItem?.(row) ?? null) : <View style={{ height: rowH }} />)}
         onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
           props.onScroll?.(e);
           capture.scrolled(unit, read(props.data, e.nativeEvent.contentOffset.y, rowH, pad));

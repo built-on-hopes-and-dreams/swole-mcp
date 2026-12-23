@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -29,12 +29,16 @@ export function SwipePages<K extends string>({ pages, value, onChange, ready = t
   const open = pages.findIndex((p) => p.key === value);
   const count = pages.length;
   const [width, setWidth] = useState(0);
-  const drawn = useRef(new Set<K>());
-  pages.forEach((p, i) => (i === open || (ready && Math.abs(i - open) === 1)) && drawn.current.add(p.key));
+  // Set while rendering, as React allows for state that follows props: a page once drawn stays drawn.
+  const [drawn, setDrawn] = useState<ReadonlySet<K>>(new Set());
+  const due = pages.filter((p, i) => (i === open || (ready && Math.abs(i - open) === 1)) && !drawn.has(p.key));
+  if (due.length) setDrawn(new Set([...drawn, ...due.map((p) => p.key)]));
 
   const w = useSharedValue(0);
   const at = useSharedValue(open);
   const x = useSharedValue(0);
+  // How far the finger had gone, and the strip with it, when the drag was claimed: it moves on from there.
+  const from = useSharedValue(0);
   const spring = { ...t.motion.spring, overshootClamping: true };
   // A new width (rotation) places the strip at once; a tab pressed, or a change from outside, slides it.
   useEffect(() => {
@@ -54,13 +58,14 @@ export function SwipePages<K extends string>({ pages, value, onChange, ready = t
     activeOffsetX: [-SIDEWAYS, SIDEWAYS],
     failOffsetY: [-UP_DOWN, UP_DOWN],
     hitSlop: { left: -EDGE, right: -EDGE },
-    onActivate: () => {
+    onActivate: (e) => {
       'worklet';
+      from.value = e.translationX - (x.value + at.value * w.value);
       scheduleOnRN(typingEnds);
     },
     onUpdate: (e) => {
       'worklet';
-      x.value = draggedOffset({ at: at.value, count, dragged: e.translationX, width: w.value });
+      x.value = draggedOffset({ at: at.value, count, dragged: e.translationX - from.value, width: w.value });
     },
     // Also when the system takes the touch away: the strip never stops between two pages.
     onDeactivate: (e) => {
@@ -81,7 +86,7 @@ export function SwipePages<K extends string>({ pages, value, onChange, ready = t
             {pages.map((p, i) => (
               // Only the open page is there for a screen reader.
               <View key={p.key} style={{ width }} accessibilityElementsHidden={i !== open} importantForAccessibility={i === open ? 'auto' : 'no-hide-descendants'}>
-                {drawn.current.has(p.key) ? p.render() : null}
+                {drawn.has(p.key) ? p.render() : null}
               </View>
             ))}
           </Animated.View>

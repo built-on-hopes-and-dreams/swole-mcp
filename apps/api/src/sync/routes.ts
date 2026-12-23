@@ -165,10 +165,12 @@ export async function snapshotPage(sql: Sql, owner: string, from: SyncSnapshotPl
     return { table, rows: rows.filter((x) => x.i === i).map((x) => toWire(table as RowTable, x.r) as Record<string, unknown>) };
   });
   const last = tables.at(-1);
-  // Cut inside its last table: the next page goes on after that table's last row.
+  // Cut inside its last table: the next page goes on after that table's last row (or where this one began,
+  // when a save took every row counted past `s` before they were read; the pull brings those).
   const cut = next !== null && last?.table === SNAPSHOT_TABLES[next];
+  const end = last?.rows.at(-1);
   const { keyCols } = snapshotRows(SNAPSHOT_TABLES[next ?? first]!, null, []);
-  return { s, tables, next: next === null ? null : { table: SNAPSHOT_TABLES[next]!, after: cut ? Object.fromEntries(keyCols.map((c) => [c, last!.rows.at(-1)![c]])) : null } };
+  return { s, tables, next: next === null ? null : { table: SNAPSHOT_TABLES[next]!, after: !cut ? null : end ? Object.fromEntries(keyCols.map((c) => [c, end[c]])) : after(next) } };
 }
 
 /** One table's page, as app build 9 asks (SyncSnapshotTableResponse); goes once no phone runs it. */

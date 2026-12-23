@@ -19,7 +19,7 @@ test('no field is typed on a keyboard Android does not have', () => {
 });
 
 test('no clock time is typed', () => {
-  assert.deepEqual(having(/<(Field|TextInput)\b[^>]*placeholder="\d{1,2}:\d\d"/s), []);
+  assert.deepEqual(having(/placeholder="\d{1,2}:\d\d"/), []);
   assert.deepEqual(having(/\bHH:MM\b.*(typed|onChangeText)/), []);
 });
 
