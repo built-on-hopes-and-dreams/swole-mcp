@@ -164,6 +164,43 @@ else setInterval(() => {}, 60_000);
   assert.equal(end.process, 'tsx watch');
 });
 
+test("each API dev process has its own server report: a server orphaned by an earlier run (its tsx watch killed by force) that ends later is not this run's server", { timeout: 60_000 }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-api-orphan-'));
+  const go = join(dir, 'go');
+  const orphanPid = join(dir, 'orphan-pid');
+  const started = join(dir, 'started');
+  // The earlier run's server lives on after its tsx watch, until told to end by itself (exit code 1).
+  writeFileSync(
+    join(dir, 'orphan.mjs'),
+    `import { existsSync, writeFileSync } from 'node:fs';
+writeFileSync(${JSON.stringify(orphanPid)}, String(process.pid));
+setInterval(() => { if (existsSync(${JSON.stringify(go)})) process.exit(1); }, 20);
+`,
+  );
+  writeFileSync(join(dir, 'server.mjs'), `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(started)}, '');\nsetInterval(() => {}, 60_000);\n`);
+  const sink = { write: () => {} };
+  // Both with the report where the dev process puts it by default.
+  const earlier = startApiWatcher({ cwd: dir, args: ['orphan.mjs'], run: 'earlier', log: join(dir, 'earlier.log'), state: join(dir, 'earlier.json'), out: sink, err: sink });
+  t.after(() => writeFileSync(go, ''));
+  // Its report is written before its own code runs (server-state.mjs is loaded with --import).
+  await until(() => existsSync(orphanPid));
+  earlier.child.kill('SIGKILL');
+  await earlier.ended;
+
+  const run = randomUUID();
+  const state = join(dir, 'dev-api.json');
+  const api = startApiWatcher({ cwd: dir, args: ['server.mjs'], run, log: join(dir, 'dev.log'), state, out: sink, err: sink, intervalMs: 50 });
+  t.after(async () => {
+    api.stopper.terminate();
+    await api.closed;
+  });
+  await until(() => existsSync(started));
+  writeFileSync(go, '');
+  await earlier.closed;
+  await new Promise((r) => setTimeout(r, 500));
+  assert.deepEqual(readState(state, run), { run, pid: process.pid, phase: 'running' });
+});
+
 /** A server run by real tsx with server-state.mjs loaded, as tsx watch runs each one; resolves its report once tsx has exited. */
 async function serverUnderTsx(source, end) {
   const dir = mkdtempSync(join(tmpdir(), 'swole-server-state-'));

@@ -7,15 +7,16 @@
 // It is also the one authority on whether the API has ended (ADR 0059), and the only writer of the
 // state dev reads (health.mjs API_STATE). It is tsx watch's parent, so it knows exactly when tsx watch
 // ends; and each server tsx watch starts reports to it how that server is (server-state.mjs, loaded
-// with --import, writing the report file this process names and clears). A server tsx watch replaces
+// with --import, writing the report file this process names: its own, never an earlier one's). A server tsx watch replaces
 // on a saved file ends by SIGTERM (or, on Windows, without a word) and the next one follows; that is
 // not the end, however long the next one takes to start. A server that ends by itself (a crash, a taken
 // port, a bad .env) is the end: tsx watch starts no other until a file is saved.
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { API_DIR, API_STATE, SERVER_REPORT, SERVER_REPORT_ENV, readJson, writeState } from './health.mjs';
+import { API_DIR, API_STATE, SERVER_REPORT_ENV, readJson, serverReportPath, writeState } from './health.mjs';
 import { processStopper } from './processes.mjs';
 
 // The API's own tsx, whatever directory it runs in.
@@ -72,14 +73,14 @@ export function apiAuthority({ run, state, report, note = () => {} }) {
 /**
  * Starts tsx watch over `args` (node's flags and the server's entry) in `cwd`, with server-state.mjs
  * loaded into each server, and decides from the server's reports (read every `intervalMs`) and tsx
- * watch's exit. Returns the child, a stopper for its tree, `ended` (resolves with tsx watch's
- * `{ code, signal }` on its exit) and `closed` (resolves once its output has closed and the log with it).
+ * watch's exit. `report` is where its servers report (by default this process's own file, health.mjs
+ * serverReportPath). Returns the child, a stopper for its tree, `ended` (resolves with tsx watch's
+ * `{ code, signal }` on its exit), `closed` (resolves once its output has closed, and the log and the
+ * report file with it) and `report`.
  */
-export function startApiWatcher({ cwd, args, run, log: logPath, state = API_STATE, report = SERVER_REPORT, env = process.env, out = process.stdout, err = process.stderr, intervalMs = 200 }) {
+export function startApiWatcher({ cwd, args, run, log: logPath, state = API_STATE, report = serverReportPath(randomUUID()), env = process.env, out = process.stdout, err = process.stderr, intervalMs = 200 }) {
   mkdirSync(dirname(logPath), { recursive: true });
   const log = openSync(logPath, 'w');
-  // A previous run's report is not this run's server.
-  rmSync(report, { force: true });
   const authority = apiAuthority({ run, state, report, note: (line) => writeSync(log, `\n[dev] ${line}\n`) });
   // node runs tsx's own entry: no shell or npx between, so a stop reaches it on every platform. No
   // stdin: tsx watch reads it for a Return-key rerun, which would make it a second reader of the
@@ -116,8 +117,9 @@ export function startApiWatcher({ cwd, args, run, log: logPath, state = API_STAT
   const closed = new Promise((resolve) => {
     child.on('close', () => {
       closeSync(log);
+      rmSync(report, { force: true });
       resolve();
     });
   });
-  return { child, stopper, ended, closed };
+  return { child, stopper, ended, closed, report };
 }

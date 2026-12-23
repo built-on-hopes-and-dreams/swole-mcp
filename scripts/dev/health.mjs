@@ -22,11 +22,14 @@ export const API_LOG = join(API_DIR, '.turbo', 'dev.log');
  */
 export const API_STATE = join(API_DIR, '.turbo', 'dev-api.json');
 /**
- * Where each API server tells the dev process how it is: `{ pid, phase: 'running' }`, then `{ pid,
- * phase: 'exited', code, signal }` (server-state.mjs). Private to the dev process, which clears it as it
- * starts; dev never reads it.
+ * Where each server one API dev process starts tells it how it is: `{ pid, phase: 'running' }`, then
+ * `{ pid, phase: 'exited', code, signal }` (server-state.mjs). `id` is the dev process's own, new each
+ * time it starts, so a server outliving an earlier dev process (orphaned when that one or its tsx watch
+ * was killed by force) writes to that one's file, never to this one's: a shared file tagged by run would
+ * still let the orphan overwrite this run's report, which ignoring the tag cannot bring back. Private to
+ * the dev process, which removes it when tsx watch's output has closed; dev never reads it.
  */
-export const SERVER_REPORT = join(API_DIR, '.turbo', 'dev-server.json');
+export const serverReportPath = (id) => join(API_DIR, '.turbo', `dev-server-${id}.json`);
 /** The environment variable that tells the server (server-state.mjs) where its report goes. */
 export const SERVER_REPORT_ENV = 'SWOLE_DEV_SERVER_REPORT';
 /** The environment variable that carries dev's run id to the API's dev process (through turbo: dev passes all env). */
