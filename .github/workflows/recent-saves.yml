@@ -1,0 +1,31 @@
+name: recent saves
+
+# Reads what the server answered to the newest saves, by hand only. It changes nothing and deploys
+# nothing; scripts/deploy/recent-saves.mjs says what it prints.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: recent-saves
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: preview
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: node scripts/deploy/recent-saves.mjs
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
