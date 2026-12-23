@@ -33,12 +33,20 @@ function seen() {
     try {
       sh('uiautomator', 'dump', '/sdcard/ui.xml');
       const xml = sh('cat', '/sdcard/ui.xml');
-      return [...xml.matchAll(/<node [^>]*?>/g)].map(([n]) => {
+      const nodes = [...xml.matchAll(/<node [^>]*?>/g)].map(([n]) => {
         const of = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`)) ?? [])[1] ?? '';
         const [x0, y0, x1, y1] = (of('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
         return { text: of('text'), says: of('content-desc'), kind: of('class'), focused: of('focused') === 'true', x0, y0, x1, y1, x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
       });
+      // The emulator's own launcher is slow to wake, and its "isn't responding" window covers the app.
+      const stuck = nodes.find((n) => /isn.t responding/.test(n.text));
+      if (!stuck) return nodes;
+      if (/swole/i.test(stuck.text)) throw new Error(`the app froze: ${stuck.text}`);
+      console.log(`${since()} s: ${stuck.text}`);
+      const goOn = nodes.find((n) => n.text === 'Wait');
+      if (goOn) tap(goOn);
     } catch (e) {
+      if (/the app froze/.test(e.message)) throw e;
       // The screen was moving; look again.
       console.log(`${since()} s: the screen could not be read (${String(e.stderr ?? e.message).trim().slice(0, 160)})`);
     }
@@ -117,8 +125,6 @@ try {
   sh('settings', 'put', 'global', 'window_animation_scale', '1');
   // Typed as on a real keyboard, so the one on the screen never covers what is tapped next.
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
-  // The emulator's own launcher is slow to wake; its "isn't responding" window would cover the app. The app's own is found in the log.
-  sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
   adb(['logcat', '-c']);
   open();
   await find(/^/, { ms: 120_000, kind: 'EditText' });
