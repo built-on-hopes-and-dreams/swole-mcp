@@ -40,6 +40,21 @@ The hosted database still has the 12 old migrations; this branch replaces them w
 3. `npm run deploy`.
 Wiped: every table of the old app in `public` (workouts, templates, routines, profiles, feed, agent grants). Kept: sign-in accounts (`auth.users`; everyone onboards again) and storage files (avatars, exercise photos). Rollback: restore `schema.sql` and `data.sql` from the backup folder with psql into a fresh project, then deploy the old commit.
 
+A run that was cut off is just run again: once the history holds only the baseline, nothing is backed up or dropped any more and the rest finishes (cutover.mjs).
+
+## First deploy from a phone (repo private, no laptop, no Actions)
+`scripts/deploy/phone.sh` does the cutover, the API and the app build in one run, in [Google Cloud Shell](https://shell.cloud.google.com) (free; a Debian machine with Docker, Node and nvm, `$HOME` kept, the rest gone when the session ends after 40 idle minutes). Paste one line; paste it again after a dropped connection:
+
+```
+(command -v gh || (sudo apt-get update && sudo apt-get install -y gh)) && (gh auth status || gh auth login -h github.com -p https -w) && gh auth setup-git && ([ -d ~/swole-mcp ] || git clone -b claude/phone-build --single-branch https://github.com/built-on-hopes-and-dreams/swole-mcp.git ~/swole-mcp) && git -C ~/swole-mcp pull --ff-only && bash ~/swole-mcp/scripts/deploy/phone.sh
+```
+
+- It asks for a Supabase access token, the database password, a Render API key and an Expo access token, checks them (the password is proven by the backup), the service on Render and Expo's `preview` variables, and only then changes anything. The wipe waits for the word WIPE.
+- It points Render at the branch that was cloned and deploys that exact commit, so nothing is merged. `render.yaml` still says `main`: once the branch is merged, set Render → swole-mcp-api → Settings → Branch back to `main`.
+- It starts the app build only (`deploy:mobile -- --no-update`'s part): a fresh install already has that commit's JS.
+- Expo's website ("Build from GitHub") can't replace it: it needs an `image` in eas.json and the repo linked, and does nothing for the database or Render.
+- Afterwards, delete the tokens you made for it on Supabase, Render and Expo.
+
 ## Configuration
 
 **GitHub** → repo Settings → Environments → `preview`

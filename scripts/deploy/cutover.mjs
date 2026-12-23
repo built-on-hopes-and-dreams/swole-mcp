@@ -1,16 +1,20 @@
 // One-time move of the hosted database from the 12 old migrations to the single baseline
 // (supabase/migrations/20261220000000_baseline.sql, ADR 0047). Run once from the laptop, then
-// deploy as usual (`npm run deploy`). A plain `db push` can't do this: the hosted migration history
-// names migrations this branch no longer has.
+// deploy as usual (`npm run deploy`), or as part of the first deploy from a phone (phone.mjs). A
+// plain `db push` can't do this: the hosted migration history names migrations this branch no longer has.
 //
 //   npm run deploy:cutover -- --yes-replace-hosted-schema
+//
+// Safe to run again after it was cut off: once the history holds only the baseline, nothing is backed
+// up or dropped any more (steps 1 and 2, and the history repair, are skipped), and the rest finishes.
+// Before that, everything runs from the start; an earlier backup folder is never written over.
 //
 // Needs .env.deploy (SUPABASE_PROJECT_ID, SUPABASE_DB_PASSWORD), `npx supabase login` (or
 // SUPABASE_ACCESS_TOKEN) and Docker running (`supabase db dump` runs pg_dump in a container).
 //
 // 1. Backs up the hosted database (schema, and data including sign-in accounts) to
 //    ~/swole-backups/<project>-<time>/, outside the repo.
-// 2. In one transaction: drops every object of the old app (all of `public` that no extension owns),
+// 2. In one statement (all or nothing): drops every object of the old app (all of `public` that no extension owns),
 //    the old storage and realtime policies and auth trigger, and the swole_api role if a failed run
 //    left it. Sign-in accounts (auth.users) and storage files are not touched. No `db reset`: the
 //    CLI's remote reset empties the auth tables.
@@ -21,7 +25,7 @@
 //    the API's DATABASE_URL to the backup folder for Render.
 // 6. Copies exercise photos the bucket lacks.
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -53,15 +57,15 @@ export const SCRAM_ITERATIONS = 4096;
 
 const quoteIdent = (s) => `"${s.replaceAll('"', '""')}"`;
 
+/** One statement, so all of it happens or none, whichever way the CLI sends it (some take one statement only). */
 export function dropOldSql() {
-  return [
-    'begin;',
-    ...OLD_POLICIES.map(([table, name]) => `drop policy if exists ${quoteIdent(name)} on ${table};`),
-    'drop trigger if exists on_auth_user_created on auth.users;',
-    // Everything in public that no extension owns: the old app's tables, views, functions and types.
-    `do $$
+  const policies = OLD_POLICIES.map(([table, name]) => `  drop policy if exists ${quoteIdent(name)} on ${table};`).join('\n');
+  return `do $$
 declare r record;
 begin
+${policies}
+  drop trigger if exists on_auth_user_created on auth.users;
+  -- Everything in public that no extension owns: the old app's tables, views, functions and types.
   for r in select c.oid::regclass as obj, c.relkind from pg_class c
            where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p','v','m','f')
              and not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e') loop
@@ -84,9 +88,7 @@ begin
     execute 'drop owned by swole_api';
     execute 'drop role swole_api';
   end if;
-end $$;`,
-    'commit;',
-  ].join('\n');
+end $$;`;
 }
 
 /** PostgreSQL's SCRAM-SHA-256 verifier for a password, so the plain text never reaches the server. */
@@ -109,23 +111,36 @@ export function apiDatabaseUrl(poolerUrl, ref, password) {
   return u.toString();
 }
 
+/** The one row of `supabase db query --output-format json`. */
+export function oneRow(json) {
+  const out = JSON.parse(json);
+  const rows = Array.isArray(out) ? out : out.rows;
+  if (!Array.isArray(rows) || rows.length !== 1) throw new Error(`Expected one row from the database, got: ${json.slice(0, 200)}`);
+  return rows[0];
+}
+
+/** Whether the history holds only the baseline: the old schema is gone and must never be dropped again. */
+export const isReplaced = (versions) => JSON.stringify(versions) === JSON.stringify([BASELINE_VERSION]);
+
 /** Throws unless the history holds only the baseline and every sign-in account has an app account. */
 export function checkResult(json) {
-  const rows = JSON.parse(json);
-  const row = Array.isArray(rows) ? rows[0] : (rows.rows?.[0] ?? rows);
+  const row = oneRow(json);
   const versions = row.versions;
-  if (JSON.stringify(versions) !== JSON.stringify([BASELINE_VERSION])) throw new Error(`Migration history is ${JSON.stringify(versions)}, not only the baseline.`);
+  if (!isReplaced(versions)) throw new Error(`Migration history is ${JSON.stringify(versions)}, not only the baseline.`);
   const users = Number(row.users);
   const accounts = Number(row.accounts);
   if (accounts !== users) throw new Error(`${users} sign-in accounts but ${accounts} app accounts.`);
   return { users, accounts };
 }
 
-async function main() {
-  if (!process.argv.includes(CONFIRM_FLAG)) {
-    console.error(`This replaces the hosted database's schema. Run it as: npm run deploy:cutover -- ${CONFIRM_FLAG}`);
-    process.exit(1);
-  }
+const query = (sql) => out(`npx supabase db query --remote --read-only --output-format json "${sql}"`);
+
+/**
+ * Runs the move and resolves with the API's DATABASE_URL. `confirm` is awaited just before anything is
+ * dropped, after every check that can fail early; it throws to stop. It isn't called when the hosted
+ * database was already moved.
+ */
+export async function cutover({ confirm }) {
   need('SUPABASE_PROJECT_ID', 'SUPABASE_DB_PASSWORD');
   const ref = process.env.SUPABASE_PROJECT_ID;
   const yes = { env: { ...process.env, SUPABASE_YES: '1' } };
@@ -134,33 +149,50 @@ async function main() {
   const poolerFile = 'supabase/.temp/pooler-url';
   if (!existsSync(poolerFile)) throw new Error(`${poolerFile} is missing after supabase link; nothing was changed.`);
   const poolerUrl = readFileSync(poolerFile, 'utf8');
+  const { versions } = oneRow(query('select array_agg(version order by version) as versions from supabase_migrations.schema_migrations'));
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backup = join(homedir(), 'swole-backups', `${ref}-${stamp}`);
   mkdirSync(backup, { recursive: true, mode: 0o700 });
-  run(`npx supabase db dump --remote -f "${join(backup, 'schema.sql')}"`);
-  run(`npx supabase db dump --remote --data-only --use-copy -f "${join(backup, 'data.sql')}"`);
-  console.log(`Backup written to ${backup} (outside the repo; keep it private).`);
-
-  run('npx supabase db query --remote', { ...yes, input: dropOldSql(), stdio: ['pipe', 'inherit', 'inherit'] });
-  run(`npx supabase migration repair --remote --status reverted ${OLD_VERSIONS.join(' ')}`, yes);
+  if (isReplaced(versions)) {
+    console.log('The hosted database already has the new schema: nothing is dropped, only the rest is finished.');
+  } else {
+    run(`npx supabase db dump --remote -f "${join(backup, 'schema.sql')}"`);
+    run(`npx supabase db dump --remote --data-only --use-copy -f "${join(backup, 'data.sql')}"`);
+    for (const f of ['schema.sql', 'data.sql']) if (statSync(join(backup, f)).size === 0) throw new Error(`The backup ${join(backup, f)} is empty; nothing was changed.`);
+    console.log(`Backup written to ${backup} (outside the repo; keep it private).`);
+    await confirm();
+    run('npx supabase db query --remote', { ...yes, input: dropOldSql(), stdio: ['pipe', 'inherit', 'inherit'] });
+    run(`npx supabase migration repair --remote --status reverted ${OLD_VERSIONS.join(' ')}`, yes);
+  }
+  // Also finishes seeds a cut-off run left out (the CLI records each seed file it has run).
   run('npx supabase db push --remote --include-seed', yes);
 
   const { users } = checkResult(
-    out(
-      `npx supabase db query --remote --read-only --output-format json "select (select array_agg(version order by version) from supabase_migrations.schema_migrations) as versions, (select count(*) from auth.users) as users, (select count(*) from app.accounts a join auth.users u on u.id = a.id) as accounts"`,
+    query(
+      'select (select array_agg(version order by version) from supabase_migrations.schema_migrations) as versions, (select count(*) from auth.users) as users, (select count(*) from app.accounts a join auth.users u on u.id = a.id) as accounts',
     ),
   );
   console.log(`Schema replaced: ${users} sign-in accounts kept, each with an app account.`);
 
   const password = randomBytes(24).toString('base64url');
   run('npx supabase db query --remote', { ...yes, input: `alter role swole_api password '${scramVerifier(password)}';`, stdio: ['pipe', 'inherit', 'inherit'] });
+  const databaseUrl = apiDatabaseUrl(poolerUrl, ref, password);
   const urlFile = join(backup, 'render-DATABASE_URL.txt');
-  writeFileSync(urlFile, `${apiDatabaseUrl(poolerUrl, ref, password)}\n`, { mode: 0o600 });
-  console.log(`The API's DATABASE_URL is in ${urlFile}. Put it in Render → swole-mcp-api → Environment → DATABASE_URL.`);
+  writeFileSync(urlFile, `${databaseUrl}\n`, { mode: 0o600 });
+  console.log(`The API's DATABASE_URL is in ${urlFile}.`);
 
   run('npm run catalog:images -- --remote');
-  console.log('\nCutover done. Next: set DATABASE_URL on Render, then `npm run deploy`.');
+  return databaseUrl;
+}
+
+async function main() {
+  if (!process.argv.includes(CONFIRM_FLAG)) {
+    console.error(`This replaces the hosted database's schema. Run it as: npm run deploy:cutover -- ${CONFIRM_FLAG}`);
+    process.exit(1);
+  }
+  await cutover({ confirm: async () => {} });
+  console.log('\nCutover done. Next: put that DATABASE_URL in Render → swole-mcp-api → Environment, then `npm run deploy`.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHash, createHmac, pbkdf2Sync } from 'node:crypto';
 import { test } from 'node:test';
-import { BASELINE_VERSION, OLD_POLICIES, apiDatabaseUrl, checkResult, dropOldSql, scramVerifier } from '../deploy/cutover.mjs';
+import { BASELINE_VERSION, OLD_POLICIES, OLD_VERSIONS, apiDatabaseUrl, checkResult, dropOldSql, isReplaced, oneRow, scramVerifier } from '../deploy/cutover.mjs';
 
-test('the drop runs in one transaction, drops each old policy, the old trigger and a left-over swole_api, and never empties auth', () => {
+test('the drop is one statement, drops each old policy, the old trigger and a left-over swole_api, and never empties auth', () => {
   const sql = dropOldSql();
-  assert.ok(sql.startsWith('begin;') && sql.trimEnd().endsWith('commit;'));
+  assert.ok(sql.startsWith('do $$') && sql.endsWith('end $$;') && sql.split('$$').length === 3);
   for (const [table, name] of OLD_POLICIES) assert.ok(sql.includes(`drop policy if exists "${name}" on ${table};`), name);
   assert.ok(sql.includes('drop trigger if exists on_auth_user_created on auth.users;'));
   assert.ok(sql.includes("rolname = 'swole_api'"));
@@ -30,4 +30,15 @@ test('the check needs only the baseline in the history and an app account for ev
   assert.deepEqual(checkResult(JSON.stringify([{ versions: [BASELINE_VERSION], users: 3, accounts: 3 }])), { users: 3, accounts: 3 });
   assert.throws(() => checkResult(JSON.stringify([{ versions: ['20261212171057', BASELINE_VERSION], users: 1, accounts: 1 }])));
   assert.throws(() => checkResult(JSON.stringify([{ versions: [BASELINE_VERSION], users: 2, accounts: 1 }])));
+});
+
+test("a database whose history is only the baseline is never dropped again; the old one's, a mix or an empty one is moved", () => {
+  assert.equal(isReplaced([BASELINE_VERSION]), true);
+  for (const v of [OLD_VERSIONS, [...OLD_VERSIONS, BASELINE_VERSION], [], null]) assert.equal(isReplaced(v), false);
+});
+
+test("the CLI's query output is read in both its shapes, and anything but one row stops the run", () => {
+  assert.deepEqual(oneRow('[{"a":1}]'), { a: 1 });
+  assert.deepEqual(oneRow('{"boundary":"x","rows":[{"a":1}]}'), { a: 1 });
+  for (const bad of ['{"boundary":"x","rows":[]}', '[]', '{"message":"no"}', '[{},{}]']) assert.throws(() => oneRow(bad));
 });
