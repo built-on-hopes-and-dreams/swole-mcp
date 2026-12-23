@@ -33,7 +33,8 @@ function turboApi(port, run) {
   const turbo = spawn(process.execPath, [join(root, 'node_modules/turbo/bin/turbo'), 'run', 'dev', '--ui=tui', '--filter=@swole/api'], {
     cwd: root,
     stdio: ['ignore', out, out],
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', [DEV_RUN]: run, TURBO_TELEMETRY_DISABLED: '1', TURBO_NO_UPDATE_NOTIFIER: '1' },
+    // As on a developer's machine: under GITHUB_ACTIONS turbo holds a task's lines back until it ends, and `dev` never ends.
+    env: { ...process.env, GITHUB_ACTIONS: undefined, PORT: String(port), HOST: '127.0.0.1', [DEV_RUN]: run, TURBO_TELEMETRY_DISABLED: '1', TURBO_NO_UPDATE_NOTIFIER: '1' },
   });
   closeSync(out);
   let exited = false;
