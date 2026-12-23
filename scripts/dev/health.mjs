@@ -15,10 +15,12 @@ export const API_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../a
 /** Where the API's dev process (scripts/dev/api.mjs) keeps its output. */
 export const API_LOG = join(API_DIR, '.turbo', 'dev.log');
 /**
- * Whether the API has ended, as its dev process (api-watcher.mjs) says, for dev: `{ run, pid, phase:
- * 'running' }` while tsx watch is alive and its server is starting, answering or being replaced, or
- * `{ run, pid, phase: 'ended', process: 'server' | 'tsx watch', code, signal }` once the server ended by
- * itself or tsx watch exited. `pid` is the dev process's own (it is never replaced).
+ * Whether the API has ended, as its dev process (api-watcher.mjs apiAuthority) says, for dev: `{ run,
+ * pid, phase: 'running' }` while tsx watch is alive and its server is starting or running; `{ run, pid,
+ * phase: 'gone', server, reason: 'signal' | 'vanished', signal? }` while no server runs and tsx watch
+ * will start the next one (being replaced, or killed from outside: not the end, said in the API's
+ * output); or `{ run, pid, phase: 'ended', process: 'server' | 'tsx watch', code, signal }` once the
+ * server ended by itself or tsx watch exited. `pid` is the dev process's own (it is never replaced).
  */
 export const API_STATE = join(API_DIR, '.turbo', 'dev-api.json');
 /**
@@ -105,7 +107,9 @@ const how = (s) => (s.signal ? `signal ${s.signal}` : `exit code ${s.code}`);
 /**
  * Waits until `url` answers 2xx, for as long as the API has not ended: no fixed time, since a cold
  * start under load (tsx compiling the API and @swole/shared while Gradle and Metro build) takes as long
- * as it takes, and a file saved meanwhile only restarts the server. Resolves `{ ready: true, afterMs }`,
+ * as it takes, and a file saved meanwhile only restarts the server. A server `gone` is not an end
+ * either (a restart looks the same until the next one reports): the dev process says so in the API's
+ * output, where turbo shows it (dev's own terminal belongs to turbo's UI while it waits). Resolves `{ ready: true, afterMs }`,
  * or `{ ready: false, why }` the moment the API's dev process says the API ended (its server by itself,
  * or tsx watch), the dev process is gone without a word (killed by force: it is never replaced, so no
  * wait), or `stopped()` (dev is shutting down, turbo exited). Each turn's /health failure is kept as

@@ -9,7 +9,9 @@
 // (SIGTERM, on a saved file) and a stop (Ctrl+C) end it, and this `exit` handler runs. The API itself
 // exits only with its own code (src/server.ts: 1 when it can't listen) and handles neither signal; if
 // it ever does, it must end with 128 + the signal's number too, or a restart reads as its end.
-// Ended by force (SIGKILL; on Windows tsx watch's kill is TerminateProcess), it writes nothing.
+// Ended without its exit handler (SIGKILL, an out-of-memory abort, a native crash, a SIGTERM before
+// tsx's preflight has set its handler; on Windows tsx watch's kill is TerminateProcess), it writes
+// nothing: its report stays `running`, and the dev process sees that its pid is gone.
 import { constants } from 'node:os';
 import { SERVER_REPORT_ENV, writeState } from './health.mjs';
 

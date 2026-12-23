@@ -15,33 +15,47 @@ import { SERVER_REPORT_ENV, alive, healthUrl, readJson, readState, waitForApi, w
 const refused = () => Promise.reject(Object.assign(new Error('fetch failed'), { cause: { code: 'ECONNREFUSED' } }));
 const ok = { ok: true, status: 200 };
 
-/** The dev process's decision over real files, each server report written as server-state.mjs writes it, and dev's wait over its state. */
-function scenario(reports) {
+/**
+ * The dev process's decision over real files, each server report written as server-state.mjs writes it,
+ * and dev's wait over its state. Each turn of dev's wait (500 ms) takes the next step: a report lands
+ * (an object), a server dies without one (`{ dies: pid }`), or nothing happens (`null`); then the dev
+ * process reads. After the last step /health answers. `phases` is the state each turn left; `notes`,
+ * what the dev process said (with `at`, when).
+ */
+function scenario(steps, { noticeMs } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'swole-api-authority-'));
   const state = join(dir, 'dev-api.json');
   const report = join(dir, 'dev-server.json');
   const run = randomUUID();
   const notes = [];
-  const authority = apiAuthority({ run, state, report, note: (line) => notes.push(line) });
+  const at = [];
+  const phases = [];
+  const dead = new Set();
   let t = 0;
+  const authority = apiAuthority({ run, state, report, note: (line) => notes.push(line) && at.push(t), now: () => t, isAlive: (pid) => !dead.has(pid), noticeMs });
   let answers = false;
-  const steps = [...reports];
+  const left = [...steps];
   const wait = waitForApi('http://x/health', {
     run,
     state,
     now: () => t,
     fetch: async () => (answers ? ok : refused()),
-    // Each turn: the next report lands, and the dev process reads it; after the last, /health answers.
     sleep: async (ms) => {
       t += ms;
-      const next = steps.shift();
-      if (next) writeState(report, next);
-      else answers = true;
+      if (left.length === 0) answers = true;
+      else {
+        const next = left.shift();
+        if (next?.dies) dead.add(next.dies);
+        else if (next) writeState(report, next);
+      }
       authority.serverReported();
+      phases.push(readState(state, run).phase);
     },
   });
-  return { wait, state, run, notes, now: () => t };
+  return { wait, state, run, notes, at, phases, now: () => t };
 }
+
+const quiet = (turns) => Array(turns).fill(null);
 
 test("a file saved during the start: the server's `exited 143` (SIGTERM) and then a new server's `running` is a restart, and dev's wait goes on to the new server's answer", async () => {
   const s = scenario([
@@ -50,14 +64,52 @@ test("a file saved during the start: the server's `exited 143` (SIGTERM) and the
     { pid: 12, phase: 'running' },
   ]);
   assert.deepEqual(await s.wait, { ready: true, afterMs: 2_000 });
-  assert.equal(readState(s.state, s.run).phase, 'running');
+  assert.deepEqual(s.phases, ['running', 'gone', 'running', 'running'], 'no server between the two: gone, which is not an end');
   assert.deepEqual(s.notes, []);
 });
 
-test('on Windows tsx watch replaces the server without a word (TerminateProcess): a new `running` for the same run, with no time limit before it', async () => {
-  const s = scenario([{ pid: 11, phase: 'running' }, ...Array(60).fill({ pid: 11, phase: 'running' }), { pid: 12, phase: 'running' }]);
+test('on Windows tsx watch replaces the server without a word (TerminateProcess): its pid is gone, then a new `running` follows, and dev waits for it with no time limit', async () => {
+  // A quick one, as usual (the next server reports before its code is compiled): nothing said.
+  let s = scenario([{ pid: 11, phase: 'running' }, { dies: 11 }, ...quiet(3), { pid: 12, phase: 'running' }]);
+  assert.equal((await s.wait).ready, true);
+  assert.deepEqual(s.phases.slice(0, 6), ['running', 'gone', 'gone', 'gone', 'gone', 'running']);
+  assert.deepEqual(s.notes, []);
+  // One 30 s long (a machine under load): said every 10 s, never taken for the end.
+  s = scenario([{ pid: 11, phase: 'running' }, { dies: 11 }, ...quiet(59), { pid: 12, phase: 'running' }]);
   assert.equal((await s.wait).ready, true);
   assert.ok(s.now() >= 30_000, 'the new server took 30 s to report, beyond the old 5 s grace');
+  assert.deepEqual(s.at, [11_000, 21_000, 31_000]);
+  assert.equal(s.notes[2], 'a new API server (pid 12) is running');
+});
+
+test('a server gone without a word and no new one (SIGKILL, an out-of-memory abort, a native crash): the state says it is gone at once, and the dev process says so every 10 s, until a saved file starts the next one', async () => {
+  // It dies at 1 s; a file is saved at 26.5 s.
+  const s = scenario([{ pid: 11, phase: 'running' }, { dies: 11 }, ...quiet(50), { pid: 12, phase: 'running' }]);
+  assert.equal((await s.wait).ready, true);
+  // Gone from the turn it died, which dev reads as no end: a restart looks the same until the next server reports.
+  assert.deepEqual(s.phases.slice(0, 3), ['running', 'gone', 'gone']);
+  assert.equal(s.phases.filter((p) => p === 'gone').length, 51);
+  assert.deepEqual(s.at, [11_000, 21_000, 26_500]);
+  assert.equal(s.notes[0], 'the API server (pid 11) is gone without a word (killed by force, out of memory, or a native crash) and no new one has started: save a file it imports to start it again, or press Ctrl+C to stop');
+  assert.equal(s.notes[1], s.notes[0]);
+  assert.equal(s.notes[2], 'a new API server (pid 12) is running');
+});
+
+test('the state dev reads while no server runs: which one is gone and why', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-api-authority-'));
+  const state = join(dir, 'dev-api.json');
+  const report = join(dir, 'dev-server.json');
+  let up = true;
+  const authority = apiAuthority({ run: 'r', state, report, isAlive: () => up });
+  writeState(report, { pid: 11, phase: 'running' });
+  authority.serverReported();
+  assert.deepEqual(readState(state, 'r'), { run: 'r', pid: process.pid, phase: 'running' });
+  up = false;
+  authority.serverReported();
+  assert.deepEqual(readState(state, 'r'), { run: 'r', pid: process.pid, phase: 'gone', server: 11, reason: 'vanished' });
+  writeState(report, { pid: 11, phase: 'exited', code: 143, signal: 'SIGTERM' });
+  authority.serverReported();
+  assert.deepEqual(readState(state, 'r'), { run: 'r', pid: process.pid, phase: 'gone', server: 11, reason: 'signal', signal: 'SIGTERM' });
 });
 
 test('a real end: a server that exits by itself (exit code 1, no signal) ends the API at once, and dev says so with its code', async () => {
@@ -154,7 +206,8 @@ else setInterval(() => {}, 60_000);
   const r = await waitForApi(healthUrl({ port, host: '127.0.0.1' }), { run, state, intervalMs: 100, stopped: () => api.child.exitCode !== null });
   assert.equal(r.ready, true, r.why);
   assert.notEqual(readJson(report).pid, first, 'a new server answered');
-  assert.equal(readState(state, run).phase, 'running');
+  // On the dev process's next turn (every 200 ms) after the new server's report.
+  await until(() => readState(state, run).phase === 'running');
   assert.match(output.join(''), /Restarting/, "tsx watch's own lines come through");
 
   api.stopper.terminate();
@@ -162,6 +215,51 @@ else setInterval(() => {}, 60_000);
   const end = readState(state, run);
   assert.equal(end.phase, 'ended');
   assert.equal(end.process, 'tsx watch');
+});
+
+test('real tsx watch: a server killed by force (it writes nothing) reads as gone, said in the API\'s output, and a saved file brings the next one, which dev waits on to its answer', { timeout: 60_000 }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-api-killed-'));
+  const port = await freePort();
+  const marker = join(dir, 'imported');
+  const step = join(dir, 'step.mjs');
+  writeFileSync(step, 'export const listen = false;\n');
+  writeFileSync(
+    join(dir, 'server.mjs'),
+    `import { writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { listen } from './step.mjs';
+writeFileSync(${JSON.stringify(marker)}, String(process.pid));
+if (listen) createServer((q, s) => s.end('ok')).listen(${port}, '127.0.0.1');
+else setInterval(() => {}, 60_000);
+`,
+  );
+  const run = randomUUID();
+  const state = join(dir, 'dev-api.json');
+  const output = [];
+  const sink = { write: (b) => output.push(String(b)) };
+  const api = startApiWatcher({ cwd: dir, args: ['server.mjs'], run, log: join(dir, 'dev.log'), state, out: sink, err: sink, noticeMs: 300 });
+  t.after(async () => {
+    api.stopper.terminate();
+    await api.closed;
+  });
+  const first = Number(await until(() => existsSync(marker) && readFileSync(marker, 'utf8')));
+  // Its report says `running`; SIGKILL (TerminateProcess on Windows) lets it write nothing more.
+  await until(() => readJson(api.report)?.pid === first);
+  process.kill(first, 'SIGKILL');
+  assert.deepEqual(await until(() => (readState(state, run)?.phase === 'gone' ? readState(state, run) : null)), { run, pid: process.pid, phase: 'gone', server: first, reason: 'vanished' });
+  await until(() => output.join('').includes(`[dev] the API server (pid ${first}) is gone without a word`));
+  assert.deepEqual(readJson(api.report), { pid: first, phase: 'running' }, 'its report still says running');
+
+  // Saved until tsx watch has started the next one.
+  const save = setInterval(() => {
+    if (readJson(api.report)?.pid !== first) clearInterval(save);
+    else writeFileSync(step, `export const listen = true; // ${Date.now()}\n`);
+  }, 300);
+  t.after(() => clearInterval(save));
+  const r = await waitForApi(healthUrl({ port, host: '127.0.0.1' }), { run, state, intervalMs: 100, stopped: () => api.child.exitCode !== null });
+  assert.equal(r.ready, true, r.why);
+  await until(() => readState(state, run).phase === 'running');
+  assert.match(output.join(''), new RegExp(`\\[dev\\] a new API server \\(pid ${readJson(api.report).pid}\\) is running`));
 });
 
 test("each API dev process has its own server report: a server orphaned by an earlier run (its tsx watch killed by force) that ends later is not this run's server", { timeout: 60_000 }, async (t) => {

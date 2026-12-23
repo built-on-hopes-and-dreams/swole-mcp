@@ -7,16 +7,19 @@
 // It is also the one authority on whether the API has ended (ADR 0059), and the only writer of the
 // state dev reads (health.mjs API_STATE). It is tsx watch's parent, so it knows exactly when tsx watch
 // ends; and each server tsx watch starts reports to it how that server is (server-state.mjs, loaded
-// with --import, writing the report file this process names: its own, never an earlier one's). A server tsx watch replaces
-// on a saved file ends by SIGTERM (or, on Windows, without a word) and the next one follows; that is
-// not the end, however long the next one takes to start. A server that ends by itself (a crash, a taken
-// port, a bad .env) is the end: tsx watch starts no other until a file is saved.
+// with --import, writing the report file this process names: its own, never an earlier one's), and
+// whether its pid is alive. A server tsx watch replaces on a saved file ends by SIGTERM (or, on
+// Windows, without a word) and the next one follows; that is not the end, however long the next one
+// takes to start. A server that ends by itself (a crash, a taken port, a bad .env) is the end: tsx watch
+// starts no other until a file is saved. A server gone without a word (killed by force, out of memory,
+// a native crash) looks like a restart until the next one reports, so it is not taken for the end;
+// the dev process says, in the API's output, that it is gone, every GONE_NOTICE_MS while no new one runs.
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { API_DIR, API_STATE, SERVER_REPORT_ENV, readJson, serverReportPath, writeState } from './health.mjs';
+import { API_DIR, API_STATE, SERVER_REPORT_ENV, alive, readJson, serverReportPath, writeState } from './health.mjs';
 import { processStopper } from './processes.mjs';
 
 // The API's own tsx, whatever directory it runs in.
@@ -27,14 +30,35 @@ export const TSX = join(dirname(tsxPackage), typeof bin === 'string' ? bin : bin
 export const SERVER_STATE = new URL('./server-state.mjs', import.meta.url).href;
 
 /**
- * The decision, apart from the processes: `serverReported()` reads the server's report and publishes
- * whether the API has ended; `tsxEnded(code, signal)` publishes that it has, for good, blaming the
- * server if its last report says it ended by itself first. Each change of state is written once to
- * `state` (tagged with `run` and this process's pid); `note` hears why a server's end is the API's.
+ * How long a server may be gone with no new one before the dev process says so, and how often it says
+ * it again while that lasts. A server tsx watch replaces is followed by the next one's report well
+ * inside this (server-state.mjs writes it as the new process starts, before any of the API's code is
+ * compiled); one gone with no successor is said within it, and again until a saved file starts the next.
  */
-export function apiAuthority({ run, state, report, note = () => {} }) {
+export const GONE_NOTICE_MS = 10_000;
+
+/**
+ * The decision, apart from the processes: `serverReported()` reads the server's report and publishes
+ * the API's state; `tsxEnded(code, signal)` publishes that the API has ended, for good, blaming the
+ * server if its last report says it ended by itself first. Each change of state is written once to
+ * `state` (tagged with `run` and this process's pid). The states:
+ * - `running`: tsx watch is alive and its server is starting or running (alive, by `isAlive`).
+ * - `gone` (`server`, `reason`): no server runs, and tsx watch will start the next one, or has. The
+ *   last one ended by a signal (`reason: 'signal'`, `signal`: tsx watch replacing it, a stop, a kill
+ *   from outside), or is gone without a word (`reason: 'vanished'`: its report still says running but
+ *   its pid is gone: killed by force, out of memory, a native crash, or, on Windows, tsx watch's own
+ *   replacement, which is TerminateProcess). It is not the end: a restart looks exactly like this until
+ *   the next server reports, however long that takes. So nothing ends on it; instead, once it has lasted
+ *   `noticeMs`, `note` says so, and again every `noticeMs`, and says when a new server runs.
+ * - `ended` (`process: 'server'`): the server exited by itself (a crash, a taken port, a bad .env):
+ *   tsx watch starts no other until a file is saved. (`process: 'tsx watch'`): tsx watch exited.
+ * `note` also hears why a server's end is the API's.
+ */
+export function apiAuthority({ run, state, report, note = () => {}, now = Date.now, isAlive = alive, noticeMs = GONE_NOTICE_MS }) {
   let written = null;
   let final = false;
+  // While no server runs: when the next notice is due, and whether one was given.
+  let gone = null;
   const publish = (s) => {
     const next = { run, pid: process.pid, ...s };
     if (JSON.stringify(next) === JSON.stringify(written)) return false;
@@ -45,14 +69,27 @@ export function apiAuthority({ run, state, report, note = () => {} }) {
   publish({ phase: 'running' });
   const serverReported = () => {
     const r = readJson(report);
-    // None yet, or caught mid-write: read again on the next turn.
+    // None yet (tsx watch is starting the first server), or caught mid-write: read again on the next turn.
     if (!r) return;
     if (r.phase === 'exited' && r.signal === null) {
+      gone = null;
       if (publish({ phase: 'ended', process: 'server', server: r.pid, code: r.code, signal: null })) note(`the API server (pid ${r.pid}) ended by itself (exit code ${r.code}); tsx watch starts it again when a file is saved`);
       return;
     }
-    // Running, or ended by a signal (tsx watch replacing it: the next one is coming), or a new one
-    // after a saved file reran it.
+    if (r.phase === 'exited' || !isAlive(r.pid)) {
+      const why = r.phase === 'exited' ? { reason: 'signal', signal: r.signal } : { reason: 'vanished' };
+      publish({ phase: 'gone', server: r.pid, ...why });
+      if (gone?.server !== r.pid) gone = { server: r.pid, due: now() + noticeMs, said: false };
+      if (now() >= gone.due) {
+        note(`the API server (pid ${r.pid}) ${why.reason === 'signal' ? `ended by ${r.signal}` : 'is gone without a word (killed by force, out of memory, or a native crash)'} and no new one has started: save a file it imports to start it again, or press Ctrl+C to stop`);
+        gone.due = now() + noticeMs;
+        gone.said = true;
+      }
+      return;
+    }
+    // Running, alive: the first, or the next after a restart.
+    if (gone?.said) note(`a new API server (pid ${r.pid}) is running`);
+    gone = null;
     publish({ phase: 'running' });
   };
   return {
@@ -78,10 +115,17 @@ export function apiAuthority({ run, state, report, note = () => {} }) {
  * `{ code, signal }` on its exit), `closed` (resolves once its output has closed, and the log and the
  * report file with it) and `report`.
  */
-export function startApiWatcher({ cwd, args, run, log: logPath, state = API_STATE, report = serverReportPath(randomUUID()), env = process.env, out = process.stdout, err = process.stderr, intervalMs = 200 }) {
+export function startApiWatcher({ cwd, args, run, log: logPath, state = API_STATE, report = serverReportPath(randomUUID()), env = process.env, out = process.stdout, err = process.stderr, intervalMs = 200, noticeMs = GONE_NOTICE_MS }) {
   mkdirSync(dirname(logPath), { recursive: true });
   const log = openSync(logPath, 'w');
-  const authority = apiAuthority({ run, state, report, note: (line) => writeSync(log, `\n[dev] ${line}\n`) });
+  // What the dev process says is shown with the API's output (turbo's API pane, where dev's own terminal
+  // belongs to turbo's UI) and kept in its log.
+  const say = (line) => {
+    const text = `\n[dev] ${line}\n`;
+    out.write(text);
+    writeSync(log, text);
+  };
+  const authority = apiAuthority({ run, state, report, note: say, noticeMs });
   // node runs tsx's own entry: no shell or npx between, so a stop reaches it on every platform. No
   // stdin: tsx watch reads it for a Return-key rerun, which would make it a second reader of the
   // console beside turbo's UI (keys split between them); a saved file reruns it.
