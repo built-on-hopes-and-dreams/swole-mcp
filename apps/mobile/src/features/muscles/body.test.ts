@@ -93,6 +93,13 @@ test('taps: the group, then the muscle, then each one behind it, then the first 
   assert.deepEqual(seen, ['all chest', 'mid-chest', 'pec-minor', 'serratus-anterior', 'subscapularis', 'mid-chest']);
 });
 
+test('taps: a group of one muscle is that muscle, so the second tap already goes through it', () => {
+  const back = at('latissimus-dorsi', 'longissimus-thoracis');
+  const first = tapped(null, back, 0.1);
+  assert.equal(said(first), 'latissimus-dorsi');
+  assert.equal(said(tapped(first, back, 0.1)), 'longissimus-thoracis');
+});
+
 test('taps: a wobble is the same place; elsewhere in the group is that muscle; another group starts there; beside clears', () => {
   const on = tapped(tapped(null, at('mid-chest', 'pec-minor'), 0.1), at('mid-chest', 'pec-minor'), 0.1);
   assert.equal(said(tapped(on, { through: ['upper-chest'], spot: [0.05, 0, 0] }, 0.1)), 'pec-minor');
