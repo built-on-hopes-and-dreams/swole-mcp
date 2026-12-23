@@ -43,9 +43,9 @@ create table app.set_types (id text primary key, counts boolean not null, positi
 create table app.equipment (id text primary key, retired_at timestamptz);
 create table app.exercise_categories (id text primary key, retired_at timestamptz);
 create table app.movement_patterns (id text primary key, retired_at timestamptz);
-create table app.muscles (                                    -- every slug muscleShareSchema accepts: leaf or group
+create table app.muscles (                                    -- every slug muscleShareSchema accepts: leaf, group, legacy
   id text primary key, parent_id text references app.muscles,
-  kind text not null check (kind in ('leaf','group')), retired_at timestamptz);
+  kind text not null check (kind in ('leaf','group','legacy')), retired_at timestamptz);
 create table app.perf_metrics (id text primary key, scope text not null check (scope in ('set','session')), retired_at timestamptz);
 create table app.agent_scopes (
   id text primary key, kind text not null check (kind in ('read','write')),

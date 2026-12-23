@@ -1,6 +1,7 @@
 name: ci
 
-# Runs on every PR, and is reused by deploy.yml as the gate before deploying.
+# Runs on every PR, and is reused by deploy.yml as the gate before deploying. No secrets: a pull
+# request can change this file and everything it runs.
 on:
   pull_request:
   workflow_call:
@@ -14,14 +15,20 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      # Actions are pinned to a commit: a tag can be moved, a commit can't.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
+      # Without Postgres the SQL tests skip themselves; here that must fail (it comes with the pinned image).
+      - name: Postgres for the SQL tests
+        run: ls /usr/lib/postgresql/*/bin/initdb
       - run: npm ci
       - name: Typecheck
         run: npm run typecheck

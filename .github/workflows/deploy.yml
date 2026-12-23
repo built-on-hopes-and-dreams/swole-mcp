@@ -1,13 +1,13 @@
 name: deploy
 
-# Single stage ("preview"): every push to main deploys what changed.
-# Order: verify -> database -> (api, mobile). Setup: docs/ci-cd.md
+# Single stage ("preview"): a push to main deploys everything that changed. All logic is in
+# scripts/deploy (docs/ci-cd.md); this file only says where, when and with which keys it runs.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-# Never cancel a running deploy (a half-applied migration is worse than a queue).
+# Never cancel a running deploy (a half-applied one is worse than a queue).
 concurrency:
   group: deploy
   cancel-in-progress: false
@@ -17,116 +17,55 @@ permissions:
 
 jobs:
   verify:
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
 
-  # Which parts to deploy. Workspaces (api, mobile): Turborepo's affected graph — it follows
-  # packages/shared to its dependents and only flags apps whose own deps changed in the lockfile.
-  # Non-workspace dirs (supabase, data): path filter.
-  changes:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      db: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.db == 'true' || steps.affected.outputs.all == 'true' }}
-      api: ${{ github.event_name == 'workflow_dispatch' || steps.affected.outputs.api == 'true' || steps.filter.outputs.workflow == 'true' }}
-      mobile: ${{ github.event_name == 'workflow_dispatch' || steps.affected.outputs.mobile == 'true' || steps.filter.outputs.workflow == 'true' }}
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: preview
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # turbo treats a shallow clone as "everything changed"
-      - uses: dorny/paths-filter@v4
-        id: filter
-        with:
-          filters: |
-            db:
-              - "supabase/**"
-              - "data/**"
-            workflow:
-              - ".github/workflows/deploy.yml"
-              - "turbo.json"
-      - uses: actions/setup-node@v7
+          fetch-depth: 0 # deploy:api compares with the commit that is live on Render
+          persist-credentials: false
+      # No npm cache here: this job holds the keys, so it installs only what the lockfile verifies.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-      - name: Affected workspaces
-        id: affected
+      - run: npm ci
+      # Each step gets only the keys it uses.
+      - name: Keys
+        run: npm run deploy:check
         env:
-          BASE: ${{ github.event.before }}
-        run: |
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-            echo "No base commit; deploying everything."
-            { echo "all=true"; echo "api=true"; echo "mobile=true"; } >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          TURBO=$(node -p "require('./package.json').devDependencies.turbo")
-          npx -y "turbo@$TURBO" query affected --packages --base "$BASE" --head "$GITHUB_SHA" > affected.json
-          cat affected.json
-          node -e '
-            const items = require("./affected.json").data.affectedPackages.items;
-            const has = (n) => items.some((i) => i.name === n);
-            console.log("api=" + has("@swole/api"));
-            console.log("mobile=" + has("@swole/mobile"));
-          ' >> "$GITHUB_OUTPUT"
-
-  # Each job runs the same script you can run from a laptop (npm run deploy:*). See docs/ci-cd.md.
-  database:
-    needs: [verify, changes]
-    if: needs.changes.outputs.db == 'true'
-    runs-on: ubuntu-latest
-    environment: preview
-    timeout-minutes: 15
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
-      SUPABASE_PROJECT_ID: ${{ vars.SUPABASE_PROJECT_ID }}
-      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-      # Auth config push (Site URL = the API, for agents' sign-in, ADR 0026); deploy:db stops if any is unset.
-      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID }}
-      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET }}
-      API_PUBLIC_URL: ${{ vars.API_PUBLIC_URL }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run deploy:db
-
-  api:
-    needs: [verify, changes, database]
-    if: >-
-      always() && needs.verify.result == 'success' && needs.changes.outputs.api == 'true'
-      && (needs.database.result == 'success' || needs.database.result == 'skipped')
-    runs-on: ubuntu-latest
-    environment: preview
-    timeout-minutes: 5
-    env:
-      API_DEPLOY_HOOK_URL: ${{ secrets.API_DEPLOY_HOOK_URL }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      # Render builds apps/api/Dockerfile itself; we only trigger it.
-      - run: npm run deploy:api
-
-  mobile:
-    needs: [verify, changes, database]
-    if: >-
-      always() && needs.verify.result == 'success' && needs.changes.outputs.mobile == 'true'
-      && (needs.database.result == 'success' || needs.database.result == 'skipped')
-    runs-on: ubuntu-latest
-    environment: preview
-    timeout-minutes: 30
-    env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run deploy:mobile
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID }}
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Database
+        run: npm run deploy:db
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID }}
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      - name: API
+        run: npm run deploy:api
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      - name: App
+        run: npm run deploy:mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+      - name: Exercise photos
+        run: npm run deploy:photos
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

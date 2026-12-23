@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { createHash, createHmac, pbkdf2Sync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { parse } from 'yaml';
+import { apiDatabaseUrl, scramVerifier } from '../deploy/api-login.mjs';
+import { checkAll, checkGoogle } from '../deploy/check.mjs';
+import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
+import { appEnv, usable } from '../deploy/mobile.mjs';
+import { applySettings, deploy, findService, liveCommit, renderApi } from '../deploy/render.mjs';
+import { readSettings } from '../deploy/settings.mjs';
+
+const quiet = () => {};
+/** Render, as far as the scripts use it: every call is kept, `answer` gives each reply. */
+function fakeRender(answer) {
+  const calls = [];
+  return { calls, render: async (method, path, body) => (calls.push([method, path, body]), answer(method, path, body)) };
+}
+const env = (o) => Object.entries(o).map(([key, value]) => ({ envVar: { key, value } }));
+const service = { id: 'srv-1', branch: 'main', autoDeployTrigger: 'off' };
+
+test('render.yaml is the one place the service, its branch and the Supabase project are named', () => {
+  const s = readSettings();
+  assert.deepEqual([s.service, s.branch, s.autoDeployTrigger], ['swole-mcp-api', 'main', 'off']);
+  assert.equal(s.plain.SUPABASE_URL, `https://${s.ref}.supabase.co`);
+  assert.throws(() => readSettings('services: []'));
+  assert.throws(() => readSettings('services: [{ name: a, envVars: [{ key: SUPABASE_URL, value: "https://a.b" }, { key: X }] }]'), /value or sync/);
+  assert.deepEqual(appEnv(s, 'https://api.example'), { EXPO_PUBLIC_API_BASE_URL: 'https://api.example', EXPO_PUBLIC_SUPABASE_URL: s.plain.SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: s.plain.SUPABASE_PUBLISHABLE_KEY });
+});
+
+test('Render already as render.yaml says: nothing is written, and nothing asks for a deploy', async () => {
+  const { calls, render } = fakeRender(() => env({ A: '1' }));
+  assert.equal(await applySettings(render, service, service, { A: '1' }, quiet), false);
+  assert.deepEqual(calls.map(([m]) => m), ['GET']);
+});
+
+test('only what differs is written, and a changed variable asks for a deploy; names are logged, values never', async () => {
+  const { calls, render } = fakeRender((m) => (m === 'GET' ? env({ A: '1', B: 'old' }) : null));
+  const logs = [];
+  assert.equal(await applySettings(render, { ...service, branch: 'x' }, service, { A: '1', B: 'secret-b', C: 'secret-c' }, (l) => logs.push(l)), true);
+  assert.deepEqual(calls.filter(([m]) => m !== 'GET'), [
+    ['PATCH', '/services/srv-1', { branch: 'main' }],
+    ['PUT', '/services/srv-1/env-vars/B', { value: 'secret-b' }],
+    ['PUT', '/services/srv-1/env-vars/C', { value: 'secret-c' }],
+  ]);
+  assert.ok(!logs.join().includes('secret-'));
+});
+
+test('a deploy is of the exact commit and waits until it is live', async () => {
+  const states = ['build_in_progress', 'update_in_progress', 'live'];
+  const { calls, render } = fakeRender((m) => (m === 'POST' ? { id: 'dep-1' } : { status: states.shift() }));
+  await deploy(render, 'srv-1', 'abc', { pollMs: 0, log: quiet });
+  assert.deepEqual(calls[0], ['POST', '/services/srv-1/deploys', { commitId: 'abc' }]);
+  assert.equal(states.length, 0);
+});
+
+test('a deploy Render only queued (202, no body) is found by its commit; one that fails or never ends stops the run', async () => {
+  const of = (status) => fakeRender((m) => (m === 'POST' ? null : [{ deploy: { commit: { id: 'old' }, status: 'live' } }, { deploy: { commit: { id: 'abc' }, status } }])).render;
+  await assert.rejects(deploy(of('build_failed'), 'srv-1', 'abc', { pollMs: 0, log: quiet }), /build_failed/);
+  await assert.rejects(deploy(of('queued'), 'srv-1', 'abc', { pollMs: 1, limitMs: 3, log: quiet }), /still queued/);
+});
+
+test('the service must exist once, at an https address', async () => {
+  const of = (...services) => fakeRender(() => services.map((s) => ({ service: s }))).render;
+  const s = { id: 'srv-1', name: 'api', branch: 'main', autoDeployTrigger: 'off', serviceDetails: { url: 'https://api.onrender.com' } };
+  assert.deepEqual(await findService(of(s, { ...s, id: 'srv-2', name: 'api-old' }), 'api'), { ...service, url: 'https://api.onrender.com' });
+  await assert.rejects(findService(of(), 'api'), /0 services/);
+  await assert.rejects(findService(of({ ...s, serviceDetails: { url: 'http://x' } }), 'api'), /not an https/);
+  const newest = (status) => liveCommit(fakeRender(() => [{ deploy: { status, commit: { id: 'abc' } } }]).render, 'srv-1');
+  assert.equal(await newest('live'), 'abc');
+  assert.equal(await newest('build_failed'), null, 'its variables never reached the API: deploy again');
+  assert.equal(await liveCommit(fakeRender(() => []).render, 'srv-1'), null);
+});
+
+test('an error about a variable never repeats what Render answered, and no error holds the key', async () => {
+  const render = renderApi('rnd_secret', async () => new Response('{"message":"bad value hunter2"}', { status: 400 }));
+  await assert.rejects(render('PUT', '/services/s/env-vars/DATABASE_URL', { value: 'hunter2' }), (e) => !/hunter2|rnd_secret/.test(e.message));
+});
+
+test('the API is built again unless nothing it is made of changed since the live commit', () => {
+  for (const base of [null, undefined, 'main', '0'.repeat(40)]) assert.equal(apiChangedSince(base), true, String(base));
+});
+
+test("the API's DATABASE_URL is swole_api on the transaction pooler, and its verifier follows PostgreSQL's format", () => {
+  assert.equal(apiDatabaseUrl('postgresql://postgres.abcd@aws-0-ap-south-1.pooler.supabase.com:5432/postgres', 'abcd', 'p_w-1'), 'postgresql://swole_api.abcd:p_w-1@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?sslmode=require');
+  const salt = Buffer.alloc(16, 7);
+  const salted = pbkdf2Sync('secret', salt, 4096, 32, 'sha256');
+  const stored = createHash('sha256').update(createHmac('sha256', salted).update('Client Key').digest()).digest('base64');
+  assert.equal(scramVerifier('secret', salt), `SCRAM-SHA-256$4096:${salt.toString('base64')}$${stored}:${createHmac('sha256', salted).update('Server Key').digest('base64')}`);
+});
+
+test('a build on its way or finished counts, a failed or cancelled one does not', () => {
+  const b = (status) => ({ status });
+  assert.deepEqual(usable(['ERRORED', 'canceled', 'PENDING_CANCEL', 'IN_QUEUE', 'FINISHED'].map(b)), [b('IN_QUEUE'), b('FINISHED')]);
+});
+
+test('missing keys are named all at once', () => {
+  const before = { ...process.env };
+  for (const k of Object.keys(SECRETS)) delete process.env[k];
+  try {
+    assert.throws(() => need(...Object.keys(SECRETS)), (e) => Object.keys(SECRETS).every((k) => e.message.includes(k)));
+    Object.assign(process.env, { RENDER_API_KEY: 'rnd_a\nb', SUPABASE_DB_PASSWORD: 'two words%41' });
+    assert.throws(() => need('RENDER_API_KEY'), (e) => /RENDER_API_KEY has a space/.test(e.message) && !e.message.includes('rnd_a'));
+    need('SUPABASE_DB_PASSWORD');
+  } finally {
+    for (const k of Object.keys(SECRETS)) delete process.env[k];
+    Object.assign(process.env, before);
+  }
+});
+
+test('every key that fails is named in one error, the ones after it checked too', async () => {
+  const ran = [];
+  const bad = (why) => () => (ran.push(why), Promise.reject(new Error(why)));
+  await assert.rejects(checkAll({ A: bad('no a'), B: () => ran.push('b'), C: bad('no c') }), /A: no a\n  C: no c/);
+  assert.deepEqual(ran, ['no a', 'b', 'no c']);
+  await checkAll({ A: () => {} });
+});
+
+test("Google's keys: a pair it knows is told by its complaint about the made-up code, not about the client", async () => {
+  const says = (error) => checkGoogle('id', 'secret', 'https://x/cb', async () => new Response(JSON.stringify({ error }), { status: 400 }));
+  await says('invalid_grant');
+  await assert.rejects(says('invalid_client'), /not a pair/);
+  await assert.rejects(says('redirect_uri_mismatch'), /https:\/\/x\/cb/);
+  await says('server_error'); // says nothing about the keys, so it stops nothing
+});
+
+test('the workflows are safe in a public repo: keys only on main, only the keys the scripts name, pinned actions, a read-only token', () => {
+  const read = (f) => readFileSync(new URL(`../../.github/workflows/${f}`, import.meta.url), 'utf8');
+  const ci = read('ci.yml');
+  const text = read('deploy.yml');
+  assert.ok(!/secrets\./.test(ci) && !/pull_request_target/.test(ci + text), 'nothing a pull request runs gets a key');
+  const d = parse(text);
+  assert.deepEqual(d.on.push.branches, ['main']);
+  for (const j of Object.values(d.jobs)) assert.equal(j.if, "github.ref == 'refs/heads/main'");
+  assert.equal(d.jobs.deploy.environment, 'preview');
+  for (const w of [parse(ci), d]) assert.deepEqual(w.permissions, { contents: 'read' });
+  for (const [, uses] of (ci + text).matchAll(/uses: (\S+)/g)) assert.match(uses, /^(\.\/|.+@[0-9a-f]{40}$)/, uses);
+  assert.deepEqual([...new Set([...text.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]))].sort(), Object.keys(SECRETS).sort());
+  assert.ok(!('env' in d) && !('env' in d.jobs.deploy), 'keys are given step by step, never to npm ci');
+});

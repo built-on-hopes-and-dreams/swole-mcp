@@ -4,8 +4,8 @@ export const env = {
   host: process.env.HOST ?? '0.0.0.0',
   /**
    * Where agents and browsers reach this API (no trailing slash). The MCP endpoint, its sign-in
-   * metadata and the consent page are built from it. One source: PUBLIC_URL (.env locally, the
-   * Render Dashboard in prod). Required (`requireEnv`).
+   * metadata and the consent page are built from it. One source: PUBLIC_URL (.env locally, set on
+   * Render by the pipeline in prod). Required (`requireEnv`).
    */
   publicUrl: (process.env.PUBLIC_URL ?? '').replace(/\/+$/, ''),
   /**
