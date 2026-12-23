@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { SERVER_STATE, TSX, apiAuthority, startApiWatcher } from './api-watcher.mjs';
-import { SERVER_REPORT_ENV, healthUrl, readJson, readState, waitForApi, writeState } from './health.mjs';
+import { SERVER_REPORT_ENV, alive, healthUrl, readJson, readState, waitForApi, writeState } from './health.mjs';
 
 const refused = () => Promise.reject(Object.assign(new Error('fetch failed'), { cause: { code: 'ECONNREFUSED' } }));
 const ok = { ok: true, status: 200 };
@@ -199,6 +199,33 @@ setInterval(() => { if (existsSync(${JSON.stringify(go)})) process.exit(1); }, 2
   await earlier.closed;
   await new Promise((r) => setTimeout(r, 500));
   assert.deepEqual(readState(state, run), { run, pid: process.pid, phase: 'running' });
+});
+
+/** `promise`, or a failure naming `what` after `ms` (a hang fails the test instead of outlasting it). */
+const within = (ms, what, promise) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(`${what}: not within ${ms} ms`)), ms).unref())]);
+
+test('tsx watch after its server is killed by a signal (SIGKILL, an out-of-memory abort, a native crash): a saved file starts the next server, and SIGTERM still ends tsx watch (tsx 4.23.15 did neither: it waited for that server\'s exit again)', { timeout: 60_000 }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-tsx-killed-'));
+  const marker = join(dir, 'pid');
+  const step = join(dir, 'step.mjs');
+  writeFileSync(step, 'export const n = 1;\n');
+  writeFileSync(join(dir, 'server.mjs'), `import { writeFileSync } from 'node:fs';\nimport { n } from './step.mjs';\nwriteFileSync(${JSON.stringify(marker)}, String(process.pid));\nsetInterval(() => {}, 60_000);\n`);
+  const watch = spawn(process.execPath, [TSX, 'watch', 'server.mjs'], { cwd: dir, stdio: 'ignore' });
+  const exited = new Promise((r) => watch.on('exit', (code, signal) => r({ code, signal })));
+  t.after(() => watch.exitCode === null && watch.signalCode === null && watch.kill('SIGKILL'));
+  const first = Number(await within(20_000, 'the first server', until(() => existsSync(marker) && readFileSync(marker, 'utf8'))));
+  process.kill(first, 'SIGKILL');
+  await until(() => !alive(first));
+  // Saved until a new server runs (tsx watch's file watch may still be settling).
+  const save = setInterval(() => writeFileSync(step, `export const n = ${Date.now()};\n`), 300);
+  t.after(() => clearInterval(save));
+  const next = Number(await within(15_000, 'a new server after a save', until(() => Number(readFileSync(marker, 'utf8')) !== first && readFileSync(marker, 'utf8'))));
+  clearInterval(save);
+  assert.ok(alive(next));
+  process.kill(next, 'SIGKILL');
+  await until(() => !alive(next));
+  watch.kill('SIGTERM');
+  assert.deepEqual(await within(10_000, 'tsx watch ending on SIGTERM', exited), { code: 143, signal: null });
 });
 
 /** A server run by real tsx with server-state.mjs loaded, as tsx watch runs each one; resolves its report once tsx has exited. */
