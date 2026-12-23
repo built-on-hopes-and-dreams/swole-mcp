@@ -7,6 +7,7 @@ import { apiDatabaseUrl, scramVerifier } from '../deploy/api-login.mjs';
 import { checkAll, checkGoogle } from '../deploy/check.mjs';
 import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
 import { appEnv, usable } from '../deploy/mobile.mjs';
+import { line } from '../deploy/recent-saves.mjs';
 import { applySettings, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
 import { readSettings } from '../deploy/settings.mjs';
 import { checkReads, sessionPooler } from '../deploy/supabase.mjs';
@@ -171,4 +172,19 @@ test('the API counts as live only once it reaches its database', async () => {
   assert.equal(await reachesDatabase('https://x', { fetchFn: answers(404) }), false, 'a version too old to say');
   assert.equal(await reachesDatabase('https://x', { tries: 3, waitMs: 0, fetchFn: answers(503, 200) }), true);
   assert.equal(await reachesDatabase('https://x', { tries: 2, waitMs: 0, fetchFn: async () => Promise.reject(new Error('down')) }), false);
+});
+
+test('the recent-saves check runs by hand on main alone, with the database keys only, and prints names, never a value', () => {
+  const w = parse(readFileSync(new URL('../../.github/workflows/recent-saves.yml', import.meta.url), 'utf8'));
+  assert.deepEqual(Object.keys(w.on), ['workflow_dispatch']);
+  assert.deepEqual(w.permissions, { contents: 'read' });
+  const { read } = w.jobs;
+  assert.equal(read.if, "github.ref == 'refs/heads/main'");
+  for (const s of read.steps) if (s.uses) assert.match(s.uses, /@[0-9a-f]{40}$/);
+  assert.deepEqual(read.steps.flatMap((s) => Object.keys(s.env ?? {})), ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD']);
+  const at = new Date('2026-12-23T15:20:00.123Z');
+  assert.equal(
+    line({ command: 'update_profile', status: 'rejected', numbered: false, issued_at: at, committed_at: at, code: 'integrity', reason: null, constraint: 'Failing row (68, x@y.z)' }),
+    '2026-12-23T15:20:00  issued 2026-12-23T15:20:00  update_profile  rejected  no change number  code=integrity  constraint=?',
+  );
 });

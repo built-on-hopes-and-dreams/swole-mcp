@@ -7,6 +7,7 @@ All logic is in `scripts/deploy/*.mjs`; the workflow only says where, when and w
 |---|---|---|
 | `ci.yml` | every PR; every push to a `claude/` branch (+ called by deploy) | `npm ci`, typecheck, tests, muscle-atlas check, API bundle, Android JS bundle. Has no keys |
 | `deploy.yml` | push to `main`; manual run on `main` | `ci.yml`, then the steps below in order, each with only the keys it uses |
+| `recent-saves.yml` | manual run on `main` only | Reads what the server answered to the 20 newest saves (command, status, a refusal's type; nothing that was saved). Changes and deploys nothing |
 
 | Step | Script | Does |
 |---|---|---|
