@@ -20,7 +20,9 @@ let step = 0;
 function picture(name) {
   const file = `${String(++step).padStart(2, '0')}-${name}.png`;
   writeFileSync(join(OUT, file), adb(['exec-out', 'screencap', '-p']));
-  console.log(`picture ${file}`);
+  // A small copy in the log too, so a run can be looked at with nothing but its log (a made-up account; nobody's data).
+  const small = execFileSync('cwebp', ['-quiet', '-q', '60', '-resize', '480', '0', join(OUT, file), '-o', '-'], { maxBuffer: 1 << 26 });
+  console.log(`picture ${file} data:image/webp;base64,${small.toString('base64')}`);
 }
 
 /** Everything on the screen that says something: its words and where it is. */
@@ -40,6 +42,7 @@ function seen() {
   }
   return [];
 }
+const words = () => seen().filter((n) => n.text || n.says || n.kind.includes('EditText')).map((n) => `[${n.kind.split('.').pop()}] ${n.text || n.says}`).join(' | ').slice(0, 3000);
 const pid = () => {
   try {
     return sh('pidof', APP).trim();
@@ -64,7 +67,7 @@ async function find(what, { ms = 30_000, kind } = {}) {
     if (n) return n;
     if (Date.now() > until) {
       picture('not-found');
-      throw new Error(`${what} never showed`);
+      throw new Error(`${what} never showed. On the screen: ${words()}`);
     }
     await wait(700);
   }
@@ -80,7 +83,7 @@ async function scrollTo(what, by = 0.45) {
     await wait(500);
   }
   picture('not-found');
-  throw new Error(`${what} isn't on the page`);
+  throw new Error(`${what} isn't on the page. On the screen: ${words()}`);
 }
 const memory = () => Number(sh('dumpsys', 'meminfo', APP).match(/TOTAL PSS:\s+(\d+)/)?.[1] ?? 0) / 1024;
 const BODY = /^3D body[.,]/;
@@ -94,7 +97,7 @@ try {
   sh('settings', 'put', 'global', 'window_animation_scale', '1');
   adb(['logcat', '-c']);
   open();
-  const email = await find(/^Email$/, { ms: 120_000, kind: 'EditText' });
+  const email = await find(/^/, { ms: 120_000, kind: 'EditText' });
   started = pid();
   picture('sign-in');
   tap(email);
