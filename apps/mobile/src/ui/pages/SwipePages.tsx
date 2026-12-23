@@ -7,9 +7,12 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { useKeyboardsGone } from '../keyboard/useKeyboardsGone';
 import { draggedOffset, settledPage } from './settle';
 
-/** A sideways drag turns the page after this much; up or down past `UP_DOWN` first, it is the page's own scroll. */
-const SIDEWAYS = 24;
-const UP_DOWN = 10;
+/**
+ * A sideways drag turns the page after this much; up or down past `UP_DOWN` first, it is the page's own
+ * scroll (which starts by itself at Android's 8). Equal, so a thumb's slanting swipe still counts as sideways.
+ */
+const SIDEWAYS = 16;
+const UP_DOWN = 16;
 /** Touches that start this close to the screen's sides are Android's back gesture's. */
 const EDGE = 24;
 

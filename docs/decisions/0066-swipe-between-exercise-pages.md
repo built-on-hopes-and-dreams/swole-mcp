@@ -4,7 +4,7 @@
 
 ## Decision
 On the exercise drawer a left or right swipe moves between About, stats and history; tapping their tabs still does, and the underline follows. `ui/pages/SwipePages` is a gesture-handler pan over a strip of pages, with no new package:
-- It claims a drag after 24 sideways and gives it up after 10 up or down, so a drag that starts on a photo or a card scrolls the page. The muscles box claims its own at 12, so it keeps its two-page swipe.
+- It claims a drag after 16 sideways and gives it up after 16 up or down (24 and 10 at first: on the emulator a quick swipe with the slightest slant was lost), so a drag that starts on a photo or a card scrolls the page. The muscles box claims its own at 12, so it keeps its two-page swipe.
 - It ignores touches that start within 24 of the screen's sides, which are Android's back gesture's.
 - Each page is a scroll view of its own (`DrawerScroll` in a `scroll="pages"` drawer), so it keeps its place. A page draws when it is open or next to the open one, once the drawer has slid in, and stays drawn.
 - The drawer still closes by dragging its header.
