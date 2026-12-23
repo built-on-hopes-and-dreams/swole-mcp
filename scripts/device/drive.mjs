@@ -210,16 +210,64 @@ try {
   sh('input', 'keyevent', '4');
   await wait(1500);
   alive('after closing the exercise');
-  picture('end');
+
+  // The rest of the app, once over. Every screen is looked at before a fault ends the run.
+  const faults = [];
+  const show = async (name, path, ms = 2500) => {
+    sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', `swole://${path}`, APP);
+    await wait(ms);
+    alive(`opening ${path}`);
+    picture(name);
+    const said = words();
+    if (!said) faults.push(`${path} is blank`);
+    if (/something went wrong|couldn.t open/i.test(said)) faults.push(`${path} shows an error: ${said.slice(0, 300)}`);
+  };
+  const chosenPage = () => words().slice(0, 1500);
+  await show('exercise', '/exercise/cat-bench');
+  const about = chosenPage();
+  drag(W * 0.85, H * 0.5, W * 0.2, H * 0.52, 250);
+  await wait(1500);
+  picture('exercise-swiped');
+  if (chosenPage() === about) faults.push('a sideways swipe on an exercise did not change its page');
+  await show('home', '/');
+  drag(W * 0.85, H * 0.72, W * 0.2, H * 0.73, 250);
+  await wait(1500);
+  picture('home-after-a-sideways-swipe');
+  if (!seen().some(like(/^Last 14 days$/))) faults.push('a sideways swipe on Home left it');
+  await show('library', '/library');
+  const cards = words();
+  drag(W * 0.35, H * 0.6, W * 0.35, H * 0.25, 400);
+  await wait(1200);
+  picture('library-scrolled-from-a-card');
+  if (words() === cards) faults.push('Library did not scroll from a card');
+  await show('progress', '/progress');
+  await show('lifestyle', '/lifestyle');
+  await show('network', '/network');
+  await show('sleep-log', '/sleep/log');
+  await show('attributions', '/profile/attributions');
+  await show('start-a-workout', '/workout/start');
+  console.log(`start: ${words()}`);
+  sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  await show('weigh-in', '/body/weigh');
+  const box = seen().find((n) => n.kind.includes('EditText'));
+  if (box) {
+    tap(box);
+    await wait(2500);
+    picture('weigh-in-with-the-keyboard');
+  }
+  console.log(`weigh-in: ${words()}`);
+  alive('at the end');
+  if (faults.length) throw new Error(faults.join('\n'));
 } finally {
   const log = adb(['logcat', '-d'], { encoding: 'utf8' });
   writeFileSync(join(OUT, 'logcat.txt'), log);
-  const bad = log.split('\n').filter((l) => /FATAL EXCEPTION|Fatal signal|ANR in com\.swolemcp|EXGL|ReactNativeJS.*(Error|error)|AndroidRuntime.*(Exception|Error)/.test(l));
+  const bad = log.split('\n').filter((l) => /FATAL EXCEPTION|Fatal signal|ANR in com\.swolemcp|EXGL|ReactNativeJS.*(Error|error)|AndroidRuntime.*(Exception|Error)|handleHostException|FabricUIManager: java/.test(l));
   if (bad.length) console.log(bad.slice(0, 60).join('\n'));
   // What the app itself said, and what the phone said about it, last thing first to matter.
   const own = new Set([...log.matchAll(/ActivityManager: Start proc (\d+):com\.swolemcp/g)].map((m) => m[1]));
   const about = log.split('\n').filter((l) => (/ActivityManager|ActivityTaskManager|DEBUG|lmkd/.test(l) && /swolemcp/.test(l)) || (own.has(l.trim().split(/\s+/)[2]) && /^\S+ \S+\s+\d+\s+\d+ [WEFI] /.test(l)))
     .filter((l) => !/: \tat |already finished thread|nativeloader|CoreBackPreview|before receiving UP/.test(l));
   console.log(`the app's log:\n${about.slice(-220).map((l) => l.slice(0, 1200)).join('\n')}`);
-  if (/FATAL EXCEPTION|Fatal signal|ANR in com\.swolemcp/.test(log)) process.exitCode = 1;
+  // The last is React Native closing the whole app's screen over a fault in one view: it stays running, and black.
+  if (/FATAL EXCEPTION|Fatal signal|ANR in com\.swolemcp|handleHostException/.test(log)) process.exitCode = 1;
 }
