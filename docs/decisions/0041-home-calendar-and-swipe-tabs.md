@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0045 (a shelf hands the swipe to the tabs at its end; recent workouts are in Progress, not Library), partly superseded by 0042 (skeleton for an unopened tab, pane highlight follows the swipe), swiping superseded by 0043 · **Builds on:** 0008, 0018, 0030, 0032, 0038, 0040 · **Supersedes:** 0018 on `TabSlot` drawing the tab screens
 
-**Swiping between tabs: superseded by 0064.**
+**Swiping between tabs: superseded by 0064. What follows the calendar: 0067.**
 
 ## Context
 The user asked for Home without its Recent workouts list, with a monthly calendar in its place

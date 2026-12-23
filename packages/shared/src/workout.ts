@@ -281,16 +281,19 @@ export type MuscleGroupStimulus = {
   muscles: { slug: string; label: string; value: number }[];
 };
 
-/**
- * `muscleStimulus` rolled up into top-level groups (Chest, Back, …), biggest first. A share
- * tagged on a group is split evenly over its leaf muscles first.
- */
-export function stimulusByGroup(stim: Record<string, number>): MuscleGroupStimulus[] {
+/** `muscleStimulus` per leaf muscle: a share tagged on a group is split evenly over its leaf muscles. */
+export function stimulusByMuscle(stim: Record<string, number>): Map<MuscleSlug, number> {
   const leaves = new Map<MuscleSlug, number>();
   for (const [slug, v] of Object.entries(stim)) {
     const ids = leavesOfShareSlug(slug);
     for (const id of ids) leaves.set(id, (leaves.get(id) ?? 0) + v / ids.length);
   }
+  return leaves;
+}
+
+/** `stimulusByMuscle` rolled up into top-level groups (Chest, Back, …), biggest first. */
+export function stimulusByGroup(stim: Record<string, number>): MuscleGroupStimulus[] {
+  const leaves = stimulusByMuscle(stim);
   const groups = new Map<string, MuscleGroupStimulus>();
   for (const [slug, value] of leaves) {
     const id = topLevelGroupIdOf(slug);

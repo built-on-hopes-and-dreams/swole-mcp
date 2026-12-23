@@ -1,0 +1,231 @@
+/// <reference types="node" />
+// The 3D body off the phone (ADR 0067): the real file, real taps through it, what taps choose, one body on
+// the graphics chip at a time, and what happens when a start goes wrong.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { MUSCLE_SLUGS, isMuscleSlug, topLevelGroupIdOf } from '@swole/shared';
+import { readBody } from './bodyFile';
+import { FRONT, viewMatrix, turned, rayAt, type BodyView } from './camera';
+import { createFirstStart } from './firstStart';
+import { bodyLooks, heatOf } from './looks';
+import { musclesAt, musclesUnderFinger } from './pick';
+import { createScene } from './scene';
+import { tapped, type Selection } from './selection';
+import { createStage } from './stage';
+
+const bytes = new Uint8Array(readFileSync(join(import.meta.dirname, '../../../assets/body/body.bin')));
+const mesh = readBody(bytes, isMuscleSlug);
+const slug = (h: { muscle: number }) => mesh.muscles[h.muscle]!.slug;
+const W = 380;
+const H = 400;
+const BACK: BodyView = { ...FRONT, yaw: Math.PI };
+
+test('the file holds every muscle of the app once, and every index is inside it', () => {
+  assert.deepEqual(mesh.muscles.map((m) => m.slug).sort(), [...MUSCLE_SLUGS].sort());
+  assert.ok(mesh.triangles.every((i) => i < mesh.vertexCount));
+  assert.equal(mesh.muscles.reduce((n, m) => n + m.count, 0), mesh.triangleCount);
+  mesh.muscles.forEach((m, i) => {
+    for (let t = m.first; t < m.first + m.count; t += 97) assert.equal(mesh.vertices[mesh.triangles[t * 3]! * 12 + 6], i, m.slug);
+  });
+  assert.ok(bytes.length < 1_800_000, 'the body stays small');
+});
+
+test('a file that is cut short, of another kind or with an unknown muscle is refused', () => {
+  assert.throws(() => readBody(bytes.slice(0, 20), isMuscleSlug), /cut short/);
+  assert.throws(() => readBody(bytes.slice(0, 900_000), isMuscleSlug), /cut short/);
+  assert.throws(() => readBody(new Uint8Array(100), isMuscleSlug), /not a body file/);
+  assert.throws(() => readBody(bytes, (s) => s !== 'soleus'), /unknown muscle soleus/);
+  // Bytes that start off a 4-byte edge, as a slice of a larger read may.
+  const off = new Uint8Array(bytes.length + 1);
+  off.set(bytes, 1);
+  assert.equal(readBody(off.subarray(1), isMuscleSlug).triangleCount, mesh.triangleCount);
+});
+
+test('a tap goes through what is drawn there: the point of the body on the line lands on the tapped pixel', () => {
+  for (const view of [FRONT, BACK, { yaw: 0.7, zoom: 1.9, target: [0.1, 0.4, 0.05] }] as BodyView[]) {
+    for (const [x, y] of [[190, 100], [150, 220], [230, 300]] as const) {
+      const { from, to } = rayAt(x, y, W, H, view);
+      const p = [0, 1, 2].map((k) => from[k]! + to[k]! * 6);
+      const m = viewMatrix(view, W / H);
+      const clip = [0, 1, 3].map((r) => m[r]! * p[0]! + m[4 + r]! * p[1]! + m[8 + r]! * p[2]! + m[12 + r]!);
+      assert.ok(Math.abs(((clip[0]! / clip[2]! + 1) / 2) * W - x) < 0.01);
+      assert.ok(Math.abs(((1 - clip[1]! / clip[2]!) / 2) * H - y) < 0.01);
+    }
+  }
+  assert.deepEqual(turned([0, 0, 1], Math.PI / 2).map((n) => Math.round(n)), [1, 0, 0]);
+});
+
+test('from the front a tap on the chest meets the chest first, with what lies behind it after', () => {
+  const hits = musclesAt(mesh, 168, 88, W, H, FRONT).map(slug);
+  assert.equal(topLevelGroupIdOf(hits[0]!), 'chest');
+  assert.ok(hits.length > 2);
+  assert.equal(new Set(hits).size, hits.length, 'each muscle once');
+  assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, 175, 130, W, H, BACK)[0]!)), 'lats');
+  assert.deepEqual(musclesAt(mesh, 5, 5, W, H, FRONT), []);
+  assert.deepEqual(musclesAt(mesh, 5, 5, 0, 0, FRONT), []);
+});
+
+test('the abs are the first thing a tap on the belly meets, not the sheets of the obliques over them', () => {
+  for (const y of [135, 150, 165]) assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, 182, y, W, H, FRONT)[0]!)), 'abs', `${y}`);
+  // Beside the abs the obliques are where they belong.
+  assert.equal(topLevelGroupIdOf(slug(musclesAt(mesh, 160, 155, W, H, FRONT)[0]!)), 'obliques');
+});
+
+test('a fingertip that lands just beside an arm still takes it; one well beside the body takes nothing', () => {
+  let x = 0;
+  while (!musclesAt(mesh, x, 200, W, H, FRONT).length) x++;
+  assert.ok(musclesUnderFinger(mesh, x - 6, 200, W, H, FRONT, 14).length > 0);
+  assert.deepEqual(musclesUnderFinger(mesh, x - 40, 200, W, H, FRONT, 14), []);
+});
+
+const at = (...through: string[]) => ({ through, spot: [0, 0, 0] as const });
+const far = (...through: string[]) => ({ through, spot: [0.5, 0, 0] as const });
+const said = (s: Selection | null) => (s ? (s.chosen.kind === 'group' ? `all ${s.chosen.id}` : s.chosen.slug) : null);
+
+test('taps: the group, then the muscle, then each one behind it, then the first again', () => {
+  const pile = at('mid-chest', 'pec-minor', 'serratus-anterior', 'subscapularis');
+  let s: Selection | null = null;
+  const seen: (string | null)[] = [];
+  for (let i = 0; i < 6; i++) seen.push(said((s = tapped(s, pile, 0.1))));
+  // Through to a shoulder muscle and round again, never back to the group half way.
+  assert.deepEqual(seen, ['all chest', 'mid-chest', 'pec-minor', 'serratus-anterior', 'subscapularis', 'mid-chest']);
+});
+
+test('taps: a wobble is the same place; elsewhere in the group is that muscle; another group starts there; beside clears', () => {
+  const on = tapped(tapped(null, at('mid-chest', 'pec-minor'), 0.1), at('mid-chest', 'pec-minor'), 0.1);
+  assert.equal(said(tapped(on, { through: ['upper-chest'], spot: [0.05, 0, 0] }, 0.1)), 'pec-minor');
+  assert.equal(said(tapped(on, far('upper-chest', 'subclavius'), 0.1)), 'upper-chest');
+  assert.equal(said(tapped(on, far('front-delt'), 0.1)), 'all shoulders');
+  assert.equal(tapped(on, null, 0.1), null);
+  assert.equal(tapped(on, at(), 0.1), null);
+});
+
+test('colours: rest is grey, more work is stronger, a choice is lit and the rest is seen through', () => {
+  assert.equal(heatOf(0, 10), 0);
+  assert.equal(heatOf(3, 0), 0);
+  assert.ok(heatOf(0.01, 10) > 0.2 && heatOf(5, 10) > heatOf(2, 10) && heatOf(10, 10) === 1);
+  const palette = { rest: '#404040', worked: '#C0FF00', lit: '#FFFFFF' };
+  const { looks } = bodyLooks(['soleus', 'mid-chest'], new Map([['mid-chest', 4]]), null, palette);
+  assert.deepEqual([...looks].map((n) => Math.round(n * 255)), [64, 64, 64, 255, 192, 255, 0, 255]);
+  const { looks: with1, lit } = bodyLooks(['soleus', 'mid-chest'], new Map(), { kind: 'group', id: 'calves' }, palette);
+  assert.equal(with1[3], 1);
+  assert.ok(with1[7]! < 0.5);
+  assert.deepEqual([...lit], [1, 0]);
+});
+
+function scene(o: { still?: boolean; draw?: () => void } = {}) {
+  let next: ((now: number) => void) | null = null;
+  let frames = 0;
+  const failures: unknown[] = [];
+  let shown: BodyView = FRONT;
+  const s = createScene(
+    {
+      mesh,
+      renderer: { draw: (v) => ((shown = { ...v }), o.draw?.()) },
+      present: () => frames++,
+      frame: (fn) => {
+        next = fn;
+        return () => (next = null);
+      },
+      onFail: (e) => failures.push(e),
+      still: o.still ?? false,
+    },
+    { ...FRONT, looks: new Float32Array(4), lit: new Float32Array(1) },
+  );
+  let now = 0;
+  const run = (max = 600) => {
+    let n = 0;
+    while (next && n < max) {
+      const f = next as (now: number) => void;
+      next = null;
+      f((now += 16));
+      n++;
+    }
+    return n;
+  };
+  return { s, run, frames: () => frames, failures, shown: () => shown };
+}
+
+test('a body at rest draws nothing: frames come only while something moves', () => {
+  const b = scene();
+  assert.equal(b.run(), 1);
+  assert.equal(b.run(), 0);
+  b.s.turn(0.3);
+  assert.equal(b.run(), 1);
+  b.s.look({ zoom: 1.9, target: [0, 0.4, 0] });
+  const n = b.run();
+  assert.ok(n > 3 && n < 60, `${n} frames to glide in`);
+  assert.equal(b.shown().zoom, 1.9);
+  b.s.fling(6);
+  assert.ok(b.run() < 200, 'a flick runs out');
+  b.s.flip();
+  b.run();
+  assert.ok(Math.abs(Math.cos(b.shown().yaw)) > 0.999);
+});
+
+test('with reduced motion every change is there in one frame', () => {
+  const b = scene({ still: true });
+  b.run();
+  b.s.look({ zoom: 1.9, target: [0, 0.4, 0] });
+  assert.equal(b.run(), 1);
+  assert.equal(b.shown().zoom, 1.9);
+  b.s.fling(6);
+  assert.equal(b.run(), 0);
+});
+
+test('a drawing that fails ends the body once and is never asked again', () => {
+  let broken = false;
+  const b = scene({
+    draw: () => {
+      if (broken) throw new Error('lost');
+    },
+  });
+  b.run();
+  broken = true;
+  b.s.turn(1);
+  b.run();
+  b.s.turn(1);
+  b.s.fling(3);
+  assert.equal(b.run(), 0);
+  assert.equal(b.failures.length, 1);
+});
+
+test('one body at a time: the newest has the stage, and it goes back when that one leaves', () => {
+  const stage = createStage();
+  const [home, exercise] = [Symbol('home'), Symbol('exercise')];
+  let told = 0;
+  stage.subscribe(() => told++);
+  stage.enter(home);
+  stage.enter(exercise);
+  assert.equal(stage.on(), exercise);
+  stage.leave(exercise);
+  assert.equal(stage.on(), home);
+  stage.leave(home);
+  stage.leave(home);
+  assert.equal(stage.on(), null);
+  assert.equal(told, 4);
+});
+
+test('an app that ended during a 3D start waits for a tap next time; a good start leaves nothing behind', () => {
+  const kept = new Map<string, string>();
+  const store = { getItemSync: (k: string) => kept.get(k) ?? null, setItemSync: (k: string, v: string) => void kept.set(k, v), removeItemSync: (k: string) => void kept.delete(k) };
+  const first = createFirstStart(store);
+  assert.equal(first.held(), false);
+  first.starting();
+  // The app ends here. The next launch:
+  const second = createFirstStart(store);
+  assert.equal(second.held(), true);
+  second.allow();
+  assert.equal(second.held(), false);
+  second.starting();
+  second.fine(true);
+  second.starting();
+  assert.equal(kept.size, 0, 'one good start is enough for a launch');
+  assert.equal(createFirstStart(store).held(), false);
+  const closedEarly = createFirstStart(store);
+  closedEarly.starting();
+  closedEarly.fine(false);
+  assert.equal(kept.size, 0);
+});

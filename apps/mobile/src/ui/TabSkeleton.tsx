@@ -57,10 +57,7 @@ function TabSkeleton({ tab, pulses }: { tab: TabName; pulses: boolean }) {
         <>
           {block('100%', 56)}
           {section(
-            <>
-              {label}
-              {block('100%', 72)}
-            </>,
+            block('100%', 280),
           )}
           {section(<View style={{ width: '100%', aspectRatio: 1, borderRadius: t.radius.md, backgroundColor: t.colors.skeleton }} />)}
         </>

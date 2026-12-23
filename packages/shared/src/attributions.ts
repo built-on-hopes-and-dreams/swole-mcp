@@ -1,7 +1,7 @@
 /**
  * Every dataset the app shows values from, with its licence (lifestyle X-10, D-8): the food tables,
  * Open Food Facts, what the Indian set is cooked with, the nutrient reference sets with each document
- * their values were read from, and the exercise catalogue. One list for the app's Attributions page;
+ * their values were read from, the exercise catalogue, and the 3D body. One list for the app's Attributions page;
  * food rows carry their own source (FOOD_SOURCES) and agents get Open Food Facts' attribution with its
  * data. Built from the rows themselves (FOOD_SOURCES, NUTRIENT_REFERENCES), so a new source or
  * reference document shows here with no extra step.
@@ -38,3 +38,9 @@ export function referenceAttributions(): { set: ReferenceSet; label: string; val
 
 /** The exercise catalogue (data/exercises). */
 export const EXERCISE_ATTRIBUTIONS: readonly Attribution[] = [{ id: 'free_exercise_db', title: 'free-exercise-db by yuhonas: base exercises, instructions and images', licence: 'Unlicense (public domain)' }];
+
+/** The 3D body (assets/body). CC BY-SA asks for the makers' names, the licence, and word that it was changed. */
+export const BODY_ATTRIBUTIONS: readonly Attribution[] = [
+  { id: 'z_anatomy', title: 'Z-Anatomy, the libre 3D atlas of anatomy (z-anatomy.com): the muscles, reduced to those you train and simplified for the phone', licence: 'CC BY-SA 4.0, and so is this version of them' },
+  { id: 'bodyparts3d', title: 'BodyParts3D, The Database Center for Life Science: the scans Z-Anatomy is made from', licence: 'CC BY-SA 2.1 Japan' },
+];

@@ -27,4 +27,8 @@ test('a box with its own swipe claims it before the pages around it do', () => {
   const inner = Number(read('features/workout/MuscleSummary.tsx').match(/activeOffsetX: \[-(\d+)/)[1]);
   const outer = Number(read('ui/pages/SwipePages.tsx').match(/const SIDEWAYS = (\d+)/)[1]);
   assert.ok(inner < outer);
+  // The 3D body turns under the finger before the box it is in turns its page (ADR 0067).
+  const body = read('features/muscles/MuscleBody.tsx');
+  assert.ok(Number(body.match(/const SIDEWAYS = (\d+)/)[1]) < inner);
+  assert.match(body, /activeOffsetX: \[-SIDEWAYS, SIDEWAYS\],\n\s+failOffsetY/);
 });

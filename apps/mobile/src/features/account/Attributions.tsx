@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { COOKING_ATTRIBUTIONS, EXERCISE_ATTRIBUTIONS, FOOD_ATTRIBUTIONS, referenceAttributions, type Attribution } from '@swole/shared';
+import { BODY_ATTRIBUTIONS, COOKING_ATTRIBUTIONS, EXERCISE_ATTRIBUTIONS, FOOD_ATTRIBUTIONS, referenceAttributions, type Attribution } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Body, Kicker, Label } from '../../ui/Text';
 
@@ -32,7 +32,7 @@ function Group({ title, about, items }: { title: string; about: string; items: r
  * Profile > Attributions (lifestyle X-10, 2.10): every dataset the app shows values from, with its
  * licence, from the shared list (attributions.ts): food tables and Open Food Facts, what the Indian
  * dishes are cooked with, each nutrient reference set with the documents its values come from (or
- * "not entered"), and the exercise catalogue.
+ * "not entered"), the exercise catalogue, and the 3D body.
  */
 export function AttributionsList() {
   const t = useTheme();
@@ -48,6 +48,7 @@ export function AttributionsList() {
         ))}
       </View>
       <Group title="Exercises" about="The exercise catalogue." items={EXERCISE_ATTRIBUTIONS} />
+      <Group title="3D body" about="The muscles you turn and tap." items={BODY_ATTRIBUTIONS} />
     </View>
   );
 }

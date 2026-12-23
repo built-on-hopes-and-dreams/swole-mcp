@@ -28,4 +28,6 @@ test('every dataset and licence, every reference document', async (t: TestContex
     for (const src of ref.sources) assert.ok(s.includes(JSON.stringify(src).slice(1, -1)), src);
   }
   assert.match(s, /free-exercise-db/);
+  assert.match(s, /Z-Anatomy/);
+  assert.match(s, /CC BY-SA 4.0/);
 });

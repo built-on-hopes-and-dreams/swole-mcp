@@ -1,9 +1,10 @@
-import { createContext, use, useMemo, useRef, type ComponentRef, type ReactNode } from 'react';
+import { createContext, use, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewProps, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { useTheme } from '../../theme/ThemeProvider';
 import { fieldClearance } from '../keyboard/covered';
+import { PageMovesContext, createPageMoves } from '../inView';
 import { useKeypadHost } from './Keypad';
 
 type Target = ComponentRef<typeof View> | null;
@@ -30,6 +31,7 @@ export const useRevealAbovePad = () => use(RevealContext);
  * - System keyboard: react-native-keyboard-controller's KeyboardAwareScrollView keeps the focused
  *   input (and its caret, as a note grows) above the keyboard, frame by frame
  *   (https://kirillzyusko.github.io/react-native-keyboard-controller/docs/api/components/keyboard-aware-scroll-view).
+ * - It tells what is in it that it moved (ui/inView), so something heavy can stop while it is off the screen.
  * - `rises`: inside a sheet that moves up for either keyboard, by how much at most (ui/drawer/Drawer).
  */
 export function KeypadScrollView({ children, onScroll, rises = 0, ...props }: KeyboardAwareScrollViewProps & { children?: ReactNode; rises?: number }) {
@@ -39,6 +41,7 @@ export function KeypadScrollView({ children, onScroll, rises = 0, ...props }: Ke
   const frame = useRef<ComponentRef<typeof View>>(null);
   const ref = useRef<KeyboardAwareScrollViewRef>(null);
   const y = useRef(0);
+  const [moves] = useState(createPageMoves);
   const shownAt = useRef<number | null>(null);
   const padH = host?.height ?? 0;
   const open = host?.open ?? false;
@@ -81,24 +84,27 @@ export function KeypadScrollView({ children, onScroll, rises = 0, ...props }: Ke
   }, [margin, padH, rises, t.motion.base, win.height]);
 
   return (
-    <RevealContext value={reveal}>
-      <View ref={frame} collapsable={false} style={{ flex: 1 }}>
-        <KeyboardAwareScrollView
-          ref={ref}
-          bottomOffset={fieldClearance({ air: t.space.lg, rises })}
-          // The app keypad closes the system keyboard; scrolling back then would undo its own reveal.
-          disableScrollOnKeyboardHide
-          scrollEventThrottle={16}
-          {...props}
-          onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
-            y.current = e.nativeEvent.contentOffset.y;
-            onScroll?.(e);
-          }}
-        >
-          {children}
-          <Animated.View style={spacer} />
-        </KeyboardAwareScrollView>
-      </View>
-    </RevealContext>
+    <PageMovesContext value={moves}>
+      <RevealContext value={reveal}>
+        <View ref={frame} collapsable={false} style={{ flex: 1 }}>
+          <KeyboardAwareScrollView
+            ref={ref}
+            bottomOffset={fieldClearance({ air: t.space.lg, rises })}
+            // The app keypad closes the system keyboard; scrolling back then would undo its own reveal.
+            disableScrollOnKeyboardHide
+            scrollEventThrottle={16}
+            {...props}
+            onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
+              y.current = e.nativeEvent.contentOffset.y;
+              moves.moved();
+              onScroll?.(e);
+            }}
+          >
+            {children}
+            <Animated.View style={spacer} />
+          </KeyboardAwareScrollView>
+        </View>
+      </RevealContext>
+    </PageMovesContext>
   );
 }

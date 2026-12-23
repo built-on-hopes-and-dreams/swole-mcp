@@ -178,6 +178,14 @@ export const voltGlyphs: GlyphSet = {
     </Svg>
   ),
   // Muscles worked: a flexed arm.
+  // A route from where you set off to a flag's ring at its end.
+  distance: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="5.5" cy="18.5" r="2.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Circle cx="18.5" cy="5.5" r="2.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M8 18.5h7.5a3.25 3.25 0 000-6.5h-7a3.25 3.25 0 010-6.5H16" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
   muscle: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path

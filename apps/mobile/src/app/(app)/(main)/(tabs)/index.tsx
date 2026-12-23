@@ -2,15 +2,15 @@ import { useMemo } from 'react';
 import { Link, router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useProfile } from '../../../../features/profile/data';
-import { useExerciseFacts } from '../../../../features/exercises/catalog';
 import { useNextRoutineWorkouts } from '../../../../features/routines/hooks';
 import { dayLabel, templateName } from '../../../../features/routines/format';
 import { useStartRoutineWorkout } from '../../../../features/routines/useStart';
 import { useTemplates } from '../../../../features/templates/hooks';
 import { useRunningWorkout } from '../../../../features/workout/hooks';
-import { workoutStats } from '../../../../features/workout/format';
+import { TrainingCard } from '../../../../features/workout/TrainingCard';
+import { useTrainingWindow } from '../../../../features/workout/useTrainingWindow';
+import { MusclesTrained } from '../../../../features/muscles/MusclesTrained';
 import { TrainingCalendar } from '../../../../features/calendar/TrainingCalendar';
-import { useWorkoutHistory } from '../../../../features/workout/history';
 import { CouldntSync, WaitingOnSync } from '../../../../features/sync/CouldntSync';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
@@ -20,18 +20,16 @@ import { TabHeader } from '../../../../ui/TabHeader';
 import { Screen } from '../../../../ui/Screen';
 import { TabBody } from '../../../../ui/TabSkeleton';
 import { TextButton } from '../../../../ui/TextButton';
-import { StatStrip } from '../../../../ui/StatStrip';
 import { Label } from '../../../../ui/Text';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useLiveAdding } from '../../../../data/useMarks';
 import { useUserScope } from '../../../../user/UserScope';
 
-const WEEK_MS = 7 * 24 * 3600 * 1000;
-
 /**
  * Home: one focal action (resume, today's routine workout, or start), what routines have next,
- * this week at a glance, and the month of training as a calendar (ADR 0041).
+ * the last 7, 14 or 30 days in numbers, the month of training as a calendar (ADR 0041), and the muscles
+ * trained in those days on the 3D body, with the balance between them under it (ADR 0067).
  */
 export default function Dashboard() {
   const { profile } = useProfile();
@@ -59,10 +57,9 @@ export default function Dashboard() {
 /** Everything under the greeting. */
 function Home() {
   const t = useTheme();
-  const { profile, units } = useProfile();
+  const { units } = useProfile();
   const active = useRunningWorkout();
-  const history = useWorkoutHistory(30);
-  const facts = useExerciseFacts();
+  const { days, setDays, window } = useTrainingWindow();
   const planned = useNextRoutineWorkouts();
   const templates = useTemplates();
   const names = useMemo(() => new Map(templates.map((r) => [r.template.id, r.template.name])), [templates]);
@@ -72,17 +69,6 @@ function Home() {
   const listed = planned.filter((p) => p !== focal);
   // A routine an agent is making shows here before it has a day to list.
   const addingRoutines = useLiveAdding(useUserScope().marks, 'routines');
-
-  const week = useMemo(() => {
-    const since = Date.now() - WEEK_MS;
-    const recent = history.filter((w) => Date.parse(w.startedAt) >= since);
-    const stats = workoutStats({ exercises: recent.flatMap((w) => w.exercises) }, { facts, bodyMassKg: profile.bodyMassKg }, units);
-    return [
-      { label: 'Workouts', value: String(recent.length) },
-      { label: 'Sets', value: stats.sets.text },
-      { label: 'Volume', value: stats.volume.text },
-    ];
-  }, [history, facts, profile.bodyMassKg, units]);
 
   return (
     <>
@@ -123,13 +109,15 @@ function Home() {
         </View>
       ) : null}
 
-      <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-        <Label>Last 7 days</Label>
-        <StatStrip stats={week} />
+      <View style={{ marginTop: t.space.xl }}>
+        <TrainingCard days={days} onDays={setDays} window={window} units={units} />
       </View>
 
       <View style={{ marginTop: t.space.xl, paddingBottom: active ? 80 : 0 }}>
         <TrainingCalendar />
+        <View style={{ marginTop: t.space.xl }}>
+          <MusclesTrained days={days} work={window.work} />
+        </View>
         <WaitingOnSync style={{ marginTop: t.space.xl }} />
         <CouldntSync style={{ marginTop: t.space.xl }} />
       </View>

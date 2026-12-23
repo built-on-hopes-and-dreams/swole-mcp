@@ -14,7 +14,7 @@
     "dev:api": "turbo run dev --ui=tui --filter=@swole/api",
     "dev:mobile": "turbo run dev --ui=tui --filter=@swole/mobile",
     "typecheck": "node scripts/check/case-names.mjs && turbo run typecheck",
-    "test": "node --test \"scripts/check/*.test.mjs\" \"scripts/dev/*.test.mjs\" && node --conditions=@swole/source --import tsx --test \"scripts/catalog/*.test.ts\" \"scripts/db/*.test.ts\" \"scripts/foods/*.test.ts\" && npm run catalog:check && npm run foods:check && npm run db:check && turbo run test",
+    "test": "node --test \"scripts/check/*.test.mjs\" \"scripts/dev/*.test.mjs\" && node --conditions=@swole/source --import tsx --test \"scripts/catalog/*.test.ts\" \"scripts/db/*.test.ts\" \"scripts/foods/*.test.ts\" && npm run catalog:check && npm run foods:check && npm run body:check && npm run db:check && turbo run test",
     "db:start": "node scripts/dev/supabase-local.mjs start",
     "db:stop": "node scripts/dev/supabase-local.mjs stop",
     "db:reset": "node scripts/dev/supabase-local.mjs db reset",
@@ -28,6 +28,8 @@
     "foods:check": "node --conditions=@swole/source --import tsx scripts/foods/build.ts --check",
     "foods:accept": "node --conditions=@swole/source --import tsx scripts/foods/accept.ts",
     "foods:embed": "node --conditions=@swole/source --import tsx scripts/foods/embed.ts",
+    "body:build": "node --import tsx scripts/body/build.mjs",
+    "body:check": "node --import tsx scripts/body/build.mjs --check",
     "catalog:compare": "node --conditions=@swole/source --import tsx scripts/catalog/compare.ts",
     "db:registry": "node --conditions=@swole/source --import tsx scripts/db/registry.ts",
     "db:checks": "node --conditions=@swole/source --import tsx scripts/db/checks.ts",
@@ -47,6 +49,7 @@
     "deploy": "npm run deploy:check && npm run deploy:db && npm run deploy:api && npm run deploy:mobile && npm run deploy:photos"
   },
   "devDependencies": {
+    "meshoptimizer": "^1.3.0",
     "patch-package": "^8.0.1",
     "postgres": "^4.3.0",
     "supabase": "^3.6.0",

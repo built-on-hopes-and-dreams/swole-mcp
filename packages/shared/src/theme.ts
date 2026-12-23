@@ -232,11 +232,12 @@ export const GLYPH_SLOTS = [
   'qr',
   'person.add',
   'trophy',
-  // Workout stats and sections (ADR 0034): sets done, volume, an exercise, muscles worked.
+  // Workout stats and sections (ADR 0034): sets done, volume, an exercise, muscles worked; distance covered (ADR 0067).
   'layers',
   'plate',
   'dumbbell',
   'muscle',
+  'distance',
   // Library shelves (ADR 0040): a saved plan, a calendar month (routines).
   'template',
   'calendar',

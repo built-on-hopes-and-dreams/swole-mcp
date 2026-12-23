@@ -1,7 +1,8 @@
 Z-Anatomy gym-muscle derivative
 ================================
 
-`muscles.glb` (and the front/back SVG overlays) are a reduced export of
+`muscles.glb`, `muscles-pick.bin`, `body.bin` (simplified from it, with the
+obliques' front sheets cut away over the abs) and the front/back SVG overlays are a reduced export of
 skeletal muscles from Z-Anatomy / BodyParts3D. Organs, vessels, nerves,
 fascia, and non-training muscles are omitted.
 

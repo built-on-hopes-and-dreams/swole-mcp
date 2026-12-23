@@ -2,16 +2,21 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
-import { muscleStimulus, stimulusByGroup, type MuscleGroupStimulus, type MuscleShare, type Workout } from '@swole/shared';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
+import { muscleStimulus, stimulusByGroup, stimulusByMuscle, type MuscleGroupStimulus, type MuscleShare, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { accentFill } from '../../ui/energy';
 import { Collapsible } from '../../ui/Collapsible';
 import { draggedOffset, settledPage } from '../../ui/pages/settle';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { useExerciseFacts } from '../exercises/catalog';
+import { MuscleBody } from '../muscles/MuscleBody';
+import { MuscleReadout } from '../muscles/MuscleReadout';
+import type { Selection } from '../muscles/selection';
 
 const PAGES = ['Muscles', 'Body'] as const;
+/** Height of the 3D body on its page, px. */
+const BODY_HEIGHT = 320;
 const SPRING = { damping: 26, stiffness: 260, overshootClamping: true };
 
 /**
@@ -19,7 +24,8 @@ const SPRING = { damping: 26, stiffness: 260, overshootClamping: true };
  * ADR 0040) where it goes, each group with its share of the whole. Two pages in the box itself,
  * swiped sideways:
  * 1. muscle groups (Chest, Back, …); tap a group for its muscles,
- * 2. the body view: the slot for the 3D body (docs/features/body-3d.md), not built yet.
+ * 2. the same work on the 3D body (ADR 0067), to turn and tap. A sideways drag that starts on the body
+ *    turns it; one beside or under it, or a tap on the dots, goes back to the groups.
  * The header folds the whole box; its title is in the kicker style, like stat labels. Framed (the
  * default), the box has its own fill and corners; unframed, it is a row of a band that gives the
  * fill (the active workout's summary, ADR 0033).
@@ -56,15 +62,18 @@ export function MuscleSummary({
   const [page, setPage] = useState(0);
   const facts = useExerciseFacts();
   // Recomputed only when the exercises change, not on every render of the screen around it.
-  const groups = useMemo(() => {
-    if (!ready) return [];
+  const stimulus = useMemo((): Record<string, number> => {
+    if (!ready) return {};
     if (muscles) {
       const shares: Record<string, number> = {};
       for (const m of muscles) shares[m.slug] = (shares[m.slug] ?? 0) + m.share;
-      return stimulusByGroup(shares);
+      return shares;
     }
-    return stimulusByGroup(muscleStimulus(workout, { facts, bodyMassKg }));
+    return muscleStimulus(workout, { facts, bodyMassKg });
   }, [ready, muscles, workout?.exercises, facts, bodyMassKg]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => stimulusByGroup(stimulus), [stimulus]);
+  const work = useMemo(() => stimulusByMuscle(stimulus), [stimulus]);
+  const [selection, setSelection] = useState<Selection | null>(null);
   // An exercise's groups read as shares of the whole ("Chest 62%"); a workout's only as bars.
   const total = muscles ? groups.reduce((n, g) => n + g.value, 0) : 0;
   const x = useSharedValue(0); // offset of the page strip
@@ -84,6 +93,20 @@ export function MuscleSummary({
     x.value = -at.value * width;
   }, [width, w, x, at]);
 
+  const goTo = (target: number) => {
+    'worklet';
+    if (target !== at.value) {
+      // The box eases from this page's height to the next one's, then the next one is in the flow.
+      boxH.value = pageH.value[at.value]!;
+      boxH.value = withSpring(pageH.value[target]!, SPRING, (finished) => {
+        'worklet';
+        if (finished) boxH.value = -1;
+      });
+    }
+    at.value = target;
+    x.value = withSpring(-target * w.value, SPRING);
+    scheduleOnRN(setPage, target);
+  };
   const pan = usePanGesture({
     enabled: open && width > 0,
     activeOffsetX: [-12, 12],
@@ -94,18 +117,7 @@ export function MuscleSummary({
     },
     onDeactivate: (e) => {
       'worklet';
-      const target = settledPage({ at: at.value, count: PAGES.length, dragged: e.translationX, velocity: e.velocityX, width: w.value });
-      if (target !== at.value) {
-        // The box eases from this page's height to the next one's, then the next one is in the flow.
-        boxH.value = pageH.value[at.value]!;
-        boxH.value = withSpring(pageH.value[target]!, SPRING, (finished) => {
-          'worklet';
-          if (finished) boxH.value = -1;
-        });
-      }
-      at.value = target;
-      x.value = withSpring(-target * w.value, SPRING);
-      scheduleOnRN(setPage, target);
+      goTo(settledPage({ at: at.value, count: PAGES.length, dragged: e.translationX, velocity: e.velocityX, width: w.value }));
     },
   });
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -133,7 +145,7 @@ export function MuscleSummary({
         <Kicker tone="muted" style={{ flex: 1 }} numberOfLines={1}>
           {page === 0 ? title : 'Body'}
         </Kicker>
-        {open ? <Dots page={page} /> : null}
+        {open ? <Dots page={page} onPress={() => scheduleOnUI(goTo, 1 - page)} /> : null}
         {/* Shown only once the box can open. */}
         {ready ? <Chevron open={open} /> : null}
       </Pressable>
@@ -155,8 +167,14 @@ export function MuscleSummary({
                     groups.map((g) => <GroupRow key={g.groupId} group={g} max={groups[0]!.value} total={total} />)
                   )}
                 </View>
-                <View onLayout={measure(1)} style={[{ width, minHeight: 160, alignItems: 'center', justifyContent: 'center', padding: t.space.md }, placed(1)]}>
-                  <Label>3D body view not built yet</Label>
+                <View onLayout={measure(1)} style={[{ width, paddingHorizontal: t.space.md, paddingBottom: t.space.md, gap: t.space.sm }, placed(1)]}>
+                  {/* Only while its page shows: the body is the heavy one. */}
+                  {page === 1 && open ? (
+                    <MuscleBody work={work} selection={selection} onSelect={setSelection} height={BODY_HEIGHT} label={`3D body. ${title}: ${groups.slice(0, 3).map((g) => g.label).join(', ')}.`} />
+                  ) : (
+                    <View style={{ height: BODY_HEIGHT }} />
+                  )}
+                  <MuscleReadout work={work} selection={selection} onSelect={setSelection} none={muscles ? 'Not used' : 'Not worked'} />
                 </View>
               </Animated.View>
             </Animated.View>
@@ -167,15 +185,21 @@ export function MuscleSummary({
   );
 }
 
-/** Which page is showing: one dash per page, the current one lit. */
-function Dots({ page }: { page: number }) {
+/** Which page is showing, one dot per page, the current one lit; a tap goes to the other. */
+function Dots({ page, onPress }: { page: number; onPress: () => void }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', gap: 4 }} accessibilityLabel={`Page ${page + 1} of ${PAGES.length}, swipe for ${PAGES[1 - page]}`}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={16}
+      accessibilityRole="button"
+      accessibilityLabel={`Page ${page + 1} of ${PAGES.length}. Show ${PAGES[1 - page]}`}
+      style={{ flexDirection: 'row', gap: 4, padding: t.space.xs }}
+    >
       {PAGES.map((p, i) => (
         <View key={p} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: i === page ? t.colors.accent : t.colors.line }} />
       ))}
-    </View>
+    </Pressable>
   );
 }
 
