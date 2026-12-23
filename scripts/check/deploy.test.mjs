@@ -6,6 +6,7 @@ import { parse } from 'yaml';
 import { apiDatabaseUrl, scramVerifier } from '../deploy/api-login.mjs';
 import { checkAll, checkGoogle } from '../deploy/check.mjs';
 import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
+import { progress } from '../deploy/app-build.mjs';
 import { appEnv, usable } from '../deploy/mobile.mjs';
 import { line } from '../deploy/recent-saves.mjs';
 import { applySettings, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
@@ -192,4 +193,16 @@ test('the recent-saves check runs by hand on main alone, with the database keys 
     line({ command: 'update_profile', status: 'rejected', numbered: false, issued_at: at, committed_at: at, code: 'integrity', reason: null, constraint: 'Failing row (68, x@y.z)' }),
     '2026-12-23T15:20:00  issued 2026-12-23T15:20:00  update_profile  rejected  no change number  code=integrity  constraint=?',
   );
+});
+
+test('following an app build: it ends when the build does, says why a failed one failed, and its workflow holds one key, on main only', () => {
+  const row = { id: 'b1', appBuildVersion: '10', gitCommitHash: 'e075c5a4accb', status: 'IN_PROGRESS' };
+  assert.deepEqual(progress(row, 'https://expo.dev/p'), { said: 'build 10 of e075c5a: IN PROGRESS. https://expo.dev/p/builds/b1', over: false, failed: false });
+  assert.deepEqual([progress({ ...row, status: 'FINISHED' }, '').over, progress({ ...row, status: 'finished' }, '').failed], [true, false]);
+  const broke = progress({ ...row, status: 'ERRORED', error: { message: 'Gradle failed' } }, '');
+  assert.ok(broke.over && broke.failed && broke.said.endsWith('Gradle failed'));
+  const w = parse(readFileSync(new URL('../../.github/workflows/app-build.yml', import.meta.url), 'utf8'));
+  assert.deepEqual(w.permissions, { contents: 'read' });
+  assert.match(w.jobs.follow.if, /^github\.ref == 'refs\/heads\/main' && /);
+  assert.deepEqual(w.jobs.follow.steps.flatMap((s) => Object.keys(s.env ?? {})), ['EXPO_TOKEN']);
 });
