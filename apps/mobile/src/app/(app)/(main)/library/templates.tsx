@@ -2,8 +2,8 @@ import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { planSummary } from '../../../../features/templates/format';
-import { useTemplateEditor, useTemplates } from '../../../../features/templates/hooks';
-import { STARTERS, starterSeed } from '../../../../features/templates/starters';
+import { useTemplateChoices, useTemplateEditor } from '../../../../features/templates/hooks';
+import { starterSeed } from '../../../../features/templates/starters';
 import { useOpenTemplateEditor } from '../../../../features/templates/useOpenEditor';
 import { workoutDate } from '../../../../features/workout/WorkoutList';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -22,7 +22,8 @@ import { AgentAdding } from '../../../../features/live/AgentAdding';
  */
 export default function TemplatesPage() {
   const t = useTheme();
-  const rows = useTemplates();
+  const choices = useTemplateChoices();
+  const rows = choices.saved ? choices.rows : [];
   const draft = useTemplateEditor((s) => (s.dirty ? s.draft : null));
   const openEditor = useOpenTemplateEditor();
 
@@ -43,7 +44,7 @@ export default function TemplatesPage() {
       <GhostButton label="New template" glyph="plus" onPress={() => void openEditor(null)} />
       <AgentAdding root="templates" thing="a template" />
 
-      {rows.length > 0 ? (
+      {choices.saved ? (
         <View style={{ marginTop: t.space.xl }}>
           <NavList>
             {rows.map(({ template: tpl, lastUsed }) => (
@@ -64,7 +65,7 @@ export default function TemplatesPage() {
         <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
           <Label>Or start from one of these</Label>
           <NavList>
-            {STARTERS.map((s) => (
+            {choices.starters.map((s) => (
               <NavRow
                 key={s.key}
                 label={`${s.note} · ${planSummary(s.exercises)}`}

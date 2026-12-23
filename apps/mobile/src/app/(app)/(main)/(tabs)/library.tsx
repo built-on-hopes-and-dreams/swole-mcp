@@ -10,8 +10,8 @@ import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { nextLabel } from '../../../../features/routines/format';
 import { useRoutines } from '../../../../features/routines/hooks';
-import { useTemplateEditor, useTemplates } from '../../../../features/templates/hooks';
-import { STARTERS, starterSeed } from '../../../../features/templates/starters';
+import { useTemplateChoices, useTemplateEditor } from '../../../../features/templates/hooks';
+import { starterSeed } from '../../../../features/templates/starters';
 import { useOpenTemplateEditor } from '../../../../features/templates/useOpenEditor';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Screen } from '../../../../ui/Screen';
@@ -46,7 +46,8 @@ function Shelves() {
   const all = useExercises();
   const favorites = useFavorites();
   const stats = useExerciseStats();
-  const templates = useTemplates();
+  const choices = useTemplateChoices();
+  const templates = choices.saved ? choices.rows : [];
   const draft = useTemplateEditor((s) => (s.dirty ? s.draft : null));
   const openEditor = useOpenTemplateEditor();
   const routines = useRoutines();
@@ -90,11 +91,11 @@ function Shelves() {
             <TemplateTile template={tpl} lastUsed={lastUsed} width={w.wide} onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })} />
           </AgentRow>
         ))}
-        {templates.length === 0
-          ? STARTERS.map((s) => (
-              <TemplateTile key={s.key} template={{ name: s.name, exercises: s.exercises }} lastUsed={null} width={w.wide} onPress={() => void openEditor(null, starterSeed(s, Crypto.randomUUID))} />
-            ))
-          : null}
+        {choices.saved
+          ? null
+          : choices.starters.map((s) => (
+              <TemplateTile key={s.key} template={{ name: s.name, exercises: s.exercises }} starter lastUsed={null} width={w.wide} onPress={() => void openEditor(null, starterSeed(s, Crypto.randomUUID))} />
+            ))}
         <NewTile width={w.small} label="New template" line="Plan it once" onPress={() => void openEditor(null)} />
       </Shelf>
 
@@ -110,7 +111,7 @@ function Shelves() {
             <RoutineTile name={routine.name} overview={overview} next={nextLabel(overview, names)} width={w.wide} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: routine.id } })} />
           </AgentRow>
         ))}
-        {templates.length === 0 ? (
+        {!choices.saved ? (
           <NewTile width={w.wide} label="Save a template first" line="A routine plans your templates over the weeks" onPress={() => router.push('/library/templates')} />
         ) : (
           <NewTile width={w.small} label="New routine" line="Plan your weeks" onPress={() => router.push('/routine/edit')} />

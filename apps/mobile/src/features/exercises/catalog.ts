@@ -1,6 +1,5 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { ExercisePref, ExerciseSummary, StatContext } from '@swole/shared';
-import type { BundledExercises } from '../../data/catalog';
 import { useLocal } from '../../data/hooks';
 import { useProfile } from '../profile/data';
 import { useUserScope } from '../../user/UserScope';
@@ -65,21 +64,4 @@ export function useExerciseStats(): ReadonlyMap<string, ExerciseSummary> {
   const bodyMassKg = useProfile().profile.bodyMassKg ?? null;
   // Read again when a finished workout or an exercise changes, never on the running workout's ticks.
   return useLocal(engine, STATS_TABLES, () => readExerciseStats(engine, library, bodyMassKg), [library, bodyMassKg], () => `${finishedRev(engine)}|${library.version()}`);
-}
-
-/** The catalogue snapshot built into the app (scripts/catalog/build.ts). Read once, on first use. */
-function loadBundledCatalog(): BundledExercises {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  return require('./catalog-snapshot.json') as BundledExercises;
-}
-
-let bundled: Map<string, LibraryExercise> | null = null;
-/** The catalogue as built into the app, for fixed data that can't wait for a signed-in user. */
-export function bundledExercise(id: string): LibraryExercise | undefined {
-  const base = loadBundledCatalog();
-  bundled ??= new Map([
-    ...(base.retired ?? []).map((e): [string, LibraryExercise] => [e.id, { ...e, custom: false, deleted: true, changedAt: null }]),
-    ...base.exercises.map((e): [string, LibraryExercise] => [e.id, { ...e, custom: false, deleted: false, changedAt: null }]),
-  ]);
-  return bundled.get(id);
 }

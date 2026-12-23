@@ -73,11 +73,15 @@ function Badge({ text }: { text: string }) {
   );
 }
 
-/** A template on the shelf: how big it is, its name, the exercises in it, and when you last trained it. `draft`: your unsaved edit. */
-export function TemplateTile({ template, lastUsed, draft = false, width, onPress }: { template: { name: string; exercises: readonly Pick<WorkoutExercise, 'name' | 'sets'>[] }; lastUsed: string | null; draft?: boolean; width: number; onPress: () => void }) {
+/**
+ * A template on the shelf: how big it is, its name, the exercises in it, and when you last trained it.
+ * `draft`: your unsaved edit. `starter`: a starter plan (templates/choices.ts), not a template of
+ * yours, so it says so instead of "Not used yet".
+ */
+export function TemplateTile({ template, lastUsed, draft = false, starter = false, width, onPress }: { template: { name: string; exercises: readonly Pick<WorkoutExercise, 'name' | 'sets'>[] }; lastUsed: string | null; draft?: boolean; starter?: boolean; width: number; onPress: () => void }) {
   const t = useTheme();
   const name = template.name.trim() || 'New template';
-  const when = draft ? 'Not saved yet · continue editing' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
+  const when = draft ? 'Not saved yet · continue editing' : starter ? 'Starter plan · open it to make it yours' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
   return (
     <Tile width={width} accent={draft} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`} style={{ padding: t.space.md, gap: t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>

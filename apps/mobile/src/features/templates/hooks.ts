@@ -1,9 +1,11 @@
+import { useMemo } from 'react';
 import { useStore } from 'zustand';
 import { compareInstants, type Template, type Workout } from '@swole/shared';
 import { useLocal } from '../../data/hooks';
 import { useUserScope } from '../../user/UserScope';
 import { WORKOUT_TABLES, finishedRev, finishedWorkouts } from '../workout/read';
 import { useFinishedLocal } from '../workout/history';
+import { templateChoices, type TemplateChoices } from './choices';
 import { TEMPLATE_TABLES, type TemplateEditorActions, type TemplateEditorState } from './templates';
 
 export interface TemplateRow {
@@ -35,6 +37,12 @@ export function useTemplates(): TemplateRow[] {
     [],
     () => `${engine.version(TEMPLATE_TABLES)}|${finishedRev(engine)}`,
   );
+}
+
+/** What the user can start a plan from: their templates, else the starters (choices.ts). The one read every screen that offers templates uses. */
+export function useTemplateChoices(): TemplateChoices {
+  const rows = useTemplates();
+  return useMemo(() => templateChoices(rows), [rows]);
 }
 
 /** One template, deleted ones included (a workout's link still names it). */
