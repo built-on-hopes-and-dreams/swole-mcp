@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { BODY_FAT_METHODS, type BodyFatMethod, type BodyFatReading } from '@swole/shared';
 import { useAggregate } from '../../../../data/hooks';
 import { guarded, undoable } from '../../../../features/diet/actions';
-import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
+import { atOnDay, dayInWords, useShownDay } from '../../../../features/diet/days';
 import { dayOfAt } from '../../../../features/body/hooks';
 import { METHOD_LABEL } from '../../../../features/body/format';
 import { atTime, clockOf } from '../../../../features/lifestyle/time';
@@ -108,7 +108,7 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
         ))}
       </View>
       <Label>Methods disagree by several points, so each is charted on its own.</Label>
-      <TimeField label={`Time, ${dayTitle(day).toLowerCase()}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
+      <TimeField label={`Time, ${dayInWords(day)}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
       <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} />
       <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />
       {saved ? (

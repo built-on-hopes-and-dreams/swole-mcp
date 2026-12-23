@@ -6,7 +6,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
 import { Kicker, Label } from '../../ui/Text';
 import { quiet, undoable } from '../diet/actions';
-import { dayTitle } from '../diet/days';
+import { dayInWords, dayTitle } from '../diet/days';
 import type { CycleDay } from './hooks';
 
 const FLOW_LABEL: Record<(typeof CYCLE_FLOWS)[number], string> = { spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy', unspecified: 'Period' };
@@ -27,7 +27,7 @@ export const CycleMarks = memo(function CycleMarks({ engine, day, marks }: { eng
         {CYCLE_FLOWS.map((f) => (
           <Chip key={f} label={FLOW_LABEL[f]} active={mark?.flow === f} onPress={() => void quiet(engine, 'log_cycle_marker', { day, flow: f })} />
         ))}
-        {mark ? <Chip label="Not a period day" onPress={() => void undoable(engine, 'delete_cycle_marker', { markerId: mark.id }, `Took the mark off ${dayTitle(day).toLowerCase()}`)} /> : null}
+        {mark ? <Chip label="Not a period day" onPress={() => void undoable(engine, 'delete_cycle_marker', { markerId: mark.id }, `Took the mark off ${dayInWords(day)}`)} /> : null}
       </View>
       <Label>{`${marks.length} marked ${marks.length === 1 ? 'day' : 'days'} in this range. Only you see these.`}</Label>
     </View>

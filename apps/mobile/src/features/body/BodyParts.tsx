@@ -17,7 +17,7 @@ import { StatStrip } from '../../ui/StatStrip';
 import { TimeChart } from '../../ui/TimeChart';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { AgentRow } from '../live/AgentRow';
-import { dayTitle } from '../diet/days';
+import { dayInWords, dayTitle } from '../diet/days';
 import { HIDDEN, METHOD_LABEL, dayOfAt, changeText, directionWord, lengthText, percentText, rateText, seriesKey, siteLabel, weightText } from './format';
 
 export type BodyData = CommandOutput<'list_body'>;
@@ -184,7 +184,7 @@ export const BodyFatPanel = memo(function BodyFatPanel({
       ) : (
         <Body tone="muted">No body-fat readings in this range.</Body>
       )}
-      {latest ? <Label>{derived ? `Lean and fat mass are worked out from ${dayTitle(dayOfAt(latest.at)).toLowerCase()}'s weigh-in.` : 'Lean and fat mass need a weigh-in on the day of the reading.'}</Label> : null}
+      {latest ? <Label>{derived ? `Lean and fat mass are worked out from ${dayInWords(dayOfAt(latest.at))}'s weigh-in.` : 'Lean and fat mass need a weigh-in on the day of the reading.'}</Label> : null}
       {methods.length > 1 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Method">
           {methods.map((m) => (

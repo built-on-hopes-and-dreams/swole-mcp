@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { MEASUREMENT_SITES, UNITS } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
-import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
+import { atOnDay, dayInWords, dayTitle, useShownDay } from '../../../../features/diet/days';
 import { useLifestyleSettings } from '../../../../features/diet/hooks';
 import { lengthText, seriesKey, siteLabel } from '../../../../features/body/format';
 import { dayOfAt } from '../../../../features/body/hooks';
@@ -76,7 +76,7 @@ export default function MeasureScreen() {
                   <FieldFrame label={`${siteLabel(r)} (${UNITS[units.body_length].symbol})`}>
                     <NumberCell si={values[seriesKey(r)]} unit={units.body_length} locked={false} label={siteLabel(r)} group="tape" order={i} onCommit={(si) => setValues((v) => { const n = { ...v }; if (si != null && si > 0) n[seriesKey(r)] = si; else delete n[seriesKey(r)]; return n; })} />
                   </FieldFrame>
-                  <Label>{prev ? `Last: ${lengthText(units, prev.lengthM)}, ${dayTitle(dayOfAt(prev.at)).toLowerCase()}` : `First ${site.label.toLowerCase()} measurement`}</Label>
+                  <Label>{prev ? `Last: ${lengthText(units, prev.lengthM)}, ${dayInWords(dayOfAt(prev.at))}` : `First ${site.label.toLowerCase()} measurement`}</Label>
                 </View>
               </View>
             );

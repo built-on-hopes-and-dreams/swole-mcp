@@ -113,7 +113,7 @@ async function scrollTo(what, by = 0.45) {
   picture('not-found');
   throw new Error(`${what} isn't on the page. On the screen: ${words()}`);
 }
-/** What the app holds, MB: read from the kernel, since `dumpsys meminfo` stops this emulator while a 3D view is open. */
+/** What the app holds, MB, as the kernel counts it. */
 const memory = () => Number(sh('cat', `/proc/${pid()}/status`).match(/VmRSS:\s+(\d+)/)?.[1] ?? 0) / 1024;
 const BODY = /^3D body[.,]/;
 const FAILED = /3D body (couldn't start|is off)/;
@@ -200,6 +200,17 @@ try {
     alive(`changing tabs, round ${i + 1}`);
     console.log(`tabs ${i + 1}: ${since()} s, ${memory().toFixed(0)} MB`);
   }
+  // The same without a body, to tell what the tabs hold from what the body holds.
+  const tabs = memory();
+  for (let i = 0; i < 10; i++) {
+    tap(await find(/^(Library|Library tab)/));
+    await wait(700);
+    tap(await find(/^(Progress|Progress tab)/));
+    await wait(900);
+  }
+  console.log(`memory: ${tabs.toFixed(0)} MB, then ${memory().toFixed(0)} MB after 10 rounds of tabs with no body`);
+  tap(await find(/^(Dashboard|Dashboard tab)/));
+  await wait(900);
   for (let i = 0; i < 8; i++) {
     sh('input', 'keyevent', '3');
     await wait(900);
@@ -243,7 +254,8 @@ try {
   const chosenPage = () => words().slice(0, 1500);
   await show('exercise', '/exercise/cat-bench');
   const about = chosenPage();
-  drag(W * 0.85, H * 0.5, W * 0.2, H * 0.52, 250);
+  // Below the muscles box, which has two pages of its own.
+  drag(W * 0.85, H * 0.78, W * 0.2, H * 0.79, 250);
   await wait(1500);
   picture('exercise-swiped');
   if (chosenPage() === about) faults.push('a sideways swipe on an exercise did not change its page');

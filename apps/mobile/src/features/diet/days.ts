@@ -57,6 +57,12 @@ export function dayTitle(day: string, now = new Date()): string {
   return WEEKDAY.format(new Date(`${day}T12:00:00`));
 }
 
+/** The same inside a sentence: "today", "yesterday", else "Mon, 14 Dec", which keeps its capitals. */
+export function dayInWords(day: string, now = new Date()): string {
+  const title = dayTitle(day, now);
+  return title === 'Today' || title === 'Yesterday' ? title.toLowerCase() : title;
+}
+
 /**
  * When an entry logged on `day` happened, with the phone's offset (lifestyle 2.3: dated writes carry
  * the offset where they happened): now on today; on an earlier day, the meal's usual time, else

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { type SleepSession } from '@swole/shared';
 import { guarded, undoable } from '../../../../features/diet/actions';
-import { dayTitle, useShownDay } from '../../../../features/diet/days';
+import { dayInWords, useShownDay } from '../../../../features/diet/days';
 import { dayOfAt } from '../../../../features/body/hooks';
 import { clockOf, clockText } from '../../../../features/lifestyle/time';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
@@ -130,7 +130,7 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
           onDiscard={() => drawer.close()}
         />
       ) : null}
-      <Label>{`Woke up ${dayTitle(day).toLowerCase()}${prefill && !saved ? '. Your usual times are filled in.' : '.'}`}</Label>
+      <Label>{`Woke up ${dayInWords(day)}${prefill && !saved ? '. Your usual times are filled in.' : '.'}`}</Label>
       <View style={{ flexDirection: 'row', gap: t.space.md }}>
         <View style={{ flex: 1 }}>{time('Fell asleep', 'start', '23:30')}</View>
         <View style={{ flex: 1 }}>{time('Woke up', 'end', '07:00')}</View>

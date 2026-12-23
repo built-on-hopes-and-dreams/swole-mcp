@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { UNITS, type WeighIn } from '@swole/shared';
 import { useAggregate, useLocal } from '../../../../data/hooks';
 import { guarded, undoable } from '../../../../features/diet/actions';
-import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
+import { atOnDay, dayInWords, useShownDay } from '../../../../features/diet/days';
 import { useHideNumbers } from '../../../../features/diet/hooks';
 import { dayOfAt } from '../../../../features/body/hooks';
 import { weightText } from '../../../../features/body/format';
@@ -102,8 +102,8 @@ function WeighInForm({ saved }: { saved: { value: WeighIn; version: string } | n
       <FieldFrame label={`Weight (${UNITS[units.body_mass].symbol})`}>
         <NumberCell si={f.form.massKg ?? undefined} unit={units.body_mass} locked={false} label="Weight" group="weigh" order={0} onCommit={(si) => f.set('massKg', si != null && si > 0 ? si : null)} />
       </FieldFrame>
-      <Label>{last ? `Last: ${weightText(units, last.massKg, hide)}, ${dayTitle(dayOfAt(last.at)).toLowerCase()} at ${clock(clockOf(last.at))}` : 'Your first weigh-in.'}</Label>
-      <TimeField label={`Time, ${dayTitle(day).toLowerCase()}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
+      <Label>{last ? `Last: ${weightText(units, last.massKg, hide)}, ${dayInWords(dayOfAt(last.at))} at ${clock(clockOf(last.at))}` : 'Your first weigh-in.'}</Label>
+      <TimeField label={`Time, ${dayInWords(day)}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
       <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} placeholder="After a salty dinner, new scale…" />
       <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />
       {saved ? (
