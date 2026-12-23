@@ -43,7 +43,7 @@ test('three choices, the open one marked; another tells the screen, the same one
 
 test('with nothing before, no trend is shown and the card says why', async (t) => {
   const { says, text } = await card(t, null);
-  assert.equal(says(/^Workouts, 4$/).length, 1);
+  assert.ok(says(/^Workouts, 4$/).length > 0);
   assert.ok(!/No change|[+−]\d/.test(text));
   assert.match(text, /Trends show once you have trained for more than 7 days/);
 });

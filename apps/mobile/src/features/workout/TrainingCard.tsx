@@ -63,7 +63,10 @@ export function TrainingCard({ days, onDays, window: { totals, change, shortSinc
               accessibilityLabel={`${stat.label}, ${text(totals[key])}${change ? `, ${by ? `${by.up ? 'up' : 'down'} ${by.text.slice(1)}` : 'no change'} on the ${days} days before` : ''}`}
               style={{ width: '50%', padding: t.space.md, gap: t.space.xs, borderLeftWidth: i % 2 ? t.effects.hairline : 0, borderTopWidth: i > 1 ? t.effects.hairline : 0, ...line }}
             >
-              <StatCell stat={{ ...stat, value: text(totals[key]) }} style={{ flex: 0 }} />
+              {/* Heard as part of the cell around it. */}
+              <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                <StatCell stat={{ ...stat, value: text(totals[key]) }} style={{ flex: 0 }} />
+              </View>
               {change ? (
                 <Label numberOfLines={1} style={{ fontWeight: '700', color: by ? (by.up ? t.colors.done : t.colors.danger) : t.colors.inkMuted }}>
                   {by ? by.text : 'No change'}
