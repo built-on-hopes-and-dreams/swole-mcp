@@ -27,9 +27,9 @@ export const SERVER_STATE = new URL('./server-state.mjs', import.meta.url).href;
 
 /**
  * The decision, apart from the processes: `serverReported()` reads the server's report and publishes
- * whether the API has ended; `tsxEnded(code, signal)` publishes that it has, for good. Each change of
- * state is written once to `state` (tagged with `run` and this process's pid); `note` hears why a
- * server's end is the API's.
+ * whether the API has ended; `tsxEnded(code, signal)` publishes that it has, for good, blaming the
+ * server if its last report says it ended by itself first. Each change of state is written once to
+ * `state` (tagged with `run` and this process's pid); `note` hears why a server's end is the API's.
  */
 export function apiAuthority({ run, state, report, note = () => {} }) {
   let written = null;
@@ -42,23 +42,29 @@ export function apiAuthority({ run, state, report, note = () => {} }) {
     return true;
   };
   publish({ phase: 'running' });
+  const serverReported = () => {
+    const r = readJson(report);
+    // None yet, or caught mid-write: read again on the next turn.
+    if (!r) return;
+    if (r.phase === 'exited' && r.signal === null) {
+      if (publish({ phase: 'ended', process: 'server', server: r.pid, code: r.code, signal: null })) note(`the API server (pid ${r.pid}) ended by itself (exit code ${r.code}); tsx watch starts it again when a file is saved`);
+      return;
+    }
+    // Running, or ended by a signal (tsx watch replacing it: the next one is coming), or a new one
+    // after a saved file reran it.
+    publish({ phase: 'running' });
+  };
   return {
     serverReported() {
-      if (final) return;
-      const r = readJson(report);
-      // None yet, or caught mid-write: read again on the next turn.
-      if (!r) return;
-      if (r.phase === 'exited' && r.signal === null) {
-        if (publish({ phase: 'ended', process: 'server', server: r.pid, code: r.code, signal: null })) note(`the API server (pid ${r.pid}) ended by itself (exit code ${r.code}); tsx watch starts it again when a file is saved`);
-        return;
-      }
-      // Running, or ended by a signal (tsx watch replacing it: the next one is coming), or a new one
-      // after a saved file reran it.
-      publish({ phase: 'running' });
+      if (!final) serverReported();
     },
     tsxEnded(code, signal) {
+      if (final) return;
+      // The server's last report first: a server that ended by itself just before tsx watch did, within
+      // one turn, is the cause, and stays the state dev reads.
+      serverReported();
       final = true;
-      publish({ phase: 'ended', process: 'tsx watch', code, signal });
+      if (written.phase !== 'ended') publish({ phase: 'ended', process: 'tsx watch', code, signal });
     },
   };
 }

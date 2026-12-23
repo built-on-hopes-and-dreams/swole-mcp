@@ -84,6 +84,19 @@ test('tsx watch ending is final: no later server report reopens it', () => {
   assert.deepEqual(readState(state, 'r'), { run: 'r', pid: process.pid, phase: 'ended', process: 'tsx watch', code: 2, signal: null });
 });
 
+test("tsx watch ending reads the server's last report first: a server that ended by itself just before (within one turn) is blamed, not tsx watch", () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-api-authority-'));
+  const state = join(dir, 'dev-api.json');
+  const report = join(dir, 'dev-server.json');
+  const authority = apiAuthority({ run: 'r', state, report });
+  writeState(report, { pid: 11, phase: 'running' });
+  authority.serverReported();
+  // The server's exit and tsx watch's, with no turn of the dev process between them.
+  writeState(report, { pid: 11, phase: 'exited', code: 1, signal: null });
+  authority.tsxEnded(1, null);
+  assert.deepEqual(readState(state, 'r'), { run: 'r', pid: process.pid, phase: 'ended', process: 'server', server: 11, code: 1, signal: null });
+});
+
 const freePort = () =>
   new Promise((r) => {
     const s = createServer();
