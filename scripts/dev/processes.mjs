@@ -1,5 +1,5 @@
 // Stopping a dev process and every process it started (scripts/dev/dev.mjs: turbo, its tasks;
-// scripts/dev/api.mjs: tsx and the API server tsx runs), so nothing is left holding the API's port.
+// scripts/dev/api-watcher.mjs: tsx and the API server tsx runs), so nothing is left holding the API's port.
 //
 // Windows never ends a process's children with it, and Node's `child.kill(signal)` there is
 // TerminateProcess of that one process, whatever the signal: turbo's npm wrapper (a node process) dies

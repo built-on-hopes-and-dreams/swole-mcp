@@ -1,0 +1,173 @@
+// The API's dev process as the one authority on whether the API has ended (ADR 0059, review H1): a
+// server replaced on a saved file is not the end, however long its successor takes; a server that ends
+// by itself is, at once; so is tsx watch ending.
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { SERVER_STATE, TSX, apiAuthority, startApiWatcher } from './api-watcher.mjs';
+import { SERVER_REPORT_ENV, healthUrl, readJson, readState, waitForApi, writeState } from './health.mjs';
+
+const refused = () => Promise.reject(Object.assign(new Error('fetch failed'), { cause: { code: 'ECONNREFUSED' } }));
+const ok = { ok: true, status: 200 };
+
+/** The dev process's decision over real files, each server report written as server-state.mjs writes it, and dev's wait over its state. */
+function scenario(reports) {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-api-authority-'));
+  const state = join(dir, 'dev-api.json');
+  const report = join(dir, 'dev-server.json');
+  const run = randomUUID();
+  const notes = [];
+  const authority = apiAuthority({ run, state, report, note: (line) => notes.push(line) });
+  let t = 0;
+  let answers = false;
+  const steps = [...reports];
+  const wait = waitForApi('http://x/health', {
+    run,
+    state,
+    now: () => t,
+    fetch: async () => (answers ? ok : refused()),
+    // Each turn: the next report lands, and the dev process reads it; after the last, /health answers.
+    sleep: async (ms) => {
+      t += ms;
+      const next = steps.shift();
+      if (next) writeState(report, next);
+      else answers = true;
+      authority.serverReported();
+    },
+  });
+  return { wait, state, run, notes, now: () => t };
+}
+
+test("a file saved during the start: the server's `exited 143` (SIGTERM) and then a new server's `running` is a restart, and dev's wait goes on to the new server's answer", async () => {
+  const s = scenario([
+    { pid: 11, phase: 'running' },
+    { pid: 11, phase: 'exited', code: 143, signal: 'SIGTERM' },
+    { pid: 12, phase: 'running' },
+  ]);
+  assert.deepEqual(await s.wait, { ready: true, afterMs: 2_000 });
+  assert.equal(readState(s.state, s.run).phase, 'running');
+  assert.deepEqual(s.notes, []);
+});
+
+test('on Windows tsx watch replaces the server without a word (TerminateProcess): a new `running` for the same run, with no time limit before it', async () => {
+  const s = scenario([{ pid: 11, phase: 'running' }, ...Array(60).fill({ pid: 11, phase: 'running' }), { pid: 12, phase: 'running' }]);
+  assert.equal((await s.wait).ready, true);
+  assert.ok(s.now() >= 30_000, 'the new server took 30 s to report, beyond the old 5 s grace');
+});
+
+test('a real end: a server that exits by itself (exit code 1, no signal) ends the API at once, and dev says so with its code', async () => {
+  const s = scenario([
+    { pid: 11, phase: 'running' },
+    { pid: 11, phase: 'exited', code: 1, signal: null },
+  ]);
+  const r = await s.wait;
+  assert.equal(r.ready, false);
+  assert.match(r.why, /^the API server ended \(exit code 1\) before answering \(last: ECONNREFUSED\)$/);
+  assert.equal(s.now(), 1_000, 'on the turn after its report');
+  assert.deepEqual(readState(s.state, s.run), { run: s.run, pid: process.pid, phase: 'ended', process: 'server', server: 11, code: 1, signal: null });
+  assert.match(s.notes.join('\n'), /pid 11\) ended by itself \(exit code 1\)/);
+});
+
+test('tsx watch ending is final: no later server report reopens it', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-api-authority-'));
+  const state = join(dir, 'dev-api.json');
+  const report = join(dir, 'dev-server.json');
+  const authority = apiAuthority({ run: 'r', state, report });
+  authority.tsxEnded(2, null);
+  writeState(report, { pid: 12, phase: 'running' });
+  authority.serverReported();
+  assert.deepEqual(readState(state, 'r'), { run: 'r', pid: process.pid, phase: 'ended', process: 'tsx watch', code: 2, signal: null });
+});
+
+const freePort = () =>
+  new Promise((r) => {
+    const s = createServer();
+    s.listen({ port: 0, host: '127.0.0.1' }, () => {
+      const { port } = s.address();
+      s.close(() => r(port));
+    });
+  });
+
+const until = async (what, ms = 50) => {
+  for (;;) {
+    const v = what();
+    if (v) return v;
+    await new Promise((r) => setTimeout(r, ms));
+  }
+};
+
+test('real tsx watch: a file saved while the server is still starting restarts it, dev waits on to the new server, and tsx watch ending ends it', { timeout: 60_000 }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-api-watch-'));
+  const port = await freePort();
+  const marker = join(dir, 'imported');
+  const step = join(dir, 'step.mjs');
+  // The first server never listens (a cold start still compiling); once step.mjs is saved, tsx watch
+  // replaces it and the next one listens. It marks when it has imported step.mjs, so the save lands
+  // after tsx watch knows the file.
+  writeFileSync(step, 'export const listen = false;\n');
+  writeFileSync(
+    join(dir, 'server.mjs'),
+    `import { writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { listen } from './step.mjs';
+writeFileSync(${JSON.stringify(marker)}, String(process.pid));
+if (listen) createServer((q, s) => s.end('ok')).listen(${port}, '127.0.0.1');
+else setInterval(() => {}, 60_000);
+`,
+  );
+  const run = randomUUID();
+  const state = join(dir, 'dev-api.json');
+  const report = join(dir, 'dev-server.json');
+  const output = [];
+  const sink = { write: (b) => output.push(String(b)) };
+  const api = startApiWatcher({ cwd: dir, args: ['server.mjs'], run, log: join(dir, 'dev.log'), state, report, out: sink, err: sink });
+  t.after(async () => {
+    api.stopper.terminate();
+    await api.ended;
+  });
+
+  const first = Number(await until(() => existsSync(marker) && readFileSync(marker, 'utf8')));
+  // Saved until tsx watch has replaced the first server (its file watch may still be settling).
+  const save = setInterval(() => {
+    if (readJson(report)?.pid !== first) clearInterval(save);
+    else writeFileSync(step, `export const listen = true; // ${Date.now()}\n`);
+  }, 300);
+  t.after(() => clearInterval(save));
+  const r = await waitForApi(healthUrl({ port, host: '127.0.0.1' }), { run, state, intervalMs: 100, stopped: () => api.child.exitCode !== null });
+  assert.equal(r.ready, true, r.why);
+  assert.notEqual(readJson(report).pid, first, 'a new server answered');
+  assert.equal(readState(state, run).phase, 'running');
+  assert.match(output.join(''), /Restarting/, "tsx watch's own lines come through");
+
+  api.stopper.terminate();
+  await api.ended;
+  const end = readState(state, run);
+  assert.equal(end.phase, 'ended');
+  assert.equal(end.process, 'tsx watch');
+});
+
+/** A server run by real tsx with server-state.mjs loaded, as tsx watch runs each one; resolves its report once tsx has exited. */
+async function serverUnderTsx(source, end) {
+  const dir = mkdtempSync(join(tmpdir(), 'swole-server-state-'));
+  const report = join(dir, 'report.json');
+  writeFileSync(join(dir, 'server.mjs'), source);
+  const tsx = spawn(process.execPath, [TSX, `--import=${SERVER_STATE}`, 'server.mjs'], { cwd: dir, stdio: 'ignore', env: { ...process.env, [SERVER_REPORT_ENV]: report } });
+  const exited = new Promise((r) => tsx.on('exit', r));
+  const { pid } = await until(() => readJson(report));
+  await end(pid);
+  await exited;
+  return { pid, report: readJson(report) };
+}
+
+test("server-state.mjs under real tsx: tsx watch's SIGTERM is reported as a signal (exit code 143), an exit of the server's own as none", { timeout: 30_000 }, async () => {
+  const killed = await serverUnderTsx('setInterval(() => {}, 60_000);\n', (pid) => process.kill(pid, 'SIGTERM'));
+  // On Windows a kill is TerminateProcess: the server writes nothing, and its report stays `running`.
+  assert.deepEqual(killed.report, process.platform === 'win32' ? { pid: killed.pid, phase: 'running' } : { pid: killed.pid, phase: 'exited', code: 143, signal: 'SIGTERM' });
+  const own = await serverUnderTsx('setTimeout(() => process.exit(1), 200);\n', () => {});
+  assert.deepEqual(own.report, { pid: own.pid, phase: 'exited', code: 1, signal: null });
+});

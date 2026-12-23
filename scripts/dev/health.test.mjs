@@ -4,7 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { GONE_GRACE_MS, apiAddress, healthUrl, logTail, portProblem, readState, waitForApi, writeState } from './health.mjs';
+import { apiAddress, healthUrl, logTail, portProblem, readState, waitForApi, writeState } from './health.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'swole-dev-'));
 
@@ -27,63 +27,51 @@ test('a port another process holds is named before anything starts', async () =>
 });
 
 const refused = () => Promise.reject(Object.assign(new Error('fetch failed'), { cause: { code: 'ECONNREFUSED' } }));
-/** A fake clock and the API's two processes as dev reads them. */
+/** A fake clock and the API's state as its dev process (api-watcher.mjs, pid 10) writes it. */
 function apiWorld() {
   let t = 0;
-  const states = { watcher: { run: 'r1', pid: 10, phase: 'running' }, server: { run: 'r1', pid: 11, phase: 'running' } };
-  const dead = new Set();
-  return {
-    states,
-    dead,
+  const world = { state: { run: 'r1', pid: 10, phase: 'running' }, dead: new Set() };
+  return Object.assign(world, {
     now: () => t,
-    opts: { run: 'r1', states: { watcher: 'watcher', server: 'server' }, now: () => t, sleep: async (ms) => void (t += ms), read: (path, run) => (states[path]?.run === run ? states[path] : null), isAlive: (pid) => !dead.has(pid) },
-  };
+    opts: { run: 'r1', state: 'state', now: () => t, sleep: async (ms) => void (t += ms), read: (path, run) => (path === 'state' && world.state?.run === run ? world.state : null), isAlive: (pid) => !world.dead.has(pid) },
+  });
 }
 
-test('the API wait has no fixed time: a cold start that takes two minutes (smoke test 2: 25 s alone, more beside a Gradle build) is waited for while its processes live', async () => {
+test('the API wait has no fixed time: a cold start that takes two minutes (smoke test 2: 25 s alone, more beside a Gradle build) is waited for while the API has not ended', async () => {
   const w = apiWorld();
   const upAt = 120_000;
   const fetch = async () => (w.now() >= upAt ? { ok: true, status: 200 } : refused());
   assert.deepEqual(await waitForApi('http://x/health', { ...w.opts, fetch }), { ready: true, afterMs: upAt });
 });
 
-test('the API wait ends the moment the server exits (a crash, a taken port), with its exit code and the last answer', async () => {
+test('the API wait ends the moment the dev process says the server ended by itself (a crash, a taken port), with its exit code and the last answer', async () => {
   const w = apiWorld();
   const fetch = async () => {
-    if (w.now() >= 3_000) w.states.server = { run: 'r1', pid: 11, phase: 'exited', code: 1 };
+    if (w.now() >= 3_000) w.state = { run: 'r1', pid: 10, phase: 'ended', process: 'server', server: 11, code: 1, signal: null };
     return refused();
   };
   const r = await waitForApi('http://x/health', { ...w.opts, fetch });
   assert.equal(r.ready, false);
   assert.match(r.why, /the API server ended \(exit code 1\) before answering \(last: ECONNREFUSED\)/);
-  assert.ok(w.now() < 5_000, 'at once, not after a timeout');
+  assert.equal(w.now(), 3_000, 'at once, not after a timeout');
 });
 
-test('the API wait ends when tsx watch ends, or when either process is gone without a word past the grace (tsx swaps servers on a save)', async () => {
+test('the API wait ends at once when tsx watch ends, and when the dev process is gone without a word (it is never replaced: no grace)', async () => {
   let w = apiWorld();
-  w.states.watcher = { run: 'r1', pid: 10, phase: 'exited', code: 2 };
+  w.state = { run: 'r1', pid: 10, phase: 'ended', process: 'tsx watch', code: 2, signal: null };
   assert.match((await waitForApi('http://x/health', { ...w.opts, fetch: refused })).why, /tsx watch\) ended \(exit code 2\)/);
+  assert.equal(w.now(), 0);
 
   w = apiWorld();
-  w.dead.add(11);
+  w.dead.add(10);
   const r = await waitForApi('http://x/health', { ...w.opts, fetch: refused });
-  assert.match(r.why, /the API server \(pid 11\) is gone without exiting normally/);
-  assert.ok(w.now() >= GONE_GRACE_MS, 'a replaced server gets the grace');
-
-  // A server replaced within the grace: the new one answers.
-  w = apiWorld();
-  w.dead.add(11);
-  const fetch = async () => {
-    if (w.now() >= 2_000) w.states.server = { run: 'r1', pid: 12, phase: 'running' };
-    return w.now() >= 4_000 ? { ok: true, status: 200 } : refused();
-  };
-  assert.equal((await waitForApi('http://x/health', { ...w.opts, fetch })).ready, true);
+  assert.match(r.why, /the API's dev process \(scripts\/dev\/api\.mjs, pid 10\) is gone without a word/);
+  assert.equal(w.now(), 0, 'at once');
 });
 
-test("the API wait reads only this run's state: a previous run's exited server is not this run's failure, and dev's stop ends the wait", async () => {
+test("the API wait reads only this run's state: a previous run's ended API is not this run's failure, and dev's stop ends the wait", async () => {
   const w = apiWorld();
-  w.states.server = { run: 'old', pid: 99, phase: 'exited', code: 1 };
-  w.states.watcher = { run: 'old', pid: 98, phase: 'exited', code: 1 };
+  w.state = { run: 'old', pid: 98, phase: 'ended', process: 'server', server: 99, code: 1, signal: null };
   let n = 0;
   const r = await waitForApi('http://x/health', { ...w.opts, fetch: async () => ({ ok: false, status: 503 }), stopped: () => ++n > 4 });
   assert.deepEqual(r, { ready: false, why: 'stopped while waiting (last: it answered HTTP 503)' });

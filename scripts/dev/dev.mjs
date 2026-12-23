@@ -4,10 +4,11 @@
 // runs we hold one idle WSL session open; closing dev releases it.
 //
 // Then it checks the API is up: its port must be free before anything starts, and dev waits until it
-// answers GET /health for as long as the API's processes are alive (scripts/dev/health.mjs
-// waitForApi: no fixed time, a cold start under load takes what it takes). The moment the API's
-// server or its tsx watch ends first, dev stops everything and prints why (the API's own output,
-// kept by scripts/dev/api.mjs in apps/api/.turbo/dev.log).
+// answers GET /health for as long as the API has not ended (scripts/dev/health.mjs waitForApi: no
+// fixed time, a cold start under load takes what it takes), as the API's dev process says
+// (scripts/dev/api-watcher.mjs: a server tsx watch replaces on a saved file is not the end). The
+// moment the API's server ends by itself or its tsx watch ends, dev stops everything and prints why
+// (the API's own output, kept by the dev process in apps/api/.turbo/dev.log).
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
