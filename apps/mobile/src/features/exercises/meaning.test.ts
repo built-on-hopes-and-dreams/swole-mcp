@@ -61,18 +61,29 @@ test('a catalogue row changed after install is found by the vector the server se
   const added = ex('cat-new', { name: 'Landmine Press' });
   const old = ex('cat-old');
   const sent = (e: Exercise, text = exerciseSearchText(e)) => ({ ...packVector(fakeVector(text)), textHash: textHash(text) });
-  const release = catalogOf([changed, added, old, ex('cat-junk')], {
+  const release = catalogOf([changed, added, old], {
     version: 2,
     model: EMBEDDING_MODEL.id,
-    vectors: { 'cat-bench': sent(changed), 'cat-new': sent(added), 'cat-old': sent(old, 'a text it is not'), 'cat-junk': { scale: 1, data: '!!', textHash: textHash(exerciseSearchText(ex('cat-junk'))) } },
+    vectors: { 'cat-bench': sent(changed), 'cat-new': sent(added), 'cat-old': sent(old, 'a text it is not') },
   });
   // The new row's vector came from another model.
   const rows = release.tables.exercise_search_vectors!.map((v) => (v.exercise_id === 'cat-new' ? { ...v, model: 'other-model' } : v));
   applyRelease(engine.sql, { ...release, since: 1, tables: { ...release.tables, exercise_search_vectors: rows } });
   const index = store.index(library.all());
-  // Only the bench row has a vector from this model made from its current text; one it can't read is skipped.
+  // Only the bench row has a vector from this model made from its current text.
   assert.equal(index.size, 1);
   assert.ok(index.scores(fakeVector(exerciseSearchText(changed))).get('cat-bench')! > 0.99);
+});
+
+test('a stored vector the app cannot read throws, never a search that quietly lacks it (ADR 0031)', () => {
+  const { engine, library, store } = setup([ex('cat-bench')]);
+  const release = catalogOf([ex('cat-junk')], {
+    version: 2,
+    model: EMBEDDING_MODEL.id,
+    vectors: { 'cat-junk': { scale: 1, data: '!!', textHash: textHash(exerciseSearchText(ex('cat-junk'))) } },
+  });
+  applyRelease(engine.sql, { ...release, since: 1 });
+  assert.throws(() => store.index(library.all()));
 });
 
 test('own exercises are embedded on the phone once, and again after a rename', async () => {

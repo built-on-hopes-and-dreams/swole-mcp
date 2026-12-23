@@ -118,10 +118,11 @@ function decodeCursor(raw: string): { at: string; key: string } | null {
   }
 }
 /** The viewer's UTC offset in minutes east (`?tz=330`), for week boundaries. */
-const tzOf = (q: unknown) => {
-  const n = Number((q as { tz?: string }).tz ?? 0);
-  return Number.isInteger(n) && Math.abs(n) <= 14 * 60 ? n : 0;
-};
+const tzSchema = z.string().regex(/^-?\d+$/).transform(Number).pipe(z.int().min(-14 * 60).max(14 * 60));
+/** Null when it is missing or not an offset: the route answers 400 (ADR 0031). */
+const tzOf = (q: unknown): number | null => tzSchema.safeParse((q as { tz?: string }).tz).data ?? null;
+const BAD_TZ = 'tz must be your UTC offset in minutes';
+const viewAs = z.enum(VIEW_AS).optional();
 
 export interface SocialDeps {
   store: SocialStore;
@@ -137,6 +138,11 @@ export interface SocialDeps {
 export const socialRoutes =
   ({ store, admins, now = () => new Date() }: SocialDeps): FastifyPluginAsync =>
   async (app) => {
+    // A preview asked for with a word that isn't one must never show the owner's own view instead.
+    app.addHook('preHandler', async (req, reply) => {
+      if (!viewAs.safeParse((req.query as { as?: string }).as).success) return bad(reply, `as must be one of ${VIEW_AS.join(', ')}`);
+    });
+
     const avatar = (c: RawCard) => (c.avatarPath ? store.avatarUrl(c.avatarPath) : c.providerAvatarUrl);
     const card = (c: RawCard): UserCard => ({
       id: c.id,
@@ -225,7 +231,7 @@ export const socialRoutes =
      */
     const viewerOf = async (req: { auth: { claims: { sub: string } }; query: unknown }, username: string): Promise<string> => {
       const caller = req.auth.claims.sub;
-      const as = z.enum(VIEW_AS).safeParse((req.query as { as?: string }).as).data;
+      const as = viewAs.parse((req.query as { as?: string }).as);
       if (!as) return caller;
       const own = await profileOf(caller, username);
       return own?.user.relationship === 'self' ? PREVIEW_VIEWER[as] : caller;
@@ -246,18 +252,19 @@ export const socialRoutes =
     });
 
     app.get<{ Params: { username: string } }>('/v1/social/users/:username', async (req, reply): Promise<ProfileView | void> => {
+      const tz = tzOf(req.query);
+      if (tz === null) return bad(reply, BAD_TZ);
       const viewer = await viewerOf(req, req.params.username);
       const p = await profileOf(viewer, req.params.username);
       if (!p) return notFound(reply);
       let stats: ProfileView['stats'] = null;
       if (p.can.stats) {
-        const tz = tzOf(req.query);
         const since = new Date(weekStart(now(), tz).getTime() - (SOCIAL_LIMITS.statsWeeks - 1) * 7 * 86_400_000);
         const rows = (await store.call<RowSetJson[]>('social_stat_workouts', { viewer, owner: p.ownerId, since: since.toISOString() })) ?? [];
         stats = weeklyTotals(rows.map(workoutOf).filter((w): w is Workout => w != null), now(), tz, SOCIAL_LIMITS.statsWeeks);
       }
       // Friends' lifestyle summaries (lifestyle 2.12): rows under the access rule, figures by the shared functions.
-      const endDay = localDay(now().toISOString(), tzOf(req.query));
+      const endDay = localDay(now().toISOString(), tz);
       const rows = async <K extends keyof LifestyleRows>(kind: K, days: number): Promise<LifestyleRows[K] | null> =>
         store.call<LifestyleRows[K]>('social_lifestyle_rows', { viewer, owner: p.ownerId, data_kind: kind, from_day: summaryWindow(endDay, days).since, to_day: endDay });
       const [diet, sleep, body] = await Promise.all([
@@ -526,11 +533,13 @@ export const socialRoutes =
     });
 
     // S14: weekly friends leaderboard, opt-in.
-    app.get('/v1/social/leaderboard', async (req): Promise<LeaderboardResponse> => {
+    app.get('/v1/social/leaderboard', async (req, reply): Promise<LeaderboardResponse | ApiError> => {
       const viewer = req.auth.claims.sub;
+      const by = z.enum(LEADERBOARD_BY).safeParse((req.query as { by?: string }).by).data;
+      if (!by) return bad(reply, `by must be one of ${LEADERBOARD_BY.join(', ')}`);
       const tz = tzOf(req.query);
+      if (tz === null) return bad(reply, BAD_TZ);
       const start = weekStart(now(), tz);
-      const by = z.enum(LEADERBOARD_BY).catch('sessions').parse((req.query as { by?: string }).by);
       const raw = (await store.call<{ user: RawCard; workouts: RowSetJson[] }[]>('social_leaderboard', { viewer, since: start.toISOString() })) ?? [];
       const rows = raw
         .map((r) => ({ user: card(r.user), ...weeklyTotals(r.workouts.map(workoutOf).filter((w): w is Workout => w != null), now(), tz, 1)[0]! }))
@@ -566,7 +575,8 @@ export const socialRoutes =
 
     app.get('/v1/admin/reports', async (req, reply) => {
       if (!isAdmin(req.auth.claims.sub)) return notFound(reply);
-      const status = z.enum(REPORT_STATUSES).catch('open').parse((req.query as { status?: string }).status);
+      const status = z.enum(REPORT_STATUSES).safeParse((req.query as { status?: string }).status).data;
+      if (!status) return bad(reply, `status must be one of ${REPORT_STATUSES.join(', ')}`);
       const rows = (await store.call<RawReport[]>('social_admin_reports', { p_status: status })) ?? [];
       const cardOf = cardsFor(req.auth.claims.sub);
       const reports: AdminReport[] = [];

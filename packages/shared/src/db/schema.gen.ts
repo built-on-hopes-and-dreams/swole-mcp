@@ -1217,7 +1217,7 @@ export const SCHEMA = {
     primaryKey: ["id"],
     uniques: [],
     foreignKeys: [{"name":"muscles_parent_id_fkey","columns":["parent_id"],"refSchema":"app","refTable":"muscles","refColumns":["id"],"onDelete":"no action","onUpdate":"no action","setNullColumns":null,"deferrable":false}],
-    checks: [{"name":"muscles_kind_check","def":"CHECK ((kind = ANY (ARRAY['leaf'::text, 'group'::text, 'legacy'::text])))"}],
+    checks: [{"name":"muscles_kind_check","def":"CHECK ((kind = ANY (ARRAY['leaf'::text, 'group'::text])))"}],
     exclusions: [],
     indexes: [{"name":"muscles_pkey","unique":true,"method":"btree","keys":["id"],"desc":[false],"predicate":null}],
   },

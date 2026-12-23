@@ -1,4 +1,5 @@
-import { requireOptionalNativeModule } from 'expo';
+import { requireNativeModule } from 'expo';
+import { Platform } from 'react-native';
 
 /** Native end-of-countdown beep + vibration (android/…/WorkoutAlertModule.kt). Android only for now. */
 type WorkoutAlertModule = {
@@ -10,5 +11,5 @@ type WorkoutAlertModule = {
   cancel(): void;
 };
 
-/** null where the native module is not built (iOS until it gets its Swift side). */
-export const WorkoutAlert = requireOptionalNativeModule<WorkoutAlertModule>('WorkoutAlert');
+/** Required on Android (a build without it fails at launch); null on iOS until it gets its Swift side. */
+export const WorkoutAlert = Platform.OS === 'android' ? requireNativeModule<WorkoutAlertModule>('WorkoutAlert') : null;

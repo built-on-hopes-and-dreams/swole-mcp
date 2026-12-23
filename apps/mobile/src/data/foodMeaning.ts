@@ -33,16 +33,8 @@ const unit = (v: Float32Array): Float32Array => {
   return v;
 };
 
-/** A stored vector as a unit vector, or null when this app can't read it (skipped, never mixed in). */
-function readVector(scale: unknown, data: unknown): Float32Array | null {
-  const p = packedVectorSchema.safeParse({ scale, data });
-  if (!p.success) return null;
-  try {
-    return unit(unpackVector(p.data, EMBEDDING_MODEL.dims));
-  } catch {
-    return null;
-  }
-}
+/** A stored vector as a unit vector. One this app can't read throws (ADR 0031). */
+const readVector = (packed: unknown): Float32Array => unit(unpackVector(packedVectorSchema.parse(packed), EMBEDDING_MODEL.dims));
 
 /** The text a food is embedded from: its current name and aliases (own foods have none), as the catalogue's. */
 const textOf = (name: string, aliases: string | null) => foodSearchText({ name, aliases: aliases ? aliases.split('\n') : [] });
@@ -67,10 +59,8 @@ function catalogueVectors(sql: SqlDb, rev: number, model: string): { ids: string
   const vecs: Float32Array[] = [];
   for (const r of rows) {
     if (r.text_hash !== textHash(textOf(r.name, r.aliases))) continue;
-    const v = readVector(r.scale, r.data);
-    if (!v) continue;
     ids.push(r.food_id);
-    vecs.push(v);
+    vecs.push(readVector({ scale: r.scale, data: r.data }));
   }
   const out = { rev, model, ids, vecs };
   cache.set(sql, out);
@@ -99,11 +89,8 @@ function ownVectors(sql: SqlDb, owner: string, model: string): { ids: string[]; 
   for (const f of ownFoods(sql, owner)) {
     const s = stored.get(f.id);
     if (!s || s.text_hash !== textHash(f.text)) continue;
-    const p = JSON.parse(s.vector) as { scale?: unknown; data?: unknown };
-    const v = readVector(p.scale, p.data);
-    if (!v) continue;
     ids.push(f.id);
-    vecs.push(v);
+    vecs.push(readVector(JSON.parse(s.vector)));
   }
   return { ids, vecs };
 }

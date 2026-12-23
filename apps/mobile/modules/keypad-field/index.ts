@@ -1,10 +1,11 @@
 import type { ComponentType, Ref } from 'react';
-import type { NativeSyntheticEvent, ViewProps } from 'react-native';
-import { requireNativeView, requireOptionalNativeModule } from 'expo';
+import { Platform, type NativeSyntheticEvent, type ViewProps } from 'react-native';
+import { requireNativeModule, requireNativeView } from 'expo';
 
 /**
  * The app keypad's native field (android/…/KeypadEditText.java, ADR 0016). Android only for now:
- * on iOS both exports are null and NumberCell falls back to a system-keyboard input.
+ * on Android both are required (a build without them fails at launch); on iOS both exports are null
+ * and NumberCell uses a system-keyboard input, the only path there until the Swift side exists.
  */
 
 /** Keys the pad sends. `extra` is the focused field's "." or part separator. */
@@ -52,8 +53,7 @@ export interface KeypadFieldHandle {
   blur(): Promise<void>;
 }
 
-export const KeypadFieldModule = requireOptionalNativeModule<Module>('KeypadField');
+export const KeypadFieldModule = Platform.OS === 'android' ? requireNativeModule<Module>('KeypadField') : null;
 
-export const KeypadFieldView: ComponentType<KeypadFieldProps & { ref?: Ref<KeypadFieldHandle> }> | null = KeypadFieldModule
-  ? requireNativeView<KeypadFieldProps>('KeypadField')
-  : null;
+export const KeypadFieldView: ComponentType<KeypadFieldProps & { ref?: Ref<KeypadFieldHandle> }> | null =
+  Platform.OS === 'android' ? requireNativeView<KeypadFieldProps>('KeypadField') : null;

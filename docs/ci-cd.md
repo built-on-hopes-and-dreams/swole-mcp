@@ -49,7 +49,7 @@ Wiped: every table of the old app in `public` (workouts, templates, routines, pr
 **EAS** (Expo) → project → Environment variables → `preview` (plain text; used by builds and updates):
 `EXPO_PUBLIC_API_BASE_URL` (Render URL), `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-**Render** (API host): defined in `render.yaml` (Blueprint, validated against Render's schema). Create once: Render → **New → Blueprint** → connect `swole-mcp` → **Deploy Blueprint**, enter `DATABASE_URL` (required: the `swole_api` role through the Supavisor pooler in transaction mode; every data route uses it, ADR 0048) and `SUPABASE_SECRET_KEY` (Supabase's admin APIs only: Storage clean-up and Auth). Then copy the service's **Deploy Hook** to `API_DEPLOY_HOOK_URL`.
+**Render** (API host): defined in `render.yaml` (Blueprint, validated against Render's schema). Create once: Render → **New → Blueprint** → connect `swole-mcp` → **Deploy Blueprint**, enter `DATABASE_URL` (the `swole_api` role through the Supavisor pooler in transaction mode; every data route uses it, ADR 0048), `SUPABASE_SECRET_KEY` (Supabase's admin APIs only: Storage clean-up and Auth) and `PUBLIC_URL` (the same https origin as `API_PUBLIC_URL`). All three are required: the API refuses to start without them (ADR 0031). Then copy the service's **Deploy Hook** to `API_DEPLOY_HOOK_URL`.
 
 ## One-time setup (not automatable)
 1. Expo robot token: org **swole-mcp** → Access tokens → Add robot → role **Developer** → `EXPO_TOKEN`.

@@ -18,8 +18,7 @@ export const useAgents = () =>
   useQuery({
     queryKey: agentsQueryKey,
     queryFn: () => api('/v1/agents', agentsResponseSchema),
-    // A cache restored from an older app is not re-checked by the fetcher.
-    select: (data) => (agentsResponseSchema.safeParse(data).success ? data.agents : undefined),
+    select: (data) => data.agents,
     refetchOnMount: 'always',
   });
 

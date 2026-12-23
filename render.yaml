@@ -21,3 +21,5 @@ services:
         sync: false # entered in the Render Dashboard
       - key: DATABASE_URL
         sync: false # swole_api through the Supavisor pooler (transaction mode), entered in the Render Dashboard
+      - key: PUBLIC_URL
+        sync: false # entered in the Render Dashboard: the same https origin as API_PUBLIC_URL

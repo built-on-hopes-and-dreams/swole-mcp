@@ -158,6 +158,15 @@ test('set_exercise_preference: null for a first one, its version after; units ch
   assert.equal((await s.run('get_exercise', { exerciseId: 'cat-bench-press' })).out.preference.version, q.version);
 });
 
+test("removing a column from an own exercise removes its saved unit in the same change (ADR 0031)", async () => {
+  const s = store();
+  const made = (await s.run('create_exercise', ownBase)).out.exercise;
+  await s.run('set_exercise_preference', { exerciseId: made.id, version: null, note: 'Slow', units: { added_load: 'lb' } });
+  await s.run('update_exercise', { exerciseId: made.id, version: made.version, metrics: ['reps'] });
+  const { exercise, preference } = (await s.run('get_exercise', { exerciseId: made.id })).out;
+  assert.deepEqual([exercise.metrics, preference.units, preference.note], [['reps'], {}, 'Slow']);
+});
+
 // ── templates: one naming rule (O3) ──────────────────────────────────────────
 
 const bench = (load: number, reps: number, extra: Record<string, unknown> = {}) => ({ exerciseId: 'cat-bench-press', sets: [{ values: { load, reps }, ...extra }] });

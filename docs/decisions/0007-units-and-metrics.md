@@ -1,6 +1,6 @@
 # 0007 — Units and metrics: SI storage, semantic quantities, metric definitions
 
-**Date:** 2026-12-13 · **Status:** accepted
+**Date:** 2026-12-13 · **Status:** accepted; "falls back to metric for anything missing" superseded by 0031
 
 ## Decision
 - **Store SI, always.** Every measured number in the DB and API is SI or an SI-derived base: metres, kilograms, seconds, kelvin, joules, m/s, s/m, m³. Column and field names carry the unit (`stature_m`, `bodyMassKg`). Units exist only at the UI edge.

@@ -45,12 +45,6 @@ const ok = z.object({ result: z.string() }).loose();
 const enc = encodeURIComponent;
 const tzOffset = () => -new Date().getTimezoneOffset();
 
-/** A cache restored from an older app is not re-checked by the fetcher: drop what no longer parses. */
-const checked =
-  <S extends z.ZodType>(schema: S) =>
-  (data: unknown): z.infer<S> | undefined =>
-    schema.safeParse(data).success ? (data as z.infer<S>) : undefined;
-
 const fresh = { refetchOnMount: 'always' as const };
 /** `?as=` for an S7 preview, joined to a path's own query. */
 const asQuery = (path: string, as: ViewAs | null | undefined) => (as ? `${path}${path.includes('?') ? '&' : '?'}as=${as}` : path);
@@ -96,7 +90,7 @@ const useMinor = () =>
   useQuery({
     queryKey: k.me,
     queryFn: () => api('/v1/social/me', myPrivacyResponseSchema),
-    select: (d) => checked(myPrivacyResponseSchema)(d)?.minor,
+    select: (d) => d.minor,
   });
 
 /** Saves one change at a time (update_privacy), shown at once. */
@@ -124,7 +118,6 @@ export const useProfileView = (username: string, as: ViewAs | null = null) =>
   useQuery({
     queryKey: k.profile(username, as),
     queryFn: () => api(asQuery(`/v1/social/users/${enc(username)}?tz=${tzOffset()}`, as), profileViewSchema),
-    select: checked(profileViewSchema),
     ...fresh,
   });
 
@@ -161,7 +154,7 @@ export const useFriendsOf = (username: string, enabled: boolean, as: ViewAs | nu
 export const useCompare = (username: string, exerciseId: string) =>
   useQuery({ queryKey: k.compare(username, exerciseId), queryFn: () => api(`/v1/social/users/${enc(username)}/compare/${enc(exerciseId)}`, compareResponseSchema), ...fresh });
 
-export const useRequests = () => useQuery({ queryKey: k.requests, queryFn: () => api('/v1/social/requests', requestsResponseSchema), select: checked(requestsResponseSchema), ...fresh });
+export const useRequests = () => useQuery({ queryKey: k.requests, queryFn: () => api('/v1/social/requests', requestsResponseSchema), ...fresh });
 export const useFriends = () => useQuery({ queryKey: k.friends, queryFn: () => api('/v1/social/friends', friendsResponseSchema), select: (d) => d.friends, ...fresh });
 export const useBlocks = () => useQuery({ queryKey: k.blocks, queryFn: () => api('/v1/social/blocks', blocksResponseSchema), select: (d) => d.blocked, ...fresh });
 
@@ -235,7 +228,6 @@ export const useItem = (key: string) => {
     // Drawn at once from the feed or a profile when it was there.
     initialData: () => findCachedItem(qc.getQueriesData<{ pages: FeedPage[] }>({ queryKey: k.all }), key),
     initialDataUpdatedAt: 0,
-    select: checked(feedItemSchema),
   });
 };
 
@@ -324,7 +316,7 @@ export function useAnswerTag() {
 // ── notifications, leaderboard, admin ──────────────────────────────────────────
 
 export const useNotifications = () =>
-  useQuery({ queryKey: k.notifications, queryFn: () => api('/v1/social/notifications', notificationsResponseSchema), select: checked(notificationsResponseSchema), ...fresh, refetchInterval: 120_000 });
+  useQuery({ queryKey: k.notifications, queryFn: () => api('/v1/social/notifications', notificationsResponseSchema), ...fresh, refetchInterval: 120_000 });
 
 /** Unread notifications (friend requests are notifications too), for the Network tab's count. */
 export const useUnreadSocial = () => useNotifications().data?.unread ?? 0;
@@ -339,7 +331,7 @@ export function useMarkRead() {
 }
 
 export const useLeaderboard = (by: LeaderboardBy) =>
-  useQuery({ queryKey: k.leaderboard(by), queryFn: () => api(`/v1/social/leaderboard?tz=${tzOffset()}&by=${by}`, leaderboardResponseSchema), select: checked(leaderboardResponseSchema), ...fresh });
+  useQuery({ queryKey: k.leaderboard(by), queryFn: () => api(`/v1/social/leaderboard?tz=${tzOffset()}&by=${by}`, leaderboardResponseSchema), ...fresh });
 
 export const useAdminReports = (status: string) =>
   useQuery({ queryKey: k.adminReports(status), queryFn: () => api(`/v1/admin/reports?status=${enc(status)}`, adminReportsResponseSchema), select: (d) => d.reports, retry: false });

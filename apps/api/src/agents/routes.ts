@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
-import { AGENT_RECENT_CHANGES, UNNAMED_AGENT, agentChanges, agentUpdateSchema, type ApiError, type ConnectedAgent } from '@swole/shared';
+import { AGENT_RECENT_CHANGES, agentChanges, agentUpdateSchema, type ApiError, type ConnectedAgent } from '@swole/shared';
 import type { Db } from '../db/client.js';
 import { PgTx } from '../db/pg-tx.js';
 import { appActor, readUnit } from '../db/unit.js';
@@ -33,7 +33,7 @@ export const agentRoutes =
           const a = accessById.get(g.client.id);
           return {
             clientId: g.client.id,
-            name: g.client.name || a?.clientName || UNNAMED_AGENT,
+            name: g.client.name,
             uri: g.client.uri,
             logoUri: g.client.logoUri,
             scopes: a?.scopes ?? [],

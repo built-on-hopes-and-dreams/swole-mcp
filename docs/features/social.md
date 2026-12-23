@@ -28,5 +28,4 @@ Private or public accounts, mutual friends by request, per-kind privacy audience
 - Sheets render outside the QueryClient: pass data and callbacks in, run mutations in the screen.
 - Push data carries `path` (what NotificationsHost opens), not a URL.
 - Every notification queues its push as a job (`app.social_notify`); the jobs worker reads what is owed, sends it with no database transaction open, then marks it pushed; it retries with backoff when Expo fails (nothing marked), and marks the job dead after 12 attempts. Routes never push inline.
-- Every `/v1/social/*` route reads and writes through the secret key: an empty `SUPABASE_SECRET_KEY` in `apps/api/.env` (local) or Render's environment (prod) makes them all return 500 "supabaseKey is required".
 - `ADMIN_USER_IDS` (comma-separated) on the API decides who sees the report queue.

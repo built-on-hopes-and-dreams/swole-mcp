@@ -10,7 +10,7 @@ import { DIET_TYPES, ENTRY_ORIGINS, FOOD_SOURCES, HOUSEHOLD_MEASURES } from '../
 import { CATEGORIES, EQUIPMENT, MOVEMENT_PATTERNS } from '../exercises.ts';
 import { DATA_KINDS, REMINDER_KINDS } from '../lifestyle.ts';
 import { METRICS } from '../metrics.ts';
-import { LEGACY_GYM_SLUGS, MUSCLE_GROUP_IDS, MUSCLE_SLUGS, muscleGroup, muscleLeaf } from '../muscles/taxonomy.ts';
+import { MUSCLE_GROUP_IDS, MUSCLE_SLUGS, muscleGroup, muscleLeaf } from '../muscles/taxonomy.ts';
 import { PERF_METRICS } from '../performance.ts';
 import { SET_TYPES } from '../set-types.ts';
 import { SLEEP_STAGES, SLEEP_TAGS, SLEEP_VITALS } from '../sleep/vocab.ts';
@@ -53,7 +53,6 @@ function muscleRows(): LookupValue[][] {
   const rows = new Map<string, LookupValue[]>();
   for (const id of MUSCLE_GROUP_IDS) rows.set(id, [id, muscleGroup(id).parentId, 'group']);
   for (const id of MUSCLE_SLUGS) rows.set(id, [id, muscleLeaf(id).groupId, 'leaf']);
-  for (const id of LEGACY_GYM_SLUGS) if (!rows.has(id)) rows.set(id, [id, null, 'legacy']);
   // Parents first, so the self-reference holds row by row.
   const depth = (id: string | null): number => (id == null ? 0 : 1 + depth(rows.get(id)![1] as string | null));
   return [...rows.values()].sort((a, b) => depth(a[0] as string) - depth(b[0] as string) || (a[0] as string).localeCompare(b[0] as string));

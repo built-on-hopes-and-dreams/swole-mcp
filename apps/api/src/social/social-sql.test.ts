@@ -213,22 +213,28 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     assert.deepEqual(withOwn.exercises.map((e) => [e.id, e.name, e.imagePath]), [[ownId, 'Sled push', null]]);
     await appCmd(B, 'update_privacy', { allowCopy: false });
     assert.equal((await http(A, 'GET', `/v1/social/items/workout.${B}.${w}/copy`)).status, 403);
-    assert.equal((await http(A, 'GET', '/v1/social/leaderboard')).body.rows.length, 0);
+    assert.equal((await http(A, 'GET', '/v1/social/leaderboard?tz=0&by=sessions')).body.rows.length, 0);
     await appCmd(A, 'update_privacy', { leaderboard: true });
     await appCmd(B, 'update_privacy', { leaderboard: true });
-    const rows = (await http(A, 'GET', '/v1/social/leaderboard?by=volume')).body.rows;
+    const rows = (await http(A, 'GET', '/v1/social/leaderboard?tz=0&by=volume')).body.rows;
     assert.deepEqual(rows.map((r: { user: { username: string } }) => r.user.username).sort(), ['alice', 'bobby']);
   });
 
   test('see as (S7): only on your own profile does ?as= change who reads it', async () => {
     await appCmd(B, 'update_privacy', { audiences: { stats: 'friends' } });
-    const own = (await http(B, 'GET', '/v1/social/users/bobby?as=public')).body;
+    const own = (await http(B, 'GET', '/v1/social/users/bobby?tz=0&as=public')).body;
     assert.equal(own.can.stats, false);
-    const asFriend = (await http(B, 'GET', '/v1/social/users/bobby?as=friend')).body;
+    const asFriend = (await http(B, 'GET', '/v1/social/users/bobby?tz=0&as=friend')).body;
     assert.equal(asFriend.can.stats, true);
     assert.ok(asFriend.stats);
-    const other = (await http(A, 'GET', '/v1/social/users/bobby?as=public')).body;
+    const other = (await http(A, 'GET', '/v1/social/users/bobby?tz=0&as=public')).body;
     assert.equal(other.can.stats, true, 'a friend asking to see as public is still a friend');
+  });
+
+  test('a missing or unknown query value is a 400, never read as something else (ADR 0031)', async () => {
+    for (const url of ['/v1/social/users/bobby', '/v1/social/users/bobby?tz=IST', '/v1/social/users/bobby?tz=900', '/v1/social/users/bobby?tz=0&as=stranger', '/v1/social/users/bobby/items?as=me',
+      '/v1/social/leaderboard?tz=0', '/v1/social/leaderboard?tz=0&by=reps', '/v1/social/leaderboard?by=sessions'])
+      assert.equal((await http(B, 'GET', url)).status, 400, url);
   });
 
   test("friends see diet and sleep summaries only when the owner shares them, never the foods", async () => {
@@ -241,10 +247,10 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
       startAt: new Date(now - 10 * 3600_000).toISOString(), endAt: new Date(now - 2 * 3600_000).toISOString(), idempotencyKey: randomUUID(),
     });
     assert.ok(s.ok, JSON.stringify(s));
-    const hidden = (await http(A, 'GET', '/v1/social/users/bobby')).body;
+    const hidden = (await http(A, 'GET', '/v1/social/users/bobby?tz=0')).body;
     assert.deepEqual([hidden.can.diet, hidden.diet, hidden.can.sleep, hidden.sleep], [false, null, false, null], 'only me by default');
     await appCmd(B, 'update_privacy', { audiences: { diet: 'friends', sleep: 'friends' } });
-    const shown = (await http(A, 'GET', '/v1/social/users/bobby')).body;
+    const shown = (await http(A, 'GET', '/v1/social/users/bobby?tz=0')).body;
     assert.equal(shown.diet.daysLogged, 1);
     assert.ok(shown.diet.proteinAvgG > 5, JSON.stringify(shown.diet));
     assert.equal(shown.sleep.nights, 1);
@@ -256,14 +262,14 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     for (let i = 0; i < 10; i++)
       assert.ok((await runCommand(kit.db, commandByName('log_weight')!, agentB, { massKg: 80 - i * 0.2, at: new Date(now - (10 - i) * 86_400_000).toISOString(), idempotencyKey: randomUUID() })).ok);
     await appCmd(B, 'update_privacy', { audiences: { body: 'friends' } });
-    const body = (await http(A, 'GET', '/v1/social/users/bobby')).body;
+    const body = (await http(A, 'GET', '/v1/social/users/bobby?tz=0')).body;
     assert.equal(body.bodyTrend.direction, 'down', JSON.stringify(body.bodyTrend));
     assert.ok(Math.abs(body.bodyTrend.rateKgPerWeek + 1.4) < 1e-6, JSON.stringify(body.bodyTrend));
     await appCmd(B, 'update_lifestyle_settings', { hideNumbers: true });
-    const hiddenRate = (await http(A, 'GET', '/v1/social/users/bobby')).body.bodyTrend;
+    const hiddenRate = (await http(A, 'GET', '/v1/social/users/bobby?tz=0')).body.bodyTrend;
     assert.deepEqual([hiddenRate.direction, hiddenRate.rateKgPerWeek], ['down', null]);
     await appCmd(B, 'update_privacy', { audiences: { body: 'only_me' } });
-    assert.equal((await http(A, 'GET', '/v1/social/users/bobby')).body.bodyTrend, null);
+    assert.equal((await http(A, 'GET', '/v1/social/users/bobby?tz=0')).body.bodyTrend, null);
   });
 
   test('my privacy reads my own rows; minors are flagged', async () => {
@@ -277,7 +283,7 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     assert.equal((await http(A, 'POST', '/v1/social/reports', { userId: B, reason: 'spam', note: '', item: null, commentId: null, block: true })).body.result, 'reported');
     assert.equal((await http(A, 'GET', '/v1/social/friends')).body.friends.length, 0);
     assert.equal((await http(B, 'GET', '/v1/social/notifications')).body.items.filter((x: { actor: { id: string } }) => x.actor.id === A).length, 0);
-    assert.equal((await http(A, 'GET', '/v1/social/users/bobby')).status, 404);
+    assert.equal((await http(A, 'GET', '/v1/social/users/bobby?tz=0')).status, 404);
     assert.equal((await http(A, 'GET', '/v1/admin/reports')).status, 404);
     assert.equal((await http(A, 'DELETE', `/v1/social/blocks/${B}`)).body.result, 'unblocked');
     assert.ok(SOCIAL_LIMITS.requestsPerDay > 0);

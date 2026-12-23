@@ -1,14 +1,16 @@
 export const env = {
+  /** Local default 3000; a set value must be a port number (`requireEnv`). */
   port: Number(process.env.PORT ?? 3000),
   host: process.env.HOST ?? '0.0.0.0',
   /**
    * Where agents and browsers reach this API (no trailing slash). The MCP endpoint, its sign-in
-   * metadata and the consent page are built from it. Render sets RENDER_EXTERNAL_URL itself.
+   * metadata and the consent page are built from it. One source: PUBLIC_URL (.env locally, the
+   * Render Dashboard in prod). Required (`requireEnv`).
    */
-  publicUrl: (process.env.PUBLIC_URL ?? process.env.RENDER_EXTERNAL_URL ?? `http://localhost:${process.env.PORT ?? 3000}`).replace(/\/+$/, ''),
+  publicUrl: (process.env.PUBLIC_URL ?? '').replace(/\/+$/, ''),
   /**
    * The API's own database login (role swole_api, no BYPASSRLS) through the Supabase pooler in
-   * transaction mode: every data query runs through it, under RLS (ADR 0048).
+   * transaction mode: every data query runs through it, under RLS (ADR 0048). Required (`requireEnv`).
    */
   databaseUrl: process.env.DATABASE_URL ?? '',
   supabaseUrl: process.env.SUPABASE_URL ?? '',
@@ -24,3 +26,21 @@ export const env = {
   /** Optional: only if push security is turned on for the Expo project. */
   expoAccessToken: process.env.EXPO_ACCESS_TOKEN || undefined,
 };
+
+/**
+ * The server refuses to start without these (no degraded mode, AGENTS.md "No fallbacks"). Tests
+ * build the app with their own values and never call this.
+ */
+export function requireEnv(): void {
+  const missing = [
+    ['SUPABASE_URL', env.supabaseUrl],
+    ['SUPABASE_PUBLISHABLE_KEY', env.supabasePublishableKey],
+    ['SUPABASE_SECRET_KEY', env.supabaseSecretKey],
+    ['PUBLIC_URL', env.publicUrl],
+    ['DATABASE_URL', env.databaseUrl],
+  ]
+    .filter(([, v]) => !v)
+    .map(([k]) => k);
+  if (!Number.isInteger(env.port) || env.port <= 0) throw new Error(`PORT must be a port number (got "${process.env.PORT}")`);
+  if (missing.length) throw new Error(`Missing environment: ${missing.join(', ')}. Local: see apps/api/.env.example; the secret is printed by \`npm run db:status\` as "Secret".`);
+}

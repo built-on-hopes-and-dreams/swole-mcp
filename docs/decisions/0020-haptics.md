@@ -1,6 +1,6 @@
 # 0020 — Haptics by meaning, on the system's own feedback
 
-**Date:** 2026-12-13 · **Status:** accepted
+**Date:** 2026-12-13 · **Status:** accepted; the per-constant API branch is a platform branch under 0031 (no catch for builds without the module)
 
 ## Context
 The user asked for haptic feedback on keypad keys, the set tick, opening/closing a card, turning a

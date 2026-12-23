@@ -6,7 +6,7 @@ import {
   customExerciseSchema,
   droppedMetrics,
   exerciseEdits,
-  newUnitProblem,
+  exercisePrefSchema,
   sharesFromPick,
   structuralSetTypes,
   type CategoryId,
@@ -203,10 +203,8 @@ export function createExerciseLibrary(engine: Engine, opts: { now?: () => string
   };
 
   function setPref(exerciseId: string, patch: PrefPatch): Promise<void> {
-    const was = readPrefs().get(exerciseId);
-    // A newly picked unit must be one its column offers; one saved earlier is kept as it is.
-    const bad = patch.units ? newUnitProblem(patch.units, was?.units) : null;
-    if (bad) throw new Error(`${bad.unit} is not a unit for ${bad.metric}`);
+    // A unit its column doesn't offer is refused here, before anything is sent (ADR 0031).
+    if (patch.units) exercisePrefSchema.shape.units.parse(patch.units);
     return engine.run('set_exercise_preference', { exerciseId, ...patch }).then(() => undefined, warn('saving an exercise setting'));
   }
 }

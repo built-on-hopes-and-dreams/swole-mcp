@@ -26,13 +26,15 @@ test('compound units split, carry and join', () => {
   assert.equal(formatSI('kg', 82.5), '82.5 kg');
 });
 
-test('unit prefs resolve per system, custom falls back to metric', () => {
+test('unit prefs resolve per system; custom names every quantity, never filled in', () => {
   assert.equal(resolveUnits({ system: 'imperial', custom: {} }).stature, 'ft_in');
-  const r = resolveUnits({ system: 'custom', custom: { load: 'lb' } });
+  const full = { ...resolveUnits({ system: 'metric', custom: {} }), load: 'lb' };
+  const r = resolveUnits(unitPrefsSchema.parse({ system: 'custom', custom: full }));
   assert.equal(r.load, 'lb');
   assert.equal(r.body_mass, 'kg');
   assert.equal(resolveUnits(null).distance, 'km');
-  assert.equal(unitPrefsSchema.safeParse({ system: 'custom', custom: { load: 'km' } }).success, false);
+  assert.equal(unitPrefsSchema.safeParse({ system: 'custom', custom: { load: 'lb' } }).success, false);
+  assert.equal(unitPrefsSchema.safeParse({ system: 'custom', custom: { ...full, load: 'km' } }).success, false);
 });
 
 test('assistance reduces effective load; added increases it', () => {

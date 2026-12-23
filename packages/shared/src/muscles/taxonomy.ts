@@ -7,7 +7,6 @@ const muscleNodeSchema = z.object({
   label: z.string().min(1),
   include: z.boolean(),
   meshes: z.array(z.string().min(1)),
-  legacyGymSlug: z.string().min(1),
 });
 
 type TaxonomyNode =
@@ -40,7 +39,6 @@ export type MuscleLeaf = {
   groupId: string;
   topLevelGroupId: string;
   meshes: readonly string[];
-  legacyGymSlug: string;
 };
 
 export type MuscleGroup = {
@@ -78,7 +76,6 @@ function walk(
         groupId: parentId ?? node.id,
         topLevelGroupId,
         meshes: node.meshes,
-        legacyGymSlug: node.legacyGymSlug,
       };
       leaves.push(leaf);
       leafById.set(leaf.id, leaf);
@@ -185,15 +182,8 @@ export const MUSCLE_TOP_LEVEL_GROUP_IDS = groups
   .filter((group) => group.parentId == null)
   .map((group) => group.id) as [string, ...string[]];
 
-const LEGACY_GYM_SLUG_SET = new Set(leaves.map((leaf) => leaf.legacyGymSlug));
-export const LEGACY_GYM_SLUGS = [...LEGACY_GYM_SLUG_SET] as [
-  string,
-  ...string[],
-];
-export type LegacyGymSlug = (typeof LEGACY_GYM_SLUGS)[number];
-
 const SHARE_SLUGS = [
-  ...new Set([...MUSCLE_SLUGS, ...MUSCLE_GROUP_IDS, ...LEGACY_GYM_SLUGS]),
+  ...new Set([...MUSCLE_SLUGS, ...MUSCLE_GROUP_IDS]),
 ] as [string, ...string[]];
 export type MuscleShareSlug = (typeof SHARE_SLUGS)[number];
 
@@ -209,43 +199,12 @@ const GROUP_LABELS: Record<string, string> = Object.fromEntries(
   groups.map((group) => [group.id, group.label]),
 );
 
-const LEGACY_GYM_LABELS: Record<string, string> = {
-  chest: "Chest",
-  biceps: "Biceps",
-  triceps: "Triceps",
-  deltoids: "Shoulders",
-  trapezius: "Traps",
-  forearm: "Forearms",
-  abs: "Abs",
-  obliques: "Obliques",
-  "upper-back": "Upper back",
-  "lower-back": "Lower back",
-  quadriceps: "Quads",
-  hamstring: "Hamstrings",
-  gluteal: "Glutes",
-  adductors: "Adductors",
-  abductors: "Abductors",
-  calves: "Calves",
-  tibialis: "Tibialis",
-};
-
-const leavesByLegacy = new Map<string, MuscleSlug[]>();
-for (const leaf of leaves) {
-  const current = leavesByLegacy.get(leaf.legacyGymSlug) ?? [];
-  current.push(leaf.id);
-  leavesByLegacy.set(leaf.legacyGymSlug, current);
-}
-
 export function isMuscleSlug(value: string): value is MuscleSlug {
   return leafIdSet.has(value);
 }
 
 export function isMuscleGroupId(value: string): value is MuscleGroupId {
   return groupIdSet.has(value);
-}
-
-export function isLegacyGymSlug(value: string): value is LegacyGymSlug {
-  return LEGACY_GYM_SLUG_SET.has(value);
 }
 
 export function isMuscleShareSlug(value: string): value is MuscleShareSlug {
@@ -257,9 +216,9 @@ export function muscleSlugLabel(slug: string): string {
     return MUSCLE_SLUG_LABELS[slug];
   }
   if (isMuscleGroupId(slug)) {
-    return GROUP_LABELS[slug] ?? slug;
+    return GROUP_LABELS[slug]!;
   }
-  return LEGACY_GYM_LABELS[slug] ?? slug;
+  throw new Error(`unknown muscle or group ${slug}`);
 }
 
 export function muscleLeaf(slug: MuscleSlug): MuscleLeaf {
@@ -282,23 +241,14 @@ export function leavesOfGroup(id: MuscleGroupId): MuscleSlug[] {
   return [...muscleGroup(id).leafIds];
 }
 
-export function leavesOfLegacyGymSlug(slug: string): MuscleSlug[] {
-  return [...(leavesByLegacy.get(slug) ?? [])];
-}
-
 export function leavesOfShareSlug(slug: string): MuscleSlug[] {
   if (isMuscleSlug(slug)) {
     return [slug];
   }
-  // Frozen gym-region copies use the 17 legacy slugs. `upper-back` is also a
-  // narrower group (no lats); legacy mapping wins so stored rows keep lats.
-  if (isLegacyGymSlug(slug)) {
-    return leavesOfLegacyGymSlug(slug);
-  }
   if (isMuscleGroupId(slug)) {
     return leavesOfGroup(slug);
   }
-  return [];
+  throw new Error(`unknown muscle or group ${slug}`);
 }
 
 export function topLevelGroupIdOf(slug: MuscleSlug): MuscleGroupId {

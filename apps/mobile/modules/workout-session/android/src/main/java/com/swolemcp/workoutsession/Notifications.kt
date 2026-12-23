@@ -24,7 +24,6 @@ internal object Notifications {
   private fun manager(c: Context) = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
   fun ensureChannels(c: Context) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val m = manager(c)
     if (m.getNotificationChannel(CHANNEL_WORKOUT) == null) {
       m.createNotificationChannel(
@@ -60,9 +59,7 @@ internal object Notifications {
     return PendingIntent.getActivity(c, request, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
   }
 
-  private fun builder(c: Context, channel: String): Notification.Builder =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(c, channel)
-    else @Suppress("DEPRECATION") Notification.Builder(c)
+  private fun builder(c: Context, channel: String): Notification.Builder = Notification.Builder(c, channel)
 
   /** The ongoing notification: elapsed time, or while resting a countdown with a progress bar. */
   fun session(c: Context, s: SessionState, now: Long): Notification {
@@ -87,10 +84,10 @@ internal object Notifications {
       b.setContentText(s.restText)
         .setWhen(s.restEndsAtMs)
         .setProgress(PROGRESS_MAX, remaining, false)
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) b.setChronometerCountDown(true)
+      b.setChronometerCountDown(true)
     } else {
       b.setContentText(s.text).setWhen(s.startedAtMs)
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) b.setChronometerCountDown(false)
+      b.setChronometerCountDown(false)
     }
     return b.build()
   }
@@ -113,8 +110,7 @@ internal object Notifications {
       .setVisibility(Notification.VISIBILITY_PUBLIC)
       .setContentIntent(tap(c, s.link, REST_DONE_ID))
     s.color?.let { b.setColor(it) }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setTimeoutAfter(REST_DONE_TIMEOUT_MS)
-    else @Suppress("DEPRECATION") b.setPriority(Notification.PRIORITY_HIGH)
+    b.setTimeoutAfter(REST_DONE_TIMEOUT_MS)
     manager(c).notify(REST_DONE_ID, b.build())
   }
 
@@ -123,7 +119,7 @@ internal object Notifications {
 
   /** Notifications on for the app (Android 13+ asks; turned off in settings counts as no). */
   private fun canPost(c: Context): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) manager(c).areNotificationsEnabled() else true
+    manager(c).areNotificationsEnabled()
 
   /** The app is on screen (not just kept alive by the foreground service). */
   fun appInFront(c: Context): Boolean {

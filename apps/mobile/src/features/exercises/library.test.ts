@@ -99,6 +99,16 @@ test('saving an own exercise sends only what changed since the form was filled; 
   assert.equal(library.get(mine.id)?.deleted, false);
 });
 
+test('removing a column from your own exercise removes its saved unit', async () => {
+  const { library } = setup();
+  const form: CustomExerciseInput = { name: 'Sled', columns: { metrics: ['load', 'distance'], body: 'none' }, oneSideAtATime: false, primary: ['quads'], secondary: [], equipment: [], description: '' };
+  const mine = await library.saveCustom(form);
+  await library.setPref(mine.id, { units: { load: 'lb', distance: 'mi' }, note: 'Low handles' });
+  await library.saveCustom({ ...form, id: mine.id, columns: { metrics: ['distance'], body: 'none' } });
+  const pref = library.prefs().get(mine.id)!;
+  assert.deepEqual([pref.units, pref.note], [{ distance: 'mi' }, 'Low handles']);
+});
+
 test('stats stay equal to a full rebuild through every way the facts or workouts change', async () => {
   const { engine, library } = setup();
   let mass: number | null = 80;

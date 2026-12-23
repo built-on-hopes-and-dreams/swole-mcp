@@ -85,7 +85,7 @@ function session(day: string, exercises: [string, ReturnType<typeof trainSet>[]]
 }
 const facts: Record<string, ExerciseFacts> = {
   bench: { muscles: [{ slug: 'chest', share: 0.7 }, { slug: 'triceps', share: 0.3 }], bodyFraction: 0 },
-  squat: { muscles: [{ slug: 'quadriceps', share: 1 }], bodyFraction: 0 },
+  squat: { muscles: [{ slug: 'quads', share: 1 }], bodyFraction: 0 },
 };
 const ctx = (w: Workout): StatContext => ({ facts: (id) => facts[id], bodyMassKg: w.bodyMassKg });
 

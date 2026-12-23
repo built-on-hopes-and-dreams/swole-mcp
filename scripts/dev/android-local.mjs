@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const mobile = join(root, 'apps/mobile');
 const win = process.platform === 'win32';
-const sdk = process.env.ANDROID_HOME ?? process.env.ANDROID_SDK_ROOT;
+const sdk = process.env.ANDROID_HOME;
 const adb = sdk ? join(sdk, 'platform-tools', win ? 'adb.exe' : 'adb') : 'adb';
 
 const env = { ...process.env };

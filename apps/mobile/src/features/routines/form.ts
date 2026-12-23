@@ -99,13 +99,11 @@ export function routineFromForm(
   return { ok: true, routine };
 }
 
-/** The phone's zone, falling back to UTC on an engine without one. */
+/** The phone's zone (Hermes has Intl time zones; a missing one is an error, not UTC). */
 export function deviceTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  } catch {
-    return 'UTC';
-  }
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!tz) throw new Error('This phone reports no time zone');
+  return tz;
 }
 
 export const todayHere = (now = Date.now()) => dateKeyAt(now, deviceTimeZone());

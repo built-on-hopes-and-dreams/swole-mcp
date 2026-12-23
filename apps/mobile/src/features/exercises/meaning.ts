@@ -85,20 +85,9 @@ export function createMeaningStore(src: { sql: SqlDb; catalogRev: (domain: 'exer
   const { sql } = src;
   /** Moves with every vector this store saves (nothing else writes own vectors). */
   let rev = 0;
-  const read = (rows: readonly { exercise_id: string; text_hash: string; scale: number; data: string }[]) => {
-    const out = new Map<string, { hash: string; v: Float32Array }>();
-    for (const r of rows) {
-      const p = packedVectorSchema.safeParse({ scale: r.scale, data: r.data });
-      // A vector this app can't read is skipped, never mixed in.
-      if (!p.success) continue;
-      try {
-        out.set(r.exercise_id, { hash: r.text_hash, v: unit(unpackVector(p.data, EMBEDDING_MODEL.dims)) });
-      } catch {
-        continue;
-      }
-    }
-    return out;
-  };
+  /** One this app can't read throws (ADR 0031). */
+  const read = (rows: readonly { exercise_id: string; text_hash: string; packed: unknown }[]) =>
+    new Map(rows.map((r) => [r.exercise_id, { hash: r.text_hash, v: unit(unpackVector(packedVectorSchema.parse(r.packed), EMBEDDING_MODEL.dims)) }]));
 
   let shippedCache: { key: number; rows: Map<string, { hash: string; v: Float32Array }> } | null = null;
   const shippedRows = () => {
@@ -108,7 +97,7 @@ export function createMeaningStore(src: { sql: SqlDb; catalogRev: (domain: 'exer
       sql.getAllSync<{ exercise_id: string; text_hash: string; scale: number; data: string }>(
         'SELECT exercise_id, text_hash, scale, data FROM cat.exercise_search_vectors WHERE model = ?',
         model,
-      ),
+      ).map(({ scale, data, ...r }) => ({ ...r, packed: { scale, data } })),
     );
     shippedCache = { key, rows };
     return rows;
@@ -120,10 +109,7 @@ export function createMeaningStore(src: { sql: SqlDb; catalogRev: (domain: 'exer
     const rows = read(
       sql
         .getAllSync<{ exercise_id: string; text_hash: string; vector: string }>('SELECT exercise_id, text_hash, vector FROM exercise_vectors WHERE model = ?', model)
-        .flatMap((r) => {
-          const v = JSON.parse(r.vector) as { scale?: unknown; data?: unknown };
-          return typeof v.scale === 'number' && typeof v.data === 'string' ? [{ exercise_id: r.exercise_id, text_hash: r.text_hash, scale: v.scale, data: v.data }] : [];
-        }),
+        .map(({ vector, ...r }) => ({ ...r, packed: JSON.parse(vector) as unknown })),
     );
     local = { key: rev, rows };
     return rows;

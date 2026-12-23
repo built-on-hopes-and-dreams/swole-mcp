@@ -27,10 +27,10 @@ class WorkoutSessionModule : Module() {
 
   private var accent: Int? = null
 
-  /** The notification's accent color, "#RRGGBB" from the theme; "" for the system's. */
+  /** The notification's accent color, "#RRGGBB" from the theme; "" for the system's. A bad color throws. */
   @JS
   fun setAccent(color: String) {
-    accent = runCatching { if (color.isEmpty()) null else Color.parseColor(color) }.getOrNull()
+    accent = if (color.isEmpty()) null else Color.parseColor(color)
   }
 
   /** Show or update the notification. `restEndsAtMs` 0 = not resting. */

@@ -140,7 +140,7 @@ class WorkoutSessionService : Service() {
       Notifications.ensureChannels(c)
       try {
         val intent = Intent(c, WorkoutSessionService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) c.startForegroundService(intent) else c.startService(intent)
+        c.startForegroundService(intent)
         starting = true
       } catch (e: Exception) {
         // Not allowed from the background (Android 12+): a plain notification until the next show.
@@ -163,8 +163,7 @@ class WorkoutSessionService : Service() {
       if (running === svc) running = null
       svc.handler.removeCallbacks(svc.tick)
       svc.release()
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) svc.stopForeground(STOP_FOREGROUND_REMOVE)
-      else @Suppress("DEPRECATION") svc.stopForeground(true)
+      svc.stopForeground(STOP_FOREGROUND_REMOVE)
       svc.stopSelf()
     }
   }

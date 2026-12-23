@@ -107,7 +107,7 @@ class WorkoutAlertModule : Module() {
       )
       .setTransferMode(AudioTrack.MODE_STATIC)
       .setBufferSizeInBytes(pcm.size)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+    builder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
     val t = builder.build()
     t.write(pcm, 0, pcm.size)
     frames = pcm.size / 2
@@ -156,15 +156,13 @@ class WorkoutAlertModule : Module() {
         VibrationEffect.createWaveform(timings.toLongArray(), -1),
         VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM)
       )
-    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    } else {
+      // Android 8 to 12 (minSdk 26): this vibrate(effect, VibrationAttributes) overload is API 33+. A platform branch.
       @Suppress("DEPRECATION")
       v.vibrate(
         VibrationEffect.createWaveform(timings.toLongArray(), -1),
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
       )
-    } else {
-      @Suppress("DEPRECATION")
-      v.vibrate(timings.toLongArray(), -1)
     }
   }
 
