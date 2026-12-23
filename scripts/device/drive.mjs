@@ -113,7 +113,8 @@ async function scrollTo(what, by = 0.45) {
   picture('not-found');
   throw new Error(`${what} isn't on the page. On the screen: ${words()}`);
 }
-const memory = () => Number(sh('dumpsys', 'meminfo', APP).match(/TOTAL PSS:\s+(\d+)/)?.[1] ?? 0) / 1024;
+/** What the app holds, MB: read from the kernel, since `dumpsys meminfo` stops this emulator while a 3D view is open. */
+const memory = () => Number(sh('cat', `/proc/${pid()}/status`).match(/VmRSS:\s+(\d+)/)?.[1] ?? 0) / 1024;
 const BODY = /^3D body[.,]/;
 const FAILED = /3D body (couldn't start|is off)/;
 
@@ -189,9 +190,11 @@ try {
 
   // In and out, again and again: other tabs, away from the app and back.
   const start = memory();
+  console.log(`before the rounds: ${since()} s, ${start.toFixed(0)} MB`);
   for (let i = 0; i < 15; i++) {
     tap(await find(/^(Library|Library tab)/));
     await wait(700);
+    if (!i) console.log(`left the body: ${since()} s`);
     tap(await find(/^(Dashboard|Dashboard tab)/));
     await wait(900);
     alive(`changing tabs, round ${i + 1}`);
@@ -274,7 +277,7 @@ try {
   alive('at the end');
   if (faults.length) throw new Error(faults.join('\n'));
 } finally {
-  const log = adb(['logcat', '-d'], { encoding: 'utf8' });
+  const log = adb(['logcat', '-d', '-t', '40000'], { encoding: 'utf8' });
   writeFileSync(join(OUT, 'logcat.txt'), log);
   const bad = log.split('\n').filter((l) => /FATAL EXCEPTION|Fatal signal|ANR in com\.swolemcp|EXGL|ReactNativeJS.*(Error|error)|AndroidRuntime.*(Exception|Error)|handleHostException|FabricUIManager: java/.test(l));
   if (bad.length) console.log(bad.slice(0, 60).join('\n'));
