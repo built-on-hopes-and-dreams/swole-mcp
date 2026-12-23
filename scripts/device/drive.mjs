@@ -77,6 +77,7 @@ const drag = (x0, y0, x1, y1, ms = 300) => sh('input', 'swipe', ...[x0, y0, x1, 
 const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
 async function scrollTo(what, by = 0.45) {
   for (let i = 0; i < 14; i++) {
+    alive(`scrolling to ${what}`);
     const n = seen().find(like(what));
     if (n && n.y1 < H * 0.86 && n.y0 > H * 0.08) return n;
     drag(W * 0.03, H * 0.7, W * 0.03, H * (0.7 - by), 500);
@@ -207,5 +208,9 @@ try {
   writeFileSync(join(OUT, 'logcat.txt'), log);
   const bad = log.split('\n').filter((l) => /FATAL EXCEPTION|Fatal signal|ANR in com\.swolemcp|EXGL|ReactNativeJS.*(Error|error)|AndroidRuntime.*(Exception|Error)/.test(l));
   if (bad.length) console.log(bad.slice(0, 60).join('\n'));
+  // What the app itself said, and what the phone said about it, last thing first to matter.
+  const own = new Set([...log.matchAll(/ActivityManager: Start proc (\d+):com\.swolemcp/g)].map((m) => m[1]));
+  const about = log.split('\n').filter((l) => /swolemcp/.test(l) || (own.has(l.trim().split(/\s+/)[2]) && /^\S+ \S+\s+\d+\s+\d+ [WEFI] /.test(l)));
+  console.log(`the app's log:\n${about.slice(-160).map((l) => l.slice(0, 400)).join('\n')}`);
   if (/FATAL EXCEPTION|Fatal signal|ANR in com\.swolemcp/.test(log)) process.exitCode = 1;
 }
