@@ -1,6 +1,6 @@
 # 0059 — Smoke test 2 (Dec 23): starter plans, the release manifest, dev's API wait, the root background; what the photo and blur errors are
 
-**Date:** 2026-12-23 · **Status:** accepted (branch claude/relational-schema) · **Builds on:** 0023 (starters), 0058 (dev checks) · **Amends:** 0058's "/health within 60 s"
+**Date:** 2026-12-23 · **Status:** accepted (branch claude/relational-schema) · **Builds on:** 0023 (starters), 0058 (dev checks) · **Amends:** 0058's "/health within 60 s" · **Cause of 1 and 2:** found later the same day, 0060
 
 The owner's second laptop smoke test (build 675cbeb, Windows, Pixel AVD, Android 15, fresh native
 build) showed five problems and one more. Evidence: the screenshots in `screenshots/verify-1223`

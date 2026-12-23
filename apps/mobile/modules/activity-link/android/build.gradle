@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.swolemcp'
+version = '0.1.0'
+
+// No JS module: ActivityLinkPackage.kt is found by Expo's autolinking and listens to the app's lifecycle.
+android {
+  namespace "com.swolemcp.activitylink"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // ReactHost and ReactContext (see modules/README.md).
+  implementation 'com.facebook.react:react-android'
+  testImplementation 'junit:junit:4.13.2'
+}
