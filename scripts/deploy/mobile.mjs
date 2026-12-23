@@ -9,8 +9,11 @@ import { out, run } from './lib.mjs';
 const profile = process.env.EAS_PROFILE ?? 'preview';
 const cwd = new URL('../../apps/mobile/', import.meta.url);
 // eas-cli is not a repo dependency (its optional TS peer breaks the lockfile across OSes); pinned here.
-export const eas = (args) => `npx -y eas-cli@28.3.1 ${args} --non-interactive`;
+const EAS_CLI = 'npx -y eas-cli@28.3.1';
+export const eas = (args) => `${EAS_CLI} ${args} --non-interactive`;
 export const easOut = (args) => out(eas(args), { cwd });
+/** The variables of an environment (`env:list` never asks anything and refuses --non-interactive). */
+export const easEnv = (environment, scope) => out(`${EAS_CLI} env:list ${environment} --scope ${scope}`, { cwd });
 
 /** Build states that end without an app to install: only these don't count as this fingerprint's build. */
 const DEAD = ['ERRORED', 'CANCELED', 'PENDING_CANCEL'];

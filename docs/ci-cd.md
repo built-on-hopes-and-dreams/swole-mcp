@@ -35,7 +35,7 @@ Every deploy step is a script (`scripts/deploy/*.mjs`) that runs the same in CI 
 
 ## One-time move to the single baseline (relational schema, ADR 0047)
 The hosted database still has the 12 old migrations; this branch replaces them with one baseline, so `deploy:db` would stop on the history mismatch. Once, from the laptop (`.env.deploy`, `npx supabase login`, Docker running for `supabase db dump`):
-1. `npm run deploy:cutover -- --yes-replace-hosted-schema`. It backs up schema and data (sign-in accounts included) to `~/swole-backups/<project>-<time>/`, outside the repo; in one transaction drops every old object in `public`, the old storage and realtime policies and the old auth trigger; marks the 12 old migrations reverted and pushes the baseline and seeds; checks the history and that every sign-in account has an app account; sets swole_api's password (sent as a SCRAM verifier) and writes the API's `DATABASE_URL` to `render-DATABASE_URL.txt` in the backup folder; copies missing exercise photos. It never runs `supabase db reset --remote`, which empties the auth tables.
+1. `npm run deploy:cutover -- --yes-replace-hosted-schema`. It backs up schema and data (sign-in accounts included) to `~/swole-backups/<project>-<time>/`, outside the repo; in one transaction drops every old object in `public`, the old storage and realtime policies and the old auth trigger (with its function); marks the 12 old migrations reverted and pushes the baseline and seeds; checks the history and that every sign-in account has an app account; sets swole_api's password (sent as a SCRAM verifier) and writes the API's `DATABASE_URL` to `render-DATABASE_URL.txt` in the backup folder; copies missing exercise photos. It never runs `supabase db reset --remote`, which empties the auth tables.
 2. Render → swole-mcp-api → Environment → `DATABASE_URL` = that file's line.
 3. `npm run deploy`.
 Wiped: every table of the old app in `public` (workouts, templates, routines, profiles, feed, agent grants). Kept: sign-in accounts (`auth.users`; everyone onboards again) and storage files (avatars, exercise photos). Rollback: restore `schema.sql` and `data.sql` from the backup folder with psql into a fresh project, then deploy the old commit.
@@ -53,6 +53,7 @@ A run that was cut off is just run again: once the history holds only the baseli
 - It points Render at the branch that was cloned and deploys that exact commit, so nothing is merged. `render.yaml` still says `main`: once the branch is merged, set Render → swole-mcp-api → Settings → Branch back to `main`.
 - It starts the app build only (`deploy:mobile -- --no-update`'s part): a fresh install already has that commit's JS.
 - Expo's website ("Build from GitHub") can't replace it: it needs an `image` in eas.json and the repo linked, and does nothing for the database or Render.
+- Running it again after it has finished gives the API's login a new password, so the API can't reach its data until that run's deploy is live.
 - Afterwards, delete the tokens you made for it on Supabase, Render and Expo.
 
 ## Configuration

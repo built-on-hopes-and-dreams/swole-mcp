@@ -23,7 +23,7 @@
 // 4. Checks the history holds only the baseline and every account has an app account.
 // 5. Sets the API login's (swole_api) password as a SCRAM verifier, never the plain text, and writes
 //    the API's DATABASE_URL to the backup folder for Render.
-// 6. Copies exercise photos the bucket lacks.
+// 6. Copies exercise photos the bucket lacks (last: a photo source that is down must not hold back the rest).
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -64,8 +64,9 @@ export function dropOldSql() {
 declare r record;
 begin
 ${policies}
-  drop trigger if exists on_auth_user_created on auth.users;
   -- Everything in public that no extension owns: the old app's tables, views, functions and types.
+  -- The old sign-up trigger on auth.users goes with its function (cascade): dropping it by name
+  -- needs to own auth.users, which our login doesn't.
   for r in select c.oid::regclass as obj, c.relkind from pg_class c
            where c.relnamespace = 'public'::regnamespace and c.relkind in ('r','p','v','m','f')
              and not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e') loop
@@ -133,7 +134,11 @@ export function checkResult(json) {
   return { users, accounts };
 }
 
-const query = (sql) => out(`npx supabase db query --remote --read-only --output-format json "${sql}"`);
+/** Reads as the database's owner: the read-only login's rights on the new tables aren't ours to rely on. */
+const query = (sql, opts) => out(`npx supabase db query --remote --output-format json "${sql}"`, opts);
+
+/** Copies the exercise photos the bucket lacks; running it again copies the rest. */
+export const copyPhotos = () => run('npm run catalog:images -- --remote');
 
 /**
  * Runs the move and resolves with the API's DATABASE_URL. `confirm` is awaited just before anything is
@@ -149,7 +154,7 @@ export async function cutover({ confirm }) {
   const poolerFile = 'supabase/.temp/pooler-url';
   if (!existsSync(poolerFile)) throw new Error(`${poolerFile} is missing after supabase link; nothing was changed.`);
   const poolerUrl = readFileSync(poolerFile, 'utf8');
-  const { versions } = oneRow(query('select array_agg(version order by version) as versions from supabase_migrations.schema_migrations'));
+  const { versions } = oneRow(query('select array_agg(version order by version) as versions from supabase_migrations.schema_migrations', yes));
 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backup = join(homedir(), 'swole-backups', `${ref}-${stamp}`);
@@ -171,6 +176,7 @@ export async function cutover({ confirm }) {
   const { users } = checkResult(
     query(
       'select (select array_agg(version order by version) from supabase_migrations.schema_migrations) as versions, (select count(*) from auth.users) as users, (select count(*) from app.accounts a join auth.users u on u.id = a.id) as accounts',
+      yes,
     ),
   );
   console.log(`Schema replaced: ${users} sign-in accounts kept, each with an app account.`);
@@ -182,7 +188,6 @@ export async function cutover({ confirm }) {
   writeFileSync(urlFile, `${databaseUrl}\n`, { mode: 0o600 });
   console.log(`The API's DATABASE_URL is in ${urlFile}.`);
 
-  run('npm run catalog:images -- --remote');
   return databaseUrl;
 }
 
@@ -192,6 +197,7 @@ async function main() {
     process.exit(1);
   }
   await cutover({ confirm: async () => {} });
+  copyPhotos();
   console.log('\nCutover done. Next: put that DATABASE_URL in Render → swole-mcp-api → Environment, then `npm run deploy`.');
 }
 

@@ -7,7 +7,8 @@ test('the drop is one statement, drops each old policy, the old trigger and a le
   const sql = dropOldSql();
   assert.ok(sql.startsWith('do $$') && sql.endsWith('end $$;') && sql.split('$$').length === 3);
   for (const [table, name] of OLD_POLICIES) assert.ok(sql.includes(`drop policy if exists "${name}" on ${table};`), name);
-  assert.ok(sql.includes('drop trigger if exists on_auth_user_created on auth.users;'));
+  assert.ok(sql.includes('drop routine if exists %s cascade'), "the old sign-up trigger goes with its function");
+  assert.ok(!sql.includes('drop trigger'), 'our login does not own auth.users');
   assert.ok(sql.includes("rolname = 'swole_api'"));
   assert.ok(!sql.toLowerCase().includes('truncate'));
 });

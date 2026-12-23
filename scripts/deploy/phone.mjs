@@ -2,16 +2,16 @@
 // four secrets, checks all of them and everything else that can fail, and only then changes anything.
 //   1. Database: the cutover (cutover.mjs), after the word WIPE is typed.
 //   2. API: Render gets the new DATABASE_URL and this branch, then builds this exact commit.
-//   3. App: an EAS cloud build, to install from expo.dev.
+//   3. App: an EAS cloud build, to install from expo.dev. Then any exercise photos the bucket lacks.
 // Secrets are typed here, live in this process only and are never printed or stored; the API's own
 // DATABASE_URL is kept beside the backup, as the cutover always does. A run that was cut off is just
 // run again: each part looks at what is already there.
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
-import { cutover } from './cutover.mjs';
+import { copyPhotos, cutover } from './cutover.mjs';
 import { out } from './lib.mjs';
-import { buildApp, easOut } from './mobile.mjs';
+import { buildApp, easEnv, easOut } from './mobile.mjs';
 
 const SUPABASE_REF = 'sjkksxssjrkdbgrjtots';
 const SERVICE = 'swole-mcp-api';
@@ -53,7 +53,7 @@ export function renderApi(key, fetchFn = fetch) {
       body: body && JSON.stringify(body),
     });
     const text = await res.text();
-    if (!res.ok) throw Object.assign(new Error(`Render ${method} ${path}: HTTP ${res.status} ${text.slice(0, 300)}`), { status: res.status });
+    if (!res.ok) throw Object.assign(new Error(`Render ${method} ${path}: HTTP ${res.status}${path.includes('/env-vars') ? '' : ` ${text.slice(0, 300)}`}`), { status: res.status });
     return text ? JSON.parse(text) : null;
   };
 }
@@ -118,7 +118,7 @@ async function main() {
       return 'Expo refused it.';
     }
   });
-  const appEnv = `${easOut('env:list preview')}\n${easOut('env:list preview --scope account')}`;
+  const appEnv = easEnv('preview', 'project') + easEnv('preview', 'account');
   const missing = APP_ENV.filter((k) => !appEnv.includes(k));
   if (missing.length) throw new Error(`Expo's preview environment has no ${missing.join(', ')} (docs/ci-cd.md). Nothing was changed.`);
   console.log('\nAll four work.');
@@ -137,7 +137,14 @@ async function main() {
   console.log('API live.\n\nStarting the app build on Expo.');
 
   buildApp();
-  console.log(`\nDone. When the build finishes, open this on your phone and install it:\n${BUILDS_PAGE}`);
+  console.log(`\nThe app is building. When it finishes, open this on your phone and install it:\n${BUILDS_PAGE}`);
+
+  try {
+    copyPhotos();
+  } catch {
+    throw new Error('Everything is deployed except some exercise photos (listed above).');
+  }
+  console.log(`\nAll done. Install the app from:\n${BUILDS_PAGE}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -11,7 +11,9 @@ if [ -z "${TMUX:-}" ]; then exec tmux new-session -A -s swole "bash scripts/depl
 major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
 want=$(cat .nvmrc)
 if [ "$(major)" != "$want" ]; then
-  export NVM_DIR="${NVM_DIR:-/usr/local/nvm}"
+  for d in "${NVM_DIR:-}" /usr/local/nvm "$HOME/.nvm"; do if [ -s "$d/nvm.sh" ]; then NVM_DIR=$d; break; fi; done
+  if [ ! -s "${NVM_DIR:-}/nvm.sh" ]; then echo "This needs Node $want and nvm isn't on this machine. Nothing was changed."; exit 1; fi
+  export NVM_DIR
   set +u
   # --no-use: sourcing it here would otherwise fail on a .nvmrc version that isn't installed yet.
   . "$NVM_DIR/nvm.sh" --no-use
