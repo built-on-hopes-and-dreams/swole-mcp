@@ -95,6 +95,8 @@ function open() {
 
 try {
   sh('settings', 'put', 'global', 'window_animation_scale', '1');
+  // Typed as on a real keyboard, so the one on the screen never covers what is tapped next.
+  sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
   adb(['logcat', '-c']);
   open();
   const email = await find(/^/, { ms: 120_000, kind: 'EditText' });
