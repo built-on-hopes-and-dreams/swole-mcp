@@ -28,6 +28,8 @@ our own code, in the muscles box and under Home's calendar with a radar below it
 - The renderer knows no React and no phone, so the same code draws in a browser: that is how it was looked at.
 
 ## Decision: what keeps it from crashing, lagging or bloating the app
+- **A body that isn't drawing is really still.** Its placeholder pulses only while a body is on its way. Behind an open sheet it
+  used to pulse on, and redrew the screen for as long as the sheet was open.
 - **The release build keeps what the 3D view is reached by.** Android's shrinker removes code it sees no caller for, and Expo
   reaches a view through its constructor and expo-gl's C++ reaches `GLContext.flush` by name. Neither package says so for
   GLView, so `app.json` does (expo-build-properties, `extraProguardRules`). Without it the first body ended the whole app, in

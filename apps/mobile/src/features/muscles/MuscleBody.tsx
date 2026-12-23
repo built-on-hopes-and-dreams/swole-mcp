@@ -268,7 +268,7 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
       {live ? <GLView key={width} pointerEvents="none" style={{ position: 'absolute', width, height }} onContextCreate={begin} /> : null}
       {drawn && live ? null : (
         <View pointerEvents="none" style={{ position: 'absolute', width: '100%', height, alignItems: 'center' }}>
-          <Skeleton width={height * 0.42} height={height} style={{ borderRadius: t.radius.md }} />
+          <Skeleton still={!onStage} width={height * 0.42} height={height} style={{ borderRadius: t.radius.md }} />
         </View>
       )}
       <GestureDetector gesture={gesture}>

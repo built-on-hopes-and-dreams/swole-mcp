@@ -248,7 +248,7 @@ try {
     alive(`opening ${path}`);
     picture(name);
     const said = words();
-    if (!said) faults.push(`${path} is blank`);
+    if (!said) faults.push(`${path} is blank, or something on it never stops moving`);
     if (/something went wrong|couldn.t open/i.test(said)) faults.push(`${path} shows an error: ${said.slice(0, 300)}`);
   };
   for (const slant of [0, 0.01, 0.03, 0.06]) {
@@ -257,7 +257,7 @@ try {
     drag(W * 0.85, H * 0.78, W * 0.2, H * (0.78 + slant), 250);
     await wait(1500);
     picture('exercise-swiped');
-    if (words().slice(0, 1500) === page) faults.push(`a sideways swipe on an exercise, slanting by ${slant}, did not change its page`);
+    if (page && words().slice(0, 1500) === page) faults.push(`a sideways swipe on an exercise, slanting by ${slant}, did not change its page`);
     sh('input', 'keyevent', '4');
     await wait(1500);
   }

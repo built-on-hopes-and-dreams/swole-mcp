@@ -9,7 +9,7 @@ import { draggedOffset, settledPage } from './settle';
 
 /**
  * A sideways drag turns the page after this much; up or down past `UP_DOWN` first, it is the page's own
- * scroll (which starts by itself at Android's 8). Equal, so a thumb's slanting swipe still counts as sideways.
+ * scroll (which starts by itself at Android's 8). Equal, since a thumb's swipe slants.
  */
 const SIDEWAYS = 16;
 const UP_DOWN = 16;
@@ -42,6 +42,9 @@ export function SwipePages<K extends string>({ pages, value, onChange, ready = t
   const x = useSharedValue(0);
   // How far the finger had gone, and the strip with it, when the drag was claimed: it moves on from there.
   const from = useSharedValue(0);
+  // Where the finger came down. The gesture counts its own distance only from the moment it is claimed, and on a
+  // busy phone a whole quick swipe can arrive as one move: by that count it went nowhere.
+  const down = useSharedValue(0);
   const spring = { ...t.motion.spring, overshootClamping: true };
   // A new width (rotation) places the strip at once; a tab pressed, or a change from outside, slides it.
   useEffect(() => {
@@ -61,6 +64,10 @@ export function SwipePages<K extends string>({ pages, value, onChange, ready = t
     activeOffsetX: [-SIDEWAYS, SIDEWAYS],
     failOffsetY: [-UP_DOWN, UP_DOWN],
     hitSlop: { left: -EDGE, right: -EDGE },
+    onBegin: (e) => {
+      'worklet';
+      down.value = e.absoluteX;
+    },
     onActivate: (e) => {
       'worklet';
       from.value = e.translationX - (x.value + at.value * w.value);
@@ -73,7 +80,7 @@ export function SwipePages<K extends string>({ pages, value, onChange, ready = t
     // Also when the system takes the touch away: the strip never stops between two pages.
     onDeactivate: (e) => {
       'worklet';
-      const to = settledPage({ at: at.value, count, dragged: e.translationX, velocity: e.velocityX, width: w.value });
+      const to = settledPage({ at: at.value, count, dragged: e.absoluteX - down.value, velocity: e.velocityX, width: w.value });
       at.value = to;
       x.value = reduce ? -to * w.value : withSpring(-to * w.value, spring);
       scheduleOnRN(turned, to);

@@ -79,6 +79,7 @@ export function MuscleSummary({
   const x = useSharedValue(0); // offset of the page strip
   const w = useSharedValue(0);
   const at = useSharedValue(0); // page index, UI thread copy
+  const down = useSharedValue(0); // where the finger came down (SwipePages says why)
   // Each page's height as last laid out, and the box's height while it eases from one page's to
   // the other's after a swipe (-1 when the showing page sets it, in the flow).
   const pageH = useSharedValue<number[]>([0, 0]);
@@ -111,13 +112,17 @@ export function MuscleSummary({
     enabled: open && width > 0,
     activeOffsetX: [-12, 12],
     failOffsetY: [-12, 12],
+    onBegin: (e) => {
+      'worklet';
+      down.value = e.absoluteX;
+    },
     onUpdate: (e) => {
       'worklet';
       x.value = draggedOffset({ at: at.value, count: PAGES.length, dragged: e.translationX, width: w.value });
     },
     onDeactivate: (e) => {
       'worklet';
-      goTo(settledPage({ at: at.value, count: PAGES.length, dragged: e.translationX, velocity: e.velocityX, width: w.value }));
+      goTo(settledPage({ at: at.value, count: PAGES.length, dragged: e.absoluteX - down.value, velocity: e.velocityX, width: w.value }));
     },
   });
   const strip = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));

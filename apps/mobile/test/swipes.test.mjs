@@ -32,3 +32,10 @@ test('a box with its own swipe claims it before the pages around it do', () => {
   assert.ok(Number(body.match(/const SIDEWAYS = (\d+)/)[1]) < inner);
   assert.match(body, /activeOffsetX: \[-SIDEWAYS, SIDEWAYS\],\n\s+failOffsetY/);
 });
+
+test('a swipe is measured from where the finger came down, so one that arrives as a single move still turns the page', () => {
+  for (const f of ['features/workout/MuscleSummary.tsx', 'ui/pages/SwipePages.tsx']) {
+    assert.match(read(f), /onBegin: \(e\) => \{\s+'worklet';\s+down\.value = e\.absoluteX;/, f);
+    assert.match(read(f), /settledPage\(\{[^}]*dragged: e\.absoluteX - down\.value/, f);
+  }
+});
