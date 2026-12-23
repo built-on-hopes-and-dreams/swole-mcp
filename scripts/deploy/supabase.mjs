@@ -8,7 +8,11 @@ const POOLER_FILE = 'supabase/.temp/pooler-url';
 /** One read of Supabase's Management API. A refusal says what the token lacks, in Supabase's words; never what else it answered. */
 export async function management(ref, path, fetchFn = fetch) {
   const res = await fetchFn(`https://api.supabase.com/v1/projects/${ref}/${path}`, { headers: { authorization: `Bearer ${process.env.SUPABASE_ACCESS_TOKEN}` } });
-  if (res.ok) return res.json();
+  if (res.ok) {
+    return res.json().catch(() => {
+      throw new Error('Supabase answered with something that is not JSON'); // the parser's own error would quote it
+    });
+  }
   const { message } = await res.json().catch(() => ({}));
   throw Object.assign(new Error(`Supabase answered HTTP ${res.status}${typeof message === 'string' ? ` (${message.slice(0, 200)})` : ''}`), { status: res.status });
 }

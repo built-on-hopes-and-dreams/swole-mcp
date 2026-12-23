@@ -67,7 +67,7 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
   const report = (err: unknown) => app.log.warn({ err }, 'background write failed');
 
   // Public
-  app.register(healthRoutes);
+  app.register(healthRoutes(d.db));
   // Agents: the MCP endpoint checks its own tokens (it must answer the OAuth challenge), and the
   // consent page is where the user signs in to approve one (ADR 0026).
   app.register(mcpRoutes({ verify: d.verifyToken, resolve, db: d.db, publicUrl: d.publicUrl, supabaseUrl: d.supabaseUrl }));

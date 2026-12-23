@@ -7,7 +7,7 @@ import { apiDatabaseUrl, scramVerifier } from '../deploy/api-login.mjs';
 import { checkAll, checkGoogle } from '../deploy/check.mjs';
 import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
 import { appEnv, usable } from '../deploy/mobile.mjs';
-import { applySettings, deploy, findService, liveCommit, renderApi, runningCommit } from '../deploy/render.mjs';
+import { applySettings, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
 import { readSettings } from '../deploy/settings.mjs';
 import { checkReads, sessionPooler } from '../deploy/supabase.mjs';
 
@@ -49,14 +49,20 @@ test('only what differs is written, and a changed variable asks for a deploy; na
 
 test('a deploy is of the exact commit and waits until it is live', async () => {
   const states = ['build_in_progress', 'update_in_progress', 'live'];
-  const { calls, render } = fakeRender((m) => (m === 'POST' ? { id: 'dep-1' } : { status: states.shift() }));
+  const { calls, render } = fakeRender((m, path) => (m === 'POST' ? { id: 'dep-1' } : path.includes('?') ? [] : { status: states.shift() }));
   await deploy(render, 'srv-1', 'abc', { pollMs: 0, log: quiet });
-  assert.deepEqual(calls[0], ['POST', '/services/srv-1/deploys', { commitId: 'abc' }]);
+  assert.deepEqual(calls.find(([m]) => m === 'POST'), ['POST', '/services/srv-1/deploys', { commitId: 'abc' }]);
   assert.equal(states.length, 0);
 });
 
 test('a deploy Render only queued (202, no body) is found by its commit; one that fails or never ends stops the run', async () => {
-  const of = (status) => fakeRender((m) => (m === 'POST' ? null : [{ deploy: { commit: { id: 'old' }, status: 'live' } }, { deploy: { commit: { id: 'abc' }, status } }])).render;
+  const own = { deploy: { id: 'dep-render', commit: { id: 'abc' }, status: 'live' } }; // Render's own deploy of the push, before the variables
+  const of = (status) => {
+    let asked = false;
+    return fakeRender((m) => (m === 'POST' ? ((asked = true), null) : [...(asked && status ? [{ deploy: { id: 'dep-2', commit: { id: 'abc' }, status } }] : []), own])).render;
+  };
+  await deploy(of('live'), 'srv-1', 'abc', { pollMs: 0, log: quiet });
+  await assert.rejects(deploy(of(null), 'srv-1', 'abc', { pollMs: 1, limitMs: 3, log: quiet }), /still queued/, "Render's own deploy is not taken for ours");
   await assert.rejects(deploy(of('build_failed'), 'srv-1', 'abc', { pollMs: 0, log: quiet }), /build_failed/);
   await assert.rejects(deploy(of('queued'), 'srv-1', 'abc', { pollMs: 1, limitMs: 3, log: quiet }), /still queued/);
 });
@@ -158,4 +164,11 @@ test("the session pooler's URL is the main database's, with no password in it", 
   const at = (host) => `postgresql://postgres.abcd:[YOUR-PASSWORD]@${host}:6543/postgres`;
   assert.equal(sessionPooler([{ database_type: 'READ_REPLICA', connection_string: at('replica') }, { database_type: 'PRIMARY', connection_string: at('aws-0-ap-south-1.pooler.supabase.com') }]), 'postgresql://postgres.abcd@aws-0-ap-south-1.pooler.supabase.com:5432/postgres');
   assert.throws(() => sessionPooler([]), /no connection pooler/);
+});
+
+test('the API counts as live only once it reaches its database', async () => {
+  const answers = (...codes) => async () => new Response('', { status: codes.length > 1 ? codes.shift() : codes[0] });
+  assert.equal(await reachesDatabase('https://x', { fetchFn: answers(404) }), false, 'a version too old to say');
+  assert.equal(await reachesDatabase('https://x', { tries: 3, waitMs: 0, fetchFn: answers(503, 200) }), true);
+  assert.equal(await reachesDatabase('https://x', { tries: 2, waitMs: 0, fetchFn: async () => Promise.reject(new Error('down')) }), false);
 });

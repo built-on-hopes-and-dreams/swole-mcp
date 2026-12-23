@@ -2,7 +2,7 @@
 // and runs this exact commit, if the API or its settings changed, or the last deploy failed. Resolves once it answers.
 import { apiChangedSince, head, need, printOnlyMessages } from './lib.mjs';
 import { workingDatabaseUrl } from './api-login.mjs';
-import { applySettings, deploy, findService, liveCommit, readEnv, renderApi } from './render.mjs';
+import { applySettings, deploy, findService, liveCommit, reachesDatabase, readEnv, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
 import { link } from './supabase.mjs';
 
@@ -30,9 +30,11 @@ for (const key of settings.secret) {
 const changed = await applySettings(render, service, settings, wanted);
 const commit = head();
 const live = await liveCommit(render, service.id);
-if (changed || apiChangedSince(live)) await deploy(render, service.id, commit);
+// An API without its database runs without the variables above: they were set, but no deploy followed.
+if (changed || apiChangedSince(live) || !(await reachesDatabase(service.url))) await deploy(render, service.id, commit);
 else console.log(`The API hasn't changed since ${live.slice(0, 7)}, which is live.`);
 
 const health = await fetch(`${service.url}${settings.healthCheckPath}`, { signal: AbortSignal.timeout(90_000) });
 if (!health.ok) throw new Error(`The API answers HTTP ${health.status} at ${settings.healthCheckPath}.`);
-console.log('The API is live and answers.');
+if (!(await reachesDatabase(service.url, { tries: 6 }))) throw new Error("The API runs but can't reach its database. Its log is on the service's page in Render.");
+console.log('The API is live, answers and reaches its database.');
