@@ -35,17 +35,31 @@ Every step looks at what is there and does only what is missing, so a failed run
 - The build number is managed by EAS (`appVersionSource: remote`), so it never changes the native fingerprint.
 
 ## Keys
-GitHub → Settings → Environments → `preview` → secrets. This is the only thing typed by hand, once each: a key can't be in the repo.
+All six go in one place, once: GitHub → this repo → **Settings** → **Environments** → **preview** → **Environment secrets** → **Add environment secret**. Name exactly as below, then the value. A key can't be in the repo; nothing else is typed by hand. `deploy:check` tests each one on every deploy, before anything changes, and names all that are missing or refused. It can't see whether a key may write, so give exactly these permissions.
 
-| Secret | From |
-|---|---|
-| `SUPABASE_ACCESS_TOKEN` | Supabase → Account → Access Tokens |
-| `SUPABASE_DB_PASSWORD` | Supabase → project → Database → Settings |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` | Google Cloud → Credentials → the web OAuth client |
-| `RENDER_API_KEY` | Render → Account Settings → API Keys |
-| `EXPO_TOKEN` | Expo org → Access tokens → robot, role Developer |
+**`SUPABASE_ACCESS_TOKEN`** · supabase.com → avatar → **Account preferences** → **Access Tokens** → **Generate new token**
+- Name: `swole deploy`. Expiry: your choice; when it lapses, deploys stop at the first step and say so.
+- Permissions: full access to your account (Supabase marks such a token **Legacy**). The pipeline links the project, runs migrations and SQL, pushes auth settings and copies Storage files, all through Supabase's CLI. That is wider than it needs: a token limited to this one project is safer, but which permissions the CLI needs for all of that hasn't been tried.
+- Signed in as an Owner or Administrator of the project's organization.
 
-No GitHub variables are used: the Supabase project, its public key and the service's name are read from `render.yaml`, the API's address from Render.
+**`SUPABASE_DB_PASSWORD`** · supabase.com → the project → **Database** → **Settings** → **Database password**
+- The password itself, not a connection string. If it's lost, **Reset database password** makes a new one; nothing deployed uses the old one.
+
+**`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`** and **`SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`** · console.cloud.google.com → the project with Swole's sign-in → **APIs & Services** → **Credentials** → the OAuth 2.0 client of type **Web application**
+- Client id: ends in `.apps.googleusercontent.com`. Secret: that same client's. If the old one can't be shown, **Add secret** makes another.
+- Authorized redirect URIs must list `https://sjkksxssjrkdbgrjtots.supabase.co/auth/v1/callback`. No scopes to choose here.
+- The same two values are in Supabase → **Authentication** → **Sign In / Providers** → **Google**, if sign-in with Google works today.
+
+**`RENDER_API_KEY`** · dashboard.render.com → **Account Settings** → **API Keys** → **Create API key**
+- Name: `swole deploy`. Workspace: the one with `swole-mcp-api`.
+- Permissions, all else left clear: **Services** → services and configuration: Read & write; environment variables and secret files: Read & write. **Deploys** → Run (it includes viewing them).
+- Used for: finding the service, its branch and auto-deploy setting, its variables, starting a deploy and watching it.
+
+**`EXPO_TOKEN`** · expo.dev → organization **swole-mcp** → **Settings** → **Access tokens** → **Add robot**, then **Create token** for it
+- Robot name: `swole deploy`. Role: **Developer**.
+- Used for: reading and starting builds, publishing updates, and writing three public variables in the `preview` environment if they differ from the repo's.
+
+No GitHub variables are used, and `API_DEPLOY_HOOK_URL` and `SUPABASE_SECRET_KEY` are no longer read from GitHub: the Supabase project, its public key and the service's name are read from `render.yaml`, the API's address from Render.
 
 **In a public repo:** a pull request, from a fork too, runs `ci.yml` alone, with no keys and a read-only token. The `deploy` job runs only on `main`. Actions are pinned to a commit. Set once in GitHub, since a workflow can't change its own repo's settings: environment `preview` → deployment branches → `main` only; Actions → approval for all outside contributors; protect `main` from force-pushes.
 

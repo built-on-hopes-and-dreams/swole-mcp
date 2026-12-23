@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 import { apiDatabaseUrl, scramVerifier } from '../deploy/api-login.mjs';
+import { checkAll, checkGoogle } from '../deploy/check.mjs';
 import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
 import { appEnv, usable } from '../deploy/mobile.mjs';
 import { applySettings, deploy, findService, liveCommit, renderApi } from '../deploy/render.mjs';
@@ -98,6 +99,22 @@ test('missing keys are named all at once', () => {
   } finally {
     Object.assign(process.env, before);
   }
+});
+
+test('every key that fails is named in one error, the ones after it checked too', async () => {
+  const ran = [];
+  const bad = (why) => () => (ran.push(why), Promise.reject(new Error(why)));
+  await assert.rejects(checkAll({ A: bad('no a'), B: () => ran.push('b'), C: bad('no c') }), /A: no a\n  C: no c/);
+  assert.deepEqual(ran, ['no a', 'b', 'no c']);
+  await checkAll({ A: () => {} });
+});
+
+test("Google's keys: a pair it knows is told by its complaint about the made-up code, not about the client", async () => {
+  const says = (error) => checkGoogle('id', 'secret', 'https://x/cb', async () => new Response(JSON.stringify({ error }), { status: 400 }));
+  await says('invalid_grant');
+  await assert.rejects(says('invalid_client'), /not a pair/);
+  await assert.rejects(says('redirect_uri_mismatch'), /https:\/\/x\/cb/);
+  await says('server_error'); // says nothing about the keys, so it stops nothing
 });
 
 test('the workflows are safe in a public repo: keys only on main, only the keys the scripts name, pinned actions, a read-only token', () => {

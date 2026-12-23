@@ -10,9 +10,10 @@ import { findService, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
 
 const PROFILE = 'preview';
-const cwd = new URL('../../apps/mobile/', import.meta.url);
+export const MOBILE = new URL('../../apps/mobile/', import.meta.url);
+const cwd = MOBILE;
 // eas-cli is not a repo dependency (its optional TS peer breaks the lockfile across OSes); pinned here.
-const EAS_CLI = 'npx -y eas-cli@28.3.1';
+export const EAS_CLI = 'npx -y eas-cli@28.3.1';
 const eas = (args) => `${EAS_CLI} ${args} --non-interactive`;
 
 /** Build states that end without an app to install: only these don't count as this native code's build. */
@@ -26,7 +27,10 @@ export const appEnv = (settings, apiUrl) => ({
   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: settings.plain.SUPABASE_PUBLISHABLE_KEY,
 });
 
+/** Writes them only when Expo has something else, so a normal deploy needs no write there. */
 function pushEnv(vars) {
+  const has = out(`${EAS_CLI} env:list ${PROFILE}`, { cwd }).split('\n').map((l) => l.trim());
+  if (Object.entries(vars).every(([k, v]) => has.includes(`${k}=${v}`))) return console.log("Expo's variables are up to date.");
   const dir = mkdtempSync(join(tmpdir(), 'swole-eas-'));
   try {
     const file = join(dir, 'preview.env');

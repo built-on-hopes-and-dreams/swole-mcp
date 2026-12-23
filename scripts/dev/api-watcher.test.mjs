@@ -158,10 +158,13 @@ const freePort = () =>
     });
   });
 
+/** Polls until `what` is true; gives up after 40 s, so a failed test never keeps the run alive. */
 const until = async (what, ms = 50) => {
+  const end = Date.now() + 40_000;
   for (;;) {
     const v = what();
     if (v) return v;
+    if (Date.now() > end) throw new Error(`not within 40 s: ${what}`);
     await new Promise((r) => setTimeout(r, ms));
   }
 };
@@ -201,7 +204,7 @@ else setInterval(() => {}, 60_000);
   const save = setInterval(() => {
     if (readJson(report)?.pid !== first) clearInterval(save);
     else writeFileSync(step, `export const listen = true; // ${Date.now()}\n`);
-  }, 300);
+  }, 1_000); // slower than a server's start, which each save restarts
   t.after(() => clearInterval(save));
   const r = await waitForApi(healthUrl({ port, host: '127.0.0.1' }), { run, state, intervalMs: 100, stopped: () => api.child.exitCode !== null });
   assert.equal(r.ready, true, r.why);
@@ -254,12 +257,13 @@ else setInterval(() => {}, 60_000);
   const save = setInterval(() => {
     if (readJson(api.report)?.pid !== first) clearInterval(save);
     else writeFileSync(step, `export const listen = true; // ${Date.now()}\n`);
-  }, 300);
+  }, 1_000);
   t.after(() => clearInterval(save));
   const r = await waitForApi(healthUrl({ port, host: '127.0.0.1' }), { run, state, intervalMs: 100, stopped: () => api.child.exitCode !== null });
   assert.equal(r.ready, true, r.why);
   await until(() => readState(state, run).phase === 'running');
-  assert.match(output.join(''), new RegExp(`\\[dev\\] a new API server \\(pid ${readJson(api.report).pid}\\) is running`));
+  // Said just after the state is written, so it is waited for, not read at once.
+  await until(() => output.join('').includes(`[dev] a new API server (pid ${readJson(api.report).pid}) is running`));
 });
 
 test("each API dev process has its own server report: a server orphaned by an earlier run (its tsx watch killed by force) that ends later is not this run's server", { timeout: 60_000 }, async (t) => {
@@ -314,10 +318,13 @@ test('tsx watch after its server is killed by a signal (SIGKILL, an out-of-memor
   const first = Number(await within(20_000, 'the first server', until(() => existsSync(marker) && readFileSync(marker, 'utf8'))));
   process.kill(first, 'SIGKILL');
   await until(() => !alive(first));
-  // Saved until a new server runs (tsx watch's file watch may still be settling).
-  const save = setInterval(() => writeFileSync(step, `export const n = ${Date.now()};\n`), 300);
+  // Saved again every 3 s until a new server runs (tsx watch's file watch may still be settling), not
+  // faster: each save restarts the server, so on a busy machine it would never get to run.
+  const saveOnce = () => writeFileSync(step, `export const n = ${Date.now()};\n`);
+  saveOnce();
+  const save = setInterval(saveOnce, 3_000);
   t.after(() => clearInterval(save));
-  const next = Number(await within(15_000, 'a new server after a save', until(() => Number(readFileSync(marker, 'utf8')) !== first && readFileSync(marker, 'utf8'))));
+  const next = Number(await within(30_000, 'a new server after a save', until(() => Number(readFileSync(marker, 'utf8')) !== first && readFileSync(marker, 'utf8'))));
   clearInterval(save);
   assert.ok(alive(next));
   process.kill(next, 'SIGKILL');
