@@ -79,7 +79,8 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "extraProguardRules": "# Expo's module core keeps the constructors it calls only for views built on ExpoView; GLView is a TextureView.\n-keepclassmembers class * extends android.view.View { public <init>(android.content.Context, expo.modules.kotlin.AppContext); }\n# expo-gl's C++ looks this method up by its name.\n-keepclassmembers class expo.modules.gl.GLContext { void flush(); }"
           }
         }
       ],

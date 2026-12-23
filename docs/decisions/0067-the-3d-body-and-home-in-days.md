@@ -28,6 +28,10 @@ our own code, in the muscles box and under Home's calendar with a radar below it
 - The renderer knows no React and no phone, so the same code draws in a browser: that is how it was looked at.
 
 ## Decision: what keeps it from crashing, lagging or bloating the app
+- **The release build keeps what the 3D view is reached by.** Android's shrinker removes code it sees no caller for, and Expo
+  reaches a view through its constructor and expo-gl's C++ reaches `GLContext.flush` by name. Neither package says so for
+  GLView, so `app.json` does (expo-build-properties, `extraProguardRules`). Without it the first body ended the whole app, in
+  release builds alone: `device.yml` builds and uses the release app for this kind of fault.
 - **Size.** `scripts/body/build.mjs` makes one file, `assets/body/body.bin`, 1.4 MB: 78,000 of the export's 200,000
   triangles, normals from the full mesh, and shading worked out once. It is both what is drawn and what a tap is tested
   against, in the layout the graphics chip reads, so opening it parses nothing. The 3.2 MB GLB and 1.8 MB pick mesh stay in the repo
