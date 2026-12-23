@@ -12,10 +12,12 @@ import { LIFTER } from './lifter.mjs';
 const OUT = process.argv[2];
 mkdirSync(OUT, { recursive: true });
 const APP = 'com.swolemcp.app';
-const adb = (args, o = {}) => execFileSync('adb', args, { maxBuffer: 1 << 28, ...o });
+const adb = (args, o = {}) => execFileSync('adb', args, { maxBuffer: 1 << 28, timeout: 60_000, killSignal: 'SIGKILL', ...o });
 const sh = (...args) => adb(['shell', ...args], { encoding: 'utf8' });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const began = Date.now();
+const since = () => Math.round((Date.now() - began) / 1000);
 let step = 0;
 function picture(name) {
   const file = `${String(++step).padStart(2, '0')}-${name}.png`;
@@ -36,8 +38,9 @@ function seen() {
         const [x0, y0, x1, y1] = (of('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
         return { text: of('text'), says: of('content-desc'), kind: of('class'), focused: of('focused') === 'true', x0, y0, x1, y1, x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
       });
-    } catch {
+    } catch (e) {
       // The screen was moving; look again.
+      console.log(`${since()} s: the screen could not be read (${String(e.stderr ?? e.message).trim().slice(0, 160)})`);
     }
   }
   return [];
@@ -182,6 +185,7 @@ try {
     tap(await find(/^(Dashboard|Dashboard tab)/));
     await wait(900);
     alive(`changing tabs, round ${i + 1}`);
+    console.log(`tabs ${i + 1}: ${since()} s, ${memory().toFixed(0)} MB`);
   }
   for (let i = 0; i < 8; i++) {
     sh('input', 'keyevent', '3');
@@ -189,6 +193,7 @@ try {
     open();
     await wait(1200);
     alive(`leaving the app and coming back, round ${i + 1}`);
+    console.log(`away ${i + 1}: ${since()} s, ${memory().toFixed(0)} MB`);
   }
   await scrollTo(/^Share of the work by region/, 0.3);
   drag(W * 0.1, H * 0.4, W * 0.1, H * 0.75, 500);
