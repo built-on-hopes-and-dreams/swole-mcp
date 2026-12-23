@@ -12,7 +12,7 @@ All logic is in `scripts/deploy/*.mjs`; the workflow only says where, when and w
 |---|---|---|
 | Keys | `deploy:check` | names every missing key at once, before anything is touched |
 | Database | `deploy:db` | a private, checked backup while the old app is still in place (below) → `supabase db push --include-seed` (migrations and seeds it doesn't have) → `config push` (auth settings from `supabase/config.toml`, Site URL = Render's address) → edge functions |
-| API | `deploy:api` | makes Render's service what `render.yaml` says (branch, auto-deploy, variables) → deploys this exact commit if the API or a variable changed since the one that is **live**, or the last deploy failed → waits until it is live and `/health` answers |
+| API | `deploy:api` | makes Render's service what `render.yaml` says (branch, auto-deploy, variables) → deploys this exact commit if the API or a variable changed since the one that is **live**, or the last deploy failed → waits until it is live and `/health/database` says it reaches its database (one that doesn't is deployed again) |
 | App | `deploy:mobile` | writes Expo's `preview` variables → an EAS cloud build (APK) if native code changed, else an over-the-air update |
 | Exercise photos | `deploy:photos` | copies the ones the bucket lacks (about 865 the first time). Last, so a slow source holds nothing back; if some fail, the next run copies the rest |
 
@@ -39,7 +39,13 @@ All six go in one place, once: GitHub → this repo → **Settings** → **Envir
 
 **`SUPABASE_ACCESS_TOKEN`** · supabase.com → avatar → **Account preferences** → **Access Tokens** → **Generate new token**
 - Name: `swole deploy`. Expiry: your choice; when it lapses, deploys stop at the first step and say so.
-- Permissions: full access to your account (Supabase marks such a token **Legacy**). The pipeline links the project, runs migrations and SQL, pushes auth settings and copies Storage files, all through Supabase's CLI. That is wider than it needs: a token limited to this one project is safer, but which permissions the CLI needs for all of that hasn't been tried.
+- Limited to this one project (not yet used for a whole deploy): **Resource access** → **Project** → Swole's organization and project, then under **Permissions**, all else left at none:
+  - **Read and write**: Project settings, Database, Auth config, Data API config, Storage config.
+  - **Read only**: Connection pooling, Database config, SSL enforcement, Network restrictions, Realtime config, API keys, API key secrets, Add-ons.
+  - Why: linking (Project settings, Connection pooling), SQL (Database), `config push` (the config ones; it writes auth, data API and storage settings, and Supabase asks for Project settings too to write auth), photos and backups in Storage (API keys and their secrets). Migrations and dumps go in with the database password. If `supabase/config.toml` ever sets `db.settings`, `db.ssl_enforcement` or `db.network_restrictions`, that one needs Read and write as well; database webhooks need Database webhooks. A function under `supabase/functions` needs Edge Functions at Read and write.
+  - `deploy:check` tries every read and whether the SQL may write. It can't try the four other writes without writing.
+- Or full access: **Resource access** → **Create legacy token**. It works for everything here and reaches every project in the account.
+- A token's permissions can't be changed later: make a new one and replace it here.
 - Signed in as an Owner or Administrator of the project's organization.
 
 **`SUPABASE_DB_PASSWORD`** · supabase.com → the project → **Database** → **Settings** → **Database password**
@@ -51,7 +57,7 @@ All six go in one place, once: GitHub → this repo → **Settings** → **Envir
 - The same two values are in Supabase → **Authentication** → **Sign In / Providers** → **Google**, if sign-in with Google works today.
 
 **`RENDER_API_KEY`** · dashboard.render.com → **Account Settings** → **API Keys** → **Create API key**
-- Name: `swole deploy`. Workspace: the one with `swole-mcp-api`.
+- Name: `swole deploy`. Workspace: the one with the service `swole-mcp`.
 - Permissions, all else left clear: **Services** → services and configuration: Read & write; environment variables and secret files: Read & write. **Deploys** → Run (it includes viewing them).
 - Used for: finding the service, its branch and auto-deploy setting, its variables, starting a deploy and watching it.
 

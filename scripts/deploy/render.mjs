@@ -53,13 +53,29 @@ export async function liveCommit(render, id) {
   return newest?.status === 'live' ? (newest.commit?.id ?? null) : null;
 }
 
+/** The commit that answers now, whatever became of the deploys after it; null when none of the last 20 is live. */
+export const runningCommit = async (render, id) => (await render('GET', `/services/${id}/deploys?limit=20`)).find(({ deploy }) => deploy.status === 'live')?.deploy.commit?.id ?? null;
+
 const FAILED = ['build_failed', 'update_failed', 'pre_deploy_failed', 'canceled', 'deactivated'];
+
+/** Whether the API that answers now reaches its database: false for one that can't, or is too old to say. */
+export async function reachesDatabase(url, { tries = 1, waitMs = 10_000, fetchFn = fetch } = {}) {
+  for (let i = 1; ; i++) {
+    const res = await fetchFn(`${url}/health/database`, { signal: AbortSignal.timeout(90_000) }).catch(() => null);
+    if (res?.ok) return true;
+    if (i >= tries) return false;
+    await sleep(waitMs);
+  }
+}
 
 /** Deploys `commit` and resolves once it is live. */
 export async function deploy(render, id, commit, { pollMs = 10_000, limitMs = 25 * 60_000, log = console.log } = {}) {
+  const recent = async () => (await render('GET', `/services/${id}/deploys?limit=20`)).map((x) => x.deploy);
+  // Render may have deployed this commit by itself before the variables were set: that one is not ours.
+  const before = new Set((await recent()).map((d) => d.id));
   const started = await render('POST', `/services/${id}/deploys`, { commitId: commit });
-  // A 202 (queued behind another deploy) has no body: the newest deploy of this commit is it.
-  const newest = async () => (await render('GET', `/services/${id}/deploys?limit=20`)).map((x) => x.deploy).find((d) => d.commit?.id === commit);
+  // A 202 (queued behind another deploy) has no body: the deploy of this commit that wasn't there before is it.
+  const newest = async () => (await recent()).find((d) => d.commit?.id === commit && !before.has(d.id));
   let last = null;
   for (let waited = 0; ; waited += pollMs) {
     const d = started?.id ? await render('GET', `/services/${id}/deploys/${started.id}`) : await newest();

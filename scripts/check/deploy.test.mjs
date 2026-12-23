@@ -7,8 +7,9 @@ import { apiDatabaseUrl, scramVerifier } from '../deploy/api-login.mjs';
 import { checkAll, checkGoogle } from '../deploy/check.mjs';
 import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
 import { appEnv, usable } from '../deploy/mobile.mjs';
-import { applySettings, deploy, findService, liveCommit, renderApi } from '../deploy/render.mjs';
+import { applySettings, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
 import { readSettings } from '../deploy/settings.mjs';
+import { READS, checkReads, checkWrites, sessionPooler } from '../deploy/supabase.mjs';
 
 const quiet = () => {};
 /** Render, as far as the scripts use it: every call is kept, `answer` gives each reply. */
@@ -21,7 +22,7 @@ const service = { id: 'srv-1', branch: 'main', autoDeployTrigger: 'off' };
 
 test('render.yaml is the one place the service, its branch and the Supabase project are named', () => {
   const s = readSettings();
-  assert.deepEqual([s.service, s.branch, s.autoDeployTrigger], ['swole-mcp-api', 'main', 'off']);
+  assert.deepEqual([s.service, s.branch, s.autoDeployTrigger], ['swole-mcp', 'main', 'off']);
   assert.equal(s.plain.SUPABASE_URL, `https://${s.ref}.supabase.co`);
   assert.throws(() => readSettings('services: []'));
   assert.throws(() => readSettings('services: [{ name: a, envVars: [{ key: SUPABASE_URL, value: "https://a.b" }, { key: X }] }]'), /value or sync/);
@@ -48,14 +49,20 @@ test('only what differs is written, and a changed variable asks for a deploy; na
 
 test('a deploy is of the exact commit and waits until it is live', async () => {
   const states = ['build_in_progress', 'update_in_progress', 'live'];
-  const { calls, render } = fakeRender((m) => (m === 'POST' ? { id: 'dep-1' } : { status: states.shift() }));
+  const { calls, render } = fakeRender((m, path) => (m === 'POST' ? { id: 'dep-1' } : path.includes('?') ? [] : { status: states.shift() }));
   await deploy(render, 'srv-1', 'abc', { pollMs: 0, log: quiet });
-  assert.deepEqual(calls[0], ['POST', '/services/srv-1/deploys', { commitId: 'abc' }]);
+  assert.deepEqual(calls.find(([m]) => m === 'POST'), ['POST', '/services/srv-1/deploys', { commitId: 'abc' }]);
   assert.equal(states.length, 0);
 });
 
 test('a deploy Render only queued (202, no body) is found by its commit; one that fails or never ends stops the run', async () => {
-  const of = (status) => fakeRender((m) => (m === 'POST' ? null : [{ deploy: { commit: { id: 'old' }, status: 'live' } }, { deploy: { commit: { id: 'abc' }, status } }])).render;
+  const own = { deploy: { id: 'dep-render', commit: { id: 'abc' }, status: 'live' } }; // Render's own deploy of the push, before the variables
+  const of = (status) => {
+    let asked = false;
+    return fakeRender((m) => (m === 'POST' ? ((asked = true), null) : [...(asked && status ? [{ deploy: { id: 'dep-2', commit: { id: 'abc' }, status } }] : []), own])).render;
+  };
+  await deploy(of('live'), 'srv-1', 'abc', { pollMs: 0, log: quiet });
+  await assert.rejects(deploy(of(null), 'srv-1', 'abc', { pollMs: 1, limitMs: 3, log: quiet }), /still queued/, "Render's own deploy is not taken for ours");
   await assert.rejects(deploy(of('build_failed'), 'srv-1', 'abc', { pollMs: 0, log: quiet }), /build_failed/);
   await assert.rejects(deploy(of('queued'), 'srv-1', 'abc', { pollMs: 1, limitMs: 3, log: quiet }), /still queued/);
 });
@@ -70,6 +77,8 @@ test('the service must exist once, at an https address', async () => {
   assert.equal(await newest('live'), 'abc');
   assert.equal(await newest('build_failed'), null, 'its variables never reached the API: deploy again');
   assert.equal(await liveCommit(fakeRender(() => []).render, 'srv-1'), null);
+  const history = fakeRender(() => [{ deploy: { status: 'build_in_progress', commit: { id: 'new' } } }, { deploy: { status: 'live', commit: { id: 'old' } } }]).render;
+  assert.equal(await runningCommit(history, 'srv-1'), 'old', 'what answers while a newer one is built');
 });
 
 test('an error about a variable never repeats what Render answered, and no error holds the key', async () => {
@@ -137,4 +146,34 @@ test('the workflows are safe in a public repo: keys only on main, only the keys 
   for (const [, uses] of (ci + text).matchAll(/uses: (\S+)/g)) assert.match(uses, /^(\.\/|.+@[0-9a-f]{40}$)/, uses);
   assert.deepEqual([...new Set([...text.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]))].sort(), Object.keys(SECRETS).sort());
   assert.ok(!('env' in d) && !('env' in d.jobs.deploy), 'keys are given step by step, never to npm ci');
+});
+
+test('every permission a Supabase token lacks is named at once, with nothing else Supabase answered', async () => {
+  const answers = (refused) => async (url) => {
+    const path = String(url).split('/projects/abcd')[1].slice(1);
+    return refused.includes(path) ? new Response(JSON.stringify({ message: 'Forbidden', secret: 'hunter2' }), { status: 403 }) : new Response('{"jwt_secret":"hunter2"}');
+  };
+  await checkReads('abcd', answers([]));
+  const logs = [];
+  await checkReads('abcd', async () => new Response('down', { status: 503 }), (l) => logs.push(l));
+  assert.equal(logs.length, Object.keys(READS).length, 'Supabase being down is not the token lacking something');
+  await assert.rejects(checkReads('abcd', answers(['config/database/pooler', 'config/auth'])), (e) => /missing: Auth config: .*403 \(Forbidden\); Connection pooling: /.test(e.message) && !e.message.includes('hunter2'));
+});
+
+test('a token that may only read the database is told apart by a query that changes nothing', () => {
+  checkWrites(() => [{ writes: true }]);
+  for (const rows of [[{ writes: false }], []]) assert.throws(() => checkWrites(() => rows), /Read and write/);
+});
+
+test("the session pooler's URL is the main database's, with no password in it", () => {
+  const at = (host) => `postgresql://postgres.abcd:[YOUR-PASSWORD]@${host}:6543/postgres`;
+  assert.equal(sessionPooler([{ database_type: 'READ_REPLICA', connection_string: at('replica') }, { database_type: 'PRIMARY', connection_string: at('aws-0-ap-south-1.pooler.supabase.com') }]), 'postgresql://postgres.abcd@aws-0-ap-south-1.pooler.supabase.com:5432/postgres');
+  assert.throws(() => sessionPooler([]), /no connection pooler/);
+});
+
+test('the API counts as live only once it reaches its database', async () => {
+  const answers = (...codes) => async () => new Response('', { status: codes.length > 1 ? codes.shift() : codes[0] });
+  assert.equal(await reachesDatabase('https://x', { fetchFn: answers(404) }), false, 'a version too old to say');
+  assert.equal(await reachesDatabase('https://x', { tries: 3, waitMs: 0, fetchFn: answers(503, 200) }), true);
+  assert.equal(await reachesDatabase('https://x', { tries: 2, waitMs: 0, fetchFn: async () => Promise.reject(new Error('down')) }), false);
 });
