@@ -34,7 +34,7 @@ function seen() {
       return [...xml.matchAll(/<node [^>]*?>/g)].map(([n]) => {
         const of = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`)) ?? [])[1] ?? '';
         const [x0, y0, x1, y1] = (of('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
-        return { text: of('text'), says: of('content-desc'), kind: of('class'), x0, y0, x1, y1, x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+        return { text: of('text'), says: of('content-desc'), kind: of('class'), focused: of('focused') === 'true', x0, y0, x1, y1, x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
       });
     } catch {
       // The screen was moving; look again.
@@ -73,6 +73,22 @@ async function find(what, { ms = 30_000, kind } = {}) {
   }
 }
 const tap = (n) => sh('input', 'tap', String(Math.round(n.x)), String(Math.round(n.y)));
+/** Types into the nth box, once it is the one with the caret. */
+async function type(nth, text) {
+  const box = () => seen().filter((n) => n.kind.includes('EditText'))[nth];
+  for (let i = 0; i < 8; i++) {
+    const b = box();
+    if (b?.focused) {
+      sh('input', 'text', text);
+      await wait(600);
+      return;
+    }
+    if (b) tap(b);
+    await wait(900);
+  }
+  picture('not-found');
+  throw new Error(`text box ${nth + 1} never took the caret. On the screen: ${words()}`);
+}
 const drag = (x0, y0, x1, y1, ms = 300) => sh('input', 'swipe', ...[x0, y0, x1, y1, ms].map((v) => String(Math.round(v))));
 const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
 async function scrollTo(what, by = 0.45) {
@@ -100,19 +116,11 @@ try {
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
   adb(['logcat', '-c']);
   open();
-  const email = await find(/^/, { ms: 120_000, kind: 'EditText' });
+  await find(/^/, { ms: 120_000, kind: 'EditText' });
   started = pid();
   picture('sign-in');
-  tap(email);
-  await wait(800);
-  sh('input', 'text', LIFTER.email);
-  await wait(500);
-  const password = seen().filter((n) => n.kind.includes('EditText'))[1];
-  if (!password) throw new Error(`no password box. On the screen: ${words()}`);
-  tap(password);
-  await wait(800);
-  sh('input', 'text', LIFTER.password);
-  await wait(500);
+  await type(0, LIFTER.email);
+  await type(1, LIFTER.password);
   tap(await find(/^sign in$/i, { kind: 'Button' }));
   // The first sync, then Home.
   await find(/^(Start workout|Not now|Skip|Allow|Don.t allow)$/i, { ms: 240_000 });
@@ -210,7 +218,7 @@ try {
   if (bad.length) console.log(bad.slice(0, 60).join('\n'));
   // What the app itself said, and what the phone said about it, last thing first to matter.
   const own = new Set([...log.matchAll(/ActivityManager: Start proc (\d+):com\.swolemcp/g)].map((m) => m[1]));
-  const about = log.split('\n').filter((l) => /swolemcp/.test(l) || (own.has(l.trim().split(/\s+/)[2]) && /^\S+ \S+\s+\d+\s+\d+ [WEFI] /.test(l)))
+  const about = log.split('\n').filter((l) => (/ActivityManager|ActivityTaskManager|DEBUG|lmkd/.test(l) && /swolemcp/.test(l)) || (own.has(l.trim().split(/\s+/)[2]) && /^\S+ \S+\s+\d+\s+\d+ [WEFI] /.test(l)))
     .filter((l) => !/: \tat |already finished thread|nativeloader|CoreBackPreview|before receiving UP/.test(l));
   console.log(`the app's log:\n${about.slice(-220).map((l) => l.slice(0, 1200)).join('\n')}`);
   if (/FATAL EXCEPTION|Fatal signal|ANR in com\.swolemcp/.test(log)) process.exitCode = 1;
