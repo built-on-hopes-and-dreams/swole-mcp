@@ -4,9 +4,9 @@ import postgres from 'postgres';
 import { pathToFileURL } from 'node:url';
 import { need, out, printOnlyMessages, SECRETS } from './lib.mjs';
 import { EAS_CLI, MOBILE } from './mobile.mjs';
-import { findService, readEnv, liveCommit, renderApi } from './render.mjs';
+import { findService, readEnv, runningCommit, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
-import { link, query } from './supabase.mjs';
+import { checkReads, link, query } from './supabase.mjs';
 
 /** Runs every check, whatever the others say, and throws one error naming all that failed. */
 export async function checkAll(checks) {
@@ -40,8 +40,10 @@ async function main() {
   const env = process.env;
   let pooler;
   await checkAll({
-    SUPABASE_ACCESS_TOKEN: () => {
-      pooler = link(settings.ref);
+    SUPABASE_ACCESS_TOKEN: async () => {
+      // First what the token may read, so all it lacks is named at once.
+      await checkReads(settings.ref);
+      pooler = await link(settings.ref);
       query('select 1 as ok');
     },
     SUPABASE_DB_PASSWORD: async () => {
@@ -60,9 +62,10 @@ async function main() {
     RENDER_API_KEY: async () => {
       const render = renderApi(env.RENDER_API_KEY);
       const service = await findService(render, settings.service);
+      const live = await runningCommit(render, service.id);
+      console.log(`Render's ${settings.service} runs ${live ? `commit ${live.slice(0, 7)}` : 'a commit it does not name'}; deploys by itself on a push: ${service.autoDeployTrigger === 'off' ? 'no' : `yes (${service.autoDeployTrigger}), which the API step turns off`}.`);
       const vars = await readEnv(render, service.id);
       if (!vars.SUPABASE_SECRET_KEY) throw new Error(`the key works, but ${settings.service} has no SUPABASE_SECRET_KEY in Render → Environment`);
-      await liveCommit(render, service.id);
     },
     EXPO_TOKEN: () => void out(`${EAS_CLI} build:list --platform android --limit 1 --json --non-interactive`, { cwd: MOBILE }),
   });

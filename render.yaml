@@ -3,7 +3,7 @@
 # (docs/ci-cd.md). It is also where the pipeline reads the Supabase project from.
 services:
   - type: web
-    name: swole-mcp-api
+    name: swole-mcp # as Render shows it: the pipeline finds the service by this name
     runtime: docker
     repo: https://github.com/built-on-hopes-and-dreams/swole-mcp
     branch: main

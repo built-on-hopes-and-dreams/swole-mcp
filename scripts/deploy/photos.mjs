@@ -7,5 +7,5 @@ import { link } from './supabase.mjs';
 
 printOnlyMessages();
 need('SUPABASE_ACCESS_TOKEN');
-link(readSettings().ref);
+await link(readSettings().ref);
 run('npm run catalog:images -- --remote');

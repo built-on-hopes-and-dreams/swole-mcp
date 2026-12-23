@@ -15,7 +15,7 @@ const current = await readEnv(render, service.id);
 
 /** How each variable render.yaml only names gets its value. */
 const SOURCES = {
-  DATABASE_URL: () => workingDatabaseUrl({ current: current.DATABASE_URL, poolerUrl: link(settings.ref), ref: settings.ref }),
+  DATABASE_URL: async () => workingDatabaseUrl({ current: current.DATABASE_URL, poolerUrl: await link(settings.ref), ref: settings.ref }),
   SUPABASE_SECRET_KEY: () => {
     if (!current.SUPABASE_SECRET_KEY) throw new Error(`SUPABASE_SECRET_KEY isn't set on Render's ${settings.service}. Add it there once (Supabase → API Keys).`);
     return current.SUPABASE_SECRET_KEY;

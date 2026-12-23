@@ -13,7 +13,7 @@ need('SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD', 'SUPABASE_AUTH_EXTERNAL_GO
 const settings = readSettings();
 const service = await findService(renderApi(process.env.RENDER_API_KEY), settings.service);
 
-link(settings.ref);
+await link(settings.ref);
 backUpIfDue();
 push();
 

@@ -51,7 +51,7 @@ All six go in one place, once: GitHub → this repo → **Settings** → **Envir
 - The same two values are in Supabase → **Authentication** → **Sign In / Providers** → **Google**, if sign-in with Google works today.
 
 **`RENDER_API_KEY`** · dashboard.render.com → **Account Settings** → **API Keys** → **Create API key**
-- Name: `swole deploy`. Workspace: the one with `swole-mcp-api`.
+- Name: `swole deploy`. Workspace: the one with the service `swole-mcp`.
 - Permissions, all else left clear: **Services** → services and configuration: Read & write; environment variables and secret files: Read & write. **Deploys** → Run (it includes viewing them).
 - Used for: finding the service, its branch and auto-deploy setting, its variables, starting a deploy and watching it.
 

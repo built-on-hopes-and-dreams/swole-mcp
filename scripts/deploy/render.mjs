@@ -53,6 +53,9 @@ export async function liveCommit(render, id) {
   return newest?.status === 'live' ? (newest.commit?.id ?? null) : null;
 }
 
+/** The commit that answers now, whatever became of the deploys after it; null when none of the last 20 is live. */
+export const runningCommit = async (render, id) => (await render('GET', `/services/${id}/deploys?limit=20`)).find(({ deploy }) => deploy.status === 'live')?.deploy.commit?.id ?? null;
+
 const FAILED = ['build_failed', 'update_failed', 'pre_deploy_failed', 'canceled', 'deactivated'];
 
 /** Deploys `commit` and resolves once it is live. */
