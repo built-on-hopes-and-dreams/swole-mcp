@@ -15,7 +15,8 @@ import type { SqlDb } from './sqlite';
  * storage. Beyond the spec's list: `_pending.result` keeps a push's answer until a pull acknowledges
  * the mutation; `_changes` and `_undo.cols/after` let an app change be undone on the phone after its
  * acknowledgement too (90 days, as the server keeps it); `_authors` keeps who last changed each root
- * from elsewhere, so an editor tells another writer's change from its own save's echo.
+ * from elsewhere, so an editor tells another writer's change from its own save's echo;
+ * `_rejected.undone_by_id` holds back a refusal of a change the user had undone, until that undo is answered.
  */
 export const ENGINE_DDL: readonly string[] = [
   `CREATE TABLE _meta (key TEXT PRIMARY KEY, value TEXT)`,
@@ -40,7 +41,7 @@ export const ENGINE_DDL: readonly string[] = [
      op TEXT NOT NULL CHECK (op IN ('i', 'u', 'd')), cols TEXT, before TEXT, after TEXT,
      PRIMARY KEY (change_id, ord))`,
   `CREATE INDEX _undo_key ON _undo (tbl, row_key)`,
-  `CREATE TABLE _rejected (change_id TEXT PRIMARY KEY, command TEXT NOT NULL, input TEXT NOT NULL, error TEXT NOT NULL, at TEXT NOT NULL)`,
+  `CREATE TABLE _rejected (change_id TEXT PRIMARY KEY, command TEXT NOT NULL, input TEXT NOT NULL, error TEXT NOT NULL, at TEXT NOT NULL, undone_by_id TEXT)`,
   `CREATE TABLE _authors (
      tbl TEXT NOT NULL, row_key TEXT NOT NULL, version INTEGER NOT NULL,
      by_kind TEXT NOT NULL, by_name TEXT NOT NULL, PRIMARY KEY (tbl, row_key))`,

@@ -284,7 +284,8 @@ export interface Engine {
   status(): SyncStatus;
   /**
    * What the server refused, newest first, for "Couldn't sync". A change the user had already undone
-   * here is not listed, nor is its undo (the server never made it): both sides already agree.
+   * here is not listed, nor is its undo (the server never made it), unless the undo was refused for
+   * another part of the same save: then both are.
    */
   rejected(): RejectedChange[];
   /** Runs a refused command's input again (a new command); it leaves the list when that succeeds locally. */
@@ -962,25 +963,29 @@ export function createEngine(deps: EngineDeps): Engine {
             const own = sql.getFirstSync<{ undoes_id: string | null; undone_by_id: string | null }>('SELECT undoes_id, undone_by_id FROM _changes WHERE change_id = ?', m.change_id);
             // What a refused undo was to take back and the server does hold (a refused change has left `_changes`).
             const kept = own?.undoes_id ? sql.getAllSync<{ change_id: string }>('SELECT change_id FROM _changes WHERE undone_by_id = ? ORDER BY mutation_id DESC', m.change_id) : [];
-            // Nothing to tell: the user already took this change back, or this is that undo and the server never made what it undoes.
-            const moot = own?.undone_by_id != null || (own?.undoes_id != null && !kept.length && answer.error.error === 'not_found');
+            // An undo of what the server never made: both sides already agree.
+            const moot = own?.undoes_id != null && !kept.length && answer.error.error === 'not_found';
             // An undo of a save whose named part was refused is listed naming a part the server has, so Try again can work.
             const input = own?.undoes_id && kept.length && !kept.some((k) => k.change_id === own.undoes_id) ? json({ changeId: kept[0]!.change_id }) : m.input;
             // A server-only command whose caller had its answer showed the refusal there.
             if (!shown && !moot)
               sql.runSync(
-                'INSERT INTO _rejected (change_id, command, input, error, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (change_id) DO NOTHING',
+                'INSERT INTO _rejected (change_id, command, input, error, at, undone_by_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (change_id) DO NOTHING',
                 m.change_id,
                 m.command,
                 input,
                 json(answer.error),
                 m.issued_at,
+                // Taken back here already: held until that undo's own answer.
+                own?.undone_by_id ?? null,
               );
+            if (moot) sql.runSync('DELETE FROM _rejected WHERE undone_by_id = ?', m.change_id);
+            else sql.runSync('UPDATE _rejected SET undone_by_id = NULL WHERE undone_by_id = ?', m.change_id);
             sql.runSync('DELETE FROM _undo WHERE change_id = ?', m.change_id);
             sql.runSync('DELETE FROM _changes WHERE change_id = ?', m.change_id);
             // A refused undo undid nothing: what it named can be undone again.
             sql.runSync('UPDATE _changes SET undone_by_id = NULL, undone_at = NULL WHERE undone_by_id = ?', m.change_id);
-          }
+          } else sql.runSync('DELETE FROM _rejected WHERE undone_by_id = ?', m.change_id);
           acked = true;
         }
         if (acked) {
@@ -1169,7 +1174,7 @@ export function createEngine(deps: EngineDeps): Engine {
 
   const readRejected = (): RejectedChange[] =>
     sql
-      .getAllSync<{ change_id: string; command: string; input: string; error: string; at: string }>('SELECT * FROM _rejected ORDER BY at DESC')
+      .getAllSync<{ change_id: string; command: string; input: string; error: string; at: string }>('SELECT * FROM _rejected WHERE undone_by_id IS NULL ORDER BY at DESC')
       .map((r) => ({ changeId: r.change_id, command: r.command, input: JSON.parse(r.input) as unknown, error: JSON.parse(r.error) as CommandErrorBody, at: r.at }));
 
   return {
@@ -1208,7 +1213,7 @@ export function createEngine(deps: EngineDeps): Engine {
     },
     status() {
       const c = sql.getFirstSync<{ n: number; k: number }>(`SELECT count(*) AS n, coalesce(sum(state = 'conflicted'), 0) AS k FROM _pending`)!;
-      const r = sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _rejected')!;
+      const r = sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _rejected WHERE undone_by_id IS NULL')!;
       return { pending: c.n, conflicted: c.k, rejected: r.n, upgradeRequired, lastError, timedOut: lastFailure instanceof ServerTimeoutError, snapshotting };
     },
     rejected: readRejected,

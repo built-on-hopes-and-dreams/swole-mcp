@@ -39,19 +39,24 @@ export class GatewayError extends Error {
   }
 }
 
-/** Supabase Auth's OAuthAuthorizationClient (auth-js types): one shape, checked, never guessed. */
+/**
+ * Supabase Auth's client (its server's ClientDetailsResponse): one shape, checked, never guessed. The
+ * server leaves an empty string out of its JSON (`omitempty`: name, uri, logo_uri, an authorization's
+ * scope), though auth-js types them as always there: absent is how it says empty, anything but text is a 502.
+ */
 type RawClient = { id?: unknown; name?: unknown; uri?: unknown; logo_uri?: unknown };
 const text = (v: unknown, what: string): string => {
   if (typeof v !== 'string') throw new GatewayError(502, `Supabase Auth sent a client without ${what}`);
   return v;
 };
+const textOrEmpty = (v: unknown, what: string): string => (v === undefined ? '' : text(v, what));
 const clientOf = (c: RawClient): OAuthClientInfo => {
   const id = text(c.id, 'an id');
   if (!id) throw new GatewayError(502, 'Supabase Auth sent a client without an id');
-  const uri = text(c.uri, 'a uri');
-  const logo = text(c.logo_uri, 'a logo uri');
+  const uri = textOrEmpty(c.uri, 'a readable uri');
+  const logo = textOrEmpty(c.logo_uri, 'a readable logo uri');
   // A client registered without a name is a real case (dynamic registration); the page names it so.
-  return { id, name: text(c.name, 'a name') || UNNAMED_AGENT, uri: uri || null, logoUri: logo || null };
+  return { id, name: textOrEmpty(c.name, 'a readable name') || UNNAMED_AGENT, uri: uri || null, logoUri: logo || null };
 };
 
 export function supabaseOAuthGateway(supabaseUrl = env.supabaseUrl, apiKey = env.supabasePublishableKey, fetchImpl: typeof fetch = fetch): OAuthGateway {
@@ -84,12 +89,12 @@ export function supabaseOAuthGateway(supabaseUrl = env.supabaseUrl, apiKey = env
         redirect_uri?: string;
         client?: RawClient;
         user?: { id?: string };
-        scope?: string;
+        scope?: unknown;
       };
       if (!d.authorization_id && d.redirect_url) return { pending: false, redirectUrl: d.redirect_url };
       if (!d.authorization_id || !d.client || !d.user?.id) throw new GatewayError(502, 'Supabase Auth sent an authorization without its client or user');
-      if (typeof d.redirect_uri !== 'string' || typeof d.scope !== 'string') throw new GatewayError(502, 'Supabase Auth sent an authorization without its redirect or scope');
-      return { pending: true, id: d.authorization_id, client: clientOf(d.client), redirectUri: d.redirect_uri, scope: d.scope, userId: d.user.id };
+      if (!d.redirect_uri) throw new GatewayError(502, 'Supabase Auth sent an authorization without its redirect');
+      return { pending: true, id: d.authorization_id, client: clientOf(d.client), redirectUri: d.redirect_uri, scope: textOrEmpty(d.scope, 'a readable scope'), userId: d.user.id };
     },
     async decide(token, id, action) {
       const d = (await call(token, 'POST', `/oauth/authorizations/${encodeURIComponent(id)}/consent`, { action })) as { redirect_url?: string };

@@ -450,7 +450,14 @@ test('an undo of a save whose named part was refused is listed naming a part the
   await p.engine.undo(refused.changeId!);
   p.connect();
   await p.engine.sync();
-  assert.deepEqual(p.engine.rejected().map((r) => [r.command, r.input]), [['undo_change', { changeId: made.changeId }]]);
+  assert.deepEqual(
+    p.engine.rejected().map((r) => [r.command, r.input]).sort(),
+    [
+      ['set_photo_key', { keyId: '0123456789abcdef' }],
+      ['undo_change', { changeId: made.changeId }],
+    ],
+    'the save partly stands, so the part refused is told too',
+  );
 });
 
 test('a username the server saved but this phone cannot show yet stays known after a restart, and goes once its row arrives', async () => {

@@ -1,4 +1,5 @@
-import { requireOptionalNativeModule, type EventSubscription } from 'expo';
+import { requireNativeModule, type EventSubscription } from 'expo';
+import { Platform } from 'react-native';
 
 type HealthIntentModule = {
   /** Health Connect's "why this app reads health data" action the app was opened with, once. */
@@ -8,6 +9,6 @@ type HealthIntentModule = {
 
 /**
  * Health Connect's privacy-policy intents (android/…/HealthIntentModule.kt): the app opens the page that
- * explains its use of health data. null where the module isn't built (iOS: Apple Health has no such link).
+ * explains its use of health data. Required on Android (ADR 0031); null on iOS, where Apple Health has no such link.
  */
-export const HealthIntent = requireOptionalNativeModule<HealthIntentModule>('HealthIntent');
+export const HealthIntent = Platform.OS === 'android' ? requireNativeModule<HealthIntentModule>('HealthIntent') : null;
