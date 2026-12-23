@@ -103,10 +103,14 @@ try {
   tap(email);
   await wait(800);
   sh('input', 'text', LIFTER.email);
-  sh('input', 'keyevent', '66');
+  await wait(500);
+  const password = seen().filter((n) => n.kind.includes('EditText'))[1];
+  if (!password) throw new Error(`no password box. On the screen: ${words()}`);
+  tap(password);
   await wait(800);
   sh('input', 'text', LIFTER.password);
-  sh('input', 'keyevent', '66');
+  await wait(500);
+  tap(await find(/^sign in$/i, { kind: 'Button' }));
   // The first sync, then Home.
   await find(/^(Start workout|Not now|Skip|Allow|Don.t allow)$/i, { ms: 240_000 });
   for (let i = 0; i < 4; i++) {
