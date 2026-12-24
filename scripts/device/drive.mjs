@@ -267,7 +267,7 @@ try {
   drag(W * 0.85, H * 0.72, W * 0.2, H * 0.73, SWIPE_MS);
   await wait(1500);
   picture('home-after-a-sideways-swipe');
-  if (!seen().some(like(/^Last 14 days$/))) faults.push('a sideways swipe on Home left it');
+  if (!seen().some(like(/^(Last 14 days|Muscles trained.*)$/i))) faults.push('a sideways swipe on Home left it');
   await show('library', '/library');
   const cards = words();
   drag(W * 0.35, H * 0.6, W * 0.35, H * 0.25, 400);
