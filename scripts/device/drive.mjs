@@ -251,10 +251,13 @@ try {
     if (!said) faults.push(`${path} is blank, or something on it never stops moving`);
     if (/something went wrong|couldn.t open/i.test(said)) faults.push(`${path} shows an error: ${said.slice(0, 300)}`);
   };
+  // `input swipe` waits for the app after every point, so a quick one here is a finger down and a finger up with
+  // nothing between: a real finger always leaves a trail. These take long enough to have one.
+  const SWIPE_MS = 700;
   for (const slant of [0, 0.01, 0.03, 0.06]) {
     await show(`exercise-slant-${slant}`, '/exercise/cat-bench');
     const page = words().slice(0, 1500);
-    drag(W * 0.85, H * 0.78, W * 0.2, H * (0.78 + slant), 250);
+    drag(W * 0.85, H * 0.78, W * 0.2, H * (0.78 + slant), SWIPE_MS);
     await wait(1500);
     picture('exercise-swiped');
     if (page && words().slice(0, 1500) === page) faults.push(`a sideways swipe on an exercise, slanting by ${slant}, did not change its page`);
@@ -262,7 +265,7 @@ try {
     await wait(1500);
   }
   await show('home', '/');
-  drag(W * 0.85, H * 0.72, W * 0.2, H * 0.73, 250);
+  drag(W * 0.85, H * 0.72, W * 0.2, H * 0.73, SWIPE_MS);
   await wait(1500);
   picture('home-after-a-sideways-swipe');
   if (!seen().some(like(/^Last 14 days$/))) faults.push('a sideways swipe on Home left it');
