@@ -201,6 +201,9 @@ await use(async () => {
     down();
     await wait(1200);
     picture('recap-exercises');
+    // Home again, where the next round begins.
+    go('/');
+    await see(/^Start workout$/i);
   });
 
   if (faults.length) throw new Error(faults.join('\n'));
