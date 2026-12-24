@@ -543,6 +543,21 @@ test('the user chooses which set types count: totals and new records follow, one
   assert.deepEqual([(await history()).sets, (await history()).volumeKg], [1, 400]);
 });
 
+test('a rule that adds a set leaves the order the user gave a superset, and the template has nothing to update', async () => {
+  const s = store();
+  const turn = (n: number, values: object) => ({ values, turn: n });
+  const t = (await s.run('create_template', { name: 'Own order', exercises: [
+    { exerciseId: 'cat-bench-press', superset: 'A', sets: [1, 2, 4, 5].map((n) => turn(n, { load: 60, reps: 8 })) },
+    { exerciseId: 'cat-chin-up', superset: 'A', sets: [3, 6].map((n) => turn(n, { reps: 8 })) },
+  ] })).out.template;
+  await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: null, progression: { ...RULE, sets: Array(5).fill({ type: 'main' }) } });
+  const id = (await s.run('start_workout', { templateId: t.id }, { actor: APP })).out.workoutId;
+  const w = (await s.run('get_workout', { workoutId: id }, { actor: APP })).out.workout;
+  const turns = w.exercises.map((e: { sets: { turn: number }[] }) => e.sets.map((x) => x.turn));
+  assert.deepEqual(turns[0].slice(0, 3), [1, 2, 4]);
+  assert.equal(turns[1][0], 3);
+});
+
 test('supersets on the phone: made, reordered, added to, moved whole, split; a new template takes them from an agent', async () => {
   const s = store();
   const t = (
@@ -583,15 +598,15 @@ test('supersets on the phone: made, reordered, added to, moved whole, split; a n
   assert.ok(w.exercises[1].progression && w.exercises[0].superset === w.exercises[1].superset);
   const rests = (x: typeof w) => x.exercises.map((e: { sets: { restSec: number | null }[] }) => e.sets.map((y) => y.restSec));
   assert.equal(rests(w)[0][0], null, 'no rest inside the round');
-  await s.run('add_workout_round', { instanceId: a.id }, { actor: APP });
-  assert.deepEqual((await read()).exercises.map((e: { sets: unknown[] }) => e.sets.length), [4, 3]);
-  // A rule with more sets than the round had: the extra one comes at the end, not in the middle.
+  // A rule with more sets than the round had: the extra ones come at the end, not in the middle.
   await s.run('set_exercise_preference', { exerciseId: 'cat-run', version: null, progression: { ...RULE, climb: 'duration', from: 60, to: 120, step: 10, loadStepKg: null, missLimit: null, deloadPercent: null, sets: Array(6).fill({ type: 'main' }) } });
   await s.run('replace_workout_exercise', { instanceId: a.id, exerciseId: 'cat-run' }, { actor: APP });
-  assert.deepEqual(turns(await read()), [[1, 3, 5, 7, 8, 9], [2, 4, 6]]);
+  assert.deepEqual(turns(await read()), [[1, 3, 5, 6, 7, 8], [2, 4]]);
+  await s.run('add_workout_round', { instanceId: a.id }, { actor: APP });
+  assert.deepEqual((await read()).exercises.map((e: { sets: unknown[] }) => e.sets.length), [7, 3]);
   await s.run('split_workout_superset', { instanceId: a.id }, { actor: APP });
   await s.fails('split_workout_superset', { instanceId: a.id }, 'invalid', 'instanceId', { actor: APP });
-  assert.deepEqual(turns(await read()), [Array(6).fill(null), [null, null, null]]);
+  assert.deepEqual(turns(await read()), [Array(7).fill(null), [null, null, null]]);
 });
 
 test('timers: made, read with what they say, given to an exercise, deleted from it too', async () => {

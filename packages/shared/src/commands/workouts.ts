@@ -510,13 +510,13 @@ export function withRules(exercises: readonly WorkoutExercise[], library: Readon
     const rule = filled(e) ? ruleOf(entry) : null;
     return rule ? progressed(e, rule, past(entry!.exercise), uuid) : e;
   });
-  const more = new Set(ready.filter((e) => e.supersetId && e.sets.some((s) => s.turn === null)).map((e) => e.id));
+  // Supersets that go round by round get a rule's added sets in the same way; in an order of the user's own only the new sets are placed.
+  const inRounds = new Set(blocksOf(exercises).filter((b) => b.superset && b.turns.map((x) => x.set.id).join() === roundOrder(b.exercises).map((s) => s.id).join()).map((b) => b.key));
   let out = tidySupersets(ready);
   const setUp = (e: WorkoutExercise) => filled(e) && (ruleOf(library.get(e.exerciseId))?.sets.length ?? 0) > 0;
   for (const b of blocksOf(out))
     if (b.superset && b.exercises.some(setUp)) {
-      // Sets the rule adds have no place in the rounds yet: they go round by round.
-      const setIds = (b.exercises.some((e) => more.has(e.id)) ? roundOrder(b.exercises) : b.turns.map((x) => x.set)).map((s) => s.id);
+      const setIds = (inRounds.has(b.key) ? roundOrder(b.exercises) : b.turns.map((x) => x.set)).map((s) => s.id);
       out = withSuperset(out, { id: b.key, instanceIds: b.exercises.map((e) => e.id), setIds });
     }
   return out;

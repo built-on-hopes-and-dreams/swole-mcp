@@ -266,11 +266,11 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
       }),
     finish: async () => {
       commitTyped();
-      // A set just ticked, typed or timed is on its way: the plan kept for the recap has it too.
-      await engine.settled();
-      const w = current();
-      if (!w || !w.name.trim()) return null; // a saved workout always has a name
       try {
+        // A set just ticked, typed or timed is on its way: the plan kept for the recap has it too.
+        await engine.settled();
+        const w = current();
+        if (!w || !w.name.trim()) return null; // a saved workout always has a name
         const r = await engine.run<{ notices: Notice[] }>('finish_workout', { workoutId: w.id, name: w.name.trim() });
         const saved = engine.aggregate('workout', { id: w.id })?.value ?? null;
         const notice = r.notices.find((n) => n.code === 'ended_at_last_set');
