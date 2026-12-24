@@ -120,14 +120,14 @@ await use(async () => {
     tap(await see(/^Order of the sets$/i));
     await wait(1500);
     picture('superset-order');
-    const rows = seen().filter(like(/^[AB], .*set 1/i));
+    const rows = seen().filter(like(/^[AB], .*set 1/i)).sort((a, b) => a.y - b.y);
     if (rows.length < 2) throw new Error(`the order sheet shows ${words()}`);
     const [first, second] = rows;
     // Slowly, so it is a drag and not a flick.
     drag(first.x1 - 40, first.y, first.x1 - 40, second.y + (second.y1 - second.y0) * 0.4, 1500);
     await wait(1200);
     picture('superset-reordered');
-    const after = seen().filter(like(/^[AB], .*set 1/i));
+    const after = seen().filter(like(/^[AB], .*set 1/i)).sort((a, b) => a.y - b.y);
     if (!/^B/.test(after[0]?.says ?? '')) faults.push(`dragging a set by its grip did not move it: ${after.map((n) => n.says).join(' / ')}`);
     tap(await see(/^Done$/i));
     await wait(1500);
@@ -162,8 +162,15 @@ await use(async () => {
   await part('a carry with the phone locked', async () => {
     tap(await scrollTo(/^Farmer.s Walk, 0 of 2/, 0.2));
     await wait(1500);
+    const card = await scrollTo(/^Farmer.s Walk, 0 of 2/, 0.2);
+    drag(W * 0.06, H * 0.7, W * 0.06, H * 0.5, 600);
+    await wait(900);
+    // The plank's card above has the same button.
+    const head = seen().find(like(/^Farmer.s Walk, 0 of 2/)) ?? { y: card.y - H * 0.2 };
+    const start = seen().filter(like(/^Time the next set$/i)).find((n) => n.y > head.y);
+    if (!start) throw new Error(`no way to time the carry. On the screen: ${words()}`);
     const before = cues().length;
-    tap(await scrollTo(/^Time the next set$/i, 0.2));
+    tap(start);
     await wait(1500);
     tap(await see(/, Carry$/));
     await wait(800);
@@ -185,7 +192,7 @@ await use(async () => {
 
   await part('ending it', async () => {
     tap(await see(/^End$/i));
-    await wait(1500);
+    await see(/^Slide to finish$/i);
     picture('end');
     const slide = await see(/^Slide to finish$/i);
     drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 900);
