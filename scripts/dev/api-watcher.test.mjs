@@ -271,8 +271,9 @@ else setInterval(() => {}, 60_000);
   const r = await waitForApi(healthUrl({ port, host: '127.0.0.1' }), { run, state, intervalMs: 100, stopped: () => api.child.exitCode !== null });
   assert.equal(r.ready, true, r.why);
   await until(() => readState(state, run).phase === 'running');
-  // Said just after the state is written, so it is waited for, not read at once.
-  await until(() => output.join('').includes(`[dev] a new API server (pid ${readJson(api.report).pid}) is running`));
+  // Said just after the state is written, so it is waited for, not read at once. Of the first new server: a save that
+  // crossed its start may have brought another since.
+  await until(() => output.join('').match(/\[dev\] a new API server \(pid (\d+)\) is running/));
 });
 
 test("each API dev process has its own server report: a server orphaned by an earlier run (its tsx watch killed by force) that ends later is not this run's server", { timeout: 60_000 }, async (t) => {
