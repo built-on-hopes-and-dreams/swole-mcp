@@ -15,7 +15,7 @@ Afterwards, Profile (avatar at the right of the Home title) edits the same field
 - shared: `profile.ts` (schemas, `onboardingStep()`), `units.ts`, `metrics.ts` (ADR 0007)
 - db: `supabase/migrations/*_profile_onboarding.sql`: columns, check constraints, `profiles_guard` trigger, `username_available()`, `avatars` bucket and policies
 - api: `src/profile/routes.ts` (`GET /me`, `PATCH /me/profile`, `GET /usernames/:u`), `src/profile/store.ts`
-- mobile: gate in `user/ProfileGate.tsx` (mounted by `app/(app)/_layout.tsx`; it hears only the profile row's state, and the stack re-renders only when onboarding flips); steps in `app/(app)/onboarding/`; `app/(app)/(main)/profile/` (hub `index` → `account`, `body`, `units`, each its own Save, and `data`: Your data, docs/features/your-data.md; kit `ui/NavRow`, `ui/PageHeader`); sections in `features/profile/forms.tsx`; data in `features/profile/data.ts`
+- mobile: gate in `user/ProfileGate.tsx` (mounted by `app/(app)/_layout.tsx`; it hears only the profile row's state, and the stack re-renders only when onboarding flips); steps in `app/(app)/onboarding/`; `app/(app)/(main)/profile/` (hub `index` → `account`, `body`, `units`, each its own Save, `training`: what counts and timers (training-plan.md), and `data`: Your data, docs/features/your-data.md; kit `ui/NavRow`, `ui/PageHeader`); sections in `features/profile/forms.tsx`; data in `features/profile/data.ts`
 - UI kit reused by all of it: `ui/FieldFrame`, `Field`, `SelectField` + `ui/picker/PickerHost`, `QuantityField`, `DateField`, `ChoiceGroup`, `Avatar`, `StepHeader`, `Screen`, `Masthead` (sign-in, onboarding and the profile gate only), `TabHeader` and `PageHeader` (a tab page's and a pushed page's title row, ADR 0040), `TextButton`
 
 ## Decisions

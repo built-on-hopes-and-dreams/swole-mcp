@@ -13,6 +13,7 @@ on:
       - apps/mobile/plugins/**
       - apps/mobile/assets/body/**
       - apps/mobile/src/features/muscles/**
+      - apps/mobile/src/features/workout/**
       - scripts/device/**
       - .github/workflows/device.yml
   workflow_dispatch:
@@ -119,7 +120,7 @@ jobs:
             adb install app.apk
             adb reverse tcp:3000 tcp:3000
             adb reverse tcp:54321 tcp:54321
-            node scripts/device/drive.mjs "$RUNNER_TEMP/device"
+            node scripts/device/training.mjs "$RUNNER_TEMP/device/training"; echo $? > "$RUNNER_TEMP/training"; node scripts/device/drive.mjs "$RUNNER_TEMP/device" && exit "$(cat "$RUNNER_TEMP/training")"
       - name: API log
         if: always()
         run: tail -n 60 "$RUNNER_TEMP/api.log" || true

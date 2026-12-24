@@ -1,0 +1,197 @@
+/**
+ * Trains with the installed app on a connected emulator (.github/workflows/device.yml): what counts, a timer
+ * that speaks, a progression rule, then a workout with a superset and sets done by time, also with the
+ * phone locked. Every part is looked at before a fault ends the run.
+ *   node scripts/device/training.mjs <folder for the pictures>
+ */
+import { PLAN } from './lifter.mjs';
+import { H, W, alive, drag, find, go, like, logged, picture, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
+
+const faults = [];
+async function part(name, run) {
+  try {
+    await run();
+    alive(name);
+  } catch (e) {
+    if (/the app (ended|froze)/.test(e.message)) throw e;
+    faults.push(`${name}: ${e.message}`);
+    console.log(`FAULT in ${name}: ${e.message}`);
+  }
+}
+const see = async (what, ms = 15_000) => find(what, { ms });
+const back = () => sh('input', 'keyevent', '4');
+const down = (by = 0.4) => drag(W * 0.06, H * 0.72, W * 0.06, H * (0.72 - by), 600);
+const screen = async (name, path, what) => {
+  go(path);
+  await see(what);
+  await wait(1200);
+  picture(name);
+};
+/** The words the phone said, or tried to. */
+const cues = () => logged(/WorkoutAlert.*cue said=/);
+
+await use(async () => {
+  await part('the body by side', async () => {
+    await scrollTo(/^3D body[.,]/, 0.35);
+    await wait(6000);
+    picture('body-by-side');
+    await scrollTo(/^Share of the work by region/, 0.3);
+    await wait(500);
+    picture('bars-by-side');
+    console.log(`by side: ${words()}`);
+  });
+
+  await part('what counts', async () => {
+    await screen('what-counts', '/profile/training', /^Warm-up,/);
+    tap(await see(/^Warm-up,/));
+    await wait(1200);
+    picture('warm-ups-count');
+    tap(await see(/^Warm-up,/));
+    await wait(800);
+  });
+
+  await part('timers', async () => {
+    await screen('timers', '/workout/timers', /Carry$/);
+    tap(await see(/, Carry$/));
+    await see(/^What it says$/i, 20_000).catch(() => {});
+    await wait(1500);
+    picture('timer-edit');
+    down();
+    await wait(900);
+    picture('timer-edit-checkpoints');
+    down();
+    await wait(900);
+    picture('timer-edit-says');
+    tap(await see(/^Save$/));
+    await wait(1500);
+    picture('timers-after-saving');
+    if (!seen().some(like(/goal 1:00.*, Carry$/i))) faults.push('the saved timer is not in the list');
+  });
+
+  await part('a progression rule', async () => {
+    await screen('rule', '/exercise/progression?id=cat-bench', /^Next time$/i);
+    console.log(`rule: ${words()}`);
+    tap(await see(/^Heavier every time$/));
+    await wait(900);
+    picture('rule-heavier-every-time');
+    tap(await see(/^More, then heavier$/));
+    await wait(500);
+    tap(await scrollTo(/^Set up my sets too/, 0.3));
+    await wait(900);
+    down(0.3);
+    await wait(900);
+    picture('rule-sets');
+    tap(await scrollTo(/^Set up my sets too/, -0.2).catch(() => see(/^Set up my sets too/)));
+    await wait(600);
+    tap(await see(/^Use this rule$/));
+    await wait(1500);
+    await screen('exercise-settings', '/exercise/cat-plank', /^Your settings$/i).catch(() => {});
+    down(0.5);
+    await wait(900);
+    picture('exercise-settings-timer');
+    back();
+    await wait(1200);
+  });
+
+  await part('starting from the template', async () => {
+    go('/workout/start');
+    tap(await see(new RegExp(`${PLAN}$`)));
+    await see(/^Start workout$/);
+    await wait(1200);
+    picture('template');
+    tap(await see(/^Start workout$/));
+    await see(/^End$/);
+    await wait(2500);
+    picture('workout');
+    console.log(`workout: ${words()}`);
+    if (!seen().some(like(/A little more than last time/))) faults.push('the rule did not say what it did on the card');
+  });
+
+  await part('a superset', async () => {
+    tap(await scrollTo(/^Superset: A /, 0.2));
+    await wait(1500);
+    await scrollTo(/^Add round$/, 0.2).catch(() => {});
+    picture('superset');
+    drag(W * 0.06, H * 0.4, W * 0.06, H * 0.6, 500);
+    await wait(800);
+    tap(await see(/^Order of the sets$/));
+    await wait(1500);
+    picture('superset-order');
+    const rows = seen().filter(like(/^[AB], .*set 1/i));
+    if (rows.length < 2) throw new Error(`the order sheet shows ${words()}`);
+    const [first, second] = rows;
+    // Slowly, so it is a drag and not a flick.
+    drag(first.x1 - 40, first.y, first.x1 - 40, second.y + (second.y1 - second.y0) * 0.4, 1500);
+    await wait(1200);
+    picture('superset-reordered');
+    const after = seen().filter(like(/^[AB], .*set 1/i));
+    if (!/^B/.test(after[0]?.says ?? '')) faults.push(`dragging a set by its grip did not move it: ${after.map((n) => n.says).join(' / ')}`);
+    tap(await see(/^Done$/));
+    await wait(1500);
+    picture('superset-in-its-new-order');
+    tap(await see(/^Exercises in it$/));
+    await wait(1500);
+    picture('superset-exercises');
+    back();
+    await wait(1000);
+  });
+
+  await part('timing a plank', async () => {
+    tap(await scrollTo(/^Plank, 0 of 2/, 0.2));
+    await wait(1500);
+    tap(await scrollTo(/^Time the next set$/, 0.2));
+    await wait(1500);
+    picture('which-timer');
+    tap(await see(/, Plank$/));
+    await wait(1800);
+    picture('get-into-place');
+    await wait(15_000);
+    picture('timing-a-set');
+    tap(await see(/^Stop and log$/));
+    await wait(1500);
+    picture('timed-set-logged');
+    if (!seen().some(like(/^Plank, 1 of 2/))) faults.push('the timed set was not ticked');
+    const said = cues();
+    console.log(`said: ${said.length}\n${said.join('\n')}`);
+    if (!said.length) faults.push('no cue was reached while timing the plank');
+  });
+
+  await part('a carry with the phone locked', async () => {
+    tap(await scrollTo(/^Farmer.s Walk, 0 of 2/, 0.2));
+    await wait(1500);
+    const before = cues().length;
+    tap(await scrollTo(/^Time the next set$/, 0.2));
+    await wait(1500);
+    tap(await see(/, Carry$/));
+    await wait(800);
+    sh('input', 'keyevent', '26');
+    await wait(24_000);
+    const said = cues().slice(before);
+    console.log(`said with the phone locked: ${said.length}\n${said.join('\n')}`);
+    if (!said.length) faults.push('nothing was said with the phone locked');
+    for (const l of said) if (Number(l.match(/late=(-?\d+)/)?.[1]) > 1500) faults.push(`a cue came late: ${l}`);
+    sh('input', 'keyevent', '224');
+    await wait(1000);
+    sh('wm', 'dismiss-keyguard');
+    await wait(1500);
+    picture('carry-after-unlocking');
+    tap(await see(/^Stop and log$/));
+    await wait(1500);
+    picture('carry-logged');
+  });
+
+  await part('ending it', async () => {
+    tap(await see(/^End$/));
+    await wait(1500);
+    picture('end');
+    const slide = await see(/^Slide to finish$/);
+    drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 900);
+    await wait(4000);
+    picture('recap');
+    down();
+    await wait(1200);
+    picture('recap-exercises');
+  });
+
+  if (faults.length) throw new Error(faults.join('\n'));
+});

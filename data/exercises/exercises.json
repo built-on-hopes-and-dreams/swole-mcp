@@ -19415,8 +19415,8 @@
           "kind": "weight"
         },
         {
-          "key": "reps",
-          "kind": "count"
+          "key": "duration",
+          "kind": "duration"
         }
       ],
       "setTypes": [
@@ -19427,7 +19427,7 @@
       "defaultSetCount": 3,
       "defaultValues": {
         "weight": 10,
-        "reps": 8
+        "duration": 40
       },
       "description": "There are various implements that can be used for the farmers walk. These can also be performed with heavy dumbbells or short bars if these implements aren't available. Begin by standing between the implements. After gripping the handles, lift them up by driving through your heels, keeping your back straight and your head up. Walk taking short, quick steps, and don't forget to breathe.",
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Farmers_Walk/0.jpg",
@@ -43181,8 +43181,8 @@
           "kind": "weight"
         },
         {
-          "key": "reps",
-          "kind": "count"
+          "key": "duration",
+          "kind": "duration"
         }
       ],
       "setTypes": [
@@ -43193,7 +43193,7 @@
       "defaultSetCount": 3,
       "defaultValues": {
         "weight": 10,
-        "reps": 8
+        "duration": 40
       },
       "description": "Position the frame at the starting point, and load with the appropriate weight. Standing in the center of the frame, begin by gripping the handles and driving through your heels to lift the frame. Ensure your chest and head are up and your back is straight. Immediately begin walking briskly with quick, controlled steps. Keep your chest up and head forward, and make sure you continue breathing.",
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Rickshaw_Carry/0.jpg",
@@ -62523,8 +62523,8 @@
           "kind": "weight"
         },
         {
-          "key": "reps",
-          "kind": "count"
+          "key": "duration",
+          "kind": "duration"
         }
       ],
       "setTypes": [
@@ -62535,7 +62535,7 @@
       "defaultSetCount": 3,
       "defaultValues": {
         "weight": 10,
-        "reps": 8
+        "duration": 40
       },
       "description": "The yoke is usually done with a yoke apparatus, but is sometimes seen with refrigerators or other heavy objects. Begin by racking the apparatus across the back of the shoulders. With your head looking forward and back arched, lift the yoke by driving through the heels. Begin walking as quickly as possible using short, quick steps. You may hold the side posts of the yoke to help steady it and hold it in position.",
       "imageUrl": "https://raw.githubusercontent.com/yuhonas/free-exercise-db/a859101d633a01c4a1a920d6a8ce41dabba0705f/exercises/Yoke_Walk/0.jpg",

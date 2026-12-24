@@ -7,7 +7,7 @@ All logic is in `scripts/deploy/*.mjs`; the workflow only says where, when and w
 |---|---|---|
 | `ci.yml` | every PR; every push to a `claude/` branch (+ called by deploy) | `npm ci`, typecheck, tests, muscle-atlas check, API bundle, Android JS bundle. Has no keys |
 | `deploy.yml` | push to `main`; manual run on `main` | `ci.yml`, then the steps below in order, each with only the keys it uses |
-| `device.yml` | a push to a `claude/` branch that changes native code or the 3D body; manual run | builds the real Android app and uses it on an emulator against the whole stack on that machine, with a made-up account; pictures in the run's `device` artifact. Has no keys |
+| `device.yml` | a push to a `claude/` branch that changes native code, the workout screens or the 3D body; manual run | builds the real Android app and uses it on an emulator against the whole stack on that machine, with a made-up account; pictures in the run's `device` artifact. Has no keys |
 | `app-build.yml` | after a deploy; manual run on `main` | follows the newest app build on Expo to its end and prints its state and install page; fails when the build did. Changes nothing |
 | `recent-saves.yml` | manual run on `main` only | Reads what the server answered to the 20 newest saves (command, status, a refusal's type; nothing that was saved). Changes and deploys nothing |
 
