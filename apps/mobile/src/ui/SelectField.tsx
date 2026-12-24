@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
@@ -21,6 +21,8 @@ export function SelectField<V extends string>({
   disabled,
   error,
   hint,
+  right,
+  filled,
 }: {
   label: string;
   value: V | null;
@@ -30,6 +32,10 @@ export function SelectField<V extends string>({
   disabled?: boolean;
   error?: string | null;
   hint?: string;
+  /** At the end of the label row (an info button). */
+  right?: ReactNode;
+  /** A filled box instead of the underline. */
+  filled?: boolean;
 }) {
   const t = useTheme();
   const open = useOpenPicker();
@@ -58,7 +64,7 @@ export function SelectField<V extends string>({
   };
 
   return (
-    <FieldFrame label={label} active={isOpen} error={error} hint={hint} labelRef={labelRef} boxRef={boxRef}>
+    <FieldFrame label={label} active={isOpen} error={error} hint={hint} right={right} filled={filled} labelRef={labelRef} boxRef={boxRef}>
       <Pressable
         onPress={() => void show()}
         disabled={disabled}
@@ -68,7 +74,7 @@ export function SelectField<V extends string>({
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
         {current?.mark ? <SetMark mark={current.mark.text} color={current.mark.color} size={24} /> : null}
-        <Body style={[fieldTextStyle(t), { flex: 1 }, !current && { color: t.colors.inkMuted }]} numberOfLines={1}>
+        <Body style={[fieldTextStyle(t), { flex: 1 }, filled && { fontSize: 18, fontWeight: '700' }, !current && { color: t.colors.inkMuted }]} numberOfLines={1}>
           {current?.label ?? placeholder}
         </Body>
         {current?.detail ? <Label tone={disabled ? 'muted' : 'ink'}>{current.detail}</Label> : null}

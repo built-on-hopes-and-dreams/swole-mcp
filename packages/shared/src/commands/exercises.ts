@@ -32,7 +32,7 @@ import type { ExercisePref } from '../exercises.ts';
 import { MUSCLE_TREE, isMuscleShareSlug, leavesOfShareSlug, type MuscleTreeNode } from '../muscles/taxonomy.ts';
 import { muscleAllocationSchema } from '../muscles/types.ts';
 import { exerciseSeries } from '../performance.ts';
-import { PROGRESSION_LINES, progressionProblem, progressionSchema } from '../progression.ts';
+import { progressionProblem, progressionSchema, progressionStepWhy } from '../progression.ts';
 import { addedExercise, countedFor, ruled } from './workouts.ts';
 import { SET_TYPES } from '../set-types.ts';
 import { QUANTITIES } from '../units.ts';
@@ -210,7 +210,7 @@ async function nextOf(tx: BaseTx, entry: LibraryEntry) {
   const a = addedExercise(entry, tx.uuid());
   const sets = Array.from({ length: a.setCount }, () => ({ id: tx.uuid(), type: 'main' as const, values: a.defaults, restSec: a.restSec, note: '', doneAt: null, templateSetId: null, turn: null }));
   const [e] = await ruled(tx, tx.now, entry, [{ ...a, templateExerciseId: null, supersetId: null, progression: null, sets }]);
-  return e!.progression ? { step: e!.progression, why: PROGRESSION_LINES[e!.progression], sets: e!.sets.map((s) => ({ type: s.type, values: s.values as Record<string, number>, restSec: s.restSec })) } : null;
+  return e!.progression ? { step: e!.progression, why: progressionStepWhy(e!.progression, e!.metrics), sets: e!.sets.map((s) => ({ type: s.type, values: s.values as Record<string, number>, restSec: s.restSec })) } : null;
 }
 
 export const getExercise = defineCommand({

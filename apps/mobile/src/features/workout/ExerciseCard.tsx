@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type Component
 import Animated, { FadeIn, FadeOut, LayoutAnimationConfig, useSharedValue } from 'react-native-reanimated';
 import { Pressable, View, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
-import { PROGRESSION_LINES, setLabels, withAlpha, type ResolvedUnits, type WorkoutExercise } from '@swole/shared';
+import { progressionStepName, setLabels, withAlpha, type ResolvedUnits, type WorkoutExercise } from '@swole/shared';
 import { Glyph, useTheme, type Theme } from '../../theme/ThemeProvider';
 import { IconAction } from '../../ui/IconAction';
 import { CELL_H, FIXED_TEXT_MAX } from '../../ui/cellSize';
@@ -24,6 +24,7 @@ import { planFields } from '../live/fields';
 import { usePlanEditor } from './PlanContext';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, formatRest, setsLabel } from './format';
 import { useExercisePref } from '../exercises/catalog';
+import { styleOf, typeName } from '../exercises/progression';
 import { useDurationPopover } from '../../ui/duration/DurationPopover';
 import { CHECK_W, ColumnHeader, INDEX_W, ROW_GAP, SetRow, hasEndColumn } from './SetRow';
 import { haptic } from '../../lib/haptics';
@@ -96,7 +97,7 @@ export function RuleLine({ exercise: e }: { exercise: WorkoutExercise }) {
   const t = useTheme();
   const ed = usePlanEditor();
   const pref = useExercisePref(e.exerciseId);
-  const line = ed.plan === 'workout' ? e.progression && PROGRESSION_LINES[e.progression] : pref?.progression && 'Your progression rule sets these when a workout starts';
+  const line = ed.plan === 'workout' ? e.progression && progressionStepName(e.progression, e.metrics) : pref?.progression && typeName(styleOf(pref.progression), pref.progression.climb);
   if (!line) return null;
   return (
     <Dimmed>
@@ -104,7 +105,7 @@ export function RuleLine({ exercise: e }: { exercise: WorkoutExercise }) {
         onPress={() => openRule(e.exerciseId)}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel={`${line}. Progression rule`}
+        accessibilityLabel={`Progression: ${line}`}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, opacity: pressed ? 0.6 : 1 })}
       >
         <View style={{ width: INDEX_W, alignItems: 'center' }}>
@@ -294,7 +295,7 @@ export const ExerciseCard = memo(function ExerciseCard({
               <IconAction glyph="note" label={noteOpen ? 'Hide note' : 'Note'} active={noteOpen} onPress={() => setNoteOpen((v) => !v)} />
               <TimeSetAction exercise={e} bodyHeight={() => bodyH.value} />
               <IconAction glyph="link" label="Superset" onPress={superset} />
-              <IconAction glyph="trend" label={pref?.progression ? 'Progression rule' : 'Set a progression rule'} active={!!pref?.progression} onPress={() => openRule(e.exerciseId)} />
+              <IconAction glyph="trend" label="Progression" active={!!pref?.progression} onPress={() => openRule(e.exerciseId)} />
               <View ref={more.ref} collapsable={false}>
                 <IconAction
                   glyph="more"

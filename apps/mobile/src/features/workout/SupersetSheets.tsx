@@ -186,7 +186,7 @@ export function MemberSheet({
         );
       })}
       <NavList>
-        <NavRow label="Progression rule" onPress={() => close(onRule)} />
+        <NavRow label="Progression" onPress={() => close(onRule)} />
         <NavRow label="About this exercise" onPress={() => close(onAbout)} />
         <NavRow label="Replace it" onPress={() => close(onReplace)} />
         <NavRow label="Take it out of the superset" onPress={() => close(() => (others.length > 1 ? a.setSuperset(others) : a.splitSuperset(e.id)))} />

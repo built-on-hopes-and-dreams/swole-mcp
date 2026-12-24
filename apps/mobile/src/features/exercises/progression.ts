@@ -26,17 +26,45 @@ import { formatDuration } from '../../ui/duration/format';
 import { unitFor } from '../workout/format';
 
 /**
- * The progression rule screen's own logic (ADR 0069): a rule in the user's words, the form it is edited
- * in, and what it would set up next time, worked out from their real history. Pure but for the reads.
+ * The progression rule screen's own logic (ADR 0069): the names of its kinds, a rule in one line, the
+ * form it is edited in, and what it would set up next time, worked out from their real history. Pure but for the reads.
  */
 type Ex = Pick<Exercise, 'id' | 'name' | 'metrics' | 'setTypes' | 'defaults'>;
 
 /**
- * How it moves on. range: up to a top, then heavier (or, with no weight, that's it). weight: the same
- * number every time, heavier each time it is reached. more: always a little more.
+ * The kinds of progression the screen offers, each one shape of the rule. double: up a range, then load.
+ * linear: one target, load every time. open: up with no top. capped: up to a top, load never moves.
  */
-export type ProgressionStyle = 'range' | 'weight' | 'more';
-export const styleOf = (r: Pick<Progression, 'from' | 'to' | 'loadStepKg'>): ProgressionStyle => (r.to === null ? 'more' : r.to === r.from && r.loadStepKg !== null ? 'weight' : 'range');
+export type ProgressionStyle = 'double' | 'linear' | 'open' | 'capped';
+export const styleOf = (r: Pick<Progression, 'from' | 'to' | 'loadStepKg'>): ProgressionStyle => (r.to === null ? 'open' : r.loadStepKg === null ? 'capped' : r.to === r.from ? 'linear' : 'double');
+/** The kinds an exercise can have: without a load, only what climbs can. */
+export const stylesOf = (e: Pick<Ex, 'metrics'>): ProgressionStyle[] => (loadMetricOf(e.metrics) ? ['double', 'linear', 'open', 'capped'] : ['open', 'capped']);
+
+/** What climbs, as part of a name: "Rep range", "Time increment". */
+export const climbNoun = (climb: ClimbMetric): string => (climb === 'reps' ? 'Rep' : climb === 'calories' ? 'Calorie' : metric(climb).label);
+
+/** What a kind of progression is called everywhere in the app. */
+export const typeName = (style: ProgressionStyle, climb: ClimbMetric): string => ({ double: 'Double progression', linear: 'Linear progression', open: `${climbNoun(climb)} progression`, capped: 'Capped progression' })[style];
+
+/** What moves in it, for the dropdown's right-hand side. */
+export function typeMoves(style: ProgressionStyle, climb: ClimbMetric, e: Pick<Ex, 'metrics'>): string {
+  const what = metric(climb).label;
+  const load = loadMetricOf(e.metrics) === 'assistance' ? 'assist' : 'load';
+  return style === 'double' ? `${what} + ${load}` : style === 'linear' ? `${load[0]!.toUpperCase()}${load.slice(1)}` : what;
+}
+
+/** What a kind of progression does, for the info sheet. */
+export function typeAbout(style: ProgressionStyle, climb: ClimbMetric, e: Pick<Ex, 'metrics'>): string {
+  const what = metric(climb).label;
+  const verb = climb === 'reps' || climb === 'calories' ? 'go' : 'goes';
+  const load = loadMetricOf(e.metrics) === 'assistance' ? 'assistance drops' : 'load goes up';
+  return {
+    double: `${what} ${verb} up within a range. Once every set reaches the max, the ${load} and ${what.toLowerCase()} ${verb} back to the min.`,
+    linear: `The target stays fixed. Each time every set reaches it, the ${load}.`,
+    open: `${what} ${verb} up by one increment each session, with no max${loadMetricOf(e.metrics) ? ' and no load change' : ''}.`,
+    capped: `${what} ${verb} up by one increment each session until the max, then ${climb === 'reps' || climb === 'calories' ? 'stay' : 'stays'} there.`,
+  }[style];
+}
 
 /** The form: every number may be empty while it is typed. */
 export interface RuleForm {
@@ -78,14 +106,13 @@ export function firstForm(e: Ex, units: ResolvedUnits, display: Partial<Record<s
 /** The form with another way of moving on, or another thing climbing: its numbers start over where the old ones make no sense. */
 export function restyled(f: RuleForm, style: ProgressionStyle, e: Ex, units: ResolvedUnits, display: Partial<Record<string, UnitId>> = {}): RuleForm {
   const usual = firstForm({ ...e, metrics: e.metrics.filter((m) => !(CLIMB_METRICS as readonly string[]).includes(m) || m === f.climb) }, units, display)!;
-  const weighted = loadMetricOf(e.metrics) !== null;
   const from = f.from ?? usual.from;
   return {
     ...f,
     style,
     from,
-    to: style === 'more' ? null : style === 'weight' ? from : f.to !== null && f.to > from! ? f.to : from! + (usual.to !== null ? usual.to - usual.from! : 4 * usual.step!),
-    loadStepKg: style === 'more' || !weighted ? null : (f.loadStepKg ?? usual.loadStepKg),
+    to: style === 'open' ? null : style === 'linear' ? from : f.to !== null && f.to > from! ? f.to : from! + (usual.to !== null ? usual.to - usual.from! : 4 * usual.step!),
+    loadStepKg: style === 'open' || style === 'capped' ? null : (f.loadStepKg ?? usual.loadStepKg),
     step: f.step ?? usual.step,
   };
 }
@@ -95,20 +122,20 @@ export function ruleOf(f: RuleForm, e: Ex): { rule: Progression; errors: null } 
   const raw = {
     climb: f.climb,
     from: f.from,
-    to: f.style === 'more' ? null : f.style === 'weight' ? f.from : f.to,
-    step: f.style === 'weight' ? 1 : f.step,
-    loadStepKg: f.style === 'more' ? null : f.loadStepKg,
+    to: f.style === 'open' ? null : f.style === 'linear' ? f.from : f.to,
+    step: f.style === 'linear' ? 1 : f.step,
+    loadStepKg: f.style === 'double' || f.style === 'linear' ? f.loadStepKg : null,
     missLimit: f.lighter ? f.missLimit : null,
     deloadPercent: f.lighter ? f.deloadPercent : null,
     sets: f.sets,
   };
   const errors: Record<string, string> = {};
-  if (f.from === null) errors.from = 'Fill this in';
-  if (f.style === 'range' && f.to === null) errors.to = 'Fill this in';
-  if (f.style !== 'weight' && f.step === null) errors.step = 'Fill this in';
-  if (f.style === 'weight' && f.loadStepKg === null) errors.loadStepKg = 'Fill this in';
-  if (f.lighter && f.missLimit === null) errors.missLimit = 'Fill this in';
-  if (f.lighter && f.deloadPercent === null) errors.deloadPercent = 'Fill this in';
+  if (f.from === null) errors.from = 'Required';
+  if ((f.style === 'double' || f.style === 'capped') && f.to === null) errors.to = 'Required';
+  if (f.style !== 'linear' && f.step === null) errors.step = 'Required';
+  if ((f.style === 'double' || f.style === 'linear') && f.loadStepKg === null) errors.loadStepKg = 'Required';
+  if (f.lighter && f.missLimit === null) errors.missLimit = 'Required';
+  if (f.lighter && f.deloadPercent === null) errors.deloadPercent = 'Required';
   if (Object.keys(errors).length) return { rule: null, errors };
   const r = progressionSchema.safeParse(raw);
   if (!r.success) {
@@ -130,32 +157,15 @@ export function climbText(climb: ClimbMetric, v: number, e: Pick<Ex, 'metrics'>,
 
 const weightText = (kg: number, units: ResolvedUnits, unit?: UnitId) => formatSI(unit ?? units.load, kg);
 
-/** A rule in one line: "8 reps to 12 reps, then +2.5 kg". */
+/** A rule's numbers in one line, beside its name: "8–12 reps, +2.5 kg". */
 export function ruleLine(r: Progression, e: Pick<Ex, 'metrics'>, units: ResolvedUnits, display: Partial<Record<string, UnitId>> = {}): string {
   const n = (v: number) => climbText(r.climb, v, e, units, display);
   const load = loadMetricOf(e.metrics);
   const heavier = r.loadStepKg === null ? null : `${load === 'assistance' ? '−' : '+'}${weightText(r.loadStepKg, units, load ? display[load] : undefined)}`;
-  if (r.to === null) return `Always ${n(r.step)} more, from ${n(r.from)}`;
-  if (heavier && r.to === r.from) return `${n(r.from)}, ${heavier} every time`;
-  const range = `${r.climb === 'reps' ? r.from : n(r.from)} to ${n(r.to)}`;
-  return heavier ? `${range}, then ${heavier}` : range;
-}
-
-/** The rule said out loud, a sentence to each thing it does. */
-export function ruleSentences(r: Progression, e: Pick<Ex, 'metrics'>, units: ResolvedUnits, display: Partial<Record<string, UnitId>> = {}): string[] {
-  const n = (v: number) => climbText(r.climb, v, e, units, display);
-  const load = loadMetricOf(e.metrics);
-  const by = r.loadStepKg === null ? '' : weightText(r.loadStepKg, units, load ? display[load] : undefined);
-  const up = load === 'assistance' ? `the help goes down by ${by}` : `the weight goes up by ${by}`;
-  const out: string[] = [];
-  if (r.to === null) out.push(`Each set aims for ${n(r.step)} more than you did last time, starting at ${n(r.from)}.`);
-  else if (r.loadStepKg !== null && r.to === r.from) out.push(`Every set aims for ${n(r.from)}. Once you get it on every set, ${up} next time.`);
-  else {
-    out.push(`Each set aims for ${n(r.step)} more than last time, from ${n(r.from)} up to ${n(r.to)}.`);
-    out.push(r.loadStepKg !== null ? `When every set reaches ${n(r.to)}, ${up} and you start again at ${n(r.from)}.` : `When every set reaches ${n(r.to)}, it stays there.`);
-  }
-  if (r.missLimit !== null) out.push(`Fall short of ${n(r.from)} ${r.missLimit === 1 ? 'once' : `${r.missLimit} workouts in a row`} at one weight and it goes ${r.deloadPercent}% ${load === 'assistance' ? 'easier' : 'lighter'}.`);
-  return out;
+  if (r.to === null) return `${n(r.from)}, +${n(r.step)}`;
+  if (heavier && r.to === r.from) return `${n(r.from)}, ${heavier}`;
+  const range = `${r.climb === 'reps' ? r.from : n(r.from)}–${n(r.to)}`;
+  return `${range}, ${heavier ?? `+${n(r.step)}`}`;
 }
 
 /** What a workout started now would have for the exercise by this rule, and the workout it looks back at. */

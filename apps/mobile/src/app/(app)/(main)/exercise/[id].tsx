@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { UNITS, equipmentLabel, formatSI, metric, unitChoicesFor, usableUnits, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
 import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
 import { exerciseImageUrl } from '../../../../features/exercises/images';
-import { climbsOf, ruleLine } from '../../../../features/exercises/progression';
+import { climbsOf, ruleLine, styleOf, typeName } from '../../../../features/exercises/progression';
 import { shortDate } from '../../../../features/exercises/present';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import type { CatalogExercise } from '../../../../features/exercises/types';
@@ -312,8 +312,8 @@ function Settings({ ex }: { ex: CatalogExercise }) {
         <LiveMark field={[{ tbl: 'exercise_progressions' }, { tbl: 'exercise_progression_sets' }]}>
           <NavList>
             <NavRow
-              label="Progression rule"
-              value={pref?.progression ? ruleLine(pref.progression, ex, units, usableUnits(pref.units, ex.metrics) as Partial<Record<string, UnitId>>) : 'None: your templates’ numbers'}
+              label={pref?.progression ? typeName(styleOf(pref.progression), pref.progression.climb) : 'Progression'}
+              value={pref?.progression ? ruleLine(pref.progression, ex, units, usableUnits(pref.units, ex.metrics) as Partial<Record<string, UnitId>>) : 'None'}
               onPress={() => drawer.close(() => router.push({ pathname: '/exercise/progression', params: { id: ex.id } }))}
             />
           </NavList>

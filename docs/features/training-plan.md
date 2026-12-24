@@ -12,7 +12,7 @@
 ## Where
 - shared: `progression.ts` (`targetsFor`, `pastSessions`, `progressed`, `suggestedProgression`), `supersets.ts` (`blocksOf` and every edit of one), `timers.ts` (`cuesOf`, `TIMER_STARTERS`), `set-types.ts` (`countedSetTypes`, `setCount`), `muscles/sides.ts`. Commands: `set_exercise_preference` (rule, timer), `set/split_workout_superset`, `set/split_template_superset`, `move_template_set`, `create/update/delete/list_timers`, `update_profile` `setCounts` (app only).
 - db: `20261224040000_training_plan_features.sql`: `exercise_progressions` + `_sets`, `timer_presets` + `timer_checkpoints`, `exercise_timers`, `set_type_counts`, and columns on workout and template exercises and sets.
-- mobile: `features/exercises/progression.ts` (the form, the words, the preview), `features/workout/` (`SupersetCard`, `SupersetSheets`, `MemberBadge`, `timerRun` (what a run plays, pure), `timer`, `setTiming` (logs a timed set), `TimerSheets`, `TimeSetAction`), `ui/reorder/SortableRows`, `ui/DurationField`, `modules/workout-alert` (`Voice.kt`).
+- mobile: `features/exercises/progression.ts` (the form, the kinds' names, the preview), `features/workout/` (`SupersetCard`, `SupersetSheets`, `MemberBadge`, `timerRun` (what a run plays, pure), `timer`, `setTiming` (logs a timed set), `TimerSheets`, `TimeSetAction`), `ui/reorder/SortableRows`, `ui/DurationField`, `modules/workout-alert` (`Voice.kt`).
 - routes: `/exercise/progression?id=`, `/workout/timers`, `/workout/timer-edit?id=|starter=`, `/profile/training`.
 
 ## Decisions

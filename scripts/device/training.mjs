@@ -71,23 +71,45 @@ await use(async () => {
   });
 
   await part('a progression rule', async () => {
-    await screen('rule', '/exercise/progression?id=cat-bench', /^Next time$/i);
+    await screen('rule', '/exercise/progression?id=cat-bench', /^Next session$/i);
     console.log(`rule: ${words()}`);
-    if (!seen().some((n) => n.kind.includes('EditText') && n.text === '2.5')) faults.push('the weight to add does not show as 2.5');
-    tap(await see(/^Heavier every time$/));
+    if (!seen().some((n) => n.kind.includes('EditText') && n.text === '2.5')) faults.push('the load increment does not show as 2.5');
+    const pick = async (from, to, name) => {
+      tap(await see(new RegExp(`^Progression type: ${from}`)));
+      await wait(700);
+      if (name === 'linear') picture('rule-dropdown');
+      tap(await see(new RegExp(`^${to}`)));
+      await wait(900);
+      picture(`rule-${name}`);
+    };
+    tap(await see(/^About Progression type$/));
+    await wait(1200);
+    picture('rule-info');
+    back();
     await wait(900);
-    picture('rule-heavier-every-time');
-    tap(await see(/^More, then heavier$/));
-    await wait(500);
-    tap(await scrollTo(/^Set up my sets too/, 0.3));
+    await pick('Double', 'Linear progression', 'linear');
+    await pick('Linear', 'Rep progression', 'rep');
+    await pick('Rep', 'Capped progression', 'capped');
+    await pick('Capped', 'Double progression', 'double');
+    tap(await scrollTo(/^Set scheme$/, 0.3));
     await wait(900);
-    down(0.3);
+    down(0.4);
     await wait(900);
-    picture('rule-sets');
-    tap(await scrollTo(/^Set up my sets too/, -0.2).catch(() => see(/^Set up my sets too/)));
+    picture('rule-set-scheme');
+    tap(await scrollTo(/^Set scheme$/, -0.2));
     await wait(600);
-    tap(await see(/^Use this rule$/i));
+    tap(await see(/^Save$/i));
     await wait(1500);
+    await screen('exercise-progression', '/exercise/cat-bench', /^Your settings$/i).catch(() => {});
+    down(0.5);
+    await wait(900);
+    picture('exercise-progression-row');
+    back();
+    await wait(1200);
+    // Nothing but time: a kind without a load.
+    await screen('rule-plank', '/exercise/progression?id=cat-plank', /^Next session$/i);
+    back();
+    await wait(1200);
     await screen('exercise-settings', '/exercise/cat-plank', /^Your settings$/i).catch(() => {});
     down(0.5);
     await wait(900);
@@ -107,7 +129,7 @@ await use(async () => {
     await wait(2500);
     picture('workout');
     console.log(`workout: ${words()}`);
-    if (!seen().some(like(/A little more than last time/i))) faults.push('the rule did not say what it did on the card');
+    if (!seen().some(like(/Target increase/i))) faults.push('the rule did not say what it did on the card');
   });
 
   await part('a superset', async () => {

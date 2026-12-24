@@ -61,7 +61,7 @@ export const progressionSchema = z
   })
   .superRefine((r, ctx) => {
     const bad = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
-    if (r.to !== null && r.to < r.from) bad('to', 'The top of the range is below its bottom');
+    if (r.to !== null && r.to < r.from) bad('to', 'Max is below min');
     if (r.loadStepKg !== null && r.to === null) bad('to', 'Weight goes up at the top of the range, so the range needs a top');
     if ((r.missLimit === null) !== (r.deloadPercent === null)) bad('missLimit', 'Say both after how many misses and how much lighter, or neither');
     if (r.climb === 'reps') for (const k of ['from', 'to', 'step'] as const) if (r[k] !== null && !Number.isInteger(r[k])) bad(k, 'Reps are whole');
@@ -69,21 +69,26 @@ export const progressionSchema = z
       if (isWorking(s.type) && (s.loadPercent !== null || s.climb !== null)) ctx.addIssue({ code: 'custom', path: ['sets', i], message: 'A working set follows the rule: it has no percent or target of its own' });
       if (r.climb === 'reps' && s.climb !== null && !Number.isInteger(s.climb)) ctx.addIssue({ code: 'custom', path: ['sets', i, 'climb'], message: 'Reps are whole' });
     });
-    if (r.sets.length && !r.sets.some((s) => isWorking(s.type))) bad('sets', 'Set up at least one working set');
+    if (r.sets.length && !r.sets.some((s) => isWorking(s.type))) bad('sets', 'Add a working set');
   });
 export type Progression = z.infer<typeof progressionSchema>;
 
 /** What the rule did when it filled an exercise in. Stored on the workout, so the card can say why. */
 export const PROGRESSION_STEPS = ['start', 'heavier', 'more', 'same', 'lighter', 'top'] as const;
 export type ProgressionStep = (typeof PROGRESSION_STEPS)[number];
-export const PROGRESSION_LINES: Record<ProgressionStep, string> = {
-  start: 'First time: log what you do, and your rule takes it from here',
-  heavier: 'Heavier than last time: you reached the top on every set',
-  more: 'A little more than last time',
-  same: 'Same as last time: reach it on every set to move on',
-  lighter: 'Lighter this time, to build back up',
-  top: 'You are at the top of your range',
+/** What the rule did, named the way the whole app names it; `why` is for whoever asks (an agent). */
+const STEPS: Record<ProgressionStep, { name: string; assisted?: string; why: string }> = {
+  start: { name: 'Baseline', why: 'no finished workout to go by yet' },
+  heavier: { name: 'Load increase', assisted: 'Assistance decrease', why: 'every working set reached the top of the range' },
+  more: { name: 'Target increase', why: 'one increment over the last session, at the same load' },
+  same: { name: 'Repeat', why: 'the last session missed a target, so it stands' },
+  lighter: { name: 'Deload', why: 'too many failed sessions in a row at one load' },
+  top: { name: 'Top of range', why: 'every working set is at the top, and the rule adds no load' },
 };
+/** "Load increase"; on an assisted exercise progress is less help. */
+export const progressionStepName = (step: ProgressionStep, metrics: readonly MetricId[]): string => (loadMetricOf(metrics) === 'assistance' && STEPS[step].assisted) || STEPS[step].name;
+/** The same with its reason. */
+export const progressionStepWhy = (step: ProgressionStep, metrics: readonly MetricId[]): string => `${progressionStepName(step, metrics)}: ${STEPS[step].why}`;
 
 /** The column that holds the weight, if the exercise has one. Help counts down: less is harder. */
 export const loadMetricOf = (metrics: readonly MetricId[]): 'load' | 'added_load' | 'assistance' | null =>

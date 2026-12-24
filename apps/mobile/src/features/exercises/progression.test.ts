@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exerciseSchema, resolveUnits } from '@swole/shared';
 import { catalogOf, testEngine } from '../../../test/node-sqlite';
-import { climbText, firstForm, formOf, previewRule, restyled, ruleLine, ruleOf, ruleSentences } from './progression';
+import { climbText, firstForm, formOf, previewRule, restyled, ruleLine, ruleOf, styleOf, stylesOf, typeAbout, typeMoves, typeName } from './progression';
 
 const ME = '00000000-0000-4000-8000-000000000001';
 const units = resolveUnits(null);
@@ -14,27 +14,42 @@ test('the first weight step is a plate of the unit the exercise is loaded in', (
   assert.equal(firstForm(bench, units, { load: 'lb' })!.loadStepKg, 5 * 0.45359237);
 });
 
-test('the first form for a weighted lift is reps, then weight; its rule is valid and reads plainly', () => {
+test('the first form for a weighted lift is reps, then weight; its rule is valid and reads in one line', () => {
   const f = firstForm(bench, units)!;
-  assert.equal(f.style, 'range');
+  assert.equal(f.style, 'double');
   const { rule } = ruleOf(f, bench);
-  assert.equal(ruleLine(rule!, bench, units), '8 to 12 reps, then +2.5 kg');
-  assert.match(ruleSentences(rule!, bench, units)[1]!, /When every set reaches 12 reps, the weight goes up by 2\.5 kg and you start again at 8 reps\./);
+  assert.equal(ruleLine(rule!, bench, units), '8–12 reps, +2.5 kg');
   assert.deepEqual(formOf(rule!), { ...f, sets: [] });
 });
 
 test('each way of moving on keeps the numbers that still make sense', () => {
   const f = firstForm(bench, units)!;
-  const linear = restyled({ ...f, from: 5 }, 'weight', bench, units);
-  assert.equal(ruleLine(ruleOf(linear, bench).rule!, bench, units), '5 reps, +2.5 kg every time');
-  const back = restyled(linear, 'range', bench, units);
-  assert.equal(ruleLine(ruleOf(back, bench).rule!, bench, units), '5 to 9 reps, then +2.5 kg');
-  const more = restyled(back, 'more', bench, units);
+  const linear = restyled({ ...f, from: 5 }, 'linear', bench, units);
+  assert.equal(ruleLine(ruleOf(linear, bench).rule!, bench, units), '5 reps, +2.5 kg');
+  const back = restyled(linear, 'double', bench, units);
+  assert.equal(ruleLine(ruleOf(back, bench).rule!, bench, units), '5–9 reps, +2.5 kg');
+  const more = restyled(back, 'open', bench, units);
   assert.equal(ruleOf(more, bench).rule!.loadStepKg, null);
+  assert.equal(ruleLine(ruleOf(more, bench).rule!, bench, units), '5 reps, +1 rep');
+  const capped = restyled(more, 'capped', bench, units);
+  assert.deepEqual([ruleOf(capped, bench).rule!.to, ruleOf(capped, bench).rule!.loadStepKg], [9, null]);
+  assert.equal(ruleOf(restyled(capped, 'double', bench, units), bench).rule!.loadStepKg, 2.5);
   const hold = firstForm(plank, units)!;
-  assert.equal(ruleLine(ruleOf(hold, plank).rule!, plank, units), 'Always 0:05 more, from 0:30');
-  assert.equal(ruleOf(restyled(hold, 'range', plank, units), plank).rule!.to, 50);
+  assert.equal(ruleLine(ruleOf(hold, plank).rule!, plank, units), '0:30, +0:05');
+  assert.equal(ruleOf(restyled(hold, 'capped', plank, units), plank).rule!.to, 50);
   assert.equal(climbText('reps', 1, bench, units), '1 rep');
+});
+
+test('every kind has one name, and a rule is read back as the kind it was made as', () => {
+  assert.deepEqual(stylesOf(bench).map((s) => typeName(s, 'reps')), ['Double progression', 'Linear progression', 'Rep progression', 'Capped progression']);
+  assert.deepEqual(stylesOf(plank).map((s) => typeName(s, 'duration')), ['Time progression', 'Capped progression']);
+  assert.deepEqual(stylesOf(bench).map((s) => typeMoves(s, 'reps', bench)), ['Reps + load', 'Load', 'Reps', 'Reps']);
+  for (const e of [bench, plank]) {
+    const f = firstForm(e, units)!;
+    for (const s of stylesOf(e)) assert.equal(styleOf(ruleOf(restyled(f, s, e, units), e).rule!), s);
+  }
+  const dips = exerciseSchema.parse({ id: 'cat-dips', name: 'Assisted dips', metrics: ['assistance', 'reps'], defaults: { assistance: 20, reps: 8 } });
+  assert.match(typeAbout('double', 'reps', dips), /assistance drops and reps go back to the min/);
 });
 
 test('what is missing or wrong is said at its field', () => {
