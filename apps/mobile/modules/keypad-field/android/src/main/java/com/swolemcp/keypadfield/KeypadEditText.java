@@ -92,7 +92,8 @@ public class KeypadEditText extends EditText {
 
           @Override
           public void afterTextChanged(Editable s) {
-            if (sanitizing) return;
+            // A saved value shows as it is, whichever order the props arrive in: only typing is cleaned.
+            if (sanitizing || applying) return;
             String raw = s.toString();
             String clean = KeyRules.sanitize(raw, extra);
             if (!clean.equals(raw)) {
@@ -101,7 +102,6 @@ public class KeypadEditText extends EditText {
               sanitizing = false;
               setSelection(s.length());
             }
-            if (applying) return;
             editedSinceFocus = true;
             if (listener != null) listener.onText(s.toString());
           }

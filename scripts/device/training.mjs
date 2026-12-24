@@ -38,6 +38,7 @@ await use(async () => {
     await scrollTo(/^Share of the work by region/, 0.3);
     await wait(500);
     picture('bars-by-side');
+    if (!seen().some(like(/^Uneven: .*left/))) faults.push('no line says that one side did more');
     console.log(`by side: ${words()}`);
   });
 
@@ -62,7 +63,7 @@ await use(async () => {
     down();
     await wait(900);
     picture('timer-edit-says');
-    tap(await see(/^Save$/));
+    tap(await see(/^Save$/i));
     await wait(1500);
     picture('timers-after-saving');
     if (!seen().some(like(/goal 1:00.*, Carry$/i))) faults.push('the saved timer is not in the list');
@@ -71,6 +72,7 @@ await use(async () => {
   await part('a progression rule', async () => {
     await screen('rule', '/exercise/progression?id=cat-bench', /^Next time$/i);
     console.log(`rule: ${words()}`);
+    if (!seen().some((n) => n.kind.includes('EditText') && n.text === '2.5')) faults.push('the weight to add does not show as 2.5');
     tap(await see(/^Heavier every time$/));
     await wait(900);
     picture('rule-heavier-every-time');
@@ -83,7 +85,7 @@ await use(async () => {
     picture('rule-sets');
     tap(await scrollTo(/^Set up my sets too/, -0.2).catch(() => see(/^Set up my sets too/)));
     await wait(600);
-    tap(await see(/^Use this rule$/));
+    tap(await see(/^Use this rule$/i));
     await wait(1500);
     await screen('exercise-settings', '/exercise/cat-plank', /^Your settings$/i).catch(() => {});
     down(0.5);
@@ -96,25 +98,25 @@ await use(async () => {
   await part('starting from the template', async () => {
     go('/workout/start');
     tap(await see(new RegExp(`${PLAN}$`)));
-    await see(/^Start workout$/);
+    await see(/^Start workout$/i);
     await wait(1200);
     picture('template');
-    tap(await see(/^Start workout$/));
-    await see(/^End$/);
+    tap(await see(/^Start workout$/i));
+    await see(/^End$/i);
     await wait(2500);
     picture('workout');
     console.log(`workout: ${words()}`);
-    if (!seen().some(like(/A little more than last time/))) faults.push('the rule did not say what it did on the card');
+    if (!seen().some(like(/A little more than last time/i))) faults.push('the rule did not say what it did on the card');
   });
 
   await part('a superset', async () => {
     tap(await scrollTo(/^Superset: A /, 0.2));
     await wait(1500);
-    await scrollTo(/^Add round$/, 0.2).catch(() => {});
+    await scrollTo(/^Add round$/i, 0.2).catch(() => {});
     picture('superset');
     drag(W * 0.06, H * 0.4, W * 0.06, H * 0.6, 500);
     await wait(800);
-    tap(await see(/^Order of the sets$/));
+    tap(await see(/^Order of the sets$/i));
     await wait(1500);
     picture('superset-order');
     const rows = seen().filter(like(/^[AB], .*set 1/i));
@@ -126,10 +128,10 @@ await use(async () => {
     picture('superset-reordered');
     const after = seen().filter(like(/^[AB], .*set 1/i));
     if (!/^B/.test(after[0]?.says ?? '')) faults.push(`dragging a set by its grip did not move it: ${after.map((n) => n.says).join(' / ')}`);
-    tap(await see(/^Done$/));
+    tap(await see(/^Done$/i));
     await wait(1500);
     picture('superset-in-its-new-order');
-    tap(await see(/^Exercises in it$/));
+    tap(await see(/^Exercises in it$/i));
     await wait(1500);
     picture('superset-exercises');
     back();
@@ -139,7 +141,7 @@ await use(async () => {
   await part('timing a plank', async () => {
     tap(await scrollTo(/^Plank, 0 of 2/, 0.2));
     await wait(1500);
-    tap(await scrollTo(/^Time the next set$/, 0.2));
+    tap(await scrollTo(/^Time the next set$/i, 0.2));
     await wait(1500);
     picture('which-timer');
     tap(await see(/, Plank$/));
@@ -147,7 +149,7 @@ await use(async () => {
     picture('get-into-place');
     await wait(15_000);
     picture('timing-a-set');
-    tap(await see(/^Stop and log$/));
+    tap(await see(/^Stop and log$/i));
     await wait(1500);
     picture('timed-set-logged');
     if (!seen().some(like(/^Plank, 1 of 2/))) faults.push('the timed set was not ticked');
@@ -160,7 +162,7 @@ await use(async () => {
     tap(await scrollTo(/^Farmer.s Walk, 0 of 2/, 0.2));
     await wait(1500);
     const before = cues().length;
-    tap(await scrollTo(/^Time the next set$/, 0.2));
+    tap(await scrollTo(/^Time the next set$/i, 0.2));
     await wait(1500);
     tap(await see(/, Carry$/));
     await wait(800);
@@ -175,16 +177,16 @@ await use(async () => {
     sh('wm', 'dismiss-keyguard');
     await wait(1500);
     picture('carry-after-unlocking');
-    tap(await see(/^Stop and log$/));
+    tap(await see(/^Stop and log$/i));
     await wait(1500);
     picture('carry-logged');
   });
 
   await part('ending it', async () => {
-    tap(await see(/^End$/));
+    tap(await see(/^End$/i));
     await wait(1500);
     picture('end');
-    const slide = await see(/^Slide to finish$/);
+    const slide = await see(/^Slide to finish$/i);
     drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 900);
     await wait(4000);
     picture('recap');

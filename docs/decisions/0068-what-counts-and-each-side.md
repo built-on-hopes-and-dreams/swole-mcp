@@ -23,6 +23,7 @@ shown "without cluttering the dashboards and readings with left and right".
 - Muscle work is kept per side (`SideWork`). A set of one side works that side; everything else is split evenly.
 - **The 3D body carries it.** Each half of the body has its own colour, so an uneven week is seen without a word of text.
 - Words appear only when the sides differ by 5% or more, on the muscle's own bar or when it is tapped: "Left +20%", "Left only".
+  Under the untouched body one line names the most uneven muscle from 10% on, since a small difference in shade is easy to miss.
   The radar, Home's numbers and the calendar never mention sides.
 
 ## Consequences

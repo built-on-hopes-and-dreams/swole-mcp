@@ -10,6 +10,7 @@ const BODY = /^3D body[.,]/;
 const FAILED = /3D body (couldn't start|is off)/;
 
 await use(async () => {
+  go('/'); // wherever an earlier round ended
   await find(/^Last 14 days$/, { ms: 60_000 });
   picture('home-7-days');
   tap(await find(/^Last 14 days$/));

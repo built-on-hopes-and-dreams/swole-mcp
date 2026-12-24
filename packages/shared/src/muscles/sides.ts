@@ -25,6 +25,21 @@ export function unevenSide({ left, right }: SideWork): { side: 'left' | 'right';
   return more >= UNEVEN_FROM ? { side, more } : null;
 }
 
+/** Worth a line without asking from this much more work on one side. */
+const TELL_FROM = 0.1;
+
+/** The muscle whose sides differ by the most work, and how many others are uneven too; null when all are close to even. */
+export function mostUneven<K>(work: Iterable<readonly [K, SideWork]>): { muscle: K; sides: SideWork; others: number } | null {
+  const uneven = [...work]
+    .filter(([, w]) => {
+      const u = unevenSide(w);
+      return u !== null && (u.more === null || u.more >= TELL_FROM);
+    })
+    .sort(([, a], [, b]) => Math.abs(b.left - b.right) - Math.abs(a.left - a.right));
+  const first = uneven[0];
+  return first ? { muscle: first[0], sides: first[1], others: uneven.length - 1 } : null;
+}
+
 /** "Left +20%", "Right only"; null when the sides are even, which needs no words. */
 export function sideText(w: SideWork): string | null {
   const u = unevenSide(w);

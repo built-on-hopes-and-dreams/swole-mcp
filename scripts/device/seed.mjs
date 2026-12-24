@@ -54,12 +54,12 @@ for (const [days, name, hours, exercises] of LOG.reverse())
   await push(['log_workout', { name, startedAt: ago(days, -hours), endedAt: ago(days), exercises: exercises.map(([exerciseId, s]) => ({ exerciseId, sets: s })) }]);
 // One side worked more than the other, and a plan with a superset and sets done by time (ADRs 0068 to 0071).
 const side = (type, n) => Array.from({ length: n }, () => ({ type, values: { load: 26, reps: 10 } }));
-await push(['log_workout', { name: 'Left arm behind', startedAt: ago(1, -0.5), endedAt: ago(1), exercises: [{ exerciseId: 'cat-one-arm-dumbbell-row', sets: [...side('left', 5), ...side('right', 2)] }] }]);
+await push(['log_workout', { name: 'Left arm behind', startedAt: ago(1, -0.5), endedAt: ago(1), exercises: [{ exerciseId: 'cat-one-arm-dumbbell-row', sets: [...side('left', 8), ...side('right', 2)] }] }]);
 const rest = (n, values, restSec) => sets(n, values).map((x) => ({ ...x, restSec }));
 await push(['create_template', {
   name: PLAN,
   exercises: [
-    { exerciseId: 'cat-bench', sets: rest(3, { load: 70, reps: 10 }, 120) },
+    { exerciseId: 'cat-bench', sets: rest(3, { load: 72.5, reps: 10 }, 120) },
     { exerciseId: 'cat-lat-pulldown', superset: 'back and arms', sets: sets(3, { load: 60, reps: 10 }) },
     { exerciseId: 'cat-triceps-pushdown', superset: 'back and arms', sets: rest(3, { load: 25, reps: 12 }, 90) },
     { exerciseId: 'cat-plank', sets: rest(2, { duration: 20 }, 30) },

@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { NO_WORK, addWork, muscleSlugLabel, sideText, topLevelGroupIdOf, totalWork, type MuscleSlug, type SideWork } from '@swole/shared';
+import { NO_WORK, addWork, mostUneven, muscleSlugLabel, sideText, topLevelGroupIdOf, totalWork, type MuscleSlug, type SideWork } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
 import { ChipRow } from '../../ui/ChipRow';
@@ -13,7 +13,7 @@ import { groupOf, wholeOf, type Chosen, type Selection } from './selection';
  */
 export function MuscleReadout({ work, selection, onSelect, none }: { work: ReadonlyMap<MuscleSlug, SideWork>; selection: Selection | null; onSelect: (s: Selection) => void; none: string }) {
   const t = useTheme();
-  if (!selection) return <Key />;
+  if (!selection) return <Key work={work} />;
   const { chosen, layers } = selection;
   const group = groupOf(chosen);
   let total = 0;
@@ -54,9 +54,10 @@ export function MuscleReadout({ work, selection, onSelect, none }: { work: Reado
   );
 }
 
-/** What the colours mean, and what the body does. */
-function Key() {
+/** What the colours mean, where one side did more (a shade is easy to miss), and what the body does. */
+function Key({ work }: { work: ReadonlyMap<MuscleSlug, SideWork> }) {
   const t = useTheme();
+  const uneven = mostUneven(work);
   const { rest, worked } = paletteOf(t);
   return (
     <View style={{ gap: t.space.xs }}>
@@ -65,6 +66,11 @@ function Key() {
         <View style={{ flex: 1, height: t.effects.rail, borderRadius: t.radius.pill, backgroundImage: `linear-gradient(90deg, ${rest}, ${worked})` }} />
         <Label>Most work</Label>
       </View>
+      {uneven ? (
+        <Label tone="ink">
+          {`Uneven: ${muscleSlugLabel(uneven.muscle)}, ${sideText(uneven.sides)!.toLowerCase()}${uneven.others ? `, and ${uneven.others} more` : ''}`}
+        </Label>
+      ) : null}
       <Label>Drag to turn. Tap a muscle group, tap again for the muscle, and again for the one behind it.</Label>
     </View>
   );

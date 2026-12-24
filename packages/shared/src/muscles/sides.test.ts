@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evenWork, sideText } from './sides.ts';
+import { evenWork, mostUneven, sideText } from './sides.ts';
 import { COUNTED_BY_DEFAULT, countedSetTypes, setCount, type SetTypeId } from '../set-types.ts';
 
 test('a side is named only when it did more', () => {
@@ -21,4 +21,9 @@ test('a left and a right set are one set', () => {
   const n = (...t: SetTypeId[]) => setCount(t.map((type) => ({ type })));
   assert.equal(n('left', 'right', 'left', 'right'), 2);
   assert.equal(n('left', 'left', 'right', 'main'), 3);
+});
+
+test('the most uneven muscle is the one with the most work between its sides; close to even is not told', () => {
+  assert.equal(mostUneven([['lats', { left: 105, right: 100 }]]), null);
+  assert.deepEqual(mostUneven([['traps', { left: 4, right: 0 }], ['lats', { left: 100, right: 130 }], ['chest', { left: 9, right: 9 }]]), { muscle: 'lats', sides: { left: 100, right: 130 }, others: 1 });
 });
