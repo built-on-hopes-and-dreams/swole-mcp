@@ -71,6 +71,7 @@ export function SupersetSheet({ exercises, from, actions: a, onAddNew, close }: 
       <TextButton
         label="Add another exercise"
         glyph="plus"
+        disabled={picked.length >= SUPERSET_MAX}
         onPress={() =>
           close(() => {
             save();

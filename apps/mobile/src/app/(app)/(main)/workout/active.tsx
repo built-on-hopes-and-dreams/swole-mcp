@@ -23,6 +23,7 @@ import { cardContentInset } from '../../../../features/workout/ExerciseCard';
 import { INDEX_W, ROW_GAP } from '../../../../features/workout/SetRow';
 import { CLOCK_MIN_SCALE, HEADER_TEXT_MAX } from '../../../../features/workout/headerClock';
 import { useWorkoutTimer } from '../../../../features/workout/timer';
+import { timedSec } from '../../../../features/workout/timerRun';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
 import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
 import { useShake } from '../../../../ui/useShake';
@@ -32,7 +33,7 @@ import type { TextInput } from 'react-native';
 import { durationOf, workoutStats } from '../../../../features/workout/format';
 import { WorkoutSummary } from '../../../../features/workout/WorkoutSummary';
 import { FuelStrip } from '../../../../features/workout/FuelStrip';
-import { useNow } from '../../../../lib/useNow';
+import { useClockValue, useNow } from '../../../../lib/useNow';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
 import { KeypadScrollView } from '../../../../ui/keypad/KeypadScrollView';
 import { Dimmed, FocusDimProvider } from '../../../../ui/focus/FocusDim';
@@ -412,7 +413,9 @@ function EndSheet({
   const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const { style: shakeStyle, shake } = useShake();
   const [missing, setMissing] = useState(false);
-  const timing = useWorkoutTimer(workoutId)?.set != null;
+  // A set still getting into place has nothing to log yet.
+  const run = useWorkoutTimer(workoutId);
+  const timing = useClockValue(1000, (now) => !!run?.set && timedSec(run, now) > 0);
   if (!w || w.id !== workoutId) return null;
   const stats = workoutStats(w, { ...basis, bodyMassKg }, units);
   // What was ticked, whether or not its type counts in the totals.

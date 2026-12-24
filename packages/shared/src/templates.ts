@@ -71,9 +71,17 @@ export function applyPlan(t: Template, plan: Plan, o: { now: string; uuid: () =>
   const keptSets = new Map(t.exercises.flatMap((e) => e.sets.map((s) => [s.id, s.note] as const)));
   const before = new Map(t.exercises.map((e) => [e.id, e]));
   const links: PlanLinks = { exercises: new Map(), sets: new Map() };
-  // A rule-filled exercise keeps the template's own sets. One that left a superset in the workout leaves it here too, with the rounds' rest after each of them.
+  // A rule-filled exercise keeps the template's own sets. Whoever left a superset in the workout leaves it here too, so its rounds still end in their rest.
   let own = t.exercises;
-  for (const e of plan.exercises) if (e.progression && !e.supersetId && e.templateExerciseId) own = takenOut(own, e.templateExerciseId);
+  const followed = new Map(plan.exercises.map((e) => [e.templateExerciseId, e.supersetId]));
+  for (const b of blocksOf(t.exercises)) {
+    if (!b.superset) continue;
+    const now = b.exercises.map((e) => followed.get(e.id) ?? null);
+    const stays = now.find((g, i) => g !== null && now.indexOf(g) !== i) ?? null;
+    b.exercises.forEach((e, i) => {
+      if (stays === null || now[i] !== stays) own = takenOut(own, e.id);
+    });
+  }
   const ownSets = new Map(own.map((e) => [e.id, e.sets]));
   const exercises = plan.exercises.map((e) => {
     const id = e.templateExerciseId && keptExercises.has(e.templateExerciseId) ? e.templateExerciseId : o.uuid();
@@ -205,7 +213,11 @@ export function templateChanges(plan: Plan, t: Pick<Template, 'exercises'>): Tem
     }
     // Its progression rule set these sets up: today's targets are not a change to the plan.
     if (e.progression) continue;
-    if (o.sets.length !== e.sets.length) out.push({ kind: 'sets', exercise: e.name, from: setCount(o.sets), to: setCount(e.sets) });
+    if (o.sets.length !== e.sets.length) {
+      // A left and right pair is one set, but one side more is still a change to tell.
+      const count = setCount(o.sets) === setCount(e.sets) ? (s: readonly WorkoutSet[]) => s.length : setCount;
+      out.push({ kind: 'sets', exercise: e.name, from: count(o.sets), to: count(e.sets) });
+    }
     const oldSets = new Map(o.sets.map((s) => [s.id, s]));
     const labels = setLabels(e.sets);
     const kept = e.sets.map((s, i) => ({ s, old: oldSets.get(planSetKey(s)), label: labels[i]! })).filter((x) => x.old);

@@ -17,7 +17,7 @@ import { scheduledRefSchema, type ScheduledRef } from '../routines.ts';
 import { countedSetTypes, setCount, setTypeIdSchema, type CountedSets } from '../set-types.ts';
 import { setCountsOf } from '../db/aggregates.ts';
 import { pastSessions, progressed, progressionProblem, readLater, type PastSession } from '../progression.ts';
-import { blocksOf, tidySupersets, withBlockMoved, withRoundAdded, withSuperset, withoutExercise, withoutSet } from '../supersets.ts';
+import { blocksOf, roundOrder, tidySupersets, withBlockMoved, withRoundAdded, withSuperset, withoutExercise, withoutSet } from '../supersets.ts';
 import { workoutFromTemplate, type Template } from '../templates.ts';
 import { COMPANIONS_MAX, PLAN_EXERCISES_MAX, WORKOUT_MAX_HOURS, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
 import { atWorkoutOffset, checkDoneAt, checkScheduled, checkWorkoutTimes, isoTime, latestWeighIn, workoutById, workoutsWhere, type Loaded } from './data.ts';
@@ -505,16 +505,20 @@ const ruleOf = (entry: LibraryEntry | undefined) => {
  */
 export function withRules(exercises: readonly WorkoutExercise[], library: ReadonlyMap<string, LibraryEntry>, past: (e: LibraryEntry['exercise']) => readonly PastSession[], uuid: () => string, only?: string): WorkoutExercise[] {
   const filled = (e: WorkoutExercise) => only === undefined || e.id === only;
-  let out = tidySupersets(
-    exercises.map((e) => {
-      const entry = library.get(e.exerciseId);
-      const rule = filled(e) ? ruleOf(entry) : null;
-      return rule ? progressed(e, rule, past(entry!.exercise), uuid) : e;
-    }),
-  );
+  const ready = exercises.map((e) => {
+    const entry = library.get(e.exerciseId);
+    const rule = filled(e) ? ruleOf(entry) : null;
+    return rule ? progressed(e, rule, past(entry!.exercise), uuid) : e;
+  });
+  const more = new Set(ready.filter((e) => e.supersetId && e.sets.some((s) => s.turn === null)).map((e) => e.id));
+  let out = tidySupersets(ready);
   const setUp = (e: WorkoutExercise) => filled(e) && (ruleOf(library.get(e.exerciseId))?.sets.length ?? 0) > 0;
   for (const b of blocksOf(out))
-    if (b.superset && b.exercises.some(setUp)) out = withSuperset(out, { id: b.key, instanceIds: b.exercises.map((e) => e.id), setIds: b.turns.map((x) => x.set.id) });
+    if (b.superset && b.exercises.some(setUp)) {
+      // Sets the rule adds have no place in the rounds yet: they go round by round.
+      const setIds = (b.exercises.some((e) => more.has(e.id)) ? roundOrder(b.exercises) : b.turns.map((x) => x.set)).map((s) => s.id);
+      out = withSuperset(out, { id: b.key, instanceIds: b.exercises.map((e) => e.id), setIds });
+    }
   return out;
 }
 

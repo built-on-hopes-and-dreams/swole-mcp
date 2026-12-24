@@ -90,6 +90,9 @@ test('a new round repeats the last one: both sides, drop sets, before the cool-d
   assert.deepEqual(more[0]!.sets.map((s) => s.type), ['warmup', M, 'drop', M, 'drop', 'cooldown']);
   assert.deepEqual(more[0]!.sets[3]!.values, { load: 50, reps: 8 });
   assert.deepEqual(rests(more), [90, null, null, null, 90, null, null, null, 90, 90]);
+  const uneven = withSuperset([ex('a', [M, M, M]), ex('b', [M, M, 'cooldown'])], { id: 'g', instanceIds: ['a', 'b'] });
+  assert.deepEqual([order(uneven)[0], rests(uneven)], ['a1 b1 a2 b2 a3 b3', [null, 90, null, 90, null, 90]]);
+  assert.deepEqual(rests(withRoundAdded(uneven, 'a', uuid)), [null, 90, null, 90, 90, null, 90, 90]);
   assert.deepEqual(withRoundAdded([ex('a', [M])], 'a', uuid), [ex('a', [M])], 'nothing to go round');
 });
 

@@ -187,8 +187,8 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
       act(() => {
         const w = current();
         if (!w) return;
-        const supersetId = supersetIdOf(w.exercises, of);
-        void run('set_workout_superset', { workoutId: w.id, instanceIds: [...instanceIds], ...(setIds ? { setIds: [...setIds] } : {}), ...(supersetId ? { supersetId } : {}) });
+        const supersetId = supersetIdOf(w.exercises, of) ?? engine.uuid();
+        void run('set_workout_superset', { workoutId: w.id, instanceIds: [...instanceIds], ...(setIds ? { setIds: [...setIds] } : {}), supersetId });
       }),
     splitSuperset: (instanceId) => act(() => void run('split_workout_superset', { instanceId })),
     addRound: (instanceId) => act(() => void run('add_workout_round', { instanceId })),
@@ -266,6 +266,8 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
       }),
     finish: async () => {
       commitTyped();
+      // A set just ticked, typed or timed is on its way: the plan kept for the recap has it too.
+      await engine.settled();
       const w = current();
       if (!w || !w.name.trim()) return null; // a saved workout always has a name
       try {

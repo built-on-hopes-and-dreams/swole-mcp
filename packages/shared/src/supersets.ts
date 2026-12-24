@@ -242,7 +242,12 @@ export function withRoundAdded<E extends WorkoutExercise>(exercises: readonly E[
   const round = [...added.values()].flat();
   round.at(-1)!.restSec = longestRest(b);
   const order = [...b.turns.slice(0, cut).map((x) => x.set.id), ...round.map((s) => s.id), ...b.turns.slice(cut).map((x) => x.set.id)];
-  const plan = exercises.map((e) => (added.has(e.id) ? { ...e, sets: [...e.sets, ...added.get(e.id)!] } : e));
+  // The round before may have led straight into a cool-down: now it ends in a rest as well.
+  const last = cut < b.turns.length ? b.turns[cut - 1] : undefined;
+  const ends = last && last.set.restSec === null && !straightOn(last, { member: 0, set: round[0]! }) ? last.set.id : null;
+  const plan = exercises.map((e) =>
+    added.has(e.id) ? { ...e, sets: [...e.sets.map((s) => (s.id === ends ? { ...s, restSec: longestRest(b) } : s)), ...added.get(e.id)!] } : e,
+  );
   return withSuperset(plan, { id: b.key, instanceIds: b.exercises.map((e) => e.id), setIds: order, keepRests: true });
 }
 

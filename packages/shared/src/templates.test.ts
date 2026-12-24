@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { COUNTED_BY_DEFAULT } from './set-types.ts';
 import { randomUUID } from 'node:crypto';
 import { applyPlan, copyTemplate, templateChanges, templateFromPlan, templateSchema, uniqueTemplateName, workoutFromTemplate, type Template } from './templates.ts';
-import { blocksOf, withSuperset, withoutSuperset } from './supersets.ts';
+import { blocksOf, takenOut, withSuperset, withoutExercise, withoutSuperset } from './supersets.ts';
 import { headlineStat, WORKOUT_STATS, workoutSchema, type Workout } from './workout.ts';
 
 const now = '2026-12-14T10:00:00.000Z';
@@ -91,6 +91,16 @@ test('a superset made or split in a workout keeps its rests right in the templat
   const again = start(made);
   const apart = { ...again, exercises: withoutSuperset(again.exercises, again.exercises[0]!.id).map((e, i) => (i === 0 ? { ...e, progression: 'more' as const } : e)) };
   assert.deepEqual(applyPlan(made, apart, { now: later, uuid: randomUUID }).template.exercises.map((e) => e.sets.map((s) => s.restSec)), [[90, 90], [90]]);
+});
+
+test('the exercise a superset rests after leaves: the ones a rule filled in keep a rest after their rounds', () => {
+  const three = { ...tpl, exercises: [...tpl.exercises, { ...tpl.exercises[1]!, id: randomUUID(), exerciseId: 'cat-fly', name: 'Fly', sets: [set({ load: 10, reps: 12 })] }] };
+  const t3 = { ...three, exercises: withSuperset(three.exercises, { id: randomUUID(), instanceIds: three.exercises.map((e) => e.id) }) };
+  const w = start(t3);
+  const ruled = w.exercises.map((e, i) => (i < 2 ? { ...e, progression: 'more' as const } : e));
+  const rests = (plan: typeof ruled) => blocksOf(applyPlan(t3, { ...w, exercises: plan }, { now: later, uuid: randomUUID }).template.exercises).map((b) => b.turns.map((x) => x.set.restSec));
+  assert.deepEqual(rests(withoutExercise(ruled, ruled[2]!.id)), [[null, 90, 90]]);
+  assert.deepEqual(rests(takenOut(ruled, ruled[2]!.id)), [[null, 90, 90], [90]]);
 });
 
 test('a workout saved as a template links to the new rows', () => {

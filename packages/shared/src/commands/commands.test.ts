@@ -585,9 +585,13 @@ test('supersets on the phone: made, reordered, added to, moved whole, split; a n
   assert.equal(rests(w)[0][0], null, 'no rest inside the round');
   await s.run('add_workout_round', { instanceId: a.id }, { actor: APP });
   assert.deepEqual((await read()).exercises.map((e: { sets: unknown[] }) => e.sets.length), [4, 3]);
+  // A rule with more sets than the round had: the extra one comes at the end, not in the middle.
+  await s.run('set_exercise_preference', { exerciseId: 'cat-run', version: null, progression: { ...RULE, climb: 'duration', from: 60, to: 120, step: 10, loadStepKg: null, missLimit: null, deloadPercent: null, sets: Array(6).fill({ type: 'main' }) } });
+  await s.run('replace_workout_exercise', { instanceId: a.id, exerciseId: 'cat-run' }, { actor: APP });
+  assert.deepEqual(turns(await read()), [[1, 3, 5, 7, 8, 9], [2, 4, 6]]);
   await s.run('split_workout_superset', { instanceId: a.id }, { actor: APP });
   await s.fails('split_workout_superset', { instanceId: a.id }, 'invalid', 'instanceId', { actor: APP });
-  assert.deepEqual(turns(await read()), [[null, null, null, null], [null, null, null]]);
+  assert.deepEqual(turns(await read()), [Array(6).fill(null), [null, null, null]]);
 });
 
 test('timers: made, read with what they say, given to an exercise, deleted from it too', async () => {
