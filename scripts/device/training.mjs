@@ -76,17 +76,20 @@ await use(async () => {
     if (!seen().some((n) => n.kind.includes('EditText') && n.text === '2.5')) faults.push('the load increment does not show as 2.5');
     const pick = async (from, to, name) => {
       tap(await see(new RegExp(`^Progression type: ${from}`)));
-      await wait(700);
+      // The list fades in; an emulator draws that slowly.
+      await wait(name === 'linear' ? 3000 : 700);
       if (name === 'linear') picture('rule-dropdown');
       tap(await see(new RegExp(`^${to}`)));
       await wait(900);
       picture(`rule-${name}`);
     };
-    tap(await see(/^About Progression type$/));
-    await wait(1200);
-    picture('rule-info');
-    back();
-    await wait(900);
+    for (const [about, name] of [[/^About Deload$/, 'rule-info-deload'], [/^About Progression type$/, 'rule-info']]) {
+      tap(await see(about));
+      await wait(3500);
+      picture(name);
+      back();
+      await wait(1500);
+    }
     await pick('Double', 'Linear progression', 'linear');
     await pick('Linear', 'Rep progression', 'rep');
     await pick('Rep', 'Capped progression', 'capped');
