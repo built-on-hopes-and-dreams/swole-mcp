@@ -138,6 +138,8 @@ export async function use(round) {
     sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
     adb(['push', process.env.LOOK, '/data/local/tmp/look.jar']);
     adb(['logcat', '-c']);
+    // Every round begins with the app opened anew, at Home.
+    sh('am', 'force-stop', APP);
     // Said yes to beforehand: the phone's own question would cover the app in the middle of a workout.
     sh('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS');
     open();

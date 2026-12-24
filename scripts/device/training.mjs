@@ -194,16 +194,16 @@ await use(async () => {
     tap(await see(/^End$/i));
     await see(/^Slide to finish$/i);
     picture('end');
-    const slide = await see(/^Slide to finish$/i);
-    drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 900);
-    await wait(4000);
+    // Until it holds: on a phone this slow a drag can lose its middle.
+    for (let i = 0, slide; i < 4 && (slide = seen().find(like(/^Slide to finish$/i))); i++) {
+      drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 900 + i * 700);
+      await wait(4000);
+    }
+    await see(/^Continue$/i);
     picture('recap');
     down();
     await wait(1200);
     picture('recap-exercises');
-    // Home again, where the next round begins.
-    go('/');
-    await see(/^Start workout$/i);
   });
 
   if (faults.length) throw new Error(faults.join('\n'));
