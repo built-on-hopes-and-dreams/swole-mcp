@@ -11,7 +11,7 @@ on:
       - apps/mobile/app.json
       - apps/mobile/modules/**
       - apps/mobile/plugins/**
-      - apps/mobile/assets/body/**
+      - apps/mobile/assets/**
       - apps/mobile/src/features/muscles/**
       - apps/mobile/src/features/workout/**
       - scripts/device/**
@@ -128,6 +128,7 @@ jobs:
             adb install app.apk
             adb reverse tcp:3000 tcp:3000
             adb reverse tcp:54321 tcp:54321
+            node scripts/device/front.mjs "$RUNNER_TEMP/device/front"
             node scripts/device/training.mjs "$RUNNER_TEMP/device/training"; echo $? > "$RUNNER_TEMP/training"; node scripts/device/drive.mjs "$RUNNER_TEMP/device" && exit "$(cat "$RUNNER_TEMP/training")"
       - name: API log
         if: always()

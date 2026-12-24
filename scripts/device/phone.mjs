@@ -14,19 +14,23 @@ const APP = 'com.swolemcp.app';
 const adb = (args, o = {}) => execFileSync('adb', args, { maxBuffer: 1 << 28, timeout: 60_000, killSignal: 'SIGKILL', ...o });
 export const sh = (...args) => adb(['shell', ...args], { encoding: 'utf8' });
 /** Reading a screen that keeps moving can take this emulator longer than any other step. */
+export const setUp = () => adb(['push', process.env.LOOK, '/data/local/tmp/look.jar']);
 const look = () => adb(['shell', 'CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/look.jar', 'app_process', '/', 'Look'], { encoding: 'utf8', timeout: 180_000 });
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const began = Date.now();
 export const since = () => Math.round((Date.now() - began) / 1000);
 let step = 0;
-export function picture(name) {
+export function picture(name, png = adb(['exec-out', 'screencap', '-p'])) {
   const file = `${String(++step).padStart(2, '0')}-${name}.png`;
-  writeFileSync(join(OUT, file), adb(['exec-out', 'screencap', '-p']));
+  writeFileSync(join(OUT, file), png);
   // A small copy in the log too, so a run can be looked at with nothing but its log (a made-up account; nobody's data).
   const small = execFileSync('cwebp', ['-quiet', '-q', '60', '-resize', '480', '0', join(OUT, file), '-o', '-'], { maxBuffer: 1 << 26 });
   console.log(`picture ${file} data:image/webp;base64,${small.toString('base64')}`);
 }
+
+/** A file on the phone. */
+export const read = (path) => adb(['exec-out', 'cat', path]);
 
 /** Everything on the screen that says something: its words and where it is. */
 export function seen() {
@@ -94,9 +98,9 @@ export async function type(nth, text) {
       if (b.text) sh('input', 'keyevent', '123', ...Array(b.text.length + 2).fill('67'));
       sh('input', 'text', text);
       await wait(900);
-      // A password shows as dots: as many as there are letters.
+      // A password shows as dots, as many as there are letters, the last one plain for a moment.
       const got = box()?.text ?? '';
-      if (got === text || (/^•+$/.test(got) && got.length === text.length)) return;
+      if (got === text || (got.startsWith('•') && got.length === text.length)) return;
       continue;
     }
     if (b) tap(b);
@@ -136,7 +140,7 @@ export async function use(round) {
     sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
     // From here on the phone shows no such windows; if the app itself freezes, its log says so.
     sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
-    adb(['push', process.env.LOOK, '/data/local/tmp/look.jar']);
+    setUp();
     adb(['logcat', '-c']);
     // Every round begins with the app opened anew, at Home.
     sh('am', 'force-stop', APP);
