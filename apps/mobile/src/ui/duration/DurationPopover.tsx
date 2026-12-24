@@ -16,6 +16,8 @@ export interface DurationPopoverOptions {
   secondStep?: number;
   /** Called on close when the value changed. */
   onCommit: (sec: number) => void;
+  /** The wheels closed, whatever they held. */
+  onClose?: () => void;
   /** Adds a small "Clear"/"Off" action under the wheels. */
   onClear?: () => void;
   clearLabel?: string;
@@ -51,6 +53,7 @@ export function useDurationPopover() {
         onClose: () => {
           const sec = toCommit({ before: o.value, shown: dial.freeze(), cleared });
           if (sec !== null) o.onCommit(sec);
+          o.onClose?.();
         },
         render: (close) => (
           <WheelPanel

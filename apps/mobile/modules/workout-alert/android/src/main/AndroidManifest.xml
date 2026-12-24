@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Keeps the CPU awake only while a timer has something left to beep or say (screen off, phone in a pocket). -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <!-- Android 11+ hides other apps: this lets the phone's own text-to-speech engine be found. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+  </queries>
+</manifest>

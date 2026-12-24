@@ -13,6 +13,8 @@ export interface SessionView {
   restEndsAtMs: number;
   restTotalMs: number;
   restText: string;
+  /** The alert when it ends, with the app away. */
+  restDoneTitle: string;
   restDoneText: string;
 }
 
@@ -30,8 +32,11 @@ export function sessionView(w: Workout, run: TimerRun | null, counted: CountedSe
   const done = sets.filter((s) => s.doneAt).length;
   const title = w.name.trim() || 'Workout';
   const text = sets.length ? `${done} of ${sets.length} sets done` : 'Workout in progress';
-  const base = { title, text, startedAtMs: Date.parse(w.startedAt), restEndsAtMs: 0, restTotalMs: 0, restText: '', restDoneText: '' };
-  if (run?.mode !== 'countdown' || run.workoutId !== w.id) return base;
+  const base = { title, text, startedAtMs: Date.parse(w.startedAt), restEndsAtMs: 0, restTotalMs: 0, restText: '', restDoneTitle: '', restDoneText: '' };
+  if (!run || run.workoutId !== w.id) return base;
+  // A set being timed: a countdown's bar runs with it; a stopwatch says what it times.
+  const timed = run.set && w.exercises.find((e) => e.id === run.set!.exerciseId);
+  if (run.mode !== 'countdown') return timed && run.pausedAt == null ? { ...base, text: `Timing ${timed.name}` } : base;
 
   const rested = run.rest ? w.exercises.find((e) => e.id === run.rest!.exerciseId) : undefined;
   const next = nextSet(w, run.rest);
@@ -42,8 +47,9 @@ export function sessionView(w: Workout, run: TimerRun | null, counted: CountedSe
     ...base,
     restEndsAtMs: run.endsAt,
     restTotalMs: Math.round(run.total * 1000),
-    restText: run.rest ? `Resting${rested ? ` after ${rested.name}` : ''}` : 'Timer running',
-    restDoneText: run.rest ? nextText : 'Your timer is done.',
+    restText: run.rest ? `Resting${rested ? ` after ${rested.name}` : ''}` : timed ? `Timing ${timed.name}` : 'Timer running',
+    restDoneTitle: run.rest ? 'Rest over' : 'Time is up',
+    restDoneText: run.rest ? nextText : timed ? `${timed.name}: its time is logged when you open the app.` : 'Your timer is done.',
   };
 }
 

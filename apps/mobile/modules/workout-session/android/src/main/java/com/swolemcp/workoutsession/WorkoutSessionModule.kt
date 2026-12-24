@@ -42,6 +42,7 @@ class WorkoutSessionModule : Module() {
     restEndsAtMs: Double,
     restTotalMs: Double,
     restText: String,
+    restDoneTitle: String,
     restDoneText: String,
     link: String,
   ) {
@@ -53,6 +54,7 @@ class WorkoutSessionModule : Module() {
       restEndsAtMs = restEndsAtMs.toLong(),
       restTotalMs = restTotalMs.toLong().coerceAtLeast(1L),
       restText = restText,
+      restDoneTitle = restDoneTitle,
       restDoneText = restDoneText,
       link = link,
       color = accent,

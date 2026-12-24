@@ -25,10 +25,10 @@ export { CHANGE_ACTIONS, agentChanges, changeSummary, changeSummarySchema, chang
 export { profileView, weighInQuery, type WorkoutQuery } from './data.ts';
 export { exerciseEdits, routineEdits, templateEdits, type Edit, type TemplateDraftContent } from './edits.ts';
 export { adoptedExercise, ownExerciseFields } from './exercises.ts';
-export { countedFor, movedAfter, nextSetType, replacedExercise, startedWorkout, turnOfNew, withRules } from './workouts.ts';
+export { addedExercise, countedFor, movedAfter, nextSetType, replacedExercise, startedWorkout, turnOfNew, withRules } from './workouts.ts';
 export { nutrientValuesSchema, stackEntryId } from './diet.ts';
 export { DEFAULT_MEAL_SLOTS, defaultMealSlots, entryNutrients, foodOwner, nearestSlot, revisionsFor } from './lifestyle-data.ts';
-export { exerciseOwner, toLibraryEntry, type LibraryEntry } from './plan.ts';
+export { exerciseOwner, offeredSetTypes, toLibraryEntry, type LibraryEntry } from './plan.ts';
 
 /** A health-data write runs only with the user's consent (HEALTH_DATA_WRITES), whoever calls it and wherever it runs. */
 function withConsent(c: CommandDef): CommandDef {
@@ -77,6 +77,7 @@ type AnyCommand =
   | (typeof SLEEP_COMMANDS)[number]
   | (typeof HEALTH_COMMANDS)[number]
   | (typeof FUEL_COMMANDS)[number]
+  | (typeof TIMER_COMMANDS)[number]
   | (typeof ACCOUNT_COMMANDS)[number];
 export type CommandName = AnyCommand['name'];
 type CommandOf<N extends CommandName> = Extract<AnyCommand, { name: N }>;

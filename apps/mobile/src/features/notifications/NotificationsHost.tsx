@@ -12,6 +12,7 @@ import { askForNotifications } from './permission';
 import { signOutReminders, startReminderSync } from './reminders';
 import { pendingRoute } from './route';
 import { registerForFriendPushes } from '../social/push';
+import { startSetTiming } from '../workout/setTiming';
 import { startWorkoutSession } from './session';
 
 // A reminder that comes while the app is open still shows (quietly): it may be for another routine.
@@ -40,6 +41,7 @@ export function NotificationsHost() {
 
   useEffect(() => WorkoutSession?.setAccent(accent), [accent]);
   useEffect(() => startWorkoutSession(activeWorkout, library), [activeWorkout, library]);
+  useEffect(() => startSetTiming(activeWorkout), [activeWorkout]);
   useEffect(() => {
     const r = startReminderSync({ engine, routines, templates, active: activeWorkout });
     return () => r.stop();

@@ -64,6 +64,7 @@ export default function ProfileHub() {
         <NavRow label="Account" value={profile.displayName ?? '—'} onPress={() => router.push('/profile/account')} />
         <NavRow label="Body" value={body || '—'} onPress={() => router.push('/profile/body')} />
         <NavRow label="Units" value={SYSTEM_LABEL[profile.units?.system ?? 'metric']} onPress={() => router.push('/profile/units')} />
+        <NavRow label="Training" value="Sets that count, timers" onPress={() => router.push('/profile/training')} />
         <NavRow label="Lifestyle" value="Meals, water, targets, hide numbers" onPress={() => router.push('/profile/lifestyle')} />
         {healthStore() ? <NavRow label={healthStore()!.label} value="Scale, watch and apps" onPress={() => router.push('/profile/health')} /> : null}
         <NavRow label="Search" value={searchLine} onPress={() => router.push('/profile/search')} />

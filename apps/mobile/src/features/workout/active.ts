@@ -46,6 +46,8 @@ export interface ActiveWorkoutActions extends PlanActions {
   start: (template?: Template, scheduled?: ScheduledRef | null) => void;
   completeSet: (instanceId: string, setId: string) => void;
   resetSet: (instanceId: string, setId: string) => void;
+  /** A set that was timed (ADR 0071): its time is written into it and it is done, as of `atMs`. */
+  logTime: (instanceId: string, setId: string, sec: number, atMs: number) => void;
   rename: (name: string) => void;
   cancel: () => void;
   /**
@@ -243,6 +245,16 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
         void run('complete_workout_set', { setId, done: true });
       }),
     resetSet: (_instanceId, setId) => act(() => void run('complete_workout_set', { setId, done: false })),
+    logTime: (instanceId, setId, sec, atMs) =>
+      act(() => {
+        const s = setOf(instanceId, setId);
+        if (!s || s.doneAt) return;
+        const steps = [
+          { name: 'update_workout_set', input: { setId, values: { duration: sec } } },
+          { name: 'complete_workout_set', input: { setId, done: true, doneAt: localIsoTime(new Date(atMs)) } },
+        ];
+        void engine.runAll(steps, { groupId: engine.uuid() }).catch(warn('timing a set'));
+      }),
     rename: (name) => {
       const w = current();
       if (!w) return;

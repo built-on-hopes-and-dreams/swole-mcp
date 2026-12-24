@@ -21,9 +21,9 @@ alter table app.workout_exercises add column progression text check (progression
 create table app.exercise_progressions (
   owner_id uuid not null, exercise_id text not null,
   climb_metric_id text not null references app.metrics check (climb_metric_id in ('reps','duration','distance','calories','level','height','speed')),
-  climb_from double precision not null check (climb_from > 0 and climb_from <= 1000000),
-  climb_to double precision check (climb_to <= 1000000),       -- null = no top
-  climb_step double precision not null check (climb_step > 0 and climb_step <= 1000000),
+  climb_from double precision not null check (climb_from > 0 and climb_from <= 100000000),
+  climb_to double precision check (climb_to <= 100000000),       -- null = no top
+  climb_step double precision not null check (climb_step > 0 and climb_step <= 100000000),
   load_step_kg double precision check (load_step_kg > 0 and load_step_kg <= 500),   -- null = the weight never changes by itself
   miss_limit smallint check (miss_limit between 1 and 10),
   deload_percent smallint check (deload_percent between 1 and 50),
@@ -38,7 +38,7 @@ create table app.exercise_progression_sets (                   -- the sets the r
   owner_id uuid not null, exercise_id text not null, position smallint not null check (position between 0 and 19),
   set_type_id text not null references app.set_types,
   load_percent smallint check (load_percent between 5 and 100),  -- of the working weight; null = the rule's own target
-  climb double precision check (climb > 0 and climb <= 1000000),
+  climb double precision check (climb > 0 and climb <= 100000000),
   rest_s integer check (rest_s between 0 and 3600),
   seq bigint not null default 0,
   primary key (owner_id, exercise_id, position),

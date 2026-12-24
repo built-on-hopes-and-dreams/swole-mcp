@@ -36,7 +36,7 @@ export function startWorkoutSession(active: ActiveWorkoutStore, library: Pick<Ex
     const view = sessionView(w, workoutTimer.get(), library.counted());
     if (sameView(view, shown)) return;
     shown = view;
-    native.show(view.title, view.text, view.startedAtMs, view.restEndsAtMs, view.restTotalMs, view.restText, view.restDoneText, link);
+    native.show(view.title, view.text, view.startedAtMs, view.restEndsAtMs, view.restTotalMs, view.restText, view.restDoneTitle, view.restDoneText, link);
   };
 
   const subs = [

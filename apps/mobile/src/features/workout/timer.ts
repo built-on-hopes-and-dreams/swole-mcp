@@ -1,50 +1,49 @@
 import { createStore, useStore } from 'zustand';
-import { scheduleAlert } from './timerAlert';
+import type { Timer } from '@swole/shared';
+import { WorkoutAlert } from '../../../modules/workout-alert';
+import { runFrom, soundsOf, type SetRef, type TimerRun } from './timerRun';
+
+export type { SetRef, TimerRun } from './timerRun';
 
 /**
- * The one workout timer, shared by the header (WorkoutTimer), the live timer sheet and the rest
- * lines. In memory only: it outlives screen changes but not an app restart. Tagged with the
+ * The one workout timer, shared by the header (WorkoutTimer), the live timer sheet, the rest lines and
+ * timed sets. In memory only: it outlives screen changes but not an app restart. Tagged with the
  * workout it belongs to, so a timer left over from a finished workout never shows on the next one.
  *
- * Countdown: the last 3 s beep + vibrate (timerAlert.ts); "Done" shows for DONE_MS, then clears.
- * `total` moves with +/- adjustments, so the ring (remaining / total) stays continuous.
+ * What it beeps and says is worked out from the run (timerRun.ts) and handed whole to the native side
+ * (modules/workout-alert), so a busy JS thread or a locked phone cannot make it late.
+ * Countdown: "Done" shows for DONE_MS, then clears; one that times a set stays until `setTiming.ts` has
+ * written the set down. `total` moves with +/- adjustments, so the ring (remaining / total) stays continuous.
  */
-export type TimerRun =
-  /** Elapsed = (pausedAt ?? now) − since. Stop pauses (time kept); resume shifts `since`; reset clears. */
-  | { workoutId: string; mode: 'stopwatch'; since: number; pausedAt?: number }
-  | {
-      workoutId: string;
-      mode: 'countdown';
-      endsAt: number;
-      total: number;
-      /** Set when it is the rest after a ticked set. */
-      rest?: { exerciseId: string; setId: string };
-    };
-
 export const DONE_MS = 4000;
 
 const timerStore = createStore<{ run: TimerRun | null }>(() => ({ run: null }));
 
+WorkoutAlert?.prepare();
 let clearTimer: ReturnType<typeof setTimeout> | undefined;
 timerStore.subscribe(({ run }, prev) => {
   if (run === prev.run) return;
   clearTimeout(clearTimer);
-  if (run?.mode === 'countdown') {
-    scheduleAlert(run.endsAt);
-    // "Done" is a moment, not a state: clear it a few seconds after zero.
+  const sounds = run && soundsOf(run, Date.now());
+  if (sounds) WorkoutAlert?.schedule(JSON.stringify(sounds));
+  else WorkoutAlert?.cancel();
+  // "Done" is a moment, not a state: clear it a few seconds after zero.
+  if (run?.mode === 'countdown' && !run.set)
     clearTimer = setTimeout(() => {
       if (timerStore.getState().run === run) timerStore.setState({ run: null });
     }, run.endsAt + DONE_MS - Date.now());
-  } else scheduleAlert(null);
 });
 
 export const workoutTimer = {
   /** The timer now, and changes to it (the workout notification follows it). */
   get: () => timerStore.getState().run,
   subscribe: (fn: (run: TimerRun | null) => void) => timerStore.subscribe((s, prev) => s.run !== prev.run && fn(s.run)),
-  stopwatch: (workoutId: string) => timerStore.setState({ run: { workoutId, mode: 'stopwatch', since: Date.now() } }),
-  countdown: (workoutId: string, sec: number, rest?: { exerciseId: string; setId: string }) =>
-    timerStore.setState({ run: { workoutId, mode: 'countdown', endsAt: Date.now() + sec * 1000, total: sec, rest } }),
+  stopwatch: (workoutId: string, set?: SetRef) => timerStore.setState({ run: { workoutId, mode: 'stopwatch', since: Date.now(), ...(set ? { set } : {}) } }),
+  /** `from`: when it began, for a rest that started while the app was asleep. */
+  countdown: (workoutId: string, sec: number, rest?: SetRef, from = Date.now()) =>
+    timerStore.setState({ run: { workoutId, mode: 'countdown', endsAt: from + sec * 1000, total: sec, rest } }),
+  /** One of the user's timers (ADR 0071), maybe timing a set. */
+  start: (t: Timer, o: { workoutId: string; targetSec?: number | null; set?: SetRef; thenRestSec?: number | null }) => timerStore.setState({ run: runFrom(t, { ...o, now: Date.now() }) }),
   /** +/- seconds on a running countdown. Never below 1 s left; a finished one is not revived. */
   adjust: (deltaSec: number) => {
     const r = timerStore.getState().run;
@@ -66,7 +65,8 @@ export const workoutTimer = {
   resume: () => {
     const r = timerStore.getState().run;
     if (r?.mode !== 'stopwatch' || r.pausedAt == null) return;
-    timerStore.setState({ run: { workoutId: r.workoutId, mode: 'stopwatch', since: r.since + (Date.now() - r.pausedAt) } });
+    const { pausedAt, ...rest } = r;
+    timerStore.setState({ run: { ...rest, since: r.since + (Date.now() - pausedAt) } });
   },
   reset: () => timerStore.setState({ run: null }),
   /** Unticking a set takes back the rest it started. */
@@ -89,4 +89,9 @@ export function useRestAfter(workoutId: string | undefined, setId: string): Extr
   return useStore(timerStore, (s) =>
     s.run && s.run.workoutId === workoutId && s.run.mode === 'countdown' && s.run.rest?.setId === setId ? s.run : null,
   );
+}
+
+/** The set being timed among an exercise's own, or null (only its card re-renders). */
+export function useTimedSet(workoutId: string | undefined, exerciseId: string): string | null {
+  return useStore(timerStore, (s) => (s.run && s.run.workoutId === workoutId && s.run.set?.exerciseId === exerciseId ? s.run.set.setId : null));
 }

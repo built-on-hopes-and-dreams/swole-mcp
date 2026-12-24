@@ -15,7 +15,8 @@ data class SessionState(
   val restTotalMs: Long,
   /** Under the title while resting, e.g. "Rest · Bench press". */
   val restText: String,
-  /** The "rest over" alert's body, e.g. "Next: Bench press, set 3". */
+  /** The alert when it ends: its title ("Rest over") and body ("Next: Bench press, set 3"). */
+  val restDoneTitle: String,
   val restDoneText: String,
   /** Where a tap goes (swole://notification/active-workout). */
   val link: String,

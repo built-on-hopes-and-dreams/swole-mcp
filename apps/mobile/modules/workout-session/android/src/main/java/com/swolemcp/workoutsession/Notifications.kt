@@ -101,7 +101,7 @@ internal object Notifications {
     if (appInFront(c) || !canPost(c)) return
     val b = builder(c, CHANNEL_TIMER)
       .setSmallIcon(icon(c))
-      .setContentTitle("Rest over")
+      .setContentTitle(s.restDoneTitle)
       .setContentText(s.restDoneText)
       .setAutoCancel(true)
       .setShowWhen(true)

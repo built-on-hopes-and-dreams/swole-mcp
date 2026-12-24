@@ -16,6 +16,7 @@ import { useLiveValue } from '../../../../lib/useLiveValue';
 import { SheetTitle } from '../../../../ui/SheetTitle';
 import { PlanEditorProvider, type PlanEditor } from '../../../../features/workout/PlanContext';
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
+import { onTimedSet } from '../../../../features/workout/setTiming';
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
 import { keypad } from '../../../../ui/keypad/keypadState';
 import { cardContentInset } from '../../../../features/workout/ExerciseCard';
@@ -115,6 +116,8 @@ export default function ActiveWorkout() {
     },
     [advance],
   );
+  // A timed set writes itself down when its clock stops, wherever that was stopped (ADR 0071).
+  useEffect(() => onTimedSet((set) => advance.ticked(set.exerciseId)), [advance]);
   const keys = useMemo(() => cardKeys(w?.exercises ?? NO_EXERCISES), [w?.exercises]);
   const renderRow = useReorderRow(w?.exercises ?? NO_EXERCISES, true);
 
@@ -124,7 +127,7 @@ export default function ActiveWorkout() {
       mode: 'live',
       plan: 'workout',
       actions,
-      live: { workoutId, complete: actions.completeSet, reset: actions.resetSet, records: scope.liveRecords },
+      live: { workoutId, complete: actions.completeSet, reset: actions.resetSet, timing: (id, height) => void heights.current.set(id, height), records: scope.liveRecords },
       replace: (id) => router.push({ pathname: '/workout/add', params: { replace: id } }),
       addTo: (id) => router.push({ pathname: '/workout/add', params: { superset: id } }),
       exercises: () => scope.activeWorkout.getState().workout?.exercises ?? NO_EXERCISES,

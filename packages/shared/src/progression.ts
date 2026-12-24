@@ -29,7 +29,8 @@ const num = (col: string, o: { int?: boolean } = {}) => {
   const { min, max } = rangeOf('exercise_progressions', col);
   return (o.int ? z.number().int() : z.number()).min(min).max(max);
 };
-const climbTo = z.number().positive().max(1_000_000);
+/** In the climbing column's own SI unit: joules are the largest numbers here (20,000 kcal). */
+const climbTo = z.number().positive().max(100_000_000);
 
 export const progressionSetSchema = z.object({
   type: setTypeIdSchema,
@@ -107,12 +108,14 @@ export function suggestedProgression(e: { metrics: readonly MetricId[]; defaults
   if (!climb) return null;
   const weighted = loadMetricOf(e.metrics) !== null;
   const usual = e.defaults[climb];
-  const by = { reps: 1, duration: 5, distance: 10, calories: 5, level: 1, height: 0.05, speed: 0.1 }[climb];
-  const from = usual && usual > 0 ? usual : { reps: 8, duration: 30, distance: 20, calories: 20, level: 5, height: 0.5, speed: 2 }[climb];
-  const room = { reps: 4, duration: 30, distance: 20, calories: 20, level: 5, height: 0.3, speed: 1 }[climb];
+  const by = { reps: 1, duration: 5, distance: 10, calories: 5 * KCAL, level: 1, height: 0.05, speed: 0.1 }[climb];
+  const from = usual && usual > 0 ? usual : { reps: 8, duration: 30, distance: 20, calories: 20 * KCAL, level: 5, height: 0.5, speed: 2 }[climb];
+  const room = { reps: 4, duration: 30, distance: 20, calories: 20 * KCAL, level: 5, height: 0.3, speed: 1 }[climb];
   return { climb, from, to: weighted ? from + room : null, step: by, loadStepKg: weighted ? (imperial ? 5 * LB : 2.5) : null, missLimit: weighted ? 3 : null, deloadPercent: weighted ? 10 : null, sets: [] };
 }
 const LB = 0.45359237;
+/** Energy is stored in joules. */
+const KCAL = 4184;
 
 // ── what was done before ──────────────────────────────────────────────────────
 

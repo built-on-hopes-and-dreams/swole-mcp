@@ -23,6 +23,7 @@ import { useRestAfter, workoutTimer } from './timer';
 import type { PlanActions } from './planEdits';
 import { SetOptionsSheet } from './SetOptionsSheet';
 import { haptic } from '../../lib/haptics';
+import { useUserScope } from '../../user/UserScope';
 import { useStore } from 'zustand';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { NO_LIVE_RECORDS } from '../performance/live';
@@ -121,6 +122,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
   const ed = usePlanEditor();
   const a = ed.actions;
   const dialog = useDialog();
+  const { library } = useUserScope();
   const live = ed.mode === 'live' ? ed.live : undefined;
   const locked = s.doneAt !== null && ed.mode === 'live';
   // The type's colour marks the set box, done or not (ADR 0039).
@@ -165,7 +167,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
   const openOptions = () => {
     const ranks = s.doneAt ? (live ? live.records.getState().ranks?.sets.get(s.id) : viewRanks) : undefined;
     const performance = ranks ? { ranks, units } : undefined;
-    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} label={label} actions={a} performance={performance} close={close} restDefault={restDefault} />);
+    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} label={label} actions={a} performance={performance} counted={library.counted()} close={close} restDefault={restDefault} />);
     else if (performance || share)
       dialog.sheet((close) => <SetPerformanceSheet exercise={e} type={s.type} label={label} ranks={ranks ?? []} units={units} close={close} onShare={share && (() => close(share))} />);
   };

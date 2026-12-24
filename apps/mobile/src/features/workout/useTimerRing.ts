@@ -8,8 +8,8 @@ const LAP_MS = 60_000;
 
 /**
  * Ring values for a running timer, computed every frame on the UI thread (no JS re-renders).
- * - Stopwatch: fills once a minute, then starts over; after the first lap a faint full ring
- *   (`lapped`) stays under it.
+ * - Stopwatch: fills once a minute (with a goal: once by the goal), then starts over; after the first
+ *   lap a faint full ring (`lapped`) stays under it.
  * - Countdown: starts full and empties once, down to zero, like the time it shows.
  *
  * A countdown that starts, is replaced, or gets +/- seconds (which keep its start, endsAt − total,
@@ -23,6 +23,7 @@ export function useTimerRing(run: TimerRun | null) {
   const lapped = useSharedValue(0);
   const mode = useSharedValue(0); // 0 idle · 1 stopwatch · 2 countdown
   const start = useSharedValue(0);
+  const lapMs = useSharedValue(LAP_MS);
   const totalMs = useSharedValue(1);
   const ease = useSharedValue(0);
   const pausedAt = useSharedValue(0); // 0 = running
@@ -36,6 +37,7 @@ export function useTimerRing(run: TimerRun | null) {
     if (run.mode === 'stopwatch') {
       mode.value = 1;
       start.value = run.since;
+      lapMs.value = run.goalSec ? run.goalSec * 1000 : LAP_MS;
       pausedAt.value = run.pausedAt ?? 0;
       return;
     }
@@ -49,7 +51,7 @@ export function useTimerRing(run: TimerRun | null) {
     mode.value = 2;
     start.value = s;
     totalMs.value = run.total * 1000;
-  }, [run, ease, mode, start, totalMs, pausedAt, progress, slow]);
+  }, [run, ease, mode, start, lapMs, totalMs, pausedAt, progress, slow]);
 
   // The ring at `now`, on the UI thread. Stable, like the frame callback below: a new callback
   // each render would re-register it on the UI thread every time the timer's text changes.
@@ -57,8 +59,8 @@ export function useTimerRing(run: TimerRun | null) {
     'worklet';
     if (mode.value === 1) {
       const el = Math.max(0, (pausedAt.value || now) - start.value);
-      progress.value = (el % LAP_MS) / LAP_MS;
-      lapped.value = el >= LAP_MS ? 1 : 0;
+      progress.value = (el % lapMs.value) / lapMs.value;
+      lapped.value = el >= lapMs.value ? 1 : 0;
     } else if (mode.value === 2) {
       // What is left, not what has passed: the ring is full at the start and empty at zero.
       const passed = (now - start.value) / totalMs.value;
@@ -69,7 +71,7 @@ export function useTimerRing(run: TimerRun | null) {
       progress.value = 0;
       lapped.value = 0;
     }
-  }, [mode, pausedAt, start, progress, lapped, totalMs, ease]);
+  }, [mode, pausedAt, start, lapMs, progress, lapped, totalMs, ease]);
   // Runs every frame only while the ring moves: a running stopwatch or a countdown (until "Done"
   // clears it). Idle or stopped, the ring is drawn once and the frame callback is off.
   const onFrame = useCallback(() => {

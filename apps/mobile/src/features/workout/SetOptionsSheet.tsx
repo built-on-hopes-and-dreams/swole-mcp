@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { inSentence, setName, setType, type PerfRank, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { inSentence, setName, setType, type CountedSets, type PerfRank, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { SetPerformance } from '../performance/SetPerformance';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
@@ -26,6 +26,7 @@ export function SetOptionsSheet({
   label,
   actions: a,
   performance,
+  counted,
   close,
   restDefault,
 }: {
@@ -35,6 +36,8 @@ export function SetOptionsSheet({
   actions: PlanActions;
   /** A completed set's ranks (ADR 0024), and the units to show them in. */
   performance?: { ranks: readonly PerfRank[]; units: ResolvedUnits };
+  /** The set types the user counts (ADR 0068). */
+  counted: CountedSets;
   close: (after?: () => void) => void;
   /** Where the rest wheels start when the set has none: the exercise's saved default, else the app's. */
   restDefault: number;
@@ -70,7 +73,7 @@ export function SetOptionsSheet({
         label="Type"
         value={type}
         options={typeOptions}
-        hint={setType(type).detail}
+        hint={counted.has(type) ? setType(type).detail : `${setType(type).detail}. Not in your totals.`}
         onChange={(id) => {
           setTypeState(id);
           a.setSetType(e.id, s.id, id);

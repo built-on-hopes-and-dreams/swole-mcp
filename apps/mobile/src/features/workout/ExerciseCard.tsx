@@ -27,6 +27,7 @@ import { useExercisePref } from '../exercises/catalog';
 import { useDurationPopover } from '../../ui/duration/DurationPopover';
 import { CHECK_W, ColumnHeader, INDEX_W, ROW_GAP, SetRow, hasEndColumn } from './SetRow';
 import { haptic } from '../../lib/haptics';
+import { TimeSetAction } from './TimeSetAction';
 
 /**
  * Each exercise is its own panel (ADR 0045): a rounded surface a little in from the screen edge, so
@@ -291,6 +292,7 @@ export const ExerciseCard = memo(function ExerciseCard({
                 />
               </View>
               <IconAction glyph="note" label={noteOpen ? 'Hide note' : 'Note'} active={noteOpen} onPress={() => setNoteOpen((v) => !v)} />
+              <TimeSetAction exercise={e} bodyHeight={() => bodyH.value} />
               <IconAction glyph="link" label="Superset" onPress={superset} />
               <IconAction glyph="trend" label={pref?.progression ? 'Progression rule' : 'Set a progression rule'} active={!!pref?.progression} onPress={() => openRule(e.exerciseId)} />
               <View ref={more.ref} collapsable={false}>

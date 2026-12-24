@@ -11,6 +11,7 @@ import {
   type ResolvedUnits,
   type SetTypeId,
   type StatContext,
+  type Timer,
   type UnitId,
   type Workout,
   type WorkoutExercise,
@@ -132,3 +133,14 @@ export function formatRestClock(sec: number): string {
 }
 /** A saved rest: "Off" for none, otherwise the rest clock. */
 export const formatRest = (sec: number | null) => (sec == null || sec === 0 ? 'Off' : formatRestClock(sec));
+
+/** What a timer does (ADR 0071), in one line: "Counts up · goal 1:00 · says the time every 15 s · 1 checkpoint". */
+export function timerLine(t: Pick<Timer, 'direction' | 'durationSec' | 'everySec' | 'checkpoints'>): string {
+  const length = t.durationSec === null ? null : formatRestClock(t.durationSec);
+  const n = t.checkpoints.length;
+  return [
+    t.direction === 'up' ? `Counts up${length ? ` · goal ${length}` : ''}` : `Counts down from ${length}`,
+    t.everySec ? `says the time every ${t.everySec % 60 === 0 ? `${t.everySec / 60} min` : `${t.everySec} s`}` : null,
+    n ? `${n} ${n === 1 ? 'checkpoint' : 'checkpoints'}` : null,
+  ].filter(Boolean).join(' · ');
+}

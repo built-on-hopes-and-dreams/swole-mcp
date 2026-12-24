@@ -43,7 +43,7 @@ class WorkoutSessionService : Service() {
     // before we got here (Android crashes the app otherwise): post, then take it straight down.
     val s = state
     val now = System.currentTimeMillis()
-    val n = Notifications.session(this, s ?: SessionState("", "", now, 0L, 1L, "", "", "", null), now)
+    val n = Notifications.session(this, s ?: SessionState("", "", now, 0L, 1L, "", "", "", "", null), now)
     try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         startForeground(Notifications.SESSION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH)

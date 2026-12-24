@@ -6,7 +6,7 @@ type WorkoutSessionModule = {
   /** "#RRGGBB" from the theme; "" for the system's. */
   setAccent(color: string): void;
   /** Show or update. `restEndsAtMs` 0 = not resting. Times are Date.now() epoch ms. */
-  show(title: string, text: string, startedAtMs: number, restEndsAtMs: number, restTotalMs: number, restText: string, restDoneText: string, link: string): void;
+  show(title: string, text: string, startedAtMs: number, restEndsAtMs: number, restTotalMs: number, restText: string, restDoneTitle: string, restDoneText: string, link: string): void;
   /** Remove it and any "rest over" alert. */
   stop(): void;
   /** Remove a "rest over" alert (the app came to the front). */

@@ -23,6 +23,7 @@ import { AddRow, RuleLine, cardHeader, cardPanel, openRule } from './ExerciseCar
 import { MemberBadge, useMemberColor } from './MemberBadge';
 import { usePlanEditor } from './PlanContext';
 import { INDEX_W, ROW_GAP, SetRow, hasEndColumn } from './SetRow';
+import { TimeSetAction } from './TimeSetAction';
 import { MemberSheet, OrderSheet, SupersetSheet } from './SupersetSheets';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, formatRest, setsLabel, unitFor } from './format';
 
@@ -215,6 +216,7 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
                       <Body weight="700" style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
                         {e.name}
                       </Body>
+                      <TimeSetAction exercise={e} setIds={run.turns.map((x) => x.set.id)} bodyHeight={() => bodyH.value} size={28} />
                       <Label numberOfLines={1}>{e.metrics.map((m) => columnLabel(m, unitFor(m, e, units))).join(' · ')}</Label>
                       {ed.share && opening ? (
                         <IconAction glyph="share" size={28} label={`Share ${e.name}`} onPress={() => ed.share!.exercise(e.id)} />

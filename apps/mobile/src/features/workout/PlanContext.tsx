@@ -24,6 +24,8 @@ export interface PlanEditor {
     workoutId: string;
     complete: (instanceId: string, setId: string) => void;
     reset: (instanceId: string, setId: string) => void;
+    /** A set of this exercise is about to be timed: how tall its open card is, for when that finishes it. */
+    timing: (instanceId: string, bodyHeight: () => number) => void;
     /** The workout's live ranks (ADR 0024): a medal on each set as it is ticked. */
     records: StoreApi<LiveRecordsState>;
   };

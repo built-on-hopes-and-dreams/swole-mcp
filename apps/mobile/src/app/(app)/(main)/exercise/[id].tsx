@@ -5,11 +5,13 @@ import { StyleSheet, View } from 'react-native';
 import { UNITS, equipmentLabel, formatSI, metric, unitChoicesFor, usableUnits, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
 import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
 import { exerciseImageUrl } from '../../../../features/exercises/images';
+import { climbsOf, ruleLine } from '../../../../features/exercises/progression';
 import { shortDate } from '../../../../features/exercises/present';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import type { CatalogExercise } from '../../../../features/exercises/types';
 import { useProfile } from '../../../../features/profile/data';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, REST_PRESETS, formatRest, unitFor } from '../../../../features/workout/format';
+import { useTimers } from '../../../../features/workout/timers';
 import { useExerciseHistory } from '../../../../features/workout/history';
 import { env } from '../../../../lib/env';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
@@ -28,7 +30,7 @@ import { SwipePages } from '../../../../ui/pages/SwipePages';
 import { Tabs } from '../../../../ui/Tabs';
 import { Body, Display, Kicker, Label } from '../../../../ui/Text';
 import { Medal } from '../../../../ui/Medal';
-import { NavRow } from '../../../../ui/NavRow';
+import { NavList, NavRow } from '../../../../ui/NavRow';
 import { NoteField } from '../../../../ui/NoteField';
 import { SelectField } from '../../../../ui/SelectField';
 import { Chip } from '../../../../ui/Chip';
@@ -270,6 +272,8 @@ function Settings({ ex }: { ex: CatalogExercise }) {
   const pref = useExercisePref(ex.id);
   const columns = ex.metrics.filter((m) => unitChoicesFor(m).length > 0);
   const rest = pref?.restSec ?? null;
+  const drawer = useDrawer();
+  const timers = useTimers();
   return (
     <View style={{ gap: t.space.md }}>
       <Label>Your settings</Label>
@@ -304,6 +308,30 @@ function Settings({ ex }: { ex: CatalogExercise }) {
           </LiveMark>
         );
       })}
+      {climbsOf(ex).length ? (
+        <LiveMark field={[{ tbl: 'exercise_progressions' }, { tbl: 'exercise_progression_sets' }]}>
+          <NavList>
+            <NavRow
+              label="Progression rule"
+              value={pref?.progression ? ruleLine(pref.progression, ex, units, usableUnits(pref.units, ex.metrics) as Partial<Record<string, UnitId>>) : 'None: your templates’ numbers'}
+              onPress={() => drawer.close(() => router.push({ pathname: '/exercise/progression', params: { id: ex.id } }))}
+            />
+          </NavList>
+        </LiveMark>
+      ) : null}
+      {ex.metrics.includes('duration') ? (
+        <LiveMark field={{ tbl: 'exercise_timers' }} style={{ gap: t.space.sm }}>
+          <SelectField<string>
+            label="Timer for its sets"
+            value={pref?.timerId ?? ''}
+            options={[{ value: '', label: 'Ask me the first time' }, ...timers.map((x) => ({ value: x.id, label: x.name }))]}
+            onChange={(timerId) => library.setPref(ex.id, { timerId: timerId || null })}
+          />
+          <View style={{ alignItems: 'flex-start' }}>
+            <TextButton label={timers.length ? 'Edit timers' : 'Make a timer'} glyph="stopwatch" onPress={() => drawer.close(() => router.push('/workout/timers'))} />
+          </View>
+        </LiveMark>
+      ) : null}
       <LiveMark field={{ tbl: 'exercise_preferences', col: 'rest_s' }}>
         <RestSetting exerciseId={ex.id} saved={rest} />
       </LiveMark>
