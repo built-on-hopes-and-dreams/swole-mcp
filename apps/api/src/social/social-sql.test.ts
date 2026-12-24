@@ -220,6 +220,26 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
     assert.deepEqual(rows.map((r: { user: { username: string } }) => r.user.username).sort(), ['alice', 'bobby']);
   });
 
+  test("a friend's workout counts by its owner's choice; a leaderboard counts everyone by the reader's (ADR 0068)", async () => {
+    const started = new Date(Date.now() - 3600_000).toISOString();
+    const agentB = { userId: B, kind: 'agent' as const, clientId: 'claude', name: 'Claude', scopes: AGENT_SCOPES };
+    const r = await runCommand(kit.db, commandByName('log_workout')!, agentB, {
+      name: 'Warm day', startedAt: started, endedAt: new Date(Date.parse(started) + 1800_000).toISOString(),
+      exercises: [{ exerciseId: BENCH, sets: [{ type: 'warmup', values: { load: 40, reps: 10 } }, { values: { load: 100, reps: 5 } }] }], idempotencyKey: randomUUID(),
+    });
+    assert.ok(r.ok, JSON.stringify(r));
+    const w = (r.output as { workout: { id: string } }).workout.id;
+    const seen = async () => (await http(A, 'GET', '/v1/social/feed')).body.items.find((i: { ref: { id: string } }) => i.ref.id === w).workout.counted as string[];
+    const volumeOfB = async (reader: string) => (await http(reader, 'GET', '/v1/social/leaderboard?tz=0&by=volume')).body.rows.find((x: { user: { username: string } }) => x.user.username === 'bobby').volumeKg as number;
+    assert.ok(!(await seen()).includes('warmup'));
+    const before = await volumeOfB(A);
+    await appCmd(B, 'update_profile', { setCounts: { warmup: true } });
+    assert.ok((await seen()).includes('warmup'), "the owner's choice");
+    assert.equal(await volumeOfB(A), before, "the reader's own rule, not the owner's");
+    assert.equal(await volumeOfB(B), before + 400, 'to its owner the same week holds the warm-up');
+    await appCmd(B, 'update_profile', { setCounts: { warmup: false } });
+  });
+
   test('see as (S7): only on your own profile does ?as= change who reads it', async () => {
     await appCmd(B, 'update_privacy', { audiences: { stats: 'friends' } });
     const own = (await http(B, 'GET', '/v1/social/users/bobby?tz=0&as=public')).body;

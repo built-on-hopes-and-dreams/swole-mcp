@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { exerciseSchema, templateChanges, type TemplateExercise, type Workout } from '@swole/shared';
+import { blocksOf, exerciseSchema, templateChanges, type TemplateExercise, type Workout } from '@swole/shared';
 import { catalogOf, testEngine } from '../../../test/node-sqlite';
 import { createTemplateStore } from '../templates/templates';
 import { createActiveWorkoutStore } from './active';
@@ -252,4 +252,44 @@ test('a workout starts at the phone’s own UTC offset, so its day is the local 
   assert.equal(row!.utc_offset_min, 330);
   assert.equal(row!.day, '2026-12-15');
   assert.equal(active.getState().workout!.startedAt, '2026-12-15T01:30:00.000+05:30');
+});
+
+test('a start whose exercises have a progression rule shows, on its first frame, what the command stores (ADR 0069)', async () => {
+  const { engine, active, tpl, doWorkout } = await setup();
+  await doWorkout();
+  await engine.run('set_exercise_preference', { exerciseId: 'cat-bench', progression: { climb: 'reps', from: 8, to: 8, step: 1, loadStepKg: 2.5, missLimit: null, deloadPercent: null, sets: [{ type: 'main' }, { type: 'main' }, { type: 'main' }, { type: 'main' }] } });
+  active.actions.start(tpl);
+  const first = active.getState().workout!;
+  await engine.settled();
+  const stored = active.getState().workout!;
+  assert.deepEqual(stored.exercises, first.exercises);
+  // Two of its four sets were done last time: the same weight again, not more.
+  assert.equal(stored.exercises[0]!.progression, 'same');
+  assert.equal(stored.exercises[0]!.sets.length, 4);
+  assert.equal(stored.exercises[1]!.progression, null);
+});
+
+test('a superset: made, put in another order, given a round, and split, each one change (ADR 0070)', async () => {
+  const { engine, active, tpl } = await setup();
+  active.actions.start(tpl);
+  await engine.settled();
+  const now = () => active.getState().workout!.exercises;
+  const [a, b] = now().map((e) => e.id) as [string, string];
+  active.actions.setSuperset([a, b]);
+  await engine.settled();
+  assert.ok(now()[0]!.supersetId && now()[0]!.supersetId === now()[1]!.supersetId);
+  const turns = () => blocksOf(now())[0]!.turns;
+  assert.deepEqual(turns().map((x) => x.member), [0, 1, 0, 1, 0, 1]);
+  assert.deepEqual(turns().map((x) => x.set.restSec !== null), [false, true, false, true, false, true], 'rest at the end of each round');
+  const ids = turns().map((x) => x.set.id);
+  active.actions.setSuperset([a, b], [ids[0]!, ids[2]!, ids[1]!, ids[3]!, ids[4]!, ids[5]!]);
+  await engine.settled();
+  assert.deepEqual(turns().map((x) => x.member), [0, 0, 1, 1, 0, 1]);
+  active.actions.addRound(a);
+  await engine.settled();
+  assert.equal(turns().length, 8);
+  active.actions.splitSuperset(a);
+  await engine.settled();
+  assert.equal(blocksOf(now()).length, 2);
+  assert.ok(now().every((e) => e.supersetId === null && e.sets.length === 4));
 });
