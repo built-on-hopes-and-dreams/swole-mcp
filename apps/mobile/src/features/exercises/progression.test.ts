@@ -48,6 +48,14 @@ test('every kind has one name, and a rule is read back as the kind it was made a
     const f = firstForm(e, units)!;
     for (const s of stylesOf(e)) assert.equal(styleOf(ruleOf(restyled(f, s, e, units), e).rule!), s);
   }
+  // A linear rule's unused step never turns into another kind's increment.
+  const jump = exerciseSchema.parse({ id: 'cat-jump', name: 'Weighted box jump', metrics: ['load', 'height'], defaults: { load: 10, height: 0.5 } });
+  const saved = ruleOf(restyled(firstForm(jump, units)!, 'linear', jump, units), jump).rule!;
+  assert.equal(ruleOf(restyled(formOf(saved), 'double', jump, units), jump).rule!.step, 0.05);
+  const climber = exerciseSchema.parse({ id: 'cat-stairs', name: 'Stairs', metrics: ['level'], defaults: { level: 5 } });
+  const open = firstForm(climber, units)!;
+  assert.equal(ruleLine(ruleOf(open, climber).rule!, climber, units), 'level 5, +1');
+  assert.equal(ruleLine(ruleOf(restyled(open, 'capped', climber, units), climber).rule!, climber, units), 'level 5–9, +1');
   const dips = exerciseSchema.parse({ id: 'cat-dips', name: 'Assisted dips', metrics: ['assistance', 'reps'], defaults: { assistance: 20, reps: 8 } });
   assert.match(typeAbout('double', 'reps', dips), /assistance drops and reps go back to the min/);
 });

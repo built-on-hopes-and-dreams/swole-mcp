@@ -8,9 +8,9 @@ import { useLiveMarkView } from '../../../../data/useMarks';
 import { guarded } from '../../../../features/diet/actions';
 import { useExercise, useExercisePref } from '../../../../features/exercises/catalog';
 import type { LibraryExercise } from '../../../../features/exercises/library';
-import { climbNoun, climbsOf, firstForm, formOf, previewRule, restyled, ruleOf, stylesOf, typeAbout, typeMoves, typeName, type ProgressionStyle, type RuleForm } from '../../../../features/exercises/progression';
+import { REQUIRED, climbNoun, climbsOf, firstForm, formOf, previewRule, restyled, ruleOf, stylesOf, typeAbout, typeMoves, typeName, type ProgressionStyle, type RuleForm } from '../../../../features/exercises/progression';
 import { useProfile } from '../../../../features/profile/data';
-import { REST_MAX_SEC, DEFAULT_REST_SEC, columnLabel, setValuesLine, unitFor } from '../../../../features/workout/format';
+import { REST_MAX_SEC, DEFAULT_REST_SEC, columnLabel, formatRestClock, setValuesLine, unitFor } from '../../../../features/workout/format';
 import { finishedRev } from '../../../../features/workout/read';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
@@ -130,12 +130,12 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
               onDiscard={() => router.back()}
             />
           ) : null}
-          <NextSession ex={ex} rule={rule} display={display} />
+          <NextSession ex={ex} rule={rule} problem={Object.values(errors ?? {}).find((e) => e !== REQUIRED) ?? null} display={display} />
 
           <SelectField<ProgressionStyle>
             label="Progression type"
             filled
-            options={stylesOf(ex).map((s) => ({ value: s, label: typeName(s, f.climb), detail: typeMoves(s, f.climb, ex) }))}
+            options={stylesOf(ex).map((s) => ({ value: s, label: typeName(s, f.climb), sub: typeMoves(s, f.climb, ex) }))}
             value={f.style}
             onChange={(style) => setForm(restyled(f, style, ex, units, display))}
             right={
@@ -185,7 +185,7 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
               <SettingRow
                 label="Deload"
                 onPress={() => set({ lighter: !f.lighter })}
-                about={`A session fails when a working set misses ${range ? `the ${climbNoun(f.climb).toLowerCase()} range’s min` : `the ${f.style === 'linear' ? 'target' : 'starting'} ${what.toLowerCase()}`}. After that many failed sessions in a row at one load, ${help ? 'the assistance goes up' : 'the load drops'} by the percentage and builds back from there.`}
+                about={`A session fails when a working set misses ${range ? `the ${climbNoun(f.climb).toLowerCase()} range’s min` : `the ${f.style === 'linear' ? 'target' : 'starting'} ${what.toLowerCase()}`}. After a set number of failed sessions in a row at one load, ${help ? 'the assistance goes up' : 'the load drops'} by a percentage${loads ? ' and builds back from there' : ' and stays there'}.`}
               >
                 <Checkbox label="Deload" checked={f.lighter} onPress={() => set({ lighter: !f.lighter })} />
               </SettingRow>
@@ -213,14 +213,14 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
 /** One number of the rule: a length on the wheels, anything else on the pad. */
 function Cell({ label, value, unit, order, onChange }: { label: string; value: number | null; unit: UnitId | null; order: number; onChange: (v: number | null) => void }) {
   return (
-    <ValueCell>
+    <ValueCell clock={unit === 'clock'}>
       <NumberCell si={value ?? undefined} unit={unit} locked={false} placeholder="–" label={label} group="rule" order={order} onCommit={(v) => onChange(v && v > 0 ? v : null)} />
     </ValueCell>
   );
 }
 
 /** What the next workout would start with by this rule, from the user's own history. */
-function NextSession({ ex, rule, display }: { ex: LibraryExercise; rule: Progression | null; display: Partial<Record<string, UnitId>> }) {
+function NextSession({ ex, rule, problem, display }: { ex: LibraryExercise; rule: Progression | null; problem: string | null; display: Partial<Record<string, UnitId>> }) {
   const t = useTheme();
   const { units } = useProfile();
   const { engine } = useUserScope();
@@ -245,7 +245,7 @@ function NextSession({ ex, rule, display }: { ex: LibraryExercise; rule: Progres
           {next.last ? <Label>{`Last session: ${next.last.sets.map((s) => setValuesLine(e, s.values, units)).filter(Boolean).join(', ')}`}</Label> : null}
         </>
       ) : (
-        <Body tone="muted">Incomplete</Body>
+        <Body tone={problem ? 'danger' : 'muted'}>{problem ?? 'Incomplete'}</Body>
       )}
     </View>
   );
@@ -276,10 +276,10 @@ function SetScheme({ ex, form: f, display, errors, onChange }: { ex: LibraryExer
   );
   const header = (text: string) => column(text, <Label style={{ textAlign: 'center' }}>{text}</Label>);
   // The rule's own numbers go in these, so there is nothing to type.
-  const ruled = <Body tone="muted" style={{ textAlign: 'center' }}>–</Body>;
+  const ruled = (name: string) => <Body tone="muted" style={{ textAlign: 'center' }} accessibilityLabel={`${name}: set by the progression`}>–</Body>;
   return (
     <View style={{ gap: t.space.sm }}>
-      <SettingRow label="Set scheme" onPress={() => onChange(on ? [] : begin())} about="The same sets every session, in place of the template’s. Working sets follow the progression; warm-ups, drop sets and cool-downs take a percentage of the working load. Without a rest of its own, a set uses the exercise’s.">
+      <SettingRow label="Set scheme" onPress={() => onChange(on ? [] : begin())} about={`The same sets every session, in place of the template’s. Working sets follow the progression; warm-ups, drop sets and cool-downs have targets of their own${percents ? ', with the load as a percentage of the working load' : ''}. A set with no rest here keeps the template’s or the exercise’s.`}>
         <Checkbox label="Set scheme" checked={on} onPress={() => onChange(on ? [] : begin())} />
       </SettingRow>
       {on ? (
@@ -306,10 +306,10 @@ function SetScheme({ ex, form: f, display, errors, onChange }: { ex: LibraryExer
                 onChange={(type) => put(i, isWorking(type) ? { type, loadPercent: null, climb: null } : { type, loadPercent: percents && isWorking(s.type) ? 50 : s.loadPercent })}
               />
               {percents
-                ? column('load', own ? <NumberCell si={s.loadPercent ?? undefined} unit={null} locked={false} placeholder="–" label={`Set ${i + 1}, load percent`} group="rule" order={10 + i * 2} onCommit={(n) => put(i, { loadPercent: n && n > 0 ? n : null })} /> : ruled)
+                ? column('load', own ? <NumberCell si={s.loadPercent ?? undefined} unit={null} locked={false} placeholder="–" label={`Set ${i + 1}, load percent`} group="rule" order={10 + i * 2} onCommit={(n) => put(i, { loadPercent: n && n > 0 ? n : null })} /> : ruled(`Set ${i + 1}, load percent`))
                 : null}
-              {column('climb', own ? <NumberCell si={s.climb ?? undefined} unit={climbUnit} locked={false} placeholder="–" label={`Set ${i + 1}, ${metric(f.climb).label.toLowerCase()}`} group="rule" order={11 + i * 2} onCommit={(n) => put(i, { climb: n && n > 0 ? n : null })} /> : ruled)}
-              {column('rest', <DurationCell sec={s.restSec ?? undefined} locked={false} title={`Set ${i + 1}, rest`} start={DEFAULT_REST_SEC} maxSec={REST_MAX_SEC} clearLabel="Default" onCommit={(restSec) => put(i, { restSec })} />)}
+              {column('climb', own ? <NumberCell si={s.climb ?? undefined} unit={climbUnit} locked={false} placeholder="–" label={`Set ${i + 1}, ${metric(f.climb).label.toLowerCase()}`} group="rule" order={11 + i * 2} onCommit={(n) => put(i, { climb: n && n > 0 ? n : null })} /> : ruled(`Set ${i + 1}, ${metric(f.climb).label.toLowerCase()}`))}
+              {column('rest', <DurationCell sec={s.restSec ?? undefined} locked={false} title={`Set ${i + 1}, rest`} start={DEFAULT_REST_SEC} maxSec={REST_MAX_SEC} clearLabel="Default" format={formatRestClock} onCommit={(restSec) => put(i, { restSec })} />)}
               <IconButton glyph="trash" accessibilityLabel={`Remove set ${i + 1}`} onPress={() => onChange(f.sets.filter((_, j) => j !== i))} />
             </View>
             {error ? <Label tone="danger">{error}</Label> : null}

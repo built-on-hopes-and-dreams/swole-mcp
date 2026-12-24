@@ -80,10 +80,10 @@ export type ProgressionStep = (typeof PROGRESSION_STEPS)[number];
 const STEPS: Record<ProgressionStep, { name: string; assisted?: string; why: string }> = {
   start: { name: 'Baseline', why: 'no finished workout to go by yet' },
   heavier: { name: 'Load increase', assisted: 'Assistance decrease', why: 'every working set reached the top of the range' },
-  more: { name: 'Target increase', why: 'one increment over the last session, at the same load' },
+  more: { name: 'Increment', why: 'one increment over what the last session reached, at the same load' },
   same: { name: 'Repeat', why: 'the last session missed a target, so it stands' },
   lighter: { name: 'Deload', why: 'too many failed sessions in a row at one load' },
-  top: { name: 'Top of range', why: 'every working set is at the top, and the rule adds no load' },
+  top: { name: 'Top of range', why: 'every working set is at the top, with no further load step to make' },
 };
 /** "Load increase"; on an assisted exercise progress is less help. */
 export const progressionStepName = (step: ProgressionStep, metrics: readonly MetricId[]): string => (loadMetricOf(metrics) === 'assistance' && STEPS[step].assisted) || STEPS[step].name;

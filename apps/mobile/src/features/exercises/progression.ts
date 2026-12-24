@@ -61,8 +61,8 @@ export function typeAbout(style: ProgressionStyle, climb: ClimbMetric, e: Pick<E
   return {
     double: `${what} ${verb} up within a range. Once every set reaches the max, the ${load} and ${what.toLowerCase()} ${verb} back to the min.`,
     linear: `The target stays fixed. Each time every set reaches it, the ${load}.`,
-    open: `${what} ${verb} up by one increment each session, with no max${loadMetricOf(e.metrics) ? ' and no load change' : ''}.`,
-    capped: `${what} ${verb} up by one increment each session until the max, then ${climb === 'reps' || climb === 'calories' ? 'stay' : 'stays'} there.`,
+    open: `${what} ${verb} up by one increment over the last session, with no max${loadMetricOf(e.metrics) ? ' and no load increase' : ''}.`,
+    capped: `${what} ${verb} up by one increment over the last session until the max, then ${climb === 'reps' || climb === 'calories' ? 'stay' : 'stays'} there.`,
   }[style];
 }
 
@@ -87,7 +87,8 @@ export const formOf = (r: Progression): RuleForm => ({
   climb: r.climb,
   from: r.from,
   to: r.to,
-  step: r.step,
+  // A linear rule never uses its step, so it has none to bring to another kind.
+  step: styleOf(r) === 'linear' ? null : r.step,
   loadStepKg: r.loadStepKg,
   lighter: r.missLimit !== null,
   missLimit: r.missLimit ?? 3,
@@ -117,6 +118,9 @@ export function restyled(f: RuleForm, style: ProgressionStyle, e: Ex, units: Res
   };
 }
 
+/** A number still to fill in; anything else said at a field is a number that can't be. */
+export const REQUIRED = 'Required';
+
 /** The rule a form makes, or what is still wrong, by field ("sets.2.climb" for a set's). */
 export function ruleOf(f: RuleForm, e: Ex): { rule: Progression; errors: null } | { rule: null; errors: Record<string, string> } {
   const raw = {
@@ -130,12 +134,12 @@ export function ruleOf(f: RuleForm, e: Ex): { rule: Progression; errors: null } 
     sets: f.sets,
   };
   const errors: Record<string, string> = {};
-  if (f.from === null) errors.from = 'Required';
-  if ((f.style === 'double' || f.style === 'capped') && f.to === null) errors.to = 'Required';
-  if (f.style !== 'linear' && f.step === null) errors.step = 'Required';
-  if ((f.style === 'double' || f.style === 'linear') && f.loadStepKg === null) errors.loadStepKg = 'Required';
-  if (f.lighter && f.missLimit === null) errors.missLimit = 'Required';
-  if (f.lighter && f.deloadPercent === null) errors.deloadPercent = 'Required';
+  if (f.from === null) errors.from = REQUIRED;
+  if ((f.style === 'double' || f.style === 'capped') && f.to === null) errors.to = REQUIRED;
+  if (f.style !== 'linear' && f.step === null) errors.step = REQUIRED;
+  if ((f.style === 'double' || f.style === 'linear') && f.loadStepKg === null) errors.loadStepKg = REQUIRED;
+  if (f.lighter && f.missLimit === null) errors.missLimit = REQUIRED;
+  if (f.lighter && f.deloadPercent === null) errors.deloadPercent = REQUIRED;
   if (Object.keys(errors).length) return { rule: null, errors };
   const r = progressionSchema.safeParse(raw);
   if (!r.success) {
@@ -160,12 +164,14 @@ const weightText = (kg: number, units: ResolvedUnits, unit?: UnitId) => formatSI
 /** A rule's numbers in one line, beside its name: "8–12 reps, +2.5 kg". */
 export function ruleLine(r: Progression, e: Pick<Ex, 'metrics'>, units: ResolvedUnits, display: Partial<Record<string, UnitId>> = {}): string {
   const n = (v: number) => climbText(r.climb, v, e, units, display);
+  // A count's name is said once: "level 5–10, +1".
+  const more = `+${r.climb === 'level' ? r.step : n(r.step)}`;
   const load = loadMetricOf(e.metrics);
   const heavier = r.loadStepKg === null ? null : `${load === 'assistance' ? '−' : '+'}${weightText(r.loadStepKg, units, load ? display[load] : undefined)}`;
-  if (r.to === null) return `${n(r.from)}, +${n(r.step)}`;
+  if (r.to === null) return `${n(r.from)}, ${more}`;
   if (heavier && r.to === r.from) return `${n(r.from)}, ${heavier}`;
-  const range = `${r.climb === 'reps' ? r.from : n(r.from)}–${n(r.to)}`;
-  return `${range}, ${heavier ?? `+${n(r.step)}`}`;
+  const range = r.to === r.from ? n(r.to) : r.climb === 'level' ? `${n(r.from)}–${r.to}` : `${r.climb === 'reps' ? r.from : n(r.from)}–${n(r.to)}`;
+  return `${range}, ${heavier ?? more}`;
 }
 
 /** What a workout started now would have for the exercise by this rule, and the workout it looks back at. */

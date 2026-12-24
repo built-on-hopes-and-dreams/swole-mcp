@@ -91,7 +91,7 @@ export const openRule = (exerciseId: string) => router.push({ pathname: '/exerci
 
 /**
  * What an exercise's progression rule did (ADR 0069), in one line; a tap opens the rule. In a workout: why
- * the sets start where they do. In a template: that the rule sets them, not the numbers here.
+ * the sets start where they do. In a template: the type of progression that sets them, not the numbers here.
  */
 export function RuleLine({ exercise: e }: { exercise: WorkoutExercise }) {
   const t = useTheme();

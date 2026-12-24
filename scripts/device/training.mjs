@@ -129,7 +129,7 @@ await use(async () => {
     await wait(2500);
     picture('workout');
     console.log(`workout: ${words()}`);
-    if (!seen().some(like(/Target increase/i))) faults.push('the rule did not say what it did on the card');
+    if (!seen().some(like(/^Increment$/i))) faults.push('the rule did not say what it did on the card');
   });
 
   await part('a superset', async () => {

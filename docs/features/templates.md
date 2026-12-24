@@ -17,7 +17,7 @@ Library → Templates: list, summary (view mode), create, edit with the workout'
 - Names are unique ignoring case and spaces; a clash offers "Push 2".
 - Starters are suggestions, saved only when the user saves them. Every screen that offers templates (Start workout, Library shelf, Library > Templates, the Routines shelf) reads `useTemplateChoices` (`choices.ts`): saved templates, else the starters, labelled as starters (ADR 0059).
 
-- Exercises with a progression rule show that the rule sets their numbers, and are left out of the update offer (ADR 0069). Supersets carry over both ways (ADR 0070).
+- Exercises with a progression rule show its type, since it sets their numbers, and are left out of the update offer (ADR 0069). Supersets carry over both ways (ADR 0070).
 
 ## Gotchas
 - Store code must stay RN-free (take the `Engine`, never import `data/open`) so node tests can run it on `testEngine`.

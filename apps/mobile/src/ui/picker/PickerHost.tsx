@@ -1,4 +1,4 @@
-import { FIXED_TEXT_MAX } from '../cellSize';
+import { FIXED_TEXT_MAX, TWO_LINE_TEXT_MAX } from '../cellSize';
 import { createContext, use, useCallback, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -22,6 +22,8 @@ export interface PickerOption<V extends string = string> {
   label: string;
   /** Secondary text on the right (unit symbol, short hint). */
   detail?: string;
+  /** A second line under the label, for a name that needs the row's whole width. */
+  sub?: string;
   /** A coloured mark before the label (a set type's W, D, …). */
   mark?: { text: string; color: string };
 }
@@ -238,15 +240,18 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
               >
                 <View style={{ width: 3, alignSelf: 'stretch', backgroundColor: selected ? t.colors.accent : 'transparent' }} />
                 {o.mark ? <SetMark mark={o.mark.text} color={o.mark.color} size={24} style={{ marginLeft: t.space.sm }} /> : null}
-                <Body
-                  weight={selected ? '700' : '400'}
-                  tone={(request.tone as Record<string, 'danger'> | undefined)?.[o.value] ?? 'ink'}
-                  style={{ flex: 1, fontSize: 18, marginLeft: t.space.sm }}
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={FIXED_TEXT_MAX}
-                >
-                  {o.label}
-                </Body>
+                <View style={{ flex: 1, marginLeft: t.space.sm }}>
+                  <Body
+                    weight={selected ? '700' : '400'}
+                    tone={(request.tone as Record<string, 'danger'> | undefined)?.[o.value] ?? 'ink'}
+                    style={{ fontSize: 18 }}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={o.sub ? TWO_LINE_TEXT_MAX : FIXED_TEXT_MAX}
+                  >
+                    {o.label}
+                  </Body>
+                  {o.sub ? <Label numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX}>{o.sub}</Label> : null}
+                </View>
                 {o.detail ? <Label numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} tone={selected ? 'accent' : 'muted'}>{o.detail}</Label> : null}
                 <View style={{ width: 20 }}>{selected ? <Glyph name="check" size={18} color={t.colors.accent} /> : null}</View>
               </Pressable>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { CELL_H, VALUE_W } from './cellSize';
+import { CELL_H, VALUE_W, VALUE_W_CLOCK } from './cellSize';
 import { InfoButton } from './InfoButton';
 import { Body, Label } from './Text';
 
@@ -34,6 +34,6 @@ export function SettingRow({ label, about, error, onPress, children }: { label: 
 }
 
 /** The width of one value in a SettingRow: every cell of a form lines up. */
-export function ValueCell({ children }: { children: ReactNode }) {
-  return <View style={{ width: VALUE_W }}>{children}</View>;
+export function ValueCell({ clock, children }: { clock?: boolean; children: ReactNode }) {
+  return <View style={{ width: clock ? VALUE_W_CLOCK : VALUE_W }}>{children}</View>;
 }

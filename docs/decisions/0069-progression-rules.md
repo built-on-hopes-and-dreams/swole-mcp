@@ -22,7 +22,7 @@ to be shaped by it.
 - **The rule screen shows the very sets the next workout would start with**, worked out from the user's own history as they change it.
   It names things and explains nothing on its face (user, Dec 24): one dropdown of named kinds (Double, Linear, Rep/Time/…, Capped progression), compact
   value cells beside short technical names (rep range, load increment, deload), and what each means behind an info button. The names are the same on the
-  workout card, the exercise page and to agents (`typeName`, `progressionStepName`). A new rule begins filled in with a sensible one, so using it is one tap.
+  workout card and the exercise page (`typeName`), and what a rule did reads the same to agents (`progressionStepName`). A new rule begins filled in with a sensible one, so using it is one tap.
 - There is no one rule for all exercises at once: a rule names numbers (8 to 12, +2.5 kg) that only fit one exercise.
 
 ## Consequences
