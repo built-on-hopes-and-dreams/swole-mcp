@@ -256,11 +256,10 @@ try {
   const SWIPE_MS = 700;
   for (const slant of [0, 0.01, 0.03, 0.06]) {
     await show(`exercise-slant-${slant}`, '/exercise/cat-bench');
-    const page = words().slice(0, 1500);
     drag(W * 0.85, H * 0.78, W * 0.2, H * (0.78 + slant), SWIPE_MS);
     await wait(1500);
     picture('exercise-swiped');
-    if (page && words().slice(0, 1500) === page) faults.push(`a sideways swipe on an exercise, slanting by ${slant}, did not change its page`);
+    if (!seen().some(like(/^Estimated 1-rep max/))) faults.push(`a sideways swipe on an exercise, slanting by ${slant}, did not change its page`);
     sh('input', 'keyevent', '4');
     await wait(1500);
   }
