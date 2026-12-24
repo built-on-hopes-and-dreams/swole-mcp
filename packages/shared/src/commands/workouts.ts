@@ -14,10 +14,10 @@ import { exerciseSchema, usableUnits } from '../exercises.ts';
 import { METRICS, metric } from '../metrics.ts';
 import { factsOrLogged, rankWorkout, workoutEntries, type PerfFacts } from '../performance.ts';
 import { scheduledRefSchema, type ScheduledRef } from '../routines.ts';
-import { countedSetTypes, setTypeIdSchema, type CountedSets } from '../set-types.ts';
+import { countedSetTypes, setCount, setTypeIdSchema, type CountedSets } from '../set-types.ts';
 import { setCountsOf } from '../db/aggregates.ts';
 import { pastSessions, progressed, progressionProblem, readLater, type PastSession } from '../progression.ts';
-import { blocksOf, tidySupersets, withBlockMoved, withSuperset, withoutExercise, withoutSet } from '../supersets.ts';
+import { blocksOf, tidySupersets, withBlockMoved, withRoundAdded, withSuperset, withoutExercise, withoutSet } from '../supersets.ts';
 import { workoutFromTemplate, type Template } from '../templates.ts';
 import { COMPANIONS_MAX, PLAN_EXERCISES_MAX, WORKOUT_MAX_HOURS, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
 import { atWorkoutOffset, checkDoneAt, checkScheduled, checkWorkoutTimes, isoTime, latestWeighIn, workoutById, workoutsWhere, type Loaded } from './data.ts';
@@ -57,7 +57,7 @@ const summary = ({ value: w, version }: Loaded<Workout>) => ({
   endedAt: w.endedAt,
   templateId: w.templateId,
   scheduled: w.scheduled,
-  exercises: w.exercises.map((e) => ({ exerciseId: e.exerciseId, name: e.name, sets: e.sets.length })),
+  exercises: w.exercises.map((e) => ({ exerciseId: e.exerciseId, name: e.name, sets: setCount(e.sets) })),
   medals: w.records.length,
 });
 const workoutView = (w: Workout, version: string) => ({
@@ -501,17 +501,18 @@ const ruleOf = (entry: LibraryEntry | undefined) => {
 
 /**
  * A new workout's exercises filled in by the user's progression rules (ADR 0069), whatever the template
- * says. A superset whose sets a rule set up rests after its rounds again.
+ * says; `only`: just this one of them. A superset whose sets a rule set up rests after its rounds again.
  */
-export function withRules(exercises: readonly WorkoutExercise[], library: ReadonlyMap<string, LibraryEntry>, past: (e: LibraryEntry['exercise']) => readonly PastSession[], uuid: () => string): WorkoutExercise[] {
+export function withRules(exercises: readonly WorkoutExercise[], library: ReadonlyMap<string, LibraryEntry>, past: (e: LibraryEntry['exercise']) => readonly PastSession[], uuid: () => string, only?: string): WorkoutExercise[] {
+  const filled = (e: WorkoutExercise) => only === undefined || e.id === only;
   let out = tidySupersets(
     exercises.map((e) => {
       const entry = library.get(e.exerciseId);
-      const rule = ruleOf(entry);
+      const rule = filled(e) ? ruleOf(entry) : null;
       return rule ? progressed(e, rule, past(entry!.exercise), uuid) : e;
     }),
   );
-  const setUp = (e: WorkoutExercise) => (ruleOf(library.get(e.exerciseId))?.sets.length ?? 0) > 0;
+  const setUp = (e: WorkoutExercise) => filled(e) && (ruleOf(library.get(e.exerciseId))?.sets.length ?? 0) > 0;
   for (const b of blocksOf(out))
     if (b.superset && b.exercises.some(setUp)) out = withSuperset(out, { id: b.key, instanceIds: b.exercises.map((e) => e.id), setIds: b.turns.map((x) => x.set.id) });
   return out;
@@ -566,10 +567,10 @@ export function startedWorkout(
   return { ...w, name: input.name || w.name, exercises: withRules(w.exercises, o.library, o.past, o.uuid) };
 }
 
-/** Exercises just added to or swapped into a workout, filled in by the exercise's rule. */
-export const ruled = async (tx: BaseTx, startedAt: string, entry: LibraryEntry, added: WorkoutExercise[]) => {
+/** An exercise just added to or swapped into a workout, filled in by its rule: `only` names it when the rest of its plan comes along. */
+export const ruled = async (tx: BaseTx, startedAt: string, entry: LibraryEntry, exercises: WorkoutExercise[], only?: string) => {
   const past = ruleOf(entry) ? await pastOf(tx, entry.exercise, startedAt) : [];
-  return withRules(added, new Map([[entry.exercise.id, entry]]), () => past, () => tx.uuid());
+  return withRules(exercises, new Map([[entry.exercise.id, entry]]), () => past, () => tx.uuid(), only);
 };
 
 export const addWorkoutExercise = defineCommand({
@@ -664,7 +665,7 @@ export function replacedExercise<E extends WorkoutExercise>(e: E, entry: Library
     setTypes: a.setTypes,
     display: a.display,
     progression: null,
-    sets: e.sets.map((s) => ({ ...s, type: keep(s.type), values: { ...values }, restSec: s.restSec ?? a.restSec, doneAt: null })),
+    sets: e.sets.map((s) => ({ ...s, type: keep(s.type), values: { ...values }, restSec: s.restSec ?? (e.supersetId ? null : a.restSec), doneAt: null })),
   };
 }
 
@@ -680,8 +681,9 @@ export const replaceWorkoutExercise = defineCommand({
     const e = await instanceOf(tx, input.instanceId);
     const cur = (await workoutById(tx, e.workout_id))!.value;
     const entry = await addable(tx, input.exerciseId);
-    const [swapped] = await ruled(tx, cur.startedAt, entry, [replacedExercise(cur.exercises.find((x) => x.id === e.id)!, entry)]);
-    await tx.put('workout', cur, { ...cur, exercises: tidySupersets(cur.exercises.map((x) => (x.id === e.id ? swapped! : x))), updatedAt: tx.now });
+    // In the whole plan, so it keeps its place in a superset.
+    const exercises = await ruled(tx, cur.startedAt, entry, cur.exercises.map((x) => (x.id === e.id ? replacedExercise(x, entry) : x)), e.id);
+    await tx.put('workout', cur, { ...cur, exercises, updatedAt: tx.now });
     return { notices: [] };
   },
 });
@@ -875,6 +877,22 @@ export const setWorkoutSuperset = defineCommand({
   },
 });
 
+export const addWorkoutRound = defineCommand({
+  name: 'add_workout_round',
+  title: 'Add a round to a superset in a workout',
+  description: 'One more round of the superset the exercise is in: each exercise does its last round again, and the rest comes after it.',
+  ...appOnly,
+  input: z.strictObject({ instanceId: z.uuid() }),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    const e = await instanceOf(tx, input.instanceId);
+    const cur = (await workoutById(tx, e.workout_id))!.value;
+    await tx.put('workout', cur, { ...cur, exercises: withRoundAdded(cur.exercises, e.id, () => tx.uuid()), updatedAt: tx.now });
+    return { notices: [] };
+  },
+});
+
 export const splitWorkoutSuperset = defineCommand({
   name: 'split_workout_superset',
   title: 'Split up a superset in a workout',
@@ -1024,6 +1042,7 @@ export const WORKOUT_COMMANDS = [
   removeWorkoutSet,
   setWorkoutSuperset,
   splitWorkoutSuperset,
+  addWorkoutRound,
   updateWorkoutDetails,
   finishWorkout,
   discardWorkout,

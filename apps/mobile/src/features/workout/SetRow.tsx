@@ -19,6 +19,7 @@ import { HoldMenuTrigger, holdMenuActions } from '../../ui/holdmenu/HoldMenu';
 import { setTypeMark } from '../../ui/SetMark';
 import { useNow } from '../../lib/useNow';
 import { perfLap, perfStart } from '../../lib/perf';
+import { finishTimedSet } from './setTiming';
 import { useRestAfter, workoutTimer } from './timer';
 import type { PlanActions } from './planEdits';
 import { SetOptionsSheet } from './SetOptionsSheet';
@@ -122,7 +123,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
   const ed = usePlanEditor();
   const a = ed.actions;
   const dialog = useDialog();
-  const { library } = useUserScope();
+  const { library, activeWorkout } = useUserScope();
   const live = ed.mode === 'live' ? ed.live : undefined;
   const locked = s.doneAt !== null && ed.mode === 'live';
   // The type's colour marks the set box, done or not (ADR 0039).
@@ -143,12 +144,14 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
   const toggle = async () => {
     if (!live) return;
     if (!locked) {
+      // Ticking the set that is being timed stops its clock: the time on it is what was done.
+      if (workoutTimer.get()?.set?.setId === s.id && finishTimedSet(activeWorkout)) return;
       perfStart(`tick:${s.id}`);
       haptic('tick');
       live.complete(e.id, s.id);
       perfLap(`tick:${s.id}`, 'tick: store updated');
-      // The set's rest starts the moment it is ticked; it replaces whatever timer was running.
-      if (s.restSec) workoutTimer.countdown(live.workoutId, s.restSec, { exerciseId: e.id, setId: s.id });
+      // The set's rest starts the moment it is ticked; it replaces whatever timer was running but a set's own clock.
+      if (s.restSec) workoutTimer.rest(live.workoutId, s.restSec, { exerciseId: e.id, setId: s.id });
       onDone();
       return;
     }

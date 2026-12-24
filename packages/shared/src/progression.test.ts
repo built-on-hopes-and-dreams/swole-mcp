@@ -50,6 +50,21 @@ test('each side follows its own last time, and both must reach the top', () => {
   assert.deepEqual(go(rule(), [past([20, 12, 'left'], [20, 12, 'right'])], sides), ['heavier', [[22.5, 8], [22.5, 8]]]);
 });
 
+test('a workout left half done is not the top, unless that is all they ever do; a pair and a set for both sides stand for each other', () => {
+  assert.equal(go(rule(), [past([70, 12], [70, 12]), past([70, 11], [70, 11], [70, 11])])[0], 'same');
+  assert.equal(go(rule(), [past([70, 12], [70, 12]), past([70, 11], [70, 11])])[0], 'heavier');
+  assert.equal(go(rule(), [past([20, 12, 'left'], [20, 12, 'right'])], plan(1))[0], 'heavier');
+  assert.equal(go(rule(), [past([20, 12, 'left'])], plan(1))[0], 'same');
+});
+
+test('an assisted lift done with no help left has reached the top', () => {
+  const r = rule({ to: 12 });
+  const done = (help: number): PastSession => ({ sets: [{ type: 'main', values: { assistance: help, reps: 12 } }] });
+  const next = (help: number) => targetsFor(r, plan(1, { assistance: help, reps: 8 }), ['assistance', 'reps'], [done(help)]);
+  assert.deepEqual([next(10).step, next(10).sets[0]!.values], ['heavier', { assistance: 7.5, reps: 8 }]);
+  assert.deepEqual([next(0).step, next(0).sets[0]!.values], ['top', { assistance: 0, reps: 12 }]);
+});
+
 test('the rule can set up the sets: warm-ups as a part of the weight; fewer sets than it asks is not the top', () => {
   const r = rule({ sets: [{ type: 'warmup', loadPercent: 50, climb: 10, restSec: 30 }, { type: 'main' }, { type: 'main' }, { type: 'drop', loadPercent: 70, climb: 15, restSec: null }] as Progression['sets'] });
   const t = targetsFor(r, plan(1), M, [past([100, 12], [100, 12], [70, 15, 'drop'])]);

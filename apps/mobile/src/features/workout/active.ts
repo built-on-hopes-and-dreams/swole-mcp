@@ -4,7 +4,7 @@ import type { Engine, RunOptions } from '../../data/engine';
 import type { PlanLinkIds } from '../templates/templates';
 import { keepEqual } from '../../lib/keepEqual';
 import type { CatalogExercise } from '../exercises/types';
-import { roundRests, supersetIdFor, type PlanActions } from './planEdits';
+import { roundRests, supersetIdOf, type PlanActions } from './planEdits';
 import { WORKOUT_TABLES } from './read';
 
 /**
@@ -183,19 +183,15 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
         const at = Math.max(0, Math.min(list.length, toIndex));
         void run('move_workout_exercise', { instanceId, afterId: at === 0 ? null : list[at - 1]!.exercises[0]!.id });
       }),
-    setSuperset: (instanceIds, setIds) =>
+    setSuperset: (instanceIds, setIds, of = instanceIds[0]!) =>
       act(() => {
         const w = current();
         if (!w) return;
-        const supersetId = supersetIdFor(w.exercises, instanceIds);
+        const supersetId = supersetIdOf(w.exercises, of);
         void run('set_workout_superset', { workoutId: w.id, instanceIds: [...instanceIds], ...(setIds ? { setIds: [...setIds] } : {}), ...(supersetId ? { supersetId } : {}) });
       }),
     splitSuperset: (instanceId) => act(() => void run('split_workout_superset', { instanceId })),
-    addRound: (instanceId) =>
-      act(() => {
-        const members = blockOf(current()?.exercises ?? [], instanceId)?.exercises ?? [];
-        void engine.runAll(members.map((e) => ({ name: 'add_workout_set', input: { instanceId: e.id } })), { groupId: engine.uuid() }).catch(warn('add_workout_set'));
-      }),
+    addRound: (instanceId) => act(() => void run('add_workout_round', { instanceId })),
     setRoundRest: (instanceId, restSec) =>
       act(() => {
         const rests = [...roundRests(current()?.exercises ?? [], instanceId, restSec)];

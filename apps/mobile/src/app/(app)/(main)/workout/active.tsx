@@ -16,12 +16,13 @@ import { useLiveValue } from '../../../../lib/useLiveValue';
 import { SheetTitle } from '../../../../ui/SheetTitle';
 import { PlanEditorProvider, type PlanEditor } from '../../../../features/workout/PlanContext';
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
-import { onTimedSet } from '../../../../features/workout/setTiming';
+import { finishTimedSet, onTimedSet } from '../../../../features/workout/setTiming';
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
 import { keypad } from '../../../../ui/keypad/keypadState';
 import { cardContentInset } from '../../../../features/workout/ExerciseCard';
 import { INDEX_W, ROW_GAP } from '../../../../features/workout/SetRow';
 import { CLOCK_MIN_SCALE, HEADER_TEXT_MAX } from '../../../../features/workout/headerClock';
+import { useWorkoutTimer } from '../../../../features/workout/timer';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
 import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
 import { useShake } from '../../../../ui/useShake';
@@ -256,6 +257,8 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
         onKeepGoing={() => close()}
         onEnded={(finish) =>
           close(async () => {
+            // A set still being timed is done now.
+            finishTimedSet(scope.activeWorkout);
             // Save first (finish_workout, one transaction on the phone), then swap this screen for the recap.
             const saved = await finish();
             if (saved)
@@ -409,12 +412,13 @@ function EndSheet({
   const titleRef = useRef<ComponentRef<typeof TextInput>>(null);
   const { style: shakeStyle, shake } = useShake();
   const [missing, setMissing] = useState(false);
+  const timing = useWorkoutTimer(workoutId)?.set != null;
   if (!w || w.id !== workoutId) return null;
   const stats = workoutStats(w, { ...basis, bodyMassKg }, units);
   // What was ticked, whether or not its type counts in the totals.
   const sets = w.exercises.flatMap((e) => e.sets);
   const done = sets.filter((s) => s.doneAt).length;
-  const left = sets.length - done;
+  const left = sets.length - done - (timing ? 1 : 0);
 
   return (
     <View style={{ gap: t.space.md }}>
@@ -439,6 +443,7 @@ function EndSheet({
           { label: 'Exercises', value: stats.exercises.text },
         ]}
       />
+      {timing ? <Body tone="muted">The set you are timing is logged when you finish.</Body> : null}
       {left > 0 ? (
         <Body tone="muted">
           {left} unfinished {left === 1 ? 'set is' : 'sets are'} left out of the log.

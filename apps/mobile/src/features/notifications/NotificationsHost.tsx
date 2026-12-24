@@ -12,6 +12,7 @@ import { askForNotifications } from './permission';
 import { signOutReminders, startReminderSync } from './reminders';
 import { pendingRoute } from './route';
 import { registerForFriendPushes } from '../social/push';
+import { workoutTimer } from '../workout/timer';
 import { startSetTiming } from '../workout/setTiming';
 import { startWorkoutSession } from './session';
 
@@ -23,6 +24,7 @@ Notifications.setNotificationHandler({
 // Whatever the next user is, nothing of this one's stays on the lock screen or goes off later.
 onSignOut(() => {
   WorkoutSession?.stop();
+  workoutTimer.reset();
   void signOutReminders().catch(() => {});
 });
 
@@ -34,13 +36,13 @@ const ASKED = ['notifications', 'asked'] as const;
  * routine and lifestyle reminders, and where a tapped notification goes. Renders nothing.
  */
 export function NotificationsHost() {
-  const { engine, library, activeWorkout, routines, templates } = useUserScope();
+  const { engine, activeWorkout, routines, templates } = useUserScope();
   const accent = useTheme().colors.accent;
   const ready = !!useRootNavigationState()?.key;
   const pathname = usePathname();
 
   useEffect(() => WorkoutSession?.setAccent(accent), [accent]);
-  useEffect(() => startWorkoutSession(activeWorkout, library), [activeWorkout, library]);
+  useEffect(() => startWorkoutSession(activeWorkout), [activeWorkout]);
   useEffect(() => startSetTiming(activeWorkout), [activeWorkout]);
   useEffect(() => {
     const r = startReminderSync({ engine, routines, templates, active: activeWorkout });

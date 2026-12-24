@@ -18,8 +18,9 @@ farmers carry where I need motivation to push when time is announced."
 - Nothing is said over the end's beeps.
 - **Timing a set.** A stopwatch button on every live exercise that records time runs the exercise's timer against the set's own target. Stopping it writes the
   whole seconds, ticks the set and starts its rest. A countdown writes itself down; if the phone slept, as of when it ended, and the rest's end is beeped even then.
+- **The clock of a set is never lost.** Ticking the set writes the time on it; another set's rest waits for it; timing another set or finishing the workout writes it down first.
 - The first time, it asks which timer; that one is the exercise's from then on (`exercise_timers`, also in its settings).
-- **Carries are done by time:** catalogue release 6 gives Farmer's Walk, Rickshaw Carry and Yoke Walk weight and time instead of weight and reps. Workouts and templates keep the columns they have.
+- **Carries are done by time:** catalogue release 6 gives Farmer's Walk, Rickshaw Carry and Yoke Walk weight and time instead of weight and reps. Workouts keep the columns they were done with; a template starts with today's, as after any change to an exercise's columns.
 
 ## Consequences
 - A new app build. `SYNC_PROTOCOL` 2 (new synced tables): an app from before says "Update Swole to keep syncing" and keeps its queue.

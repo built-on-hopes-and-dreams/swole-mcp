@@ -67,6 +67,16 @@ test('a countdown that ends writes itself down, its rest counted from the end', 
   assert.ok(rest?.mode === 'countdown' && rest.endsAt === START + 105_000);
 });
 
+test('a rest never takes the clock from a set being timed', async (t) => {
+  const { workoutId, ref } = await setup(t);
+  workoutTimer.stopwatch(workoutId, ref(0));
+  workoutTimer.rest(workoutId, 60, ref(1));
+  assert.equal(workoutTimer.get()?.mode, 'stopwatch');
+  workoutTimer.reset();
+  workoutTimer.rest(workoutId, 60, ref(1));
+  assert.equal(workoutTimer.get()?.mode, 'countdown');
+});
+
 test('stopped while still getting into place, the set stays open', async (t) => {
   const { active, workoutId, e, hold, ref } = await setup(t);
   workoutTimer.start(hold, { workoutId, set: ref(0) });

@@ -8,6 +8,7 @@ import io.github.expo.modules.v2.ExpoModule
 import io.github.expo.modules.v2.JS
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.react.androidContext
+import org.json.JSONObject
 
 /**
  * The workout-in-progress notification (ADR 0025): elapsed time, and while resting a countdown with
@@ -33,33 +34,24 @@ class WorkoutSessionModule : Module() {
     accent = if (color.isEmpty()) null else Color.parseColor(color)
   }
 
-  /** Show or update the notification. `restEndsAtMs` 0 = not resting. */
+  /** Show or update the notification with a state as JSON (`SessionState` in index.ts). `restEndsAtMs` 0 = not resting. */
   @JS
-  fun show(
-    title: String,
-    text: String,
-    startedAtMs: Double,
-    restEndsAtMs: Double,
-    restTotalMs: Double,
-    restText: String,
-    restDoneTitle: String,
-    restDoneText: String,
-    link: String,
-  ) {
+  fun show(state: String) {
     val c = context()
-    val state = SessionState(
-      title = title,
-      text = text,
-      startedAtMs = startedAtMs.toLong(),
-      restEndsAtMs = restEndsAtMs.toLong(),
-      restTotalMs = restTotalMs.toLong().coerceAtLeast(1L),
-      restText = restText,
-      restDoneTitle = restDoneTitle,
-      restDoneText = restDoneText,
-      link = link,
+    val s = JSONObject(state)
+    val shown = SessionState(
+      title = s.getString("title"),
+      text = s.getString("text"),
+      startedAtMs = s.getDouble("startedAtMs").toLong(),
+      restEndsAtMs = s.getDouble("restEndsAtMs").toLong(),
+      restTotalMs = s.getDouble("restTotalMs").toLong().coerceAtLeast(1L),
+      restText = s.getString("restText"),
+      restDoneTitle = s.getString("restDoneTitle"),
+      restDoneText = s.getString("restDoneText"),
+      link = s.getString("link"),
       color = accent,
     )
-    main.post { WorkoutSessionService.show(c, state) }
+    main.post { WorkoutSessionService.show(c, shown) }
   }
 
   /** The workout ended: remove the notification and any "rest over" alert. */

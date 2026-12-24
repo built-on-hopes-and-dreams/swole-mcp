@@ -19,10 +19,10 @@ export function onTimedSet(fn: (set: SetRef) => void): () => void {
   return () => heard.delete(fn);
 }
 
-/** Stops the clock and writes the set down; with nothing on it yet (still getting into place) it only stops. */
-export function finishTimedSet(active: ActiveWorkoutStore, now = Date.now()) {
+/** Stops the clock and writes the set down, true; with nothing on it yet (still getting into place) it only stops, false. */
+export function finishTimedSet(active: ActiveWorkoutStore, now = Date.now()): boolean {
   const run = workoutTimer.get();
-  if (!run?.set) return;
+  if (!run?.set) return false;
   const { exerciseId, setId } = run.set;
   const set = active.getState().workout?.exercises.find((e) => e.id === exerciseId)?.sets.find((s) => s.id === setId);
   const sec = timedSec(run, now);
@@ -31,10 +31,11 @@ export function finishTimedSet(active: ActiveWorkoutStore, now = Date.now()) {
   const log = sec > 0 && set && !set.doneAt;
   if (log && set.restSec && endedAt + set.restSec * 1000 > now) workoutTimer.countdown(run.workoutId, set.restSec, { exerciseId, setId }, endedAt);
   else workoutTimer.reset();
-  if (!log) return;
+  if (!log) return false;
   haptic('tick');
   active.actions.logTime(exerciseId, setId, sec, endedAt);
   for (const fn of heard) fn({ exerciseId, setId });
+  return true;
 }
 
 /** Mounted once in the signed-in app. Returns stop. */

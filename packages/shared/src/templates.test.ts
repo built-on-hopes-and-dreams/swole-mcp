@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { COUNTED_BY_DEFAULT } from './set-types.ts';
 import { randomUUID } from 'node:crypto';
 import { applyPlan, copyTemplate, templateChanges, templateFromPlan, templateSchema, uniqueTemplateName, workoutFromTemplate, type Template } from './templates.ts';
+import { blocksOf, withSuperset, withoutSuperset } from './supersets.ts';
 import { headlineStat, WORKOUT_STATS, workoutSchema, type Workout } from './workout.ts';
 
 const now = '2026-12-14T10:00:00.000Z';
@@ -78,6 +79,18 @@ test('applying the plan rewrites the template and then shows no changes; set not
   assert.equal(next.exercises[0]!.sets[0]!.note, 'Pause');
   assert.equal(next.exercises[0]!.sets[0]!.doneAt, null);
   assert.deepEqual(templateChanges(w, next), []);
+});
+
+test('a superset made or split in a workout keeps its rests right in the template, for an exercise a rule filled in too', () => {
+  const w = start(tpl);
+  const ids = w.exercises.map((e) => e.id);
+  const ruled = { ...w, exercises: w.exercises.map((e, i) => (i === 0 ? { ...e, progression: 'more' as const } : e)) };
+  const made = applyPlan(tpl, { ...ruled, exercises: withSuperset(ruled.exercises, { id: 'g', instanceIds: ids }) }, { now: later, uuid: randomUUID }).template;
+  assert.deepEqual(blocksOf(made.exercises)[0]!.turns.map((t) => t.set.restSec), [null, 90, 90]);
+  assert.deepEqual(made.exercises[0]!.sets.map((s) => s.values), tpl.exercises[0]!.sets.map((s) => s.values), 'its own numbers stay');
+  const again = start(made);
+  const apart = { ...again, exercises: withoutSuperset(again.exercises, again.exercises[0]!.id).map((e, i) => (i === 0 ? { ...e, progression: 'more' as const } : e)) };
+  assert.deepEqual(applyPlan(made, apart, { now: later, uuid: randomUUID }).template.exercises.map((e) => e.sets.map((s) => s.restSec)), [[90, 90], [90]]);
 });
 
 test('a workout saved as a template links to the new rows', () => {

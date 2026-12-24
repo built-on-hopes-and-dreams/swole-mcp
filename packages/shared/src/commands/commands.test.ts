@@ -44,6 +44,16 @@ const CATALOG = [
     movementPattern: 'vertical-pull',
     metrics: ['added_load', 'reps'],
   }),
+  exerciseSchema.parse({
+    id: 'cat-chin-up',
+    name: 'Chin-up',
+    muscles: [{ slug: 'biceps', share: 1 }],
+    bodyFraction: 1,
+    equipment: ['pull-up-bar'],
+    categories: ['strength', 'bodyweight'],
+    movementPattern: 'vertical-pull',
+    metrics: ['added_load', 'reps'],
+  }),
   exerciseSchema.parse({ id: 'cat-run', name: 'Running', equipment: ['treadmill'], categories: ['cardio'], movementPattern: 'cardio', metrics: ['distance', 'duration'] }),
 ];
 
@@ -486,7 +496,7 @@ test('a progression rule fills in the exercise whatever the template says, where
   const s = store();
   await s.fails('set_exercise_preference', { exerciseId: 'cat-run', version: null, progression: RULE }, 'invalid', 'climb');
   await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: null, restSec: 90, progression: RULE });
-  await s.run('log_workout', logged('2026-12-10', [{ exerciseId: 'cat-bench-press', sets: [{ values: { load: 80, reps: 10 } }, { values: { load: 80, reps: 10 } }] }]));
+  await s.run('log_workout', logged('2026-12-10', [{ exerciseId: 'cat-bench-press', sets: [{ values: { load: 80, reps: 10 } }, { values: { load: 80, reps: 10 } }, { values: { load: 80, reps: 10 } }] }]));
   const next = (await s.run('get_exercise', { exerciseId: 'cat-bench-press' })).out;
   assert.equal(next.next.step, 'heavier');
   assert.deepEqual(next.next.sets[0].values, { load: 82.5, reps: 8 });
@@ -564,9 +574,20 @@ test('supersets on the phone: made, reordered, added to, moved whole, split; a n
   w = await read();
   assert.deepEqual(w.exercises.map((e: { id: string }) => e.id), [run.id, a.id, b.id]);
   await s.run('remove_workout_exercise', { instanceId: run.id }, { actor: APP });
+  // One swapped keeps its place in the round, its rule filling it in.
+  await s.run('set_exercise_preference', { exerciseId: 'cat-chin-up', version: null, progression: { ...RULE, loadStepKg: null, missLimit: null, deloadPercent: null } });
+  const before = await read();
+  await s.run('replace_workout_exercise', { instanceId: b.id, exerciseId: 'cat-chin-up' }, { actor: APP });
+  w = await read();
+  assert.deepEqual(turns(w), turns(before));
+  assert.ok(w.exercises[1].progression && w.exercises[0].superset === w.exercises[1].superset);
+  const rests = (x: typeof w) => x.exercises.map((e: { sets: { restSec: number | null }[] }) => e.sets.map((y) => y.restSec));
+  assert.equal(rests(w)[0][0], null, 'no rest inside the round');
+  await s.run('add_workout_round', { instanceId: a.id }, { actor: APP });
+  assert.deepEqual((await read()).exercises.map((e: { sets: unknown[] }) => e.sets.length), [4, 3]);
   await s.run('split_workout_superset', { instanceId: a.id }, { actor: APP });
   await s.fails('split_workout_superset', { instanceId: a.id }, 'invalid', 'instanceId', { actor: APP });
-  assert.deepEqual(turns(await read()), [[null, null, null], [null, null]]);
+  assert.deepEqual(turns(await read()), [[null, null, null, null], [null, null, null]]);
 });
 
 test('timers: made, read with what they say, given to an exercise, deleted from it too', async () => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blocksOf, memberLetter, roundOrder, tidySupersets, withBlockMoved, withSuperset, withoutExercise, withoutSet, withoutSuperset } from './supersets.ts';
+import { blocksOf, memberLetter, roundOrder, tidySupersets, withBlockMoved, withRoundAdded, withSuperset, withoutExercise, withoutSet, withoutSuperset } from './supersets.ts';
 import type { SetTypeId } from './set-types.ts';
 import type { WorkoutExercise } from './workout.ts';
 
@@ -77,6 +77,20 @@ test('removing the set a round ended with leaves the round its rest', () => {
   const plan = withSuperset([ex('a', [M, M]), ex('b', [M, M])], { id: 'g', instanceIds: ['a', 'b'] });
   assert.deepEqual(rests(withoutSet(plan, 'b1')), [90, null, 90]);
   assert.deepEqual(rests(withoutSet(plan, 'a1')), [90, null, 90]);
+});
+
+test('a new round repeats the last one: both sides, drop sets, before the cool-down, with the rest after it', () => {
+  let n = 0;
+  const uuid = () => `n${++n}`;
+  const plan = withSuperset([ex('a', ['warmup', M, 'drop', 'cooldown']), ex('b', ['left', 'right'], 60)], { id: 'g', instanceIds: ['a', 'b'] });
+  plan[0]!.sets[1]!.values = { load: 50, reps: 8 };
+  assert.deepEqual(order(plan), ['a1 a2 a3 b1 b2 a4']);
+  const more = withRoundAdded(plan, 'b', uuid);
+  assert.deepEqual(order(more), ['a1 a2 a3 b1 b2 n1 n2 n3 n4 a4']);
+  assert.deepEqual(more[0]!.sets.map((s) => s.type), ['warmup', M, 'drop', M, 'drop', 'cooldown']);
+  assert.deepEqual(more[0]!.sets[3]!.values, { load: 50, reps: 8 });
+  assert.deepEqual(rests(more), [90, null, null, null, 90, null, null, null, 90, 90]);
+  assert.deepEqual(withRoundAdded([ex('a', [M])], 'a', uuid), [ex('a', [M])], 'nothing to go round');
 });
 
 test('a superset moves whole', () => {

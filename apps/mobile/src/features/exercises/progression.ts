@@ -68,14 +68,16 @@ export const formOf = (r: Progression): RuleForm => ({
 });
 
 /** The form a new rule begins with: a sensible one for what the exercise records; null when nothing it records can go up. */
-export function firstForm(e: Ex, units: ResolvedUnits): RuleForm | null {
-  const r = suggestedProgression(e, units.load === 'lb');
+export function firstForm(e: Ex, units: ResolvedUnits, display: Partial<Record<string, UnitId>> = {}): RuleForm | null {
+  // The weight goes up by a plate of the unit this exercise is loaded in, which may not be the user's usual one.
+  const load = loadMetricOf(e.metrics);
+  const r = suggestedProgression(e, load !== null && unitFor(load, { display }, units) === 'lb');
   return r && formOf(r);
 }
 
 /** The form with another way of moving on, or another thing climbing: its numbers start over where the old ones make no sense. */
-export function restyled(f: RuleForm, style: ProgressionStyle, e: Ex, units: ResolvedUnits): RuleForm {
-  const usual = firstForm({ ...e, metrics: e.metrics.filter((m) => !(CLIMB_METRICS as readonly string[]).includes(m) || m === f.climb) }, units)!;
+export function restyled(f: RuleForm, style: ProgressionStyle, e: Ex, units: ResolvedUnits, display: Partial<Record<string, UnitId>> = {}): RuleForm {
+  const usual = firstForm({ ...e, metrics: e.metrics.filter((m) => !(CLIMB_METRICS as readonly string[]).includes(m) || m === f.climb) }, units, display)!;
   const weighted = loadMetricOf(e.metrics) !== null;
   const from = f.from ?? usual.from;
   return {

@@ -5,6 +5,7 @@
  * agents may replace the whole plan under its version (`update_template`).
  */
 import { z } from 'zod';
+import { setCount } from '../set-types.ts';
 import { freshKeys } from '../db/positions.ts';
 import { textInput } from '../db/limits.ts';
 import { exerciseSchema } from '../exercises.ts';
@@ -114,7 +115,7 @@ export const listTemplates = defineCommand({
           name: t.name,
           note: t.note,
           updatedAt: t.updatedAt,
-          exercises: t.exercises.map((e) => ({ exerciseId: e.exerciseId, name: e.name, sets: e.sets.length })),
+          exercises: t.exercises.map((e) => ({ exerciseId: e.exerciseId, name: e.name, sets: setCount(e.sets) })),
         })),
     };
   },

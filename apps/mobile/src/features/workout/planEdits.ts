@@ -1,4 +1,4 @@
-import { blockOf, nextSetType, replacedExercise, roundEnds, setTypesFor, tidySupersets, usableUnits, withBlockMoved, withSuperset, withoutExercise, withoutSet, withoutSuperset, type ExercisePref, type MetricId, type SetTypeId, type SetValues, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { blockOf, nextSetType, replacedExercise, roundEnds, setTypesFor, tidySupersets, usableUnits, withBlockMoved, withRoundAdded, withSuperset, withoutExercise, withoutSet, withoutSuperset, type ExercisePref, type MetricId, type SetTypeId, type SetValues, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import type { CatalogExercise } from '../exercises/types';
 import { createTypingBuffer } from './typingBuffer';
 
@@ -21,12 +21,13 @@ export interface PlanActions {
   moveExercise: (instanceId: string, toIndex: number) => void;
   /**
    * Puts exercises in one superset, in this order (ADR 0070), or changes the one the first of them is in
-   * already; `setIds` is the order of all their sets, left out: as they were, or round by round.
+   * already; `setIds` is the order of all their sets, left out: as they were, or round by round. `of`: the
+   * exercise whose superset it is, when that isn't the first.
    */
-  setSuperset: (instanceIds: readonly string[], setIds?: readonly string[]) => void;
+  setSuperset: (instanceIds: readonly string[], setIds?: readonly string[], of?: string) => void;
   /** Every exercise of it by itself again. */
   splitSuperset: (instanceId: string) => void;
-  /** One more set of each of the superset's exercises. */
+  /** One more round of the superset: each exercise's last round again. */
   addRound: (instanceId: string) => void;
   /** The rest after each round of the superset. */
   setRoundRest: (instanceId: string, restSec: number | null) => void;
@@ -81,10 +82,10 @@ export function exerciseFromCatalog(uuid: () => string, ex: CatalogExercise, pre
   };
 }
 
-/** The superset a change to these exercises is about: the one the first of them is in. */
-export function supersetIdFor(exercises: readonly WorkoutExercise[], instanceIds: readonly string[]): string | null {
-  const b = instanceIds.map((id) => blockOf(exercises, id)).find((x) => x?.superset);
-  return b?.key ?? null;
+/** The superset an exercise is in: what a change made from it is about. An exercise by itself starts a new one, whoever joins it. */
+export function supersetIdOf(exercises: readonly WorkoutExercise[], instanceId: string): string | null {
+  const b = blockOf(exercises, instanceId);
+  return b?.superset ? b.key : null;
 }
 
 /** What each set of a superset rests, with this rest after every round. */
@@ -166,15 +167,10 @@ export function createPlanActions<D extends PlanDoc>({
     removeExercise: (instanceId) => doc((d) => ({ ...d, exercises: withoutExercise(d.exercises, instanceId) })),
     moveExercise: (instanceId, toIndex) =>
       doc((d) => ({ ...d, exercises: withBlockMoved(d.exercises, instanceId, toIndex) })),
-    setSuperset: (instanceIds, setIds) =>
-      doc((d) => ({ ...d, exercises: withSuperset(d.exercises, { id: supersetIdFor(d.exercises, instanceIds) ?? uuid(), instanceIds, setIds }) })),
+    setSuperset: (instanceIds, setIds, of = instanceIds[0]!) =>
+      doc((d) => ({ ...d, exercises: withSuperset(d.exercises, { id: supersetIdOf(d.exercises, of) ?? uuid(), instanceIds, setIds }) })),
     splitSuperset: (instanceId) => doc((d) => ({ ...d, exercises: withoutSuperset(d.exercises, instanceId) })),
-    addRound: (instanceId) =>
-      doc((d) => {
-        let exercises = d.exercises;
-        for (const m of blockOf(exercises, instanceId)?.exercises ?? []) exercises = withNewSet(exercises, m.id, uuid);
-        return { ...d, exercises };
-      }),
+    addRound: (instanceId) => doc((d) => ({ ...d, exercises: withRoundAdded(d.exercises, instanceId, uuid) })),
     setRoundRest: (instanceId, restSec) =>
       doc((d) => {
         const rests = roundRests(d.exercises, instanceId, restSec);

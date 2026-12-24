@@ -42,6 +42,10 @@ export const workoutTimer = {
   /** `from`: when it began, for a rest that started while the app was asleep. */
   countdown: (workoutId: string, sec: number, rest?: SetRef, from = Date.now()) =>
     timerStore.setState({ run: { workoutId, mode: 'countdown', endsAt: from + sec * 1000, total: sec, rest } }),
+  /** The rest after a ticked set. It never takes the clock from a set that is being timed. */
+  rest: (workoutId: string, sec: number, after: SetRef) => {
+    if (!timerStore.getState().run?.set) workoutTimer.countdown(workoutId, sec, after);
+  },
   /** One of the user's timers (ADR 0071), maybe timing a set. */
   start: (t: Timer, o: { workoutId: string; targetSec?: number | null; set?: SetRef; thenRestSec?: number | null }) => timerStore.setState({ run: runFrom(t, { ...o, now: Date.now() }) }),
   /** +/- seconds on a running countdown. Never below 1 s left; a finished one is not revived. */

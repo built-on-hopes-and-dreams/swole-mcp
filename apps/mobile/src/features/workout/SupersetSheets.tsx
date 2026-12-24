@@ -28,7 +28,7 @@ export function SupersetSheet({ exercises, from, actions: a, onAddNew, close }: 
   const [picked, setPicked] = useState<readonly string[]>(before);
   const changed = picked.join() !== before.join();
   const save = () => {
-    if (changed && picked.length > 1) a.setSuperset(picked);
+    if (changed && picked.length > 1) a.setSuperset(picked, undefined, from);
   };
   return (
     <View style={{ gap: t.space.md }}>

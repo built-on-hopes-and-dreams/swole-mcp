@@ -5,6 +5,7 @@ import { IconAction } from '../../ui/IconAction';
 import { guarded } from '../diet/actions';
 import { useExercisePref } from '../exercises/catalog';
 import { usePlanEditor } from './PlanContext';
+import { finishTimedSet } from './setTiming';
 import { useTimedSet, workoutTimer } from './timer';
 import { LiveTimerSheet, SetTimerSheet } from './TimerSheets';
 import { startersFor, useTimers } from './timers';
@@ -30,6 +31,8 @@ export function TimeSetAction({ exercise: e, setIds, bodyHeight, size }: { exerc
   const watch = () => dialog.sheet((close) => <LiveTimerSheet workoutId={live.workoutId} active={activeWorkout} onClose={() => close()} />);
   const start = (choice: 'stopwatch' | Timer) => {
     const set = { exerciseId: e.id, setId: next!.id };
+    // One clock: a set of another exercise still being timed is written down first.
+    finishTimedSet(activeWorkout);
     live.timing(e.id, bodyHeight);
     if (choice === 'stopwatch') workoutTimer.stopwatch(live.workoutId, set);
     else workoutTimer.start(choice, { workoutId: live.workoutId, set, targetSec: next!.values.duration, thenRestSec: next!.restSec });

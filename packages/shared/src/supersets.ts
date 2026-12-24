@@ -8,8 +8,8 @@ import { byPosition, freshKeys, keyBetween } from './db/positions.ts';
 import type { SetTypeId } from './set-types.ts';
 import type { WorkoutExercise, WorkoutSet } from './workout.ts';
 
-/** Exercises one superset may hold. */
-export const SUPERSET_MAX = 10;
+/** Exercises one superset may hold: as many as there are colours to tell them apart (theme `colors.superset`). */
+export const SUPERSET_MAX = 6;
 
 /** A set of a block, with its exercise and its number there. */
 export interface Turn<E extends WorkoutExercise = WorkoutExercise> {
@@ -223,6 +223,28 @@ export function takenOut<E extends WorkoutExercise>(exercises: readonly E[], ins
 /** The plan without an exercise; its superset closes up. */
 export const withoutExercise = <E extends WorkoutExercise>(exercises: readonly E[], instanceId: string): E[] =>
   takenOut(exercises, instanceId).filter((e) => e.id !== instanceId);
+
+/**
+ * The plan with one more round of an exercise's superset: each of its exercises does its last round again
+ * (a left and right pair, a set with its drop sets), before any cool-down, and the rest comes after the round.
+ */
+export function withRoundAdded<E extends WorkoutExercise>(exercises: readonly E[], instanceId: string, uuid: () => string): E[] {
+  const b = blockOf(exercises, instanceId);
+  if (!b?.superset) return [...exercises];
+  const easing = b.turns.length - [...b.turns].reverse().findIndex((x) => x.set.type !== 'cooldown');
+  const cut = easing > b.turns.length ? 0 : easing;
+  const added = new Map(
+    b.exercises.map((e) => {
+      const again = rounds(e.sets).rounds.at(-1) ?? [{ type: 'main' as const, values: e.sets.at(-1)?.values ?? {} }];
+      return [e.id, again.map((s): WorkoutSet => ({ id: uuid(), type: s.type, values: { ...s.values }, restSec: null, note: '', doneAt: null, templateSetId: null, turn: null }))] as const;
+    }),
+  );
+  const round = [...added.values()].flat();
+  round.at(-1)!.restSec = longestRest(b);
+  const order = [...b.turns.slice(0, cut).map((x) => x.set.id), ...round.map((s) => s.id), ...b.turns.slice(cut).map((x) => x.set.id)];
+  const plan = exercises.map((e) => (added.has(e.id) ? { ...e, sets: [...e.sets, ...added.get(e.id)!] } : e));
+  return withSuperset(plan, { id: b.key, instanceIds: b.exercises.map((e) => e.id), setIds: order, keepRests: true });
+}
 
 /** The plan without a set. Where a superset's round ended with it, the set before it ends the round now, and takes its rest. */
 export function withoutSet<E extends WorkoutExercise>(exercises: readonly E[], setId: string): E[] {

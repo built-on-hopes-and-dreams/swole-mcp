@@ -10,6 +10,7 @@ to be shaped by it.
 ## Decision
 - **One rule covers every kind of exercise.** Something climbs (reps, seconds, metres, calories, level…) from a bottom to a top by a step; at the
   top the weight goes up and it starts again. Bottom = top is "heavier every time"; no top is "always a little more"; no weight is a plank.
+  The top counts once every planned set reached it (or as many as were ever done before): a workout left half done never adds weight.
   After a number of misses in a row at one weight it goes lighter. `packages/shared/src/progression.ts`, pure.
 - **It is stored on the exercise's settings** (`exercise_progressions`), not on a template: every plan the exercise stands in starts with today's targets.
   It may set up the sets too (warm-ups as a percent of the working weight); without that, the template's sets or the usual number.

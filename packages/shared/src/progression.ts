@@ -12,7 +12,7 @@ import { rangeOf } from './db/limits.ts';
 import type { MetricId } from './metrics.ts';
 import { compareInstants } from './db/time.ts';
 import type { Order, Rec, Where } from './db/sql.ts';
-import { setTypeIdSchema, type SetTypeId } from './set-types.ts';
+import { setCount, setTypeIdSchema, type SetTypeId } from './set-types.ts';
 import type { SetValues, WorkoutExercise, WorkoutSet } from './workout.ts';
 
 /** Columns that can climb. */
@@ -217,11 +217,17 @@ export function targetsFor(r: Progression, planned: readonly Pick<WorkoutSet, 't
         return { from: at < 0 ? null : at, type: p.type, base: at < 0 ? (planned.find((x) => x.type === p.type) ?? planned.find((x) => isWorking(x.type)))?.values ?? {} : planned[at]!.values, restSec: p.restSec ?? (at < 0 ? (planned.at(-1)?.restSec ?? null) : planned[at]!.restSec), set: p };
       })
     : planned.map((x, i) => ({ from: i, type: x.type, base: x.values, restSec: x.restSec, set: null as ProgressionSet | null }));
-  const wanted = r.sets.length ? setsPerSide(r.sets) : null;
+  // How many sets are the whole of it: the rule's own, else the plan's, but no more than were ever done before (someone
+  // who does two of the usual three does all of theirs).
+  const most = Math.max(0, ...sessions.slice(1).map((s) => setCount(s))) || Infinity;
+  const plan = setsPerSide(planned);
+  const wanted = r.sets.length ? setsPerSide(r.sets) : { left: Math.min(plan.left, most), right: Math.min(plan.right, most), both: Math.min(plan.both, most) };
 
-  const reached = (s: Working[]) => r.to !== null && s.every((x) => x.climb !== null && atLeast(x.climb, r.to!)) && (!wanted || enough(s, wanted));
+  const reached = (s: Working[]) => r.to !== null && s.every((x) => x.climb !== null && atLeast(x.climb, r.to!)) && enough(s, wanted);
   const missed = (s: Working[]) => s.some((x) => x.climb !== null && !atLeast(x.climb, r.from));
   const heaviest = (s: Working[]) => Math.max(...s.map((x) => (x.load ?? 0) * sign));
+  /** An assisted exercise done with no help left: there is nothing more to take off. */
+  const unaided = (s: Working[]) => load === 'assistance' && s.every((x) => (x.load ?? 0) <= 0);
   /** Misses in a row at the weight of the last workout. */
   const misses = () => {
     let n = 0;
@@ -234,7 +240,7 @@ export function targetsFor(r: Progression, planned: readonly Pick<WorkoutSet, 't
 
   let step: ProgressionStep;
   if (!last) step = 'start';
-  else if (reached(last)) step = r.loadStepKg !== null ? 'heavier' : 'top';
+  else if (reached(last)) step = r.loadStepKg !== null && !unaided(last) ? 'heavier' : 'top';
   else if (r.missLimit !== null && misses() >= r.missLimit) step = 'lighter';
   else step = 'same'; // 'more' once a set's target goes up
 
@@ -287,10 +293,11 @@ const setsPerSide = (sets: readonly { type: SetTypeId }[]) => {
   for (const s of sets) if (isWorking(s.type)) n[sideOf(s.type)]++;
   return n;
 };
-/** Every set the rule sets up was done: one short of them isn't the top yet. */
+/** Every set that is set up was done: one short of them isn't the top yet. A set for both sides asks a one-sided exercise for a pair, and the other way round. */
 const enough = (done: readonly { type: SetTypeId }[], want: Record<Side, number>) => {
   const got = setsPerSide(done);
-  return got.left >= want.left && got.right >= want.right && got.both >= want.both;
+  if (want.left || want.right) return got.both + got.left >= want.both + want.left && got.both + got.right >= want.both + want.right;
+  return got.both + Math.min(got.left, got.right) >= want.both;
 };
 
 /** An exercise of a new workout, filled in by its rule. New sets take ids from `uuid`, in order. */

@@ -1,4 +1,4 @@
-import { blocksOf, type CountedSets, type Workout } from '@swole/shared';
+import { blocksOf, type Workout } from '@swole/shared';
 import type { TimerRun } from '../workout/timer';
 
 /**
@@ -26,9 +26,9 @@ function nextSet(w: Workout, after?: { exerciseId: string; setId: string }) {
   return [...flat.slice(from), ...flat.slice(0, from)].find((x) => !x.s.doneAt) ?? null;
 }
 
-/** `counted`: the set types the user counts. */
-export function sessionView(w: Workout, run: TimerRun | null, counted: CountedSets): SessionView {
-  const sets = w.exercises.flatMap((e) => e.sets.filter((s) => counted.has(s.type)));
+export function sessionView(w: Workout, run: TimerRun | null): SessionView {
+  // Ticks, as the workout screen's own progress: every set there is to do.
+  const sets = w.exercises.flatMap((e) => e.sets);
   const done = sets.filter((s) => s.doneAt).length;
   const title = w.name.trim() || 'Workout';
   const text = sets.length ? `${done} of ${sets.length} sets done` : 'Workout in progress';

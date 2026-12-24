@@ -9,6 +9,11 @@ const units = resolveUnits(null);
 const bench = exerciseSchema.parse({ id: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'], defaults: { load: 60, reps: 8 } });
 const plank = exerciseSchema.parse({ id: 'cat-plank', name: 'Plank', metrics: ['duration'], defaults: { duration: 30 } });
 
+test('the first weight step is a plate of the unit the exercise is loaded in', () => {
+  assert.equal(firstForm(bench, units)!.loadStepKg, 2.5);
+  assert.equal(firstForm(bench, units, { load: 'lb' })!.loadStepKg, 5 * 0.45359237);
+});
+
 test('the first form for a weighted lift is reps, then weight; its rule is valid and reads plainly', () => {
   const f = firstForm(bench, units)!;
   assert.equal(f.style, 'range');

@@ -21,5 +21,5 @@
 
 ## Gotchas
 - Muscle `share`s per exercise sum to 1; slugs must be taxonomy leaves.
-- v6 (2026-12-24): Farmer's Walk, Rickshaw Carry and Yoke Walk record weight and time, not weight and reps (ADR 0071). Plans and workouts made before keep their columns.
+- v6 (2026-12-24): Farmer's Walk, Rickshaw Carry and Yoke Walk record weight and time, not weight and reps (ADR 0071). Workouts done before keep their columns.
 - v2 (2026-12-14) gave real gear to the rows the source left as "other" (pull-up bar, dip bars, box, plate, rings or straps, strongman gear, …). Only four rows keep "other" (balance board, heavy bag, skating, wrist roller).

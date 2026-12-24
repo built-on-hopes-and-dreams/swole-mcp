@@ -48,7 +48,8 @@ export default function ProgressionScreen() {
         <Body tone="muted">Nothing this exercise records can go up by itself.</Body>
       </Screen>
     );
-  return <Editor key={id} ex={e} saved={pref?.progression ?? null} display={usableUnits(pref?.units ?? {}, e.metrics) as Partial<Record<string, UnitId>>} first={firstForm(e, units)!} />;
+  const display = usableUnits(pref?.units ?? {}, e.metrics) as Partial<Record<string, UnitId>>;
+  return <Editor key={id} ex={e} saved={pref?.progression ?? null} display={display} first={firstForm(e, units, display)!} />;
 }
 
 const STYLE_LABELS: Record<ProgressionStyle, (weighted: boolean) => string> = {
@@ -137,10 +138,10 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
               options={climbs.map((m) => ({ value: m, label: metric(m).label }))}
               value={f.climb}
               // Another column: its numbers mean nothing here, so its own usual ones come in.
-              onChange={(climb) => setForm({ ...restyled({ ...f, climb, from: null, to: null, step: null }, f.style, ex, units), sets: f.sets.map((s) => ({ ...s, climb: null })) })}
+              onChange={(climb) => setForm({ ...restyled({ ...f, climb, from: null, to: null, step: null }, f.style, ex, units, display), sets: f.sets.map((s) => ({ ...s, climb: null })) })}
             />
           ) : null}
-          <ChipChoice<ProgressionStyle> label="How" options={styles.map((s) => ({ value: s, label: STYLE_LABELS[s](!!load) }))} value={f.style} onChange={(style) => setForm(restyled(f, style, ex, units))} />
+          <ChipChoice<ProgressionStyle> label="How" options={styles.map((s) => ({ value: s, label: STYLE_LABELS[s](!!load) }))} value={f.style} onChange={(style) => setForm(restyled(f, style, ex, units, display))} />
           <View style={{ gap: t.space.md }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>
               {climbField(f.style === 'weight' ? 'Every set' : 'From', 'from', 0)}
