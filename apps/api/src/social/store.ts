@@ -6,6 +6,10 @@
 import { randomUUID } from 'node:crypto';
 import {
   AGGREGATES,
+  countedFor,
+  countedSetTypes,
+  setCountsOf,
+  type CountedSets,
   SOCIAL_LIMITS,
   type Exercise,
   type FoodEntry,
@@ -85,6 +89,8 @@ export interface SocialStore {
   call<T>(fn: SocialFn, args: Record<string, unknown>): Promise<T | null>;
   /** The viewer's own privacy settings and bio, and whether they are under 18 (S5). */
   mine(userId: string): Promise<{ settings: PrivacySettings; bio: string; minor: boolean }>;
+  /** The set types this person counts. */
+  counted(userId: string): Promise<CountedSets>;
   dropPushTokens(tokens: string[]): Promise<void>;
   /** The pushes these notifications still owe (app.social_due_pushes), read only. */
   duePushes(ids: string[]): Promise<PushClaim[]>;
@@ -100,6 +106,8 @@ const wireSet = (set: RowSetJson) => Object.fromEntries(Object.entries(set).map(
 
 /** A workout from the rows a social function returned. */
 export const workoutOf = (set: RowSetJson): Workout | null => (set.workouts?.length ? (AGGREGATES.workout.fromRows(wireSet(set)) as Workout) : null);
+/** The set types a workout's owner counts, from the rows it came with (ADR 0068). */
+export const countedOf = (set: RowSetJson): CountedSets => countedSetTypes(setCountsOf(set.set_type_counts ?? []));
 /** A share from its row. */
 export const shareOf = (row: Record<string, unknown>): Share => AGGREGATES.share.fromRows({ shares: [toWire('shares', row) as Record<string, unknown>] }) as Share;
 /** An exercise from its rows. */
@@ -151,6 +159,12 @@ export const pgSocialStore = (db: () => Db, avatarUrl: (path: string) => string)
       // Who counts as a minor is the database's one rule (app.is_minor_on, spec §9.3).
       const [{ minor }] = await sql<[{ minor: boolean }]>`select app.caller_is_minor() as minor`;
       return { settings, bio, minor };
+    });
+  },
+  async counted(userId) {
+    return readUnit(db(), appActor(userId), async (sql) => {
+      const tx = new PgTx(sql, userId, new Date().toISOString(), randomUUID(), { kind: 'app', id: userId, name: 'app', scopes: [] });
+      return countedFor(tx);
     });
   },
   async duePushes(ids) {

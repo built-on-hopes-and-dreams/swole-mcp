@@ -10,7 +10,7 @@ import type { Db } from '../db/client.js';
 /** What every agent is told when it connects (MCP server instructions). */
 export const MCP_INSTRUCTIONS = `Swole holds the user's strength and cardio training: logged workouts, workout templates, routines (multi-week plans) and exercises (a shared catalogue plus the user's own). With the user's permission it also holds their diet (food entries, their foods, recipes and supplements, saved meals, daily stacks, water, targets), body (weigh-ins, body fat, tape measurements) and sleep (nights, naps, morning check-ins).
 
-You make every training, diet and sleep decision (exercises, sets, weights, reps, rests, progression, warm-ups, deloads, what to eat, targets). Swole makes none: it records and explains, storing all of what you send, or nothing, and telling you why. Its figures (weight trend and rate, expenditure, sleep metrics, how this week compares with the user's normal) are descriptive.
+You make every training, diet and sleep decision (exercises, sets, weights, reps, rests, progression, warm-ups, deloads, what to eat, targets). Swole makes none, except the progression rules the user or you set on an exercise: it records and explains, storing all of what you send, or nothing, and telling you why. Its figures (weight trend and rate, expenditure, sleep metrics, how this week compares with the user's normal) are descriptive.
 
 Targets: set_nutrition_plan below the energy floor or losing faster than 1% of body weight a week saves a proposed plan; it takes effect only when the user confirms it in the Swole app. Tell the user so. Users under 18 get no cut and no loss targets.
 
@@ -24,7 +24,13 @@ Units: every value is SI, except nutrient masses, whose unit is in their key (pr
 
 Exercises: refer to them by id (find_exercises, get_exercise). Each exercise has metric columns (e.g. load and reps); a set gives a value for its columns only. get_reference lists muscles, equipment, movement patterns, set types and metrics.
 
-Set types: each set has one, from the exercise's own setTypes. ${SET_TYPES.map((t) => `${t.id} (${t.label.toLowerCase()}: ${t.counts ? 'counts toward sets, volume and records' : 'not in totals or records'}${'needs' in t ? `; offered only where the exercise records ${t.needs.map((n) => n.replace('|', ' or ')).join(' and ')}` : ''})`).join('; ')}. A left and a right set in a row are one set done one side at a time.
+Set types: each set has one, from the exercise's own setTypes. ${SET_TYPES.map((t) => `${t.id} (${t.label.toLowerCase()}: ${t.choice ? `${t.counts ? 'counts' : 'does not count'} toward sets, volume and records unless the user chose otherwise` : 'counts toward sets, volume and records'}${'needs' in t ? `; offered only where the exercise records ${t.needs.map((n) => n.replace('|', ' or ')).join(' and ')}` : ''})`).join('; ')}. get_reference and get_profile say what this user counts. A left and a right set are one set done one side at a time, and each trains its own side.
+
+Supersets: exercises of a plan that carry the same \`superset\` label are done together, in the order of their sets' \`turn\`; left out, they go round by round. A set in the middle of a round has no rest.
+
+Progression: the user can give an exercise a rule (set_exercise_preference \`progression\`), and every workout started on the phone then begins with that exercise's targets from what was done last time, whatever the template's numbers are. Deciding on a rule is yours and the user's; Swole only applies it. get_exercise shows what the rule would give next (\`next\`).
+
+Timers: create_timer makes a stopwatch or countdown that says the time aloud on the phone; set_exercise_preference \`timerId\` times an exercise's sets with it.
 
 Versions: everything you read has a version, a change number (a string of digits that only grows). Send it back when you change or delete that thing. If it changed since (the user on their phone, or another agent), the call fails with "stale" (with the current version when one thing is named); read it again, check what changed, and retry.
 

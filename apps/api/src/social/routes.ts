@@ -41,7 +41,7 @@ import {
   type Workout,
 } from '@swole/shared';
 import { z } from 'zod';
-import { exerciseOf, foodEntriesOf, revisionsOf, shareOf, sleepSessionsOf, weighInsOf, workoutOf, type LifestyleRows, type RowSetJson, type SocialStore } from './store.js';
+import { countedOf, exerciseOf, foodEntriesOf, revisionsOf, shareOf, sleepSessionsOf, weighInsOf, workoutOf, type LifestyleRows, type RowSetJson, type SocialStore } from './store.js';
 
 const fail = (reply: FastifyReply, status: number, body: ApiError) => reply.code(status).send(body);
 const notFound = (reply: FastifyReply) => fail(reply, 404, { error: 'not_found', message: 'Not found' });
@@ -167,10 +167,11 @@ export const socialRoutes =
     };
 
     /** A workout as this viewer may see it. */
-    const copyOf = async (owner: string, w: Workout | null, flags: ViewFlags, o: { includeNote: boolean; hideWeights: boolean }): Promise<SharedWorkout | null> => {
+    const copyOf = async (owner: string, set: RowSetJson, flags: ViewFlags, o: { includeNote: boolean; hideWeights: boolean }): Promise<SharedWorkout | null> => {
+      const w = workoutOf(set);
       if (!w) return null;
       const bodyFraction = await fractionsFor(owner, w.exercises.map((e) => e.exerciseId));
-      return viewerCopy(w, { ...o, showBody: flags.showBody, showRecords: flags.showRecords, bodyFraction });
+      return viewerCopy(w, { ...o, showBody: flags.showBody, showRecords: flags.showRecords, bodyFraction, counted: countedOf(set) });
     };
 
     const toItem = async (raw: RawItem, cardOf: (uid: string) => Promise<UserCard | null>): Promise<FeedItem | null> => {
@@ -179,7 +180,7 @@ export const socialRoutes =
       const share = raw.share ? shareOf(raw.share) : null;
       if (raw.kind === 'share' && !share) return null;
       const source = workoutOf(raw.workout);
-      const full = await copyOf(raw.ownerId, source, raw, {
+      const full = await copyOf(raw.ownerId, raw.workout, raw, {
         includeNote: share?.includeNote ?? false,
         hideWeights: share ? share.hideWeights : raw.hideWeights,
       });
@@ -261,7 +262,7 @@ export const socialRoutes =
       if (p.can.stats) {
         const since = new Date(weekStart(now(), tz).getTime() - (SOCIAL_LIMITS.statsWeeks - 1) * 7 * 86_400_000);
         const rows = (await store.call<RowSetJson[]>('social_stat_workouts', { viewer, owner: p.ownerId, since: since.toISOString() })) ?? [];
-        stats = weeklyTotals(rows.map(workoutOf).filter((w): w is Workout => w != null), now(), tz, SOCIAL_LIMITS.statsWeeks);
+        stats = weeklyTotals(rows.map(workoutOf).filter((w): w is Workout => w != null), now(), tz, SOCIAL_LIMITS.statsWeeks, countedOf(rows[0] ?? {}));
       }
       // Friends' lifestyle summaries (lifestyle 2.12): rows under the access rule, figures by the shared functions.
       const endDay = localDay(now().toISOString(), tz);
@@ -300,7 +301,7 @@ export const socialRoutes =
       const sets = await store.call<RowSetJson[]>('social_record_workouts', { viewer, owner });
       if (!sets) return null;
       const flags = (await store.call<ViewFlags>('social_view_flags', { viewer, owner }))!;
-      const copies = await Promise.all(sets.map((d) => copyOf(owner, workoutOf(d), flags, { includeNote: false, hideWeights: flags.hideWeights })));
+      const copies = await Promise.all(sets.map((d) => copyOf(owner, d, flags, { includeNote: false, hideWeights: flags.hideWeights })));
       return copies.filter((c): c is SharedWorkout => c != null);
     };
 
@@ -495,7 +496,7 @@ export const socialRoutes =
       const src = await store.call<{ workout: RowSetJson; exercises: RowSetJson[] }>('social_copy_source', { viewer, owner: ref.ownerId, workout: workoutId });
       if (!src) return fail(reply, 403, { error: 'forbidden', message: "They don't allow copying their workouts" });
       const flags = (await store.call<ViewFlags>('social_view_flags', { viewer, owner: ref.ownerId }))!;
-      const workout = await copyOf(ref.ownerId, workoutOf(src.workout), { ...flags, showRecords: false }, { includeNote: false, hideWeights: flags.hideWeights });
+      const workout = await copyOf(ref.ownerId, src.workout, { ...flags, showRecords: false }, { includeNote: false, hideWeights: flags.hideWeights });
       if (!workout) return notFound(reply);
       return { workout, exercises: src.exercises.map((set) => customExerciseSchema.parse(exerciseOf(set))) } satisfies CopySource;
     });
@@ -541,8 +542,10 @@ export const socialRoutes =
       if (tz === null) return bad(reply, BAD_TZ);
       const start = weekStart(now(), tz);
       const raw = (await store.call<{ user: RawCard; workouts: RowSetJson[] }[]>('social_leaderboard', { viewer, since: start.toISOString() })) ?? [];
+      // Everyone on one board is counted by one rule, the reader's own, so their row says what their own screens say.
+      const counted = await store.counted(viewer);
       const rows = raw
-        .map((r) => ({ user: card(r.user), ...weeklyTotals(r.workouts.map(workoutOf).filter((w): w is Workout => w != null), now(), tz, 1)[0]! }))
+        .map((r) => ({ user: card(r.user), ...weeklyTotals(r.workouts.map(workoutOf).filter((w): w is Workout => w != null), now(), tz, 1, counted)[0]! }))
         .map(({ weekStart: _w, ...r }) => r)
         .sort((a, b) => LEADERBOARD_ORDER[by](a, b) || a.user.username.localeCompare(b.user.username));
       return { weekStart: start.toISOString(), rows, joined: rows.some((r) => r.user.id === viewer) };

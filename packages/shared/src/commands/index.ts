@@ -25,7 +25,7 @@ export { CHANGE_ACTIONS, agentChanges, changeSummary, changeSummarySchema, chang
 export { profileView, weighInQuery, type WorkoutQuery } from './data.ts';
 export { exerciseEdits, routineEdits, templateEdits, type Edit, type TemplateDraftContent } from './edits.ts';
 export { adoptedExercise, ownExerciseFields } from './exercises.ts';
-export { nextSetType, replacedExercise, startedWorkout, withRules } from './workouts.ts';
+export { countedFor, movedAfter, nextSetType, replacedExercise, startedWorkout, turnOfNew, withRules } from './workouts.ts';
 export { nutrientValuesSchema, stackEntryId } from './diet.ts';
 export { DEFAULT_MEAL_SLOTS, defaultMealSlots, entryNutrients, foodOwner, nearestSlot, revisionsFor } from './lifestyle-data.ts';
 export { exerciseOwner, toLibraryEntry, type LibraryEntry } from './plan.ts';
