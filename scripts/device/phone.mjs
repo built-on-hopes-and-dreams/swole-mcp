@@ -135,6 +135,8 @@ export async function use(round) {
     // From here on the phone shows no such windows; if the app itself freezes, its log says so.
     sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
     adb(['logcat', '-c']);
+    // Said yes to beforehand: the phone's own question would cover the app in the middle of a workout.
+    sh('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS');
     open();
     // The sign-in form, or Home when an earlier round signed in.
     let form = false;
