@@ -1,9 +1,9 @@
-import { formatSI, metric, setType, UNITS, type ResolvedUnits, type TemplateChange, type UnitId, type WorkoutExercise } from '@swole/shared';
+import { formatSI, metric, setCount, setType, UNITS, type ResolvedUnits, type TemplateChange, type UnitId, type WorkoutExercise } from '@swole/shared';
 import { formatRest, unitFor } from '../workout/format';
 
 /** "5 exercises · 16 sets". */
 export function planSummary(exercises: readonly Pick<WorkoutExercise, 'sets'>[]): string {
-  const sets = exercises.reduce((n, e) => n + e.sets.length, 0);
+  const sets = exercises.reduce((n, e) => n + setCount(e.sets), 0);
   const ex = exercises.length;
   if (ex === 0) return 'No exercises yet';
   return `${ex} ${ex === 1 ? 'exercise' : 'exercises'} · ${sets} ${sets === 1 ? 'set' : 'sets'}`;
@@ -29,6 +29,8 @@ export function changeLine(c: TemplateChange, units: ResolvedUnits): string {
       return `Swapped ${c.from} for ${c.to}`;
     case 'order':
       return 'Changed the exercise order';
+    case 'superset':
+      return 'Changed a superset';
     case 'sets':
       return `${c.exercise}: ${c.from} → ${c.to} sets`;
     case 'type':

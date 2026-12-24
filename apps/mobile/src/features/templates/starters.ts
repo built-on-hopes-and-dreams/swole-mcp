@@ -31,7 +31,9 @@ const make = (key: string, name: string, note: string, items: [exerciseId: strin
         display: {},
         note: '',
         templateExerciseId: null,
-        sets: Array.from({ length: sets }, (_, j) => ({ id: `${key}-${i}-${j}`, type: 'main' as const, values: { ...ex.defaults }, restSec: 90, note: '', doneAt: null, templateSetId: null })),
+        supersetId: null,
+        progression: null,
+        sets: Array.from({ length: sets }, (_, j) => ({ id: `${key}-${i}-${j}`, type: 'main' as const, values: { ...ex.defaults }, restSec: 90, note: '', doneAt: null, templateSetId: null, turn: null })),
       },
     ];
   }),

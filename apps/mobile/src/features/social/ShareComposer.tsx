@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
-import {
+import { type CountedSets,
   AUDIENCE_LABELS,
   SOCIAL_LIMITS,
   allows,
@@ -48,6 +48,7 @@ export function ShareComposer({
   shares,
   units,
   bodyFraction,
+  counted,
   catalog,
   close,
 }: {
@@ -61,6 +62,7 @@ export function ShareComposer({
   shares: ShareStore;
   units: ResolvedUnits;
   bodyFraction: (exerciseId: string) => number;
+  counted: CountedSets;
   /** The library the preview's cover reads (from the scope the sheet was opened in). */
   catalog: PostCatalog;
   close: (after?: () => void) => void;
@@ -84,9 +86,10 @@ export function ShareComposer({
       showBody: allows(settings.audiences.body, 'friend'),
       showRecords: allows(settings.audiences.records, 'friend') && w.audience !== 'only_me',
       bodyFraction,
+      counted,
     });
     return scopeCopy(copy, scope);
-  }, [w, scope, includeNote, hideWeights, settings, bodyFraction]);
+  }, [w, scope, includeNote, hideWeights, settings, bodyFraction, counted]);
 
   const post = async () => {
     try {

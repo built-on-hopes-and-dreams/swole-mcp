@@ -1,4 +1,4 @@
-import { recordAchievements, setType, setVolumeKg, type StatContext, type Workout } from '@swole/shared';
+import { recordAchievements, setCount, setVolumeKg, type StatContext, type Workout } from '@swole/shared';
 
 /** How much the number moved since last time, as a share (0.12 = 12% more); null with nothing to compare. */
 export function changeFrom(now: number, before: number): number | null {
@@ -19,7 +19,7 @@ export interface ExerciseLine {
   name: string;
   /** Its sets (a saved workout keeps only the sets that were done). */
   sets: number;
-  /** Volume of its done sets that count (no warm-ups or cool-downs), kg; null when none has a volume (a plank, a run). */
+  /** Volume of its done sets that count (the user chooses which do), kg; null when none has a volume (a plank, a run). */
   volumeKg: number | null;
   /** Its sets against the exercise with the most, 0 → 1: how the effort spread. */
   weight: number;
@@ -37,11 +37,11 @@ export function exerciseLines(w: Pick<Workout, 'exercises' | 'records'>, ctx: St
   const lines = w.exercises.map((e) => {
     let volume: number | null = null;
     for (const s of e.sets) {
-      if (!setType(s.type).counts) continue;
+      if (!ctx.counted.has(s.type)) continue;
       const v = setVolumeKg(e, s, ctx);
       if (v != null) volume = (volume ?? 0) + v;
     }
-    return { id: e.id, exerciseId: e.exerciseId, name: e.name, sets: e.sets.length, volumeKg: volume, weight: 0, medal: medals.get(e.id) ?? null };
+    return { id: e.id, exerciseId: e.exerciseId, name: e.name, sets: setCount(e.sets), volumeKg: volume, weight: 0, medal: medals.get(e.id) ?? null };
   });
   const most = Math.max(0, ...lines.map((l) => l.sets));
   for (const l of lines) l.weight = most > 0 ? l.sets / most : 0;

@@ -2,7 +2,7 @@ import { useEffect, useState, type PropsWithChildren } from 'react';
 import { View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, Line, LinearGradient, Polygon, Stop } from 'react-native-svg';
-import type { Workout } from '@swole/shared';
+import { blocksOf, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { glow, textGlow } from '../../ui/energy';
 import { StatCell, type Stat } from '../../ui/StatStrip';
@@ -116,19 +116,20 @@ export function ScorePanel({ children, rounded = false }: PropsWithChildren<{ /*
 export function ExerciseRail({ exercises, finished = false }: { exercises: Exercises; finished?: boolean }) {
   const t = useTheme();
   if (exercises.length === 0) return null;
-  const current = finished ? -1 : exercises.findIndex((e) => e.sets.some((s) => !s.doneAt));
+  // A superset is trained as one, so all of it is in progress.
+  const current = finished ? [] : (blocksOf(exercises).find((b) => b.turns.some((x) => !x.set.doneAt))?.exercises ?? []);
   return (
     <View
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
       style={{ flexDirection: 'row', gap: t.space.xs, paddingHorizontal: t.space.md, paddingVertical: t.space.sm }}
     >
-      {exercises.map((e, i) => (
+      {exercises.map((e) => (
         <RailSegment
           key={e.id}
           weight={Math.max(1, e.sets.length)}
           fill={e.sets.length ? e.sets.filter((s) => s.doneAt).length / e.sets.length : 0}
-          live={i === current}
+          live={current.includes(e)}
         />
       ))}
     </View>

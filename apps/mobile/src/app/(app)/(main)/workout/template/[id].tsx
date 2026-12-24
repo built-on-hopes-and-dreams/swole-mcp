@@ -1,3 +1,4 @@
+import { setCount } from '@swole/shared';
 import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
@@ -105,7 +106,7 @@ export default function TemplateSummary() {
         <StatStrip
           stats={[
             { label: 'Exercises', value: String(tpl.exercises.length) },
-            { label: 'Sets', value: String(tpl.exercises.reduce((n, e) => n + e.sets.length, 0)) },
+            { label: 'Sets', value: String(tpl.exercises.reduce((n, e) => n + setCount(e.sets), 0)) },
             { label: 'Last done', value: history[0] ? workoutDate(history[0].startedAt) : 'Never' },
           ]}
         />

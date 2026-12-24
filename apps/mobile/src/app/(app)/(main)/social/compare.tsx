@@ -31,7 +31,7 @@ export default function Compare() {
   const mine = useFinishedLocal(
     () => {
       const copies = workoutsWith(engine, exerciseId).map((w) =>
-        viewerCopy(w, { includeNote: false, hideWeights: false, showBody: true, showRecords: true, bodyFraction: (id) => library.get(id)?.bodyFraction ?? 0 }),
+        viewerCopy(w, { includeNote: false, hideWeights: false, showBody: true, showRecords: true, bodyFraction: (id) => library.get(id)?.bodyFraction ?? 0, counted: library.counted() }),
       );
       return { board: recordsBoard(copies).filter((r) => r.exerciseId === exerciseId), events: recordEvents(copies, exerciseId) };
     },

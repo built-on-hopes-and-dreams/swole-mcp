@@ -28,12 +28,11 @@ export interface SceneParts {
 
 export type Scene = ReturnType<typeof createScene>;
 
-export function createScene({ mesh, renderer, present, frame, onFail, still }: SceneParts, start: BodyView & { looks: Float32Array; lit: Float32Array }) {
+export function createScene({ mesh, renderer, present, frame, onFail, still }: SceneParts, start: BodyView & { looks: Float32Array }) {
   const now: { yaw: number; zoom: number; target: [number, number, number] } = { yaw: start.yaw, zoom: start.zoom, target: [...start.target] };
   let goal = { yaw: start.yaw, zoom: start.zoom, target: [...start.target] };
   const looks = Float32Array.from(start.looks);
   let looksGoal = start.looks;
-  let lit = start.lit;
   let spin = 0;
   let last = 0;
   let cancel: (() => void) | null = null;
@@ -75,7 +74,7 @@ export function createScene({ mesh, renderer, present, frame, onFail, still }: S
       // A long gap (the phone was busy, the first frame) counts as one frame, so nothing leaps.
       const moving = step(Math.min(last ? (at - last) / 1000 : 1 / 60, 1 / 30));
       last = moving ? at : 0;
-      renderer.draw(now, looks, lit);
+      renderer.draw(now, looks);
       present();
       if (moving) ask();
     } catch (e) {
@@ -90,9 +89,8 @@ export function createScene({ mesh, renderer, present, frame, onFail, still }: S
 
   return {
     /** New colours and a new choice, eased into. */
-    paint(next: { looks: Float32Array; lit: Float32Array }) {
-      looksGoal = next.looks;
-      lit = next.lit;
+    paint(next: Float32Array) {
+      looksGoal = next;
       ask();
     },
     /** Turns with the finger, by radians. */

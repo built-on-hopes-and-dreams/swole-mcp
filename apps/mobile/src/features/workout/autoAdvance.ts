@@ -1,9 +1,9 @@
-import type { Workout, WorkoutExercise } from '@swole/shared';
+import { blocksOf, type Block, type Workout } from '@swole/shared';
 
 /**
  * Auto-advance in the active workout (docs/features/workout.md): ticking the last open set of an
- * exercise lets the tick play, then collapses that card and opens the next exercise that still has
- * an open set (wrapping to the top). Pure logic here; the screen only wires it to state and timers.
+ * exercise, or of a whole superset, lets the tick play, then collapses that card and opens the next one
+ * that still has an open set (wrapping to the top). Pure logic here; the screen only wires it to state and timers.
  *
  * Rules, in one place:
  * - Only a tick starts it. Deleting the last open set, adding/removing exercises, or resuming never
@@ -21,11 +21,14 @@ type Exercises = Pick<Workout, 'exercises'>;
 /** From the tap to the collapse: the tick's pop (theme base, 220 ms) plus a beat to see it. */
 export const ADVANCE_DELAY_MS = 650;
 
-/** Every set done. An exercise with no sets is never done: there is nothing to tick. */
-export const exerciseDone = (e: WorkoutExercise) => e.sets.length > 0 && e.sets.every((s) => s.doneAt);
+/** Every set done. A block (an exercise, or a superset) with no sets is never done: there is nothing to tick. */
+export const blockDone = (b: Pick<Block, 'turns'>) => b.turns.length > 0 && b.turns.every((x) => x.set.doneAt);
 
 /** Still has a set to tick. */
-export const hasOpenSet = (e: WorkoutExercise) => e.sets.some((s) => !s.doneAt);
+export const hasOpenSet = (b: Pick<Block, 'turns'>) => b.turns.some((x) => !x.set.doneAt);
+
+/** A card's exercises: one, or a superset's. */
+const idsOf = (b: Block) => b.exercises.map((e) => e.id);
 
 /**
  * Every set in the workout is done (End turns solid). Exercises with no sets don't count (finishing
@@ -41,32 +44,28 @@ export function allSetsDone(w: Exercises): boolean {
   return any;
 }
 
-/** The first exercise after `fromId` with an open set, wrapping to the top; null when none is left. */
-export function nextOpenExercise(w: Exercises, fromId: string): string | null {
-  const i = w.exercises.findIndex((e) => e.id === fromId);
-  const order = i < 0 ? w.exercises : [...w.exercises.slice(i + 1), ...w.exercises.slice(0, i)];
-  return order.find(hasOpenSet)?.id ?? null;
-}
-
 export interface Advance {
-  /** The finished exercise: its card closes. */
-  collapse: string;
-  /** The exercise to open next, or null when every set is done. */
-  open: string | null;
+  /** The finished card's exercises: it closes. */
+  collapse: string[];
+  /** The next card's exercises, or null when every set is done. */
+  open: string[] | null;
 }
 
-/** What to do for `fromId` given the workout as it is now; null when it no longer applies. */
+/** What to do for the card `fromId` is on given the workout as it is now; null when it no longer applies. */
 export function planAdvance(w: Exercises, fromId: string): Advance | null {
-  const from = w.exercises.find((e) => e.id === fromId);
-  if (!from || !exerciseDone(from)) return null;
-  return { collapse: fromId, open: nextOpenExercise(w, fromId) };
+  const blocks = blocksOf(w.exercises);
+  const i = blocks.findIndex((b) => b.exercises.some((e) => e.id === fromId));
+  if (i < 0 || !blockDone(blocks[i]!)) return null;
+  // The first after it with an open set, wrapping to the top.
+  const next = [...blocks.slice(i + 1), ...blocks.slice(0, i)].find(hasOpenSet);
+  return { collapse: idsOf(blocks[i]!), open: next ? idsOf(next) : null };
 }
 
 /** Open cards after the advance: the finished one closed, the next one open, the rest untouched. */
 export function applyAdvance(openIds: ReadonlySet<string>, a: Advance): ReadonlySet<string> {
   const next = new Set(openIds);
-  next.delete(a.collapse);
-  if (a.open) next.add(a.open);
+  for (const id of a.collapse) next.delete(id);
+  for (const id of a.open ?? []) next.add(id);
   return next;
 }
 

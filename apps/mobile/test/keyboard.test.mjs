@@ -29,6 +29,7 @@ test('a vertical list or scroll view of its own is one that knows about the keyb
     'ui/ChipRow.tsx': 'sideways',
     'ui/duration/captureFlatList.tsx': 'the duration dial',
     'ui/picker/PickerHost.tsx': 'the option list, no field',
+    'ui/reorder/SortableRows.tsx': 'rows put in order, no field',
   };
   assert.deepEqual(using(/<(ScrollView|FlatList|SectionList|Animated\.ScrollView|Animated\.FlatList)\b/), Object.keys(own).sort());
   assert.match(files.find((f) => f.path === 'features/exercises/ExerciseList.tsx').text, /ListFooterComponent=\{KeyboardSpace\}/);

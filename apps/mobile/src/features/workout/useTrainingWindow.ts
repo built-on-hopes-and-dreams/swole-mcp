@@ -3,7 +3,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { useFocusEffect } from 'expo-router';
 import { useUserScope } from '../../user/UserScope';
 import { useFirstWorkoutStart } from '../calendar/hooks';
-import { useExerciseFacts } from '../exercises/catalog';
+import { useStatBasis } from '../exercises/catalog';
 import { useProfile } from '../profile/data';
 import { useFinishedLocal } from './history';
 import { finishedWorkouts } from './read';
@@ -18,7 +18,7 @@ const KEY = 'dashboard-days';
 export function useTrainingWindow(): { days: WindowDays; setDays: (d: WindowDays) => void; window: TrainingWindow } {
   const { engine } = useUserScope();
   const { profile } = useProfile();
-  const facts = useExerciseFacts();
+  const basis = useStatBasis();
   const [days, choose] = useState<WindowDays>(() => WINDOWS.find((d) => String(d) === Storage.getItemSync(KEY)) ?? WINDOWS[0]);
   const [now, setNow] = useState(() => Date.now());
   useFocusEffect(useCallback(() => setNow(Date.now()), []));
@@ -26,8 +26,8 @@ export function useTrainingWindow(): { days: WindowDays; setDays: (d: WindowDays
   const workouts = useFinishedLocal(() => finishedWorkouts(engine, { started_at: { gte: new Date(since).toISOString() } }), [since]);
   const firstStart = useFirstWorkoutStart();
   const window = useMemo(
-    () => trainingWindow(workouts, { now, days, firstStart, ctx: (w) => ({ facts, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }) }),
-    [workouts, now, days, firstStart, facts, profile.bodyMassKg],
+    () => trainingWindow(workouts, { now, days, firstStart, ctx: (w) => ({ ...basis, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }) }),
+    [workouts, now, days, firstStart, basis, profile.bodyMassKg],
   );
   return {
     days,

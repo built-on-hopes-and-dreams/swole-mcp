@@ -26,6 +26,7 @@ const ENTITY_NAMES: Record<AggregateName, string> = {
   sleep_session: 'sleep',
   sleep_checkin: 'check-in',
   lifestyle_settings: 'lifestyle settings',
+  timer: 'timer',
 };
 /** The same, when the change kept no name for it. */
 const UNNAMED: Record<AggregateName, string> = {
@@ -53,6 +54,7 @@ const UNNAMED: Record<AggregateName, string> = {
   sleep_session: 'a sleep',
   sleep_checkin: 'a check-in',
   lifestyle_settings: 'your lifestyle settings',
+  timer: 'a timer',
 };
 const ACTION_NAMES = { created: 'Added', changed: 'Changed', deleted: 'Deleted', restored: 'Restored' } as const;
 

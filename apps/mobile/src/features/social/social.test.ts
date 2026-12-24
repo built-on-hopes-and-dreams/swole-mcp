@@ -25,6 +25,7 @@ const shared: SharedWorkout = {
   records: [],
   weightsHidden: false,
   bodyFiguresHidden: false,
+  counted: ['main', 'left', 'right', 'drop', 'failure'],
   updatedAt: at,
 };
 const friendDoc = customExerciseSchema.parse({ id: MINE, name: 'Sled', ...columnsFromPick({ metrics: ['reps'], body: 'none' }), updatedAt: at });

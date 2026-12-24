@@ -6,7 +6,7 @@ import { useIsFocused } from 'expo-router';
 import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { muscleSlugLabel, type MuscleSlug } from '@swole/shared';
+import { NO_WORK, muscleSlugLabel, totalWork, type MuscleSlug, type SideWork } from '@swole/shared';
 import { haptic } from '../../lib/haptics';
 import { useTheme } from '../../theme/ThemeProvider';
 import { IconButton } from '../../ui/IconButton';
@@ -18,7 +18,7 @@ import type { BodyMesh } from './bodyFile';
 import { FRONT, type BodyView } from './camera';
 import { createFirstStart } from './firstStart';
 import { loadBody } from './load';
-import { bodyLooks, paletteOf, rgbOf } from './looks';
+import { bodyLooks, inkOf, paletteOf } from './looks';
 import { createBodyRenderer } from './renderer';
 import { createScene, type Scene } from './scene';
 import { tapped, type Selection } from './selection';
@@ -46,7 +46,7 @@ const GIVE_UP_MS = 12_000;
 
 export interface MuscleBodyProps {
   /** Work per muscle, any unit: only how it compares counts. */
-  work: ReadonlyMap<MuscleSlug, number>;
+  work: ReadonlyMap<MuscleSlug, SideWork>;
   selection: Selection | null;
   onSelect: (s: Selection | null) => void;
   height: number;
@@ -145,7 +145,7 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
   const palette = useMemo(() => paletteOf(t), [t]);
   const slugs = useMemo(() => mesh?.muscles.map((m) => m.slug) ?? [], [mesh]);
   const chosen = selection?.chosen ?? null;
-  const paint = useMemo(() => bodyLooks(slugs, work, chosen, palette), [slugs, work, chosen, palette]);
+  const paint = useMemo(() => bodyLooks(slugs, work, chosen), [slugs, work, chosen]);
   const painted = useRef(paint);
   painted.current = paint;
   useEffect(() => scene.current?.paint(paint), [paint]);
@@ -191,7 +191,7 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
     if (!mesh) return;
     close();
     try {
-      const renderer = createBodyRenderer(gl, mesh, rgbOf(palette.lit));
+      const renderer = createBodyRenderer(gl, mesh, inkOf(palette));
       if (!renderer) return;
       const start = kept.current ?? { ...FRONT, yaw: facing(mesh, work) };
       let first = true;
@@ -211,7 +211,7 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
           },
           onFail: fail,
         },
-        { ...start, ...painted.current },
+        { ...start, looks: painted.current },
       );
       scene.current.look(aim);
     } catch {
@@ -287,9 +287,9 @@ function Live({ work, selection, onSelect, height, label, failed }: MuscleBodyPr
 }
 
 /** It opens on the side that did more of the work, a little turned so it reads as a solid body. */
-export function facing(mesh: BodyMesh, work: ReadonlyMap<MuscleSlug, number>): number {
+export function facing(mesh: BodyMesh, work: ReadonlyMap<MuscleSlug, SideWork>): number {
   const TILT = 0.35;
   let front = 0;
-  for (const m of mesh.muscles) front += (work.get(m.slug) ?? 0) * Math.sign(m.box[2]! + m.box[5]!);
+  for (const m of mesh.muscles) front += totalWork(work.get(m.slug) ?? NO_WORK) * Math.sign(m.box[2]! + m.box[5]!);
   return front < 0 ? Math.PI + TILT : TILT;
 }

@@ -15,9 +15,9 @@ import { Display, Label } from '../../../../ui/Text';
  */
 export default function AddExercise() {
   const t = useTheme();
-  const params = useLocalSearchParams<{ replace?: string; target?: string }>();
+  const params = useLocalSearchParams<{ replace?: string; superset?: string; target?: string }>();
   const target = planTargetOf(params.target);
-  const { replace } = params;
+  const { replace, superset } = params;
   const { exercises } = usePlanTarget(target);
   const replacing = useExercise(exercises.find((e) => e.id === replace)?.exerciseId ?? '');
   return (
@@ -26,31 +26,34 @@ export default function AddExercise() {
       scroll={false}
       header={
         <View style={{ gap: t.space.xs }}>
-          <Label>{replace ? 'Replace' : target === 'template' ? 'Add to template' : 'Add'}</Label>
+          <Label>{replace ? 'Replace' : superset ? 'Add to superset' : target === 'template' ? 'Add to template' : 'Add'}</Label>
           <Display size={24} numberOfLines={1}>
             {replace && replacing ? replacing.name : 'Exercise'}
           </Display>
         </View>
       }
     >
-      <Picker replace={replace} replacing={replacing} target={target} />
+      <Picker replace={replace} superset={superset} replacing={replacing} target={target} />
     </Drawer>
   );
 }
 
 function Picker({
   replace,
+  superset,
   replacing,
   target,
 }: {
   replace?: string;
+  /** The exercise it joins, in a superset. */
+  superset?: string;
   replacing?: Parameters<typeof ExerciseList>[0]['replacing'];
   target: PlanTarget;
 }) {
   const { actions, exercises } = usePlanTarget(target);
   const all = useExercises();
   const drawer = useDrawer();
-  // What the workout or template already holds: muscles worked, gear in use (warm-ups don't count).
+  // What the workout or template already holds: muscles worked, gear in use (warm-ups don't count here).
   const session = useMemo(() => {
     const byId = new Map(all.map((e) => [e.id, e]));
     return sessionContext(
@@ -68,13 +71,13 @@ function Picker({
       onSelect={(ex) => {
         // Change the plan now; the card is there as the drawer slides away.
         if (replace) actions.replaceExercise(replace, ex);
-        else actions.addExercise(ex);
+        else actions.addExercise(ex, superset);
         drawer.close();
       }}
       onInfo={(ex) => router.push({ pathname: '/exercise/[id]', params: { id: ex.id } })}
       onCreate={(name) =>
         drawer.close(() =>
-          router.push({ pathname: '/exercise/edit', params: { name, target, ...(replace ? { replace } : { add: '1' }) } }),
+          router.push({ pathname: '/exercise/edit', params: { name, target, ...(replace ? { replace } : { add: '1', ...(superset ? { superset } : {}) }) } }),
         )
       }
     />

@@ -1,18 +1,23 @@
 /**
- * Draws the body with WebGL 2: one mesh on the graphics chip, one small table of colours (one per
- * muscle), so a frame is a handful of numbers and one or two draw calls whatever is coloured or
+ * Draws the body with WebGL 2: one mesh on the graphics chip, one small table (how worked each
+ * muscle's two halves are), so a frame is a handful of numbers and one or two draw calls whatever is coloured or
  * selected. It keeps no clock and draws only when told to: a body nobody touches costs nothing.
- * No React and no phone in here, so the same code draws the pictures in scripts/body/pictures.mjs.
+ * No React and no phone in here, so the same code can draw anywhere WebGL 2 is.
  */
 import { VERTEX_BYTES, type BodyMesh } from './bodyFile';
 import { viewMatrix, type BodyView } from './camera';
 
-/** One muscle's look: red, green, blue (0–1, as in the theme) and how solid it is (0–1). */
-export type MuscleLook = readonly [number, number, number, number];
+export type Rgb = readonly [number, number, number];
+/** The colours muscles are mixed from (0–1, as in the theme): at rest, worked most, and the light on a chosen one. */
+export interface BodyInk {
+  rest: Rgb;
+  worked: Rgb;
+  lit: Rgb;
+}
 
 export interface BodyRenderer {
-  /** `looks`: four numbers per muscle, in the mesh's order. `lit`: per muscle, 1 for the chosen ones. */
-  draw(view: BodyView, looks: Float32Array, lit: Float32Array): void;
+  /** `looks`: per muscle, in the mesh's order: how worked its left and its right half are, how solid it is, and 1 when chosen (all 0–1). */
+  draw(view: BodyView, looks: Float32Array): void;
 }
 
 /** The part of WebGL 2 the body uses. Expo's context and a browser's are both this. */
@@ -20,7 +25,7 @@ export type BodyGL = Pick<
   WebGL2RenderingContext,
   | 'createShader' | 'shaderSource' | 'compileShader' | 'createProgram' | 'attachShader' | 'bindAttribLocation' | 'linkProgram' | 'getProgramParameter'
   | 'getProgramInfoLog' | 'useProgram' | 'getUniformLocation' | 'createBuffer' | 'bindBuffer' | 'bufferData' | 'enableVertexAttribArray' | 'vertexAttribPointer'
-  | 'enable' | 'depthFunc' | 'depthMask' | 'colorMask' | 'blendFunc' | 'viewport' | 'clearColor' | 'clear' | 'uniform1f' | 'uniform3f' | 'uniform4fv' | 'uniform1fv' | 'uniformMatrix4fv'
+  | 'enable' | 'depthFunc' | 'depthMask' | 'colorMask' | 'blendFunc' | 'viewport' | 'clearColor' | 'clear' | 'uniform1f' | 'uniform3f' | 'uniform4fv' | 'uniformMatrix4fv'
   | 'drawElements' | 'drawingBufferWidth' | 'drawingBufferHeight' | 'VERTEX_SHADER' | 'FRAGMENT_SHADER' | 'LINK_STATUS' | 'ARRAY_BUFFER' | 'ELEMENT_ARRAY_BUFFER'
   | 'STATIC_DRAW' | 'SHORT' | 'BYTE' | 'UNSIGNED_BYTE' | 'UNSIGNED_INT' | 'DEPTH_TEST' | 'BLEND' | 'LEQUAL' | 'ONE' | 'ONE_MINUS_SRC_ALPHA' | 'COLOR_BUFFER_BIT' | 'DEPTH_BUFFER_BIT' | 'TRIANGLES'
 >;
@@ -34,7 +39,9 @@ uniform mat4 view;
 uniform float yawCos;
 uniform float yawSin;
 uniform vec4 looks[${muscles}];
-uniform float lit[${muscles}];
+uniform vec3 rest;
+uniform vec3 worked;
+uniform vec3 lit;
 uniform float solid; // 1: draw what is solid; 0: draw what is seen through
 out vec4 look;
 out vec3 facing;
@@ -42,8 +49,11 @@ out float open;
 out float chosen;
 void main() {
   int m = int(kind.x + 0.5);
-  look = looks[m];
-  chosen = lit[m];
+  vec4 how = looks[m]; // left half, right half, solid, chosen
+  // The body faces +z, so its own left is at +x.
+  vec3 base = mix(rest, worked, place.x >= 0.0 ? how.x : how.y);
+  look = vec4(mix(base, lit, 0.3 * how.w), how.z);
+  chosen = how.w;
   open = kind.y / 255.0;
   facing = vec3(yawCos * normal.x + yawSin * normal.z, normal.y, yawCos * normal.z - yawSin * normal.x);
   bool now = solid > 0.5 ? look.a > 0.99 : (look.a <= 0.99 && look.a > 0.01);
@@ -85,7 +95,7 @@ void main() {
  * Sends the body to the graphics chip. Throws when this phone can't draw it (no WebGL 2, a refused shader).
  * Null when the view was closed meanwhile: a closed one answers nothing, and Android gives a new one when it opens again.
  */
-export function createBodyRenderer(gl: BodyGL, mesh: BodyMesh, rim: readonly [number, number, number]): BodyRenderer | null {
+export function createBodyRenderer(gl: BodyGL, mesh: BodyMesh, ink: BodyInk): BodyRenderer | null {
   const program = gl.createProgram();
   if (!program) return null;
   const add = (type: number, source: string) => {
@@ -105,7 +115,7 @@ export function createBodyRenderer(gl: BodyGL, mesh: BodyMesh, rim: readonly [nu
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`the body's shaders were refused: ${gl.getProgramInfoLog(program)}`);
   gl.useProgram(program);
   const at = (name: string) => gl.getUniformLocation(program, name);
-  const u = { view: at('view'), yawCos: at('yawCos'), yawSin: at('yawSin'), looks: at('looks'), lit: at('lit'), solid: at('solid'), rim: at('rim') };
+  const u = { view: at('view'), yawCos: at('yawCos'), yawSin: at('yawSin'), looks: at('looks'), rest: at('rest'), worked: at('worked'), lit: at('lit'), solid: at('solid'), rim: at('rim') };
 
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
@@ -121,11 +131,11 @@ export function createBodyRenderer(gl: BodyGL, mesh: BodyMesh, rim: readonly [nu
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
-  gl.uniform3f(u.rim, rim[0], rim[1], rim[2]);
+  for (const [to, c] of [[u.rest, ink.rest], [u.worked, ink.worked], [u.lit, ink.lit], [u.rim, ink.lit]] as const) gl.uniform3f(to, c[0], c[1], c[2]);
   const triangles = mesh.triangleCount * 3;
 
   return {
-    draw(view, looks, lit) {
+    draw(view, looks) {
       const w = gl.drawingBufferWidth;
       const h = gl.drawingBufferHeight;
       gl.viewport(0, 0, w, h);
@@ -135,11 +145,10 @@ export function createBodyRenderer(gl: BodyGL, mesh: BodyMesh, rim: readonly [nu
       gl.uniform1f(u.yawCos, Math.cos(view.yaw));
       gl.uniform1f(u.yawSin, Math.sin(view.yaw));
       gl.uniform4fv(u.looks, looks);
-      gl.uniform1fv(u.lit, lit);
       gl.uniform1f(u.solid, 1);
       gl.drawElements(gl.TRIANGLES, triangles, gl.UNSIGNED_INT, 0);
       let through = false;
-      for (let i = 3; i < looks.length; i += 4) if (looks[i]! <= 0.99 && looks[i]! > 0.01) through = true;
+      for (let i = 2; i < looks.length; i += 4) if (looks[i]! <= 0.99 && looks[i]! > 0.01) through = true;
       if (!through) return;
       // See-through muscles: only their nearest surface, so the layers behind don't pile up into a haze.
       gl.uniform1f(u.solid, 0);

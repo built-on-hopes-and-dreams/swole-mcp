@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import type { ResolvedUnits, WorkoutExercise } from '@swole/shared';
-import { useTheme } from '../../theme/ThemeProvider';
+import { blockOf, blocksOf, type Block, type ResolvedUnits, type WorkoutExercise } from '@swole/shared';
+import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { CountBadge } from '../../ui/CountBadge';
 import { useScrollHold } from '../../ui/useScrollHold';
 import { Body } from '../../ui/Text';
 import { PerfProfiler } from '../../lib/PerfProfiler';
 import { ExerciseCard, ExerciseCardSkeleton } from './ExerciseCard';
+import { SupersetCard, SupersetCardSkeleton } from './SupersetCard';
+import { supersetName } from './SupersetSheets';
+import { setsLabel } from './format';
 
 /**
  * The list of exercise cards of a plan (ADR 0023): the active workout, the template editor, a
@@ -15,18 +18,22 @@ import { ExerciseCard, ExerciseCardSkeleton } from './ExerciseCard';
  * shown while one is dragged.
  */
 
-/** Which cards are open. Opening one never moves another; closing one holds the scroll still. */
+/**
+ * Which cards are open, by their exercises: a superset is open while any of its exercises is, so making one or
+ * splitting it leaves what was open open. Opening one never moves another; closing one holds the
+ * scroll still.
+ */
 export function usePlanCards(initialOpen: () => string[]) {
   const hold = useScrollHold();
   const { reserve } = hold;
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(() => new Set(initialOpen()));
   const toggle = useCallback(
-    (id: string, collapsingBy: number) => {
+    (ids: readonly string[], collapsingBy: number) => {
       reserve(collapsingBy);
       setOpenIds((cur) => {
         const next = new Set(cur);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
+        if (ids.some((id) => next.has(id))) for (const id of ids) next.delete(id);
+        else for (const id of ids) next.add(id);
         return next;
       });
     },
@@ -35,31 +42,33 @@ export function usePlanCards(initialOpen: () => string[]) {
   return { openIds, setOpenIds, toggle, hold };
 }
 
+/** The cards' keys for the reorder list: a superset goes by its first exercise. */
+export const cardKeys = (exercises: readonly WorkoutExercise[]) => blocksOf(exercises).map((b) => b.exercises[0]!.id);
+
 /** The compact row a card turns into while it is dragged to a new place. */
 export function useReorderRow(exercises: readonly WorkoutExercise[], live: boolean) {
   const t = useTheme();
   return useCallback(
     (id: string) => {
-      const e = exercises.find((x) => x.id === id);
-      if (!e) return null;
+      const b = blockOf(exercises, id);
+      if (!b) return null;
       return (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-          <Body weight="700" style={{ flex: 1, fontSize: 18 }} numberOfLines={1}>
-            {e.name}
+          {b.superset ? <Glyph name="link" size={18} color={t.colors.inkMuted} /> : null}
+          <Body weight="700" style={{ flex: 1, fontSize: b.superset ? 15 : 18 }} numberOfLines={b.superset ? 2 : 1}>
+            {b.superset ? supersetName(b) : b.exercises[0]!.name}
           </Body>
           {live ? (
-            <CountBadge done={e.sets.filter((s) => s.doneAt).length} total={e.sets.length} open={false} />
+            <CountBadge done={b.turns.filter((x) => x.set.doneAt).length} total={b.turns.length} open={false} />
           ) : (
-            <CountBadge label={setsLabel(e.sets.length)} open={false} />
+            <CountBadge label={setsLabel(b.turns.map((x) => x.set))} open={false} />
           )}
         </View>
       );
     },
-    [exercises, live, t.space.md],
+    [exercises, live, t],
   );
 }
-
-export const setsLabel = (n: number) => `${n} ${n === 1 ? 'set' : 'sets'}`;
 
 /** Cards that turn from skeleton to real card in each frame once the screen is ready. */
 const BATCH = 3;
@@ -99,41 +108,34 @@ export function PlanCards({
   exercises: readonly WorkoutExercise[];
   units: ResolvedUnits;
   openIds: ReadonlySet<string>;
-  onToggle: (id: string, collapsingBy: number) => void;
+  onToggle: (ids: readonly string[], collapsingBy: number) => void;
   ready?: boolean;
   onSetDone?: (id: string, bodyHeight: () => number) => void;
   /** The card that auto-advance just opened, and a counter that changes each time. */
-  reveal?: { id: string; n: number };
+  reveal?: { ids: readonly string[]; n: number };
   empty: ReactNode;
 }) {
   const t = useTheme();
-  const shown = useCardsShown(exercises.length, ready);
+  const blocks = useMemo(() => blocksOf(exercises), [exercises]);
+  const isOpen = (b: Block) => b.exercises.some((e) => openIds.has(e.id));
+  const skeleton = (b: Block) =>
+    b.superset ? <SupersetCardSkeleton key={b.key} block={b} open={isOpen(b)} /> : <ExerciseCardSkeleton key={b.key} exercise={b.exercises[0]!} open={isOpen(b)} />;
+  const shown = useCardsShown(blocks.length, ready);
   return (
     <PerfProfiler id="cards">
     <View style={{ gap: t.space.sm }}>
       {!ready ? (
-        exercises.map((e) => <ExerciseCardSkeleton key={e.id} exercise={e} open={openIds.has(e.id)} />)
-      ) : exercises.length === 0 ? (
+        blocks.map(skeleton)
+      ) : blocks.length === 0 ? (
         <Body tone="muted" style={{ padding: t.space.md }}>
           {empty}
         </Body>
       ) : (
-        exercises.map((e, i) =>
-          i >= shown ? (
-            <ExerciseCardSkeleton key={e.id} exercise={e} open={openIds.has(e.id)} />
-          ) : (
-          <ExerciseCard
-            key={e.id}
-            exercise={e}
-            index={i}
-            open={openIds.has(e.id)}
-            onToggle={onToggle}
-            onSetDone={onSetDone}
-            revealKey={reveal?.id === e.id ? reveal.n : 0}
-            units={units}
-          />
-          ),
-        )
+        blocks.map((b, i) => {
+          if (i >= shown) return skeleton(b);
+          const shared = { index: i, open: isOpen(b), onToggle, onSetDone, units, revealKey: b.exercises.some((e) => reveal?.ids.includes(e.id)) ? reveal!.n : 0 };
+          return b.superset ? <SupersetCard key={b.key} block={b} {...shared} /> : <ExerciseCard key={b.key} exercise={b.exercises[0]!} {...shared} />;
+        })
       )}
     </View>
     </PerfProfiler>

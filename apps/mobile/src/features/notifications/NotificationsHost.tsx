@@ -33,13 +33,13 @@ const ASKED = ['notifications', 'asked'] as const;
  * routine and lifestyle reminders, and where a tapped notification goes. Renders nothing.
  */
 export function NotificationsHost() {
-  const { engine, activeWorkout, routines, templates } = useUserScope();
+  const { engine, library, activeWorkout, routines, templates } = useUserScope();
   const accent = useTheme().colors.accent;
   const ready = !!useRootNavigationState()?.key;
   const pathname = usePathname();
 
   useEffect(() => WorkoutSession?.setAccent(accent), [accent]);
-  useEffect(() => startWorkoutSession(activeWorkout), [activeWorkout]);
+  useEffect(() => startWorkoutSession(activeWorkout, library), [activeWorkout, library]);
   useEffect(() => {
     const r = startReminderSync({ engine, routines, templates, active: activeWorkout });
     return () => r.stop();

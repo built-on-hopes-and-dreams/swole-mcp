@@ -8,7 +8,7 @@ import type { WorkoutExercise } from '@swole/shared';
 import { useProfile } from '../../../../../features/profile/data';
 import { planSummary } from '../../../../../features/templates/format';
 import { useTemplateEditor, useTemplateEditorActions } from '../../../../../features/templates/hooks';
-import { PlanCards, usePlanCards, useReorderRow } from '../../../../../features/workout/PlanCards';
+import { PlanCards, cardKeys, usePlanCards, useReorderRow } from '../../../../../features/workout/PlanCards';
 import { PlanEditorProvider, type PlanEditor } from '../../../../../features/workout/PlanContext';
 import { WorkoutTitleInput } from '../../../../../features/workout/WorkoutTitleInput';
 import { perfLap } from '../../../../../lib/perf';
@@ -61,7 +61,7 @@ export default function TemplateEditor() {
   const actions = useTemplateEditorActions();
   // Live (ADR 0030): a change made elsewhere (an agent, another phone) reloads a draft with no
   // changes, or asks when the draft has some. Keyed on the open draft, so it goes quiet on leave.
-  const { engine, marks } = useUserScope();
+  const { engine, marks, templates } = useUserScope();
   const savedId = current && !current.isNew ? current.id : null;
   // An agent's work on this template: "is editing", then what it changed (held while the draft has changes).
   const agent = useLiveMarkView(marks, 'templates', savedId, dirty);
@@ -81,7 +81,7 @@ export default function TemplateEditor() {
   const exercises = draft?.exercises ?? NO_EXERCISES;
   // A new template opens on its first card; a saved one opens closed, to see the whole plan.
   const { openIds, toggle, hold } = usePlanCards(() => (draft?.isNew && draft.exercises[0] ? [draft.exercises[0].id] : []));
-  const keys = useMemo(() => exercises.map((e) => e.id), [exercises]);
+  const keys = useMemo(() => cardKeys(exercises), [exercises]);
   const renderRow = useReorderRow(exercises, false);
   const editor = useMemo<PlanEditor>(
     () => ({
@@ -89,8 +89,10 @@ export default function TemplateEditor() {
       plan: 'template',
       actions,
       replace: (id) => router.push({ pathname: '/workout/add', params: { replace: id, target: 'template' } }),
+      addTo: (id) => router.push({ pathname: '/workout/add', params: { superset: id, target: 'template' } }),
+      exercises: () => templates.editor.getState().draft?.exercises ?? NO_EXERCISES,
     }),
-    [actions],
+    [actions, templates],
   );
 
   const allowLeave = usePreventRemove(dirty, ({ repeat }) => {

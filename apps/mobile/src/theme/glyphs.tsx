@@ -47,6 +47,51 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M5 9l7 7 7-7" stroke={color} strokeWidth={2.8} fill="none" strokeLinecap="square" />
     </Svg>
   ),
+  // A superset: two chain links.
+  link: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M10 7H7a5 5 0 000 10h3M14 7h3a5 5 0 010 10h-3M8.5 12h7" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // Split up: the same links, pulled apart.
+  unlink: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M8 7H7a5 5 0 000 10h1M16 7h1a5 5 0 010 10h-1M12 4v3M12 17v3" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // Put in order: up beside down.
+  order: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M8 20V5M4 8.5L8 4.5l4 4M16 4v15M12 15.5l4 4 4-4" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // The knurling of a bar: where a row is held to move it.
+  grip: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M5 8.5h14M5 15.5h14" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // Progression: a climb in steps.
+  trend: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3 19h5v-5h5V9h5M14.5 4.5H20V10" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // Time this: a watch with a start mark in it.
+  stopwatch: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="12" cy="13.5" r="7.5" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M9.5 3h5" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+      <Path d="M10.2 10.3l5 3.2-5 3.2z" fill={color} />
+    </Svg>
+  ),
+  // Said aloud: a speaker and its sound.
+  voice: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3.5 9.5v5H7l5 4.5v-14L7 9.5z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Path d="M15.5 9a4.5 4.5 0 010 6M18.3 6.2a8.4 8.4 0 010 11.6" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
   check: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M4 12.5l5 5L20 6.5" stroke={color} strokeWidth={3} fill="none" strokeLinecap="square" />

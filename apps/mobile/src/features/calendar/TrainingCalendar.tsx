@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { bestMedal, recordAchievements, dateKeyAt, muscleStimulus, stimulusByGroup, type DateKey, type Workout } from '@swole/shared';
-import { useExerciseFacts } from '../exercises/catalog';
+import { useStatBasis } from '../exercises/catalog';
 import { useProfile } from '../profile/data';
 import { deviceTimeZone } from '../routines/form';
 import { headlineOf, lengthOf, workoutStats } from '../workout/format';
@@ -82,8 +82,8 @@ function DayWorkout({ workout: w }: { workout: Workout }) {
   const clock = useClock();
   const t = useTheme();
   const { profile, units } = useProfile();
-  const facts = useExerciseFacts();
-  const ctx = { facts, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg };
+  const basis = useStatBasis();
+  const ctx = { ...basis, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg };
   const head = headlineOf(workoutStats(w, ctx, units));
   const groups = stimulusByGroup(muscleStimulus(w, ctx))
     .slice(0, 3)

@@ -1,5 +1,8 @@
 import {
   CATALOGUE_ACCOUNT,
+  countedSetTypes,
+  setCountsOf,
+  type CountedSets,
   aggregateTables,
   bodyShareOf,
   columnsFromPick,
@@ -68,6 +71,8 @@ export interface ExerciseLibrary {
   /** Any exercise by id, deleted ones included. */
   get: (id: string) => LibraryExercise | undefined;
   facts: StatContext['facts'];
+  /** The set types the user counts (ADR 0068): with `get`, what every total and record is worked out from. */
+  counted: () => CountedSets;
   prefs: () => ReadonlyMap<string, ExercisePref>;
   /**
    * Creates or changes one of the user's own exercises: only the fields that changed since `base`
@@ -83,11 +88,12 @@ export interface ExerciseLibrary {
   setPref: (exerciseId: string, patch: PrefPatch) => Promise<void>;
 }
 
-export type PrefPatch = Partial<Pick<ExercisePref, 'favorite' | 'note' | 'units' | 'restSec'>>;
+export type PrefPatch = Partial<Pick<ExercisePref, 'favorite' | 'note' | 'units' | 'restSec' | 'progression' | 'timerId'>>;
 
 const OWN_TABLES = aggregateTables('exercise');
 const PREF_TABLES = aggregateTables('exercise_preference');
-export const LIBRARY_TABLES: readonly string[] = [...OWN_TABLES, ...PREF_TABLES];
+const COUNT_TABLES = ['set_type_counts'];
+export const LIBRARY_TABLES: readonly string[] = [...OWN_TABLES, ...PREF_TABLES, ...COUNT_TABLES];
 
 /**
  * The stored form of what the exercise form saves (the form's rules): a column that still has a
@@ -124,6 +130,7 @@ export function createExerciseLibrary(engine: Engine, opts: { now?: () => string
   let catalogue: { rev: number; list: LibraryExercise[] } | null = null;
   let own: { key: string; list: LibraryExercise[] } | null = null;
   let prefs: { key: string; map: Map<string, ExercisePref> } | null = null;
+  let counts: { key: string; set: CountedSets } | null = null;
   let merged: { key: string; byId: Map<string, LibraryExercise>; list: LibraryExercise[] } | null = null;
 
   const readCatalogue = () => {
@@ -148,6 +155,11 @@ export function createExerciseLibrary(engine: Engine, opts: { now?: () => string
     const key = engine.version(PREF_TABLES);
     if (prefs?.key !== key) prefs = { key, map: new Map(engine.aggregates('exercise_preference', {}).map(({ value }) => [value.exerciseId, value])) };
     return prefs.map;
+  };
+  const readCounted = () => {
+    const key = engine.version(COUNT_TABLES);
+    if (counts?.key !== key) counts = { key, set: countedSetTypes(setCountsOf(engine.read('set_type_counts', {}))) };
+    return counts.set;
   };
   const current = () => {
     const c = readCatalogue();
@@ -178,6 +190,7 @@ export function createExerciseLibrary(engine: Engine, opts: { now?: () => string
     all: () => current().list,
     get: (id) => current().byId.get(id),
     facts: (id) => current().byId.get(id),
+    counted: () => readCounted(),
     prefs: () => readPrefs(),
     own: (id) => ownDoc(id),
 

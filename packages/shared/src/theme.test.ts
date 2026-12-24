@@ -38,8 +38,12 @@ for (const theme of BUNDLED) {
     const c = themeColors(theme.colors, theme.tint);
     for (const bg of [c.canvas, c.surface, c.raised]) {
       assert.ok(contrastRatio(c.edge, bg) >= 3, `edge ${c.edge} on ${bg}`);
-      for (const fg of [c.ink, c.inkMuted, c.accent, c.danger, c.success, ...Object.values(c.setType)]) assert.ok(contrastRatio(fg, bg) >= 4.5, `${fg} on ${bg}`);
+      for (const fg of [c.ink, c.inkMuted, c.accent, c.danger, c.success, ...Object.values(c.setType), ...c.superset]) assert.ok(contrastRatio(fg, bg) >= 4.5, `${fg} on ${bg}`);
     }
+  });
+
+  test(`${theme.id}: a superset's letters clear 4.5:1 on their colours`, () => {
+    for (const bg of theme.colors.superset) assert.ok(contrastRatio(theme.colors.onAccent, bg) >= 4.5, bg);
   });
 
   test(`${theme.id}: a ticked set's tick clears 4.5:1 and its box 3:1 on surface`, () => {

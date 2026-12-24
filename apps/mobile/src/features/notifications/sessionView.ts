@@ -1,4 +1,4 @@
-import { setType, type Workout } from '@swole/shared';
+import { blocksOf, type CountedSets, type Workout } from '@swole/shared';
 import type { TimerRun } from '../workout/timer';
 
 /**
@@ -16,17 +16,17 @@ export interface SessionView {
   restDoneText: string;
 }
 
-const counted = (w: Workout) => w.exercises.flatMap((e) => e.sets.filter((s) => setType(s.type).counts));
-
 /** The first set not done yet, after the one just ticked when there is one. */
 function nextSet(w: Workout, after?: { exerciseId: string; setId: string }) {
-  const flat = w.exercises.flatMap((e) => e.sets.map((s, i) => ({ e, s, i })));
+  // In the order it is trained: a superset's sets one after the other, whoever they belong to.
+  const flat = blocksOf(w.exercises).flatMap((b) => b.turns.map((x) => ({ e: x.exercise, s: x.set, i: x.index })));
   const from = after ? flat.findIndex((x) => x.e.id === after.exerciseId && x.s.id === after.setId) + 1 : 0;
   return [...flat.slice(from), ...flat.slice(0, from)].find((x) => !x.s.doneAt) ?? null;
 }
 
-export function sessionView(w: Workout, run: TimerRun | null): SessionView {
-  const sets = counted(w);
+/** `counted`: the set types the user counts. */
+export function sessionView(w: Workout, run: TimerRun | null, counted: CountedSets): SessionView {
+  const sets = w.exercises.flatMap((e) => e.sets.filter((s) => counted.has(s.type)));
   const done = sets.filter((s) => s.doneAt).length;
   const title = w.name.trim() || 'Workout';
   const text = sets.length ? `${done} of ${sets.length} sets done` : 'Workout in progress';

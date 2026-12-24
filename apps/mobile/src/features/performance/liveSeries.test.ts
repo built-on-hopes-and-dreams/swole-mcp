@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exerciseSeries, type Workout } from '@swole/shared';
+import { COUNTED_BY_DEFAULT, exerciseSeries, type Workout } from '@swole/shared';
 import { chartPoints, liveSignature, withLive } from './liveSeries';
 
 const facts = { name: 'Bench', metrics: ['load', 'reps'], bodyFraction: 0, setTypes: ['main'], defaults: {} };
@@ -31,7 +31,7 @@ function workout(id: string, day: number, sets: [load: number, reps: number, don
     })),
   } as unknown as Workout;
 }
-const series = (ws: Workout[]) => exerciseSeries(ws, 'bench', lookup, 80);
+const series = (ws: Workout[]) => exerciseSeries(ws, 'bench', lookup, 80, COUNTED_BY_DEFAULT);
 const heaviest = (c: ReturnType<typeof withLive>) => c.find((x) => x.metric === 'heaviest')!;
 
 test('the running workout adds one last, live point per metric', () => {

@@ -76,7 +76,9 @@ export function sharedPlan(w: Pick<SharedWorkout, 'exercises' | 'startedAt' | 'e
       display: {},
       note: '',
       templateExerciseId: null,
-      sets: e.sets.map((s) => ({ id: s.id, type: s.type, values: s.values, restSec: null, note: '', doneAt: s.done ? at : null, templateSetId: null })),
+      supersetId: e.supersetId ?? null,
+      progression: null,
+      sets: e.sets.map((s) => ({ id: s.id, type: s.type, values: s.values, restSec: null, note: '', doneAt: s.done ? at : null, templateSetId: null, turn: s.turn ?? null })),
     })),
   };
 }

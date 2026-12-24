@@ -18,8 +18,8 @@ const exercise = (exerciseId: string, name: string, sets = 3): TemplateExercise 
   setTypes: ['main'],
   display: {},
   note: '',
-  templateExerciseId: null,
-  sets: Array.from({ length: sets }, () => ({ id: randomUUID(), type: 'main' as const, values: { load: 60, reps: 8 }, restSec: 90, note: '', templateSetId: null, doneAt: null })),
+  templateExerciseId: null, supersetId: null, progression: null,
+  sets: Array.from({ length: sets }, () => ({ id: randomUUID(), type: 'main' as const, values: { load: 60, reps: 8 }, restSec: 90, note: '', templateSetId: null, turn: null, doneAt: null })),
 });
 
 async function setup() {

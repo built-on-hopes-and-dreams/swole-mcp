@@ -1,4 +1,4 @@
-import { nextSetType, replacedExercise, setTypesFor, usableUnits, type ExercisePref, type MetricId, type SetTypeId, type SetValues, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { blockOf, nextSetType, replacedExercise, roundEnds, setTypesFor, tidySupersets, usableUnits, withBlockMoved, withSuperset, withoutExercise, withoutSet, withoutSuperset, type ExercisePref, type MetricId, type SetTypeId, type SetValues, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import type { CatalogExercise } from '../exercises/types';
 import { createTypingBuffer } from './typingBuffer';
 
@@ -13,10 +13,23 @@ export type PlanDoc = { exercises: WorkoutExercise[] };
 
 /** Everything the exercise card and set rows can change. */
 export interface PlanActions {
-  addExercise: (ex: CatalogExercise) => void;
+  /** Adds it at the end, or into the superset (or beside the exercise) `supersetWith` stands in. */
+  addExercise: (ex: CatalogExercise, supersetWith?: string) => void;
   replaceExercise: (instanceId: string, ex: CatalogExercise) => void;
   removeExercise: (instanceId: string) => void;
+  /** To a place among the plan's blocks: a superset moves whole and counts as one. */
   moveExercise: (instanceId: string, toIndex: number) => void;
+  /**
+   * Puts exercises in one superset, in this order (ADR 0070), or changes the one the first of them is in
+   * already; `setIds` is the order of all their sets, left out: as they were, or round by round.
+   */
+  setSuperset: (instanceIds: readonly string[], setIds?: readonly string[]) => void;
+  /** Every exercise of it by itself again. */
+  splitSuperset: (instanceId: string) => void;
+  /** One more set of each of the superset's exercises. */
+  addRound: (instanceId: string) => void;
+  /** The rest after each round of the superset. */
+  setRoundRest: (instanceId: string, restSec: number | null) => void;
   setNote: (instanceId: string, note: string) => void;
   setDisplayUnit: (instanceId: string, metric: MetricId, unit: string) => void;
   addSet: (instanceId: string) => void;
@@ -41,7 +54,7 @@ export interface PlanActions {
 }
 
 export function newSet(uuid: () => string, values: SetValues, from?: Pick<WorkoutSet, 'type' | 'restSec'>): WorkoutSet {
-  return { id: uuid(), type: from?.type ?? 'main', values: { ...values }, restSec: from?.restSec ?? null, note: '', doneAt: null, templateSetId: null };
+  return { id: uuid(), type: from?.type ?? 'main', values: { ...values }, restSec: from?.restSec ?? null, note: '', doneAt: null, templateSetId: null, turn: null };
 }
 
 /** The user's settings for an exercise, if any (favourite, pinned note, units, default rest). */
@@ -62,8 +75,34 @@ export function exerciseFromCatalog(uuid: () => string, ex: CatalogExercise, pre
     display: preferredDisplay(ex, pref),
     note: '',
     templateExerciseId: null,
+    supersetId: null,
+    progression: null,
     sets: Array.from({ length: ex.defaultSetCount }, () => newSet(uuid, ex.defaults, { type: 'main', restSec: pref?.restSec ?? null })),
   };
+}
+
+/** The superset a change to these exercises is about: the one the first of them is in. */
+export function supersetIdFor(exercises: readonly WorkoutExercise[], instanceIds: readonly string[]): string | null {
+  const b = instanceIds.map((id) => blockOf(exercises, id)).find((x) => x?.superset);
+  return b?.key ?? null;
+}
+
+/** What each set of a superset rests, with this rest after every round. */
+export function roundRests(exercises: readonly WorkoutExercise[], instanceId: string, restSec: number | null): Map<string, number | null> {
+  const turns = blockOf(exercises, instanceId)?.turns ?? [];
+  const ends = new Set(roundEnds(turns).map((s) => s.id));
+  return new Map(turns.map((x) => [x.set.id, ends.has(x.set.id) ? restSec : null]));
+}
+
+/** A new set copies the last set: the usual "same again". After a warm-up, the next is a working set. */
+function withNewSet(exercises: readonly WorkoutExercise[], instanceId: string, uuid: () => string): WorkoutExercise[] {
+  return tidySupersets(
+    exercises.map((e) => {
+      if (e.id !== instanceId) return e;
+      const last = e.sets.at(-1);
+      return { ...e, sets: [...e.sets, newSet(uuid, last?.values ?? {}, { type: nextSetType(last?.type) as SetTypeId, restSec: last?.restSec ?? null })] };
+    }),
+  );
 }
 
 const mapExercise = <D extends PlanDoc>(d: D, instanceId: string, fn: (e: WorkoutExercise) => WorkoutExercise): D => ({
@@ -114,30 +153,37 @@ export function createPlanActions<D extends PlanDoc>({
     edit(fn);
   };
   return {
-    addExercise: (c) => doc((d) => ({ ...d, exercises: [...d.exercises, exerciseFromCatalog(uuid, c, prefs(c.id))] })),
+    addExercise: (c, supersetWith) =>
+      doc((d) => {
+        const e = exerciseFromCatalog(uuid, c, prefs(c.id));
+        const exercises = [...d.exercises, e];
+        const b = supersetWith ? blockOf(d.exercises, supersetWith) : undefined;
+        return { ...d, exercises: b ? withSuperset(exercises, { id: b.superset ? b.key : uuid(), instanceIds: [...b.exercises.map((x) => x.id), e.id] }) : exercises };
+      }),
     replaceExercise: (instanceId, c) =>
       // The same swap the running workout's command makes (shared `replacedExercise`).
       ex(instanceId, (e) => replacedExercise(e, { exercise: c, own: c.custom, deleted: c.deleted, version: null, pref: prefs(c.id) as ExercisePref | undefined })),
-    removeExercise: (instanceId) => doc((d) => ({ ...d, exercises: d.exercises.filter((e) => e.id !== instanceId) })),
+    removeExercise: (instanceId) => doc((d) => ({ ...d, exercises: withoutExercise(d.exercises, instanceId) })),
     moveExercise: (instanceId, toIndex) =>
+      doc((d) => ({ ...d, exercises: withBlockMoved(d.exercises, instanceId, toIndex) })),
+    setSuperset: (instanceIds, setIds) =>
+      doc((d) => ({ ...d, exercises: withSuperset(d.exercises, { id: supersetIdFor(d.exercises, instanceIds) ?? uuid(), instanceIds, setIds }) })),
+    splitSuperset: (instanceId) => doc((d) => ({ ...d, exercises: withoutSuperset(d.exercises, instanceId) })),
+    addRound: (instanceId) =>
       doc((d) => {
-        const list = [...d.exercises];
-        const from = list.findIndex((e) => e.id === instanceId);
-        if (from < 0) return d;
-        const [item] = list.splice(from, 1);
-        list.splice(Math.max(0, Math.min(list.length, toIndex)), 0, item!);
-        return { ...d, exercises: list };
+        let exercises = d.exercises;
+        for (const m of blockOf(exercises, instanceId)?.exercises ?? []) exercises = withNewSet(exercises, m.id, uuid);
+        return { ...d, exercises };
+      }),
+    setRoundRest: (instanceId, restSec) =>
+      doc((d) => {
+        const rests = roundRests(d.exercises, instanceId, restSec);
+        return { ...d, exercises: d.exercises.map((e) => (e.sets.some((s) => rests.has(s.id)) ? { ...e, sets: e.sets.map((s) => ({ ...s, restSec: rests.get(s.id) ?? null })) } : e)) };
       }),
     setNote: (instanceId, note) => ex(instanceId, (e) => ({ ...e, note })),
     setDisplayUnit: (instanceId, metric, unit) => ex(instanceId, (e) => ({ ...e, display: { ...e.display, [metric]: unit } })),
-    addSet: (instanceId) =>
-      ex(instanceId, (e) => {
-        // A new set copies the last set: the usual "same again". After a warm-up, the next is a working set.
-        const last = e.sets[e.sets.length - 1];
-        const type = nextSetType(last?.type) as SetTypeId;
-        return { ...e, sets: [...e.sets, newSet(uuid, last?.values ?? {}, { type, restSec: last?.restSec ?? null })] };
-      }),
-    removeSet: (instanceId, setId) => ex(instanceId, (e) => ({ ...e, sets: e.sets.filter((s) => s.id !== setId) })),
+    addSet: (instanceId) => doc((d) => ({ ...d, exercises: withNewSet(d.exercises, instanceId, uuid) })),
+    removeSet: (_instanceId, setId) => doc((d) => ({ ...d, exercises: withoutSet(d.exercises, setId) })),
     setSetType: (instanceId, setId, type) => set(instanceId, setId, (s) => ({ ...s, type })),
     setRest: (instanceId, setId, restSec) => set(instanceId, setId, (s) => ({ ...s, restSec })),
     setRestAll: (instanceId, restSec) => ex(instanceId, (e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, restSec })) })),

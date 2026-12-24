@@ -34,7 +34,7 @@ export function usePerformanceSeries(exerciseId: string) {
       // Values read in the units the exercise was last shown in (its kg/lb choice).
       const latest = workouts.reduce<(typeof workouts)[number] | null>((a, w) => (!a || compareInstants(w.startedAt, a.startedAt) > 0 ? w : a), null);
       const display = latest?.exercises.find((e) => e.exerciseId === exerciseId)?.display ?? {};
-      return { series: exerciseSeries(workouts, exerciseId, lookupFacts(library), kg), names: new Map(workouts.map((w) => [w.id, w.name])), display };
+      return { series: exerciseSeries(workouts, exerciseId, lookupFacts(library), kg, library.counted()), names: new Map(workouts.map((w) => [w.id, w.name])), display };
     },
     [exerciseId, kg, library],
     LIBRARY_TABLES,
@@ -52,8 +52,8 @@ function useLiveSeries(exerciseId: string) {
   return useMemo(() => {
     const w = sig ? scope.activeWorkout.getState().workout : null;
     if (!w) return { id: null, series: [] as PerfSeries[] };
-    return { id: w.id, series: exerciseSeries([w as Workout], exerciseId, lookupFacts(scope.library), kg) };
-  }, [sig, kg, exerciseId, scope]);
+    return { id: w.id, series: exerciseSeries([w as Workout], exerciseId, lookupFacts(scope.library), kg, scope.library.counted()) };
+  }, [sig, kg, exerciseId, scope, scope.library.counted()]);
 }
 
 /** The running workout's medal for this metric on its live point, if it holds one right now. */

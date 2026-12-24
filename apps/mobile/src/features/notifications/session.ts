@@ -1,6 +1,7 @@
 import { AppState } from 'react-native';
 import { notificationPath } from '@swole/shared';
 import { WorkoutSession } from '../../../modules/workout-session';
+import type { ExerciseLibrary } from '../exercises/library';
 import type { ActiveWorkoutStore } from '../workout/active';
 import { workoutTimer } from '../workout/timer';
 import { sameView, sessionView, type SessionView } from './sessionView';
@@ -16,7 +17,7 @@ import { NOTIFICATION_SCHEME } from './links';
  * stops it, and sign-out (`NotificationsHost`). The first sync with no workout clears whatever a
  * previous run of the app left behind.
  */
-export function startWorkoutSession(active: ActiveWorkoutStore): () => void {
+export function startWorkoutSession(active: ActiveWorkoutStore, library: Pick<ExerciseLibrary, 'counted'>): () => void {
   const native = WorkoutSession;
   if (!native) return () => {};
   const link = `${NOTIFICATION_SCHEME}://${notificationPath({ kind: 'active-workout' })}`;
@@ -32,7 +33,7 @@ export function startWorkoutSession(active: ActiveWorkoutStore): () => void {
       return;
     }
     synced = true;
-    const view = sessionView(w, workoutTimer.get());
+    const view = sessionView(w, workoutTimer.get(), library.counted());
     if (sameView(view, shown)) return;
     shown = view;
     native.show(view.title, view.text, view.startedAtMs, view.restEndsAtMs, view.restTotalMs, view.restText, view.restDoneText, link);

@@ -16,7 +16,7 @@ import { BodyProgress, DietProgress, SleepProgress, TogetherProgress, TrainingPr
 import { nightsOf } from '../../../../features/sleep/types';
 import { useFinishedLocal } from '../../../../features/workout/history';
 import { finishedWorkouts } from '../../../../features/workout/read';
-import { useExerciseFacts } from '../../../../features/exercises/catalog';
+import { useStatBasis } from '../../../../features/exercises/catalog';
 import { dayOfAt } from '../../../../features/body/format';
 import { useUserScope } from '../../../../user/UserScope';
 import { Chip } from '../../../../ui/Chip';
@@ -104,7 +104,7 @@ function LifestyleProgress() {
   const photos = usePhotos();
   const chosen = useChosenLifts();
   const together = useFinishedLocal(() => liftsOf(engine, library, chosen), [chosen.join(','), library], LIBRARY_TABLES);
-  const facts = useExerciseFacts();
+  const basis = useStatBasis();
   // The range's finished workouts, live: one an agent adds or edits through MCP shows as it syncs.
   const training = useFinishedLocal(
     () => finishedWorkouts(engine, { day: { gte: from, lte: day } }).map((w) => ({ day: dayOfAt(w.startedAt), workout: w })),
@@ -117,7 +117,7 @@ function LifestyleProgress() {
     const nights = nightsOf(sleep);
     const nightOn = (d: string) => nights.find((n) => n.isMain && n.shown && n.day === d)?.metrics.totalSleepS ?? null;
     const sessions = together.sessions.filter((s) => s.day >= from && s.day <= day);
-    const ctx = (w: Workout): StatContext => ({ facts, bodyMassKg: w.bodyMassKg });
+    const ctx = (w: Workout): StatContext => ({ ...basis, bodyMassKg: w.bodyMassKg });
     return {
       training: weeklyTraining(training, weeks, ctx),
       focus: trainingFocus(training, ctx),
@@ -125,7 +125,7 @@ function LifestyleProgress() {
       sleep: weeklySleep(nights, sleep.days, weeks),
       perf: sleepVsPerformance(sessions, sessionChanges(together.lifts.map((l) => l.points)), nightOn, sleep.needS),
     };
-  }, [body, summary, sleep, together, training, facts, day, from, range]);
+  }, [body, summary, sleep, together, training, basis, day, from, range]);
   const photoDays = [...new Set(photos.filter((p) => p.day >= from && p.day <= day).map((p) => p.day))];
   return (
     <View style={{ gap: t.space.xl }}>

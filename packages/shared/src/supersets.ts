@@ -5,6 +5,7 @@
  * the order it is trained (the cards, auto-advance, "Next: …") walks its blocks.
  */
 import { byPosition, freshKeys, keyBetween } from './db/positions.ts';
+import type { SetTypeId } from './set-types.ts';
 import type { WorkoutExercise, WorkoutSet } from './workout.ts';
 
 /** Exercises one superset may hold. */
@@ -97,6 +98,33 @@ export function roundOrder(exercises: readonly Pick<WorkoutExercise, 'sets'>[]):
 const straightOn = (at: Pick<Turn, 'member' | 'set'>, next: Pick<Turn, 'member' | 'set'> | undefined) =>
   !!next && (next.member > at.member || (next.member === at.member && (next.set.type === 'drop' || (at.set.type === 'left' && next.set.type === 'right') || (at.set.type === 'right' && next.set.type === 'left'))));
 
+/** The sets a superset's rounds end with: the ones a rest belongs after. */
+export const roundEnds = (turns: readonly Turn[]): WorkoutSet[] => turns.filter((x, i) => !straightOn(x, turns[i + 1])).map((x) => x.set);
+
+/** An exercise's sets put into a superset's order: its nth round goes in the superset's nth, the ones past its last at the end. */
+function joined(turns: readonly Turn[], e: Pick<WorkoutExercise, 'sets'>): WorkoutSet[] {
+  const parts: Turn[][] = [];
+  turns.forEach((x, i) => {
+    if (i === 0 || !straightOn(turns[i - 1]!, x)) parts.push([]);
+    parts.at(-1)!.push(x);
+  });
+  const all = (type: SetTypeId) => (part: Turn[]) => part.every((x) => x.set.type === type);
+  const lead = parts.findIndex((p) => !all('warmup')(p));
+  const from = lead < 0 ? parts.length : lead;
+  let to = parts.length;
+  while (to > from && all('cooldown')(parts[to - 1]!)) to--;
+  const own = rounds(e.sets);
+  const sets = (list: Turn[][]) => list.flat().map((x) => x.set);
+  return [
+    ...sets(parts.slice(0, from)),
+    ...own.before,
+    ...parts.slice(from, to).flatMap((p, n) => [...p.map((x) => x.set), ...(own.rounds[n] ?? [])]),
+    ...own.rounds.slice(to - from).flat(),
+    ...sets(parts.slice(to)),
+    ...own.after,
+  ];
+}
+
 /**
  * The rests of a superset: none between its exercises, and one after each round, the longest any of
  * its sets had. Written into the sets, so what is planned is what the timer does and each stays editable.
@@ -115,11 +143,24 @@ function placed(order: readonly { id: string }[]): Map<string, string> {
   return new Map(order.map((s, i) => [s.id, keys[i]!]));
 }
 
+/** The order a superset already has, whoever left taken out and whoever joined at its end added; round by round for a new one, or one whose exercises changed places. */
+function orderKept(exercises: readonly WorkoutExercise[], id: string, named: readonly WorkoutExercise[]): WorkoutSet[] {
+  const was = blocksOf(exercises).find((b) => b.superset && b.key === id);
+  const stay = was?.exercises.filter((e) => named.some((x) => x.id === e.id)) ?? [];
+  if (stay.length < 2 || stay.some((e, i) => named[i]!.id !== e.id)) return roundOrder(named);
+  let turns = was!.turns.filter((x) => stay.some((e) => e.id === x.exercise.id)).map((x): Turn => ({ ...x, member: stay.findIndex((e) => e.id === x.exercise.id) }));
+  named.slice(stay.length).forEach((e, n) => {
+    const at = new Map([...turns.map((x) => [x.set.id, x] as const), ...e.sets.map((set, index): [string, Turn] => [set.id, { exercise: e, member: stay.length + n, set, index }])]);
+    turns = joined(turns, e).map((s) => at.get(s.id)!);
+  });
+  return turns.map((x) => x.set);
+}
+
 export interface SupersetOf {
   id: string;
   /** Its exercises, in order: two or more. */
   instanceIds: readonly string[];
-  /** Every set of them in the order it is done; left out, round by round. */
+  /** Every set of them in the order it is done; left out: the order it has, with who joins added round by round. */
   setIds?: readonly string[];
   /** Keep the rests as they are (an editor that already set them). */
   keepRests?: boolean;
@@ -139,9 +180,11 @@ export function withSuperset<E extends WorkoutExercise>(plan: readonly E[], { id
     return e;
   });
   const sets = new Map(named.flatMap((e) => e.sets.map((s) => [s.id, s] as const)));
-  const order = setIds ? setIds.map((x) => sets.get(x)!) : roundOrder(named);
+  const order = setIds ? setIds.map((x) => sets.get(x)!) : orderKept(exercises, id, named);
   const place = placed(order);
-  let members = named.map((e) => edited(e, id, (s) => ({ ...s, turn: place.get(s.id)! })));
+  // An exercise's own sets stand in the order they are done, so its first set is always number 1.
+  const inOrder = (e: E): E => ({ ...e, sets: [...e.sets].sort((a, b) => byPosition({ position: a.turn!, id: a.id }, { position: b.turn!, id: b.id })) });
+  let members = named.map((e) => inOrder(edited(e, id, (s) => ({ ...s, turn: place.get(s.id)! }))));
   if (!keepRests) {
     const rest = withRoundRests(blocksOf(members)[0]!.turns);
     members = members.map((e) => edited(e, id, (s) => ({ ...s, restSec: rest.get(s.id)! })));
@@ -180,6 +223,19 @@ export function takenOut<E extends WorkoutExercise>(exercises: readonly E[], ins
 /** The plan without an exercise; its superset closes up. */
 export const withoutExercise = <E extends WorkoutExercise>(exercises: readonly E[], instanceId: string): E[] =>
   takenOut(exercises, instanceId).filter((e) => e.id !== instanceId);
+
+/** The plan without a set. Where a superset's round ended with it, the set before it ends the round now, and takes its rest. */
+export function withoutSet<E extends WorkoutExercise>(exercises: readonly E[], setId: string): E[] {
+  const b = blocksOf(exercises).find((x) => x.turns.some((y) => y.set.id === setId));
+  const at = b?.superset ? b.turns.findIndex((x) => x.set.id === setId) : 0;
+  const before = at > 0 ? b!.turns[at - 1]!.set : null;
+  const rest = at > 0 ? b!.turns[at]!.set.restSec : null;
+  return exercises.map((e) =>
+    e.sets.some((s) => s.id === setId || s.id === before?.id)
+      ? { ...e, sets: e.sets.filter((s) => s.id !== setId).map((s) => (s.id === before?.id && s.restSec === null && rest !== null ? { ...s, restSec: rest } : s)) }
+      : e,
+  );
+}
 
 /**
  * Makes a plan's supersets whole after any change to its exercises or sets: a group stands together, a

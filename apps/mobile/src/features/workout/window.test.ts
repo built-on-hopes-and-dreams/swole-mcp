@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import { COUNTED_BY_DEFAULT } from '@swole/shared';
 // Home's stats card (ADR 0067): which workouts a window holds, how it compares, and what it says when
 // there is nothing to compare with.
 import { test } from 'node:test';
@@ -9,7 +10,7 @@ import { comparedSince, moved, trainingWindow } from './window';
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const facts: StatContext['facts'] = () => ({ loadFraction: 0, bodyFraction: 0, metrics: ['load', 'reps'], muscles: [{ slug: 'mid-chest', share: 0.75 }, { slug: 'triceps', share: 0.25 }] }) as never;
-const ctx = () => ({ facts, bodyMassKg: 80 });
+const ctx = () => ({ facts, counted: COUNTED_BY_DEFAULT, bodyMassKg: 80 });
 let n = 0;
 const workout = (daysAgo: number, { minutes = 60, load = 100, reps = 10, distance }: { minutes?: number; load?: number; reps?: number; distance?: number } = {}): Workout => {
   const start = NOW - daysAgo * DAY;
@@ -26,7 +27,7 @@ test('a window holds its own days, and is set against as many days before it', (
   const w = trainingWindow(list, { now: NOW, days: 7, firstStart: list.at(-1)!.startedAt, ctx });
   assert.deepEqual(w.totals, { workouts: 2, volumeKg: 2000, durationMs: 90 * 60_000, distanceM: 0 });
   assert.deepEqual(w.change, { workouts: 0, volumeKg: 0, durationMs: -30 * 60_000, distanceM: -5000 });
-  assert.equal(w.work.get('mid-chest'), 1500);
+  assert.deepEqual(w.work.get('mid-chest'), { left: 750, right: 750 });
   assert.equal(w.shortSince, null);
   // The first workout ever lies inside the days compared with: said, since they hold less.
   assert.equal(trainingWindow(list.slice(0, 3), { now: NOW, days: 7, firstStart: list[2]!.startedAt, ctx }).shortSince, list[2]!.startedAt);

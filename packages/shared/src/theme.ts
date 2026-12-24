@@ -55,6 +55,12 @@ export interface ThemeTokens {
      * keeps its type's colour when done. Each clears 4.5:1 on surface and raised.
      */
     setType: Record<SetTypeId, string>;
+    /**
+     * The exercises of a superset (ADR 0070), in order: A, B, C… (past the last, round again). An exercise's
+     * badge is this colour with `onAccent` on it, its rail the colour alone: each clears 4.5:1 on surface and
+     * raised, and carries `onAccent` at 4.5:1.
+     */
+    superset: readonly string[];
     /** One colour per sleep stage (the hypnogram, the stage bar): deep the darkest-reading, awake the warmest. */
     sleepStage: { awake: string; light: string; deep: string; rem: string; asleep: string; out_of_bed: string };
   };
@@ -203,6 +209,14 @@ export const GLYPH_SLOTS = [
   'arrow.back',
   'brand.mark',
   'chevron.down',
+  // Supersets, progression and timers (ADRs 0069 to 0071): exercises done together, split up again, put in order, a row's grip, weight going up, time this set, spoken aloud.
+  'link',
+  'unlink',
+  'order',
+  'grip',
+  'trend',
+  'stopwatch',
+  'voice',
   'check',
   'lock',
   'friends',

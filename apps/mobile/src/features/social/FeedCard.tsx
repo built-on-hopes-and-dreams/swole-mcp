@@ -99,7 +99,7 @@ export function PostSets({ workout: w, units }: { workout: SharedWorkout; units:
 export function PostScore({ workout: w, units, whole, facts }: { workout: SharedWorkout; units: ResolvedUnits; whole: boolean; facts: PostCatalog }) {
   const t = useTheme();
   const plan = useMemo(() => sharedPlan(w), [w]);
-  const stats = workoutStats(plan, { facts, bodyMassKg: null }, units);
+  const stats = workoutStats(plan, { facts, counted: new Set(w.counted), bodyMassKg: null }, units);
   const head = headlineOf(stats);
   const prs = recordAchievements(w.records).length;
   const medal = bestMedal(w.records);

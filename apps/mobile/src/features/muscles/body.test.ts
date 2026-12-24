@@ -113,13 +113,11 @@ test('colours: rest is grey, more work is stronger, a choice is lit and the rest
   assert.equal(heatOf(0, 10), 0);
   assert.equal(heatOf(3, 0), 0);
   assert.ok(heatOf(0.01, 10) > 0.2 && heatOf(5, 10) > heatOf(2, 10) && heatOf(10, 10) === 1);
-  const palette = { rest: '#404040', worked: '#C0FF00', lit: '#FFFFFF' };
-  const { looks } = bodyLooks(['soleus', 'mid-chest'], new Map([['mid-chest', 4]]), null, palette);
-  assert.deepEqual([...looks].map((n) => Math.round(n * 255)), [64, 64, 64, 255, 192, 255, 0, 255]);
-  const { looks: with1, lit } = bodyLooks(['soleus', 'mid-chest'], new Map(), { kind: 'group', id: 'calves' }, palette);
-  assert.equal(with1[3], 1);
-  assert.ok(with1[7]! < 0.5);
-  assert.deepEqual([...lit], [1, 0]);
+  // Each half by its own work: only the left chest was trained here.
+  assert.deepEqual([...bodyLooks(['soleus', 'mid-chest'], new Map([['mid-chest', { left: 4, right: 0 }]]), null)], [0, 0, 1, 0, 1, 0, 1, 0]);
+  const picked = bodyLooks(['soleus', 'mid-chest'], new Map(), { kind: 'group', id: 'calves' });
+  assert.deepEqual([...picked.subarray(0, 4)], [0, 0, 1, 1]);
+  assert.ok(picked[6]! < 0.5 && picked[7] === 0);
 });
 
 function scene(o: { still?: boolean; draw?: () => void } = {}) {
@@ -139,7 +137,7 @@ function scene(o: { still?: boolean; draw?: () => void } = {}) {
       onFail: (e) => failures.push(e),
       still: o.still ?? false,
     },
-    { ...FRONT, looks: new Float32Array(4), lit: new Float32Array(1) },
+    { ...FRONT, looks: new Float32Array(4) },
   );
   let now = 0;
   const run = (max = 600) => {

@@ -135,7 +135,7 @@ function asGroups(slugs: readonly string[]): MuscleGroupId[] {
  */
 export default function EditExercise() {
   const t = useTheme();
-  const params = useLocalSearchParams<{ id?: string; name?: string; add?: string; replace?: string; target?: string }>();
+  const params = useLocalSearchParams<{ id?: string; name?: string; add?: string; replace?: string; superset?: string; target?: string }>();
   const { library, engine, marks } = useUserScope();
   const insets = useSafeAreaInsets();
   const { actions } = usePlanTarget(planTargetOf(params.target));
@@ -232,7 +232,7 @@ export default function EditExercise() {
   const useTwin = () => {
     if (!twin) return;
     if (params.replace) actions.replaceExercise(params.replace, twin);
-    else if (params.add) actions.addExercise(twin);
+    else if (params.add) actions.addExercise(twin, params.superset);
     if (params.replace || params.add) router.back();
     else router.replace({ pathname: '/exercise/[id]', params: { id: twin.id } });
   };
@@ -270,7 +270,7 @@ export default function EditExercise() {
     const ex = library.get(saved.id);
     if (ex) embedOnSave(ex);
     if (ex && params.replace) actions.replaceExercise(params.replace, ex);
-    else if (ex && params.add) actions.addExercise(ex);
+    else if (ex && params.add) actions.addExercise(ex, params.superset);
     router.back();
   };
 

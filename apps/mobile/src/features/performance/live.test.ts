@@ -31,8 +31,8 @@ async function setup(exercise: Omit<TemplateExercise, 'id' | 'sets' | 'templateE
   const ex: TemplateExercise = {
     ...exercise,
     id: randomUUID(),
-    templateExerciseId: null,
-    sets: Array.from({ length: 2 }, () => ({ id: randomUUID(), type: 'main' as const, values, restSec: null, note: '', templateSetId: null, doneAt: null })),
+    templateExerciseId: null, supersetId: null, progression: null,
+    sets: Array.from({ length: 2 }, () => ({ id: randomUUID(), type: 'main' as const, values, restSec: null, note: '', templateSetId: null, turn: null, doneAt: null })),
   };
   templates.editor.actions.open(null, { name: exercise.name, note: '', exercises: [ex] });
   const saved = await templates.editor.actions.save();
@@ -59,7 +59,7 @@ async function setup(exercise: Omit<TemplateExercise, 'id' | 'sets' | 'templateE
 }
 
 test('live medals: a tick makes news, a reset clears it, finishing keeps the medals', async () => {
-  const { active, live, start, finish, act } = await setup({ exerciseId: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: '' }, { load: 100, reps: 5 });
+  const { active, live, start, finish, act } = await setup({ exerciseId: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: '', supersetId: null, progression: null }, { load: 100, reps: 5 });
   const news: MedalNews[] = [];
   const batches: MedalNews[][] = [];
   const cleared: string[] = [];
@@ -116,7 +116,7 @@ test('live medals: a tick makes news, a reset clears it, finishing keeps the med
 });
 
 test('live medals: the finish stores what the live ranking showed, with the body weight of the latest weigh-in by the start', async () => {
-  const { engine, library, active, live, start, finish, act, clockIso } = await setup({ exerciseId: 'cat-dip', name: 'Dips', metrics: ['added_load', 'reps'], setTypes: ['main'], display: {}, note: '' }, { added_load: 10, reps: 8 });
+  const { engine, library, active, live, start, finish, act, clockIso } = await setup({ exerciseId: 'cat-dip', name: 'Dips', metrics: ['added_load', 'reps'], setTypes: ['main'], display: {}, note: '', supersetId: null, progression: null }, { added_load: 10, reps: 8 });
   // The account's manual source, as sign-up makes it on the server (the snapshot brings it).
   engine.sql.runSync(`INSERT INTO data_sources (owner_id, id, kind, label) VALUES (?, ?, 'manual', 'Swole')`, ME, randomUUID());
   // Weigh-ins written at other offsets than the workouts: the phone orders and compares them by instant.

@@ -8,7 +8,7 @@ import type { ExerciseLibrary } from '../exercises/library';
  * The library gives each exercise's facts as they are now; a workout's own weigh-in wins over the
  * profile's body mass for its bodyweight sets.
  */
-export type FactsLibrary = Pick<ExerciseLibrary, 'get'>;
+export type FactsLibrary = Pick<ExerciseLibrary, 'get' | 'counted'>;
 
 export const lookupFacts =
   (library: FactsLibrary) =>
@@ -28,7 +28,7 @@ export function workoutsBefore(engine: Engine, exerciseId: string, w: Pick<Worko
 /** Every board entry of an exercise's earlier workouts. */
 export function entriesBefore(engine: Engine, library: FactsLibrary, exerciseId: string, w: Pick<Workout, 'id' | 'startedAt'>, fallbackBodyMassKg: number | null): PerfEntry[] {
   const factsOf = factsOrLogged(lookupFacts(library));
-  return workoutsBefore(engine, exerciseId, w).flatMap((x) => workoutEntries(x, exerciseId, factsOf(exerciseId, x), x.bodyMassKg ?? fallbackBodyMassKg));
+  return workoutsBefore(engine, exerciseId, w).flatMap((x) => workoutEntries(x, exerciseId, factsOf(exerciseId, x), x.bodyMassKg ?? fallbackBodyMassKg, library.counted()));
 }
 
 /** Ranks of every set and session total of `w`, against the workouts before it. */
@@ -38,5 +38,6 @@ export function rankAgainstLog(engine: Engine, library: FactsLibrary, w: Workout
     history ?? ((id) => entriesBefore(engine, library, id, w, fallbackBodyMassKg)),
     factsOrLogged(lookupFacts(library)),
     w.bodyMassKg ?? fallbackBodyMassKg,
+    library.counted(),
   );
 }

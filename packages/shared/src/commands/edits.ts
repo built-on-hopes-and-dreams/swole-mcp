@@ -148,6 +148,14 @@ export function templateEdits(templateId: string, base: TemplateDraftContent | n
     const wasSets = new Map(was.sets.map((s) => [s.id, s]));
     const nowIds = new Set(e.sets.map((s) => s.id));
     for (const s of was.sets) if (!nowIds.has(s.id)) out.push(edit('remove_template_set', { setId: s.id }));
+    // Sets put in another order (a superset reordered, then split up): the set_template_superset below does it for one that stands.
+    const same = e.sets.filter((s) => wasSets.has(s.id));
+    const at = new Map(was.sets.map((s, i) => [s.id, i]));
+    const still = increasing(same.map((s) => at.get(s.id)!));
+    if (!turns.has(e.sets[0]?.id ?? ''))
+      same.forEach((s, j) => {
+        if (!still.has(j)) out.push(edit('move_template_set', { setId: s.id, afterId: j > 0 ? same[j - 1]!.id : null }));
+      });
     e.sets.forEach((s, j) => {
       const prev = wasSets.get(s.id);
       if (!prev) {

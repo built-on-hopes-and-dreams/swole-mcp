@@ -12,7 +12,7 @@ import { exerciseLine, historyLine } from '../exercises/present';
 import { exerciseNames, planSummary } from '../templates/format';
 import { workoutDate } from '../workout/WorkoutList';
 import { headlineOf, lengthOf, workoutStats } from '../workout/format';
-import { useExerciseFacts } from '../exercises/catalog';
+import { useStatBasis } from '../exercises/catalog';
 import { useProfile } from '../profile/data';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { Tile } from './Shelf';
@@ -141,8 +141,8 @@ export function RoutineTile({ name, overview, next, width, onPress }: { name: st
 export function WorkoutTile({ workout: w, width, onPress }: { workout: Workout; width: number; onPress: () => void }) {
   const t = useTheme();
   const { profile, units } = useProfile();
-  const facts = useExerciseFacts();
-  const head = headlineOf(workoutStats(w, { facts, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }, units));
+  const basis = useStatBasis();
+  const head = headlineOf(workoutStats(w, { ...basis, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }, units));
   const headText = head.id === 'sets' ? `${head.text} sets` : head.text;
   const medal = bestMedal(w.records);
   const prs = medal ? recordAchievements(w.records).length : 0;

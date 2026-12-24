@@ -8,7 +8,7 @@ import { exerciseSeries, progressKind, relativeSeries, type LiftPoint, type Work
 import type { Engine } from '../../data/engine';
 import { dayOfAt } from '../body/format';
 import type { ExerciseLibrary } from '../exercises/library';
-import { lookupFacts } from '../performance/records';
+import { lookupFacts, type FactsLibrary } from '../performance/records';
 import { workoutsWith } from '../workout/read';
 
 export const LIFTS_DRAFT = { kind: 'progress', id: 'lifts' } as const;
@@ -48,15 +48,15 @@ export interface LiftView {
 }
 
 /** One chosen lift's series from the whole log (a missing exercise shows by id with no points). */
-export function liftView(id: string, workouts: readonly Workout[], library: Pick<ExerciseLibrary, 'get'>): LiftView {
-  const e1rm = exerciseSeries(workouts, id, lookupFacts(library), null).find((s) => s.metric === 'e1rm');
+export function liftView(id: string, workouts: readonly Workout[], library: FactsLibrary): LiftView {
+  const e1rm = exerciseSeries(workouts, id, lookupFacts(library), null, library.counted()).find((s) => s.metric === 'e1rm');
   const points = (e1rm?.points ?? []).map((p) => ({ workoutId: p.workoutId, at: p.at, value: p.value }));
   const mass = new Map(workouts.map((w) => [w.id, w.bodyMassKg ?? null]));
   return { id, name: library.get(id)?.name ?? id, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
 }
 
 /** The chosen lifts' views and every session that had one of them (its day for the night before). */
-export function liftsOf(engine: Engine, library: Pick<ExerciseLibrary, 'get'>, ids: readonly string[]): { lifts: LiftView[]; sessions: { workoutId: string; day: string }[] } {
+export function liftsOf(engine: Engine, library: FactsLibrary, ids: readonly string[]): { lifts: LiftView[]; sessions: { workoutId: string; day: string }[] } {
   const sessions = new Map<string, string>();
   const lifts = ids.map((id) => {
     const workouts = workoutsWith(engine, id);

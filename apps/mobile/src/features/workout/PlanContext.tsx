@@ -1,6 +1,6 @@
 import { createContext, use, type ReactNode } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
-import type { Medal, PerfRank } from '@swole/shared';
+import type { Medal, PerfRank, WorkoutExercise } from '@swole/shared';
 import type { PlanKind } from '../live/fields';
 import type { LiveRecordsState } from '../performance/live';
 import type { PlanActions } from './planEdits';
@@ -29,6 +29,10 @@ export interface PlanEditor {
   };
   /** Opens the exercise picker to replace this exercise. */
   replace?: (instanceId: string) => void;
+  /** Opens it to add one to a superset with this exercise (ADR 0070). */
+  addTo?: (instanceId: string) => void;
+  /** The plan's exercises now, for a sheet that picks among them. */
+  exercises?: () => readonly WorkoutExercise[];
   /** View only: the medal a set earned (ADR 0024). */
   medal?: (setId: string) => Medal | undefined;
   /** View only: how a completed set ranked, metric by metric (the set detail). */

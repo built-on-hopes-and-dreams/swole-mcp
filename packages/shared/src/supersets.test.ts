@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blocksOf, memberLetter, roundOrder, tidySupersets, withBlockMoved, withSuperset, withoutExercise, withoutSuperset } from './supersets.ts';
+import { blocksOf, memberLetter, roundOrder, tidySupersets, withBlockMoved, withSuperset, withoutExercise, withoutSet, withoutSuperset } from './supersets.ts';
 import type { SetTypeId } from './set-types.ts';
 import type { WorkoutExercise } from './workout.ts';
 
@@ -25,6 +25,8 @@ test('sets take the order the lifter gives them, and an uneven count is no troub
   const plan = withSuperset([ex('a', [M, M, M]), ex('b', [M])], { id: 'g', instanceIds: ['a', 'b'], setIds: ['a1', 'a2', 'b1', 'a3'], keepRests: true });
   assert.deepEqual(order(plan), ['a1 a2 b1 a3']);
   assert.ok(rests(plan).every((r) => r === 90), 'rests left as they are');
+  const swapped = withSuperset(plan, { id: 'g', instanceIds: ['a', 'b'], setIds: ['a3', 'b1', 'a1', 'a2'] });
+  assert.deepEqual(swapped[0]!.sets.map((s) => s.id), ['a3', 'a1', 'a2'], 'its own sets are numbered as they are done');
   assert.deepEqual(roundOrder([ex('a', [M, M, M]), ex('b', [M])]).map((s) => s.id), ['a1', 'b1', 'a2', 'a3']);
 });
 
@@ -60,6 +62,21 @@ test('a new set takes its place after the one before it, at the end when it is t
   assert.deepEqual(order(mid), ['a1 ax b1 a2 b2']);
   const first = tidySupersets(plan.map((e) => (e.id === 'b' ? { ...e, sets: [fresh('b0'), ...e.sets] } : e)));
   assert.deepEqual(order(first), ['b0 a1 b1 a2 b2']);
+});
+
+test('an exercise that joins goes into the rounds there are, and the order already there stays', () => {
+  const plan = withSuperset([ex('a', [M, M, M]), ex('b', [M, M]), ex('c', ['warmup', M, M, M])], { id: 'g', instanceIds: ['a', 'b'], setIds: ['a1', 'a2', 'b1', 'a3', 'b2'] });
+  assert.deepEqual(rests(plan).slice(0, 5), [90, null, 90, null, 90]);
+  const three = withSuperset(plan, { id: 'g', instanceIds: ['a', 'b', 'c'] });
+  assert.deepEqual(order(three), ['c1 a1 c2 a2 b1 c3 a3 b2 c4']);
+  // Changing who is first starts the rounds again.
+  assert.deepEqual(order(withSuperset(plan, { id: 'g', instanceIds: ['b', 'a'] })), ['b1 a1 b2 a2 a3', 'c1 c2 c3 c4']);
+});
+
+test('removing the set a round ended with leaves the round its rest', () => {
+  const plan = withSuperset([ex('a', [M, M]), ex('b', [M, M])], { id: 'g', instanceIds: ['a', 'b'] });
+  assert.deepEqual(rests(withoutSet(plan, 'b1')), [90, null, 90]);
+  assert.deepEqual(rests(withoutSet(plan, 'a1')), [90, null, 90]);
 });
 
 test('a superset moves whole', () => {

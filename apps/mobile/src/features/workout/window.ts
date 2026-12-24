@@ -2,7 +2,7 @@
  * The dashboard's sliding window (ADR 0067): what was done in the last 7, 14 or 30 days, set against the
  * same number of days just before them.
  */
-import { WORKOUT_STATS, muscleStimulus, stimulusByMuscle, type MuscleSlug, type StatContext, type Workout } from '@swole/shared';
+import { WORKOUT_STATS, addWork, muscleStimulus, stimulusByMuscle, type MuscleSlug, type SideWork, type StatContext, type Workout } from '@swole/shared';
 
 export const WINDOWS = [7, 14, 30] as const;
 export type WindowDays = (typeof WINDOWS)[number];
@@ -26,7 +26,7 @@ export interface TrainingWindow {
   /** Set when training began inside the days compared with, so they hold less than a whole window: when that was. */
   shortSince: string | null;
   /** Work per muscle in the window. */
-  work: Map<MuscleSlug, number>;
+  work: Map<MuscleSlug, SideWork>;
 }
 
 const stat = (id: 'volume' | 'distance') => WORKOUT_STATS.find((s) => s.id === id)!;
@@ -48,8 +48,8 @@ export function trainingWindow(workouts: readonly Workout[], { now, days, firstS
   const inside = workouts.filter((w) => at(w) >= since);
   const totals = totalsOf(inside, ctx);
   const before = totalsOf(workouts.filter((w) => at(w) >= comparedSince(now, days) && at(w) < since), ctx);
-  const work = new Map<MuscleSlug, number>();
-  for (const w of inside) for (const [slug, v] of stimulusByMuscle(muscleStimulus(w, ctx(w)))) work.set(slug, (work.get(slug) ?? 0) + v);
+  const work = new Map<MuscleSlug, SideWork>();
+  for (const w of inside) for (const [slug, v] of stimulusByMuscle(muscleStimulus(w, ctx(w)))) work.set(slug, addWork(work.get(slug), v));
   const comparable = firstStart !== null && Date.parse(firstStart) < since;
   const change = comparable
     ? {

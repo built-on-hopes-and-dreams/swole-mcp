@@ -3,13 +3,13 @@ import { Pressable, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
-import { muscleStimulus, stimulusByGroup, stimulusByMuscle, type MuscleGroupStimulus, type MuscleShare, type Workout } from '@swole/shared';
+import { addWork, evenWork, muscleStimulus, stimulusByGroup, stimulusByMuscle, type MuscleGroupStimulus, sideText, type MuscleShare, type SideWork, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { accentFill } from '../../ui/energy';
 import { Collapsible } from '../../ui/Collapsible';
 import { draggedOffset, settledPage } from '../../ui/pages/settle';
 import { Body, Kicker, Label } from '../../ui/Text';
-import { useExerciseFacts } from '../exercises/catalog';
+import { useStatBasis } from '../exercises/catalog';
 import { MuscleBody } from '../muscles/MuscleBody';
 import { MuscleReadout } from '../muscles/MuscleReadout';
 import type { Selection } from '../muscles/selection';
@@ -60,17 +60,17 @@ export function MuscleSummary({
   const [open, setOpen] = useState(defaultOpen);
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
-  const facts = useExerciseFacts();
+  const basis = useStatBasis();
   // Recomputed only when the exercises change, not on every render of the screen around it.
-  const stimulus = useMemo((): Record<string, number> => {
+  const stimulus = useMemo((): Record<string, SideWork> => {
     if (!ready) return {};
     if (muscles) {
-      const shares: Record<string, number> = {};
-      for (const m of muscles) shares[m.slug] = (shares[m.slug] ?? 0) + m.share;
+      const shares: Record<string, SideWork> = {};
+      for (const m of muscles) shares[m.slug] = addWork(shares[m.slug], evenWork(m.share));
       return shares;
     }
-    return muscleStimulus(workout, { facts, bodyMassKg });
-  }, [ready, muscles, workout?.exercises, facts, bodyMassKg]); // eslint-disable-line react-hooks/exhaustive-deps
+    return muscleStimulus(workout, { ...basis, bodyMassKg });
+  }, [ready, muscles, workout?.exercises, basis, bodyMassKg]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => stimulusByGroup(stimulus), [stimulus]);
   const work = useMemo(() => stimulusByMuscle(stimulus), [stimulus]);
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -215,19 +215,22 @@ const shareText = (v: number, total: number) => (total > 0 ? `${Math.round((v / 
 function GroupRow({ group: g, max, total }: { group: MuscleGroupStimulus; max: number; total: number }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
+  // Named only where one side did more; even sides need no words.
+  const uneven = sideText(g.work);
   return (
     <View>
       <Pressable
         onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={[g.label, shareText(g.value, total), `${g.muscles.length} muscles`].filter(Boolean).join(', ')}
+        accessibilityLabel={[g.label, shareText(g.value, total), uneven, `${g.muscles.length} muscles`].filter(Boolean).join(', ')}
         style={({ pressed }) => ({ paddingVertical: 6, gap: 4, opacity: pressed ? 0.6 : 1 })}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
           <Body weight="700" style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>
             {g.label}
           </Body>
+          {uneven ? <Label>{uneven}</Label> : null}
           {total > 0 ? <Label tone="ink">{shareText(g.value, total)}</Label> : null}
           <Chevron open={open} small />
         </View>
@@ -241,6 +244,7 @@ function GroupRow({ group: g, max, total }: { group: MuscleGroupStimulus; max: n
                 <Body tone="muted" style={{ flex: 1, fontSize: 13 }} numberOfLines={1}>
                   {m.label}
                 </Body>
+                {sideText(m.work) ? <Label>{sideText(m.work)}</Label> : null}
                 {total > 0 ? <Label>{shareText(m.value, total)}</Label> : null}
               </View>
               <Bar pct={max > 0 ? m.value / max : 0} thin />

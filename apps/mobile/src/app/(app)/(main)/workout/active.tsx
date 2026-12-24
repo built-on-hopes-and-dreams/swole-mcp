@@ -6,10 +6,10 @@ import { useStore, type StoreApi } from 'zustand';
 import type { MyPrivacyResponse, ResolvedUnits, StatContext, Workout } from '@swole/shared';
 import type { ActiveWorkoutStore } from '../../../../features/workout/active';
 import { useUserScope } from '../../../../user/UserScope';
-import { useExerciseFacts } from '../../../../features/exercises/catalog';
+import { useStatBasis, type StatBasis } from '../../../../features/exercises/catalog';
 import { useProfile } from '../../../../features/profile/data';
 import { useActiveWorkout, useWorkoutActions } from '../../../../features/workout/hooks';
-import { PlanCards, usePlanCards, useReorderRow } from '../../../../features/workout/PlanCards';
+import { PlanCards, cardKeys, usePlanCards, useReorderRow } from '../../../../features/workout/PlanCards';
 import { AudienceChoice } from '../../../../features/social/WorkoutSharing';
 import { usePrivacy } from '../../../../features/social/data';
 import { useLiveValue } from '../../../../lib/useLiveValue';
@@ -18,7 +18,8 @@ import { PlanEditorProvider, type PlanEditor } from '../../../../features/workou
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
 import { keypad } from '../../../../ui/keypad/keypadState';
-import { INDEX_W, ROW_GAP, cardContentInset } from '../../../../features/workout/ExerciseCard';
+import { cardContentInset } from '../../../../features/workout/ExerciseCard';
+import { INDEX_W, ROW_GAP } from '../../../../features/workout/SetRow';
 import { CLOCK_MIN_SCALE, HEADER_TEXT_MAX } from '../../../../features/workout/headerClock';
 import { WorkoutTimer } from '../../../../features/workout/WorkoutTimer';
 import { WorkoutTitleInput } from '../../../../features/workout/WorkoutTitleInput';
@@ -67,7 +68,7 @@ export default function ActiveWorkout() {
   const leaving = !live && last.current !== null;
   const w = live ?? last.current;
   const { profile, units: rawUnits } = useProfile();
-  const facts = useExerciseFacts();
+  const basis = useStatBasis();
   const units = useMemo(() => rawUnits, [JSON.stringify(rawUnits)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Cards open independently: opening one never moves another, so the tapped header stays put.
   const { openIds, setOpenIds, toggle, hold } = usePlanCards(() => {
@@ -83,12 +84,14 @@ export default function ActiveWorkout() {
   const openRef = useRef(openIds);
   openRef.current = openIds;
   const heights = useRef(new Map<string, () => number>());
-  const [reveal, setReveal] = useState({ id: '', n: 0 });
+  const [reveal, setReveal] = useState<{ ids: readonly string[]; n: number }>({ ids: [], n: 0 });
   const applyRef = useRef<(a: Advance) => void>(() => {});
   applyRef.current = (a) => {
-    if (openRef.current.has(a.collapse)) reserve(heights.current.get(a.collapse)?.() ?? 0);
+    // The card reports its height under one of its exercises.
+    const height = a.collapse.map((id) => heights.current.get(id)).find((h) => h);
+    if (a.collapse.some((id) => openRef.current.has(id))) reserve(height?.() ?? 0);
     setOpenIds((cur) => applyAdvance(cur, a));
-    if (a.open) setReveal((r) => ({ id: a.open!, n: r.n + 1 }));
+    if (a.open) setReveal((r) => ({ ids: a.open!, n: r.n + 1 }));
   };
   const [advance] = useState(() =>
     createAutoAdvance({
@@ -112,7 +115,7 @@ export default function ActiveWorkout() {
     },
     [advance],
   );
-  const keys = useMemo(() => w?.exercises.map((e) => e.id) ?? [], [w?.exercises]);
+  const keys = useMemo(() => cardKeys(w?.exercises ?? NO_EXERCISES), [w?.exercises]);
   const renderRow = useReorderRow(w?.exercises ?? NO_EXERCISES, true);
 
   const workoutId = w?.id ?? '';
@@ -123,8 +126,10 @@ export default function ActiveWorkout() {
       actions,
       live: { workoutId, complete: actions.completeSet, reset: actions.resetSet, records: scope.liveRecords },
       replace: (id) => router.push({ pathname: '/workout/add', params: { replace: id } }),
+      addTo: (id) => router.push({ pathname: '/workout/add', params: { superset: id } }),
+      exercises: () => scope.activeWorkout.getState().workout?.exercises ?? NO_EXERCISES,
     }),
-    [actions, workoutId, scope.liveRecords],
+    [actions, workoutId, scope],
   );
   useRecordNotices(units);
   const records = useLiveRecordCount();
@@ -132,7 +137,7 @@ export default function ActiveWorkout() {
   // A start shows its workout on the frame it is tapped (or doesn't start): there is no blank frame to wait in.
   if (!w) return <NothingRunning />;
 
-  const ctx = { facts, bodyMassKg: profile.bodyMassKg };
+  const ctx = { ...basis, bodyMassKg: profile.bodyMassKg };
   const stats = workoutStats(w, ctx, units);
 
   return (
@@ -228,7 +233,7 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
   const t = useTheme();
   const dialog = useDialog();
   const { profile } = useProfile();
-  const facts = useExerciseFacts();
+  const basis = useStatBasis();
   const scope = useUserScope();
   const actions = useWorkoutActions();
   // The end sheet stays open while privacy loads: it reads it live.
@@ -243,7 +248,7 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
         workoutId={w.id}
         units={units}
         bodyMassKg={profile.bodyMassKg}
-        facts={facts}
+        basis={basis}
         privacy={privacy}
         onKeepGoing={() => close()}
         onEnded={(finish) =>
@@ -374,7 +379,7 @@ function EndSheet({
   workoutId,
   units,
   bodyMassKg,
-  facts,
+  basis,
   privacy: privacyStore,
   onKeepGoing,
   onEnded,
@@ -384,7 +389,7 @@ function EndSheet({
   workoutId: string;
   units: ResolvedUnits;
   bodyMassKg: number | null;
-  facts: StatContext['facts'];
+  basis: StatBasis;
   /** The account's privacy settings, for who sees the workout (undefined while they load). */
   privacy: StoreApi<{ value: MyPrivacyResponse | undefined }>;
   onKeepGoing: () => void;
@@ -402,9 +407,11 @@ function EndSheet({
   const { style: shakeStyle, shake } = useShake();
   const [missing, setMissing] = useState(false);
   if (!w || w.id !== workoutId) return null;
-  const stats = workoutStats(w, { facts, bodyMassKg }, units);
-  const total = w.exercises.reduce((n, e) => n + e.sets.length, 0);
-  const left = total - stats.sets.value;
+  const stats = workoutStats(w, { ...basis, bodyMassKg }, units);
+  // What was ticked, whether or not its type counts in the totals.
+  const sets = w.exercises.flatMap((e) => e.sets);
+  const done = sets.filter((s) => s.doneAt).length;
+  const left = sets.length - done;
 
   return (
     <View style={{ gap: t.space.md }}>
@@ -424,7 +431,7 @@ function EndSheet({
       <SessionClock workout={w} size={32} />
       <StatStrip
         stats={[
-          { label: 'Sets', value: `${stats.sets.text}/${total}` },
+          { label: 'Sets', value: `${done}/${sets.length}` },
           { label: 'Volume', value: stats.volume.text },
           { label: 'Exercises', value: stats.exercises.text },
         ]}

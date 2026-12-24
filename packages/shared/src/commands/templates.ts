@@ -15,7 +15,7 @@ import { PLAN_EXERCISES_MAX, PLAN_SETS_MAX, metricIdSchema, workoutExerciseSchem
 import { workoutById, type Loaded } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import { buildExercises, libraryFor, planOut, templateExerciseInput } from './plan.ts';
-import { tidySupersets, withoutExercise } from '../supersets.ts';
+import { tidySupersets, withoutExercise, withoutSet } from '../supersets.ts';
 import { splitFields, supersetFields, supersetMade, supersetSplit } from './supersets.ts';
 import {
   addable,
@@ -503,7 +503,23 @@ export const removeTemplateSet = defineCommand({
   annotations: { ...write, destructiveHint: true },
   async run(input, tx) {
     const s = await templateSet(tx, input.setId);
-    tx.delete('template_sets', { id: s.id });
+    const cur = (await liveTemplate(tx, s.template_id)).value;
+    await tx.put('template', cur, { ...cur, exercises: withoutSet(cur.exercises, s.id), updatedAt: tx.now });
+    return { notices: [] };
+  },
+});
+
+export const moveTemplateSet = defineCommand({
+  name: 'move_template_set',
+  title: 'Move a set in a template',
+  description: 'Moves a set after another of the same exercise (null: first). In a superset, set_template_superset orders the sets.',
+  ...appOnly,
+  input: z.strictObject({ setId: z.uuid(), afterId: z.uuid().nullable() }),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    const s = await templateSet(tx, input.setId);
+    tx.update('template_sets', { id: s.id }, { position: await positionAfter(tx, 'template_sets', { template_exercise_id: s.template_exercise_id }, input.afterId, s.id) });
     touch(tx, s.template_id);
     return { notices: [] };
   },
@@ -633,6 +649,7 @@ export const TEMPLATE_COMMANDS = [
   addTemplateSet,
   updateTemplateSet,
   removeTemplateSet,
+  moveTemplateSet,
   setTemplateSuperset,
   splitTemplateSuperset,
   saveWorkoutAsTemplate,

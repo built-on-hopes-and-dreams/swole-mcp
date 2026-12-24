@@ -17,7 +17,7 @@ import { scheduledRefSchema, type ScheduledRef } from '../routines.ts';
 import { countedSetTypes, setTypeIdSchema, type CountedSets } from '../set-types.ts';
 import { setCountsOf } from '../db/aggregates.ts';
 import { pastSessions, progressed, progressionProblem, readLater, type PastSession } from '../progression.ts';
-import { blocksOf, tidySupersets, withBlockMoved, withSuperset, withoutExercise } from '../supersets.ts';
+import { blocksOf, tidySupersets, withBlockMoved, withSuperset, withoutExercise, withoutSet } from '../supersets.ts';
 import { workoutFromTemplate, type Template } from '../templates.ts';
 import { COMPANIONS_MAX, PLAN_EXERCISES_MAX, WORKOUT_MAX_HOURS, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
 import { atWorkoutOffset, checkDoneAt, checkScheduled, checkWorkoutTimes, isoTime, latestWeighIn, workoutById, workoutsWhere, type Loaded } from './data.ts';
@@ -853,8 +853,8 @@ export const removeWorkoutSet = defineCommand({
   annotations: { ...write, destructiveHint: true },
   async run(input, tx) {
     const { s } = await setOf(tx, input.setId);
-    tx.delete('workout_sets', { id: s.id });
-    touch(tx, s.workout_id);
+    const cur = (await workoutById(tx, s.workout_id))!.value;
+    await tx.put('workout', cur, { ...cur, exercises: withoutSet(cur.exercises, s.id), updatedAt: tx.now });
     return { notices: [] };
   },
 });

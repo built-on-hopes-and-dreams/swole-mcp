@@ -6,8 +6,10 @@ import {
   fromSI,
   headlineStat,
   metric,
+  setCount,
   type MetricId,
   type ResolvedUnits,
+  type SetTypeId,
   type StatContext,
   type UnitId,
   type Workout,
@@ -86,7 +88,24 @@ export const durationOf = (w: Pick<Workout, 'startedAt' | 'endedAt'>, now = Date
 export const lengthOf = (w: Pick<Workout, 'startedAt' | 'endedAt'>, now = Date.now()) =>
   formatLength((w.endedAt ? Date.parse(w.endedAt) : now) - Date.parse(w.startedAt));
 
-export function setCountLine(e: { sets: readonly { values: Partial<Record<MetricId, number>> }[]; metrics: readonly MetricId[] }, units: ResolvedUnits): string {
+/** "4 sets": left and right are one, done one side at a time. */
+export const setsLabel = (sets: readonly { type: SetTypeId }[]) => {
+  const n = setCount(sets);
+  return `${n} ${n === 1 ? 'set' : 'sets'}`;
+};
+
+/** A set's values in the exercise's units: "60 kg × 8 reps". Empty without any. */
+export const setValuesLine = (e: Pick<WorkoutExercise, 'metrics' | 'display'>, values: Partial<Record<MetricId, number>>, units: ResolvedUnits) =>
+  e.metrics
+    .flatMap((m) => {
+      const v = values[m];
+      if (v == null) return [];
+      const u = unitFor(m, e, units);
+      return [u == null ? `${v} ${metric(m).label.toLowerCase()}` : formatSI(u, v)];
+    })
+    .join(' × ');
+
+export function setCountLine(e: { sets: readonly { type: SetTypeId; values: Partial<Record<MetricId, number>> }[]; metrics: readonly MetricId[] }, units: ResolvedUnits): string {
   const first = e.sets[0];
   if (!first) return 'No sets';
   const parts = e.metrics
@@ -97,7 +116,7 @@ export function setCountLine(e: { sets: readonly { values: Partial<Record<Metric
       return u == null ? `${v} ${metric(m).label.toLowerCase()}` : formatSI(u, v);
     })
     .filter(Boolean);
-  return `${e.sets.length} × ${parts.join(' · ')}`;
+  return `${setCount(e.sets)} × ${parts.join(' · ')}`;
 }
 
 /** Quick picks under the rest wheels, seconds. Any other value is one wheel-turn away. */

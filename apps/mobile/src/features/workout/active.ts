@@ -1,10 +1,10 @@
 import { createStore, type StoreApi } from 'zustand';
-import { commandUuid, exerciseOwner, localIsoTime, startedWorkout, toLibraryEntry, type LibraryEntry, type MetricId, type Notice, type ScheduledRef, type Template, type Workout } from '@swole/shared';
+import { blockOf, blocksOf, commandUuid, exerciseOwner, localIsoTime, pastSessions, readNow, startedWorkout, toLibraryEntry, type LibraryEntry, type MetricId, type Notice, type ScheduledRef, type Template, type Workout } from '@swole/shared';
 import type { Engine, RunOptions } from '../../data/engine';
 import type { PlanLinkIds } from '../templates/templates';
 import { keepEqual } from '../../lib/keepEqual';
 import type { CatalogExercise } from '../exercises/types';
-import type { PlanActions } from './planEdits';
+import { roundRests, supersetIdFor, type PlanActions } from './planEdits';
 import { WORKOUT_TABLES } from './read';
 
 /**
@@ -91,7 +91,9 @@ function optimisticStart(engine: Engine, changeId: string, startedAt: string, te
     if (e) library.set(id, toLibraryEntry(e, engine.aggregate('exercise_preference', { exercise_id: id })));
   }
   let n = 0;
-  return startedWorkout({ name: '', scheduled }, { startedAt, uuid: () => commandUuid(changeId, ++n), template: tpl, library });
+  // What was done before of the exercises whose rule sets today's targets: read here as the command reads it.
+  const past = (e: LibraryEntry['exercise']) => readNow(pastSessions(e.id, { startedAt, metrics: e.metrics }), (q) => engine.read(q.table, q.where, q.order, q.limit));
+  return startedWorkout({ name: '', scheduled }, { startedAt, uuid: () => commandUuid(changeId, ++n), template: tpl, library, past });
 }
 
 /** RN-free so node tests can drive it: the caller hands in the engine and a way to hear the app went to the background (returns stop). */
@@ -159,18 +161,43 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
   };
 
   const plan: PlanActions = {
-    addExercise: (ex: CatalogExercise) =>
+    addExercise: (ex: CatalogExercise, supersetWith) =>
       act(() => {
         const w = current();
-        if (w) void run('add_workout_exercise', { workoutId: w.id, exerciseId: ex.id });
+        if (!w) return;
+        const b = supersetWith ? blockOf(w.exercises, supersetWith) : undefined;
+        if (!b) return void run('add_workout_exercise', { workoutId: w.id, exerciseId: ex.id });
+        const groupId = engine.uuid();
+        void engine
+          .run<{ instanceId: string }>('add_workout_exercise', { workoutId: w.id, exerciseId: ex.id, afterId: b.exercises.at(-1)!.id }, { groupId })
+          .then(({ output }) => engine.run('set_workout_superset', { workoutId: w.id, instanceIds: [...b.exercises.map((e) => e.id), output.instanceId], ...(b.superset ? { supersetId: b.key } : {}) }, { groupId }))
+          .catch(warn('adding to a superset'));
       }),
     replaceExercise: (instanceId, ex) => act(() => void run('replace_workout_exercise', { instanceId, exerciseId: ex.id })),
     removeExercise: (instanceId) => act(() => void run('remove_workout_exercise', { instanceId })),
     moveExercise: (instanceId, toIndex) =>
       act(() => {
-        const list = (current()?.exercises ?? []).filter((e) => e.id !== instanceId);
+        const list = blocksOf(current()?.exercises ?? []).filter((b) => b.exercises.every((e) => e.id !== instanceId));
         const at = Math.max(0, Math.min(list.length, toIndex));
-        void run('move_workout_exercise', { instanceId, afterId: at === 0 ? null : list[at - 1]!.id });
+        void run('move_workout_exercise', { instanceId, afterId: at === 0 ? null : list[at - 1]!.exercises[0]!.id });
+      }),
+    setSuperset: (instanceIds, setIds) =>
+      act(() => {
+        const w = current();
+        if (!w) return;
+        const supersetId = supersetIdFor(w.exercises, instanceIds);
+        void run('set_workout_superset', { workoutId: w.id, instanceIds: [...instanceIds], ...(setIds ? { setIds: [...setIds] } : {}), ...(supersetId ? { supersetId } : {}) });
+      }),
+    splitSuperset: (instanceId) => act(() => void run('split_workout_superset', { instanceId })),
+    addRound: (instanceId) =>
+      act(() => {
+        const members = blockOf(current()?.exercises ?? [], instanceId)?.exercises ?? [];
+        void engine.runAll(members.map((e) => ({ name: 'add_workout_set', input: { instanceId: e.id } })), { groupId: engine.uuid() }).catch(warn('add_workout_set'));
+      }),
+    setRoundRest: (instanceId, restSec) =>
+      act(() => {
+        const rests = [...roundRests(current()?.exercises ?? [], instanceId, restSec)];
+        void engine.runAll(rests.map(([setId, sec]) => ({ name: 'update_workout_set', input: { setId, restSec: sec } })), { groupId: engine.uuid() }).catch(warn('update_workout_set'));
       }),
     setNote: (instanceId, note) => act(() => void run('update_workout_exercise', { instanceId, note })),
     setDisplayUnit: (instanceId, metric, unit) => act(() => void run('update_workout_exercise', { instanceId, display: { [metric]: unit } })),

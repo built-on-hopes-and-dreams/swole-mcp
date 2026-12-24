@@ -34,11 +34,15 @@ export function useExerciseLookup(): (id: string) => LibraryExercise | undefined
   return useMemo(() => (id: string) => library.get(id), [library, v]);
 }
 
-/** Facts lookup for stats; a new function whenever the library changes, so memos recompute. */
-export function useExerciseFacts(): StatContext['facts'] {
+/**
+ * What every total, chart and muscle picture is worked out from, beside the body weight: the exercises'
+ * facts and the set types the user counts (ADR 0068). New whenever either changes, so memos recompute.
+ */
+export type StatBasis = Pick<StatContext, 'facts' | 'counted'>;
+export function useStatBasis(): StatBasis {
   const { library } = useUserScope();
   const v = useLibraryVersion();
-  return useMemo(() => (id: string) => library.get(id), [library, v]);
+  return useMemo(() => ({ facts: (id: string) => library.get(id), counted: library.counted() }), [library, v]);
 }
 
 export function useExercisePrefs(): ReadonlyMap<string, ExercisePref> {

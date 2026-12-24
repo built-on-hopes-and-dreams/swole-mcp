@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { muscleSlugLabel, topLevelGroupIdOf, type MuscleSlug } from '@swole/shared';
+import { NO_WORK, addWork, muscleSlugLabel, sideText, topLevelGroupIdOf, totalWork, type MuscleSlug, type SideWork } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
 import { ChipRow } from '../../ui/ChipRow';
@@ -11,15 +11,18 @@ import { groupOf, wholeOf, type Chosen, type Selection } from './selection';
  * Under the 3D body: what is chosen and its part of the work, and every layer under the finger, from the
  * skin in, so a muscle that lies under others is one tap away. With nothing chosen, what the colours mean.
  */
-export function MuscleReadout({ work, selection, onSelect, none }: { work: ReadonlyMap<MuscleSlug, number>; selection: Selection | null; onSelect: (s: Selection) => void; none: string }) {
+export function MuscleReadout({ work, selection, onSelect, none }: { work: ReadonlyMap<MuscleSlug, SideWork>; selection: Selection | null; onSelect: (s: Selection) => void; none: string }) {
   const t = useTheme();
   if (!selection) return <Key />;
   const { chosen, layers } = selection;
   const group = groupOf(chosen);
   let total = 0;
-  for (const v of work.values()) total += v;
-  let mine = 0;
-  for (const slug of slugsOf(chosen)) mine += work.get(slug) ?? 0;
+  for (const v of work.values()) total += totalWork(v);
+  let sides = NO_WORK;
+  for (const slug of slugsOf(chosen)) sides = addWork(sides, work.get(slug) ?? NO_WORK);
+  const mine = totalWork(sides);
+  // Named only where one side did more: even sides need no words.
+  const uneven = sideText(sides);
   const share = total > 0 ? (mine / total) * 100 : 0;
   // The group of the front muscle first, unless that muscle is all of it, then the pile.
   const top = wholeOf(topLevelGroupIdOf(layers[0]!));
@@ -32,7 +35,10 @@ export function MuscleReadout({ work, selection, onSelect, none }: { work: Reado
           {chosen.kind === 'muscle' && wholeOf(group).kind === 'group' ? <Label>{muscleSlugLabel(group)}</Label> : null}
           <Body weight="700">{muscleSlugLabel(chosen.kind === 'group' ? chosen.id : chosen.slug)}</Body>
         </View>
-        <Label tone={mine > 0 ? 'accent' : 'muted'}>{mine > 0 ? `${share < 1 ? 'Under 1' : Math.round(share)}% of the work` : none}</Label>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Label tone={mine > 0 ? 'accent' : 'muted'}>{mine > 0 ? `${share < 1 ? 'Under 1' : Math.round(share)}% of the work` : none}</Label>
+          {uneven ? <Label tone="ink">{uneven}</Label> : null}
+        </View>
       </View>
       <ChipRow accessibilityLabel="Muscles under your finger, from the skin in" shown={Math.max(0, chips.findIndex(isChosen))}>
         {chips.map((c) => (

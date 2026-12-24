@@ -49,7 +49,7 @@ function fullRebuild(engine: Engine, library: ExerciseLibrary, bodyMassKg: numbe
   const out = new Map<string, ReturnType<typeof summarizeExercise>>();
   for (const id of ids) {
     const e = library.get(id);
-    const s = summarizeExercise(id, ws.filter((w) => w.exercises.some((x) => x.exerciseId === id)), e && { metrics: e.metrics, bodyFraction: e.bodyFraction }, bodyMassKg);
+    const s = summarizeExercise(id, ws.filter((w) => w.exercises.some((x) => x.exerciseId === id)), e && { metrics: e.metrics, bodyFraction: e.bodyFraction }, bodyMassKg, library.counted());
     if (s.sessions > 0) out.set(id, s);
   }
   return out;
@@ -133,6 +133,15 @@ test('stats stay equal to a full rebuild through every way the facts or workouts
   // 3. Body mass changes (old workouts without their own weigh-in use it).
   mass = 90;
   assertFresh(engine, library, mass, 'after a body mass change');
+
+  // The user chooses to count warm-ups (their profile's row came with the first sync).
+  engine.sql.runSync('INSERT INTO profiles (owner_id, username, unit_system, created_at, version) VALUES (?, ?, ?, ?, 1)', ME, 'sam', 'metric', tick());
+  const sets = () => [...readExerciseStats(engine, library, mass).values()].reduce((n, s) => n + s.sets, 0);
+  await engine.run('log_workout', { name: 'W', startedAt: tick(), endedAt: tick(), exercises: [{ exerciseId: 'cat-bench', sets: [{ type: 'warmup', values: { load: 40, reps: 10 } }] }] });
+  const without = sets();
+  await engine.run('update_profile', { setCounts: { warmup: true } });
+  assert.equal(sets(), without + 1, 'the choice re-derives every total');
+  assertFresh(engine, library, mass, 'after a choice of what counts');
 
   // 4. Workouts change: one deleted, one new.
   await engine.run('delete_workout', { workoutId: w2.id });

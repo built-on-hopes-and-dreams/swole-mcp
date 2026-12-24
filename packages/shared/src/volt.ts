@@ -37,6 +37,8 @@ export const VOLT_COLORS: ThemeSourceColors = {
     failure: '#FF5A4E',
     cooldown: '#4BE08A',
   },
+  // Told apart at a glance and by colour-blind eyes next to the letter each carries.
+  superset: ['#2FD3C6', '#FF9A4D', '#C9A6FF', '#FFD84D', '#6FB4FF', '#FF8AD8'],
   // Cool and deep for sleep, warm for waking (lifestyle 2.10 hypnogram).
   sleepStage: { awake: '#FFB020', light: '#5AA9FF', deep: '#3D5AFE', rem: '#B394FF', asleep: '#7FB2FF', out_of_bed: '#939CAB' },
 };

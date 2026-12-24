@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { useExerciseFacts } from '../../../../../features/exercises/catalog';
+import { useStatBasis } from '../../../../../features/exercises/catalog';
 import { useProfile } from '../../../../../features/profile/data';
 import { useTemplate } from '../../../../../features/templates/hooks';
 import { saveTemplateFrom } from '../../../../../features/templates/fromWorkout';
@@ -44,7 +44,7 @@ export default function WorkoutDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const w = useWorkout(id);
   const { profile, units } = useProfile();
-  const facts = useExerciseFacts();
+  const basis = useStatBasis();
   const from = useTemplate(w?.templateId);
   const { engine, templates, library, marks } = useUserScope();
   const insets = useSafeAreaInsets();
@@ -83,7 +83,7 @@ export default function WorkoutDetail() {
     );
   }
 
-  const stats = workoutStats(w, { facts, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }, units);
+  const stats = workoutStats(w, { ...basis, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }, units);
   const head = headlineOf(stats);
   const saveAsTemplate = async () => {
     try {

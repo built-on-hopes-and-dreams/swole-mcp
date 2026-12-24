@@ -1,5 +1,6 @@
+import { z } from 'zod';
 import { createStore, type StoreApi } from 'zustand';
-import { aggregateTables, templateEdits, uniqueTemplateName, type Plan, type Template, type TemplateDraftContent, type WorkoutExercise } from '@swole/shared';
+import { aggregateTables, templateEdits, uniqueTemplateName, workoutExerciseSchema, type Plan, type Template, type TemplateDraftContent, type WorkoutExercise } from '@swole/shared';
 import type { Engine, GroupCommand } from '../../data/engine';
 import { createPlanActions, type PlanActions, type PrefLookup } from '../workout/planEdits';
 
@@ -160,7 +161,10 @@ export function createTemplateStore(engine: Engine, o: { now?: () => string; /**
 }
 
 function createTemplateEditor(engine: Engine, templates: Omit<TemplateStore, 'editor' | 'dispose'>, now: () => string, prefs?: PrefLookup): TemplateEditorStore {
-  const restored = engine.drafts.get<TemplateDraft>(DRAFT.kind, DRAFT.id);
+  // Kept by the version of the app that wrote it: read as today's shape, or not at all.
+  const kept = engine.drafts.get<TemplateDraft>(DRAFT.kind, DRAFT.id);
+  const rows = kept && z.object({ exercises: z.array(workoutExerciseSchema), base: z.object({ exercises: z.array(workoutExerciseSchema) }).nullable() }).safeParse(kept);
+  const restored = kept && rows?.success ? { ...kept, exercises: rows.data.exercises, base: kept.base && { ...kept.base, exercises: rows.data.base!.exercises } } : null;
   const store = createStore<TemplateEditorState>(() => ({ draft: restored, dirty: restored != null }));
 
   let timer: ReturnType<typeof setTimeout> | null = null;

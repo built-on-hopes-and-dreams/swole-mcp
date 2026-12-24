@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { bestMedal, formatSI, muscleSlugLabel, muscleStimulus, recordAchievements, setVolumeKg, type Workout } from '@swole/shared';
-import { useExerciseFacts } from '../../../../../features/exercises/catalog';
+import { totalWork, bestMedal, formatSI, muscleSlugLabel, muscleStimulus, recordAchievements, setVolumeKg, type Workout } from '@swole/shared';
+import { useStatBasis } from '../../../../../features/exercises/catalog';
 import { useProfile } from '../../../../../features/profile/data';
 import { durationOf, headlineOf, supportingStats, unitFor, workoutStats } from '../../../../../features/workout/format';
 import { useActiveWorkout } from '../../../../../features/workout/hooks';
@@ -44,7 +44,7 @@ export default function Recap() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const w = useWorkout(id);
   const { profile, units } = useProfile();
-  const facts = useExerciseFacts();
+  const basis = useStatBasis();
   const lastPlan = useActiveWorkout((s) => s.lastPlan);
   const lastPlanForeign = useActiveWorkout((s) => s.lastPlanForeign);
   const notice = useActiveWorkout((s) => s.finishNotice);
@@ -55,7 +55,7 @@ export default function Recap() {
   const agent = useLiveMarkView(marks, 'workouts', id);
   const prev = usePreviousTemplateWorkout(w);
   const bodyMassKg = w?.bodyMassKg ?? profile.bodyMassKg;
-  const lines = useMemo(() => (w ? exerciseLines(w, { facts, bodyMassKg }) : []), [w, facts, bodyMassKg]);
+  const lines = useMemo(() => (w ? exerciseLines(w, { ...basis, bodyMassKg }) : []), [w, basis, bodyMassKg]);
 
   if (!w) {
     return (
@@ -66,11 +66,11 @@ export default function Recap() {
   }
 
   // The weigh-in saved with the workout, if any: old workouts keep the numbers they had.
-  const ctx = { facts, bodyMassKg };
+  const ctx = { ...basis, bodyMassKg };
   const stats = workoutStats(w, ctx, units);
   const head = headlineOf(stats);
-  const moved = prev ? changeFrom(head.value, workoutStats(prev, { facts, bodyMassKg: prev.bodyMassKg ?? profile.bodyMassKg }, units)[head.id].value) : null;
-  const top = Object.entries(muscleStimulus(w, ctx)).sort((a, b) => b[1] - a[1])[0];
+  const moved = prev ? changeFrom(head.value, workoutStats(prev, { ...basis, bodyMassKg: prev.bodyMassKg ?? profile.bodyMassKg }, units)[head.id].value) : null;
+  const top = Object.entries(muscleStimulus(w, ctx)).sort((a, b) => totalWork(b[1]) - totalWork(a[1]))[0];
   const best = bestSet(w, ctx);
   const medals = recordAchievements(w.records).length;
   const medal = bestMedal(w.records);

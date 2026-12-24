@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { radarAxisOf, radarOf, type MuscleSlug } from '@swole/shared';
+import { radarAxisOf, radarOf, type MuscleSlug, type SideWork } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Body, Kicker } from '../../ui/Text';
 import { MuscleBody } from './MuscleBody';
@@ -15,7 +15,7 @@ const HEIGHT = 400;
  * Home, under the calendar (ADR 0067): the 3D body with every muscle trained in the chosen days, and how
  * that work divides over the body as a radar. The corner of the muscle chosen on the body lights up.
  */
-export function MusclesTrained({ days, work }: { days: number; work: ReadonlyMap<MuscleSlug, number> }) {
+export function MusclesTrained({ days, work }: { days: number; work: ReadonlyMap<MuscleSlug, SideWork> }) {
   const t = useTheme();
   const [selection, setSelection] = useState<Selection | null>(null);
   const [width, setWidth] = useState(0);

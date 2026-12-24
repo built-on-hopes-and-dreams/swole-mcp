@@ -1,4 +1,4 @@
-import { adoptedExercise, type CustomExercise, type Plan, type SetTypeId, type SharedWorkout, type WorkoutExercise } from '@swole/shared';
+import { adoptedExercise, tidySupersets, type CustomExercise, type Plan, type SetTypeId, type SharedWorkout, type WorkoutExercise } from '@swole/shared';
 import type { GroupCommand } from '../../data/engine';
 
 /** The user can log this exercise as it is (a catalogue exercise, or one of their own): its set types. */
@@ -34,6 +34,8 @@ export function planFromShared(
     adopted.set(exerciseId, made);
     return made;
   };
+  // The friend's superset gets an id of its own in the user's plan.
+  const supersets = new Map(w.exercises.flatMap((e) => (e.supersetId ? [[e.supersetId, ids.uuid()] as const] : [])));
   let skipped = 0;
   const exercises: WorkoutExercise[] = [];
   for (const e of w.exercises) {
@@ -52,8 +54,10 @@ export function planFromShared(
       display: {},
       note: '',
       templateExerciseId: null,
-      sets: e.sets.map((s) => ({ id: ids.uuid(), type: setTypes.includes(s.type) ? s.type : 'main', values: { ...s.values }, restSec: null, note: '', doneAt: null, templateSetId: null })),
+      supersetId: e.supersetId ? supersets.get(e.supersetId)! : null,
+      progression: null,
+      sets: e.sets.map((s) => ({ id: ids.uuid(), type: setTypes.includes(s.type) ? s.type : 'main', values: { ...s.values }, restSec: null, note: '', doneAt: null, templateSetId: null, turn: s.turn ?? null })),
     });
   }
-  return { plan: { exercises }, adopt, skipped };
+  return { plan: { exercises: tidySupersets(exercises) }, adopt, skipped };
 }

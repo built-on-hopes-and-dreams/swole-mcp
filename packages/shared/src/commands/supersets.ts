@@ -7,7 +7,7 @@ import { CommandError } from './define.ts';
 
 export const supersetFields = {
   instanceIds: z.array(z.uuid()).min(2).max(SUPERSET_MAX).describe('Its exercises, in order (A, B, C…). One that was in it and is left out leaves it.'),
-  setIds: z.array(z.uuid()).max(SUPERSET_MAX * PLAN_SETS_MAX).optional().describe('Every set of those exercises in the order they are done. Left out: round by round.'),
+  setIds: z.array(z.uuid()).max(SUPERSET_MAX * PLAN_SETS_MAX).optional().describe('Every set of those exercises in the order they are done. Left out: the order it has, with exercises that join added round by round; a new one goes round by round.'),
   supersetId: z.uuid().optional().describe("The superset's id (an editor's draft names its own). Left out: the one the first exercise is in, else a new one."),
   keepRests: z.boolean().default(false).describe('Leave the rests as they are. Otherwise the superset rests after each round only, the longest rest any of its sets had.'),
 };
