@@ -178,7 +178,7 @@ try {
   const p = (fx, fy) => ({ x: b2.x0 + (b2.x1 - b2.x0) * fx, y: b2.y0 + (b2.y1 - b2.y0) * fy });
   for (const [i, name] of ['tap-group', 'tap-muscle', 'tap-behind', 'tap-further-behind'].entries()) {
     tap(i ? p(0.5, 0.5) : p(0.46, 0.25));
-    await wait(1600);
+    await wait(5000); // this emulator draws a few frames a second, so the glide takes a while
     picture(name);
   }
   if (!seen().some(like(/ chosen\.$/))) throw new Error('taps on the body chose nothing');
