@@ -83,21 +83,25 @@ export async function find(what, { ms = 30_000, kind } = {}) {
   }
 }
 export const tap = (n) => sh('input', 'tap', String(Math.round(n.x)), String(Math.round(n.y)));
-/** Types into the nth box, once it is the one with the caret. */
+/** Types into the nth box, once it is the one with the caret, and again when the slow phone lost a letter. */
 export async function type(nth, text) {
   const box = () => seen().filter((n) => n.kind.includes('EditText'))[nth];
   for (let i = 0; i < 8; i++) {
     const b = box();
     if (b?.focused) {
+      if (b.text) sh('input', 'keyevent', '123', ...Array(b.text.length + 2).fill('67'));
       sh('input', 'text', text);
-      await wait(600);
-      return;
+      await wait(900);
+      // A password shows as dots: as many as there are letters.
+      const got = box()?.text ?? '';
+      if (got === text || (/^•+$/.test(got) && got.length === text.length)) return;
+      continue;
     }
     if (b) tap(b);
     await wait(900);
   }
   picture('not-found');
-  throw new Error(`text box ${nth + 1} never took the caret. On the screen: ${words()}`);
+  throw new Error(`text box ${nth + 1} never took what was typed. On the screen: ${words()}`);
 }
 export const drag = (x0, y0, x1, y1, ms = 300) => sh('input', 'swipe', ...[x0, y0, x1, y1, ms].map((v) => String(Math.round(v))));
 export const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
