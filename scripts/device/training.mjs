@@ -16,6 +16,7 @@ async function part(name, run) {
     if (/the app (ended|froze)/.test(e.message)) throw e;
     faults.push(`${name}: ${e.message}`);
     console.log(`FAULT in ${name}: ${e.message}`);
+    if (name === 'starting from the template') throw new Error(faults.join('\n')); // the rest happens in that workout
   }
 }
 const see = async (what, ms = 15_000) => find(what, { ms });

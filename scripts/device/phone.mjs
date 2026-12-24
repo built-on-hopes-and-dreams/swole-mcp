@@ -30,8 +30,8 @@ export function picture(name) {
 export function seen() {
   for (let i = 0; i < 4; i++) {
     try {
-      sh('uiautomator', 'dump', '/sdcard/ui.xml');
-      const xml = sh('cat', '/sdcard/ui.xml');
+      const xml = sh('CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/look.jar', 'app_process', '/', 'Look');
+      if (!xml.includes('<done/>')) throw new Error(`the screen was not read: ${xml.slice(0, 300)}`);
       const nodes = [...xml.matchAll(/<node [^>]*?>/g)].map(([n]) => {
         const of = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`)) ?? [])[1] ?? '';
         const [x0, y0, x1, y1] = (of('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
@@ -134,6 +134,7 @@ export async function use(round) {
     sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
     // From here on the phone shows no such windows; if the app itself freezes, its log says so.
     sh('settings', 'put', 'global', 'hide_error_dialogs', '1');
+    adb(['push', process.env.LOOK, '/data/local/tmp/look.jar']);
     adb(['logcat', '-c']);
     // Said yes to beforehand: the phone's own question would cover the app in the middle of a workout.
     sh('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS');
