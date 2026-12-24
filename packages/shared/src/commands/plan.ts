@@ -8,9 +8,11 @@
 import { z } from 'zod';
 import { exerciseSchema, usableUnits, type Exercise, type ExercisePref } from '../exercises.ts';
 import { metric, type MetricId } from '../metrics.ts';
+import { SUPERSET_MAX, blocksOf, memberLetter, tidySupersets } from '../supersets.ts';
 import { setTypeIdSchema, setTypesFor, type SetTypeId } from '../set-types.ts';
 import { quantity, type QuantityId } from '../units.ts';
 import { PLAN_SETS_MAX, metricIdSchema, setValuesInputSchema, type WorkoutExercise, type WorkoutSet } from '../workout.ts';
+import { freshKeys } from '../db/positions.ts';
 import { CATALOGUE_ACCOUNT } from '../db/registry.ts';
 import { numberInput, textInput } from '../db/limits.ts';
 import type { BaseTx } from '../db/tx.ts';
@@ -33,6 +35,13 @@ const setFields = {
     .nullable()
     .optional()
     .describe("Rest after this set, in seconds. Null = no rest timer. Left out: a kept set keeps its rest; a new set in an exercise you add gets the user's saved rest for that exercise (get_exercise `preference.restSec`), as on the phone; any other new set has none."),
+  turn: z
+    .number()
+    .int()
+    .min(1)
+    .max(PLAN_SETS_MAX * SUPERSET_MAX)
+    .optional()
+    .describe('In a superset only: when this set is done among all the sets of the superset, 1 first (A1 = 1, B1 = 2, A2 = 3…). Give it to every set of the superset or to none; none = round by round, warm-ups first.'),
   note: textInput('template_sets', 'note').optional().describe('A note on this set. Left out: a kept set keeps its note; a new set has none.'),
 };
 
@@ -50,6 +59,14 @@ const exerciseFields = {
     .optional()
     .describe('Keep an exercise already in this document: its instance id from the document you read. Omit to add one. A kept exercise keeps its note and display units when you leave them out.'),
   exerciseId: exerciseSchema.shape.id.describe('The exercise: a catalogue id (cat-…) or one of your own (a UUID), from find_exercises.'),
+  superset: z
+    .string()
+    .trim()
+    .min(1)
+    .max(20)
+    .nullable()
+    .optional()
+    .describe(`Exercises with the same label here are one superset, done together (2 to ${SUPERSET_MAX} of them, in list order: A, B, C…). Rest belongs after the round: give restSec to the last set of each round and null to the others. Null: by itself. Left out: a kept exercise stays in its superset; a new one is by itself.`),
   note: textInput('template_exercises', 'note').optional().describe('A note on this exercise here. Left out: a kept exercise keeps its note; a new one has none.'),
   display: z
     .partialRecord(metricIdSchema, z.string())
@@ -154,7 +171,7 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
     if (seen.has(id)) throw new CommandError('invalid', `The id ${id} appears twice`, { path });
     seen.add(id);
   };
-  return input.map((x, i) => {
+  const made = input.map((x, i) => {
     const at = [...root, i];
     let snapshot: Pick<WorkoutExercise, 'name' | 'metrics' | 'setTypes'>;
     let kept: WorkoutExercise | undefined;
@@ -205,6 +222,7 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
         note: s.note ?? was?.note ?? '',
         doneAt: doneAt(s, sp, was),
         templateSetId: was?.templateSetId ?? null,
+        turn: was?.turn ?? null,
       };
     });
     return {
@@ -216,13 +234,63 @@ export function buildExercises<S extends z.output<typeof templateSetInput> & { d
       display: { ...display },
       note: x.note ?? kept?.note ?? '',
       templateExerciseId: kept?.templateExerciseId ?? null,
+      supersetId: kept?.supersetId ?? null,
+      progression: kept?.progression ?? null,
       sets,
     };
   });
+  return grouped(input, made, ctx, root);
 }
 
-/** A plan as an agent reads it back: the same shape it writes, with every id. */
+/** The supersets an agent's labels make, each set at the turn it gave. */
+function grouped(input: readonly { superset?: string | null; sets: readonly { turn?: number }[] }[], made: WorkoutExercise[], ctx: Pick<BaseTx, 'uuid'>, root: (string | number)[]): WorkoutExercise[] {
+  const ids = new Map<string, string>();
+  const used = new Set<string>();
+  const withIds = made.map((e, i) => {
+    const label = input[i]!.superset;
+    if (label === undefined) return e;
+    if (label === null) return { ...e, supersetId: null };
+    let id = ids.get(label);
+    if (!id) {
+      // A label on exercises that already are a superset keeps that one.
+      const own = made.find((x, j) => input[j]!.superset === label && x.supersetId && !used.has(x.supersetId))?.supersetId;
+      ids.set(label, (id = own ?? ctx.uuid()));
+      used.add(id);
+    }
+    return { ...e, supersetId: id };
+  });
+  const at = new Map(made.map((e, i) => [e.id, i]));
+  const turns = new Map<string, number>();
+  for (const id of new Set(withIds.flatMap((e) => e.supersetId ?? []))) {
+    const members = withIds.filter((e) => e.supersetId === id);
+    const path = [...root, at.get(members[0]!.id)!, 'superset'];
+    if (members.length > SUPERSET_MAX) throw new CommandError('invalid', `A superset holds at most ${SUPERSET_MAX} exercises`, { path });
+    const given = members.flatMap((e) => e.sets.map((s, j) => ({ id: s.id, turn: input[at.get(e.id)!]!.sets[j]!.turn })));
+    if (given.every((g) => g.turn === undefined)) continue;
+    if (given.some((g) => g.turn === undefined)) throw new CommandError('invalid', 'Give every set of the superset a turn, or none of them', { path });
+    if (new Set(given.map((g) => g.turn)).size !== given.length) throw new CommandError('invalid', 'Two sets of the superset have the same turn', { path });
+    for (const g of given) turns.set(g.id, g.turn!);
+  }
+  return tidySupersets(
+    withIds.map((e) => {
+      if (!e.sets.some((s) => turns.has(s.id))) return e;
+      const order = withIds.filter((x) => x.supersetId === e.supersetId).flatMap((x) => x.sets.map((s) => s.id)).sort((a, b) => turns.get(a)! - turns.get(b)!);
+      const keys = freshKeys(order.length);
+      return { ...e, sets: e.sets.map((s) => ({ ...s, turn: keys[order.indexOf(s.id)]! })) };
+    }),
+  );
+}
+
+/** A plan as an agent reads it back: the same shape it writes, with every id, and what a progression rule did (`progression`). */
 export function planOut(exercises: readonly WorkoutExercise[]) {
+  const labels = new Map<string, string>();
+  const turns = new Map<string, number>();
+  for (const b of blocksOf(exercises)) {
+    if (!b.superset) continue;
+    labels.set(b.key, memberLetter(labels.size));
+    b.turns.forEach((x, i) => turns.set(x.set.id, i + 1));
+  }
+  const label = (e: WorkoutExercise) => (e.supersetId && labels.get(e.supersetId)) || null;
   return exercises.map((e) => ({
     id: e.id,
     exerciseId: e.exerciseId,
@@ -231,6 +299,8 @@ export function planOut(exercises: readonly WorkoutExercise[]) {
     setTypes: e.setTypes,
     display: e.display,
     note: e.note,
-    sets: e.sets.map((s) => ({ id: s.id, type: s.type, values: s.values, restSec: s.restSec, note: s.note, doneAt: s.doneAt })),
+    superset: label(e),
+    progression: e.progression,
+    sets: e.sets.map((s) => ({ id: s.id, type: s.type, values: s.values, restSec: s.restSec, note: s.note, doneAt: s.doneAt, ...(turns.has(s.id) ? { turn: turns.get(s.id)! } : {}) })),
   }));
 }

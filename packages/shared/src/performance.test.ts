@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { COUNTED_BY_DEFAULT } from './set-types.ts';
 import { Board, exerciseSeries, factsOrLogged, perfMetricsFor, rankWorkout, setPerformance, workoutEntries, type PerfEntry, type PerfFacts } from './performance.ts';
 import { summarizeExercise } from './exercise-stats.ts';
 import type { Workout } from './workout.ts';
@@ -72,13 +73,13 @@ test('a medal is a new value in the top 3; repeating a value earns none', () => 
 
 test('rankWorkout: medals against earlier workouts, then earlier sets of the same workout', () => {
   const history = [workout(1, 'bench', ['load', 'reps'], [set({ load: 100, reps: 5 }), set({ load: 90, reps: 8 })])];
-  const entries = (id: string) => (id === 'bench' ? history.flatMap((w) => workoutEntries(w, 'bench', bench, null)) : []);
+  const entries = (id: string) => (id === 'bench' ? history.flatMap((w) => workoutEntries(w, 'bench', bench, null, COUNTED_BY_DEFAULT)) : []);
   const s1 = set({ load: 105, reps: 5 }); // new heaviest and e1RM: gold
   const s2 = set({ load: 105, reps: 5 }); // same again: ties s1, no medal
   const s3 = set({ load: 60, reps: 5 }, { type: 'warmup' }); // warm-up: not ranked
   const s4 = set({ load: 102.5, reps: 3 }); // heaviest: 2nd behind 105, silver
   const today = workout(2, 'bench', ['load', 'reps'], [s1, s2, s3, s4]);
-  const r = rankWorkout(today, entries, factsOrLogged(lookup(bench)), null);
+  const r = rankWorkout(today, entries, factsOrLogged(lookup(bench)), null, COUNTED_BY_DEFAULT);
   const medal = (setId: string, metric: string) => r.sets.get(setId)?.find((x) => x.metric === metric)?.medal ?? null;
   assert.equal(medal(s1.id, 'heaviest'), 1);
   assert.equal(medal(s1.id, 'e1rm'), 1);
@@ -93,14 +94,14 @@ test('rankWorkout: medals against earlier workouts, then earlier sets of the sam
   assert.ok(r.records.some((x) => x.kind === 'session_volume' && x.setId === null && x.rank === 1));
   // Unticking s1 (the live workout changes): s2 now takes its place.
   const undone = { ...today, exercises: [{ ...today.exercises[0]!, sets: [{ ...s1, doneAt: null }, s2, s3, s4] }] };
-  const r2 = rankWorkout(undone, entries, factsOrLogged(lookup(bench)), null);
+  const r2 = rankWorkout(undone, entries, factsOrLogged(lookup(bench)), null, COUNTED_BY_DEFAULT);
   assert.equal(r2.sets.has(s1.id), false);
   assert.equal(r2.sets.get(s2.id)!.find((x) => x.metric === 'heaviest')!.medal, 1);
 });
 
 test("rankWorkout: an exercise's first session earns no medals", () => {
   const today = workout(1, 'bench', ['load', 'reps'], [set({ load: 60, reps: 8 }), set({ load: 70, reps: 8 })]);
-  const r = rankWorkout(today, () => [], factsOrLogged(lookup(bench)), null);
+  const r = rankWorkout(today, () => [], factsOrLogged(lookup(bench)), null, COUNTED_BY_DEFAULT);
   assert.equal(r.records.length, 0);
   assert.equal(r.sets.size, 2);
 });
@@ -108,9 +109,9 @@ test("rankWorkout: an exercise's first session earns no medals", () => {
 test('rankWorkout: a value worse than every earlier one earns no medal, even in the top 3', () => {
   // One earlier session: a lighter set now ranks 2nd of 2, but beats nothing.
   const history = [workout(1, 'bench', ['load', 'reps'], [set({ load: 100, reps: 5 })])];
-  const entries = (id: string) => (id === 'bench' ? history.flatMap((w) => workoutEntries(w, 'bench', bench, null)) : []);
+  const entries = (id: string) => (id === 'bench' ? history.flatMap((w) => workoutEntries(w, 'bench', bench, null, COUNTED_BY_DEFAULT)) : []);
   const light = set({ load: 80, reps: 5 });
-  const r = rankWorkout(workout(2, 'bench', ['load', 'reps'], [light]), entries, factsOrLogged(lookup(bench)), null);
+  const r = rankWorkout(workout(2, 'bench', ['load', 'reps'], [light]), entries, factsOrLogged(lookup(bench)), null, COUNTED_BY_DEFAULT);
   const heaviest = r.sets.get(light.id)!.find((x) => x.metric === 'heaviest')!;
   assert.equal(heaviest.rank, 2);
   assert.equal(heaviest.medal, null);
@@ -121,9 +122,9 @@ test('rankWorkout: a value worse than every earlier one earns no medal, even in 
 
 test("rankWorkout: climbing through today's own lighter sets earns nothing until it beats an earlier workout", () => {
   const history = [workout(1, 'bench', ['load', 'reps'], [set({ load: 100, reps: 5 })])];
-  const entries = (id: string) => (id === 'bench' ? history.flatMap((w) => workoutEntries(w, 'bench', bench, null)) : []);
+  const entries = (id: string) => (id === 'bench' ? history.flatMap((w) => workoutEntries(w, 'bench', bench, null, COUNTED_BY_DEFAULT)) : []);
   const ramp = [set({ load: 60, reps: 5 }), set({ load: 80, reps: 5 }), set({ load: 90, reps: 5 }), set({ load: 105, reps: 5 })];
-  const r = rankWorkout(workout(2, 'bench', ['load', 'reps'], ramp), entries, factsOrLogged(lookup(bench)), null);
+  const r = rankWorkout(workout(2, 'bench', ['load', 'reps'], ramp), entries, factsOrLogged(lookup(bench)), null, COUNTED_BY_DEFAULT);
   const heaviest = ramp.map((s) => r.sets.get(s.id)!.find((x) => x.metric === 'heaviest')!);
   // 80 and 90 place 3rd and 2nd among {100, 60, 80}, but beat only today's sets.
   assert.deepEqual(heaviest.map((x) => x.rank), [2, 2, 2, 1]);
@@ -156,7 +157,7 @@ test('series: one point per session, current, best and the top 3 with first hold
     workout(3, 'bench', ['load', 'reps'], [set({ load: 105, reps: 1 })]),
     workout(4, 'bench', ['load', 'reps'], [set({ load: 110, reps: 1 })]),
   ];
-  const series = exerciseSeries(ws, 'bench', lookup(bench), null);
+  const series = exerciseSeries(ws, 'bench', lookup(bench), null, COUNTED_BY_DEFAULT);
   const heaviest = series.find((s) => s.metric === 'heaviest')!;
   assert.deepEqual(heaviest.points.map((p) => p.value), [100, 110, 105, 110]);
   assert.equal(heaviest.current.workoutId, 'w4');
@@ -174,9 +175,9 @@ test('summary counts one medal per set (its best), from the records the finished
     { exerciseInstanceId: 'i2', setId: null, exerciseId: 'bench', kind: 'session_volume', value: 1, rank: 3 },
     { exerciseInstanceId: 'x', setId: 's', exerciseId: 'squat', kind: 'e1rm', value: 1, rank: 1 },
   ] };
-  const s = summarizeExercise('bench', [w1, w2], bench, null);
+  const s = summarizeExercise('bench', [w1, w2], bench, null, COUNTED_BY_DEFAULT);
   // Set s: gold (its silver heaviest is the same PR). Set t: silver. The session total: bronze.
   assert.deepEqual(s.medals, { gold: 1, silver: 1, bronze: 1 });
   assert.equal(s.lastMedal, 1);
-  assert.equal(summarizeExercise('bench', [w2, { ...w1, startedAt: '2026-11-09T10:00:00.000Z' }], bench, null).lastMedal, null);
+  assert.equal(summarizeExercise('bench', [w2, { ...w1, startedAt: '2026-11-09T10:00:00.000Z' }], bench, null, COUNTED_BY_DEFAULT).lastMedal, null);
 });

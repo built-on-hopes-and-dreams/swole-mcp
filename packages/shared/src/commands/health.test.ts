@@ -21,7 +21,7 @@ const SCALE = 'com.example.scale';
 
 function store(now = '2026-12-15T08:00:00.000Z') {
   const db = new MemDb();
-  db.seed('profile', { username: 'me', displayName: 'Me', avatarPath: null, providerAvatarUrl: null, birthDate: '1995-05-01', sex: 'male', statureM: 1.8, units: { system: 'metric', custom: {} }, onboardedAt: now, createdAt: now }, OWNER);
+  db.seed('profile', { username: 'me', displayName: 'Me', avatarPath: null, providerAvatarUrl: null, birthDate: '1995-05-01', sex: 'male', statureM: 1.8, units: { system: 'metric', custom: {} }, setCounts: {}, onboardedAt: now, createdAt: now }, OWNER);
   db.seed('privacy', { ...DEFAULT_PRIVACY, bio: '' }, OWNER);
   db.seed(
     'lifestyle_settings',

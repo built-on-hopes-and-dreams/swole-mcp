@@ -8,6 +8,7 @@ import { addDays } from './calendar.ts';
 import { SLEEP } from './lifestyle-constants.ts';
 import { circularSdMin } from './stats.ts';
 import { relativeStrength } from './body/trend.ts';
+import { addWork, type SideWork } from './muscles/sides.ts';
 import { WORKOUT_STATS, muscleStimulus, stimulusByGroup, type StatContext, type Workout, type WorkoutStatId } from './workout.ts';
 
 export interface Week {
@@ -210,7 +211,7 @@ export interface TrainingSession {
 /** One week's training: the same totals a workout's recap shows (WORKOUT_STATS), summed over the week's finished workouts. */
 export interface TrainingWeek extends Week {
   sessions: number;
-  /** Completed sets that count (warm-ups and cool-downs don't). */
+  /** Completed sets that count, a left and a right one as one set. */
   sets: number;
   /** Load × reps of those sets, kg (bodyweight sets at the body mass that workout used). */
   volumeKg: number;
@@ -256,8 +257,8 @@ export interface FocusGroup {
  * share of the whole, biggest first.
  */
 export function trainingFocus(sessions: readonly TrainingSession[], ctx: (w: Workout) => StatContext): FocusGroup[] {
-  const total: Record<string, number> = {};
-  for (const s of sessions) for (const [slug, v] of Object.entries(muscleStimulus(s.workout, ctx(s.workout)))) total[slug] = (total[slug] ?? 0) + v;
+  const total: Record<string, SideWork> = {};
+  for (const s of sessions) for (const [slug, v] of Object.entries(muscleStimulus(s.workout, ctx(s.workout)))) total[slug] = addWork(total[slug], v);
   const groups = stimulusByGroup(total);
   const all = groups.reduce((a, g) => a + g.value, 0);
   return all > 0 ? groups.map((g) => ({ groupId: g.groupId, label: g.label, share: g.value / all })) : [];

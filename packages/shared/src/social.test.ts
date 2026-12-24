@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { COUNTED_BY_DEFAULT } from './set-types.ts';
 import { workoutSchema, type Workout } from './workout.ts';
 import {
   DEFAULT_PRIVACY,
@@ -57,7 +58,7 @@ const w: Workout = workoutSchema.parse({
   ],
 });
 
-const open: CopyOptions = { includeNote: false, hideWeights: false, showBody: true, showRecords: true, bodyFraction: (id) => (id === 'pullup' ? 1 : 0) };
+const open: CopyOptions = { includeNote: false, hideWeights: false, showBody: true, showRecords: true, bodyFraction: (id) => (id === 'pullup' ? 1 : 0), counted: COUNTED_BY_DEFAULT };
 
 test('viewerCopy drops notes and keeps everything else when nothing is hidden', () => {
   const c = viewerCopy(w, open);
@@ -146,7 +147,7 @@ test('recordsBoard keeps the best value per exercise and kind, earliest on a tie
 test('weeklyTotals counts finished sessions and working sets in the viewer week', () => {
   const ist = 330;
   assert.equal(weekStart(new Date(at), ist).toISOString(), '2026-12-13T18:30:00.000Z');
-  const [week, prev] = weeklyTotals([w, { ...w, endedAt: null }], new Date('2026-12-16T00:00:00.000Z'), ist, 2);
+  const [week, prev] = weeklyTotals([w, { ...w, endedAt: null }], new Date('2026-12-16T00:00:00.000Z'), ist, 2, COUNTED_BY_DEFAULT);
   assert.equal(week!.sessions, 1);
   assert.equal(week!.sets, 2); // the warm-up does not count
   assert.equal(week!.volumeKg, 500 + 80); // logged weight only, never body mass

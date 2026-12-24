@@ -5,6 +5,7 @@
  * what an exercise *means* (muscles, body fraction) is always read live from here, so a corrected
  * catalogue improves old workouts' heat maps without rewriting them.
  */
+import { progressionSchema } from './progression.ts';
 import { z } from 'zod';
 import { muscleAllocationSchema } from './muscles/types.ts';
 import { MUSCLE_TOP_LEVEL_GROUP_IDS, leavesOfShareSlug, topLevelGroupIdOf, type MuscleGroupId } from './muscles/taxonomy.ts';
@@ -218,6 +219,10 @@ export const exercisePrefSchema = z.object({
     .default({}),
   /** Rest after each set when the exercise is added; null = none set (sets start with no rest). */
   restSec: z.number().int().min(0).max(REST_MAX_SEC).nullable().default(null),
+  /** How it moves on from last time, in every plan it stands in (progression.ts); null = its sets start as planned. */
+  progression: progressionSchema.nullable().default(null),
+  /** The timer its sets are timed with (timers.ts); null = none chosen. */
+  timerId: z.uuid().nullable().default(null),
 });
 export type ExercisePref = z.infer<typeof exercisePrefSchema>;
 

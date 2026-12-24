@@ -53,7 +53,7 @@ const APP: TxActor = { kind: 'app', id: '00000000-0000-4000-8000-0000000000c1', 
 function store(start = '2026-12-14T10:00:00.000Z') {
   const db = new MemDb();
   for (const e of CATALOG) db.seed('exercise', e, CATALOGUE_ACCOUNT, { catalog_rev: 1 });
-  db.seed('profile', { username: null, displayName: null, avatarPath: null, providerAvatarUrl: null, birthDate: null, sex: null, statureM: null, units: { system: 'metric', custom: {} }, onboardedAt: null, createdAt: start }, OWNER);
+  db.seed('profile', { username: null, displayName: null, avatarPath: null, providerAvatarUrl: null, birthDate: null, sex: null, statureM: null, units: { system: 'metric', custom: {} }, setCounts: {}, onboardedAt: null, createdAt: start }, OWNER);
   db.seed('privacy', { ...DEFAULT_PRIVACY, bio: '' }, OWNER);
   db.table('data_sources').set(JSON.stringify([OWNER, SOURCE]), { owner_id: OWNER, id: SOURCE, kind: 'manual', package_name: null, label: 'Entered by hand', seq: 0, version: 0 });
   let clock = Date.parse(start);
@@ -475,4 +475,111 @@ test('profile: onboarding needs every step and a weigh-in; a username is set onc
     () => s.run('update_profile', { displayName: 'X' }),
     (e: unknown) => e instanceof CommandError && e.code === 'forbidden',
   );
+});
+
+// ── training plans: progression rules, counted sets, supersets, timers (ADRs 0068 to 0071) ──
+
+const RULE = { climb: 'reps', from: 8, to: 10, step: 1, loadStepKg: 2.5, missLimit: null, deloadPercent: null };
+const logged = (day: string, exercises: unknown[]) => ({ name: 'W', startedAt: `${day}T10:00:00Z`, endedAt: `${day}T11:00:00Z`, exercises });
+
+test('a progression rule fills in the exercise whatever the template says, wherever it is added', async () => {
+  const s = store();
+  await s.fails('set_exercise_preference', { exerciseId: 'cat-run', version: null, progression: RULE }, 'invalid', 'climb');
+  await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', version: null, restSec: 90, progression: RULE });
+  await s.run('log_workout', logged('2026-12-10', [{ exerciseId: 'cat-bench-press', sets: [{ values: { load: 80, reps: 10 } }, { values: { load: 80, reps: 10 } }] }]));
+  const next = (await s.run('get_exercise', { exerciseId: 'cat-bench-press' })).out;
+  assert.equal(next.next.step, 'heavier');
+  assert.deepEqual(next.next.sets[0].values, { load: 82.5, reps: 8 });
+  const t = (await s.run('create_template', { name: 'Push', exercises: [bench(60, 5), { exerciseId: 'cat-pull-up', sets: [{ values: { reps: 6 } }] }] })).out.template;
+  const id = (await s.run('start_workout', { templateId: t.id }, { actor: APP })).out.workoutId;
+  const read = async () => (await s.run('get_workout', { workoutId: id }, { actor: APP })).out.workout;
+  let w = await read();
+  assert.deepEqual([w.exercises[0].progression, w.exercises[0].sets[0].values], ['heavier', { load: 82.5, reps: 8 }]);
+  assert.deepEqual([w.exercises[1].progression ?? null, w.exercises[1].sets[0].values], [null, { reps: 6 }]);
+  await s.run('add_workout_exercise', { workoutId: id, exerciseId: 'cat-bench-press' }, { actor: APP });
+  await s.run('replace_workout_exercise', { instanceId: w.exercises[1].id, exerciseId: 'cat-bench-press' }, { actor: APP });
+  w = await read();
+  assert.deepEqual(w.exercises.map((e: { sets: { values: object }[] }) => e.sets[0]!.values), Array(3).fill({ load: 82.5, reps: 8 }));
+  // The template keeps its own numbers: today's targets are no change of plan.
+  await s.run('complete_workout_set', { setId: w.exercises[0].sets[0].id, done: true }, { actor: APP });
+  await s.run('finish_workout', { workoutId: id }, { actor: APP });
+  assert.deepEqual((await s.run('get_template', { templateId: t.id })).out.template.exercises[0].sets[0].values, { load: 60, reps: 5 });
+  await s.run('set_exercise_preference', { exerciseId: 'cat-bench-press', progression: null }, { actor: APP });
+  assert.equal((await s.run('get_exercise', { exerciseId: 'cat-bench-press' })).out.next, null);
+});
+
+test('a rule goes when its exercise no longer records what it climbs, and says so', async () => {
+  const s = store();
+  const made = (await s.run('create_exercise', { ...ownBase, metrics: ['load', 'reps', 'duration'] })).out.exercise;
+  await s.run('set_exercise_preference', { exerciseId: made.id, version: null, note: 'Slow', progression: RULE });
+  const u = await s.run('update_exercise', { exerciseId: made.id, version: made.version, metrics: ['duration'] });
+  assert.ok(u.notices.some((n) => n.code === 'progression_removed'));
+  assert.deepEqual([(await s.run('get_exercise', { exerciseId: made.id })).out.preference.progression, (await s.run('get_exercise', { exerciseId: made.id })).out.preference.note], [null, 'Slow']);
+});
+
+test('the user chooses which set types count: totals and new records follow, one choice kept beside another', async () => {
+  const s = store();
+  const sets = [{ type: 'warmup', values: { load: 100, reps: 5 } }, { values: { load: 80, reps: 5 } }];
+  await s.run('log_workout', logged('2026-12-10', [{ exerciseId: 'cat-bench-press', sets }]));
+  const history = async () => (await s.run('get_exercise', { exerciseId: 'cat-bench-press' })).out.history;
+  assert.deepEqual([(await history()).sets, (await history()).volumeKg], [1, 400]);
+  await s.fails('update_profile', { setCounts: { warmup: true } }, 'forbidden');
+  await s.run('update_profile', { setCounts: { warmup: true } }, { actor: APP });
+  await s.run('update_profile', { setCounts: { drop: false } }, { actor: APP });
+  assert.deepEqual([(await history()).sets, (await history()).volumeKg], [2, 900]);
+  assert.deepEqual((await s.run('get_profile', {})).out.countedSetTypes, ['warmup', 'main', 'left', 'right', 'failure']);
+  assert.equal((await s.run('get_reference', {})).out.setTypes.find((x: { id: string }) => x.id === 'warmup').counts, true);
+  await s.run('update_profile', { setCounts: { warmup: false } }, { actor: APP });
+  assert.deepEqual([(await history()).sets, (await history()).volumeKg], [1, 400]);
+});
+
+test('supersets on the phone: made, reordered, added to, moved whole, split; a new template takes them from an agent', async () => {
+  const s = store();
+  const t = (
+    await s.run('create_template', {
+      name: 'Pairs',
+      exercises: [
+        { exerciseId: 'cat-bench-press', superset: 'A', sets: [{ values: { load: 60, reps: 8 }, restSec: 90 }, { values: { load: 60, reps: 8 }, restSec: 90 }] },
+        { exerciseId: 'cat-pull-up', superset: 'A', sets: [{ values: { reps: 8 }, restSec: 60 }, { values: { reps: 8 }, restSec: 60 }] },
+        { exerciseId: 'cat-run', sets: [{ values: { duration: 600 } }] },
+      ],
+    })
+  ).out.template;
+  assert.ok(t.exercises[0].superset && t.exercises[0].superset === t.exercises[1].superset);
+  assert.deepEqual([t.exercises[0].sets, t.exercises[1].sets].map((x) => x.map((y: { turn: number }) => y.turn)), [[1, 3], [2, 4]]);
+  const id = (await s.run('start_workout', { templateId: t.id }, { actor: APP })).out.workoutId;
+  const read = async () => (await s.run('get_workout', { workoutId: id }, { actor: APP })).out.workout;
+  const turns = (w: { exercises: { sets: { turn?: number }[] }[] }) => w.exercises.map((e) => e.sets.map((x) => x.turn ?? null));
+  let w = await read();
+  const [a, b, run] = w.exercises;
+  assert.deepEqual(turns(w), [[1, 3], [2, 4], [null]]);
+  await s.run('add_workout_set', { instanceId: a.id }, { actor: APP });
+  assert.deepEqual(turns(await read()), [[1, 3, 5], [2, 4], [null]]);
+  await s.run('move_workout_exercise', { instanceId: b.id, afterId: run.id }, { actor: APP });
+  assert.deepEqual((await read()).exercises.map((e: { id: string }) => e.id), [run.id, a.id, b.id]);
+  await s.run('move_workout_exercise', { instanceId: run.id, afterId: a.id }, { actor: APP });
+  assert.deepEqual((await read()).exercises.map((e: { id: string }) => e.id), [a.id, b.id, run.id], 'after the whole superset');
+  await s.fails('set_workout_superset', { workoutId: id, instanceIds: [a.id, b.id], setIds: [a.sets[0].id] }, 'invalid', 'setIds', { actor: APP });
+  await s.run('set_workout_superset', { workoutId: id, instanceIds: [run.id, a.id, b.id] }, { actor: APP });
+  w = await read();
+  assert.deepEqual(w.exercises.map((e: { id: string }) => e.id), [run.id, a.id, b.id]);
+  await s.run('remove_workout_exercise', { instanceId: run.id }, { actor: APP });
+  await s.run('split_workout_superset', { instanceId: a.id }, { actor: APP });
+  await s.fails('split_workout_superset', { instanceId: a.id }, 'invalid', 'instanceId', { actor: APP });
+  assert.deepEqual(turns(await read()), [[null, null, null], [null, null]]);
+});
+
+test('timers: made, read with what they say, given to an exercise, deleted from it too', async () => {
+  const s = store();
+  const t = (await s.run('create_timer', { name: 'Carry', direction: 'up', durationSec: 60, everySec: 15, checkpoints: [{ atSec: 50, say: 'Push' }] })).out.timer;
+  assert.ok(t.says.some((x: { text: string }) => x.text === '50 seconds. Push'));
+  await s.fails('create_timer', { name: 'X', direction: 'down' }, 'invalid', 'durationSec');
+  await s.fails('set_exercise_preference', { exerciseId: 'cat-run', version: null, timerId: randomUUID() }, 'not_found', 'timerId');
+  await s.run('set_exercise_preference', { exerciseId: 'cat-run', version: null, timerId: t.id });
+  const u = (await s.run('update_timer', { timerId: t.id, version: t.version, checkpoints: [] })).out.timer;
+  assert.deepEqual([u.checkpoints, u.everySec, u.name], [[], 15, 'Carry']);
+  await s.fails('update_timer', { timerId: t.id, version: t.version, name: 'Y' }, 'stale');
+  await s.run('delete_timer', { timerId: t.id, version: u.version });
+  assert.equal((await s.run('get_exercise', { exerciseId: 'cat-run' })).out.preference.timerId, null);
+  assert.deepEqual((await s.run('list_timers', {})).out.timers, []);
 });

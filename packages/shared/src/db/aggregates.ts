@@ -11,9 +11,11 @@ import { WEEKDAYS, type Weekday } from '../calendar.ts';
 import { metric, type MetricId } from '../metrics.ts';
 import { CATEGORIES, EQUIPMENT, type Exercise, type CustomExercise, type ExercisePref } from '../exercises.ts';
 import type { Routine } from '../routines.ts';
-import { SET_TYPES, type SetTypeId } from '../set-types.ts';
+import type { Progression } from '../progression.ts';
+import { SET_TYPES, type SetCountChoices, type SetTypeId } from '../set-types.ts';
 import { PRIVACY_KINDS, SOCIAL_NOTIFICATION_KINDS, type PrivacySettings, type Share } from '../social.ts';
 import type { Template, TemplateExercise } from '../templates.ts';
+import type { Timer } from '../timers.ts';
 import type { QuantityId, UnitPrefs } from '../units.ts';
 import { METRIC_IDS, type Workout, type WorkoutExercise, type WorkoutRecord } from '../workout.ts';
 import { derivedUuid } from './ids.ts';
@@ -118,7 +120,8 @@ function planToRows(owner: string, parentId: string, exercises: readonly Workout
       name: e.name,
       note: e.note,
       metric_mask: mask,
-      ...(workout ? { template_exercise_id: e.templateExerciseId } : {}),
+      superset_id: e.supersetId,
+      ...(workout ? { template_exercise_id: e.templateExerciseId, progression: e.progression } : {}),
     });
     e.metrics.forEach((m, j) =>
       out[t.metrics]!.push({
@@ -148,6 +151,7 @@ function planToRows(owner: string, parentId: string, exercises: readonly Workout
         ...valuesToColumns(s.values),
         rest_s: s.restSec,
         note: s.note,
+        superset_position: s.turn,
         ...(workout ? { done_at: s.doneAt, template_set_id: s.templateSetId } : {}),
       }),
     );
@@ -172,6 +176,8 @@ function planFromRows(rows: RowSet, t: PlanTables, workout: { offset: number } |
       display: Object.fromEntries(cols.filter((c) => c.display_unit_id != null).map((c) => [c.metric_id, c.display_unit_id])) as WorkoutExercise['display'],
       note: String(e.note ?? ''),
       templateExerciseId: workout ? ((e.template_exercise_id as string | null) ?? null) : null,
+      supersetId: (e.superset_id as string | null) ?? null,
+      progression: workout ? ((e.progression as WorkoutExercise['progression']) ?? null) : null,
       sets: sortedByPosition(sets.get(id) ?? []).map((s) => ({
         id: String(s.id),
         type: s.set_type_id as SetTypeId,
@@ -180,6 +186,7 @@ function planFromRows(rows: RowSet, t: PlanTables, workout: { offset: number } |
         note: String(s.note ?? ''),
         doneAt: workout && s.done_at != null ? isoAtOffset(String(s.done_at), workout.offset) : null,
         templateSetId: workout ? ((s.template_set_id as string | null) ?? null) : null,
+        turn: (s.superset_position as string | null) ?? null,
       })),
     };
   });
@@ -428,7 +435,7 @@ export type OwnExercise = CustomExercise;
 export const exercisePreferenceAggregate = defineAggregate<ExercisePref>({
   name: 'exercise_preference',
   root: 'exercise_preferences',
-  children: ['exercise_preference_units'],
+  children: ['exercise_preference_units', 'exercise_progressions', 'exercise_progression_sets', 'exercise_timers'],
   keep: [],
   keyOf: (p) => ({ exercise_id: p.exerciseId }),
   toRows(owner, p) {
@@ -441,6 +448,8 @@ export const exercisePreferenceAggregate = defineAggregate<ExercisePref>({
         quantity_id: quantityOf(m as MetricId),
         unit_id: u,
       })),
+      ...progressionRows(owner, p),
+      exercise_timers: p.timerId ? [{ owner_id: owner, exercise_id: p.exerciseId, timer_id: p.timerId }] : [],
     };
   },
   fromRows(rows) {
@@ -451,6 +460,67 @@ export const exercisePreferenceAggregate = defineAggregate<ExercisePref>({
       note: String(p.note ?? ''),
       units: Object.fromEntries((rows.exercise_preference_units ?? []).map((u) => [String(u.metric_id), String(u.unit_id)])),
       restSec: (p.rest_s as number | null) ?? null,
+      progression: progressionFromRows(rows),
+      timerId: rows.exercise_timers?.[0] ? String(rows.exercise_timers[0].timer_id) : null,
+    };
+  },
+});
+
+function progressionRows(owner: string, { exerciseId, progression: r }: ExercisePref): RowSet {
+  const base = { owner_id: owner, exercise_id: exerciseId };
+  if (!r) return { exercise_progressions: [], exercise_progression_sets: [] };
+  return {
+    exercise_progressions: [{ ...base, climb_metric_id: r.climb, climb_from: r.from, climb_to: r.to, climb_step: r.step, load_step_kg: r.loadStepKg, miss_limit: r.missLimit, deload_percent: r.deloadPercent }],
+    exercise_progression_sets: r.sets.map((s, position) => ({ ...base, position, set_type_id: s.type, load_percent: s.loadPercent, climb: s.climb, rest_s: s.restSec })),
+  };
+}
+
+function progressionFromRows(rows: RowSet): Progression | null {
+  const r = rows.exercise_progressions?.[0];
+  if (!r) return null;
+  const n = (v: unknown) => (v == null ? null : Number(v));
+  return {
+    climb: r.climb_metric_id as Progression['climb'],
+    from: Number(r.climb_from),
+    to: n(r.climb_to),
+    step: Number(r.climb_step),
+    loadStepKg: n(r.load_step_kg),
+    missLimit: n(r.miss_limit),
+    deloadPercent: n(r.deload_percent),
+    sets: [...(rows.exercise_progression_sets ?? [])]
+      .sort((a, b) => Number(a.position) - Number(b.position))
+      .map((s) => ({ type: s.set_type_id as SetTypeId, loadPercent: n(s.load_percent), climb: n(s.climb), restSec: n(s.rest_s) })),
+  };
+}
+
+/** A timer of the user's own (ADR 0071). */
+export const timerAggregate = defineAggregate<Timer>({
+  name: 'timer',
+  root: 'timer_presets',
+  children: ['timer_checkpoints'],
+  keep: [],
+  keyOf: (t) => ({ id: t.id }),
+  toRows(owner, t) {
+    return {
+      timer_presets: [{ owner_id: owner, id: t.id, name: t.name, direction: t.direction, duration_s: t.durationSec, lead_s: t.leadSec, every_s: t.everySec, countdown_s: t.countdownSec, created_at: t.createdAt, updated_at: t.updatedAt }],
+      timer_checkpoints: t.checkpoints.map((c) => ({ owner_id: owner, timer_id: t.id, at_s: c.atSec, say: c.say })),
+    };
+  },
+  fromRows(rows) {
+    const t = rows.timer_presets![0]!;
+    const direction = t.direction as Timer['direction'];
+    return {
+      id: String(t.id),
+      name: String(t.name),
+      direction,
+      durationSec: t.duration_s == null ? null : Number(t.duration_s),
+      leadSec: Number(t.lead_s),
+      everySec: t.every_s == null ? null : Number(t.every_s),
+      countdownSec: Number(t.countdown_s),
+      // In the order they are reached.
+      checkpoints: (rows.timer_checkpoints ?? []).map((c) => ({ atSec: Number(c.at_s), say: String(c.say ?? '') })).sort((a, b) => (direction === 'up' ? a.atSec - b.atSec : b.atSec - a.atSec)),
+      createdAt: canonicalInstant(String(t.created_at)),
+      updatedAt: canonicalInstant(String(t.updated_at)),
     };
   },
 });
@@ -502,6 +572,9 @@ export const shareAggregate = defineAggregate<Share>({
   },
 });
 
+/** The choices in `set_type_counts` rows. */
+export const setCountsOf = (rows: readonly Rec[]): SetCountChoices => Object.fromEntries(rows.map((r) => [String(r.set_type_id), r.counts === true || r.counts === 1]));
+
 /** Your own profile as the profile aggregate holds it (body weight is a weigh-in, not a profile field). */
 export interface ProfileData {
   username: string | null;
@@ -512,6 +585,8 @@ export interface ProfileData {
   sex: 'female' | 'male' | 'unspecified' | null;
   statureM: number | null;
   units: UnitPrefs;
+  /** Whether a set type counts, for the types the user chose about (ADR 0068). */
+  setCounts: SetCountChoices;
   onboardedAt: string | null;
   createdAt: string;
 }
@@ -519,7 +594,7 @@ export interface ProfileData {
 export const profileAggregate = defineAggregate<ProfileData>({
   name: 'profile',
   root: 'profiles',
-  children: ['unit_preferences'],
+  children: ['unit_preferences', 'set_type_counts'],
   keep: [],
   keyOf: () => ({}),
   toRows(owner, p) {
@@ -540,6 +615,7 @@ export const profileAggregate = defineAggregate<ProfileData>({
         },
       ],
       unit_preferences: Object.entries(p.units.custom ?? {}).map(([q, u]) => ({ owner_id: owner, quantity_id: q, unit_id: u })),
+      set_type_counts: Object.entries(p.setCounts).map(([t, counts]) => ({ owner_id: owner, set_type_id: t, counts })),
     };
   },
   fromRows(rows) {
@@ -553,6 +629,7 @@ export const profileAggregate = defineAggregate<ProfileData>({
       sex: (p.sex as ProfileData['sex']) ?? null,
       statureM: p.stature_m == null ? null : Number(p.stature_m),
       units: { system: p.unit_system as UnitPrefs['system'], custom: Object.fromEntries((rows.unit_preferences ?? []).map((u) => [u.quantity_id, u.unit_id])) } as UnitPrefs,
+      setCounts: setCountsOf(rows.set_type_counts ?? []),
       onboardedAt: p.onboarded_at == null ? null : canonicalInstant(String(p.onboarded_at)),
       createdAt: canonicalInstant(String(p.created_at)),
     };
@@ -646,6 +723,7 @@ export const AGGREGATES = {
   exercise: exerciseAggregate,
   exercise_preference: exercisePreferenceAggregate,
   share: shareAggregate,
+  timer: timerAggregate,
   profile: profileAggregate,
   privacy: privacyAggregate,
   weigh_in: weighInAggregate,

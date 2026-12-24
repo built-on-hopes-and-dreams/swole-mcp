@@ -15,7 +15,7 @@
  * 100 / 97.5 / 95 gives 98 silver.
  */
 import { effectiveLoadKg, type MetricId } from './metrics.ts';
-import { setType } from './set-types.ts';
+import type { CountedSets } from './set-types.ts';
 import { compareInstants } from './db/time.ts';
 import { e1rmKg } from './exercise-stats.ts';
 import type { Workout, WorkoutRecord, WorkoutSet } from './workout.ts';
@@ -178,23 +178,23 @@ export const factsOrLogged =
       bodyFraction: 0,
     };
 
-/** Completed sets that count (warm-ups and cool-downs don't), in the order they were ticked. */
-function countedSets(w: Pick<Workout, 'exercises'>, exerciseId: string) {
+/** Completed sets that count, in the order they were ticked. */
+function countedSets(w: Pick<Workout, 'exercises'>, exerciseId: string, counted: CountedSets) {
   const out: { e: Workout['exercises'][number]; s: WorkoutSet; i: number }[] = [];
   let i = 0;
   for (const e of w.exercises) {
     if (e.exerciseId !== exerciseId) continue;
     for (const s of e.sets) {
       i++;
-      if (s.doneAt && setType(s.type).counts) out.push({ e, s, i });
+      if (s.doneAt && counted.has(s.type)) out.push({ e, s, i });
     }
   }
   return out.sort((a, b) => compareInstants(a.s.doneAt!, b.s.doneAt!) || a.i - b.i);
 }
 
 /** Every entry one workout adds to an exercise's boards: its sets, then its session totals. */
-export function workoutEntries(w: Workout, exerciseId: string, f: PerfFacts, bodyMassKg: number | null): PerfEntry[] {
-  const sets = countedSets(w, exerciseId);
+export function workoutEntries(w: Workout, exerciseId: string, f: PerfFacts, bodyMassKg: number | null, counted: CountedSets): PerfEntry[] {
+  const sets = countedSets(w, exerciseId, counted);
   if (sets.length === 0) return [];
   const out: PerfEntry[] = [];
   for (const { e, s } of sets)
@@ -323,6 +323,7 @@ export function rankWorkout(
   history: (exerciseId: string) => readonly PerfEntry[] | Board,
   factsOf: FactsOf,
   bodyMassKg: number | null,
+  counted: CountedSets,
 ): WorkoutRanks {
   const out: WorkoutRanks = { sets: new Map(), sessions: new Map(), records: [] };
   const ids = [...new Set(w.exercises.map((e) => e.exerciseId))];
@@ -334,7 +335,7 @@ export function rankWorkout(
     // An exercise's first session has nothing to beat: records start from the second one.
     const first = before.empty;
     const f = factsOf(exerciseId, w);
-    for (const entry of workoutEntries(w, exerciseId, f, bodyMassKg)) {
+    for (const entry of workoutEntries(w, exerciseId, f, bodyMassKg, counted)) {
       const r = board.rank(entry.metric, entry.group, entry.value);
       const of = board.size(entry.metric, entry.group);
       // A medal must beat something from an earlier workout: climbing through today's own lighter
@@ -390,12 +391,12 @@ export interface PerfSeries {
 }
 
 /** Every chartable metric of one exercise over the given finished workouts. */
-export function exerciseSeries(workouts: readonly Workout[], exerciseId: string, lookup: (exerciseId: string) => PerfFacts | undefined, fallbackBodyMassKg: number | null): PerfSeries[] {
+export function exerciseSeries(workouts: readonly Workout[], exerciseId: string, lookup: (exerciseId: string) => PerfFacts | undefined, fallbackBodyMassKg: number | null, counted: CountedSets): PerfSeries[] {
   const factsOf = factsOrLogged(lookup);
   const ordered = [...workouts].sort((a, b) => compareInstants(a.startedAt, b.startedAt) || a.id.localeCompare(b.id));
   const byMetric = new Map<PerfMetricId, { points: PerfPoint[]; all: PerfPoint[] }>();
   for (const w of ordered) {
-    const entries = workoutEntries(w, exerciseId, factsOf(exerciseId, w), w.bodyMassKg ?? fallbackBodyMassKg);
+    const entries = workoutEntries(w, exerciseId, factsOf(exerciseId, w), w.bodyMassKg ?? fallbackBodyMassKg, counted);
     const sessionBest = new Map<PerfMetricId, PerfPoint>();
     for (const e of entries) {
       const d = perfMetric(e.metric)!;

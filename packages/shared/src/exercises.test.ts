@@ -100,7 +100,7 @@ test('custom columns: holds are isometric with or without weight; level is cardi
 });
 
 test('a saved unit must be one its column offers; plans use the units of their own columns', () => {
-  const stored = { exerciseId: 'cat-bench', favorite: true, note: 'Wide grip', units: { load: 'lb', distance: 'mi' }, restSec: 120 };
+  const stored = { exerciseId: 'cat-bench', favorite: true, note: 'Wide grip', units: { load: 'lb', distance: 'mi' }, restSec: 120, progression: null, timerId: null };
   assert.deepEqual(exercisePrefSchema.parse(stored), stored);
   assert.throws(() => exercisePrefSchema.parse({ ...stored, units: { load: 'km' } }), /km is not a unit for load/);
   assert.throws(() => exercisePrefSchema.parse({ ...stored, units: { gone_metric: 'x' } }));

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { COUNTED_BY_DEFAULT } from './set-types.ts';
 import { e1rmKg, progressKind, summarizeExercise, summaryInputKey, SPARK_POINTS } from './exercise-stats.ts';
 import type { Workout } from './workout.ts';
 
@@ -32,7 +33,7 @@ test('summary counts done main sets, volume and the best session', () => {
     workout(1, 'cat-bench', ['load', 'reps'], [set({ load: 80, reps: 5 }), set({ load: 80, reps: 5 })]),
     workout(3, 'cat-squat', ['load', 'reps'], [set({ load: 140, reps: 5 })]),
   ];
-  const s = summarizeExercise('cat-bench', ws, { ...facts, metrics: [...facts.metrics] }, null);
+  const s = summarizeExercise('cat-bench', ws, { ...facts, metrics: [...facts.metrics] }, null, COUNTED_BY_DEFAULT);
   assert.deepEqual([s.sessions, s.sets, s.reps, s.volumeKg], [2, 3, 15, 1300]);
   assert.equal(s.firstAt, ws[1]!.startedAt);
   assert.equal(s.lastAt, ws[0]!.startedAt);
@@ -43,15 +44,15 @@ test('summary counts done main sets, volume and the best session', () => {
 test('bodyweight volume uses the weigh-in of the day, else the fallback; key tracks what matters', () => {
   const facts = { metrics: ['added_load', 'reps'] as ('added_load' | 'reps')[], bodyFraction: 1 };
   const ws = [workout(1, 'x', ['added_load', 'reps'], [set({ added_load: 0, reps: 10 })], 70), workout(2, 'x', ['added_load', 'reps'], [set({ added_load: 0, reps: 10 })])];
-  assert.equal(summarizeExercise('x', ws, facts, 80).volumeKg, 1500);
-  assert.notEqual(summaryInputKey(facts, 80), summaryInputKey(facts, 81));
-  assert.equal(summaryInputKey({ metrics: ['load', 'reps'], bodyFraction: 0 }, 80), summaryInputKey({ metrics: ['load', 'reps'], bodyFraction: 0 }, 81));
-  assert.equal(summaryInputKey(undefined, 80), 'v3|none');
+  assert.equal(summarizeExercise('x', ws, facts, 80, COUNTED_BY_DEFAULT).volumeKg, 1500);
+  assert.notEqual(summaryInputKey(facts, 80, COUNTED_BY_DEFAULT), summaryInputKey(facts, 81, COUNTED_BY_DEFAULT));
+  assert.equal(summaryInputKey({ metrics: ['load', 'reps'], bodyFraction: 0 }, 80, COUNTED_BY_DEFAULT), summaryInputKey({ metrics: ['load', 'reps'], bodyFraction: 0 }, 81, COUNTED_BY_DEFAULT));
+  assert.equal(summaryInputKey(undefined, 80, COUNTED_BY_DEFAULT), 'v4|main,left,right,drop,failure|none');
 });
 
 test('sparkline keeps the latest sessions only', () => {
   const ws = Array.from({ length: SPARK_POINTS + 4 }, (_, i) => workout(i + 1, 'r', ['reps'], [set({ reps: i + 1 })]));
-  const s = summarizeExercise('r', ws, { metrics: ['reps'], bodyFraction: 0 }, null);
+  const s = summarizeExercise('r', ws, { metrics: ['reps'], bodyFraction: 0 }, null, COUNTED_BY_DEFAULT);
   assert.equal(s.progress.points.length, SPARK_POINTS);
   assert.equal(s.progress.points.at(-1)!.value, SPARK_POINTS + 4);
 });
@@ -63,11 +64,11 @@ test('progress on any column: the lowest pace and the highest level are the best
     workout(1, 'run', ['pace'], [set({ pace: 0.36 }), set({ pace: 0.33 })]),
     workout(2, 'run', ['pace'], [set({ pace: 0.34 })]),
   ];
-  const s = summarizeExercise('run', pace, { metrics: ['pace'], bodyFraction: 0 }, null);
+  const s = summarizeExercise('run', pace, { metrics: ['pace'], bodyFraction: 0 }, null, COUNTED_BY_DEFAULT);
   assert.deepEqual(s.progress.points.map((p) => p.value), [0.33, 0.34]);
   assert.equal(s.progress.best, 0.33);
   assert.equal(s.progress.bestAt, pace[0]!.startedAt);
   // Sets logged before a column existed simply have no value for it.
-  const level = summarizeExercise('run', pace, { metrics: ['level'], bodyFraction: 0 }, null);
+  const level = summarizeExercise('run', pace, { metrics: ['level'], bodyFraction: 0 }, null, COUNTED_BY_DEFAULT);
   assert.deepEqual([level.sessions, level.progress.best, level.progress.points], [2, null, []]);
 });

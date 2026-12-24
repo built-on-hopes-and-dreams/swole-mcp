@@ -11,8 +11,7 @@ import { metric, type MetricId } from './metrics.ts';
 import { perfMetric } from './performance.ts';
 import { USERNAME_PATTERN } from './profile.ts';
 import { COMPANIONS_MAX, metricIdSchema, workoutRecordSchema, type Workout, type WorkoutRecord } from './workout.ts';
-import { setTypeIdSchema } from './set-types.ts';
-import { setType } from './set-types.ts';
+import { COUNTED_BY_DEFAULT, setCount, setTypeIdSchema, type CountedSets } from './set-types.ts';
 import { customExerciseSchema } from './exercises.ts';
 import { lengthOf } from './db/limits.ts';
 import { compareInstants } from './db/time.ts';
@@ -207,12 +206,16 @@ export const sharedSetSchema = z.object({
   type: setTypeIdSchema,
   values: z.partialRecord(metricIdSchema, z.number().finite()),
   done: z.boolean(),
+  /** Its place in its superset; left out outside one. */
+  turn: z.string().optional(),
 });
 export const sharedExerciseSchema = z.object({
   id: z.string(),
   exerciseId: z.string(),
   name: z.string(),
   metrics: z.array(metricIdSchema),
+  /** Left out for an exercise by itself. */
+  supersetId: z.string().optional(),
   sets: z.array(sharedSetSchema),
 });
 export const sharedWorkoutSchema = z.object({
@@ -229,6 +232,8 @@ export const sharedWorkoutSchema = z.object({
   weightsHidden: z.boolean(),
   /** Body-derived figures were removed (privacy model). */
   bodyFiguresHidden: z.boolean(),
+  /** The set types its owner counts, so everyone reads the totals the owner does (ADR 0068). */
+  counted: z.array(setTypeIdSchema),
   updatedAt: z.string(),
 });
 export type SharedWorkout = z.infer<typeof sharedWorkoutSchema>;
@@ -242,6 +247,8 @@ export interface CopyOptions {
   showRecords: boolean;
   /** Share of body mass the exercise lifts (0 for an unknown exercise). */
   bodyFraction: (exerciseId: string) => number;
+  /** The set types the owner counts. */
+  counted: CountedSets;
 }
 
 const isWeightColumn = (m: MetricId) => metric(m).quantity === 'load';
@@ -275,17 +282,20 @@ export function viewerCopy(w: Workout, o: CopyOptions): SharedWorkout {
         exerciseId: e.exerciseId,
         name: e.name,
         metrics,
+        ...(e.supersetId ? { supersetId: e.supersetId } : {}),
         sets: e.sets.map((s) => ({
           id: s.id,
           type: s.type,
           values: Object.fromEntries(Object.entries(s.values).filter(([m]) => metrics.includes(m as MetricId))),
           done: s.doneAt != null,
+          ...(s.turn ? { turn: s.turn } : {}),
         })),
       };
     }),
     records,
     weightsHidden: o.hideWeights && w.exercises.some((e) => e.metrics.some(isWeightColumn)),
     bodyFiguresHidden: records.some((r) => r.value == null),
+    counted: [...o.counted],
     updatedAt: w.updatedAt,
   };
 }
@@ -297,7 +307,7 @@ export function viewerCopy(w: Workout, o: CopyOptions): SharedWorkout {
  * changing any of them never marks it edited.
  */
 export function shareContentKey(w: Workout, share: Pick<Share, 'kind' | 'exerciseInstanceId' | 'setId' | 'includeNote' | 'hideWeights'>): string {
-  const copy = viewerCopy(w, { includeNote: share.kind === 'workout' && share.includeNote, hideWeights: share.hideWeights, showBody: true, showRecords: true, bodyFraction: () => 0 });
+  const copy = viewerCopy(w, { includeNote: share.kind === 'workout' && share.includeNote, hideWeights: share.hideWeights, showBody: true, showRecords: true, bodyFraction: () => 0, counted: COUNTED_BY_DEFAULT });
   const part = scopeCopy(copy, share);
   if (!part) return '';
   const content = JSON.stringify([part.name, part.note, part.exercises, part.records]);
@@ -388,7 +398,7 @@ export const weekTotalsSchema = z.object({
 export type WeekTotals = z.infer<typeof weekTotalsSchema>;
 
 /** Sessions, counting sets and logged-weight volume per week, newest first, `weeks` long. */
-export function weeklyTotals(workouts: readonly Pick<Workout, 'startedAt' | 'endedAt' | 'exercises'>[], now: Date, offsetMinutes: number, weeks: number): WeekTotals[] {
+export function weeklyTotals(workouts: readonly Pick<Workout, 'startedAt' | 'endedAt' | 'exercises'>[], now: Date, offsetMinutes: number, weeks: number, counted: CountedSets): WeekTotals[] {
   const first = weekStart(now, offsetMinutes);
   const out: WeekTotals[] = Array.from({ length: weeks }, (_, i) => ({
     weekStart: new Date(first.getTime() - i * 7 * 86_400_000).toISOString(),
@@ -403,9 +413,9 @@ export function weeklyTotals(workouts: readonly Pick<Workout, 'startedAt' | 'end
     if (!row) continue;
     row.sessions += 1;
     for (const e of w.exercises) {
-      for (const s of e.sets) {
-        if (!s.doneAt || !setType(s.type).counts) continue;
-        row.sets += 1;
+      const sets = e.sets.filter((s) => s.doneAt && counted.has(s.type));
+      row.sets += setCount(sets);
+      for (const s of sets) {
         const load = (s.values.load ?? 0) + (s.values.added_load ?? 0);
         row.volumeKg += load * (s.values.reps ?? 0);
       }

@@ -1,3 +1,4 @@
+import { totalWork, type SideWork } from './sides.ts';
 import { topLevelGroupIdOf, type MuscleSlug } from './slugs.ts';
 
 /**
@@ -35,10 +36,11 @@ export function radarAxisOf(groupId: string): RadarAxisId {
 }
 
 /** How the work (per leaf muscle) divides over the radar's corners. All zero when there was none. */
-export function radarOf(work: ReadonlyMap<MuscleSlug, number>): RadarValue[] {
+export function radarOf(work: ReadonlyMap<MuscleSlug, SideWork>): RadarValue[] {
   const sums = new Map<RadarAxisId, number>();
   let total = 0;
-  for (const [slug, v] of work) {
+  for (const [slug, sides] of work) {
+    const v = totalWork(sides);
     const axis = radarAxisOf(topLevelGroupIdOf(slug));
     sums.set(axis, (sums.get(axis) ?? 0) + v);
     total += v;

@@ -5,7 +5,7 @@
  * (body fraction) is read from the exercise as it is now.
  */
 import { effectiveLoadKg, metric, type MetricId } from './metrics.ts';
-import { setType } from './set-types.ts';
+import { countedKey, setCount, type CountedSets, type SetTypeId } from './set-types.ts';
 import { compareInstants } from './db/time.ts';
 import { recordAchievements, setVolumeKg, type Workout } from './workout.ts';
 
@@ -22,6 +22,7 @@ export interface ExerciseSummary {
   exerciseId: string;
   /** Workouts with at least one counting set of it. */
   sessions: number;
+  /** A left and a right set are one. */
   sets: number;
   reps: number;
   volumeKg: number;
@@ -63,9 +64,9 @@ export const e1rmKg = (loadKg: number, reps: number) => (reps <= 1 ? loadKg : lo
  * The key the summary depends on besides the workouts: a cached summary with another key is stale.
  * Body mass matters only to bodyweight moves (old workouts without their own weigh-in use it).
  */
-export function summaryInputKey(f: SummaryFacts | undefined, fallbackBodyMassKg: number | null): string {
-  if (!f) return 'v3|none';
-  return ['v3', f.metrics.join(','), f.bodyFraction, f.bodyFraction > 0 ? (fallbackBodyMassKg ?? 'null') : '-'].join('|');
+export function summaryInputKey(f: SummaryFacts | undefined, fallbackBodyMassKg: number | null, counted: CountedSets): string {
+  if (!f) return `v4|${countedKey(counted)}|none`;
+  return ['v4', countedKey(counted), f.metrics.join(','), f.bodyFraction, f.bodyFraction > 0 ? (fallbackBodyMassKg ?? 'null') : '-'].join('|');
 }
 
 export function summarizeExercise(
@@ -73,6 +74,7 @@ export function summarizeExercise(
   workouts: readonly Workout[],
   facts: SummaryFacts | undefined,
   fallbackBodyMassKg: number | null,
+  countedTypes: CountedSets,
 ): ExerciseSummary {
   const f: SummaryFacts = facts ?? { metrics: [], bodyFraction: 0 };
   const kind = progressKind(
@@ -95,20 +97,20 @@ export function summarizeExercise(
   for (const w of ordered) {
     const bodyMassKg = w.bodyMassKg ?? fallbackBodyMassKg;
     const ctx = { facts: () => ({ muscles: [], bodyFraction: f.bodyFraction }), bodyMassKg };
-    let counted = 0;
+    const counted: { type: SetTypeId }[] = [];
     let sessionBest: number | null = null;
     for (const e of w.exercises) {
       if (e.exerciseId !== exerciseId) continue;
       for (const s of e.sets) {
-        if (!s.doneAt || !setType(s.type).counts) continue;
-        counted++;
+        if (!s.doneAt || !countedTypes.has(s.type)) continue;
+        counted.push(s);
         out.reps += s.values.reps ?? 0;
         out.volumeKg += setVolumeKg(e, s, ctx) ?? 0;
         const v = setProgressValue(kind, s.values, f.bodyFraction, bodyMassKg);
         if (v != null && (sessionBest == null || isBetter(kind, v, sessionBest))) sessionBest = v;
       }
     }
-    if (counted === 0) continue;
+    if (counted.length === 0) continue;
     let medal: 1 | 2 | 3 | null = null;
     // One medal per set (or session total) that holds any: a set that set three records is one PR.
     for (const a of recordAchievements(w.records.filter((r) => r.exerciseId === exerciseId))) {
@@ -117,7 +119,7 @@ export function summarizeExercise(
     }
     out.lastMedal = medal;
     out.sessions++;
-    out.sets += counted;
+    out.sets += setCount(counted);
     out.firstAt ??= w.startedAt;
     out.lastAt = w.startedAt;
     if (sessionBest != null) {

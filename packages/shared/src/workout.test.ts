@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { evenWork } from './muscles/sides.ts';
 import { WORKOUT_STATS, muscleStimulus, stimulusByGroup, workoutSchema, type StatContext, type Workout } from './workout.ts';
-import { setLabels, setName, setTypesFor } from './set-types.ts';
+import { COUNTED_BY_DEFAULT, setLabels, setName, setTypesFor } from './set-types.ts';
 
 const now = '2026-12-13T10:00:00.000Z';
 const w: Workout = {
@@ -29,9 +30,11 @@ const w: Workout = {
       display: {},
       note: '',
       templateExerciseId: null,
+      supersetId: null,
+      progression: null,
       sets: [
-        { id: '2b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { load: 100, reps: 5 }, restSec: null, note: '', doneAt: now, templateSetId: null },
-        { id: '3b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { load: 100, reps: 5 }, restSec: null, note: '', doneAt: null, templateSetId: null },
+        { id: '2b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { load: 100, reps: 5 }, restSec: null, note: '', doneAt: now, templateSetId: null, turn: null },
+        { id: '3b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { load: 100, reps: 5 }, restSec: null, note: '', doneAt: null, templateSetId: null, turn: null },
       ],
     },
     {
@@ -43,12 +46,15 @@ const w: Workout = {
       display: {},
       note: '',
       templateExerciseId: null,
-      sets: [{ id: '5b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { added_load: 10, reps: 8 }, restSec: null, note: '', doneAt: now, templateSetId: null }],
+      supersetId: null,
+      progression: null,
+      sets: [{ id: '5b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'main', values: { added_load: 10, reps: 8 }, restSec: null, note: '', doneAt: now, templateSetId: null, turn: null }],
     },
   ],
 };
 const ctx: StatContext = {
   bodyMassKg: 80,
+  counted: COUNTED_BY_DEFAULT,
   facts: (id) =>
     id === 'bench'
       ? { bodyFraction: 0, muscles: [{ slug: 'mid-chest', share: 1 }] }
@@ -67,12 +73,12 @@ test('stats count only done sets; bodyweight volume includes body mass', () => {
 
 test('muscle stimulus splits volume by share and size', () => {
   const m = muscleStimulus(w, ctx, (s) => (s === 'latissimus-dorsi' ? 2 : 1));
-  assert.equal(m['mid-chest'], 500);
-  assert.equal(m['latissimus-dorsi'], 360);
+  assert.deepEqual(m['mid-chest'], evenWork(500), 'a set of both sides trains each half');
+  assert.deepEqual(m['latissimus-dorsi'], evenWork(360));
 });
 
 test('stimulus rolls up into top-level groups, biggest first', () => {
-  const g = stimulusByGroup({ 'mid-chest': 500, 'latissimus-dorsi': 360 });
+  const g = stimulusByGroup({ 'mid-chest': evenWork(500), 'latissimus-dorsi': evenWork(360) });
   assert.equal(g.length, 2);
   assert.equal(g[0]!.value, 500);
   assert.deepEqual(g[0]!.muscles.map((m) => m.slug), ['mid-chest']);
@@ -81,8 +87,8 @@ test('stimulus rolls up into top-level groups, biggest first', () => {
 
 test('warm-up sets stay out of totals', () => {
   const withWarmup: Workout = structuredClone(w);
-  withWarmup.exercises[0]!.sets.unshift({ id: '6b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'warmup', values: { load: 40, reps: 10 }, restSec: 60, note: '', doneAt: now, templateSetId: null });
-  assert.equal(WORKOUT_STATS.find((s) => s.id === 'sets')!.compute(withWarmup), 2);
+  withWarmup.exercises[0]!.sets.unshift({ id: '6b9f2c0e-7a4e-4c1a-9f3e-1f2d3c4b5a69', type: 'warmup', values: { load: 40, reps: 10 }, restSec: 60, note: '', doneAt: now, templateSetId: null, turn: null });
+  assert.equal(WORKOUT_STATS.find((s) => s.id === 'sets')!.compute(withWarmup, ctx), 2);
 });
 
 test('set types come from data plus metrics; labels pair left/right', () => {

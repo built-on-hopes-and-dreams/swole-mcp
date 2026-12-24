@@ -10,6 +10,7 @@ import { ROW } from '../db/rows.gen.ts';
 import { textInput } from '../db/limits.ts';
 import { birthDateSchema, displayNameSchema, statureSchema, usernameSchema, SEXES } from '../profile.ts';
 import { PRIVACY_KINDS, PRIVACY_KIND_AUDIENCES, SOCIAL_LIMITS, SOCIAL_NOTIFICATION_KINDS, privacySettingsSchema, type Audience } from '../social.ts';
+import { CHOOSABLE_SET_TYPES, countedSetTypes, type SetTypeId } from '../set-types.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { unitPrefsSchema } from '../units.ts';
 import { happenedAt, isoTime, profileView } from './data.ts';
@@ -23,7 +24,7 @@ export const getProfile = defineCommand({
   name: 'get_profile',
   title: 'Get your profile',
   description:
-    'Your body weight (kg, your latest weigh-in), height (m), sex, birth date and preferred units, and your own privacy and sharing settings (read only). Body weight is what bodyweight moves count when a workout has none of its own. Show values to the user in their units.',
+    'Your body weight (kg, your latest weigh-in), height (m), sex, birth date and preferred units, which set types count in your totals, records and muscle work (`countedSetTypes`: your own choice, made in the app; a left and a right set are one set, each training its own side), and your own privacy and sharing settings (read only). Body weight is what bodyweight moves count when a workout has none of its own. Show values to the user in their units.',
   actors: ['app', 'agent'],
   runsOn: 'both',
   scopes: ['read'],
@@ -34,12 +35,13 @@ export const getProfile = defineCommand({
     sex: z.string().nullable(),
     birthDate: z.string().nullable(),
     units: z.unknown(),
+    countedSetTypes: z.array(z.string()),
     privacy: privacySettingsSchema,
   }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
   async run(_, tx) {
     const v = await profileView(tx);
-    return { bodyMassKg: v.bodyMassKg, statureM: v.profile.statureM, sex: v.profile.sex, birthDate: v.profile.birthDate, units: v.profile.units, privacy: v.privacy };
+    return { bodyMassKg: v.bodyMassKg, statureM: v.profile.statureM, sex: v.profile.sex, birthDate: v.profile.birthDate, units: v.profile.units, countedSetTypes: [...countedSetTypes(v.profile.setCounts)], privacy: v.privacy };
   },
 });
 
@@ -48,7 +50,7 @@ const appOnly = { actors: ['app'] as const, runsOn: 'both' as const, scopes: [] 
 export const updateProfile = defineCommand({
   name: 'update_profile',
   title: 'Change your profile',
-  description: 'Changes your display name, picture, birth date, sex, height or units. Only what is sent changes.',
+  description: 'Changes your display name, picture, birth date, sex, height, units or which set types count. Only what is sent changes.',
   ...appOnly,
   input: z.strictObject({
     displayName: displayNameSchema.optional(),
@@ -57,10 +59,14 @@ export const updateProfile = defineCommand({
     sex: z.enum(SEXES).optional(),
     statureM: statureSchema.optional(),
     units: unitPrefsSchema.optional(),
+    setCounts: z
+      .partialRecord(z.enum(CHOOSABLE_SET_TYPES as [SetTypeId, ...SetTypeId[]]), z.boolean())
+      .optional()
+      .describe('Whether warm-ups, drop sets, sets to failure and cool-downs count; a type left out keeps its choice. Totals, charts and records of every workout follow it; medals already earned stay.'),
   }),
   output: doneOut,
   annotations: write,
-  coalesceKey: (i) => `profile:${Object.keys(i).sort().join(',')}`,
+  coalesceKey: (i) => `profile:${[...Object.keys(i).filter((k) => k !== 'setCounts'), ...Object.keys(i.setCounts ?? {}).map((k) => `count.${k}`)].sort().join(',')}`,
   async run(input, tx) {
     const cur = (await tx.aggregate('profile', {}))!;
     if (input.avatarPath && !input.avatarPath.startsWith(`${tx.owner}/`)) throw new CommandError('invalid', 'Your picture must be in your own folder', { path: ['avatarPath'] });
@@ -72,6 +78,7 @@ export const updateProfile = defineCommand({
       sex: input.sex ?? cur.sex,
       statureM: input.statureM ?? cur.statureM,
       units: input.units ? { system: input.units.system, custom: input.units.custom ?? {} } : cur.units,
+      setCounts: { ...cur.setCounts, ...input.setCounts },
     });
     if (input.avatarPath !== undefined && cur.avatarPath && cur.avatarPath !== input.avatarPath)
       tx.effect({ kind: 'delete_storage', payload: { bucket: 'avatars', path: cur.avatarPath } });

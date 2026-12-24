@@ -9,9 +9,11 @@ import { z } from 'zod';
 import { METRICS, effectiveLoadKg, metricValueProblem, type MetricId } from './metrics.ts';
 import type { MuscleShare } from './muscles/types.ts';
 import { leavesOfShareSlug, muscleSlugLabel, topLevelGroupIdOf, type MuscleSlug } from './muscles/slugs.ts';
-import { setType, setTypeIdSchema } from './set-types.ts';
+import { setCount, setTypeIdSchema, type CountedSets, type SetTypeId } from './set-types.ts';
+import { NO_WORK, addWork, totalWork, type SideWork } from './muscles/sides.ts';
 import { scheduledRefSchema } from './routines.ts';
 import { rangeOf, textInput } from './db/limits.ts';
+import { PROGRESSION_STEPS } from './progression.ts';
 
 /** Friends one workout can tag as trained together (S11); SOCIAL_LIMITS.companionsMax. */
 export const COMPANIONS_MAX = 10;
@@ -63,6 +65,8 @@ export const workoutSetSchema = z.object({
   doneAt: isoTime.nullable(),
   /** The planned set of the template it came from (replaces ADR 0023's id reuse); null when none. */
   templateSetId: id.nullable().default(null),
+  /** Its place among all the sets of its superset (a fractional position); null outside one (ADR 0070). */
+  turn: z.string().regex(/^[0-9A-Za-z]+$/).nullable().default(null),
 });
 export type WorkoutSet = z.infer<typeof workoutSetSchema>;
 
@@ -81,6 +85,10 @@ export const workoutExerciseSchema = z.object({
   note: textInput('workout_exercises', 'note').default(''),
   /** The planned exercise of the template it came from; null when none. */
   templateExerciseId: id.nullable().default(null),
+  /** Exercises of a plan with the same one are a superset (supersets.ts); null = by itself. */
+  supersetId: id.nullable().default(null),
+  /** What the exercise's progression rule did when it filled these sets in (progression.ts); null = no rule did. */
+  progression: z.enum(PROGRESSION_STEPS).nullable().default(null),
   sets: z.array(workoutSetSchema),
 });
 export type WorkoutExercise = z.infer<typeof workoutExerciseSchema>;
@@ -175,14 +183,16 @@ export interface ExerciseFacts {
 export interface StatContext {
   facts: (exerciseId: string) => ExerciseFacts | undefined;
   bodyMassKg: number | null;
+  /** The set types that count, by the lifter's own choice (ADR 0068). */
+  counted: CountedSets;
 }
 
-/** Completed sets that count toward totals (warm-ups and cool-downs don't). */
-const doneSets = (w: Pick<Workout, 'exercises'>) =>
-  w.exercises.flatMap((e) => e.sets.filter((s) => s.doneAt && setType(s.type).counts).map((s) => ({ e, s })));
+/** Completed sets that count toward totals. */
+const doneSets = (w: Pick<Workout, 'exercises'>, { counted }: Pick<StatContext, 'counted'>) =>
+  w.exercises.flatMap((e) => e.sets.filter((s) => s.doneAt && counted.has(s.type)).map((s) => ({ e, s })));
 
 /** Load × reps of one set, in kg (null when it has no load or no reps metric). */
-export function setVolumeKg(e: WorkoutExercise, s: WorkoutSet, ctx: StatContext): number | null {
+export function setVolumeKg(e: WorkoutExercise, s: WorkoutSet, ctx: Pick<StatContext, 'facts' | 'bodyMassKg'>): number | null {
   const reps = s.values.reps;
   if (reps == null) return null;
   const facts = ctx.facts(e.exerciseId);
@@ -201,32 +211,32 @@ export const WORKOUT_STATS = [
     id: 'sets',
     label: 'Sets',
     quantity: 'count',
-    compute: (w: Pick<Workout, 'exercises'>) => doneSets(w).length,
+    compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) => w.exercises.reduce((n, e) => n + setCount(e.sets.filter((s) => s.doneAt && ctx.counted.has(s.type))), 0),
   },
   {
     id: 'volume',
     label: 'Volume',
     quantity: 'load',
     compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) =>
-      doneSets(w).reduce((sum, { e, s }) => sum + (setVolumeKg(e, s, ctx) ?? 0), 0),
+      doneSets(w, ctx).reduce((sum, { e, s }) => sum + (setVolumeKg(e, s, ctx) ?? 0), 0),
   },
   {
     id: 'reps',
     label: 'Reps',
     quantity: 'count',
-    compute: (w: Pick<Workout, 'exercises'>) => doneSets(w).reduce((sum, { s }) => sum + (s.values.reps ?? 0), 0),
+    compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) => doneSets(w, ctx).reduce((sum, { s }) => sum + (s.values.reps ?? 0), 0),
   },
   {
     id: 'distance',
     label: 'Distance',
     quantity: 'distance',
-    compute: (w: Pick<Workout, 'exercises'>) => doneSets(w).reduce((sum, { s }) => sum + (s.values.distance ?? 0), 0),
+    compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) => doneSets(w, ctx).reduce((sum, { s }) => sum + (s.values.distance ?? 0), 0),
   },
   {
     id: 'time',
     label: 'Time',
     quantity: 'duration',
-    compute: (w: Pick<Workout, 'exercises'>) => doneSets(w).reduce((sum, { s }) => sum + (s.values.duration ?? 0), 0),
+    compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) => doneSets(w, ctx).reduce((sum, { s }) => sum + (s.values.duration ?? 0), 0),
   },
   {
     id: 'exercises',
@@ -252,8 +262,12 @@ export function headlineStat(values: Record<WorkoutStatId, number>): (typeof HEA
   return HEADLINE_ORDER.find((id) => values[id] > 0) ?? 'sets';
 }
 
+/** The side of the body a set trains: null for both at once. */
+const sideOf = (type: SetTypeId) => (type === 'left' || type === 'right' ? type : null);
+
 /**
- * Per-muscle stimulus from completed sets: volume split by the exercise's muscle shares.
+ * Per-muscle stimulus from completed sets: volume split by the exercise's muscle shares, on the side
+ * that did it (ADR 0068): a left set is the left side's, a right set the right's, any other both alike.
  * Sets with no load (planks) count their reps/seconds as 1 unit each so they still show.
  * `size` normalises by muscle size (bigger muscles need more volume for the same colour);
  * defaults to 1 until we ship per-muscle sizes.
@@ -262,13 +276,17 @@ export function muscleStimulus(
   w: Pick<Workout, 'exercises'>,
   ctx: StatContext,
   size: (slug: string) => number = () => 1,
-): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const { e, s } of doneSets(w)) {
+): Record<string, SideWork> {
+  const out: Record<string, SideWork> = {};
+  for (const { e, s } of doneSets(w, ctx)) {
     const facts = ctx.facts(e.exerciseId);
     if (!facts) continue;
     const amount = setVolumeKg(e, s, ctx) ?? s.values.reps ?? s.values.duration ?? 1;
-    for (const m of facts.muscles) out[m.slug] = (out[m.slug] ?? 0) + (amount * m.share) / size(m.slug);
+    const side = sideOf(s.type);
+    for (const m of facts.muscles) {
+      const v = (amount * m.share) / size(m.slug);
+      out[m.slug] = addWork(out[m.slug], side ? { ...NO_WORK, [side]: v } : { left: v / 2, right: v / 2 });
+    }
   }
   return out;
 }
@@ -276,30 +294,34 @@ export function muscleStimulus(
 export type MuscleGroupStimulus = {
   groupId: string;
   label: string;
+  /** Both sides together. */
   value: number;
+  work: SideWork;
   /** Leaf muscles of the group that got work, biggest first. */
-  muscles: { slug: string; label: string; value: number }[];
+  muscles: { slug: string; label: string; value: number; work: SideWork }[];
 };
 
 /** `muscleStimulus` per leaf muscle: a share tagged on a group is split evenly over its leaf muscles. */
-export function stimulusByMuscle(stim: Record<string, number>): Map<MuscleSlug, number> {
-  const leaves = new Map<MuscleSlug, number>();
+export function stimulusByMuscle(stim: Record<string, SideWork>): Map<MuscleSlug, SideWork> {
+  const leaves = new Map<MuscleSlug, SideWork>();
   for (const [slug, v] of Object.entries(stim)) {
     const ids = leavesOfShareSlug(slug);
-    for (const id of ids) leaves.set(id, (leaves.get(id) ?? 0) + v / ids.length);
+    for (const id of ids) leaves.set(id, addWork(leaves.get(id), { left: v.left / ids.length, right: v.right / ids.length }));
   }
   return leaves;
 }
 
 /** `stimulusByMuscle` rolled up into top-level groups (Chest, Back, …), biggest first. */
-export function stimulusByGroup(stim: Record<string, number>): MuscleGroupStimulus[] {
+export function stimulusByGroup(stim: Record<string, SideWork>): MuscleGroupStimulus[] {
   const leaves = stimulusByMuscle(stim);
   const groups = new Map<string, MuscleGroupStimulus>();
-  for (const [slug, value] of leaves) {
+  for (const [slug, work] of leaves) {
+    const value = totalWork(work);
     const id = topLevelGroupIdOf(slug);
-    const g = groups.get(id) ?? { groupId: id, label: muscleSlugLabel(id), value: 0, muscles: [] };
+    const g = groups.get(id) ?? { groupId: id, label: muscleSlugLabel(id), value: 0, work: NO_WORK, muscles: [] };
     g.value += value;
-    g.muscles.push({ slug, label: muscleSlugLabel(slug), value });
+    g.work = addWork(g.work, work);
+    g.muscles.push({ slug, label: muscleSlugLabel(slug), value, work });
     groups.set(id, g);
   }
   const out = [...groups.values()].sort((a, b) => b.value - a.value);

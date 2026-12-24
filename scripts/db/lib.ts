@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const BASELINE = join(ROOT, 'supabase/migrations/20261220000000_baseline.sql');
+export const MIGRATIONS = join(ROOT, 'supabase/migrations');
 export const SEED_DIR = join(ROOT, 'supabase/seeds');
 export const SHARED_DB = join(ROOT, 'packages/shared/src/db');
 
@@ -20,7 +21,7 @@ export function replaceBlock(text: string, name: string, body: string): string {
   const lines = text.split('\n');
   const begin = lines.findIndex((l) => l.trim().startsWith(`-- BEGIN GENERATED ${name}`) && isMarker(l, 'BEGIN', name));
   const end = lines.findIndex((l) => isMarker(l, 'END', name));
-  if (begin < 0 || end < 0 || end < begin) throw new Error(`no GENERATED block "${name}" in the baseline`);
+  if (begin < 0 || end < 0 || end < begin) throw new Error(`no GENERATED block "${name}"`);
   return [...lines.slice(0, begin + 1), ...body.replace(/\n$/, '').split('\n'), ...lines.slice(end)].join('\n');
 }
 

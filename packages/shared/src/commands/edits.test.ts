@@ -3,6 +3,7 @@
 // meanwhile and the draft didn't touch is left alone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { blocksOf, tidySupersets, withSuperset, withoutSuperset } from '../supersets.ts';
 import { randomUUID } from 'node:crypto';
 import { CATALOGUE_ACCOUNT } from '../db/registry.ts';
 import { MemDb, MemTx, runMem } from '../db/mem-tx.ts';
@@ -56,6 +57,8 @@ function rng(seed: number) {
 const content = (t: TemplateDraftContent) => ({
   name: t.name,
   note: t.note,
+  // The superset each is in (by its members, as a template made anew names its own) and the order of its sets.
+  supersets: blocksOf(t.exercises).flatMap((b) => (b.superset ? [{ members: b.exercises.map((e) => e.id), order: b.turns.map((x) => x.set.id) }] : [])),
   exercises: t.exercises.map((e) => ({
     id: e.id,
     exerciseId: e.exerciseId,
@@ -73,6 +76,7 @@ const newSet = (e: Pick<WorkoutExercise, 'metrics'>, pick: () => number): Workou
   note: pick() < 0.2 ? 'easy' : '',
   doneAt: null,
   templateSetId: null,
+  turn: null,
 });
 const newExercise = (id: string, pick: () => number): WorkoutExercise => {
   const x = byId.get(id)!;
@@ -86,6 +90,8 @@ const newExercise = (id: string, pick: () => number): WorkoutExercise => {
     display: pick() < 0.3 && x.metrics.includes('load') ? { load: 'lb' } : {},
     note: pick() < 0.3 ? 'slow' : '',
     templateExerciseId: null,
+    supersetId: null,
+    progression: null,
     sets: Array.from({ length: 1 + Math.floor(pick() * 3) }, () => newSet(e, pick)),
   };
 };
@@ -101,6 +107,19 @@ function mutate(t: Template, pick: () => number): TemplateDraftContent {
   for (let i = 0; i < steps; i++) {
     const r = pick();
     const e = exercises.length ? any(exercises) : null;
+    if (pick() < 0.25 && exercises.length > 1) {
+      // Puts some exercises in a superset, orders its sets, or splits it.
+      const b = any(blocksOf(exercises));
+      if (b.superset && pick() < 0.4) exercises = withoutSuperset(exercises, b.exercises[0]!.id, pick() < 0.5);
+      else {
+        const mates = b.superset ? b.exercises : [...new Set([any(exercises), any(exercises), any(exercises)])];
+        if (mates.length > 1) {
+          const setIds = mates.flatMap((x) => x.sets.map((s) => s.id));
+          exercises = withSuperset(exercises, { id: b.superset ? b.key : randomUUID(), instanceIds: mates.map((x) => x.id), ...(pick() < 0.5 ? { setIds: setIds.sort(() => pick() - 0.5) } : {}), keepRests: pick() < 0.5 });
+        }
+      }
+      continue;
+    }
     if (r < 0.08) name = `${t.name} ${Math.floor(pick() * 9)}`;
     else if (r < 0.14) note = pick() < 0.5 ? '' : 'Heavy week';
     else if (r < 0.24 && e) exercises = exercises.filter((x) => x !== e);
@@ -133,7 +152,7 @@ function mutate(t: Template, pick: () => number): TemplateDraftContent {
       else s.note = s.note ? '' : 'felt good';
     }
   }
-  return { name, note, exercises };
+  return { name, note, exercises: tidySupersets(exercises) };
 }
 
 test('template edits applied to the base give the draft (random drafts)', async () => {

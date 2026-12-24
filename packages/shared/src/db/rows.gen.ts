@@ -250,6 +250,42 @@ const exercise_preferencesShape = {
 const exercise_preferencesRow = z.strictObject(exercise_preferencesShape);
 const exercise_preferencesWrite = z.strictObject(omit(exercise_preferencesShape, ["exercise_owner_id","seq","version"]));
 
+const exercise_progression_setsShape = {
+    owner_id: z.guid(),
+    exercise_id: z.string(),
+    position: z.int().gte(-32768).lte(32767).gte(0).lte(19),
+    set_type_id: z.string(),
+    load_percent: z.int().gte(-32768).lte(32767).gte(5).lte(100).nullable(),
+    climb: z.number().gt(0).lte(1000000).nullable(),
+    rest_s: z.int().gte(-2147483648).lte(2147483647).gte(0).lte(3600).nullable(),
+    seq: z.int(),
+};
+const exercise_progression_setsRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) => {
+    if (sql.or(sql.in(r.set_type_id, ["warmup", "drop", "cooldown"]), sql.and((r.load_percent == null), (r.climb == null))) === false) ctx.addIssue({ code: 'custom', path: ["set_type_id"], message: "check exercise_progression_sets_check" });
+  };
+const exercise_progression_setsRow = z.strictObject(exercise_progression_setsShape).superRefine(exercise_progression_setsRules);
+const exercise_progression_setsWrite = z.strictObject(omit(exercise_progression_setsShape, ["seq"])).superRefine(exercise_progression_setsRules);
+
+const exercise_progressionsShape = {
+    owner_id: z.guid(),
+    exercise_id: z.string(),
+    climb_metric_id: z.enum(["reps","duration","distance","calories","level","height","speed"]),
+    climb_from: z.number().gt(0).lte(1000000),
+    climb_to: z.number().lte(1000000).nullable(),
+    climb_step: z.number().gt(0).lte(1000000),
+    load_step_kg: z.number().gt(0).lte(500).nullable(),
+    miss_limit: z.int().gte(-32768).lte(32767).gte(1).lte(10).nullable(),
+    deload_percent: z.int().gte(-32768).lte(32767).gte(1).lte(50).nullable(),
+    seq: z.int(),
+};
+const exercise_progressionsRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) => {
+    if (sql.or((r.climb_to == null), sql.not(sql.lt(r.climb_to, r.climb_from))) === false) ctx.addIssue({ code: 'custom', path: ["climb_to"], message: "check exercise_progressions_check" });
+    if (sql.or((r.load_step_kg == null), (r.climb_to != null)) === false) ctx.addIssue({ code: 'custom', path: ["load_step_kg"], message: "check exercise_progressions_check1" });
+    if (sql.eq((r.miss_limit == null), (r.deload_percent == null)) === false) ctx.addIssue({ code: 'custom', path: ["miss_limit"], message: "check exercise_progressions_check2" });
+  };
+const exercise_progressionsRow = z.strictObject(exercise_progressionsShape).superRefine(exercise_progressionsRules);
+const exercise_progressionsWrite = z.strictObject(omit(exercise_progressionsShape, ["seq"])).superRefine(exercise_progressionsRules);
+
 const exercise_search_vectorsShape = {
     owner_id: z.guid().refine((v) => sql.eq(sql.uuid(v), sql.uuid("00000000-0000-0000-0000-0000000000ca")) !== false, { message: "check exercise_search_vectors_owner_id_check" }),
     exercise_id: z.string(),
@@ -269,6 +305,15 @@ const exercise_set_typesShape = {
 };
 const exercise_set_typesRow = z.strictObject(exercise_set_typesShape);
 const exercise_set_typesWrite = z.strictObject(omit(exercise_set_typesShape, ["seq"]));
+
+const exercise_timersShape = {
+    owner_id: z.guid(),
+    exercise_id: z.string(),
+    timer_id: z.guid(),
+    seq: z.int(),
+};
+const exercise_timersRow = z.strictObject(exercise_timersShape);
+const exercise_timersWrite = z.strictObject(omit(exercise_timersShape, ["seq"]));
 
 const exercisesShape = {
     owner_id: z.guid(),
@@ -772,6 +817,15 @@ const saved_mealsShape = {
 const saved_mealsRow = z.strictObject(saved_mealsShape);
 const saved_mealsWrite = z.strictObject(omit(saved_mealsShape, ["seq","version"]));
 
+const set_type_countsShape = {
+    owner_id: z.guid(),
+    set_type_id: z.enum(["warmup","drop","failure","cooldown"]),
+    counts: z.boolean(),
+    seq: z.int(),
+};
+const set_type_countsRow = z.strictObject(set_type_countsShape);
+const set_type_countsWrite = z.strictObject(omit(set_type_countsShape, ["seq"]));
+
 const sharesShape = {
     owner_id: z.guid(),
     id: z.guid(),
@@ -942,6 +996,7 @@ const template_exercisesShape = {
     note: z.string().refine((v) => sql.not(sql.lt(2000, sql.len(v))) !== false, { message: "check template_exercises_note_check" }).meta({"maxLength":2000}),
     metric_mask: z.int().gt(0),
     seq: z.int(),
+    superset_id: z.guid().nullable(),
 };
 const template_exercisesRow = z.strictObject(template_exercisesShape);
 const template_exercisesWrite = z.strictObject(omit(template_exercisesShape, ["exercise_owner_id","seq"]));
@@ -970,6 +1025,7 @@ const template_setsShape = {
     rest_s: z.int().gte(-2147483648).lte(2147483647).gte(0).lte(3600).nullable(),
     note: z.string().refine((v) => sql.not(sql.lt(500, sql.len(v))) !== false, { message: "check template_sets_note_check" }).meta({"maxLength":500}),
     seq: z.int(),
+    superset_position: z.string().regex(new RegExp("^[0-9A-Za-z]+$")).nullable(),
 };
 const template_setsRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) => {
     if (sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.or((r.m_load == null), sql.and(sql.and(sql.not(sql.lt(r.m_load, 0)), sql.not(sql.lt(2000, r.m_load))), sql.not(sql.eq(sql.band(r.metric_mask, 1), 0)))), sql.or((r.m_added_load == null), sql.and(sql.and(sql.not(sql.lt(r.m_added_load, 0)), sql.not(sql.lt(2000, r.m_added_load))), sql.not(sql.eq(sql.band(r.metric_mask, 2), 0))))), sql.or((r.m_assistance == null), sql.and(sql.and(sql.not(sql.lt(r.m_assistance, 0)), sql.lt(r.m_assistance, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 4), 0))))), sql.or((r.m_reps == null), sql.and(sql.and(sql.and(sql.not(sql.lt(r.m_reps, 0)), sql.not(sql.lt(1000, r.m_reps))), sql.eq(r.m_reps, sql.trunc(r.m_reps))), sql.not(sql.eq(sql.band(r.metric_mask, 8), 0))))), sql.or((r.m_duration == null), sql.and(sql.and(sql.not(sql.lt(r.m_duration, 0)), sql.not(sql.lt(86400, r.m_duration))), sql.not(sql.eq(sql.band(r.metric_mask, 16), 0))))), sql.or((r.m_rest == null), sql.and(sql.and(sql.not(sql.lt(r.m_rest, 0)), sql.lt(r.m_rest, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 32), 0))))), sql.or((r.m_distance == null), sql.and(sql.and(sql.not(sql.lt(r.m_distance, 0)), sql.not(sql.lt(1000000, r.m_distance))), sql.not(sql.eq(sql.band(r.metric_mask, 64), 0))))), sql.or((r.m_pace == null), sql.and(sql.and(sql.not(sql.lt(r.m_pace, 0)), sql.lt(r.m_pace, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 128), 0))))), sql.or((r.m_body_mass == null), sql.and(sql.and(sql.not(sql.lt(r.m_body_mass, 0)), sql.lt(r.m_body_mass, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 256), 0))))), sql.or((r.m_speed == null), sql.and(sql.and(sql.not(sql.lt(r.m_speed, 0)), sql.lt(r.m_speed, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 512), 0))))), sql.or((r.m_calories == null), sql.and(sql.and(sql.not(sql.lt(r.m_calories, 0)), sql.lt(r.m_calories, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 1024), 0))))), sql.or((r.m_level == null), sql.and(sql.and(sql.not(sql.lt(r.m_level, 0)), sql.lt(r.m_level, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 2048), 0))))), sql.or((r.m_height == null), sql.and(sql.and(sql.not(sql.lt(r.m_height, 0)), sql.lt(r.m_height, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 4096), 0))))) === false) ctx.addIssue({ code: 'custom', path: ["m_load"], message: "check template_sets__values" });
@@ -990,6 +1046,36 @@ const templatesShape = {
 };
 const templatesRow = z.strictObject(templatesShape);
 const templatesWrite = z.strictObject(omit(templatesShape, ["seq","version"]));
+
+const timer_checkpointsShape = {
+    owner_id: z.guid(),
+    timer_id: z.guid(),
+    at_s: z.int().gte(-32768).lte(32767).gte(1).lte(7200),
+    say: z.string().refine((v) => sql.and(sql.eq(v, sql.btrim(v)), sql.not(sql.lt(60, sql.len(v)))) !== false, { message: "check timer_checkpoints_say_check" }).meta({"maxLength":60}),
+    seq: z.int(),
+};
+const timer_checkpointsRow = z.strictObject(timer_checkpointsShape);
+const timer_checkpointsWrite = z.strictObject(omit(timer_checkpointsShape, ["seq"]));
+
+const timer_presetsShape = {
+    owner_id: z.guid(),
+    id: z.guid(),
+    name: z.string().refine((v) => sql.and(sql.and(sql.eq(v, sql.btrim(v)), sql.not(sql.lt(sql.len(v), 1))), sql.not(sql.lt(40, sql.len(v)))) !== false, { message: "check timer_presets_name_check" }).meta({"minLength":1,"maxLength":40}),
+    direction: z.enum(["up","down"]),
+    duration_s: z.int().gte(-2147483648).lte(2147483647).gte(1).lte(7200).nullable(),
+    lead_s: z.int().gte(-32768).lte(32767).gte(0).lte(60),
+    every_s: z.int().gte(-32768).lte(32767).gte(5).lte(600).nullable(),
+    countdown_s: z.int().gte(-32768).lte(32767).gte(0).lte(10),
+    created_at: z.iso.datetime({ offset: true }),
+    updated_at: z.iso.datetime({ offset: true }),
+    seq: z.int(),
+    version: z.int(),
+};
+const timer_presetsRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) => {
+    if (sql.or(sql.eq(r.direction, "up"), (r.duration_s != null)) === false) ctx.addIssue({ code: 'custom', path: ["direction"], message: "check timer_presets_check" });
+  };
+const timer_presetsRow = z.strictObject(timer_presetsShape).superRefine(timer_presetsRules);
+const timer_presetsWrite = z.strictObject(omit(timer_presetsShape, ["seq","version"])).superRefine(timer_presetsRules);
 
 const tracked_sitesShape = {
     owner_id: z.guid(),
@@ -1096,6 +1182,8 @@ const workout_exercisesShape = {
     template_exercise_id: z.guid().nullable(),
     metric_mask: z.int().gt(0),
     seq: z.int(),
+    superset_id: z.guid().nullable(),
+    progression: z.enum(["start","heavier","more","same","lighter","top"]).nullable(),
 };
 const workout_exercisesRow = z.strictObject(workout_exercisesShape);
 const workout_exercisesWrite = z.strictObject(omit(workout_exercisesShape, ["exercise_owner_id","seq"]));
@@ -1141,6 +1229,7 @@ const workout_setsShape = {
     done_at: z.iso.datetime({ offset: true }).nullable(),
     template_set_id: z.guid().nullable(),
     seq: z.int(),
+    superset_position: z.string().regex(new RegExp("^[0-9A-Za-z]+$")).nullable(),
 };
 const workout_setsRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) => {
     if (sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.and(sql.or((r.m_load == null), sql.and(sql.and(sql.not(sql.lt(r.m_load, 0)), sql.not(sql.lt(2000, r.m_load))), sql.not(sql.eq(sql.band(r.metric_mask, 1), 0)))), sql.or((r.m_added_load == null), sql.and(sql.and(sql.not(sql.lt(r.m_added_load, 0)), sql.not(sql.lt(2000, r.m_added_load))), sql.not(sql.eq(sql.band(r.metric_mask, 2), 0))))), sql.or((r.m_assistance == null), sql.and(sql.and(sql.not(sql.lt(r.m_assistance, 0)), sql.lt(r.m_assistance, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 4), 0))))), sql.or((r.m_reps == null), sql.and(sql.and(sql.and(sql.not(sql.lt(r.m_reps, 0)), sql.not(sql.lt(1000, r.m_reps))), sql.eq(r.m_reps, sql.trunc(r.m_reps))), sql.not(sql.eq(sql.band(r.metric_mask, 8), 0))))), sql.or((r.m_duration == null), sql.and(sql.and(sql.not(sql.lt(r.m_duration, 0)), sql.not(sql.lt(86400, r.m_duration))), sql.not(sql.eq(sql.band(r.metric_mask, 16), 0))))), sql.or((r.m_rest == null), sql.and(sql.and(sql.not(sql.lt(r.m_rest, 0)), sql.lt(r.m_rest, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 32), 0))))), sql.or((r.m_distance == null), sql.and(sql.and(sql.not(sql.lt(r.m_distance, 0)), sql.not(sql.lt(1000000, r.m_distance))), sql.not(sql.eq(sql.band(r.metric_mask, 64), 0))))), sql.or((r.m_pace == null), sql.and(sql.and(sql.not(sql.lt(r.m_pace, 0)), sql.lt(r.m_pace, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 128), 0))))), sql.or((r.m_body_mass == null), sql.and(sql.and(sql.not(sql.lt(r.m_body_mass, 0)), sql.lt(r.m_body_mass, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 256), 0))))), sql.or((r.m_speed == null), sql.and(sql.and(sql.not(sql.lt(r.m_speed, 0)), sql.lt(r.m_speed, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 512), 0))))), sql.or((r.m_calories == null), sql.and(sql.and(sql.not(sql.lt(r.m_calories, 0)), sql.lt(r.m_calories, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 1024), 0))))), sql.or((r.m_level == null), sql.and(sql.and(sql.not(sql.lt(r.m_level, 0)), sql.lt(r.m_level, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 2048), 0))))), sql.or((r.m_height == null), sql.and(sql.and(sql.not(sql.lt(r.m_height, 0)), sql.lt(r.m_height, Infinity)), sql.not(sql.eq(sql.band(r.metric_mask, 4096), 0))))) === false) ctx.addIssue({ code: 'custom', path: ["m_load"], message: "check workout_sets__values" });
@@ -1196,8 +1285,11 @@ export const ROW = {
   exercise_muscles: exercise_musclesRow,
   exercise_preference_units: exercise_preference_unitsRow,
   exercise_preferences: exercise_preferencesRow,
+  exercise_progression_sets: exercise_progression_setsRow,
+  exercise_progressions: exercise_progressionsRow,
   exercise_search_vectors: exercise_search_vectorsRow,
   exercise_set_types: exercise_set_typesRow,
+  exercise_timers: exercise_timersRow,
   exercises: exercisesRow,
   food_aliases: food_aliasesRow,
   food_entries: food_entriesRow,
@@ -1225,6 +1317,7 @@ export const ROW = {
   routines: routinesRow,
   saved_meal_items: saved_meal_itemsRow,
   saved_meals: saved_mealsRow,
+  set_type_counts: set_type_countsRow,
   shares: sharesRow,
   sleep_checkin_tags: sleep_checkin_tagsRow,
   sleep_checkins: sleep_checkinsRow,
@@ -1239,6 +1332,8 @@ export const ROW = {
   template_exercises: template_exercisesRow,
   template_sets: template_setsRow,
   templates: templatesRow,
+  timer_checkpoints: timer_checkpointsRow,
+  timer_presets: timer_presetsRow,
   tracked_sites: tracked_sitesRow,
   unit_preferences: unit_preferencesRow,
   water_entries: water_entriesRow,
@@ -1271,8 +1366,11 @@ export const WRITE = {
   exercise_muscles: exercise_musclesWrite,
   exercise_preference_units: exercise_preference_unitsWrite,
   exercise_preferences: exercise_preferencesWrite,
+  exercise_progression_sets: exercise_progression_setsWrite,
+  exercise_progressions: exercise_progressionsWrite,
   exercise_search_vectors: exercise_search_vectorsWrite,
   exercise_set_types: exercise_set_typesWrite,
+  exercise_timers: exercise_timersWrite,
   exercises: exercisesWrite,
   food_aliases: food_aliasesWrite,
   food_entries: food_entriesWrite,
@@ -1300,6 +1398,7 @@ export const WRITE = {
   routines: routinesWrite,
   saved_meal_items: saved_meal_itemsWrite,
   saved_meals: saved_mealsWrite,
+  set_type_counts: set_type_countsWrite,
   shares: sharesWrite,
   sleep_checkin_tags: sleep_checkin_tagsWrite,
   sleep_checkins: sleep_checkinsWrite,
@@ -1314,6 +1413,8 @@ export const WRITE = {
   template_exercises: template_exercisesWrite,
   template_sets: template_setsWrite,
   templates: templatesWrite,
+  timer_checkpoints: timer_checkpointsWrite,
+  timer_presets: timer_presetsWrite,
   tracked_sites: tracked_sitesWrite,
   unit_preferences: unit_preferencesWrite,
   water_entries: water_entriesWrite,

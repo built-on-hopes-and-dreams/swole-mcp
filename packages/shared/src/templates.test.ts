@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { COUNTED_BY_DEFAULT } from './set-types.ts';
 import { randomUUID } from 'node:crypto';
 import { applyPlan, copyTemplate, templateChanges, templateFromPlan, templateSchema, uniqueTemplateName, workoutFromTemplate, type Template } from './templates.ts';
 import { headlineStat, WORKOUT_STATS, workoutSchema, type Workout } from './workout.ts';
 
 const now = '2026-12-14T10:00:00.000Z';
 const later = '2026-12-14T11:00:00.000Z';
-const set = (values: Record<string, number>, restSec: number | null = 90) => ({ id: randomUUID(), type: 'main' as const, values, restSec, note: '', doneAt: null, templateSetId: null });
+const set = (values: Record<string, number>, restSec: number | null = 90) => ({ id: randomUUID(), type: 'main' as const, values, restSec, note: '', doneAt: null, templateSetId: null, turn: null });
 
 const tpl: Template = {
   id: randomUUID(),
@@ -15,8 +16,8 @@ const tpl: Template = {
   createdAt: now,
   updatedAt: now,
   exercises: [
-    { id: randomUUID(), exerciseId: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'], setTypes: ['warmup', 'main'], display: {}, note: '', templateExerciseId: null, sets: [set({ load: 60, reps: 8 }), set({ load: 60, reps: 8 })] },
-    { id: randomUUID(), exerciseId: 'cat-ohp', name: 'OHP', metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: 'Belt', templateExerciseId: null, sets: [set({ load: 40, reps: 8 })] },
+    { id: randomUUID(), exerciseId: 'cat-bench', name: 'Bench', metrics: ['load', 'reps'], setTypes: ['warmup', 'main'], display: {}, note: '', templateExerciseId: null, supersetId: null, progression: null, sets: [set({ load: 60, reps: 8 }), set({ load: 60, reps: 8 })] },
+    { id: randomUUID(), exerciseId: 'cat-ohp', name: 'OHP', metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: 'Belt', templateExerciseId: null, supersetId: null, progression: null, sets: [set({ load: 40, reps: 8 })] },
   ],
 };
 
@@ -47,9 +48,9 @@ test('changes: more weight, an extra set, a swap, a removal, a new exercise, a n
   bench.sets[0]!.restSec = 120;
   bench.note = 'Pause first rep';
   w.exercises[1] = { ...w.exercises[1]!, exerciseId: 'cat-db-press', name: 'DB press' };
-  w.exercises.push({ id: randomUUID(), exerciseId: 'cat-dip', name: 'Dip', metrics: ['reps'], setTypes: ['main'], display: {}, note: '', templateExerciseId: null, sets: [set({ reps: 10 })] });
+  w.exercises.push({ id: randomUUID(), exerciseId: 'cat-dip', name: 'Dip', metrics: ['reps'], setTypes: ['main'], display: {}, note: '', templateExerciseId: null, supersetId: null, progression: null, sets: [set({ reps: 10 })] });
   const kinds = templateChanges(w, tpl).map((c) => c.kind);
-  assert.deepEqual(kinds, ['swapped', 'added', 'sets', 'values', 'rest', 'note']);
+  assert.deepEqual(kinds, ['swapped', 'added', 'note', 'sets', 'values', 'rest']);
   const values = templateChanges(w, tpl).find((c) => c.kind === 'values');
   assert.deepEqual(values && values.kind === 'values' ? [values.metric, values.from, values.to] : null, ['load', [60, 60], [62.5, 62.5]]);
 
@@ -113,8 +114,8 @@ test('starting follows the exercise’s current columns', () => {
 
 test('headline: a sled push with weight and distance leads with distance', () => {
   const w: Workout = start(tpl);
-  w.exercises = [{ id: randomUUID(), exerciseId: 'sled', name: 'Sled', metrics: ['added_load', 'distance'], setTypes: ['main'], display: {}, note: '', templateExerciseId: null, sets: [{ ...set({ added_load: 40, distance: 20 }), doneAt: later }] }];
-  const values = Object.fromEntries(WORKOUT_STATS.map((s) => [s.id, s.compute(w, { facts: () => undefined, bodyMassKg: null })])) as Parameters<typeof headlineStat>[0];
+  w.exercises = [{ id: randomUUID(), exerciseId: 'sled', name: 'Sled', metrics: ['added_load', 'distance'], setTypes: ['main'], display: {}, note: '', templateExerciseId: null, supersetId: null, progression: null, sets: [{ ...set({ added_load: 40, distance: 20 }), doneAt: later }] }];
+  const values = Object.fromEntries(WORKOUT_STATS.map((s) => [s.id, s.compute(w, { facts: () => undefined, bodyMassKg: null, counted: COUNTED_BY_DEFAULT })])) as Parameters<typeof headlineStat>[0];
   assert.equal(values.volume, 0);
   assert.equal(values.distance, 20);
   assert.equal(headlineStat(values), 'distance');

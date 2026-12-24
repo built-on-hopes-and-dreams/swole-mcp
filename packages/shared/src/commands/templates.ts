@@ -15,6 +15,8 @@ import { PLAN_EXERCISES_MAX, PLAN_SETS_MAX, metricIdSchema, workoutExerciseSchem
 import { workoutById, type Loaded } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import { buildExercises, libraryFor, planOut, templateExerciseInput } from './plan.ts';
+import { tidySupersets, withoutExercise } from '../supersets.ts';
+import { splitFields, supersetFields, supersetMade, supersetSplit } from './supersets.ts';
 import {
   addable,
   addedExercise,
@@ -22,11 +24,13 @@ import {
   displaySchema,
   insertInstance,
   instanceRows,
+  movedAfter,
   nextSetType,
   positionAfter,
   replacedExercise,
   setCoalesceKey,
   setPatch,
+  turnOfNew,
   newSetColumns,
   valueColumns,
 } from './workouts.ts';
@@ -137,7 +141,7 @@ export const createTemplate = defineCommand({
   name: 'create_template',
   title: 'Create a template',
   description:
-    'Creates a template from your plan. Give each exercise (by id from find_exercises) its sets: type, values in SI and rest. The server fills in ids, names and columns. A value for a column the exercise does not record, or a set type it does not offer, fails the whole call. A name another template has is numbered ("Push 2").',
+    'Creates a template from your plan (exercises that share a `superset` label are done together). Give each exercise (by id from find_exercises) its sets: type, values in SI and rest. The server fills in ids, names and columns. A value for a column the exercise does not record, or a set type it does not offer, fails the whole call. A name another template has is numbered ("Push 2").',
   actors: ['app', 'agent'],
   runsOn: 'both',
   scopes: ['write:templates'],
@@ -368,6 +372,11 @@ export const removeTemplateExercise = defineCommand({
   annotations: { ...write, destructiveHint: true },
   async run(input, tx) {
     const e = await templateInstance(tx, input.instanceId);
+    if (e.superset_id) {
+      const cur = (await liveTemplate(tx, e.template_id)).value;
+      await tx.put('template', cur, { ...cur, exercises: withoutExercise(cur.exercises, e.id), updatedAt: tx.now });
+      return { notices: [] };
+    }
     tx.delete('template_exercises', { id: e.id });
     touch(tx, e.template_id);
     return { notices: [] };
@@ -377,15 +386,15 @@ export const removeTemplateExercise = defineCommand({
 export const moveTemplateExercise = defineCommand({
   name: 'move_template_exercise',
   title: 'Move an exercise in a template',
-  description: 'Moves an exercise after another (null: first).',
+  description: 'Moves an exercise after another (null: first). Supersets move whole.',
   ...appOnly,
   input: z.strictObject({ instanceId: z.uuid(), afterId: z.uuid().nullable() }),
   output: doneOut,
   annotations: write,
   async run(input, tx) {
     const e = await templateInstance(tx, input.instanceId);
-    tx.update('template_exercises', { id: e.id }, { position: await positionAfter(tx, 'template_exercises', { template_id: e.template_id }, input.afterId, e.id) });
-    touch(tx, e.template_id);
+    const cur = (await liveTemplate(tx, e.template_id)).value;
+    await tx.put('template', cur, { ...cur, exercises: movedAfter(cur.exercises, e.id, input.afterId), updatedAt: tx.now });
     return { notices: [] };
   },
 });
@@ -402,7 +411,7 @@ export const replaceTemplateExercise = defineCommand({
     const e = await templateInstance(tx, input.instanceId);
     const cur = await liveTemplate(tx, e.template_id);
     const entry = await addable(tx, input.exerciseId);
-    await tx.put('template', cur.value, { ...cur.value, exercises: cur.value.exercises.map((x) => (x.id === e.id ? replacedExercise(x, entry) : x)), updatedAt: tx.now });
+    await tx.put('template', cur.value, { ...cur.value, exercises: tidySupersets(cur.value.exercises.map((x) => (x.id === e.id ? replacedExercise(x, entry) : x))), updatedAt: tx.now });
     return { notices: [] };
   },
 });
@@ -454,6 +463,7 @@ export const addTemplateSet = defineCommand({
       position: await positionAfter(tx, 'template_sets', { template_exercise_id: e.id }, input.afterId),
       set_type_id: input.type ?? nextSetType(prev?.set_type_id),
       metric_mask: e.metric_mask,
+      superset_position: e.superset_id ? turnOfNew((await liveTemplate(tx, e.template_id)).value.exercises, e.id, id, prev?.id ?? null) : null,
       ...copied,
       ...valueColumns(e, input.values, input.clear),
       rest_s: input.restSec !== undefined ? input.restSec : (prev?.rest_s ?? null),
@@ -495,6 +505,37 @@ export const removeTemplateSet = defineCommand({
     const s = await templateSet(tx, input.setId);
     tx.delete('template_sets', { id: s.id });
     touch(tx, s.template_id);
+    return { notices: [] };
+  },
+});
+
+export const setTemplateSuperset = defineCommand({
+  name: 'set_template_superset',
+  title: 'Make or change a superset in a template',
+  description: 'Puts exercises of a template in a superset, in this order, standing where the first of them stood; or changes one: who is in it, and the order its sets are done in.',
+  ...appOnly,
+  input: z.strictObject({ templateId: z.uuid(), ...supersetFields }),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    const cur = (await liveTemplate(tx, input.templateId)).value;
+    await tx.put('template', cur, { ...cur, exercises: supersetMade(cur.exercises, input, tx), updatedAt: tx.now });
+    return { notices: [] };
+  },
+});
+
+export const splitTemplateSuperset = defineCommand({
+  name: 'split_template_superset',
+  title: 'Split up a superset in a template',
+  description: 'Each exercise of the superset is by itself again, with the rest of its rounds after every set.',
+  ...appOnly,
+  input: z.strictObject(splitFields),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    const e = await templateInstance(tx, input.instanceId);
+    const cur = (await liveTemplate(tx, e.template_id)).value;
+    await tx.put('template', cur, { ...cur, exercises: supersetSplit(cur.exercises, input), updatedAt: tx.now });
     return { notices: [] };
   },
 });
@@ -592,6 +633,8 @@ export const TEMPLATE_COMMANDS = [
   addTemplateSet,
   updateTemplateSet,
   removeTemplateSet,
+  setTemplateSuperset,
+  splitTemplateSuperset,
   saveWorkoutAsTemplate,
   updateTemplateFromWorkout,
 ];

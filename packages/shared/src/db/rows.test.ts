@@ -25,7 +25,7 @@ test('lengths count code points, as char_length does', () => {
 });
 
 test('row rules: a set value only for a declared column; a check-in on its own local day', () => {
-  const set = { owner_id: A, id: A, template_id: A, template_exercise_id: A, position: 'a', set_type_id: 'main', metric_mask: 9, m_load: 100, m_added_load: null, m_assistance: null, m_reps: 5, m_duration: null, m_rest: null, m_distance: null, m_pace: null, m_body_mass: null, m_speed: null, m_calories: null, m_level: null, m_height: null, rest_s: null, note: '' };
+  const set = { owner_id: A, id: A, template_id: A, template_exercise_id: A, position: 'a', set_type_id: 'main', metric_mask: 9, m_load: 100, m_added_load: null, m_assistance: null, m_reps: 5, m_duration: null, m_rest: null, m_distance: null, m_pace: null, m_body_mass: null, m_speed: null, m_calories: null, m_level: null, m_height: null, rest_s: null, note: '', superset_position: null };
   assert.ok(WRITE.template_sets.safeParse(set).success);
   assert.ok(!WRITE.template_sets.safeParse({ ...set, m_distance: 5 }).success);
   const checkin = { owner_id: A, day: '2026-12-19', at: '2026-12-18T19:00:00.000Z', utc_offset_min: 330, rested: 4, quality: 3, note: '' };

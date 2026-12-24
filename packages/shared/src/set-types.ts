@@ -7,20 +7,22 @@ import { z } from 'zod';
 import type { MetricId } from './metrics.ts';
 
 export const SET_TYPES = [
-  { id: 'warmup', label: 'Warm-up', short: 'W', counts: false, detail: 'Not in your totals' },
-  { id: 'main', label: 'Working', short: null, counts: true, detail: 'A normal set' },
-  { id: 'left', label: 'Left side', short: 'L', counts: true, detail: 'One side at a time' },
-  { id: 'right', label: 'Right side', short: 'R', counts: true, detail: 'One side at a time' },
-  { id: 'drop', label: 'Drop set', short: 'D', counts: true, detail: 'Less weight, no rest', needs: ['reps', 'load|added_load'] },
-  { id: 'failure', label: 'To failure', short: 'F', counts: true, detail: 'Until no more reps', needs: ['reps'] },
-  { id: 'cooldown', label: 'Cool-down', short: 'C', counts: false, detail: 'Not in your totals' },
+  { id: 'warmup', label: 'Warm-up', short: 'W', counts: false, choice: true, detail: 'Getting ready for the work' },
+  { id: 'main', label: 'Working', short: null, counts: true, choice: false, detail: 'A normal set' },
+  { id: 'left', label: 'Left side', short: 'L', counts: true, choice: false, detail: 'Trains your left side only' },
+  { id: 'right', label: 'Right side', short: 'R', counts: true, choice: false, detail: 'Trains your right side only' },
+  { id: 'drop', label: 'Drop set', short: 'D', counts: true, choice: true, detail: 'Less weight, no rest', needs: ['reps', 'load|added_load'] },
+  { id: 'failure', label: 'To failure', short: 'F', counts: true, choice: true, detail: 'Until no more reps', needs: ['reps'] },
+  { id: 'cooldown', label: 'Cool-down', short: 'C', counts: false, choice: true, detail: 'Easing off at the end' },
 ] as const satisfies readonly {
   id: string;
   label: string;
   /** Letter in the set column; null = numbered. */
   short: string | null;
-  /** Counts toward sets, volume, reps and muscle load. */
+  /** Counts toward sets, volume, reps, records and muscle work unless the user chose otherwise (ADR 0068). */
   counts: boolean;
+  /** The user may choose whether it counts. Working and one-side sets always do. */
+  choice: boolean;
   detail: string;
   /** Technique types: offered only when every entry matches a metric ("a|b" = either). */
   needs?: readonly string[];
@@ -31,6 +33,36 @@ export const SET_TYPE_IDS = SET_TYPES.map((s) => s.id) as [SetTypeId, ...SetType
 export const setTypeIdSchema = z.enum(SET_TYPE_IDS);
 
 export const setType = (id: SetTypeId) => SET_TYPES.find((s) => s.id === id)!;
+
+/** The set types that count for one person: every total, record and chart goes by it (ADR 0068). */
+export type CountedSets = ReadonlySet<SetTypeId>;
+/** What a person chose: only the types they set other than the default need be here. */
+export type SetCountChoices = Partial<Record<SetTypeId, boolean>>;
+/** The types a person may choose about. */
+export const CHOOSABLE_SET_TYPES = SET_TYPES.filter((s) => s.choice).map((s) => s.id);
+
+export function countedSetTypes(choices: SetCountChoices = {}): CountedSets {
+  return new Set(SET_TYPES.filter((s) => (s.choice ? (choices[s.id] ?? s.counts) : s.counts)).map((s) => s.id));
+}
+export const COUNTED_BY_DEFAULT: CountedSets = countedSetTypes();
+/** One text per rule, for cache keys. */
+export const countedKey = (c: CountedSets) => SET_TYPE_IDS.filter((id) => c.has(id)).join(',');
+
+/**
+ * How many sets a list of sets is: a left and a right set are one set, done one side at a time, so
+ * each side is counted and the side with more decides.
+ */
+export function setCount(sets: readonly { type: SetTypeId }[]): number {
+  let both = 0;
+  let left = 0;
+  let right = 0;
+  for (const { type } of sets) {
+    if (type === 'left') left++;
+    else if (type === 'right') right++;
+    else both++;
+  }
+  return both + Math.max(left, right);
+}
 
 /** Types an exercise offers: its catalog types plus technique types its metrics support, in registry order. */
 export function setTypesFor(catalogTypes: readonly SetTypeId[], metrics: readonly MetricId[]): SetTypeId[] {

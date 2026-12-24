@@ -16,6 +16,7 @@ import { PROFILE_COMMANDS } from './profile.ts';
 import { ROUTINE_COMMANDS } from './routines.ts';
 import { SHARE_COMMANDS } from './shares.ts';
 import { TEMPLATE_COMMANDS } from './templates.ts';
+import { TIMER_COMMANDS } from './timers.ts';
 import { WORKOUT_COMMANDS } from './workouts.ts';
 
 export * from './define.ts';
@@ -24,7 +25,7 @@ export { CHANGE_ACTIONS, agentChanges, changeSummary, changeSummarySchema, chang
 export { profileView, weighInQuery, type WorkoutQuery } from './data.ts';
 export { exerciseEdits, routineEdits, templateEdits, type Edit, type TemplateDraftContent } from './edits.ts';
 export { adoptedExercise, ownExerciseFields } from './exercises.ts';
-export { nextSetType, replacedExercise, startedWorkout } from './workouts.ts';
+export { nextSetType, replacedExercise, startedWorkout, withRules } from './workouts.ts';
 export { nutrientValuesSchema, stackEntryId } from './diet.ts';
 export { DEFAULT_MEAL_SLOTS, defaultMealSlots, entryNutrients, foodOwner, nearestSlot, revisionsFor } from './lifestyle-data.ts';
 export { exerciseOwner, toLibraryEntry, type LibraryEntry } from './plan.ts';
@@ -46,6 +47,7 @@ export const COMMANDS: readonly CommandDef[] = ([
   ...WORKOUT_COMMANDS,
   ...TEMPLATE_COMMANDS,
   ...ROUTINE_COMMANDS,
+  ...TIMER_COMMANDS,
   ...PROFILE_COMMANDS,
   ...SHARE_COMMANDS,
   ...DIET_COMMANDS,

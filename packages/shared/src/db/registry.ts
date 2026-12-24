@@ -42,6 +42,8 @@ export interface OwnedTable {
   writers?: Readonly<Record<string, readonly ActorKind[]>>;
   /** The column range reads go by (Tx.range). */
   dateColumn?: string;
+  /** The migration that made it, for a table newer than the baseline (which is frozen once deployed): its registry rows are generated there. */
+  migration?: string;
   /** Indexes only the phone mirror adds, beyond the server's own (column lists, owner_id left out). */
   phoneIndexes?: readonly (readonly string[])[];
 }
@@ -66,6 +68,8 @@ const other = (kind: OtherTable['kind'], ...names: string[]): OtherTable[] => na
 const OI = ['owner_id', 'id'] as const;
 const uuidChild = (fk: string) => ({ rootFk: fk, rootKey: 'id', rootKeyType: 'uuid' as const });
 const textChild = (fk: string) => ({ rootFk: fk, rootKey: 'id', rootKeyType: 'text' as const });
+
+const TRAINING_PLAN = '20261224040000_training_plan_features.sql';
 
 export const REGISTRY: readonly TableDef[] = [
   // ── profile and settings ──
@@ -153,6 +157,14 @@ export const REGISTRY: readonly TableDef[] = [
   root('step_counts', 68, { key: ['owner_id', 'day', 'source_id'], readClass: 'health', writeScope: null, deleteMode: 'hard', dateColumn: 'day' }),
   // ── photo key ──
   root('photo_keys', 69, { key: ['owner_id'], readClass: 'private', writeScope: null, deleteMode: 'never' }),
+
+  // ── added since the baseline (ranks go on from the last one: an owned table's parents come first) ──
+  child('exercise_progressions', 70, 'exercise_preferences', { rootFk: 'exercise_id', rootKey: 'exercise_id', rootKeyType: 'text', key: ['owner_id', 'exercise_id'], readClass: 'training', writeScope: 'write:exercises', deleteMode: 'hard', migration: TRAINING_PLAN }),
+  child('exercise_progression_sets', 71, 'exercise_preferences', { rootFk: 'exercise_id', rootKey: 'exercise_id', rootKeyType: 'text', key: ['owner_id', 'exercise_id', 'position'], readClass: 'training', writeScope: 'write:exercises', deleteMode: 'hard', migration: TRAINING_PLAN }),
+  root('timer_presets', 72, { key: OI, readClass: 'training', writeScope: 'write:workouts', deleteMode: 'hard', migration: TRAINING_PLAN }),
+  child('timer_checkpoints', 73, 'timer_presets', { ...uuidChild('timer_id'), key: ['owner_id', 'timer_id', 'at_s'], readClass: 'training', writeScope: 'write:workouts', deleteMode: 'hard', migration: TRAINING_PLAN }),
+  child('exercise_timers', 74, 'exercise_preferences', { rootFk: 'exercise_id', rootKey: 'exercise_id', rootKeyType: 'text', key: ['owner_id', 'exercise_id'], readClass: 'training', writeScope: 'write:exercises', deleteMode: 'hard', migration: TRAINING_PLAN }),
+  ownerChild('set_type_counts', 75, 'profiles', { key: ['owner_id', 'set_type_id'], readClass: 'training', writeScope: null, deleteMode: 'hard', migration: TRAINING_PLAN }),
 
   // ── server-owned: written by API routes and app.social_* security-definer functions; never mirrored ──
   ...other(

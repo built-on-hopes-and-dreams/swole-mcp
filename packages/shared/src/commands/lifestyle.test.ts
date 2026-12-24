@@ -38,7 +38,7 @@ function store(start = '2026-12-14T16:00:00.000Z', birthDate = '1995-05-01') {
   const db = new MemDb();
   db.seed('food', catFood('f-roti', 'Roti', { energy_j: 1_200_000, protein_g: 9, fat_g: 4, carbohydrate_g: 48, fibre_g: 6 }, [{ id: ROTI_PORTION, measureId: 'roti', label: 'Roti', basisAmount: 40 }]), CATALOGUE_ACCOUNT, { catalog_rev: 1 });
   db.seed('food', catFood('f-dal', 'Dal, cooked', { energy_j: 480_000, protein_g: 7, fat_g: 1, carbohydrate_g: 16, fibre_g: 4, iron_mg: 2 }), CATALOGUE_ACCOUNT, { catalog_rev: 1 });
-  db.seed('profile', { username: 'me', displayName: 'Me', avatarPath: null, providerAvatarUrl: null, birthDate, sex: 'male', statureM: 1.8, units: { system: 'metric', custom: {} }, onboardedAt: start, createdAt: start }, OWNER);
+  db.seed('profile', { username: 'me', displayName: 'Me', avatarPath: null, providerAvatarUrl: null, birthDate, sex: 'male', statureM: 1.8, units: { system: 'metric', custom: {} }, setCounts: {}, onboardedAt: start, createdAt: start }, OWNER);
   db.seed('privacy', { ...DEFAULT_PRIVACY, bio: '' }, OWNER);
   db.seed(
     'lifestyle_settings',

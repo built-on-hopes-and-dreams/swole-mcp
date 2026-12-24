@@ -1,23 +1,26 @@
 // npm run db:registry: writes the GENERATED registry block of the baseline (sync.tables,
 // sync.column_writers, sync.register calls) and SCOPE_OF_TABLE, from packages/shared/src/db/registry.ts.
+// A table made after the baseline names its migration, and its rows are written into the block there.
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OWNED_TABLES } from '@swole/shared';
-import { BASELINE, SHARED_DB, lit, main, readBaseline, replaceBlock, type Output } from './lib.ts';
+import { BASELINE, MIGRATIONS, SHARED_DB, lit, main, readBaseline, replaceBlock, type Output } from './lib.ts';
 
-export function registryBlock(): string {
-  const rows = OWNED_TABLES.map((t) => {
+export function registryBlock(migration?: string): string {
+  const tables = OWNED_TABLES.filter((t) => t.migration === migration);
+  const rows = tables.map((t) => {
     const keyCols = `array[${t.key.map(lit).join(',')}]`;
     const rootKeyType = t.root ? (t.rootKeyType ?? 'uuid') : null;
     return `  (${[lit(t.name), t.rank, lit(t.root), lit(t.rootFk), lit(t.rootKey), lit(rootKeyType), keyCols, lit(t.readClass), lit(t.writeScope), lit(t.deleteMode), t.holdsCatalogue ? 'true' : 'false'].join(', ')})`;
   });
-  const writers = OWNED_TABLES.flatMap((t) =>
+  const writers = tables.flatMap((t) =>
     Object.entries(t.writers ?? {}).flatMap(([col, kinds]) => kinds.map((k) => `(${lit(t.name)},${lit(col)},${lit(k)})`)),
   );
   return [
     'insert into sync.tables (name, rank, root, root_fk, root_key, root_key_type, key_cols, read_class, write_scope, delete_mode, holds_catalogue) values',
     `${rows.join(',\n')};`,
     ...(writers.length ? ['insert into sync.column_writers (table_name, column_name, actor_kind) values', `  ${writers.join(', ')};`] : []),
-    'select sync.register(name) from sync.tables order by rank;',
+    migration ? `select sync.register(name) from sync.tables where name in (${tables.map((t) => lit(t.name)).join(', ')}) order by rank;` : 'select sync.register(name) from sync.tables order by rank;',
   ].join('\n');
 }
 
@@ -35,8 +38,10 @@ export type OwnedTableName = keyof typeof SCOPE_OF_TABLE;
 }
 
 export function registryOutput(baseline = readBaseline()): Output {
+  const later = [...new Set(OWNED_TABLES.flatMap((t) => t.migration ?? []))].map((m) => join(MIGRATIONS, m));
   return {
     files: {
+      ...Object.fromEntries(later.map((p) => [p, replaceBlock(readFileSync(p, 'utf8'), 'registry', registryBlock(p.slice(MIGRATIONS.length + 1)))])),
       [BASELINE]: replaceBlock(baseline, 'registry', registryBlock()),
       [join(SHARED_DB, 'scopes.gen.ts')]: scopesFile(),
     },

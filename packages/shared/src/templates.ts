@@ -11,6 +11,7 @@ import { z } from 'zod';
 import type { MetricId } from './metrics.ts';
 import type { SetTypeId } from './set-types.ts';
 import { setLabels } from './set-types.ts';
+import { blocksOf, tidySupersets } from './supersets.ts';
 import type { ScheduledRef } from './routines.ts';
 import { workoutExerciseSchema, workoutSetSchema, type SetValues, type Workout, type WorkoutExercise, type WorkoutSet } from './workout.ts';
 import { textInput } from './db/limits.ts';
@@ -54,6 +55,7 @@ const plannedSet = (s: WorkoutSet, id: string, note: string) => ({
   note,
   doneAt: null,
   templateSetId: null,
+  turn: s.turn,
 });
 
 /**
@@ -61,18 +63,29 @@ const plannedSet = (s: WorkoutSet, id: string, note: string) => ({
  * values, rests, exercise notes and column units. A set's own note is a session note ("felt easy"),
  * so the template keeps its own note for sets it already had. A linked exercise or set keeps its
  * template row; anything new gets a new id. `links` says which template row each workout row is now.
+ * The sets of an exercise its progression rule filled in were the rule's, not the user's plan, so the
+ * template keeps its own there (ADR 0069).
  */
 export function applyPlan(t: Template, plan: Plan, o: { now: string; uuid: () => string }): { template: Template; links: PlanLinks } {
   const keptExercises = new Set(t.exercises.map((e) => e.id));
   const keptSets = new Map(t.exercises.flatMap((e) => e.sets.map((s) => [s.id, s.note] as const)));
+  const before = new Map(t.exercises.map((e) => [e.id, e]));
   const links: PlanLinks = { exercises: new Map(), sets: new Map() };
   const exercises = plan.exercises.map((e) => {
     const id = e.templateExerciseId && keptExercises.has(e.templateExerciseId) ? e.templateExerciseId : o.uuid();
     links.exercises.set(e.id, id);
+    const was = before.get(id);
+    if (e.progression && was?.exerciseId === e.exerciseId) {
+      // Its sets' places in a superset are the user's all the same.
+      const turns = new Map(e.sets.map((s) => [s.templateSetId, s.turn]));
+      for (const s of e.sets) if (s.templateSetId && keptSets.has(s.templateSetId)) links.sets.set(s.id, s.templateSetId);
+      return { ...e, id, templateExerciseId: null, progression: null, display: { ...e.display }, sets: was.sets.map((s) => ({ ...s, turn: turns.get(s.id) ?? null })) };
+    }
     return {
       ...e,
       id,
       templateExerciseId: null,
+      progression: null,
       display: { ...e.display },
       sets: e.sets.map((s) => {
         const sid = s.templateSetId && keptSets.has(s.templateSetId) ? s.templateSetId : o.uuid();
@@ -81,7 +94,7 @@ export function applyPlan(t: Template, plan: Plan, o: { now: string; uuid: () =>
       }),
     };
   });
-  return { template: { ...t, updatedAt: o.now, exercises }, links };
+  return { template: { ...t, updatedAt: o.now, exercises: tidySupersets(exercises) }, links };
 }
 
 /** A new template from a workout's plan, with the links that make the workout as if started from it. */
@@ -94,6 +107,7 @@ export function templateFromPlan(plan: Plan, o: { id: string; name: string; note
       ...e,
       id,
       templateExerciseId: null,
+      progression: null,
       display: { ...e.display },
       sets: e.sets.map((s) => {
         const sid = o.uuid();
@@ -137,6 +151,8 @@ export type TemplateChange =
   | { kind: 'removed'; exercise: string }
   | { kind: 'swapped'; from: string; to: string }
   | { kind: 'order' }
+  /** Exercises were put in a superset, taken out of one, or its sets were put in another order. */
+  | { kind: 'superset' }
   | { kind: 'sets'; exercise: string; from: number; to: number }
   /** One column changed on some sets. `from`/`to` are SI, one entry per changed set, in order. */
   | { kind: 'values'; exercise: string; metric: MetricId; from: (number | null)[]; to: (number | null)[]; display: WorkoutExercise['display'] }
@@ -167,6 +183,14 @@ export function templateChanges(plan: Plan, t: Pick<Template, 'exercises'>): Tem
   for (const e of plan.exercises) {
     const o = before.get(planExerciseKey(e));
     if (!o || o.exerciseId !== e.exerciseId) continue;
+    if (e.note.trim() !== o.note.trim()) out.push({ kind: 'note', exercise: e.name });
+    for (const m of e.metrics.filter((x) => o.metrics.includes(x))) {
+      const from = o.display[m] ?? null;
+      const to = e.display[m] ?? null;
+      if (from !== to) out.push({ kind: 'unit', exercise: e.name, metric: m, from, to });
+    }
+    // Its progression rule set these sets up: today's targets are not a change to the plan.
+    if (e.progression) continue;
     if (o.sets.length !== e.sets.length) out.push({ kind: 'sets', exercise: e.name, from: o.sets.length, to: e.sets.length });
     const oldSets = new Map(o.sets.map((s) => [s.id, s]));
     const labels = setLabels(e.sets);
@@ -181,19 +205,24 @@ export function templateChanges(plan: Plan, t: Pick<Template, 'exercises'>): Tem
     const rests = kept.filter(({ s, old }) => !same(s.restSec, old!.restSec));
     if (rests.length) out.push({ kind: 'rest', exercise: e.name, from: rests.map((r) => r.old!.restSec), to: rests.map((r) => r.s.restSec) });
     for (const { s, old, label } of kept) if (s.type !== old!.type) out.push({ kind: 'type', exercise: e.name, set: label, from: old!.type, to: s.type });
-    for (const m of e.metrics.filter((x) => o.metrics.includes(x))) {
-      const from = o.display[m] ?? null;
-      const to = e.display[m] ?? null;
-      if (from !== to) out.push({ kind: 'unit', exercise: e.name, metric: m, from, to });
-    }
-    if (e.note.trim() !== o.note.trim()) out.push({ kind: 'note', exercise: e.name });
   }
 
   const order = (ids: string[]) => ids.filter((id) => before.has(id) && after.has(id));
   const a = order(t.exercises.map((e) => e.id));
   const b = order(plan.exercises.map(planExerciseKey));
   if (a.some((id, i) => id !== b[i])) out.push({ kind: 'order' });
+  if (supersetsOf(plan.exercises, t.exercises) !== supersetsOf(t.exercises, plan.exercises)) out.push({ kind: 'superset' });
   return out;
+}
+
+/** A plan's supersets as one text: who is in each, and the order of the sets the other plan has too. */
+function supersetsOf(of: readonly WorkoutExercise[], other: readonly WorkoutExercise[]): string {
+  const there = new Set(other.flatMap((e) => e.sets.map(planSetKey)));
+  return blocksOf(of)
+    .filter((b) => b.superset)
+    .map((b) => `${b.exercises.map(planExerciseKey).join('+')}:${b.turns.map((x) => planSetKey(x.set)).filter((k) => there.has(k)).join(',')}`)
+    .sort()
+    .join('|');
 }
 
 /**
@@ -240,6 +269,7 @@ export function workoutFromTemplate(
         ...e,
         id: o.uuid(),
         templateExerciseId: e.id,
+        progression: null,
         name: cur?.name ?? e.name,
         metrics,
         setTypes,

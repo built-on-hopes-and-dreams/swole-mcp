@@ -14,11 +14,15 @@ import { exerciseSchema, usableUnits } from '../exercises.ts';
 import { METRICS, metric } from '../metrics.ts';
 import { factsOrLogged, rankWorkout, workoutEntries, type PerfFacts } from '../performance.ts';
 import { scheduledRefSchema, type ScheduledRef } from '../routines.ts';
-import { setTypeIdSchema } from '../set-types.ts';
+import { countedSetTypes, setTypeIdSchema, type CountedSets } from '../set-types.ts';
+import { setCountsOf } from '../db/aggregates.ts';
+import { pastSessions, progressed, progressionProblem, readLater, type PastSession } from '../progression.ts';
+import { blocksOf, tidySupersets, withBlockMoved, withSuperset, withoutExercise } from '../supersets.ts';
 import { workoutFromTemplate, type Template } from '../templates.ts';
 import { COMPANIONS_MAX, PLAN_EXERCISES_MAX, WORKOUT_MAX_HOURS, WORKOUT_MAX_MS, metricIdSchema, setValuesInputSchema, workoutSchema, type Workout, type WorkoutExercise } from '../workout.ts';
 import { atWorkoutOffset, checkDoneAt, checkScheduled, checkWorkoutTimes, isoTime, latestWeighIn, workoutById, workoutsWhere, type Loaded } from './data.ts';
 import { CommandError, checkVersion, defineCommand, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
+import { splitFields, supersetFields, supersetMade, supersetSplit } from './supersets.ts';
 import { buildExercises, libraryEntry, libraryFor, offeredSetTypes, planOut, workoutExerciseInput, type LibraryEntry, type WorkoutExerciseInput } from './plan.ts';
 
 const summaryOut = z.object({
@@ -84,8 +88,14 @@ const factsLookup =
     return e ? { metrics: e.metrics, bodyFraction: e.bodyFraction } : undefined;
   };
 
+/** The set types this person counts (ADR 0068). */
+export async function countedFor(tx: BaseTx): Promise<CountedSets> {
+  return countedSetTypes(setCountsOf(await tx.select('set_type_counts', {})));
+}
+
 /** The medals `w` earns against the finished workouts that started before it (as on the phone). */
 async function rank(tx: BaseTx, w: Workout, library: ReadonlyMap<string, LibraryEntry>, fallbackKg: number | null) {
+  const counted = await countedFor(tx);
   const factsOf = factsOrLogged(factsLookup(library));
   const ids = [...new Set(w.exercises.map((e) => e.exerciseId))];
   const before = new Map<string, Workout[]>();
@@ -99,9 +109,10 @@ async function rank(tx: BaseTx, w: Workout, library: ReadonlyMap<string, Library
   }
   return rankWorkout(
     w,
-    (id) => (before.get(id) ?? []).flatMap((x) => workoutEntries(x, id, factsOf(id, x), x.bodyMassKg ?? fallbackKg)),
+    (id) => (before.get(id) ?? []).flatMap((x) => workoutEntries(x, id, factsOf(id, x), x.bodyMassKg ?? fallbackKg, counted)),
     factsOf,
     w.bodyMassKg ?? fallbackKg,
+    counted,
   ).records;
 }
 
@@ -383,7 +394,7 @@ const metricBitOf = (m: string) => 2 ** metricIdSchema.options.indexOf(m as neve
 
 /** The rows of one new instance in a plan (workout or template), as the phone adds an exercise. */
 export function instanceRows(
-  e: Pick<WorkoutExercise, 'id' | 'exerciseId' | 'name' | 'metrics' | 'setTypes' | 'display' | 'note'>,
+  e: Pick<WorkoutExercise, 'id' | 'exerciseId' | 'name' | 'metrics' | 'setTypes' | 'display' | 'note'> & Partial<Pick<WorkoutExercise, 'progression'>>,
   parent: { table: 'workout' | 'template'; id: string },
   position: string,
   sets: { id: string; position: string; type: string; values: Partial<Record<string, number>>; restSec: number | null }[],
@@ -394,7 +405,7 @@ export function instanceRows(
   const mask = e.metrics.reduce((a, m) => a + metricBitOf(m), 0);
   const values = (v: Partial<Record<string, number>>) => Object.fromEntries(metricIdSchema.options.map((m) => [`m_${m}`, e.metrics.includes(m) ? (v[m] ?? null) : null]));
   return {
-    instance: { id: e.id, [p]: parent.id, position, exercise_id: e.exerciseId, name: e.name, note: e.note, metric_mask: mask, ...(w ? { template_exercise_id: null } : {}) },
+    instance: { id: e.id, [p]: parent.id, position, exercise_id: e.exerciseId, name: e.name, note: e.note, metric_mask: mask, superset_id: null, ...(w ? { template_exercise_id: null, progression: e.progression ?? null } : {}) },
     metrics: e.metrics.map((m, i) => ({ [inst]: e.id, [p]: parent.id, metric_id: m, quantity_id: metric(m).quantity, position: i, display_unit_id: e.display[m] ?? null })),
     setTypes: e.setTypes.map((t) => ({ [inst]: e.id, [p]: parent.id, set_type_id: t })),
     sets: sets.map((s) => ({
@@ -407,6 +418,7 @@ export function instanceRows(
       ...values(s.values),
       rest_s: s.restSec,
       note: '',
+      superset_position: null,
       ...(w ? { done_at: null, template_set_id: null } : {}),
     })),
   };
@@ -450,7 +462,7 @@ export function insertInstance(tx: BaseTx, rows: ReturnType<typeof instanceRows>
 export const startWorkout = defineCommand({
   name: 'start_workout',
   title: 'Start a workout',
-  description: 'Starts a workout on the phone: empty, or from a template (every exercise and set linked to its plan), optionally for a routine workout.',
+  description: "Starts a workout on the phone: empty, or from a template (every exercise and set linked to its plan), optionally for a routine workout. An exercise with a progression rule starts with today's targets instead of the template's numbers.",
   ...appOnly,
   input: z.strictObject({
     templateId: z.uuid().nullable().default(null),
@@ -465,12 +477,45 @@ export const startWorkout = defineCommand({
     if (input.templateId && (!template || template.root.archived_at != null))
       throw new CommandError('not_found', `No template with id ${input.templateId}`, { path: ['templateId'], entity: 'template', id: input.templateId });
     const library = template ? await libraryFor(tx, template.value.exercises.map((e) => e.exerciseId)) : new Map<string, LibraryEntry>();
-    const w = startedWorkout(input, { startedAt: input.startedAt ?? tx.now, uuid: () => tx.uuid(), template, library });
+    const startedAt = input.startedAt ?? tx.now;
+    const past = new Map<string, PastSession[]>();
+    for (const { exercise, pref } of library.values()) if (pref?.progression) past.set(exercise.id, await pastOf(tx, exercise, startedAt));
+    const w = startedWorkout(input, { startedAt, uuid: () => tx.uuid(), template, library, past: (e) => past.get(e.id)! });
     if (input.scheduled) await checkScheduled(tx, input.scheduled, null);
     await tx.put('workout', null, w);
     return { workoutId: w.id, notices: [] };
   },
 });
+
+/** What was done of an exercise before a time, for its progression rule. */
+const pastOf = (tx: BaseTx, e: Pick<LibraryEntry['exercise'], 'id' | 'metrics'>, startedAt: string) =>
+  readLater(pastSessions(e.id, { startedAt, metrics: e.metrics }), ({ table, where, order, limit }) => tx.select(table, where as never, order as never, limit) as Promise<never[]>);
+
+/** The user's rule for an exercise, when it has one that fits what the exercise records today. */
+const ruleOf = (entry: LibraryEntry | undefined) => {
+  const rule = entry?.pref?.progression;
+  if (!entry || entry.deleted || !rule) return null;
+  const { name, metrics } = entry.exercise;
+  return progressionProblem(rule, { name, metrics, setTypes: offeredSetTypes(entry.exercise) }) ? null : rule;
+};
+
+/**
+ * A new workout's exercises filled in by the user's progression rules (ADR 0069), whatever the template
+ * says. A superset whose sets a rule set up rests after its rounds again.
+ */
+export function withRules(exercises: readonly WorkoutExercise[], library: ReadonlyMap<string, LibraryEntry>, past: (e: LibraryEntry['exercise']) => readonly PastSession[], uuid: () => string): WorkoutExercise[] {
+  let out = tidySupersets(
+    exercises.map((e) => {
+      const entry = library.get(e.exerciseId);
+      const rule = ruleOf(entry);
+      return rule ? progressed(e, rule, past(entry!.exercise), uuid) : e;
+    }),
+  );
+  const setUp = (e: WorkoutExercise) => (ruleOf(library.get(e.exerciseId))?.sets.length ?? 0) > 0;
+  for (const b of blocksOf(out))
+    if (b.superset && b.exercises.some(setUp)) out = withSuperset(out, { id: b.key, instanceIds: b.exercises.map((e) => e.id), setIds: b.turns.map((x) => x.set.id) });
+  return out;
+}
 
 /**
  * The workout start_workout makes, from what it read: pure, so the phone can show it on the frame the
@@ -479,7 +524,14 @@ export const startWorkout = defineCommand({
  */
 export function startedWorkout(
   input: { name: string; scheduled: ScheduledRef | null },
-  o: { startedAt: string; uuid: () => string; template: { value: Template; root: { version?: unknown } } | null; library: ReadonlyMap<string, LibraryEntry> },
+  o: {
+    startedAt: string;
+    uuid: () => string;
+    template: { value: Template; root: { version?: unknown } } | null;
+    library: ReadonlyMap<string, LibraryEntry>;
+    /** What was done of an exercise before (asked only for one with a progression rule). */
+    past: (e: LibraryEntry['exercise']) => readonly PastSession[];
+  },
 ): Workout {
   const id = o.uuid();
   if (!o.template)
@@ -511,13 +563,19 @@ export function startedWorkout(
       return e && !e.deleted ? { name: e.exercise.name, metrics: e.exercise.metrics, setTypes: offeredSetTypes(e.exercise), defaults: e.exercise.defaults } : undefined;
     },
   });
-  return input.name ? { ...w, name: input.name } : w;
+  return { ...w, name: input.name || w.name, exercises: withRules(w.exercises, o.library, o.past, o.uuid) };
 }
+
+/** Exercises just added to or swapped into a workout, filled in by the exercise's rule. */
+export const ruled = async (tx: BaseTx, startedAt: string, entry: LibraryEntry, added: WorkoutExercise[]) => {
+  const past = ruleOf(entry) ? await pastOf(tx, entry.exercise, startedAt) : [];
+  return withRules(added, new Map([[entry.exercise.id, entry]]), () => past, () => tx.uuid());
+};
 
 export const addWorkoutExercise = defineCommand({
   name: 'add_workout_exercise',
   title: 'Add an exercise to a workout',
-  description: 'Adds an exercise with its default sets, starting values, saved units and rest.',
+  description: "Adds an exercise with its default sets, starting values, saved units and rest, or with today's targets when it has a progression rule.",
   ...appOnly,
   input: z.strictObject({
     workoutId: z.uuid(),
@@ -527,11 +585,14 @@ export const addWorkoutExercise = defineCommand({
   output: z.object({ instanceId: z.string(), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
-    await workoutRow(tx, input.workoutId);
-    const a = addedExercise(await addable(tx, input.exerciseId), tx.uuid());
+    const w = await workoutRow(tx, input.workoutId);
+    const entry = await addable(tx, input.exerciseId);
+    const a = addedExercise(entry, tx.uuid());
     const position = await positionAfter(tx, 'workout_exercises', { workout_id: input.workoutId }, input.afterId);
-    const sets = freshKeys(a.setCount).map((p) => ({ id: tx.uuid(), position: p, type: 'main', values: a.defaults, restSec: a.restSec }));
-    insertInstance(tx, instanceRows(a, { table: 'workout', id: input.workoutId }, position, sets), true);
+    const planned = Array.from({ length: a.setCount }, () => ({ id: tx.uuid(), type: 'main' as const, values: a.defaults, restSec: a.restSec, note: '', doneAt: null, templateSetId: null, turn: null }));
+    const [e] = await ruled(tx, w.started_at, entry, [{ ...a, templateExerciseId: null, supersetId: null, progression: null, sets: planned }]);
+    const keys = freshKeys(e!.sets.length);
+    insertInstance(tx, instanceRows(e!, { table: 'workout', id: input.workoutId }, position, e!.sets.map((s, i) => ({ ...s, position: keys[i]! }))), true);
     touch(tx, input.workoutId);
     return { instanceId: a.id, notices: [] };
   },
@@ -547,24 +608,40 @@ export const removeWorkoutExercise = defineCommand({
   annotations: { ...write, destructiveHint: true },
   async run(input, tx) {
     const e = await instanceOf(tx, input.instanceId);
+    if (e.superset_id) {
+      const cur = (await workoutById(tx, e.workout_id))!.value;
+      await tx.put('workout', cur, { ...cur, exercises: withoutExercise(cur.exercises, e.id), updatedAt: tx.now });
+      return { notices: [] };
+    }
     tx.delete('workout_exercises', { id: e.id });
     touch(tx, e.workout_id);
     return { notices: [] };
   },
 });
 
+/** The plan with an exercise (its whole superset) after another one's block; null = first. */
+export function movedAfter<E extends WorkoutExercise>(exercises: readonly E[], instanceId: string, afterId: string | null): E[] {
+  const blocks = blocksOf(exercises);
+  const at = (id: string) => blocks.findIndex((b) => b.exercises.some((e) => e.id === id));
+  if (afterId !== null && at(afterId) < 0) throw new CommandError('invalid', `No sibling with id ${afterId}`, { path: ['afterId'] });
+  if (afterId === null) return withBlockMoved(exercises, instanceId, 0);
+  const [from, to] = [at(instanceId), at(afterId)];
+  // Taken out first, so a block after it is one place earlier; after itself, it stays.
+  return from === to ? [...exercises] : withBlockMoved(exercises, instanceId, to < from ? to + 1 : to);
+}
+
 export const moveWorkoutExercise = defineCommand({
   name: 'move_workout_exercise',
   title: 'Move an exercise in a workout',
-  description: 'Moves an exercise after another (null: first).',
+  description: 'Moves an exercise after another (null: first). Supersets move whole: with the exercise, and to after the whole one the other is in.',
   ...appOnly,
   input: z.strictObject({ instanceId: z.uuid(), afterId: z.uuid().nullable() }),
   output: doneOut,
   annotations: write,
   async run(input, tx) {
     const e = await instanceOf(tx, input.instanceId);
-    tx.update('workout_exercises', { id: e.id }, { position: await positionAfter(tx, 'workout_exercises', { workout_id: e.workout_id }, input.afterId, e.id) });
-    touch(tx, e.workout_id);
+    const cur = (await workoutById(tx, e.workout_id))!.value;
+    await tx.put('workout', cur, { ...cur, exercises: movedAfter(cur.exercises, e.id, input.afterId), updatedAt: tx.now });
     return { notices: [] };
   },
 });
@@ -586,6 +663,7 @@ export function replacedExercise<E extends WorkoutExercise>(e: E, entry: Library
     metrics: a.metrics,
     setTypes: a.setTypes,
     display: a.display,
+    progression: null,
     sets: e.sets.map((s) => ({ ...s, type: keep(s.type), values: { ...values }, restSec: s.restSec ?? a.restSec, doneAt: null })),
   };
 }
@@ -593,7 +671,7 @@ export function replacedExercise<E extends WorkoutExercise>(e: E, entry: Library
 export const replaceWorkoutExercise = defineCommand({
   name: 'replace_workout_exercise',
   title: 'Swap an exercise in a workout',
-  description: 'Swaps an exercise of a workout for another, keeping its sets (values start from the new exercise).',
+  description: "Swaps an exercise of a workout for another, keeping its sets (values start from the new exercise, or from its progression rule).",
   ...appOnly,
   input: z.strictObject({ instanceId: z.uuid(), exerciseId: exerciseSchema.shape.id }),
   output: doneOut,
@@ -602,7 +680,8 @@ export const replaceWorkoutExercise = defineCommand({
     const e = await instanceOf(tx, input.instanceId);
     const cur = (await workoutById(tx, e.workout_id))!.value;
     const entry = await addable(tx, input.exerciseId);
-    await tx.put('workout', cur, { ...cur, exercises: cur.exercises.map((x) => (x.id === e.id ? replacedExercise(x, entry) : x)), updatedAt: tx.now });
+    const [swapped] = await ruled(tx, cur.startedAt, entry, [replacedExercise(cur.exercises.find((x) => x.id === e.id)!, entry)]);
+    await tx.put('workout', cur, { ...cur, exercises: tidySupersets(cur.exercises.map((x) => (x.id === e.id ? swapped! : x))), updatedAt: tx.now });
     return { notices: [] };
   },
 });
@@ -673,6 +752,17 @@ export async function checkSetType(
 export const setCoalesceKey = (prefix: string, i: { setId: string; type?: unknown; values?: object; clear?: readonly string[]; restSec?: unknown; note?: unknown }) =>
   `${prefix}:${i.setId}:${[i.type !== undefined && 'type', ...Object.keys(i.values ?? {}), ...(i.clear ?? []), i.restSec !== undefined && 'rest', i.note !== undefined && 'note'].filter(Boolean).join(',')}`;
 
+/** The place in its superset of a set about to be added after `afterId` (null: first) of its exercise. */
+export function turnOfNew(exercises: readonly WorkoutExercise[], instanceId: string, setId: string, afterId: string | null): string | null {
+  const added = exercises.map((e) => {
+    if (e.id !== instanceId) return e;
+    const at = afterId === null ? 0 : e.sets.findIndex((s) => s.id === afterId) + 1;
+    const set = { id: setId, type: 'main' as const, values: {}, restSec: null, note: '', doneAt: null, templateSetId: null, turn: null };
+    return { ...e, sets: [...e.sets.slice(0, at), set, ...e.sets.slice(at)] };
+  });
+  return tidySupersets(added).find((e) => e.id === instanceId)!.sets.find((s) => s.id === setId)!.turn;
+}
+
 /** A new set copies the last one ("same again"); after a warm-up or a cool-down it is a working set. */
 export const nextSetType = (last: string | undefined) => (!last || last === 'warmup' || last === 'cooldown' ? 'main' : last);
 
@@ -694,13 +784,15 @@ export const addWorkoutSet = defineCommand({
     await checkSetType(tx, 'workout_exercise_set_types', 'workout_exercise_id', e.id, e.name, input.type);
     const copied = newSetColumns(prev);
     const id = tx.uuid();
+    const type = input.type ?? nextSetType(prev?.set_type_id);
     tx.insert('workout_sets', {
       id,
       workout_id: e.workout_id,
       workout_exercise_id: e.id,
       position: await positionAfter(tx, 'workout_sets', { workout_exercise_id: e.id }, input.afterId),
-      set_type_id: input.type ?? nextSetType(prev?.set_type_id),
+      set_type_id: type,
       metric_mask: e.metric_mask,
+      superset_position: e.superset_id ? turnOfNew((await workoutById(tx, e.workout_id))!.value.exercises, e.id, id, prev?.id ?? null) : null,
       ...copied,
       ...valueColumns(e, input.values, input.clear),
       rest_s: input.restSec !== undefined ? input.restSec : (prev?.rest_s ?? null),
@@ -763,6 +855,38 @@ export const removeWorkoutSet = defineCommand({
     const { s } = await setOf(tx, input.setId);
     tx.delete('workout_sets', { id: s.id });
     touch(tx, s.workout_id);
+    return { notices: [] };
+  },
+});
+
+export const setWorkoutSuperset = defineCommand({
+  name: 'set_workout_superset',
+  title: 'Make or change a superset in a workout',
+  description: 'Puts exercises of a workout in a superset, in this order, standing where the first of them stood; or changes one: who is in it, and the order its sets are done in.',
+  ...appOnly,
+  input: z.strictObject({ workoutId: z.uuid(), ...supersetFields }),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    await workoutRow(tx, input.workoutId);
+    const cur = (await workoutById(tx, input.workoutId))!.value;
+    await tx.put('workout', cur, { ...cur, exercises: supersetMade(cur.exercises, input, tx), updatedAt: tx.now });
+    return { notices: [] };
+  },
+});
+
+export const splitWorkoutSuperset = defineCommand({
+  name: 'split_workout_superset',
+  title: 'Split up a superset in a workout',
+  description: 'Each exercise of the superset is by itself again, with the rest of its rounds after every set.',
+  ...appOnly,
+  input: z.strictObject(splitFields),
+  output: doneOut,
+  annotations: write,
+  async run(input, tx) {
+    const e = await instanceOf(tx, input.instanceId);
+    const cur = (await workoutById(tx, e.workout_id))!.value;
+    await tx.put('workout', cur, { ...cur, exercises: supersetSplit(cur.exercises, input), updatedAt: tx.now });
     return { notices: [] };
   },
 });
@@ -835,6 +959,7 @@ export const finishWorkout = defineCommand({
     if (w.endedAt) throw new CommandError('conflict', `It finished at ${w.endedAt}`, { entity: 'workout', id: w.id });
     const name = input.name ?? w.name;
     if (!name) throw new CommandError('invalid', 'A finished workout needs a name', { path: ['name'] });
+    // Tidied below: an exercise whose others in the superset weren't done is one by itself.
     const exercises = w.exercises.map((e) => ({ ...e, sets: e.sets.filter((s) => s.doneAt) })).filter((e) => e.sets.length);
     const start = Date.parse(w.startedAt);
     let end = Date.parse(input.endedAt ?? tx.now);
@@ -857,7 +982,7 @@ export const finishWorkout = defineCommand({
       tx,
       exercises.map((e) => e.exerciseId),
     );
-    const draft: Workout = { ...w, name, endedAt, exercises, bodyMassKg: weighIn?.massKg ?? null, bodyMassWeighInId: weighIn?.id ?? null, updatedAt: tx.now };
+    const draft: Workout = { ...w, name, endedAt, exercises: tidySupersets(exercises), bodyMassKg: weighIn?.massKg ?? null, bodyMassWeighInId: weighIn?.id ?? null, updatedAt: tx.now };
     const done = await withMedals(tx, draft, library);
     await tx.put('workout', w, done);
     announce(tx, w.id);
@@ -897,6 +1022,8 @@ export const WORKOUT_COMMANDS = [
   updateWorkoutSet,
   completeWorkoutSet,
   removeWorkoutSet,
+  setWorkoutSuperset,
+  splitWorkoutSuperset,
   updateWorkoutDetails,
   finishWorkout,
   discardWorkout,

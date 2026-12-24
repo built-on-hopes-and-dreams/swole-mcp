@@ -32,6 +32,8 @@ import type { ExercisePref } from '../exercises.ts';
 import { MUSCLE_TREE, isMuscleShareSlug, leavesOfShareSlug, type MuscleTreeNode } from '../muscles/taxonomy.ts';
 import { muscleAllocationSchema } from '../muscles/types.ts';
 import { exerciseSeries } from '../performance.ts';
+import { PROGRESSION_LINES, progressionProblem, progressionSchema } from '../progression.ts';
+import { addedExercise, countedFor, ruled } from './workouts.ts';
 import { SET_TYPES } from '../set-types.ts';
 import { QUANTITIES } from '../units.ts';
 import { metricIdSchema } from '../workout.ts';
@@ -108,7 +110,7 @@ export const getReference = defineCommand({
   name: 'get_reference',
   title: 'Get the vocabularies',
   description:
-    'Every id the other tools accept: muscles (a tree of groups and muscles; filter or allocate by any of them), equipment, categories, movement patterns, set types, metrics (columns) with their SI unit, display units and limits, and which columns a user-made exercise may have. Read it once before searching by muscle or making an exercise.',
+    'Every id the other tools accept: muscles (a tree of groups and muscles; filter or allocate by any of them), equipment, categories, movement patterns, set types (`counts`: whether this user counts them in totals, records and muscle work), metrics (columns) with their SI unit, display units and limits, and which columns a user-made exercise may have. Read it once before searching by muscle or making an exercise.',
   ...reads,
   scopes: ['read'],
   input: z.strictObject({}),
@@ -124,13 +126,14 @@ export const getReference = defineCommand({
     customExerciseMetrics: z.array(z.string()),
   }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
-  async run() {
+  async run(_, tx) {
+    const counted = await countedFor(tx);
     return {
       muscles: treeOut(MUSCLE_TREE),
       equipment: EQUIPMENT.map(({ id, label }) => ({ id, label })),
       categories: CATEGORIES.map(({ id, label }) => ({ id, label })),
       movementPatterns: MOVEMENT_PATTERNS.map(({ id, label }) => ({ id, label })),
-      setTypes: SET_TYPES.map(({ id, label, counts, detail }) => ({ id, label, counts, detail })),
+      setTypes: SET_TYPES.map(({ id, label, detail }) => ({ id, label, counts: counted.has(id), detail })),
       metrics: METRICS.map((m) => {
         const q = m.quantity === 'count' ? null : QUANTITIES.find((x) => x.id === m.quantity)!;
         const def = m as { max?: number; integer?: boolean };
@@ -202,17 +205,26 @@ export const findExercises = defineCommand({
 
 const exerciseId = exerciseSchema.shape.id.describe('A catalogue id (cat-…) or one of your own (a UUID), from find_exercises.');
 
+/** What a workout started now would have for this exercise by its rule; null without one that fits. */
+async function nextOf(tx: BaseTx, entry: LibraryEntry) {
+  const a = addedExercise(entry, tx.uuid());
+  const sets = Array.from({ length: a.setCount }, () => ({ id: tx.uuid(), type: 'main' as const, values: a.defaults, restSec: a.restSec, note: '', doneAt: null, templateSetId: null, turn: null }));
+  const [e] = await ruled(tx, tx.now, entry, [{ ...a, templateExerciseId: null, supersetId: null, progression: null, sets }]);
+  return e!.progression ? { step: e!.progression, why: PROGRESSION_LINES[e!.progression], sets: e!.sets.map((s) => ({ type: s.type, values: s.values as Record<string, number>, restSec: s.restSec })) } : null;
+}
+
 export const getExercise = defineCommand({
   name: 'get_exercise',
   title: 'Get an exercise',
   description:
-    "One exercise in full (also a deleted one of yours, for old workouts): what it works, its columns and set types, its description, your settings for it (favourite, pinned note, the unit each column shows in, rest after each set; with their `version` for set_exercise_preference; an exercise you add to a template or workout starts with these units and this rest unless you send `display` or a set's `restSec` yourself, as on the phone), and a summary of your history with it: sessions, sets, reps, volume, medals and best progress value (SI; e1rm = estimated one-rep max in kg).",
+    "One exercise in full (also a deleted one of yours, for old workouts): what it works, its columns and set types, its description, your settings for it (favourite, pinned note, the unit each column shows in, rest after each set, its progression rule and its timer; with their `version` for set_exercise_preference; an exercise you add to a template or workout starts with these units and this rest unless you send `display` or a set's `restSec` yourself, as on the phone), `next`: the sets its progression rule would give a workout started now, and what the rule does (null without a rule), and a summary of your history with it: sessions, sets, reps, volume, medals and best progress value (SI; e1rm = estimated one-rep max in kg).",
   ...reads,
   scopes: ['read'],
   input: z.strictObject({ exerciseId }),
   output: z.object({
     exercise: exerciseOut.extend({ description: z.string() }),
-    preference: z.object({ favorite: z.boolean(), note: z.string(), units: z.record(z.string(), z.string()), restSec: z.number().nullable(), version: z.string().nullable() }),
+    preference: z.object({ favorite: z.boolean(), note: z.string(), units: z.record(z.string(), z.string()), restSec: z.number().nullable(), progression: progressionSchema.nullable(), timerId: z.string().nullable(), version: z.string().nullable() }),
+    next: z.object({ step: z.string(), why: z.string(), sets: z.array(z.object({ type: z.string(), values: z.record(z.string(), z.number()), restSec: z.number().nullable() })) }).nullable(),
     history: z.unknown(),
   }),
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
@@ -226,6 +238,7 @@ export const getExercise = defineCommand({
       workouts.map((w) => w.value),
       { metrics: entry.exercise.metrics, bodyFraction: entry.exercise.bodyFraction },
       bodyMassKg,
+      await countedFor(tx),
     );
     return {
       exercise: { ...exerciseView(entry, pref?.favorite ?? false), description: entry.exercise.description },
@@ -234,8 +247,11 @@ export const getExercise = defineCommand({
         note: pref?.note ?? '',
         units: usableUnits(pref?.units ?? {}, entry.exercise.metrics),
         restSec: pref?.restSec ?? null,
+        progression: pref?.progression ?? null,
+        timerId: pref?.timerId ?? null,
         version: entry.prefVersion ?? null,
       },
+      next: await nextOf(tx, entry),
       history,
     };
   },
@@ -261,7 +277,7 @@ export const getExerciseHistory = defineCommand({
     const all = (await workoutsWhere(tx, { exerciseId: input.exerciseId, finishedOnly: true })).map((w) => w.value);
     const page = (input.before ? all.filter((w) => Date.parse(w.startedAt) < Date.parse(input.before!)) : all).slice(0, input.limit + 1);
     const facts = { metrics: entry.exercise.metrics, bodyFraction: entry.exercise.bodyFraction };
-    const series = exerciseSeries(all, input.exerciseId, () => facts, bodyMassKg);
+    const series = exerciseSeries(all, input.exerciseId, () => facts, bodyMassKg, await countedFor(tx));
     return {
       sessions: page.slice(0, input.limit).map((w) => ({
         workoutId: w.id,
@@ -514,8 +530,12 @@ export const updateExercise = defineCommand({
     if (input.name !== undefined) await sameNameNotice(tx, doc.name, cur.id);
     await tx.put('exercise', cur, doc);
     // Units saved for columns it no longer has go with them, in the same change (ADR 0031).
-    const pref = columnsChange ? await tx.aggregate('exercise_preference', { exercise_id: cur.id }) : null;
-    if (pref) await tx.put('exercise_preference', pref, { ...pref, units: usableUnits(pref.units, doc.metrics) });
+    const pref = columnsChange || input.oneSideAtATime !== undefined ? await tx.aggregate('exercise_preference', { exercise_id: cur.id }) : null;
+    // So does a progression rule that no longer fits, and a notice says so.
+    const rule = pref?.progression ?? null;
+    const misfit = rule && progressionProblem(rule, { name: doc.name, metrics: doc.metrics, setTypes: offeredSetTypes(doc) });
+    if (misfit) tx.notice({ code: 'progression_removed', message: `Its progression rule no longer fits and was removed: ${misfit.message}.`, path: ['metrics'] });
+    if (pref) await tx.put('exercise_preference', pref, { ...pref, units: usableUnits(pref.units, doc.metrics), progression: misfit ? null : rule });
     return { exercise: ownView(doc, tx.newVersion()), notices: [] };
   },
   stored: storedExercise,
@@ -566,13 +586,13 @@ export const restoreExercise = defineCommand({
   },
 });
 
-const preferenceView = (p: ExercisePref, metrics: readonly MetricId[], version: string) => ({ exerciseId: p.exerciseId, favorite: p.favorite, note: p.note, units: usableUnits(p.units, metrics), restSec: p.restSec, version });
+const preferenceView = (p: ExercisePref, metrics: readonly MetricId[], version: string) => ({ exerciseId: p.exerciseId, favorite: p.favorite, note: p.note, units: usableUnits(p.units, metrics), restSec: p.restSec, progression: p.progression, timerId: p.timerId, version });
 
 export const setExercisePreference = defineCommand({
   name: 'set_exercise_preference',
   title: 'Set exercise settings',
   description:
-    "Your settings for any exercise (catalogue or your own): favourite, pinned note (shown on it in every workout), the unit each column starts in and the rest after each set when it is added to a workout or template. Send only what changes. `version` is the preference's version from get_exercise; null when it has none yet.",
+    "Your settings for any exercise (catalogue or your own): favourite, pinned note (shown on it in every workout), the unit each column starts in, the rest after each set when it is added to a workout or template, its progression rule (what it goes for next, from what was done last time, in every workout whatever the template says) and the timer its sets are timed with. Send only what changes. `version` is the preference's version from get_exercise; null when it has none yet.",
   ...writes,
   scopes: ['write:exercises'],
   input: z.strictObject({
@@ -585,10 +605,17 @@ export const setExercisePreference = defineCommand({
       .optional()
       .describe('Unit per column, e.g. {"load":"lb"}: display only, values stay SI. When sent, this is the whole map; a column left out shows the user\'s own unit. Units per metric: get_reference.'),
     restSec: numberInput('exercise_preferences', 'rest_s', { int: true }).nullable().optional().describe('Rest after each set, in seconds, when the exercise is added. Null = none.'),
+    progression: progressionSchema
+      .nullable()
+      .optional()
+      .describe(
+        "The rule, whole (null removes it). `climb` is the column that goes up: from `from` by `step` each time until every working set reaches `to`; then the weight goes up by `loadStepKg` and the climb starts at `from` again. Weight every time: from = to. Only more reps or time: loadStepKg null. After `missLimit` workouts in a row under `from` at one weight, `deloadPercent` lighter (null both = never). `sets`: the sets it sets up, in order: working sets (main, left, right, failure) follow the rule; a warm-up, drop set or cool-down takes `loadPercent` of the working weight and its own `climb`; empty = the template's sets. SI units: 5 lb = 2.26796185 kg.",
+      ),
+    timerId: z.uuid().nullable().optional().describe('The timer (list_timers) its sets are timed with. Null = none.'),
     idempotencyKey: idempotencyKeySchema,
   }),
   output: z.object({
-    preference: z.object({ exerciseId: z.string(), favorite: z.boolean(), note: z.string(), units: z.record(z.string(), z.string()), restSec: z.number().nullable(), version: z.string() }),
+    preference: z.object({ exerciseId: z.string(), favorite: z.boolean(), note: z.string(), units: z.record(z.string(), z.string()), restSec: z.number().nullable(), progression: progressionSchema.nullable(), timerId: z.string().nullable(), version: z.string() }),
     notices: z.array(noticeSchema),
   }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
@@ -609,12 +636,20 @@ export const setExercisePreference = defineCommand({
       const choices = unitChoicesFor(m);
       if (!choices.includes(u)) throw new CommandError('invalid', `${u} is not a unit for ${m}. Use one of: ${choices.join(', ') || 'none (one unit only)'}`, { path: ['units', m] });
     }
+    if (input.progression) {
+      const problem = progressionProblem(input.progression, { name: entry.exercise.name, metrics: entry.exercise.metrics, setTypes: offeredSetTypes(entry.exercise) });
+      if (problem) throw new CommandError('invalid', problem.message, { path: ['progression', ...problem.path] });
+    }
+    if (input.timerId && !(await tx.get('timer_presets', { id: input.timerId })))
+      throw new CommandError('not_found', `No timer with id ${input.timerId}. Use list_timers for their ids.`, { path: ['timerId'], entity: 'timer', id: input.timerId });
     const doc = exercisePrefSchema.parse({
       exerciseId: input.exerciseId,
       favorite: input.favorite ?? current?.favorite ?? false,
       note: input.note ?? current?.note ?? '',
       units: input.units ?? current?.units ?? {},
       restSec: input.restSec !== undefined ? input.restSec : (current?.restSec ?? null),
+      progression: input.progression !== undefined ? input.progression : (current?.progression ?? null),
+      timerId: input.timerId !== undefined ? input.timerId : (current?.timerId ?? null),
     });
     await tx.put('exercise_preference', current, doc);
     return {

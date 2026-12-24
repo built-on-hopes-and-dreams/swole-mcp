@@ -4,6 +4,7 @@
 // sessions each side.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { COUNTED_BY_DEFAULT } from './set-types.ts';
 import { SLEEP } from './lifestyle-constants.ts';
 import { relativeSeries, sessionChanges, sleepVsPerformance, trainingFocus, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type TrainingSession } from './progress.ts';
 import type { ExerciseFacts, StatContext, Workout } from './workout.ts';
@@ -87,7 +88,7 @@ const facts: Record<string, ExerciseFacts> = {
   bench: { muscles: [{ slug: 'chest', share: 0.7 }, { slug: 'triceps', share: 0.3 }], bodyFraction: 0 },
   squat: { muscles: [{ slug: 'quads', share: 1 }], bodyFraction: 0 },
 };
-const ctx = (w: Workout): StatContext => ({ facts: (id) => facts[id], bodyMassKg: w.bodyMassKg });
+const ctx = (w: Workout): StatContext => ({ facts: (id) => facts[id], bodyMassKg: w.bodyMassKg, counted: COUNTED_BY_DEFAULT });
 
 test('weekly training: sessions, counted sets, volume, time and medals per week, as the recap counts them', () => {
   const weeks = weeksEnding('2026-12-14', 2);
