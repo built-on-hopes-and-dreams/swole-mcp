@@ -35,6 +35,7 @@ public final class Look {
     System.exit(0);
   }
 
+  // Asks for whole branches at once: each question waits for the app's next frame, which here takes a while when something on it moves.
   private static void print(AccessibilityNodeInfo n, Rect screen) {
     if (n == null || !n.isVisibleToUser()) return;
     Rect r = new Rect();
@@ -45,7 +46,7 @@ public final class Look {
         .append("\" content-desc=\"").append(safe(n.getContentDescription()))
         .append("\" focused=\"").append(n.isFocused())
         .append("\" bounds=\"[").append(r.left).append(',').append(r.top).append("][").append(r.right).append(',').append(r.bottom).append("]\">\n");
-    for (int i = 0; i < n.getChildCount(); i++) print(n.getChild(i), screen);
+    for (int i = 0; i < n.getChildCount(); i++) print(n.getChild(i, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST), screen);
   }
 
   private static String safe(CharSequence s) {

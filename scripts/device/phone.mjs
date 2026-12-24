@@ -13,6 +13,8 @@ mkdirSync(OUT, { recursive: true });
 const APP = 'com.swolemcp.app';
 const adb = (args, o = {}) => execFileSync('adb', args, { maxBuffer: 1 << 28, timeout: 60_000, killSignal: 'SIGKILL', ...o });
 export const sh = (...args) => adb(['shell', ...args], { encoding: 'utf8' });
+/** Reading a screen that keeps moving can take this emulator longer than any other step. */
+const look = () => adb(['shell', 'CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/look.jar', 'app_process', '/', 'Look'], { encoding: 'utf8', timeout: 180_000 });
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const began = Date.now();
@@ -30,7 +32,7 @@ export function picture(name) {
 export function seen() {
   for (let i = 0; i < 4; i++) {
     try {
-      const xml = sh('CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/look.jar', 'app_process', '/', 'Look');
+      const xml = look();
       if (!xml.includes('<done/>')) throw new Error(`the screen was not read: ${xml.slice(0, 300)}`);
       const nodes = [...xml.matchAll(/<node [^>]*?>/g)].map(([n]) => {
         const of = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`)) ?? [])[1] ?? '';
