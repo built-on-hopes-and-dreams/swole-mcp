@@ -15,17 +15,19 @@ const adb = (args, o = {}) => execFileSync('adb', args, { maxBuffer: 1 << 28, ti
 export const sh = (...args) => adb(['shell', ...args], { encoding: 'utf8' });
 /** Reading a screen that keeps moving can take this emulator longer than any other step. */
 export const setUp = () => adb(['push', process.env.LOOK, '/data/local/tmp/look.jar']);
-const look = () => adb(['shell', 'CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/look.jar', 'app_process', '/', 'Look'], { encoding: 'utf8', timeout: 180_000 });
+// A timer's ring moves every frame, and the emulator draws each one in software: reading a full screen then has taken over 180 s.
+const look = () => adb(['shell', 'CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/look.jar', 'app_process', '/', 'Look'], { encoding: 'utf8', timeout: 420_000 });
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const began = Date.now();
 export const since = () => Math.round((Date.now() - began) / 1000);
 let step = 0;
-export function picture(name, png = adb(['exec-out', 'screencap', '-p'])) {
+/** `part`: only this much of the screen, [x, y, width, height] in its own pixels, for a close look. */
+export function picture(name, png = adb(['exec-out', 'screencap', '-p']), part) {
   const file = `${String(++step).padStart(2, '0')}-${name}.png`;
   writeFileSync(join(OUT, file), png);
   // A small copy in the log too, so a run can be looked at with nothing but its log (a made-up account; nobody's data).
-  const small = execFileSync('cwebp', ['-quiet', '-q', '60', '-resize', '480', '0', join(OUT, file), '-o', '-'], { maxBuffer: 1 << 26 });
+  const small = execFileSync('cwebp', ['-quiet', '-q', '60', ...(part ? ['-crop', ...part.map((v) => String(Math.round(v)))] : []), '-resize', part ? '720' : '480', '0', join(OUT, file), '-o', '-'], { maxBuffer: 1 << 26 });
   console.log(`picture ${file} data:image/webp;base64,${small.toString('base64')}`);
 }
 
@@ -37,7 +39,9 @@ export function seen() {
   for (let i = 0; i < 4; i++) {
     try {
       const xml = look();
-      if (!xml.includes('<done/>')) throw new Error(`the screen was not read: ${xml.slice(0, 300)}`);
+      const done = xml.match(/<done nodes="(\d+)" gone="(\d+)" again="(\d+)" ms="(\d+)"\/>/);
+      if (!done) throw new Error(`the screen was not read: ${xml.slice(0, 300)}`);
+      if (done[4] > 10_000 || done[2] > 0) console.log(`${since()} s: reading ${done[1]} parts of the screen took ${Math.round(done[4] / 1000)} s, ${done[3]} asked again, ${done[2]} gone`);
       const nodes = [...xml.matchAll(/<node [^>]*?>/g)].map(([n]) => {
         const of = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`)) ?? [])[1] ?? '';
         const [x0, y0, x1, y1] = (of('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
@@ -77,17 +81,21 @@ export function alive(when) {
   }
 }
 export const like = (what) => (n) => what.test(n.text) || what.test(n.says);
+/** Waits for something and for it to stand still: a tap where a sheet still slides past lands on nothing. */
 export async function find(what, { ms = 30_000, kind } = {}) {
   const until = Date.now() + ms;
-  for (;;) {
+  // Reading a screen that moves (a running rest) takes ten seconds and more, so time alone doesn't end the search.
+  for (let looks = 1; ; looks++) {
     if (started) alive(`waiting for ${what}`);
-    const n = seen().find((e) => like(what)(e) && (!kind || e.kind.includes(kind)) && e.y1 > e.y0);
-    if (n) return n;
-    if (Date.now() > until) {
+    const now = () => seen().find((e) => like(what)(e) && (!kind || e.kind.includes(kind)) && e.y1 > e.y0);
+    const n = now();
+    const again = n && now();
+    if (again && again.x === n.x && again.y === n.y) return again;
+    if (Date.now() > until && looks >= 4) {
       picture('not-found');
       throw new Error(`${what} never showed. On the screen: ${words()}`);
     }
-    await wait(700);
+    if (!n) await wait(700);
   }
 }
 export const tap = (n) => sh('input', 'tap', String(Math.round(n.x)), String(Math.round(n.y)));
@@ -134,8 +142,8 @@ export function open() {
 /** Goes to a screen of the app by its address. */
 export const go = (path) => sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', `swole://${path}`, APP);
 
-/** Opens the app, signs in when it asks, waits for Home, does `round`, and always reads the phone's log. */
-export async function use(round) {
+/** Opens the app, signs in when it asks (as `who`), waits for Home, does `round`, and always reads the phone's log. */
+export async function use(round, who = LIFTER) {
   try {
     sh('settings', 'put', 'global', 'window_animation_scale', '1');
     // Typed as on a real keyboard, so the one on the screen never covers what is tapped next.
@@ -161,8 +169,8 @@ export async function use(round) {
     started = pid();
     if (form) {
       picture('sign-in');
-      await type(0, LIFTER.email);
-      await type(1, LIFTER.password);
+      await type(0, who.email);
+      await type(1, who.password);
       tap(await find(/^sign in$/i, { kind: 'Button' }));
     }
     // The first sync, then Home.

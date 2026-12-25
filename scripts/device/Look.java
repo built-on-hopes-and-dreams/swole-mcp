@@ -10,11 +10,18 @@ import android.view.accessibility.AccessibilityNodeInfo;
  */
 public final class Look {
   private static final StringBuilder OUT = new StringBuilder();
+  // Asks for whole branches at once: each question waits for the app's next frame, and with a timer's ring running the emulator needs long for one.
+  private static int branch = AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST;
+  private static int nodes = 0;
+  private static int gone = 0;
+  private static int again = 0;
 
   public static void main(String[] args) throws Exception {
+    if (args.length > 0) branch = Integer.parseInt(args[0]);
     Class<?> wrapper = Class.forName("com.android.uiautomator.core.UiAutomationShellWrapper");
     Object w = wrapper.getConstructor().newInstance();
     wrapper.getMethod("connect").invoke(w);
+    long began = SystemClock.uptimeMillis();
     try {
       wrapper.getMethod("setCompressedLayoutHierarchy", boolean.class).invoke(w, false);
       UiAutomation ui = (UiAutomation) wrapper.getMethod("getUiAutomation").invoke(w);
@@ -28,16 +35,16 @@ public final class Look {
       Rect screen = new Rect();
       root.getBoundsInScreen(screen);
       print(root, screen);
-      System.out.println(OUT.append("<done/>"));
+      System.out.println(OUT.append("<done nodes=\"" + nodes + "\" gone=\"" + gone + "\" again=\"" + again + "\" ms=\"" + (SystemClock.uptimeMillis() - began) + "\"/>"));
     } finally {
       wrapper.getMethod("disconnect").invoke(w);
     }
     System.exit(0);
   }
 
-  // Asks for whole branches at once: each question waits for the app's next frame, which here takes a while when something on it moves.
   private static void print(AccessibilityNodeInfo n, Rect screen) {
     if (n == null || !n.isVisibleToUser()) return;
+    nodes++;
     Rect r = new Rect();
     n.getBoundsInScreen(r);
     if (!r.intersect(screen)) r.setEmpty();
@@ -46,7 +53,19 @@ public final class Look {
         .append("\" content-desc=\"").append(safe(n.getContentDescription()))
         .append("\" focused=\"").append(n.isFocused())
         .append("\" bounds=\"[").append(r.left).append(',').append(r.top).append("][").append(r.right).append(',').append(r.bottom).append("]\">\n");
-    for (int i = 0; i < n.getChildCount(); i++) print(n.getChild(i, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST), screen);
+    for (int i = 0; i < n.getChildCount(); i++) print(child(n, i), screen);
+  }
+
+  // While the screen moves, an answer can be "nothing there" for something that is. Asked again before it counts as gone.
+  private static AccessibilityNodeInfo child(AccessibilityNodeInfo n, int i) {
+    for (int tries = 0; tries < 8; tries++) {
+      AccessibilityNodeInfo c = n.getChild(i, branch);
+      if (c != null) return c;
+      again++;
+      SystemClock.sleep(150);
+    }
+    gone++;
+    return null;
   }
 
   private static String safe(CharSequence s) {

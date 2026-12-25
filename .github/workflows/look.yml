@@ -1,0 +1,117 @@
+name: look
+
+# A few pictures of the real app while its look is being settled (docs/ci-cd.md): the last app that `device`
+# built on this branch, with this commit's screens put into it, which takes a minute instead of a quarter of an
+# hour. Only for changes to screens: native code and assets stay as they were built, so `device` still decides.
+on:
+  push:
+    branches: ['claude/**']
+    paths: [scripts/device/look.mjs]
+  workflow_dispatch:
+
+concurrency:
+  group: look-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
+      EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      # Every local stack's own key (apps/mobile/.env.example).
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: The last app that was built
+        id: built
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app.apk
+          key: device-apk-the-last-one
+          restore-keys: device-apk-
+      - name: This commit's screens in it
+        run: |
+          test -f app.apk
+          cd apps/mobile
+          NODE_ENV=production npx expo export:embed --platform android --dev false --minify false --entry-file index.ts --bundle-output "$RUNNER_TEMP/app.js" --assets-dest "$RUNNER_TEMP/res"
+          mkdir -p "$RUNNER_TEMP/apk/assets"
+          ../../node_modules/hermes-compiler/hermesc/linux64-bin/hermesc -emit-binary -O -w -out "$RUNNER_TEMP/apk/assets/index.android.bundle" "$RUNNER_TEMP/app.js"
+          cd "$RUNNER_TEMP/apk"
+          zip -d "$GITHUB_WORKSPACE/app.apk" 'META-INF/*.RSA' 'META-INF/*.SF' 'META-INF/*.MF' assets/index.android.bundle || true
+          zip -0 "$GITHUB_WORKSPACE/app.apk" assets/index.android.bundle
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          "${tools}zipalign" -P 16 4 "$GITHUB_WORKSPACE/app.apk" aligned.apk
+          keytool -genkeypair -keystore look.jks -storepass look-only -alias look -keyalg RSA -keysize 2048 -validity 2 -dname CN=look
+          "${tools}apksigner" sign --ks look.jks --ks-pass pass:look-only --out "$GITHUB_WORKSPACE/app.apk" aligned.apk
+      - name: Local database and sign-in
+        run: |
+          npm run db:start
+          npm run db:migrate
+          # The catalogue's photos, as in the live bucket; done long before the emulator is up.
+          nohup npm run catalog:images > "$RUNNER_TEMP/photos.log" 2>&1 &
+      - name: API and the made-up lifter
+        run: |
+          eval "$(npx supabase status -o env | grep -E '^(SECRET_KEY|DB_URL)=')"
+          password="$(openssl rand -hex 16)"
+          psql "$DB_URL" -q -c "alter role swole_api login password '$password'"
+          npm run build -w @swole/api
+          cat > "$RUNNER_TEMP/api.sh" <<EOF
+          cd "$GITHUB_WORKSPACE/apps/api"
+          export PORT=3000 PUBLIC_URL=http://127.0.0.1:3000 SUPABASE_URL="$EXPO_PUBLIC_SUPABASE_URL" SUPABASE_PUBLISHABLE_KEY="$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          export SUPABASE_SECRET_KEY="$SECRET_KEY" DATABASE_URL="postgres://swole_api:$password@127.0.0.1:54322/postgres"
+          exec node --enable-source-maps dist/server.js >> "$RUNNER_TEMP/api.log" 2>&1
+          EOF
+          echo "API_START=$RUNNER_TEMP/api.sh" >> "$GITHUB_ENV"
+          echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
+          nohup bash "$RUNNER_TEMP/api.sh" &
+          for i in $(seq 60); do curl -fsS http://127.0.0.1:3000/health && break; sleep 1; done
+          cd "$GITHUB_WORKSPACE" && LIFESTYLE=1 node --conditions=@swole/source --import tsx scripts/device/seed.mjs
+      - name: Hardware speed for the emulator, and small pictures for the log
+        run: |
+          sudo apt-get install -y -q webp
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: What reads the screen
+        run: |
+          platform="$(ls -d "$ANDROID_HOME"/platforms/android-*/ | sort -V | tail -1)"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          mkdir -p "$RUNNER_TEMP/look"
+          javac --release 11 -cp "${platform}android.jar" -d "$RUNNER_TEMP/look" scripts/device/Look.java
+          "${tools}d8" --min-api 34 --lib "${platform}android.jar" --output "$RUNNER_TEMP/look.jar" "$RUNNER_TEMP/look/Look.class"
+          echo "LOOK=$RUNNER_TEMP/look.jar" >> "$GITHUB_ENV"
+      - name: Use the app
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          enable-hw-keyboard: true
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disk-size: 6000M
+          disable-animations: false
+          # With swiftshader_indirect the emulator itself (not the app) ended each time the 3D body closed; swangle draws the same and stays up.
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install app.apk
+            adb reverse tcp:3000 tcp:3000
+            adb reverse tcp:54321 tcp:54321
+            tail -n 3 "$RUNNER_TEMP/photos.log"
+            node scripts/device/look.mjs "$RUNNER_TEMP/device/look"
+      - name: API log
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP/api.log" || true
