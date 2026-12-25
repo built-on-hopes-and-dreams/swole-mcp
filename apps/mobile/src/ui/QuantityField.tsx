@@ -4,6 +4,7 @@ import { UNITS, joinToSI, splitSI, type Unit, type UnitId } from '@swole/shared'
 import { useTheme } from '../theme/ThemeProvider';
 import { FIXED_TEXT_MAX, VALUE_W, VALUE_W_WIDE } from './cellSize';
 import { fieldBoxStyle, fieldTextStyle } from './FieldFrame';
+import { usePlace } from './FormGroup';
 import { SettingRow } from './SettingRow';
 import { Label } from './Text';
 
@@ -46,6 +47,7 @@ export function QuantityField({
   about?: string;
 }) {
   const t = useTheme();
+  const look = usePlace() === 'none' ? 'outlined' : 'filled';
   const u: Unit = UNITS[unit];
   const parts = u.parts ?? [{ symbol: u.symbol, factor: u.factor, decimals: u.decimals }];
   const [texts, setTexts] = useState<string[]>(() =>
@@ -69,7 +71,7 @@ export function QuantityField({
   return (
     <SettingRow label={label} about={about} error={error}>
       {parts.map((p, i) => (
-        <View key={p.symbol} style={[fieldBoxStyle(t, { active: focused === i, error: !!error }), { width: parts.length > 1 ? VALUE_W : VALUE_W_WIDE, paddingHorizontal: t.space.sm, gap: t.space.xs }]}>
+        <View key={p.symbol} style={[fieldBoxStyle(t, { active: focused === i, error: !!error, look }), { width: parts.length > 1 ? VALUE_W : VALUE_W_WIDE, paddingHorizontal: t.space.sm, gap: t.space.xs }]}>
           <TextInput
             value={texts[i]}
             onChangeText={(x) => update(i, x)}

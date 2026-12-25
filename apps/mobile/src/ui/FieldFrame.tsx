@@ -1,7 +1,7 @@
 import type { ComponentRef, PropsWithChildren, ReactNode, Ref } from 'react';
 import { View, type TextStyle, type ViewStyle } from 'react-native';
 import { useTheme, type Theme } from '../theme/ThemeProvider';
-import { GroupRow, useInGroup, useNameColumn } from './FormGroup';
+import { GroupRow, useNameColumn, usePlace } from './FormGroup';
 import { InfoButton } from './InfoButton';
 import { Body, Label } from './Text';
 
@@ -34,9 +34,10 @@ export function FieldFrame({
   boxRef?: Ref<ComponentRef<typeof View>>;
 }>) {
   const t = useTheme();
-  const grouped = useInGroup();
+  const place = usePlace();
   const column = useNameColumn();
-  const beside = grouped && column !== null;
+  const beside = place === 'group' && column !== null;
+  const look: BoxLook = place === 'none' ? 'outlined' : place === 'group' ? 'plain' : 'filled';
   const tone = error ? 'danger' : active ? 'accent' : beside ? 'ink' : 'muted';
   const name = (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
@@ -47,7 +48,7 @@ export function FieldFrame({
     </View>
   );
   const box = (
-    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error }), beside ? { flex: 1 } : null]}>
+    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), beside ? { flex: 1 } : look === 'plain' ? { marginHorizontal: -FIELD_PAD } : null]}>
       {children}
     </View>
   );
@@ -79,16 +80,27 @@ export function FieldFrame({
       {below}
     </View>
   );
-  return grouped ? <GroupRow>{stacked}</GroupRow> : stacked;
+  return <GroupRow>{stacked}</GroupRow>;
 }
 
-/** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else the hairline every divider has. */
-export const outline = (t: Theme, s: { active?: boolean; error?: boolean }) => (s.error ? t.colors.danger : s.active ? t.colors.accent : t.colors.line);
+/**
+ * An input at rest: a soft outline on the page, nothing as a row of a group (the group is its frame), a soft fill
+ * beside other things in one row.
+ */
+export type BoxLook = 'outlined' | 'plain' | 'filled';
+interface BoxState {
+  active?: boolean;
+  error?: boolean;
+  look?: BoxLook;
+}
+
+/** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else what its look has at rest. */
+export const outline = (t: Theme, { active, error, look = 'outlined' }: BoxState) => (error ? t.colors.danger : active ? t.colors.accent : look === 'outlined' ? t.colors.line : 'transparent');
 
 /** From a box's outer edge to its text. */
 export const FIELD_PAD = 13;
 
-export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean }): ViewStyle => {
+export const fieldBoxStyle = (t: Theme, s: BoxState): ViewStyle => {
   const width = s.active || s.error ? t.effects.stroke : t.effects.hairline;
   return {
     flexDirection: 'row',
@@ -100,6 +112,7 @@ export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean }
     borderRadius: t.radius.sm,
     borderWidth: width,
     borderColor: outline(t, s),
+    backgroundColor: s.look === 'filled' ? t.colors.raised : 'transparent',
   };
 };
 

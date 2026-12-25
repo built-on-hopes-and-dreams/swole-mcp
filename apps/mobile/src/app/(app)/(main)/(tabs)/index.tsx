@@ -16,7 +16,6 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
 import { PrimaryButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
-import { TabHeader } from '../../../../ui/TabHeader';
 import { Screen } from '../../../../ui/Screen';
 import { TabBody } from '../../../../ui/TabSkeleton';
 import { TextButton } from '../../../../ui/TextButton';
@@ -34,19 +33,17 @@ import { useUserScope } from '../../../../user/UserScope';
 export default function Dashboard() {
   const { profile } = useProfile();
   return (
-    <Screen>
-      <TabHeader
-        kicker={greeting()}
-        title={profile.displayName ?? ''}
-        lines={2}
-        right={
+    <Screen
+      root
+      title={`${greeting()}, ${profile.displayName ?? ''}`}
+        action={
           <Link href="/profile" asChild>
             <Pressable accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={8}>
               <Avatar uri={profile.avatarUrl} size={36} />
             </Pressable>
           </Link>
         }
-      />
+      >
       <TabBody tab="index">
         <Home />
       </TabBody>

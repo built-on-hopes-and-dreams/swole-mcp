@@ -4,7 +4,7 @@ import { BlurTargetView } from 'expo-blur';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
-import { FloatingHeader, headerRoom } from './FloatingHeader';
+import { FloatingHeader, headerRoom, type HeaderProps } from './FloatingHeader';
 import { KeypadScrollView } from './keypad/KeypadScrollView';
 import { fieldClearance, useKeyboardLift } from './keyboard/covered';
 import { useOverlayInset } from './overlayInset';
@@ -23,7 +23,7 @@ import { useOverlayInset } from './overlayInset';
  * Keyboard (ui/keyboard/covered): the footer rides on top of it, and the focused field scrolls clear of
  * both. A non-scrolling screen's content ends at the footer, so its own list shrinks. `refresh` adds pull-down refresh for server data.
  */
-export function Screen({ children, title, footer, scroll = true, refresh }: PropsWithChildren<{ title?: string; footer?: ReactNode; scroll?: boolean; refresh?: () => Promise<unknown> }>) {
+export function Screen({ children, title, about, action, root, footer, scroll = true, refresh }: PropsWithChildren<Partial<HeaderProps> & { footer?: ReactNode; scroll?: boolean; refresh?: () => Promise<unknown> }>) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const overlay = useOverlayInset();
@@ -75,7 +75,7 @@ export function Screen({ children, title, footer, scroll = true, refresh }: Prop
           <BlurTargetView ref={page} style={{ flex: 1, backgroundColor: t.colors.canvas }}>
             {content}
           </BlurTargetView>
-          <FloatingHeader title={title} over={page} />
+          <FloatingHeader title={title} about={about} action={action} root={root} over={page} />
         </>
       ) : (
         content

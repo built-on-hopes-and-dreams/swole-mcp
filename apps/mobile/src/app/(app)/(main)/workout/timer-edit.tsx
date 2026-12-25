@@ -17,15 +17,15 @@ import { ChipChoice } from '../../../../ui/ChipSelect';
 import { DurationField } from '../../../../ui/DurationField';
 import { formatDuration } from '../../../../ui/duration/format';
 import { Field } from '../../../../ui/Field';
+import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
 import { FieldPair } from '../../../../ui/FieldPair';
 import { IconButton } from '../../../../ui/IconButton';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
-import { Body, Kicker, Label } from '../../../../ui/Text';
+import { Body, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
-import { Heading } from '../../../../ui/Section';
+import { Section } from '../../../../ui/Section';
 
 type Form = Omit<Timer, 'id' | 'createdAt' | 'updatedAt'>;
 const BLANK: Form = { name: '', direction: 'up', durationSec: null, leadSec: 5, everySec: 10, countdownSec: 0, checkpoints: [] };
@@ -90,9 +90,8 @@ export default function TimerEdit() {
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="timer" inset={insets.top} style={{ flex: 1 }}>
-      <Screen footer={<PrimaryButton label="Save" onPress={() => void save()} />}>
-        <PageHeader eyebrow="Timer" title={editing ? 'Edit' : 'New timer'} />
-        <View style={{ gap: t.space.xl }}>
+      <Screen title={editing ? 'Edit timer' : 'New timer'} footer={<PrimaryButton label="Save" onPress={() => void save()} />}>
+        <View style={{ gap: t.space.lg }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere
               kind={live.state.kind}
@@ -106,6 +105,7 @@ export default function TimerEdit() {
               onDiscard={() => router.back()}
             />
           ) : null}
+          <FormGroup>
           <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} placeholder="Plank, Farmer’s carry…" maxLength={40} error={tried ? nameError : null} />
           <ChipChoice
             label="It counts"
@@ -126,17 +126,20 @@ export default function TimerEdit() {
             error={tried ? checked.get('durationSec') : null}
             about={down ? 'A set with its own target time counts down from that instead.' : 'It says when you reach it, and goes on. A set with its own target time uses that instead.'}
           />
+          </FormGroup>
+          <FormGroup>
           <ChipChoice label="Time to get into place" options={seconds([0, 3, 5, 10, 15], f.leadSec, 'None')} value={String(f.leadSec)} onChange={(v) => set({ leadSec: chosen(v) })} about="Beeps count you in." />
           <ChipChoice label="Say the time every" options={seconds([0, 5, 10, 15, 30, 60], f.everySec, 'Never')} value={String(f.everySec ?? 0)} onChange={(v) => set({ everySec: chosen(v) || null })} />
           {f.durationSec !== null ? (
             <ChipChoice label="Count the last seconds" options={seconds([0, 5, 10], f.countdownSec, 'No')} value={String(f.countdownSec)} onChange={(v) => set({ countdownSec: chosen(v) })} about="Beeps take the last three." />
           ) : null}
-          <View style={{ gap: t.space.md }}>
-            <Heading title="Checkpoints" about={`Moments of your own: it says the time ${down ? 'left ' : ''}then, and your words after it.`} />
+          </FormGroup>
+          <Section title="Checkpoints" about={`Moments of your own: it says the time ${down ? 'left ' : ''}then, and your words after it.`}>
             {f.checkpoints.map((c, i) => {
               const put = (patch: Partial<typeof c>) => set({ checkpoints: f.checkpoints.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
               return (
-                <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
+                <GroupRow key={i}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
                   <FieldPair
                     timeFirst
                     time={<DurationField label={down ? 'Time left' : 'At'} value={c.atSec} onChange={(sec) => sec && put({ atSec: sec })} start={30} maxSec={TIMER_MAX_SEC} error={checked.get(`checkpoints.${i}.atSec`)} />}
@@ -146,14 +149,15 @@ export default function TimerEdit() {
                     <IconButton glyph="trash" accessibilityLabel={`Remove the checkpoint at ${formatDuration(c.atSec)}`} onPress={() => set({ checkpoints: f.checkpoints.filter((_, j) => j !== i) })} />
                   </View>
                 </View>
+                </GroupRow>
               );
             })}
             {f.checkpoints.length < TIMER_CHECKPOINTS_MAX ? (
-              <TextButton label="Add a checkpoint" glyph="plus" onPress={() => set({ checkpoints: [...f.checkpoints, { atSec: nextAt(f), say: '' }] })} />
+              <GroupRow><TextButton label="Add a checkpoint" glyph="plus" onPress={() => set({ checkpoints: [...f.checkpoints, { atSec: nextAt(f), say: '' }] })} /></GroupRow>
             ) : null}
-          </View>
-          <View style={{ gap: t.space.sm }}>
-            <Kicker>What it says</Kicker>
+          </Section>
+          <Section title="What it says">
+            <GroupRow>
             <VoiceNote />
             {says.length ? (
               <View style={{ gap: t.space.xs }}>
@@ -169,7 +173,8 @@ export default function TimerEdit() {
               <Body tone="muted">Nothing yet: it only {f.durationSec === null ? 'counts' : 'beeps at the end'}.</Body>
             )}
             {voice === 'ready' && says.length ? <TextButton label="Hear it" glyph="voice" onPress={() => WorkoutAlert?.say((says.find((c) => /[a-z]\. /.test(c.text)) ?? says[0]!).text)} /> : null}
-          </View>
+            </GroupRow>
+          </Section>
           {editing ? <GhostButton label="Delete timer" tone="danger" glyph="trash" onPress={() => void remove()} /> : null}
         </View>
       </Screen>

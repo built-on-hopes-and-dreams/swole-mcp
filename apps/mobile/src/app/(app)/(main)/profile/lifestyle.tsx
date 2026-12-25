@@ -14,18 +14,18 @@ import { useDietUnits, useFoodDay, useLifestyleSettings } from '../../../../feat
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
+import { ChipSelect } from '../../../../ui/ChipSelect';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Label } from '../../../../ui/Text';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { useUserScope } from '../../../../user/UserScope';
 import { Section } from '../../../../ui/Section';
 import { TileGrid } from '../../../../ui/TileGrid';
 import { LockedField } from '../../../../ui/LockedField';
-import { InfoButton } from '../../../../ui/InfoButton';
+import { FormGroup } from '../../../../ui/FormGroup';
 
 const DIET_LABEL: Record<(typeof DIET_TYPES)[number], string> = { vegetarian: 'Vegetarian', eggetarian: 'Eggetarian', vegan: 'Vegan', non_vegetarian: 'Non-vegetarian' };
 const REFERENCE_LABEL: Record<(typeof REFERENCE_SETS)[number], string> = { icmr_nin_2020: 'ICMR-NIN 2020 (India)', us_dri: 'US DRI', eu_drv: 'EU DRV' };
@@ -51,8 +51,7 @@ export default function LifestyleSettingsScreen() {
   const basisFromProfile = profile.sex === 'female' || profile.sex === 'male';
   const needProposal = profile.birthDate ? proposedNeedS(ageOnDay(profile.birthDate, today())) : null;
   return (
-    <Screen>
-      <PageHeader eyebrow="Profile" title="Lifestyle" />
+    <Screen title="Lifestyle">
       {!s ? (
         <Skeleton width="100%" height={t.size.skeleton.page} />
       ) : (
@@ -74,53 +73,51 @@ export default function LifestyleSettingsScreen() {
             </CellField>
           </Section>
           <Section title="Diet type" about="Proposes the nutrients pinned on top of each day (vegetarian and vegan: B12, iron, zinc, calcium, vitamin D, omega-3).">
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+            <ChipWrap>
               {DIET_TYPES.map((d) => (
                 <Chip key={d} label={DIET_LABEL[d]} active={s.dietType === d} onPress={() => set({ dietType: s.dietType === d ? null : d })} />
               ))}
-            </View>
+            </ChipWrap>
           </Section>
+          <FormGroup>
           <ToggleRow label="Hide numbers" about="Hides calories, body weight and figures that reveal them. Trend directions, food and protein stay." checked={s.hideNumbers} onToggle={() => set({ hideNumbers: !s.hideNumbers })} />
           <ToggleRow label="A workout makes it a training day" about="Without a routine, a finished workout turns the day into a training day." checked={s.workoutMakesTrainingDay} onToggle={() => set({ workoutMakesTrainingDay: !s.workoutMakesTrainingDay })} />
+          </FormGroup>
           <Section title="Calculation basis" about="Resting energy, energy floors and references differ by sex; nothing is calculated until one is set.">
             {basisFromProfile ? (
               <LockedField label="Equations" value={profile.sex === 'female' ? 'Female' : 'Male'} why="Follows the sex in your account." />
             ) : (
-              <>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
-                  <Chip label="Female equations" active={s.calcBasis === 'female'} onPress={() => set({ calcBasis: 'female' })} />
-                  <Chip label="Male equations" active={s.calcBasis === 'male'} onPress={() => set({ calcBasis: 'male' })} />
-                </View>
-              </>
+              <ChipWrap>
+                <Chip label="Female equations" active={s.calcBasis === 'female'} onPress={() => set({ calcBasis: 'female' })} />
+                <Chip label="Male equations" active={s.calcBasis === 'male'} onPress={() => set({ calcBasis: 'male' })} />
+              </ChipWrap>
             )}
           </Section>
           <Section title="Weight rate window" about={`${BODY.rateWindows[0]} days reacts within two weeks; ${BODY.rateWindows[1]} covers a full menstrual cycle.`}>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+            <ChipWrap>
               {BODY.rateWindows.map((w) => (
                 <Chip key={w} label={`${w} days`} active={s.rateWindowDays === w} onPress={() => set({ rateWindowDays: w })} />
               ))}
-            </View>
+            </ChipWrap>
           </Section>
           <Section title="Nutrient references">
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+            <ChipWrap>
               {REFERENCE_SETS.map((r) => (
                 <Chip key={r} label={REFERENCE_LABEL[r]} active={s.referenceSet === r} onPress={() => set({ referenceSet: r })} />
               ))}
-            </View>
+            </ChipWrap>
           </Section>
           <Section title="Sleep" about={needProposal != null ? `For your age the guidance is ${durationText(needProposal)} (National Sleep Foundation); sleep debt uses it until you set your own.` : 'Sleep debt needs a sleep need, or your birth date for a proposal.'}>
             <CellField label="Sleep need">
               <NumberCell si={s.sleepNeedS ?? undefined} unit="clock" locked={false} label="Sleep need" onCommit={(si) => set({ sleepNeedS: si != null && si > 0 ? Math.round(si) : null })} />
             </CellField>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Label>Work days</Label>
-              <InfoButton title="Work days" about={[{ text: 'Social jet lag compares your sleep on work days with free days.' }]} />
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Work days">
-              {WEEKDAYS.map((d, i) => (
-                <Chip key={d} label={d} active={s.workDays.includes(i + 1)} onPress={() => set({ workDays: s.workDays.includes(i + 1) ? s.workDays.filter((w) => w !== i + 1) : [...s.workDays, i + 1] })} />
-              ))}
-            </View>
+            <ChipSelect
+              label="Work days"
+              about="Social jet lag compares your sleep on work days with free days."
+              options={WEEKDAYS.map((d, i) => ({ value: String(i + 1), label: d }))}
+              value={s.workDays.map(String)}
+              onChange={(days) => set({ workDays: days.map(Number) })}
+            />
           </Section>
           <Section title="Steps" about="Steps come from your phone's health store. Leave it empty for no target.">
             <CellField label="Daily step target">
@@ -146,8 +143,8 @@ export default function LifestyleSettingsScreen() {
                 }}
               />
             ))}
-            <MealReminders />
           </Section>
+          <MealReminders />
         </View>
       )}
     </Screen>
@@ -161,8 +158,7 @@ function MealReminders() {
   const day = useFoodDay(today()).data;
   if (!day) return <Skeleton width="100%" height={t.size.skeleton.row} />;
   return (
-    <View style={{ gap: t.space.sm }}>
-      <Label>Meal logging</Label>
+    <Section title="Meal logging">
       {day.mealSlots.map((slot) => (
         <MealReminderRow
           key={slot.id}
@@ -173,7 +169,7 @@ function MealReminders() {
           }}
         />
       ))}
-    </View>
+    </Section>
   );
 }
 

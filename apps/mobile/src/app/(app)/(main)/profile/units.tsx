@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useProfile, useUpdateProfile } from '../../../../features/profile/data';
 import { UnitsFields, useUnitsForm } from '../../../../features/profile/forms';
 import { PrimaryButton } from '../../../../ui/Button';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 
 /** Display units only: stored values are SI, so switching never changes your data. */
@@ -18,8 +17,7 @@ export default function UnitsScreen() {
   };
 
   return (
-    <Screen footer={dirty ? <PrimaryButton label="Save" onPress={save} /> : null}>
-      <PageHeader eyebrow="Profile" title="Units" about="Only changes how numbers are shown. Your data stays the same." />
+    <Screen title="Units" about="Only changes how numbers are shown. Your data stays the same." footer={dirty ? <PrimaryButton label="Save" onPress={save} /> : null}>
       <UnitsFields form={form} />
     </Screen>
   );

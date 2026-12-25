@@ -15,7 +15,6 @@ import { starterSeed } from '../../../../features/templates/starters';
 import { useOpenTemplateEditor } from '../../../../features/templates/useOpenEditor';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Screen } from '../../../../ui/Screen';
-import { TabHeader } from '../../../../ui/TabHeader';
 import { TabBody } from '../../../../ui/TabSkeleton';
 
 /** How many exercises the shelf shows before See all. */
@@ -30,8 +29,7 @@ const EXERCISE_SHELF = 12;
  */
 export default function Library() {
   return (
-    <Screen>
-      <TabHeader title="Library" />
+    <Screen title="Library" root>
       <TabBody tab="library">
         <Shelves />
       </TabBody>

@@ -2,36 +2,52 @@ import { createContext, use, type PropsWithChildren } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 
-const GroupContext = createContext(false);
-/** Whether this field is a row of a `FormGroup`. */
-export const useInGroup = () => use(GroupContext);
+/**
+ * Where a control stands: on the page (`none`), as a row of its own in a group (`group`), or with other things
+ * inside one row (`row`). A control in a group has no outline while nothing is wrong with it and nobody is in it:
+ * the group's surface is its frame.
+ */
+type Place = 'none' | 'group' | 'row';
+const PlaceContext = createContext<Place>('none');
+export const usePlace = () => use(PlaceContext);
 
-/** Fields that belong together, on one rounded surface, a row each with a thin line between them. */
+/** Things that belong together, on one rounded surface, a row each with a thin line between them. A group in a group is just more rows. */
 export function FormGroup({ children }: PropsWithChildren) {
   const t = useTheme();
+  if (usePlace() !== 'none') return children;
   return (
-    <GroupContext value={true}>
+    <PlaceContext value="group">
       <View style={{ borderRadius: t.radius.lg, borderCurve: 'continuous', backgroundColor: t.colors.surface, overflow: 'hidden' }}>
         {/* The first row's line falls outside the group. */}
         <View style={{ marginTop: -t.effects.hairline }}>{children}</View>
       </View>
-    </GroupContext>
+    </PlaceContext>
   );
 }
 
 /** Fields under one another: apart on a page, line to line in a group. */
 export function FieldStack({ children }: PropsWithChildren) {
   const t = useTheme();
-  return <View style={{ gap: useInGroup() ? 0 : t.space.lg }}>{children}</View>;
+  return <View style={{ gap: usePlace() === 'none' ? t.space.lg : 0 }}>{children}</View>;
 }
 
-/** One row of a group. */
+/** The line above a row, from its text to the group's edge. */
+export function RowLine() {
+  const t = useTheme();
+  return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: t.space.md, right: 0, height: t.effects.hairline, backgroundColor: t.colors.line }} />;
+}
+
+/** One row of a group. On a page, or inside another row, only what it holds. */
 export function GroupRow({ children }: PropsWithChildren) {
   const t = useTheme();
+  if (usePlace() !== 'group') return children;
   return (
-    <View style={{ paddingLeft: t.space.md }}>
-      <View style={{ minHeight: 60, justifyContent: 'center', gap: t.space.xs, paddingVertical: t.space.sm, paddingRight: t.space.md, borderTopWidth: t.effects.hairline, borderColor: t.colors.line }}>{children}</View>
-    </View>
+    <PlaceContext value="row">
+      <View style={{ minHeight: 56, justifyContent: 'center', gap: t.space.xs, paddingVertical: t.space.sm, paddingHorizontal: t.space.md }}>
+        <RowLine />
+        {children}
+      </View>
+    </PlaceContext>
   );
 }
 

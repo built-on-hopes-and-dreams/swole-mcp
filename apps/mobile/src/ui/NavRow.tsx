@@ -2,12 +2,12 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
+import { FormGroup, RowLine, usePlace } from './FormGroup';
 import { Body, Label } from './Text';
 
-/** Hairline-separated list of NavRows (settings-style menu). */
+/** A list of NavRows or ToggleRows, as one group (settings-style menu). */
 export function NavList({ children }: { children: ReactNode }) {
-  const t = useTheme();
-  return <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>{children}</View>;
+  return <FormGroup>{children}</FormGroup>;
 }
 
 /**
@@ -35,6 +35,7 @@ export function NavRow({
   accessoryLabel?: string;
 }) {
   const t = useTheme();
+  const grouped = usePlace() === 'group';
   return (
     <Pressable
       accessibilityRole="button"
@@ -44,20 +45,20 @@ export function NavRow({
         flexDirection: 'row',
         alignItems: 'center',
         gap: t.space.md,
-        minHeight: 48,
+        minHeight: grouped ? 52 : 48,
         paddingVertical: t.space.sm,
-        borderBottomWidth: 1,
-        borderColor: t.colors.line,
+        paddingHorizontal: grouped ? t.space.md : 0,
         backgroundColor: pressed ? t.colors.raised : 'transparent',
       })}
     >
+      {grouped ? <RowLine /> : null}
       {glyph ? <Glyph name={glyph} size={20} color={tone === 'danger' ? t.colors.danger : t.colors.accent} /> : null}
       <View style={{ flex: 1, gap: t.space.xxs }}>
-        <Body weight="700" tone={tone === 'danger' && !detail ? 'danger' : 'ink'}>{title}</Body>
+        <Body weight={grouped ? '500' : '700'} tone={tone === 'danger' && !detail ? 'danger' : 'ink'}>{title}</Body>
         {detail ? <Label tone={tone === 'danger' ? 'danger' : 'muted'}>{detail}</Label> : null}
       </View>
       {accessory}
-      {tone === 'ink' ? <Glyph name="arrow.forward" size={16} color={t.colors.inkMuted} /> : null}
+      {tone === 'ink' ? <Glyph name="chevron.forward" size={16} color={t.colors.inkMuted} /> : null}
     </Pressable>
   );
 }

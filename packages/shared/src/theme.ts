@@ -218,6 +218,7 @@ export const GLYPH_SLOTS = [
   'brand.mark',
   'chevron.down',
   'chevron.back',
+  'chevron.forward',
   // Supersets, progression and timers (ADRs 0069 to 0071): exercises done together, split up again, put in order, a row's grip, weight going up, time this set, spoken aloud.
   'link',
   'unlink',

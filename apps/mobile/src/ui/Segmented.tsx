@@ -5,7 +5,7 @@ import { Label } from './Text';
 
 /**
  * One of a few short choices, side by side in one row (days shown, the unit system). `attached` draws it as
- * the top strip of the card it belongs to; alone it has its own frame.
+ * the top strip of the card it belongs to; alone it is a rounded track, the chosen one a pill in it.
  */
 export function Segmented<V extends string | number>({
   label,
@@ -23,7 +23,7 @@ export function Segmented<V extends string | number>({
 }) {
   const t = useTheme();
   const line = { borderColor: t.colors.line };
-  const frame = attached ? { borderBottomWidth: t.effects.hairline } : { borderWidth: t.effects.hairline, borderRadius: t.radius.sm, overflow: 'hidden' as const };
+  const frame = attached ? { borderBottomWidth: t.effects.hairline } : { borderRadius: t.radius.pill, backgroundColor: t.colors.surface, padding: t.space.xs };
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', ...frame, ...line }}>
       {options.map((o, i) => (
@@ -39,11 +39,12 @@ export function Segmented<V extends string | number>({
           }}
           style={({ pressed }) => ({
             flex: 1,
-            minHeight: 44,
+            minHeight: attached ? 44 : 40,
             paddingVertical: t.space.sm,
             alignItems: 'center',
             justifyContent: 'center',
-            borderLeftWidth: i ? t.effects.hairline : 0,
+            borderLeftWidth: attached && i ? t.effects.hairline : 0,
+            borderRadius: attached ? 0 : t.radius.pill,
             ...line,
             backgroundColor: o.value === value ? t.colors.accentSoft : pressed ? t.colors.raised : 'transparent',
           })}

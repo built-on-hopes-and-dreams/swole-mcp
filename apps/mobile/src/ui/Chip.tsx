@@ -2,6 +2,7 @@ import type { PressableProps } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { AnimatedPressable, usePressed } from './energy';
+import { usePlace } from './FormGroup';
 import { Label } from './Text';
 
 /**
@@ -13,6 +14,8 @@ import { Label } from './Text';
 export function Chip({ label, glyph, tone = 'ink', active, fill, ...p }: Omit<PressableProps, 'style'> & { label: string; glyph?: GlyphSlot; tone?: 'ink' | 'danger'; active?: boolean; fill?: boolean }) {
   const t = useTheme();
   const press = usePressed(t, p);
+  // In a group the group is the frame: a soft fill in place of the outline.
+  const grouped = usePlace() !== 'none';
   const color = p.disabled ? t.colors.inkMuted : tone === 'danger' ? t.colors.danger : active ? t.colors.accent : t.colors.ink;
   return (
     <AnimatedPressable
@@ -33,8 +36,8 @@ export function Chip({ label, glyph, tone = 'ink', active, fill, ...p }: Omit<Pr
           paddingHorizontal: fill ? t.space.xs : 10,
           borderRadius: t.radius.sm,
           borderWidth: t.effects.stroke,
-          borderColor: active ? t.colors.accent : t.colors.edge,
-          backgroundColor: press.pressed ? t.colors.raised : active ? t.colors.accentSoft : 'transparent',
+          borderColor: grouped ? 'transparent' : active ? t.colors.accent : t.colors.edge,
+          backgroundColor: press.pressed ? t.colors.line : active ? t.colors.accentSoft : grouped ? t.colors.raised : 'transparent',
           opacity: p.disabled ? 0.5 : 1,
         },
         press.style,

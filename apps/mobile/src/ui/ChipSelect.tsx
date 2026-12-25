@@ -1,8 +1,9 @@
 import { View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Chip } from './Chip';
+import { GroupRow, usePlace } from './FormGroup';
 import { InfoButton } from './InfoButton';
-import { Label } from './Text';
+import { Body, Label } from './Text';
 
 /** Pick any number from a short list, as wrapped chips under a label (muscles, equipment). */
 export function ChipSelect<V extends string>({
@@ -23,10 +24,12 @@ export function ChipSelect<V extends string>({
   onChange: (value: V[]) => void;
 }) {
   const t = useTheme();
+  const grouped = usePlace() !== 'none';
   return (
+    <GroupRow>
     <View style={{ gap: t.space.sm }} accessibilityLabel={label}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Label style={{ flexShrink: 1 }}>{label}</Label>
+        {grouped ? <Body style={{ flexShrink: 1 }}>{label}</Body> : <Label style={{ flexShrink: 1 }}>{label}</Label>}
         {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
@@ -46,6 +49,7 @@ export function ChipSelect<V extends string>({
       </View>
       {error ? <Label tone="danger">{error}</Label> : hint ? <Label>{hint}</Label> : null}
     </View>
+    </GroupRow>
   );
 }
 
@@ -66,10 +70,12 @@ export function ChipChoice<V extends string>({
   onChange: (value: V) => void;
 }) {
   const t = useTheme();
+  const grouped = usePlace() !== 'none';
   return (
+    <GroupRow>
     <View style={{ gap: t.space.sm }} accessibilityLabel={label} accessibilityRole="radiogroup">
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Label style={{ flexShrink: 1 }}>{label}</Label>
+        {grouped ? <Body style={{ flexShrink: 1 }}>{label}</Body> : <Label style={{ flexShrink: 1 }}>{label}</Label>}
         {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
@@ -89,5 +95,6 @@ export function ChipChoice<V extends string>({
       </View>
       {hint ? <Label>{hint}</Label> : null}
     </View>
+    </GroupRow>
   );
 }

@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
+import { View } from 'react-native';
 import { useMutationState } from '@tanstack/react-query';
 import { signOut } from '../../../../auth/session';
 import { profileMutationKey, useProfile } from '../../../../features/profile/data';
 import { AvatarEditor } from '../../../../features/profile/forms';
 import { healthStore } from '../../../../features/health/service';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
-import { Body } from '../../../../ui/Text';
+import { Body, Label } from '../../../../ui/Text';
 import { TileGrid } from '../../../../ui/TileGrid';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 
@@ -34,13 +34,12 @@ export default function ProfileHub() {
   const last = useMutationState({ filters: { mutationKey: profileMutationKey }, select: (m) => m.state }).at(-1);
 
   return (
-    <Screen>
-      <PageHeader
-        lead={<AvatarEditor />}
-        eyebrow="Profile"
-        title={profile.displayName ?? ''}
-        sub={`@${profile.username} · since ${new Date(me.createdAt).getFullYear()}`}
-      />
+    <Screen title="Profile">
+      <View style={{ alignItems: 'center', gap: t.space.xxs, marginBottom: t.space.lg }}>
+        <AvatarEditor />
+        <Body weight="700" style={{ fontSize: t.type.title, lineHeight: 30, textAlign: 'center', marginTop: t.space.sm }}>{profile.displayName}</Body>
+        <Label style={{ fontSize: 15, lineHeight: 20 }}>{`@${profile.username} · since ${new Date(me.createdAt).getFullYear()}`}</Label>
+      </View>
       {last?.status === 'error' ? (
         <Body tone="danger" accessibilityLiveRegion="polite" style={{ marginBottom: t.space.md }}>
           Your last change did not save and was undone. {last.error?.message}

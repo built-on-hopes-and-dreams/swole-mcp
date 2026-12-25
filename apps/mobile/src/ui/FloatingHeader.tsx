@@ -1,11 +1,14 @@
+import type { ReactNode } from 'react';
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { withAlpha } from '@swole/shared';
 import { Glyph, useTheme, type Theme } from '../theme/ThemeProvider';
 import type { BlurTarget } from './backdrop/Backdrop';
-import { AnimatedPressable, usePressed } from './energy';
+import { usePressed } from './energy';
 import { Glass } from './Glass';
+import { InfoButton } from './InfoButton';
 
 /** Height of the header's one control. */
 const BAR_H = 48;
@@ -13,32 +16,49 @@ const BAR_H = 48;
 /** How much of a page's top its floating header covers: the page's content starts below it. */
 export const headerRoom = (t: Theme, top: number) => top + t.space.sm + BAR_H;
 
+export interface HeaderProps {
+  title: string;
+  /** What the screen is for, behind an ⓘ. */
+  about?: string;
+  /** The page's own action, at the end of the glass. */
+  action?: ReactNode;
+  /** A page with nothing before it (a tab): no way back. */
+  root?: boolean;
+}
+
 /**
- * Top of a pushed page: one piece of floating glass that holds the way back and the page's name. The page
- * scrolls under it, and fades out towards the status bar. Drawn by `Screen` when it is given a `title`.
+ * Top of a page: one piece of floating glass, as wide as the page's content, that holds the way back, the page's
+ * name and what it can do. The page scrolls under it, and fades out towards the status bar. Drawn by `Screen`
+ * when it is given a `title`.
  */
-export function FloatingHeader({ title, over }: { title: string; over: BlurTarget }) {
+export function FloatingHeader({ title, about, action, root, over }: HeaderProps & { over: BlurTarget }) {
   const t = useTheme();
   const { top } = useSafeAreaInsets();
   const press = usePressed(t, {});
   const room = headerRoom(t, top);
+  const name = (
+    <Text accessibilityRole="header" style={{ flexShrink: 1, fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.bar, lineHeight: 22, color: t.colors.ink }}>
+      {title}
+    </Text>
+  );
+  const row = { flex: 1, minHeight: BAR_H, flexDirection: 'row', alignItems: 'center', gap: t.space.sm } as const;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: room, backgroundImage: `linear-gradient(180deg, ${t.colors.canvas} ${Math.round((top / room) * 100)}%, ${withAlpha(t.colors.canvas, 0)})` }} />
-      <AnimatedPressable
-        accessibilityRole="button"
-        accessibilityLabel={`Back, ${title}`}
-        onPress={() => router.back()}
-        {...press.handlers}
-        style={[{ alignSelf: 'flex-start', maxWidth: '100%', marginTop: top + t.space.sm, paddingHorizontal: t.space.md }, press.style]}
-      >
-        <Glass over={over} style={{ minHeight: BAR_H, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingLeft: 14, paddingRight: 20, opacity: press.pressed ? t.effects.focusDim : 1 }}>
-          <Glyph name="chevron.back" size={20} color={t.colors.ink} />
-          <Text accessibilityRole="header" style={{ flexShrink: 1, fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.bar, lineHeight: 22, color: t.colors.ink }}>
-            {title}
-          </Text>
+      <Animated.View style={[{ marginTop: top + t.space.sm, marginHorizontal: t.space.md }, press.style]}>
+        <Glass over={over} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: root ? 20 : 14, paddingRight: about || action ? 6 : 20 }}>
+          {root ? (
+            <View style={row}>{name}</View>
+          ) : (
+            <Pressable accessibilityRole="button" accessibilityLabel={`Back, ${title}`} onPress={() => router.back()} {...press.handlers} style={[row, { opacity: press.pressed ? t.effects.focusDim : 1 }]}>
+              <Glyph name="chevron.back" size={20} color={t.colors.ink} />
+              {name}
+            </Pressable>
+          )}
+          {about ? <InfoButton title={title} about={[{ text: about }]} /> : null}
+          {action}
         </Glass>
-      </AnimatedPressable>
+      </Animated.View>
     </View>
   );
 }

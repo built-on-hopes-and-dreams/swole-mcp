@@ -47,6 +47,11 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M15.5 4.5L8 12l7.5 7.5" stroke={color} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   ),
+  'chevron.forward': ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M8.5 4.5L16 12l-7.5 7.5" stroke={color} strokeWidth={2.6} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  ),
   'chevron.down': ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M5 9l7 7 7-7" stroke={color} strokeWidth={2.8} fill="none" strokeLinecap="square" />

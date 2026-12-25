@@ -29,7 +29,7 @@ export interface TileRects {
 /**
  * Compact tiles, an icon and a title each (ADR 0073): a menu's destinations, or facts at a glance with a
  * value under the title. Columns follow the width and the phone's text size (tileLayout), so no tile is
- * cut. A tile that can be pressed is filled; one that only informs is flat.
+ * cut. A tile that can be pressed stands out from the surface; one that only informs lies in it.
  */
 export function TileGrid({ tiles, label }: { tiles: readonly TileItem[]; label?: string }) {
   const t = useTheme();
@@ -66,7 +66,7 @@ function Tile({ tile: { glyph, title, value, onPress, picks, tone }, stacked }: 
     minHeight: 48,
     paddingHorizontal: 10,
     paddingVertical: t.space.sm,
-    borderRadius: t.radius.sm,
+    borderRadius: t.radius.md,
     borderWidth: t.effects.hairline,
   } as const;
   const inside: ReactNode = (
@@ -86,7 +86,7 @@ function Tile({ tile: { glyph, title, value, onPress, picks, tone }, stacked }: 
   if (!onPress)
     return (
       <View style={{ flex: 1 }}>
-        <View accessible accessibilityLabel={value ? `${title}: ${value}` : title} style={{ ...frame, borderColor: t.colors.line }}>
+        <View accessible accessibilityLabel={value ? `${title}: ${value}` : title} style={{ ...frame, borderColor: 'transparent', backgroundColor: t.colors.surface }}>
           {inside}
         </View>
       </View>

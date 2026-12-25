@@ -3,30 +3,34 @@
  * is listed here and pushing takes the pictures; `settings.mjs` and the other rounds check the finished thing.
  *   node scripts/device/look.mjs <folder for the pictures>
  */
-import { H, W, drag, find, go, picture, sh, tap, use, wait } from './phone.mjs';
+import { H, W, drag, find, go, picture, tap, use, wait } from './phone.mjs';
+
+const show = async (name, path, what) => {
+  go(path);
+  await find(what);
+  await wait(1500);
+  picture(name);
+};
+/** The page a little further down, so something is under the glass. */
+const down = async (name, by) => {
+  drag(W * 0.03, H * 0.75, W * 0.03, H * (0.75 - by), 700);
+  await wait(1500);
+  picture(name);
+};
 
 await use(async () => {
-  go('/profile/account');
-  await find(/^Username is locked/);
-  await wait(2000);
-  picture('account');
-  // The page under the glass: large text and a large display make it long enough to scroll.
-  const density = sh('wm', 'density').match(/(\d+)/)[1];
-  sh('wm', 'density', '600');
-  sh('settings', 'put', 'system', 'font_scale', '1.5');
-  await wait(4000);
-  go('/profile/account');
-  await find(/^Username is locked/);
-  picture('account-large');
-  drag(W * 0.03, H * 0.7, W * 0.03, H * 0.55, 700);
-  await wait(1500);
-  picture('account-large-scrolled');
-  sh('wm', 'density', density);
-  sh('settings', 'put', 'system', 'font_scale', '1.0');
-  await wait(4000);
-  // A sheet blurs the page and its glass together.
-  go('/profile/account');
-  tap(await find(/^About Sex$/));
-  await wait(1500);
-  picture('account-sheet');
+  picture('home');
+  await down('home-scrolled', 0.3);
+  await show('account', '/profile/account', /^Username is locked/);
+  tap(await find(/^Display name$/, { kind: 'EditText' }));
+  await wait(1200);
+  picture('account-typing');
+  await show('profile', '/profile', /^Units$/);
+  await show('units', '/profile/units', /^Metric$/);
+  await show('measure', '/body/measure', /^Weight \(/);
+  await down('measure-scrolled', 0.24);
+  await show('timer', '/workout/timer-edit', /^It counts$/i);
+  await show('lifestyle-settings', '/profile/lifestyle', /^Meal slots$/);
+  await down('lifestyle-settings-scrolled', 0.3);
+  await show('library', '/library', /^Templates$/i);
 });

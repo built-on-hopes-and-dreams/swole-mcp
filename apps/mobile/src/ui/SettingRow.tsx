@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { CELL_H, VALUE_W, VALUE_W_WIDE } from './cellSize';
+import { GroupRow } from './FormGroup';
 import { InfoButton } from './InfoButton';
 import { Body, Label } from './Text';
 
@@ -13,6 +14,7 @@ import { Body, Label } from './Text';
 export function SettingRow({ label, about, error, onPress, children }: { label: string; about?: string; /** For a tick: the name toggles it too. */ onPress?: () => void; error?: string | null; children: ReactNode }) {
   const t = useTheme();
   return (
+    <GroupRow>
     <View style={{ gap: t.space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, minHeight: CELL_H }}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
@@ -30,6 +32,7 @@ export function SettingRow({ label, about, error, onPress, children }: { label: 
       </View>
       {error ? <Label tone="danger" style={{ textAlign: 'right' }} accessibilityLiveRegion="polite">{error}</Label> : null}
     </View>
+    </GroupRow>
   );
 }
 

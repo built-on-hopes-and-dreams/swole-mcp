@@ -16,7 +16,7 @@ import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Label } from '../../../../ui/Text';
@@ -51,19 +51,20 @@ export default function MeasureScreen() {
   };
   const footer = <PrimaryButton label={readings.length ? `Save ${readings.length}` : 'Save'} disabled={!readings.length} onPress={() => void save()} />;
   return (
-    <Screen footer={footer}>
-      <PageHeader eyebrow="Body" title="Measurements" sub={dayTitle(day)} />
+    <Screen title={`Measurements, ${dayTitle(day).toLowerCase()}`} footer={footer}>
       {!settings ? (
         <Skeleton width="100%" height={t.size.sitePicture * 3} />
       ) : (
         <View style={{ gap: t.space.lg }}>
-          {tracked.some((s) => s.side !== 'none') ? <ToggleRow label="Both sides" checked={bothSides} onToggle={() => setBothSides(!bothSides)} /> : null}
+          {tracked.some((s) => s.side !== 'none') ? <FormGroup><ToggleRow label="Both sides" checked={bothSides} onToggle={() => setBothSides(!bothSides)} /></FormGroup> : null}
           <AgentAdding root="body_measurements" thing="a measurement" />
+          <FormGroup>
           {rows.map((r, i) => {
             const prev = previous.get(seriesKey(r))?.[0];
             const unit = measurementUnit(r.kind, units);
             return (
-              <View key={seriesKey(r)} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
+              <GroupRow key={seriesKey(r)}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
                 <SiteArt site={r.kind} size={t.size.sitePicture} color={t.colors.inkMuted} mark={t.colors.accent} side={r.side === 'none' ? undefined : r.side} />
                 <View style={{ flex: 1, gap: t.space.xs }}>
                   <CellField label={`${siteLabel(r)} (${UNITS[unit].symbol})`}>
@@ -72,8 +73,10 @@ export default function MeasureScreen() {
                   <Label>{prev ? `Last: ${measurementText(units, r.kind, prev.value, hide)}, ${dayInWords(dayOfAt(prev.at))}` : ' '}</Label>
                 </View>
               </View>
+              </GroupRow>
             );
           })}
+          </FormGroup>
           {consented ? <Chip label="Sites and schedule" onPress={() => router.push('/profile/sites')} /> : null}
         </View>
       )}

@@ -2,7 +2,7 @@ import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
-import { useInGroup } from './FormGroup';
+import { usePlace } from './FormGroup';
 import { useKeyboardsGone } from './keyboard/useKeyboardsGone';
 import { useOpenPicker, type PickerOption } from './picker/PickerHost';
 import { SetMark } from './SetMark';
@@ -35,7 +35,7 @@ export function SelectField<V extends string>({
   right?: ReactNode;
 }) {
   const t = useTheme();
-  const grouped = useInGroup();
+  const grouped = usePlace() !== 'none';
   const open = useOpenPicker();
   const keyboardsGone = useKeyboardsGone();
   const labelRef = useRef<ComponentRef<typeof View>>(null);
