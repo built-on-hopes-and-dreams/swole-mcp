@@ -170,7 +170,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
   const openOptions = () => {
     const ranks = s.doneAt ? (live ? live.records.getState().ranks?.sets.get(s.id) : viewRanks) : undefined;
     const performance = ranks ? { ranks, units } : undefined;
-    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} label={label} actions={a} performance={performance} counted={library.counted()} close={close} restDefault={restDefault} />);
+    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} actions={a} performance={performance} counted={library.counted()} close={close} restDefault={restDefault} />);
     else if (performance || share)
       dialog.sheet((close) => <SetPerformanceSheet exercise={e} type={s.type} label={label} ranks={ranks ?? []} units={units} close={close} onShare={share && (() => close(share))} />);
   };

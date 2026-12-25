@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { inSentence, setName, setType, type CountedSets, type PerfRank, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { inSentence, setLabels, setName, setType, type CountedSets, type PerfRank, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { SetPerformance } from '../performance/SetPerformance';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
@@ -24,7 +24,6 @@ import { ChipWrap } from '../../ui/ChipWrap';
 export function SetOptionsSheet({
   exercise: e,
   set: s,
-  label,
   actions: a,
   performance,
   counted,
@@ -33,7 +32,6 @@ export function SetOptionsSheet({
 }: {
   exercise: WorkoutExercise;
   set: WorkoutSet;
-  label: string;
   actions: PlanActions;
   /** A completed set's ranks (ADR 0024), and the units to show them in. */
   performance?: { ranks: readonly PerfRank[]; units: ResolvedUnits };
@@ -47,6 +45,8 @@ export function SetOptionsSheet({
   const dialog = useDialog();
   const [type, setTypeState] = useState(s.type);
   const [rest, setRest] = useState(s.restSec);
+  // Named after the type it has now, which this sheet changes.
+  const label = setLabels(e.sets.map((x) => (x.id === s.id ? { type } : x)))[e.sets.findIndex((x) => x.id === s.id)]!;
   // A dropdown, each type with its colour mark (ADR 0039).
   const typeOptions = e.setTypes.map((id) => ({
     value: id,
@@ -61,7 +61,7 @@ export function SetOptionsSheet({
 
   return (
     <View style={{ gap: t.space.md }}>
-      <SheetTitle kicker={e.name} glyph="dumbbell" title={setName(type, label)} lead={<SetMark mark={type === 'main' ? label : setTypeMark(type)} color={t.colors.setType[type]} />} />
+      <SheetTitle kicker={e.name} glyph="dumbbell" title={setName(type, label)} lead={<SetMark mark={label} color={t.colors.setType[type]} />} />
 
       {performance ? (
         <View style={{ gap: t.space.sm }}>
