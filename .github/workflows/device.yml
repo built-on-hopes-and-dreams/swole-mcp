@@ -34,6 +34,7 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       # Every local stack's own key (apps/mobile/.env.example).
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+      TOKEN_S: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +82,9 @@ jobs:
           ls -l app.apk
           unzip -lv app.apk | sort -k3 -n -r | head -30
       - name: Local database and sign-in
+        # Sign-ins are renewed every couple of minutes here instead of every hour, so a run sees many renewals (scripts/device/away.mjs).
         run: |
+          sed -i "s/^jwt_expiry = .*/jwt_expiry = $TOKEN_S/" supabase/config.toml
           npm run db:start
           npm run db:migrate
       - name: API and the made-up lifter
@@ -90,10 +93,15 @@ jobs:
           password="$(openssl rand -hex 16)"
           psql "$DB_URL" -q -c "alter role swole_api login password '$password'"
           npm run build -w @swole/api
-          cd apps/api
-          PORT=3000 PUBLIC_URL=http://127.0.0.1:3000 SUPABASE_URL="$EXPO_PUBLIC_SUPABASE_URL" SUPABASE_PUBLISHABLE_KEY="$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" \
-            SUPABASE_SECRET_KEY="$SECRET_KEY" DATABASE_URL="postgres://swole_api:$password@127.0.0.1:54322/postgres" \
-            nohup node --enable-source-maps dist/server.js > "$RUNNER_TEMP/api.log" 2>&1 &
+          cat > "$RUNNER_TEMP/api.sh" <<EOF
+          cd "$GITHUB_WORKSPACE/apps/api"
+          export PORT=3000 PUBLIC_URL=http://127.0.0.1:3000 SUPABASE_URL="$EXPO_PUBLIC_SUPABASE_URL" SUPABASE_PUBLISHABLE_KEY="$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          export SUPABASE_SECRET_KEY="$SECRET_KEY" DATABASE_URL="postgres://swole_api:$password@127.0.0.1:54322/postgres"
+          exec node --enable-source-maps dist/server.js >> "$RUNNER_TEMP/api.log" 2>&1
+          EOF
+          echo "API_START=$RUNNER_TEMP/api.sh" >> "$GITHUB_ENV"
+          echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
+          nohup bash "$RUNNER_TEMP/api.sh" &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:3000/health && break; sleep 1; done
           cd "$GITHUB_WORKSPACE" && node --conditions=@swole/source --import tsx scripts/device/seed.mjs
       - name: Hardware speed for the emulator, and small pictures for the log
@@ -128,6 +136,7 @@ jobs:
             adb install app.apk
             adb reverse tcp:3000 tcp:3000
             adb reverse tcp:54321 tcp:54321
+            node scripts/device/away.mjs "$RUNNER_TEMP/device/away"; exit 1
             node scripts/device/front.mjs "$RUNNER_TEMP/device/front"
             node scripts/device/training.mjs "$RUNNER_TEMP/device/training"; echo $? > "$RUNNER_TEMP/training"; node scripts/device/drive.mjs "$RUNNER_TEMP/device" && exit "$(cat "$RUNNER_TEMP/training")"
       - name: API log

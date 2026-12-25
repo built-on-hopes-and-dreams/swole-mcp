@@ -10,7 +10,7 @@ import { LIFTER } from './lifter.mjs';
 
 const OUT = process.argv[2];
 mkdirSync(OUT, { recursive: true });
-const APP = 'com.swolemcp.app';
+export const APP = 'com.swolemcp.app';
 const adb = (args, o = {}) => execFileSync('adb', args, { maxBuffer: 1 << 28, timeout: 60_000, killSignal: 'SIGKILL', ...o });
 export const sh = (...args) => adb(['shell', ...args], { encoding: 'utf8' });
 /** Reading a screen that keeps moving can take this emulator longer than any other step. */
@@ -67,6 +67,8 @@ const pid = () => {
   }
 };
 let started = '';
+/** The app was ended on purpose, or opened anew: the next one is the one to watch. */
+export const restarted = () => (started = '');
 export function alive(when) {
   const now = pid();
   if (!now || (started && now !== started)) {
