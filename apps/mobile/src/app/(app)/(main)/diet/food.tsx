@@ -285,7 +285,7 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
           />
         </View>
         {(['g', 'ml', 'unit'] as const).map((u) => (
-          <Chip key={u} label={u === 'g' ? 'grams' : u === 'ml' ? 'millilitres' : 'units'} active={form.basisUnit === u} onPress={() => set('basisUnit', u)} />
+          <Chip key={u} label={u === 'g' ? (units.food === 'oz' ? 'ounces' : 'grams') : u === 'ml' ? (units.fluid === 'fl_oz' ? 'fluid ounces' : 'millilitres') : 'units'} active={form.basisUnit === u} onPress={() => set('basisUnit', u)} />
         ))}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>{FIRST.map((id, i) => cell(id, i))}</View>
