@@ -90,7 +90,9 @@ await use(async () => {
   for (const [, at, name, id] of jobs) console.log(`background job ${id}: ${sh('cmd', 'jobscheduler', 'run', '-f', ...(at ?? name ? ['-n', at ?? name] : []), APP, id).trim()}`);
   await wait(20_000);
   console.log(`after the background run, in memory: ${running()} | ${logged(/BackgroundTask|TaskService|TaskManager/).slice(-12).join(' ~ ').slice(0, 1500)}`);
-  console.log(`renewals: ${sql("select count(*) from auth.refresh_tokens where created_at > now() - interval '1 minute'")}`);
+  const renewed = sql("select count(*) from auth.refresh_tokens where created_at > now() - interval '1 minute'");
+  console.log(`renewals: ${renewed}`);
+  if (renewed === '0') faults.push('the background run renewed nothing');
   await hoursPass();
   await back('after-a-background-run');
 
@@ -115,8 +117,11 @@ await use(async () => {
   await leave({ killed: true });
   await hoursPass();
   signInServer('stop');
-  await back('the-sign-in-server-is-down');
-  signInServer('start');
+  try {
+    await back('the-sign-in-server-is-down', { watch: 60_000 });
+  } finally {
+    signInServer('start');
+  }
 
   // And the one thing that does end it: the session is over on the sign-in server.
   await leave({ killed: true });

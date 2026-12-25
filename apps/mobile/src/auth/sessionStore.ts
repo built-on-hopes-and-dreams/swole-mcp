@@ -9,7 +9,7 @@ import type { Session, SupportedStorage } from '@supabase/supabase-js';
  * gone; expo-secure-store takes that for a lost key and deletes what it was asked to read. So the tokens are
  * kept twice, under two keys, and when the first comes back empty while someone is signed in the second is not
  * even asked for until the secure store has shown, on a value of no worth, that it works again. Only a working
- * store with neither copy means the session is gone; a store that doesn't work is an error, and changes nothing.
+ * store that can give neither copy means the session is gone; a store that doesn't work is an error, and changes nothing.
  */
 export interface SecureSlot {
   get: () => string | null;
@@ -65,10 +65,21 @@ export function createSessionStore(o: {
   const sleep = o.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   const warn = o.warn ?? ((m, e) => console.warn(`[sign-in] ${m}`, ...(e === undefined ? [] : [e])));
 
+  /** What plain storage would not take, for as long as the app runs. */
+  let unsaved: string | null = null;
+  const setMark = (raw: string) => {
+    try {
+      o.plain.setItemSync(SIGNED_IN_KEY, raw);
+      unsaved = null;
+    } catch (e) {
+      unsaved = raw;
+      warn("who is signed in couldn't be written", e);
+    }
+  };
   /** The user, `OUT`, or null when plain storage says nothing (or can't be read). */
   const mark = (): SessionUser | typeof OUT | null => {
     try {
-      const raw = o.plain.getItemSync(SIGNED_IN_KEY);
+      const raw = unsaved ?? o.plain.getItemSync(SIGNED_IN_KEY);
       return raw === null || raw === OUT ? raw : (JSON.parse(raw) as SessionUser);
     } catch (e) {
       warn("who is signed in couldn't be read", e);
@@ -79,26 +90,32 @@ export function createSessionStore(o: {
   const mine = (s: Session | null, m = mark()): s is Session => s !== null && m !== OUT && (m === null || m.id === s.user.id);
 
   const write = (value: string) => {
-    let failed: unknown;
-    let kept = 0;
-    for (const slot of o.slots)
+    let why: unknown;
+    const failed = o.slots.filter((slot) => {
       try {
         slot.set(value);
-        kept++;
+        return false;
       } catch (e) {
-        failed = e;
+        why = e;
         warn("the secure store couldn't be written", e);
-        // An older session must not stay where this one belongs.
-        slot.remove().catch((x: unknown) => warn("an old copy couldn't be removed", x));
+        return true;
       }
-    if (!kept) throw failed;
+    });
+    // Neither place took it: what they hold stays, since the sign-in server still takes the token before the last.
+    if (failed.length === o.slots.length) throw why;
+    // One did: an older session must not stay where this one belongs.
+    for (const slot of failed) slot.remove().catch((e: unknown) => warn("an old copy couldn't be removed", e));
     const user = toUser(parsed(value));
-    if (user)
-      try {
-        o.plain.setItemSync(SIGNED_IN_KEY, JSON.stringify(user));
-      } catch (e) {
-        warn("who is signed in couldn't be written", e);
-      }
+    if (user) setMark(JSON.stringify(user));
+  };
+
+  /** `write`, for a session that is there already: not being able to put it back loses nothing. */
+  const putBack = (value: string) => {
+    try {
+      write(value);
+    } catch {
+      // Said by write; the next read tries again.
+    }
   };
 
   const works = (): boolean => {
@@ -110,12 +127,23 @@ export function createSessionStore(o: {
   /** The session wasn't where it should be while someone is signed in. */
   const lookAgain = async (): Promise<string | null> => {
     let why: unknown = new Error('it lost what was just written');
-    for (const ms of LOOK_AGAIN_MS) {
+    for (const [i, ms] of LOOK_AGAIN_MS.entries()) {
       await sleep(ms);
       if (mark() === OUT) return null; // signed out meanwhile
       try {
         if (!works()) continue;
-        const found = o.slots.map((s) => s.get()).filter((raw) => mine(parsed(raw)));
+        let unread: unknown;
+        const read = o.slots.map((s) => {
+          try {
+            return s.get();
+          } catch (e) {
+            unread = e;
+            return null;
+          }
+        });
+        // A copy that can't be read while the store works may yet be; after the last look it is as good as gone.
+        if (unread !== undefined && i < LOOK_AGAIN_MS.length - 1) continue;
+        const found = read.filter((raw) => mine(parsed(raw)));
         // The one renewed last: a copy that missed a write must not come back over a newer one.
         const newest = found.sort((a, b) => (parsed(b)!.expires_at ?? 0) - (parsed(a)!.expires_at ?? 0))[0];
         if (!newest) {
@@ -123,7 +151,7 @@ export function createSessionStore(o: {
           return null;
         }
         warn('the secure store had lost the session; its other copy is back in place');
-        write(newest);
+        putBack(newest);
         return newest;
       } catch (e) {
         why = e;
@@ -142,7 +170,7 @@ export function createSessionStore(o: {
       try {
         const raw = o.slots[0].get();
         const user = toUser(parsed(raw));
-        if (raw && user) write(raw);
+        if (raw && user) putBack(raw);
         return user;
       } catch (e) {
         warn("the secure store couldn't be read", e);
@@ -168,16 +196,10 @@ export function createSessionStore(o: {
     async removeItem(key) {
       if (key !== o.key) return o.other(key).remove();
       // Said first, so that from here on nobody is signed in, whatever becomes of the tokens.
-      let said = true;
-      try {
-        o.plain.setItemSync(SIGNED_IN_KEY, OUT);
-      } catch (e) {
-        said = false;
-        warn("the sign-out couldn't be written", e);
-      }
+      setMark(OUT);
       const left = (await Promise.allSettled(o.slots.map((s) => s.remove()))).filter((r) => r.status === 'rejected');
       for (const r of left) warn("a copy of the session couldn't be removed", r.reason);
-      if (!said && left.length) throw left[0]!.reason;
+      if (unsaved !== null && left.length) throw left[0]!.reason;
     },
   };
 }

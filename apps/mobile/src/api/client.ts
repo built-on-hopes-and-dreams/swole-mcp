@@ -19,7 +19,13 @@ const unreadable = (e: unknown): CallSession => {
   if (e instanceof SecureStoreUnreadable) return 'offline';
   throw e;
 };
-const storedSession = () => supabase.auth.getSession().then(callSession, unreadable);
+/** Longer than supabase-js goes on trying: a renewal that never ends (it can, when the secure store fails in the middle) is no answer either. */
+const NO_ANSWER_MS = 45_000;
+const within = (p: Promise<CallSession>): Promise<CallSession> => {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([p, new Promise<CallSession>((r) => (timer = setTimeout(r, NO_ANSWER_MS, 'offline')))]).finally(() => clearTimeout(timer));
+};
+const storedSession = () => within(supabase.auth.getSession().then(callSession, unreadable));
 
 const RENEW_AGAIN_MS = 60_000;
 let renewedAt = 0;
@@ -33,8 +39,8 @@ export const api = createApi({
   session: storedSession,
   renew: async () => {
     // An API that refuses a token this new won't take the next one either.
-    if (Date.now() - renewedAt < RENEW_AGAIN_MS) return storedSession();
-    const next = await supabase.auth.refreshSession().then(callSession, unreadable);
+    if (Math.abs(Date.now() - renewedAt) < RENEW_AGAIN_MS) return storedSession();
+    const next = await within(supabase.auth.refreshSession().then(callSession, unreadable));
     if (typeof next === 'object') renewedAt = Date.now();
     return next;
   },

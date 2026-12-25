@@ -20,8 +20,8 @@ with a sign-in that was still good:
 - **The API answers 503 `sign_in_unchecked` when it can't check** (`KeysUnavailable`), after one more try at the keys. 401 is for a token it did judge.
 - **Who is signed in is kept apart from the tokens** (`auth/sessionStore.ts`): id and email, or "signed out", in plain app storage (the user's data beside it says more),
   the tokens in the secure store under two keys of their own. When the first is empty while someone is signed in, the second is read only once the store has
-  shown on a throwaway value that it works, and the newer one wins. A store that can't be read is an error, like being offline; only a working store with
-  neither copy means the session is gone.
+  shown on a throwaway value that it works, and the newer one wins. A store that can't be read is an error, like being offline; only a working store that
+  can give neither copy means the session is gone.
   - Rejected: patching expo-secure-store (it ships prebuilt, so a patch would mean building it from source); tokens in plain storage.
 
 ## Consequences

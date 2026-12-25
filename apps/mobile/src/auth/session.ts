@@ -23,6 +23,9 @@ const setUser = (user: SessionUser | null) => {
   if (useSession.getState().user?.id !== user?.id) useSession.setState({ user });
 };
 
+/** How many sessions supabase-js has ended. */
+let ended = 0;
+
 const signOutListeners = new Set<() => void>();
 /** Runs on every sign-out (the button, or a dead session): drop what belongs to that user on the phone. */
 export function onSignOut(fn: () => void): () => void {
@@ -60,6 +63,7 @@ supabase.auth.onAuthStateChange((event, session) => {
       setUser(toUser(session));
       break;
     case 'SIGNED_OUT':
+      ended++;
       setUser(null);
       signedOut();
       break;
@@ -78,11 +82,18 @@ export async function signOut() {
       leaving = false;
     }
   }
+  const before = ended;
   try {
     await supabase.auth.signOut({ scope: 'local' });
   } catch (e) {
-    // It couldn't read the session to end it on the server; on this phone it ends all the same.
     console.warn('sign-out: the server was not told', e);
+  }
+  // Ended as asked, and said so above (SIGNED_OUT). Telling the server can take longer than signing in again: the
+  // next user is not to be signed out by it.
+  if (ended !== before) return;
+  try {
+    // supabase-js leaves the session where it is when it can't read it, or can't renew it to end it on the
+    // server: on this phone it ends all the same.
     await sessionStore.removeItem(SESSION_STORAGE_KEY);
   } finally {
     setUser(null); // even if the network call failed

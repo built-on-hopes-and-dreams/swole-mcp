@@ -15,7 +15,7 @@ const ENDS = new Set(['refresh_token_not_found', 'refresh_token_already_used', '
 async function answers(res: Response): Promise<boolean> {
   const body = (await res.clone().json().catch(() => null)) as Record<string, unknown> | null;
   if (typeof body !== 'object' || body === null) return false;
-  if (res.ok) return typeof body.access_token === 'string' && typeof body.refresh_token === 'string';
+  if (res.ok) return typeof body.access_token === 'string' && typeof body.refresh_token === 'string' && !!body.expires_in && typeof (body.user as { id?: unknown } | null)?.id === 'string';
   // The API version supabase-js asks for says it in `code`; the one before, in `error_code` beside a numeric `code`.
   const code = typeof body.error_code === 'string' ? body.error_code : body.code;
   return res.status < 500 && typeof code === 'string' && ENDS.has(code);
