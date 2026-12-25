@@ -46,7 +46,6 @@ export default function LifestyleSettingsScreen() {
   const s = useLifestyleSettings();
   const units = useDietUnits();
   const { profile } = useProfile();
-  const slots = useLocal(engine, ['meal_slots'], () => engine.read('meal_slots', { archived_at: null }, [['position', 'asc']]).map((r) => String(r.name)), []);
   const set = (patch: CommandInput<'update_lifestyle_settings'>) => void quiet(engine, 'update_lifestyle_settings', patch);
   const fluid = units.fluid === 'fl_oz' ? 'fl_oz' : 'ml';
   const basisFromProfile = profile.sex === 'female' || profile.sex === 'male';

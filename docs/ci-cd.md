@@ -14,7 +14,7 @@ All logic is in `scripts/deploy/*.mjs`; the workflow only says where, when and w
 | Step | Script | Does |
 |---|---|---|
 | Keys | `deploy:check` | names every missing key at once, before anything is touched |
-| Database | `deploy:db` | a private, checked backup while the old app is still in place (below) → `supabase db push --include-seed` (migrations and seeds it doesn't have) → `config push` (auth settings from `supabase/config.toml`, Site URL = Render's address) → edge functions |
+| Database | `deploy:db` | a private, checked backup before a migration that moves or drops stored data (below) → `supabase db push --include-seed` (migrations and seeds it doesn't have) → `config push` (auth settings from `supabase/config.toml`, Site URL = Render's address) → edge functions |
 | API | `deploy:api` | makes Render's service what `render.yaml` says (branch, auto-deploy, variables) → deploys this exact commit if the API or a variable changed since the one that is **live**, or the last deploy failed → waits until it is live and `/health/database` says it reaches its database (one that doesn't is deployed again) |
 | App | `deploy:mobile` | writes Expo's `preview` variables → an EAS cloud build (APK) if native code changed, else an over-the-air update |
 | Exercise photos | `deploy:photos` | copies the ones the bucket lacks (about 865 the first time). Last, so a slow source holds nothing back; if some fail, the next run copies the rest |
@@ -23,7 +23,7 @@ Every step looks at what is there and does only what is missing, so a failed run
 
 ## What was one-time and now isn't
 - **The old app's tables.** The 12 old migrations stay in the repo. `20261219000000_archive_old_app.sql` moves the old tables, rows and all, from `public` to the schema `old_app`, where no role, Data API or trigger reaches them; deleting an account still deletes its old rows. The relational schema (`20261220000000_baseline.sql`) follows. A plain `db push` does it, on the hosted database and on a new one alike. Dropping `old_app` is a later migration, when the owner says so.
-- **The backup before it** (`backup.mjs`). While the old tables are still in `public`, the database is dumped to the private bucket `database-backups` (Supabase → Storage), read back, compared, and its row counts checked against the live tables. If any of that fails, the deploy stops before the first migration. Afterwards it does nothing. Never in Actions artifacts or logs: it holds sign-in accounts.
+- **The backup before it** (`backup.mjs`). When a migration still to come moves or drops what people entered (listed in `REWRITES`; a test fails when one is missing from it), the database is dumped to the private bucket `database-backups` (Supabase → Storage), read back, compared, and its row counts checked against the live tables. If any of that fails, the deploy stops before the first migration. On other deploys it does nothing. Never in Actions artifacts or logs: it holds sign-in accounts.
 - **The API's database login** (`api-login.mjs`). If Render's `DATABASE_URL` is missing or its password is refused, a new password is made, given to the database as a SCRAM verifier, tried, and set on Render. Otherwise nothing changes. The URL asks for TLS.
 
 ## What triggers what

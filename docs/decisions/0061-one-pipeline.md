@@ -15,5 +15,5 @@ The move to the relational schema had squashed the 12 old migrations into a base
 ## Consequences
 - A local database made from the old squashed baseline needs one `npm run db:reset`.
 - The user's data export (ADR 0057) doesn't list `old_app`.
-- `database-backups` holds one backup of the old database until the owner deletes it.
+- `database-backups` holds the backup of the old database, and one from before each later migration that rewrites stored data (0073), until the owner deletes them.
 - Supabase's CLI makes the dump in a container, so the runner needs Docker (GitHub's has it).

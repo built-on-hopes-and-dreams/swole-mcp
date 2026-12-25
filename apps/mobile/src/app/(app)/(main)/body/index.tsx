@@ -58,7 +58,7 @@ export default function BodyScreen() {
             <Chip key={r.days} label={r.label} active={range === r.days} onPress={() => setRange(r.days)} />
           ))}
         </View>
-        <AgentAdding root="body_measurements" thing="a weigh-in" />
+        <AgentAdding root="body_measurements" thing="a measurement" />
         {body && settings ? (
           <>
             <TrendPanel
@@ -93,8 +93,7 @@ export default function BodyScreen() {
             </View>
             <View style={{ gap: t.space.md }}>
               <Kicker>Measurements</Kicker>
-              <AgentAdding root="body_measurements" thing="measurements" />
-              <MeasurementsPanel series={series} latest={latest} units={units} hide={hide} due={measurementDue(settings.measurementCadenceDays, lastTape, day)} />
+              <MeasurementsPanel series={series} latest={latest} units={units} hide={hide} due={measurementDue(settings.measurementCadenceDays, lastTape, day)} onOpen={(id) => router.push({ pathname: '/body/weigh', params: { id } })} />
               <Chip label="Measure" glyph="plus" onPress={() => router.push('/body/measure')} />
             </View>
           </>

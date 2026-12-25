@@ -114,8 +114,14 @@ await use(async () => {
       await wait(800);
     }
     await show('body', '/body', /^Weight$/i);
-    await scrollTo(/^Height$/, 0.45);
+    const height = await scrollTo(/^Height, /, 0.45);
     picture('body-measurements');
+    // Any reading opens to be corrected or deleted.
+    tap(height);
+    await find(/^Height \(/);
+    await wait(1200);
+    picture('height-reading');
+    back();
   });
 
   await part('the other screens that share these parts', async () => {

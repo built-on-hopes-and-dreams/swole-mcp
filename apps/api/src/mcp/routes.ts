@@ -8,7 +8,7 @@ import { runCommand, type Principal } from '../commands/runner.js';
 import type { Db } from '../db/client.js';
 
 /** What every agent is told when it connects (MCP server instructions). */
-export const MCP_INSTRUCTIONS = `Swole holds the user's strength and cardio training: logged workouts, workout templates, routines (multi-week plans) and exercises (a shared catalogue plus the user's own). With the user's permission it also holds their diet (food entries, their foods, recipes and supplements, saved meals, daily stacks, water, targets), body (weigh-ins, body fat, tape measurements) and sleep (nights, naps, morning check-ins).
+export const MCP_INSTRUCTIONS = `Swole holds the user's strength and cardio training: logged workouts, workout templates, routines (multi-week plans) and exercises (a shared catalogue plus the user's own). With the user's permission it also holds their diet (food entries, their foods, recipes and supplements, saved meals, daily stacks, water, targets), body (measurements: weight, height and tape sites; body fat) and sleep (nights, naps, morning check-ins).
 
 You make every training, diet and sleep decision (exercises, sets, weights, reps, rests, progression, warm-ups, deloads, what to eat, targets). Swole makes none, except the progression rules the user or you set on an exercise: it records and explains, storing all of what you send, or nothing, and telling you why. Its figures (weight trend and rate, expenditure, sleep metrics, how this week compares with the user's normal) are descriptive.
 
@@ -18,7 +18,7 @@ Foods: refer to them by id (find_foods, get_food). An amount is in the food's ba
 
 Dates and times: Swole keeps no time zone. Every dated write takes the time it happened with the user's UTC offset (\`at\`, e.g. 2026-12-19T08:30:00+05:30; set_day_status takes \`day\` and \`utcOffsetMin\`), and that offset decides its day and meal slot; there is no default "now". Reads by day take the user's local date. Ask the user where they are if you don't know their offset.
 
-Body weight is a weigh-in (log_weight), not a profile field: a workout takes the latest weigh-in at or before its start.
+Body weight and height are body measurements like the tape sites (log_weight, log_measurements), not profile fields: get_profile gives the latest of each, a workout takes the latest weigh-in at or before its start, and targets use both.
 
 Units: every value is SI, except nutrient masses, whose unit is in their key (protein_g, iron_mg, vitamin_b12_ug), and food amounts, in the food's basis unit. Load and body mass in kg, distance and body measurements in m, duration, rest and sleep in s, height in m, energy in J (1 kcal = 4184 J), water in m³ (250 ml = 0.00025). Convert from and to the user's own units (get_profile gives them) when you talk to them.
 

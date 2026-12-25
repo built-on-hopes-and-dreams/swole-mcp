@@ -19,7 +19,7 @@ export const getProfile = defineCommand({
   name: 'get_profile',
   title: 'Get your profile',
   description:
-    'Your latest body weight (kg) and height (m) among your body measurements, sex, birth date and preferred units, which set types count in your totals, records and muscle work (`countedSetTypes`: your own choice, made in the app; a left and a right set are one set, each training its own side), and your own privacy and sharing settings (read only). Body weight is what bodyweight moves count when a workout has none of its own. Show values to the user in their units.',
+    'Your latest body weight (kg) and height (m) among your body measurements (null without the health permission, or when there is none), sex, birth date and preferred units, which set types count in your totals, records and muscle work (`countedSetTypes`: your own choice, made in the app; a left and a right set are one set, each training its own side), and your own privacy and sharing settings (read only). Body weight is what bodyweight moves count when a workout has none of its own. Show values to the user in their units.',
   actors: ['app', 'agent'],
   runsOn: 'both',
   scopes: ['read'],

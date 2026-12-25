@@ -4,7 +4,7 @@
  * was renamed or changed its input is rewritten once, when the new version replaces the mirror. An entry
  * goes when no phone can still hold a queue that needs it.
  */
-import { derivedUuid } from '@swole/shared';
+import { derivedUuid, localIsoTime } from '@swole/shared';
 import type { SqlDb } from './sqlite';
 
 type Input = Record<string, unknown>;
@@ -62,14 +62,19 @@ export function upgradeCommand({ command, input }: QueuedCommand, at: string): [
   }
 }
 
+/** When a command was given, on this phone's clock and so on its local day. */
+const givenAt = (iso: string) => localIsoTime(new Date(iso));
+
 /** Rewrites the outbox and the refused changes the user can still send again. Runs inside the caller's transaction. */
 export function upgradeOutbox(sql: SqlDb, nextMutationId: () => number): void {
-  const queued = sql.getAllSync<{ id: number; change_id: string; command: string; input: string; issued_at: string; base_seq: number }>(
-    'SELECT id, change_id, command, input, issued_at, base_seq FROM _pending WHERE result IS NULL ORDER BY id',
+  // An answered one is renamed too: a refusal is shown, and tried again, by its name. Only what is still to be sent is split.
+  const queued = sql.getAllSync<{ answered: number; id: number; change_id: string; command: string; input: string; issued_at: string; base_seq: number }>(
+    'SELECT result IS NOT NULL AS answered, id, change_id, command, input, issued_at, base_seq FROM _pending ORDER BY id',
   );
   for (const m of queued) {
-    const [first, ...more] = upgradeCommand({ command: m.command, input: JSON.parse(m.input) as Input }, m.issued_at);
+    const [first, ...more] = upgradeCommand({ command: m.command, input: JSON.parse(m.input) as Input }, givenAt(m.issued_at));
     sql.runSync('UPDATE _pending SET command = ?, input = ? WHERE id = ?', first.command, JSON.stringify(first.input), m.id);
+    if (m.answered) continue;
     for (const [i, c] of more.entries())
       sql.runSync(
         'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)',
@@ -83,7 +88,7 @@ export function upgradeOutbox(sql: SqlDb, nextMutationId: () => number): void {
   }
   const refused = sql.getAllSync<{ change_id: string; command: string; input: string; at: string; error: string }>('SELECT change_id, command, input, at, error FROM _rejected');
   for (const r of refused) {
-    const [first, ...more] = upgradeCommand({ command: r.command, input: JSON.parse(r.input) as Input }, r.at);
+    const [first, ...more] = upgradeCommand({ command: r.command, input: JSON.parse(r.input) as Input }, givenAt(r.at));
     sql.runSync('UPDATE _rejected SET command = ?, input = ? WHERE change_id = ?', first.command, JSON.stringify(first.input), r.change_id);
     for (const [i, c] of more.entries())
       sql.runSync('INSERT INTO _rejected (change_id, command, input, error, at) VALUES (?, ?, ?, ?, ?)', derivedUuid(r.change_id, 'upgraded', String(i)), c.command, JSON.stringify(c.input), r.error, r.at);

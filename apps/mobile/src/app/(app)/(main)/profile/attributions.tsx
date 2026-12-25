@@ -6,7 +6,7 @@ import { Screen } from '../../../../ui/Screen';
 export default function AttributionsPage() {
   return (
     <Screen>
-      <PageHeader eyebrow="Profile" title="Attributions" sub="The data behind Swole and its licences." />
+      <PageHeader eyebrow="Profile" title="Attributions" />
       <AttributionsList />
     </Screen>
   );

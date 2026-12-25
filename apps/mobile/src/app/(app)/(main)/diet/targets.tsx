@@ -263,7 +263,8 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
           <View style={{ gap: t.space.xs }}>
             <Label tone="ink">{calc.error.message}</Label>
             {missing?.length ? <Label>{`Missing: ${missing.join(', ')}.`}</Label> : null}
-            <GhostButton label="Open your body details" onPress={() => router.push('/profile/body')} />
+            {missing?.some((m) => m === 'a weigh-in' || m === 'height') ? <GhostButton label="Measure" onPress={() => router.push('/body/measure')} /> : null}
+            {missing?.includes('birth date') ? <GhostButton label="Open your account" onPress={() => router.push('/profile/account')} /> : null}
           </View>
         ) : result ? (
           <View style={{ gap: t.space.xs }}>

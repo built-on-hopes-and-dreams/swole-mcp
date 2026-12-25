@@ -237,6 +237,7 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
   units,
   hide,
   due,
+  onOpen,
 }: {
   /** Weight, height and the tracked sites, in order. */
   series: readonly Series[];
@@ -246,6 +247,8 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
   hide: boolean;
   /** "Next round due in 3 days" when a cadence is set, else null. */
   due: string | null;
+  /** Opens a reading, to correct or delete it. */
+  onOpen: (id: string) => void;
 }) {
   const t = useTheme();
   return (
@@ -254,12 +257,19 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
       {series.map((s) => {
         const [last, prev] = latest.get(seriesKey(s)) ?? [];
         const moved = last && prev && last.value !== prev.value && !(hide && s.kind === 'weight') ? movedText(units, s.kind, last.value - prev.value) : null;
+        const value = last ? `${measurementText(units, s.kind, last.value, hide)}${moved ? `  (${moved})` : ''}` : '—';
         return (
           <AgentRow key={seriesKey(s)} root="body_measurements" id={last?.id ?? null}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: t.space.xs }}>
-              <Label>{siteLabel(s)}</Label>
-              <Body>{last ? `${measurementText(units, s.kind, last.value, hide)}${moved ? `  (${moved})` : ''}` : '—'}</Body>
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${siteLabel(s)}, ${value}`}
+              disabled={!last}
+              onPress={() => last && onOpen(last.id)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: 44, paddingVertical: t.space.xs, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
+            >
+              <Label style={{ flex: 1 }}>{siteLabel(s)}</Label>
+              <Body style={{ flexShrink: 1, textAlign: 'right' }}>{value}</Body>
+            </Pressable>
           </AgentRow>
         );
       })}

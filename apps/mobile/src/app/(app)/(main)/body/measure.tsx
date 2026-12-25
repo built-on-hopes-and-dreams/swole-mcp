@@ -8,6 +8,7 @@ import { useHideNumbers, useLifestyleSettings } from '../../../../features/diet/
 import { measurementText, seriesKey, siteLabel } from '../../../../features/body/format';
 import { dayOfAt, useLatestReadings } from '../../../../features/body/hooks';
 import { roundSeries, tracksBothSides, type Series } from '../../../../features/body/rounds';
+import { useConsent } from '../../../../features/lifestyle/useConsent';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useProfile } from '../../../../features/profile/data';
 import { SiteArt, useTheme } from '../../../../theme/ThemeProvider';
@@ -33,7 +34,9 @@ export default function MeasureScreen() {
   const { units } = useProfile();
   const day = useShownDay();
   const settings = useLifestyleSettings();
-  const tracked = (settings?.trackedMeasurements ?? []) as Series[];
+  // Tape readings are health data: without the consent the round is weight and height alone.
+  const consented = useConsent('health_data').current;
+  const tracked = useMemo(() => (consented ? (settings?.trackedMeasurements ?? []) : []) as Series[], [consented, settings]);
   const [bothSides, setBothSides] = useState(() => tracksBothSides(tracked));
   const [values, setValues] = useState<Record<string, number>>({});
   const rows = useMemo(() => roundSeries(tracked, bothSides), [tracked, bothSides]);
@@ -55,7 +58,7 @@ export default function MeasureScreen() {
       ) : (
         <View style={{ gap: t.space.lg }}>
           {tracked.some((s) => s.side !== 'none') ? <ToggleRow label="Both sides" checked={bothSides} onToggle={() => setBothSides(!bothSides)} /> : null}
-          <AgentAdding root="body_measurements" thing="measurements" />
+          <AgentAdding root="body_measurements" thing="a measurement" />
           {rows.map((r, i) => {
             const prev = previous.get(seriesKey(r))?.[0];
             const unit = measurementUnit(r.kind, units);
@@ -71,7 +74,7 @@ export default function MeasureScreen() {
               </View>
             );
           })}
-          <Chip label="Sites and schedule" onPress={() => router.push('/profile/sites')} />
+          {consented ? <Chip label="Sites and schedule" onPress={() => router.push('/profile/sites')} /> : null}
         </View>
       )}
     </Screen>

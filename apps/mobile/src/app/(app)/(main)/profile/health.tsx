@@ -65,7 +65,7 @@ export default function HealthScreen() {
   };
   return (
     <Screen>
-      <PageHeader eyebrow="Profile" title={title} sub="Weigh-ins, sleep and steps from your scale, watch and apps." />
+      <PageHeader eyebrow="Profile" title={title} about="Weigh-ins, sleep and steps from your scale, watch and apps." />
       {status === null ? (
         <Skeleton width="100%" height={t.size.chart} />
       ) : status.availability !== 'available' ? (

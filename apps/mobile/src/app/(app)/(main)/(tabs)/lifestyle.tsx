@@ -82,7 +82,7 @@ function LifestyleDay() {
       {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}
       <AgentAdding root="food_entries" thing="food" />
       <AgentAdding root="sleep_sessions" thing="a night of sleep" />
-      <AgentAdding root="body_measurements" thing="a weigh-in" />
+      <AgentAdding root="body_measurements" thing="a measurement" />
       {food ? (
         <LiveRow editing={agent.editing} shown={agent.shown} radius={t.radius.md}>
           <FoodCard

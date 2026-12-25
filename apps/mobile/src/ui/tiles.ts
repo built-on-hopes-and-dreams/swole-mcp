@@ -1,7 +1,7 @@
-/** Text a tile must hold on one line at the phone's normal text size: its longest word. */
-const TEXT_W = 90;
-/** What a tile takes besides its text: padding at both sides. */
-const PAD_W = 20;
+/** Text a tile must hold on one line at the phone's normal text size: its longest word ("Measurements" is 98.3 in the title face). */
+export const TEXT_W = 100;
+/** What a tile takes besides its text: padding and border at both sides. */
+export const PAD_W = 22;
 /** An icon beside the text, with its gap. */
 const ICON_W = 28;
 export const TILE_GAP = 8;

@@ -33,28 +33,34 @@ export function checkCounts(dumped, live) {
   if (wrong.length) throw new Error(`The backup doesn't match the database for ${wrong.join(', ')}. Nothing was changed; run the deploy again.`);
 }
 
-/** Every table of the old app, and the sign-in accounts, with its row count (one statement). */
+/** Every table of the app (the old one in public, today's in app), and the sign-in accounts, with its row count (one statement). */
 const LIVE_COUNTS = `select n.nspname || '.' || c.relname as "table",
   (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I.%I', n.nspname, c.relname), false, true, '')))[1]::text as rows
 from pg_class c join pg_namespace n on n.oid = c.relnamespace
-where c.relkind = 'r' and (n.nspname = 'public' or (n.nspname = 'auth' and c.relname = 'users'))
+where c.relkind = 'r' and (n.nspname in ('public', 'app') or (n.nspname = 'auth' and c.relname = 'users'))
   and not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e')`;
 
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
-/** The migration a backup must come before. */
+/** The migration that sets the old app aside, and the first of today's app. */
 export const ARCHIVE_VERSION = '20261219000000';
+/** Migrations that move or drop what people have entered, each with its backup's name. A new one that does is added here. */
+export const REWRITES = [
+  { version: ARCHIVE_VERSION, label: 'before-relational' },
+  { version: '20261225100000', label: 'before-body-measurements' },
+];
 
-/** Whether the hosted database still has the old app's tables where that migration will move them from. */
-export const isDue = (versions, publicTables) => !versions.some((v) => v >= ARCHIVE_VERSION) && publicTables > 0;
+/** The backup to make before this deploy's migrations: the first rewrite the database hasn't had, while there are tables to lose. */
+export const dueBackup = (versions, tables) => (tables > 0 ? (REWRITES.find((r) => !versions.some((v) => v >= r.version))?.label ?? null) : null);
 
 /** Backs up when it is due; throws, and so stops the deploy before any migration, when it can't. */
 export function backUpIfDue() {
   const [{ has_history: has }] = query(`select to_regclass('supabase_migrations.schema_migrations') is not null as has_history`);
   const versions = has ? query('select version from supabase_migrations.schema_migrations').map((r) => r.version) : [];
-  const [{ tables }] = query(`select count(*) as tables from pg_tables where schemaname = 'public'`);
-  if (isDue(versions, Number(tables))) backUp('before-relational');
-  else console.log('No backup is due: the old app is already set aside.');
+  const [{ tables }] = query(`select count(*) as tables from pg_tables where schemaname in ('public', 'app')`);
+  const label = dueBackup(versions, Number(tables));
+  if (label) backUp(label);
+  else console.log('No backup is due: no migration to come rewrites what is stored.');
 }
 
 function backUp(label) {

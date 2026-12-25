@@ -4,6 +4,10 @@
 -- measurement_sites, tracked_sites and profiles.stature_m; every row they hold is carried over with its id.
 -- Not a command: purging is on, so nothing here is stamped or logged (phones take a new snapshot: SYNC_PROTOCOL 3).
 select set_config('swole.purging', 'on', false);
+-- The server still runs: nothing is written to these between the copy and the drop.
+do $$ begin
+  lock table app.accounts, app.profiles, app.weigh_ins, app.circumference_readings, app.tracked_sites, app.workouts in access exclusive mode;
+end $$;
 
 create table app.measurement_kinds (                           -- lookup
   id text primary key, quantity_id text not null references app.quantities,   -- a value is in the quantity's SI unit
@@ -127,6 +131,9 @@ update sync.change_rows set before = before - 'stature_m', after = after - 'stat
     system_only = system_only or coalesce(array_remove(cols, 'stature_m') <@ array['version'], false)
   where tbl = 'profiles';
 delete from sync.change_rows where tbl = 'unit_preferences' and row_key ->> 'quantity_id' = 'stature';
+
+update sync.change_sets set command = 'update_measurement' where command = 'update_weigh_in';
+update sync.change_sets set command = 'delete_measurement' where command = 'delete_weigh_in';
 
 -- ── the old tables go ──
 delete from sync.tables where name in ('weigh_ins', 'circumference_readings', 'tracked_sites');

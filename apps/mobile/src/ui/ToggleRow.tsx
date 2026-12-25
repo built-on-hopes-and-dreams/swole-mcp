@@ -23,7 +23,7 @@ export function ToggleRow({
   about?: string;
   checked: boolean;
   onToggle?: () => void;
-  /** Why it can't be changed, and what it is set to ("Always on: …"). */
+  /** Why it can't be changed. */
   locked?: string;
 }) {
   const t = useTheme();
@@ -43,7 +43,9 @@ export function ToggleRow({
         {body}
         {locked ? (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Glyph name={checked ? 'check' : 'close'} size={16} color={checked ? t.colors.accent : t.colors.inkMuted} />
+            <View accessible accessibilityLabel={`${label}: ${checked ? 'on' : 'off'}`}>
+              <Glyph name={checked ? 'check' : 'close'} size={16} color={checked ? t.colors.accent : t.colors.inkMuted} />
+            </View>
             <Lock what={label} why={locked} />
           </View>
         ) : null}

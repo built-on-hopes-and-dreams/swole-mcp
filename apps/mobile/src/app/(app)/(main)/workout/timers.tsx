@@ -16,7 +16,7 @@ export default function Timers() {
   const starters = startersFor(timers);
   return (
     <Screen footer={<PrimaryButton label="New timer" onPress={() => router.push('/workout/timer-edit')} />}>
-      <PageHeader eyebrow="Training" title="Timers" sub="Stopwatches and countdowns that say the time while you hold or carry. They play over your music and with the phone locked." />
+      <PageHeader eyebrow="Training" title="Timers" about="Stopwatches and countdowns that say the time while you hold or carry. They play over your music and with the phone locked." />
       <View style={{ gap: t.space.xl }}>
         <VoiceNote />
         {timers.length ? (

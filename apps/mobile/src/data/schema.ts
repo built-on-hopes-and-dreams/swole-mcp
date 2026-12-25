@@ -125,9 +125,10 @@ function dropAll(sql: SqlDb) {
   for (const o of objects.filter((x) => x.type === 'table')) sql.execSync(`DROP TABLE IF EXISTS main."${o.name}"`);
 }
 
-function dropMirror(sql: SqlDb) {
+/** Drops the mirror and the caches computed from it. `keepDrafts` leaves what only this phone holds (unsaved edits, the health store's link). */
+function dropMirror(sql: SqlDb, keepDrafts: boolean) {
   dropSnapshotStaging(sql);
-  for (const t of [...LOCAL_TABLES, ...[...MIRROR_TABLES].reverse()]) sql.execSync(`DROP TABLE IF EXISTS main."${t}"`);
+  for (const t of [...LOCAL_TABLES.filter((x) => !keepDrafts || x !== 'drafts'), ...[...MIRROR_TABLES].reverse()]) sql.execSync(`DROP TABLE IF EXISTS main."${t}"`);
 }
 
 // ── snapshot staging (build spec §5.4) ─────────────────────────────────────────────────────────
@@ -167,9 +168,10 @@ export function prepareUserDb(sql: SqlDb): void {
     }
     if (meta(sql, 'mirror_hash') !== MIRROR_SCHEMA_HASH || meta(sql, 'local_hash') !== LOCAL_SCHEMA_HASH) {
       // The unsent commands stay, in this version's words (pushing needs only their input); what they showed on the old mirror goes.
-      dropMirror(sql);
+      const keepDrafts = meta(sql, 'local_hash') === LOCAL_SCHEMA_HASH;
+      dropMirror(sql, keepDrafts);
       for (const t of ['_shadow', '_pending_writes', '_undo', '_changes', '_authors']) sql.execSync(`DELETE FROM ${t}`);
-      for (const s of [...MIRROR_DDL, ...LOCAL_DDL]) sql.execSync(s);
+      for (const s of [...MIRROR_DDL, ...LOCAL_DDL.filter((d) => !keepDrafts || !d.startsWith('CREATE TABLE drafts '))]) sql.execSync(s);
       setMeta(sql, 'mirror_hash', MIRROR_SCHEMA_HASH);
       setMeta(sql, 'local_hash', LOCAL_SCHEMA_HASH);
       setMeta(sql, 'cursor', null);

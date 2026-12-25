@@ -23,7 +23,7 @@ export default function SearchPeople() {
 
   return (
     <SocialScreen>
-      <PageHeader eyebrow="Network" title="Find people" sub="Search by username or name." />
+      <PageHeader eyebrow="Network" title="Find people" />
       <SearchField value={q} onChangeText={setQ} placeholder="Username or name" accessibilityLabel="Search people" autoFocus />
       <View style={{ marginTop: t.space.md }}>
         {short ? (

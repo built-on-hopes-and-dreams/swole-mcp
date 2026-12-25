@@ -101,14 +101,14 @@ test('measurements: weight, height and the latest of each tracked site and its c
   const { engine, body } = await aBody();
   const series = roundSeries([{ kind: 'waist_navel', side: 'none', pose: 'none' }, { kind: 'hips', side: 'none', pose: 'none' }], false);
   const latest = new Map(series.map((x) => [seriesKey(x), latestReadings(engine, x, DAY)]));
-  const s = text(await render(t, <MeasurementsPanel series={series} latest={latest} units={units} hide={false} due={null} />));
+  const s = text(await render(t, <MeasurementsPanel series={series} latest={latest} units={units} hide={false} due={null} onOpen={() => undefined} />));
   assert.match(s, /Waist at navel/);
   assert.match(s, /86 cm/);
   assert.match(s, /−1 cm/);
   assert.match(s, /Hips/);
   assert.match(s, /Height.*178 cm/s);
   assert.match(s, /Weight.*kg/s);
-  const quiet = text(await render(t, <MeasurementsPanel series={series} latest={latest} units={units} hide due={null} />));
+  const quiet = text(await render(t, <MeasurementsPanel series={series} latest={latest} units={units} hide due={null} onOpen={() => undefined} />));
   assert.doesNotMatch(quiet, /\d kg/, 'hide numbers hides the weight here too');
   const w = body.weighIns[body.weighIns.length - 1]!;
   const r = await render(t, <WeighInList body={body} units={units} hide={false} limit={3} onOpen={noop} />);

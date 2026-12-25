@@ -1,19 +1,24 @@
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { ARCHIVE_VERSION, checkCounts, copyCounts, isDue } from '../deploy/backup.mjs';
+import { ARCHIVE_VERSION, REWRITES, checkCounts, copyCounts, dueBackup } from '../deploy/backup.mjs';
 import { rowsOf } from '../deploy/supabase.mjs';
 
-test('a backup is due only while the old app is in place: never on a new project, nor once it is set aside', () => {
-  const versions = readdirSync(new URL('../../supabase/migrations', import.meta.url)).filter((f) => f.endsWith('.sql')).map((f) => f.split('_')[0]).sort();
-  assert.ok(versions.includes(ARCHIVE_VERSION));
+test('a backup is due before a migration that moves or drops what people entered, and only then', () => {
+  const dir = new URL('../../supabase/migrations/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  const versions = files.map((f) => f.split('_')[0]);
   const old = versions.filter((v) => v < ARCHIVE_VERSION);
   assert.equal(old.length, 12);
-  assert.equal(isDue(old, 20), true);
-  assert.equal(isDue([], 20), true, 'tables with no history: kept safe before anything runs');
-  assert.equal(isDue([], 0), false);
-  assert.equal(isDue([...old, ARCHIVE_VERSION], 0), false);
-  assert.equal(isDue(versions, 3), false);
+  assert.equal(dueBackup(old, 20), 'before-relational');
+  assert.equal(dueBackup([], 20), 'before-relational', 'tables with no history: kept safe before anything runs');
+  assert.equal(dueBackup([], 0), null);
+  for (const r of REWRITES) assert.ok(versions.includes(r.version), r.version);
+  assert.equal(dueBackup(versions.filter((v) => v < '20261225100000'), 90), 'before-body-measurements');
+  assert.equal(dueBackup(versions, 90), null);
+  // Any migration of today's app that drops a table or a column needs its backup.
+  const drops = files.filter((f) => f.split('_')[0] > ARCHIVE_VERSION && /^\s*(drop table app\.|alter table app\.\S+ drop column)/m.test(readFileSync(new URL(f, dir), 'utf8')));
+  assert.deepEqual(drops.map((f) => f.split('_')[0]).filter((v) => !REWRITES.some((r) => r.version === v)), []);
 });
 
 const DUMP = [
