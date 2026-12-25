@@ -95,12 +95,10 @@ function open(route: NotificationRoute, pathname: string, workoutRunning: boolea
       return at('/', () => router.dismissTo('/'));
     case 'profile':
       return at(`/social/u/${route.username}`, () => router.push({ pathname: '/social/u/[username]', params: { username: route.username } }));
-    case 'requests':
-      return at('/social/requests', () => router.push('/social/requests'));
     case 'item':
       return at(`/social/post/${route.key}`, () => router.push({ pathname: '/social/post/[key]', params: { key: route.key } }));
-    case 'notifications':
-      return at('/social/notifications', () => router.push('/social/notifications'));
+    case 'activity':
+      return at('/social/activity', () => router.push('/social/activity'));
     case 'home':
       return at('/', () => router.dismissTo('/'));
     case 'lifestyle':

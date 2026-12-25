@@ -577,6 +577,7 @@ export const notificationItemSchema = z.object({
 });
 export type NotificationItem = z.infer<typeof notificationItemSchema>;
 export const notificationsResponseSchema = z.object({ items: z.array(notificationItemSchema), unread: z.number().int() });
+export type NotificationsResponse = z.infer<typeof notificationsResponseSchema>;
 
 export const leaderboardResponseSchema = z.object({
   weekStart: z.string(),
@@ -588,6 +589,18 @@ export type LeaderboardResponse = z.infer<typeof leaderboardResponseSchema>;
 /** S14: rank by sessions or by volume (`?by=`). */
 export const LEADERBOARD_BY = ['sessions', 'volume'] as const;
 export type LeaderboardBy = (typeof LEADERBOARD_BY)[number];
+type BoardFigures = Pick<LeaderboardResponse['rows'][number], 'sessions' | 'sets' | 'volumeKg'>;
+/** S14: the chosen figure first; the other two break ties. */
+export const LEADERBOARD_ORDER: Record<LeaderboardBy, (a: BoardFigures, b: BoardFigures) => number> = {
+  sessions: (a, b) => b.sessions - a.sessions || b.sets - a.sets || b.volumeKg - a.volumeKg,
+  volume: (a, b) => b.volumeKg - a.volumeKg || b.sessions - a.sessions || b.sets - a.sets,
+};
+/** Each row's place on a board already in that order: rows alike in every figure share one, and the next counts on from them (1, 1, 3). */
+export function placesOf(rows: readonly BoardFigures[], by: LeaderboardBy): number[] {
+  const places: number[] = [];
+  rows.forEach((r, i) => places.push(i > 0 && LEADERBOARD_ORDER[by](rows[i - 1]!, r) === 0 ? places[i - 1]! : i + 1));
+  return places;
+}
 export const LEADERBOARD_BY_LABELS: Record<LeaderboardBy, string> = { sessions: 'Sessions', volume: 'Volume' };
 
 /** S7: see your own profile as a friend or as the public would (`?as=`). */

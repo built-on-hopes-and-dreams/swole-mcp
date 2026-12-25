@@ -29,9 +29,8 @@ export const notificationRouteSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('home') }),
   // Friends (ADR 0029).
   z.object({ kind: z.literal('profile'), username: z.string().regex(USERNAME_PATTERN) }),
-  z.object({ kind: z.literal('requests') }),
   z.object({ kind: z.literal('item'), key: z.string().regex(/^(share|workout)\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/) }),
-  z.object({ kind: z.literal('notifications') }),
+  z.object({ kind: z.literal('activity') }),
   // Lifestyle reminders (X-11): the screen that does what the reminder asks.
   z.object({ kind: z.literal('lifestyle'), reminder: z.enum(LIFESTYLE_REMINDER_KINDS) }),
 ]);
@@ -46,9 +45,8 @@ const ROUTE_ARG = {
   routine: 'id',
   home: null,
   profile: 'username',
-  requests: null,
   item: 'key',
-  notifications: null,
+  activity: null,
   lifestyle: 'reminder',
 } as const satisfies { [K in NotificationRoute['kind']]: Exclude<keyof Extract<NotificationRoute, { kind: K }>, 'kind'> | null };
 

@@ -32,6 +32,7 @@ import { api, json } from '../../api/client';
 import { useLocal } from '../../data/hooks';
 import { useUserScope } from '../../user/UserScope';
 import { socialKeys } from './keys';
+import { waitingCount } from './present';
 
 /**
  * Friends and sharing on the server (ADR 0029). Everything here is someone else's data or the
@@ -154,7 +155,7 @@ export const useFriendsOf = (username: string, enabled: boolean, as: ViewAs | nu
 export const useCompare = (username: string, exerciseId: string) =>
   useQuery({ queryKey: k.compare(username, exerciseId), queryFn: () => api(`/v1/social/users/${enc(username)}/compare/${enc(exerciseId)}`, compareResponseSchema), ...fresh });
 
-export const useRequests = () => useQuery({ queryKey: k.requests, queryFn: () => api('/v1/social/requests', requestsResponseSchema), ...fresh });
+export const useRequests = () => useQuery({ queryKey: k.requests, queryFn: () => api('/v1/social/requests', requestsResponseSchema), ...fresh, refetchInterval: 120_000 });
 export const useFriends = () => useQuery({ queryKey: k.friends, queryFn: () => api('/v1/social/friends', friendsResponseSchema), select: (d) => d.friends, ...fresh });
 export const useBlocks = () => useQuery({ queryKey: k.blocks, queryFn: () => api('/v1/social/blocks', blocksResponseSchema), select: (d) => d.blocked, ...fresh });
 
@@ -318,8 +319,8 @@ export function useAnswerTag() {
 export const useNotifications = () =>
   useQuery({ queryKey: k.notifications, queryFn: () => api('/v1/social/notifications', notificationsResponseSchema), ...fresh, refetchInterval: 120_000 });
 
-/** Unread notifications (friend requests are notifications too), for the Network tab's count. */
-export const useUnreadSocial = () => useNotifications().data?.unread ?? 0;
+/** What waits for you on the activity page, for the heart and the Network tab: one number in both. */
+export const useSocialWaiting = () => waitingCount(useNotifications().data, useRequests().data);
 
 export function useMarkRead() {
   const qc = useQueryClient();

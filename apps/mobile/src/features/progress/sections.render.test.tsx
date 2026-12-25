@@ -128,7 +128,7 @@ test('Together: asks for lifts; a lift’s e1RM with relative strength; the comp
   assert.doesNotMatch(s, /Relative strength/, 'hidden with numbers');
 });
 
-test('Training: the range’s workouts, sets, volume and time, weekly bars, medals by week and where the work went; empty weeks say so', async (t) => {
+test('Training: the range’s workouts, sets, volume and length, weekly bars, medals by week and where the work went; empty weeks say so', async (t) => {
   const weeks = weeksEnding(DAY, 2).map((w, i) => ({ ...w, sessions: i + 1, sets: 10 * (i + 1), volumeKg: 2000 * (i + 1), durationMs: 3_600_000 * (i + 1), records: i }));
   const focus = [
     { groupId: 'quads', label: 'Quads', share: 0.6 },

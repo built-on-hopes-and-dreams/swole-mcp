@@ -53,7 +53,9 @@ function useHealthPrivacyIntent() {
 /** The phone's own icons over and under the app, readable on the theme's page. */
 function Bars() {
   const { scheme } = useTheme();
-  useEffect(() => SystemBars?.setDarkIcons(scheme === 'light'), [scheme]);
+  useEffect(() => {
+    SystemBars?.setDarkIcons(scheme === 'light');
+  }, [scheme]);
   // On Android expo-status-bar would set the same icons a second way, which doesn't work there.
   return SystemBars ? null : <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />;
 }

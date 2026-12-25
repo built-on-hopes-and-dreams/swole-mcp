@@ -7,6 +7,7 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { haptic } from '../lib/haptics';
 import { TABS, type TabName } from '../navigation/tabs';
 import { accentFill, glow } from './energy';
+import { CountDot } from './CountDot';
 import { Label } from './Text';
 
 // The library's class typings predate React 19's JSX types; these are its props as it documents them.
@@ -190,7 +191,7 @@ function PaneButton({
             }}
           >
             <Glyph name={glyph} size={22} color={muted} />
-            {!mask && badge ? <Dot count={badge} /> : null}
+            {!mask && badge ? <CountDot count={badge} style={{ top: -2, right: 2 }} /> : null}
           </View>
         )}
         <Label numberOfLines={1} style={{ fontWeight: '700', color: muted }}>
@@ -255,28 +256,5 @@ function Spotlight({ band, width, mask }: { band: Animated.AnimatedInterpolation
         }}
       />
     </MaskedView>
-  );
-}
-
-/** The count on a section's button, capped so it stays one small pill. */
-function Dot({ count }: { count: number }) {
-  const t = useTheme();
-  return (
-    <View
-      style={{
-        position: 'absolute',
-        top: -2,
-        right: 2,
-        minWidth: 18,
-        height: 18,
-        paddingHorizontal: 4,
-        borderRadius: t.radius.pill,
-        backgroundColor: t.colors.accent,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Label allowFontScaling={false} style={{ color: t.colors.onAccent, fontSize: 11, lineHeight: 14, fontWeight: '700' }}>{count > 99 ? '99+' : String(count)}</Label>
-    </View>
   );
 }

@@ -20,9 +20,10 @@ Private or public accounts, mutual friends by request, per-kind privacy audience
 - Agents never read friends' data; `get_profile` shows your own settings read only.
 - Limits live in `SOCIAL_LIMITS`; the SQL reads the same numbers through `public.social_limit(key)`, checked by a test.
 - A profile opens with Back (the glass header); the stack keeps one screen per person (`getId` by username). Your own shows who sees what as each audience's mark (globe, friends, lock) with its sections (`ShareStatus`), and previews as a friend or as the public (S7) from its corner menu via `?as=`; the API swaps in a stand-in viewer (ADR 0045).
-- Feed posts are covers (`PostCover`: the recap's scoreboard, up to three catalogue exercise photos, the exercise names); tapping opens the post, which adds the muscles and every set (ADR 0045).
+- Network (ADR 0076): search, the heart and the QR code in one row, this week's board (`WeekCard`), then the feed. The heart opens `/social/activity`: requests to answer, what friends did, requests you sent.
+- A post in a list leads with its workout's name, its figures in one small row and the exercise names (`COVER_IN_FEED`); opened it has the recap's scoreboard and up to three exercise photos (`COVER_OPENED`), the muscles and every set (ADR 0045).
 - A share is marked edited by comparing its `contentKey` with the workout now.
-- The Network tab shows the unread count; long-press a finished set to share it; who sees a workout is chosen in the end-workout sheet (radio rows, ADR 0039, 0045) and on the recap.
+- The heart and the Network tab show one count (`waitingCount`): requests until answered, the rest until read; long-press a finished set to share it; who sees a workout is chosen in the end-workout sheet (radio rows, ADR 0039, 0045) and on the recap.
 
 ## Gotchas
 - Sheets render outside the QueryClient: pass data and callbacks in, run mutations in the screen.

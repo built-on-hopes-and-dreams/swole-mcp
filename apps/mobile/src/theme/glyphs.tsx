@@ -283,10 +283,10 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M3.5 4.5h17v12h-9l-5 4v-4h-3z" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
-  bell: ({ size = 20, color }) => (
+  // A heart: what friends did (cheers, comments, requests).
+  activity: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M6 17V11a6 6 0 0112 0v6l1.5 1.5h-15z" stroke={color} strokeWidth={2.2} fill="none" />
-      <Path d="M10 21h4" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+      <Path d="M12 20.5C6 16.2 3 12.9 3 9.1a4.7 4.7 0 019-2 4.7 4.7 0 019 2c0 3.8-3 7.1-9 11.4z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="round" />
     </Svg>
   ),
   qr: ({ size = 20, color }) => (

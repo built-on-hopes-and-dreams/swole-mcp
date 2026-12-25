@@ -109,7 +109,7 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
       {/* The cover as in the feed, then what the cover leaves out (ADR 0045): the muscles worked and,
           for a whole workout, every set. */}
       <AgentRow root="workouts" id={own?.id ?? null} only={own?.fields} drawnAt={drawnAt} style={{ gap: t.space.md }}>
-        <FeedCard item={item} units={units} open={false} onCheer={(on) => cheer.mutate({ key: item.key, on })} />
+        <FeedCard item={item} units={units} opened onCheer={(on) => cheer.mutate({ key: item.key, on })} />
         <MuscleSummary workout={plan} bodyMassKg={null} />
         {whole ? (
           <RecapBlock index={0} fresh={false}>

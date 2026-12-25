@@ -31,6 +31,7 @@ const theo = await someone('theoruns', 'Theo Lind', [
   ['Morning run', 74, 0.7, [['cat-running-treadmill', sets(1, { distance: 7400, duration: 2430 })]]],
   ['Push and core', 26, 0.9, [['cat-bench', sets(5, { load: 70, reps: 6 })], ['cat-barbell-shoulder-press', sets(4, { load: 40, reps: 8 })], ['cat-plank', sets(3, { duration: 60 })]]],
 ]);
+for (const m of [lifter, maya, theo]) await m.push(['update_privacy', { leaderboard: true }]);
 const ines = await someone('inesv', 'Ines Vidal', []);
 await befriend(maya, 'mayalifts');
 await befriend(theo, 'theoruns');

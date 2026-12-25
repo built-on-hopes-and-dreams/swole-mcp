@@ -22,7 +22,8 @@ import { Field } from '../../ui/Field';
 import { ToggleRow } from '../../ui/ToggleRow';
 import { Body, Display, Label } from '../../ui/Text';
 import { workoutDate } from '../workout/WorkoutList';
-import { PostCover, type PostCatalog } from './FeedCard';
+import { postDid } from './present';
+import { COVER_IN_FEED, PostCover, type PostCatalog } from './FeedCard';
 import type { ShareStore } from './shares';
 
 export interface ShareScope {
@@ -126,13 +127,12 @@ export function ShareComposer({
                 {ownerName}
               </Body>
               <Label numberOfLines={1}>
-                {w.name} · {workoutDate(w.startedAt)}
+                {[postDid(scope, w), workoutDate(w.startedAt)].join(' · ')}
               </Label>
             </View>
             <Glyph name="brand.mark" size={20} color={t.colors.accent} />
           </View>
-          {caption.trim() ? <Body>{caption.trim()}</Body> : null}
-          <PostCover workout={preview} units={units} whole={scope.kind === 'workout'} catalog={catalog} />
+          <PostCover workout={preview} share={scope} units={units} catalog={catalog} caption={caption.trim() || undefined} parts={COVER_IN_FEED} />
         </View>
       ) : (
         <Body tone="danger">This part of the workout is no longer there.</Body>

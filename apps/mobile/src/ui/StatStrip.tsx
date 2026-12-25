@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
@@ -25,13 +25,8 @@ export function StatCell({ stat: s, size, style }: { stat: Stat; /** The value's
   const t = useTheme();
   return (
     <View accessible accessibilityLabel={[s.label, s.value, s.lead?.label].filter(Boolean).join(', ')} style={[{ flex: 1, gap: t.space.xs }, style]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-        {s.icon ? <Glyph name={s.icon} size={t.type.kickerGlyph} color={t.colors.inkMuted} /> : null}
-        <Label numberOfLines={1} style={{ flexShrink: 1 }}>
-          {s.label}
-        </Label>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.xs, height: figureLineHeight(t, t.type.stat) }}>
+      <StatLabel stat={s} />
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.xs, height: figureLineHeight(t, size ?? t.type.stat) }}>
         {s.lead ? (
           // Centred on the value's line; hidden from screen readers, which hear the cell's label.
           <View style={{ alignSelf: 'center' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -46,43 +41,72 @@ export function StatCell({ stat: s, size, style }: { stat: Stat; /** The value's
   );
 }
 
-/** A row of stats at one size, grouped by space only: dashboard numbers, workout totals. */
-export function StatStrip({ stats }: { stats: readonly Stat[] }) {
+/** A row of stats at one size, grouped by space only: dashboard numbers, workout totals. `size`: the values', where something above them is the point. */
+export function StatStrip({ stats, size }: { stats: readonly Stat[]; size?: number }) {
   const t = useTheme();
+  const full = size ?? t.type.stat;
   const row = useRef<ComponentRef<typeof View>>(null);
+  const labels = useRef<(ComponentRef<typeof View> | null)[]>([]);
   const values = useRef<(ComponentRef<typeof View> | null)[]>([]);
   const [fit, setFit] = useState<ReturnType<typeof fitRow> | null>(null);
-  const said = stats.map((s) => s.value).join('\n');
+  const said = JSON.stringify(stats.map((s) => [s.label, s.icon, s.value, s.lead?.label]));
   const gap = t.space.md;
-  const size = t.type.stat;
   const measure = useCallback(() => {
     // The new architecture answers at once, so the row is right in its first frame.
     row.current?.measure((_x, _y, width) => {
       if (!width) return;
-      const needs: number[] = [];
-      for (const v of values.current) v?.measure((_vx, _vy, w) => needs.push(Math.ceil(w)));
-      const next = fitRow(needs, width, gap);
-      setFit((was) => (was && was.scale === next.scale && was.needs.length === next.needs.length && was.needs.every((n, i) => n === next.needs[i]) ? was : next));
+      const wide = (v: ComponentRef<typeof View>) => {
+        let w = 0;
+        v.measure((_vx, _vy, own) => void (w = Math.ceil(own)));
+        return w;
+      };
+      const cells = labels.current.flatMap((l, i) => (l && values.current[i] ? [{ label: wide(l), value: wide(values.current[i]) }] : []));
+      const next = fitRow(cells, width, gap);
+      setFit((was) => (JSON.stringify(was) === JSON.stringify(next) ? was : next));
     });
   }, [gap]);
-  useLayoutEffect(measure, [measure, said, size]);
+  useLayoutEffect(measure, [measure, said, full]);
+  const columns = fit?.columns ?? stats.length;
+  const rows = Array.from({ length: Math.ceil(stats.length / Math.max(1, columns)) }, (_, i) => stats.slice(i * columns, (i + 1) * columns));
   return (
-    <View ref={row} onLayout={measure} style={{ flexDirection: 'row', gap }}>
-      {/* Every value as wide as it wants to be, never seen: what the row has to hold. */}
+    <View ref={row} onLayout={measure}>
+      {/* Every label and value as wide as it wants to be, never seen: what the row has to hold. */}
       <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', width: UNBOUND, flexDirection: 'row', opacity: 0 }}>
         {stats.map((s, i) => (
-          <View key={s.label} collapsable={false} ref={(v) => void (values.current[i] = v)} style={{ flexDirection: 'row', gap: t.space.xs }}>
-            {s.lead?.mark}
-            <Figure size={size} numberOfLines={1}>{s.value}</Figure>
-          </View>
+          <Fragment key={s.label}>
+            <View collapsable={false} ref={(v) => void (labels.current[i] = v)}>
+              <StatLabel stat={s} />
+            </View>
+            <View collapsable={false} ref={(v) => void (values.current[i] = v)} style={{ flexDirection: 'row', gap: t.space.xs }}>
+              {s.lead?.mark}
+              <Figure size={full} numberOfLines={1}>{s.value}</Figure>
+            </View>
+          </Fragment>
         ))}
       </View>
-      {stats.map((s, i) => (
-        <StatCell key={s.label} stat={s} size={size * (fit?.scale ?? 1)} style={{ minWidth: fit?.needs[i], paddingVertical: t.space.sm }} />
+      {rows.map((cells, r) => (
+        <View key={r} style={{ flexDirection: 'row', gap }}>
+          {cells.map((s, i) => (
+            <StatCell key={s.label} stat={s} size={Math.floor(full * (fit?.scale ?? 1))} style={{ minWidth: fit?.needs[r * columns + i], paddingVertical: t.space.sm }} />
+          ))}
+        </View>
       ))}
     </View>
   );
 }
 
-/** Wider than any row's values together, so measuring never wraps or cuts one. */
+/** Wider than any row's labels and values together, so measuring never wraps or cuts one. */
 const UNBOUND = 4000;
+
+/** A stat's name, its glyph before it. */
+function StatLabel({ stat: s }: { stat: Stat }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+      {s.icon ? <Glyph name={s.icon} size={t.type.kickerGlyph} color={t.colors.inkMuted} /> : null}
+      <Label numberOfLines={1} style={{ flexShrink: 1 }}>
+        {s.label}
+      </Label>
+    </View>
+  );
+}

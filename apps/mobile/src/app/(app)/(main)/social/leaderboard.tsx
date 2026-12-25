@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useState } from 'react';
-import { LEADERBOARD_BY, LEADERBOARD_BY_LABELS, UNITS, fromSI, type LeaderboardBy } from '@swole/shared';
+import { LEADERBOARD_BY, LEADERBOARD_BY_LABELS, UNITS, fromSI, placesOf, type LeaderboardBy } from '@swole/shared';
 import { useProfile } from '../../../../features/profile/data';
 import { useLeaderboard } from '../../../../features/social/data';
 import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
@@ -10,7 +10,7 @@ import { PageNote } from '../../../../ui/PageNote';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Segmented } from '../../../../ui/Segmented';
 import { NavList, NavRow } from '../../../../ui/NavRow';
-import { Body } from '../../../../ui/Text';
+import { Body, Figure, Label } from '../../../../ui/Text';
 
 /**
  * This week among friends who joined (S14), ranked by sessions or by volume, as you choose. Only
@@ -22,7 +22,9 @@ export default function Leaderboard() {
   const [by, setBy] = useState<LeaderboardBy>('sessions');
   const q = useLeaderboard(by);
   const d = q.data;
-  const vol = (kg: number) => `${Math.round(fromSI(units.load, kg)).toLocaleString('en')} ${UNITS[units.load].symbol}`;
+  const places = d ? placesOf(d.rows, by) : [];
+  const load = (kg: number) => Math.round(fromSI(units.load, kg)).toLocaleString('en');
+  const unit = UNITS[units.load].symbol;
 
   return (
     <SocialScreen title="This week">
@@ -43,9 +45,27 @@ export default function Leaderboard() {
             <Body tone="muted">No one on the board yet</Body>
           ) : (
             <NavList>
-            {d.rows.map((r, i) => (
-              <UserRow key={r.user.id} user={r.user} detail={`${i + 1}. ${r.sessions} ${r.sessions === 1 ? 'workout' : 'workouts'} · ${r.sets} sets · ${vol(r.volumeKg)}`} />
-            ))}
+            {d.rows.map((r, i) => {
+              const noun = r.sessions === 1 ? 'workout' : 'workouts';
+              return (
+                <UserRow
+                  key={r.user.id}
+                  user={r.user}
+                  detail={`${by === 'sessions' ? `${load(r.volumeKg)} ${unit}` : `${r.sessions} ${noun}`} · ${r.sets} sets`}
+                  lead={
+                    <Figure size={t.type.section} tone={places[i] === 1 ? 'accent' : 'muted'} style={{ minWidth: t.space.lg, textAlign: 'center' }}>
+                      {String(places[i])}
+                    </Figure>
+                  }
+                  right={
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Figure size={t.type.section}>{by === 'sessions' ? String(r.sessions) : load(r.volumeKg)}</Figure>
+                      <Label>{by === 'sessions' ? noun : unit}</Label>
+                    </View>
+                  }
+                />
+              );
+            })}
             </NavList>
           )}
         </View>

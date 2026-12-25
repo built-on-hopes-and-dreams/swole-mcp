@@ -22,10 +22,10 @@ Training, Body, Diet, Sleep and Together over 4 or 12 weeks.
 - shared: `packages/shared/src/theme.ts` (glyph slots `tab.*`); art in `apps/mobile/src/theme/glyphs.tsx`
 
 ## Per tab
-- Network: friends.
+- Network: search, the heart, the QR code, this week's board, then friends' posts (social.md, ADR 0076).
 - Lifestyle: food, sleep, body and steps for a day (diet.md, body.md, sleep.md).
 - Dashboard: start workout, routines, the stats card (workouts, volume, duration, distance over 7, 14 or 30 days with the change against the days before), calendar with lifestyle marks, then the 3D body and radar for the same days (ADR 0067).
-- Progress: a Workouts shelf (newest ten, See all; ADR 0045); Training, the workouts' analysis (the range's workouts, sets, volume and time; volume and sets a week; medals by week; where the work went by muscle group, from the recap's own figures); Body (trend with phase and cycle shading, tracked sites as small charts, photo days), Diet (weekly intake against target and the expenditure estimate, protein per kg, steps, nutrient coverage), Sleep (daily total, efficiency, regularity, HRV by week), Together (chosen lifts' e1RM beside the weight trend, relative strength, sessions against the night before with counts).
+- Progress: a Workouts shelf (newest ten, See all; ADR 0045); Training, the workouts' analysis (the range's workouts, sets, volume and total length; volume and sets a week; medals by week; where the work went by muscle group, from the recap's own figures); Body (trend with phase and cycle shading, tracked sites as small charts, photo days), Diet (weekly intake against target and the expenditure estimate, protein per kg, steps, nutrient coverage), Sleep (daily total, efficiency, regularity, HRV by week), Together (chosen lifts' e1RM beside the weight trend, relative strength, sessions against the night before with counts).
 - Library: templates, routines, exercises.
 
 ## Decisions

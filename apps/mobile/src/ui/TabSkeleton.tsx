@@ -82,17 +82,11 @@ function TabSkeleton({ tab, pulses }: { tab: TabName; pulses: boolean }) {
           </View>
         </View>
       ) : tab === 'network' ? (
-        <>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, marginBottom: t.space.md }}>
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <View key={i}>{block(36, 36, t.radius.sm)}</View>
-            ))}
-          </View>
-          <View style={{ gap: t.space.md }}>
-            {block('100%', 180)}
-            {block('100%', 180)}
-          </View>
-        </>
+        // The week's board and a post; the search row above is there at once.
+        <View style={{ gap: t.space.md }}>
+          {block('100%', t.size.skeleton.foodCard)}
+          {block('100%', t.size.skeleton.form)}
+        </View>
       ) : (
         // Lifestyle: the day's arrows, then the Food, Sleep and Body cards (lifestyle 2.10).
         <View style={{ gap: t.space.lg }}>

@@ -22,6 +22,7 @@ import {
   shareContentKey,
   PREVIEW_VIEWER,
   LEADERBOARD_BY,
+  LEADERBOARD_ORDER,
   VIEW_AS,
   type LeaderboardBy,
   REPORT_STATUSES,
@@ -60,13 +61,6 @@ interface RawCard {
   muted?: boolean;
   at?: string;
 }
-
-type BoardRow = { sessions: number; sets: number; volumeKg: number };
-/** S14: the chosen figure first; the other two break ties. */
-const LEADERBOARD_ORDER: Record<LeaderboardBy, (a: BoardRow, b: BoardRow) => number> = {
-  sessions: (a, b) => b.sessions - a.sessions || b.sets - a.sets || b.volumeKg - a.volumeKg,
-  volume: (a, b) => b.volumeKg - a.volumeKg || b.sessions - a.sessions || b.sets - a.sets,
-};
 
 /** A visible workout or share as the SQL returns it (social_items). */
 interface RawItem {

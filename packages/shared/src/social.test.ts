@@ -7,6 +7,7 @@ import {
   allows,
   effectiveAudience,
   notificationItemSchema,
+  placesOf,
   parseInvite,
   inviteLink,
   privacySettingsSchema,
@@ -189,4 +190,11 @@ test('a notification without a tag reads tagStatus as null', () => {
     read: false,
   });
   assert.equal(n.tagStatus, null);
+});
+
+test('people alike in every figure share a place on the board, and the next counts on', () => {
+  const r = (sessions: number, sets: number, volumeKg: number) => ({ sessions, sets, volumeKg });
+  assert.deepEqual(placesOf([r(3, 20, 900), r(2, 12, 500), r(2, 12, 500), r(1, 4, 90)], 'sessions'), [1, 2, 2, 4]);
+  assert.deepEqual(placesOf([r(2, 12, 500), r(2, 11, 500)], 'sessions'), [1, 2], 'as many workouts, more sets');
+  assert.deepEqual(placesOf([], 'volume'), []);
 });

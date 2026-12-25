@@ -1,4 +1,4 @@
-import { formatSI, metric, setType, type MetricId, type SetTypeId, type NotificationItem, type Relationship, type ResolvedUnits, type SharedWorkout, type ShareKind, type UserCard, type Workout, type Audience, type GlyphSlot, type ViewAs } from '@swole/shared';
+import { formatSI, metric, setType, type MetricId, type SetTypeId, type NotificationItem, type NotificationsResponse, type RequestsResponse, type Relationship, type ResolvedUnits, type SharedWorkout, type ShareKind, type UserCard, type Workout, type Audience, type GlyphSlot, type ViewAs } from '@swole/shared';
 import { unitFor } from '../workout/format';
 
 /** How a person is named on a card: their display name, else their username. */
@@ -27,6 +27,16 @@ export function postLine(share: { kind: ShareKind } | null, w: Pick<SharedWorkou
   return share ? `${SHARE_KIND_LINES[share.kind]} from ${w.name}` : `Trained ${w.name}`;
 }
 
+/** What a post is about: the workout, or for a shared set or exercise the exercise. */
+export const postTitle = (share: { kind: ShareKind } | null, w: Pick<SharedWorkout, 'name' | 'exercises'>) => (share && share.kind !== 'workout' ? (w.exercises[0]?.name ?? w.name) : w.name);
+
+/** What follows the owner's name over that title: "shared a set from Push day"; nothing for a workout that was simply done. */
+export function postDid(share: { kind: ShareKind } | null, w: Pick<SharedWorkout, 'name'>): string {
+  if (!share) return '';
+  const did = SHARE_KIND_LINES[share.kind].toLowerCase();
+  return share.kind === 'workout' ? did : `${did} from ${w.name}`;
+}
+
 /** The one action a profile or search row offers for a relationship. */
 export const RELATION_ACTION: Record<Relationship, { label: string; action: 'request' | 'accept' | 'cancel' | 'remove' | null }> = {
   self: { label: '', action: null },
@@ -46,12 +56,18 @@ const NOTIFICATION_ACTION: Record<NotificationItem['kind'], string> = {
   tag_accept: 'accepted your tag',
 };
 
-/** "Asha cheered your post". */
-export const notificationText = (n: Pick<NotificationItem, 'kind' | 'actor'>) => `${nameOf(n.actor)} ${NOTIFICATION_ACTION[n.kind]}`;
+/** What they did, after their name: "cheered your post". */
+export const notificationAction = (n: Pick<NotificationItem, 'kind'>) => NOTIFICATION_ACTION[n.kind];
+
+/** What friends did, without the requests: those wait at the top of the page until they are answered. */
+export const activityOf = (items: readonly NotificationItem[]) => items.filter((n) => n.kind !== 'friend_request');
+
+/** What waits behind the heart: requests not answered yet, and whatever else is unread. A request opened but not answered still counts. */
+export const waitingCount = (notifications: Pick<NotificationsResponse, 'items' | 'unread'> | undefined, requests: Pick<RequestsResponse, 'incoming'> | undefined) =>
+  (notifications ? Math.max(0, notifications.unread - notifications.items.filter((n) => !n.read && n.kind === 'friend_request').length) : 0) + (requests?.incoming.length ?? 0);
 
 /** Where tapping a notification goes. */
-export function notificationTarget(n: Pick<NotificationItem, 'kind' | 'actor' | 'item'>): { kind: 'profile'; username: string } | { kind: 'item'; key: string } | { kind: 'requests' } {
-  if (n.kind === 'friend_request') return { kind: 'requests' };
+export function notificationTarget(n: Pick<NotificationItem, 'kind' | 'actor' | 'item'>): { kind: 'profile'; username: string } | { kind: 'item'; key: string } {
   if (n.item && n.kind !== 'friend_accept') return { kind: 'item', key: n.item };
   return { kind: 'profile', username: n.actor.username };
 }

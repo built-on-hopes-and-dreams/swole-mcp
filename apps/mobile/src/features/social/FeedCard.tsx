@@ -1,16 +1,16 @@
 import { memo, useMemo } from 'react';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { bestMedal, perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout } from '@swole/shared';
+import { bestMedal, perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout, type ShareKind } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { useAgo } from '../../ui/Ago';
 import { Avatar } from '../../ui/Avatar';
 import { IconAction } from '../../ui/IconAction';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { Skeleton } from '../../ui/Skeleton';
-import { type Stat } from '../../ui/StatStrip';
+import { StatStrip, type Stat } from '../../ui/StatStrip';
 import { cardLook } from '../../ui/energy';
-import { Body, Kicker, Label } from '../../ui/Text';
+import { Body, Display, Kicker, Label } from '../../ui/Text';
 import { useExerciseLookup } from '../exercises/catalog';
 import type { LibraryExercise } from '../exercises/library';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
@@ -19,7 +19,7 @@ import { durationOf, headlineOf, supportingStats, workoutStats } from '../workou
 import { STAT_GLYPH, ScoreFace } from '../workout/RecapParts';
 import { ExerciseRail, ScorePanel } from '../workout/WorkoutSummary';
 import { medalWords, perfValueText } from '../performance/present';
-import { nameOf, postLine, setLine, setTypePrefix, sharedPlan } from './present';
+import { nameOf, postDid, postLine, postTitle, setLine, setTypePrefix, sharedPlan } from './present';
 
 /**
  * What a cover reads from the user's exercise library: one lookup, giving each exercise's facts for
@@ -39,7 +39,7 @@ const COVER_PHOTOS = 3;
  * hid. Values read in the viewer's own units (S16). A post's own page shows it under the cover; a
  * shared set or exercise is small enough to show it on the cover too.
  */
-export function PostSets({ workout: w, units }: { workout: SharedWorkout; units: ResolvedUnits }) {
+export function PostSets({ workout: w, units, named = true }: { workout: SharedWorkout; units: ResolvedUnits; /** False where the one exercise's name already stands above. */ named?: boolean }) {
   const t = useTheme();
   const prs = recordAchievements(w.records);
   const hidden = [w.weightsHidden ? 'Weights hidden' : null, w.bodyFiguresHidden ? 'Some figures hidden' : null].filter(Boolean).join(' · ');
@@ -47,7 +47,7 @@ export function PostSets({ workout: w, units }: { workout: SharedWorkout; units:
     <View style={{ gap: t.space.md }}>
       {w.exercises.map((e) => (
         <View key={e.id} style={{ gap: t.space.xs }}>
-          <Body weight="700">{e.name}</Body>
+          {named ? <Body weight="700">{e.name}</Body> : null}
           {e.sets.length === 0 ? (
             <Label>No sets</Label>
           ) : (
@@ -90,12 +90,12 @@ export function PostSets({ workout: w, units }: { workout: SharedWorkout; units:
 }
 
 /**
- * The scoreboard of a shared workout, as on the recap (ADR 0040, 0045): its headline number lit,
- * time (a whole workout), one more figure and records beside it, and the rail of its exercises.
- * Totals are worked out on this phone from what was shared, with no body data, so a hidden weight
- * or figure counts as nothing, never as a guess.
+ * The figures of a shared workout: its headline total, time (a whole workout), one more figure and records. Worked
+ * out on this phone from what was shared, with no body data, so a hidden weight or figure counts as nothing, never as
+ * a guess. `score` is how they stand: a `board`, as on the recap (ADR 0040, 0045), its total lit over the rail of the
+ * exercises and the slash; or a `row`, all alike and small, under a name that is the point (ADR 0076).
  */
-export function PostScore({ workout: w, units, whole, facts }: { workout: SharedWorkout; units: ResolvedUnits; whole: boolean; facts: PostCatalog }) {
+export function PostScore({ workout: w, units, whole, facts, score }: { workout: SharedWorkout; units: ResolvedUnits; whole: boolean; facts: PostCatalog; score: 'board' | 'row' }) {
   const t = useTheme();
   const plan = useMemo(() => sharedPlan(w), [w]);
   const stats = workoutStats(plan, { facts, counted: new Set(w.counted), bodyMassKg: null }, units);
@@ -113,6 +113,7 @@ export function PostScore({ workout: w, units, whole, facts }: { workout: Shared
       lead: medal ? { mark: <Medal rank={medal} />, label: `best ${MEDAL_NAMES[medal].toLowerCase()} medal` } : undefined,
     },
   ];
+  if (score === 'row') return <StatStrip size={t.type.section} stats={[{ label: stats[head.id].label, value: head.text, icon: STAT_GLYPH[head.id] }, ...side]} />;
   return (
     <ScorePanel rounded>
       <ScoreFace head={head} side={side} change={null} />
@@ -149,39 +150,55 @@ export function PostPhotos({ workout: w, lookup }: { workout: SharedWorkout; loo
   );
 }
 
-/**
- * What a post is about, as a cover (ADR 0045): the scoreboard, the exercises' photos and names. A
- * shared set or exercise adds its sets, being small. The feed, a profile and the share preview
- * show this; the post's own page adds every set under it.
- */
-export function PostCover({ workout: w, units, whole, catalog }: { workout: SharedWorkout; units: ResolvedUnits; whole: boolean; catalog: PostCatalog }) {
+/** Which parts a cover has; each place that shows one says (ADR 0076). */
+export interface CoverParts {
+  /** The name of the workout or exercise as the headline, the largest words in the post. */
+  title: boolean;
+  score: 'board' | 'row';
+  photos: boolean;
+}
+/** In a list of posts, and in the preview of one: the name first, its figures small under it. */
+export const COVER_IN_FEED: CoverParts = { title: true, score: 'row', photos: false };
+/** On the post's own page, where the header above names the workout. */
+export const COVER_OPENED: CoverParts = { title: false, score: 'board', photos: true };
+
+/** What a post is about, as a cover (ADR 0045, 0076): the parts it is given, and the exercises' names. A shared set or exercise adds its sets, being small. */
+export function PostCover({ workout: w, share, units, catalog, caption, parts }: { workout: SharedWorkout; share: { kind: ShareKind } | null; units: ResolvedUnits; catalog: PostCatalog; caption?: string; parts: CoverParts }) {
   const t = useTheme();
+  const whole = !share || share.kind === 'workout';
   return (
-    <View style={{ gap: t.space.md }}>
-      <PostScore workout={w} units={units} whole={whole} facts={catalog} />
-      <PostPhotos workout={w} lookup={catalog} />
+    <View style={{ gap: parts.title ? t.space.sm : t.space.md }}>
+      {parts.title ? (
+        <Display size={t.type.cardValue} numberOfLines={2}>
+          {postTitle(share, w)}
+        </Display>
+      ) : null}
+      {caption ? <Body>{caption}</Body> : null}
+      <PostScore workout={w} units={units} whole={whole} facts={catalog} score={parts.score} />
+      {parts.photos ? <PostPhotos workout={w} lookup={catalog} /> : null}
       {whole ? (
         <Body tone="muted" numberOfLines={2}>
           {exerciseNames(w.exercises, 3) || 'No exercises'}
         </Body>
       ) : (
-        <PostSets workout={w} units={units} />
+        <PostSets workout={w} units={units} named={!parts.title || w.exercises.length > 1} />
       )}
     </View>
   );
 }
 
 /**
- * One post in the feed or on a profile (ADR 0045): a card with who and when, the caption and the
- * cover, then cheer and comments. The card opens the post's own page, which has every set.
+ * One post in the feed or on a profile (ADR 0045, 0076): a card with who and when on one small line, then what it is
+ * about, as large as it gets, then cheer and comments. The card opens the post's own page (`opened`), which has every set.
  */
-export const FeedCard = memo(function FeedCard({ item, units, onCheer, open = true }: { item: FeedItem; units: ResolvedUnits; onCheer: (on: boolean) => void; open?: boolean }) {
+export const FeedCard = memo(function FeedCard({ item, units, onCheer, opened = false }: { item: FeedItem; units: ResolvedUnits; onCheer: (on: boolean) => void; opened?: boolean }) {
   // Only the label's own text re-renders the card, when it changes ("8 min ago" → "9 min ago").
   const ago = useAgo(item.at);
   const t = useTheme();
   const go = () => router.push({ pathname: '/social/post/[key]', params: { key: item.key } });
-  const whole = !item.share || item.share.kind === 'workout';
   const catalog = usePostCatalog();
+  const when = `${ago}${item.edited ? ' · edited' : ''}`;
+  const did = postDid(item.share, item.workout);
   return (
     <View style={{ padding: t.space.md, gap: t.space.md, ...cardLook(t) }}>
       <Pressable
@@ -190,20 +207,30 @@ export const FeedCard = memo(function FeedCard({ item, units, onCheer, open = tr
         accessibilityLabel={`${nameOf(item.owner)}, open profile`}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, opacity: pressed ? 0.7 : 1 })}
       >
-        <Avatar uri={item.owner.avatarUrl} size={36} />
-        <View style={{ flex: 1 }}>
-          <Body weight="700" numberOfLines={1}>
-            {nameOf(item.owner)}
-          </Body>
-          <Label numberOfLines={1}>
-            {postLine(item.share, item.workout)} · {ago}
-            {item.edited ? ' · edited' : ''}
-          </Label>
-        </View>
+        <Avatar uri={item.owner.avatarUrl} size={opened ? 36 : 28} />
+        {opened ? (
+          <View style={{ flex: 1 }}>
+            <Body weight="700" numberOfLines={1}>
+              {nameOf(item.owner)}
+            </Body>
+            <Label numberOfLines={1}>
+              {postLine(item.share, item.workout)} · {when}
+            </Label>
+          </View>
+        ) : (
+          <View style={{ flex: 1, flexDirection: 'row' }}>
+            <Label numberOfLines={1} style={{ flexShrink: 1 }}>
+              <Label tone="ink" style={{ fontWeight: '700' }}>
+                {nameOf(item.owner)}
+              </Label>
+              {did ? ` ${did}` : ''}
+            </Label>
+            <Label>{` · ${when}`}</Label>
+          </View>
+        )}
       </Pressable>
-      <Pressable onPress={open ? go : undefined} disabled={!open} accessibilityRole={open ? 'button' : undefined} accessibilityLabel={open ? 'Open post' : undefined} style={({ pressed }) => ({ gap: t.space.md, opacity: pressed ? 0.7 : 1 })}>
-        {item.share?.caption ? <Body>{item.share.caption}</Body> : null}
-        <PostCover workout={item.workout} units={units} whole={whole} catalog={catalog} />
+      <Pressable onPress={opened ? undefined : go} disabled={opened} accessibilityRole={opened ? undefined : 'button'} accessibilityHint={opened ? undefined : 'Opens the post'} style={({ pressed }) => ({ gap: t.space.sm, opacity: pressed ? 0.7 : 1 })}>
+        <PostCover workout={item.workout} share={item.share} units={units} catalog={catalog} caption={item.share?.caption} parts={opened ? COVER_OPENED : COVER_IN_FEED} />
         {item.companions.length ? <Label>With {item.companions.map(nameOf).join(', ')}</Label> : null}
       </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
@@ -215,40 +242,31 @@ export const FeedCard = memo(function FeedCard({ item, units, onCheer, open = tr
           onPress={() => onCheer(!item.cheered)}
         />
         <IconAction glyph="comment" label="Comments" badge={item.comments ? String(item.comments) : undefined} onPress={go} />
-        {open ? (
+        {opened ? null : (
           <Pressable onPress={go} accessibilityRole="button" hitSlop={8} style={({ pressed }) => ({ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: t.space.xs, opacity: pressed ? 0.6 : 1 })}>
             <Label tone="accent">View post</Label>
             <Glyph name="arrow.forward" size={t.type.kickerGlyph} color={t.colors.accent} />
           </Pressable>
-        ) : null}
+        )}
       </View>
     </View>
   );
 });
 
-/** Stand-in posts while the feed loads (ADR 0003): the cover's shape. */
+/** Stand-in posts while the feed loads (ADR 0003): a post's shape. */
 export function FeedSkeleton() {
   const t = useTheme();
-  const third = (
-    <View style={{ flex: 1 }}>
-      <Skeleton width="100%" height={72} />
-    </View>
-  );
   return (
-    <View accessibilityLabel="Loading posts" style={{ gap: t.space.md, marginTop: t.space.md }}>
+    <View accessibilityLabel="Loading posts" style={{ gap: t.space.md }}>
       {[0, 1].map((i) => (
         <View key={i} style={{ gap: t.space.md, padding: t.space.md, ...cardLook(t) }}>
           <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
-            <Skeleton width={36} height={36} style={{ borderRadius: 18 }} />
-            <Skeleton width="45%" height={16} />
+            <Skeleton width={28} height={28} style={{ borderRadius: 14 }} />
+            <Skeleton width="45%" height={14} />
           </View>
-          <Skeleton width="100%" height={120} />
-          <View style={{ flexDirection: 'row', gap: t.space.xs }}>
-            {third}
-            {third}
-            {third}
-          </View>
-          <Skeleton width="60%" height={14} />
+          <Skeleton width="60%" height={t.type.cardValue} />
+          <Skeleton width="100%" height={48} />
+          <Skeleton width="80%" height={16} />
         </View>
       ))}
     </View>

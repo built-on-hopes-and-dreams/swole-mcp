@@ -32,13 +32,13 @@ const ACTION: Record<SocialNotificationKind, string> = {
 function routeOf(c: PushClaim): NotificationRoute {
   switch (c.kind) {
     case 'friend_request':
-      return { kind: 'requests' };
+      return { kind: 'activity' };
     case 'friend_accept':
-      return c.actor ? { kind: 'profile', username: c.actor.username } : { kind: 'notifications' };
+      return c.actor ? { kind: 'profile', username: c.actor.username } : { kind: 'activity' };
     case 'tag':
-      return { kind: 'notifications' };
+      return { kind: 'activity' };
     default:
-      return c.item ? { kind: 'item', key: c.item } : { kind: 'notifications' };
+      return c.item ? { kind: 'item', key: c.item } : { kind: 'activity' };
   }
 }
 
