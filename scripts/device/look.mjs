@@ -37,7 +37,7 @@ await use(async () => {
   go('/workout/start');
   tap(await find(/^Empty workout$/));
   await find(/^End$/);
-  await type(0, 'Upper day');
+  await type(0, 'Benchday');
   sh('input', 'keyevent', '66');
   await wait(800);
   go('/workout/add');
