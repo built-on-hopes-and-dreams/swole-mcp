@@ -436,6 +436,25 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M12 3.6a8.4 8.4 0 010 16.8z" fill={color} />
     </Svg>
   ),
+  // A water glass, a bottle, and the last thing taken back.
+  glass: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M5.5 4h13l-1.6 16H7.1z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Path d="M6.4 11h11.2" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
+  bottle: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M9.5 3h5v4.5l2.5 3V21H7V10.5l2.5-3z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Path d="M7 14h10" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
+  undo: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4.5 9H14a5.5 5.5 0 010 11H8" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M9 4L4 9l5 5" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
   edit: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M4.5 19.5l1-4.5L16 4.5 19.5 8 9 18.5z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />

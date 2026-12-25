@@ -22,9 +22,9 @@ Users sign in or create an account with Google or email/password. A returning us
 - Email confirmation is off for now: the built-in mailer is limited to 2 emails/hour. To turn it on, set up custom SMTP and build an OTP screen.
 
 ## Gotchas
-- The native window, root view and splash must use the theme canvas (`app.json` `backgroundColor` + splash plugin, `SystemUI.setBackgroundColorAsync` in ThemeProvider). Expo's default is white, which flashed as a blank screen between sign-in and the app. A test checks app.json against `theme/volt.ts`.
+- The native window, root view and splash must use the theme canvas (`app.json` `backgroundColor` + splash plugin, `SystemUI.setBackgroundColorAsync` in ThemeProvider). Expo's default is white, which flashed as a blank screen between sign-in and the app. A test checks app.json against Volt's canvas; in another theme the splash stays black (ADR 0075).
 - `INITIAL_SESSION` reports `null` when offline. Never sign out on it.
 - `supabase.auth.getSession()` returns null with a retryable error when offline. `api()` treats that as offline, not as signed out.
 - The OAuth redirect `swole://auth/callback` is swallowed in `+native-intent.tsx`. Otherwise the router would try to open it as a screen.
 - Google client = **Web application** type. Its redirect URI is the Supabase callback, not the app scheme.
-- iOS font names in `theme/volt.ts`: `BigShoulders-Black` is read from the font file; `Barlow` and `JetBrainsMono-Medium` are unverified (Android first).
+- iOS font names in `theme/measures.ts`: `BigShoulders-Black` is read from the font file; `Barlow` and `JetBrainsMono-Medium` are unverified (Android first).

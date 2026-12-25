@@ -14,11 +14,10 @@ import { useClock } from '../../lib/clock';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { FormGroup, GroupRow } from '../../ui/FormGroup';
-import { IconButton } from '../../ui/IconButton';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { NavList, NavRow } from '../../ui/NavRow';
 import { Heading } from '../../ui/Section';
-import { SectionTitle } from '../../ui/SectionTitle';
+import { PeriodHeader } from '../../ui/PeriodHeader';
 import { Body } from '../../ui/Text';
 import { useFirstWorkoutStart, useMonthWorkouts } from './hooks';
 import { MonthPage } from './MonthPage';
@@ -46,15 +45,11 @@ export function TrainingCalendar() {
 
   return (
     <View style={{ gap: t.space.md }}>
-      <SectionTitle
+      <PeriodHeader
         title={monthTitle(shown, today.slice(0, 4))}
-        action={
-          <>
-            <WaitingToSync />
-            <IconButton glyph="chevron.back" accessibilityLabel="Month before" disabled={shown <= firstMonth} onPress={() => setShown(addMonths(shown, -1))} />
-            <IconButton glyph="chevron.forward" accessibilityLabel="Month after" disabled={shown >= thisMonth} onPress={() => setShown(addMonths(shown, 1))} />
-          </>
-        }
+        extra={<WaitingToSync />}
+        back={{ label: 'Month before', disabled: shown <= firstMonth, onPress: () => setShown(addMonths(shown, -1)) }}
+        next={{ label: 'Month after', disabled: shown >= thisMonth, onPress: () => setShown(addMonths(shown, 1)) }}
       />
       <Card>
         <MonthPage month={shown} tz={tz} today={today} selected={selected} onSelect={setSelected} />

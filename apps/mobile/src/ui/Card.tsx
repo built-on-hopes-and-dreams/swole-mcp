@@ -8,14 +8,14 @@ import { Display, Label } from './Text';
 /**
  * A card's frame (the lifestyle cards, plan and stack cards): the raised surface and
  * its padding, its parts `gap` apart. With `onPress` the whole card is one button that lifts to
- * `raised` while pressed; `label` names it for screen readers.
+ * `raised` while pressed; `label` names it for screen readers (left out, they read what is in it), `hint` says what it opens.
  */
-export function Card({ gap = 'sm', onPress, label, children }: { gap?: 'sm' | 'md'; onPress?: () => void; label?: string; children: ReactNode }) {
+export function Card({ gap = 'sm', onPress, label, hint, children }: { gap?: 'sm' | 'md'; onPress?: () => void; label?: string; hint?: string; children: ReactNode }) {
   const t = useTheme();
   const frame = { gap: t.space[gap], padding: t.space.md };
   if (!onPress) return <View style={{ ...frame, ...cardLook(t) }}>{children}</View>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ ...frame, ...cardLook(t, pressed) })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} onPress={onPress} style={({ pressed }) => ({ ...frame, ...cardLook(t, pressed) })}>
       {children}
     </Pressable>
   );

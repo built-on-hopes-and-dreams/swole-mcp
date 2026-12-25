@@ -6,10 +6,10 @@ import { keypad } from '../keypad/keypadState';
 import { textSpotlight } from './textSpotlight';
 
 /**
- * "Spotlight" while typing: everything wrapped in <Dimmed> darkens (fades toward the dark canvas)
+ * "Spotlight" while typing: everything wrapped in <Dimmed> fades toward the canvas
  * except what belongs to the focused field's group, so the field being edited stands out. Keypad
  * fields light their set row; system-keyboard fields (notes, workout name) light themselves
- * (`useTextSpotlight`). Overlays use `ui/backdrop/Backdrop` instead (darken, or blur for reordering).
+ * (`useTextSpotlight`). Overlays use `ui/backdrop/Backdrop` instead (dim, or blur for reordering).
  *
  * Derived, never driven (ADR 0015, 0016): the lit group is `keypad.pad().group`, which follows
  * native focus. Cells don't switch the spotlight on and off themselves, so the order in which

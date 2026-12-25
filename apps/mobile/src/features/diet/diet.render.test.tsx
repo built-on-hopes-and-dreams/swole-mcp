@@ -55,12 +55,12 @@ const render = async (t: TestContext, el: React.ReactElement) => {
   return r;
 };
 
-test('Food card: energy and macros against no target, water dots of the glass', async (t) => {
+test('Food card: energy and macros against no target, water as an amount, with no bar to fill', async (t) => {
   const { day } = await aDay();
   const r = await render(t, <FoodCard day={day} units={UNITS} hide={false} glassM3={0.00025} bottleM3={null} onOpen={noop} onLog={noop} onWater={noop} />);
   const s = text(r);
   assert.match(s, /No targets yet/);
-  assert.match(s, /2 glasses/);
+  assert.match(s, /Log a glass of water, 250 mL/);
   assert.match(s, /500 mL/i);
   assert.doesNotMatch(s, /above target/);
 });
@@ -77,11 +77,18 @@ test('Food card: hide numbers hides energy and keeps protein', async (t) => {
 test('Food card: past the target reads "above target", in the accent, never the danger tone', async (t) => {
   const { day } = await aDay({ plan: true });
   assert.ok(day.target, 'the plan is in force');
-  const r = await render(t, <FoodCard day={day} units={UNITS} hide={false} glassM3={0.00025} bottleM3={0.001} onOpen={noop} onLog={noop} onWater={noop} />);
+  const taps: string[] = [];
+  const r = await render(t, <FoodCard day={day} units={UNITS} hide={false} glassM3={0.00025} bottleM3={0.00075} onOpen={noop} onLog={noop} onWater={(w) => taps.push(w)} />);
   const s = text(r);
   assert.match(s, /above target/);
   assert.doesNotMatch(s, /"tone":"danger"/);
-  assert.match(s, /Add a bottle/);
+  assert.match(s, /500 mL|0\.5 L/);
+  // A glass, a bottle, and the last one taken back.
+  for (const name of [/^Log a glass of water, 250 mL$/, /^Log a bottle of water, 750 mL$/, /^Take back the last water$/]) {
+    const b = r.root.findAll((n) => name.test(n.props?.accessibilityLabel ?? '') && typeof n.props?.onPress === 'function')[0]!;
+    await act(async () => b.props.onPress());
+  }
+  assert.deepEqual(taps, ['glass', 'bottle', 'back']);
 });
 
 test('Food day: totals band, kind switch and the Complete tick; a fixed day changes nothing', async (t) => {

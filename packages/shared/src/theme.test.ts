@@ -47,6 +47,13 @@ for (const theme of BUNDLED) {
     }
   });
 
+  test(`${theme.id}: sleep stages clear 3:1 on a card, a list's words 4.5:1 on its panel, and what is past a target stands apart`, () => {
+    const c = themeColors(theme.colors, theme.tint);
+    for (const [stage, color] of Object.entries(c.sleepStage)) assert.ok(contrastRatio(color, c.surface) >= 3, stage);
+    for (const fg of [c.ink, c.inkMuted, c.accent, c.danger]) assert.ok(contrastRatio(fg, c.panel) >= 4.5, `${fg} on the panel`);
+    assert.ok(contrastRatio(c.over, c.accent) >= 1.8 && contrastRatio(c.over, c.surface) >= 1.8, 'over');
+  });
+
   test(`${theme.id}: words on a filled button clear 4.5:1 at both ends of its gradient`, () => {
     for (const bg of [theme.colors.accent, theme.colors.accentEnd]) assert.ok(contrastRatio(theme.colors.onAccent, bg) >= 4.5, bg);
   });

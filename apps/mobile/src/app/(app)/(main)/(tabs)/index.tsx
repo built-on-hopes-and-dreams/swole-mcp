@@ -34,7 +34,7 @@ import { useUserScope } from '../../../../user/UserScope';
  */
 export default function Dashboard() {
   const { profile } = useProfile();
-  const greeting = useClockValue(3_600_000, (now) => greetingAt(new Date(now).getHours()));
+  const greeting = useClockValue(QUARTER_MS, (now) => greetingAt(new Date(now).getHours()));
   const name = profile.displayName?.trim();
   return (
     <TabScreen
@@ -57,6 +57,9 @@ export default function Dashboard() {
     </TabScreen>
   );
 }
+
+/** The hour turns on a quarter somewhere: India is half an hour off, Nepal three quarters. */
+const QUARTER_MS = 900_000;
 
 /** By the phone's own clock. */
 const greetingAt = (hour: number) => (hour < 5 || hour >= 17 ? 'Good evening' : hour < 12 ? 'Good morning' : 'Good afternoon');

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
-import { IconButton } from '../../ui/IconButton';
-import { Body, Display, Label } from '../../ui/Text';
+import { PeriodHeader } from '../../ui/PeriodHeader';
+import { Body, Label } from '../../ui/Text';
 import { addMonths, dayTitle, monthGrid, monthOf, monthTitle, type MonthKey } from './month';
 
 const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -37,13 +37,11 @@ export function DayGrid({
   const cell = `${100 / 7}%` as const;
   return (
     <View style={{ gap: t.space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <IconButton glyph="arrow.back" accessibilityLabel="Month before" disabled={!!min && month <= monthOf(min)} onPress={() => setMonth(addMonths(month, -1))} />
-        <Display size={t.type.heading} numberOfLines={1} style={{ flex: 1, textAlign: 'center' }}>
-          {monthTitle(month, today.slice(0, 4))}
-        </Display>
-        <IconButton glyph="arrow.forward" accessibilityLabel="Month after" disabled={!!max && month >= monthOf(max)} onPress={() => setMonth(addMonths(month, 1))} />
-      </View>
+      <PeriodHeader
+        title={monthTitle(month, today.slice(0, 4))}
+        back={{ label: 'Month before', disabled: !!min && month <= monthOf(min), onPress: () => setMonth(addMonths(month, -1)) }}
+        next={{ label: 'Month after', disabled: !!max && month >= monthOf(max), onPress: () => setMonth(addMonths(month, 1)) }}
+      />
       <View style={{ flexDirection: 'row' }}>
         {WEEKDAY_INITIALS.map((d, i) => (
           <Label key={i} style={{ width: cell, textAlign: 'center' }}>

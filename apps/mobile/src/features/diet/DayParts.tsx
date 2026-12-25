@@ -5,8 +5,8 @@
  * "at least" where an entry lists no value). Pure: the screen passes the day (get_day) and callbacks.
  */
 import { memo } from 'react';
-import { Pressable, View } from 'react-native';
-import { DIET, NUTRIENTS, UNITS, shareOfReference, type CommandOutput, type DayKind, type LifestyleSettings, type NutrientId } from '@swole/shared';
+import { View } from 'react-native';
+import { DIET, NUTRIENTS, shareOfReference, type CommandOutput, type DayKind, type LifestyleSettings, type NutrientId } from '@swole/shared';
 import { useClock } from '../../lib/clock';
 import { clockOf } from '../lifestyle/time';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -21,7 +21,7 @@ import { Segmented } from '../../ui/Segmented';
 import { Body, Label } from '../../ui/Text';
 import { AgentRow } from '../live/AgentRow';
 import { IntakeChart, type FoodDay } from './IntakeChart';
-import { atLeast, energyNumber, energyText, grams, HIDDEN, nutrientAmount, portionText, type DietUnits } from './format';
+import { atLeast, energyText, grams, nutrientAmount, portionText, type DietUnits } from './format';
 import { LockedField } from '../../ui/LockedField';
 
 export type DayEntry = FoodDay['entries'][number];
@@ -36,7 +36,7 @@ export function pinnedNutrients(plans: CommandOutput<'get_nutrition_plan'> | nul
 /** The day's totals as a chart. Tap: every nutrient. */
 export const TotalsCard = memo(function TotalsCard({ day, units, hide, onOpen }: { day: FoodDay; units: DietUnits; hide: boolean; onOpen: () => void }) {
   return (
-    <Card onPress={onOpen} label="Every nutrient of this day">
+    <Card onPress={onOpen} hint="Opens every nutrient">
       <IntakeChart day={day} units={units} hide={hide} />
     </Card>
   );

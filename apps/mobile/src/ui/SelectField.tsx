@@ -1,7 +1,7 @@
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
-import { FieldFrame, fieldTextStyle } from './FieldFrame';
+import { FieldFrame, fieldTextStyle, type About } from './FieldFrame';
 import { useNameColumn, usePlace } from './FormGroup';
 import { useKeyboardsGone } from './keyboard/useKeyboardsGone';
 import { useOpenPicker, type PickerOption } from './picker/PickerHost';
@@ -21,18 +21,15 @@ export function SelectField<V extends string>({
   error,
   hint,
   about,
-  right,
 }: {
   label: string;
   value: V | null;
   options: readonly PickerOption<V>[];
   onChange: (value: V) => void;
   placeholder?: string;
-  about?: string;
+  about?: About;
   error?: string | null;
   hint?: string;
-  /** At the end of the label row (an info button). */
-  right?: ReactNode;
 }) {
   const t = useTheme();
   const place = usePlace();
@@ -65,7 +62,7 @@ export function SelectField<V extends string>({
   };
 
   return (
-    <FieldFrame label={label} about={about} covered={isOpen} error={error} hint={hint} right={right} labelRef={labelRef} boxRef={boxRef}>
+    <FieldFrame label={label} about={about} covered={isOpen} error={error} hint={hint} labelRef={labelRef} boxRef={boxRef}>
       <Pressable
         onPress={() => void show()}
         accessibilityRole="button"

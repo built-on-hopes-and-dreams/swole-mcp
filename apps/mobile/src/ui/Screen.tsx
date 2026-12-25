@@ -13,10 +13,10 @@ import { OverlayInsetProvider, useOverlayInset } from './overlayInset';
 
 /**
  * Standard screen: canvas background, safe areas, keyboard-aware scroll, and an optional footer
- * pinned under the content (primary action). The page scrolls on behind the status bar, darkening toward the
+ * pinned under the content (primary action). The page scrolls on behind the status bar, fading toward the
  * top edge so the clock stays readable. Scroll content and the footer clear anything floating at the bottom (the
  * In progress workout bar, ui/overlayInset); a non-scrolling screen's own list does that itself, with `useOverlayInset` inside the screen (ui/PageList).
- * The footer floats: the page runs on behind it, darkening toward the bottom edge, and pads its end by the
+ * The footer floats: the page runs on behind it, fading toward the bottom edge, and pads its end by the
  * footer's height, so its last row scrolls clear.
  *
  * With a `title` the page has a floating glass header (ui/FloatingHeader): it scrolls under the header and the

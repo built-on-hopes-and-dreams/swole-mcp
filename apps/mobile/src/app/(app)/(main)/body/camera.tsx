@@ -9,7 +9,8 @@ import { PhotoGate } from '../../../../features/photos/PhotoGate';
 import { POSE_LABEL } from '../../../../features/photos/poses';
 import { kickPhotoQueue, photoFiles, photoQueue, preparePicture } from '../../../../features/photos/service';
 import { keepPhoto } from '../../../../features/photos/store';
-import { PoseArt, useTheme } from '../../../../theme/ThemeProvider';
+import type { PoseId } from '../../../../theme/bodyArt';
+import { PoseArt, THEMES, Themed, useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { Screen } from '../../../../ui/Screen';
@@ -106,15 +107,10 @@ function Camera() {
       <View style={{ width, height, overflow: 'hidden' }}>
         <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} mode="picture" animateShutter={false} />
         {overlay.kind === 'ok' ? <Image source={{ uri: overlay.uri }} style={[StyleSheet.absoluteFill, { opacity: PHOTOS.overlayOpacity }]} resizeMode="cover" /> : null}
-        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
-          <PoseArt pose={pose} width={width * 0.8} height={height * 0.92} color={t.colors.accent} />
-        </View>
-        {grid ? <Grid width={width} height={height} /> : null}
-        {count != null ? (
-          <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
-            <Figure size={t.type.hero * 2}>{String(count)}</Figure>
-          </View>
-        ) : null}
+        {/* Lines on a live picture are light in every theme: a dark one is lost in a dim room. */}
+        <Themed theme={OVER_PICTURE}>
+          <Guides pose={pose} grid={grid} count={count} width={width} height={height} />
+        </Themed>
       </View>
       <View style={{ paddingHorizontal: t.space.lg, gap: t.space.md }}>
         <ChipWrap label="Pose">
@@ -138,6 +134,28 @@ function Camera() {
         )}
       </View>
     </View>
+  );
+}
+
+/** Volt: light, bright lines. */
+const OVER_PICTURE = THEMES[0];
+
+/** What is drawn over the live view: the pose to stand in, the grid, the self-timer's count. */
+function Guides({ pose, grid, count, width, height }: { pose: PoseId; grid: boolean; count: number | null; width: number; height: number }) {
+  const t = useTheme();
+  const middle = [StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }] as const;
+  return (
+    <>
+      <View style={middle} pointerEvents="none">
+        <PoseArt pose={pose} width={width * 0.8} height={height * 0.92} color={t.colors.accent} />
+      </View>
+      {grid ? <Grid width={width} height={height} /> : null}
+      {count != null ? (
+        <View style={middle} pointerEvents="none">
+          <Figure size={t.type.hero * 2}>{String(count)}</Figure>
+        </View>
+      ) : null}
+    </>
   );
 }
 

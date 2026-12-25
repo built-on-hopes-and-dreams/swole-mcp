@@ -5,28 +5,30 @@ import type { ThemeSourceColors, ThemeTint } from './theme.ts';
  * text colour clears WCAG AA on canvas, surface and raised, as Volt's do (theme.test.ts).
  */
 export const SLATE_COLORS: ThemeSourceColors = {
-  canvas: '#E8ECF1',
+  canvas: '#EDF0F4',
   surface: '#FFFFFF',
-  raised: '#EDF1F5',
-  edge: '#7B899C',
+  raised: '#DEE4EB',
+  panel: '#FFFFFF',
+  edge: '#728095',
   ink: '#1B2430',
-  inkMuted: '#526071',
+  inkMuted: '#4C5969',
   accent: '#3A5A80',
   accentEnd: '#51739C',
+  over: '#8FB0D6',
   onAccent: '#FFFFFF',
-  danger: '#B42335',
+  danger: '#AE2032',
   success: '#0B6B7E',
   onSuccess: '#FFFFFF',
   done: '#0B7038',
   onDone: '#FFFFFF',
-  gold: '#A67300',
+  gold: '#A06E00',
   silver: '#6B7786',
   bronze: '#A4551F',
-  skeleton: '#DCE2E9',
+  skeleton: '#CBD4DE',
   light: '#FFFFFF',
   shade: 'rgba(41,59,84,0.16)',
   // Pale, so the dark words that stay above it (a field's name, a count on a photo) read on it.
-  scrim: 'rgba(226,231,238,0.72)',
+  scrim: 'rgba(231,235,241,0.72)',
   setType: {
     warmup: '#8A5200',
     main: '#1B2430',
@@ -37,7 +39,7 @@ export const SLATE_COLORS: ThemeSourceColors = {
     cooldown: '#1D6B3E',
   },
   superset: ['#0B6B63', '#9A4600', '#7A3FB0', '#735C00', '#1F5FA8', '#A8246F'],
-  sleepStage: { awake: '#D98A00', light: '#6FA8E8', deep: '#2F4BC7', rem: '#8E6BD1', asleep: '#5B8FD6', out_of_bed: '#526071' },
+  sleepStage: { awake: '#B87400', light: '#4A8BD6', deep: '#2F4BC7', rem: '#8E6BD1', asleep: '#3F76C2', out_of_bed: '#4C5969' },
 };
 
 /** Slate's shares of the accent: lines a little lighter than Volt's, since dark on white reads stronger. */

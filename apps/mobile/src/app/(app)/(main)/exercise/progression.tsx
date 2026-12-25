@@ -140,12 +140,10 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
             options={stylesOf(ex).map((s) => ({ value: s, label: typeName(s, f.climb), sub: typeMoves(s, f.climb, ex) }))}
             value={f.style}
             onChange={(style) => setForm(restyled(f, style, ex, units, display))}
-            right={
-              <InfoButton
-                title="Progression type"
-                about={[{ text: 'Sets the targets from your last session, in every workout and template.' }, ...stylesOf(ex).map((s) => ({ name: typeName(s, f.climb), text: typeAbout(s, f.climb, ex), on: s === f.style }))]}
-              />
-            }
+            about={{
+              title: 'Progression type',
+              about: [{ text: 'Sets the targets from your last session, in every workout and template.' }, ...stylesOf(ex).map((s) => ({ name: typeName(s, f.climb), text: typeAbout(s, f.climb, ex), on: s === f.style }))],
+            }}
           />
           {climbs.length > 1 ? (
             <SelectField<ClimbMetric>

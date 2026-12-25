@@ -16,6 +16,8 @@ export interface ThemeTokens {
     surface: string;
     /** A step above surface: keys, cells, chips, pressed rows. */
     raised: string;
+    /** What opens over the app on a field: a list, wheels, a hold menu. */
+    panel: string;
     /** Hairlines and dividers between content: `surface` with the theme's accent mixed in (`defineTheme`, ADR 0038). */
     line: string;
     /**
@@ -31,6 +33,8 @@ export interface ThemeTokens {
     accentEnd: string;
     /** The accent at low strength: selected chips, tinted fills behind active things. Derived (ADR 0038). */
     accentSoft: string;
+    /** What is past a target, beside the accent that filled up to it (a bar's end, a ring's second lap): apart from the accent and from the empty track. */
+    over: string;
     /** The faint accent tint on a hero panel: its header, and the wash that falls from it. Well under `accentSoft`: a tint, not a fill. Derived (ADR 0038). */
     wash: string;
     /** Colour of the light thrown by lit things: primary actions, agent edits, the focused cell. Derived (ADR 0038). */
@@ -109,7 +113,7 @@ export interface ThemeTokens {
     typeBox: { fill: number; border: number; pressed: number };
     /** Floating glass (ui/Glass): how strongly it blurs what is under it (0–100). */
     glassBlur: number;
-    /** How dark a page gets behind its floating footer, at the bottom edge (0–1). */
+    /** How far a page fades to its canvas behind its floating footer, at the bottom edge (0–1). */
     edgeShade: number;
     /** How far a raised card stands off the page: its shadow's drop and blur, px. */
     elevation: { drop: number; blur: number };
@@ -150,7 +154,7 @@ export interface ThemeTokens {
     kickerGlyph: number;
     /** A choice's marks, px (ADR 0045): the radio ring at its end and the glyph or number that leads it. */
     mark: number;
-    /** A page's title (a tab's header, a page header, a step, the signed-in gate's error). */
+    /** The large words a page opens with (Home's greeting, a step, the signed-in gate's error). */
     page: number;
     /** A drawer's or sheet's title (the weigh-in, quick add and log sleep drawers). */
     title: number;
@@ -299,6 +303,10 @@ export const GLYPH_SLOTS = [
   'exit',
   'edit',
   'theme',
+  // Water: a glass, a bottle, and taking the last back.
+  'glass',
+  'bottle',
+  'undo',
   // Bottom control pane (one per tab).
   'tab.network',
   'tab.lifestyle',

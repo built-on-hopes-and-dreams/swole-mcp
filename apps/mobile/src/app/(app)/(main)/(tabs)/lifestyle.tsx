@@ -8,7 +8,7 @@ import { quiet, takeBackWater } from '../../../../features/diet/actions';
 import { followAutoStacks } from '../../../../features/diet/autoStacks';
 import { DayHeader } from '../../../../features/diet/DayHeader';
 import { atOnDay, useShownDay } from '../../../../features/diet/days';
-import { FoodCard } from '../../../../features/diet/FoodCard';
+import { FoodCard, type WaterStep } from '../../../../features/diet/FoodCard';
 import { useDietUnits, useFoodDay, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
 import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { measurementDue } from '../../../../features/body/rounds';
@@ -66,10 +66,10 @@ function LifestyleDay() {
   // Steps come only from the health store: with none linked, the line offers to link it.
   const linked = useLocal(engine, [HEALTH_LINK_TABLE], () => !!readLink(engine));
   const linkSteps = !linked && healthStore() ? () => router.push('/profile/health') : undefined;
-  const water = (add: boolean | 'bottle') => {
+  const water = (what: WaterStep) => {
     if (!food) return;
-    if (add === 'bottle') void quiet(engine, 'log_water', { bottles: 1, at: atOnDay(day, engine.now()) });
-    else if (add) void quiet(engine, 'log_water', { glasses: 1, at: atOnDay(day, engine.now()) });
+    if (what === 'bottle') void quiet(engine, 'log_water', { bottles: 1, at: atOnDay(day, engine.now()) });
+    else if (what === 'glass') void quiet(engine, 'log_water', { glasses: 1, at: atOnDay(day, engine.now()) });
     else void takeBackWater(engine, food.water, units);
   };
   return (

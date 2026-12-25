@@ -61,7 +61,7 @@ function Key({ work }: { work: ReadonlyMap<MuscleSlug, SideWork> }) {
   const { rest, worked } = paletteOf(t);
   return (
     <View style={{ gap: t.space.xs }}>
-      <View accessible accessibilityLabel="Grey muscles had no work. The brighter a muscle, the more of the work it took." style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+      <View accessible accessibilityLabel="Grey muscles had no work. The stronger a muscle's colour, the more of the work it took." style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
         <Label>No work</Label>
         <View style={{ flex: 1, height: t.effects.rail, borderRadius: t.radius.pill, backgroundImage: `linear-gradient(90deg, ${rest}, ${worked})` }} />
         <Label>Most work</Label>

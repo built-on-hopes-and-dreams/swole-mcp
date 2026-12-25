@@ -25,7 +25,8 @@ const ThemeContext = createContext<Theme>(THEMES[0]);
 /** The theme chosen on this phone (theme/chosen), for the whole app and what the phone draws around it (ADR 0002, 0075). */
 export function ThemeProvider({ children }: PropsWithChildren) {
   const id = useChosenTheme();
-  const theme = THEMES.find((x) => x.id === id) ?? THEMES[0];
+  const theme = id === null ? THEMES[0] : THEMES.find((x) => x.id === id);
+  if (!theme) throw new Error(`No theme named ${id}`);
   // The phone's own parts: its dialogs and pickers, the bars' icons, the keyboard on iOS.
   useEffect(() => Appearance.setColorScheme(theme.scheme), [theme.scheme]);
   // The native root view keeps the active theme's canvas, set while there is an Activity to paint

@@ -6,7 +6,7 @@ import { useTheme } from '../theme/ThemeProvider';
 /**
  * A ring that fills toward a target, clockwise from the top, in the accent gradient (ADR 0032), with
  * whatever the screen puts in its middle. Past the target it stays full and a second lap runs on in
- * the soft accent: "above target", never an alarm (lifestyle X-6: no red, no failure). No target:
+ * a softer tone: "above target", never an alarm (lifestyle X-6: no red, no failure). No target:
  * the empty track. `share` is value ÷ target.
  */
 export function TargetRing({ share, size, stroke: width, children, accessibilityLabel }: { share: number | null; size: number; /** The band's width, where the ring is small. */ stroke?: number; children?: ReactNode; accessibilityLabel: string }) {
@@ -27,7 +27,7 @@ export function TargetRing({ share, size, stroke: width, children, accessibility
         </Defs>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={t.colors.raised} strokeWidth={stroke} fill="none" />
         {first > 0 ? <Circle cx={size / 2} cy={size / 2} r={r} stroke="url(#ring)" strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${c * first} ${c}`} /> : null}
-        {over > 0 ? <Circle cx={size / 2} cy={size / 2} r={r} stroke={t.colors.accentSoft} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${c * over} ${c}`} /> : null}
+        {over > 0 ? <Circle cx={size / 2} cy={size / 2} r={r} stroke={t.colors.over} strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${c * over} ${c}`} /> : null}
       </Svg>
       {children}
     </View>

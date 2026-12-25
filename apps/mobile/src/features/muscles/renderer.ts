@@ -13,6 +13,7 @@ export interface BodyInk {
   rest: Rgb;
   worked: Rgb;
   lit: Rgb;
+  rim: Rgb;
 }
 
 export interface BodyRenderer {
@@ -131,7 +132,7 @@ export function createBodyRenderer(gl: BodyGL, mesh: BodyMesh, ink: BodyInk): Bo
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.clearColor(0, 0, 0, 0);
-  for (const [to, c] of [[u.rest, ink.rest], [u.worked, ink.worked], [u.lit, ink.lit], [u.rim, ink.lit]] as const) gl.uniform3f(to, c[0], c[1], c[2]);
+  for (const [to, c] of [[u.rest, ink.rest], [u.worked, ink.worked], [u.lit, ink.lit], [u.rim, ink.rim]] as const) gl.uniform3f(to, c[0], c[1], c[2]);
   const triangles = mesh.triangleCount * 3;
 
   return {

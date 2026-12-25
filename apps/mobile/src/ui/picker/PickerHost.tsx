@@ -31,7 +31,7 @@ export interface PickerOption<V extends string = string> {
 }
 
 export interface PickerRequest<V extends string = string> {
-  /** Field label, re-drawn sharp above the darkened app at its on-screen position. */
+  /** Field label, re-drawn sharp above the dimmed app at its on-screen position. */
   label: string;
   labelRect: Rect;
   /** The field's name stands beside it (a row of a group), as body text. */
@@ -49,7 +49,7 @@ export interface PickerRequest<V extends string = string> {
 }
 
 /**
- * Anything else anchored on a field (duration wheels, …): the same layer (darkened app, tap outside to
+ * Anything else anchored on a field (duration wheels, …): the same layer (dimmed app, tap outside to
  * close, back, fade) around a panel the caller draws. `centerAt` is the y inside the panel that
  * lands on the anchor's vertical centre, so a wheel's selected row sits exactly where the value was.
  */
@@ -80,8 +80,8 @@ type Layer = { id: number; kind: 'list'; request: PickerRequest } | { id: number
 let layerIds = 0;
 
 /**
- * One anchored layer for the whole app (mounted once in the root layout), over the app darkened
- * by the shared `Backdrop` (inputs and dropdowns darken; reordering blurs).
+ * One anchored layer for the whole app (mounted once in the root layout), over the app dimmed
+ * by the shared `Backdrop` (inputs and dropdowns dim; reordering blurs).
  */
 export function PickerHost({ children }: PropsWithChildren) {
   const [layer, setLayer] = useState<Layer | null>(null);
@@ -201,7 +201,9 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   const labelTop = top - (request.anchor.y - request.labelRect.y);
   const words = Math.max(...request.options.map((o) => (o.label.length + (o.detail ? o.detail.length + 1 : 0)) * LETTER_W + (o.mark ? MARK_W : 0)));
   const width = Math.min(win.width - 2 * t.space.md, Math.max(request.anchor.width, request.width ?? 0, words + TICK_W + 2 * FIELD_PAD));
-  const left = Math.max(t.space.md, Math.min(request.anchor.x, win.width - width - t.space.md));
+  // A list wider than its field keeps the edge nearest the screen's: the field's right one on the right half, else its left.
+  const onRight = request.anchor.x + request.anchor.width / 2 > win.width / 2;
+  const left = Math.max(t.space.md, Math.min(onRight ? request.anchor.x + request.anchor.width - width : request.anchor.x, win.width - width - t.space.md));
   const selectedIndex = Math.max(0, request.options.findIndex((o) => o.value === request.selected));
   const initialOffset = Math.max(0, Math.min(selectedIndex * ROW - ROW * 2, request.options.length * ROW - rows * ROW));
 

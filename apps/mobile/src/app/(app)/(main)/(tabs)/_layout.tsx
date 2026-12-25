@@ -14,7 +14,7 @@ export const unstable_settings = { initialRouteName: 'index' };
  * does (ADR 0064: a swipe between tabs took drags meant for the page). Expo Router's own top tabs
  * (`expo-router/js-top-tabs`: react-native-tab-view over react-native-pager-view) with the bar at
  * the bottom, our `ControlPane` as the bar and swiping off. The pane floats: pages run to the screen's bottom edge
- * behind it and pad their end by its height (`useBottomSpace`). Every tab is drawn at launch with its title over a skeleton (`TabBody`, ADR 0044); its content draws the
+ * behind it and pad their end by its height (`useBottomSpace`). Every tab is drawn at launch over a skeleton (`TabBody`, ADR 0044); its content draws the
  * first time it's opened. Screens pushed from a tab (workout, profile, …)
  * live in the parent stack and cover the pane.
  */

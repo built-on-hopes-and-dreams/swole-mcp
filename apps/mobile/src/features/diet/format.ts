@@ -73,6 +73,9 @@ export function portionText(e: { quantity: number; portion: { label: string; bas
 }
 
 /** Water in the fluid unit: "1.5 L", "750 ml". */
+/** A cup's size: whole millilitres where the user counts in litres, since "0.25 L" is no size a glass has on it. */
+export const cupText = (m3: number, units: DietUnits) => waterText(m3, units.fluid === 'l' && m3 < 0.001 ? { ...units, fluid: 'ml' } : units);
+
 export const waterText = (m3: number, units: DietUnits) => `${round2(fromSI(units.fluid, m3)).toLocaleString('en')} ${UNITS[units.fluid].symbol}`;
 const round2 = (x: number) => Math.round(x * 100) / 100;
 

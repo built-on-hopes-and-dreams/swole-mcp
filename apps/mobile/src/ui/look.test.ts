@@ -26,7 +26,6 @@ const MAY: Record<string, string> = {
   'features/workout/WorkoutTitleInput.tsx': 'the title turns into a box while it is edited',
   'features/calendar/MonthPage.tsx': 'the outline is data: today, food logged',
   'features/muscles/MuscleReadout.tsx': 'a color scale',
-  'features/diet/FoodCard.tsx': 'a radio mark',
   'features/social/ShareComposer.tsx': 'the picture that is shared, not a card on the page',
   'app/(app)/(main)/diet/scan.tsx': "the camera's frame",
 };

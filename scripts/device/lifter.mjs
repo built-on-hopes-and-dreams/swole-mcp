@@ -2,5 +2,3 @@
 export const LIFTER = { email: 'lifter@swole.test', password: 'Lift-check-1', username: 'checklifter', name: 'Check Lifter' };
 /** Their template. */
 export const PLAN = 'Upper and core';
-/** Someone who has just finished signing up: no workouts, no friends. */
-export const NEWCOMER = { email: 'newcomer@swole.test', password: 'Lift-check-2', username: 'newhere', name: 'New Here' };

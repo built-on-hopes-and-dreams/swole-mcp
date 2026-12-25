@@ -26,7 +26,7 @@ export const accentFill = (t: Theme, pressed = false): ViewStyle =>
 /** The accent's soft tint as a fill nothing shows through, for what floats over a page. */
 export const softFill = (t: Theme): ViewStyle => ({ backgroundColor: t.colors.raised, backgroundImage: `linear-gradient(${t.colors.accentSoft}, ${t.colors.accentSoft})` });
 
-/** The page darkening toward a screen's edge, under what stands there (the status bar, the footer) and never cut off. */
+/** The page fading toward a screen's edge, under what stands there (the status bar, the footer) and never cut off. */
 export const edgeFade = (t: Theme, edge: 'top' | 'bottom'): ViewStyle => ({
   backgroundImage: `linear-gradient(${edge === 'top' ? 0 : 180}deg, ${withAlpha(t.colors.canvas, 0)}, ${withAlpha(t.colors.canvas, t.effects.edgeShade)}${edge === 'top' ? ' 50%' : ''})`,
 });

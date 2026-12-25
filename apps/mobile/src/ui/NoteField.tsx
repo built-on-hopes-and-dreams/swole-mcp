@@ -24,7 +24,7 @@ export function NoteField({
   onCommit: (v: string) => void;
   placeholder: string;
   autoFocus?: boolean;
-  /** FocusDim group lit while focused (the rest of the screen darkens). */
+  /** FocusDim group lit while focused (the rest of the screen fades back). */
   spotlight?: string;
 }) {
   const t = useTheme();

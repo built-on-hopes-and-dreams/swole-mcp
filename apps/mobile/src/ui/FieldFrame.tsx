@@ -2,9 +2,12 @@ import type { ComponentRef, PropsWithChildren, ReactNode, Ref } from 'react';
 import { View, type TextStyle, type ViewStyle } from 'react-native';
 import { useTheme, type Theme } from '../theme/ThemeProvider';
 import { GroupRow, useNameColumn, usePlace } from './FormGroup';
-import { InfoButton } from './InfoButton';
+import { InfoButton, type AboutItem } from './InfoButton';
 import { controlHeight, controlRadius, tuck } from './nest';
 import { Body, Label } from './Text';
+
+/** What a field's ⓘ says: a line, or a sheet of its own with several things named. */
+export type About = string | { title: string; about: readonly AboutItem[] };
 
 /**
  * The one look every form input shares: label on top, a value box in the color behind it with a soft outline,
@@ -27,7 +30,7 @@ export function FieldFrame({
 }: PropsWithChildren<{
   label: string;
   /** What it means or is used for, behind an ⓘ beside the name: the form itself only names things. */
-  about?: string;
+  about?: About;
   active?: boolean;
   /** A list or wheels lie on the box: its name is lit, and the box draws no outline that would show around them. */
   covered?: boolean;
@@ -51,7 +54,7 @@ export function FieldFrame({
       <View ref={labelRef} collapsable={false} style={{ flexShrink: 1 }}>
         {beside ? <Body tone={tone}>{label}</Body> : <Label tone={tone}>{label}</Label>}
       </View>
-      {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
+      {about ? <InfoButton {...(typeof about === 'string' ? { title: label, about: [{ text: about }] } : about)} /> : null}
     </View>
   );
   const box = (
@@ -68,7 +71,7 @@ export function FieldFrame({
     return (
       <GroupRow>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', ...(trailing ? { flex: 1 } : { width: about || right ? column + ABOUT_W : column }) }}>
+          <View style={trailing ? { flex: 1 } : { width: about ? column + ABOUT_W : column }}>
             {name}
             {right}
           </View>

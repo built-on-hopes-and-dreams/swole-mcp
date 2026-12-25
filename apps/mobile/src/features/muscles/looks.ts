@@ -11,9 +11,11 @@ export interface BodyPalette {
   rest: string;
   worked: string;
   lit: string;
+  /** The light its edges catch. */
+  rim: string;
 }
 
-export const paletteOf = (t: ThemeTokens): BodyPalette => ({ rest: mixColor(t.colors.raised, t.colors.inkMuted, 0.42), worked: t.colors.accent, lit: t.colors.ink });
+export const paletteOf = (t: ThemeTokens): BodyPalette => ({ rest: mixColor(t.colors.raised, t.colors.inkMuted, 0.42), worked: t.colors.accent, lit: t.colors.ink, rim: t.colors.light });
 
 /** How solid a muscle is while another is chosen. */
 const SEEN_THROUGH = 0.34;
@@ -41,5 +43,5 @@ export function bodyLooks(slugs: readonly MuscleSlug[], work: ReadonlyMap<Muscle
 }
 
 /** The colours the renderer mixes them from. */
-export const inkOf = (p: BodyPalette) => ({ rest: rgbOf(p.rest), worked: rgbOf(p.worked), lit: rgbOf(p.lit) });
+export const inkOf = (p: BodyPalette) => ({ rest: rgbOf(p.rest), worked: rgbOf(p.worked), lit: rgbOf(p.lit), rim: rgbOf(p.rim) });
 const rgbOf = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
