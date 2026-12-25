@@ -50,11 +50,11 @@ function ShelfRow({ children }: PropsWithChildren) {
   );
 }
 
-/** Card widths for a shelf: exercises show a little over two cards, plans a little over one. */
+/** Card widths for a shelf: exercises show almost two cards (their names need the width), plans a little over one. */
 export function useShelfWidths() {
   const t = useTheme();
   const inner = usePageWidth();
-  return { small: Math.round((inner - t.space.md) / 2.3), wide: Math.round((inner - t.space.md) / 1.25) };
+  return { small: Math.round((inner - t.space.md) / 1.9), wide: Math.round((inner - t.space.md) / 1.25) };
 }
 
 /** A card on a shelf: springs on press, opens what it shows. */

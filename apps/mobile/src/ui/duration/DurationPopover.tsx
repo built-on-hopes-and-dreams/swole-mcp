@@ -21,6 +21,8 @@ export interface DurationPopoverOptions {
   /** Adds a small "Clear"/"Off" action under the wheels. */
   onClear?: () => void;
   clearLabel?: string;
+  /** Opened from a form's field, not a cell (PopoverRequest). */
+  field?: boolean;
 }
 
 /**
@@ -46,10 +48,12 @@ export function useDurationPopover() {
       const Wheel = captureFlatList(dial, WHEEL_ROW, WHEEL_PAD);
       let cleared = false;
       let picker: TimerPickerRef | null = null;
-      const panelW = hours ? 264 : 188;
+      const least = hours ? 264 : 188;
+      const panelW = o.field ? Math.max(least, width) : least;
       popover({
         anchor: { x, y, width, height },
         ...wheelPanelSize(panelW, !!o.onClear),
+        field: o.field,
         onClose: () => {
           const sec = toCommit({ before: o.value, shown: dial.freeze(), cleared });
           if (sec !== null) o.onCommit(sec);

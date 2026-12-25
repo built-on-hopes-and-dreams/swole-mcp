@@ -27,8 +27,7 @@ import { Shelf, useShelfWidths } from '../../../../features/library/Shelf';
 import { WorkoutTile } from '../../../../features/library/tiles';
 import { useWorkoutCount, useWorkoutHistory } from '../../../../features/workout/history';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { Screen } from '../../../../ui/Screen';
-import { TabBody } from '../../../../ui/TabSkeleton';
+import { TabScreen } from '../../../../ui/TabScreen';
 import { Body } from '../../../../ui/Text';
 import { useCardWidth } from '../../../../ui/page';
 
@@ -43,11 +42,9 @@ const WORKOUT_SHELF = 10;
  */
 export default function Progress() {
   return (
-    <Screen title="Progress" root>
-      <TabBody tab="progress">
-        <ProgressContent />
-      </TabBody>
-    </Screen>
+    <TabScreen tab="progress">
+      <ProgressContent />
+    </TabScreen>
   );
 }
 

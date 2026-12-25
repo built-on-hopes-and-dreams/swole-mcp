@@ -1,6 +1,6 @@
 # Friends and sharing
 
-**Status:** in progress (branch claude/friends)
+**Status:** live since app build 11 (not built: what goes in Achievements, own photos on posts, a feed that updates by itself)
 **Owner area:** mobile | api | shared | db
 
 ## What

@@ -1,11 +1,9 @@
-import { Image } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { bestMedal, recordAchievements, type ExerciseSummary, type RoutineOverview, type Workout, type WorkoutExercise } from '@swole/shared';
-import { env } from '../../lib/env';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { Body, Label } from '../../ui/Text';
-import { exerciseImageUrl } from '../exercises/images';
+import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { AgentField } from '../live/AgentField';
 import type { LibraryExercise } from '../exercises/library';
 import { exerciseLine, historyLine } from '../exercises/present';
@@ -18,24 +16,19 @@ import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { Tile } from './Shelf';
 
 /**
- * An exercise on the Library shelf: its catalogue photo over a plate of its kind (an exercise of
- * your own has no photo, and the plate shows while a photo loads or offline), the name, what it
+ * An exercise on the Library shelf: its photo, the name, what it
  * uses and works, and your last session with it. A star marks a favourite.
  */
 export function ExerciseTile({ exercise: e, stats, favorite, width, onPress }: { exercise: LibraryExercise; stats: ExerciseSummary | undefined; favorite: boolean; width: number; onPress: () => void }) {
   const t = useTheme();
-  const url = exerciseImageUrl(e.imagePath, env.supabaseUrl);
   const history = historyLine(stats);
-  const art = Math.round(width * 0.72);
-  // The marks on the photo share the center of the card's corners.
-  const corner = t.radius.lg - (t.type.kickerGlyph / 2 + t.space.xs);
+  // The marks on the photo, inside its corners.
+  const edge = t.space.xs;
   return (
-    <Tile width={width} onPress={onPress} accessibilityLabel={[e.name, exerciseLine(e), history, favorite ? 'Favourite' : null].filter(Boolean).join(', ')}>
-      <View style={{ height: art, backgroundColor: t.colors.raised, alignItems: 'center', justifyContent: 'center' }}>
-        <Glyph name="dumbbell" size={art / 3} color={t.colors.edge} />
-        {url ? <Image source={url} cachePolicy="memory-disk" contentFit="cover" transition={t.motion.base} style={StyleSheet.absoluteFill} /> : null}
+    <Tile width={width} onPress={onPress} accessibilityLabel={[e.name, exerciseLine(e), history, favorite ? 'Favourite' : null].filter(Boolean).join(', ')} style={{ padding: t.space.md, gap: t.space.sm }}>
+      <ExercisePhoto imagePath={e.imagePath} style={{ aspectRatio: 3 / 2 }}>
         {favorite || e.custom ? (
-          <View style={{ position: 'absolute', top: corner, left: corner, right: corner, flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View style={{ position: 'absolute', top: edge, left: edge, right: edge, flexDirection: 'row', justifyContent: 'space-between' }}>
             {e.custom ? <Badge text="Yours" /> : <View />}
             {favorite ? (
               // An agent's change to the favourite (through MCP) lights the star, as on the list's rows.
@@ -47,9 +40,9 @@ export function ExerciseTile({ exercise: e, stats, favorite, width, onPress }: {
             ) : null}
           </View>
         ) : null}
-      </View>
-      <View style={{ padding: t.space.sm, gap: t.space.xs, flex: 1 }}>
-        <Body style={{ fontWeight: '700' }} numberOfLines={2}>
+      </ExercisePhoto>
+      <View style={{ gap: t.space.xs }}>
+        <Body weight="700" numberOfLines={2}>
           {e.name}
         </Body>
         <Label tone="muted" numberOfLines={1}>

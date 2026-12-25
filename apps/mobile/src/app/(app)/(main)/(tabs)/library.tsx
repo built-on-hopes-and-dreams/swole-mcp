@@ -14,8 +14,7 @@ import { useTemplateChoices, useTemplateEditor } from '../../../../features/temp
 import { starterSeed } from '../../../../features/templates/starters';
 import { useOpenTemplateEditor } from '../../../../features/templates/useOpenEditor';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { Screen } from '../../../../ui/Screen';
-import { TabBody } from '../../../../ui/TabSkeleton';
+import { TabScreen } from '../../../../ui/TabScreen';
 
 /** How many exercises the shelf shows before See all. */
 const EXERCISE_SHELF = 12;
@@ -29,11 +28,9 @@ const EXERCISE_SHELF = 12;
  */
 export default function Library() {
   return (
-    <Screen title="Library" root>
-      <TabBody tab="library">
-        <Shelves />
-      </TabBody>
-    </Screen>
+    <TabScreen tab="library">
+      <Shelves />
+    </TabScreen>
   );
 }
 

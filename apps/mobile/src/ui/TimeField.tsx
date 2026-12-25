@@ -36,7 +36,7 @@ export function TimeField({
   const grouped = usePlace() !== 'none';
   const shown = value ? clock(value) : optional ? 'None' : 'Choose';
   return (
-    <FieldFrame label={label} active={isOpen} error={error} boxRef={popover.ref}>
+    <FieldFrame label={label} covered={isOpen} error={error} boxRef={popover.ref}>
       <Pressable
         onPress={() =>
           void popover.open({

@@ -19,7 +19,7 @@ import { CalendarSheet } from './CalendarSheet';
 import { NutrientsSheet, pinnedNutrients } from './DayParts';
 import { dayTitle } from './days';
 import { copyDay, copyEntries, copyMeal, deleteEntries, moveEntry, saveMealFrom } from './entryActions';
-import type { FoodDay } from './FoodCard';
+import type { FoodDay } from './IntakeChart';
 import type { DietUnits } from './format';
 import { useSettingsOf } from './settings';
 

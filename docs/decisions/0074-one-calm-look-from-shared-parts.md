@@ -14,18 +14,21 @@ And how: "i dont want minimum change, i want common components to be extracted s
 
 | Look | One place |
 |---|---|
-| Page: header, footer, edges | `Screen` (`FloatingHeader`, `edgeFade`), `PageList` for a page that is a list, `PageTitle` for Home |
+| Page: header, footer, edges | `Screen` (`FloatingHeader`, `edgeFade`), `PageList` for a page that is a list, `TabScreen` for a main tab, `PageTitle` for Home's greeting |
 | A surface (card, group, tile): fill, corners, shadow | `cardLook` in `energy.ts`, used by `Card`, `FormGroup`, `TileGrid` |
 | Rows and the line between them | `FormGroup`, `GroupRow`, `RowLine`; `NavRow`, `ToggleRow`, `SettingRow`, `ChoiceGroup` |
 | Names of parts | `Section`, `Heading` (small, over a group), `SectionTitle` (large, on Home and the tabs) |
 | Inputs at rest, edited, wrong | `FieldFrame` (`Field`, `SelectField`, `DateField`, `TimeField`, `DurationField`); numbers: `NumberCell` in `CellField` |
-| What opens from an input | `picker/panel.ts` |
+| What opens from an input | `picker/panel.ts`: with the field's own corners, on its edges |
+| An exercise's photo | `ExercisePhoto` |
+| Amounts against a target | `TargetRing`, `TargetBar`; a day's food: `IntakeChart` |
 | Corners inside corners | `nest.ts` |
 | Buttons and chips | `Button`, `TextButton`, `Chip` (`softFill`) |
 | Words | `Text.tsx`: written as they are read, never in caps; the condensed face is for numbers only (`Figure`) |
 
 - **The page is one sheet from edge to edge.** It runs on behind the glass header, the status bar, the footer's button and the tabs, and darkens toward the edges. Nothing
   cuts it off with a bar. So whatever floats over a page is solid: a button that is off, or a soft one, never lets the page's text show through.
+- **A main tab has no title** ("the tab already shows what screen we r on"): no header either, its content starts under the status bar. Home greets you by name instead.
 - **Nothing has an outline at rest** but a lone input on a page and a tick box: a group is its rows' frame. An outline means "you are in it" or "this is wrong".
 - **A group knows it is one.** Controls ask `usePlace()` and drop their own frame, so the same `SelectField` stands alone or is a row, with nothing passed in.
 - **One of a few is `Segmented` or a dropdown; chips are for several at once** or for short lists that wrap.

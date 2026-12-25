@@ -65,7 +65,7 @@ export function SelectField<V extends string>({
   };
 
   return (
-    <FieldFrame label={label} about={about} active={isOpen} error={error} hint={hint} right={right} labelRef={labelRef} boxRef={boxRef}>
+    <FieldFrame label={label} about={about} covered={isOpen} error={error} hint={hint} right={right} labelRef={labelRef} boxRef={boxRef}>
       <Pressable
         onPress={() => void show()}
         accessibilityRole="button"

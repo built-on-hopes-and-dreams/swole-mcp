@@ -16,6 +16,7 @@ export function FieldFrame({
   label,
   about,
   active,
+  covered,
   hint,
   error,
   right,
@@ -28,6 +29,8 @@ export function FieldFrame({
   /** What it means or is used for, behind an ⓘ beside the name: the form itself only names things. */
   about?: string;
   active?: boolean;
+  /** A list or wheels lie on the box: its name is lit, and the box draws no outline that would show around them. */
+  covered?: boolean;
   hint?: ReactNode;
   error?: string | null;
   /** Shown at the end of the label row (a counter, an age). */
@@ -42,7 +45,7 @@ export function FieldFrame({
   const column = useNameColumn();
   const beside = place === 'group' && column !== null;
   const look: BoxLook = place === 'none' ? 'outlined' : place === 'group' ? 'plain' : 'filled';
-  const tone = error ? 'danger' : active ? 'accent' : beside ? 'ink' : 'muted';
+  const tone = error ? 'danger' : active || covered ? 'accent' : beside ? 'ink' : 'muted';
   const name = (
     <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
       <View ref={labelRef} collapsable={false} style={{ flexShrink: 1 }}>
@@ -52,7 +55,7 @@ export function FieldFrame({
     </View>
   );
   const box = (
-    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), beside ? { flex: trailing ? undefined : 1, marginRight: tuck(t), marginVertical: t.space.nest - t.space.sm } : look === 'plain' ? { marginHorizontal: -FIELD_PAD } : null]}>
+    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), covered && { borderColor: 'transparent' }, beside ? { flex: trailing ? undefined : 1, marginRight: tuck(t), marginVertical: t.space.nest - t.space.sm } : look === 'plain' ? { marginHorizontal: -FIELD_PAD } : null]}>
       {children}
     </View>
   );

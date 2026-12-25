@@ -12,14 +12,14 @@ import { useTrainingWindow } from '../../../../features/workout/useTrainingWindo
 import { MusclesTrained } from '../../../../features/muscles/MusclesTrained';
 import { TrainingCalendar } from '../../../../features/calendar/TrainingCalendar';
 import { CouldntSync, WaitingOnSync } from '../../../../features/sync/CouldntSync';
+import { useClockValue } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
 import { PrimaryButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageTitle } from '../../../../ui/PageTitle';
 import { SectionTitle } from '../../../../ui/SectionTitle';
-import { Screen } from '../../../../ui/Screen';
-import { TabBody } from '../../../../ui/TabSkeleton';
+import { TabScreen } from '../../../../ui/TabScreen';
 import { TextButton } from '../../../../ui/TextButton';
 import { Label } from '../../../../ui/Text';
 import { AgentRow } from '../../../../features/live/AgentRow';
@@ -28,32 +28,40 @@ import { useLiveAdding } from '../../../../data/useMarks';
 import { useUserScope } from '../../../../user/UserScope';
 
 /**
- * Home: one focal action (resume, today's routine workout, or start), what routines have next,
+ * Home: a greeting with your name, one focal action (resume, today's routine workout, or start), what routines have next,
  * the last 7, 14 or 30 days in numbers, the month of training as a calendar (ADR 0041), and the muscles
  * trained in those days on the 3D body, with the balance between them under it (ADR 0067).
  */
 export default function Dashboard() {
   const { profile } = useProfile();
+  const greeting = useClockValue(3_600_000, (now) => greetingAt(new Date(now).getHours()));
+  const name = profile.displayName?.trim();
   return (
-    <Screen>
-      <PageTitle
-        title="Dashboard"
-        action={
-          <Link href="/profile" asChild>
-            <Pressable accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={8}>
-              <Avatar uri={profile.avatarUrl} size={40} />
-            </Pressable>
-          </Link>
-        }
-      />
-      <TabBody tab="index">
-        <Home />
-      </TabBody>
-    </Screen>
+    <TabScreen
+      tab="index"
+      top={
+        <PageTitle
+          kicker={name ? greeting : undefined}
+          title={name || greeting}
+          action={
+            <Link href="/profile" asChild>
+              <Pressable accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={8}>
+                <Avatar uri={profile.avatarUrl} size={40} />
+              </Pressable>
+            </Link>
+          }
+        />
+      }
+    >
+      <Home />
+    </TabScreen>
   );
 }
 
-/** Everything under the title. */
+/** By the phone's own clock. */
+const greetingAt = (hour: number) => (hour < 5 || hour >= 17 ? 'Good evening' : hour < 12 ? 'Good morning' : 'Good afternoon');
+
+/** Everything under the greeting. */
 function Home() {
   const t = useTheme();
   const { units } = useProfile();

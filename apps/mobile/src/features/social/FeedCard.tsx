@@ -1,9 +1,7 @@
 import { memo, useMemo } from 'react';
 import { router } from 'expo-router';
-import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { bestMedal, perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout } from '@swole/shared';
-import { env } from '../../lib/env';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { useAgo } from '../../ui/Ago';
 import { Avatar } from '../../ui/Avatar';
@@ -15,7 +13,7 @@ import { cardLook } from '../../ui/energy';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { useExerciseLookup } from '../exercises/catalog';
 import type { LibraryExercise } from '../exercises/library';
-import { exerciseImageUrl } from '../exercises/images';
+import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { exerciseNames } from '../templates/format';
 import { durationOf, headlineOf, supportingStats, workoutStats } from '../workout/format';
 import { STAT_GLYPH, ScoreFace } from '../workout/RecapParts';
@@ -130,8 +128,8 @@ export function PostScore({ workout: w, units, whole, facts }: { workout: Shared
 export function PostPhotos({ workout: w, lookup }: { workout: SharedWorkout; lookup: PostCatalog }) {
   const t = useTheme();
   const photos = w.exercises.flatMap((e) => {
-    const url = exerciseImageUrl(lookup(e.exerciseId)?.imagePath ?? null, env.supabaseUrl);
-    return url ? [{ id: e.id, url }] : [];
+    const imagePath = lookup(e.exerciseId)?.imagePath;
+    return imagePath ? [{ id: e.id, imagePath }] : [];
   });
   if (photos.length === 0) return null;
   const shown = photos.slice(0, COVER_PHOTOS);
@@ -139,14 +137,13 @@ export function PostPhotos({ workout: w, lookup }: { workout: SharedWorkout; loo
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', gap: t.space.xs }}>
       {shown.map((p, i) => (
-        <View key={p.id} style={{ flex: 1, aspectRatio: 1, borderRadius: t.radius.md, overflow: 'hidden', backgroundColor: t.colors.raised }}>
-          <Image source={p.url} cachePolicy="memory-disk" contentFit="cover" transition={t.motion.base} style={StyleSheet.absoluteFill} />
+        <ExercisePhoto key={p.id} imagePath={p.imagePath} style={{ flex: 1, aspectRatio: 1 }}>
           {i === shown.length - 1 && more > 0 ? (
             <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.scrim }]}>
               <Kicker tone="ink">{`+${more}`}</Kicker>
             </View>
           ) : null}
-        </View>
+        </ExercisePhoto>
       ))}
     </View>
   );

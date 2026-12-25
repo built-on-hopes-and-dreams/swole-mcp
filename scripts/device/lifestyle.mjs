@@ -28,6 +28,8 @@ export function lifestyleOf(now) {
     out.push(['log_food', { at: at(d, '08:00'), items: [meal('Oats with whey and banana', 520, 38, 68, 10, 9)] }]);
     out.push(['log_food', { at: at(d, '13:00'), items: [meal('Two rotis, dal and curd', 560, 26, 82, 13, 14), meal('Paneer bhurji', 320, 21, 8, 23, 2)] }]);
     for (const time of ['07:30', '09:30', '11:00', '12:30', '14:00']) out.push(['log_water', { glasses: 1, at: at(d, time) }]);
+    // Yesterday goes past its targets, so that shows too.
+    if (d === 1) out.push(['log_food', { at: at(d, '16:00'), items: [meal('Biryani at a wedding', 900, 35, 110, 34, 5)] }]);
     if (d > 0) out.push(['log_food', { at: at(d, '20:00'), items: [meal('Chicken curry with rice', 760, 52, 88, 20, 7)] }]);
   }
   out.push(plan);

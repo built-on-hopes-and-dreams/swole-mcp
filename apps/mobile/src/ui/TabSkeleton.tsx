@@ -10,9 +10,8 @@ const PULSE_MS = 700;
 const DIM = 0.55;
 
 /**
- * A tab page's content (ADR 0044). Every tab is drawn at launch with its own header (its real
- * title) and this in place of its content, so opening one always lands on the page's title over a
- * skeleton, never a blank page. The content draws a frame after the tab is first focused (the frame
+ * A tab page's content (ADR 0044). Every tab is drawn at launch with this in place of
+ * its content (Home under its greeting), so opening one always lands on a skeleton, never a blank page. The content draws a frame after the tab is first focused (the frame
  * lets the switch itself paint before the content mounts) and stays drawn. The tab selected at
  * launch draws its content straight away, even under a screen opened on top of it.
  */

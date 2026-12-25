@@ -47,7 +47,7 @@ export function DurationField({
   const short = trailing && place === 'group' && column !== null;
   const shown = value === null ? (none ?? 'Choose') : formatDuration(value);
   return (
-    <FieldFrame label={label} about={about} active={isOpen} error={error} hint={hint} trailing={trailing} boxRef={popover.ref}>
+    <FieldFrame label={label} about={about} covered={isOpen} error={error} hint={hint} trailing={trailing} boxRef={popover.ref}>
       <Pressable
         onPress={() => {
           setOpen(true);
@@ -60,6 +60,7 @@ export function DurationField({
             onClose: () => setOpen(false),
             onClear: none ? () => value !== null && onChange(null) : undefined,
             clearLabel: none,
+            field: true,
           });
         }}
         accessibilityRole="button"

@@ -9,7 +9,7 @@ import { captureFlatList } from './captureFlatList';
 import { clockSec, createDialCapture, secClock, splitSec, rowAtOffset } from './dialCapture';
 import { WHEEL_PAD, WHEEL_ROW, WheelPanel, dialTick, wheelPanelSize, wheelStyles } from './WheelPanel';
 
-const WIDTH = 188;
+const LEAST_W = 188;
 const LAST = 24 * 3600 - 60; // 23:59
 
 export interface ClockPopoverOptions {
@@ -43,11 +43,13 @@ export function useClockPopover() {
       const start = clockSec(o.value || o.start);
       const dial = createDialCapture({ start, maxSec: LAST, units: ['hours', 'minutes'] });
       const Wheel = captureFlatList(dial, WHEEL_ROW, WHEEL_PAD, rowAtOffset);
+      const panelW = Math.max(LEAST_W, width);
       let cleared = false;
       o.onOpen();
       popover({
         anchor: { x, y, width, height },
-        ...wheelPanelSize(WIDTH, !!o.onClear),
+        ...wheelPanelSize(panelW, !!o.onClear),
+        field: true,
         onClose: () => {
           const shown = secClock(dial.freeze());
           o.onClose();
@@ -55,7 +57,7 @@ export function useClockPopover() {
         },
         render: (close) => (
           <WheelPanel
-            width={WIDTH}
+            width={panelW}
             clearLabel={o.onClear ? o.clearLabel : undefined}
             onClear={() => {
               cleared = true;

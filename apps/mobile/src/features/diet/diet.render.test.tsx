@@ -11,10 +11,11 @@ import { KCAL } from '@swole/shared';
 import { scope } from '../../../test/stubs/user-scope';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
-import { FoodCard, type FoodDay } from './FoodCard';
+import { FoodCard } from './FoodCard';
+import type { FoodDay } from './IntakeChart';
 import { rowAmount } from './FoodRow';
 import { QuickValues } from './QuickValues';
-import { KindSwitch, MealSection, NutrientsSheet, TotalsBand, timeline } from './DayParts';
+import { KindSwitch, MealSection, NutrientsSheet, TotalsCard, timeline } from './DayParts';
 import { EntryMenu, LiveNutrientsSheet, MealMenu } from './menus';
 import type { DietUnits } from './format';
 
@@ -89,7 +90,7 @@ test('Food day: totals band, kind switch and the Complete tick; a fixed day chan
   const r = await render(
     t,
     <>
-      <TotalsBand day={day} units={UNITS} hide={false} onOpen={noop} />
+      <TotalsCard day={day} units={UNITS} hide={false} onOpen={noop} />
       <KindSwitch day={day} onKind={(k) => kinds.push(k)} onComplete={noop} />
     </>,
   );

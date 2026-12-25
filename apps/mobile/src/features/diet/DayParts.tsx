@@ -1,5 +1,5 @@
 /**
- * The parts of the Food day (lifestyle 2.10): the totals band against the day's target, the day's kind
+ * The parts of the Food day (lifestyle 2.10): the day's totals as a chart, the day's kind
  * and Complete tick, meals as sections in time order with the workout on the same timeline (D-10),
  * entry rows (name, portion, energy, protein) and the Nutrients sheet (D-8: pinned first, coverage,
  * "at least" where an entry lists no value). Pure: the screen passes the day (get_day) and callbacks.
@@ -16,12 +16,11 @@ import { IconButton } from '../../ui/IconButton';
 import { NavList, NavRow } from '../../ui/NavRow';
 import { Heading, Section } from '../../ui/Section';
 import { ToggleRow } from '../../ui/ToggleRow';
-import { StatCell } from '../../ui/StatStrip';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { Segmented } from '../../ui/Segmented';
 import { Body, Label } from '../../ui/Text';
 import { AgentRow } from '../live/AgentRow';
-import type { FoodDay } from './FoodCard';
+import { IntakeChart, type FoodDay } from './IntakeChart';
 import { atLeast, energyNumber, energyText, grams, HIDDEN, nutrientAmount, portionText, type DietUnits } from './format';
 import { LockedField } from '../../ui/LockedField';
 
@@ -34,32 +33,12 @@ export function pinnedNutrients(plans: CommandOutput<'get_nutrition_plan'> | nul
   return settings?.dietType ? DIET.pinnedByDiet[settings.dietType as keyof typeof DIET.pinnedByDiet] : [];
 }
 
-/** Energy, protein, carbohydrate, fat and fibre against the day's target (ADR 0033 band). Tap: Nutrients. */
-export const TotalsBand = memo(function TotalsBand({ day, units, hide, onOpen }: { day: FoodDay; units: DietUnits; hide: boolean; onOpen: () => void }) {
-  const t = useTheme();
-  const tg = day.target;
-  const cell = (id: string, label: string, goal: number | null | undefined, energy = false) => {
-    const x = total(day, id);
-    const value = energy ? (hide ? HIDDEN : atLeast(energyNumber(x.total, units.energy, false), x.missing)) : atLeast(grams(x.total).replace(' g', ''), x.missing);
-    const of = goal == null || (energy && hide) ? '' : ` / ${energy ? energyNumber(goal, units.energy, false) : Math.round(goal)}`;
-    return <StatCell key={id} stat={{ label: energy ? UNITS[units.energy].symbol : `${label} g`, value: `${value}${of}` }} />;
-  };
+/** The day's totals as a chart. Tap: every nutrient. */
+export const TotalsCard = memo(function TotalsCard({ day, units, hide, onOpen }: { day: FoodDay; units: DietUnits; hide: boolean; onOpen: () => void }) {
   return (
-    <Pressable
-      onPress={onOpen}
-      accessibilityRole="button"
-      accessibilityHint="Opens every nutrient"
-    >
-      <Card>
-        <View style={{ flexDirection: 'row', gap: t.space.sm }}>
-      {cell('energy_j', 'Energy', tg?.energyJ, true)}
-      {cell('protein_g', 'Protein', tg?.proteinG)}
-      {cell('carbohydrate_g', 'Carbs', tg?.carbohydrateG)}
-      {cell('fat_g', 'Fat', tg?.fatG)}
-      {cell('fibre_g', 'Fibre', tg?.fibreG)}
-        </View>
-      </Card>
-    </Pressable>
+    <Card onPress={onOpen} label="Every nutrient of this day">
+      <IntakeChart day={day} units={units} hide={hide} />
+    </Card>
   );
 });
 

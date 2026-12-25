@@ -4,7 +4,7 @@ import { localIsoTime, offsetOf, type DayKind } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { DayHeader } from '../../../../features/diet/DayHeader';
-import { KindSwitch, MealSection, TotalsBand, WorkoutMarker, timeline, type DayEntry } from '../../../../features/diet/DayParts';
+import { KindSwitch, MealSection, TotalsCard, WorkoutMarker, timeline, type DayEntry } from '../../../../features/diet/DayParts';
 import { dayInWords, dayTitle, useShownDay } from '../../../../features/diet/days';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers, useNutritionPlans } from '../../../../features/diet/hooks';
 import { foodBriefs } from '../../../../features/diet/lists';
@@ -52,7 +52,7 @@ export default function FoodDayScreen() {
         {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}
         {food ? (
           <>
-            <TotalsBand day={food} units={units} hide={hide} onOpen={() => dialog.sheet(() => <LiveNutrientsSheet engine={engine} day={day} units={units} />)} />
+            <TotalsCard day={food} units={units} hide={hide} onOpen={() => dialog.sheet(() => <LiveNutrientsSheet engine={engine} day={day} units={units} />)} />
             <NavList>
               <NavRow title={food.target ? 'Targets' : 'Set targets'} onPress={() => router.push('/diet/targets')} />
             </NavList>

@@ -6,6 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Body, Label } from '../Text';
+import { FIELD_PAD } from '../FieldFrame';
 import { controlHeight } from '../nest';
 import { chosenLook, panelLook } from './panel';
 import { Backdrop } from '../backdrop/Backdrop';
@@ -57,6 +58,8 @@ export interface PopoverRequest {
   width: number;
   height: number;
   centerAt: number;
+  /** Opened from a form's field: at least as wide, its right edge on the field's. A cell's wheels stand centred on it. */
+  field?: boolean;
   render: (close: (after?: () => void) => void) => ReactNode;
   /** Called the moment the layer starts closing (tap outside, back, or `close`), before the fade. */
   onClose: () => void;
@@ -136,9 +139,9 @@ function PopoverLayer({ request, onGone }: { request: PopoverRequest; onGone: ()
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const { progress, close } = useLayerMotion(request.onClose, onGone);
-  const { anchor, width, height, centerAt } = request;
+  const { anchor, width, height, centerAt, field } = request;
   const top = Math.max(insets.top + t.space.md, Math.min(anchor.y + anchor.height / 2 - centerAt, win.height - insets.bottom - t.space.md - height));
-  const left = Math.max(t.space.md, Math.min(anchor.x + anchor.width / 2 - width / 2, win.width - width - t.space.md));
+  const left = Math.max(t.space.md, Math.min(field ? anchor.x + anchor.width - width : anchor.x + anchor.width / 2 - width / 2, win.width - width - t.space.md));
   // Grows out of the field: starts the size of the anchor, centred on it.
   const panel = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -186,7 +189,9 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
 
   const INSET = t.space.nest;
   const ROW = request.options.some((o) => o.sub) ? TALL_ROW : controlHeight(t);
-  // Geometry: open over the field; if the list would run off the bottom, slide it (and the label) up.
+  // Its words start where the field's do.
+  const PAD = FIELD_PAD - INSET;
+  // Geometry: open over the field, edge on edge; if the list would run off the bottom, slide it (and the label) up.
   // A long list shows half of the next row, so it reads as "scroll for more" before any scrollbar.
   const scrolls = request.options.length > MAX_VISIBLE_ROWS;
   const rows = scrolls ? MAX_VISIBLE_ROWS + 0.5 : request.options.length;
@@ -195,7 +200,7 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   const top = Math.max(insets.top + t.space.xl, Math.min(request.anchor.y, bottomLimit - panelHeight));
   const labelTop = top - (request.anchor.y - request.labelRect.y);
   const words = Math.max(...request.options.map((o) => (o.label.length + (o.detail ? o.detail.length + 1 : 0)) * LETTER_W + (o.mark ? MARK_W : 0)));
-  const width = Math.min(win.width - 2 * t.space.md, Math.max(request.anchor.width, request.width ?? 0, words + TICK_W + 2 * (t.space.md + INSET)));
+  const width = Math.min(win.width - 2 * t.space.md, Math.max(request.anchor.width, request.width ?? 0, words + TICK_W + 2 * FIELD_PAD));
   const left = Math.max(t.space.md, Math.min(request.anchor.x, win.width - width - t.space.md));
   const selectedIndex = Math.max(0, request.options.findIndex((o) => o.value === request.selected));
   const initialOffset = Math.max(0, Math.min(selectedIndex * ROW - ROW * 2, request.options.length * ROW - rows * ROW));
@@ -242,7 +247,7 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: t.space.sm,
-                  paddingHorizontal: t.space.md,
+                  paddingHorizontal: PAD,
                   ...(selected || pressed ? chosenLook(t) : null),
                 })}
               >

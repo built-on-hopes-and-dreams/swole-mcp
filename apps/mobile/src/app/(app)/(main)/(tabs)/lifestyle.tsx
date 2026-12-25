@@ -23,9 +23,8 @@ import { useAggregate, useLocal } from '../../../../data/hooks';
 import { HEALTH_LINK_TABLE, readLink } from '../../../../features/health/link';
 import { healthStore } from '../../../../features/health/service';
 import { LiveRow } from '../../../../ui/AgentEdit';
-import { Screen } from '../../../../ui/Screen';
+import { TabScreen } from '../../../../ui/TabScreen';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { TabBody } from '../../../../ui/TabSkeleton';
 import { TileGrid } from '../../../../ui/TileGrid';
 import { useUserScope } from '../../../../user/UserScope';
 
@@ -37,14 +36,12 @@ import { useUserScope } from '../../../../user/UserScope';
 export default function Lifestyle() {
   const t = useTheme();
   return (
-    <Screen title="Lifestyle" root>
-      <TabBody tab="lifestyle">
-        {/* First use asks for the health-data consent (DPDP); the day shows once it is given. */}
-        <HealthDataGate without={<View style={{ marginTop: t.space.lg }}><TileGrid tiles={[{ key: 'measure', glyph: 'ruler', title: 'Weight and height', onPress: () => router.push('/body/measure') }]} /></View>}>
-          <LifestyleDay />
-        </HealthDataGate>
-      </TabBody>
-    </Screen>
+    <TabScreen tab="lifestyle">
+      {/* First use asks for the health-data consent (DPDP); the day shows once it is given. */}
+      <HealthDataGate without={<View style={{ marginTop: t.space.lg }}><TileGrid tiles={[{ key: 'measure', glyph: 'ruler', title: 'Weight and height', onPress: () => router.push('/body/measure') }]} /></View>}>
+        <LifestyleDay />
+      </HealthDataGate>
+    </TabScreen>
   );
 }
 

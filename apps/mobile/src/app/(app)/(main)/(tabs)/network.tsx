@@ -1,13 +1,12 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { useFeed, useNotifications, useRequests, useCheer } from '../../../../features/social/data';
+import { useFeed, useNotifications, useRequests, useCheer, useSocialRefresh } from '../../../../features/social/data';
 import { FeedCard, FeedSkeleton } from '../../../../features/social/FeedCard';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { IconAction } from '../../../../ui/IconAction';
-import { TabBody } from '../../../../ui/TabSkeleton';
-import { SocialScreen } from '../../../../features/social/SocialScreen';
+import { TabScreen } from '../../../../ui/TabScreen';
 import { Body } from '../../../../ui/Text';
 
 /**
@@ -15,12 +14,11 @@ import { Body } from '../../../../ui/Text';
  * finding people, requests, notifications, the QR code, the weekly board and privacy.
  */
 export default function Network() {
+  const refresh = useSocialRefresh();
   return (
-    <SocialScreen title="Network" root>
-      <TabBody tab="network">
-        <Feed />
-      </TabBody>
-    </SocialScreen>
+    <TabScreen tab="network" refresh={refresh}>
+      <Feed />
+    </TabScreen>
   );
 }
 
