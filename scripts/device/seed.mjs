@@ -3,33 +3,10 @@
  * onboarded, and has two months of workouts, all through the same sign-in and sync the app uses. It
  * refuses any address but this machine's own.
  */
-import { randomUUID } from 'node:crypto';
 import { LIFTER, PLAN } from './lifter.mjs';
+import { member } from './member.mjs';
 
-const API = process.env.EXPO_PUBLIC_API_BASE_URL;
-const AUTH = process.env.EXPO_PUBLIC_SUPABASE_URL;
-for (const url of [API, AUTH]) if (new URL(url).hostname !== '127.0.0.1') throw new Error(`${url} is not this machine`);
-
-async function call(url, body, headers) {
-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
-  const text = await r.text();
-  if (!r.ok) throw new Error(`${new URL(url).pathname} answered ${r.status}: ${text.slice(0, 500)}`);
-  return text ? JSON.parse(text) : null;
-}
-
-const apikey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-const { access_token } = await call(`${AUTH}/auth/v1/signup`, { email: LIFTER.email, password: LIFTER.password }, { apikey });
-const headers = { authorization: `Bearer ${access_token}` };
-const clientId = randomUUID();
-const { SYNC_PROTOCOL } = await import('@swole/shared');
-await call(`${API}/v1/sync/register`, { clientId, deviceId: randomUUID(), platform: 'android', appVersion: '1.0.0', protocol: SYNC_PROTOCOL }, headers);
-
-let id = 0;
-async function push(...commands) {
-  const mutations = commands.map(([command, input]) => ({ id: ++id, changeId: randomUUID(), command, input, issuedAt: new Date().toISOString() }));
-  const { results } = await call(`${API}/v1/sync/push`, { clientId, protocol: SYNC_PROTOCOL, baseSeq: 0, mutations }, headers);
-  for (const [i, r] of results.entries()) if (r.status !== 'committed') throw new Error(`${commands[i][0]} was not saved: ${JSON.stringify(r)}`);
-}
+const { push } = await member(LIFTER);
 
 const HOUR = 3_600_000;
 const ago = (days, hours = 0) => new Date(Date.now() - days * 24 * HOUR + hours * HOUR).toISOString();

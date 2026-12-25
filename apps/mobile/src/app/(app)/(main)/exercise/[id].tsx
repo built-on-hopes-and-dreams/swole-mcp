@@ -31,6 +31,7 @@ import { Section } from '../../../../ui/Section';
 import { GroupRow } from '../../../../ui/FormGroup';
 import { DurationField } from '../../../../ui/DurationField';
 import { Body, Display, Label } from '../../../../ui/Text';
+import { Card } from '../../../../ui/Card';
 import { cardLook } from '../../../../ui/energy';
 import { Medal } from '../../../../ui/Medal';
 import { NavList, NavRow } from '../../../../ui/NavRow';
@@ -192,6 +193,7 @@ function Stats({ exercise, ready }: { exercise: CatalogExercise; ready: boolean 
     <View style={{ gap: t.space.lg }}>
       {/* Records (ADR 0024): every chartable metric, tappable sessions, current, best and top 3. */}
       {ready ? <PerformanceStats exerciseId={exercise.id} onResume={resume} /> : <Skeleton width="100%" height={260} />}
+      <Card>
       {medals ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.lg }}>
           <Label>Medals</Label>
@@ -217,6 +219,7 @@ function Stats({ exercise, ready }: { exercise: CatalogExercise; ready: boolean 
           { label: 'Last', value: shortDate(s.lastAt) },
         ]}
       />
+      </Card>
     </View>
   );
 }

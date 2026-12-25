@@ -73,7 +73,8 @@ export function portionText(e: { quantity: number; portion: { label: string; bas
 }
 
 /** Water in the fluid unit: "1.5 L", "750 ml". */
-export const waterText = (m3: number, units: DietUnits) => `${round1(fromSI(units.fluid, m3)).toLocaleString('en')} ${UNITS[units.fluid].symbol}`;
+export const waterText = (m3: number, units: DietUnits) => `${round2(fromSI(units.fluid, m3)).toLocaleString('en')} ${UNITS[units.fluid].symbol}`;
+const round2 = (x: number) => Math.round(x * 100) / 100;
 
 const round1 = (x: number) => Math.round(x * 10) / 10;
 
