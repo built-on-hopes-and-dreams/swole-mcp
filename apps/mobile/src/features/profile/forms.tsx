@@ -4,7 +4,7 @@
  * can never drift apart. Values are SI throughout; only the fields know about display units.
  */
 import { useState } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {
   QUANTITIES,
@@ -198,10 +198,14 @@ export function useUnitsForm(profile: Profile) {
 }
 export type UnitsForm = ReturnType<typeof useUnitsForm>;
 
+/** Room for the quantity's name above its list of units. */
+const LIST_LABEL_H = 22;
+
 /** The three systems in one row, and every quantity with its unit: facts at a glance, or in Custom, a choice each. */
 export function UnitsFields({ form }: { form: UnitsForm }) {
   const t = useTheme();
   const open = useOpenPicker();
+  const { width } = useWindowDimensions();
   const custom = form.prefs.system === 'custom';
   return (
     <View style={{ gap: t.space.lg }}>
@@ -213,8 +217,10 @@ export function UnitsFields({ form }: { form: UnitsForm }) {
           const pick = (at: TileRects) =>
             open<UnitId>({
               label: q.label,
-              labelRect: { ...at, height: 0 },
+              labelRect: { ...at, y: at.y - LIST_LABEL_H, height: LIST_LABEL_H },
               anchor: at,
+              // The list names units in full, which a tile is too narrow for.
+              width: Math.min(300, width - t.space.lg * 2),
               options: q.units.map((u) => ({ value: u, label: UNITS[u].label, detail: UNITS[u].symbol })),
               selected: unit,
               onSelect: (u) => form.setUnit(q.id, u),

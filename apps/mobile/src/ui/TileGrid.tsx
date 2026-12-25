@@ -57,8 +57,9 @@ export function TileGrid({ tiles, label }: { tiles: readonly TileItem[]; label?:
 function Tile({ tile: { glyph, title, value, onPress, picks, tone }, stacked }: { tile: TileItem; stacked: boolean }) {
   const t = useTheme();
   const box = useRef<ComponentRef<typeof View>>(null);
+  // The column is the box around a tile: padding on the column itself would make informing tiles wider.
   const frame = {
-    flex: 1,
+    flexGrow: 1,
     flexDirection: stacked ? 'column' : 'row',
     alignItems: stacked ? 'flex-start' : 'center',
     gap: t.space.sm,
@@ -84,8 +85,10 @@ function Tile({ tile: { glyph, title, value, onPress, picks, tone }, stacked }: 
   );
   if (!onPress)
     return (
-      <View accessible accessibilityLabel={value ? `${title}: ${value}` : title} style={{ ...frame, borderColor: t.colors.line }}>
-        {inside}
+      <View style={{ flex: 1 }}>
+        <View accessible accessibilityLabel={value ? `${title}: ${value}` : title} style={{ ...frame, borderColor: t.colors.line }}>
+          {inside}
+        </View>
       </View>
     );
   return (

@@ -31,7 +31,8 @@ function Tip({ text, centerX, top }: { text: string; centerX: number; top: numbe
   const t = useTheme();
   const layer = useFloatSize();
   // Measured once laid out (hidden until then), so it can centre on the control and still stay
-  // inside the screen's margins.
+  // inside the screen's margins. It is laid out in a row of the screen's whole width and moved from
+  // there: placed by its left edge, a tip near the right edge would be measured in the room left there.
   const insets = useSafeAreaInsets();
   const [box, setBox] = useState({ w: 0, h: 0 });
   const w = box.w;
@@ -43,22 +44,22 @@ function Tip({ text, centerX, top }: { text: string; centerX: number; top: numbe
       entering={FadeIn.duration(t.motion.fast)}
       exiting={FadeOut.duration(t.motion.fast)}
       pointerEvents="none"
-      onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      style={{
-        position: 'absolute',
-        left,
-        bottom,
-        maxWidth: MAX_W,
-        opacity: w ? 1 : 0,
-        paddingHorizontal: t.space.sm,
-        paddingVertical: t.space.xs,
-        borderRadius: t.radius.sm,
-        backgroundColor: t.colors.ink,
-      }}
+      style={{ position: 'absolute', left: 0, right: 0, bottom, alignItems: 'flex-start' }}
     >
-      <Label style={{ color: t.colors.canvas }}>
-        {text}
-      </Label>
+      <View
+        onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+        style={{
+          maxWidth: MAX_W,
+          opacity: w ? 1 : 0,
+          transform: [{ translateX: left }],
+          paddingHorizontal: t.space.sm,
+          paddingVertical: t.space.xs,
+          borderRadius: t.radius.sm,
+          backgroundColor: t.colors.ink,
+        }}
+      >
+        <Label style={{ color: t.colors.canvas }}>{text}</Label>
+      </View>
     </Animated.View>
   );
 }

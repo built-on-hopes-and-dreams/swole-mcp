@@ -103,12 +103,17 @@ export default function Privacy() {
             <ChipChoice
               key={k}
               label={PRIVACY_KIND_LABELS[k]}
-              about={k === 'body' ? 'Also decides whether friends see figures worked out from your weight, like e1RM on pull-ups.' : undefined}
-              // Said only when it changes who sees it now.
-              hint={!publicOk && s.audiences[k] === 'everyone' ? 'Friends only while your account is private' : undefined}
+              // What is chosen for a public account waits behind the ⓘ while the account is private.
+              about={
+                k === 'body'
+                  ? 'Also decides whether friends see figures worked out from your weight, like e1RM on pull-ups.'
+                  : !publicOk && s.audiences[k] === 'everyone'
+                    ? 'Everyone sees it again when your account is public.'
+                    : undefined
+              }
               // Everyone is offered once the account is public (never for under-18 accounts).
-              options={PRIVACY_KIND_AUDIENCES[k].filter((a) => a !== 'everyone' || publicOk || s.audiences[k] === 'everyone').map((a) => ({ value: a, label: AUDIENCE_LABELS[a] }))}
-              value={s.audiences[k]}
+              options={PRIVACY_KIND_AUDIENCES[k].filter((a) => a !== 'everyone' || publicOk).map((a) => ({ value: a, label: AUDIENCE_LABELS[a] }))}
+              value={!publicOk && s.audiences[k] === 'everyone' ? 'friends' : s.audiences[k]}
               onChange={(a) => set({ audiences: { [k]: a } })}
             />
           ))}

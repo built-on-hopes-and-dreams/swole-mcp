@@ -31,11 +31,11 @@ export function ConsentNotice({ purpose, agreeLabel, busy, onAgree }: { purpose:
       <Body>{n.enables}</Body>
       <Label tone="ink">{n.withdraw}</Label>
       <Label>{n.rights}</Label>
-      <Label>{legal.grievance ? `Grievance contact: ${legal.grievance}` : 'Grievance contact: not set in this build (EXPO_PUBLIC_GRIEVANCE_CONTACT).'}</Label>
+      <Label>{legal.grievance ? `Grievance contact: ${legal.grievance}` : 'Grievance contact: not set yet.'}</Label>
       {legal.privacyPolicyUrl ? (
         <TextButton label="Read the privacy policy" onPress={() => void Linking.openURL(legal.privacyPolicyUrl!)} />
       ) : (
-        <Label>Privacy policy: not set in this build (EXPO_PUBLIC_PRIVACY_POLICY_URL).</Label>
+        <Label>Privacy policy: not published yet.</Label>
       )}
       <Label>{`Notice version ${n.version}`}</Label>
       {onAgree && agreeLabel ? <PrimaryButton label={agreeLabel} busy={busy} onPress={onAgree} /> : null}

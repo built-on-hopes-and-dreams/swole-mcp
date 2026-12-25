@@ -36,12 +36,13 @@ import { useUserScope } from '../../../../user/UserScope';
  * an agent's change over MCP lands and glows on the card it touches (X-5).
  */
 export default function Lifestyle() {
+  const t = useTheme();
   return (
     <Screen>
       <TabHeader title="Lifestyle" sub="Food, sleep and body, day by day." />
       <TabBody tab="lifestyle">
         {/* First use asks for the health-data consent (DPDP); the day shows once it is given. */}
-        <HealthDataGate without={<TileGrid tiles={[{ key: 'measure', glyph: 'ruler', title: 'Weight and height', onPress: () => router.push('/body/measure') }]} />}>
+        <HealthDataGate without={<View style={{ marginTop: t.space.lg }}><TileGrid tiles={[{ key: 'measure', glyph: 'ruler', title: 'Weight and height', onPress: () => router.push('/body/measure') }]} /></View>}>
           <LifestyleDay />
         </HealthDataGate>
       </TabBody>

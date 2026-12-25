@@ -142,7 +142,7 @@ await use(async () => {
     await show('timers-list', '/workout/timers', /^Carry,/);
     await show('templates-list', '/library/templates', /^New template$/i);
     await show('start-list', '/workout/start', /^Empty workout$/);
-    await show('exercise-progression-row', '/exercise/cat-bench', /^Bench/i);
+    await show('exercise-progression-row', '/exercise/cat-bench', /BENCH PRESS/i);
     await show('timer-edit-about', '/workout/timer-edit', /^It counts$/i);
     await show('new-exercise', '/exercise/edit', /^Lifts your body weight$/i);
   });
@@ -187,7 +187,7 @@ await use(async () => {
     await find(/^Username$/, { ms: 90_000 });
     await wait(1500);
     picture('onboarding-1');
-    await type(0, 'New Comer');
+    await type(0, 'Newcomer');
     await type(1, 'newcomer');
     await wait(3000);
     picture('onboarding-1-filled');
