@@ -120,8 +120,7 @@ const q = <const U extends readonly UnitId[]>(x: Omit<Quantity, 'units'> & { uni
 export const QUANTITIES = [
   q({ id: 'load', label: 'Load', hint: 'Weight lifted, added or assisting', si: 'kg', units: ['kg', 'lb'], metric: 'kg', imperial: 'lb' }),
   q({ id: 'body_mass', label: 'Body weight', hint: 'Your weight', si: 'kg', units: ['kg', 'lb', 'st_lb'], metric: 'kg', imperial: 'lb' }),
-  q({ id: 'stature', label: 'Height', hint: 'Your height', si: 'm', units: ['cm', 'ft_in', 'in'], metric: 'cm', imperial: 'ft_in' }),
-  q({ id: 'body_length', label: 'Body measurements', hint: 'Waist, arms, chest…', si: 'm', units: ['cm', 'in'], metric: 'cm', imperial: 'in' }),
+  q({ id: 'body_length', label: 'Body measurements', hint: 'Height, waist, arms, chest…', si: 'm', units: ['cm', 'in'], metric: 'cm', imperial: 'in' }),
   q({ id: 'distance', label: 'Distance', hint: 'Runs, rides, walks', si: 'm', units: ['km', 'mi', 'm'], metric: 'km', imperial: 'mi' }),
   q({ id: 'pace', label: 'Pace', hint: 'Time per distance', si: 's/m', units: ['min_per_km', 'min_per_mi'], metric: 'min_per_km', imperial: 'min_per_mi' }),
   q({ id: 'speed', label: 'Speed', hint: 'Distance per time', si: 'm/s', units: ['kmh', 'mph'], metric: 'kmh', imperial: 'mph' }),

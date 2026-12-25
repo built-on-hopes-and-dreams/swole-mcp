@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { weighInQuery } from '@swole/shared';
+import { latestQuery } from '@swole/shared';
 import { testEngine } from '../../test/node-sqlite';
 import { sameStored } from './rows';
 
@@ -22,7 +22,7 @@ test('weigh-ins written at mixed offsets: stored as one form, read in time order
     ['2026-12-19T12:00:00Z', 73],
   ] as const;
   for (const [at, massKg] of logged) await engine.run('log_weight', { at, massKg });
-  const stored = sql.getAllSync<{ at: string; utc_offset_min: number }>('SELECT at, utc_offset_min FROM weigh_ins ORDER BY mass_kg');
+  const stored = sql.getAllSync<{ at: string; utc_offset_min: number }>('SELECT at, utc_offset_min FROM body_measurements ORDER BY value');
   assert.deepEqual(
     stored.map((r) => [r.at, r.utc_offset_min]),
     [
@@ -33,19 +33,19 @@ test('weigh-ins written at mixed offsets: stored as one form, read in time order
     ],
     'one stored form; the offset kept beside it',
   );
-  const masses = (rows: readonly Record<string, unknown>[]) => rows.map((r) => r.mass_kg);
-  assert.deepEqual(masses(engine.read('weigh_ins', {}, [['at', 'asc']])), [70, 71, 72, 73]);
-  assert.deepEqual(masses(engine.read('weigh_ins', {}, [['at', 'desc']])), [73, 72, 71, 70]);
+  const masses = (rows: readonly Record<string, unknown>[]) => rows.map((r) => r.value);
+  assert.deepEqual(masses(engine.read('body_measurements', {}, [['at', 'asc']])), [70, 71, 72, 73]);
+  assert.deepEqual(masses(engine.read('body_measurements', {}, [['at', 'desc']])), [73, 72, 71, 70]);
   // Bounds written at other offsets compare by instant: 09:00Z is "14:30+05:30"; 09:30Z is "01:30-08:00".
-  assert.deepEqual(masses(engine.read('weigh_ins', { at: { lte: '2026-12-19T14:30:00+05:30' } }, [['at', 'asc']])), [70, 71]);
-  assert.deepEqual(masses(engine.read('weigh_ins', { at: { gt: '2026-12-19T14:30:00+05:30', lt: '2026-12-19T04:00:00-08:00' } })), [72]);
-  assert.deepEqual(masses(engine.read('weigh_ins', { at: '2026-12-19T01:30:00-08:00' })), [72], 'equal is the same instant');
+  assert.deepEqual(masses(engine.read('body_measurements', { at: { lte: '2026-12-19T14:30:00+05:30' } }, [['at', 'asc']])), [70, 71]);
+  assert.deepEqual(masses(engine.read('body_measurements', { at: { gt: '2026-12-19T14:30:00+05:30', lt: '2026-12-19T04:00:00-08:00' } })), [72]);
+  assert.deepEqual(masses(engine.read('body_measurements', { at: '2026-12-19T01:30:00-08:00' })), [72], 'equal is the same instant');
   // The body-weight rule the finish and the live medals share: the latest by an instant written at -08:00.
-  const q = weighInQuery('2026-12-19T01:45:00-08:00');
-  assert.deepEqual(masses(engine.read('weigh_ins', q.where, q.order, 1)), [72]);
+  const q = latestQuery('weight', '2026-12-19T01:45:00-08:00');
+  assert.deepEqual(masses(engine.read('body_measurements', q.where, q.order, 1)), [72]);
   // The domain value keeps the offset it was written at.
-  const [first] = engine.aggregates('weigh_in', {}, [['at', 'asc']]);
+  const [first] = engine.aggregates('body_measurement', {}, [['at', 'asc']]);
   assert.equal(first!.value.at, '2026-12-19T10:00:00.000+05:30');
   // The same instant at another offset is no change to write.
-  assert.ok(sameStored('weigh_ins', 'at', '2026-12-19T10:00:00+05:30', '2026-12-19T04:30:00.000Z'));
+  assert.ok(sameStored('body_measurements', 'at', '2026-12-19T10:00:00+05:30', '2026-12-19T04:30:00.000Z'));
 });

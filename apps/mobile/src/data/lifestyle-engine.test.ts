@@ -23,7 +23,7 @@ test('diet, body and sleep commands run on the phone and queue for push', async 
   await run('log_water', { at: '2026-12-19T10:00:00+05:30', volumeM3: 0.00025 });
   await run('set_day_status', { day: '2026-12-19', utcOffsetMin: 330, complete: true });
   await run('log_body_fat', { at: '2026-12-19T08:00:00+05:30', fraction: 0.18, method: 'scale' });
-  await run('log_measurements', { at: '2026-12-19T08:05:00+05:30', readings: [{ siteId: 'waist_navel', lengthM: 0.84 }] });
+  await run('log_measurements', { at: '2026-12-19T08:05:00+05:30', readings: [{ kind: 'waist_navel', value: 0.84 }] });
   await run('log_sleep', { startAt: '2026-12-18T23:30:00+05:30', endAt: '2026-12-19T07:00:00+05:30' });
   await run('log_sleep_checkin', { at: '2026-12-19T08:30:00+05:30', rested: 3, quality: 4 });
   const n = (t: string) => sql.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM main."${t}" WHERE owner_id = ?`, OWNER)!.n;
@@ -33,7 +33,7 @@ test('diet, body and sleep commands run on the phone and queue for push', async 
   assert.equal(n('recipe_ingredients'), 2);
   assert.equal(n('water_entries'), 1);
   assert.equal(n('body_fat_readings'), 1);
-  assert.equal(n('circumference_readings'), 1);
+  assert.equal(n('body_measurements'), 1);
   assert.equal(n('sleep_sessions'), 1);
   assert.equal(n('sleep_checkins'), 1);
   const day = (await run('get_day', { day: '2026-12-19' })) as { entries: unknown[]; totals: { nutrient: string; total: number }[] };

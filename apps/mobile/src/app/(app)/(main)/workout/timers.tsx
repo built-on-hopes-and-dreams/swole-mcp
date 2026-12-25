@@ -22,7 +22,7 @@ export default function Timers() {
         {timers.length ? (
           <NavList>
             {timers.map((x) => (
-              <NavRow key={x.id} label={timerLine(x)} value={x.name} onPress={() => router.push({ pathname: '/workout/timer-edit', params: { id: x.id } })} />
+              <NavRow key={x.id} detail={timerLine(x)} title={x.name} onPress={() => router.push({ pathname: '/workout/timer-edit', params: { id: x.id } })} />
             ))}
           </NavList>
         ) : (
@@ -33,7 +33,7 @@ export default function Timers() {
             <Kicker>Ready-made</Kicker>
             <NavList>
               {starters.map((x) => (
-                <NavRow key={x.name} label={timerLine(x)} value={x.name} onPress={() => router.push({ pathname: '/workout/timer-edit', params: { starter: x.name } })} />
+                <NavRow key={x.name} detail={timerLine(x)} title={x.name} onPress={() => router.push({ pathname: '/workout/timer-edit', params: { starter: x.name } })} />
               ))}
             </NavList>
           </View>

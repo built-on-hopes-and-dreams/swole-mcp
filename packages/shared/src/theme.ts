@@ -255,6 +255,23 @@ export const GLYPH_SLOTS = [
   // Library shelves (ADR 0040): a saved plan, a calendar month (routines).
   'template',
   'calendar',
+  // Settings and what is measured (ADR 0073): you, a scale, a ruler, distance per time, time per distance, energy, warmth, a drink, a meal, health, who sees what, an agent, your data, references, leaving, change, a photo.
+  'person',
+  'scale',
+  'ruler',
+  'gauge',
+  'pace',
+  'energy',
+  'thermometer',
+  'drop',
+  'food',
+  'heart',
+  'shield',
+  'agent',
+  'data',
+  'book',
+  'exit',
+  'edit',
   // Bottom control pane (one per tab).
   'tab.network',
   'tab.lifestyle',

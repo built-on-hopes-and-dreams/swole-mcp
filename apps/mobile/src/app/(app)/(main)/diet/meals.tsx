@@ -18,14 +18,14 @@ export default function SavedMeals() {
   const meals = useLocal(engine, ['saved_meals', 'saved_meal_items'], () => engine.aggregates('saved_meal', { archived_at: null }, [['name', 'asc']]).map((x) => x.value), []);
   return (
     <Screen footer={<PrimaryButton label="New saved meal" onPress={() => router.push('/diet/meal')} />}>
-      <PageHeader eyebrow="Food" title="Saved meals" sub="Foods you eat together, logged in one tap." />
+      <PageHeader eyebrow="Food" title="Saved meals" about="Foods you eat together, logged in one tap." />
       <View style={{ gap: t.space.md }}>
         <AgentAdding root="saved_meals" thing="a saved meal" />
         {meals.length ? (
           <NavList>
             {meals.map((m) => (
               <AgentRow key={m.id} root="saved_meals" id={m.id}>
-                <NavRow label={m.name} value={`${m.items.length} ${m.items.length === 1 ? 'food' : 'foods'}`} onPress={() => router.push({ pathname: '/diet/meal', params: { id: m.id } })} />
+                <NavRow title={m.name} detail={`${m.items.length} ${m.items.length === 1 ? 'food' : 'foods'}`} onPress={() => router.push({ pathname: '/diet/meal', params: { id: m.id } })} />
               </AgentRow>
             ))}
           </NavList>

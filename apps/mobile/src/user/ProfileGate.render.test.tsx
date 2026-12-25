@@ -18,7 +18,7 @@ import { ProfileGate } from './ProfileGate';
 
 const ME = '00000000-0000-4000-8000-0000000000a1';
 const AT = '2026-12-01T10:00:00.000Z';
-const profile = (over: Rec = {}): Rec => ({ owner_id: ME, username: 'sam', display_name: 'Sam', birth_date: '1990-01-01', sex: 'unspecified', stature_m: 1.8, unit_system: 'metric', onboarded_at: AT, created_at: AT, version: 1, ...over });
+const profile = (over: Rec = {}): Rec => ({ owner_id: ME, username: 'sam', display_name: 'Sam', birth_date: '1990-01-01', sex: 'unspecified', unit_system: 'metric', onboarded_at: AT, created_at: AT, version: 1, ...over });
 
 /** A server holding one profile row: snapshots page it in, a pull brings what `next` holds once, `reset` asks for a snapshot. */
 function fakeServer() {

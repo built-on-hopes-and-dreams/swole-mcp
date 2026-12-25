@@ -3,7 +3,7 @@
  * db:lookups` renders them as the idempotent seed; the structure tests compare the database with
  * them. `nutrient_references` is read from data/nutrition/references by the generator.
  */
-import { BODY_FAT_METHODS, COMPOSITION_KINDS, CYCLE_FLOWS, MEASUREMENT_SITES, PHOTO_POSES } from '../body.ts';
+import { BODY_FAT_METHODS, COMPOSITION_KINDS, BODY_MEASUREMENTS, CYCLE_FLOWS, PHOTO_POSES } from '../body.ts';
 import { AGENT_SCOPES, READ_SCOPES, SCOPE_REQUIRES } from '../commands/define.ts';
 import { NUTRIENTS } from '../diet/nutrients.ts';
 import { DIET_TYPES, ENTRY_ORIGINS, FOOD_SOURCES, HOUSEHOLD_MEASURES } from '../diet/vocab.ts';
@@ -116,10 +116,10 @@ export function lookups(): Lookup[] {
     { table: 'body_fat_methods', cols: ['id'], key: ['id'], rows: BODY_FAT_METHODS.map((x) => [x]) },
     { table: 'composition_kinds', cols: ['id', 'quantity_id'], key: ['id'], rows: COMPOSITION_KINDS.map((x) => [x.id, x.quantity]) },
     {
-      table: 'measurement_sites',
-      cols: ['id', 'sided', 'posed', 'position'],
+      table: 'measurement_kinds',
+      cols: ['id', 'quantity_id', 'sided', 'posed', 'min_value', 'max_value', 'position'],
       key: ['id'],
-      rows: MEASUREMENT_SITES.map((s, i) => [s.id, s.sided, s.posed, i]),
+      rows: BODY_MEASUREMENTS.map((k, i) => [k.id, k.quantity, k.sided, k.posed, k.min, k.max, i]),
     },
     { table: 'photo_poses', cols: ['id'], key: ['id'], rows: PHOTO_POSES.map((x) => [x]) },
     { table: 'sleep_stages', cols: ['id', 'asleep'], key: ['id'], rows: SLEEP_STAGES.map((x) => [x.id, x.asleep]) },

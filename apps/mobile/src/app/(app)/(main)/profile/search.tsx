@@ -6,7 +6,7 @@ import { Screen } from '../../../../ui/Screen';
 export default function SearchSettings() {
   return (
     <Screen>
-      <PageHeader eyebrow="Profile" title="Search" sub="Runs on this phone, offline. Downloads only on Wi-Fi while the app is open." />
+      <PageHeader eyebrow="Profile" title="Search" about="Runs on this phone, offline. Downloads only on Wi-Fi while the app is open." />
       <ModelLine
         kind="meaning"
         title="Meaning search"

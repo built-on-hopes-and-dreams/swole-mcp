@@ -27,7 +27,7 @@ export default function Stacks() {
   const { stacks, logged } = useStacks(engine, day);
   return (
     <Screen footer={<PrimaryButton label="New stack" onPress={() => router.push('/diet/stack')} />}>
-      <PageHeader eyebrow="Food" title="Daily stacks" sub="What you take every day, in one tap." />
+      <PageHeader eyebrow="Food" title="Daily stacks" about="What you take every day, in one tap." />
       <View style={{ gap: t.space.md }}>
         <AgentAdding root="daily_stacks" thing="a stack" />
         {stacks.length ? (

@@ -15,7 +15,9 @@ import {
   type FoodEntry,
   type FoodRevision,
   type SleepSession,
+  type BodyMeasurement,
   type WeighIn,
+  weighInOf,
   revisionOf,
   type PrivacySettings,
   type RowTable,
@@ -126,7 +128,7 @@ export const revisionsOf = (rows: readonly Record<string, unknown>[]): Map<strin
     return [`${String(r.food_id)}#${rev.revision}`, rev];
   }));
 export const sleepSessionsOf = (sets: readonly RowSetJson[]): SleepSession[] => sets.map((set) => AGGREGATES.sleep_session.fromRows(wireSet(set)) as SleepSession);
-export const weighInsOf = (rows: readonly Record<string, unknown>[]): WeighIn[] => rows.map((r) => AGGREGATES.weigh_in.fromRows({ weigh_ins: [toWire('weigh_ins', r) as Record<string, unknown>] }) as WeighIn);
+export const weighInsOf = (rows: readonly Record<string, unknown>[]): WeighIn[] => rows.map((r) => weighInOf(AGGREGATES.body_measurement.fromRows({ body_measurements: [toWire('body_measurements', r) as Record<string, unknown>] }) as BodyMeasurement));
 
 export const pgSocialStore = (db: () => Db, avatarUrl: (path: string) => string): SocialStore => ({
   async call<T>(fn: SocialFn, args: Record<string, unknown>) {

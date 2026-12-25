@@ -314,6 +314,117 @@ export const voltGlyphs: GlyphSet = {
       <Rect x="13" y="13.5" width="4" height="4" fill={color} />
     </Svg>
   ),
+  // You: head and shoulders.
+  person: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="12" cy="8" r="4" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M4 20.5c.7-4 3.7-6.5 8-6.5s7.3 2.5 8 6.5" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
+  // A bathroom scale with its needle.
+  scale: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="3.5" y="3.5" width="17" height="17" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M7.5 9.5a6.5 6.5 0 019 0M12 11l2-3.2" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // A ruler with its marks.
+  ruler: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x="2.5" y="7.5" width="19" height="9" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M7 8v3M12 8v4.5M17 8v3" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // A speedometer: distance per time.
+  gauge: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4.6 18.5a9 9 0 1114.8 0" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+      <Path d="M12 14l4-4.5" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+      <Circle cx="12" cy="14" r="1.8" fill={color} />
+    </Svg>
+  ),
+  // A running shoe: time per distance.
+  pace: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3 17.5h18v-3.2l-6.5-2.6L11.5 6H9.8L8.5 9.5H3z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Path d="M12.2 10.8l1.8-1.2" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // A bolt: energy burned and eaten.
+  energy: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M13.5 3L5.5 13.5h5.2L9.8 21l8.7-11h-5.6z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+    </Svg>
+  ),
+  // A thermometer.
+  thermometer: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M9.2 13.6V5.8a2.8 2.8 0 015.6 0v7.8a4.4 4.4 0 11-5.6 0z" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M12 9.5v6" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+      <Circle cx="12" cy="17" r="1.6" fill={color} />
+    </Svg>
+  ),
+  // A drop: what you drink.
+  drop: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 3.2c3.6 4.4 6 7.4 6 10.6a6 6 0 01-12 0c0-3.2 2.4-6.2 6-10.6z" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
+  // A warm bowl: what you eat.
+  food: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M3 11.5h18a9 9 0 01-18 0z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Path d="M8.5 8c0-2 1.6-2 1.6-4M13.9 8c0-2 1.6-2 1.6-4" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // A heart with its beat: the health store.
+  heart: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 20C6.5 16 3.5 12.7 3.5 9a4.4 4.4 0 018.5-1.7A4.4 4.4 0 0120.5 9c0 3.7-3 7-8.5 11z" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M7.5 11.5h2.4l1.5-2.4 1.9 4.2 1.2-1.8h2" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // A shield: who sees what.
+  shield: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 3l7.5 3v5.5c0 4.6-3 7.7-7.5 9.5-4.5-1.8-7.5-4.9-7.5-9.5V6z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Path d="M8.8 11.8l2.3 2.3 4.1-4.4" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // A spark: an AI agent.
+  agent: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M10.5 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Path d="M18.5 15.5v5M16 18h5" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // Your data: a stack of discs.
+  data: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4.5 6c0-1.6 3.4-2.8 7.5-2.8s7.5 1.2 7.5 2.8-3.4 2.8-7.5 2.8S4.5 7.6 4.5 6zM4.5 6v12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8V6" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
+  // An open book: references.
+  book: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 6.5C10 4.9 7.2 4.4 3.5 4.5v14c3.7-.1 6.5.4 8.5 2 2-1.6 4.8-2.1 8.5-2v-14c-3.7-.1-6.5.4-8.5 2zM12 6.5v14" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+    </Svg>
+  ),
+  // Out through the door.
+  exit: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M10 4H4.5v16H10" stroke={color} strokeWidth={2.2} fill="none" strokeLinecap="square" />
+      <Path d="M10 12h9.5M15.5 7.5l4.5 4.5-4.5 4.5" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
+  // A pencil.
+  edit: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M4.5 19.5l1-4.5L16 4.5 19.5 8 9 18.5z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />
+      <Path d="M13.5 7l3.5 3.5" stroke={color} strokeWidth={2.2} fill="none" />
+    </Svg>
+  ),
   'tab.network': (p) => twoLifters(p),
   // Crescent and a leaf stem: sleep, food, the rest of the day.
   'tab.lifestyle': ({ size = 20, color }) => (

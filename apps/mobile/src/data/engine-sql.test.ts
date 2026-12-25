@@ -7,7 +7,7 @@
 // Node SQLite files, the server the API on the harness Postgres. Skips without Postgres binaries.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATALOGUE_ACCOUNT, CONSENT_NOTICES, CommandError, type Notice } from '@swole/shared';
+import { CATALOGUE_ACCOUNT, CONSENT_NOTICES, CommandError, latestQuery, type Notice } from '@swole/shared';
 import { toWire } from '../../../api/src/db/wire.ts';
 import { PG_BIN, mirrorState, startSyncKit, type Phone, type SyncKit } from '../../test/sync-kit';
 import { fromStored, keyText } from './rows';
@@ -449,7 +449,7 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
     // A sleep session: its segments are keyed by start_at, a timestamptz.
     await a.engine.run('log_sleep', { startAt: '2026-12-18T23:30:00+05:30', endAt: '2026-12-19T07:00:00+05:30' });
     await agentOk(me, 'log_weight', { at: '2026-12-19T12:00:00-03:30', massKg: 82 });
-    const tables = ['weigh_ins', 'water_entries', 'sleep_sessions', 'sleep_segments'] as const;
+    const tables = ['body_measurements', 'water_entries', 'sleep_sessions', 'sleep_segments'] as const;
     const raw = (p: Phone, t: string) => p.sql.getAllSync<Record<string, unknown>>(`SELECT * FROM "${t}" WHERE owner_id = ?`, me).map((r) => fromStored(t, r));
     const byKey = (t: string) => (x: Record<string, unknown>, y: Record<string, unknown>) => keyText(t, x).localeCompare(keyText(t, y));
     const before = Object.fromEntries(tables.map((t) => [t, raw(a, t)]));
@@ -467,14 +467,14 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
     const strip = (rows: Record<string, unknown>[]) => rows.map(({ seq: _s, version: _v, ...r }) => r);
     for (const t of tables) assert.deepEqual(strip(raw(a, t).filter((r) => before[t]!.some((x) => keyText(t, x) === keyText(t, r)))).sort(byKey(t)), strip(before[t]!).sort(byKey(t)), `${t}: no change from formatting`);
     assert.deepEqual(
-      a.sql.getAllSync<{ at: string }>('SELECT at FROM weigh_ins WHERE owner_id = ? ORDER BY at', me).map((r) => r.at),
+      a.sql.getAllSync<{ at: string }>('SELECT at FROM body_measurements WHERE owner_id = ? ORDER BY at', me).map((r) => r.at),
       ['2026-12-19T04:30:00.000Z', '2026-12-19T09:00:00.250Z', '2026-12-19T15:30:00.000Z'],
     );
   });
   test('a server-only command is the next mutation, sent at once: set_username resolves with its row pulled, so onboarding can go on', async () => {
     const me = user();
     const p = await phone(me);
-    await p.engine.run('update_profile', { displayName: 'Mike', birthDate: '1995-04-02', sex: 'male', statureM: 1.8 });
+    await p.engine.run('update_profile', { displayName: 'Mike', birthDate: '1995-04-02', sex: 'male' });
     p.calls.length = 0;
     const r = await p.engine.online('set_username', { username: 'Phone_Mike' });
     assert.equal(p.engine.read('profiles')[0]!.username, 'phone_mike', 'the server ran it and the pull brought it before it resolved');
@@ -485,8 +485,7 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
       'update_profile:1,set_username:2',
       'numbered after what was queued before it, in the change log as an app change set',
     );
-    await p.engine.run('log_weight', { massKg: 80, at: '2026-12-19T08:00:00+05:30' });
-    await p.engine.online('complete_onboarding', {});
+    await p.engine.online('complete_onboarding', { birthDate: '1995-04-02', sex: 'male' as const, measurements: [{ kind: 'weight', value: 80 }, { kind: 'height', value: 1.8 }], at: '2026-12-19T08:00:00+05:30' });
     converged(p, me);
     assert.ok(k.serverRows(me, 'profiles')[0]!.onboarded_at, 'onboarded on the server too');
     assert.equal(p.engine.rejected().length, 0);
@@ -501,29 +500,29 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
     const inexact = [165 * 0.01, 99 * LB, 105.5 * LB];
     for (const v of inexact) assert.notEqual(Number(v.toPrecision(15)), v, `${v} needs more than 15 digits`);
     const [height, weight, load] = inexact as [number, number, number];
-    await p.engine.run('update_profile', { statureM: height });
-    await p.engine.run('log_weight', { massKg: weight, at: '2026-12-19T08:00:00+05:30' });
+    await p.engine.run('log_measurements', { readings: [{ kind: 'height', value: height }, { kind: 'weight', value: weight }], at: '2026-12-19T08:00:00+05:30' });
     await p.engine.run('create_template', { name: 'Pounds', exercises: [{ exerciseId: BENCH, sets: [{ values: { load, reps: 5 } }] }] });
     await p.engine.sync();
     assert.deepEqual(p.engine.rejected(), []);
-    assert.equal(p.engine.read('profiles')[0]!.stature_m, height);
-    assert.equal(p.engine.read('weigh_ins')[0]!.mass_kg, weight);
+    const latest = (e: typeof p.engine, kind: 'height' | 'weight') => e.read('body_measurements', latestQuery(kind).where, latestQuery(kind).order, 1)[0]!.value;
+    assert.equal(latest(p.engine, 'height'), height);
+    assert.equal(latest(p.engine, 'weight'), weight);
     assert.equal(p.engine.read('template_sets')[0]!.m_load, load);
     converged(p, me);
     // Another phone gets the same numbers from a snapshot, and an agent's read has them too.
     const other = await phone(me);
-    assert.equal(other.engine.read('profiles')[0]!.stature_m, height);
+    assert.equal(latest(other.engine, 'height'), height);
     assert.equal((await agentOk(me, 'get_profile', {})).statureM, height);
   });
 
   test('onboarding finishes as one command the server confirms: refused, nothing of it is kept and nothing opened; accepted, all of it is', async () => {
     const me = user();
     const p = await phone(me);
-    const last = { birthDate: '1995-04-02', sex: 'male', statureM: 165 * 0.01, weighIn: { massKg: 68, at: '2026-12-19T08:00:00+05:30' } };
+    const last = { birthDate: '1995-04-02', sex: 'male' as const, measurements: [{ kind: 'weight' as const, value: 68 }, { kind: 'height' as const, value: 165 * 0.01 }], at: '2026-12-19T08:00:00+05:30' };
     // No username yet: refused as a whole, thrown to the screen, not listed under "Couldn't sync".
     await assert.rejects(p.engine.online('complete_onboarding', last), (e) => e instanceof CommandError && e.detail.reason === 'profile_incomplete');
     const row = p.engine.read('profiles')[0]!;
-    assert.deepEqual([row.onboarded_at, row.stature_m, row.birth_date, p.engine.read('weigh_ins').length], [null, null, null, 0]);
+    assert.deepEqual([row.onboarded_at, row.birth_date, p.engine.read('body_measurements').length], [null, null, 0]);
     assert.equal(p.engine.rejected().length, 0);
     await p.engine.online('set_username', { username: 'one_step' });
     await p.engine.run('update_profile', { displayName: 'Mike' });
@@ -531,7 +530,7 @@ describe('the phone engine', { skip: PG_BIN ? false : 'no Postgres binaries (set
     await p.engine.online('complete_onboarding', last);
     const done = p.engine.read('profiles')[0]!;
     assert.ok(done.onboarded_at);
-    assert.deepEqual([done.stature_m, done.birth_date, done.sex, p.engine.read('weigh_ins')[0]!.mass_kg], [last.statureM, '1995-04-02', 'male', 68]);
+    assert.deepEqual([done.birth_date, done.sex, ...p.engine.read('body_measurements', {}, [['kind_id', 'asc']]).map((m) => m.value)], ['1995-04-02', 'male', 165 * 0.01, 68]);
     converged(p, me);
   });
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { SEX_LABELS, VIEW_AS, VIEW_AS_LABELS, formatSI, fromSI, perfMetric, UNITS, type ProfileView, type Sex, type ViewAs } from '@swole/shared';
+import { SEX_LABELS, VIEW_AS, VIEW_AS_LABELS, formatSI, measurementUnit, fromSI, perfMetric, UNITS, type ProfileView, type Sex, type ViewAs } from '@swole/shared';
 import { useProfile } from '../../../../../features/profile/data';
 import { perfValueText } from '../../../../../features/performance/present';
 import {
@@ -189,7 +189,7 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
           <Label>
             {[
               p.body.bodyMassKg != null ? formatSI(units.body_mass, p.body.bodyMassKg) : null,
-              p.body.statureM != null ? formatSI(units.stature, p.body.statureM) : null,
+              p.body.statureM != null ? formatSI(measurementUnit('height', units), p.body.statureM) : null,
               p.body.sex ? SEX_LABELS[p.body.sex as Sex] : null,
             ]
               .filter(Boolean)

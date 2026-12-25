@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { COMPOSITION_KINDS, CYCLE_FLOWS } from './body.ts';
 import { IMPORT } from './lifestyle-constants.ts';
 import { ROW } from './db/rows.gen.ts';
+import { bodyMassSchema } from './profile.ts';
 import { ISSUED_AT_SKEW_MS } from './sync.ts';
 import { SLEEP_STAGES, SLEEP_VITALS } from './sleep/vocab.ts';
 
@@ -60,7 +61,7 @@ const vitalIds = SLEEP_VITALS.map((v) => v.id) as [(typeof SLEEP_VITALS)[number]
 const compositionIds = COMPOSITION_KINDS.map((c) => c.id) as [(typeof COMPOSITION_KINDS)[number]['id'], ...(typeof COMPOSITION_KINDS)[number]['id'][]];
 
 export const importRecordSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('weight'), externalId, origin, at: isoTime, massKg: ROW.weigh_ins.shape.mass_kg, method: z.enum(['scale', 'manual']) }),
+  z.strictObject({ kind: z.literal('weight'), externalId, origin, at: isoTime, massKg: bodyMassSchema, method: z.enum(['scale', 'manual']) }),
   z.strictObject({ kind: z.literal('body_fat'), externalId, origin, at: isoTime, fraction: ROW.body_fat_readings.shape.fraction, method: z.enum(['scale', 'estimate']) }),
   z.strictObject({ kind: z.literal('composition'), externalId, origin, at: isoTime, composition: z.enum(compositionIds), value: ROW.body_composition_readings.shape.value }),
   z.strictObject({

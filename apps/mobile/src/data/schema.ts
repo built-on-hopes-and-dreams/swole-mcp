@@ -8,6 +8,7 @@
 import { AGGREGATES } from '@swole/shared';
 import { MIRROR_DDL, MIRROR_SCHEMA_HASH, MIRROR_TABLES } from './mirror.gen';
 import { keyColumns, storableColumns } from './rows';
+import { upgradeOutbox } from './outbox';
 import type { SqlDb } from './sqlite';
 
 /**
@@ -165,13 +166,18 @@ export function prepareUserDb(sql: SqlDb): void {
       setMeta(sql, 'engine_hash', ENGINE_SCHEMA_HASH);
     }
     if (meta(sql, 'mirror_hash') !== MIRROR_SCHEMA_HASH || meta(sql, 'local_hash') !== LOCAL_SCHEMA_HASH) {
-      // The unsent commands stay (pushing needs only their input); what they showed on the old mirror goes.
+      // The unsent commands stay, in this version's words (pushing needs only their input); what they showed on the old mirror goes.
       dropMirror(sql);
       for (const t of ['_shadow', '_pending_writes', '_undo', '_changes', '_authors']) sql.execSync(`DELETE FROM ${t}`);
       for (const s of [...MIRROR_DDL, ...LOCAL_DDL]) sql.execSync(s);
       setMeta(sql, 'mirror_hash', MIRROR_SCHEMA_HASH);
       setMeta(sql, 'local_hash', LOCAL_SCHEMA_HASH);
       setMeta(sql, 'cursor', null);
+      upgradeOutbox(sql, () => {
+        const id = Number(meta(sql, 'mutation_id') ?? 0) + 1;
+        setMeta(sql, 'mutation_id', String(id));
+        return id;
+      });
     }
     sql.execSync('COMMIT');
   } catch (e) {

@@ -20,7 +20,7 @@ import type { Engine } from '../../data/engine';
 import { healthDataAllowed } from '../lifestyle/consent';
 
 /** The tables whose change can move a lifestyle reminder. */
-export const LIFESTYLE_REMINDER_TABLES = ['lifestyle_settings', 'reminder_settings', 'meal_slots', 'daily_stacks', 'food_entries', 'weigh_ins', 'sleep_checkins', 'day_statuses'] as const;
+export const LIFESTYLE_REMINDER_TABLES = ['lifestyle_settings', 'reminder_settings', 'meal_slots', 'daily_stacks', 'food_entries', 'body_measurements', 'sleep_checkins', 'day_statuses'] as const;
 
 const daysOf = (engine: Engine, sql: string, from: DateKey, to: DateKey) =>
   new Set(engine.sql.getAllSync<{ d: string }>(sql, engine.owner, from, to).map((r) => r.d));
@@ -49,7 +49,7 @@ export function reminderInputs(
     slots,
     stacks,
     done: {
-      weighInDays: daysOf(engine, `SELECT DISTINCT ${day} AS d FROM main.weigh_ins WHERE owner_id = ? AND ${day} BETWEEN ? AND ?`, from, to),
+      weighInDays: daysOf(engine, `SELECT DISTINCT ${day} AS d FROM main.body_measurements WHERE kind_id = 'weight' AND owner_id = ? AND ${day} BETWEEN ? AND ?`, from, to),
       checkinDays: daysOf(engine, `SELECT DISTINCT ${day} AS d FROM main.sleep_checkins WHERE owner_id = ? AND ${day} BETWEEN ? AND ?`, from, to),
       completeDays: daysOf(engine, `SELECT DISTINCT ${day} AS d FROM main.day_statuses WHERE owner_id = ? AND complete = 1 AND ${day} BETWEEN ? AND ?`, from, to),
       mealsLogged: entries('meal_slot_id'),

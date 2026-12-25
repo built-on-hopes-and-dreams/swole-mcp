@@ -44,6 +44,26 @@ const body_fat_readingsShape = {
 const body_fat_readingsRow = z.strictObject(body_fat_readingsShape);
 const body_fat_readingsWrite = z.strictObject(omit(body_fat_readingsShape, ["day","seq","version"]));
 
+const body_measurementsShape = {
+    owner_id: z.guid(),
+    id: z.guid(),
+    at: z.iso.datetime({ offset: true }),
+    utc_offset_min: z.int().gte(-32768).lte(32767).gte(-840).lte(840),
+    day: z.iso.date().nullable(),
+    kind_id: z.string(),
+    side: z.enum(["none","left","right"]),
+    pose: z.enum(["none","relaxed","flexed"]),
+    value: z.number().gt(0),
+    method: z.enum(["scale","manual","estimate"]),
+    source_id: z.guid(),
+    external_id: z.string().nullable(),
+    note: z.string().refine((v) => sql.not(sql.lt(500, sql.len(v))) !== false, { message: "check body_measurements_note_check" }).meta({"maxLength":500}),
+    seq: z.int(),
+    version: z.int(),
+};
+const body_measurementsRow = z.strictObject(body_measurementsShape);
+const body_measurementsWrite = z.strictObject(omit(body_measurementsShape, ["day","seq","version"]));
+
 const body_photosShape = {
     owner_id: z.guid(),
     id: z.guid(),
@@ -72,24 +92,6 @@ const catalog_releasesShape = {
 };
 const catalog_releasesRow = z.strictObject(catalog_releasesShape);
 const catalog_releasesWrite = z.strictObject(omit(catalog_releasesShape, []));
-
-const circumference_readingsShape = {
-    owner_id: z.guid(),
-    id: z.guid(),
-    at: z.iso.datetime({ offset: true }),
-    utc_offset_min: z.int().gte(-32768).lte(32767).gte(-840).lte(840),
-    day: z.iso.date().nullable(),
-    site_id: z.string(),
-    side: z.enum(["none","left","right"]),
-    pose: z.enum(["none","relaxed","flexed"]),
-    length_m: z.number().gt(0),
-    source_id: z.guid(),
-    note: z.string().refine((v) => sql.not(sql.lt(500, sql.len(v))) !== false, { message: "check circumference_readings_note_check" }).meta({"maxLength":500}),
-    seq: z.int(),
-    version: z.int(),
-};
-const circumference_readingsRow = z.strictObject(circumference_readingsShape);
-const circumference_readingsWrite = z.strictObject(omit(circumference_readingsShape, ["day","seq","version"]));
 
 const consentsShape = {
     owner_id: z.guid(),
@@ -675,7 +677,6 @@ const profilesShape = {
     avatar_path: z.string().nullable(),
     birth_date: z.iso.date().refine((v) => sql.not(sql.lt(v, "1900-01-01")) !== false, { message: "check profiles_birth_date_check" }).nullable(),
     sex: z.enum(["female","male","unspecified"]).nullable(),
-    stature_m: z.number().gte(0.5).lte(2.75).nullable(),
     unit_system: z.enum(["metric","imperial","custom"]),
     onboarded_at: z.iso.datetime({ offset: true }).nullable(),
     created_at: z.iso.datetime({ offset: true }),
@@ -683,8 +684,8 @@ const profilesShape = {
     version: z.int(),
 };
 const profilesRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) => {
+    if (sql.or((r.onboarded_at == null), sql.and(sql.and(sql.and((r.username != null), (r.display_name != null)), (r.birth_date != null)), (r.sex != null))) === false) ctx.addIssue({ code: 'custom', path: ["onboarded_at"], message: "check profiles__onboarded_at__complete" });
     if (sql.eq(sql.splitPart(r.avatar_path, "/", 1), sql.uuid(r.owner_id)) === false) ctx.addIssue({ code: 'custom', path: ["avatar_path"], message: "check profiles_check" });
-    if (sql.or((r.onboarded_at == null), sql.and(sql.and(sql.and(sql.and((r.username != null), (r.display_name != null)), (r.birth_date != null)), (r.sex != null)), (r.stature_m != null))) === false) ctx.addIssue({ code: 'custom', path: ["onboarded_at"], message: "check profiles_check1" });
   };
 const profilesRow = z.strictObject(profilesShape).superRefine(profilesRules);
 const profilesWrite = z.strictObject(omit(profilesShape, ["seq","version"])).superRefine(profilesRules);
@@ -1077,16 +1078,16 @@ const timer_presetsRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) =>
 const timer_presetsRow = z.strictObject(timer_presetsShape).superRefine(timer_presetsRules);
 const timer_presetsWrite = z.strictObject(omit(timer_presetsShape, ["seq","version"])).superRefine(timer_presetsRules);
 
-const tracked_sitesShape = {
+const tracked_measurementsShape = {
     owner_id: z.guid(),
-    site_id: z.string(),
+    kind_id: z.string(),
     side: z.enum(["none","left","right"]),
     pose: z.enum(["none","relaxed","flexed"]),
     position: z.int().gte(-32768).lte(32767),
     seq: z.int(),
 };
-const tracked_sitesRow = z.strictObject(tracked_sitesShape);
-const tracked_sitesWrite = z.strictObject(omit(tracked_sitesShape, ["seq"]));
+const tracked_measurementsRow = z.strictObject(tracked_measurementsShape);
+const tracked_measurementsWrite = z.strictObject(omit(tracked_measurementsShape, ["seq"]));
 
 const unit_preferencesShape = {
     owner_id: z.guid(),
@@ -1109,23 +1110,6 @@ const water_entriesShape = {
 };
 const water_entriesRow = z.strictObject(water_entriesShape);
 const water_entriesWrite = z.strictObject(omit(water_entriesShape, ["day","seq","version"]));
-
-const weigh_insShape = {
-    owner_id: z.guid(),
-    id: z.guid(),
-    at: z.iso.datetime({ offset: true }),
-    utc_offset_min: z.int().gte(-32768).lte(32767).gte(-840).lte(840),
-    day: z.iso.date().nullable(),
-    mass_kg: z.number().gte(20).lte(400),
-    method: z.enum(["scale","manual","estimate"]),
-    source_id: z.guid(),
-    external_id: z.string().nullable(),
-    note: z.string().refine((v) => sql.not(sql.lt(500, sql.len(v))) !== false, { message: "check weigh_ins_note_check" }).meta({"maxLength":500}),
-    seq: z.int(),
-    version: z.int(),
-};
-const weigh_insRow = z.strictObject(weigh_insShape);
-const weigh_insWrite = z.strictObject(omit(weigh_insShape, ["day","seq","version"]));
 
 const work_daysShape = {
     owner_id: z.guid(),
@@ -1269,9 +1253,9 @@ const workoutsWrite = z.strictObject(omit(workoutsShape, ["day","seq","version"]
 export const ROW = {
   body_composition_readings: body_composition_readingsRow,
   body_fat_readings: body_fat_readingsRow,
+  body_measurements: body_measurementsRow,
   body_photos: body_photosRow,
   catalog_releases: catalog_releasesRow,
-  circumference_readings: circumference_readingsRow,
   consents: consentsRow,
   cycle_markers: cycle_markersRow,
   daily_stack_items: daily_stack_itemsRow,
@@ -1334,10 +1318,9 @@ export const ROW = {
   templates: templatesRow,
   timer_checkpoints: timer_checkpointsRow,
   timer_presets: timer_presetsRow,
-  tracked_sites: tracked_sitesRow,
+  tracked_measurements: tracked_measurementsRow,
   unit_preferences: unit_preferencesRow,
   water_entries: water_entriesRow,
-  weigh_ins: weigh_insRow,
   work_days: work_daysRow,
   workout_companions: workout_companionsRow,
   workout_exercise_metrics: workout_exercise_metricsRow,
@@ -1350,9 +1333,9 @@ export const ROW = {
 export const WRITE = {
   body_composition_readings: body_composition_readingsWrite,
   body_fat_readings: body_fat_readingsWrite,
+  body_measurements: body_measurementsWrite,
   body_photos: body_photosWrite,
   catalog_releases: catalog_releasesWrite,
-  circumference_readings: circumference_readingsWrite,
   consents: consentsWrite,
   cycle_markers: cycle_markersWrite,
   daily_stack_items: daily_stack_itemsWrite,
@@ -1415,10 +1398,9 @@ export const WRITE = {
   templates: templatesWrite,
   timer_checkpoints: timer_checkpointsWrite,
   timer_presets: timer_presetsWrite,
-  tracked_sites: tracked_sitesWrite,
+  tracked_measurements: tracked_measurementsWrite,
   unit_preferences: unit_preferencesWrite,
   water_entries: water_entriesWrite,
-  weigh_ins: weigh_insWrite,
   work_days: work_daysWrite,
   workout_companions: workout_companionsWrite,
   workout_exercise_metrics: workout_exercise_metricsWrite,

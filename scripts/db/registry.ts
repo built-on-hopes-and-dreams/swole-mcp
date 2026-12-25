@@ -3,11 +3,12 @@
 // A table made after the baseline names its migration, and its rows are written into the block there.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OWNED_TABLES } from '@swole/shared';
+import { DROPPED_TABLES, OWNED_TABLES } from '@swole/shared';
 import { BASELINE, MIGRATIONS, SHARED_DB, lit, main, readBaseline, replaceBlock, type Output } from './lib.ts';
 
 export function registryBlock(migration?: string): string {
-  const tables = OWNED_TABLES.filter((t) => t.migration === migration);
+  // The baseline is frozen: its rows still name the tables a later migration dropped.
+  const tables = [...OWNED_TABLES, ...DROPPED_TABLES].filter((t) => t.migration === migration).sort((a, b) => a.rank - b.rank);
   const rows = tables.map((t) => {
     const keyCols = `array[${t.key.map(lit).join(',')}]`;
     const rootKeyType = t.root ? (t.rootKeyType ?? 'uuid') : null;

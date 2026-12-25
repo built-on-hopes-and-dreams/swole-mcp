@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens` or `away`.
+# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings` or `away`.
 out="$RUNNER_TEMP/device"
 case "$1" in
   away) node scripts/device/away.mjs "$out/away" ;;
+  settings) node scripts/device/settings.mjs "$out/settings" ;;
   screens)
     # Each part runs even when one before it failed, so one run shows everything.
     failed=0

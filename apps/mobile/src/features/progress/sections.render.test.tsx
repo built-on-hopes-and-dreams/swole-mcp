@@ -40,8 +40,8 @@ async function aMonth() {
   let now = NOW;
   const { engine } = lifestyleEngine({ now: () => now, sex: 'male', statureM: 1.78 });
   for (let i = 20; i >= 0; i--) await engine.run('log_weight', { massKg: 80 - (20 - i) * 0.05, at: `${dayBefore(i)}T07:00:00.000+05:30`, method: 'manual', note: '' });
-  await engine.run('log_measurements', { readings: [{ siteId: 'waist_navel', lengthM: 0.87 }], at: `${dayBefore(14)}T07:10:00.000+05:30`, note: '' });
-  await engine.run('log_measurements', { readings: [{ siteId: 'waist_navel', lengthM: 0.86 }], at: `${DAY}T07:10:00.000+05:30`, note: '' });
+  await engine.run('log_measurements', { readings: [{ kind: 'waist_navel', value: 0.87 }], at: `${dayBefore(14)}T07:10:00.000+05:30`, note: '' });
+  await engine.run('log_measurements', { readings: [{ kind: 'waist_navel', value: 0.86 }], at: `${DAY}T07:10:00.000+05:30`, note: '' });
   for (const d of [1, 2, 3]) {
     await engine.run('log_food', { at: `${dayBefore(d)}T13:00:00.000+05:30`, items: [{ quick: { label: 'Lunch', values: { energy_j: 9_000_000, protein_g: 150 } } }] });
     now = new Date(`${dayBefore(d)}T15:00:00.000Z`); // a day's completeness is set while it lasts
@@ -49,7 +49,7 @@ async function aMonth() {
     now = NOW;
   }
   for (const d of [1, 2]) await engine.run('log_sleep', { startAt: `${dayBefore(d + 1)}T23:30:00.000+05:30`, endAt: `${dayBefore(d)}T06:30:00.000+05:30` });
-  await engine.run('update_lifestyle_settings', { sleepNeedS: 8 * 3600, trackedSites: [{ siteId: 'waist_navel', side: 'none', pose: 'none' }] });
+  await engine.run('update_lifestyle_settings', { sleepNeedS: 8 * 3600, trackedMeasurements: [{ kind: 'waist_navel', side: 'none', pose: 'none' }] });
   const q = async <N extends 'list_body' | 'get_nutrition_summary' | 'list_sleep'>(name: N, input: object) => (await engine.query(name, input)).output as CommandOutput<N>;
   const body = await q('list_body', { fromDay: FROM, toDay: DAY });
   const summary = await q('get_nutrition_summary', { fromDay: FROM, toDay: DAY, weekly: true });
@@ -62,7 +62,7 @@ async function aMonth() {
 
 test('Body: the trend panel, each tracked site as a small chart with its latest, the photo days', async (t) => {
   const { body } = await aMonth();
-  const props = { body, units, width: 360, from: FROM, to: DAY, cycleDays: [], phase: null, rateWindow: 14 as const, onRateWindow: noop, tracked: [{ siteId: 'waist_navel', side: 'none', pose: 'none' }], onPhotos: noop };
+  const props = { body, units, width: 360, from: FROM, to: DAY, cycleDays: [], phase: null, rateWindow: 14 as const, onRateWindow: noop, tracked: [{ kind: 'waist_navel', side: 'none', pose: 'none' }], onPhotos: noop };
   let s = text(await render(t, <BodyProgress {...props} hide={false} photoDays={[dayBefore(2), dayBefore(9)]} />));
   assert.match(s, /Rate over 14 days/);
   assert.match(s, /86(\.0)? cm/, 'the latest waist reading');

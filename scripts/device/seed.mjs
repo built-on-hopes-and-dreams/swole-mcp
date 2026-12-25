@@ -37,7 +37,7 @@ const sets = (n, values) => Array.from({ length: n }, () => ({ values }));
 
 await push(['set_username', { username: LIFTER.username }]);
 await push(['update_profile', { displayName: LIFTER.name, units: { system: 'metric' } }]);
-await push(['complete_onboarding', { birthDate: '1998-04-12', sex: 'male', statureM: 1.78, weighIn: { massKg: 78.4, at: ago(60) } }]);
+await push(['complete_onboarding', { birthDate: '1998-04-12', sex: 'male', measurements: [{ kind: 'weight', value: 78.4 }, { kind: 'height', value: 1.78 }], at: ago(60) }]);
 
 const PUSH = [['cat-bench', sets(4, { load: 80, reps: 8 })], ['cat-barbell-shoulder-press', sets(3, { load: 45, reps: 8 })], ['cat-triceps-pushdown', sets(3, { load: 25, reps: 12 })]];
 const PULL = [['cat-barbell-deadlift', sets(3, { load: 130, reps: 5 })], ['cat-lat-pulldown', sets(4, { load: 60, reps: 10 })], ['cat-dumbbell-alternate-bicep-curl', sets(3, { load: 14, reps: 12 })]];

@@ -27,6 +27,7 @@ import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { TabHeader } from '../../../../ui/TabHeader';
 import { TabBody } from '../../../../ui/TabSkeleton';
+import { TileGrid } from '../../../../ui/TileGrid';
 import { useUserScope } from '../../../../user/UserScope';
 
 /**
@@ -40,7 +41,7 @@ export default function Lifestyle() {
       <TabHeader title="Lifestyle" sub="Food, sleep and body, day by day." />
       <TabBody tab="lifestyle">
         {/* First use asks for the health-data consent (DPDP); the day shows once it is given. */}
-        <HealthDataGate>
+        <HealthDataGate without={<TileGrid tiles={[{ key: 'measure', glyph: 'ruler', title: 'Weight and height', onPress: () => router.push('/body/measure') }]} />}>
           <LifestyleDay />
         </HealthDataGate>
       </TabBody>
@@ -64,7 +65,7 @@ function LifestyleDay() {
   const lastTape = useLastMeasurementDay();
   const agent = useLiveMarksOf(marks, 'food_entries', food?.entries.map((e) => e.id) ?? []);
   const sleepAgent = useLiveMarksOf(marks, 'sleep_sessions', nightsOf(sleep).map((n) => n.id));
-  const bodyAgent = useLiveMarksOf(marks, 'weigh_ins', body?.weighIns.map((w) => w.id) ?? []);
+  const bodyAgent = useLiveMarksOf(marks, 'body_measurements', body?.weighIns.map((w) => w.id) ?? []);
   useEffect(() => followAutoStacks(engine, day), [engine, day]);
   // Steps come only from the health store: with none linked, the line offers to link it.
   const linked = useLocal(engine, [HEALTH_LINK_TABLE], () => !!readLink(engine));
@@ -81,7 +82,7 @@ function LifestyleDay() {
       {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}
       <AgentAdding root="food_entries" thing="food" />
       <AgentAdding root="sleep_sessions" thing="a night of sleep" />
-      <AgentAdding root="weigh_ins" thing="a weigh-in" />
+      <AgentAdding root="body_measurements" thing="a weigh-in" />
       {food ? (
         <LiveRow editing={agent.editing} shown={agent.shown} radius={t.radius.md}>
           <FoodCard

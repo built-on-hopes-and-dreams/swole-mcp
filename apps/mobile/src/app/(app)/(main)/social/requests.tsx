@@ -6,11 +6,11 @@ import { useAnswerRequest, useCancelRequest, useRequests } from '../../../../fea
 import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useAgo } from '../../../../ui/Ago';
-import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
 import { Body, Label } from '../../../../ui/Text';
+import { TileGrid } from '../../../../ui/TileGrid';
 
 /** Friend requests (S2): theirs to answer, yours still waiting. A decline is never announced. */
 export default function Requests() {
@@ -22,7 +22,7 @@ export default function Requests() {
 
   return (
     <SocialScreen>
-      <PageHeader eyebrow="Network" title="Friend requests" sub="Requests expire after 30 days." />
+      <PageHeader eyebrow="Network" title="Friend requests" about="Requests expire after 30 days." />
       {d === undefined ? (
         r.isError ? <Body tone="danger">Couldn't load requests. {r.error.message}</Body> : <UserRowsSkeleton />
       ) : (
@@ -57,10 +57,12 @@ export default function Requests() {
               <Body tone="muted">You have no requests waiting on others.</Body>
             )}
           </View>
-          <NavList>
-            <NavRow label="Your friends" onPress={() => router.push('/social/friends')} />
-            <NavRow label="Find people" onPress={() => router.push('/social/search')} />
-          </NavList>
+          <TileGrid
+            tiles={[
+              { key: 'friends', glyph: 'friends', title: 'Friends', onPress: () => router.push('/social/friends') },
+              { key: 'search', glyph: 'search', title: 'Find people', onPress: () => router.push('/social/search') },
+            ]}
+          />
         </View>
       )}
     </SocialScreen>

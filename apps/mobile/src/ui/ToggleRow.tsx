@@ -1,38 +1,52 @@
 import { Pressable, View } from 'react-native';
-import { useTheme } from '../theme/ThemeProvider';
+import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { Checkbox } from './Checkbox';
+import { InfoButton } from './InfoButton';
+import { Lock } from './LockedField';
 import { Body, Label } from './Text';
 
 /**
- * One on/off setting in a hairline list (NavList): name, one line of detail, tick box. The whole
- * row toggles. `locked` shows a setting that is always on, with no box to untick.
+ * One on/off setting in a hairline list (NavList): name, tick box. The whole row toggles. `about` puts what
+ * it means behind an ⓘ; `detail` stays in view, for what someone must read before agreeing (what an agent
+ * may do). `locked` is a setting nobody can change: a lock in place of the box, its reason on holding it.
  */
 export function ToggleRow({
   label,
   detail,
+  about,
   checked,
   onToggle,
   locked,
 }: {
   label: string;
   detail?: string;
+  about?: string;
   checked: boolean;
   onToggle?: () => void;
+  /** Why it can't be changed, and what it is set to ("Always on: …"). */
   locked?: string;
 }) {
   const t = useTheme();
   const body = (
-    <View style={{ flex: 1, gap: 4 }}>
-      <Body weight="700">{label}</Body>
+    <View style={{ flex: 1, gap: t.space.xxs }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        <Body weight="700" style={{ flexShrink: 1 }}>{label}</Body>
+        {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
+      </View>
       {detail ? <Label>{detail}</Label> : null}
     </View>
   );
-  const row = { flexDirection: 'row', alignItems: 'center', gap: t.space.md, paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line } as const;
+  const row = { flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: 48, paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line } as const;
   if (locked || !onToggle)
     return (
-      <View style={row} accessible accessibilityLabel={[label, detail, locked].filter(Boolean).join(', ')}>
+      <View style={row}>
         {body}
-        {locked ? <Label>{locked}</Label> : null}
+        {locked ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Glyph name={checked ? 'check' : 'close'} size={16} color={checked ? t.colors.accent : t.colors.inkMuted} />
+            <Lock what={label} why={locked} />
+          </View>
+        ) : null}
       </View>
     );
   return (

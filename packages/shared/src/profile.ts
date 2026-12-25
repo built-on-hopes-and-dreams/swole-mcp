@@ -4,6 +4,7 @@
  * See docs/features/profile.md.
  */
 import { z } from 'zod';
+import { measurementKind, type MeasurementKindId } from './body.ts';
 import { unitPrefsSchema } from './units.ts';
 import { deviceDay } from './db/time.ts';
 
@@ -17,9 +18,6 @@ export const SEXES = ['female', 'male', 'unspecified'] as const;
 export type Sex = (typeof SEXES)[number];
 export const SEX_LABELS: Record<Sex, string> = { female: 'Female', male: 'Male', unspecified: 'Prefer not to say' };
 
-/** SI ranges. Mirrored by DB check constraints. */
-export const STATURE_M = { min: 0.5, max: 2.75 } as const;
-export const BODY_MASS_KG = { min: 20, max: 400 } as const;
 export const AGE_YEARS = { min: 13, max: 120 } as const;
 
 /** Usernames are compared lowercase; trims and lowercases what the user typed. */
@@ -60,8 +58,12 @@ export const birthDateSchema = z.iso.date('Enter a valid date').refine(
   { message: `You must be ${AGE_YEARS.min} or older` },
 );
 
-export const statureSchema = z.number().min(STATURE_M.min, 'Height looks too low').max(STATURE_M.max, 'Height looks too high');
-export const bodyMassSchema = z.number().min(BODY_MASS_KG.min, 'Weight looks too low').max(BODY_MASS_KG.max, 'Weight looks too high');
+const measured = (id: MeasurementKindId) => {
+  const k = measurementKind(id);
+  return z.number().min(k.min, `${k.label} looks too low`).max(k.max, `${k.label} looks too high`);
+};
+export const statureSchema = measured('height');
+export const bodyMassSchema = measured('weight');
 
 export const profileSchema = z.object({
   username: z.string().nullable(),
@@ -70,9 +72,9 @@ export const profileSchema = z.object({
   avatarUrl: z.string().nullable(),
   birthDate: z.string().nullable(),
   sex: z.enum(SEXES).nullable(),
-  /** metres */
+  /** Metres: the latest height among the body measurements. */
   statureM: z.number().nullable(),
-  /** kilograms */
+  /** Kilograms: the latest weight among the body measurements. */
   bodyMassKg: z.number().nullable(),
   units: unitPrefsSchema.nullable(),
   onboardedAt: z.string().nullable(),

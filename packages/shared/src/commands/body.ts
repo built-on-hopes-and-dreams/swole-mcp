@@ -1,19 +1,20 @@
 /**
- * Body commands (lifestyle B-1…B-7, 2.7, 2.11): body fat with its method, tape measurements, the
- * weight trend and rate (list_body), and, app only, cycle markers and progress photo records. Body
- * weight itself is a weigh-in (log_weight, profile.ts). Agents never read or write photos or cycle
+ * Body commands (lifestyle B-1…B-7, 2.7, 2.11): body fat with its method, everything read
+ * back (list_body: weight with its trend and rate, height, tape), and, app only, cycle markers and
+ * progress photo records. Weight, height and tape are written by measurements.ts. Agents never read or write photos or cycle
  * markers (O-5): those commands are app-only and no command returns their rows.
  */
 import { z } from 'zod';
 import { addDays } from '../calendar.ts';
 import { textInput } from '../db/limits.ts';
+import { weighInOf } from '../db/aggregates.ts';
 import type { BaseTx } from '../db/tx.ts';
-import { MEASUREMENT_SITES, BODY_FAT_METHODS, PHOTO_POSES, CYCLE_FLOWS } from '../body.ts';
+import { BODY_FAT_METHODS, BODY_MEASUREMENTS, PHOTO_POSES, CYCLE_FLOWS } from '../body.ts';
 import { navyBodyFat } from '../body/navy.ts';
 import { dailyWeights, trendChange, weightRate, weightTrend } from '../body/trend.ts';
 import { preferredWeighIns, rankFor } from '../sources.ts';
 import { ISSUED_AT_SKEW_MS } from '../sync.ts';
-import { happenedAt, isoTime } from './data.ts';
+import { happenedAt, isoTime, latestMeasurement } from './data.ts';
 import { CommandError, checkVersion, defineCommand, found, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import { calcBasis, dayOf, manualSourceId } from './lifestyle-data.ts';
 
@@ -88,92 +89,17 @@ export const deleteBodyFat = defineCommand({
   },
 });
 
-// ── tape measurements ─────────────────────────────────────────────────────────
-
-const siteIds = MEASUREMENT_SITES.map((s) => s.id) as [string, ...string[]];
-const lengthM = z.number().gt(0).max(3).describe('Circumference in metres (38 cm = 0.38).');
-const reading = z.strictObject({
-  siteId: z.enum(siteIds),
-  side: z.enum(['none', 'left', 'right']).default('none').describe('left or right for sided sites (upper arm, thigh, calf), else none.'),
-  pose: z.enum(['none', 'relaxed', 'flexed']).default('none').describe('relaxed or flexed for the upper arm, else none.'),
-  lengthM,
-});
-
-function checkShape(r: { siteId: string; side: string; pose: string }, path: (string | number)[]) {
-  const site = MEASUREMENT_SITES.find((s) => s.id === r.siteId)!;
-  if (site.sided !== (r.side !== 'none')) throw new CommandError('invalid', site.sided ? `${site.label} is measured left or right` : `${site.label} has no side`, { path: [...path, 'side'] });
-  if (site.posed !== (r.pose !== 'none')) throw new CommandError('invalid', site.posed ? `${site.label} is measured relaxed or flexed` : `${site.label} has no pose`, { path: [...path, 'pose'] });
-}
-
-export const logMeasurements = defineCommand({
-  name: 'log_measurements',
-  title: 'Log tape measurements',
-  description: 'Adds a round of tape measurements (one or more sites) at one time. Sites: ' + MEASUREMENT_SITES.map((s) => `${s.id}${s.sided ? ' (left/right)' : ''}${s.posed ? ' (relaxed/flexed)' : ''}`).join(', ') + '.',
-  ...writes,
-  input: z.strictObject({ readings: z.array(reading).min(1).max(30), at: happenedAt('When they were measured'), note: textInput('circumference_readings', 'note').default(''), idempotencyKey: idempotencyKeySchema }),
-  output: z.object({ readings: z.array(ref), notices: z.array(noticeSchema) }),
-  annotations: write,
-  async run(input, tx) {
-    const at = input.at;
-    notFuture(tx, at, ['at']);
-    const sourceId = await manualSourceId(tx);
-    const out = [];
-    for (const [i, r] of input.readings.entries()) {
-      checkShape(r, ['readings', i]);
-      const id = tx.uuid();
-      await tx.put('circumference_reading', null, { id, at, siteId: r.siteId, side: r.side, pose: r.pose, lengthM: r.lengthM, sourceId, note: input.note });
-      out.push({ id, version: tx.newVersion() });
-    }
-    return { readings: out, notices: [] };
-  },
-});
-
-async function measurementToChange(tx: BaseTx, id: string, version: string | undefined) {
-  const c = found(await tx.aggregate('circumference_reading', { id }), 'circumference_reading', id, ['readingId']);
-  await checkVersion(tx, 'circumference_readings', { id }, version, 'circumference_reading');
-  return c;
-}
-
-export const updateMeasurement = defineCommand({
-  name: 'update_measurement',
-  title: 'Fix a tape measurement',
-  description: 'Changes one measurement’s length, time or note.',
-  ...writes,
-  input: z.strictObject({ readingId: z.uuid(), version: optionalVersionSchema, lengthM: lengthM.optional(), at: isoTime.optional(), note: textInput('circumference_readings', 'note').optional(), idempotencyKey: idempotencyKeySchema }),
-  output: doneOut,
-  annotations: write,
-  async run(input, tx) {
-    const cur = await measurementToChange(tx, input.readingId, input.version);
-    if (input.at) notFuture(tx, input.at, ['at']);
-    await tx.put('circumference_reading', cur, { ...cur, lengthM: input.lengthM ?? cur.lengthM, at: input.at ?? cur.at, note: input.note ?? cur.note });
-    return { notices: [] };
-  },
-});
-
-export const deleteMeasurement = defineCommand({
-  name: 'delete_measurement',
-  title: 'Delete a tape measurement',
-  description: 'Deletes one measurement.',
-  ...writes,
-  input: z.strictObject({ readingId: z.uuid(), version: optionalVersionSchema, idempotencyKey: idempotencyKeySchema }),
-  output: doneOut,
-  annotations: destructive,
-  async run(input, tx) {
-    const cur = await measurementToChange(tx, input.readingId, input.version);
-    tx.delete('circumference_readings', { id: cur.id });
-    return { notices: [] };
-  },
-});
-
 // ── reading body data ─────────────────────────────────────────────────────────
 
 const LIST_MAX_DAYS = 366;
+/** Everything measured in metres: the weight has a list of its own, with its trend. */
+const LENGTHS = BODY_MEASUREMENTS.filter((m) => m.quantity === 'body_length').map((m) => m.id);
 
 export const listBody = defineCommand({
   name: 'list_body',
   title: 'List body data',
   description:
-    'Weigh-ins (one per step on the scale when two sources report it), the smoothed weight trend, the weekly rate over the user’s window (14 or 28 days) with its 80% range, the change over the range, body-fat readings with their methods, tape measurements, imported composition (lean, bone, water mass in kg, BMR in W) and a US Navy estimate from the latest neck, waist and hip measurements (labelled an estimate). Up to 366 days.',
+    'Weigh-ins (one per step on the scale when two sources report it), the smoothed weight trend, the weekly rate over the user’s window (14 or 28 days) with its 80% range, the change over the range, body-fat readings with their methods, the other measurements in metres (height and the tape sites), imported composition (lean, bone, water mass in kg, BMR in W) and a US Navy estimate from the latest neck, waist and hip measurements (labelled an estimate). Up to 366 days.',
   actors: ['app', 'agent'],
   runsOn: 'both',
   scopes: ['read:health'],
@@ -184,7 +110,7 @@ export const listBody = defineCommand({
     rate: z.object({ kgPerWeek: z.number(), lowKgPerWeek: z.number(), highKgPerWeek: z.number(), days: z.number(), windowDays: z.number() }).nullable(),
     trendChangeKg: z.number().nullable(),
     bodyFat: z.array(z.object({ id: z.string(), version: z.string(), at: z.string(), fraction: z.number(), method: z.string(), note: z.string() })),
-    measurements: z.array(z.object({ id: z.string(), version: z.string(), at: z.string(), siteId: z.string(), side: z.string(), pose: z.string(), lengthM: z.number(), note: z.string() })),
+    measurements: z.array(z.object({ id: z.string(), version: z.string(), at: z.string(), kind: z.string(), side: z.string(), pose: z.string(), value: z.number(), note: z.string() })),
     composition: z.array(z.object({ at: z.string(), kind: z.string(), value: z.number() })),
     navyEstimate: z.object({ fraction: z.number(), basis: z.string(), note: z.string() }).nullable(),
   }),
@@ -197,14 +123,14 @@ export const listBody = defineCommand({
     // The rate window reaches before fromDay so the first days of the range have a rate.
     const span = { gte: addDays(input.fromDay, -(window - 1)), lte: input.toDay };
     const [weighIns, fat, tape, comp, sources] = await Promise.all([
-      tx.aggregateList('weigh_in', { day: span }, [['at', 'asc'], ['id', 'asc']]),
+      tx.aggregateList('body_measurement', { kind_id: 'weight', day: span }, [['at', 'asc'], ['id', 'asc']]),
       tx.aggregateList('body_fat_reading', { day: { gte: input.fromDay, lte: input.toDay } }, [['at', 'asc'], ['id', 'asc']]),
-      tx.aggregateList('circumference_reading', { day: { gte: input.fromDay, lte: input.toDay } }, [['at', 'asc'], ['id', 'asc']]),
+      tx.aggregateList('body_measurement', { kind_id: { in: LENGTHS }, day: { gte: input.fromDay, lte: input.toDay } }, [['at', 'asc'], ['id', 'asc']]),
       tx.select('body_composition_readings', { day: { gte: input.fromDay, lte: input.toDay } }, [['at', 'asc']]),
       tx.select('data_sources', {}, [['seq', 'asc']]),
     ]);
     const shown = preferredWeighIns(
-      weighIns.map((w) => ({ ...w.value, version: String(w.root.version) })),
+      weighIns.map((w) => ({ ...weighInOf(w.value), version: String(w.root.version) })),
       rankFor('weight', settings?.sourcePreferences ?? [], sources.map((s) => ({ id: String(s.id), kind: String(s.kind) }))),
     ).shown;
     const days = dailyWeights(shown.map((w) => ({ day: dayOf(w.at), at: w.at, massKg: w.massKg })));
@@ -213,10 +139,10 @@ export const listBody = defineCommand({
     // Navy estimate from the latest of each needed site (B-3), labelled an estimate.
     let navyEstimate = null;
     const basis = await calcBasis(tx);
-    const profile = await tx.aggregate('profile', {});
-    if (basis && profile?.statureM) {
-      const latest = (site: string) => [...tape].reverse().find((t) => t.value.siteId === site)?.value.lengthM;
-      const f = navyBodyFat({ basis, heightM: profile.statureM, neckM: latest('neck') ?? NaN, waistM: latest(basis === 'male' ? 'waist_navel' : 'waist_narrowest') ?? NaN, hipsM: latest('hips') });
+    const height = basis ? await latestMeasurement(tx, 'height') : null;
+    if (basis && height) {
+      const latest = (kind: string) => [...tape].reverse().find((t) => t.value.kind === kind)?.value.value;
+      const f = navyBodyFat({ basis, heightM: height.value, neckM: latest('neck') ?? NaN, waistM: latest(basis === 'male' ? 'waist_navel' : 'waist_narrowest') ?? NaN, hipsM: latest('hips') });
       if (f != null) navyEstimate = { fraction: f, basis, note: 'US Navy circumference estimate (Hodgdon & Beckett 1984); an estimate, not a measurement' };
     }
     return {
@@ -225,7 +151,7 @@ export const listBody = defineCommand({
       rate: weightRate(days, input.toDay, window),
       trendChangeKg: trendChange(trend.filter((t) => t.day <= input.toDay), input.fromDay),
       bodyFat: fat.map((b) => ({ id: b.value.id, version: String(b.root.version), at: b.value.at, fraction: b.value.fraction, method: b.value.methodId, note: b.value.note })),
-      measurements: tape.map((c) => ({ id: c.value.id, version: String(c.root.version), at: c.value.at, siteId: c.value.siteId, side: c.value.side, pose: c.value.pose, lengthM: c.value.lengthM, note: c.value.note })),
+      measurements: tape.map((c) => ({ id: c.value.id, version: String(c.root.version), at: c.value.at, kind: c.value.kind, side: c.value.side, pose: c.value.pose, value: c.value.value, note: c.value.note })),
       composition: comp.map((c) => ({ at: c.at, kind: c.kind_id, value: c.value })),
       navyEstimate,
     };
@@ -321,4 +247,4 @@ export const deleteBodyPhoto = defineCommand({
   },
 });
 
-export const BODY_COMMANDS = [logBodyFat, updateBodyFat, deleteBodyFat, logMeasurements, updateMeasurement, deleteMeasurement, listBody, logCycleMarker, deleteCycleMarker, setPhotoKey, recordBodyPhoto, deleteBodyPhoto];
+export const BODY_COMMANDS = [logBodyFat, updateBodyFat, deleteBodyFat, listBody, logCycleMarker, deleteCycleMarker, setPhotoKey, recordBodyPhoto, deleteBodyPhoto];

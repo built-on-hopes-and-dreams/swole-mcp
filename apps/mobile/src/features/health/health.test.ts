@@ -91,7 +91,7 @@ test('first run reads the window, imports through the command, skips our own rec
   store.range.steps = [{ kind: 'steps', origin: SCALE, day: '2026-12-15', steps: 4000 }];
   const sum = await runImport(engine, store, GO);
   assert.deepEqual(sum, { inserted: 2, updated: 0, deleted: 0, notImported: 1 });
-  assert.equal(n('weigh_ins'), 1);
+  assert.equal(n('body_measurements'), 1);
   assert.equal(n('step_counts'), 1);
   assert.ok(store.reads.includes('range:weight:window') && store.reads.includes('range:sleep:window'));
   assert.ok(!store.reads.some((r) => r.includes('cycle')), 'cycle markers are off');
@@ -114,16 +114,16 @@ test('later runs read changes since the token; a deletion at the source deletes 
   store.pending.weight = { records: [weight('w2', 80.4)], deletions: [], origins: [] };
   await runImport(engine, store, GO);
   assert.ok(store.reads.some((r) => r.startsWith('changes:weight:')));
-  assert.equal(n('weigh_ins'), 2);
+  assert.equal(n('body_measurements'), 2);
   store.pending.weight = { records: [], deletions: ['w1'], origins: [] };
   assert.equal((await runImport(engine, store, GO))!.deleted, 1);
-  assert.equal(n('weigh_ins'), 1);
+  assert.equal(n('body_measurements'), 1);
   store.reads = [];
   store.pending.weight = { records: [], deletions: [], origins: [], expired: true };
   store.range.weight = [weight('w2', 80.4), weight('w3', 79.9)];
   await runImport(engine, store, GO);
   assert.ok(store.reads.includes('range:weight:window'), 'expired: the window again');
-  assert.equal(n('weigh_ins'), 2);
+  assert.equal(n('body_measurements'), 2);
 });
 
 test('a record the command refuses is listed alone: the rest of its group comes in, and the deletions at the source still apply', async () => {
@@ -140,7 +140,7 @@ test('a record the command refuses is listed alone: the rest of its group comes 
   store.pending.weight = { records: [weight('w2', 80.4), weight('w-refused', 80.5), weight('w3', 80.6)], deletions: ['w1'], origins: [] };
   const sum = await runImport(engine, store, GO);
   assert.deepEqual(sum, { inserted: 2, updated: 0, deleted: 1, notImported: 1 });
-  assert.equal(n('weigh_ins'), 2);
+  assert.equal(n('body_measurements'), 2);
   assert.deepEqual(readNotImported(engine).map((r) => [r.externalId, r.reason]), [['w-refused', 'refused by the command']]);
 });
 
@@ -248,7 +248,7 @@ test('older history is read once, when asked, before the first window', async ()
   store.range.weight = [weight('old', 85)];
   await importHistory(engine, store);
   assert.ok(store.reads.includes('range:weight:all'));
-  assert.equal(n('weigh_ins'), 1);
+  assert.equal(n('body_measurements'), 1);
   assert.ok(readLink(engine)!.historyReadAt);
 });
 
@@ -279,9 +279,9 @@ test('write-back: food, water and manual weigh-ins go once, again when changed, 
   const food = store.written.find((r) => r.kind === 'food') as Extract<WriteRecord, { kind: 'food' }>;
   assert.equal(food.values.energy_j, 300_000);
   assert.deepEqual(await runWriteBack(engine, store, () => false), { written: 0, removed: 0 }, 'nothing changed');
-  await engine.run('update_weigh_in', { weighInId: w.weighIn.id, massKg: 80.1 });
+  await engine.run('update_measurement', { readingId: w.weighIn.id, value: 80.1 });
   assert.equal((await runWriteBack(engine, store, () => false)).written, 1);
-  await engine.run('delete_weigh_in', { weighInId: w.weighIn.id });
+  await engine.run('delete_measurement', { readingId: w.weighIn.id });
   assert.deepEqual(await runWriteBack(engine, store, () => false), { written: 0, removed: 1 });
   assert.deepEqual(store.removed, [w.weighIn.id]);
   assert.equal(Object.keys(readLedger(engine).weight ?? {}).length, 0);
@@ -315,14 +315,14 @@ test('write-back versions only grow: after the phone forgets what it wrote (app 
   await writer(engine, ['weight']);
   const w = (await engine.run<{ weighIn: { id: string } }>('log_weight', { at: '2026-12-15T07:45:00+05:30', massKg: 80.3 })).output;
   await runWriteBack(engine, store, () => false);
-  await engine.run('update_weigh_in', { weighInId: w.weighIn.id, massKg: 80.1 });
+  await engine.run('update_measurement', { readingId: w.weighIn.id, value: 80.1 });
   await runWriteBack(engine, store, () => false);
   const [first, second] = store.written.map((r) => r.version);
   assert.ok(second! > first!);
   // The ledger is phone-only: a reinstall starts without it.
   saveLedger(engine, {});
   now += 60_000;
-  await engine.run('update_weigh_in', { weighInId: w.weighIn.id, massKg: 80 });
+  await engine.run('update_measurement', { readingId: w.weighIn.id, value: 80 });
   await runWriteBack(engine, store, () => false);
   assert.ok(store.written.at(-1)!.version > second!, 'the store keeps the higher version, so a lower one would be ignored');
 });

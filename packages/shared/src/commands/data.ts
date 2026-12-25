@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { dateKeyAt } from '../calendar.ts';
 import { isoAtOffset, offsetOf, type ProfileData } from '../db/aggregates.ts';
+import type { MeasurementKindId } from '../body.ts';
 import type { PrivacySettings } from '../social.ts';
 import type { BaseTx } from '../db/tx.ts';
 import type { Order, Where } from '../db/sql.ts';
@@ -57,20 +58,26 @@ export async function workoutById(tx: BaseTx, id: string): Promise<Loaded<Workou
   return e ? { value: e.value, version: String(e.root.version) } : null;
 }
 
+/** The latest measurement of a kind (one side, one pose) at or before a time (or ever), or null. */
+export async function latestMeasurement(tx: BaseTx, kind: MeasurementKindId, at?: string): Promise<{ id: string; value: number } | null> {
+  const q = latestQuery(kind, at);
+  const [m] = await tx.select('body_measurements', q.where, q.order, 1);
+  return m ? { id: m.id, value: m.value } : null;
+}
+
 /** The latest weigh-in at or before a time (or ever), or null. */
 export async function latestWeighIn(tx: BaseTx, at?: string): Promise<{ id: string; massKg: number } | null> {
-  const q = weighInQuery(at);
-  const [w] = await tx.select('weigh_ins', q.where, q.order, 1);
-  return w ? { id: w.id, massKg: w.mass_kg } : null;
+  const w = await latestMeasurement(tx, 'weight', at);
+  return w && { id: w.id, massKg: w.value };
 }
 
 /**
- * Which weigh-in a body weight comes from: the latest at or before `at` (a workout's start: its own
- * body weight, finish_workout), or the latest of all (left out: the fallback for workouts with none).
- * One rule for the commands and the phone's live medals, which read the same rows.
+ * Which reading of a kind counts: the latest at or before `at` (a workout's start: its own body weight,
+ * finish_workout), or the latest of all (left out: the profile's height and weight, the fallback for
+ * workouts with none). One rule for the commands and the phone's screens, which read the same rows.
  */
-export const weighInQuery = (at?: string) => ({
-  where: (at ? { at: { lte: at } } : {}) satisfies Where,
+export const latestQuery = (kind: MeasurementKindId, at?: string) => ({
+  where: { kind_id: kind, ...(at ? { at: { lte: at } } : {}) } satisfies Where,
   order: [
     ['at', 'desc'],
     ['id', 'desc'],
@@ -150,10 +157,10 @@ export const utcOffsetMinSchema = z
   .max(840)
   .describe('The UTC offset where the user is, in minutes (India 330, London 0 or 60, New York -300 or -240). Required: Swole keeps no time zone.');
 
-/** Your profile as commands and GET /me read it: the profile rows, your latest weigh-in, your privacy settings. */
-export async function profileView(tx: BaseTx): Promise<{ profile: ProfileData; bodyMassKg: number | null; privacy: PrivacySettings; bio: string }> {
-  const [profile, privacy, weighIn] = await Promise.all([tx.aggregate('profile', {}), tx.aggregate('privacy', {}), latestWeighIn(tx)]);
+/** Your profile as commands and GET /me read it: the profile rows, your latest weight and height, your privacy settings. */
+export async function profileView(tx: BaseTx): Promise<{ profile: ProfileData; bodyMassKg: number | null; statureM: number | null; privacy: PrivacySettings; bio: string }> {
+  const [profile, privacy, weight, height] = await Promise.all([tx.aggregate('profile', {}), tx.aggregate('privacy', {}), latestMeasurement(tx, 'weight'), latestMeasurement(tx, 'height')]);
   if (!profile || !privacy) throw new CommandError('not_found', 'This account has no profile');
   const { bio, ...settings } = privacy;
-  return { profile, bodyMassKg: weighIn?.massKg ?? null, privacy: settings, bio };
+  return { profile, bodyMassKg: weight?.value ?? null, statureM: height?.value ?? null, privacy: settings, bio };
 }

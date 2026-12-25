@@ -100,26 +100,25 @@ describe('profile', { skip: PG_BIN ? false : 'no Postgres binaries (set PG_BIN)'
   });
 
   test('profile changes are checked: unknown fields, bad ranges and foreign picture paths are refused', async () => {
-    for (const bad of [{ email: 'x@y.z' }, { statureM: 9 }, { birthDate: '2020-01-01' }, { avatarPath: 'someone/x.jpg' }]) {
+    for (const bad of [{ email: 'x@y.z' }, { sex: 'other' }, { birthDate: '2020-01-01' }, { avatarPath: 'someone/x.jpg' }]) {
       const r = await push('update_profile', bad);
       assert.equal(r.status, 'rejected', JSON.stringify(bad));
       assert.equal(r.error?.error, 'invalid');
     }
   });
 
-  test('onboarding needs every step and a first weigh-in, then is stamped once', async () => {
-    const early = await push('complete_onboarding', {});
+  test('onboarding needs every step, a first weight and a height, then is stamped once', async () => {
+    const last = { birthDate: '1995-04-02', sex: 'male', measurements: [{ kind: 'weight', value: 80 }, { kind: 'height', value: 1.8 }], at: '2026-12-19T08:00:00+05:30' };
+    assert.equal((await push('update_profile', { displayName: '  Mike   T ' })).status, 'committed');
+    const early = await push('complete_onboarding', { ...last, measurements: [last.measurements[0]] });
     assert.equal(early.error?.detail.reason, 'profile_incomplete');
-    assert.equal((await push('update_profile', { displayName: '  Mike   T ', birthDate: '1995-04-02', sex: 'male', statureM: 1.8 })).status, 'committed');
-    const noWeight = await push('complete_onboarding', {});
-    assert.deepEqual(noWeight.error?.detail.missing, ['weighIn']);
-    assert.equal((await push('log_weight', { massKg: 80, at: '2026-12-19T08:00:00+05:30' })).status, 'committed');
-    assert.equal((await push('complete_onboarding', {})).status, 'committed');
+    assert.deepEqual(early.error?.detail.missing, ['height']);
+    assert.equal((await push('complete_onboarding', last)).status, 'committed');
     const m = await me();
     assert.ok(m.profile.onboardedAt);
-    assert.equal(m.profile.bodyMassKg, 80);
+    assert.deepEqual([m.profile.bodyMassKg, m.profile.statureM], [80, 1.8]);
     assert.equal(m.profile.displayName, 'Mike T');
-    assert.equal((await push('complete_onboarding', {})).status, 'committed');
+    assert.equal((await push('complete_onboarding', last)).status, 'committed');
     assert.equal((await me()).profile.onboardedAt, m.profile.onboardedAt);
   });
 

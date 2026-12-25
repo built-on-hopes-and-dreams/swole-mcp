@@ -1,29 +1,40 @@
 import { router } from 'expo-router';
+import { View } from 'react-native';
 import { useProfile, useUpdateProfile } from '../../../../features/profile/data';
-import { BasicsFields, useBasicsForm } from '../../../../features/profile/forms';
+import { AboutYouFields, BasicsFields, useAboutYouForm, useBasicsForm } from '../../../../features/profile/forms';
+import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 
-/** Display name (editable), username + email (fixed). Saves optimistically and goes back at once. */
+/**
+ * Who you are: display name, date of birth and sex (editable), username and email (locked). Weight and height
+ * are body measurements (Lifestyle, Body). Saves optimistically and goes back at once.
+ */
 export default function AccountScreen() {
+  const t = useTheme();
   const { me, profile } = useProfile();
-  const form = useBasicsForm(profile);
+  const basics = useBasicsForm(profile);
+  const you = useAboutYouForm(profile);
   const update = useUpdateProfile();
-  const dirty = form.displayName.trim() !== (profile.displayName ?? '');
+  const displayName = basics.displayName.trim();
+  const renamed = displayName !== (profile.displayName ?? '');
 
   const save = () => {
-    form.touch();
-    if (!form.valid) return;
-    const displayName = form.displayName.trim();
-    update.mutate({ patch: { displayName } });
+    basics.touch();
+    you.submit();
+    if (!basics.valid || !you.values) return;
+    update.mutate({ patch: { ...(renamed ? { displayName } : {}), ...(you.dirty ? you.values : {}) } });
     router.back();
   };
 
   return (
-    <Screen footer={dirty ? <PrimaryButton label="Save" onPress={save} /> : null}>
+    <Screen footer={renamed || you.dirty ? <PrimaryButton label="Save" onPress={save} /> : null}>
       <PageHeader eyebrow="Profile" title="Account" />
-      <BasicsFields form={form} email={me.email} avatar={false} />
+      <View style={{ gap: t.space.lg }}>
+        <BasicsFields form={basics} email={me.email} avatar={false} />
+        <AboutYouFields form={you} />
+      </View>
     </Screen>
   );
 }

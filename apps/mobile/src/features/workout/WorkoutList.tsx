@@ -21,8 +21,8 @@ export function WorkoutList({ workouts }: { workouts: readonly Workout[] }) {
         return (
           <AgentRow key={w.id} root="workouts" id={w.id}>
             <NavRow
-              label={`${workoutDate(w.startedAt)} · ${lengthOf(w)}`}
-              value={`${w.name} · ${head.id === 'sets' ? `${head.text} sets` : head.text}`}
+              detail={`${workoutDate(w.startedAt)} · ${lengthOf(w)}`}
+              title={`${w.name} · ${head.id === 'sets' ? `${head.text} sets` : head.text}`}
               onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })}
               accessory={medal ? <Medal rank={medal} size={16} count={n} /> : undefined}
               accessoryLabel={medal ? `${n} ${n === 1 ? 'PR' : 'PRs'}, best ${MEDAL_NAMES[medal].toLowerCase()}` : undefined}

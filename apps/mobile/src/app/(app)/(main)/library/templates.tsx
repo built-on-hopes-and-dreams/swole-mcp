@@ -37,7 +37,7 @@ export default function TemplatesPage() {
       {draft ? (
         <View style={{ marginBottom: t.space.lg }}>
           <NavList>
-            <NavRow label="Not saved yet · continue editing" value={draft.name.trim() || 'New template'} onPress={() => router.push('/workout/template/edit')} />
+            <NavRow detail="Not saved yet · continue editing" title={draft.name.trim() || 'New template'} onPress={() => router.push('/workout/template/edit')} />
           </NavList>
         </View>
       ) : null}
@@ -50,8 +50,8 @@ export default function TemplatesPage() {
             {rows.map(({ template: tpl, lastUsed }) => (
               <AgentRow key={tpl.id} root="templates" id={tpl.id}>
                 <NavRow
-                  label={`${planSummary(tpl.exercises)} · ${lastUsed ? `last ${workoutDate(lastUsed)}` : 'not used yet'}`}
-                  value={tpl.name}
+                  detail={`${planSummary(tpl.exercises)} · ${lastUsed ? `last ${workoutDate(lastUsed)}` : 'not used yet'}`}
+                  title={tpl.name}
                   onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
                 />
               </AgentRow>
@@ -68,8 +68,8 @@ export default function TemplatesPage() {
             {choices.starters.map((s) => (
               <NavRow
                 key={s.key}
-                label={`${s.note} · ${planSummary(s.exercises)}`}
-                value={s.name}
+                detail={`${s.note} · ${planSummary(s.exercises)}`}
+                title={s.name}
                 onPress={() => void openEditor(null, starterSeed(s, Crypto.randomUUID))}
               />
             ))}

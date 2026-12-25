@@ -12,6 +12,8 @@ const bySuffix = [
   ['/src/ui/keypad/KeypadScrollView.tsx', here('keypad-scroll-view.tsx')],
   ['/src/lib/haptics.ts', here('haptics.ts')],
   ['/src/ui/TimeField.tsx', here('time-field.tsx')],
+  ['/src/ui/dialog/DialogHost.tsx', here('dialog.tsx')],
+  ['/src/ui/float/Tooltip.tsx', here('tooltip.ts')],
   ['/modules/workout-alert/index.ts', here('workout-alert.ts')],
   ['/modules/phone-clock/index.ts', here('phone-clock.ts')],
   ['/modules/keypad-field/index.ts', here('keypad-field.tsx')],

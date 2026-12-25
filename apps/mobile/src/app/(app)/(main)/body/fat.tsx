@@ -99,7 +99,7 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
           onDiscard={() => drawer.close()}
         />
       ) : null}
-      <FieldFrame label="Body fat (%)">
+      <FieldFrame label="Body fat (%)" about="Methods disagree by several points, so each is charted on its own.">
         <NumberCell si={f.form.percent ?? undefined} unit={null} fraction locked={false} label="Body fat percent" group="fat" order={0} onCommit={(v) => f.set('percent', v != null && v > 0 ? v : null)} />
       </FieldFrame>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Method">
@@ -107,7 +107,6 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
           <Chip key={m} label={METHOD_LABEL[m] ?? m} active={f.form.method === m} onPress={() => f.set('method', m)} />
         ))}
       </View>
-      <Label>Methods disagree by several points, so each is charted on its own.</Label>
       <TimeField label={`Time, ${dayInWords(day)}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
       <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} />
       <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />

@@ -11,11 +11,15 @@ import {
   SEXES,
   SEX_LABELS,
   UNITS,
+  ageOnDay,
   birthDateSchema,
   bodyMassSchema,
+  deviceDay,
   displayNameSchema,
+  measurementUnit,
   resolveUnits,
   statureSchema,
+  type GlyphSlot,
   type Profile,
   type QuantityId,
   type ResolvedUnits,
@@ -26,11 +30,14 @@ import {
 } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AvatarPicker } from '../../ui/Avatar';
-import { ChoiceGroup } from '../../ui/ChoiceGroup';
 import { DateField } from '../../ui/DateField';
 import { Field } from '../../ui/Field';
+import { LockedField } from '../../ui/LockedField';
+import { useOpenPicker } from '../../ui/picker/PickerHost';
 import { QuantityField } from '../../ui/QuantityField';
+import { Segmented } from '../../ui/Segmented';
 import { SelectField } from '../../ui/SelectField';
+import { TileGrid, type TileRects } from '../../ui/TileGrid';
 import { Glyph } from '../../theme/ThemeProvider';
 import { Body, Label } from '../../ui/Text';
 import { uploadAvatar, useProfile, useSavedUsername, useUpdateProfile, useUsernameStatus, type ProfileUpdate, type UsernameStatus } from './data';
@@ -72,9 +79,10 @@ function UsernameHint({ status }: { status: UsernameStatus }) {
   const t = useTheme();
   const text =
     status.state === 'checking' ? 'Checking…'
-    : status.state === 'available' ? `@${status.username} is yours — it can't be changed later`
+    : status.state === 'available' ? `@${status.username} is free`
     : status.state === 'unknown' ? "Couldn't check right now; we'll confirm when you continue"
-    : "3–20 letters, numbers or _. Can't be changed later.";
+    : null;
+  if (!text) return null;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
       {status.state === 'available' ? <Glyph name="check" size={14} color={t.colors.accent} /> : null}
@@ -90,29 +98,6 @@ export function BasicsFields({ form, email, avatar = true }: { form: BasicsForm;
     <View style={{ gap: t.space.lg }}>
       {avatar ? <AvatarEditor /> : null}
       <Field
-        label="Username"
-        value={form.username}
-        onChangeText={(x) => form.setUsername(x.replace(/\s/g, '').toLowerCase())}
-        onBlur={form.touch}
-        editable={!form.locked}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="username-new"
-        maxLength={20}
-        placeholder="your_handle"
-        error={form.errors.username}
-        hint={form.locked ? "Usernames are permanent." : <UsernameHint status={form.status} />}
-        right={form.locked ? <Glyph name="lock" size={14} color={t.colors.inkMuted} /> : null}
-        leading={<Body tone="muted" style={{ fontSize: 20 }}>@</Body>}
-      />
-      <Field
-        label="Email"
-        value={email ?? '—'}
-        editable={false}
-        right={<Glyph name="lock" size={14} color={t.colors.inkMuted} />}
-        hint="From your sign-in. Fixed."
-      />
-      <Field
         label="Display name"
         value={form.displayName}
         onChangeText={form.setDisplayName}
@@ -122,8 +107,27 @@ export function BasicsFields({ form, email, avatar = true }: { form: BasicsForm;
         maxLength={40}
         placeholder="What should we call you?"
         error={form.errors.displayName}
-        hint="Shown on your profile. Change it any time."
       />
+      {form.locked ? (
+        <LockedField label="Username" value={`@${form.username}`} why="People find you by it, so it stays yours for good." />
+      ) : (
+        <Field
+          label="Username"
+          about="3 to 20 letters, numbers or _. People find you by it, so it can't be changed once you've picked it."
+          value={form.username}
+          onChangeText={(x) => form.setUsername(x.replace(/\s/g, '').toLowerCase())}
+          onBlur={form.touch}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="username-new"
+          maxLength={20}
+          placeholder="your_handle"
+          error={form.errors.username}
+          hint={<UsernameHint status={form.status} />}
+          leading={<Body tone="muted" style={{ fontSize: 20 }}>@</Body>}
+        />
+      )}
+      {email ? <LockedField label="Email" value={email} why="It comes from the account you sign in with." /> : null}
     </View>
   );
 }
@@ -159,11 +163,29 @@ export function AvatarEditor() {
 
 // ── Units ─────────────────────────────────────────────────────────────────────────────────────
 
-const SYSTEM_CHOICES = [
-  { value: 'metric', label: 'Metric', detail: 'kg · cm · km · °C' },
-  { value: 'imperial', label: 'Imperial', detail: 'lb · ft in · mi · °F' },
-  { value: 'custom', label: 'Custom', detail: 'Pick a unit per measurement' },
-] as const satisfies readonly { value: UnitSystem; label: string; detail: string }[];
+const SYSTEMS = [
+  { value: 'metric', label: 'Metric' },
+  { value: 'imperial', label: 'Imperial' },
+  { value: 'custom', label: 'Custom' },
+] as const satisfies readonly { value: UnitSystem; label: string }[];
+
+/** A unit in a word or symbol ("kg", "h:mm:ss"). */
+const unitName = (u: UnitId) => (u === 'clock' ? 'h:mm:ss' : u === 'min_per_km' ? 'min/km' : u === 'min_per_mi' ? 'min/mi' : UNITS[u].symbol);
+
+/** Each quantity's icon. */
+const QUANTITY_GLYPH: Record<QuantityId, GlyphSlot> = {
+  load: 'dumbbell',
+  body_mass: 'scale',
+  body_length: 'ruler',
+  distance: 'distance',
+  pace: 'pace',
+  speed: 'gauge',
+  duration: 'timer',
+  energy: 'energy',
+  temperature: 'thermometer',
+  fluid_volume: 'drop',
+  food_mass: 'food',
+};
 
 export function useUnitsForm(profile: Profile) {
   const [prefs, setPrefs] = useState<UnitPrefs>(profile.units ?? { system: 'metric', custom: {} });
@@ -176,80 +198,99 @@ export function useUnitsForm(profile: Profile) {
 }
 export type UnitsForm = ReturnType<typeof useUnitsForm>;
 
+/** The three systems in one row, and every quantity with its unit: facts at a glance, or in Custom, a choice each. */
 export function UnitsFields({ form }: { form: UnitsForm }) {
   const t = useTheme();
+  const open = useOpenPicker();
   const custom = form.prefs.system === 'custom';
   return (
-    <View style={{ gap: t.space.xl }}>
-      <ChoiceGroup label="Unit system" value={form.prefs.system} choices={SYSTEM_CHOICES} onChange={form.setSystem} />
-      <View style={{ gap: t.space.lg }}>
-        <Label>{custom ? 'Choose each unit' : 'What you will see'}</Label>
-        {QUANTITIES.map((q) => (
-          <SelectField
-            key={q.id}
-            label={q.label}
-            hint={q.hint}
-            value={form.resolved[q.id]}
-            disabled={!custom || q.units.length < 2}
-            options={q.units.map((u) => ({ value: u, label: UNITS[u].label, detail: UNITS[u].symbol }))}
-            onChange={(u) => form.setUnit(q.id, u)}
-          />
-        ))}
-      </View>
+    <View style={{ gap: t.space.lg }}>
+      <Segmented label="Unit system" options={SYSTEMS} value={form.prefs.system} onChange={form.setSystem} />
+      <TileGrid
+        label="Units"
+        tiles={QUANTITIES.map((q) => {
+          const unit = form.resolved[q.id];
+          const pick = (at: TileRects) =>
+            open<UnitId>({
+              label: q.label,
+              labelRect: { ...at, height: 0 },
+              anchor: at,
+              options: q.units.map((u) => ({ value: u, label: UNITS[u].label, detail: UNITS[u].symbol })),
+              selected: unit,
+              onSelect: (u) => form.setUnit(q.id, u),
+              onClose: () => {},
+            });
+          // A quantity with one unit has nothing to choose, so it stays a fact.
+          return { key: q.id, glyph: QUANTITY_GLYPH[q.id], title: q.label, value: unitName(unit), ...(custom && q.units.length > 1 ? { onPress: pick, picks: true } : {}) };
+        })}
+      />
     </View>
   );
 }
 
-// ── Body: height, weight, birth date, sex ───────────────────────────────────────────────────────
+// ── Birth date and sex ─────────────────────────────────────────────────────────────────────────
 
 const SEX_OPTIONS = SEXES.map((s) => ({ value: s, label: SEX_LABELS[s] }));
 
-export function useBodyForm(profile: Profile) {
-  const [statureM, setStatureM] = useState<number | null>(profile.statureM);
-  const [bodyMassKg, setBodyMassKg] = useState<number | null>(profile.bodyMassKg);
+export function useAboutYouForm(profile: Profile) {
   const [birthDate, setBirthDate] = useState<string | null>(profile.birthDate);
   const [birthComplete, setBirthComplete] = useState(profile.birthDate !== null);
   const [sex, setSex] = useState<Sex | null>(profile.sex);
   const [submitted, setSubmitted] = useState(false);
-
-  const checks = {
-    statureM: measureError(statureM, statureSchema, 'Add your height', submitted),
-    bodyMassKg: measureError(bodyMassKg, bodyMassSchema, 'Add your weight', submitted),
+  const errors = {
     birthDate:
       birthDate === null
         ? submitted || birthComplete ? (birthComplete ? 'That date does not exist' : 'Add your date of birth') : null
         : firstError(birthDateSchema.safeParse(birthDate)),
     sex: sex === null && submitted ? 'Choose one' : null,
   };
-  const valid = statureM !== null && bodyMassKg !== null && birthDate !== null && sex !== null && Object.values(checks).every((e) => !e);
-
   return {
-    statureM, setStatureM, bodyMassKg, setBodyMassKg, birthDate, sex, setSex,
+    birthDate, sex, setSex, errors,
     setBirthDate: (iso: string | null, complete: boolean) => { setBirthDate(iso); setBirthComplete(complete); },
-    errors: checks,
-    valid,
+    values: birthDate !== null && sex !== null && !errors.birthDate ? { birthDate, sex } : null,
+    dirty: birthDate !== profile.birthDate || sex !== profile.sex,
     submit: () => setSubmitted(true),
-    patch: { statureM: statureM ?? undefined, bodyMassKg: bodyMassKg ?? undefined, birthDate: birthDate ?? undefined, sex: sex ?? undefined } satisfies ProfileUpdate,
   };
 }
-export type BodyForm = ReturnType<typeof useBodyForm>;
+export type AboutYouForm = ReturnType<typeof useAboutYouForm>;
 
-export function BodyFields({ form, units }: { form: BodyForm; units: ResolvedUnits }) {
+export function AboutYouFields({ form }: { form: AboutYouForm }) {
   const t = useTheme();
+  const age = form.birthDate && !form.errors.birthDate ? ageOnDay(form.birthDate, deviceDay(new Date())) : null;
   return (
     <View style={{ gap: t.space.lg }}>
-      <QuantityField key={`h-${units.stature}`} label="Height" unit={units.stature} valueSI={form.statureM} onChangeSI={form.setStatureM} error={form.errors.statureM} />
-      <QuantityField
-        key={`w-${units.body_mass}`}
-        label="Body weight"
-        unit={units.body_mass}
-        valueSI={form.bodyMassKg}
-        onChangeSI={form.setBodyMassKg}
-        error={form.errors.bodyMassKg}
-        hint="Used for bodyweight exercises like pull-ups and dips."
-      />
-      <DateField label="Date of birth" value={form.birthDate} onChange={form.setBirthDate} error={form.errors.birthDate} hint="We store the date so your age stays right." />
-      <SelectField label="Sex" value={form.sex} options={SEX_OPTIONS} onChange={form.setSex} error={form.errors.sex} hint="Only used for calorie and strength estimates." />
+      <DateField label="Date of birth" value={form.birthDate} onChange={form.setBirthDate} error={form.errors.birthDate} right={age === null ? null : <Label tone="ink">{`${age} years`}</Label>} />
+      <SelectField label="Sex" about="Used for calorie and strength estimates." value={form.sex} options={SEX_OPTIONS} onChange={form.setSex} error={form.errors.sex} />
+    </View>
+  );
+}
+
+// ── The first weight and height (onboarding; later ones are body measurements) ────────────────
+
+export function useFirstMeasurementsForm(profile: Profile) {
+  const [statureM, setStatureM] = useState<number | null>(profile.statureM);
+  const [bodyMassKg, setBodyMassKg] = useState<number | null>(profile.bodyMassKg);
+  const [submitted, setSubmitted] = useState(false);
+  const errors = {
+    statureM: measureError(statureM, statureSchema, 'Add your height', submitted),
+    bodyMassKg: measureError(bodyMassKg, bodyMassSchema, 'Add your weight', submitted),
+  };
+  return {
+    statureM, setStatureM, bodyMassKg, setBodyMassKg, errors,
+    values: statureM !== null && bodyMassKg !== null && !errors.statureM && !errors.bodyMassKg ? { statureM, bodyMassKg } : null,
+    submit: () => setSubmitted(true),
+  };
+}
+export type FirstMeasurementsForm = ReturnType<typeof useFirstMeasurementsForm>;
+
+export function FirstMeasurementsFields({ form, units }: { form: FirstMeasurementsForm; units: ResolvedUnits }) {
+  const t = useTheme();
+  const height = measurementUnit('height', units);
+  const weight = measurementUnit('weight', units);
+  return (
+    <View style={{ gap: t.space.lg }}>
+      <QuantityField key={`h-${height}`} label="Height" unit={height} valueSI={form.statureM} onChangeSI={form.setStatureM} error={form.errors.statureM} />
+      <QuantityField key={`w-${weight}`} label="Weight" about="Used for bodyweight exercises like pull-ups and dips." unit={weight} valueSI={form.bodyMassKg} onChangeSI={form.setBodyMassKg} error={form.errors.bodyMassKg} />
     </View>
   );
 }

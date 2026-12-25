@@ -27,6 +27,7 @@ import { ISSUED_AT_SKEW_MS } from '../sync.ts';
 import { preferredSteps, rankFor } from '../sources.ts';
 import { ageOnDay } from '../profile.ts';
 import { happenedAt, isoTime, utcOffsetMinSchema } from './data.ts';
+import { measurementReading } from './measurements.ts';
 import { CommandError, checkVersion, defineCommand, found, idempotencyKeySchema, noticeSchema, optionalVersionSchema } from './define.ts';
 import {
   bodyFacts,
@@ -1156,7 +1157,7 @@ async function estimateExpenditure(tx: BaseTx, toDay: string) {
   const [entries, statuses, weighIns] = await Promise.all([
     tx.aggregates('food_entry', { day: { gte: from, lte: toDay } }),
     tx.aggregates('day_status', { day: { gte: from, lte: toDay } }),
-    tx.select('weigh_ins', { day: { gte: from, lte: toDay } }),
+    tx.select('body_measurements', { kind_id: 'weight', day: { gte: from, lte: toDay } }),
   ]);
   const revs = await revisionsFor(tx, entries.flatMap((e) => (e.food ? [e.food] : [])));
   const energy = new Map<string, Nutrients[]>();
@@ -1164,7 +1165,7 @@ async function estimateExpenditure(tx: BaseTx, toDay: string) {
   const statusOf = new Map(statuses.map((x) => [x.day, x]));
   const intake = [];
   for (let d = from; d <= toDay; d = addDays(d, 1)) intake.push({ day: d, energyJ: totals(energy.get(d) ?? []).energy_j.total, complete: countsAsComplete(statusOf.get(d) ?? null) });
-  return expenditure(intake, dailyWeights(weighIns.map((w) => ({ day: String(w.day), at: w.at, massKg: w.mass_kg }))), toDay);
+  return expenditure(intake, dailyWeights(weighIns.map((w) => ({ day: String(w.day), at: w.at, massKg: w.value }))), toDay);
 }
 
 /**
@@ -1372,7 +1373,7 @@ export const updateLifestyleSettings = defineCommand({
     workoutMakesTrainingDay: z.boolean().optional(),
     referenceSet: z.enum(REFERENCE_SETS).optional().describe('The nutrient reference set day totals are shown against: icmr_nin_2020 (default), us_dri, eu_drv.'),
     workDays: z.array(z.number().int().min(1).max(7)).max(7).optional(),
-    trackedSites: z.array(z.strictObject({ siteId: z.string(), side: z.enum(['none', 'left', 'right']), pose: z.enum(['none', 'relaxed', 'flexed']) })).max(40).optional(),
+    trackedMeasurements: z.array(measurementReading.pick({ kind: true, side: true, pose: true })).max(40).optional(),
     sourcePreferences: z.array(z.strictObject({ dataKind: z.string(), sourceId: z.uuid() })).max(20).optional(),
     reminders: z.array(z.strictObject({ kind: z.string(), enabled: z.boolean(), localTime: localTimeSchema.nullable() })).max(10).optional(),
   }),

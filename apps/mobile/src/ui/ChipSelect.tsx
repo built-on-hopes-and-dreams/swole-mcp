@@ -1,11 +1,13 @@
 import { View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Chip } from './Chip';
+import { InfoButton } from './InfoButton';
 import { Label } from './Text';
 
 /** Pick any number from a short list, as wrapped chips under a label (muscles, equipment). */
 export function ChipSelect<V extends string>({
   label,
+  about,
   hint,
   error,
   options,
@@ -13,6 +15,7 @@ export function ChipSelect<V extends string>({
   onChange,
 }: {
   label: string;
+  about?: string;
   hint?: string;
   error?: string | null;
   options: readonly { value: V; label: string }[];
@@ -22,7 +25,10 @@ export function ChipSelect<V extends string>({
   const t = useTheme();
   return (
     <View style={{ gap: t.space.sm }} accessibilityLabel={label}>
-      <Label>{label}</Label>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Label style={{ flexShrink: 1 }}>{label}</Label>
+        {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
+      </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
         {options.map((o) => {
           const on = value.includes(o.value);
@@ -46,22 +52,26 @@ export function ChipSelect<V extends string>({
 /** Pick exactly one from a short list, as wrapped chips under a label (sides, body weight). */
 export function ChipChoice<V extends string>({
   label,
+  about,
   hint,
   options,
   value,
   onChange,
 }: {
   label: string;
+  about?: string;
   hint?: string;
-  /** A disabled option stays visible, greyed out (it explains a rule better than hiding it). */
-  options: readonly { value: V; label: string; disabled?: boolean }[];
+  options: readonly { value: V; label: string }[];
   value: V;
   onChange: (value: V) => void;
 }) {
   const t = useTheme();
   return (
     <View style={{ gap: t.space.sm }} accessibilityLabel={label} accessibilityRole="radiogroup">
-      <Label>{label}</Label>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Label style={{ flexShrink: 1 }}>{label}</Label>
+        {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
+      </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
         {options.map((o) => {
           const on = value === o.value;
@@ -71,8 +81,7 @@ export function ChipChoice<V extends string>({
               label={o.label}
               active={on}
               accessibilityRole="radio"
-              accessibilityState={{ selected: on, disabled: !!o.disabled }}
-              disabled={o.disabled}
+              accessibilityState={{ selected: on }}
               onPress={() => onChange(o.value)}
             />
           );

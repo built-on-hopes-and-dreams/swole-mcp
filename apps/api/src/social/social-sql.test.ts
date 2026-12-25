@@ -77,7 +77,7 @@ describe('friends, privacy and sharing', { skip: PG_BIN ? false : 'no Postgres b
       const n = Number.parseInt(who.slice(-2), 16);
       kit.pg.sql(`set swole.purging = 'on';
         update app.profiles set username = '${NAMES[who]}', display_name = '${NAMES[who]}', birth_date = '${who === MINOR ? '2012-05-01' : '1990-05-01'}',
-          sex = 'unspecified', stature_m = 1.8, onboarded_at = now() where owner_id = '${who}';
+          sex = 'unspecified', onboarded_at = now() where owner_id = '${who}';
         reset swole.purging;
         insert into app.devices (owner_id, id, platform, app_version, push_token) values ('${who}', '${u(0xd00 + n)}', 'android', '1.0', 'ExponentPushToken[${NAMES[who]}xxxxxx]');
         insert into sync.clients (id, owner_id, device_id, protocol) values ('${u(0xc00 + n)}', '${who}', '${u(0xd00 + n)}', 1);`);

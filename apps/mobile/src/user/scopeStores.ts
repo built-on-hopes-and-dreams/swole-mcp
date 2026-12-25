@@ -91,7 +91,7 @@ export function createUserScope(files: UserFiles, services: ScopeServices): User
   const routines = createRoutineStore(engine);
   // Re-rank on every change to the running workout (cheap unless its done sets changed) and to the log.
   activeWorkout.subscribe((s) => liveRecords.update(s.workout));
-  const offRecords = engine.subscribe([...WORKOUT_TABLES, ...LIBRARY_TABLES, 'weigh_ins'], () => liveRecords.update(activeWorkout.getState().workout));
+  const offRecords = engine.subscribe([...WORKOUT_TABLES, ...LIBRARY_TABLES, 'body_measurements'], () => liveRecords.update(activeWorkout.getState().workout));
   // A restored workout's ranks, off the first frame: they make no news.
   const firstRanks = setTimeout(() => liveRecords.update(activeWorkout.getState().workout), 0);
   const shares = createShareStore(engine);

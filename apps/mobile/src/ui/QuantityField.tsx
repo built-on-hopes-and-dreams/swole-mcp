@@ -35,6 +35,7 @@ export function QuantityField({
   onChangeSI,
   error,
   hint,
+  about,
 }: {
   label: string;
   unit: UnitId;
@@ -42,6 +43,7 @@ export function QuantityField({
   onChangeSI: (si: number | null) => void;
   error?: string | null;
   hint?: string;
+  about?: string;
 }) {
   const t = useTheme();
   const u: Unit = UNITS[unit];
@@ -65,7 +67,7 @@ export function QuantityField({
   };
 
   return (
-    <FieldFrame label={label} active={focused >= 0} error={error} hint={hint}>
+    <FieldFrame label={label} about={about} active={focused >= 0} error={error} hint={hint}>
       {parts.map((p, i) => (
         <View key={p.symbol} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
           <TextInput

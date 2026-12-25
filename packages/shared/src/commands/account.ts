@@ -11,7 +11,7 @@ import { SCHEMA } from '../db/schema.gen.ts';
 import { textInput } from '../db/limits.ts';
 import type { BaseTx, ChangeRowView, ChangeSetView } from '../db/tx.ts';
 import { CommandError, WRITE_SCOPES, defineCommand, idempotencyKeySchema, noticeSchema } from './define.ts';
-import { HEALTH_DATA_TABLES, requireHealthDataConsent } from './health.ts';
+import { isHealthRow, requireHealthDataConsent } from './health.ts';
 
 export const CHANGE_ACTIONS = ['created', 'changed', 'deleted', 'restored'] as const;
 
@@ -203,7 +203,7 @@ export const undoChange = defineCommand({
       }
     }
     // Bringing back or restoring food, body or sleep rows records them again: it needs the consent.
-    if (group.some((c) => ownRows.get(c.id)!.some((r) => r.op !== 'i' && HEALTH_DATA_TABLES.has(r.tbl)))) await requireHealthDataConsent(tx);
+    if (group.some((c) => ownRows.get(c.id)!.some((r) => r.op !== 'i' && isHealthRow(r.tbl, r.before)))) await requireHealthDataConsent(tx);
     for (const c of group)
       for (const r of [...ownRows.get(c.id)!].reverse()) {
         const key = keyOf(r);

@@ -9,9 +9,9 @@ import { useConsent } from './useConsent';
  * Lifestyle's first use (lifestyle X-7, 2.12; DPDP Rules rule 3): until the user agrees to the current
  * health-data notice, the notice stands in for what it guards (the Lifestyle tab, linking a health
  * store); agreeing records it (give_consent) and the guarded screen shows at once. A changed notice is
- * asked again.
+ * asked again. `without` stays in reach under the notice: what needs no consent (weight and height).
  */
-export function HealthDataGate({ children }: { children: ReactNode }) {
+export function HealthDataGate({ children, without }: { children: ReactNode; without?: ReactNode }) {
   const { engine } = useUserScope();
   const consent = useConsent('health_data');
   const [busy, setBusy] = useState(false);
@@ -24,5 +24,10 @@ export function HealthDataGate({ children }: { children: ReactNode }) {
       setBusy(false);
     }
   };
-  return <ConsentNotice purpose="health_data" agreeLabel={consent.open ? 'Agree to the updated notice' : 'Agree and start'} busy={busy} onAgree={() => void agree()} />;
+  return (
+    <>
+      <ConsentNotice purpose="health_data" agreeLabel={consent.open ? 'Agree to the updated notice' : 'Agree and start'} busy={busy} onAgree={() => void agree()} />
+      {without}
+    </>
+  );
 }

@@ -24,14 +24,14 @@ const DETAIL: Record<ReminderKind, string> = {
  */
 export function TimedReminder({
   label,
-  detail,
+  about,
   enabled,
   time,
   startTime,
   onChange,
 }: {
   label: string;
-  detail: string;
+  about: string;
   enabled: boolean;
   time: string | null;
   startTime: string | null;
@@ -53,7 +53,7 @@ export function TimedReminder({
   };
   return (
     <View style={{ gap: t.space.xs }}>
-      <ToggleRow label={label} detail={detail} checked={on} onToggle={toggle} />
+      <ToggleRow label={label} about={about} checked={on} onToggle={toggle} />
       {on ? (
         <TimeField
           label={`${label} time`}
@@ -77,7 +77,7 @@ export function ReminderRow({ kind, label, setting, onChange }: { kind: Reminder
   return (
     <TimedReminder
       label={label}
-      detail={DETAIL[kind]}
+      about={DETAIL[kind]}
       enabled={!!setting?.enabled}
       time={setting?.localTime ?? null}
       startTime={REMINDERS.defaultTimes[kind]}
@@ -94,7 +94,7 @@ export function MealReminderRow({ slot, onChange }: { slot: { id: string; name: 
   return (
     <TimedReminder
       label={slot.name}
-      detail={`Log ${slot.name}, unless it already has food or the day is complete.`}
+      about={`Log ${slot.name}, unless it already has food or the day is complete.`}
       enabled={slot.reminderTime != null}
       time={slot.reminderTime}
       startTime={slot.usualTime}

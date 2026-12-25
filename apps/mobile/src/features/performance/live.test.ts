@@ -27,7 +27,7 @@ async function setup(exercise: Omit<TemplateExercise, 'id' | 'sets' | 'templateE
   const active = createActiveWorkoutStore(engine);
   const live = createLiveRecords(engine, library);
   active.subscribe((s) => live.update(s.workout));
-  engine.subscribe([...WORKOUT_TABLES, ...LIBRARY_TABLES, 'weigh_ins'], () => live.update(active.getState().workout));
+  engine.subscribe([...WORKOUT_TABLES, ...LIBRARY_TABLES, 'body_measurements'], () => live.update(active.getState().workout));
   const ex: TemplateExercise = {
     ...exercise,
     id: randomUUID(),

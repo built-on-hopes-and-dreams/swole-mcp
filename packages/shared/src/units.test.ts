@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatSI, joinToSI, resolveUnits, splitSI, toSI, fromSI, unitPrefsSchema } from './units.ts';
+import { measurementUnit } from './body.ts';
 import { effectiveLoadKg } from './metrics.ts';
 import { ageOnDay, onboardingStep, usernameSchema } from './profile.ts';
 import { updateProfile } from './commands/profile.ts';
@@ -27,7 +28,11 @@ test('compound units split, carry and join', () => {
 });
 
 test('unit prefs resolve per system; custom names every quantity, never filled in', () => {
-  assert.equal(resolveUnits({ system: 'imperial', custom: {} }).stature, 'ft_in');
+  // A height is a body measurement: the same unit as the rest, read as feet and inches where that is inches.
+  assert.equal(measurementUnit('height', resolveUnits({ system: 'imperial', custom: {} })), 'ft_in');
+  assert.equal(measurementUnit('waist_navel', resolveUnits({ system: 'imperial', custom: {} })), 'in');
+  assert.equal(measurementUnit('height', resolveUnits(null)), 'cm');
+  assert.equal(measurementUnit('weight', resolveUnits(null)), 'kg');
   const full = { ...resolveUnits({ system: 'metric', custom: {} }), load: 'lb' };
   const r = resolveUnits(unitPrefsSchema.parse({ system: 'custom', custom: full }));
   assert.equal(r.load, 'lb');

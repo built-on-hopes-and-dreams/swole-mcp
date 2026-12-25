@@ -5,6 +5,7 @@ import { FieldFrame, fieldTextStyle } from './FieldFrame';
 
 export type FieldProps = TextInputProps & {
   label: string;
+  about?: string;
   hint?: ReactNode;
   error?: string | null;
   right?: ReactNode;
@@ -15,11 +16,11 @@ export type FieldProps = TextInputProps & {
 };
 
 /** Text input in the shared field frame; the rule lights up in the accent on focus. */
-export function Field({ label, hint, error, right, leading, trailing, ref, editable = true, ...p }: FieldProps) {
+export function Field({ label, about, hint, error, right, leading, trailing, ref, editable = true, ...p }: FieldProps) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
   return (
-    <FieldFrame label={label} active={focused} hint={hint} error={error} right={right} disabled={!editable}>
+    <FieldFrame label={label} about={about} active={focused} hint={hint} error={error} right={right}>
       {leading}
       <TextInput
         accessibilityLabel={label}

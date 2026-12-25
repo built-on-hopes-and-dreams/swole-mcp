@@ -14,6 +14,7 @@ import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Display, Kicker, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
+import { Heading } from '../../../../ui/Section';
 
 const SCALE = [1, 2, 3, 4, 5] as const;
 const RESTED = ['Exhausted', 'Tired', 'OK', 'Rested', 'Fresh'];
@@ -83,13 +84,12 @@ function CheckinForm({ day }: { day: string }) {
       {scale('How rested', RESTED, rested, setRested)}
       {scale('Sleep quality', QUALITY, quality, setQuality)}
       <View style={{ gap: t.space.sm }}>
-        <Kicker>Tags</Kicker>
+        <Heading title="Tags" about="Late caffeine, alcohol, a late meal and late training are tagged from what you logged." />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
           {USER_TAGS.map((x) => (
             <Chip key={x} label={TAG_LABEL[x] ?? x} active={tags.includes(x)} onPress={() => setTags(tags.includes(x) ? tags.filter((y) => y !== x) : [...tags, x])} />
           ))}
         </View>
-        <Label>Late caffeine, alcohol, a late meal and late training are tagged from what you logged.</Label>
       </View>
       <PrimaryButton label="Save" disabled={rested == null || quality == null} onPress={() => void save()} />
       {saved ? <TextButton label="Delete check-in" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_sleep_checkin', { day }, 'Deleted the check-in'))} /> : null}

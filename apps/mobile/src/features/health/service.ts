@@ -25,7 +25,7 @@ export function healthStore(): HealthStore | null {
 }
 
 /** The tables whose rows Swole writes back (a change to one starts a write-back). */
-export const WRITE_TABLES = ['food_entries', 'food_entry_quick_values', 'water_entries', 'weigh_ins', 'sleep_sessions', 'sleep_segments'] as const;
+export const WRITE_TABLES = ['food_entries', 'food_entry_quick_values', 'water_entries', 'body_measurements', 'sleep_sessions', 'sleep_segments'] as const;
 
 /** How many of the app's sessions run health sync on an engine (startHealthSync): at 0 after one ran, its user's session here ended. */
 const sessions = new WeakMap<Engine, number>();

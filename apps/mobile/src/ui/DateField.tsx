@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { TextInput, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
@@ -29,12 +29,16 @@ export function DateField({
   onChange,
   error,
   hint,
+  about,
+  right,
 }: {
   label: string;
   value: string | null;
   onChange: (iso: string | null, complete: boolean) => void;
   error?: string | null;
   hint?: string;
+  about?: string;
+  right?: ReactNode;
 }) {
   const t = useTheme();
   const [y0, m0, d0] = value ? value.split('-') : ['', '', ''];
@@ -53,7 +57,7 @@ export function DateField({
   };
 
   return (
-    <FieldFrame label={label} active={focused >= 0} error={error} hint={hint}>
+    <FieldFrame label={label} about={about} right={right} active={focused >= 0} error={error} hint={hint}>
       {SEGMENTS.map((s, i) => (
         <View key={s.key} style={{ flex: s.length === 4 ? 1.6 : 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
           <TextInput

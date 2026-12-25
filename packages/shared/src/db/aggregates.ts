@@ -583,7 +583,6 @@ export interface ProfileData {
   providerAvatarUrl: string | null;
   birthDate: string | null;
   sex: 'female' | 'male' | 'unspecified' | null;
-  statureM: number | null;
   units: UnitPrefs;
   /** Whether a set type counts, for the types the user chose about (ADR 0068). */
   setCounts: SetCountChoices;
@@ -608,7 +607,6 @@ export const profileAggregate = defineAggregate<ProfileData>({
           avatar_path: p.avatarPath,
           birth_date: p.birthDate,
           sex: p.sex,
-          stature_m: p.statureM,
           unit_system: p.units.system,
           onboarded_at: p.onboardedAt,
           created_at: p.createdAt,
@@ -627,7 +625,6 @@ export const profileAggregate = defineAggregate<ProfileData>({
       providerAvatarUrl: (p.provider_avatar_url as string | null) ?? null,
       birthDate: (p.birth_date as string | null) ?? null,
       sex: (p.sex as ProfileData['sex']) ?? null,
-      statureM: p.stature_m == null ? null : Number(p.stature_m),
       units: { system: p.unit_system as UnitPrefs['system'], custom: Object.fromEntries((rows.unit_preferences ?? []).map((u) => [u.quantity_id, u.unit_id])) } as UnitPrefs,
       setCounts: setCountsOf(rows.set_type_counts ?? []),
       onboardedAt: p.onboarded_at == null ? null : canonicalInstant(String(p.onboarded_at)),
@@ -678,43 +675,57 @@ export const privacyAggregate = defineAggregate<PrivacyData>({
   },
 });
 
-/** One weigh-in (lifestyle B-1): onboarding asks for the first; workouts take body mass from the latest. */
-export interface WeighIn {
+export type Side = 'none' | 'left' | 'right';
+export type Pose = 'none' | 'relaxed' | 'flexed';
+
+/** One body measurement (ADR 0073): a weight, a height or a tape reading, by its kind (BODY_MEASUREMENTS). */
+export interface BodyMeasurement {
   id: string;
   at: string;
-  massKg: number;
+  kind: string;
+  side: Side;
+  pose: Pose;
+  /** In the kind's SI unit: kg for the weight, metres for the rest. */
+  value: number;
   method: 'scale' | 'manual' | 'estimate';
   sourceId: string;
   externalId: string | null;
   note: string;
 }
 
-export const weighInAggregate = defineAggregate<WeighIn>({
-  name: 'weigh_in',
-  root: 'weigh_ins',
+export const bodyMeasurementAggregate = defineAggregate<BodyMeasurement>({
+  name: 'body_measurement',
+  root: 'body_measurements',
   children: [],
   keep: [],
-  keyOf: (w) => ({ id: w.id }),
-  toRows(owner, w) {
+  keyOf: (m) => ({ id: m.id }),
+  toRows(owner, m) {
     return {
-      weigh_ins: [
-        { owner_id: owner, id: w.id, at: w.at, utc_offset_min: offsetOf(w.at), mass_kg: w.massKg, method: w.method, source_id: w.sourceId, external_id: w.externalId, note: w.note },
+      body_measurements: [
+        { owner_id: owner, id: m.id, at: m.at, utc_offset_min: offsetOf(m.at), kind_id: m.kind, side: m.side, pose: m.pose, value: m.value, method: m.method, source_id: m.sourceId, external_id: m.externalId, note: m.note },
       ],
     };
   },
   fromRows(rows) {
-    const w = rows.weigh_ins![0]!;
+    const m = rows.body_measurements![0]!;
     return {
-      id: String(w.id),
-      at: isoAtOffset(String(w.at), Number(w.utc_offset_min)),
-      massKg: Number(w.mass_kg),
-      method: w.method as WeighIn['method'],
-      sourceId: String(w.source_id),
-      externalId: (w.external_id as string | null) ?? null,
-      note: String(w.note ?? ''),
+      id: String(m.id),
+      at: isoAtOffset(String(m.at), Number(m.utc_offset_min)),
+      kind: String(m.kind_id),
+      side: m.side as Side,
+      pose: m.pose as Pose,
+      value: Number(m.value),
+      method: m.method as BodyMeasurement['method'],
+      sourceId: String(m.source_id),
+      externalId: (m.external_id as string | null) ?? null,
+      note: String(m.note ?? ''),
     };
   },
 });
+
+/** A weight among the body measurements, named as what it is where only weights are meant (trend, sources, friends). */
+export type WeighIn = Omit<BodyMeasurement, 'kind' | 'side' | 'pose' | 'value'> & { massKg: number };
+export const weighInOf = ({ value, kind: _kind, side: _side, pose: _pose, ...m }: BodyMeasurement): WeighIn => ({ ...m, massKg: value });
 
 export const AGGREGATES = {
   workout: workoutAggregate,
@@ -726,7 +737,7 @@ export const AGGREGATES = {
   timer: timerAggregate,
   profile: profileAggregate,
   privacy: privacyAggregate,
-  weigh_in: weighInAggregate,
+  body_measurement: bodyMeasurementAggregate,
   ...LIFESTYLE_AGGREGATES,
 } as const;
 export type AggregateName = keyof typeof AGGREGATES;

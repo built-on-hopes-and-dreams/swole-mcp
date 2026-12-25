@@ -41,7 +41,7 @@ test('the export has one CSV per table of the registry, in rank order, with the 
   const csv = (name: string) => text(entries.find((e) => e.name === `${name}.csv`)!.data).split('\r\n');
   assert.equal(csv('workouts')[0], SCHEMA.workouts.columns.map((c) => c.name).join(','));
   assert.ok(csv('workouts')[1]!.includes('"Push, heavy"'));
-  assert.ok(csv('weigh_ins')[1]!.includes('81.5'));
+  assert.ok(csv('body_measurements')[1]!.includes('81.5'));
   assert.equal(csv('workout_sets').filter(Boolean).length, 4, 'the header and the three default sets');
   // A table with no rows still has its header.
   assert.equal(csv('sleep_sessions').filter(Boolean).length, 1);

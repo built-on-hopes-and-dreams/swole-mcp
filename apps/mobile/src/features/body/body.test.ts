@@ -32,14 +32,14 @@ test('weigh-ins: logged, fixed and undone through the engine; list_body gives th
   assert.equal(changeText(units, -1.2, true), 'down');
 
   const last = body.weighIns[body.weighIns.length - 1]!;
-  await engine.run('update_weigh_in', { weighInId: last.id, version: last.version, massKg: 79.5, note: 'new scale' });
-  const fixed = engine.aggregate('weigh_in', { id: last.id })!.value;
-  assert.equal(fixed.massKg, 79.5);
+  await engine.run('update_measurement', { readingId: last.id, version: last.version, value: 79.5, note: 'new scale' });
+  const fixed = engine.aggregate('body_measurement', { id: last.id })!.value;
+  assert.equal(fixed.value, 79.5);
   assert.equal(fixed.note, 'new scale');
-  const del = await engine.run('delete_weigh_in', { weighInId: last.id });
-  assert.equal(engine.aggregate('weigh_in', { id: last.id }), null);
+  const del = await engine.run('delete_measurement', { readingId: last.id });
+  assert.equal(engine.aggregate('body_measurement', { id: last.id }), null);
   await engine.undo(del.changeId!);
-  assert.equal(engine.aggregate('weigh_in', { id: last.id })!.value.massKg, 79.5, 'Undo writes it back');
+  assert.equal(engine.aggregate('body_measurement', { id: last.id })!.value.value, 79.5, 'Undo writes it back');
 });
 
 test('body fat keeps its method; the Navy estimate needs the tape and saves only when asked', async () => {
@@ -49,7 +49,7 @@ test('body fat keeps its method; the Navy estimate needs the tape and saves only
   let body = await listBody(engine);
   assert.deepEqual(body.bodyFat.map((b) => [b.method, b.fraction]), [['bia', 0.2]]);
   assert.equal(body.navyEstimate, null, 'no tape yet');
-  await engine.run('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.39 }, { siteId: 'waist_navel', lengthM: 0.86 }], at: at(DAY, '07:10'), note: '' });
+  await engine.run('log_measurements', { readings: [{ kind: 'neck', value: 0.39 }, { kind: 'waist_navel', value: 0.86 }], at: at(DAY, '07:10'), note: '' });
   body = await listBody(engine);
   assert.ok(body.navyEstimate && body.navyEstimate.fraction > 0.1 && body.navyEstimate.fraction < 0.3);
   assert.equal(body.bodyFat.length, 1, 'shown, not saved');
@@ -61,21 +61,21 @@ test('body fat keeps its method; the Navy estimate needs the tape and saves only
 test('a round of measurements from the tracked sites: both sides adds the other side; previous values come back', async () => {
   const { engine } = lifestyleEngine({ now: () => NOW });
   const tracked = [
-    { siteId: 'waist_navel', side: 'none', pose: 'none' },
-    { siteId: 'upper_arm', side: 'left', pose: 'flexed' },
-    { siteId: 'thigh', side: 'right', pose: 'none' },
+    { kind: 'waist_navel', side: 'none', pose: 'none' },
+    { kind: 'upper_arm', side: 'left', pose: 'flexed' },
+    { kind: 'thigh', side: 'right', pose: 'none' },
   ] as const;
-  await engine.run('update_lifestyle_settings', { trackedSites: [...tracked] });
+  await engine.run('update_lifestyle_settings', { trackedMeasurements: [...tracked] });
   assert.equal(tracksBothSides([...tracked]), false);
   const rows = roundSeries([...tracked], true);
-  assert.deepEqual(rows.map(siteLabel), ['Waist at navel', 'Upper arm, left, flexed', 'Upper arm, right, flexed', 'Thigh, right', 'Thigh, left']);
-  assert.equal(roundSeries([...tracked], false).length, 3);
-  await engine.run('log_measurements', { readings: rows.map((r, i) => ({ ...r, lengthM: 0.3 + i * 0.01 })), at: at(DAY), note: '' });
-  const saved = engine.aggregates('circumference_reading', {}, [['at', 'asc']]);
-  assert.equal(saved.length, 5);
+  assert.deepEqual(rows.map(siteLabel), ['Weight', 'Height', 'Waist at navel', 'Upper arm, left, flexed', 'Upper arm, right, flexed', 'Thigh, right', 'Thigh, left']);
+  assert.equal(roundSeries([...tracked], false).length, 5);
+  await engine.run('log_measurements', { readings: rows.map((r, i) => ({ ...r, value: r.kind === 'weight' ? 80 : r.kind === 'height' ? 1.8 : 0.3 + i * 0.01 })), at: at(DAY), note: '' });
+  const saved = engine.aggregates('body_measurement', { day: DAY }, [['at', 'asc']]);
+  assert.equal(saved.length, 7);
   assert.equal(new Set(saved.map((s) => s.value.at)).size, 1, 'one round, one time');
   const body = await listBody(engine);
-  assert.equal(body.measurements.length, 5);
+  assert.equal(body.measurements.length, 6, 'the weight is among the weigh-ins');
 });
 
 test('measurements due follows the cadence from the last round', () => {

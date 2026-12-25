@@ -16,7 +16,7 @@ import type { HealthStore, WriteRecord } from './store';
 /** The account's "entered by hand" source: agents' entries name it too, so imported rows never go back out. */
 const manualSource = (engine: Engine) => String(engine.read('data_sources', { kind: 'manual' }, [], 1)[0]?.id ?? '');
 
-const TABLE: Record<WriteKind, string> = { food: 'food_entries', water: 'water_entries', weight: 'weigh_ins', sleep: 'sleep_sessions' };
+const TABLE: Record<WriteKind, string> = { food: 'food_entries', water: 'water_entries', weight: 'body_measurements', sleep: 'sleep_sessions' };
 /** The rows a record is made of besides its root (a quick add's values, a night's stages). */
 const CHILDREN: Partial<Record<WriteKind, { table: string; fk: string }>> = { food: { table: 'food_entry_quick_values', fk: 'entry_id' }, sleep: { table: 'sleep_segments', fk: 'session_id' } };
 
@@ -33,6 +33,7 @@ function signature(engine: Engine, kind: WriteKind, row: Record<string, unknown>
 /** The rows of a kind Swole would write now (the window; manual ones for weight and sleep), with what each holds. */
 function candidates(engine: Engine, kind: WriteKind, since: string): { id: string; day: string; sig: string }[] {
   const where: Record<string, unknown> = kind === 'sleep' ? { end_at: { gte: since } } : { at: { gte: since } };
+  if (kind === 'weight') where.kind_id = 'weight';
   if (kind === 'weight' || kind === 'sleep') where.source_id = manualSource(engine);
   return engine.read(TABLE[kind], where as never).map((r) => ({ id: String(r.id), day: String(r.day), sig: signature(engine, kind, r) }));
 }
@@ -49,7 +50,7 @@ async function recordsFor(engine: Engine, kind: WriteKind, rows: readonly { id: 
     return out;
   }
   if (kind === 'water') return rows.map((r) => engine.aggregate('water_entry', { id: r.id })?.value).flatMap((w) => (w ? [{ kind: 'water' as const, id: w.id, version: version(w.id), at: w.at, volumeM3: w.volumeM3 }] : []));
-  if (kind === 'weight') return rows.map((r) => engine.aggregate('weigh_in', { id: r.id })?.value).flatMap((w) => (w ? [{ kind: 'weight' as const, id: w.id, version: version(w.id), at: w.at, massKg: w.massKg }] : []));
+  if (kind === 'weight') return rows.map((r) => engine.aggregate('body_measurement', { id: r.id })?.value).flatMap((w) => (w ? [{ kind: 'weight' as const, id: w.id, version: version(w.id), at: w.at, massKg: w.value }] : []));
   return rows
     .map((r) => engine.aggregate('sleep_session', { id: r.id })?.value)
     .flatMap((s) => (s ? [{ kind: 'sleep' as const, id: s.id, version: version(s.id), startAt: s.startAt, endAt: s.endAt, segments: s.segments }] : []));

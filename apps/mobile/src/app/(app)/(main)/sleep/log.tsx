@@ -154,12 +154,11 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
               </FieldFrame>
             </View>
             <View style={{ flex: 1 }}>
-              <FieldFrame label="Minutes awake">
+              <FieldFrame label="Minutes awake" about="After first falling asleep. They are taken off your total; without them it reads “up to”.">
                 <NumberCell si={v.awakeMin ?? undefined} unit={null} locked={false} label="Minutes awake" group="sleep" order={1} onCommit={(n) => f.set('awakeMin', n != null && n >= 0 ? Math.round(n) : null)} />
               </FieldFrame>
             </View>
           </View>
-          <Label>Minutes awake after first falling asleep are taken off your total; without them it reads "up to".</Label>
         </View>
       </Collapsible>
       <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />

@@ -69,6 +69,7 @@ const OI = ['owner_id', 'id'] as const;
 const uuidChild = (fk: string) => ({ rootFk: fk, rootKey: 'id', rootKeyType: 'uuid' as const });
 const textChild = (fk: string) => ({ rootFk: fk, rootKey: 'id', rootKeyType: 'text' as const });
 
+const BODY_MEASUREMENTS_MIGRATION = '20261225100000_body_measurements.sql';
 const TRAINING_PLAN = '20261224040000_training_plan_features.sql';
 
 export const REGISTRY: readonly TableDef[] = [
@@ -82,11 +83,11 @@ export const REGISTRY: readonly TableDef[] = [
   root('data_sources', 7, { key: OI, readClass: 'health', writeScope: null, deleteMode: 'never' }),
   root('lifestyle_settings', 8, { key: ['owner_id'], readClass: 'health', writeScope: null, deleteMode: 'never' }),
   ownerChild('work_days', 9, 'lifestyle_settings', { key: ['owner_id', 'weekday'], readClass: 'health', writeScope: null, deleteMode: 'hard' }),
-  ownerChild('tracked_sites', 10, 'lifestyle_settings', { key: ['owner_id', 'site_id', 'side', 'pose'], readClass: 'health', writeScope: null, deleteMode: 'hard' }),
+  ownerChild('tracked_measurements', 10, 'lifestyle_settings', { key: ['owner_id', 'kind_id', 'side', 'pose'], readClass: 'health', writeScope: null, deleteMode: 'hard', migration: BODY_MEASUREMENTS_MIGRATION }),
   ownerChild('source_preferences', 11, 'lifestyle_settings', { key: ['owner_id', 'data_kind'], readClass: 'health', writeScope: null, deleteMode: 'hard' }),
   ownerChild('reminder_settings', 12, 'lifestyle_settings', { key: ['owner_id', 'kind'], readClass: 'health', writeScope: null, deleteMode: 'hard' }),
   root('meal_slots', 13, { key: OI, readClass: 'health', writeScope: 'write:diet', deleteMode: 'archive' }),
-  root('weigh_ins', 14, { key: OI, readClass: 'health', writeScope: 'write:body', deleteMode: 'hard', dateColumn: 'day' }),
+  root('body_measurements', 14, { key: OI, readClass: 'health', writeScope: 'write:body', deleteMode: 'hard', dateColumn: 'day', migration: BODY_MEASUREMENTS_MIGRATION }),
   // ── exercises ──
   root('exercises', 15, { key: OI, readClass: 'training', writeScope: 'write:exercises', deleteMode: 'archive', holdsCatalogue: true }),
   child('exercise_aliases', 16, 'exercises', { ...textChild('exercise_id'), key: ['owner_id', 'exercise_id', 'alias'], readClass: 'training', writeScope: 'write:exercises', deleteMode: 'hard', holdsCatalogue: true }),
@@ -144,7 +145,6 @@ export const REGISTRY: readonly TableDef[] = [
   // ── body ──
   root('body_fat_readings', 57, { key: OI, readClass: 'health', writeScope: 'write:body', deleteMode: 'hard', dateColumn: 'day' }),
   root('body_composition_readings', 58, { key: OI, readClass: 'health', writeScope: null, deleteMode: 'hard', dateColumn: 'day' }),
-  root('circumference_readings', 59, { key: OI, readClass: 'health', writeScope: 'write:body', deleteMode: 'hard', dateColumn: 'day' }),
   root('cycle_markers', 60, { key: OI, readClass: 'private', writeScope: null, deleteMode: 'hard', dateColumn: 'day' }),
   root('body_photos', 61, { key: OI, readClass: 'private', writeScope: null, deleteMode: 'hard', dateColumn: 'day' }),
   // ── sleep and steps ──
@@ -212,7 +212,7 @@ export const REGISTRY: readonly TableDef[] = [
     'diet_types',
     'body_fat_methods',
     'composition_kinds',
-    'measurement_sites',
+    'measurement_kinds',
     'photo_poses',
     'sleep_stages',
     'sleep_vitals',
@@ -221,6 +221,16 @@ export const REGISTRY: readonly TableDef[] = [
     'reminder_kinds',
     'cycle_flows',
   ),
+];
+
+/**
+ * Tables the baseline made and a later migration dropped: only the baseline's generated registry rows still
+ * name them (it is frozen once deployed). `replacedBy` is that migration (it removes their registry rows).
+ */
+export const DROPPED_TABLES: readonly (OwnedTable & { replacedBy: string })[] = [
+  { ...ownerChild('tracked_sites', 10, 'lifestyle_settings', { key: ['owner_id', 'site_id', 'side', 'pose'], readClass: 'health', writeScope: null, deleteMode: 'hard' }), replacedBy: BODY_MEASUREMENTS_MIGRATION },
+  { ...root('weigh_ins', 14, { key: OI, readClass: 'health', writeScope: 'write:body', deleteMode: 'hard' }), replacedBy: BODY_MEASUREMENTS_MIGRATION },
+  { ...root('circumference_readings', 59, { key: OI, readClass: 'health', writeScope: 'write:body', deleteMode: 'hard' }), replacedBy: BODY_MEASUREMENTS_MIGRATION },
 ];
 
 /** Owned (registered, synced) tables in rank order. */

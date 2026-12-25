@@ -8,8 +8,6 @@ import {
   EQUIPMENT,
   MOVEMENT_PATTERNS,
   MUSCLE_TOP_LEVEL_GROUP_IDS,
-  equipmentLabel,
-  movementPatternLabel,
   columnsFromPick,
   droppedMetrics,
   isMuscleGroupId,
@@ -336,7 +334,7 @@ export default function EditExercise() {
           <LiveMark field={F.body}>
             <ChipChoice
               label="Lifts your body weight"
-              hint={`Like ${bodyHint.toLowerCase()}`}
+              about={`Like ${bodyHint.toLowerCase()}`}
               options={BODY}
               value={body}
               onChange={setBody}
@@ -388,14 +386,14 @@ export default function EditExercise() {
               options={CATEGORY_OPTIONS}
               value={shownCategories}
               onChange={(v) => (touch('categories'), setCategories(v))}
-              hint={categories ? undefined : 'Set from what you log until you change it.'}
+              about="Set from what you log until you change it."
             />
           </LiveMark>
           <LiveMark field={F.equipment}>
             <ChipSelect label="Equipment" options={EQUIPMENT_OPTIONS} value={equipment} onChange={(v) => (touch('equipment'), setEquipment(v))} />
           </LiveMark>
           <LiveMark field={F.pattern}>
-            <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} hint="Helps search find it next to similar exercises." />
+            <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} about="Helps search find it next to similar exercises." />
           </LiveMark>
           <LiveMark field={F.description}>
             <Field label="How to (optional)" value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder="Cues, setup, anything you want to remember" />

@@ -23,13 +23,7 @@ export default function Units() {
       <Masthead
         right={<TextButton label="Back" glyph="arrow.back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/onboarding/basics'))} />}
       />
-      <StepHeader
-        step={2}
-        total={3}
-        kicker="Units"
-        title="Your numbers."
-        lede="Everything is stored precisely; this only changes how it's shown. Switch any time."
-      />
+      <StepHeader step={2} total={3} kicker="Units" title="Your numbers." />
       <UnitsFields form={form} />
     </Screen>
   );

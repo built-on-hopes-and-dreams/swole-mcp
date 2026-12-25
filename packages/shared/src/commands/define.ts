@@ -157,7 +157,7 @@ export const savedAnswerSchema = {
   saved: z
     .array(
       z.object({
-        entity: z.string().describe('What it is, e.g. "food_entry", "weigh_in", "template".'),
+        entity: z.string().describe('What it is, e.g. "food_entry", "body_measurement", "template".'),
         id: z.string(),
         version: z.string().nullable().describe('Its version now; null when this deleted it.'),
         document: z.unknown().describe('The whole document as stored now; null when this deleted it.'),

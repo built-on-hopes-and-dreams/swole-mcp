@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { addDays, localIsoTime } from '@swole/shared';
 import { quiet, undoable } from '../../../../features/diet/actions';
 import { dayTitle, useShownDay } from '../../../../features/diet/days';
 import { useHideNumbers, useLifestyleSettings } from '../../../../features/diet/hooks';
 import { BodyFatPanel, MeasurementsPanel, TrendPanel, WeighInList } from '../../../../features/body/BodyParts';
-import { measurementDue } from '../../../../features/body/rounds';
+import { measurementDue, roundSeries, type Series } from '../../../../features/body/rounds';
 import { CycleMarks } from '../../../../features/body/CycleMarks';
-import { BODY_RANGES, dayOfAt, useBody, useCycleDays, usePhaseStart } from '../../../../features/body/hooks';
+import { BODY_RANGES, useBody, useCycleDays, useLastMeasurementDay, useLatestReadings, usePhaseStart } from '../../../../features/body/hooks';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -45,7 +45,9 @@ export default function BodyScreen() {
   const cycle = useCycleDays(from, day);
   const phase = usePhaseStart(day);
   const chartW = width - t.space.lg * 2;
-  const lastTape = body?.measurements.length ? dayOfAt(body.measurements[body.measurements.length - 1]!.at) : null;
+  const lastTape = useLastMeasurementDay();
+  const series = useMemo(() => roundSeries((settings?.trackedMeasurements ?? []) as Series[], false), [settings?.trackedMeasurements]);
+  const latest = useLatestReadings(series, day);
   const footer = <PrimaryButton label="Weigh in" onPress={() => router.push('/body/weigh')} />;
   return (
     <Screen footer={footer}>
@@ -56,7 +58,7 @@ export default function BodyScreen() {
             <Chip key={r.days} label={r.label} active={range === r.days} onPress={() => setRange(r.days)} />
           ))}
         </View>
-        <AgentAdding root="weigh_ins" thing="a weigh-in" />
+        <AgentAdding root="body_measurements" thing="a weigh-in" />
         {body && settings ? (
           <>
             <TrendPanel
@@ -91,8 +93,8 @@ export default function BodyScreen() {
             </View>
             <View style={{ gap: t.space.md }}>
               <Kicker>Measurements</Kicker>
-              <AgentAdding root="circumference_readings" thing="measurements" />
-              <MeasurementsPanel body={body} units={units} tracked={settings.trackedSites} due={measurementDue(settings.measurementCadenceDays, lastTape, day)} />
+              <AgentAdding root="body_measurements" thing="measurements" />
+              <MeasurementsPanel series={series} latest={latest} units={units} hide={hide} due={measurementDue(settings.measurementCadenceDays, lastTape, day)} />
               <Chip label="Measure" glyph="plus" onPress={() => router.push('/body/measure')} />
             </View>
           </>
@@ -100,7 +102,7 @@ export default function BodyScreen() {
           <Skeleton width="100%" height={t.size.chart * 2} />
         )}
         <NavList>
-          <NavRow label="Progress photos" value="Front, side and back" onPress={() => router.push('/body/photos')} />
+          <NavRow glyph="camera" title="Progress photos" onPress={() => router.push('/body/photos')} />
         </NavList>
       </View>
     </Screen>

@@ -12,7 +12,7 @@ export interface DayMarks {
 }
 
 /** The tables the marks read, so the calendar redraws when any of them changes (an agent's log through MCP included). */
-export const MARK_TABLES = ['food_entries', 'day_statuses', 'sleep_sessions', 'weigh_ins'] as const;
+export const MARK_TABLES = ['food_entries', 'day_statuses', 'sleep_sessions', 'body_measurements'] as const;
 
 const daysIn = (engine: Engine, table: string, from: DateKey, to: DateKey, extra = '') =>
   new Set(
@@ -29,7 +29,7 @@ export function dayMarks(engine: Engine, from: DateKey, to: DateKey): Map<DateKe
   const logged = daysIn(engine, 'food_entries', from, to);
   const complete = daysIn(engine, 'day_statuses', from, to, ' AND complete = 1');
   const sleep = daysIn(engine, 'sleep_sessions', from, to);
-  const weighIn = daysIn(engine, 'weigh_ins', from, to);
+  const weighIn = daysIn(engine, 'body_measurements', from, to, " AND kind_id = 'weight'");
   const out = new Map<DateKey, DayMarks>();
   for (const d of new Set([...logged, ...complete, ...sleep, ...weighIn])) {
     out.set(d, { food: complete.has(d) ? 'complete' : logged.has(d) ? 'logged' : null, sleep: sleep.has(d), weighIn: weighIn.has(d) });

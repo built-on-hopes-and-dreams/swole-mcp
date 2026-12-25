@@ -11,7 +11,6 @@ import { IconButton } from '../../../../ui/IconButton';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Label } from '../../../../ui/Text';
 import { TimeField } from '../../../../ui/TimeField';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
@@ -64,7 +63,7 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
   };
   return (
     <Screen footer={<PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />}>
-      <PageHeader eyebrow="Lifestyle" title="Meal slots" sub="The meals your day is split into, in order, with their usual times." />
+      <PageHeader eyebrow="Lifestyle" title="Meal slots" about="The meals your day is split into, in order, with their usual times. A meal you remove keeps the foods already logged in it." />
       <View style={{ gap: t.space.lg }}>
         {rows.map((r, i) => (
           <View key={r.key} style={{ gap: t.space.sm, paddingBottom: t.space.md, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
@@ -84,7 +83,6 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
           </View>
         ))}
         <TextButton label="Add a meal" glyph="plus" onPress={() => setRows((r) => [...r, { key: `s${++keys}`, id: null, name: '', time: '' }])} />
-        <Label>A meal you remove keeps the foods already logged in it.</Label>
       </View>
     </Screen>
   );

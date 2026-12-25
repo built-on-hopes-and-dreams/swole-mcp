@@ -16,9 +16,10 @@ import { GhostButton } from '../../ui/Button';
 import { StatStrip } from '../../ui/StatStrip';
 import { TimeChart } from '../../ui/TimeChart';
 import { Body, Kicker, Label } from '../../ui/Text';
+import type { Reading, Series } from './rounds';
 import { AgentRow } from '../live/AgentRow';
 import { dayInWords, dayTitle } from '../diet/days';
-import { HIDDEN, METHOD_LABEL, dayOfAt, changeText, directionWord, lengthText, percentText, rateText, seriesKey, siteLabel, weightText } from './format';
+import { HIDDEN, METHOD_LABEL, dayOfAt, changeText, directionWord, measurementText, movedText, percentText, rateText, seriesKey, siteLabel, weightText } from './format';
 
 export type BodyData = CommandOutput<'list_body'>;
 
@@ -110,7 +111,7 @@ export const WeighInList = memo(function WeighInList({ body, units, hide, onOpen
   return (
     <View>
       {rows.map((w) => (
-        <AgentRow key={w.id} root="weigh_ins" id={w.id}>
+        <AgentRow key={w.id} root="body_measurements" id={w.id}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${dayTitle(dayOfAt(w.at))} ${clock(clockOf(w.at))}, ${weightText(units, w.massKg, hide)}`}
@@ -231,33 +232,33 @@ const COMPOSITION_LABEL: Record<string, string> = { lean_mass: 'Lean mass', bone
 
 /** The latest reading of each tracked site with its change since the one before (B-2). */
 export const MeasurementsPanel = memo(function MeasurementsPanel({
-  body,
+  series,
+  latest,
   units,
-  tracked,
+  hide,
   due,
 }: {
-  body: BodyData;
+  /** Weight, height and the tracked sites, in order. */
+  series: readonly Series[];
+  /** Each series' latest reading and the one before it (useLatestReadings). */
+  latest: ReadonlyMap<string, readonly Reading[]>;
   units: ResolvedUnits;
-  tracked: readonly { siteId: string; side: string; pose: string }[];
+  hide: boolean;
   /** "Next round due in 3 days" when a cadence is set, else null. */
   due: string | null;
 }) {
   const t = useTheme();
-  const bySeries = new Map<string, BodyData['measurements']>();
-  for (const m of body.measurements) (bySeries.get(seriesKey(m)) ?? bySeries.set(seriesKey(m), []).get(seriesKey(m))!).push(m);
   return (
     <View style={{ gap: t.space.sm }}>
       {due ? <Label tone="ink">{due}</Label> : null}
-      {!tracked.length ? <Body tone="muted">Pick the sites you track in Profile, Lifestyle.</Body> : null}
-      {tracked.map((s) => {
-        const list = bySeries.get(seriesKey(s)) ?? [];
-        const last = list[list.length - 1];
-        const prev = list[list.length - 2];
+      {series.map((s) => {
+        const [last, prev] = latest.get(seriesKey(s)) ?? [];
+        const moved = last && prev && last.value !== prev.value && !(hide && s.kind === 'weight') ? movedText(units, s.kind, last.value - prev.value) : null;
         return (
-          <AgentRow key={seriesKey(s)} root="circumference_readings" id={last?.id ?? null}>
+          <AgentRow key={seriesKey(s)} root="body_measurements" id={last?.id ?? null}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: t.space.xs }}>
               <Label>{siteLabel(s)}</Label>
-              <Body>{last ? `${lengthText(units, last.lengthM)}${prev ? `  (${last.lengthM >= prev.lengthM ? '+' : '−'}${lengthText(units, Math.abs(last.lengthM - prev.lengthM))})` : ''}` : '—'}</Body>
+              <Body>{last ? `${measurementText(units, s.kind, last.value, hide)}${moved ? `  (${moved})` : ''}` : '—'}</Body>
             </View>
           </AgentRow>
         );

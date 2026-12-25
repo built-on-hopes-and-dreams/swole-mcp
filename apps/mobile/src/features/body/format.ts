@@ -3,14 +3,18 @@
  * their body-length unit. Hide numbers hides body weight, the rate in kg (its direction stays), lean
  * and fat mass and body fat % (lifestyle 2.6); tape measurements stay.
  */
-import { MEASUREMENT_SITES, formatSI, localDay, offsetOf, rateDirection, type ResolvedUnits, type WeightRate } from '@swole/shared';
+import { formatSI, measurementKind, measurementUnit, localDay, offsetOf, rateDirection, type ResolvedUnits, type WeightRate } from '@swole/shared';
 import { HIDDEN } from '../diet/format';
 
 export { HIDDEN };
 
 export const weightText = (units: ResolvedUnits, kg: number, hide: boolean) => (hide ? HIDDEN : formatSI(units.body_mass, kg));
 
-export const lengthText = (units: ResolvedUnits, m: number) => formatSI(units.body_length, m);
+/** A measurement's value in the unit it is read in (a height in inches: "5 ft 10 in"); hide numbers hides the weight. */
+export const measurementText = (units: ResolvedUnits, kind: string, value: number, hide: boolean) => (hide && kind === 'weight' ? HIDDEN : formatSI(measurementUnit(kind, units), value));
+
+/** How far a measurement moved, signed, in its quantity's plain unit ("+0.5 in"). */
+export const movedText = (units: ResolvedUnits, kind: string, by: number) => `${by < 0 ? '−' : '+'}${formatSI(units[measurementKind(kind).quantity], Math.abs(by))}`;
 
 export const percentText = (fraction: number, hide: boolean) => (hide ? HIDDEN : `${Math.round(fraction * 1000) / 10}%`);
 
@@ -28,14 +32,13 @@ export function rateText(units: ResolvedUnits, r: WeightRate, hide: boolean): { 
 /** A change in weight, signed ("−1.8 kg"), or its direction when numbers are hidden. */
 export const changeText = (units: ResolvedUnits, kg: number, hide: boolean) => (hide ? (kg < 0 ? 'down' : kg > 0 ? 'up' : 'no change') : signed(units, kg));
 
-/** A tape site's name with its side and pose ("Upper arm, left, flexed"). */
-export function siteLabel(t: { siteId: string; side: string; pose: string }): string {
-  const site = MEASUREMENT_SITES.find((s) => s.id === t.siteId);
-  return [site?.label ?? t.siteId, t.side !== 'none' ? t.side : null, t.pose !== 'none' ? t.pose : null].filter(Boolean).join(', ');
+/** A measurement's name with its side and pose ("Upper arm, left, flexed"). */
+export function siteLabel(t: { kind: string; side: string; pose: string }): string {
+  return [measurementKind(t.kind).label, t.side !== 'none' ? t.side : null, t.pose !== 'none' ? t.pose : null].filter(Boolean).join(', ');
 }
 
-/** One key per series of tape readings: a site at a side and pose. */
-export const seriesKey = (t: { siteId: string; side: string; pose: string }) => `${t.siteId}:${t.side}:${t.pose}`;
+/** One key per series of readings: a kind at a side and pose. */
+export const seriesKey = (t: { kind: string; side: string; pose: string }) => `${t.kind}:${t.side}:${t.pose}`;
 
 export const METHOD_LABEL: Record<string, string> = { scale: 'Scale', bia: 'BIA', dexa: 'DEXA', calipers: 'Calipers', navy: 'Navy estimate', estimate: 'Estimate' };
 

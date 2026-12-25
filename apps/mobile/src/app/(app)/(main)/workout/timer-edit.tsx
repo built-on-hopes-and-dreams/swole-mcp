@@ -24,6 +24,7 @@ import { Body, Kicker, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
+import { Heading } from '../../../../ui/Section';
 
 type Form = Omit<Timer, 'id' | 'createdAt' | 'updatedAt'>;
 const BLANK: Form = { name: '', direction: 'up', durationSec: null, leadSec: 5, everySec: 10, countdownSec: 0, checkpoints: [] };
@@ -122,16 +123,15 @@ export default function TimerEdit() {
             maxSec={TIMER_MAX_SEC}
             none={down ? undefined : 'No goal'}
             error={tried ? checked.get('durationSec') : null}
-            hint={down ? 'A set with its own target time counts down from that instead.' : 'It says when you reach it, and goes on. A set with its own target time uses that instead.'}
+            about={down ? 'A set with its own target time counts down from that instead.' : 'It says when you reach it, and goes on. A set with its own target time uses that instead.'}
           />
-          <ChipChoice label="Time to get into place" options={seconds([0, 3, 5, 10, 15], f.leadSec, 'None')} value={String(f.leadSec)} onChange={(v) => set({ leadSec: chosen(v) })} hint="Beeps count you in." />
+          <ChipChoice label="Time to get into place" options={seconds([0, 3, 5, 10, 15], f.leadSec, 'None')} value={String(f.leadSec)} onChange={(v) => set({ leadSec: chosen(v) })} about="Beeps count you in." />
           <ChipChoice label="Say the time every" options={seconds([0, 5, 10, 15, 30, 60], f.everySec, 'Never')} value={String(f.everySec ?? 0)} onChange={(v) => set({ everySec: chosen(v) || null })} />
           {f.durationSec !== null ? (
-            <ChipChoice label="Count the last seconds" options={seconds([0, 5, 10], f.countdownSec, 'No')} value={String(f.countdownSec)} onChange={(v) => set({ countdownSec: chosen(v) })} hint="Beeps take the last three." />
+            <ChipChoice label="Count the last seconds" options={seconds([0, 5, 10], f.countdownSec, 'No')} value={String(f.countdownSec)} onChange={(v) => set({ countdownSec: chosen(v) })} about="Beeps take the last three." />
           ) : null}
           <View style={{ gap: t.space.md }}>
-            <Kicker>Checkpoints</Kicker>
-            <Body tone="muted">Moments of your own: it says the time {down ? 'left' : ''}then, and your words after it.</Body>
+            <Heading title="Checkpoints" about={`Moments of your own: it says the time ${down ? 'left ' : ''}then, and your words after it.`} />
             {f.checkpoints.map((c, i) => {
               const put = (patch: Partial<typeof c>) => set({ checkpoints: f.checkpoints.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
               return (

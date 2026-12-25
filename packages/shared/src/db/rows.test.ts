@@ -5,19 +5,19 @@ import assert from 'node:assert/strict';
 import { ROW, SCHEMA, WRITE } from '../index.ts';
 
 const A = '00000000-0000-4000-8000-00000000000a';
-const weighIn = { owner_id: A, id: '00000000-0000-4000-8000-000000000001', at: '2026-12-19T01:30:00.000Z', utc_offset_min: 330, mass_kg: 80, method: 'scale', source_id: A, external_id: null, note: '' };
+const weighIn = { owner_id: A, id: '00000000-0000-4000-8000-000000000001', at: '2026-12-19T01:30:00.000Z', utc_offset_min: 330, kind_id: 'weight', side: 'none', pose: 'none', value: 80, method: 'scale', source_id: A, external_id: null, note: '' };
 
 test('a weigh-in: bounds from its CHECKs; WRITE has no generated day, seq or version', () => {
-  assert.ok(WRITE.weigh_ins.safeParse(weighIn).success);
-  assert.ok(!WRITE.weigh_ins.safeParse({ ...weighIn, mass_kg: 401 }).success);
-  assert.ok(!WRITE.weigh_ins.safeParse({ ...weighIn, method: 'guess' }).success);
-  assert.ok(!WRITE.weigh_ins.safeParse({ ...weighIn, day: '2026-12-19' }).success, 'strict: day is generated');
-  assert.ok(ROW.weigh_ins.safeParse({ ...weighIn, day: '2026-12-19', seq: 3, version: 3 }).success);
-  assert.deepEqual(SCHEMA.weigh_ins.write, ['owner_id', 'id', 'at', 'utc_offset_min', 'mass_kg', 'method', 'source_id', 'external_id', 'note']);
+  assert.ok(WRITE.body_measurements.safeParse(weighIn).success);
+  assert.ok(!WRITE.body_measurements.safeParse({ ...weighIn, value: 0 }).success);
+  assert.ok(!WRITE.body_measurements.safeParse({ ...weighIn, method: 'guess' }).success);
+  assert.ok(!WRITE.body_measurements.safeParse({ ...weighIn, day: '2026-12-19' }).success, 'strict: day is generated');
+  assert.ok(ROW.body_measurements.safeParse({ ...weighIn, day: '2026-12-19', seq: 3, version: 3 }).success);
+  assert.deepEqual(SCHEMA.body_measurements.write, ['owner_id', 'id', 'at', 'utc_offset_min', 'kind_id', 'side', 'pose', 'value', 'method', 'source_id', 'external_id', 'note']);
 });
 
 test('lengths count code points, as char_length does', () => {
-  const p = { owner_id: A, username: null, display_name: '💪'.repeat(40), provider_avatar_url: null, avatar_path: null, birth_date: null, sex: null, stature_m: null, unit_system: 'metric', onboarded_at: null, created_at: '2026-12-19T00:00:00.000Z' };
+  const p = { owner_id: A, username: null, display_name: '💪'.repeat(40), provider_avatar_url: null, avatar_path: null, birth_date: null, sex: null, unit_system: 'metric', onboarded_at: null, created_at: '2026-12-19T00:00:00.000Z' };
   assert.ok(WRITE.profiles.safeParse(p).success);
   assert.ok(!WRITE.profiles.safeParse({ ...p, display_name: '💪'.repeat(41) }).success);
   assert.ok(!WRITE.profiles.safeParse({ ...p, avatar_path: '00000000-0000-4000-8000-00000000000b/x.jpg' }).success, 'another user’s folder');

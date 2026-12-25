@@ -10,7 +10,7 @@ import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { ChipChoice } from '../../../../ui/ChipSelect';
 import { TextButton } from '../../../../ui/TextButton';
-import { Body, Label } from '../../../../ui/Text';
+import { Body } from '../../../../ui/Text';
 
 /**
  * This week among friends who joined (S14), ranked by sessions or by volume, as you choose. Only
@@ -26,7 +26,7 @@ export default function Leaderboard() {
 
   return (
     <SocialScreen>
-      <PageHeader eyebrow="Network" title="This week" sub={d ? `Since ${new Date(d.weekStart).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short' })}` : undefined} />
+      <PageHeader eyebrow="Network" title="This week" about="Friends who turned on the weekly board." sub={d ? `Since ${new Date(d.weekStart).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short' })}` : undefined} />
       <ChipChoice label="Rank by" options={LEADERBOARD_BY.map((v) => ({ value: v, label: LEADERBOARD_BY_LABELS[v] }))} value={by} onChange={setBy} />
       {d === undefined ? (
         q.isError ? <Body tone="danger">Couldn't load the board. {q.error.message}</Body> : <UserRowsSkeleton rows={4} />
@@ -45,7 +45,6 @@ export default function Leaderboard() {
               <UserRow key={r.user.id} user={r.user} detail={`${i + 1}. ${r.sessions} ${r.sessions === 1 ? 'workout' : 'workouts'} · ${r.sets} sets · ${vol(r.volumeKg)}`} />
             ))
           )}
-          <Label>Only friends who turned on the weekly board show here.</Label>
         </View>
       )}
     </SocialScreen>

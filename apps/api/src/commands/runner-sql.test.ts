@@ -75,8 +75,8 @@ describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binarie
   test("an agent's write answers with what the database holds, whatever was sent, and nothing is refused for a difference (ADR 0062)", async () => {
     // The database has the last word: here it rounds a weight and a load, as nothing in Swole does today.
     kit.pg.sql(`
-      create function app.test_round() returns trigger language plpgsql as $$ begin new.mass_kg := round(new.mass_kg); return new; end $$;
-      create trigger a_test_round before insert or update on app.weigh_ins for each row execute function app.test_round();
+      create function app.test_round() returns trigger language plpgsql as $$ begin new.value := round(new.value); return new; end $$;
+      create trigger a_test_round before insert or update on app.body_measurements for each row execute function app.test_round();
       create function app.test_round_set() returns trigger language plpgsql as $$ begin new.m_load := round(new.m_load); return new; end $$;
       create trigger a_test_round before insert or update on app.workout_sets for each row execute function app.test_round_set();`);
     try {
@@ -84,19 +84,19 @@ describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binarie
       const weighed = await ok('log_weight', { massKg: 80.4, at });
       assert.deepEqual([weighed.saved.length, weighed.savedMore], [1, 0]);
       const [saved] = weighed.saved;
-      assert.deepEqual([saved.entity, saved.id, saved.version], ['weigh_in', weighed.weighIn.id, weighed.weighIn.version]);
-      assert.equal(saved.document.massKg, 80, 'what is stored, not the 80.4 sent');
+      assert.deepEqual([saved.entity, saved.id, saved.version], ['body_measurement', weighed.weighIn.id, weighed.weighIn.version]);
+      assert.equal(saved.document.value, 80, 'what is stored, not the 80.4 sent');
       const w = await ok('log_workout', { ...logged('Rounded'), exercises: [bench(60.4, 5)] });
       assert.equal(w.workout.exercises[0].sets[0].values.load, 60);
       assert.ok(!('saved' in w), 'the workout itself is the stored document');
       assert.equal((await push('log_weight', { massKg: 70.4, at: '2026-12-11T08:00:00+05:30' })).status, 'committed', "the app's save is not compared either");
-      const gone = await ok('delete_weigh_in', { weighInId: saved.id, version: saved.version });
-      assert.deepEqual(gone.saved.find((x: { id: string }) => x.id === saved.id), { entity: 'weigh_in', id: saved.id, version: null, document: null });
+      const gone = await ok('delete_measurement', { readingId: saved.id, version: saved.version });
+      assert.deepEqual(gone.saved.find((x: { id: string }) => x.id === saved.id), { entity: 'body_measurement', id: saved.id, version: null, document: null });
       assert.ok(gone.saved.every((x: { id: string; entity: string }) => x.id === saved.id || x.entity === 'workout'), 'and the workouts that took their weight from it');
       const renamed = await ok('rename_template', await ok('create_template', { name: 'Saved', exercises: [bench(60, 5)] }).then((t) => ({ templateId: t.template.id, version: t.template.version, name: 'Saved 2' })));
       assert.deepEqual([renamed.saved[0].entity, renamed.saved[0].document.name], ['template', 'Saved 2']);
     } finally {
-      kit.pg.sql('drop trigger a_test_round on app.weigh_ins; drop trigger a_test_round on app.workout_sets; drop function app.test_round(); drop function app.test_round_set();');
+      kit.pg.sql('drop trigger a_test_round on app.body_measurements; drop trigger a_test_round on app.workout_sets; drop function app.test_round(); drop function app.test_round_set();');
     }
   });
 
@@ -184,7 +184,7 @@ describe('the runner on Postgres', { skip: PG_BIN ? false : 'no Postgres binarie
     const undo = await call('undo_change', { changeId: mixed }, agent(['read', 'write:templates']));
     assert.ok(!undo.ok && undo.body.error === 'not_found', JSON.stringify(undo));
     assert.equal(kit.pg.sql(`select count(*) from app.templates where id = '${u(0x7e1)}';`), '1');
-    assert.equal(kit.pg.sql(`select count(*) from app.weigh_ins where id = '${u(0x7e2)}';`), '1');
+    assert.equal(kit.pg.sql(`select count(*) from app.body_measurements where id = '${u(0x7e2)}';`), '1');
   });
 
   test("an agent's undo of a saved group refuses when a member is one it can't read, and undoes nothing", async () => {

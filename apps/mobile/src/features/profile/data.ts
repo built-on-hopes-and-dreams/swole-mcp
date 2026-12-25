@@ -5,11 +5,13 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { decode } from 'base64-arraybuffer';
 import {
   aggregateTables,
+  latestQuery,
   localIsoTime,
   resolveUnits,
   usernameAvailabilitySchema,
   usernameSchema,
   type MeResponse,
+  type MeasurementKindId,
   type Profile,
   type ResolvedUnits,
   type UnitPrefs,
@@ -23,23 +25,28 @@ import { useMe } from '../../user/me';
 import { useUserScope } from '../../user/UserScope';
 
 /**
- * The user's profile (ADR 0047): their profile rows and latest weigh-in on the phone, so a change
+ * The user's profile (ADR 0047): their profile rows and latest weight and height on the phone, so a change
  * from anywhere (a weigh-in an agent logs over MCP, another phone) shows at once; who they are
  * (email, sign-in providers, since when) comes from /me. Every change is a command run here first,
  * but two that wait for the server: the username (unique across accounts) and finishing onboarding.
  */
 
-/** What the profile forms change: the profile's fields, the username, a new weigh-in. */
+/** What the profile forms change: the profile's fields and the username. Weight and height are body measurements (ADR 0073). */
 export interface ProfileUpdate {
   username?: string;
   displayName?: string;
   avatarPath?: string | null;
   birthDate?: string;
   sex?: NonNullable<Profile['sex']>;
-  statureM?: number;
-  /** A weigh-in, logged when it differs from the latest. */
-  bodyMassKg?: number;
   units?: UnitPrefs;
+}
+
+/** Onboarding's last step: who they are, and their first weight and height. */
+export interface OnboardingBody {
+  birthDate: string;
+  sex: NonNullable<Profile['sex']>;
+  bodyMassKg: number;
+  statureM: number;
 }
 
 /** Profile writes share one key, so screens can read the latest save's state (the hub shows a failed save). */
@@ -47,8 +54,8 @@ export const profileMutationKey = ['profile', 'update'] as const;
 
 /** Onboarding's units step was saved on this phone (the stored units always have a value). */
 const UNITS_CHOSEN = { kind: 'onboarding', id: 'units' } as const;
-/** The profile's rows, the weigh-ins, and the onboarding markers alone among the drafts (an editor's autosave re-renders no profile screen). */
-const PROFILE_TABLES = [...aggregateTables('profile'), ...aggregateTables('weigh_in'), draftsTable(UNITS_CHOSEN.kind)];
+/** The profile's rows, the body measurements, and the onboarding markers alone among the drafts (an editor's autosave re-renders no profile screen). */
+const PROFILE_TABLES = [...aggregateTables('profile'), ...aggregateTables('body_measurement'), draftsTable(UNITS_CHOSEN.kind)];
 
 const avatarUrl = (path: string) => `${env.supabaseUrl}/storage/v1/object/public/${AVATAR_BUCKET}/${path}`;
 
@@ -56,10 +63,11 @@ const avatarUrl = (path: string) => `${env.supabaseUrl}/storage/v1/object/public
 export function readProfile(engine: Engine): Profile | null {
   const p = engine.aggregate('profile', {})?.value;
   if (!p) return null;
-  const [weighIn] = engine.read('weigh_ins', {}, [
-    ['at', 'desc'],
-    ['id', 'desc'],
-  ], 1);
+  const latest = (kind: MeasurementKindId) => {
+    const q = latestQuery(kind);
+    const [m] = engine.read('body_measurements', q.where, q.order, 1);
+    return m ? Number(m.value) : null;
+  };
   const unitsChosen = p.onboardedAt != null || engine.drafts.get(UNITS_CHOSEN.kind, UNITS_CHOSEN.id) != null;
   return {
     username: p.username,
@@ -67,8 +75,8 @@ export function readProfile(engine: Engine): Profile | null {
     avatarUrl: p.avatarPath ? avatarUrl(p.avatarPath) : p.providerAvatarUrl,
     birthDate: p.birthDate,
     sex: p.sex,
-    statureM: p.statureM,
-    bodyMassKg: weighIn ? Number(weighIn.mass_kg) : null,
+    statureM: latest('height'),
+    bodyMassKg: latest('weight'),
     units: unitsChosen ? p.units : null,
     onboardedAt: p.onboardedAt,
   };
@@ -106,10 +114,8 @@ export function useUpdateProfile() {
     mutationKey: profileMutationKey,
     scope: { id: 'profile' },
     mutationFn: async ({ patch }: { patch: ProfileUpdate }) => {
-      const { username, bodyMassKg, units, ...fields } = patch;
+      const { username, units, ...fields } = patch;
       if (username !== undefined) await engine.online('set_username', { username });
-      const latest = readProfile(engine)?.bodyMassKg ?? null;
-      if (bodyMassKg !== undefined && bodyMassKg !== latest) await engine.run('log_weight', { massKg: bodyMassKg, at: localIsoTime(new Date()) });
       if (units) engine.drafts.put(UNITS_CHOSEN.kind, UNITS_CHOSEN.id, true);
       const profile = { ...fields, ...(units ? { units } : {}) };
       if (Object.keys(profile).length) await engine.run('update_profile', profile);
@@ -127,13 +133,18 @@ export function useFinishOnboarding() {
   return useMutation({
     mutationKey: profileMutationKey,
     scope: { id: 'profile' },
-    mutationFn: ({ bodyMassKg, birthDate, sex, statureM }: Pick<ProfileUpdate, 'bodyMassKg' | 'birthDate' | 'sex' | 'statureM'>) => {
-      const latest = readProfile(engine)?.bodyMassKg ?? null;
+    mutationFn: ({ birthDate, sex, bodyMassKg, statureM }: OnboardingBody) => {
+      const now = readProfile(engine);
+      const typed = [
+        { kind: 'weight' as const, value: bodyMassKg, had: now?.bodyMassKg },
+        { kind: 'height' as const, value: statureM, had: now?.statureM },
+      ];
       return engine.online('complete_onboarding', {
         birthDate,
         sex,
-        statureM,
-        ...(bodyMassKg !== undefined && bodyMassKg !== latest ? { weighIn: { massKg: bodyMassKg, at: localIsoTime(new Date()) } } : {}),
+        // The first weight and height; one the account already has is not logged twice.
+        measurements: typed.filter((m) => m.value !== m.had).map(({ kind, value }) => ({ kind, value })),
+        at: localIsoTime(new Date()),
       });
     },
   });

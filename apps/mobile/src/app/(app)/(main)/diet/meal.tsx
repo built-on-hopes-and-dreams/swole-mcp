@@ -67,7 +67,7 @@ function Editor({ meal, version }: { meal: SavedMeal | null; version: string | n
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="saved meal" inset={insets.top} style={{ flex: 1 }}>
       <Screen footer={<PrimaryButton label="Save" disabled={!dirty || !ok} onPress={() => void save()} />}>
-        <PageHeader eyebrow="Saved meal" title={meal ? 'Edit' : 'New'} sub="Logged in one tap from Log food." />
+        <PageHeader eyebrow="Saved meal" title={meal ? 'Edit' : 'New'} about="Logged in one tap from Log food." />
         <View style={{ gap: t.space.lg }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

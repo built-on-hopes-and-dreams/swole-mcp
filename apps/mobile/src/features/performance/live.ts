@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Medal, PerfRank, Workout, WorkoutRanks } from '@swole/shared';
-import { Board, weighInQuery } from '@swole/shared';
+import { Board, latestQuery } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { finishedRev } from '../workout/read';
 import { entriesBefore, rankAgainstLog, type FactsLibrary } from './records';
@@ -19,7 +19,7 @@ import { entriesBefore, rankAgainstLog, type FactsLibrary } from './records';
  *
  * Earlier workouts are those that started before this one, and the body weights are finish_workout's
  * (the latest weigh-in at or before the start for this workout, the latest of all for workouts with
- * none: `weighInQuery`), so the live medals are the ones the finish stores. Boards are cached until
+ * none: `latestQuery`), so the live medals are the ones the finish stores. Boards are cached until
  * the log changes, so a tick only ranks the workout's own sets.
  */
 export interface MedalNews {
@@ -82,12 +82,12 @@ export function createLiveRecords(engine: Engine, library: FactsLibrary & { vers
 
   /** The body weights finish_workout gives `w`: its own (the latest weigh-in by its start) and the fallback (the latest). */
   const massesOf = (w: Pick<Workout, 'startedAt'>) => {
-    const key = `${engine.version(['weigh_ins'])}|${w.startedAt}`;
+    const key = `${engine.version(['body_measurements'])}|${w.startedAt}`;
     if (masses?.key !== key) {
       const read = (at?: string) => {
-        const q = weighInQuery(at);
-        const [r] = engine.read('weigh_ins', q.where, q.order, 1);
-        return r ? Number(r.mass_kg) : null;
+        const q = latestQuery('weight', at);
+        const [r] = engine.read('body_measurements', q.where, q.order, 1);
+        return r ? Number(r.value) : null;
       };
       masses = { key, own: read(w.startedAt), latest: read() };
     }

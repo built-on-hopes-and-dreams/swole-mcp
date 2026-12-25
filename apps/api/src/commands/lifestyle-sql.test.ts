@@ -61,9 +61,10 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
         (${q(CATALOGUE)}, 'f-test-dal', 1, 'Lentils, red, boiled', 100, 'g', 1, now(), 480000, 7, null);
       insert into app.food_aliases (owner_id, food_id, alias, lang) values (${q(CATALOGUE)}, 'f-test-dal', 'zorbmasoor dal', 'hinglish');
       commit;`);
-    kit.pg.sql(`update app.profiles set birth_date = '1995-05-01', sex = 'male', stature_m = 1.8 where owner_id = ${q(USER)};`.replace('update', `begin; select set_config('swole.purging','on',true); update`) + ' commit;');
+    kit.pg.sql(`update app.profiles set birth_date = '1995-05-01', sex = 'male' where owner_id = ${q(USER)};`.replace('update', `begin; select set_config('swole.purging','on',true); update`) + ' commit;');
     // The user agreed to the health-data notice (DPDP): lifestyle writes need it.
     await push('give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version });
+    await push('log_measurements', { readings: [{ kind: 'height', value: 1.8 }], at: '2026-01-01T08:00:00+05:30' });
   });
   after(async () => {
     await kit?.stop();
@@ -149,9 +150,9 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
     assert.equal(list.days[0].naps, 1);
     // Imported records: one row per (source, external id).
     const dup = `begin; select sync.begin(${q(USER)}::uuid, 'system', 'import', 'Import', null, ${q(randomUUID())}::uuid, null);
-      insert into app.weigh_ins (owner_id, id, at, utc_offset_min, mass_kg, method, source_id, external_id) values
-        (${q(USER)}, ${q(randomUUID())}, now(), 330, 80, 'scale', ${manualSource(USER)}, 'hc-1'),
-        (${q(USER)}, ${q(randomUUID())}, now(), 330, 80.1, 'scale', ${manualSource(USER)}, 'hc-1'); commit;`;
+      insert into app.body_measurements (owner_id, id, at, utc_offset_min, kind_id, value, method, source_id, external_id) values
+        (${q(USER)}, ${q(randomUUID())}, now(), 330, 'weight', 80, 'scale', ${manualSource(USER)}, 'hc-1'),
+        (${q(USER)}, ${q(randomUUID())}, now(), 330, 'weight', 80.1, 'scale', ${manualSource(USER)}, 'hc-1'); commit;`;
     assert.throws(() => kit.pg.sql(dup), /weigh_ins_import|duplicate key/);
   });
 
@@ -187,11 +188,11 @@ describe('lifestyle commands on Postgres', { skip: PG_BIN ? false : 'no Postgres
     await push('give_consent', { purpose: 'health_connect', noticeVersion: CONSENT_NOTICES.health_connect.version });
     await push('import_health_records', input);
     await push('import_health_records', input);
-    assert.equal(one(`select count(*) from app.weigh_ins where external_id = 'hc-w1';`), '1');
+    assert.equal(one(`select count(*) from app.body_measurements where external_id = 'hc-w1';`), '1');
     assert.equal(one(`select kind || ':' || package_name from app.data_sources where owner_id = ${q(USER)} and package_name = 'com.example.scale';`), 'health_connect:com.example.scale');
     assert.equal(one(`select steps from app.step_counts where owner_id = ${q(USER)} and day = ${q(day)};`), '7000');
     await push('import_health_records', { platform: 'health_connect', origins: [], records: [], deletions: [{ kind: 'weight', externalId: 'hc-w1' }] });
-    assert.equal(one(`select count(*) from app.weigh_ins where external_id = 'hc-w1';`), '0');
+    assert.equal(one(`select count(*) from app.body_measurements where external_id = 'hc-w1';`), '0');
     const refused = await err('import_health_records', input);
     assert.equal(refused.error, 'forbidden');
     await push('withdraw_consent', { purpose: 'health_connect' });

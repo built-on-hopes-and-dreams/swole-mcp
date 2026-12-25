@@ -156,7 +156,7 @@ export default function RoutineEditor() {
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="routine" inset={insets.top} style={{ flex: 1 }}>
       <Screen footer={<PrimaryButton label="Save routine" onPress={save} />}>
-        <PageHeader eyebrow={shown ? 'Routine' : 'New routine'} title={shown ? 'Edit' : 'Plan your weeks'} sub={started ? 'Changes to days or dates count from today. What you did so far stays.' : undefined} />
+        <PageHeader eyebrow={shown ? 'Routine' : 'New routine'} title={shown ? 'Edit' : 'Plan your weeks'} about={started ? 'Changes to days or dates count from today. What you did so far stays.' : undefined} />
         <View style={{ gap: t.space.xl }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

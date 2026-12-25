@@ -177,7 +177,7 @@ export function TimerSheet({ initial, timers, onStart, close }: { initial: numbe
           {timers.length ? (
             <NavList>
               {timers.map((x) => (
-                <NavRow key={x.id} label={timerLine(x)} value={x.name} onPress={() => onStart(x)} />
+                <NavRow key={x.id} detail={timerLine(x)} title={x.name} onPress={() => onStart(x)} />
               ))}
             </NavList>
           ) : (
@@ -205,12 +205,12 @@ export function SetTimerSheet({ name, timers, starters, onPick, close }: { name:
       <VoiceNote />
       <NavList>
         {timers.map((x) => (
-          <NavRow key={x.id} label={timerLine(x)} value={x.name} onPress={() => pick(x)} />
+          <NavRow key={x.id} detail={timerLine(x)} title={x.name} onPress={() => pick(x)} />
         ))}
         {starters.map((x) => (
-          <NavRow key={x.name} label={`Ready-made · ${timerLine(x)}`} value={x.name} onPress={() => pick(x)} />
+          <NavRow key={x.name} detail={`Ready-made · ${timerLine(x)}`} title={x.name} onPress={() => pick(x)} />
         ))}
-        <NavRow label="Counts up in silence, just this once" value="Plain stopwatch" onPress={() => pick('stopwatch')} />
+        <NavRow glyph="stopwatch" title="Plain stopwatch" onPress={() => pick('stopwatch')} />
       </NavList>
       <TextButton label="Edit timers" glyph="note" onPress={() => editTimers(close)} />
     </View>

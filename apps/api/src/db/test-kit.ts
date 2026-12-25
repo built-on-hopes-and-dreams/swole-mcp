@@ -17,8 +17,9 @@ export interface Kit {
   stop(): Promise<void>;
 }
 
-export async function startKit(users: string[] = []): Promise<Kit> {
-  const pg = await startPg();
+/** `pg`: a database the test built itself (one migrated with rows in it). */
+export async function startKit(users: string[] = [], pg?: Pg): Promise<Kit> {
+  pg ??= await startPg();
   if (users.length) pg.sql(signUp(...users));
   const db = connect('', { path: `${pg.host}/.s.PGSQL.5432` });
   const { publicKey, privateKey } = await generateKeyPair('ES256');
@@ -38,7 +39,7 @@ export async function startKit(users: string[] = []): Promise<Kit> {
         .sign(privateKey),
     async stop() {
       await db.end();
-      await pg.stop();
+      await pg!.stop();
     },
   };
 }

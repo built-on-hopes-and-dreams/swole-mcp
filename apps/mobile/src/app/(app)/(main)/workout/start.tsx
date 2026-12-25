@@ -34,19 +34,19 @@ export default function StartWorkout() {
 
   return (
     <Screen>
-      <PageHeader eyebrow="Start" title="Train" sub="Pick a template or start empty and add as you go." />
+      <PageHeader eyebrow="Start" title="Train" about="Pick a template or start empty and add as you go." />
       {active ? (
         <View style={{ gap: t.space.sm }}>
           <Body tone="accent">You have a workout running. Finish or cancel it to start another.</Body>
           <NavList>
-            <NavRow label="In progress" value={active.name} onPress={() => router.replace('/workout/active')} />
+            <NavRow detail="In progress" title={active.name} onPress={() => router.replace('/workout/active')} />
           </NavList>
         </View>
       ) : (
         <>
           <View>
             <NavList>
-              <NavRow label="Blank" value="Empty workout" onPress={empty} />
+              <NavRow glyph="plus" title="Empty workout" onPress={empty} />
             </NavList>
           </View>
           <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
@@ -60,8 +60,8 @@ export default function StartWorkout() {
                 {choices.rows.map(({ template: tpl }) => (
                   <AgentRow key={tpl.id} root="templates" id={tpl.id}>
                     <NavRow
-                      label={planSummary(tpl.exercises)}
-                      value={tpl.name}
+                      detail={planSummary(tpl.exercises)}
+                      title={tpl.name}
                       onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
                     />
                   </AgentRow>
@@ -72,7 +72,7 @@ export default function StartWorkout() {
                 <Body tone="muted">No templates yet. Start from one of these, make your own in Library, or finish this workout and keep it as one.</Body>
                 <NavList>
                   {choices.starters.map((s) => (
-                    <NavRow key={s.key} label={`${s.note} · ${planSummary(s.exercises)}`} value={s.name} onPress={() => void openEditor(null, starterSeed(s, Crypto.randomUUID))} />
+                    <NavRow key={s.key} detail={`${s.note} · ${planSummary(s.exercises)}`} title={s.name} onPress={() => void openEditor(null, starterSeed(s, Crypto.randomUUID))} />
                   ))}
                 </NavList>
               </>

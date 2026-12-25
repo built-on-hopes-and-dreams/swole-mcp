@@ -37,6 +37,7 @@ import { Skeleton } from '../../../../ui/Skeleton';
 import { Body, Kicker, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
+import { Heading } from '../../../../ui/Section';
 
 type Plan = CommandOutput<'get_nutrition_plan'>['history'][number];
 type Activity = (typeof TARGETS.activityFactors)[number];
@@ -68,7 +69,7 @@ export default function TargetsScreen() {
   const shown = open ?? (editing ? { from: editing } : null);
   return (
     <Screen>
-      <PageHeader eyebrow="Food" title="Targets" sub="Daily targets for training, rest and fasting days. Swole never changes them by itself." />
+      <PageHeader eyebrow="Food" title="Targets" about="Daily targets for training, rest and fasting days. Swole never changes them by itself." />
       {!plans ? (
         <Skeleton width="100%" height={t.size.skeleton.sheet} />
       ) : shown ? (
@@ -276,8 +277,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
       </View>
       {DAY_KINDS.map((k) => (
         <View key={k} style={{ gap: t.space.sm }}>
-          <Kicker>{KIND_LABEL[k]}</Kicker>
-          {k === 'fasting' ? <Label>Fasting days use their own numbers; the calculator starts them from the rest day.</Label> : null}
+          <Heading title={KIND_LABEL[k]} about={k === 'fasting' ? 'Fasting days use their own numbers; the calculator starts them from the rest day.' : undefined} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>
             {hide ? null : cell(k, 'energyJ', `Energy (${UNITS[units.energy].symbol})`)}
             {cell(k, 'proteinG', 'Protein (g)')}
@@ -289,8 +289,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         </View>
       ))}
       <View style={{ gap: t.space.sm }}>
-        <Kicker>Pinned nutrients</Kicker>
-        <Label>Shown first on every day. Your diet type proposes them; change them here.</Label>
+        <Heading title="Pinned nutrients" about="Shown first on every day. Your diet type proposes them." />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
           {NUTRIENTS.filter((n) => n.id !== 'energy_j').map((n) => (
             <Chip key={n.id} label={n.label} active={pinned.includes(n.id)} onPress={() => setPinned((p) => (p.includes(n.id) ? p.filter((x) => x !== n.id) : [...p, n.id]))} />
@@ -298,12 +297,11 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         </View>
       </View>
       <View style={{ gap: t.space.sm }}>
-        <Kicker>From</Kicker>
+        <Heading title="From" about="Past days keep the targets they had." />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
           <Chip label="Today" active={effective === day} onPress={() => setEffective(day)} />
           <Chip label="Tomorrow" active={effective === addDays(day, 1)} onPress={() => setEffective(addDays(day, 1))} />
         </View>
-        <Label>Past days keep the targets they had.</Label>
       </View>
       {hide && !hasEnergy ? <Label>Energy is hidden (Hide numbers), so it can't be typed here: fill it with “Use these numbers” in the calculator, then save.</Label> : null}
       <PrimaryButton label={replaces ? 'Save changes' : 'Save targets'} disabled={!ok} onPress={() => void save()} />

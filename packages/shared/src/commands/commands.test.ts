@@ -63,7 +63,7 @@ const APP: TxActor = { kind: 'app', id: '00000000-0000-4000-8000-0000000000c1', 
 function store(start = '2026-12-14T10:00:00.000Z') {
   const db = new MemDb();
   for (const e of CATALOG) db.seed('exercise', e, CATALOGUE_ACCOUNT, { catalog_rev: 1 });
-  db.seed('profile', { username: null, displayName: null, avatarPath: null, providerAvatarUrl: null, birthDate: null, sex: null, statureM: null, units: { system: 'metric', custom: {} }, setCounts: {}, onboardedAt: null, createdAt: start }, OWNER);
+  db.seed('profile', { username: null, displayName: null, avatarPath: null, providerAvatarUrl: null, birthDate: null, sex: null, units: { system: 'metric', custom: {} }, setCounts: {}, onboardedAt: null, createdAt: start }, OWNER);
   db.seed('privacy', { ...DEFAULT_PRIVACY, bio: '' }, OWNER);
   db.table('data_sources').set(JSON.stringify([OWNER, SOURCE]), { owner_id: OWNER, id: SOURCE, kind: 'manual', package_name: null, label: 'Entered by hand', seq: 0, version: 0 });
   let clock = Date.parse(start);
@@ -468,16 +468,16 @@ test('handlers are deterministic: the same command, change id and time write the
   for (const t of ['templates', 'template_exercises', 'template_exercise_metrics', 'template_exercise_set_types', 'template_sets']) assert.deepEqual(one.db.all(t), two.db.all(t), t);
 });
 
-test('profile: onboarding needs every step and a weigh-in; a username is set once', async () => {
+test('profile: onboarding needs every step, a weight and a height; a username is set once', async () => {
   const s = store();
-  await s.fails('complete_onboarding', {}, 'invalid', undefined, { actor: APP });
+  const last = { birthDate: '1990-01-01', sex: 'male', measurements: [{ kind: 'weight', value: 82 }, { kind: 'height', value: 1.8 }], at: '2026-12-14T08:00:00+05:30' };
+  await s.fails('complete_onboarding', last, 'invalid', undefined, { actor: APP });
   await s.run('set_username', { username: 'lifter' }, { actor: APP });
   await s.fails('set_username', { username: 'other' }, 'conflict', undefined, { actor: APP });
-  await s.run('update_profile', { displayName: 'Lifter', birthDate: '1990-01-01', sex: 'male', statureM: 1.8, units: { system: 'imperial', custom: {} } }, { actor: APP });
-  await assert.rejects(() => s.run('complete_onboarding', {}, { actor: APP }), /weighIn/);
-  await s.run('log_weight', { massKg: 82, at: '2026-12-14T08:00:00+05:30' }, { actor: APP });
-  // App build 9 sends the last step as commands of its own, then this with nothing in it.
-  await s.run('complete_onboarding', {}, { actor: APP });
+  await s.run('update_profile', { displayName: 'Lifter', units: { system: 'imperial', custom: {} } }, { actor: APP });
+  await assert.rejects(() => s.run('complete_onboarding', { ...last, measurements: [last.measurements[0]] }, { actor: APP }), /height/);
+  assert.equal(s.db.all('body_measurements').length, 0, 'all or nothing');
+  await s.run('complete_onboarding', last, { actor: APP });
   const p = (await s.run('get_profile', {})).out;
   assert.deepEqual([p.bodyMassKg, p.statureM, p.units.system], [82, 1.8, 'imperial']);
   // Agents never change the profile.

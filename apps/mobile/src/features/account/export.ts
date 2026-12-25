@@ -34,8 +34,9 @@ distance in m, time and rest in s, energy in J; nutrients carry their unit in th
 Ids link the tables: a workout_sets row names its workout_id and workout_exercise_id.
 Exercises and foods named by an id starting cat- or f- are from Swole's catalogue.
 Lifestyle: food_entries (with food_revisions for your own foods and recipes), water_entries,
-day_statuses, nutrition_plans, saved_meals, daily_stacks, weigh_ins, body_fat_readings,
-body_composition_readings, circumference_readings, cycle_markers, body_photos, sleep_sessions with
+day_statuses, nutrition_plans, saved_meals, daily_stacks, body_measurements
+(weight, height and tape), body_fat_readings,
+body_composition_readings, cycle_markers, body_photos, sleep_sessions with
 their segments, vitals and tags, sleep_checkins, step_counts, consents and data_sources (where each
 imported row came from). A row's day is the local date it belongs to.
 catalogue-foods.csv lists every catalogue food your entries, recipes, saved meals and stacks use, at

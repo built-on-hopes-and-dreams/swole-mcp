@@ -47,7 +47,7 @@ describe('row-level security', { skip: PG_BIN ? false : 'no Postgres binaries (s
     assert.equal(n(plain, `select 1 from sync.change_sets`), 0, 'a change set is hidden with its most private row (review 1, finding 6)');
     assert.equal(n({ owner: A, kind: 'app' }, `select 1 from sync.change_sets`), 1);
     const health = agent(['read', 'read:health']);
-    assert.equal(n(health, `select 1 from app.weigh_ins`), 1);
+    assert.equal(n(health, `select 1 from app.body_measurements`), 1);
     assert.equal(n(health, `select 1 from app.sleep_sessions`), 1);
     assert.ok(n(health, `select 1 from sync.change_rows where read_class = 'health'`) > 0);
   });
@@ -71,7 +71,7 @@ describe('row-level security', { skip: PG_BIN ? false : 'no Postgres binaries (s
       /row-level security/,
     );
     assert.throws(() => pg.api(agent(all, cs()), `update app.profiles set display_name = 'Agent' where owner_id = ${q(A)};`), /row-level security/);
-    assert.equal(pg.api(agent(['read', 'write:workouts'], cs()), `with x as (delete from app.weigh_ins returning 1) select count(*) from x;`), '0');
+    assert.equal(pg.api(agent(['read', 'write:workouts'], cs()), `with x as (delete from app.body_measurements returning 1) select count(*) from x;`), '0');
   });
 
   test("one user never sees or changes another's rows", () => {

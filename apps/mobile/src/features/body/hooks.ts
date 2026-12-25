@@ -5,8 +5,9 @@
  * markers as rows (B-7, the app's own; agents never see them).
  */
 import { useMemo } from 'react';
-import { addDays } from '@swole/shared';
-import { dayOfAt } from './format';
+import { TAPE_MEASUREMENTS, addDays } from '@swole/shared';
+import { dayOfAt, seriesKey } from './format';
+import { latestReadings, type Reading, type Series } from './rounds';
 
 export { dayOfAt };
 import { useLocal } from '../../data/hooks';
@@ -22,7 +23,7 @@ export const BODY_RANGES = [
   { days: 366, label: '1 year' },
 ] as const;
 
-export const BODY_TABLES = ['weigh_ins', 'body_fat_readings', 'circumference_readings', 'body_composition_readings', 'cycle_markers'] as const;
+export const BODY_TABLES = ['body_measurements', 'body_fat_readings', 'body_composition_readings', 'cycle_markers'] as const;
 
 /** list_body for the `days` ending on `day`. */
 export function useBody(day: string, days: number) {
@@ -58,8 +59,25 @@ export function usePhaseStart(day: string): { from: string; phase: string } | nu
 /** The day of the latest tape measurement, for "next measurements due" (2.10). */
 export function useLastMeasurementDay(): string | null {
   const { engine } = useUserScope();
-  return useLocal(engine, ['circumference_readings'], () => {
-    const last = engine.aggregates('circumference_reading', {}, [['at', 'desc']], { limit: 1 })[0];
+  return useLocal(engine, ['body_measurements'], () => {
+    const last = engine.aggregates('body_measurement', { kind_id: { in: TAPE_MEASUREMENTS.map((k) => k.id) } }, [['at', 'desc']], { limit: 1 })[0];
     return last ? dayOfAt(last.value.at) : null;
   });
+}
+
+/** The latest readings of each series, kept live. */
+export function useLatestReadings(series: readonly Series[], day: string): Map<string, Reading[]> {
+  const { engine } = useUserScope();
+  return useLocal(
+    engine,
+    ['body_measurements'],
+    () =>
+      new Map(
+        series.map((s) => [
+          seriesKey(s),
+          latestReadings(engine, s, day),
+        ]),
+      ),
+    [series.map(seriesKey).join(), day],
+  );
 }

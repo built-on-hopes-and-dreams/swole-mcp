@@ -8,7 +8,7 @@
  * `toRows` keeps every earlier revision from the stored rows, so a put adds a revision and never
  * deletes one. Entries point at (food, revision), so past logs never move.
  */
-import type { AggregateDef, RowSet } from './aggregates.ts';
+import type { AggregateDef, Pose, RowSet, Side } from './aggregates.ts';
 import { NUTRIENT_IDS, type NutrientId } from '../diet/nutrients.ts';
 import type { Nutrients } from '../diet/totals.ts';
 import type { DayKind, Phase, PlanTargets } from '../diet/targets.ts';
@@ -469,44 +469,6 @@ export const bodyFatAggregate: AggregateDef<BodyFatReading> = {
   },
 };
 
-export type Side = 'none' | 'left' | 'right';
-export type Pose = 'none' | 'relaxed' | 'flexed';
-
-export interface CircumferenceReading {
-  id: string;
-  at: string;
-  siteId: string;
-  side: Side;
-  pose: Pose;
-  lengthM: number;
-  sourceId: string;
-  note: string;
-}
-
-export const circumferenceAggregate: AggregateDef<CircumferenceReading> = {
-  name: 'circumference_reading',
-  root: 'circumference_readings',
-  children: [],
-  keep: [],
-  keyOf: (c) => ({ id: c.id }),
-  toRows: (owner, c) => ({
-    circumference_readings: [{ owner_id: owner, id: c.id, at: c.at, utc_offset_min: offsetOf(c.at), site_id: c.siteId, side: c.side, pose: c.pose, length_m: c.lengthM, source_id: c.sourceId, note: c.note }],
-  }),
-  fromRows: (rows) => {
-    const c = rows.circumference_readings![0]!;
-    return {
-      id: String(c.id),
-      at: isoAtOffset(String(c.at), Number(c.utc_offset_min)),
-      siteId: String(c.site_id),
-      side: c.side as Side,
-      pose: c.pose as Pose,
-      lengthM: Number(c.length_m),
-      sourceId: String(c.source_id),
-      note: String(c.note ?? ''),
-    };
-  },
-};
-
 export interface CycleMarker {
   id: string;
   day: string;
@@ -691,7 +653,7 @@ export interface LifestyleSettings {
   referenceSet: ReferenceSet;
   /** ISO weekdays, Monday = 1. */
   workDays: number[];
-  trackedSites: { siteId: string; side: Side; pose: Pose }[];
+  trackedMeasurements: { kind: string; side: Side; pose: Pose }[];
   sourcePreferences: { dataKind: string; sourceId: string }[];
   reminders: { kind: string; enabled: boolean; localTime: string | null }[];
 }
@@ -699,7 +661,7 @@ export interface LifestyleSettings {
 export const lifestyleSettingsAggregate: AggregateDef<LifestyleSettings> = {
   name: 'lifestyle_settings',
   root: 'lifestyle_settings',
-  children: ['work_days', 'tracked_sites', 'source_preferences', 'reminder_settings'],
+  children: ['work_days', 'tracked_measurements', 'source_preferences', 'reminder_settings'],
   keep: [],
   keyOf: () => ({}),
   toRows: (owner, s) => ({
@@ -723,7 +685,7 @@ export const lifestyleSettingsAggregate: AggregateDef<LifestyleSettings> = {
       },
     ],
     work_days: s.workDays.map((weekday) => ({ owner_id: owner, weekday })),
-    tracked_sites: s.trackedSites.map((t, position) => ({ owner_id: owner, site_id: t.siteId, side: t.side, pose: t.pose, position })),
+    tracked_measurements: s.trackedMeasurements.map((t, position) => ({ owner_id: owner, kind_id: t.kind, side: t.side, pose: t.pose, position })),
     source_preferences: s.sourcePreferences.map((p) => ({ owner_id: owner, data_kind: p.dataKind, source_id: p.sourceId })),
     reminder_settings: s.reminders.map((r) => ({ owner_id: owner, kind: r.kind, enabled: r.enabled, local_time: timeCol(r.localTime) })),
   }),
@@ -745,7 +707,7 @@ export const lifestyleSettingsAggregate: AggregateDef<LifestyleSettings> = {
       workoutMakesTrainingDay: bool(s.workout_makes_training_day),
       referenceSet: s.reference_set as ReferenceSet,
       workDays: (rows.work_days ?? []).map((w) => Number(w.weekday)).sort((a, b) => a - b),
-      trackedSites: [...(rows.tracked_sites ?? [])].sort((a, b) => Number(a.position) - Number(b.position)).map((t) => ({ siteId: String(t.site_id), side: t.side as Side, pose: t.pose as Pose })),
+      trackedMeasurements: [...(rows.tracked_measurements ?? [])].sort((a, b) => Number(a.position) - Number(b.position)).map((t) => ({ kind: String(t.kind_id), side: t.side as Side, pose: t.pose as Pose })),
       sourcePreferences: (rows.source_preferences ?? []).map((p) => ({ dataKind: String(p.data_kind), sourceId: String(p.source_id) })).sort((a, b) => a.dataKind.localeCompare(b.dataKind)),
       reminders: (rows.reminder_settings ?? []).map((r) => ({ kind: String(r.kind), enabled: bool(r.enabled), localTime: hhmm(r.local_time) })).sort((a, b) => a.kind.localeCompare(b.kind)),
     };
@@ -762,7 +724,6 @@ export const LIFESTYLE_AGGREGATES = {
   water_entry: waterEntryAggregate,
   meal_slot: mealSlotAggregate,
   body_fat_reading: bodyFatAggregate,
-  circumference_reading: circumferenceAggregate,
   cycle_marker: cycleMarkerAggregate,
   body_photo: bodyPhotoAggregate,
   sleep_session: sleepSessionAggregate,

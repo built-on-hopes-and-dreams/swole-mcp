@@ -1,8 +1,8 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import type { ResolvedUnits } from '@swole/shared';
 import { formatLength } from '../../lib/elapsed';
-import { haptic } from '../../lib/haptics';
 import { useTheme } from '../../theme/ThemeProvider';
+import { Segmented } from '../../ui/Segmented';
 import { StatCell, type Stat } from '../../ui/StatStrip';
 import { Label } from '../../ui/Text';
 import { shortDate } from '../exercises/present';
@@ -26,33 +26,7 @@ export function TrainingCard({ days, onDays, window: { totals, change, shortSinc
   const line = { borderColor: t.colors.line };
   return (
     <View style={{ backgroundColor: t.colors.surface, borderRadius: t.radius.md, borderWidth: t.effects.hairline, ...line, overflow: 'hidden' }}>
-      <View accessibilityRole="radiogroup" accessibilityLabel="Days shown" style={{ flexDirection: 'row', borderBottomWidth: t.effects.hairline, ...line }}>
-        {WINDOWS.map((d, i) => (
-          <Pressable
-            key={d}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: d === days }}
-            accessibilityLabel={`Last ${d} days`}
-            onPress={() => {
-              if (d === days) return;
-              haptic('go');
-              onDays(d);
-            }}
-            style={({ pressed }) => ({
-              flex: 1,
-              minHeight: 44,
-              paddingVertical: t.space.sm,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderLeftWidth: i ? t.effects.hairline : 0,
-              ...line,
-              backgroundColor: d === days ? t.colors.accentSoft : pressed ? t.colors.raised : 'transparent',
-            })}
-          >
-            <Label tone={d === days ? 'accent' : 'muted'} style={{ fontWeight: '700' }}>{`${d} days`}</Label>
-          </Pressable>
-        ))}
-      </View>
+      <Segmented attached label="Days shown" options={WINDOWS.map((d) => ({ value: d, label: `${d} days`, says: `Last ${d} days` }))} value={days} onChange={onDays} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
         {cells.map(({ key, stat, text }, i) => {
           const by = change && moved(change[key], text);

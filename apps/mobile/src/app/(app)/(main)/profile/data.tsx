@@ -85,7 +85,7 @@ export default function YourData() {
 
   return (
     <Screen>
-      <PageHeader eyebrow="Profile" title="Your data" sub="Take a copy of everything, or delete your account." />
+      <PageHeader eyebrow="Profile" title="Your data" about="Take a copy of everything, or delete your account." />
       <Part title="Export" about="Every table of your data as a spreadsheet file (CSV), with your progress photos, in one zip you can save or send.">
         {exported ? (
           <Body tone={exported.tone} accessibilityLiveRegion="polite">

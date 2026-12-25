@@ -6,7 +6,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Label } from '../Text';
 import { useFloat, useFloatSize } from './FloatHost';
 
-/** Widest a tooltip gets before its text is cut. */
+/** Widest a tooltip gets before its text wraps. */
 const MAX_W = 240;
 
 /**
@@ -56,7 +56,7 @@ function Tip({ text, centerX, top }: { text: string; centerX: number; top: numbe
         backgroundColor: t.colors.ink,
       }}
     >
-      <Label numberOfLines={1} style={{ color: t.colors.canvas }}>
+      <Label style={{ color: t.colors.canvas }}>
         {text}
       </Label>
     </Animated.View>

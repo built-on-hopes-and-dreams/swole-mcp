@@ -10,7 +10,6 @@ import { Body, Label } from './Text';
 /**
  * Choose one of a few options. Tapping opens the shared picker layer exactly over this field:
  * the rest of the screen blurs, the label stays sharp, the current value is highlighted.
- * `disabled` shows the value as fixed (e.g. units decided by the Metric/Imperial preset).
  */
 export function SelectField<V extends string>({
   label,
@@ -18,9 +17,9 @@ export function SelectField<V extends string>({
   options,
   onChange,
   placeholder = 'Choose',
-  disabled,
   error,
   hint,
+  about,
   right,
   filled,
 }: {
@@ -29,7 +28,7 @@ export function SelectField<V extends string>({
   options: readonly PickerOption<V>[];
   onChange: (value: V) => void;
   placeholder?: string;
-  disabled?: boolean;
+  about?: string;
   error?: string | null;
   hint?: string;
   /** At the end of the label row (an info button). */
@@ -64,21 +63,20 @@ export function SelectField<V extends string>({
   };
 
   return (
-    <FieldFrame label={label} active={isOpen} error={error} hint={hint} right={right} filled={filled} labelRef={labelRef} boxRef={boxRef}>
+    <FieldFrame label={label} about={about} active={isOpen} error={error} hint={hint} right={right} filled={filled} labelRef={labelRef} boxRef={boxRef}>
       <Pressable
         onPress={() => void show()}
-        disabled={disabled}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${current?.label ?? placeholder}`}
-        accessibilityState={{ disabled: !!disabled, expanded: isOpen }}
+        accessibilityState={{ expanded: isOpen }}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
         {current?.mark ? <SetMark mark={current.mark.text} color={current.mark.color} size={24} /> : null}
         <Body style={[fieldTextStyle(t), { flex: 1 }, filled && { fontSize: 18, fontWeight: '700' }, !current && { color: t.colors.inkMuted }]} numberOfLines={1}>
           {current?.label ?? placeholder}
         </Body>
-        {current?.detail ? <Label tone={disabled ? 'muted' : 'ink'}>{current.detail}</Label> : null}
-        {disabled ? null : <Glyph name="chevron.down" size={18} color={isOpen ? t.colors.accent : t.colors.inkMuted} />}
+        {current?.detail ? <Label tone="ink">{current.detail}</Label> : null}
+        <Glyph name="chevron.down" size={18} color={isOpen ? t.colors.accent : t.colors.inkMuted} />
       </Pressable>
     </FieldFrame>
   );

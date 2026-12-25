@@ -19,7 +19,7 @@ export default function UnitsScreen() {
 
   return (
     <Screen footer={dirty ? <PrimaryButton label="Save" onPress={save} /> : null}>
-      <PageHeader eyebrow="Profile" title="Units" sub="Only changes how numbers are shown. Your data stays the same." />
+      <PageHeader eyebrow="Profile" title="Units" about="Only changes how numbers are shown. Your data stays the same." />
       <UnitsFields form={form} />
     </Screen>
   );

@@ -3,14 +3,14 @@ import { usernameSchema, type MeResponse, type Profile, type ProfileData, type U
 import type { AuthClaims } from '../auth/verify.js';
 import type { ProfileStore } from './store.js';
 
-export const toProfile = (p: ProfileData | null, bodyMassKg: number | null, avatarUrl: (path: string) => string): Profile => ({
+export const toProfile = (p: ProfileData | null, body: { bodyMassKg: number | null; statureM: number | null } | null, avatarUrl: (path: string) => string): Profile => ({
   username: p?.username ?? null,
   displayName: p?.displayName ?? null,
   avatarUrl: p?.avatarPath ? avatarUrl(p.avatarPath) : (p?.providerAvatarUrl ?? null),
   birthDate: p?.birthDate ?? null,
   sex: p?.sex ?? null,
-  statureM: p?.statureM ?? null,
-  bodyMassKg,
+  statureM: body?.statureM ?? null,
+  bodyMassKg: body?.bodyMassKg ?? null,
   units: p?.units ?? null,
   onboardedAt: p?.onboardedAt ?? null,
 });
@@ -20,7 +20,7 @@ const toMe = (claims: AuthClaims, me: Awaited<ReturnType<ProfileStore['me']>>, s
   email: claims.email ?? null,
   providers: claims.app_metadata?.providers ?? [],
   createdAt: me?.profile.createdAt ?? new Date(0).toISOString(),
-  profile: toProfile(me?.profile ?? null, me?.bodyMassKg ?? null, store.avatarUrl),
+  profile: toProfile(me?.profile ?? null, me, store.avatarUrl),
 });
 
 /**

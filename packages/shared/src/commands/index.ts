@@ -8,6 +8,7 @@ import { ACCOUNT_COMMANDS } from './account.ts';
 import { BODY_COMMANDS } from './body.ts';
 import { DIET_COMMANDS } from './diet.ts';
 import { SLEEP_COMMANDS } from './sleep.ts';
+import { MEASUREMENT_COMMANDS } from './measurements.ts';
 import { HEALTH_COMMANDS, HEALTH_DATA_WRITES, requireHealthDataConsent } from './health.ts';
 import { FUEL_COMMANDS } from './fuel.ts';
 import type { CommandDef } from './define.ts';
@@ -22,7 +23,7 @@ import { WORKOUT_COMMANDS } from './workouts.ts';
 export * from './define.ts';
 export { HEALTH_DATA_WRITES } from './health.ts';
 export { CHANGE_ACTIONS, agentChanges, changeSummary, changeSummarySchema, changesCursor, type ChangeSummary } from './account.ts';
-export { profileView, weighInQuery, type WorkoutQuery } from './data.ts';
+export { profileView, latestQuery, type WorkoutQuery } from './data.ts';
 export { exerciseEdits, routineEdits, templateEdits, type Edit, type TemplateDraftContent } from './edits.ts';
 export { adoptedExercise, ownExerciseFields } from './exercises.ts';
 export { addedExercise, countedFor, movedAfter, nextSetType, replacedExercise, startedWorkout, turnOfNew, withRules } from './workouts.ts';
@@ -49,6 +50,7 @@ export const COMMANDS: readonly CommandDef[] = ([
   ...ROUTINE_COMMANDS,
   ...TIMER_COMMANDS,
   ...PROFILE_COMMANDS,
+  ...MEASUREMENT_COMMANDS,
   ...SHARE_COMMANDS,
   ...DIET_COMMANDS,
   ...BODY_COMMANDS,
@@ -73,6 +75,7 @@ type AnyCommand =
   | (typeof PROFILE_COMMANDS)[number]
   | (typeof SHARE_COMMANDS)[number]
   | (typeof DIET_COMMANDS)[number]
+  | (typeof MEASUREMENT_COMMANDS)[number]
   | (typeof BODY_COMMANDS)[number]
   | (typeof SLEEP_COMMANDS)[number]
   | (typeof HEALTH_COMMANDS)[number]

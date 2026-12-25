@@ -19,12 +19,13 @@ import { TimeChart } from '../../ui/TimeChart';
 import { WeekBars } from '../../ui/WeekBars';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { TrendPanel, type BodyData } from '../body/BodyParts';
-import { dayOfAt, lengthText, seriesKey, siteLabel, weightText } from '../body/format';
+import { dayOfAt, measurementText, seriesKey, siteLabel, weightText } from '../body/format';
 import { dayTitle } from '../diet/days';
 import { HIDDEN, energyNumber, energyText, nutrientAmount, type DietUnits } from '../diet/format';
 import { durationText } from '../sleep/format';
 import { formatStat } from '../workout/format';
 import type { LiftView } from './lifts';
+import { InfoButton } from '../../ui/InfoButton';
 
 const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const pct = (f: number) => `${Math.round(f * 100)}%`;
@@ -90,13 +91,15 @@ export const TrainingProgress = memo(function TrainingProgress({ weeks, focus, u
             summary={`Sets over ${weeks.length} weeks, ${sum((w) => w.sets)} in all`}
           />
           <Label>{records ? `${records} ${records === 1 ? 'medal' : 'medals'} in these weeks: ${weeks.filter((w) => w.records).map((w) => `${w.records} in the week to ${shortDay(w.to)}`).join(', ')}.` : 'No medals in these weeks.'}</Label>
-          <Label>Where the work went</Label>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Label>Where the work went</Label>
+            <InfoButton title="Where the work went" about={[{ text: 'Each set’s volume split over its exercise’s muscles, as on the body map; the longest bar is the most-worked group.' }]} />
+          </View>
           <View style={{ gap: t.space.sm }}>
             {focus.map((g) => (
               <TargetBar key={g.groupId} label={g.label} value={g.share} target={focus[0]!.share} text={pct(g.share)} />
             ))}
           </View>
-          <Label>Each set’s volume split over its exercise’s muscles, as on the body map; the longest bar is the most-worked group.</Label>
         </>
       )}
     </Section>
@@ -134,7 +137,7 @@ export const BodyProgress = memo(function BodyProgress({
   phase: { from: string; phase: string } | null;
   rateWindow: 14 | 28;
   onRateWindow: (d: 14 | 28) => void;
-  tracked: readonly { siteId: string; side: string; pose: string }[];
+  tracked: readonly { kind: string; side: string; pose: string }[];
   /** Days with progress photos in the range, newest first. */
   photoDays: readonly string[];
   onPhotos: () => void;
@@ -153,16 +156,16 @@ export const BodyProgress = memo(function BodyProgress({
             return (
               <View key={seriesKey(s)} style={{ width: small, gap: t.space.xs }}>
                 <Label numberOfLines={1}>{siteLabel(s)}</Label>
-                <Body>{last ? lengthText(units, last.lengthM) : '—'}</Body>
+                <Body>{last ? measurementText(units, s.kind, last.value, hide) : '—'}</Body>
                 <TimeChart
                   width={small}
                   height={t.size.chartSmall}
                   from={dayNumber(from)}
                   to={dayNumber(to)}
-                  dots={list.map((m) => ({ x: dayNumber(dayOfAt(m.at)), y: m.lengthM }))}
-                  line={list.map((m) => ({ x: dayNumber(dayOfAt(m.at)), y: m.lengthM }))}
-                  format={(m) => lengthText(units, m)}
-                  summary={`${siteLabel(s)}: ${list.length} ${list.length === 1 ? 'reading' : 'readings'} in this range${last ? `, latest ${lengthText(units, last.lengthM)}` : ''}`}
+                  dots={list.map((m) => ({ x: dayNumber(dayOfAt(m.at)), y: m.value }))}
+                  line={list.map((m) => ({ x: dayNumber(dayOfAt(m.at)), y: m.value }))}
+                  format={(m) => measurementText(units, s.kind, m, hide)}
+                  summary={`${siteLabel(s)}: ${list.length} ${list.length === 1 ? 'reading' : 'readings'} in this range${last ? `, latest ${measurementText(units, s.kind, last.value, hide)}` : ''}`}
                 />
               </View>
             );

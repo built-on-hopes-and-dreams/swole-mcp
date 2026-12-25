@@ -8,10 +8,10 @@ import { commandErrorSchema, noticeSchema } from './commands/define.ts';
 
 /**
  * The protocol this build speaks. A phone on another gets 426 and keeps its queue ("Update Swole to keep syncing").
- * It goes up whenever a synced table is added: an app from before it can't store that table's rows. History:
- * 1 the relational tables (ADR 0049) · 2 progression rules, counted sets and timers (ADRs 0068, 0069, 0071)
+ * It goes up whenever a synced table is added or replaced: an app from before it can't store that table's rows. History:
+ * 1 the relational tables (ADR 0049) · 2 progression rules, counted sets and timers (ADRs 0068, 0069, 0071) · 3 one table of body measurements (ADR 0073)
  */
-export const SYNC_PROTOCOL = 2;
+export const SYNC_PROTOCOL = 3;
 /** Mutations in one push. */
 export const SYNC_PUSH_MAX = 100;
 /** Rows in one pull page (a page never splits one change, so a single big change may exceed it). */

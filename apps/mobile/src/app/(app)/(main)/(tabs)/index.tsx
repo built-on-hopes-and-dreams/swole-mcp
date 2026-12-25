@@ -99,8 +99,8 @@ function Home() {
             {listed.slice(0, 3).map((p) => (
               <AgentRow key={`${p.routine.id}-${p.occurrence}`} root="routines" id={p.routine.id}>
                 <NavRow
-                  label={`${p.routine.name} · ${dayLabel(p.date)}`}
-                  value={templateName(names, p.templateId)}
+                  detail={`${p.routine.name} · ${dayLabel(p.date)}`}
+                  title={templateName(names, p.templateId)}
                   onPress={() => router.push({ pathname: '/routine/[id]', params: { id: p.routine.id } })}
                 />
               </AgentRow>

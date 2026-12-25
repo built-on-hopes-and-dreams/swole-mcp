@@ -21,7 +21,7 @@ export default function LiftsPage() {
   const candidates = useFinishedLocal(() => liftCandidates(engine, library), [library], LIBRARY_TABLES);
   return (
     <Screen>
-      <PageHeader eyebrow="Progress" title="Lifts to follow" sub="Shown beside your weight and sleep." />
+      <PageHeader eyebrow="Progress" title="Lifts to follow" about="Shown beside your weight and sleep." />
       {candidates.length ? (
         <View style={{ gap: t.space.xs }}>
           {candidates.map((c) => (

@@ -7,7 +7,6 @@ select set_config('swole.purging', 'on', true);
 insert into app.quantities (id, si) values
   ('load', 'kg'),
   ('body_mass', 'kg'),
-  ('stature', 'm'),
   ('body_length', 'm'),
   ('distance', 'm'),
   ('pace', 's/m'),
@@ -20,7 +19,7 @@ insert into app.quantities (id, si) values
   ('count', '1'),
   ('power', 'W')
 on conflict (id) do update set si = excluded.si, retired_at = null;
-update app.quantities set retired_at = now() where retired_at is null and (id) not in (('load'), ('body_mass'), ('stature'), ('body_length'), ('distance'), ('pace'), ('speed'), ('duration'), ('energy'), ('temperature'), ('fluid_volume'), ('food_mass'), ('count'), ('power'));
+update app.quantities set retired_at = now() where retired_at is null and (id) not in (('load'), ('body_mass'), ('body_length'), ('distance'), ('pace'), ('speed'), ('duration'), ('energy'), ('temperature'), ('fluid_volume'), ('food_mass'), ('count'), ('power'));
 
 insert into app.units (quantity_id, id) values
   ('load', 'kg'),
@@ -28,9 +27,6 @@ insert into app.units (quantity_id, id) values
   ('body_mass', 'kg'),
   ('body_mass', 'lb'),
   ('body_mass', 'st_lb'),
-  ('stature', 'cm'),
-  ('stature', 'ft_in'),
-  ('stature', 'in'),
   ('body_length', 'cm'),
   ('body_length', 'in'),
   ('distance', 'km'),
@@ -52,7 +48,7 @@ insert into app.units (quantity_id, id) values
   ('food_mass', 'oz'),
   ('power', 'w')
 on conflict (quantity_id, id) do update set retired_at = null;
-update app.units set retired_at = now() where retired_at is null and (quantity_id, id) not in (('load', 'kg'), ('load', 'lb'), ('body_mass', 'kg'), ('body_mass', 'lb'), ('body_mass', 'st_lb'), ('stature', 'cm'), ('stature', 'ft_in'), ('stature', 'in'), ('body_length', 'cm'), ('body_length', 'in'), ('distance', 'km'), ('distance', 'mi'), ('distance', 'm'), ('pace', 'min_per_km'), ('pace', 'min_per_mi'), ('speed', 'kmh'), ('speed', 'mph'), ('duration', 'clock'), ('energy', 'kcal'), ('energy', 'kj'), ('temperature', 'c'), ('temperature', 'f'), ('fluid_volume', 'l'), ('fluid_volume', 'ml'), ('fluid_volume', 'fl_oz'), ('food_mass', 'g'), ('food_mass', 'oz'), ('power', 'w'));
+update app.units set retired_at = now() where retired_at is null and (quantity_id, id) not in (('load', 'kg'), ('load', 'lb'), ('body_mass', 'kg'), ('body_mass', 'lb'), ('body_mass', 'st_lb'), ('body_length', 'cm'), ('body_length', 'in'), ('distance', 'km'), ('distance', 'mi'), ('distance', 'm'), ('pace', 'min_per_km'), ('pace', 'min_per_mi'), ('speed', 'kmh'), ('speed', 'mph'), ('duration', 'clock'), ('energy', 'kcal'), ('energy', 'kj'), ('temperature', 'c'), ('temperature', 'f'), ('fluid_volume', 'l'), ('fluid_volume', 'ml'), ('fluid_volume', 'fl_oz'), ('food_mass', 'g'), ('food_mass', 'oz'), ('power', 'w'));
 
 insert into app.metrics (id, quantity_id, bit, better, load_role) values
   ('load', 'load', 0, 'higher', 'external'),
@@ -1163,18 +1159,20 @@ insert into app.composition_kinds (id, quantity_id) values
   ('bmr', 'power')
 on conflict (id) do update set quantity_id = excluded.quantity_id;
 
-insert into app.measurement_sites (id, sided, posed, position) values
-  ('neck', false, false, 0),
-  ('shoulders', false, false, 1),
-  ('chest', false, false, 2),
-  ('upper_arm', true, true, 3),
-  ('forearm', false, false, 4),
-  ('waist_navel', false, false, 5),
-  ('waist_narrowest', false, false, 6),
-  ('hips', false, false, 7),
-  ('thigh', true, false, 8),
-  ('calf', true, false, 9)
-on conflict (id) do update set sided = excluded.sided, posed = excluded.posed, position = excluded.position;
+insert into app.measurement_kinds (id, quantity_id, sided, posed, min_value, max_value, position) values
+  ('weight', 'body_mass', false, false, 20, 400, 0),
+  ('height', 'body_length', false, false, 0.5, 2.75, 1),
+  ('neck', 'body_length', false, false, 0.001, 3, 2),
+  ('shoulders', 'body_length', false, false, 0.001, 3, 3),
+  ('chest', 'body_length', false, false, 0.001, 3, 4),
+  ('upper_arm', 'body_length', true, true, 0.001, 3, 5),
+  ('forearm', 'body_length', false, false, 0.001, 3, 6),
+  ('waist_navel', 'body_length', false, false, 0.001, 3, 7),
+  ('waist_narrowest', 'body_length', false, false, 0.001, 3, 8),
+  ('hips', 'body_length', false, false, 0.001, 3, 9),
+  ('thigh', 'body_length', true, false, 0.001, 3, 10),
+  ('calf', 'body_length', true, false, 0.001, 3, 11)
+on conflict (id) do update set quantity_id = excluded.quantity_id, sided = excluded.sided, posed = excluded.posed, min_value = excluded.min_value, max_value = excluded.max_value, position = excluded.position;
 
 insert into app.photo_poses (id) values
   ('front'),

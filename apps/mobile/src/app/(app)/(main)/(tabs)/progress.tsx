@@ -148,7 +148,7 @@ function LifestyleProgress() {
             phase={phase}
             rateWindow={settings.rateWindowDays}
             onRateWindow={(d) => void quiet(engine, 'update_lifestyle_settings', { rateWindowDays: d })}
-            tracked={settings.trackedSites}
+            tracked={settings.trackedMeasurements}
             photoDays={photoDays}
             onPhotos={() => router.push('/body/photos')}
           />

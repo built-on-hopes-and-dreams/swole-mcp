@@ -36,7 +36,7 @@ export function SlotPick({ title, slots, current, onPick }: { title: string; slo
       <SheetTitle kicker="Meal" title={title} />
       <NavList>
         {slots.map((s) => (
-          <NavRow key={s.id} label={s.name} value={s.id === current ? 'Now here' : s.usualTime ? clock(s.usualTime) : undefined} onPress={() => onPick(s)} />
+          <NavRow key={s.id} title={s.name} detail={s.id === current ? 'Now here' : s.usualTime ? clock(s.usualTime) : undefined} onPress={() => onPick(s)} />
         ))}
       </NavList>
     </View>
@@ -75,14 +75,15 @@ export function EntryMenu({ engine, entryId, day, close, then, onEdit }: { engin
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Food" title={e.name} />
       <NavList>
-        <NavRow label="Change" value="Amount, time, meal, note" onPress={() => close(onEdit)} />
+        <NavRow glyph="edit" title="Change" onPress={() => close(onEdit)} />
         <NavRow
-          label="Move to another meal"
+          glyph="food"
+          title="Move to another meal"
           onPress={() => close(() => then((c) => <SlotPick title="Move to" slots={slots} current={e.mealSlotId} onPick={(s) => c(() => void moveEntry(engine, e, { day, mealSlotId: s.id }, s.name))} />))}
         />
-        <NavRow label="Move to another day" onPress={() => pickDayThenSlot('Move to', (d, s) => void moveEntry(engine, e, { day: d, mealSlotId: s.id }, `${s.name}, ${dayTitle(d)}`))} />
-        <NavRow label="Copy to a day" onPress={() => pickDayThenSlot('Copy to', (d, s) => void copyEntries(engine, [e], { day: d, mealSlotId: s.id }, `${s.name}, ${dayTitle(d)}`))} />
-        <NavRow label="Delete" tone="danger" onPress={() => close(() => void deleteEntries(engine, [e], e.name))} />
+        <NavRow glyph="calendar" title="Move to another day" onPress={() => pickDayThenSlot('Move to', (d, s) => void moveEntry(engine, e, { day: d, mealSlotId: s.id }, `${s.name}, ${dayTitle(d)}`))} />
+        <NavRow glyph="layers" title="Copy to a day" onPress={() => pickDayThenSlot('Copy to', (d, s) => void copyEntries(engine, [e], { day: d, mealSlotId: s.id }, `${s.name}, ${dayTitle(d)}`))} />
+        <NavRow glyph="trash" title="Delete" tone="danger" onPress={() => close(() => void deleteEntries(engine, [e], e.name))} />
       </NavList>
     </View>
   );
@@ -108,7 +109,8 @@ export function MealMenu({ engine, slotId, day, close, then }: { engine: Engine;
       <SheetTitle kicker="Meal" title={slot.name} />
       <NavList>
         <NavRow
-          label="Copy to a day"
+          glyph="layers"
+          title="Copy to a day"
           onPress={() =>
             close(() =>
               then((c1) => (
@@ -122,8 +124,8 @@ export function MealMenu({ engine, slotId, day, close, then }: { engine: Engine;
             )
           }
         />
-        {foods ? <NavRow label="Save as a meal" value={`${foods} foods, logged in one tap`} onPress={() => close(() => then((c) => <SaveMealSheet engine={engine} day={day} slotId={slot.id} close={c} />))} /> : null}
-        <NavRow label="Delete the meal" tone="danger" onPress={() => close(() => void deleteEntries(engine, entries, `${slot.name} (${entries.length} foods)`))} />
+        {foods ? <NavRow glyph="template" title="Save as a meal" onPress={() => close(() => then((c) => <SaveMealSheet engine={engine} day={day} slotId={slot.id} close={c} />))} /> : null}
+        <NavRow glyph="trash" title="Delete the meal" tone="danger" onPress={() => close(() => void deleteEntries(engine, entries, `${slot.name} (${entries.length} foods)`))} />
       </NavList>
     </View>
   );

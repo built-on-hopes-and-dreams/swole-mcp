@@ -107,8 +107,8 @@ export default function WorkoutDetail() {
           <View style={{ marginBottom: t.space.lg }}>
             <NavList>
               <NavRow
-                label={from.deleted ? 'From a deleted template' : 'From template'}
-                value={from.template.name}
+                detail={from.deleted ? 'From a deleted template' : 'From template'}
+                title={from.template.name}
                 onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: from.template.id } })}
               />
             </NavList>
@@ -153,7 +153,7 @@ export default function WorkoutDetail() {
           <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
             {saved ? (
               <NavList>
-                <NavRow label="Saved as a template" value={saved.name} onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: saved.id } })} />
+                <NavRow detail="Saved as a template" title={saved.name} onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: saved.id } })} />
               </NavList>
             ) : (
               <>

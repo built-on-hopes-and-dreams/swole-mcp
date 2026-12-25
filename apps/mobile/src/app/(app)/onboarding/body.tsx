@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
+import { View } from 'react-native';
 import { useFinishOnboarding, useProfile } from '../../../features/profile/data';
 import { saveFailure } from '../../../features/sync/refusals';
-import { BodyFields, useBodyForm } from '../../../features/profile/forms';
+import { AboutYouFields, FirstMeasurementsFields, useAboutYouForm, useFirstMeasurementsForm } from '../../../features/profile/forms';
+import { useTheme } from '../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../ui/Button';
 import { Masthead } from '../../../ui/Masthead';
 import { Screen } from '../../../ui/Screen';
@@ -15,17 +17,20 @@ import { TextButton } from '../../../ui/TextButton';
  * screen) swaps to the app; until then this screen stays, with what was typed and why it failed.
  */
 export default function BodyStep() {
+  const t = useTheme();
   const { profile, units } = useProfile();
-  const form = useBodyForm(profile);
+  const body = useFirstMeasurementsForm(profile);
+  const you = useAboutYouForm(profile);
   const finishing = useFinishOnboarding();
   const [error, setError] = useState<string | null>(null);
 
   const finish = async () => {
-    form.submit();
-    if (!form.valid) return;
+    body.submit();
+    you.submit();
+    if (!body.values || !you.values) return;
     setError(null);
     try {
-      await finishing.mutateAsync(form.patch);
+      await finishing.mutateAsync({ ...body.values, ...you.values });
     } catch (e) {
       setError(saveFailure(e));
     }
@@ -36,8 +41,11 @@ export default function BodyStep() {
       <Masthead
         right={<TextButton label="Back" glyph="arrow.back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/onboarding/units'))} />}
       />
-      <StepHeader step={3} total={3} kicker="Body" title="Starting point." lede="Your baseline for bodyweight lifts and progress charts." />
-      <BodyFields form={form} units={units} />
+      <StepHeader step={3} total={3} kicker="Body" title="Starting point." />
+      <View style={{ gap: t.space.lg }}>
+        <FirstMeasurementsFields form={body} units={units} />
+        <AboutYouFields form={you} />
+      </View>
       {error ? <Body tone="danger" style={{ marginTop: 16 }} accessibilityLiveRegion="polite">{error}</Body> : null}
     </Screen>
   );

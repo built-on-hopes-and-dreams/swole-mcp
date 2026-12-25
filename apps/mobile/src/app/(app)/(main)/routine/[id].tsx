@@ -103,8 +103,8 @@ export default function RoutineOverviewScreen() {
       {days.map((d, i) => (
         <NavRow
           key={`${d.date}-${i}`}
-          label={`${dayLabel(d.date, today)} · ${STATUS_TEXT[d.status]}`}
-          value={templateName(names, d.templateId)}
+          detail={`${dayLabel(d.date, today)} · ${STATUS_TEXT[d.status]}`}
+          title={templateName(names, d.templateId)}
           tone={d.status === 'missed' ? 'danger' : 'ink'}
           onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: d.templateId } })}
         />

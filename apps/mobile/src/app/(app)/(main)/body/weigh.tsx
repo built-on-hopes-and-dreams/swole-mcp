@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { UNITS, type WeighIn } from '@swole/shared';
+import { UNITS, latestQuery, weighInOf, type WeighIn } from '@swole/shared';
 import { useAggregate, useLocal } from '../../../../data/hooks';
 import { guarded, undoable } from '../../../../features/diet/actions';
 import { atOnDay, dayInWords, useShownDay } from '../../../../features/diet/days';
@@ -34,7 +34,7 @@ export default function WeighInSheet() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { engine } = useUserScope();
   const t = useTheme();
-  const saved = useAggregate(engine, 'weigh_in', id ? { id } : null, ['weigh_ins']);
+  const saved = useAggregate(engine, 'body_measurement', id ? { id } : null, ['body_measurements']);
   return (
     <Drawer
       heightRatio={t.size.drawer.xs}
@@ -45,7 +45,7 @@ export default function WeighInSheet() {
         </View>
       }
     >
-      {id && !saved ? <Skeleton width="100%" height={t.size.skeleton.form} /> : <WeighInForm saved={saved ? { value: saved.value, version: String(saved.root.version) } : null} />}
+      {id && !saved ? <Skeleton width="100%" height={t.size.skeleton.form} /> : <WeighInForm saved={saved ? { value: weighInOf(saved.value), version: String(saved.root.version) } : null} />}
     </Drawer>
   );
 }
@@ -60,9 +60,9 @@ function WeighInForm({ saved }: { saved: { value: WeighIn; version: string } | n
   const shownDay = useShownDay();
   const day = saved ? dayOfAt(saved.value.at) : shownDay;
   // The last weigh-in before this one, beside the keypad (B-1 "last value").
-  const last = useLocal(engine, ['weigh_ins'], () => engine.aggregates('weigh_in', {}, [['at', 'desc']], { limit: 2 }).map((w) => w.value).find((w) => w.id !== saved?.value.id) ?? null, [saved?.value.id]);
+  const last = useLocal(engine, ['body_measurements'], () => engine.aggregates('body_measurement', latestQuery('weight').where, latestQuery('weight').order, { limit: 2 }).map((w) => weighInOf(w.value)).find((w) => w.id !== saved?.value.id) ?? null, [saved?.value.id]);
   const f = useLiveForm({
-    root: 'weigh_ins',
+    root: 'body_measurements',
     id: saved?.value.id ?? null,
     version: saved?.version ?? null,
     seed: () => ({ massKg: saved?.value.massKg ?? null, time: clockOf(saved ? saved.value.at : atOnDay(day, engine.now())), note: saved?.value.note ?? '' }),
@@ -73,10 +73,10 @@ function WeighInForm({ saved }: { saved: { value: WeighIn; version: string } | n
     const at = atTime(day, f.form.time, saved?.value.at);
     const r = saved
       ? await guarded(() =>
-          engine.run('update_weigh_in', {
-            weighInId: saved.value.id,
+          engine.run('update_measurement', {
+            readingId: saved.value.id,
             version: f.version ?? undefined,
-            ...(f.form.massKg !== f.base.massKg ? { massKg: f.form.massKg! } : {}),
+            ...(f.form.massKg !== f.base.massKg ? { value: f.form.massKg! } : {}),
             ...(f.form.time !== f.base.time ? { at } : {}),
             ...(f.form.note !== f.base.note ? { note: f.form.note } : {}),
           }),
@@ -107,7 +107,7 @@ function WeighInForm({ saved }: { saved: { value: WeighIn; version: string } | n
       <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} placeholder="After a salty dinner, new scale…" />
       <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />
       {saved ? (
-        <TextButton label="Delete" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_weigh_in', { weighInId: saved.value.id }, 'Deleted the weigh-in'))} />
+        <TextButton label="Delete" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_measurement', { readingId: saved.value.id }, 'Deleted the weigh-in'))} />
       ) : null}
     </AgentEditScope>
   );

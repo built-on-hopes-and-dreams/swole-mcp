@@ -54,7 +54,7 @@ describe('baseline integrity', { skip: PG_BIN ? false : 'no Postgres binaries (s
   test('a write outside a command is refused', () => {
     assert.throws(() => pg.sql(weighIn(A, u(10))), /write outside a command/);
     assert.throws(() => pg.api({ owner: A, kind: 'app' }, weighIn(A, u(10))), /write outside a command/);
-    assert.equal(count(`select 1 from app.weigh_ins where owner_id = ${q(A)}`), 0);
+    assert.equal(count(`select 1 from app.body_measurements where owner_id = ${q(A)}`), 0);
   });
 
   test('insert … on conflict do nothing on an existing key logs nothing, takes no change number and sends no signal', () => {
@@ -63,7 +63,7 @@ describe('baseline integrity', { skip: PG_BIN ? false : 'no Postgres binaries (s
     const signals = pg.sql(`select count(*) from realtime.messages;`);
     const again = write(A, `${weighIn(A, u(11), 90).replace(/;$/, '')} on conflict do nothing;`);
     assert.deepEqual(logged(A, again), []);
-    assert.equal(pg.sql(`select mass_kg from app.weigh_ins where owner_id = ${q(A)} and id = ${q(u(11))};`), '80');
+    assert.equal(pg.sql(`select value from app.body_measurements where owner_id = ${q(A)} and id = ${q(u(11))};`), '80');
     assert.equal(pg.sql(`select seq from sync.state where owner_id = ${q(A)};`), seq);
     assert.equal(pg.sql(`select count(*) from realtime.messages;`), signals);
     assert.equal(pg.sql(`select coalesce(seq::text, 'null') from sync.change_sets where owner_id = ${q(A)} and id = ${q(again)};`), 'null');
@@ -71,7 +71,7 @@ describe('baseline integrity', { skip: PG_BIN ? false : 'no Postgres binaries (s
 
   test('a no-op update logs nothing', () => {
     write(A, weighIn(A, u(12)));
-    const noop = write(A, `update app.weigh_ins set mass_kg = 80 where owner_id = ${q(A)} and id = ${q(u(12))};`);
+    const noop = write(A, `update app.body_measurements set value = 80 where owner_id = ${q(A)} and id = ${q(u(12))};`);
     assert.deepEqual(logged(A, noop), []);
   });
 
@@ -211,11 +211,14 @@ describe('baseline integrity', { skip: PG_BIN ? false : 'no Postgres binaries (s
 
   test('tape sites take a side only when sided and a pose only when posed', () => {
     const tape = (id: string, site: string, side: string, pose: string) =>
-      `insert into app.circumference_readings (owner_id, id, at, utc_offset_min, site_id, side, pose, length_m, source_id)
+      `insert into app.body_measurements (owner_id, id, at, utc_offset_min, kind_id, side, pose, value, source_id)
          values (${q(A)}, ${q(id)}, now(), 330, '${site}', '${side}', '${pose}', 0.38, ${manualSource(A)});`;
-    assert.throws(() => write(A, tape(u(120), 'upper_arm', 'none', 'none')), /circumference_readings__side__site/);
-    assert.throws(() => write(A, tape(u(121), 'neck', 'left', 'none')), /circumference_readings__side__site/);
+    assert.throws(() => write(A, tape(u(120), 'upper_arm', 'none', 'none')), /body_measurements__side__kind/);
+    assert.throws(() => write(A, tape(u(121), 'neck', 'left', 'none')), /body_measurements__side__kind/);
     write(A, tape(u(122), 'upper_arm', 'left', 'flexed') + tape(u(123), 'neck', 'none', 'none'));
+    // Each kind has its own range: 0.38 is a neck, and no height or weight.
+    assert.throws(() => write(A, tape(u(124), 'height', 'none', 'none')), /body_measurements__value__kind/);
+    assert.throws(() => write(A, tape(u(125), 'weight', 'none', 'none')), /body_measurements__value__kind/);
   });
 
   test('catalogue rows are written by seeds only, never through the API', () => {

@@ -21,11 +21,11 @@ const SCALE = 'com.example.scale';
 
 function store(now = '2026-12-15T08:00:00.000Z') {
   const db = new MemDb();
-  db.seed('profile', { username: 'me', displayName: 'Me', avatarPath: null, providerAvatarUrl: null, birthDate: '1995-05-01', sex: 'male', statureM: 1.8, units: { system: 'metric', custom: {} }, setCounts: {}, onboardedAt: now, createdAt: now }, OWNER);
+  db.seed('profile', { username: 'me', displayName: 'Me', avatarPath: null, providerAvatarUrl: null, birthDate: '1995-05-01', sex: 'male', units: { system: 'metric', custom: {} }, setCounts: {}, onboardedAt: now, createdAt: now }, OWNER);
   db.seed('privacy', { ...DEFAULT_PRIVACY, bio: '' }, OWNER);
   db.seed(
     'lifestyle_settings',
-    { dietType: null, calcBasis: null, activityFactor: null, stepTarget: null, sleepNeedS: null, measurementCadenceDays: null, hideNumbers: false, glassM3: null, bottleM3: null, proteinPerMealG: null, rateWindowDays: 14, cycleMarkersEnabled: false, workoutMakesTrainingDay: false, referenceSet: 'icmr_nin_2020', workDays: [1, 2, 3, 4, 5], trackedSites: [], sourcePreferences: [], reminders: [] },
+    { dietType: null, calcBasis: null, activityFactor: null, stepTarget: null, sleepNeedS: null, measurementCadenceDays: null, hideNumbers: false, glassM3: null, bottleM3: null, proteinPerMealG: null, rateWindowDays: 14, cycleMarkersEnabled: false, workoutMakesTrainingDay: false, referenceSet: 'icmr_nin_2020', workDays: [1, 2, 3, 4, 5], trackedMeasurements: [], sourcePreferences: [], reminders: [] },
     OWNER,
   );
   db.table('data_sources').set(JSON.stringify([OWNER, MANUAL]), { owner_id: OWNER, id: MANUAL, kind: 'manual', package_name: null, label: 'Entered by hand', seq: 0, version: 0 });
@@ -56,7 +56,7 @@ test('weigh-ins: the row a manual weigh-in makes, under the writing app; a re-im
   const s = store();
   const first = await s.imp([weight('w1', 80.2)]);
   assert.equal(first.inserted, 1);
-  const [w] = s.db.all('weigh_ins');
+  const [w] = s.db.all('body_measurements');
   const source = derivedUuid(OWNER, 'health_connect', SCALE);
   assert.equal(w!.source_id, source);
   assert.equal(w!.external_id, 'w1');
@@ -64,15 +64,15 @@ test('weigh-ins: the row a manual weigh-in makes, under the writing app; a re-im
   assert.equal(w!.utc_offset_min, 330, 'the offset where it happened');
   assert.equal(s.db.all('data_sources').find((d) => d.id === source)!.kind, 'health_connect');
   assert.equal((await s.imp([weight('w1', 80.2)])).unchanged, 1);
-  assert.equal(s.db.all('weigh_ins').length, 1);
+  assert.equal(s.db.all('body_measurements').length, 1);
   assert.equal((await s.imp([weight('w1', 80.4)])).updated, 1);
-  assert.equal(s.db.all('weigh_ins')[0]!.mass_kg, 80.4);
+  assert.equal(s.db.all('body_measurements')[0]!.value, 80.4);
   // A manual note the user added stays when the source rewrites the record.
-  await s.run('update_weigh_in', { weighInId: w!.id, note: 'after travel' });
+  await s.run('update_measurement', { readingId: w!.id, note: 'after travel' });
   await s.imp([weight('w1', 80.5)]);
-  assert.equal(s.db.all('weigh_ins')[0]!.note, 'after travel');
+  assert.equal(s.db.all('body_measurements')[0]!.note, 'after travel');
   assert.equal((await s.imp([], [{ kind: 'weight', externalId: 'w1' }])).deleted, 1);
-  assert.equal(s.db.all('weigh_ins').length, 0);
+  assert.equal(s.db.all('body_measurements').length, 0);
   // A deletion of a record never imported is nothing.
   assert.equal((await s.imp([], [{ kind: 'weight', externalId: 'nope' }])).deleted, 0);
 });
@@ -81,7 +81,7 @@ test('a deletion reaches only the platform’s own rows: a manual weigh-in with 
   const s = store();
   await s.imp([weight('w1', 80)], [], 'healthkit');
   await s.imp([], [{ kind: 'weight', externalId: 'w1' }], 'health_connect');
-  assert.equal(s.db.all('weigh_ins').length, 1);
+  assert.equal(s.db.all('body_measurements').length, 1);
 });
 
 test('body fat and composition land in their own tables with the reading’s method and kind', async () => {
@@ -254,5 +254,5 @@ test('nothing is imported without the consent to linking the health store', asyn
   const s = store();
   await s.run('withdraw_consent', { purpose: 'health_connect' });
   await assert.rejects(() => s.imp([weight('w1', 80.2)]), (e: unknown) => e instanceof CommandError && e.code === 'forbidden');
-  assert.equal(s.db.all('weigh_ins').length, 0);
+  assert.equal(s.db.all('body_measurements').length, 0);
 });

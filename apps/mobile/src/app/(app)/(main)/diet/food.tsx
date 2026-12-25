@@ -32,6 +32,7 @@ import { TextButton } from '../../../../ui/TextButton';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Heading } from '../../../../ui/Section';
 
 /** The nutrients the form shows first (2.10: "macros first, More expands"). */
 const FIRST: NutrientId[] = ['energy_j', 'protein_g', 'carbohydrate_g', 'fat_g', 'fibre_g', 'sugars_g', 'saturated_fat_g', 'sodium_mg'];
@@ -268,7 +269,7 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
   const rest = NUTRIENTS.map((n) => n.id).filter((id) => !FIRST.includes(id));
   return (
     <View style={{ gap: t.space.md }}>
-      <Kicker>Values</Kicker>
+      <Heading title="Values" about="Leave out what the label doesn't list: missing stays unknown, never zero." />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, alignItems: 'center' }}>
         <Label>Per</Label>
         <View style={{ width: t.size.columns.narrow }}>
@@ -285,7 +286,6 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
           <Chip key={u} label={u === 'g' ? 'grams' : u === 'ml' ? 'millilitres' : 'units'} active={form.basisUnit === u} onPress={() => set('basisUnit', u)} />
         ))}
       </View>
-      <Label>Leave out what the label doesn't list: missing stays unknown, never zero.</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>{FIRST.map((id, i) => cell(id, i))}</View>
       <TextButton label={more ? 'Fewer nutrients' : `More nutrients (${rest.length})`} glyph="chevron.down" onPress={() => setMore(!more)} />
       <Collapsible open={more} resize="instant">

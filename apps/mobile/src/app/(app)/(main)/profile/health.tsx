@@ -20,12 +20,13 @@ import { Body, Kicker, Label } from '../../../../ui/Text';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
+import { Heading, Section } from '../../../../ui/Section';
 
 const READ_LABEL: Record<ImportKind, string> = { weight: 'Weight', body_fat: 'Body fat', composition: 'Lean, bone and water mass, BMR', sleep: 'Sleep, with heart rate, HRV, breathing, blood oxygen and skin temperature', steps: 'Steps', cycle: 'Period days' };
 const WRITE_LABEL: Record<WriteKind, string> = { food: 'Food you log', water: 'Water', weight: 'Weigh-ins you enter', sleep: 'Sleep you enter' };
 const KIND_LABEL: Record<(typeof DATA_KINDS)[number], string> = { sleep: 'Sleep', weight: 'Weight', body_fat: 'Body fat', body_composition: 'Composition', circumference: 'Measurements', steps: 'Steps', cycle: 'Period days' };
-/** The tables that hold each kind's rows, to offer only the sources that wrote it. */
-const KIND_TABLE: Partial<Record<(typeof DATA_KINDS)[number], string>> = { sleep: 'sleep_sessions', weight: 'weigh_ins', body_fat: 'body_fat_readings', body_composition: 'body_composition_readings', steps: 'step_counts' };
+/** Where each kind's rows are, to offer only the sources that wrote it. */
+const KIND_ROWS: Partial<Record<(typeof DATA_KINDS)[number], { table: string; where?: string }>> = { sleep: { table: 'sleep_sessions' }, weight: { table: 'body_measurements', where: "kind_id = 'weight'" }, body_fat: { table: 'body_fat_readings' }, body_composition: { table: 'body_composition_readings' }, steps: { table: 'step_counts' } };
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
@@ -135,10 +136,9 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
       <View style={{ gap: t.space.sm }}>
         <Kicker>Reading</Kicker>
         {IMPORT_KINDS.map((k) => (
-          <ToggleRow key={k} label={READ_LABEL[k]} checked={status.grants.read.includes(k)} locked={status.grants.read.includes(k) ? 'Allowed' : 'Not allowed'} />
+          <ToggleRow key={k} label={READ_LABEL[k]} checked={status.grants.read.includes(k)} locked={`Set in ${title}.`} />
         ))}
-        <ToggleRow label="In the background" detail="Reads while Swole is closed, when the phone allows it." checked={status.grants.background} locked={status.grants.background ? 'On' : status.backgroundSupported ? 'Off' : 'Not on this phone'} />
-        <Label>{`Change what Swole may read in ${title}.`}</Label>
+        <ToggleRow label="In the background" about="Reads while Swole is closed, when the phone allows it." checked={status.grants.background} locked={status.backgroundSupported || status.grants.background ? `Set in ${title}.` : 'This phone can\'t read in the background.'} />
         <GhostButton label="Ask again" disabled={!!busy} onPress={() => void work('ask', () => ask(status.grants.write))} />
       </View>
       <View style={{ gap: t.space.sm }}>
@@ -156,13 +156,11 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
         />
       </View>
       <PreferredSources />
-      <View style={{ gap: t.space.sm }}>
-        <Kicker>Write to {title}</Kicker>
+      <Section title={`Write to ${title}`} about="Each is off until you turn it on. Entries from your agents and your other phones are written too, and deletions follow.">
         {WRITE_KINDS.map((k) => (
           <ToggleRow key={k} label={WRITE_LABEL[k]} checked={link.writes.includes(k)} onToggle={busy ? undefined : () => void toggleWrite(k)} />
         ))}
-        <Label>Each is off until you turn it on. Entries from your agents and your other phones are written too, and deletions follow.</Label>
-      </View>
+      </Section>
       <View style={{ gap: t.space.sm }}>
         <Kicker>Not imported</Kicker>
         {notImported.length === 0 ? (
@@ -199,17 +197,17 @@ function PreferredSources() {
   const { engine } = useUserScope();
   const settings = useLifestyleSettings();
   const sources = useLocal(engine, ['data_sources'], () => engine.read('data_sources', {}, [['seq', 'asc']]).map((s) => ({ id: String(s.id), kind: String(s.kind), label: String(s.label) })));
-  const tables = Object.values(KIND_TABLE);
+  const tables = Object.values(KIND_ROWS).map((r) => r.table);
   const writers = useLocal(engine, tables, () =>
-    Object.fromEntries(Object.entries(KIND_TABLE).map(([k, table]) => [k, new Set(engine.sql.getAllSync<{ s: string }>(`SELECT DISTINCT source_id AS s FROM main."${table}"`).map((r) => r.s))])),
+    Object.fromEntries(Object.entries(KIND_ROWS).map(([k, r]) => [k, new Set(engine.sql.getAllSync<{ s: string }>(`SELECT DISTINCT source_id AS s FROM main."${r.table}"${r.where ? ` WHERE ${r.where}` : ''}`).map((x) => x.s))])),
   );
   if (!settings) return null;
-  const kinds = (Object.keys(KIND_TABLE) as (keyof typeof KIND_TABLE)[]).filter((k) => (writers[k]?.size ?? 0) > 1);
+  const kinds = (Object.keys(KIND_ROWS) as (keyof typeof KIND_ROWS)[]).filter((k) => (writers[k]?.size ?? 0) > 1);
   return (
     <View style={{ gap: t.space.sm }}>
-      <Kicker>Preferred source</Kicker>
+      <Heading title="Preferred source" about="When two sources report the same weigh-in, night or day's steps, the one you pick is shown." />
       {kinds.length === 0 ? (
-        <Body tone="muted">When two sources report the same weigh-in, night or day's steps, the one you pick here is shown.</Body>
+        <Body tone="muted">One source so far.</Body>
       ) : (
         kinds.map((k) => {
           const rank = rankFor(k, settings.sourcePreferences, sources);

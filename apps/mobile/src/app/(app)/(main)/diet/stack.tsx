@@ -73,7 +73,7 @@ function Editor({ stack, version }: { stack: DailyStack | null; version: string 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="stack" inset={insets.top} style={{ flex: 1 }}>
       <Screen footer={<PrimaryButton label="Save" disabled={!dirty || !ok} onPress={() => void save()} />}>
-        <PageHeader eyebrow="Daily stack" title={stack ? 'Edit' : 'New'} sub="Logged with one tap, or by itself each day." />
+        <PageHeader eyebrow="Daily stack" title={stack ? 'Edit' : 'New'} about="Logged with one tap, or by itself each day." />
         <View style={{ gap: t.space.lg }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

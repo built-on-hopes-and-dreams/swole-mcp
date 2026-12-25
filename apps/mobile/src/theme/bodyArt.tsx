@@ -1,14 +1,14 @@
 import Svg, { Circle, Line, Path } from 'react-native-svg';
-import type { MEASUREMENT_SITES, PHOTO_POSES } from '@swole/shared';
+import type { MeasurementKindId, PHOTO_POSES } from '@swole/shared';
 
-export type SiteId = (typeof MEASUREMENT_SITES)[number]['id'];
+export type SiteId = MeasurementKindId;
 export type PoseId = (typeof PHOTO_POSES)[number];
 
 export interface SiteArtProps {
   size: number;
   /** The figure's line. */
   color: string;
-  /** The tape's band at the site. */
+  /** The tape's band at the site, the height's rule, the scale under the feet. */
   mark: string;
   /** For sided sites: which side the band is drawn on (the person's own left or right). */
   side?: 'left' | 'right';
@@ -20,8 +20,8 @@ export interface PoseArtProps {
 }
 
 /**
- * A theme's body art (ADR 0002: themes carry their art, not only colours): a picture of where the tape
- * goes for each measurement site (B-2) and the outline a progress photo lines up with for each pose
+ * A theme's body art (ADR 0002: themes carry their art, not only colours): a picture of where each
+ * body measurement is taken (B-2) and the outline a progress photo lines up with for each pose
  * (B-4). Components ask for a site or a pose; a theme draws it in its own style.
  */
 export interface BodyArt {
@@ -36,7 +36,7 @@ const FIGURE =
   'M30 4a8 8 0 110 16 8 8 0 010-16zM22 24h16l8 4 4 26-4 1-4-21v26l2 8v38h-8l-2-36h-0l-2 36h-8V66l2-8V34l-4 21-4-1 4-26z';
 
 /** Where each site's band is drawn on FIGURE: y, and x from–to (for sided sites, the figure's right side; mirrored for the left). */
-const BANDS: Record<SiteId, { y: number; x1: number; x2: number; sided?: boolean }> = {
+const BANDS: Record<Exclude<SiteId, 'weight' | 'height'>, { y: number; x1: number; x2: number; sided?: boolean }> = {
   neck: { y: 22, x1: 26, x2: 34 },
   shoulders: { y: 27, x1: 15, x2: 45 },
   chest: { y: 34, x1: 20, x2: 40 },
@@ -55,7 +55,7 @@ const BANDS: Record<SiteId, { y: number; x1: number; x2: number; sided?: boolean
  */
 const ART = { figure: 2.2, mark: 3.2, markEnd: 2.2, pose: 1.6, poseDash: '5 4' } as const;
 
-function voltSite(id: SiteId) {
+function voltSite(id: keyof typeof BANDS) {
   return function SiteArt({ size, color, mark, side }: SiteArtProps) {
     const b = BANDS[id];
     // The person's left is the viewer's right (front view): mirror the band about x = 30.
@@ -66,6 +66,18 @@ function voltSite(id: SiteId) {
         <Path d={FIGURE} stroke={color} strokeWidth={ART.figure} fill="none" strokeLinejoin="miter" />
         <Line x1={x1 - 2} y1={b.y} x2={x2 + 2} y2={b.y} stroke={mark} strokeWidth={ART.mark} strokeLinecap="square" />
         <Circle cx={x2 + 2} cy={b.y} r={ART.markEnd} fill={mark} />
+      </Svg>
+    );
+  };
+}
+
+/** A measurement of the whole body: the same figure with its rule beside it, or on a scale. */
+function voltWhole(mark: string) {
+  return function WholeArt({ size, color, mark: accent }: SiteArtProps) {
+    return (
+      <Svg width={size / 2} height={size} viewBox="0 0 60 120">
+        <Path d={FIGURE} stroke={color} strokeWidth={ART.figure} fill="none" strokeLinejoin="miter" />
+        <Path d={mark} stroke={accent} strokeWidth={ART.mark} fill="none" strokeLinecap="square" />
       </Svg>
     );
   };
@@ -90,6 +102,6 @@ function voltPose(id: PoseId) {
 }
 
 export const voltBodyArt: BodyArt = {
-  site: { neck: voltSite('neck'), shoulders: voltSite('shoulders'), chest: voltSite('chest'), upper_arm: voltSite('upper_arm'), forearm: voltSite('forearm'), waist_navel: voltSite('waist_navel'), waist_narrowest: voltSite('waist_narrowest'), hips: voltSite('hips'), thigh: voltSite('thigh'), calf: voltSite('calf') },
+  site: { weight: voltWhole('M14 116h32'), height: voltWhole('M55 5v109M50 4h8M50 115h8'), neck: voltSite('neck'), shoulders: voltSite('shoulders'), chest: voltSite('chest'), upper_arm: voltSite('upper_arm'), forearm: voltSite('forearm'), waist_navel: voltSite('waist_navel'), waist_narrowest: voltSite('waist_narrowest'), hips: voltSite('hips'), thigh: voltSite('thigh'), calf: voltSite('calf') },
   pose: { front: voltPose('front'), side: voltPose('side'), back: voltPose('back') },
 };

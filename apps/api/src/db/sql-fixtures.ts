@@ -15,7 +15,7 @@ export const signUp = (...ids: string[]) => `insert into auth.users (id) values 
 export const manualSource = (owner: string) => `(select id from app.data_sources where owner_id = ${q(owner)} and kind = 'manual')`;
 
 export const weighIn = (owner: string, id: string, kg = 80, at = '2026-12-19T07:00:00Z') =>
-  `insert into app.weigh_ins (owner_id, id, at, utc_offset_min, mass_kg, method, source_id) values (${q(owner)}, ${q(id)}, ${q(at)}, 330, ${kg}, 'manual', ${manualSource(owner)});`;
+  `insert into app.body_measurements (owner_id, id, at, utc_offset_min, kind_id, value, method, source_id) values (${q(owner)}, ${q(id)}, ${q(at)}, 330, 'weight', ${kg}, 'manual', ${manualSource(owner)});`;
 
 export const ownExercise = (owner: string, id: string, name = 'My lift') =>
   `insert into app.exercises (owner_id, id, name, updated_at) values (${q(owner)}, ${q(id)}, ${q(name)}, now());`;

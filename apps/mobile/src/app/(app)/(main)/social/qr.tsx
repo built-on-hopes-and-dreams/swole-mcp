@@ -24,7 +24,7 @@ export default function QrCode() {
 
   return (
     <Screen>
-      <PageHeader eyebrow="Network" title="Add in person" sub="Show your code, or scan a friend's." />
+      <PageHeader eyebrow="Network" title="Add in person" about="Show your code, or scan a friend's." />
       <Tabs
         tabs={[
           { key: 'mine', label: 'My code' },

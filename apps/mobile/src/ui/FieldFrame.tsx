@@ -1,6 +1,7 @@
 import type { ComponentRef, PropsWithChildren, ReactNode, Ref } from 'react';
 import { View, type TextStyle, type ViewStyle } from 'react-native';
 import { useTheme, type Theme } from '../theme/ThemeProvider';
+import { InfoButton } from './InfoButton';
 import { Body, Label } from './Text';
 
 /**
@@ -10,25 +11,26 @@ import { Body, Label } from './Text';
  */
 export function FieldFrame({
   label,
+  about,
   active,
   hint,
   error,
   right,
   labelRef,
   boxRef,
-  disabled,
   filled,
   children,
 }: PropsWithChildren<{
   label: string;
+  /** What it means or is used for, behind an ⓘ beside the name: the form itself only names things. */
+  about?: string;
   active?: boolean;
   hint?: ReactNode;
   error?: string | null;
-  /** Shown at the end of the label row (lock glyph, counter). */
+  /** Shown at the end of the label row (a counter, an age). */
   right?: ReactNode;
   labelRef?: Ref<ComponentRef<typeof View>>;
   boxRef?: Ref<ComponentRef<typeof View>>;
-  disabled?: boolean;
   /** A filled box, like the value cells beside it, instead of the underline. */
   filled?: boolean;
 }>) {
@@ -36,12 +38,15 @@ export function FieldFrame({
   return (
     <View style={{ gap: t.space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View ref={labelRef} collapsable={false}>
-          <Label tone={error ? 'danger' : active ? 'accent' : 'muted'}>{label}</Label>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+          <View ref={labelRef} collapsable={false} style={{ flexShrink: 1 }}>
+            <Label tone={error ? 'danger' : active ? 'accent' : 'muted'}>{label}</Label>
+          </View>
+          {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
         </View>
         {right}
       </View>
-      <View ref={boxRef} collapsable={false} style={fieldBoxStyle(t, { active, error: !!error, disabled, filled })}>
+      <View ref={boxRef} collapsable={false} style={fieldBoxStyle(t, { active, error: !!error, filled })}>
         {children}
       </View>
       {error ? (
@@ -53,7 +58,7 @@ export function FieldFrame({
   );
 }
 
-export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean; disabled?: boolean; filled?: boolean }): ViewStyle => ({
+export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean; filled?: boolean }): ViewStyle => ({
   flexDirection: 'row',
   alignItems: 'center',
   gap: t.space.sm,
@@ -61,7 +66,6 @@ export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean; 
   ...(s.filled
     ? { paddingHorizontal: t.space.md, borderRadius: t.radius.sm, backgroundColor: t.colors.raised, borderWidth: t.effects.stroke, borderColor: s.error ? t.colors.danger : s.active ? t.colors.accent : 'transparent' }
     : { borderBottomWidth: s.active ? 2 : 1, borderBottomColor: s.error ? t.colors.danger : s.active ? t.colors.accent : t.colors.edge }),
-  opacity: s.disabled ? 0.6 : 1,
 });
 
 export const fieldTextStyle = (t: Theme): TextStyle => ({

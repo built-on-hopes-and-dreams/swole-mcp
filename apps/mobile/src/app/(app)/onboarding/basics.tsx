@@ -38,7 +38,7 @@ export default function Basics() {
   return (
     <Screen footer={<PrimaryButton label="Next" busy={update.isPending} disabled={!form.valid} onPress={next} />}>
       <Masthead right={<TextButton label="Not you? Sign out" tone="muted" onPress={signOut} />} />
-      <StepHeader step={1} total={3} kicker="Basics" title="Who's lifting?" lede="Your handle is permanent. Everything else you can change later." />
+      <StepHeader step={1} total={3} kicker="Basics" title="Who's lifting?" />
       <BasicsFields form={form} email={me.email} />
       {error ? <Body tone="danger" style={{ marginTop: 16 }} accessibilityLiveRegion="polite">{error}</Body> : null}
     </Screen>

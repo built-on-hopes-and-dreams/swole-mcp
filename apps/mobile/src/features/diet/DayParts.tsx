@@ -19,6 +19,7 @@ import { TextButton } from '../../ui/TextButton';
 import { AgentRow } from '../live/AgentRow';
 import type { FoodDay } from './FoodCard';
 import { atLeast, energyNumber, energyText, grams, HIDDEN, nutrientAmount, portionText, type DietUnits } from './format';
+import { LockedField } from '../../ui/LockedField';
 
 export type DayEntry = FoodDay['entries'][number];
 const total = (day: FoodDay, id: string) => day.totals.find((t) => t.nutrient === id)!;
@@ -67,11 +68,15 @@ const KINDS: { id: DayKind; label: string }[] = [
  */
 export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: (k: DayKind) => void; onComplete: (c: boolean) => void }) {
   const t = useTheme();
+  if (day.fixed) {
+    const kind = KINDS.find((k) => k.id === day.kind)!.label;
+    return <LockedField label="Kind of day" value={day.complete || day.kind === 'fasting' ? `${kind}, complete` : kind} why="This day has ended, so its kind and completeness stay as they are." />;
+  }
   return (
     <View style={{ gap: t.space.sm }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Kind of day">
         {KINDS.map((k) => (
-          <Chip key={k.id} label={k.label} active={day.kind === k.id} disabled={day.fixed} onPress={() => onKind(k.id)} />
+          <Chip key={k.id} label={k.label} active={day.kind === k.id} onPress={() => onKind(k.id)} />
         ))}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
@@ -79,12 +84,11 @@ export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: 
           <Label>A fasting day counts as complete.</Label>
         ) : (
           <>
-            <Checkbox checked={day.complete} onPress={() => !day.fixed && onComplete(!day.complete)} label="Everything I ate is logged" size={t.size.checkSmall} />
+            <Checkbox checked={day.complete} onPress={() => onComplete(!day.complete)} label="Everything I ate is logged" size={t.size.checkSmall} />
             <Body style={{ flex: 1 }}>Everything I ate is logged</Body>
           </>
         )}
       </View>
-      {day.fixed ? <Label>This day has ended: its kind and completeness stay as they are.</Label> : null}
     </View>
   );
 }

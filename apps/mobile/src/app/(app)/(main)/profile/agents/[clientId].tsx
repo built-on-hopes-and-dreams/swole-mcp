@@ -99,7 +99,7 @@ export default function AgentScreen() {
         {AGENT_SCOPES.map((s) =>
           s === 'read' ? (
             agent.permissionsSet ? (
-              <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked locked="Always" />
+              <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked locked="Always on while the agent is connected." />
             ) : (
               <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={false} onToggle={() => setScopes.mutate(['read'])} />
             )

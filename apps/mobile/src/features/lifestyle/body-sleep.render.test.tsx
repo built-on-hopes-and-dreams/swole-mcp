@@ -13,6 +13,8 @@ import { scope } from '../../../test/stubs/user-scope';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
 import { BodyFatPanel, MeasurementsPanel, TrendPanel, WeighInList } from '../body/BodyParts';
+import { seriesKey } from '../body/format';
+import { latestReadings, roundSeries } from '../body/rounds';
 import { MetricGrid, OverTime, TagChips } from '../sleep/SleepParts';
 import { nightsOf } from '../sleep/types';
 import { BodyCard, SleepCard, StepsLine } from './cards';
@@ -32,8 +34,8 @@ async function aBody() {
   const { engine } = t;
   for (let i = 13; i >= 0; i--) await engine.run('log_weight', { massKg: 80 - (13 - i) * 0.07, at: `${dayBefore(i)}T07:00:00.000+05:30`, method: 'manual', note: '' });
   await engine.run('log_body_fat', { fraction: 0.2, method: 'bia', at: `${DAY}T07:05:00.000+05:30`, note: '' });
-  await engine.run('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.39 }, { siteId: 'waist_navel', lengthM: 0.87 }], at: `${dayBefore(7)}T07:10:00.000+05:30`, note: '' });
-  await engine.run('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.39 }, { siteId: 'waist_navel', lengthM: 0.86 }], at: `${DAY}T07:10:00.000+05:30`, note: '' });
+  await engine.run('log_measurements', { readings: [{ kind: 'neck', value: 0.39 }, { kind: 'waist_navel', value: 0.87 }], at: `${dayBefore(7)}T07:10:00.000+05:30`, note: '' });
+  await engine.run('log_measurements', { readings: [{ kind: 'neck', value: 0.39 }, { kind: 'waist_navel', value: 0.86 }], at: `${DAY}T07:10:00.000+05:30`, note: '' });
   const body = (await engine.query('list_body', { fromDay: FROM, toDay: DAY })).output as CommandOutput<'list_body'>;
   scope.engine = engine;
   scope.marks = createLiveMarks({ versionOf: (root, id) => (engine.read(root, { id }, [], 1)[0]?.version as number | undefined)?.toString() ?? null });
@@ -95,16 +97,22 @@ test('body fat: the reading by its method, lean and fat mass from the same day, 
   assert.doesNotMatch(hidden, /20%|\d kg/);
 });
 
-test('measurements: the latest of each tracked site and its change; an agent editing a weigh-in lights its row', async (t) => {
+test('measurements: weight, height and the latest of each tracked site and its change; an agent editing a weigh-in lights its row', async (t) => {
   const { engine, body } = await aBody();
-  const s = text(await render(t, <MeasurementsPanel body={body} units={units} tracked={[{ siteId: 'waist_navel', side: 'none', pose: 'none' }, { siteId: 'hips', side: 'none', pose: 'none' }]} due={null} />));
+  const series = roundSeries([{ kind: 'waist_navel', side: 'none', pose: 'none' }, { kind: 'hips', side: 'none', pose: 'none' }], false);
+  const latest = new Map(series.map((x) => [seriesKey(x), latestReadings(engine, x, DAY)]));
+  const s = text(await render(t, <MeasurementsPanel series={series} latest={latest} units={units} hide={false} due={null} />));
   assert.match(s, /Waist at navel/);
   assert.match(s, /86 cm/);
   assert.match(s, /−1 cm/);
   assert.match(s, /Hips/);
+  assert.match(s, /Height.*178 cm/s);
+  assert.match(s, /Weight.*kg/s);
+  const quiet = text(await render(t, <MeasurementsPanel series={series} latest={latest} units={units} hide due={null} />));
+  assert.doesNotMatch(quiet, /\d kg/, 'hide numbers hides the weight here too');
   const w = body.weighIns[body.weighIns.length - 1]!;
   const r = await render(t, <WeighInList body={body} units={units} hide={false} limit={3} onOpen={noop} />);
-  await act(async () => scope.marks!.hint({ by: 'Claude', docs: [{ entity: 'weigh_ins', id: w.id, base: String(engine.read('weigh_ins', { id: w.id }, [], 1)[0]!.version) }] }));
+  await act(async () => scope.marks!.hint({ by: 'Claude', docs: [{ entity: 'body_measurements', id: w.id, base: String(engine.read('body_measurements', { id: w.id }, [], 1)[0]!.version) }] }));
   assert.match(text(r), /Claude is editing/);
 });
 

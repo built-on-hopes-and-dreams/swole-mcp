@@ -38,14 +38,15 @@ function store(start = '2026-12-14T16:00:00.000Z', birthDate = '1995-05-01') {
   const db = new MemDb();
   db.seed('food', catFood('f-roti', 'Roti', { energy_j: 1_200_000, protein_g: 9, fat_g: 4, carbohydrate_g: 48, fibre_g: 6 }, [{ id: ROTI_PORTION, measureId: 'roti', label: 'Roti', basisAmount: 40 }]), CATALOGUE_ACCOUNT, { catalog_rev: 1 });
   db.seed('food', catFood('f-dal', 'Dal, cooked', { energy_j: 480_000, protein_g: 7, fat_g: 1, carbohydrate_g: 16, fibre_g: 4, iron_mg: 2 }), CATALOGUE_ACCOUNT, { catalog_rev: 1 });
-  db.seed('profile', { username: 'me', displayName: 'Me', avatarPath: null, providerAvatarUrl: null, birthDate, sex: 'male', statureM: 1.8, units: { system: 'metric', custom: {} }, setCounts: {}, onboardedAt: start, createdAt: start }, OWNER);
+  db.seed('profile', { username: 'me', displayName: 'Me', avatarPath: null, providerAvatarUrl: null, birthDate, sex: 'male', units: { system: 'metric', custom: {} }, setCounts: {}, onboardedAt: start, createdAt: start }, OWNER);
   db.seed('privacy', { ...DEFAULT_PRIVACY, bio: '' }, OWNER);
   db.seed(
     'lifestyle_settings',
-    { dietType: null, calcBasis: null, activityFactor: null, stepTarget: null, sleepNeedS: null, measurementCadenceDays: null, hideNumbers: false, glassM3: 0.00025, bottleM3: null, proteinPerMealG: null, rateWindowDays: 14, cycleMarkersEnabled: false, workoutMakesTrainingDay: false, referenceSet: 'icmr_nin_2020', workDays: [1, 2, 3, 4, 5], trackedSites: [], sourcePreferences: [], reminders: [] },
+    { dietType: null, calcBasis: null, activityFactor: null, stepTarget: null, sleepNeedS: null, measurementCadenceDays: null, hideNumbers: false, glassM3: 0.00025, bottleM3: null, proteinPerMealG: null, rateWindowDays: 14, cycleMarkersEnabled: false, workoutMakesTrainingDay: false, referenceSet: 'icmr_nin_2020', workDays: [1, 2, 3, 4, 5], trackedMeasurements: [], sourcePreferences: [], reminders: [] },
     OWNER,
   );
   db.table('data_sources').set(JSON.stringify([OWNER, SOURCE]), { owner_id: OWNER, id: SOURCE, kind: 'manual', package_name: null, label: 'Entered by hand', seq: 0, version: 0 });
+  db.seed('body_measurement', { id: '33333333-3333-4333-8333-333333333333', at: '2026-01-01T08:00:00.000+05:30', kind: 'height', side: 'none', pose: 'none', value: 1.8, method: 'manual', sourceId: SOURCE, externalId: null, note: '' }, OWNER);
   // The user agreed to the health-data notice (DPDP): lifestyle writes need it.
   db.table('consents').set(JSON.stringify([OWNER, 'c0']), { owner_id: OWNER, id: 'c0', purpose: 'health_data', notice_version: '2026-12-21', granted_at: '2026-01-01T00:00:00.000Z', withdrawn_at: null, seq: 0, version: 0 });
   let clock = Date.parse(start);
@@ -144,9 +145,9 @@ test('dated writes take the offset where they happened: the local day and slot, 
   assert.equal(s.db.all('water_entries')[0]!.day, '2026-12-15');
   await s.fails('log_weight', { massKg: 80 }, 'invalid', 'at');
   await s.run('log_weight', { massKg: 80, at: '2026-12-15T01:32:00+05:30' });
-  assert.equal(s.db.all('weigh_ins')[0]!.day, '2026-12-15');
+  assert.equal(s.db.all('body_measurements').find((m) => m.kind_id === 'weight')!.day, '2026-12-15');
   await s.fails('log_body_fat', { fraction: 0.2, method: 'scale' }, 'invalid', 'at');
-  await s.fails('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.38 }] }, 'invalid', 'at');
+  await s.fails('log_measurements', { readings: [{ kind: 'neck', value: 0.38 }] }, 'invalid', 'at');
   // A stack is logged on the local day of `at`, at `at`.
   const slots = (await s.run('get_day', { day: '2026-12-15' })).out.mealSlots;
   const st = (await s.run('create_stack', { name: 'Night', items: [{ foodId: 'f-dal', amount: 10 }], mealSlotId: slots[3].id, localTime: '01:00' })).out.stack;
@@ -355,9 +356,9 @@ test('body: body fat with method, measurement shapes, list_body trend and rate',
   for (let i = 0; i < 10; i++) await s.run('log_weight', { massKg: 80 - i * 0.1, at: new Date(Date.parse('2026-12-01T07:00:00+05:30') + i * 86_400_000).toISOString() });
   await s.run('log_body_fat', { fraction: 0.18, method: 'dexa', at: '2026-12-14T08:00:00+05:30' });
   await s.fails('log_body_fat', { fraction: 0.9, method: 'dexa', at: '2026-12-14T08:00:00+05:30' }, 'invalid');
-  await s.fails('log_measurements', { readings: [{ siteId: 'thigh', lengthM: 0.6 }], at: '2026-12-14T08:00:00+05:30' }, 'invalid', 'side');
-  await s.fails('log_measurements', { readings: [{ siteId: 'neck', side: 'left', lengthM: 0.4 }], at: '2026-12-14T08:00:00+05:30' }, 'invalid', 'side');
-  await s.run('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.38 }, { siteId: 'waist_navel', lengthM: 0.86 }, { siteId: 'upper_arm', side: 'left', pose: 'flexed', lengthM: 0.38 }], at: '2026-12-14T08:00:00+05:30' });
+  await s.fails('log_measurements', { readings: [{ kind: 'thigh', value: 0.6 }], at: '2026-12-14T08:00:00+05:30' }, 'invalid', 'side');
+  await s.fails('log_measurements', { readings: [{ kind: 'neck', side: 'left', value: 0.4 }], at: '2026-12-14T08:00:00+05:30' }, 'invalid', 'side');
+  await s.run('log_measurements', { readings: [{ kind: 'neck', value: 0.38 }, { kind: 'waist_navel', value: 0.86 }, { kind: 'upper_arm', side: 'left', pose: 'flexed', value: 0.38 }], at: '2026-12-14T08:00:00+05:30' });
   const b = (await s.run('list_body', { fromDay: '2026-12-01', toDay: '2026-12-14' })).out;
   assert.equal(b.weighIns.length, 10);
   assert.ok(Math.abs(b.rate.kgPerWeek + 0.7) < 1e-9);
@@ -365,6 +366,47 @@ test('body: body fat with method, measurement shapes, list_body trend and rate',
   assert.equal(b.measurements.length, 3);
   assert.ok(b.navyEstimate.fraction > 0.05 && b.navyEstimate.fraction < 0.4);
   assert.ok(!('photos' in b));
+});
+
+test('weight, height and tape are one thing: logged, read, fixed, deleted and undone the same way', async () => {
+  const s = store('2026-12-14T04:00:00.000Z');
+  const at = '2026-12-14T08:00:00+05:30';
+  await s.run('withdraw_consent', { purpose: 'health_data' }, { actor: APP });
+  // Weight and height need no health-data consent, as workouts and targets use them; one tape reading among them does.
+  await s.fails('log_measurements', { readings: [{ kind: 'height', value: 1.79 }, { kind: 'neck', value: 0.38 }], at }, 'forbidden');
+  assert.equal(s.db.all('body_measurements').length, 1, 'nothing of a refused round is kept');
+  const round = (await s.run('log_measurements', { readings: [{ kind: 'height', value: 1.79 }, { kind: 'weight', value: 81 }], at })).out.readings;
+  // An agent sends the version it read.
+  const ref = (i: number) => ({ readingId: round[i].id, version: String(s.db.all('body_measurements').find((m) => m.id === round[i].id)!.version) });
+  const me = async () => {
+    const p = (await s.run('get_profile', {})).out;
+    return [p.statureM, p.bodyMassKg];
+  };
+  assert.deepEqual(await me(), [1.79, 81], 'the latest of each is the profile’s');
+  const b = (await s.run('list_body', { fromDay: '2026-12-01', toDay: '2026-12-14' })).out;
+  assert.deepEqual([b.weighIns.map((w: { massKg: number }) => w.massKg), b.measurements.map((m: { kind: string; value: number }) => [m.kind, m.value])], [[81], [['height', 1.79]]]);
+  // Each kind keeps its own range, when it is fixed as when it is logged.
+  await s.fails('log_measurements', { readings: [{ kind: 'height', value: 81 }], at }, 'invalid', 'value');
+  await s.fails('update_measurement', { ...ref(0), value: 81 }, 'invalid', 'value');
+  await s.run('update_measurement', { ...ref(0), value: 1.78 });
+  await s.run('update_measurement', { ...ref(1), value: 82 });
+  assert.deepEqual(await me(), [1.78, 82]);
+  const gone = await s.run('delete_measurement', { ...ref(0) });
+  assert.deepEqual(await me(), [1.8, 82], 'the one before it counts again');
+  await s.run('undo_change', { changeId: gone.changeId });
+  assert.deepEqual(await me(), [1.78, 82]);
+});
+
+test('undoing a deleted tape reading needs the health-data consent; a deleted weight or height does not', async () => {
+  const s = store();
+  const round = (await s.run('log_measurements', { readings: [{ kind: 'neck', value: 0.38 }, { kind: 'height', value: 1.79 }], at: AT })).out.readings;
+  const ref = (i: number) => ({ readingId: round[i].id, version: round[i].version });
+  const neck = await s.run('delete_measurement', { ...ref(0) });
+  const height = await s.run('delete_measurement', { ...ref(1) });
+  await s.run('withdraw_consent', { purpose: 'health_data' }, { actor: APP });
+  await s.fails('undo_change', { changeId: neck.changeId }, 'forbidden');
+  await s.run('undo_change', { changeId: height.changeId });
+  assert.deepEqual(s.db.all('body_measurements').map((m) => [m.kind_id, m.value]).sort(), [['height', 1.79], ['height', 1.8]]);
 });
 
 test('sleep: manual nights, main sleep and naps, check-ins, metrics', async () => {
@@ -471,7 +513,7 @@ test('health-data consent (DPDP): withdrawn, no lifestyle write from the app or 
   await s.run('withdraw_consent', { purpose: 'health_data' }, { actor: APP });
   await s.fails('log_food', { at: AT, items: [{ foodId: 'f-roti', amount: 40 }] }, 'forbidden');
   await s.fails('log_sleep', { startAt: '2026-12-13T23:30:00+05:30', endAt: '2026-12-14T06:30:00+05:30' }, 'forbidden', undefined, { actor: APP });
-  await s.fails('log_measurements', { readings: [{ siteId: 'neck', lengthM: 0.39 }], at: AT, note: '' }, 'forbidden');
+  await s.fails('log_measurements', { readings: [{ kind: 'neck', value: 0.39 }], at: AT, note: '' }, 'forbidden');
   await s.run('log_weight', { massKg: 80, at: AT, method: 'manual', note: '' });
   await s.run('update_lifestyle_settings', { stepTarget: 9000 }, { actor: APP });
   await s.run('get_day', { day: '2026-12-14' });

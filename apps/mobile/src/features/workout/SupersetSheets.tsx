@@ -186,11 +186,11 @@ export function MemberSheet({
         );
       })}
       <NavList>
-        <NavRow label="Progression" onPress={() => close(onRule)} />
-        <NavRow label="About this exercise" onPress={() => close(onAbout)} />
-        <NavRow label="Replace it" onPress={() => close(onReplace)} />
-        <NavRow label="Take it out of the superset" onPress={() => close(() => (others.length > 1 ? a.setSuperset(others) : a.splitSuperset(e.id)))} />
-        <NavRow label="Remove it" tone="danger" onPress={() => close(onRemove)} />
+        <NavRow glyph="trend" title="Progression" onPress={() => close(onRule)} />
+        <NavRow glyph="info" title="About this exercise" onPress={() => close(onAbout)} />
+        <NavRow glyph="swap" title="Replace it" onPress={() => close(onReplace)} />
+        <NavRow glyph="unlink" title="Take it out of the superset" onPress={() => close(() => (others.length > 1 ? a.setSuperset(others) : a.splitSuperset(e.id)))} />
+        <NavRow glyph="trash" title="Remove it" tone="danger" onPress={() => close(onRemove)} />
       </NavList>
       <GhostButton label="Done" tone="accent" solid onPress={() => close()} />
     </View>

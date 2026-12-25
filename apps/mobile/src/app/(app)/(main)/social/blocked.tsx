@@ -11,7 +11,7 @@ export default function Blocked() {
   const unblock = useUnblock();
   return (
     <SocialScreen>
-      <PageHeader eyebrow="Privacy" title="Blocked" sub="Blocked people can't find you, see anything of yours or send you requests." />
+      <PageHeader eyebrow="Privacy" title="Blocked" about="Blocked people can't find you, see anything of yours or send you requests." />
       {r.data === undefined ? (
         r.isError ? <Body tone="danger">Couldn't load. {r.error.message}</Body> : <UserRowsSkeleton />
       ) : r.data.length === 0 ? (

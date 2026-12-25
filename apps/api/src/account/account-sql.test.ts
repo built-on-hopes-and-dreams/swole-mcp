@@ -87,7 +87,7 @@ describe('account deletion', { skip: PG_BIN ? false : 'no Postgres binaries (set
     assert.deepEqual(deleted, [USER]);
     // Another account keeps its rows; its tag of the deleted account went in a change set of its own,
     // logged and bumping the workout, so its phones pull the removal (review 1, finding 3).
-    assert.equal(count(`select 1 from app.weigh_ins where owner_id = '${OTHER}'`), 1);
+    assert.equal(count(`select 1 from app.body_measurements where owner_id = '${OTHER}'`), 1);
     assert.equal(count(`select 1 from app.workout_companions where owner_id = '${OTHER}'`), 0);
     const removal = kit.pg.json<{ seq: number; actor: string; rows: string[] }>(`select json_build_object('seq', s.seq, 'actor', s.actor_kind,
         'rows', (select json_agg(r.tbl || ' ' || r.op order by r.ord) from sync.change_rows r where r.owner_id = s.owner_id and r.change_set_id = s.id))

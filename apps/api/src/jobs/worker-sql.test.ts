@@ -36,7 +36,7 @@ describe('the jobs worker (review 1, finding 5)', { skip: PG_BIN ? false : 'no P
   before(async () => {
     kit = await startKit([A, B]);
     kit.pg.sql(`set swole.purging = 'on';
-      update app.profiles set username = case owner_id when '${A}' then 'anna' else 'bert' end, display_name = 'x', birth_date = '1990-05-01', sex = 'unspecified', stature_m = 1.8, onboarded_at = now()
+      update app.profiles set username = case owner_id when '${A}' then 'anna' else 'bert' end, display_name = 'x', birth_date = '1990-05-01', sex = 'unspecified', onboarded_at = now()
         where owner_id in ('${A}', '${B}');
       insert into app.devices (owner_id, id, platform, app_version, push_token) values ('${B}', '${u(0xbd)}', 'android', '1.0', 'ExponentPushToken[bert]');
       reset swole.purging;`);

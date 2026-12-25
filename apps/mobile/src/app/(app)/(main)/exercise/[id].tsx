@@ -230,7 +230,7 @@ function About({ ex }: { ex: CatalogExercise }) {
     <>
       {replacement ? (
         // A retired catalogue exercise names the one that took its place (design doc: replaced_by).
-        <NavRow label={`Replaced by ${replacement.name}`} onPress={() => router.replace({ pathname: '/exercise/[id]', params: { id: replacement.id } })} />
+        <NavRow glyph="swap" title={`Replaced by ${replacement.name}`} onPress={() => router.replace({ pathname: '/exercise/[id]', params: { id: replacement.id } })} />
       ) : null}
       {ex.custom && !ex.deleted ? (
         <View style={{ alignItems: 'flex-start' }}>
@@ -312,8 +312,9 @@ function Settings({ ex }: { ex: CatalogExercise }) {
         <LiveMark field={[{ tbl: 'exercise_progressions' }, { tbl: 'exercise_progression_sets' }]}>
           <NavList>
             <NavRow
-              label={pref?.progression ? typeName(styleOf(pref.progression), pref.progression.climb) : 'Progression'}
-              value={pref?.progression ? ruleLine(pref.progression, ex, units, usableUnits(pref.units, ex.metrics) as Partial<Record<string, UnitId>>) : 'None'}
+              glyph="trend"
+              title={pref?.progression ? typeName(styleOf(pref.progression), pref.progression.climb) : 'Progression'}
+              detail={pref?.progression ? ruleLine(pref.progression, ex, units, usableUnits(pref.units, ex.metrics) as Partial<Record<string, UnitId>>) : undefined}
               onPress={() => drawer.close(() => router.push({ pathname: '/exercise/progression', params: { id: ex.id } }))}
             />
           </NavList>

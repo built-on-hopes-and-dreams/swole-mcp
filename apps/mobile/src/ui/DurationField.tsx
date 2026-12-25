@@ -19,6 +19,7 @@ export function DurationField({
   none,
   error,
   hint,
+  about,
 }: {
   label: string;
   value: number | null;
@@ -29,13 +30,14 @@ export function DurationField({
   none?: string;
   error?: string | null;
   hint?: string;
+  about?: string;
 }) {
   const t = useTheme();
   const popover = useDurationPopover();
   const [isOpen, setOpen] = useState(false);
   const shown = value === null ? (none ?? 'Choose') : formatDuration(value);
   return (
-    <FieldFrame label={label} active={isOpen} error={error} hint={hint} boxRef={popover.ref}>
+    <FieldFrame label={label} about={about} active={isOpen} error={error} hint={hint} boxRef={popover.ref}>
       <Pressable
         onPress={() => {
           setOpen(true);

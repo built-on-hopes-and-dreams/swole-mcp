@@ -40,8 +40,8 @@ export function StackPicker({ engine, day, close }: { engine: Engine; day: strin
           {stacks.map((s) => (
             <NavRow
               key={s.id}
-              label={s.name}
-              value={logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}${s.autoLog ? ' · logs itself' : ''}`}
+              title={s.name}
+              detail={logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}${s.autoLog ? ' · logs itself' : ''}`}
               onPress={() => close(() => void logStack(engine, s, day))}
             />
           ))}

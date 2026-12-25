@@ -22,7 +22,7 @@ export default function AgentsScreen() {
 
   return (
     <Screen>
-      <PageHeader eyebrow="Profile" title="Connected agents" sub="AI agents you let read or change your training. Every change they make shows here and can be undone." />
+      <PageHeader eyebrow="Profile" title="Connected agents" about="AI agents you let read or change your training. Every change they make shows here and can be undone." />
       {agents === undefined ? (
         q.isError ? (
           <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load your agents. {q.error.message}</Body>
@@ -58,8 +58,9 @@ export default function AgentsScreen() {
 function AgentLink({ agent: a }: { agent: ConnectedAgent }) {
   return (
     <NavRow
-      label={`${a.name} · used ${useAgo(a.lastUsedAt)}`}
-      value={scopeSummary(a.scopes, a.permissionsSet)}
+      glyph="agent"
+      title={a.name}
+      detail={`${scopeSummary(a.scopes, a.permissionsSet)} · used ${useAgo(a.lastUsedAt)}`}
       onPress={() => router.push({ pathname: '/profile/agents/[clientId]', params: { clientId: a.clientId } })}
     />
   );

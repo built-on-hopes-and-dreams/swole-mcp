@@ -44,17 +44,17 @@ await use(async () => {
   });
 
   await part('what counts', async () => {
-    await screen('what-counts', '/profile/training', /^Warm-up,/);
-    tap(await see(/^Warm-up,/));
+    await screen('what-counts', '/profile/training', /^Warm-up$/);
+    tap(await see(/^Warm-up$/));
     await wait(1200);
     picture('warm-ups-count');
-    tap(await see(/^Warm-up,/));
+    tap(await see(/^Warm-up$/));
     await wait(800);
   });
 
   await part('timers', async () => {
-    await screen('timers', '/workout/timers', /Carry$/);
-    tap(await see(/, Carry$/));
+    await screen('timers', '/workout/timers', /^Carry,/);
+    tap(await see(/^Carry,/));
     await see(/^What it says$/i, 20_000).catch(() => {});
     await wait(1500);
     picture('timer-edit');
@@ -67,7 +67,7 @@ await use(async () => {
     tap(await see(/^Save$/i));
     await wait(1500);
     picture('timers-after-saving');
-    if (!seen().some(like(/goal 1:00.*, Carry$/i))) faults.push('the saved timer is not in the list');
+    if (!seen().some(like(/^Carry, .*goal 1:00/i))) faults.push('the saved timer is not in the list');
   });
 
   await part('a progression rule', async () => {
@@ -170,7 +170,7 @@ await use(async () => {
     tap(await scrollTo(/^Time the next set$/i, 0.2));
     await wait(1500);
     picture('which-timer');
-    tap(await see(/, Plank$/));
+    tap(await see(/^Plank,/));
     await wait(1800);
     picture('get-into-place');
     await wait(15_000);
@@ -197,7 +197,7 @@ await use(async () => {
     const before = cues().length;
     tap(start);
     await wait(1500);
-    tap(await see(/, Carry$/));
+    tap(await see(/^Carry,/));
     await wait(800);
     sh('input', 'keyevent', '26');
     await wait(24_000);

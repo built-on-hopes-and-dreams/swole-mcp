@@ -33,7 +33,7 @@ export default function PhotosScreen() {
   );
   return (
     <Screen footer={footer}>
-      <PageHeader eyebrow="Body" title="Progress photos" sub="Only you can see these." />
+      <PageHeader eyebrow="Body" title="Progress photos" about="Only you can see these." />
       <PhotoGate>
         <View style={{ gap: t.space.lg }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Pose">
