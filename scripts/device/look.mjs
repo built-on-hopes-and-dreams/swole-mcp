@@ -4,7 +4,7 @@
  *   node scripts/device/look.mjs <folder for the pictures>
  */
 import { execFileSync } from 'node:child_process';
-import { H, W, drag, find, go, picture, seen, sh, tap, use, wait } from './phone.mjs';
+import { H, W, drag, find, go, picture, sh, tap, use, wait } from './phone.mjs';
 
 const show = async (name, path, what) => {
   go(path);
@@ -41,26 +41,45 @@ const slideToEnd = async () => {
   await wait(2500);
 };
 
-const round = async (theme) => {
+const round = async (theme, set) => {
   await step('the theme', async () => {
     go('/profile/themes');
     tap(await find(new RegExp(`^${theme}$`)));
     await wait(1500);
   });
   const shot = (name) => picture(`${name}-${theme.toLowerCase()}`);
+  // While a rest runs nothing on the screen stands still for the reader, so its pictures come first.
   await step('the workout', async () => {
     await workout();
     up();
-    up();
-    await wait(1500);
-    shot('workout-top');
-    down(0.32);
+    await wait(1200);
+    tap(await find(new RegExp(`^Set ${set} done$`)));
+    await wait(2500);
+    shot('workout-resting');
+    tap(await find(/^Open timer/));
+    await wait(2500);
+    shot('rest-timer');
+    tap(await find(/^Stop timer$/));
+    await wait(2500);
+    back();
+    await wait(1200);
+    await workout();
+    down(0.36);
     await wait(1500);
     shot('workout-sets');
   });
+  await step('a set by time', async () => {
+    const cell = await find(/^Set 1 · (Time|Duration), /);
+    tap(cell);
+    await wait(2500);
+    shot('timed-set-wheel');
+    back();
+    await wait(1200);
+  });
   await step('entering a set', async () => {
-    const cells = seen().filter((n) => n.kind.includes('EditText') && n.y > H * 0.2 && n.y < H * 0.85);
-    tap(cells.at(-2) ?? cells[0]);
+    up();
+    await wait(1200);
+    tap(await find(/^Set 3 · (Weight|Load)/));
     await wait(2500);
     shot('entering-a-set');
     back();
@@ -83,13 +102,6 @@ const round = async (theme) => {
     tap(await find(/^Rest .*after every set$/));
     await wait(2500);
     shot('rest-wheel');
-    back();
-    await wait(1200);
-  });
-  await step('the rest timer', async () => {
-    tap(await find(/^Open timer/));
-    await wait(2500);
-    shot('rest-timer');
     back();
     await wait(1200);
   });
@@ -146,12 +158,12 @@ await use(async () => {
   tap(await find(/^Start workout$/));
   await find(/^End$/);
   await wait(2500);
-  tap(await find(/^Set 1 done$/));
-  await wait(1500);
-  tap(await find(/^Set 2 done$/));
-  await wait(1500);
-  await round('Volt');
-  await round('Slate');
+  down(0.36);
+  await wait(1000);
+  tap(await find(/^Plank, 0 of 2 sets done$/));
+  await wait(2000);
+  await round('Volt', 1);
+  await round('Slate', 2);
   await workout();
   up();
   up();

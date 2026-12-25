@@ -81,18 +81,18 @@ export const like = (what) => (n) => what.test(n.text) || what.test(n.says);
 /** Waits for something and for it to stand still: a tap where a sheet still slides past lands on nothing. */
 export async function find(what, { ms = 30_000, kind } = {}) {
   const until = Date.now() + ms;
-  for (;;) {
+  // Reading a screen that moves (a running rest) takes ten seconds and more, so time alone doesn't end the search.
+  for (let looks = 1; ; looks++) {
     if (started) alive(`waiting for ${what}`);
     const now = () => seen().find((e) => like(what)(e) && (!kind || e.kind.includes(kind)) && e.y1 > e.y0);
     const n = now();
     const again = n && now();
     if (again && again.x === n.x && again.y === n.y) return again;
-    if (n && Date.now() < until) continue;
-    if (Date.now() > until) {
+    if (Date.now() > until && looks >= 4) {
       picture('not-found');
       throw new Error(`${what} never showed. On the screen: ${words()}`);
     }
-    await wait(700);
+    if (!n) await wait(700);
   }
 }
 export const tap = (n) => sh('input', 'tap', String(Math.round(n.x)), String(Math.round(n.y)));
