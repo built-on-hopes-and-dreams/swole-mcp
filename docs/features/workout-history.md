@@ -10,7 +10,7 @@ Every finished workout: list (Home's calendar, by day (ADR 0041), the Progress t
 - mobile: `features/workout/WorkoutList.tsx`, `history.ts` (`useWorkoutCount`), `format.ts` (`headlineOf`, `supportingStats`).
 - Home: `features/calendar` (`TrainingCalendar`, `month.ts`, `hooks.ts`): workouts by day.
 - routes: `progress/workouts` (50 at a time; the Progress tab's Workouts shelf shows the newest 10, ADR 0045), `workout/history/[id]`, recap links to it.
-- Recap (ADR 0040): the scoreboard's frame (`ScorePanel`, `ExerciseRail` with `finished`), the headline's change against the last workout of the same template, heaviest set and hardest-worked muscle, medals, and an exercise breakdown (`features/workout/recap.ts`, `RecapParts.tsx`).
+- Recap (ADR 0040): the scoreboard's frame (`ScorePanel`, `ExerciseRail` with `finished`), round at all four corners (`edge="card"`), the headline's change against the last workout of the same template, medals, and an exercise breakdown (`features/workout/recap.ts`, `RecapParts.tsx`). What to do with the plan (`TemplateOffer`) comes last.
 
 ## Decisions
 - Detail reuses `PlanCards` in view mode; PRs will show in the card's `mark` slot from `workout.records` (ADR 0023).

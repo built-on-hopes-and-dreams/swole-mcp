@@ -2,17 +2,17 @@ import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { totalWork, bestMedal, formatSI, muscleSlugLabel, muscleStimulus, recordAchievements, setVolumeKg, type Workout } from '@swole/shared';
+import { bestMedal, recordAchievements } from '@swole/shared';
 import { useStatBasis } from '../../../../../features/exercises/catalog';
 import { useProfile } from '../../../../../features/profile/data';
-import { durationOf, headlineOf, supportingStats, unitFor, workoutStats } from '../../../../../features/workout/format';
+import { durationOf, headlineOf, supportingStats, workoutStats } from '../../../../../features/workout/format';
 import { useActiveWorkout } from '../../../../../features/workout/hooks';
 import { useWorkout, useWorkoutForeignVersion } from '../../../../../features/workout/history';
 import { WORKOUT, planFields } from '../../../../../features/live/fields';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { FuelStrip } from '../../../../../features/workout/FuelStrip';
 import { ExerciseRail, ScorePanel } from '../../../../../features/workout/WorkoutSummary';
-import { BlockHead, ExerciseBreakdown, Fact, RecapBlock, STAT_GLYPH, ScoreFace } from '../../../../../features/workout/RecapParts';
+import { BlockHead, ExerciseBreakdown, RecapBlock, STAT_GLYPH, ScoreFace } from '../../../../../features/workout/RecapParts';
 import { changeFrom, changeText, exerciseLines } from '../../../../../features/workout/recap';
 import { TemplateOffer } from '../../../../../features/templates/TemplateOffer';
 import { usePreviousTemplateWorkout } from '../../../../../features/templates/hooks';
@@ -34,10 +34,9 @@ import { Body, Label } from '../../../../../ui/Text';
 /**
  * After a workout (ADR 0040): the same scoreboard as the running workout, now final. The headline
  * number with how it moved since the last workout of the same template, time and records beside it,
- * the rail of exercises and the muscles worked. Then the heaviest set and the muscle worked hardest
- * side by side, the medals, where the effort went exercise by exercise, and who sees it. On a fresh finish the blocks drop in one by one, and what
- * to do with the plan (update the template, or keep a blank workout as one) comes first. Every
- * block follows the stored workout, so an agent's change through MCP shows here as it syncs.
+ * the rail of exercises and the muscles worked. Then the medals, where the effort went exercise by exercise, and who
+ * sees it. On a fresh finish the blocks drop in one by one, and what to do with the plan (update the template, or keep
+ * a blank workout as one) comes last. Every block follows the stored workout, so an agent's change through MCP shows here as it syncs.
  */
 export default function Recap() {
   const t = useTheme();
@@ -69,8 +68,6 @@ export default function Recap() {
   const stats = workoutStats(w, ctx, units);
   const head = headlineOf(stats);
   const moved = prev ? changeFrom(head.value, workoutStats(prev, { ...basis, bodyMassKg: prev.bodyMassKg ?? profile.bodyMassKg }, units)[head.id].value) : null;
-  const top = Object.entries(muscleStimulus(w, ctx)).sort((a, b) => totalWork(b[1]) - totalWork(a[1]))[0];
-  const best = bestSet(w, ctx);
   const medals = recordAchievements(w.records).length;
   const medal = bestMedal(w.records);
   const isFresh = fresh === '1';
@@ -105,12 +102,9 @@ export default function Recap() {
         <View style={{ gap: t.space.md }}>
           {/* Finishing moved its end (it ran past 24 hours): said once, right after finishing. */}
           {isFresh && notice?.workoutId === w.id ? <Body tone="muted">{notice.message}</Body> : null}
-          {/* The one thing here that asks something: first, never under the Continue button. */}
-          {plan ? <TemplateOffer workout={w} plan={plan} waitFor={agent.editing} wrap={(c) => block(c)} /> : null}
-
           {block(
             <LiveMark field={[...planFields('workout').exercises, WORKOUT.bodyMassKg, WORKOUT.startedAt, WORKOUT.endedAt, WORKOUT.records]}>
-              <ScorePanel rounded>
+              <ScorePanel edge="card">
                 <ScoreFace
                   head={head}
                   side={side}
@@ -122,16 +116,6 @@ export default function Recap() {
             </LiveMark>,
             false,
           )}
-
-          {best || top
-            ? block(
-                <View style={{ flexDirection: 'row', gap: t.space.md }}>
-                  {best ? <Fact glyph="dumbbell" label="Heaviest set" value={best.name} line={`${formatSI(unitFor('load', { display: {} }, units)!, best.load)} × ${best.reps}`} /> : null}
-                  {top ? <Fact glyph="muscle" label="Worked hardest" value={muscleSlugLabel(top[0])} /> : null}
-                </View>,
-                false,
-              )
-            : null}
 
           {block(<FuelStrip startedAt={w.startedAt} endedAt={w.endedAt} units={units} />)}
 
@@ -159,24 +143,11 @@ export default function Recap() {
             false,
           )}
           {isFresh ? <Label>Saved on this phone · syncs when online</Label> : null}
+          {plan ? <TemplateOffer workout={w} plan={plan} waitFor={agent.editing} wrap={(c) => block(c)} /> : null}
         </View>
       </Screen>
     </AgentEditScope>
   );
-}
-
-/** Heaviest effective load among done sets that have reps. */
-function bestSet(w: Workout, ctx: Parameters<typeof setVolumeKg>[2]) {
-  let best: { name: string; load: number; reps: number } | null = null;
-  for (const e of w.exercises)
-    for (const s of e.sets) {
-      const v = setVolumeKg(e, s, ctx);
-      const reps = s.values.reps;
-      if (v == null || !reps || !s.doneAt) continue;
-      const load = v / reps;
-      if (!best || load > best.load) best = { name: e.name, load, reps };
-    }
-  return best;
 }
 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en', { day: 'numeric', month: 'short' });

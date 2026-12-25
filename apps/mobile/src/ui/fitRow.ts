@@ -18,6 +18,8 @@ export function fitRow(cells: readonly CellNeed[], width: number, gap: number, c
   const rows = Array.from({ length: Math.ceil(cells.length / columns) }, (_, i) => cells.slice(i * columns, (i + 1) * columns));
   const needs = (row: readonly CellNeed[], scale: number) => row.map((c) => Math.max(c.label, (c.value + SLACK) * scale));
   const fits = (scale: number) => rows.every((row) => needs(row, scale).reduce((a, n) => a + n, gap * (row.length - 1)) <= width);
+  // Labels keep their size, so a row that can't hold even those takes fewer to a row.
+  if (columns > 1 && !fits(0)) return fitRow(cells, width, gap, columns > 2 ? 2 : 1);
   let scale = 1;
   while (scale > SMALLEST && !fits(scale)) scale -= 0.02;
   if (!fits(scale) && columns > 2) return fitRow(cells, width, gap, 2);

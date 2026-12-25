@@ -19,5 +19,6 @@ test('a row too narrow for its values at a readable size goes two to a row', () 
   const two = fitRow(cells([80, 40], [60, 60], [80, 150], [80, 140]), 320, 16);
   assert.deepEqual([two.columns, two.scale], [2, 1]);
   assert.equal(two.needs.length, 4);
+  assert.equal(fitRow(cells([200, 40], [180, 40]), 300, 16).columns, 1, 'two labels too wide to stand side by side');
   assert.deepEqual(fitRow([], 320, 16).needs, []);
 });

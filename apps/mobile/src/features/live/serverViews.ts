@@ -25,9 +25,9 @@ export function createServerViews(qc: QueryClient, userId: string): { changed: (
     if (qc.isMutating({ mutationKey: agentsQueryKey }) === 0) void again({ queryKey: agentsQueryKey });
     if (kinds.includes('profiles')) void again({ queryKey: socialKeys.me, exact: true });
     if (!kinds.some((e) => POSTED.has(e))) return;
-    // Profiles (yours, and others' comparisons with you) and the feed may hold your posts; of single
+    // Profiles (yours, and others' comparisons with you) and the feed may hold your posts, and this week's board counts them; of single
     // posts, only your own (with their comments and cheers).
-    for (const queryKey of [socialKeys.feed, ['social', 'profile']]) void again({ queryKey });
+    for (const queryKey of [socialKeys.feed, ['social', 'profile'], ['social', 'leaderboard']]) void again({ queryKey });
     void again({ queryKey: ['social', 'item'], predicate: (q) => typeof q.queryKey[2] === 'string' && parseItemKey(q.queryKey[2])?.ownerId === userId });
   };
   // Cancelled first: a read still loading for the first time would otherwise be kept, and it may

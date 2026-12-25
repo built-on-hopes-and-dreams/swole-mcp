@@ -4,7 +4,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import Svg, { Defs, Line, LinearGradient, Polygon, Stop } from 'react-native-svg';
 import { blocksOf, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
-import { glow, textGlow } from '../../ui/energy';
+import { cardLook, glow, textGlow } from '../../ui/energy';
 import { StatCell, type Stat } from '../../ui/StatStrip';
 import { Figure, Kicker } from '../../ui/Text';
 import { MuscleSummary } from './MuscleSummary';
@@ -37,7 +37,7 @@ export function WorkoutSummary({
   const done = workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.doneAt).length, 0);
   const lit = done > 0;
   return (
-    <ScorePanel>
+    <ScorePanel edge="band">
       <View style={{ flexDirection: 'row', paddingTop: t.space.sm }}>
         <View
           accessible
@@ -85,24 +85,25 @@ export function WorkoutSummary({
 }
 
 /**
- * The scoreboard's frame, shared by the running workout and its recap (ADR 0040): the surface with
- * a faint accent tint falling from the top, ending in the slash.
+ * The scoreboard's frame, shared by the running workout, its recap and an opened post (ADR 0040): the surface with a
+ * faint accent tint falling from the top. `edge` is how it ends: a `card` like the others, round at all four corners
+ * (the recap); the `slash` under round top corners (a post); or, for the running workout's header, which runs edge to
+ * edge, a `band` with the slash.
  */
-export function ScorePanel({ children, rounded = false }: PropsWithChildren<{ /** Top corners like the cards around it (the recap), the slash below left whole; the workout's header runs edge to edge. */ rounded?: boolean }>) {
+export function ScorePanel({ children, edge }: PropsWithChildren<{ edge: 'card' | 'slash' | 'band' }>) {
   const t = useTheme();
+  // The header's lime tint carries on from the top and is gone before the bottom edge, so the panel meets what is
+  // under it without a seam.
+  const tint = { backgroundImage: `linear-gradient(180deg, ${t.colors.wash} 0%, transparent ${t.effects.wash}%)` };
+  if (edge === 'card')
+    return (
+      <View style={cardLook(t)}>
+        <View style={{ borderRadius: t.radius.lg, overflow: 'hidden', ...tint }}>{children}</View>
+      </View>
+    );
   return (
     <View>
-      <View
-        style={{
-          ...(rounded ? { borderTopLeftRadius: t.radius.lg, borderTopRightRadius: t.radius.lg, overflow: 'hidden' } : null),
-          backgroundColor: t.colors.surface,
-          // The header's lime tint carries on from the top and is gone before the bottom edge, so
-          // the panel meets the slash (plain surface) without a seam.
-          backgroundImage: `linear-gradient(180deg, ${t.colors.wash} 0%, transparent ${t.effects.wash}%)`,
-        }}
-      >
-        {children}
-      </View>
+      <View style={{ ...(edge === 'slash' ? { borderTopLeftRadius: t.radius.lg, borderTopRightRadius: t.radius.lg, overflow: 'hidden' } : null), backgroundColor: t.colors.surface, ...tint }}>{children}</View>
       <Slash />
     </View>
   );

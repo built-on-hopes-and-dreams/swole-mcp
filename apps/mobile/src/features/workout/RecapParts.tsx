@@ -7,7 +7,7 @@ import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { accentFill, textGlow, cardLook } from '../../ui/energy';
 import { Medal } from '../../ui/Medal';
 import { FormGroup, RowLine } from '../../ui/FormGroup';
-import { Body, Display, Figure, Kicker, Label } from '../../ui/Text';
+import { Body, Figure, Kicker, Label } from '../../ui/Text';
 import type { ExerciseLine } from './recap';
 import type { WorkoutStatsView } from './format';
 
@@ -101,28 +101,6 @@ export function ScoreFace({ head, side, change }: { head: { id: keyof typeof STA
           <StatCell key={s.label} stat={s} />
         ))}
       </View>
-    </View>
-  );
-}
-
-/** A small framed fact beside another: the heaviest set, the muscle worked hardest. */
-export function Fact({ glyph, label, value, line }: { glyph: GlyphSlot; label: string; value: string; line?: string }) {
-  const t = useTheme();
-  return (
-    <View
-      accessible
-      accessibilityLabel={[label, value, line].filter(Boolean).join(', ')}
-      style={{ flex: 1, ...cardLook(t), padding: t.space.md, gap: t.space.xs }}
-    >
-      <BlockHead glyph={glyph} text={label} />
-      <Display size={22} numberOfLines={2}>
-        {value}
-      </Display>
-      {line ? (
-        <Body tone="muted" numberOfLines={1}>
-          {line}
-        </Body>
-      ) : null}
     </View>
   );
 }

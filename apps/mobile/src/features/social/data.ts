@@ -17,6 +17,7 @@ import {
   recordsResponseSchema,
   requestsResponseSchema,
   searchResponseSchema,
+  weekStart,
   SOCIAL_LIMITS,
   cheerersResponseSchema,
   type FeedItem,
@@ -332,7 +333,13 @@ export function useMarkRead() {
 }
 
 export const useLeaderboard = (by: LeaderboardBy) =>
-  useQuery({ queryKey: k.leaderboard(by), queryFn: () => api(`/v1/social/leaderboard?tz=${tzOffset()}&by=${by}`, leaderboardResponseSchema), ...fresh });
+  useQuery({
+    queryKey: k.leaderboard(by),
+    queryFn: () => api(`/v1/social/leaderboard?tz=${tzOffset()}&by=${by}`, leaderboardResponseSchema),
+    // A board kept from another week is not this week's.
+    select: (d) => (Date.parse(d.weekStart) === weekStart(new Date(), tzOffset()).getTime() ? d : undefined),
+    ...fresh,
+  });
 
 export const useAdminReports = (status: string) =>
   useQuery({ queryKey: k.adminReports(status), queryFn: () => api(`/v1/admin/reports?status=${enc(status)}`, adminReportsResponseSchema), select: (d) => d.reports, retry: false });

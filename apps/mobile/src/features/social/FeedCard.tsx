@@ -14,11 +14,11 @@ import { Body, Display, Kicker, Label } from '../../ui/Text';
 import { useExerciseLookup } from '../exercises/catalog';
 import type { LibraryExercise } from '../exercises/library';
 import { ExercisePhoto } from '../exercises/ExercisePhoto';
-import { exerciseNames } from '../templates/format';
 import { durationOf, headlineOf, supportingStats, workoutStats } from '../workout/format';
 import { STAT_GLYPH, ScoreFace } from '../workout/RecapParts';
 import { ExerciseRail, ScorePanel } from '../workout/WorkoutSummary';
 import { medalWords, perfValueText } from '../performance/present';
+import { FirstExercises } from './FirstExercises';
 import { nameOf, postDid, postLine, postTitle, setLine, setTypePrefix, sharedPlan } from './present';
 
 /**
@@ -115,7 +115,7 @@ export function PostScore({ workout: w, units, whole, facts, score }: { workout:
   ];
   if (score === 'row') return <StatStrip size={t.type.section} stats={[{ label: stats[head.id].label, value: head.text, icon: STAT_GLYPH[head.id] }, ...side]} />;
   return (
-    <ScorePanel rounded>
+    <ScorePanel edge="slash">
       <ScoreFace head={head} side={side} change={null} />
       <ExerciseRail exercises={plan.exercises} finished />
     </ScorePanel>
@@ -177,9 +177,7 @@ export function PostCover({ workout: w, share, units, catalog, caption, parts }:
       <PostScore workout={w} units={units} whole={whole} facts={catalog} score={parts.score} />
       {parts.photos ? <PostPhotos workout={w} lookup={catalog} /> : null}
       {whole ? (
-        <Body tone="muted" numberOfLines={2}>
-          {exerciseNames(w.exercises, 3) || 'No exercises'}
-        </Body>
+        <FirstExercises names={w.exercises.map((e) => e.name)} />
       ) : (
         <PostSets workout={w} units={units} named={!parts.title || w.exercises.length > 1} />
       )}
@@ -204,7 +202,7 @@ export const FeedCard = memo(function FeedCard({ item, units, onCheer, opened = 
       <Pressable
         onPress={() => router.push({ pathname: '/social/u/[username]', params: { username: item.owner.username } })}
         accessibilityRole="button"
-        accessibilityLabel={`${nameOf(item.owner)}, open profile`}
+        accessibilityLabel={`${nameOf(item.owner)}${did ? ` ${did}` : ''}, ${when}, open profile`}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, opacity: pressed ? 0.7 : 1 })}
       >
         <Avatar uri={item.owner.avatarUrl} size={opened ? 36 : 28} />
@@ -218,15 +216,12 @@ export const FeedCard = memo(function FeedCard({ item, units, onCheer, opened = 
             </Label>
           </View>
         ) : (
-          <View style={{ flex: 1, flexDirection: 'row' }}>
-            <Label numberOfLines={1} style={{ flexShrink: 1 }}>
-              <Label tone="ink" style={{ fontWeight: '700' }}>
-                {nameOf(item.owner)}
-              </Label>
-              {did ? ` ${did}` : ''}
+          <Label style={{ flex: 1 }}>
+            <Label tone="ink" style={{ fontWeight: '700' }}>
+              {nameOf(item.owner)}
             </Label>
-            <Label>{` · ${when}`}</Label>
-          </View>
+            {`${did ? ` ${did}` : ''} · ${when}`}
+          </Label>
         )}
       </Pressable>
       <Pressable onPress={opened ? undefined : go} disabled={opened} accessibilityRole={opened ? undefined : 'button'} accessibilityHint={opened ? undefined : 'Opens the post'} style={({ pressed }) => ({ gap: t.space.sm, opacity: pressed ? 0.7 : 1 })}>

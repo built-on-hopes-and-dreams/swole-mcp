@@ -14,6 +14,8 @@ rail, no exercise pictures, and the post's title as what the eye meets; "the thi
 - **The board card** (`WeekCard`, `Standing`, `ui/Podium`): the first three on steps, you under them when you are further down. People alike in every figure share a place (`placesOf`, on the board's page too). With no workouts yet it shows
   who is in, not three winners with nothing.
 - **A cover is told its parts** (`CoverParts`): `COVER_IN_FEED` has the name as the largest words, the figures in one small row and no pictures; `COVER_OPENED` is the scoreboard with the rail, slash and pictures. The share preview draws what the feed draws.
+- **A post names two exercises** and how many more (`FirstExercises`), on two lines at most; a long name gives way, never the count. The opened post has them all.
+- **The recap's scoreboard is a card** (`ScorePanel` `edge`), without the slash; the running workout's header and the opened post keep it. The recap lost its heaviest set and hardest-worked muscle, and its template offer moved last, both asked for.
 - **Emphasis is a prop** (`UserRow` `focus`, `StatStrip` `size`), so the rule stays on the friends screens. It is not a rule for the rest of the app.
 
 ## Consequences

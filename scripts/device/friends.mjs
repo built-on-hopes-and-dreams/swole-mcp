@@ -29,6 +29,7 @@ const maya = await someone('mayalifts', 'Maya Rao', [
 ]);
 const theo = await someone('theoruns', 'Theo Lind', [
   ['Morning run', 74, 0.7, [['cat-running-treadmill', sets(1, { distance: 7400, duration: 2430 })]]],
+  ['Full body', 20, 1.6, [['cat-leg-press', 140], ['cat-seated-cable-rows', 55], ['cat-squat', 90], ['cat-bench', 70], ['cat-lying-leg-curls', 40], ['cat-leg-extensions', 45], ['cat-side-lateral-raise', 10], ['cat-face-pull', 25], ['cat-barbell-curl', 30], ['cat-hammer-curls', 14]].map(([id, load]) => [id, sets(2, { load, reps: 10 })])],
   ['Push and core', 26, 0.9, [['cat-bench', sets(5, { load: 70, reps: 6 })], ['cat-barbell-shoulder-press', sets(4, { load: 40, reps: 8 })], ['cat-plank', sets(3, { duration: 60 })]]],
 ]);
 for (const m of [lifter, maya, theo]) await m.push(['update_privacy', { leaderboard: true }]);

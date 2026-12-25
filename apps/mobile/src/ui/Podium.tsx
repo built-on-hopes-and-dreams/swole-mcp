@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Avatar } from './Avatar';
+import { FIXED_TEXT_MAX } from './cellSize';
 import { accentFill, glow } from './energy';
 import { Medal, type MedalRank } from './Medal';
 import { inner } from './nest';
@@ -17,7 +18,7 @@ export interface PodiumPlace {
 }
 
 /** Each place's step and picture, px: the first is what the eye meets. */
-const STEP = { 1: 104, 2: 80, 3: 68 } as const;
+const STEP = { 1: 104, 2: 88, 3: 76 } as const;
 const PICTURE = { 1: 68, 2: 52, 3: 52 } as const;
 
 /** The first three of a ranking, the first in the middle and highest, lit. Steps no one stands on yet stay low and empty. Screen readers hear them in order. */
@@ -58,10 +59,10 @@ function Step({ at, empty }: { at: PodiumPlace | undefined; empty: number }) {
         </Label>
       </View>
       <View style={{ ...step, alignItems: 'center', justifyContent: 'center', ...(lit ? { ...accentFill(t), ...glow(t, 'sm') } : { backgroundColor: t.colors.raised }) }}>
-        <Figure size={lit ? t.type.hero : t.type.stat} tone={lit ? 'onAccent' : 'ink'} numberOfLines={1}>
+        <Figure size={lit ? t.type.hero : t.type.stat} tone={lit ? 'onAccent' : 'ink'} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
           {at.value}
         </Figure>
-        <Label tone={lit ? 'onAccent' : 'muted'} numberOfLines={1}>
+        <Label tone={lit ? 'onAccent' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
           {at.unit}
         </Label>
       </View>

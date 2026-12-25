@@ -13,6 +13,7 @@ import {
   useProfileItems,
   useProfileRecords,
   useProfileView,
+  useRemoveFriend,
   useReport,
 } from '../../../../../features/social/data';
 import { FeedCard, FeedSkeleton } from '../../../../../features/social/FeedCard';
@@ -86,6 +87,7 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
   const [tab, setTab] = useState<Tab | null>(null);
   const current = tab && tabs.some((x) => x.key === tab) ? tab : (tabs[0]?.key ?? null);
   const mute = useMuteFriend();
+  const remove = useRemoveFriend();
   const block = useBlock();
   const report = useReport();
 
@@ -107,7 +109,17 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
       <View style={{ gap: t.space.md }}>
         <Display size={24}>{nameOf(u)}</Display>
         {u.relationship === 'friends' ? (
-          <GhostButton label={p.muted ? 'Show their posts in your feed' : 'Mute their posts'} onPress={() => close(() => mute.mutate({ id: u.id, muted: !p.muted }))} />
+          <>
+            <GhostButton label={p.muted ? 'Show their posts in your feed' : 'Mute their posts'} onPress={() => close(() => mute.mutate({ id: u.id, muted: !p.muted }))} />
+            <GhostButton
+              label="Unfriend"
+              onPress={() =>
+                close(async () => {
+                  if (await dialog.confirm({ title: `Unfriend ${nameOf(u)}?`, message: "You'll stop seeing each other's friends-only posts. They aren't told.", confirmLabel: 'Unfriend', tone: 'danger' })) remove.mutate(u.id);
+                })
+              }
+            />
+          </>
         ) : null}
         <GhostButton
           label="Block"
@@ -154,6 +166,7 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
               {p.friendsCount} {p.friendsCount === 1 ? 'friend' : 'friends'}
             </Label>
           </View>
+          {p.muted ? <Label>Muted</Label> : null}
         </View>
       </View>
       <View style={{ gap: t.space.sm }}>
@@ -172,11 +185,8 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
         {p.bio ? <Body>{p.bio}</Body> : null}
         {own ? (
           as === null ? <ShareStatus /> : null
-        ) : (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-            <RelationButton user={u} />
-            {p.muted ? <Label>Muted</Label> : null}
-          </View>
+        ) : u.relationship === 'friends' ? null : (
+          <RelationButton user={u} />
         )}
         {p.body ? (
           <Label>

@@ -28,7 +28,8 @@ export default function Activity() {
   const q = useNotifications();
   const r = useRequests();
   const read = useMarkRead();
-  const unread = q.data?.unread ?? 0;
+  // Once the newest are here, so nothing that came in a moment ago is marked before it is shown.
+  const unread = q.isFetching ? 0 : (q.data?.unread ?? 0);
   const items = q.data ? activityOf(q.data.items) : [];
   // What was new when it was seen here stays marked until you leave.
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
@@ -43,14 +44,12 @@ export default function Activity() {
     { title: 'Earlier', items: items.filter((n) => !isNew(n)) },
   ].filter((p) => p.items.length);
 
-  if (q.data === undefined || r.data === undefined) {
-    const error = q.error ?? r.error;
-    return <SocialScreen title="Activity">{error ? <Body tone="danger">Couldn't load your activity. {error.message}</Body> : <UserRowsSkeleton rows={4} />}</SocialScreen>;
-  }
-  const { incoming, sent } = r.data;
+  const incoming = r.data?.incoming ?? [];
+  const sent = r.data?.sent ?? [];
   return (
     <SocialScreen title="Activity">
       <View style={{ gap: t.space.lg }}>
+        {r.data === undefined && r.isError ? <Body tone="danger">Couldn't load friend requests. {r.error.message}</Body> : null}
         {incoming.length ? (
           <View style={{ gap: t.space.sm }}>
             <Heading title="Friend requests" />
@@ -59,6 +58,7 @@ export default function Activity() {
             ))}
           </View>
         ) : null}
+        {q.data === undefined ? q.isError ? <Body tone="danger">Couldn't load what friends did. {q.error.message}</Body> : <UserRowsSkeleton rows={4} /> : null}
         {parts.map((p) => (
           <Section key={p.title} title={p.title}>
             {p.items.map((n) => (
@@ -66,7 +66,7 @@ export default function Activity() {
             ))}
           </Section>
         ))}
-        {incoming.length || parts.length ? null : <Body tone="muted" style={{ textAlign: 'center' }}>Nothing yet</Body>}
+        {!q.data || !r.data || incoming.length || parts.length ? null : <Body tone="muted" style={{ textAlign: 'center' }}>Nothing yet</Body>}
         {sent.length ? (
           <Section title="Requests you sent">
             {sent.map((x) => (

@@ -31,7 +31,9 @@ export default function SearchPeople() {
             <NavList>
               <NavRow glyph="qr" title="Scan a QR code" onPress={() => router.push('/social/qr')} />
             </NavList>
-            {friends.data?.length ? (
+            {friends.data === undefined ? (
+              friends.isError ? <Body tone="danger">Couldn't load your friends. {friends.error.message}</Body> : <UserRowsSkeleton />
+            ) : friends.data.length ? (
               <Section title="Your friends">
                 {friends.data.map((f) => (
                   <UserRow key={f.id} user={f} />
