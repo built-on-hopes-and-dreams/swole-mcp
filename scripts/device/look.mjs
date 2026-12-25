@@ -4,7 +4,7 @@
  *   node scripts/device/look.mjs <folder for the pictures>
  */
 import { execFileSync } from 'node:child_process';
-import { H, W, drag, find, go, picture, sh, tap, use, wait } from './phone.mjs';
+import { H, W, drag, find, go, picture, sh, tap, type, use, wait } from './phone.mjs';
 
 const show = async (name, path, what) => {
   go(path);
@@ -37,6 +37,9 @@ await use(async () => {
   go('/workout/start');
   tap(await find(/^Empty workout$/));
   await find(/^End$/);
+  await type(0, 'Upper day');
+  sh('input', 'keyevent', '66');
+  await wait(800);
   go('/workout/add');
   tap(await find(/^Barbell Bench Press - Medium Grip/));
   tap(await find(/, 0 of 3 sets done$/));
