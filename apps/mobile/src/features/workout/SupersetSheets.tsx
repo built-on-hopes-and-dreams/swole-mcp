@@ -8,6 +8,7 @@ import { NavList, NavRow } from '../../ui/NavRow';
 import { NoteField } from '../../ui/NoteField';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { TextButton } from '../../ui/TextButton';
+import { FormGroup, RowLine } from '../../ui/FormGroup';
 import { Body, Label } from '../../ui/Text';
 import { SortableRows } from '../../ui/reorder/SortableRows';
 import { MemberBadge } from './MemberBadge';
@@ -33,8 +34,7 @@ export function SupersetSheet({ exercises, from, actions: a, onAddNew, close }: 
   return (
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Superset" glyph="link" title={own?.superset ? 'Exercises in it' : 'Do it together with'} />
-      <Label>Tick them in the order you do them.</Label>
-      <View>
+      <FormGroup>
         {exercises.map((e) => {
           const at = picked.indexOf(e.id);
           const other = blockOf(exercises, e.id);
@@ -52,22 +52,23 @@ export function SupersetSheet({ exercises, from, actions: a, onAddNew, close }: 
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: t.space.md,
+                minHeight: 52,
                 paddingVertical: t.space.sm,
-                borderBottomWidth: t.effects.hairline,
-                borderColor: t.colors.line,
+                paddingHorizontal: t.space.md,
                 opacity: full ? t.effects.faded : 1,
                 backgroundColor: pressed ? t.colors.raised : 'transparent',
               })}
             >
+              <RowLine />
               <MemberBadge member={at < 0 ? null : at} size={28} />
               <View style={{ flex: 1, gap: t.space.xxs }}>
-                <Body weight="700" numberOfLines={2}>{e.name}</Body>
+                <Body weight="500" numberOfLines={2}>{e.name}</Body>
                 <Label>{elsewhere ?? setsLabel(e.sets)}</Label>
               </View>
             </Pressable>
           );
         })}
-      </View>
+      </FormGroup>
       <TextButton
         label="Add another exercise"
         glyph="plus"

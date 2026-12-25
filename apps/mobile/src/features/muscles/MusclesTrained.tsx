@@ -35,9 +35,9 @@ export function MusclesTrained({ days, work }: { days: number; work: ReadonlyMap
           label={top.length ? `3D body, trained most: ${top.map((r) => r.label).join(', ')}.` : `3D body. Nothing trained in the last ${days} days.`}
         />
         <MuscleReadout work={work} selection={selection} onSelect={setSelection} none={`Not trained in ${days} days`} />
-        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ borderTopWidth: t.effects.hairline, borderColor: t.colors.line, paddingTop: t.space.md }}>
+        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ paddingTop: t.space.md }}>
           {top.length === 0 ? (
-            <Body tone="muted">{`No workouts in the last ${days} days. Finish one and it shows here.`}</Body>
+            <Body tone="muted">{`No workouts in the last ${days} days`}</Body>
           ) : width > 0 ? (
             <MuscleRadar values={radar} lit={selection ? radarAxisOf(groupOf(selection.chosen)) : null} width={width} />
           ) : null}

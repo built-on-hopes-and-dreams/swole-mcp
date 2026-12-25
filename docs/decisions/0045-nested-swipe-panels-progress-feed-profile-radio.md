@@ -1,6 +1,6 @@
 # 0045 — Shelves inside swiped tabs, card panels, history in Progress, feed covers, profile navigation, one small radio
 
-**Date:** 2026-12-18 · **Status:** accepted · **Builds on:** 0029, 0033, 0034, 0039, 0040, 0041, 0042, 0043, 0044 · **Supersedes:** 0040 on Finished workouts as a row under the Library shelves and on the feed showing every workout in full; 0041 on a shelf keeping the swipe at its end; 0039 on the choice tiles' size
+**Date:** 2026-12-18 · **Status:** accepted; superseded by 0074 (`PageHeader`) · **Builds on:** 0029, 0033, 0034, 0039, 0040, 0041, 0042, 0043, 0044 · **Supersedes:** 0040 on Finished workouts as a row under the Library shelves and on the feed showing every workout in full; 0041 on a shelf keeping the swipe at its end; 0039 on the choice tiles' size
 
 **Nested swipes: superseded by 0064. The workout header and the presets row: by 0065.**
 

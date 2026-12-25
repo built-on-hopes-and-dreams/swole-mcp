@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { ASSISTANT_MIN_MEMORY_BYTES, nearestSlot, scaled } from '@swole/shared';
 import { undoableAll } from '../../../../features/diet/actions';
-import { atOnDay, dayInWords, dayTitle, today, useShownDay } from '../../../../features/diet/days';
+import { atOnDay, dayInWords, today, useShownDay } from '../../../../features/diet/days';
 import { amountFor, describe, describeOffered, draftsFor, readyDrafts, type DescribeDraft } from '../../../../features/diet/describe';
 import { useFoodMeaningSource } from '../../../../features/diet/useFoodMeaning';
 import { basisAmountText, basisCellUnit, basisToSI, energyText, siToBasis } from '../../../../features/diet/format';
@@ -18,12 +18,12 @@ import { Field } from '../../../../ui/Field';
 import { CellField } from '../../../../ui/CellField';
 import { IconButton } from '../../../../ui/IconButton';
 import { NumberCell } from '../../../../ui/NumberCell';
-import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { GroupRow } from '../../../../ui/FormGroup';
 import { Section } from '../../../../ui/Section';
 import { SelectField } from '../../../../ui/SelectField';
-import { Body, Kicker, Label } from '../../../../ui/Text';
+import { NavList } from '../../../../ui/NavRow';
+import { Body, Label } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
@@ -113,7 +113,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
   return (
     <Screen title={`Describe, ${dayInWords(day)}`} footer={drafts.length ? <PrimaryButton label={`Add all (${ready.length})`} disabled={!ready.length} onPress={() => void addAll()} /> : null}>
       <View style={{ gap: t.space.lg }}>
-        {!assistant ? <ModelLine kind="assistant" title="On-device assistant" idle="Off" startLabel="Turn on" /> : null}
+        {!assistant ? <NavList><ModelLine kind="assistant" title="On-device assistant" idle="Off" startLabel="Turn on" /></NavList> : null}
         <ChipWrap label="Meal">
           {slots.map((s) => (
             <Chip key={s.id} label={s.name} active={slot?.id === s.id} onPress={() => setPicked(s.id)} />

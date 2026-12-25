@@ -1,6 +1,6 @@
 # 0040 — Design audit, page titles, the Library shelves, grouped muscles and the recap scoreboard
 
-**Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0042 (Back as a text button, green done rows) and 0045 (finished workouts move to Progress; feed posts are covers) · **Builds on:** 0018, 0023, 0025, 0030, 0032, 0034, 0036 · **Supersedes:** 0039 on the set box's coloured frame and fill and on Add set as a pill
+**Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0042 (Back as a text button, green done rows) and 0045 (finished workouts move to Progress; feed posts are covers); superseded by 0074 (page titles) · **Builds on:** 0018, 0023, 0025, 0030, 0032, 0034, 0036 · **Supersedes:** 0039 on the set box's coloured frame and fill and on Add set as a pill
 
 ## Context
 The user asked for: an audit of the active workout screen and its sheets; the app's "Swole" header

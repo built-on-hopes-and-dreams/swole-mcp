@@ -24,6 +24,7 @@ import { PageNote } from '../../../../../ui/PageNote';
 import { useAnchoredPicker } from '../../../../../ui/picker/useAnchoredPicker';
 import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
+import { Card } from '../../../../../ui/Card';
 import { Body, Label } from '../../../../../ui/Text';
 
 const VIEW: PlanEditor = { mode: 'view', plan: 'template', actions: null };
@@ -87,12 +88,7 @@ export default function TemplateSummary() {
   const footer = deleted ? (
     <PrimaryButton label="Restore template" onPress={() => templates.restore(tpl.id)} />
   ) : running ? (
-    <View style={{ gap: t.space.sm }}>
-      <Body tone="muted">
-        {running.templateId === tpl.id ? 'You are training from this template now.' : `${running.name || 'A workout'} is running. Finish it to start this one.`}
-      </Body>
-      <PrimaryButton label="Resume workout" onPress={() => router.push('/workout/active')} />
-    </View>
+    <PrimaryButton label={running.templateId === tpl.id ? 'Resume workout' : `Resume ${running.name || 'workout'}`} onPress={() => router.push('/workout/active')} />
   ) : (
     <PrimaryButton label="Start workout" onPress={start} />
   );
@@ -103,6 +99,7 @@ export default function TemplateSummary() {
         <LiveMark field={TEMPLATE.note}>
           <PageNote>{[deleted ? 'Deleted template' : '', tpl.note].filter(Boolean).join(' · ')}</PageNote>
         </LiveMark>
+        <Card>
         <StatStrip
           stats={[
             { label: 'Exercises', value: String(tpl.exercises.length) },
@@ -110,6 +107,7 @@ export default function TemplateSummary() {
             { label: 'Last done', value: history[0] ? workoutDate(history[0].startedAt) : 'Never' },
           ]}
         />
+        </Card>
         {deleted ? null : (
           <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.md }}>
             <GhostButton label="Edit" glyph="note" onPress={() => void openEditor(tpl.id)} style={{ flex: 1 }} />

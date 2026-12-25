@@ -14,13 +14,12 @@ import { Card } from '../../ui/Card';
 import { FormGroup, GroupRow } from '../../ui/FormGroup';
 import { IconButton } from '../../ui/IconButton';
 import { NavList, NavRow } from '../../ui/NavRow';
-import { Heading } from '../../ui/Section';
+import { Heading, Section } from '../../ui/Section';
 import { ToggleRow } from '../../ui/ToggleRow';
 import { Chip } from '../../ui/Chip';
 import { StatCell } from '../../ui/StatStrip';
 import { SheetTitle } from '../../ui/SheetTitle';
-import { Body, Kicker, Label } from '../../ui/Text';
-import { TextButton } from '../../ui/TextButton';
+import { Body, Label } from '../../ui/Text';
 import { AgentRow } from '../live/AgentRow';
 import type { FoodDay } from './FoodCard';
 import { atLeast, energyNumber, energyText, grams, HIDDEN, nutrientAmount, portionText, type DietUnits } from './format';
@@ -220,26 +219,28 @@ export function NutrientsSheet({ day, pinned, units, hide, onPin }: { day: FoodD
     const share = shareOfReference(x.total, x.reference);
     const amount = atLeast(nutrientAmount(def.id, x.total, units, hide && id === 'energy_j'), x.missing);
     return (
-      <View key={id} accessible accessibilityLabel={`${def.label}, ${amount}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.xs, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
+      <GroupRow key={id}><View accessible accessibilityLabel={`${def.label}, ${amount}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
         <View style={{ flex: 1 }}>
           <Body weight={pinned.includes(id) ? '700' : '400'}>{def.label}</Body>
           <Label>{n === 0 ? 'Nothing logged' : x.missing ? `${n - x.missing} of ${n} foods list it` : `All ${n} foods list it`}</Label>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <Body>{amount}</Body>
-          <Label>{share == null || (hide && id === 'energy_j') ? (x.reference == null ? 'reference not entered' : '') : `${Math.round(share * 100)}% of ${x.referenceKind === 'ai' ? 'adequate intake' : 'reference'}`}</Label>
+          <Label>{share == null || (hide && id === 'energy_j') ? '' : `${Math.round(share * 100)}% of ${x.referenceKind === 'ai' ? 'adequate intake' : 'reference'}`}</Label>
         </View>
-      </View>
+      </View></GroupRow>
     );
   };
   return (
     <View style={{ gap: t.space.sm }}>
       <SheetTitle glyph="layers" kicker="Nutrients" title="This day" />
-      {pinned.length ? <Kicker tone="muted">Pinned</Kicker> : null}
-      {pinned.map(row)}
-      {onPin ? <TextButton label="Change pinned nutrients" onPress={onPin} /> : null}
-      <Kicker tone="muted">All nutrients</Kicker>
-      {order.filter((id) => !pinned.includes(id)).map(row)}
+      {pinned.length || onPin ? (
+        <Section title="Pinned">
+          {pinned.map(row)}
+          {onPin ? <NavRow title="Change pinned" tone="accent" onPress={onPin} /> : null}
+        </Section>
+      ) : null}
+      <Section title="All nutrients">{order.filter((id) => !pinned.includes(id)).map(row)}</Section>
     </View>
   );
 }

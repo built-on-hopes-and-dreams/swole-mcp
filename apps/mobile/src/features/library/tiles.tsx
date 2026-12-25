@@ -83,7 +83,7 @@ export function TemplateTile({ template, lastUsed, draft = false, starter = fals
   const name = template.name.trim() || 'New template';
   const when = draft ? 'Not saved yet · continue editing' : starter ? 'Starter plan · open it to make it yours' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
   return (
-    <Tile width={width} accent={draft} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`} style={{ padding: t.space.md, gap: t.space.sm }}>
+    <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`} style={{ padding: t.space.md, gap: t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <Glyph name="template" size={t.type.kickerGlyph} color={t.colors.accent} />
         <Label tone="accent" numberOfLines={1} style={{ flex: 1 }}>

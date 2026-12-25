@@ -57,15 +57,14 @@ export function useShelfWidths() {
   return { small: Math.round((inner - t.space.md) / 2.3), wide: Math.round((inner - t.space.md) / 1.25) };
 }
 
-/** A card on a shelf: springs on press, opens what it shows. `accent` outlines it in the accent (an unsaved draft). */
+/** A card on a shelf: springs on press, opens what it shows. */
 export function Tile({
   width,
   onPress,
   accessibilityLabel,
-  accent = false,
   style,
   children,
-}: PropsWithChildren<{ width: number; onPress: () => void; accessibilityLabel: string; accent?: boolean; style?: StyleProp<ViewStyle> }>) {
+}: PropsWithChildren<{ width: number; onPress: () => void; accessibilityLabel: string; style?: StyleProp<ViewStyle> }>) {
   const t = useTheme();
   const press = usePressed(t, {});
   return (
@@ -78,8 +77,6 @@ export function Tile({
         {
           width,
           flexGrow: 1,
-          borderWidth: t.effects.stroke,
-          borderColor: accent ? t.colors.accent : 'transparent',
           overflow: 'hidden',
           ...cardLook(t, press.pressed),
         },

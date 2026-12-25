@@ -72,7 +72,7 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 
 - **Screens name things, they don't explain themselves** (ADR 0073). No rule, limit or how-it-works line under a control: that goes behind the ⓘ (`about`). What can't be changed is a `LockedField`, never a disabled input. Menus are `TileGrid` tiles, an icon and a title.
-- **Reusable UI.** Screens compose components from `apps/mobile/src/ui` (FieldFrame, Field, SelectField, CellField for numbers, Screen, Masthead, …). Add or extend a kit component instead of styling one-offs, so every feature looks uniform.
+- **Reusable UI.** Screens compose components from `apps/mobile/src/ui` (Screen, Section, FormGroup, Card, NavRow, FieldFrame and its fields, CellField for numbers, …). A screen says what is on it; surfaces, corners, shadows, lines between rows, outlines and type come from the kit and the theme only (ADR 0074, checked by `ui/look.test.ts`). Need something new: add or extend a kit part, never style a one-off.
 
 
 
@@ -102,7 +102,7 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 2. **Zero-lag navigation** — never await before navigating; render cached data or a skeleton instantly. See `docs/decisions/0003-zero-lag-navigation.md`.
 
-3. **Bold, high-energy UI** — follow `docs/decisions/0032-bold-high-energy-ui.md`: volt accent for action, live state, selection and data; gradient and glow from `ui/energy.ts`; poster face in caps for titles and hero numbers; layouts stay glanceable. Screen grid, hairlines and stat cells: `docs/decisions/0033-screen-grid-and-summary-band.md`. Active workout scoreboard, progress rail and stat icons: `docs/decisions/0034-workout-scoreboard-and-stat-icons.md`, toned down in `docs/decisions/0036-scoreboard-toned-down.md`; header from `0035-calm-top-panel.md`.
+3. **Bold, high-energy UI** — follow `docs/decisions/0032-bold-high-energy-ui.md`: volt accent for action, live state, selection and data; gradient and glow from `ui/energy.ts`; the condensed face for numbers only and no caps (ADR 0074); layouts stay glanceable. Screen grid, hairlines and stat cells: `docs/decisions/0033-screen-grid-and-summary-band.md`. Active workout scoreboard, progress rail and stat icons: `docs/decisions/0034-workout-scoreboard-and-stat-icons.md`, toned down in `docs/decisions/0036-scoreboard-toned-down.md`; header from `0035-calm-top-panel.md`.
 
 
 

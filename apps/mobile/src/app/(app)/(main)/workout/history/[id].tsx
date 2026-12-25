@@ -25,6 +25,8 @@ import { NavList, NavRow } from '../../../../../ui/NavRow';
 import { PageNote } from '../../../../../ui/PageNote';
 import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
+import { Card } from '../../../../../ui/Card';
+import { Heading } from '../../../../../ui/Section';
 import { Body, Figure, Label } from '../../../../../ui/Text';
 import type { Medal } from '@swole/shared';
 import { rankAgainstLog } from '../../../../../features/performance/records';
@@ -117,16 +119,16 @@ export default function WorkoutDetail() {
 
         {/* Totals follow the sets: a change to any set (each has its own mark below) changes them too. */}
         <LiveMark field={[...planFields('workout').exercises, WORKOUT.bodyMassKg]}>
-          <View style={{ gap: t.space.xs }}>
+          <Card>
             <Label>{head.label}</Label>
             <Figure size={32}>{head.text}</Figure>
-          </View>
-          <StatStrip stats={supportingStats(stats)} />
+            <StatStrip stats={supportingStats(stats)} />
+          </Card>
         </LiveMark>
 
         {w.records.length ? (
           <LiveMark field={WORKOUT.records} style={{ marginTop: t.space.lg, gap: t.space.sm }}>
-            <Label>{prCount(w)}</Label>
+            <Heading title={prCount(w)} />
             <RecordList workout={w} units={units} onOpen={(exerciseId) => router.push({ pathname: '/exercise/[id]', params: { id: exerciseId } })} />
           </LiveMark>
         ) : null}

@@ -17,10 +17,10 @@ export default function WorkoutsPage() {
   const workouts = useWorkoutHistory(limit + 1);
   const more = workouts.length > limit;
   return (
-    <Screen title="Workouts" about="Everything you finished, newest first.">
+    <Screen title="Workouts">
       <AgentAdding root="workouts" thing="a workout" />
       {workouts.length === 0 ? (
-        <Body tone="muted">Nothing logged yet. Finished workouts land here.</Body>
+        <Body tone="muted">No workouts yet</Body>
       ) : (
         <View style={{ gap: t.space.lg }}>
           <WorkoutList workouts={workouts.slice(0, limit)} />

@@ -1,10 +1,12 @@
-import type { PropsWithChildren, ReactNode } from 'react';
+import { StatCell, type Stat } from '../../ui/StatStrip';
+import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { formatSI, type GlyphSlot, type ResolvedUnits } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { accentFill, textGlow, cardLook } from '../../ui/energy';
 import { Medal } from '../../ui/Medal';
+import { FormGroup, RowLine } from '../../ui/FormGroup';
 import { Body, Display, Figure, Kicker, Label } from '../../ui/Text';
 import type { ExerciseLine } from './recap';
 import type { WorkoutStatsView } from './format';
@@ -86,6 +88,23 @@ export function Headline({
   );
 }
 
+/** What a finished workout's panel opens with (recap, feed post): its headline, and two or three more figures beside it. */
+export function ScoreFace({ head, side, change }: { head: { id: keyof typeof STAT_GLYPH; label: string; text: string }; side: readonly Stat[]; change: ComponentProps<typeof Headline>['change'] }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, padding: t.space.md }}>
+      <View style={{ flex: 1 }}>
+        <Headline glyph={STAT_GLYPH[head.id]} label={head.label} value={head.text} change={change} />
+      </View>
+      <View style={{ flex: 1, gap: t.space.sm }}>
+        {side.map((s) => (
+          <StatCell key={s.label} stat={s} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** A small framed fact beside another: the heaviest set, the muscle worked hardest. */
 export function Fact({ glyph, label, value, line }: { glyph: GlyphSlot; label: string; value: string; line?: string }) {
   const t = useTheme();
@@ -115,8 +134,8 @@ export function Fact({ glyph, label, value, line }: { glyph: GlyphSlot; label: s
 export function ExerciseBreakdown({ lines, units, onOpen }: { lines: readonly ExerciseLine[]; units: ResolvedUnits; onOpen: (exerciseId: string) => void }) {
   const t = useTheme();
   return (
-    <View>
-      {lines.map((l, i) => {
+    <FormGroup>
+      {lines.map((l) => {
         const facts = [`${l.sets} ${l.sets === 1 ? 'set' : 'sets'}`, l.volumeKg ? formatSI(units.load, l.volumeKg) : null].filter(Boolean).join(' · ');
         return (
           <Pressable
@@ -124,11 +143,12 @@ export function ExerciseBreakdown({ lines, units, onOpen }: { lines: readonly Ex
             accessibilityRole="button"
             accessibilityLabel={[l.name, facts, l.medal ? 'earned a medal' : null].filter(Boolean).join(', ')}
             onPress={() => onOpen(l.exerciseId)}
-            style={({ pressed }) => ({ paddingVertical: t.space.sm, gap: t.space.xs, borderTopWidth: i === 0 ? 0 : 1, borderColor: t.colors.line, opacity: pressed ? 0.6 : 1 })}
+            style={({ pressed }) => ({ paddingVertical: t.space.md, paddingHorizontal: t.space.md, gap: t.space.sm, backgroundColor: pressed ? t.colors.raised : 'transparent' })}
           >
+            <RowLine />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
               {l.medal ? <Medal rank={l.medal} size={16} /> : null}
-              <Body weight="700" numberOfLines={1} style={{ flex: 1 }}>
+              <Body weight="500" numberOfLines={1} style={{ flex: 1 }}>
                 {l.name}
               </Body>
               <Label numberOfLines={1}>{facts}</Label>
@@ -140,6 +160,6 @@ export function ExerciseBreakdown({ lines, units, onOpen }: { lines: readonly Ex
           </Pressable>
         );
       })}
-    </View>
+    </FormGroup>
   );
 }

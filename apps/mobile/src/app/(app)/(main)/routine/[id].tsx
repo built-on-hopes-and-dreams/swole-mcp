@@ -25,7 +25,7 @@ import { Body } from '../../../../ui/Text';
 
 const PAST_SHOWN = 6;
 const AHEAD_SHOWN = 8;
-const POLICY_TEXT = { skip: 'Missed workouts are skipped', carry: 'A missed workout moves to your next training day', 'carry-extend': 'A missed workout moves on, and the end date moves with it' } as const;
+const POLICY_TEXT = { skip: 'Skip', carry: 'Shift the plan', 'carry-extend': 'Shift and extend' } as const;
 
 /**
  * A routine (ADR 0025): what's next with Start, how it's going, the days around today, and what
@@ -85,15 +85,8 @@ export default function RoutineOverviewScreen() {
   const footer = deleted ? (
     <PrimaryButton label="Restore routine" onPress={() => routines.restore(r.id)} />
   ) : !next ? null : running ? (
-    <View style={{ gap: t.space.sm }}>
-      <Body tone="muted">
-        {running.routineId === r.id ? 'You are training this routine now.' : `${running.name || 'A workout'} is running. Finish it to start this one.`}
-      </Body>
-      <PrimaryButton label="Resume workout" onPress={() => router.push('/workout/active')} />
-    </View>
-  ) : nextMissing ? (
-    <Body tone="muted">The template for this day was deleted. Edit the routine to pick another.</Body>
-  ) : (
+    <PrimaryButton label={running.routineId === r.id ? 'Resume workout' : `Resume ${running.name || 'workout'}`} onPress={() => router.push('/workout/active')} />
+  ) : nextMissing ? null : (
     <PrimaryButton
       label={`${next.status === 'due' ? 'Start' : 'Start early:'} ${templateName(names, next.templateId)}`}
       onPress={() => startWorkout({ routineId: r.id, occurrence: next.occurrence!, templateId: next.templateId })}
@@ -121,6 +114,7 @@ export default function RoutineOverviewScreen() {
         <LiveMark field={[{ tbl: 'routines', col: 'note' }, { tbl: 'routines', col: 'schedule_kind' }, { tbl: 'routine_weekly_days' }, { tbl: 'routine_rotation_days' }, { tbl: 'routine_rotation_steps' }]}>
           <PageNote>{[eyebrow === 'Routine' ? '' : eyebrow, r.note || schedule].filter(Boolean).join(' · ')}</PageNote>
         </LiveMark>
+        {next && nextMissing ? <Body tone="danger" style={{ marginBottom: t.space.md, paddingHorizontal: t.space.md }}>The next day’s template was deleted.</Body> : null}
         <LiveMark field={[{ tbl: 'routine_history' }, { tbl: 'routines', col: 'ended_at' }]}>
           <Card>
           <StatStrip

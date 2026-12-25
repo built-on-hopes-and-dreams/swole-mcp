@@ -10,7 +10,7 @@ import { Avatar } from '../../ui/Avatar';
 import { IconAction } from '../../ui/IconAction';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { Skeleton } from '../../ui/Skeleton';
-import { StatCell, type Stat } from '../../ui/StatStrip';
+import { type Stat } from '../../ui/StatStrip';
 import { cardLook } from '../../ui/energy';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { useExerciseLookup } from '../exercises/catalog';
@@ -18,7 +18,7 @@ import type { LibraryExercise } from '../exercises/library';
 import { exerciseImageUrl } from '../exercises/images';
 import { exerciseNames } from '../templates/format';
 import { durationOf, headlineOf, supportingStats, workoutStats } from '../workout/format';
-import { Headline, STAT_GLYPH } from '../workout/RecapParts';
+import { STAT_GLYPH, ScoreFace } from '../workout/RecapParts';
 import { ExerciseRail, ScorePanel } from '../workout/WorkoutSummary';
 import { medalWords, perfValueText } from '../performance/present';
 import { nameOf, postLine, setLine, setTypePrefix, sharedPlan } from './present';
@@ -117,20 +117,7 @@ export function PostScore({ workout: w, units, whole, facts }: { workout: Shared
   ];
   return (
     <ScorePanel rounded>
-      <View style={{ flexDirection: 'row', paddingTop: t.space.sm }}>
-        <View style={{ flex: 1, paddingHorizontal: t.space.md, justifyContent: 'center' }}>
-          <Headline glyph={STAT_GLYPH[head.id]} label={head.label} value={head.text} change={null} />
-        </View>
-        <View style={{ flex: 1, borderLeftWidth: 1, borderColor: t.colors.line }}>
-          {side.map((s, n) => (
-            <StatCell
-              key={s.label}
-              stat={s}
-              style={{ paddingHorizontal: t.space.md, paddingTop: n === 0 ? 0 : t.space.xs, paddingBottom: t.space.xs, borderTopWidth: n === 0 ? 0 : 1, borderColor: t.colors.line }}
-            />
-          ))}
-        </View>
-      </View>
+      <ScoreFace head={head} side={side} change={null} />
       <ExerciseRail exercises={plan.exercises} finished />
     </ScorePanel>
   );

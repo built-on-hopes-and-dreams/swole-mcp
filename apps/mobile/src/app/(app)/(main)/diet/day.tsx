@@ -14,6 +14,7 @@ import { StackPicker } from '../../../../features/diet/StackPicker';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 import { Chip } from '../../../../ui/Chip';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
@@ -44,21 +45,8 @@ export default function FoodDayScreen() {
   const setStatus = (x: { kind?: DayKind; complete?: boolean }) => void quiet(engine, 'set_day_status', { day, utcOffsetMin: offset, ...x });
   const log = (slotId?: string) => router.push({ pathname: '/diet/log', params: slotId ? { slot: slotId } : {} });
 
-  const footer = (
-    <View style={{ gap: t.space.sm }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
-        <Chip label="Scan" glyph="camera" onPress={() => router.push('/diet/scan')} />
-        <Chip label="Describe" glyph="note" onPress={() => router.push('/diet/describe')} />
-        <Chip label="Quick add" glyph="plus" onPress={() => router.push('/diet/quick')} />
-        <Chip label="Stack" glyph="layers" onPress={() => dialog.sheet((close) => <StackPicker engine={engine} day={day} close={close} />)} />
-        <Chip label="Copy day" glyph="calendar" disabled={!food?.entries.length} onPress={() => copyDaySheet(engine, day, then)} />
-      </View>
-      <PrimaryButton label="Log food" onPress={() => log()} />
-    </View>
-  );
-
   return (
-    <Screen title={`Food, ${dayInWords(day)}`} footer={footer}>
+    <Screen title={`Food, ${dayInWords(day)}`} footer={<PrimaryButton label="Log food" onPress={() => log()} />}>
       <View style={{ gap: t.space.lg }}>
         <DayHeader day={day} />
         {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}
@@ -69,6 +57,13 @@ export default function FoodDayScreen() {
               <NavRow title={food.target ? 'Targets' : 'Set targets'} onPress={() => router.push('/diet/targets')} />
             </NavList>
             <KindSwitch day={food} onKind={(kind) => setStatus({ kind })} onComplete={(complete) => setStatus({ complete })} />
+            <ChipWrap label="Other ways to log">
+              <Chip label="Scan" glyph="camera" onPress={() => router.push('/diet/scan')} />
+              <Chip label="Describe" glyph="note" onPress={() => router.push('/diet/describe')} />
+              <Chip label="Quick add" glyph="plus" onPress={() => router.push('/diet/quick')} />
+              <Chip label="Stack" glyph="layers" onPress={() => dialog.sheet((close) => <StackPicker engine={engine} day={day} close={close} />)} />
+              <Chip label="Copy day" glyph="calendar" disabled={!food.entries.length} onPress={() => copyDaySheet(engine, day, then)} />
+            </ChipWrap>
             <AgentAdding root="food_entries" thing="food" />
             <Meals day={food} basis={basis} units={units} hide={hide} then={then} onLog={log} />
           </>

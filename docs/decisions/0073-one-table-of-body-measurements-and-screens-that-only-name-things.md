@@ -1,6 +1,6 @@
 # 0073 — One table of body measurements, and screens that only name things
 
-**Date:** 2026-12-25 · **Status:** accepted · **Changes:** 0007 (no `stature` quantity), 0033 (`NavRow`), 0056 (tape readings)
+**Date:** 2026-12-25 · **Status:** accepted; superseded by 0074 (input boxes and page headers) · **Changes:** 0007 (no `stature` quantity), 0033 (`NavRow`), 0056 (tape readings)
 
 ## Context
 "why is height and body measurements seperate metrics, isnt it configuration-driven in the backend. height is a body measurement" and "keep the height

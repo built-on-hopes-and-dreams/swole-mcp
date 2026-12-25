@@ -12,7 +12,7 @@ import { WORKOUT, planFields } from '../../../../../features/live/fields';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
 import { FuelStrip } from '../../../../../features/workout/FuelStrip';
 import { ExerciseRail, ScorePanel } from '../../../../../features/workout/WorkoutSummary';
-import { BlockHead, ExerciseBreakdown, Fact, Headline, RecapBlock, STAT_GLYPH } from '../../../../../features/workout/RecapParts';
+import { BlockHead, ExerciseBreakdown, Fact, RecapBlock, STAT_GLYPH, ScoreFace } from '../../../../../features/workout/RecapParts';
 import { changeFrom, changeText, exerciseLines } from '../../../../../features/workout/recap';
 import { TemplateOffer } from '../../../../../features/templates/TemplateOffer';
 import { usePreviousTemplateWorkout } from '../../../../../features/templates/hooks';
@@ -26,7 +26,7 @@ import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../../ui/Button';
 import { Medal, MEDAL_NAMES } from '../../../../../ui/Medal';
 import { Screen } from '../../../../../ui/Screen';
-import { StatCell, type Stat } from '../../../../../ui/StatStrip';
+import { type Stat } from '../../../../../ui/StatStrip';
 import { PageNote } from '../../../../../ui/PageNote';
 import { TextButton } from '../../../../../ui/TextButton';
 import { Body, Label } from '../../../../../ui/Text';
@@ -111,29 +111,13 @@ export default function Recap() {
           {block(
             <LiveMark field={[...planFields('workout').exercises, WORKOUT.bodyMassKg, WORKOUT.startedAt, WORKOUT.endedAt, WORKOUT.records]}>
               <ScorePanel rounded>
-                <View style={{ flexDirection: 'row', paddingTop: t.space.sm }}>
-                  <View style={{ flex: 1, paddingHorizontal: t.space.md, justifyContent: 'center' }}>
-                    <Headline
-                      glyph={STAT_GLYPH[head.id]}
-                      label={head.label}
-                      value={head.text}
-                      change={prev && moved != null ? { text: changeText(moved), up: changeText(moved) === 'Same' ? null : moved > 0, when: shortDate(prev.startedAt) } : null}
-                    />
-                  </View>
-                  <View style={{ flex: 1, borderLeftWidth: 1, borderColor: t.colors.line }}>
-                    {side.map((s, n) => (
-                      <StatCell
-                        key={s.label}
-                        stat={s}
-                        style={{ paddingHorizontal: t.space.md, paddingTop: n === 0 ? 0 : t.space.xs, paddingBottom: t.space.xs, borderTopWidth: n === 0 ? 0 : 1, borderColor: t.colors.line }}
-                      />
-                    ))}
-                  </View>
-                </View>
+                <ScoreFace
+                  head={head}
+                  side={side}
+                  change={prev && moved != null ? { text: changeText(moved), up: changeText(moved) === 'Same' ? null : moved > 0, when: shortDate(prev.startedAt) } : null}
+                />
                 <ExerciseRail exercises={w.exercises} finished />
-                <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
-                  <MuscleSummary workout={w} bodyMassKg={bodyMassKg} framed={false} />
-                </View>
+                <MuscleSummary workout={w} bodyMassKg={bodyMassKg} framed={false} />
               </ScorePanel>
             </LiveMark>,
             false,

@@ -1,0 +1,37 @@
+# 0074 — One calm look, drawn only by shared parts
+
+**Date:** 2026-12-25 · **Status:** accepted · **Changes:** 0032 (poster caps, outlined controls), 0033 (outlined rows), 0040, 0042, 0044, 0045 (`PageHeader`, `TabHeader`),
+0073 (input boxes, page headers)
+
+## Context
+The user, over a day of real screenshots: "a single rounded floating smokey glass button with a back button similar to Apple design language (for all screens)", "the
+header glass button should be full width. yes no outlines", "dashboard … dont need a glass header there", "all caps in library is also distracting, follow apple style",
+"dropdowns and inputs fully rounded", "cards/groups look elevated and throw shadow", "i can see a black area above the bottom tabs … wamt to see the screen behind it".
+And how: "i dont want minimum change, i want common components to be extracted so that in future such changes need small code change".
+
+## Decision
+**A screen says what is on it; parts in `apps/mobile/src/ui` say how it looks.** Changing the look is an edit of one part or one theme value.
+
+| Look | One place |
+|---|---|
+| Page: header, footer, edges, lights behind | `Screen` (`FloatingHeader`, `edgeFade`, `PageGlow`), `PageList` for a page that is a list, `PageTitle` for Home |
+| A surface (card, group, tile): fill, corners, shadow | `cardLook` in `energy.ts`, used by `Card`, `FormGroup`, `TileGrid` |
+| Rows and the line between them | `FormGroup`, `GroupRow`, `RowLine`; `NavRow`, `ToggleRow`, `SettingRow`, `ChoiceGroup` |
+| Names of parts | `Section`, `Heading` (small, over a group), `SectionTitle` (large, on Home and the tabs) |
+| Inputs at rest, edited, wrong | `FieldFrame` (`Field`, `SelectField`, `DateField`, `TimeField`, `DurationField`); numbers: `NumberCell` in `CellField` |
+| What opens from an input | `picker/panel.ts` |
+| Buttons and chips | `Button`, `TextButton`, `Chip` (`softFill`) |
+| Words | `Text.tsx`: written as they are read, never in caps; the condensed face is for numbers only (`Figure`) |
+
+- **The page is one sheet from edge to edge.** It runs on behind the glass header, the status bar, the footer's button and the tabs, and darkens toward the edges. Nothing
+  cuts it off with a bar. So whatever floats over a page is solid: a button that is off, or a soft one, never lets the page's text show through.
+- **Nothing has an outline at rest** but a lone input on a page and a tick box: a group is its rows' frame. An outline means "you are in it" or "this is wrong".
+- **A group knows it is one.** Controls ask `usePlace()` and drop their own frame, so the same `SelectField` stands alone or is a row, with nothing passed in.
+- **One of a few is `Segmented` or a dropdown; chips are for several at once** or for short lists that wrap.
+- **No text explains a feature.** An empty list says it is empty in a few words. Kept in view: errors, what someone agrees to, who sees what.
+
+## Consequences
+- `ui/look.test.ts` fails when a screen or feature draws its own shadow, caps, or line under a row. Its short list of exceptions says why each one is there.
+- The running workout and the template editor keep their compact docked header (0034 to 0036): the sets need the height, and the clock and Finish stay in it.
+- The page header has one line, so a screen's own actions sit at the end of the glass (`action`), its ⓘ too (`about`).
+- Rejected: a style prop per screen (the look would drift again); a UI library (none has this look, and each brings its own theming).
