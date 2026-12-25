@@ -159,7 +159,7 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
   );
 
   return (
-    <View ref={card} collapsable={false} style={cardPanel(t, live && total > 0 && done >= total ? 'complete' : open ? 'open' : 'closed')}>
+    <View ref={card} collapsable={false} style={cardPanel(t, live && total > 0 && done >= total)}>
       <LiveMark field={b.exercises.flatMap((e) => planFields(ed.plan).exercise(e.id))}>
         <Dimmed>{a ? <ReorderHandle id={first.id}>{header}</ReorderHandle> : header}</Dimmed>
       </LiveMark>
@@ -279,7 +279,7 @@ function Note({ mark, text }: { mark?: string; text: string }) {
 export function SupersetCardSkeleton({ block: b, open }: { block: Block; open: boolean }) {
   const t = useTheme();
   return (
-    <View style={cardPanel(t, open ? 'open' : 'closed')}>
+    <View style={cardPanel(t)}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, padding: t.space.sm }}>
         <Skeleton width={INDEX_W} height={INDEX_W} style={{ borderRadius: INDEX_W / 2 }} />
         <View style={{ flex: 1, gap: t.space.xs }}>
@@ -300,7 +300,7 @@ export function SupersetCardSkeleton({ block: b, open }: { block: Block; open: b
               ))}
             </View>
           ))}
-          <Skeleton width="100%" height={CELL_H} />
+          <Skeleton width={2 * CELL_H} height={CELL_H} style={{ alignSelf: 'center' }} />
         </View>
       ) : null}
     </View>

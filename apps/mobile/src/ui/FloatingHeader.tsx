@@ -54,7 +54,7 @@ export function FloatingHeader({ title, mark, about, action, root, over, height,
           {root ? (
             <View style={row}>{name}</View>
           ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Back, ${title}`} onPress={back} {...press.handlers} style={[row, { opacity: press.pressed ? t.effects.focusDim : 1 }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Back, ${title}`} onPress={back} {...press.handlers} style={[row, { opacity: press.pressed ? t.effects.held : 1 }]}>
               <Glyph name="chevron.back" size={20} color={t.colors.ink} />
               {name}
             </Pressable>

@@ -32,7 +32,6 @@ import type { ComponentProps, ComponentRef } from 'react';
 import type { TextInput } from 'react-native';
 import { durationOf, workoutStats } from '../../../../features/workout/format';
 import { WorkoutSummary } from '../../../../features/workout/WorkoutSummary';
-import { FuelStrip } from '../../../../features/workout/FuelStrip';
 import { useClockValue, useNow } from '../../../../lib/useNow';
 import { useTransitionReady } from '../../../../lib/useTransitionReady';
 import { KeypadScrollView } from '../../../../ui/keypad/KeypadScrollView';
@@ -189,8 +188,7 @@ export default function ActiveWorkout() {
                 ready={ready}
               />
             </Dimmed>
-            {/* The list's heading, its icon and Add
-                lined up with the cards' content (ADR 0045). */}
+            {/* The list's heading, its icon and Add lined up with the cards' content (ADR 0045). */}
             <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: cardContentInset(t) }}>
               <Glyph name="dumbbell" size={t.type.kickerGlyph} color={t.colors.accent} />
               <Kicker>Exercises</Kicker>
@@ -207,8 +205,7 @@ export default function ActiveWorkout() {
               reveal={reveal}
               empty="Empty workout. Add your first exercise."
             />
-            <Dimmed style={{ gap: t.space.lg, paddingHorizontal: t.space.md }}>
-              <FuelStrip startedAt={w.startedAt} endedAt={null} units={units} />
+            <Dimmed style={{ paddingHorizontal: t.space.md }}>
               <WorkoutOptions />
             </Dimmed>
             {hold.spacer}

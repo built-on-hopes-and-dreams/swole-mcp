@@ -28,7 +28,7 @@ export const SLATE_COLORS: ThemeSourceColors = {
   light: '#FFFFFF',
   shade: 'rgba(41,59,84,0.16)',
   // Pale, so the dark words that stay above it (a field's name, a count on a photo) read on it.
-  scrim: 'rgba(231,235,241,0.72)',
+  scrim: 'rgba(231,235,241,0.36)',
   setType: {
     warmup: '#8A5200',
     main: '#1B2430',

@@ -6,6 +6,7 @@ import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, wi
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { withAlpha } from '@swole/shared';
+import { Backdrop } from '../backdrop/Backdrop';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { haptic } from '../../lib/haptics';
 import { Body, Kicker } from '../Text';
@@ -230,14 +231,11 @@ function Menu<V extends string>({
     return () => sub.remove();
   }, [onClose]);
 
-  const scrim = useAnimatedStyle(() => ({ opacity: open.value }));
   const panel = useAnimatedStyle(() => ({ opacity: Math.min(1, open.value * 1.5), transform: [{ scale: 0.85 + 0.15 * open.value }] }));
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.scrim }, scrim]}>
-        <Pressable style={StyleSheet.absoluteFill} onPressIn={onClose} accessibilityLabel="Close menu" accessibilityRole="button" />
-      </Animated.View>
+      <Backdrop progress={open} dim onPress={onClose} closeOnPressIn />
       <Animated.View
         style={[
           {

@@ -34,16 +34,15 @@ import { TimeSetAction } from './TimeSetAction';
 
 /**
  * Each exercise is its own panel (ADR 0045): a rounded surface a little in from the screen edge, so
- * cards read as cards and the gap between them separates exercises. The outline says where the card
- * stands: none when closed, brighter when open, green once every set is done. Corners follow the
- * set rows inside (row radius plus the padding around them).
+ * cards read as cards and the gap between them separates exercises. Its only outline is the green one
+ * once every set is done; an open card is known by its shadow and its sets, like every other card.
  */
-export function cardPanel(t: Theme, state: 'closed' | 'open' | 'complete'): ViewStyle {
+export function cardPanel(t: Theme, complete = false): ViewStyle {
   return {
     marginHorizontal: t.space.xs,
     ...cardLook(t),
     borderWidth: t.effects.stroke,
-    borderColor: state === 'complete' ? withAlpha(t.colors.done, t.effects.typeBox.border) : state === 'open' ? t.colors.edge : 'transparent',
+    borderColor: complete ? withAlpha(t.colors.done, t.effects.typeBox.border) : 'transparent',
   };
 }
 /** A card's header, which opens it: the press highlight runs its full width and keeps the card's top corners (all four while it is closed). */
@@ -60,29 +59,27 @@ export const cardHeader = (t: Theme, open: boolean, pressed: boolean): ViewStyle
   backgroundColor: pressed ? t.colors.raised : 'transparent',
 });
 
-/** A quiet outline button across the card: the sets are what the card is about, not adding one. */
+/** A text button across the card's foot. It looks as tall as a set row and takes the touches of the space around it too. */
 export function AddRow({ label, onPress }: { label: string; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Dimmed>
+    <Dimmed style={{ marginTop: -t.space.xs, marginBottom: -t.space.sm }}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
         style={({ pressed }) => ({
-          height: CELL_H,
+          height: CELL_H + t.space.xs + t.space.sm,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
           gap: t.space.xs,
           borderCurve: 'continuous',
           borderRadius: inner(t.radius.lg, t.space.sm + t.effects.stroke),
-          borderWidth: t.effects.stroke,
-          borderColor: t.colors.edge,
           backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >
-        <Glyph name="plus" size={12} color={t.colors.inkMuted} />
-        <Label tone="muted" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{label}</Label>
+        <Glyph name="plus" size={t.type.kickerGlyph} color={t.colors.accent} />
+        <Label tone="accent" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{label}</Label>
       </Pressable>
     </Dimmed>
   );
@@ -131,7 +128,7 @@ export const cardContentInset = (t: Theme) => t.space.xs + t.effects.stroke + t.
 export function ExerciseCardSkeleton({ exercise: e, open }: { exercise: WorkoutExercise; open: boolean }) {
   const t = useTheme();
   return (
-    <View style={cardPanel(t, open ? 'open' : 'closed')}>
+    <View style={cardPanel(t)}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, paddingVertical: t.space.sm, paddingHorizontal: t.space.sm }}>
         <View style={{ width: INDEX_W, alignItems: 'center' }}>
           <Skeleton width={INDEX_W} height={INDEX_W} style={{ borderRadius: INDEX_W / 2 }} />
@@ -162,7 +159,7 @@ export function ExerciseCardSkeleton({ exercise: e, open }: { exercise: WorkoutE
               </View>
             ))}
           </View>
-          <Skeleton width="100%" height={CELL_H} />
+          <Skeleton width={2 * CELL_H} height={CELL_H} style={{ alignSelf: 'center' }} />
         </View>
       ) : null}
     </View>
@@ -263,7 +260,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   );
 
   return (
-    <View ref={card} collapsable={false} style={cardPanel(t, live && e.sets.length > 0 && done >= e.sets.length ? 'complete' : open ? 'open' : 'closed')}>
+    <View ref={card} collapsable={false} style={cardPanel(t, live && e.sets.length > 0 && done >= e.sets.length)}>
       {/* An agent's change anywhere in this exercise lights its title, so a closed card shows it too. */}
       <LiveMark field={planFields(ed.plan).exercise(e.id)}>
         <Dimmed>{a ? <ReorderHandle id={e.id}>{header}</ReorderHandle> : header}</Dimmed>

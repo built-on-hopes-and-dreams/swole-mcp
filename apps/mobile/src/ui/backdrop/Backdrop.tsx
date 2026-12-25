@@ -3,17 +3,20 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
+import { useOverAnother } from './layers';
 
 export type BlurTarget = RefObject<ComponentRef<typeof View> | null>;
 
 /**
  * The one layer drawn behind anything that sits over the app. Two looks:
- * - `dim`: the theme scrim covers the app (inputs, dropdowns, popovers).
+ * - `dim`: the theme scrim covers the app (dropdowns, wheels, menus, drawers).
  * - `blur`: the app behind is blurred (reordering). Pass `blurTarget`, a `BlurTargetView` that
  *   holds the content to blur and not this layer (expo-blur on Android:
  *   https://docs.expo.dev/versions/latest/sdk/blur-view/). `dimezisBlurViewSdk31Plus` blurs with
  *   RenderEffect on Android 12+ and shows only the tint below that.
- * `dim` and `blur` together give the dialog look. Opacity follows `progress` (0..1) on the UI
+ * `dim` and `blur` together give the dialog look. How strong each is, is the theme's (`colors.scrim`,
+ * `effects.backdropBlur`), and the page stays readable behind them (ADR 0077). Over another backdrop the scrim
+ * counts for half (`effects.scrimOver`), so a list open in a sheet doesn't darken the page twice. Opacity follows `progress` (0..1) on the UI
  * thread, so it appears and clears with the layer's own animation. With `onPress`, a tap on it
  * closes the layer; without, touches pass through.
  */
@@ -23,6 +26,7 @@ export function Backdrop({
   blurTarget,
   onPress,
   closeOnPressIn = false,
+  live = true,
   children,
 }: {
   progress: SharedValue<number>;
@@ -31,23 +35,27 @@ export function Backdrop({
   onPress?: () => void;
   /** Also fire `onPress` the moment the finger lands (it then fires again on release: make it idempotent). */
   closeOnPressIn?: boolean;
+  /** False while the screen it belongs to is covered by another, so it no longer counts as a layer. */
+  live?: boolean;
   children?: ReactNode;
 }) {
   const t = useTheme();
   const style = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const over = useOverAnother(live && dim);
+  const scrim = dim ? { backgroundColor: t.colors.scrim, opacity: over ? t.effects.scrimOver : 1 } : null;
   return (
     <Animated.View pointerEvents={onPress ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, style]}>
-      {blurTarget ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={45} tint={t.scheme} style={StyleSheet.absoluteFill} /> : null}
+      {blurTarget ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={t.effects.backdropBlur} tint={t.scheme} style={StyleSheet.absoluteFill} /> : null}
       {onPress ? (
         <Pressable
-          style={[StyleSheet.absoluteFill, dim && { backgroundColor: t.colors.scrim }]}
+          style={[StyleSheet.absoluteFill, scrim]}
           // Screen readers activate with a press, never a press-in, so onPress stays.
           onPress={onPress}
           onPressIn={closeOnPressIn ? onPress : undefined}
           accessibilityLabel="Close"
         />
-      ) : dim ? (
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.scrim }]} />
+      ) : scrim ? (
+        <View style={[StyleSheet.absoluteFill, scrim]} />
       ) : null}
       {children}
     </Animated.View>

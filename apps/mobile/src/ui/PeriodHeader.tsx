@@ -28,7 +28,7 @@ export function PeriodHeader({ title, onTitle, titleHint, home, back, next, extr
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
       {onTitle ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={titleHint} onPress={onTitle} hitSlop={8} style={({ pressed }) => ({ flex: 1, opacity: pressed ? t.effects.focusDim : 1 })}>
+        <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={titleHint} onPress={onTitle} hitSlop={8} style={({ pressed }) => ({ flex: 1, opacity: pressed ? t.effects.held : 1 })}>
           {name}
         </Pressable>
       ) : (

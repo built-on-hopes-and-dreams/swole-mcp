@@ -30,7 +30,7 @@ export const VOLT_COLORS: ThemeSourceColors = {
   skeleton: '#20242B',
   light: '#F4F7FB',
   shade: 'rgba(0,0,0,0.55)',
-  scrim: 'rgba(8,9,11,0.6)',
+  scrim: 'rgba(8,9,11,0.3)',
   // Warm before, cool after; the two sides a blue and violet pair; technique sets hot (ADR 0039).
   setType: {
     warmup: '#FFB020',

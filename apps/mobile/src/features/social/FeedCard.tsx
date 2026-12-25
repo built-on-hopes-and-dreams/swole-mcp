@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { bestMedal, perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout, type ShareKind } from '@swole/shared';
+import { bestMedal, perfMetric, recordAchievements, withAlpha, type FeedItem, type ResolvedUnits, type SharedWorkout, type ShareKind } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { useAgo } from '../../ui/Ago';
 import { Avatar } from '../../ui/Avatar';
@@ -140,7 +140,7 @@ export function PostPhotos({ workout: w, lookup }: { workout: SharedWorkout; loo
       {shown.map((p, i) => (
         <ExercisePhoto key={p.id} imagePath={p.imagePath} style={{ flex: 1, aspectRatio: 1 }}>
           {i === shown.length - 1 && more > 0 ? (
-            <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.scrim }]}>
+            <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(t.colors.canvas, t.effects.photoVeil) }]}>
               <Kicker tone="ink">{`+${more}`}</Kicker>
             </View>
           ) : null}

@@ -145,7 +145,7 @@ export default function WorkoutDetail() {
         </View>
 
         <LiveMark field={[WORKOUT.startedAt, WORKOUT.endedAt]} style={{ marginTop: t.space.xl }}>
-          <FuelStrip startedAt={w.startedAt} endedAt={w.endedAt} units={units} />
+          {w.endedAt ? <FuelStrip startedAt={w.startedAt} endedAt={w.endedAt} units={units} /> : null}
         </LiveMark>
 
         <View style={{ marginTop: t.space.xl }}>

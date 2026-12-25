@@ -25,7 +25,7 @@ Afterwards, Profile (avatar at the right of Home's greeting) is a grid of tiles:
 - **Saves**: step 1 and Finish wait for the server (username uniqueness; final gate). Finish is one command with everything the Body step holds (`complete_onboarding`): all of it is saved or none, and the app opens only once the server has said yes (ADR 0062). It needs the internet. Everything else is optimistic. A later save the server refuses says so on the open screen (`features/sync/refusals.ts`).
 - **Avatars**: Supabase Storage, public bucket `avatars`. Resized on device to 512 px JPEG and uploaded directly as the user to `<uid>/<uuid>.jpg`. A new path every time, so caches never go stale; the API deletes the previous file. Image transformations are Pro-only, so we don't use them. Provider (Google) picture is the fallback.
 - **Birth date, not age**: age changes, the date doesn't.
-- **Picker**: one `PickerHost` at the root. The app behind darkens (`ui/backdrop/Backdrop`, the same layer every overlay uses: inputs and dropdowns darken, reordering blurs, dialogs do both). The panel opens over the field, the label is redrawn sharp, and Reanimated fades it.
+- **Picker**: one `PickerHost` at the root. The app behind darkens (`ui/backdrop/Backdrop`, the same layer every overlay uses: lists, wheels, menus and drawers darken, reordering blurs, sheets do both; its strength is the theme's, ADR 0077). The panel opens over the field, the label is redrawn sharp, and Reanimated fades it.
 
 ## Gotchas
 - `QuantityField` keeps the typed text as truth while editing. It emits `NaN` for an out-of-range sub-unit (5 ft 14 in) so the form can flag it. Key it by unit.

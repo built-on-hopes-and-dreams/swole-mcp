@@ -18,7 +18,7 @@
 1. **Weigh-ins, settings, meal slots, reads and deletes are not behind the health-data consent.** A weigh-in is also a workout's body weight (O-13) and onboarding requires one; erasing is the user's right after withdrawal; settings and reads record nothing new. The notice (v2026-12-21) says so.
 2. **`consents` moved from read class `private` to `health`** (registry and baseline): an agent's transaction can't read private rows, so the server could not check an agent's write against the consent. An agent with the health permission may see that consent exists; nothing else changes.
 3. **The DPDP rights text** no longer points to an in-app nomination (there is none): nomination goes through the grievance contact.
-4. **The Fuel and rest strip is also on the running workout** (lifestyle 2.9 names the recap and the workout page): before the end it shows the 4 h before and says the 2 h after comes later.
+4. (Taken back by 0077.) **The Fuel and rest strip is also on the running workout** (lifestyle 2.9 names the recap and the workout page): before the end it shows the 4 h before and says the 2 h after comes later.
 
 ## Numbers chosen here (not in lifestyle 2.14)
 `BACKGROUND_INTERVAL_MIN` 60; `IMPORT.batchRecords` 20 (also the most apps a steps recount names for one day); the steps ledger keeps `IMPORT.firstReadDays` + 1 days, `notImportedKept` 100, `historyKept` 20, `writeSpanMs` 60 s; Progress ranges 28 and 84 days; `REMINDERS.horizonDays` 7, `limit` 24, default times weigh-in 07:00, check-in 08:00, stack 09:00, a meal slot's reminder at the slot's usual time; reminder re-plan settle 800 ms (the routine reminders' own); theme `size.chartSmall` 96; calendar mark sizes from `space.xs` (dash 1.5 × wide, half high).

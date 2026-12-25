@@ -64,7 +64,7 @@ export interface ThemeTokens {
     topLight: string;
     /** Skeleton block base colour. */
     skeleton: string;
-    /** Tint laid over blurred content behind popovers (include alpha). */
+    /** Laid over the app behind whatever opens over it: lists, wheels, menus, sheets, drawers (include alpha). The page stays readable (ADR 0077). */
     scrim: string;
     /**
      * One colour per set type (ADR 0039): the set's number or letter, its box, the type menus. A set
@@ -124,8 +124,16 @@ export interface ThemeTokens {
      * number, rising to the `to` share at the checkbox.
      */
     doneTint: { from: number; to: number };
+    /** How strongly the app is blurred behind a sheet, over the scrim (0–100). */
+    backdropBlur: number;
+    /** The share (0–1) of the scrim that a layer over another layer adds: a list open in a sheet. */
+    scrimOver: number;
     /** Opacity of what fades back while a field elsewhere is being typed in (the spotlight, ui/focus/FocusDim). */
     focusDim: number;
+    /** Opacity of a control under the finger, or with nothing to do now. */
+    held: number;
+    /** How strongly the canvas colour covers a photo under words (0–1). */
+    photoVeil: number;
     /** Opacity of what is shown but out of scope: a calendar day outside the month shown. */
     faded: number;
     /** A panel's accent wash (`colors.wash`): how far down it reaches before it is gone, as a share (%) of the panel's height. */

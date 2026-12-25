@@ -117,7 +117,7 @@ export default function Recap() {
             false,
           )}
 
-          {block(<FuelStrip startedAt={w.startedAt} endedAt={w.endedAt} units={units} />)}
+          {w.endedAt ? block(<FuelStrip startedAt={w.startedAt} endedAt={w.endedAt} units={units} />) : null}
 
           {w.records.length
             ? block(

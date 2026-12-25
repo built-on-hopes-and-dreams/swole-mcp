@@ -1,8 +1,7 @@
 /// <reference types="node" />
 // "Fuel and rest" beside a workout, from get_workout_fuel on the phone's engine: the night before,
 // food in the 4 h before and (once ended) 2 h after with "at least" where an entry had no value, the
-// body weight the workout uses; hide numbers drops energy and weight; a running workout says the
-// after window comes later; an empty day says so.
+// body weight the workout uses; hide numbers drops energy and weight; an empty day says so.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -39,13 +38,13 @@ async function aDay() {
   await engine.run('log_food', { at: '2026-12-20T20:00:00.000+05:30', items: [{ quick: { label: 'Shake', values: { energy_j: 836_800, protein_g: 30, carbohydrate_g: 5 } } }] });
   scope.engine = engine;
   scope.marks = createLiveMarks({ versionOf: () => null });
-  const fuel = async (endedAt: string | null) => (await engine.query('get_workout_fuel', { startedAt: START, endedAt })).output as CommandOutput<'get_workout_fuel'>;
+  const fuel = async (endedAt: string) => (await engine.query('get_workout_fuel', { startedAt: START, endedAt })).output as CommandOutput<'get_workout_fuel'>;
   return { engine, fuel };
 }
 
 test('a finished workout: the night, food before with "at least", food after, the body weight', async (t) => {
   const { fuel } = await aDay();
-  const s = text(await render(t, <FuelAndRest fuel={await fuel(END)} units={units} diet={diet} hide={false} running={false} />));
+  const s = text(await render(t, <FuelAndRest fuel={await fuel(END)} units={units} diet={diet} hide={false} />));
   assert.match(s, /Fuel and rest/);
   assert.match(s, /7 h 10 min/);
   assert.match(s, /80 kg/);
@@ -55,18 +54,16 @@ test('a finished workout: the night, food before with "at least", food after, th
 
 test('hide numbers drops energy and body weight; protein stays', async (t) => {
   const { fuel } = await aDay();
-  const s = text(await render(t, <FuelAndRest fuel={await fuel(END)} units={units} diet={diet} hide running={false} />));
+  const s = text(await render(t, <FuelAndRest fuel={await fuel(END)} units={units} diet={diet} hide />));
   assert.doesNotMatch(s, /kcal/);
   assert.doesNotMatch(s, /80 kg/);
   assert.match(s, /30 g protein/);
 });
 
-test('a running workout says the after window comes later; a day with nothing says so', async (t) => {
-  const { fuel, engine } = await aDay();
-  let s = text(await render(t, <FuelAndRest fuel={await fuel(null)} units={units} diet={diet} hide={false} running />));
-  assert.match(s, /Shows the 2 h after you finish/);
-  const empty = (await engine.query('get_workout_fuel', { startedAt: '2026-12-10T18:00:00.000+05:30', endedAt: null })).output as CommandOutput<'get_workout_fuel'>;
-  s = text(await render(t, <FuelAndRest fuel={empty} units={units} diet={diet} hide={false} running />));
+test('a day with nothing logged says so', async (t) => {
+  const { engine } = await aDay();
+  const empty = (await engine.query('get_workout_fuel', { startedAt: '2026-12-10T18:00:00.000+05:30', endedAt: '2026-12-10T19:00:00.000+05:30' })).output as CommandOutput<'get_workout_fuel'>;
+  const s = text(await render(t, <FuelAndRest fuel={empty} units={units} diet={diet} hide={false} />));
   assert.match(s, /No sleep recorded/);
   assert.match(s, /Nothing logged/);
 });

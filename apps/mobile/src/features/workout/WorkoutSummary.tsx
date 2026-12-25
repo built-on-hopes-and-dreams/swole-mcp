@@ -5,7 +5,7 @@ import { blocksOf, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { cardLook, glow, textGlow } from '../../ui/energy';
 import { inner } from '../../ui/nest';
-import { StatCell, type Stat } from '../../ui/StatStrip';
+import { StatStrip, type Stat } from '../../ui/StatStrip';
 import { Figure, Kicker } from '../../ui/Text';
 import { MuscleSummary } from './MuscleSummary';
 
@@ -14,7 +14,8 @@ type Exercises = Pick<Workout, 'exercises'>['exercises'];
 /**
  * The running workout's scoreboard (ADR 0034, toned down in 0036). It answers "how far am I?" first:
  * the sets ticked out of every set planned (warm-ups and cool-downs too: they are part of getting
- * through the session), big, beside volume and records. Under them a rail with one segment per
+ * through the session), big, with volume and records in one small row beside it, so the first
+ * exercise starts high on the screen. Under them a rail with one segment per
  * exercise, in plan order, each filling with lime as its sets are ticked, so the whole session
  * reads at a glance and the exercise in progress glows. Then the muscles row. A faint lime tint
  * falls from the top of the card.
@@ -26,7 +27,7 @@ export function WorkoutSummary({
   ready,
 }: {
   workout: Pick<Workout, 'exercises'>;
-  /** The scoreboard's side column: volume, records. */
+  /** The small row beside the progress: volume, records. */
   stats: readonly Stat[];
   bodyMassKg: number | null;
   /** False until the screen's slide-in ends: the muscle sums wait for it (ADR 0003). */
@@ -38,13 +39,12 @@ export function WorkoutSummary({
   const lit = done > 0;
   return (
     <ScorePanel>
-      <View style={{ flexDirection: 'row', paddingTop: t.space.sm }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.lg, paddingTop: t.space.sm, paddingHorizontal: t.space.md }}>
         <View
           accessible
           accessibilityRole="progressbar"
           accessibilityLabel={`${done} of ${total} sets ticked`}
           accessibilityValue={{ min: 0, max: total, now: done }}
-          style={{ flex: 1, paddingHorizontal: t.space.md, gap: t.space.xs, justifyContent: 'center' }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
             <Glyph name="layers" size={t.type.kickerGlyph} color={t.colors.accent} />
@@ -60,20 +60,8 @@ export function WorkoutSummary({
             </Figure>
           </View>
         </View>
-        <View style={{ flex: 1, borderLeftWidth: 1, borderColor: t.colors.line }}>
-          {stats.map((s, i) => (
-            <StatCell
-              key={s.label}
-              stat={s}
-              style={{
-                paddingHorizontal: t.space.md,
-                paddingTop: i === 0 ? 0 : t.space.xs,
-                paddingBottom: t.space.xs,
-                borderTopWidth: i === 0 ? 0 : 1,
-                borderColor: t.colors.line,
-              }}
-            />
-          ))}
+        <View style={{ flex: 1 }}>
+          <StatStrip stats={stats} size={t.type.section} />
         </View>
       </View>
       <ExerciseRail exercises={workout.exercises} />

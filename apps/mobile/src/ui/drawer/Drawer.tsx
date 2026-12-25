@@ -1,9 +1,10 @@
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, type ReactNode } from 'react';
-import { BackHandler, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Backdrop } from '../backdrop/Backdrop';
 import { glow } from '../energy';
 import { sheetRoom, useCovered } from '../keyboard/covered';
 import { KeypadScrollView } from '../keypad/KeypadScrollView';
@@ -59,15 +60,13 @@ export function Drawer({ header, children, heightRatio, scroll = true }: { heade
   const room = scroll ? sheetRoom(screenH, insets.top + t.space.md, h) : 0;
   const covered = useCovered();
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: m.off.value - Math.min(room, covered.value) }] }), [room]);
-  const scrim = useAnimatedStyle(() => ({ opacity: m.shown.value }));
+  const focused = useIsFocused();
   const ctx = useMemo(() => ({ close, rises: room }), [close, room]);
 
   return (
     <Ctx value={ctx}>
       <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-        <Animated.View style={[StyleSheet.absoluteFill, scrim]}>
-          <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.scrim }]} onPress={() => close()} accessibilityLabel="Close" />
-        </Animated.View>
+        <Backdrop progress={m.shown} dim live={focused} onPress={() => close()} />
         <Animated.View
           style={[
             {

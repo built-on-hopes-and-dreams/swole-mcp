@@ -19,7 +19,7 @@ export function IconButton({ glyph, size = 20, accessibilityLabel, ...p }: Omit<
         justifyContent: 'center',
         backgroundColor: pressed ? t.colors.raised : 'transparent',
         // Nothing to do here now (the last day, the last month): faded like a dimmed control.
-        opacity: p.disabled ? t.effects.focusDim : 1,
+        opacity: p.disabled ? t.effects.held : 1,
       })}
       accessibilityState={{ disabled: !!p.disabled }}
     >
