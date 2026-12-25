@@ -154,7 +154,7 @@ export async function use(round) {
     for (const until = Date.now() + 120_000; ; ) {
       const now = seen();
       form = now.some(like(/^Create account$/i));
-      if (form || now.some(like(/^(Start workout|End)$/i))) break;
+      if (form || now.some(like(/^(Start workout|Resume workout|End)$/i))) break;
       if (Date.now() > until) throw new Error(`the app never opened. On the screen: ${words()}`);
       await wait(700);
     }
@@ -166,7 +166,7 @@ export async function use(round) {
       tap(await find(/^sign in$/i, { kind: 'Button' }));
     }
     // The first sync, then Home.
-    await find(/^(Start workout|End|Not now|Skip|Allow|Don.t allow)$/i, { ms: 240_000 });
+    await find(/^(Start workout|Resume workout|End|Not now|Skip|Allow|Don.t allow)$/i, { ms: 240_000 });
     for (let i = 0; i < 4; i++) {
       const asks = seen().find(like(/^(Not now|Skip|Don.t allow|Maybe later)$/i));
       if (!asks) break;

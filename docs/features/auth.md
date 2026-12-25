@@ -1,14 +1,14 @@
 # Auth (sign in / create account)
 
-**Status:** in progress · **Owner area:** mobile, api, shared, db · ADR 0006
+**Status:** in progress · **Owner area:** mobile, api, shared, db · ADRs 0006, 0072
 
 ## What
-Users sign in or create an account with Google or email/password. A returning user lands in the app instantly. A dead session (refresh failed, or API 401) sends them back to sign-in.
+Users sign in or create an account with Google or email/password. A returning user lands in the app instantly. Only the sign-in server refusing to renew the session (or the user, or a deleted account) sends them back to sign-in; no network, a busy or waking server and an API 401 never do.
 
 ## Where
 - shared: `packages/shared/src/auth.ts` (providers, credentials, API error shape); `/me` schema lives in `profile.ts`
-- mobile: `src/auth/*` (client, session store, OAuth, password), `src/api/client.ts` (401 → sign out), `src/user/UserScope.tsx` (per-user storage + query cache), `src/app/_layout.tsx` (guards), `src/app/sign-in.tsx`
-- api: `src/auth/verify.ts` (JWKS), `src/auth/plugin.ts` (protected scope); `/me` is in `src/profile/routes.ts`
+- mobile: `src/auth/*` (client, `sessionStore` for where the session is kept, `verdict` for what ends it, OAuth, password), `src/api/request.ts` (401 → a new token, once), `src/user/UserScope.tsx` (per-user storage + query cache), `src/app/_layout.tsx` (guards), `src/app/sign-in.tsx`
+- api: `src/auth/verify.ts` (JWKS; `KeysUnavailable` → 503, never 401), `src/auth/plugin.ts` (protected scope); `/me` is in `src/profile/routes.ts`
 - db: `supabase/migrations/*_profiles.sql` (profile row created by a trigger, RLS)
 - config: `supabase/config.toml` `[auth]` (redirect `swole://**`, email confirm off, Google, OAuth server for agents). Pushed by `npm run deploy:db`, which sets the hosted Site URL to `API_PUBLIC_URL` (agents' consent page, docs/features/mcp.md); the app always passes its own `swole://` redirect.
 

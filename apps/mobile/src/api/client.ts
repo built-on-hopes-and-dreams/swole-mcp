@@ -1,22 +1,42 @@
-import { isAuthRetryableFetchError } from '@supabase/supabase-js';
+import type { Session } from '@supabase/supabase-js';
 import { commandOutputSchema, commandPath, type CommandInput, type CommandName, type CommandOutput } from '@swole/shared';
 import { signOut, useSession } from '../auth/session';
 import { forgetAccount } from '../data/forget';
 import { supabase } from '../auth/supabase';
+import { SecureStoreUnreadable } from '../auth/sessionStore';
+import { endsSession } from '../auth/verdict';
 import { env } from '../lib/env';
 import { createApi, type CallSession } from './request';
 
+const callSession = ({ data, error }: { data: { session: Session | null }; error: unknown }): CallSession => {
+  const s = data.session;
+  if (s?.access_token) return { token: s.access_token, userId: s.user.id };
+  return error && !endsSession(error) ? 'offline' : 'signed-out';
+};
+
+/** The phone's secure store can't be read now (auth/sessionStore.ts): like being offline, nothing is known to be wrong. */
+const unreadable = (e: unknown): CallSession => {
+  if (e instanceof SecureStoreUnreadable) return 'offline';
+  throw e;
+};
+const storedSession = () => supabase.auth.getSession().then(callSession, unreadable);
+
+const RENEW_AGAIN_MS = 60_000;
+let renewedAt = 0;
+
 /**
  * The only way the app calls the API (api/request.ts). Attaches the current access token (supabase-js
- * refreshes it if needed) and reads whose it is with it; a 401 signs that user out (router redirects).
+ * refreshes it if needed) and reads whose it is with it; a 401 asks the sign-in server for a new one.
  */
 export const api = createApi({
   baseUrl: env.apiBaseUrl,
-  session: async (): Promise<CallSession> => {
-    const { data, error } = await supabase.auth.getSession();
-    const s = data.session;
-    if (s?.access_token) return { token: s.access_token, userId: s.user.id };
-    return error && isAuthRetryableFetchError(error) ? 'offline' : 'signed-out';
+  session: storedSession,
+  renew: async () => {
+    // An API that refuses a token this new won't take the next one either.
+    if (Date.now() - renewedAt < RENEW_AGAIN_MS) return storedSession();
+    const next = await supabase.auth.refreshSession().then(callSession, unreadable);
+    if (typeof next === 'object') renewedAt = Date.now();
+    return next;
   },
   signedInUser: () => useSession.getState().user?.id ?? null,
   forgetAccount,

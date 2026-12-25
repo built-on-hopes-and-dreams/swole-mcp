@@ -2,21 +2,33 @@ import 'react-native-url-polyfill/auto';
 import '../lib/crypto-polyfill';
 import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { createClient, type SupportedStorage } from '@supabase/supabase-js';
+import Storage from 'expo-sqlite/kv-store';
+import { createClient } from '@supabase/supabase-js';
 import { env } from '../lib/env';
+import { createSessionStore, type SecureSlot } from './sessionStore';
+import { verdictFetch } from './verdict';
 
 /** Session lives in the OS keystore (device-level, not per-user: it *decides* the user). */
 export const SESSION_STORAGE_KEY = 'swole.auth';
 
-const secureStorage: SupportedStorage = {
-  getItem: (key) => SecureStore.getItem(key),
-  setItem: (key, value) => SecureStore.setItem(key, value),
-  removeItem: (key) => SecureStore.deleteItemAsync(key),
-};
+const slot = (key: string, options?: SecureStore.SecureStoreOptions): SecureSlot => ({
+  get: () => SecureStore.getItem(key, options),
+  set: (value) => SecureStore.setItem(key, value, options),
+  remove: () => SecureStore.deleteItemAsync(key, options),
+});
+
+export const sessionStore = createSessionStore({
+  key: SESSION_STORAGE_KEY,
+  slots: [slot(SESSION_STORAGE_KEY), slot(`${SESSION_STORAGE_KEY}.copy`, { keychainService: 'swole.auth.copy' })],
+  probe: slot('swole.auth.probe', { keychainService: 'swole.auth.probe' }),
+  other: slot,
+  plain: Storage,
+});
 
 export const supabase = createClient(env.supabaseUrl, env.supabasePublishableKey, {
+  global: { fetch: verdictFetch((input, init) => fetch(input, init)) },
   auth: {
-    storage: secureStorage,
+    storage: sessionStore,
     storageKey: SESSION_STORAGE_KEY,
     autoRefreshToken: true,
     persistSession: true,

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { ACCOUNT_DELETED } from '@swole/shared';
+import { ACCOUNT_DELETED, SIGN_IN_UNCHECKED } from '@swole/shared';
 import { ApiError, createApi, type CallSession } from './request';
 
 const A = '00000000-0000-4000-8000-0000000000a1';
@@ -19,6 +19,7 @@ function app(first: string) {
   const api = createApi({
     baseUrl: 'https://api.test',
     session: async (): Promise<CallSession> => (user ? { token: `token of ${user}`, userId: user } : 'signed-out'),
+    renew: async () => assert.fail('no new token is asked for'),
     signedInUser: () => user,
     forgetAccount: (id) => void marked.push(id),
     signOut: async () => {
@@ -78,4 +79,60 @@ test('a late 401 for an expired session of an account signed out since does not 
   await assert.rejects(call, (e: unknown) => e instanceof ApiError && e.status === 401 && e.code === undefined);
   assert.deepEqual(a.marked, []);
   assert.deepEqual(a.signedOut, []);
+});
+
+/** An app on a server that answers from a list, with a sign-in server that answers `renewed`. */
+function scripted(answers: Response[], renewed: CallSession) {
+  let user: string | null = A;
+  let token = 'old';
+  const sent: string[] = [];
+  let renewals = 0;
+  const api = createApi({
+    baseUrl: 'https://api.test',
+    session: async () => (user ? { token, userId: user } : 'signed-out'),
+    renew: async () => {
+      renewals++;
+      if (typeof renewed === 'object') token = renewed.token;
+      return renewed;
+    },
+    signedInUser: () => user,
+    forgetAccount: () => assert.fail('nothing is deleted'),
+    signOut: async () => void (user = null),
+    fetch: async (_url, init) => {
+      sent.push((init.headers as Record<string, string>).Authorization!);
+      return answers.shift() ?? assert.fail('one call too many');
+    },
+  });
+  return { api, sent, user: () => user, renewals: () => renewals };
+}
+const refused = () => json(401, { error: 'unauthorized', message: 'Invalid or expired token' });
+
+test('a refused token is renewed and the call made again: nobody is signed out', async () => {
+  const s = scripted([refused(), json(200, { ok: true })], { token: 'new', userId: A });
+  assert.deepEqual(await s.api('/v1/sync/push', z.object({ ok: z.boolean() }), { method: 'POST', body: '{"a":1}' }), { ok: true });
+  assert.deepEqual(s.sent, ['Bearer old', 'Bearer new']);
+  assert.equal(s.user(), A);
+});
+
+test('an API that refuses a new token too is an error, not a sign-out', async () => {
+  const s = scripted([refused(), refused()], { token: 'new', userId: A });
+  await assert.rejects(s.api('/v1/me', z.unknown()), (e: unknown) => e instanceof ApiError && e.status === 401);
+  assert.equal(s.user(), A);
+  assert.equal(s.renewals(), 1);
+});
+
+test('no answer from the sign-in server keeps the user; its refusal alone signs out', async () => {
+  const offline = scripted([refused()], 'offline');
+  await assert.rejects(offline.api('/v1/me', z.unknown()), (e: unknown) => e instanceof ApiError && e.status === 0);
+  assert.equal(offline.user(), A);
+  const over = scripted([refused()], 'signed-out');
+  await assert.rejects(over.api('/v1/me', z.unknown()), (e: unknown) => e instanceof ApiError && e.status === 401);
+  assert.equal(over.user(), null);
+});
+
+test("a server that couldn't check the token (503) changes nothing", async () => {
+  const s = scripted([json(503, { error: 'unavailable', code: SIGN_IN_UNCHECKED, message: 'later' })], 'signed-out');
+  await assert.rejects(s.api('/v1/me', z.unknown()), (e: unknown) => e instanceof ApiError && e.status === 503 && e.code === SIGN_IN_UNCHECKED);
+  assert.equal(s.user(), A);
+  assert.equal(s.renewals(), 0);
 });

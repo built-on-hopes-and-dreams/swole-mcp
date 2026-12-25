@@ -33,17 +33,25 @@ const running = () => {
     return false;
   }
 };
+const HOME = like(/^(Start workout|Resume workout|End)$/i);
+const FORM = like(/^Create account$/i);
 /** Opens the app and watches it for a while: an answer that signs out can take a moment to come. */
-const back = async (name, watch = 25_000) => {
+const back = async (name, { watch = 25_000, out: expected = false } = {}) => {
   open();
   restarted();
-  await find(/^(Create account|Start workout|End)$/i, { ms: 90_000 }).catch(() => {});
-  for (const until = Date.now() + watch; Date.now() < until; await wait(2000)) if (seen().some(like(/^Create account$/i))) break;
+  await find(/^(Create account|Start workout|Resume workout|End)$/i, { ms: 90_000 });
+  for (const until = Date.now() + watch; Date.now() < until; await wait(2000)) if (seen().some(FORM)) break;
   picture(name);
-  const out = seen().some(like(/^Create account$/i));
+  const now = seen();
+  const out = now.some(FORM);
   console.log(`${name}: ${out ? 'SIGNED OUT' : 'still signed in'} | sessions on the server: ${sql('select count(*) from auth.sessions')} | ${words().slice(0, 300)}`);
-  if (out) faults.push(`${name}: signed out`);
-  return !out;
+  if (!out && !now.some(HOME)) faults.push(`${name}: neither signed in nor out`);
+  if (out !== expected) faults.push(`${name}: ${out ? 'signed out' : 'still signed in'}`);
+};
+/** The sign-in server, stopped or started. */
+const signInServer = (what) => {
+  const id = execFileSync('docker', ['ps', '-aq', '--filter', 'name=supabase_auth'], { encoding: 'utf8' }).trim();
+  execFileSync('docker', [what, id]);
 };
 const api = async (extra = {}) => {
   try {
@@ -75,9 +83,11 @@ await use(async () => {
   // The phone's own hourly run comes while the app is closed, renews the sign-in, and ends.
   await leave({ killed: true });
   await hoursPass();
-  const jobs = [...sh('dumpsys', 'jobscheduler', APP).matchAll(/JOB #u0a\d+\/(\d+)/g)].map((m) => m[1]);
-  console.log(`background jobs: ${jobs.join(', ') || 'none'}`);
-  for (const id of new Set(jobs)) console.log(sh('cmd', 'jobscheduler', 'run', '-f', APP, id).trim());
+  // WorkManager's jobs: "JOB @androidx.work.systemjobscheduler@#u0a192/3: …".
+  const listed = sh('dumpsys', 'jobscheduler', APP);
+  const jobs = [...listed.matchAll(/JOB (?:@([^@\s]+)@|([\w.]+):)?#?u0a\d+\/(\d+)/g)];
+  if (!jobs.length) faults.push(`no background run was planned: ${listed.slice(0, 600)}`);
+  for (const [, at, name, id] of jobs) console.log(`background job ${id}: ${sh('cmd', 'jobscheduler', 'run', '-f', ...(at ?? name ? ['-n', at ?? name] : []), APP, id).trim()}`);
   await wait(20_000);
   console.log(`after the background run, in memory: ${running()} | ${logged(/BackgroundTask|TaskService|TaskManager/).slice(-12).join(' ~ ').slice(0, 1500)}`);
   console.log(`renewals: ${sql("select count(*) from auth.refresh_tokens where created_at > now() - interval '1 minute'")}`);
@@ -96,19 +106,29 @@ await use(async () => {
   await leave({ killed: true });
   await hoursPass();
   await api({ NODE_OPTIONS: `--import ${process.cwd()}/scripts/device/no-keys.mjs`, NO_KEYS_MS: '60000' });
-  const kept = await back('the-server-just-woke', 40_000);
-  console.log(`workouts under way on the server: ${sql('select count(*) from app.workouts where ended_at is null')}`);
-  if (!kept) process.exitCode = 1;
+  await back('the-server-just-woke', { watch: 90_000 });
+  const under = sql('select count(*) from app.workouts where ended_at is null');
+  console.log(`workouts under way on the server: ${under}`);
+  if (under !== '1') faults.push('the workout begun with no server never reached it');
+
+  // Supabase itself is down when the app comes back.
+  await leave({ killed: true });
+  await hoursPass();
+  signInServer('stop');
+  await back('the-sign-in-server-is-down');
+  signInServer('start');
+
+  // And the one thing that does end it: the session is over on the sign-in server.
+  await leave({ killed: true });
+  await hoursPass();
+  sql('delete from auth.sessions');
+  await back('the-session-is-over', { watch: 60_000, out: true });
 }).catch((e) => faults.push(e.message));
 
-// Signed out or not, what was written must be there: signs in again when it has to.
-await wait(45_000);
+// After signing in again the phone still has what it had.
 await use(async () => {
-  await wait(20_000);
+  await find(/^Resume workout$/i);
   picture('signed-in-again');
-  const under = sql('select count(*) from app.workouts where ended_at is null');
-  console.log(`after signing in again | workouts under way on the server: ${under} | ${words().slice(0, 600)}`);
-  if (under !== '1') faults.push('the workout begun with no server never reached it');
 }).catch((e) => faults.push(e.message));
 
 if (faults.length) {

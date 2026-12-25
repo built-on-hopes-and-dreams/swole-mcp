@@ -20,7 +20,7 @@ import { HealthIntent } from '../../modules/health-intent';
 /**
  * Auth gate = two guards derived from one piece of state. The session is read synchronously from
  * the keystore, so a returning user lands in the app on the first frame; server verdicts
- * (refresh failure, API 401) flip `user` to null and the guard redirects.
+ * (the sign-in server ending the session) flip `user` to null and the guard redirects.
  */
 function RootNavigator() {
   const signedIn = useSession((s) => s.user !== null);

@@ -34,14 +34,21 @@ export const credentialsSchema = z.object({
 });
 export type Credentials = z.infer<typeof credentialsSchema>;
 
-/** Body of every non-2xx API response. A 401 always means "session is invalid: sign out". */
+/**
+ * Body of every non-2xx API response. A 401 means "this access token won't do": the app asks the sign-in
+ * server for a new one, and only that server ends a session (ADR 0072). A server that can't tell (it couldn't
+ * fetch the keys it checks tokens with) answers 503 `sign_in_unchecked`, never 401.
+ */
 export const apiErrorSchema = z.object({
-  error: z.enum(['unauthorized', 'forbidden', 'not_found', 'bad_request', 'conflict', 'rate_limited', 'internal']),
+  error: z.enum(['unauthorized', 'forbidden', 'not_found', 'bad_request', 'conflict', 'rate_limited', 'internal', 'unavailable']),
   /** Machine-readable reason, e.g. 'username_taken', 'username_locked', 'profile_incomplete'. */
   code: z.string().optional(),
   message: z.string(),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+/** The 503's code when the server couldn't check who is calling: nothing is wrong with the session. */
+export const SIGN_IN_UNCHECKED = 'sign_in_unchecked';
 
 /**
  * Account deletion (build spec §11): POST /v1/account/delete. The user confirms by typing their

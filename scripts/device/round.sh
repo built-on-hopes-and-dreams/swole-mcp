@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens` or `away`.
+out="$RUNNER_TEMP/device"
+case "$1" in
+  away) node scripts/device/away.mjs "$out/away" ;;
+  screens)
+    # Each part runs even when one before it failed, so one run shows everything.
+    failed=0
+    node scripts/device/front.mjs "$out/front" || failed=1
+    node scripts/device/training.mjs "$out/training" || failed=1
+    node scripts/device/drive.mjs "$out" || failed=1
+    exit $failed
+    ;;
+  *) echo "no round called $1" >&2; exit 1 ;;
+esac

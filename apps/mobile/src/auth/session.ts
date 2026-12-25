@@ -1,36 +1,23 @@
-import * as SecureStore from 'expo-secure-store';
 import { create } from 'zustand';
-import type { Session } from '@supabase/supabase-js';
-import { SESSION_STORAGE_KEY, supabase } from './supabase';
+import { SESSION_STORAGE_KEY, sessionStore, supabase } from './supabase';
+import { toUser, type SessionUser } from './sessionStore';
+
+export type { SessionUser };
 
 /**
  * Auth state = a pure function of the locally stored Supabase session, plus server verdicts.
  *
  *   stored session ──sync read──▶ user (instant gate decision, no network)
  *   supabase events (SIGNED_IN/OUT, TOKEN_REFRESHED) ──▶ user
- *   an API 401 for the signed-in user's token ──▶ signOut ──▶ SIGNED_OUT ──▶ user = null
+ *   the sign-in server refusing to renew it ──▶ SIGNED_OUT ──▶ user = null
+ *
+ * Nothing else signs out but the user and a deleted account (ADR 0072): an API 401 asks for a new token
+ * (api/request.ts), and no answer is never a refusal (auth/verdict.ts).
  *
  * Screens never navigate on auth changes: the router's guards derive from `user`.
  */
-export interface SessionUser {
-  id: string;
-  email: string | null;
-}
-
-const toUser = (s: Pick<Session, 'user'> | null | undefined): SessionUser | null =>
-  s?.user?.id ? { id: s.user.id, email: s.user.email ?? null } : null;
-
-/** Synchronous read of the persisted session so the first frame already knows who is signed in. */
-function readStoredUser(): SessionUser | null {
-  try {
-    const raw = SecureStore.getItem(SESSION_STORAGE_KEY);
-    return raw ? toUser(JSON.parse(raw)) : null;
-  } catch {
-    return null;
-  }
-}
-
-export const useSession = create<{ user: SessionUser | null }>(() => ({ user: readStoredUser() }));
+/** Who is signed in, read at once from the phone, so the first frame already knows. */
+export const useSession = create<{ user: SessionUser | null }>(() => ({ user: sessionStore.signedIn() }));
 
 const setUser = (user: SessionUser | null) => {
   if (useSession.getState().user?.id !== user?.id) useSession.setState({ user });
@@ -54,7 +41,7 @@ function signedOut() {
 
 const beforeSignOutTasks = new Set<() => Promise<unknown>>();
 /**
- * Runs while the session still works, before a sign-out the app starts (the button or a 401):
+ * Runs while the session still works, before a sign-out the app starts (the button, or a deleted account):
  * tell the server to stop sending this phone that user's pushes. At most a few seconds, so a dead
  * network never holds the sign-out; a 401 inside one doesn't start these again.
  */
@@ -81,7 +68,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   }
 });
 
-/** User-initiated logout, and the reaction to any 401. Local data stays in that user's own store. */
+/** The user's own sign-out, and what follows when their session or account is over. Local data stays in that user's own store. */
 export async function signOut() {
   if (!leaving && beforeSignOutTasks.size) {
     leaving = true;
@@ -93,6 +80,10 @@ export async function signOut() {
   }
   try {
     await supabase.auth.signOut({ scope: 'local' });
+  } catch (e) {
+    // It couldn't read the session to end it on the server; on this phone it ends all the same.
+    console.warn('sign-out: the server was not told', e);
+    await sessionStore.removeItem(SESSION_STORAGE_KEY);
   } finally {
     setUser(null); // even if the network call failed
     signedOut();

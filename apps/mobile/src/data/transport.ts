@@ -1,6 +1,6 @@
 /**
  * The engine's server (build spec §5): the sync endpoints and the catalogue releases, through the
- * app's one API client (a 401 signs out there; an `ApiError` carries the status and the API's code,
+ * app's one API client (a 401 gets a new token there; an `ApiError` carries the status and the API's code,
  * which the engine reads as a TransportError). A server-only command is a pushed mutation too
  * (engine.online). Each call passes on the engine's signal to fetch, so a call the engine ends
  * (its user's data closing, or no answer in time) is aborted, not left to run.

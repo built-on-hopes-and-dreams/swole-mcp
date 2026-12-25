@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
-import type { ApiError } from '@swole/shared';
-import type { AuthClaims, TokenVerifier } from './verify.js';
+import { SIGN_IN_UNCHECKED, type ApiError } from '@swole/shared';
+import { KeysUnavailable, type AuthClaims, type TokenVerifier } from './verify.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -12,13 +12,21 @@ declare module 'fastify' {
 const unauthorized = (reply: FastifyReply, message: string) =>
   reply.code(401).send({ error: 'unauthorized', message } satisfies ApiError);
 
-/** The request's bearer token, verified, or why there is none. */
-export async function bearer(verify: TokenVerifier, req: FastifyRequest): Promise<{ claims: AuthClaims; token: string } | { error: string; missing: boolean }> {
+/** We couldn't check who is calling: try again. Never a 401, which would say something about their session. */
+export const unchecked = (reply: FastifyReply) =>
+  reply.code(503).header('retry-after', '5').send({ error: 'unavailable', code: SIGN_IN_UNCHECKED, message: "Swole couldn't check your sign-in just now. Try again in a moment." } satisfies ApiError);
+
+/** The request's bearer token, verified, or why there is none (`unchecked`: we couldn't tell). */
+export async function bearer(verify: TokenVerifier, req: FastifyRequest): Promise<{ claims: AuthClaims; token: string } | { error: string; missing: boolean; unchecked?: boolean }> {
   const [scheme, token] = (req.headers.authorization ?? '').split(' ');
   if (scheme !== 'Bearer' || !token) return { error: 'Missing bearer token', missing: true };
   try {
     return { claims: await verify(token), token };
   } catch (err) {
+    if (err instanceof KeysUnavailable) {
+      req.log.error({ err: err.message, cause: String(err.cause) }, "couldn't check a token");
+      return { error: err.message, missing: false, unchecked: true };
+    }
     req.log.info({ err: (err as Error).message }, 'rejected token');
     return { error: 'Invalid or expired token', missing: false };
   }
@@ -41,7 +49,7 @@ export const protectedScope =
     app.decorateRequest('auth', null as unknown as FastifyRequest['auth']);
     app.addHook('onRequest', async (req, reply) => {
       const b = await bearer(verify, req);
-      if ('error' in b) return unauthorized(reply, b.error);
+      if ('error' in b) return b.unchecked ? unchecked(reply) : unauthorized(reply, b.error);
       if (!o.allowAgents && isAgentToken(b.claims))
         return reply.code(403).send({ error: 'forbidden', code: 'agent_token', message: 'Agents reach your data through the MCP endpoint only.' } satisfies ApiError);
       req.auth = b;

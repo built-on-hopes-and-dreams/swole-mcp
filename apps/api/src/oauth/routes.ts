@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { consentRequestSchema, type ApiError } from '@swole/shared';
-import { bearer, isAgentToken } from '../auth/plugin.js';
+import { bearer, isAgentToken, unchecked } from '../auth/plugin.js';
 import type { TokenVerifier } from '../auth/verify.js';
 import { ScopeRequiresError, type AccessStore } from '../agents/store.js';
 import { GatewayError, type OAuthGateway } from './gateway.js';
@@ -39,6 +39,7 @@ export const oauthRoutes =
 
     app.post('/oauth/approve', async (req, reply) => {
       const b = await bearer(o.verify, req);
+      if ('error' in b && b.unchecked) return unchecked(reply);
       if ('error' in b) return reply.code(401).send({ error: 'unauthorized', message: b.error } satisfies ApiError);
       if (isAgentToken(b.claims)) return reply.code(403).send({ error: 'forbidden', message: 'Sign in with your own account to approve an agent.' } satisfies ApiError);
       const body = consentRequestSchema.safeParse(req.body);

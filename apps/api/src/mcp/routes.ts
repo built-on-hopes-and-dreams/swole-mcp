@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import { McpServer, createMcpHandler, type AuthInfo, type StandardSchemaWithJSON } from '@modelcontextprotocol/server';
 import { AGENT_COMMANDS, SET_TYPES, agentOutputSchema, type ApiError } from '@swole/shared';
-import { bearer, isAgentToken } from '../auth/plugin.js';
+import { bearer, isAgentToken, unchecked } from '../auth/plugin.js';
 import type { TokenVerifier } from '../auth/verify.js';
 import type { ResolvePrincipal } from '../commands/principal.js';
 import { runCommand, type Principal } from '../commands/runner.js';
@@ -131,6 +131,7 @@ export const mcpRoutes =
 
     const serve = async (req: FastifyRequest, reply: FastifyReply) => {
       const b = await bearer(o.verify, req);
+      if ('error' in b && b.unchecked) return unchecked(reply);
       if ('error' in b) return b.missing ? challenge(reply) : challenge(reply, 'invalid_token', b.error);
       if (!isAgentToken(b.claims))
         return reply.code(403).send({ error: 'forbidden', code: 'not_an_agent', message: 'The MCP endpoint takes tokens issued to agents through sign-in, not the app session.' } satisfies ApiError);
