@@ -8,7 +8,7 @@ import type { Engine, GroupCommand } from '../../data/engine';
 import { notices } from '../../ui/notice/notices';
 import { snackbar } from '../../ui/snackbar/snackbar';
 import { atOnDay } from './days';
-import { waterText, type DietUnits } from './format';
+import { cupText, type DietUnits } from './format';
 
 /** Runs one command and offers to undo it. Returns its output, or null when nothing changed. */
 export async function undoable<N extends CommandName>(engine: Engine, name: N, input: CommandInput<N>, message: string): Promise<unknown> {
@@ -56,7 +56,7 @@ export const logStack = (engine: Engine, s: { id: string; name: string; localTim
 /** Takes back the water drunk last on a day (get_day lists it in the order it was drunk), naming how much, with Undo. */
 export function takeBackWater(engine: Engine, water: readonly { id: string; volumeM3: number }[], units: DietUnits) {
   const last = water[water.length - 1];
-  return last ? undoable(engine, 'delete_water_entry', { entryId: last.id }, `Took back ${waterText(last.volumeM3, units)} of water`) : Promise.resolve(null);
+  return last ? undoable(engine, 'delete_water_entry', { entryId: last.id }, `Took back ${cupText(last.volumeM3, units)} of water`) : Promise.resolve(null);
 }
 
 /**

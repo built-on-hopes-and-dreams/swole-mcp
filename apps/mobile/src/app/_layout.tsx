@@ -13,6 +13,7 @@ import { PickerHost } from '../ui/picker/PickerHost';
 import { FloatHost } from '../ui/float/FloatHost';
 import { deleteDeletedAccounts, deviceCatalog } from '../data/open';
 import { HealthIntent } from '../../modules/health-intent';
+import { SystemBars } from '../../modules/system-bars';
 
 /**
  * Auth gate = two guards derived from one piece of state. The session is read synchronously from
@@ -49,9 +50,12 @@ function useHealthPrivacyIntent() {
   }, [ready]);
 }
 
-/** The status bar's icons, readable on the theme's page. */
-function Bar() {
-  return <StatusBar style={useTheme().scheme === 'dark' ? 'light' : 'dark'} />;
+/** The phone's own icons over and under the app, readable on the theme's page. */
+function Bars() {
+  const { scheme } = useTheme();
+  useEffect(() => SystemBars?.setDarkIcons(scheme === 'light'), [scheme]);
+  // On Android expo-status-bar would set the same icons a second way, which doesn't work there.
+  return SystemBars ? null : <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />;
 }
 
 export default function RootLayout() {
@@ -67,7 +71,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>
         <ThemeProvider>
-          <Bar />
+          <Bars />
           <BlurOutside>
             <FloatHost>
               <PickerHost>

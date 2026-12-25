@@ -10,8 +10,8 @@ The user: "can you add a themes view. keep the current green theme, and add anot
   measures all bundled themes share (`theme/measures.ts`), and may change any of them. `THEMES` in `ThemeProvider.tsx` lists them. A third theme is one more set, with nothing to change in a screen.
 - **Slate** is light: white cards on pale blue-grey, slate blue for action. `theme.test.ts` holds every bundled theme to the same contrast: text 4.5:1 on canvas, surface and raised, outlines and medals 3:1,
   a filled button's words 4.5:1 at both ends of its gradient.
-- **What was dark by habit now follows the theme:** `scheme` sets the status bar's icons, the system's dialogs, the wheels and how glass blurs; `colors.light` is the light from above on glass and cards;
-  shadows use `shade`, never `scrim`. Slate's scrim is pale, so the words that stay above it are readable.
+- **What was dark by habit now follows the theme:** `scheme` sets the icons of the phone's bars (the native module `system-bars`), the system's dialogs, the wheels and how glass blurs; `colors.light` is the light from above on glass and cards;
+  shadows use `shade`, never `scrim`; what opens over the app is `panel`; what is past a target is `over`. Slate's scrim is pale, so the words that stay above it are readable.
 - **A QR code is dark on light in every theme**; many cameras can't read the reverse.
 - **The choice stays on the phone** (`theme/chosen.ts`, the key-value store, read before the first frame), not in the account: it needs no database change, works signed out, and two phones may differ.
 - **The preview is the theme.** `ThemeCard` draws a small Home inside `Themed`, with the app's own looks, so it reads the values it shows.

@@ -24,8 +24,8 @@ export function TargetBar({ label, value, target, most = 0, text, tall }: { labe
       </View>
       {full > 0 ? (
         <View style={{ flexDirection: 'row', gap: above ? t.effects.stroke : 0, height: tall ? t.space.sm + t.space.xs : t.effects.rail, borderRadius: t.radius.pill, backgroundColor: above ? 'transparent' : t.colors.raised, overflow: 'hidden' }}>
-          <View style={{ width: above ? undefined : `${reached * 100}%`, flex: above ? reached : undefined, borderRadius: t.radius.pill, ...(target ? accentFill(t) : { backgroundColor: t.colors.inkMuted }) }} />
-          {above ? <View style={{ flex: 1 - reached, borderRadius: t.radius.pill, backgroundColor: t.colors.over }} /> : null}
+          <View style={{ width: `${reached * 100}%`, flexShrink: 1, borderRadius: t.radius.pill, ...(target ? accentFill(t) : { backgroundColor: t.colors.inkMuted }) }} />
+          {above ? <View style={{ flex: 1, borderRadius: t.radius.pill, backgroundColor: t.colors.over }} /> : null}
         </View>
       ) : null}
     </View>
