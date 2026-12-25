@@ -15,7 +15,7 @@ Profile → Health Connect (Apple Health on iPhone) links the phone's health sto
 - The link, change tokens, Not imported list, import runs and the write-back ledger live in the signed-in user's phone-only drafts: another account on the phone starts unlinked.
 - Linking needs both DPDP consents: the health-data notice (also the Lifestyle tab's first use) and the store's own; without the health-data one the commands refuse and the importer reads nothing (ADR 0057).
 - Heart rate is read only as one 5-minute aggregate per sleep window; lowest heart rate is always ours.
-- Background: `expo-background-task`, asked for every 60 minutes (the OS decides); the foreground import on open is what makes last night show at once.
+- Background: `expo-background-task`, asked for every 60 minutes (the OS decides), defined from the entry file `apps/mobile/index.ts` (a start with no screen loads no route); the foreground import on open is what makes last night show at once.
 
 ## Gotchas
 - Native modules: react-native-health-connect 5.2 (+ its plugin, expo-build-properties), @kingstinct/react-native-healthkit + react-native-nitro-modules, expo-background-task, expo-task-manager. Any change needs a native rebuild.

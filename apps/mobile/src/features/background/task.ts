@@ -7,8 +7,8 @@
  * on the phone and goes at the next foreground. The OS decides when it runs; the foreground import on
  * opening the app is what makes last night show at once.
  *
- * The task is defined when this module loads, which the root layout does at the top of the bundle, as
- * expo-task-manager requires (the OS may start the JS bundle for the task alone).
+ * The task is defined when this module loads, which the app's entry file (`index.ts`) does, not a route:
+ * the OS may start the JS bundle for the task alone, and then no route loads.
  */
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
