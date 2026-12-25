@@ -26,6 +26,8 @@ const leave = async ({ killed }) => {
   await wait(1000);
   console.log(`left the app; still in memory: ${running()}`);
 };
+/** Sets the phone's clock this far ahead of the real one. */
+const clock = (aheadMs) => console.log(`clock ${aheadMs / 60_000} min ahead: ${sh('su', '0', 'cmd', 'alarm', 'set-time', String(Date.now() + aheadMs)).trim()} ${sh('date').trim()}`);
 const running = () => {
   try {
     return !!sh('pidof', APP).trim();
@@ -83,14 +85,19 @@ await use(async () => {
   // The phone's own hourly run comes while the app is closed, renews the sign-in, and ends.
   await leave({ killed: true });
   await hoursPass();
+  // It holds a run back until its hour has passed on the phone's own clock, so that hour passes too.
+  clock(61 * 60_000);
   // WorkManager's jobs: "JOB @androidx.work.systemjobscheduler@#u0a192/3: …".
   const listed = sh('dumpsys', 'jobscheduler', APP);
   const jobs = [...listed.matchAll(/JOB (?:@([^@\s]+)@|([\w.]+):)?#?u0a\d+\/(\d+)/g)];
   if (!jobs.length) faults.push(`no background run was planned: ${listed.slice(0, 600)}`);
   for (const [, at, name, id] of jobs) console.log(`background job ${id}: ${sh('cmd', 'jobscheduler', 'run', '-f', ...(at ?? name ? ['-n', at ?? name] : []), APP, id).trim()}`);
-  await wait(20_000);
-  console.log(`after the background run, in memory: ${running()} | ${logged(/BackgroundTask|TaskService|TaskManager/).slice(-12).join(' ~ ').slice(0, 1500)}`);
-  const renewed = sql("select count(*) from auth.refresh_tokens where created_at > now() - interval '1 minute'");
+  // Starting the app from nothing with no screen takes this phone a while.
+  for (const until = Date.now() + 90_000; Date.now() < until && sql("select count(*) from auth.refresh_tokens where created_at > now() - interval '2 minutes'") === '0'; ) await wait(3000);
+  await wait(5000);
+  console.log(`after the background run, in memory: ${running()} | ${logged(/BackgroundTask|TaskService|WM-/).slice(-12).join(' ~ ').slice(0, 1500)}`);
+  clock(0);
+  const renewed = sql("select count(*) from auth.refresh_tokens where created_at > now() - interval '3 minutes'");
   console.log(`renewals: ${renewed}`);
   if (renewed === '0') faults.push('the background run renewed nothing');
   await hoursPass();
