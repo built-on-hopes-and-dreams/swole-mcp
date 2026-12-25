@@ -88,6 +88,7 @@ describe('the move to one measurements table, with rows in the old ones', { skip
   test('the old tables are set aside with every row, out of reach of the app, and none of their triggers runs', () => {
     const count = (table: string) => one(`select count(*) from old_measurements.${table};`);
     assert.deepEqual(['weigh_ins', 'circumference_readings', 'tracked_sites', 'measurement_sites', 'profile_stature', 'stature_unit'].map(count), ['2', '2', '2', '2', '1', '1']);
+    assert.equal(one(`select count(*) from old_measurements.change_rows where tbl = 'weigh_ins' and before ->> 'mass_kg' = '69';`), '1', 'the log of them as it was');
     for (const role of ['anon', 'authenticated', 'service_role', 'swole_api']) assert.equal(one(`select has_schema_privilege('${role}', 'old_measurements', 'usage');`), 'f', role);
     assert.equal(one(`select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = 'old_measurements'::regnamespace and not t.tgisinternal and t.tgenabled <> 'D';`), '0');
   });
@@ -114,6 +115,6 @@ describe('the move to one measurements table, with rows in the old ones', { skip
   test("deleting an account, as the API does it, takes its rows set aside along", () => {
     one(`begin; set local role swole_api; select sync.begin(${q(A)}, 'app', '00000000-0000-4000-8000-0000000000c1', 'app', null, null, null); select app.delete_account(); commit;`);
     one(`delete from auth.users where id = ${q(A)};`);
-    for (const table of ['weigh_ins', 'circumference_readings', 'tracked_sites', 'profile_stature', 'stature_unit']) assert.equal(one(`select count(*) from old_measurements.${table};`), '0', table);
+    for (const table of ['weigh_ins', 'circumference_readings', 'tracked_sites', 'profile_stature', 'stature_unit', 'change_rows']) assert.equal(one(`select count(*) from old_measurements.${table};`), '0', table);
   });
 });

@@ -6,6 +6,8 @@
 -- Not a command: purging is on, so nothing here is stamped or logged (phones take a new snapshot: SYNC_PROTOCOL 3).
 select set_config('swole.purging', 'on', false);
 -- The server still runs: nothing is written to these between the copy and the drop.
+-- Behind a long transaction it gives up after 15 s and changes nothing, instead of holding everyone up; run again.
+select set_config('lock_timeout', '15s', false);
 do $$ begin
   lock table app.accounts, app.profiles, app.weigh_ins, app.circumference_readings, app.tracked_sites, app.workouts in access exclusive mode;
 end $$;
@@ -118,6 +120,11 @@ create table old_measurements.profile_stature as select owner_id, stature_m, ver
 alter table old_measurements.profile_stature add primary key (owner_id), add foreign key (owner_id) references app.accounts on delete cascade;
 create table old_measurements.stature_unit as select * from app.unit_preferences where quantity_id = 'stature';
 alter table old_measurements.stature_unit add primary key (owner_id), add foreign key (owner_id) references app.accounts on delete cascade;
+-- The changes to them as they were logged, before the log is rewritten below.
+create table old_measurements.change_rows as select * from sync.change_rows
+  where tbl in ('weigh_ins', 'circumference_readings', 'tracked_sites', 'profiles')
+     or (tbl = 'unit_preferences' and row_key ->> 'quantity_id' = 'stature');
+alter table old_measurements.change_rows add foreign key (owner_id) references app.accounts on delete cascade;
 
 -- Height is shown in the unit of every other length (inches read as feet and inches): one choice, not two.
 delete from app.unit_preferences where quantity_id = 'stature';
@@ -239,3 +246,4 @@ begin
 end $$;
 
 select set_config('swole.purging', '', false);
+select set_config('lock_timeout', '0', false);
