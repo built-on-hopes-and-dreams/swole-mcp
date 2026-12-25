@@ -15,8 +15,9 @@ import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Field } from '../../../../ui/Field';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
+import { FormGroup } from '../../../../ui/FormGroup';
+import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Label } from '../../../../ui/Text';
-import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
 /** A saved meal's name and foods (D-2). A live editor: an agent's change while it is open reloads or asks (ADR 0030). */
@@ -80,21 +81,25 @@ function Editor({ meal, version }: { meal: SavedMeal | null; version: string | n
             />
           ) : null}
           <LiveMark field={{ tbl: 'saved_meals', col: 'name' }}>
+<FormGroup>
             <Field label="Name" value={name} onChangeText={setName} maxLength={80} placeholder="Usual breakfast" autoFocus={!meal} />
+</FormGroup>
           </LiveMark>
           <LiveMark field={{ tbl: 'saved_meal_items' }}>
             <ItemsEditor engine={engine} items={items} onChange={setItems} units={units} placeholder="Add a food: poha, chai…" />
           </LiveMark>
           {!items.length ? <Label>Add at least one food.</Label> : null}
           {meal ? (
-            <TextButton
-              label="Delete this saved meal"
-              tone="muted"
+            <NavList>
+<NavRow
+              title="Delete this saved meal"
+              tone="danger"
               onPress={() => {
                 router.back();
                 void undoable(engine, 'delete_saved_meal', { savedMealId: meal.id }, `Deleted ${meal.name}`);
               }}
             />
+</NavList>
           ) : null}
         </View>
       </Screen>

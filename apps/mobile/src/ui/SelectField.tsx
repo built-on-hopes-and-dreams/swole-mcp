@@ -50,6 +50,7 @@ export function SelectField<V extends string>({
         setOpen(true);
         open<V>({
           label,
+          grouped,
           labelRect: { x: lx, y: ly, width: lw, height: lh },
           anchor: { x, y, width, height },
           options,

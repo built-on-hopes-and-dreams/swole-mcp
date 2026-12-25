@@ -18,6 +18,7 @@ export function FieldFrame({
   hint,
   error,
   right,
+  trailing,
   labelRef,
   boxRef,
   children,
@@ -30,6 +31,8 @@ export function FieldFrame({
   error?: string | null;
   /** Shown at the end of the label row (a counter, an age). */
   right?: ReactNode;
+  /** In a group: the name takes the row and a short value (a time) stands at its end, for names longer than the names' column. */
+  trailing?: boolean;
   labelRef?: Ref<ComponentRef<typeof View>>;
   boxRef?: Ref<ComponentRef<typeof View>>;
 }>) {
@@ -48,7 +51,7 @@ export function FieldFrame({
     </View>
   );
   const box = (
-    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), beside ? { flex: 1 } : look === 'plain' ? { marginHorizontal: -FIELD_PAD } : null]}>
+    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), beside ? (trailing ? null : { flex: 1 }) : look === 'plain' ? { marginHorizontal: -FIELD_PAD } : null]}>
       {children}
     </View>
   );
@@ -61,7 +64,7 @@ export function FieldFrame({
     return (
       <GroupRow>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-          <View style={{ width: column }}>
+          <View style={trailing ? { flex: 1 } : { width: column }}>
             {name}
             {right}
           </View>

@@ -32,6 +32,8 @@ export interface PickerRequest<V extends string = string> {
   /** Field label, re-drawn sharp above the darkened app at its on-screen position. */
   label: string;
   labelRect: Rect;
+  /** The field is a row of a group, where its name is body text. */
+  grouped?: boolean;
   /** The field's value box: the list opens exactly over it. */
   anchor: Rect;
   options: readonly PickerOption<V>[];
@@ -197,7 +199,7 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Backdrop progress={progress} dim onPress={() => close()}>
         <View pointerEvents="none" style={{ position: 'absolute', left: request.labelRect.x, top: labelTop }}>
-          <Label tone="accent">{request.label}</Label>
+          {request.grouped ? <Body tone="accent">{request.label}</Body> : <Label tone="accent">{request.label}</Label>}
         </View>
       </Backdrop>
 

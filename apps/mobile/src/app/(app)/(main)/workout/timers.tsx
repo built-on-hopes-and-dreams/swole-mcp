@@ -6,7 +6,8 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Screen } from '../../../../ui/Screen';
-import { Body, Kicker } from '../../../../ui/Text';
+import { Section } from '../../../../ui/Section';
+import { Body } from '../../../../ui/Text';
 
 /** The user's timers that speak (ADR 0071): stopwatches and countdowns with the moments they say the time at. */
 export default function Timers() {
@@ -14,7 +15,7 @@ export default function Timers() {
   const timers = useTimers();
   const starters = startersFor(timers);
   return (
-    <Screen title="Timers" about="Stopwatches and countdowns that say the time while you hold or carry. They play over your music and with the phone locked." footer={<PrimaryButton label="New timer" onPress={() => router.push('/workout/timer-edit')} />}>
+    <Screen title="Timers" footer={<PrimaryButton label="New timer" onPress={() => router.push('/workout/timer-edit')} />}>
       <View style={{ gap: t.space.xl }}>
         <VoiceNote />
         {timers.length ? (
@@ -24,17 +25,14 @@ export default function Timers() {
             ))}
           </NavList>
         ) : (
-          <Body tone="muted">None yet. Make your own, or begin with a ready-made one.</Body>
+          <Body tone="muted">No timers yet</Body>
         )}
         {starters.length ? (
-          <View style={{ gap: t.space.sm }}>
-            <Kicker>Ready-made</Kicker>
-            <NavList>
+          <Section title="Ready-made">
               {starters.map((x) => (
                 <NavRow key={x.name} detail={timerLine(x)} title={x.name} onPress={() => router.push({ pathname: '/workout/timer-edit', params: { starter: x.name } })} />
               ))}
-            </NavList>
-          </View>
+          </Section>
         ) : null}
       </View>
     </Screen>

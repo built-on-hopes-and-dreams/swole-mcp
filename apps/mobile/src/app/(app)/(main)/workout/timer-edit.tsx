@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { TIMER_CHECKPOINTS_MAX, TIMER_MAX_SEC, TIMER_STARTERS, cuesOf, timerSchema, type Timer } from '@swole/shared';
+import { TIMER_CHECKPOINTS_MAX, TIMER_COUNT_MAX_SEC, TIMER_EVERY_SEC, TIMER_LEAD_MAX_SEC, TIMER_MAX_SEC, TIMER_STARTERS, cuesOf, timerSchema, type Timer } from '@swole/shared';
 import { WorkoutAlert } from '../../../../../modules/workout-alert';
 import { useLiveDraft } from '../../../../data/hooks';
 import { useLiveMarkView } from '../../../../data/useMarks';
@@ -11,9 +11,8 @@ import { VoiceNote } from '../../../../features/workout/TimerSheets';
 import { useVoice } from '../../../../features/workout/timers';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { GhostButton, PrimaryButton } from '../../../../ui/Button';
+import { PrimaryButton } from '../../../../ui/Button';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
-import { ChipChoice } from '../../../../ui/ChipSelect';
 import { DurationField } from '../../../../ui/DurationField';
 import { formatDuration } from '../../../../ui/duration/format';
 import { Field } from '../../../../ui/Field';
@@ -21,8 +20,9 @@ import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
 import { FieldPair } from '../../../../ui/FieldPair';
 import { IconButton } from '../../../../ui/IconButton';
 import { Screen } from '../../../../ui/Screen';
-import { Body, Label } from '../../../../ui/Text';
-import { TextButton } from '../../../../ui/TextButton';
+import { NavList, NavRow } from '../../../../ui/NavRow';
+import { SelectField } from '../../../../ui/SelectField';
+import { Body } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 import { Section } from '../../../../ui/Section';
@@ -31,12 +31,12 @@ type Form = Omit<Timer, 'id' | 'createdAt' | 'updatedAt'>;
 const BLANK: Form = { name: '', direction: 'up', durationSec: null, leadSec: 5, everySec: 10, countdownSec: 0, checkpoints: [] };
 const formOf = ({ id: _i, createdAt: _c, updatedAt: _u, ...f }: Timer): Form => f;
 
-/** Chips for a number of seconds: the usual ones, and the timer's own when an agent set another. */
-const seconds = (usual: readonly number[], own: number | null, none: string) =>
-  [...new Set([...usual, own ?? 0])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: n === 0 ? none : n < 60 ? `${n} s` : formatDuration(n) }));
-const chosen = (v: string) => Number(v);
+const MODES = [
+  { value: 'up', label: 'Stopwatch' },
+  { value: 'down', label: 'Timer' },
+] as const;
 
-/** Make or change one timer: which way it counts, how long, and what it says when. Everything it will say is listed as it is set up. */
+/** Make or change one timer: which way it counts, how long, and what it says when. What it will say is listed as it is set up. */
 export default function TimerEdit() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -106,35 +106,16 @@ export default function TimerEdit() {
             />
           ) : null}
           <FormGroup>
-          <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} placeholder="Plank, Farmer’s carry…" maxLength={40} error={tried ? nameError : null} />
-          <ChipChoice
-            label="It counts"
-            options={[
-              { value: 'up', label: 'Up, a stopwatch' },
-              { value: 'down', label: 'Down to zero' },
-            ]}
-            value={f.direction}
-            onChange={(direction) => set({ direction, durationSec: direction === 'down' ? (f.durationSec ?? 60) : f.durationSec })}
-          />
-          <DurationField
-            label={down ? 'From' : 'Goal'}
-            value={f.durationSec}
-            onChange={(durationSec) => set({ durationSec })}
-            start={60}
-            maxSec={TIMER_MAX_SEC}
-            none={down ? undefined : 'No goal'}
-            error={tried ? checked.get('durationSec') : null}
-            about={down ? 'A set with its own target time counts down from that instead.' : 'It says when you reach it, and goes on. A set with its own target time uses that instead.'}
-          />
+            <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} placeholder="Plank, Farmer’s carry…" maxLength={40} error={tried ? nameError : null} />
+            <SelectField label="Mode" options={MODES} value={f.direction} onChange={(direction) => set({ direction, durationSec: direction === 'down' ? (f.durationSec ?? 60) : f.durationSec })} />
+            <DurationField label="Goal" value={f.durationSec} onChange={(durationSec) => set({ durationSec })} start={60} maxSec={TIMER_MAX_SEC} none={down ? undefined : 'None'} error={tried ? checked.get('durationSec') : null} />
           </FormGroup>
           <FormGroup>
-          <ChipChoice label="Time to get into place" options={seconds([0, 3, 5, 10, 15], f.leadSec, 'None')} value={String(f.leadSec)} onChange={(v) => set({ leadSec: chosen(v) })} about="Beeps count you in." />
-          <ChipChoice label="Say the time every" options={seconds([0, 5, 10, 15, 30, 60], f.everySec, 'Never')} value={String(f.everySec ?? 0)} onChange={(v) => set({ everySec: chosen(v) || null })} />
-          {f.durationSec !== null ? (
-            <ChipChoice label="Count the last seconds" options={seconds([0, 5, 10], f.countdownSec, 'No')} value={String(f.countdownSec)} onChange={(v) => set({ countdownSec: chosen(v) })} about="Beeps take the last three." />
-          ) : null}
+            <DurationField trailing label="Lead-in time" value={f.leadSec || null} onChange={(sec) => set({ leadSec: sec ?? 0 })} start={5} maxSec={TIMER_LEAD_MAX_SEC} none="None" />
+            <DurationField trailing label="Announcement interval" value={f.everySec} onChange={(everySec) => set({ everySec })} start={10} maxSec={TIMER_EVERY_SEC.max} step={(f.everySec ?? 0) % 5 ? 1 : 5} none="Never" error={checked.get('everySec')} />
+            {f.durationSec !== null ? <DurationField trailing label="Final countdown" value={f.countdownSec || null} onChange={(sec) => set({ countdownSec: sec ?? 0 })} start={5} maxSec={TIMER_COUNT_MAX_SEC} none="None" /> : null}
           </FormGroup>
-          <Section title="Checkpoints" about={`Moments of your own: it says the time ${down ? 'left ' : ''}then, and your words after it.`}>
+          <Section title="Checkpoints">
             {f.checkpoints.map((c, i) => {
               const put = (patch: Partial<typeof c>) => set({ checkpoints: f.checkpoints.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
               return (
@@ -142,8 +123,8 @@ export default function TimerEdit() {
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
                   <FieldPair
                     timeFirst
-                    time={<DurationField label={down ? 'Time left' : 'At'} value={c.atSec} onChange={(sec) => sec && put({ atSec: sec })} start={30} maxSec={TIMER_MAX_SEC} error={checked.get(`checkpoints.${i}.atSec`)} />}
-                    text={<Field label="Then say (optional)" value={c.say} onChangeText={(say) => put({ say })} placeholder="Keep going" maxLength={60} />}
+                    time={<DurationField label="Time" value={c.atSec} onChange={(sec) => sec && put({ atSec: sec })} start={30} maxSec={TIMER_MAX_SEC} error={checked.get(`checkpoints.${i}.atSec`)} />}
+                    text={<Field label="Announcement" value={c.say} onChangeText={(say) => put({ say })} placeholder="Keep going" maxLength={60} />}
                   />
                   <View style={{ paddingTop: t.space.lg }}>
                     <IconButton glyph="trash" accessibilityLabel={`Remove the checkpoint at ${formatDuration(c.atSec)}`} onPress={() => set({ checkpoints: f.checkpoints.filter((_, j) => j !== i) })} />
@@ -153,35 +134,35 @@ export default function TimerEdit() {
               );
             })}
             {f.checkpoints.length < TIMER_CHECKPOINTS_MAX ? (
-              <GroupRow><TextButton label="Add a checkpoint" glyph="plus" onPress={() => set({ checkpoints: [...f.checkpoints, { atSec: nextAt(f), say: '' }] })} /></GroupRow>
+              <NavRow title="Add checkpoint" glyph="plus" tone="accent" onPress={() => set({ checkpoints: [...f.checkpoints, { atSec: nextAt(f), say: '' }] })} />
             ) : null}
           </Section>
-          <Section title="What it says">
-            <GroupRow>
-            <VoiceNote />
-            {says.length ? (
-              <View style={{ gap: t.space.xs }}>
-                {says.slice(0, SHOWN).map((c) => (
-                  <View key={c.atSec} style={{ flexDirection: 'row', gap: t.space.md }}>
-                    <Label style={{ minWidth: t.space.xl * 2, fontVariant: ['tabular-nums'] }}>{formatDuration(c.atSec)}</Label>
+          <VoiceNote />
+          {says.length ? (
+            <Section title="Announcements">
+              {says.slice(0, SHOWN).map((c) => (
+                <GroupRow key={c.atSec}>
+                  <View style={{ flexDirection: 'row', gap: t.space.md }}>
+                    <Body tone="muted" style={{ minWidth: t.space.xl * 2, fontVariant: ['tabular-nums'] }}>{formatDuration(c.atSec)}</Body>
                     <Body style={{ flex: 1 }}>{c.text}</Body>
                   </View>
-                ))}
-                {says.length > SHOWN ? <Label>{f.durationSec === null ? 'And so on until you stop it' : `And ${says.length - SHOWN} more`}</Label> : null}
-              </View>
-            ) : (
-              <Body tone="muted">Nothing yet: it only {f.durationSec === null ? 'counts' : 'beeps at the end'}.</Body>
-            )}
-            {voice === 'ready' && says.length ? <TextButton label="Hear it" glyph="voice" onPress={() => WorkoutAlert?.say((says.find((c) => /[a-z]\. /.test(c.text)) ?? says[0]!).text)} /> : null}
-            </GroupRow>
-          </Section>
-          {editing ? <GhostButton label="Delete timer" tone="danger" glyph="trash" onPress={() => void remove()} /> : null}
+                </GroupRow>
+              ))}
+              {voice === 'ready' ? <NavRow title="Play sample" glyph="voice" tone="accent" onPress={() => WorkoutAlert?.say((says.find((c) => /[a-z]\. /.test(c.text)) ?? says[0]!).text)} /> : null}
+            </Section>
+          ) : null}
+          {editing ? (
+            <NavList>
+              <NavRow title="Delete timer" tone="danger" glyph="trash" onPress={() => void remove()} />
+            </NavList>
+          ) : null}
         </View>
       </Screen>
     </AgentEditScope>
   );
 }
 
+/** How many of its announcements the screen lists. */
 const SHOWN = 6;
 
 /** A free moment for a new checkpoint, 30 seconds apart. */

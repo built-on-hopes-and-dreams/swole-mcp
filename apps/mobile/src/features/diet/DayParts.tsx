@@ -10,7 +10,12 @@ import { DIET, NUTRIENTS, UNITS, shareOfReference, type CommandOutput, type DayK
 import { useClock } from '../../lib/clock';
 import { clockOf } from '../lifestyle/time';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Checkbox } from '../../ui/Checkbox';
+import { Card } from '../../ui/Card';
+import { FormGroup, GroupRow } from '../../ui/FormGroup';
+import { IconButton } from '../../ui/IconButton';
+import { NavList, NavRow } from '../../ui/NavRow';
+import { Heading } from '../../ui/Section';
+import { ToggleRow } from '../../ui/ToggleRow';
 import { Chip } from '../../ui/Chip';
 import { StatCell } from '../../ui/StatStrip';
 import { SheetTitle } from '../../ui/SheetTitle';
@@ -46,13 +51,16 @@ export const TotalsBand = memo(function TotalsBand({ day, units, hide, onOpen }:
       onPress={onOpen}
       accessibilityRole="button"
       accessibilityHint="Opens every nutrient"
-      style={{ flexDirection: 'row', gap: t.space.sm, paddingVertical: t.space.sm, borderTopWidth: t.effects.hairline, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
     >
+      <Card>
+        <View style={{ flexDirection: 'row', gap: t.space.sm }}>
       {cell('energy_j', 'Energy', tg?.energyJ, true)}
       {cell('protein_g', 'Protein', tg?.proteinG)}
       {cell('carbohydrate_g', 'Carbs', tg?.carbohydrateG)}
       {cell('fat_g', 'Fat', tg?.fatG)}
       {cell('fibre_g', 'Fibre', tg?.fibreG)}
+        </View>
+      </Card>
     </Pressable>
   );
 });
@@ -68,29 +76,29 @@ const KINDS: { id: DayKind; label: string }[] = [
  * toward the expenditure estimate, D-7). A day that has ended is fixed: both show, neither changes.
  */
 export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: (k: DayKind) => void; onComplete: (c: boolean) => void }) {
-  const t = useTheme();
   if (day.fixed) {
     const kind = KINDS.find((k) => k.id === day.kind)!.label;
-    return <LockedField label="Kind of day" value={day.complete || day.kind === 'fasting' ? `${kind}, complete` : kind} why="This day has ended, so its kind and completeness stay as they are." />;
+    return (
+      <FormGroup>
+        <LockedField label="Kind of day" value={day.complete || day.kind === 'fasting' ? `${kind}, complete` : kind} why="This day has ended, so its kind and completeness stay as they are." />
+      </FormGroup>
+    );
   }
   return (
-    <View style={{ gap: t.space.sm }}>
+    <FormGroup>
       <ChipWrap label="Kind of day">
         {KINDS.map((k) => (
           <Chip key={k.id} label={k.label} active={day.kind === k.id} onPress={() => onKind(k.id)} />
         ))}
       </ChipWrap>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        {day.kind === 'fasting' ? (
-          <Label>A fasting day counts as complete.</Label>
-        ) : (
-          <>
-            <Checkbox checked={day.complete} onPress={() => onComplete(!day.complete)} label="Everything I ate is logged" size={t.size.checkSmall} />
-            <Body style={{ flex: 1 }}>Everything I ate is logged</Body>
-          </>
-        )}
-      </View>
-    </View>
+      {day.kind === 'fasting' ? (
+        <GroupRow>
+          <Body tone="muted">A fasting day counts as complete.</Body>
+        </GroupRow>
+      ) : (
+        <ToggleRow label="Everything I ate is logged" checked={day.complete} onToggle={() => onComplete(!day.complete)} />
+      )}
+    </FormGroup>
   );
 }
 
@@ -102,26 +110,20 @@ export const EntryRow = memo(function EntryRow({ e, basisUnit, units, hide, onPr
   const protein = e.values.protein_g;
   return (
     <AgentRow root="food_entries" id={e.id}>
-      <Pressable
+      <NavRow
+        title={e.name}
+        detail={`${clock(clockOf(e.at))} · ${e.foodId ? portionText(e, basisUnit, units) : 'Quick add'}${e.note ? ` · ${e.note}` : ''}`}
         onPress={onPress}
         onLongPress={onMenu}
-        accessibilityRole="button"
-        accessibilityHint="Hold for move, copy and delete"
-        accessibilityActions={[{ name: 'menu', label: 'Move, copy or delete' }]}
-        onAccessibilityAction={onMenu}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, paddingVertical: t.space.sm }}
-      >
-        <View style={{ flex: 1, gap: t.space.xxs }}>
-          <Body weight="500" numberOfLines={2}>
-            {e.name}
-          </Body>
-          <Label numberOfLines={1}>{`${clock(clockOf(e.at))} · ${e.foodId ? portionText(e, basisUnit, units) : 'Quick add'}${e.note ? ` · ${e.note}` : ''}`}</Label>
-        </View>
-        <View style={{ alignItems: 'flex-end', gap: t.space.xxs }}>
-          <Body weight="500">{energy == null ? '–' : energyText(energy, units.energy, hide)}</Body>
-          <Label>{protein == null ? 'protein –' : `${grams(protein)} protein`}</Label>
-        </View>
-      </Pressable>
+        hint="Hold for move, copy and delete"
+        menuLabel="Move, copy or delete"
+        end={
+          <View style={{ alignItems: 'flex-end', gap: t.space.xxs }}>
+            <Body weight="500">{energy == null ? '–' : energyText(energy, units.energy, hide)}</Body>
+            <Label>{protein == null ? 'protein –' : `${grams(protein)} protein`}</Label>
+          </View>
+        }
+      />
     </AgentRow>
   );
 });
@@ -155,18 +157,22 @@ export function MealSection({
   const sum = (id: NutrientId) => entries.reduce((a, e) => a + (e.values[id] ?? 0), 0);
   const missing = (id: NutrientId) => entries.filter((e) => e.values[id] == null).length;
   return (
-    <View style={{ gap: t.space.xs }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <Kicker style={{ flex: 1 }}>{usualTime ? `${name} · ${clock(usualTime)}` : name}</Kicker>
-        {entries.length ? <Label tone="ink">{`${hide ? '' : `${atLeast(energyText(sum('energy_j'), units.energy, false), missing('energy_j'))} · `}${atLeast(grams(sum('protein_g')), missing('protein_g'))} protein`}</Label> : null}
-      </View>
-      {entries.map((e) => (
-        <EntryRow key={e.id} e={e} basisUnit={basisUnit(e.foodId)} units={units} hide={hide} onPress={() => onEntry(e)} onMenu={() => onEntryMenu(e)} />
-      ))}
-      <View style={{ flexDirection: 'row', gap: t.space.md }}>
-        <TextButton label={entries.length ? 'Add' : `Add to ${name.toLowerCase()}`} glyph="plus" onPress={onAdd} />
-        {onMealMenu ? <TextButton label="Meal" glyph="more" tone="muted" onPress={onMealMenu} accessibilityLabel={`Copy, save or delete ${name}`} /> : null}
-      </View>
+    <View style={{ gap: t.space.sm }}>
+      <Heading
+        title={usualTime ? `${name} · ${clock(usualTime)}` : name}
+        end={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+            {entries.length ? <Label>{`${hide ? '' : `${atLeast(energyText(sum('energy_j'), units.energy, false), missing('energy_j'))} · `}${atLeast(grams(sum('protein_g')), missing('protein_g'))} protein`}</Label> : null}
+            {onMealMenu ? <IconButton glyph="more" onPress={onMealMenu} accessibilityLabel={`Copy, save or delete ${name}`} /> : null}
+          </View>
+        }
+      />
+      <NavList>
+        {entries.map((e) => (
+          <EntryRow key={e.id} e={e} basisUnit={basisUnit(e.foodId)} units={units} hide={hide} onPress={() => onEntry(e)} onMenu={() => onEntryMenu(e)} />
+        ))}
+        <NavRow title={entries.length ? 'Add' : `Add to ${name.toLowerCase()}`} glyph="plus" tone="accent" onPress={onAdd} />
+      </NavList>
     </View>
   );
 }

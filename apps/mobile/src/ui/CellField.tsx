@@ -10,7 +10,7 @@ import { Label } from './Text';
  * name is on the left and the cell on the right, lined up with the rows around it; `stack` puts the name
  * above, for cells side by side in a grid. `active` lights the name of a value worth a look (one read from a label).
  */
-export function CellField({ label, about, error, active, stack, children }: { label: string; about?: string; error?: string | null; active?: boolean; stack?: boolean; children: ReactNode }) {
+export function CellField({ label, about, hint, error, active, stack, children }: { label: string; about?: string; hint?: string; error?: string | null; active?: boolean; stack?: boolean; children: ReactNode }) {
   const t = useTheme();
   const cell = (
     <View style={{ alignSelf: 'stretch' }}>
@@ -21,7 +21,7 @@ export function CellField({ label, about, error, active, stack, children }: { la
   );
   if (!stack)
     return (
-      <SettingRow label={label} about={about} error={error}>
+      <SettingRow label={label} about={about} hint={hint} error={error}>
         <ValueCell wide>{cell}</ValueCell>
       </SettingRow>
     );

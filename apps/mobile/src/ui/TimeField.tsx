@@ -4,6 +4,7 @@ import { useClock } from '../lib/clock';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { useClockPopover } from './duration/ClockPopover';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
+import { usePlace } from './FormGroup';
 import { Body } from './Text';
 
 /**
@@ -32,6 +33,7 @@ export function TimeField({
   const clock = useClock();
   const popover = useClockPopover();
   const [isOpen, setOpen] = useState(false);
+  const grouped = usePlace() !== 'none';
   const shown = value ? clock(value) : optional ? 'None' : 'Choose';
   return (
     <FieldFrame label={label} active={isOpen} error={error} boxRef={popover.ref}>
@@ -52,10 +54,10 @@ export function TimeField({
         accessibilityState={{ expanded: isOpen }}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
-        <Body numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[fieldTextStyle(t), { flex: 1, lineHeight: 22, fontVariant: ['tabular-nums'] }, !value && { color: t.colors.inkMuted }]}>
+        <Body numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[fieldTextStyle(t, grouped), { flex: 1, lineHeight: 22, fontVariant: ['tabular-nums'] }, !value && { color: t.colors.inkMuted }]}>
           {shown}
         </Body>
-        <Glyph name="chevron.down" size={18} color={isOpen ? t.colors.accent : t.colors.inkMuted} />
+        <Glyph name="timer" size={18} color={isOpen ? t.colors.accent : t.colors.inkMuted} />
       </Pressable>
     </FieldFrame>
   );

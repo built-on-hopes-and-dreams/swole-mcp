@@ -4,6 +4,7 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { useDurationPopover } from './duration/DurationPopover';
 import { formatDuration } from './duration/format';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
+import { useNameColumn, usePlace } from './FormGroup';
 import { Body } from './Text';
 
 /**
@@ -20,6 +21,8 @@ export function DurationField({
   error,
   hint,
   about,
+  step,
+  trailing,
 }: {
   label: string;
   value: number | null;
@@ -31,13 +34,20 @@ export function DurationField({
   error?: string | null;
   hint?: string;
   about?: string;
+  /** The seconds wheel's step. */
+  step?: number;
+  /** Its name is long: the time stands at the row's end (ui/FieldFrame). */
+  trailing?: boolean;
 }) {
   const t = useTheme();
   const popover = useDurationPopover();
   const [isOpen, setOpen] = useState(false);
+  const place = usePlace();
+  const column = useNameColumn();
+  const short = trailing && place === 'group' && column !== null;
   const shown = value === null ? (none ?? 'Choose') : formatDuration(value);
   return (
-    <FieldFrame label={label} about={about} active={isOpen} error={error} hint={hint} boxRef={popover.ref}>
+    <FieldFrame label={label} about={about} active={isOpen} error={error} hint={hint} trailing={trailing} boxRef={popover.ref}>
       <Pressable
         onPress={() => {
           setOpen(true);
@@ -45,6 +55,7 @@ export function DurationField({
             value: value ?? undefined,
             fallback: start,
             maxSec,
+            secondStep: step,
             onCommit: (sec) => onChange(sec > 0 ? sec : null),
             onClose: () => setOpen(false),
             onClear: none && value !== null ? () => onChange(null) : undefined,
@@ -54,12 +65,12 @@ export function DurationField({
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${shown}`}
         accessibilityState={{ expanded: isOpen }}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
+        style={{ flex: short ? undefined : 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
-        <Body numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[fieldTextStyle(t), { flex: 1, lineHeight: 22, fontVariant: ['tabular-nums'] }, value === null && { color: t.colors.inkMuted }]}>
+        <Body numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[fieldTextStyle(t, place !== 'none'), { flex: short ? undefined : 1, lineHeight: 22, fontVariant: ['tabular-nums'] }, value === null && { color: t.colors.inkMuted }]}>
           {shown}
         </Body>
-        <Glyph name="chevron.down" size={18} color={isOpen ? t.colors.accent : t.colors.inkMuted} />
+        <Glyph name="timer" size={18} color={isOpen ? t.colors.accent : t.colors.inkMuted} />
       </Pressable>
     </FieldFrame>
   );

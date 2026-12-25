@@ -3,12 +3,10 @@ import { View } from 'react-native';
 import { DIET, foodOwner, type CommandInput, type Food, type MealItem } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { useTheme } from '../../theme/ThemeProvider';
-import { CellField } from '../../ui/CellField';
-import { IconButton } from '../../ui/IconButton';
-import { NumberCell } from '../../ui/NumberCell';
 import { SearchField } from '../../ui/SearchField';
-import { Body, Label } from '../../ui/Text';
-import { TextButton } from '../../ui/TextButton';
+import { FormGroup } from '../../ui/FormGroup';
+import { NavList, NavRow } from '../../ui/NavRow';
+import { FoodAmountRow } from './FoodAmountRow';
 import { basisAmountText, basisCellUnit, basisToSI, siToBasis, type DietUnits } from './format';
 import { findFoods } from './search';
 import { useFoodMeaning } from './useFoodMeaning';
@@ -49,46 +47,46 @@ export function ItemsEditor({ engine, items, onChange, units, placeholder }: { e
   const foods = useMemo(() => new Map<string, Food | null>(items.map((i) => [i.foodId, engine.aggregate('food', { id: i.foodId }, { owner: foodOwner(engine.owner, i.foodId) })?.value ?? null])), [engine, items]);
   const update = (key: string, quantity: number) => onChange(items.map((x) => (x.key === key ? { ...x, quantity } : x)));
   return (
-    <View style={{ gap: t.space.md }}>
-      {items.map((i) => {
-        const f = foods.get(i.foodId);
-        const unit = f?.current.basisUnit ?? 'g';
-        return (
-          <View key={i.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingBottom: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
-            <View style={{ flex: 1, gap: t.space.xxs }}>
-              <Body numberOfLines={2}>{f?.current.name ?? 'A food that is gone'}</Body>
-              <Label>{i.portion ? `× ${i.portion.label} (${basisAmountText(i.portion.basisAmount, unit, units)})` : basisAmountText(i.quantity, unit, units)}</Label>
-            </View>
-            <View style={{ width: t.size.columns.amount }}>
-              <CellField stack label={i.portion ? 'How many' : 'How much'}>
-                <NumberCell
-                  si={i.portion ? i.quantity : basisToSI(i.quantity, unit)}
-                  unit={i.portion ? null : basisCellUnit(unit, units)}
-                  fraction={!!i.portion || unit === 'unit'}
-                  locked={false}
-                  label={`${f?.current.name ?? 'Item'} amount`}
-                  group="items"
-                  onCommit={(si) => si != null && si > 0 && update(i.key, i.portion ? si : siToBasis(si, unit))}
-                />
-              </CellField>
-            </View>
-            <IconButton glyph="trash" accessibilityLabel={`Remove ${f?.current.name ?? 'item'}`} onPress={() => onChange(items.filter((x) => x.key !== i.key))} />
-          </View>
-        );
-      })}
+    <View style={{ gap: t.space.sm }}>
+      {items.length ? (
+        <FormGroup>
+          {items.map((i) => {
+            const f = foods.get(i.foodId);
+            const unit = f?.current.basisUnit ?? 'g';
+            return (
+              <FoodAmountRow
+                key={i.key}
+                name={f?.current.name ?? 'A food that is gone'}
+                detail={i.portion ? `× ${i.portion.label} (${basisAmountText(i.portion.basisAmount, unit, units)})` : basisAmountText(i.quantity, unit, units)}
+                si={i.portion ? i.quantity : basisToSI(i.quantity, unit)}
+                unit={i.portion ? null : basisCellUnit(unit, units)}
+                fraction={!!i.portion || unit === 'unit'}
+                group="items"
+                onCommit={(si) => update(i.key, i.portion ? si : siToBasis(si, unit))}
+                onRemove={() => onChange(items.filter((x) => x.key !== i.key))}
+              />
+            );
+          })}
+        </FormGroup>
+      ) : null}
       <SearchField value={q} onChangeText={setQ} placeholder={placeholder} accessibilityLabel="Search foods to add" />
-      {found.map((f) => (
-        <TextButton
-          key={f.id}
-          label={`${f.name}${f.portion ? ` · 1 × ${f.portion.label}` : ''}`}
-          glyph="plus"
-          tone="ink"
-          onPress={() => {
-            onChange([...items, { key: `i${++keys}`, foodId: f.id, quantity: f.portion ? 1 : f.basisAmount, portion: f.portion ? { label: f.portion.label, basisAmount: f.portion.basisAmount } : null }]);
-            setQ('');
-          }}
-        />
-      ))}
+      {found.length ? (
+        <NavList>
+          {found.map((f) => (
+            <NavRow
+              key={f.id}
+              title={f.name}
+              detail={f.portion ? `1 × ${f.portion.label}` : undefined}
+              glyph="plus"
+              end={null}
+              onPress={() => {
+                onChange([...items, { key: `i${++keys}`, foodId: f.id, quantity: f.portion ? 1 : f.basisAmount, portion: f.portion ? { label: f.portion.label, basisAmount: f.portion.basisAmount } : null }]);
+                setQ('');
+              }}
+            />
+          ))}
+        </NavList>
+      ) : null}
     </View>
   );
 }

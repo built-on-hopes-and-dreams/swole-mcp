@@ -62,12 +62,12 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
         size.current.content = h;
         measure();
       }}
-      contentContainerStyle={{ flexGrow: 1, paddingTop: covered + t.space.md, paddingBottom: t.space.lg + (footer ? 0 : Math.max(overlay, insets.bottom)), ...pad }}
+      contentContainerStyle={{ flexGrow: 1, paddingTop: title ? covered + t.space.lg : t.space.md, paddingBottom: t.space.lg + (footer ? 0 : Math.max(overlay, insets.bottom)), ...pad }}
     >
       {children}
     </KeypadScrollView>
   ) : (
-    <View style={{ flex: 1, paddingTop: covered + t.space.md, ...pad }}>{children}</View>
+    <View style={{ flex: 1, paddingTop: title ? covered + t.space.lg : t.space.md, ...pad }}>{children}</View>
   );
   return (
     <Animated.View style={[{ flex: 1, backgroundColor: t.colors.canvas, paddingTop: title ? 0 : insets.top }, scroll ? null : shrinking]}>

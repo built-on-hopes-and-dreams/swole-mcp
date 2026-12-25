@@ -128,32 +128,41 @@ function DayCell({
  */
 function Marks({ marks, color }: { marks: DayMarks; color: string }) {
   const t = useTheme();
-  const s = t.space.xs;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: s / 2 }}>
-      <View style={{ width: s, height: s, borderWidth: marks.food ? t.effects.stroke : 0, borderColor: color, backgroundColor: marks.food === 'complete' ? color : 'transparent' }} />
-      <View style={{ width: s, height: s, borderRadius: s / 2, backgroundColor: marks.sleep ? color : 'transparent' }} />
-      <View style={{ width: s * 1.5, height: s / 2, backgroundColor: marks.weighIn ? color : 'transparent' }} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xxs }}>
+      <Mark of="food" on={!!marks.food} filled={marks.food === 'complete'} color={color} />
+      <Mark of="sleep" on={marks.sleep} color={color} />
+      <Mark of="weighIn" on={marks.weighIn} color={color} />
     </View>
   );
+}
+
+/** One of the marks: a square, a dot or a dash; its place stays when it is off. */
+function Mark({ of, on, filled = true, color, size }: { of: keyof DayMarks; on: boolean; filled?: boolean; color: string; size?: number }) {
+  const t = useTheme();
+  const s = size ?? t.space.xs;
+  const shape = { food: { width: s, height: s }, sleep: { width: s, height: s, borderRadius: t.radius.pill }, weighIn: { width: s * 1.5, height: s / 2 } }[of];
+  return <View style={{ ...shape, borderWidth: on && !filled ? t.effects.stroke : 0, borderColor: color, backgroundColor: on && filled ? color : 'transparent' }} />;
 }
 
 /** What the marks under a day mean, once under the month. */
 function MarksKey() {
   const t = useTheme();
-  const mark = (m: Partial<DayMarks>, label: string) => (
+  const mark = (of: keyof DayMarks, label: string, filled = true) => (
     // Two and two, so each lines up under the one above.
-    <View style={{ width: '50%', flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-      <Marks marks={{ food: null, sleep: false, weighIn: false, ...m }} color={t.colors.inkMuted} />
+    <View style={{ width: '50%', flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+      <View style={{ width: t.type.caption, alignItems: 'center' }}>
+        <Mark of={of} on filled={filled} color={t.colors.ink} size={t.space.sm} />
+      </View>
       <Label>{label}</Label>
     </View>
   );
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.xs, marginTop: t.space.xs }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {mark({ food: 'complete' }, 'Food day complete')}
-      {mark({ food: 'logged' }, 'Food logged')}
-      {mark({ sleep: true }, 'Sleep')}
-      {mark({ weighIn: true }, 'Weigh-in')}
+      {mark('food', 'Food day complete')}
+      {mark('food', 'Food logged', false)}
+      {mark('sleep', 'Sleep')}
+      {mark('weighIn', 'Weigh-in')}
     </View>
   );
 }

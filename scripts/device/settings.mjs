@@ -143,7 +143,7 @@ await use(async () => {
     await show('templates-list', '/library/templates', /^New template$/i);
     await show('start-list', '/workout/start', /^Empty workout$/);
     await show('exercise-progression-row', '/exercise/cat-bench', /BENCH PRESS/i);
-    await show('timer-edit-about', '/workout/timer-edit', /^It counts$/i);
+    await show('timer-edit-about', '/workout/timer-edit', /^Mode$/);
     await show('new-exercise', '/exercise/edit', /^Lifts your body weight$/i);
   });
 
@@ -184,10 +184,10 @@ await use(async () => {
       await down('narrow-units-2', 0.4);
       await show('narrow-measure', '/body/measure', /^Weight \(/);
       await show('narrow-lifestyle-settings', '/profile/lifestyle', /^Meal slots$/);
-      await show('narrow-timer', '/workout/timer-edit', /^It counts$/i);
-      tap(await scrollTo(/^Add a checkpoint$/, 0.4));
+      await show('narrow-timer', '/workout/timer-edit', /^Mode$/);
+      tap(await scrollTo(/^Add checkpoint$/, 0.4));
       await wait(1200);
-      await scrollTo(/^Add a checkpoint$/, 0.3);
+      await scrollTo(/^Add checkpoint$/, 0.3);
       picture('narrow-timer-checkpoint');
       await show('narrow-meal-slots', '/profile/meal-slots', /^Breakfast$/i);
       await show('narrow-privacy', '/social/privacy', /^Private$/);

@@ -1,9 +1,7 @@
 import { memo } from 'react';
-import { Pressable, View } from 'react-native';
 import { scaled } from '@swole/shared';
-import { useTheme } from '../../theme/ThemeProvider';
+import { NavRow } from '../../ui/NavRow';
 import { IconButton } from '../../ui/IconButton';
-import { Body, Label } from '../../ui/Text';
 import { basisAmountText, energyText, SOURCE_BADGE, type DietUnits } from './format';
 import { defaultAmount, type FoodBrief, type LastUse } from './lists';
 
@@ -24,25 +22,15 @@ export function rowAmount(b: FoodBrief, last: LastUse | null, units: DietUnits):
  * taps, D-1).
  */
 export const FoodRow = memo(function FoodRow({ food, last, units, hide, onOpen, onAdd }: { food: FoodBrief; last: LastUse | null; units: DietUnits; hide: boolean; onOpen: () => void; onAdd: () => void }) {
-  const t = useTheme();
   const a = rowAmount(food, last, units);
   const energy = food.energyJ == null ? null : scaled({ energy_j: food.energyJ }, food, a.basisAmount).energy_j!;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
-      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityHint="Choose how much" style={{ flex: 1, gap: t.space.xxs }}>
-        <Body weight="500" numberOfLines={2}>
-          {food.name}
-        </Body>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, flexWrap: 'wrap' }}>
-          <View style={{ paddingHorizontal: t.space.xs, borderRadius: t.radius.sm, borderWidth: t.effects.hairline, borderColor: t.colors.edge }}>
-            <Label>{SOURCE_BADGE[food.sourceId] ?? food.sourceId}</Label>
-          </View>
-          <Label numberOfLines={1} style={{ flexShrink: 1 }}>
-            {[food.brand, a.text, energy == null ? 'energy not listed' : energyText(energy, units.energy, hide)].filter(Boolean).join(' · ')}
-          </Label>
-        </View>
-      </Pressable>
-      <IconButton glyph="plus" accessibilityLabel={`Add ${a.text} of ${food.name}`} onPress={onAdd} />
-    </View>
+    <NavRow
+      title={food.name}
+      detail={[SOURCE_BADGE[food.sourceId] ?? food.sourceId, food.brand, a.text, energy == null ? 'energy not listed' : energyText(energy, units.energy, hide)].filter(Boolean).join(' · ')}
+      hint="Choose how much"
+      onPress={onOpen}
+      end={<IconButton glyph="plus" accessibilityLabel={`Add ${a.text} of ${food.name}`} onPress={onAdd} />}
+    />
   );
 });

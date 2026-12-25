@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { DIET, addDays, nearestSlot, scaled, type EntryOrigin } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { logStack, undoable } from '../../../../features/diet/actions';
@@ -18,12 +18,15 @@ import { Chip } from '../../../../ui/Chip';
 import { Screen } from '../../../../ui/Screen';
 import { SearchField } from '../../../../ui/SearchField';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Body, Kicker, Label } from '../../../../ui/Text';
+import { NavList, NavRow } from '../../../../ui/NavRow';
+import { Section } from '../../../../ui/Section';
+import { Body, Label } from '../../../../ui/Text';
 import { useOverlayInset } from '../../../../ui/overlayInset';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
-type Item = { key: string; head: string } | { key: string; food: FoodBrief; last: LastUse | null; origin: EntryOrigin } | { key: string; node: ReactNode };
+/** A part of the list: its rows as one group under their heading, or something else. */
+type Item = { key: string; head: string; rows: ReactNode } | { key: string; node: ReactNode };
 
 /**
  * Log food (lifestyle 2.10, D-1): search on top, focused; with an empty box, Recent, Frequent for this
@@ -74,8 +77,13 @@ export default function LogFood() {
   const items: Item[] = [];
   const rows = (head: string, list: readonly (FoodBrief & { last?: LastUse })[], origin: EntryOrigin) => {
     if (!list.length) return;
-    items.push({ key: `h-${head}`, head });
-    for (const f of list) items.push({ key: `${head}-${f.id}`, food: f, last: f.last ?? null, origin });
+    items.push({
+      key: head,
+      head,
+      rows: list.map((f) => (
+        <FoodRow key={f.id} food={f} last={f.last ?? null} units={units} hide={hide} onOpen={() => open(f, origin)} onAdd={() => add(f, f.last ?? null, origin)} />
+      )),
+    });
   };
   if (results) {
     if (results.length) rows('Results', results, 'search');
@@ -98,62 +106,62 @@ export default function LogFood() {
       items.push({
         key: 'yesterday',
         node: (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void undoable(engine, 'copy_meal', { fromDay: addDays(day, -1), mealSlotId: slot.id, toDay: day, toMealSlotId: slot.id }, `Logged yesterday's ${slot.name.toLowerCase()}`).then(() => router.back())}
-            style={{ paddingVertical: t.space.md, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
-          >
-            <Body weight="500">{`Yesterday's ${slot.name.toLowerCase()}`}</Body>
-            <Label>{`${lists.yesterday} ${lists.yesterday === 1 ? 'food' : 'foods'}, logged again in one tap`}</Label>
-          </Pressable>
+          <NavList>
+            <NavRow
+              title={`Yesterday's ${slot.name.toLowerCase()}`}
+              detail={`${lists.yesterday} ${lists.yesterday === 1 ? 'food' : 'foods'}`}
+              glyph="plus"
+              end={null}
+              onPress={() => void undoable(engine, 'copy_meal', { fromDay: addDays(day, -1), mealSlotId: slot.id, toDay: day, toMealSlotId: slot.id }, `Logged yesterday's ${slot.name.toLowerCase()}`).then(() => router.back())}
+            />
+          </NavList>
         ),
       });
     rows('Recent', lists.recent, 'recent');
     rows(slot ? `Frequent at ${slot.name.toLowerCase()}` : 'Frequent', lists.frequent, 'recent');
-    if (meals.length) {
-      items.push({ key: 'h-meals', head: 'Saved meals' });
-      for (const m of meals)
-        items.push({
-          key: `meal-${m.id}`,
-          node: (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint="Logs it now. Hold to change it"
-              onPress={() => slotId && void undoable(engine, 'log_saved_meal', { savedMealId: m.id, at: at(), mealSlotId: slotId }, `Logged ${m.name}`).then(() => router.back())}
-              onLongPress={() => router.push({ pathname: '/diet/meal', params: { id: m.id } })}
-              style={{ paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
-            >
-              <Body weight="500">{m.name}</Body>
-              <Label>{`${m.items.length} ${m.items.length === 1 ? 'food' : 'foods'} · one tap`}</Label>
-            </Pressable>
-          ),
-        });
-    }
-    items.push({ key: 'h-stacks', head: 'Stacks' });
-    for (const s of stacks)
+    if (meals.length)
       items.push({
-        key: `stack-${s.id}`,
-        node: (
-          <Pressable
-            accessibilityRole="button"
+        key: 'meals',
+        head: 'Saved meals',
+        rows: meals.map((m) => (
+          <NavRow
+            key={m.id}
+            title={m.name}
+            detail={`${m.items.length} ${m.items.length === 1 ? 'food' : 'foods'}`}
+            glyph="plus"
+            end={null}
+            hint="Logs it now. Hold to change it"
+            onPress={() => slotId && void undoable(engine, 'log_saved_meal', { savedMealId: m.id, at: at(), mealSlotId: slotId }, `Logged ${m.name}`).then(() => router.back())}
+            onLongPress={() => router.push({ pathname: '/diet/meal', params: { id: m.id } })}
+          />
+        )),
+      });
+    if (stacks.length)
+      items.push({
+        key: 'stacks',
+        head: 'Stacks',
+        rows: stacks.map((s) => (
+          <NavRow
+            key={s.id}
+            title={s.name}
+            detail={logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}`}
+            glyph={logged.has(s.id) ? 'check' : 'plus'}
+            end={null}
+            hint="Logs it now. Hold to change it"
             onPress={() => void logStack(engine, s, day)}
             onLongPress={() => router.push({ pathname: '/diet/stack', params: { id: s.id } })}
-            style={{ paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
-          >
-            <Body weight="500">{s.name}</Body>
-            <Label>{logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'} · one tap`}</Label>
-          </Pressable>
-        ),
+          />
+        )),
       });
     items.push({
-      key: 'stacks-more',
+      key: 'more',
       node: (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, paddingVertical: t.space.sm }}>
-          <Chip label="Stacks" glyph="layers" onPress={() => router.push('/diet/stacks')} />
-          <Chip label="Saved meals" glyph="template" onPress={() => router.push('/diet/meals')} />
-          <Chip label="New food" glyph="plus" onPress={() => router.push('/diet/food')} />
-          <Chip label="New recipe" glyph="plus" onPress={() => router.push({ pathname: '/diet/food', params: { kind: 'recipe' } })} />
-        </View>
+        <NavList>
+          <NavRow title="Saved meals" glyph="template" onPress={() => router.push('/diet/meals')} />
+          <NavRow title="Stacks" glyph="layers" onPress={() => router.push('/diet/stacks')} />
+          <NavRow title="New food" glyph="plus" onPress={() => router.push('/diet/food')} />
+          <NavRow title="New recipe" glyph="plus" onPress={() => router.push({ pathname: '/diet/food', params: { kind: 'recipe' } })} />
+        </NavList>
       ),
     });
     rows('My foods', lists.mine, 'search');
@@ -183,20 +191,10 @@ export default function LogFood() {
           data={items}
           keyExtractor={(i) => i.key}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: overlay + t.space.lg }}
-          initialNumToRender={14}
-          renderItem={({ item }) =>
-            'head' in item ? (
-              <Kicker tone="muted" style={{ marginTop: t.space.md }}>
-                {item.head}
-              </Kicker>
-            ) : 'food' in item ? (
-              <FoodRow food={item.food} last={item.last} units={units} hide={hide} onOpen={() => open(item.food, item.origin)} onAdd={() => add(item.food, item.last, item.origin)} />
-            ) : (
-              <>{item.node}</>
-            )
-          }
-          ListEmptyComponent={<Label>Search for a food, or scan a barcode.</Label>}
+          contentContainerStyle={{ gap: t.space.lg, paddingBottom: overlay + t.space.lg }}
+          initialNumToRender={4}
+          renderItem={({ item }) => ('head' in item ? <Section title={item.head}>{item.rows}</Section> : <>{item.node}</>)}
+          ListEmptyComponent={<Label>Nothing logged yet</Label>}
         />
       </View>
     </Screen>

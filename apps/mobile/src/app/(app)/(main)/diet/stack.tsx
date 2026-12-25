@@ -13,16 +13,16 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../ui/Button';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
-import { Chip } from '../../../../ui/Chip';
 import { Field } from '../../../../ui/Field';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Kicker, Label } from '../../../../ui/Text';
+import { FormGroup } from '../../../../ui/FormGroup';
+import { NavList, NavRow } from '../../../../ui/NavRow';
+import { SelectField } from '../../../../ui/SelectField';
+import { Label } from '../../../../ui/Text';
 import { TimeField } from '../../../../ui/TimeField';
-import { TextButton } from '../../../../ui/TextButton';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { useUserScope } from '../../../../user/UserScope';
-import { ChipWrap } from '../../../../ui/ChipWrap';
 
 
 /** A daily stack (D-11): name, items, the meal and time it is logged at, and whether it logs itself each day. Live. */
@@ -86,30 +86,29 @@ function Editor({ stack, version }: { stack: DailyStack | null; version: string 
               onDiscard={() => router.back()}
             />
           ) : null}
-          <LiveMark field={{ tbl: 'daily_stacks' }} style={{ gap: t.space.md }}>
+          <LiveMark field={{ tbl: 'daily_stacks' }}>
+<FormGroup>
             <Field label="Name" value={form.name} onChangeText={(v) => set('name', v)} maxLength={80} placeholder="Morning supplements" autoFocus={!stack} />
-            <Kicker>Logged in</Kicker>
-            <ChipWrap label="Meal">
-              {slots.map((s) => (
-                <Chip key={s.id} label={s.name} active={slot === s.id} onPress={() => set('slot', s.id)} />
-              ))}
-            </ChipWrap>
+            <SelectField label="Meal" value={slot ?? ''} options={slots.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => set('slot', v)} />
             <TimeField label="At (optional)" value={form.time} onChange={(v) => set('time', v)} start={slots.find((s) => s.id === slot)?.usualTime ?? '08:00'} optional />
             <ToggleRow label="Log it by itself each day" detail="It shows on the day with the others; delete it there on a day you skip." checked={form.auto} onToggle={() => set('auto', !form.auto)} />
+</FormGroup>
           </LiveMark>
           <LiveMark field={{ tbl: 'daily_stack_items' }}>
             <ItemsEditor engine={engine} items={form.items} onChange={(items) => set('items', items)} units={units} placeholder="Add: creatine, B12, chai…" />
           </LiveMark>
           {!form.items.length ? <Label>Add at least one item.</Label> : null}
           {stack ? (
-            <TextButton
-              label="Delete this stack"
-              tone="muted"
+            <NavList>
+<NavRow
+              title="Delete this stack"
+              tone="danger"
               onPress={() => {
                 router.back();
                 void undoable(engine, 'delete_stack', { stackId: stack.id }, `Deleted ${stack.name}`);
               }}
             />
+</NavList>
           ) : null}
         </View>
       </Screen>

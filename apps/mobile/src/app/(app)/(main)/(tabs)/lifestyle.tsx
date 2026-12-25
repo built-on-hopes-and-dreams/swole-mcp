@@ -83,7 +83,7 @@ function LifestyleDay() {
       <AgentAdding root="sleep_sessions" thing="a night of sleep" />
       <AgentAdding root="body_measurements" thing="a measurement" />
       {food ? (
-        <LiveRow editing={agent.editing} shown={agent.shown} radius={t.radius.md}>
+        <LiveRow editing={agent.editing} shown={agent.shown} radius={t.radius.lg}>
           <FoodCard
             day={food}
             units={units}
@@ -99,14 +99,14 @@ function LifestyleDay() {
         <Skeleton width="100%" height={t.size.skeleton.foodCard} />
       )}
       {sleep !== null ? (
-        <LiveRow editing={sleepAgent.editing} shown={sleepAgent.shown} radius={t.radius.md}>
+        <LiveRow editing={sleepAgent.editing} shown={sleepAgent.shown} radius={t.radius.lg}>
           <SleepCard sleep={sleep} checkedIn={!!checkin} onOpen={() => router.push('/sleep/day')} onCheckIn={() => router.push('/sleep/checkin')} onLog={() => router.push('/sleep/log')} />
         </LiveRow>
       ) : (
         <Skeleton width="100%" height={t.size.skeleton.card} />
       )}
       {body !== null ? (
-        <LiveRow editing={bodyAgent.editing} shown={bodyAgent.shown} radius={t.radius.md}>
+        <LiveRow editing={bodyAgent.editing} shown={bodyAgent.shown} radius={t.radius.lg}>
           <BodyCard
           body={body}
           units={resolved}

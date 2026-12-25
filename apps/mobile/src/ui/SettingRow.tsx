@@ -11,7 +11,7 @@ import { Body, Label } from './Text';
  * right, nothing under them but an error. `about` puts what it means behind an info button, so the row
  * only names the thing.
  */
-export function SettingRow({ label, about, error, onPress, children }: { label: string; about?: string; /** For a tick: the name toggles it too. */ onPress?: () => void; error?: string | null; children: ReactNode }) {
+export function SettingRow({ label, about, hint, error, onPress, children }: { label: string; about?: string; /** For a tick: the name toggles it too. */ onPress?: () => void; /** Something about this value worth a look (where it was read from). */ hint?: string; error?: string | null; children: ReactNode }) {
   const t = useTheme();
   return (
     <GroupRow>
@@ -30,6 +30,7 @@ export function SettingRow({ label, about, error, onPress, children }: { label: 
         </View>
         {children}
       </View>
+      {hint && !error ? <Label tone="accent" style={{ textAlign: 'right' }}>{hint}</Label> : null}
       {error ? <Label tone="danger" style={{ textAlign: 'right' }} accessibilityLiveRegion="polite">{error}</Label> : null}
     </View>
     </GroupRow>

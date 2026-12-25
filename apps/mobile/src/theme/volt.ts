@@ -19,7 +19,7 @@ export const volt = defineTheme({
   space: { xxs: 2, xs: 4, sm: 8, md: 16, lg: 24, xl: 40, xxl: 64 },
   radius: { sm: 8, md: 16, lg: 22, pill: 999 },
   effects: { gradientAngle: 115, glow: { sm: 8, md: 14, lg: 22 }, stroke: 1.5, hairline: 1, dash: { guide: '4 4' }, typeBox: { fill: 0.12, border: 0.3, pressed: 0.24 }, glassBlur: 75, rail: 4, focusDim: 0.55, faded: 0.4, doneTint: { from: 0.04, to: 0.3 }, wash: 60, slash: { height: 14, strength: 0.5 } },
-  type: { figure: { tracking: 0.02, leading: 1.06 }, boldLeading: 1.18, stat: 26, hero: 40, button: 17, caption: 12, kickerGlyph: 14, mark: 18, page: 32, title: 24, bar: 17, section: 21, heading: 18, cardValue: 28, detail: 14, ring: { size: 24, longSize: 18, longFrom: 7 } },
+  type: { figure: { tracking: 0.02, leading: 1.2 }, boldLeading: 1.18, stat: 26, hero: 40, button: 17, caption: 12, kickerGlyph: 14, mark: 18, page: 32, title: 24, bar: 17, section: 21, heading: 18, cardValue: 28, detail: 14, ring: { size: 24, longSize: 18, longFrom: 7 } },
   size: {
     chart: 180,
     chartSmall: 96,

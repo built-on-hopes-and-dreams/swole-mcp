@@ -6,6 +6,9 @@ import { z } from 'zod';
 import { textInput } from './db/limits.ts';
 
 export const TIMER_MAX_SEC = 7200;
+export const TIMER_LEAD_MAX_SEC = 60;
+export const TIMER_COUNT_MAX_SEC = 10;
+export const TIMER_EVERY_SEC = { min: 5, max: 600 };
 export const TIMER_CHECKPOINTS_MAX = 30;
 
 export const timerSchema = z
@@ -17,11 +20,11 @@ export const timerSchema = z
     /** down: how long. up: the goal, null = none. */
     durationSec: z.number().int().min(1).max(TIMER_MAX_SEC).nullable(),
     /** Time to get into place before it starts. */
-    leadSec: z.number().int().min(0).max(60).default(0),
+    leadSec: z.number().int().min(0).max(TIMER_LEAD_MAX_SEC).default(0),
     /** Says the time every so often; null = only at the checkpoints. */
-    everySec: z.number().int().min(5).max(600).nullable().default(null),
+    everySec: z.number().int().min(TIMER_EVERY_SEC.min, `At least ${TIMER_EVERY_SEC.min} seconds`).max(TIMER_EVERY_SEC.max).nullable().default(null),
     /** Says the last seconds one by one; 0 = no. */
-    countdownSec: z.number().int().min(0).max(10).default(0),
+    countdownSec: z.number().int().min(0).max(TIMER_COUNT_MAX_SEC).default(0),
     /** up: time done; down: time left. `say` is added after the time. */
     checkpoints: z
       .array(z.object({ atSec: z.number().int().min(1).max(TIMER_MAX_SEC), say: textInput('timer_checkpoints', 'say', { trim: true }).default('') }))

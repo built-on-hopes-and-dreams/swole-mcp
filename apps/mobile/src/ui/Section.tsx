@@ -6,12 +6,13 @@ import { InfoButton } from './InfoButton';
 import { Body } from './Text';
 
 /** A part's name, with what it means behind an ⓘ. */
-export function Heading({ title, about }: { title: string; about?: string }) {
+export function Heading({ title, about, end }: { title: string; about?: string; /** At its end: a total, a menu. */ end?: ReactNode }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: t.space.md }}>
       <Body weight="500" tone="muted" style={{ flexShrink: 1, fontSize: 15, lineHeight: 20 }}>{title}</Body>
       {about ? <InfoButton title={title} about={[{ text: about }]} /> : null}
+      {end ? <View style={{ flex: 1, alignItems: 'flex-end' }}>{end}</View> : null}
     </View>
   );
 }

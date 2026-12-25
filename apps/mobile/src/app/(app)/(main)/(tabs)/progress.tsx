@@ -19,7 +19,7 @@ import { finishedWorkouts } from '../../../../features/workout/read';
 import { useStatBasis } from '../../../../features/exercises/catalog';
 import { dayOfAt } from '../../../../features/body/format';
 import { useUserScope } from '../../../../user/UserScope';
-import { Chip } from '../../../../ui/Chip';
+import { Segmented } from '../../../../ui/Segmented';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
@@ -30,7 +30,6 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { Screen } from '../../../../ui/Screen';
 import { TabBody } from '../../../../ui/TabSkeleton';
 import { Body } from '../../../../ui/Text';
-import { ChipWrap } from '../../../../ui/ChipWrap';
 import { usePageWidth } from '../../../../ui/page';
 
 /** How many finished workouts the shelf shows before See all. */
@@ -71,7 +70,7 @@ function ProgressContent() {
           </Body>
         ) : (
           workouts.map((wk) => (
-            <AgentRow key={wk.id} root="workouts" id={wk.id} style={{ flexDirection: 'row' }} radius={t.radius.md}>
+            <AgentRow key={wk.id} root="workouts" id={wk.id} style={{ flexDirection: 'row' }} radius={t.radius.lg}>
               <WorkoutTile workout={wk} width={w.wide} onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: wk.id } })} />
             </AgentRow>
           ))
@@ -128,11 +127,7 @@ function LifestyleProgress() {
   const photoDays = [...new Set(photos.filter((p) => p.day >= from && p.day <= day).map((p) => p.day))];
   return (
     <View style={{ gap: t.space.xl }}>
-      <ChipWrap label="Range">
-        {PROGRESS_RANGES.map((r) => (
-          <Chip key={r.days} label={r.label} active={range === r.days} onPress={() => setRange(r.days)} />
-        ))}
-      </ChipWrap>
+      <Segmented label="Range" options={PROGRESS_RANGES.map((r) => ({ value: r.days as number, label: r.label }))} value={range} onChange={setRange} />
       {body && settings && summary && sleep && figures ? (
         <>
           <TrainingProgress weeks={figures.training} focus={figures.focus} units={units} width={chartW} />

@@ -5,6 +5,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { useDialog } from '../../ui/dialog/DialogHost';
+import { Card } from '../../ui/Card';
 import { AgentRow } from '../live/AgentRow';
 import { useUserScope } from '../../user/UserScope';
 import { quiet } from './actions';
@@ -41,8 +42,8 @@ export function ProposedPlans({ plans, units, hide }: { plans: readonly Plan[]; 
         const d = p.targets.training!;
         const reasons = guardReasons(p, units, hide);
         return (
-          <AgentRow key={p.id} root="nutrition_plans" id={p.id} radius={t.radius.md}>
-            <View style={{ gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.md, borderWidth: t.effects.stroke, borderColor: t.colors.accent, backgroundColor: t.colors.surface }}>
+          <AgentRow key={p.id} root="nutrition_plans" id={p.id} radius={t.radius.lg}>
+            <Card>
               <Kicker>{p.proposedBy ? `Proposed by ${p.proposedBy}` : 'Proposed plan'}</Kicker>
               <Body weight="700">{`${p.phase === 'cut' ? 'Cut' : p.phase === 'gain' ? 'Gain' : 'Maintain'} from ${p.effectiveFrom}`}</Body>
               <Label tone="ink">{`Training day ${hide ? '' : `${energyNumber(d.energyJ, units.energy, false)} ${UNITS[units.energy].symbol} · `}protein ${grams(d.proteinG)} · carbohydrate ${grams(d.carbohydrateG)} · fat ${grams(d.fatG)}`}</Label>
@@ -53,7 +54,7 @@ export function ProposedPlans({ plans, units, hide }: { plans: readonly Plan[]; 
                 <GhostButton label="Confirm" tone="accent" solid style={{ flex: 1 }} onPress={() => void confirm(p)} />
                 <GhostButton label="Edit" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/diet/targets', params: { edit: p.id } })} />
               </View>
-            </View>
+            </Card>
           </AgentRow>
         );
       })}

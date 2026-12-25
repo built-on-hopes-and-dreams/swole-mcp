@@ -18,9 +18,7 @@ import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
 import { Collapsible } from '../../../../ui/Collapsible';
 import { Field } from '../../../../ui/Field';
-import { CELL_H, VALUE_W_WIDE } from '../../../../ui/cellSize';
 import { CellField } from '../../../../ui/CellField';
-import { IconButton } from '../../../../ui/IconButton';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
@@ -28,12 +26,15 @@ import { SearchField } from '../../../../ui/SearchField';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { SelectField } from '../../../../ui/SelectField';
 import { StatStrip } from '../../../../ui/StatStrip';
-import { Body, Kicker, Label } from '../../../../ui/Text';
-import { TextButton } from '../../../../ui/TextButton';
+import { Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Heading } from '../../../../ui/Section';
+import { Heading, Section } from '../../../../ui/Section';
+import { FormGroup } from '../../../../ui/FormGroup';
+import { NavList, NavRow } from '../../../../ui/NavRow';
+import { Card, CardTitle } from '../../../../ui/Card';
+import { FoodAmountRow } from '../../../../features/diet/FoodAmountRow';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
 /** The nutrients the form shows first (2.10: "macros first, More expands"). */
@@ -221,16 +222,22 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
               ))}
             </ChipWrap>
           ) : null}
-          <LiveMark field={{ tbl: 'food_revisions' }} style={{ gap: t.space.md }}>
+          <LiveMark field={{ tbl: 'food_revisions' }}>
+            <FormGroup>
             <Field label="Name" value={form.name} onChangeText={(v) => set('name', v)} maxLength={120} error={tried ? nameError : null} autoFocus={!form.name} />
             {!recipe ? <Field label="Brand" value={form.brand} onChangeText={(v) => set('brand', v)} maxLength={80} /> : null}
+            {!recipe ? <Field label="Barcode" value={form.barcode} onChangeText={(v) => set('barcode', v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={14} error={barcodeError} /> : null}
+            </FormGroup>
           </LiveMark>
-          {!recipe ? <Field label="Barcode" value={form.barcode} onChangeText={(v) => set('barcode', v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={14} error={barcodeError} /> : null}
           {recipe ? <Ingredients form={form} set={set} units={units} hide={hide} tried={tried} error={recipeError} /> : <Values form={form} set={set} units={units} read={read} readFrom={draft?.source === 'off' ? 'from Open Food Facts' : 'read from the label'} more={more} setMore={setMore} tried={tried} energyError={energyError} />}
           <LiveMark field={{ tbl: 'food_portions' }}>
             <Portions form={form} set={set} units={units} />
           </LiveMark>
-          {own ? <TextButton label={`Delete this ${recipe ? 'recipe' : form.kind}`} tone="muted" onPress={() => void remove()} /> : null}
+          {own ? (
+            <NavList>
+              <NavRow title={`Delete this ${recipe ? 'recipe' : form.kind}`} tone="danger" onPress={() => void remove()} />
+            </NavList>
+          ) : null}
           {own ? <Label>{`Source: ${FOOD_SOURCES.find((s) => s.id === own.sourceId)?.attribution ?? 'yours'}`}</Label> : null}
         </View>
       </Screen>
@@ -247,8 +254,7 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
     const unit = def.unit === 'J' ? UNITS[units.energy].symbol : def.unit === 'ug' ? 'µg' : def.unit;
     const highlight = read.has(id);
     return (
-      <View key={id} style={{ flexBasis: t.size.columns.two, flexGrow: 1 }}>
-        <CellField stack label={`${def.label} (${unit})${highlight ? ` · ${readFrom}, check it` : ''}`} active={highlight} error={id === 'energy_j' && tried ? energyError : null}>
+        <CellField key={id} label={`${def.label} (${unit})`} hint={highlight ? `${readFrom}, check it` : undefined} error={id === 'energy_j' && tried ? energyError : null}>
           <NumberCell
             si={form.values[id]}
             unit={def.unit === 'J' ? units.energy : null}
@@ -260,73 +266,68 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
             onCommit={(si) => set('values', { ...form.values, [id]: si ?? undefined })}
           />
         </CellField>
-      </View>
     );
   };
   const rest = NUTRIENTS.map((n) => n.id).filter((id) => !FIRST.includes(id));
   return (
-    <View style={{ gap: t.space.md }}>
-      <Heading title="Values" about="Leave out what the label doesn't list: missing stays unknown, never zero." />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, alignItems: 'center' }}>
-        <Label>Per</Label>
-        {/* A set height: in a row that wraps, a cell that may grow is measured taller than it is. */}
-        <View style={{ width: VALUE_W_WIDE, height: CELL_H }}>
-          <NumberCell
-            si={basisToSI(form.basisAmount, form.basisUnit)}
-            unit={basisCellUnit(form.basisUnit, units)}
-            fraction={form.basisUnit === 'unit'}
-            locked={false}
-            label="Per amount"
-            onCommit={(si) => si != null && si > 0 && set('basisAmount', siToBasis(si, form.basisUnit))}
-          />
-        </View>
+    <Section title="Values" about="Leave out what the label doesn't list: missing stays unknown, never zero.">
+      <CellField label="Per">
+        <NumberCell
+          si={basisToSI(form.basisAmount, form.basisUnit)}
+          unit={basisCellUnit(form.basisUnit, units)}
+          fraction={form.basisUnit === 'unit'}
+          locked={false}
+          label="Per amount"
+          onCommit={(si) => si != null && si > 0 && set('basisAmount', siToBasis(si, form.basisUnit))}
+        />
+      </CellField>
+      <ChipWrap label="Counted in">
         {(['g', 'ml', 'unit'] as const).map((u) => (
-          <Chip key={u} label={u === 'g' ? (units.food === 'oz' ? 'ounces' : 'grams') : u === 'ml' ? (units.fluid === 'fl_oz' ? 'fluid ounces' : 'millilitres') : 'units'} active={form.basisUnit === u} onPress={() => set('basisUnit', u)} />
+          <Chip key={u} label={u === 'g' ? (units.food === 'oz' ? 'Ounces' : 'Grams') : u === 'ml' ? (units.fluid === 'fl_oz' ? 'Fluid ounces' : 'Millilitres') : 'Units'} active={form.basisUnit === u} onPress={() => set('basisUnit', u)} />
         ))}
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>{FIRST.map((id, i) => cell(id, i))}</View>
-      <TextButton label={more ? 'Fewer nutrients' : `More nutrients (${rest.length})`} glyph="chevron.down" onPress={() => setMore(!more)} />
-      <Collapsible open={more} resize="instant">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>{rest.map((id, i) => cell(id, FIRST.length + i))}</View>
-      </Collapsible>
-    </View>
+      </ChipWrap>
+      {FIRST.map((id, i) => cell(id, i))}
+      <Collapsible open={more} resize="instant">{rest.map((id, i) => cell(id, FIRST.length + i))}</Collapsible>
+      <NavRow title={more ? 'Fewer nutrients' : `More nutrients (${rest.length})`} tone="accent" onPress={() => setMore(!more)} />
+    </Section>
   );
 }
 
 function Portions({ form, set, units }: { form: Form; set: SetField; units: DietUnits }) {
   const t = useTheme();
   const update = (key: string, patch: Partial<Form['portions'][number]>) => set('portions', form.portions.map((p) => (p.key === key ? { ...p, ...patch } : p)));
+  const recipe = form.kind === 'recipe';
+  const unit = recipe ? (form.cooked === 'yield' ? 'g' : 'unit') : form.basisUnit;
   return (
-    <View style={{ gap: t.space.md }}>
-      <Kicker>Portions</Kicker>
-      <Label>{`Household measures you log it by ("1 katori", "1 roti"), each as an amount of ${form.kind === 'recipe' ? 'the recipe' : basisAmountText(form.basisAmount, form.basisUnit, units).replace(/^[\d.]+ /, '')}.`}</Label>
-      {form.portions.map((p) => (
-        <View key={p.key} style={{ gap: t.space.sm, paddingBottom: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.sm }}>
-            <View style={{ flex: 1 }}>
-              <SelectField
-                label="Measure"
-                value={p.measureId ?? NO_MEASURE}
-                options={[{ value: NO_MEASURE, label: 'Other' }, ...HOUSEHOLD_MEASURES.map((m) => ({ value: m.id, label: m.label }))]}
-                onChange={(v) => update(p.key, { measureId: v === NO_MEASURE ? null : v, label: v === NO_MEASURE ? p.label : HOUSEHOLD_MEASURES.find((m) => m.id === v)!.label })}
-              />
-            </View>
-            <IconButton glyph="trash" accessibilityLabel={`Remove ${p.label || 'portion'}`} onPress={() => set('portions', form.portions.filter((x) => x.key !== p.key))} />
-          </View>
-          <Field label="Label" value={p.label} onChangeText={(v) => update(p.key, { label: v })} maxLength={40} />
-          <CellField label={form.kind === 'recipe' ? 'Servings or grams it is' : 'How much it is'}>
-            <NumberCell
-              si={basisToSI(p.basisAmount, form.kind === 'recipe' ? (form.cooked === 'yield' ? 'g' : 'unit') : form.basisUnit)}
-              unit={form.kind === 'recipe' ? (form.cooked === 'yield' ? units.food : null) : basisCellUnit(form.basisUnit, units)}
-              fraction={form.kind === 'recipe' ? form.cooked !== 'yield' : form.basisUnit === 'unit'}
-              locked={false}
-              label="Portion amount"
-              onCommit={(si) => si != null && si > 0 && update(p.key, { basisAmount: siToBasis(si, form.kind === 'recipe' ? (form.cooked === 'yield' ? 'g' : 'unit') : form.basisUnit) })}
+    <View style={{ gap: t.space.sm }}>
+      <Heading title="Portions" about={`Household measures you log it by ("1 katori", "1 roti"), each as an amount of ${recipe ? 'the recipe' : basisAmountText(form.basisAmount, form.basisUnit, units).replace(/^[\d.]+ /, '')}.`} />
+      <View style={{ gap: t.space.md }}>
+        {form.portions.map((p) => (
+          <FormGroup key={p.key}>
+            <SelectField
+              label="Measure"
+              value={p.measureId ?? NO_MEASURE}
+              options={[{ value: NO_MEASURE, label: 'Other' }, ...HOUSEHOLD_MEASURES.map((m) => ({ value: m.id, label: m.label }))]}
+              onChange={(v) => update(p.key, { measureId: v === NO_MEASURE ? null : v, label: v === NO_MEASURE ? p.label : HOUSEHOLD_MEASURES.find((m) => m.id === v)!.label })}
             />
-          </CellField>
-        </View>
-      ))}
-      <TextButton label="Add a portion" glyph="plus" onPress={() => set('portions', [...form.portions, { key: k(), measureId: null, label: '', basisAmount: form.kind === 'recipe' ? 1 : form.basisAmount }])} />
+            <Field label="Label" value={p.label} onChangeText={(v) => update(p.key, { label: v })} maxLength={40} />
+            <CellField label={recipe ? 'Servings or grams it is' : 'How much it is'}>
+              <NumberCell
+                si={basisToSI(p.basisAmount, unit)}
+                unit={recipe && unit === 'g' ? units.food : recipe ? null : basisCellUnit(form.basisUnit, units)}
+                fraction={unit === 'unit'}
+                locked={false}
+                label="Portion amount"
+                onCommit={(si) => si != null && si > 0 && update(p.key, { basisAmount: siToBasis(si, unit) })}
+              />
+            </CellField>
+            <NavRow title="Remove" tone="danger" onPress={() => set('portions', form.portions.filter((x) => x.key !== p.key))} />
+          </FormGroup>
+        ))}
+        <NavList>
+          <NavRow title="Add a portion" glyph="plus" tone="accent" onPress={() => set('portions', [...form.portions, { key: k(), measureId: null, label: '', basisAmount: recipe ? 1 : form.basisAmount }])} />
+        </NavList>
+      </View>
     </View>
   );
 }
@@ -350,60 +351,65 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
   }, [foods, form.ingredients, form.cooked, form.yieldG, form.servings]);
   const g = (x: number | null | undefined) => (x == null ? '–' : grams(x));
   return (
-    <LiveMark field={{ tbl: 'recipe_ingredients' }} style={{ gap: t.space.md }}>
-      <Kicker>Ingredients</Kicker>
-      {form.ingredients.map((i) => {
-        const f = foods.get(i.foodId);
-        const unit = f?.current.basisUnit ?? 'g';
-        return (
-          <View key={i.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-            <Body style={{ flex: 1 }} numberOfLines={2}>
-              {f?.current.name ?? 'A food that is gone'}
-            </Body>
-            <View style={{ width: t.size.columns.amount }}>
-              <NumberCell
-                si={basisToSI(i.amount, unit)}
-                unit={basisCellUnit(unit, units)}
-                fraction={unit === 'unit'}
-                locked={false}
-                label={`${f?.current.name ?? 'Ingredient'} amount`}
-                group="recipe"
-                onCommit={(si) => si != null && si > 0 && set('ingredients', form.ingredients.map((x) => (x.key === i.key ? { ...x, amount: siToBasis(si, unit) } : x)))}
+    <LiveMark field={{ tbl: 'recipe_ingredients' }} style={{ gap: t.space.lg }}>
+      <View style={{ gap: t.space.sm }}>
+        <Heading title="Ingredients" />
+        {form.ingredients.length ? (
+          <FormGroup>
+            {form.ingredients.map((i) => {
+              const f = foods.get(i.foodId);
+              const unit = f?.current.basisUnit ?? 'g';
+              return (
+                <FoodAmountRow
+                  key={i.key}
+                  name={f?.current.name ?? 'A food that is gone'}
+                  si={basisToSI(i.amount, unit)}
+                  unit={basisCellUnit(unit, units)}
+                  fraction={unit === 'unit'}
+                  group="recipe"
+                  onCommit={(si) => set('ingredients', form.ingredients.map((x) => (x.key === i.key ? { ...x, amount: siToBasis(si, unit) } : x)))}
+                  onRemove={() => set('ingredients', form.ingredients.filter((x) => x.key !== i.key))}
+                />
+              );
+            })}
+          </FormGroup>
+        ) : null}
+        <SearchField value={q} onChangeText={setQ} placeholder="Add an ingredient: atta, toor dal, ghee…" accessibilityLabel="Search ingredients" />
+        {found.length ? (
+          <NavList>
+            {found.map((f) => (
+              <NavRow
+                key={f.id}
+                title={f.name}
+                detail={f.brand ?? undefined}
+                glyph="plus"
+                end={null}
+                onPress={() => {
+                  set('ingredients', [...form.ingredients, { key: k(), foodId: f.id, amount: f.portion?.basisAmount ?? f.basisAmount }]);
+                  setQ('');
+                }}
               />
-            </View>
-            <IconButton glyph="trash" accessibilityLabel={`Remove ${f?.current.name ?? 'ingredient'}`} onPress={() => set('ingredients', form.ingredients.filter((x) => x.key !== i.key))} />
-          </View>
-        );
-      })}
-      <SearchField value={q} onChangeText={setQ} placeholder="Add an ingredient: atta, toor dal, ghee…" accessibilityLabel="Search ingredients" />
-      {found.map((f) => (
-        <TextButton
-          key={f.id}
-          label={`${f.name}${f.brand ? ` (${f.brand})` : ''}`}
-          glyph="plus"
-          tone="ink"
-          onPress={() => {
-            set('ingredients', [...form.ingredients, { key: k(), foodId: f.id, amount: f.portion?.basisAmount ?? f.basisAmount }]);
-            setQ('');
-          }}
-        />
-      ))}
-      {tried && error ? <Label tone="danger">{error}</Label> : null}
-      <Kicker>It makes</Kicker>
-      <ChipWrap>
-        <Chip label="Servings" active={form.cooked === 'servings'} onPress={() => set('cooked', 'servings')} />
-        <Chip label="Cooked weight" active={form.cooked === 'yield'} onPress={() => set('cooked', 'yield')} />
-      </ChipWrap>
-      <CellField label={form.cooked === 'yield' ? 'The cooked pot weighs' : 'Servings'}>
-        {form.cooked === 'yield' ? (
-          <NumberCell key="yield" si={form.yieldG ?? undefined} unit={units.food} locked={false} label="Cooked weight" onCommit={(si) => set('yieldG', si != null && si > 0 ? si : null)} />
-        ) : (
-          <NumberCell key="servings" si={form.servings ?? undefined} unit={null} fraction locked={false} label="Servings" onCommit={(si) => set('servings', si != null && si > 0 ? si : null)} />
-        )}
-      </CellField>
+            ))}
+          </NavList>
+        ) : null}
+        {tried && error ? <Label tone="danger">{error}</Label> : null}
+      </View>
+      <Section title="It makes">
+        <ChipWrap>
+          <Chip label="Servings" active={form.cooked === 'servings'} onPress={() => set('cooked', 'servings')} />
+          <Chip label="Cooked weight" active={form.cooked === 'yield'} onPress={() => set('cooked', 'yield')} />
+        </ChipWrap>
+        <CellField label={form.cooked === 'yield' ? 'The cooked pot weighs' : 'Servings'}>
+          {form.cooked === 'yield' ? (
+            <NumberCell key="yield" si={form.yieldG ?? undefined} unit={units.food} locked={false} label="Cooked weight" onCommit={(si) => set('yieldG', si != null && si > 0 ? si : null)} />
+          ) : (
+            <NumberCell key="servings" si={form.servings ?? undefined} unit={null} fraction locked={false} label="Servings" onCommit={(si) => set('servings', si != null && si > 0 ? si : null)} />
+          )}
+        </CellField>
+      </Section>
       {preview ? (
-        <View style={{ gap: t.space.xs }}>
-          <Label>{form.cooked === 'yield' ? `Per 100 g cooked` : 'Per serving'}</Label>
+        <Card>
+          <CardTitle title={form.cooked === 'yield' ? 'Per 100 g cooked' : 'Per serving'} />
           <StatStrip
             stats={[
               { label: 'Energy', value: preview.values.energy_j == null ? '–' : energyText(preview.values.energy_j, units.energy, hide) },
@@ -412,7 +418,7 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
               { label: 'Fat', value: g(preview.values.fat_g) },
             ]}
           />
-        </View>
+        </Card>
       ) : null}
     </LiveMark>
   );
