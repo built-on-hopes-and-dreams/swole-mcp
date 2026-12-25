@@ -9,7 +9,6 @@ import { PrimaryButton } from '../../../../ui/Button';
 import { Field } from '../../../../ui/Field';
 import { FieldPair } from '../../../../ui/FieldPair';
 import { IconButton } from '../../../../ui/IconButton';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { TimeField } from '../../../../ui/TimeField';
@@ -34,8 +33,7 @@ export default function MealSlots() {
   const day = useFoodDay(today()).data;
   if (!day)
     return (
-      <Screen>
-        <PageHeader eyebrow="Lifestyle" title="Meal slots" />
+      <Screen title="Meal slots">
         <Skeleton width="100%" height={t.size.skeleton.sheet} />
       </Screen>
     );
@@ -63,8 +61,7 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
     if (r) router.back();
   };
   return (
-    <Screen footer={<PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />}>
-      <PageHeader eyebrow="Lifestyle" title="Meal slots" about="The meals your day is split into, in order, with their usual times. A meal you remove keeps the foods already logged in it." />
+    <Screen title="Meal slots" about="The meals your day is split into, in order, with their usual times. A meal you remove keeps the foods already logged in it." footer={<PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />}>
       <View style={{ gap: t.space.lg }}>
         {rows.map((r, i) => (
           <View key={r.key} style={{ gap: t.space.sm, paddingBottom: t.space.md, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>

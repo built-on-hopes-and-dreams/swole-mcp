@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { ExerciseList } from '../../../../features/exercises/ExerciseList';
 import { useExercises, useExerciseStats } from '../../../../features/exercises/catalog';
 import { useUserScope } from '../../../../user/UserScope';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 
 /** Library > Exercises: every exercise with your sets, last session and trend; star to favourite, tap for details. */
@@ -21,8 +21,8 @@ export default function ExercisesPage() {
     return trained ? `${trained} trained · ${sets} ${sets === 1 ? 'set' : 'sets'} in all · ${all.length} in the library` : `${all.length} in the library`;
   }, [stats, all.length]);
   return (
-    <Screen scroll={false}>
-      <PageHeader eyebrow="Library" title="Exercises" sub={sub} />
+    <Screen title="Exercises" scroll={false}>
+      <PageNote>{sub}</PageNote>
       <ExerciseList
         mode="browse"
         padded={false}

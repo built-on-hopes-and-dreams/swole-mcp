@@ -5,7 +5,6 @@ import { quiet } from '../../../../features/diet/actions';
 import { useStatBasis } from '../../../../features/exercises/catalog';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { NavList } from '../../../../ui/NavRow';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { useUserScope } from '../../../../user/UserScope';
@@ -22,8 +21,7 @@ export default function TrainingSettings() {
   const { counted } = useStatBasis();
   const choose = (id: SetTypeId) => void quiet(engine, 'update_profile', { setCounts: { [id]: !counted.has(id) } });
   return (
-    <Screen>
-      <PageHeader eyebrow="Profile" title="Training" about="What counts in your numbers, and your timers." />
+    <Screen title="Training" about="What counts in your numbers, and your timers.">
       <View style={{ gap: t.space.xl }}>
         <Section
           title="Sets that count"

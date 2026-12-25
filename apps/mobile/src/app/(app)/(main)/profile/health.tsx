@@ -13,7 +13,7 @@ import { useHealthStatus, type HealthStatus } from '../../../../features/health/
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Body, Kicker, Label } from '../../../../ui/Text';
@@ -46,8 +46,8 @@ export default function HealthScreen() {
   const title = store?.label ?? 'Health data';
   if (!store)
     return (
-      <Screen>
-        <PageHeader eyebrow="Profile" title={title} sub="This device has no health store." />
+      <Screen title={title}>
+        <PageNote>This device has no health store.</PageNote>
       </Screen>
     );
   const linkNow = async () => {
@@ -64,8 +64,7 @@ export default function HealthScreen() {
     }
   };
   return (
-    <Screen>
-      <PageHeader eyebrow="Profile" title={title} about="Weigh-ins, sleep and steps from your scale, watch and apps." />
+    <Screen title={title} about="Weigh-ins, sleep and steps from your scale, watch and apps.">
       {status === null ? (
         <Skeleton width="100%" height={t.size.chart} />
       ) : status.availability !== 'available' ? (

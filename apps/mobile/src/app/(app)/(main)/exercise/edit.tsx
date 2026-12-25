@@ -41,7 +41,6 @@ import { GhostButton, PrimaryButton } from '../../../../ui/Button';
 import { TextButton } from '../../../../ui/TextButton';
 import { ChipChoice, ChipSelect } from '../../../../ui/ChipSelect';
 import { Field } from '../../../../ui/Field';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
@@ -287,8 +286,7 @@ export default function EditExercise() {
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" inset={insets.top} style={{ flex: 1 }}>
-      <Screen footer={<PrimaryButton label={into} onPress={save} />}>
-        <PageHeader eyebrow={own ? 'Your exercise' : 'New exercise'} title={own ? 'Edit' : 'Create'} sub="Only you see it." />
+      <Screen title={own ? 'Edit exercise' : 'New exercise'} about="Only you see it." footer={<PrimaryButton label={into} onPress={save} />}>
         <View style={{ gap: t.space.xl }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

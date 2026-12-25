@@ -4,7 +4,7 @@ import { FlatList, Pressable, View } from 'react-native';
 import { DIET, addDays, nearestSlot, scaled, type EntryOrigin } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { logStack, undoable } from '../../../../features/diet/actions';
-import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
+import { atOnDay, dayInWords, dayTitle, useShownDay } from '../../../../features/diet/days';
 import { FoodRow, rowAmount } from '../../../../features/diet/FoodRow';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers } from '../../../../features/diet/hooks';
 import { frequentForSlot, myFoods, recentFoods, supplements, type FoodBrief, type LastUse } from '../../../../features/diet/lists';
@@ -15,7 +15,6 @@ import { TrayBar } from '../../../../features/diet/TrayBar';
 import { tray } from '../../../../features/diet/tray';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { SearchField } from '../../../../ui/SearchField';
 import { Skeleton } from '../../../../ui/Skeleton';
@@ -161,8 +160,7 @@ export default function LogFood() {
   }
 
   return (
-    <Screen scroll={false} footer={<TrayBar day={day} slotId={slotId} at={at} units={units} hide={hide} />}>
-      <PageHeader eyebrow={`Log food · ${dayTitle(day)}`} title={slot?.name ?? 'Log food'} />
+    <Screen title={`Log food, ${dayInWords(day)}`} scroll={false} footer={<TrayBar day={day} slotId={slotId} at={at} units={units} hide={hide} />}>
       <View style={{ gap: t.space.md, flex: 1 }}>
         {slots.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Meal">

@@ -9,7 +9,6 @@ import { useOpenTemplateEditor } from '../../../../features/templates/useOpenEdi
 import { TextButton } from '../../../../ui/TextButton';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../../../ui/NavRow';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
 import { AgentRow } from '../../../../features/live/AgentRow';
@@ -33,8 +32,7 @@ export default function StartWorkout() {
   };
 
   return (
-    <Screen>
-      <PageHeader eyebrow="Start" title="Train" about="Pick a template or start empty and add as you go." />
+    <Screen title="Start a workout" about="Pick a template or start empty and add as you go.">
       {active ? (
         <View style={{ gap: t.space.sm }}>
           <Body tone="accent">You have a workout running. Finish or cancel it to start another.</Body>

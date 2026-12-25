@@ -6,7 +6,6 @@ import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { IconAction } from '../../../../ui/IconAction';
-import { TabHeader } from '../../../../ui/TabHeader';
 import { TabBody } from '../../../../ui/TabSkeleton';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Body } from '../../../../ui/Text';
@@ -17,8 +16,7 @@ import { Body } from '../../../../ui/Text';
  */
 export default function Network() {
   return (
-    <SocialScreen>
-      <TabHeader kicker="Network" title="Friends" sub="See how your friends are training, and cheer them on." />
+    <SocialScreen title="Network" root>
       <TabBody tab="network">
         <Feed />
       </TabBody>

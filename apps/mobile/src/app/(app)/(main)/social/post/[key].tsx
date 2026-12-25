@@ -21,7 +21,7 @@ import { useUserScope } from '../../../../../user/UserScope';
 import { GhostButton } from '../../../../../ui/Button';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
 import { Field } from '../../../../../ui/Field';
-import { PageHeader } from '../../../../../ui/PageHeader';
+import { PageNote } from '../../../../../ui/PageNote';
 import { SocialScreen } from '../../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../../ui/TextButton';
 import { Body, Label } from '../../../../../ui/Text';
@@ -36,8 +36,7 @@ export default function Post() {
   const refused = q.isError && q.error instanceof ApiError && (q.error.status === 403 || q.error.status === 404);
   if (q.data === undefined || refused)
     return (
-      <SocialScreen>
-        <PageHeader eyebrow="Network" title="Post" />
+      <SocialScreen title="Post">
         {q.isError ? <Body tone="danger">This post isn't available. It may have been removed or its owner changed who can see it.</Body> : <FeedSkeleton />}
       </SocialScreen>
     );
@@ -47,8 +46,8 @@ export default function Post() {
 
 function Missing() {
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Network" title="Not found" sub="This link doesn't point to a post." />
+    <SocialScreen title="Post not found">
+      <PageNote>This link doesn't point to a post.</PageNote>
     </SocialScreen>
   );
 }
@@ -106,8 +105,7 @@ function PostBodyScreen({ item, drawnAt }: { item: FeedItem; drawnAt: number }) 
     ));
 
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Network" title="Post" />
+    <SocialScreen title="Post">
       {/* The cover as in the feed, then what the cover leaves out (ADR 0045): the muscles worked and,
           for a whole workout, every set. */}
       <AgentRow root="workouts" id={own?.id ?? null} only={own?.fields} drawnAt={drawnAt} style={{ gap: t.space.md }}>

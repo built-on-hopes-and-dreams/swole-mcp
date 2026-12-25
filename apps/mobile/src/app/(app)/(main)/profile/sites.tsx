@@ -8,7 +8,6 @@ import { SiteArt, useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Body, Kicker } from '../../../../ui/Text';
@@ -40,8 +39,7 @@ export default function TrackedSitesScreen() {
     void quiet(engine, 'update_lifestyle_settings', { trackedMeasurements: [...next].sort((a, b) => order.indexOf(seriesKey(a)) - order.indexOf(seriesKey(b))) });
   };
   return (
-    <Screen>
-      <PageHeader eyebrow="Profile" title="Measurements" about="The sites you measure and how often." />
+    <Screen title="Measurements" about="The sites you measure and how often.">
       {!s ? (
         <Skeleton width="100%" height={t.size.sitePicture * 4} />
       ) : (

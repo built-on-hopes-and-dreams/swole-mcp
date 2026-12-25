@@ -15,7 +15,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { NavList, NavRow } from '../../../../ui/NavRow';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { useAnchoredPicker } from '../../../../ui/picker/useAnchoredPicker';
 import { Screen } from '../../../../ui/Screen';
 import { StatStrip } from '../../../../ui/StatStrip';
@@ -45,8 +45,8 @@ export default function RoutineOverviewScreen() {
 
   if (!found) {
     return (
-      <Screen>
-        <PageHeader eyebrow="Routine" title="Not found" sub="This routine is not on this phone. If you made it on another device, it arrives with the next sync." />
+      <Screen title="Routine not found">
+        <PageNote>This routine is not on this phone. If you made it on another device, it arrives with the next sync.</PageNote>
       </Screen>
     );
   }
@@ -115,9 +115,9 @@ export default function RoutineOverviewScreen() {
   const eyebrow = deleted ? 'Deleted routine' : r.endedAt ? 'Ended routine' : o.state === 'finished' ? 'Finished routine' : 'Routine';
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="routine" inset={insets.top} style={{ flex: 1 }}>
-      <Screen footer={footer}>
-        <LiveMark field={[{ tbl: 'routines', col: 'name' }, { tbl: 'routines', col: 'note' }, { tbl: 'routines', col: 'schedule_kind' }, { tbl: 'routine_weekly_days' }, { tbl: 'routine_rotation_days' }, { tbl: 'routine_rotation_steps' }]}>
-          <PageHeader eyebrow={eyebrow} title={r.name} sub={r.note || schedule} />
+      <Screen title={r.name} mark={{ tbl: 'routines', col: 'name' }} footer={footer}>
+        <LiveMark field={[{ tbl: 'routines', col: 'note' }, { tbl: 'routines', col: 'schedule_kind' }, { tbl: 'routine_weekly_days' }, { tbl: 'routine_rotation_days' }, { tbl: 'routine_rotation_steps' }]}>
+          <PageNote>{[eyebrow === 'Routine' ? '' : eyebrow, r.note || schedule].filter(Boolean).join(' · ')}</PageNote>
         </LiveMark>
         <LiveMark field={[{ tbl: 'routine_history' }, { tbl: 'routines', col: 'ended_at' }]}>
           <StatStrip

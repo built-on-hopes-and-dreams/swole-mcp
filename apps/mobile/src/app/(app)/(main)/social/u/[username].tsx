@@ -22,14 +22,14 @@ import { AccountMark, ShareStatus } from '../../../../../features/social/ShareSt
 import { UserRow, UserRowsSkeleton } from '../../../../../features/social/UserRow';
 import { AUDIENCE_GLYPHS, VIEW_AS_GLYPHS, nameOf } from '../../../../../features/social/present';
 import { Glyph, useTheme } from '../../../../../theme/ThemeProvider';
-import { Avatar } from '../../../../../ui/Avatar';
+import { Avatar, PersonName } from '../../../../../ui/Avatar';
 import { GhostButton } from '../../../../../ui/Button';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
 import { IconAction } from '../../../../../ui/IconAction';
 import { SocialScreen } from '../../../../../features/social/SocialScreen';
 import { Skeleton } from '../../../../../ui/Skeleton';
 import { Tabs } from '../../../../../ui/Tabs';
-import { PageHeader } from '../../../../../ui/PageHeader';
+import { IconButton } from '../../../../../ui/IconButton';
 import { TextButton } from '../../../../../ui/TextButton';
 import { Body, Display, Label } from '../../../../../ui/Text';
 
@@ -51,8 +51,7 @@ export default function UserProfile() {
 
   if (p === undefined)
     return (
-      <SocialScreen>
-        <PageHeader eyebrow="Profile" title={`@${username}`} />
+      <SocialScreen title={`@${username}`}>
         {q.isError ? (
           <Body tone="danger">
             {q.error.message === 'Not found' || ('status' in q.error && q.error.status === 404) ? 'No one has that username.' : `Couldn't load this profile. ${q.error.message}`}
@@ -139,30 +138,24 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
     ));
 
   return (
-    <SocialScreen>
-      <PageHeader
-        eyebrow={own ? 'Your profile' : 'Profile'}
-        lead={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-            <Avatar uri={u.avatarUrl} size={72} />
-            <View style={{ flex: 1 }} />
-            {as !== null ? null : own ? <IconAction glyph="more" label="Preview and privacy" onPress={mine} /> : <IconAction glyph="more" label="More" onPress={more} />}
+    <SocialScreen
+      title={own ? 'Your public profile' : nameOf(u)}
+      action={as !== null ? null : own ? <IconButton glyph="more" accessibilityLabel="Preview and privacy" onPress={mine} /> : <IconButton glyph="more" accessibilityLabel="More" onPress={more} />}
+    >
+      <View style={{ alignItems: 'center', gap: t.space.xs, marginBottom: t.space.lg }}>
+        <Avatar uri={u.avatarUrl} size={96} />
+        <PersonName>{nameOf(u)}</PersonName>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: t.space.sm }}>
+          <Label>@{u.username}</Label>
+          <AccountMark account={p.account} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+            <Glyph name={AUDIENCE_GLYPHS.friends} size={t.type.kickerGlyph} color={t.colors.inkMuted} />
+            <Label>
+              {p.friendsCount} {p.friendsCount === 1 ? 'friend' : 'friends'}
+            </Label>
           </View>
-        }
-        title={nameOf(u)}
-        meta={
-          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: t.space.sm }}>
-            <Label>@{u.username}</Label>
-            <AccountMark account={p.account} />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-              <Glyph name={AUDIENCE_GLYPHS.friends} size={t.type.kickerGlyph} color={t.colors.inkMuted} />
-              <Label>
-                {p.friendsCount} {p.friendsCount === 1 ? 'friend' : 'friends'}
-              </Label>
-            </View>
-          </View>
-        }
-      />
+        </View>
+      </View>
       <View style={{ gap: t.space.sm }}>
         {as !== null ? (
           <View

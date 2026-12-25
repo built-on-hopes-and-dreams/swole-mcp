@@ -6,7 +6,6 @@ import { AgentRow } from '../../../../features/live/AgentRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
@@ -17,8 +16,7 @@ export default function SavedMeals() {
   const { engine } = useUserScope();
   const meals = useLocal(engine, ['saved_meals', 'saved_meal_items'], () => engine.aggregates('saved_meal', { archived_at: null }, [['name', 'asc']]).map((x) => x.value), []);
   return (
-    <Screen footer={<PrimaryButton label="New saved meal" onPress={() => router.push('/diet/meal')} />}>
-      <PageHeader eyebrow="Food" title="Saved meals" about="Foods you eat together, logged in one tap." />
+    <Screen title="Saved meals" about="Foods you eat together, logged in one tap." footer={<PrimaryButton label="New saved meal" onPress={() => router.push('/diet/meal')} />}>
       <View style={{ gap: t.space.md }}>
         <AgentAdding root="saved_meals" thing="a saved meal" />
         {meals.length ? (

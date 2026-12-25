@@ -22,7 +22,7 @@ import { IconButton } from '../../../../ui/IconButton';
 import { InfoButton } from '../../../../ui/InfoButton';
 import { MarkSelect } from '../../../../ui/MarkSelect';
 import { NumberCell } from '../../../../ui/NumberCell';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { SelectField } from '../../../../ui/SelectField';
 import { SettingRow, ValueCell } from '../../../../ui/SettingRow';
@@ -46,8 +46,8 @@ export default function ProgressionScreen() {
   const e = useMemo(() => ex && { ...ex, setTypes: offeredSetTypes(ex) }, [ex]);
   if (!e || climbsOf(e).length === 0)
     return (
-      <Screen>
-        <PageHeader eyebrow="Progression" title={ex?.name ?? 'Unknown exercise'} />
+      <Screen title="Progression">
+        <PageNote>{ex?.name ?? 'Unknown exercise'}</PageNote>
         <Body tone="muted">Not available for this exercise.</Body>
       </Screen>
     );
@@ -114,8 +114,8 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" inset={insets.top} style={{ flex: 1 }}>
-      <Screen footer={<PrimaryButton label="Save" onPress={() => void save()} />}>
-        <PageHeader eyebrow="Progression" title={ex.name} />
+      <Screen title="Progression" footer={<PrimaryButton label="Save" onPress={() => void save()} />}>
+        <PageNote>{ex.name}</PageNote>
         <View style={{ gap: t.space.lg }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

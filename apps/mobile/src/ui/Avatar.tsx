@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
-import { Label } from './Text';
+import { Body, Label } from './Text';
 
-/** Square profile picture (the theme is hard-edged), or the theme's empty-avatar glyph. */
+/** Round profile picture, or the theme's empty-avatar glyph. */
 export function Avatar({ uri, size = 96 }: { uri: string | null; size?: number }) {
   const t = useTheme();
   return (
@@ -11,10 +12,8 @@ export function Avatar({ uri, size = 96 }: { uri: string | null; size?: number }
       style={{
         width: size,
         height: size,
-        borderRadius: t.radius.sm,
-        borderWidth: 1,
-        borderColor: t.colors.line,
-        backgroundColor: t.colors.surface,
+        borderRadius: t.radius.pill,
+        backgroundColor: t.colors.raised,
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
@@ -26,6 +25,16 @@ export function Avatar({ uri, size = 96 }: { uri: string | null; size?: number }
         <Glyph name="avatar.empty" size={size * 0.62} color={t.colors.inkMuted} />
       )}
     </View>
+  );
+}
+
+/** Whose profile this is, under their picture. */
+export function PersonName({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <Body accessibilityRole="header" weight="700" style={{ fontSize: t.type.title, lineHeight: Math.round(t.type.title * t.type.boldLeading), textAlign: 'center' }}>
+      {children}
+    </Body>
   );
 }
 
@@ -45,7 +54,7 @@ export function AvatarPicker({
 }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
+    <View style={{ alignItems: 'center', gap: t.space.sm }}>
       <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityLabel="Change profile picture">
         {({ pressed }) => (
           <View style={{ opacity: pressed ? 0.8 : 1 }}>
@@ -53,11 +62,11 @@ export function AvatarPicker({
             <View
               style={{
                 position: 'absolute',
-                right: -6,
-                bottom: -6,
+                right: 0,
+                bottom: 0,
                 width: 30,
                 height: 30,
-                borderRadius: t.radius.sm,
+                borderRadius: t.radius.pill,
                 backgroundColor: t.colors.accent,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -68,9 +77,8 @@ export function AvatarPicker({
           </View>
         )}
       </Pressable>
-      <View style={{ flex: 1, gap: 4 }}>
-        <Label tone={error ? 'danger' : 'muted'}>{error ?? (busy ? 'Uploading…' : uri ? 'Tap to change' : 'Add a photo · optional')}</Label>
-      </View>
+      {/* The camera says the picture can be changed; words only while something is happening, or before there is one. */}
+      {error || busy || !uri ? <Label tone={error ? 'danger' : 'muted'}>{error ?? (busy ? 'Uploading…' : 'Add a photo')}</Label> : null}
     </View>
   );
 }

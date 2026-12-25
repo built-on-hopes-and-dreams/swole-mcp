@@ -22,7 +22,7 @@ import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
 import { WORKOUT, planFields } from '../../../../../features/live/fields';
 import { GhostButton } from '../../../../../ui/Button';
 import { NavList, NavRow } from '../../../../../ui/NavRow';
-import { PageHeader } from '../../../../../ui/PageHeader';
+import { PageNote } from '../../../../../ui/PageNote';
 import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
 import { Body, Display, Label } from '../../../../../ui/Text';
@@ -77,8 +77,8 @@ export default function WorkoutDetail() {
 
   if (!w) {
     return (
-      <Screen>
-        <PageHeader eyebrow="Workout" title="Not found" sub="This workout is not on this phone." />
+      <Screen title="Workout not found">
+        <PageNote>This workout is not on this phone.</PageNote>
       </Screen>
     );
   }
@@ -98,9 +98,9 @@ export default function WorkoutDetail() {
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="workout" inset={insets.top} style={{ flex: 1 }}>
-      <Screen>
-        <LiveMark field={[WORKOUT.name, WORKOUT.note, WORKOUT.startedAt, WORKOUT.endedAt]}>
-          <PageHeader eyebrow={`${workoutDate(w.startedAt)} · ${lengthOf(w)}`} title={w.name} sub={w.note || undefined} />
+      <Screen title={w.name} mark={WORKOUT.name}>
+        <LiveMark field={[WORKOUT.note, WORKOUT.startedAt, WORKOUT.endedAt]}>
+          <PageNote>{[`${workoutDate(w.startedAt)} · ${lengthOf(w)}`, w.note].filter(Boolean).join('\n')}</PageNote>
         </LiveMark>
 
         {from ? (

@@ -8,7 +8,6 @@ import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useAgo } from '../../../../../ui/Ago';
 import { GhostButton } from '../../../../../ui/Button';
 import { NavList, NavRow } from '../../../../../ui/NavRow';
-import { PageHeader } from '../../../../../ui/PageHeader';
 import { Screen } from '../../../../../ui/Screen';
 import { Skeleton } from '../../../../../ui/Skeleton';
 import { Body, Label } from '../../../../../ui/Text';
@@ -21,8 +20,7 @@ export default function AgentsScreen() {
   const url = `${env.apiBaseUrl}/mcp`;
 
   return (
-    <Screen>
-      <PageHeader eyebrow="Profile" title="Connected agents" about="AI agents you let read or change your training. Every change they make shows here and can be undone." />
+    <Screen title="Connected agents" about="AI agents you let read or change your training. Every change they make shows here and can be undone.">
       {agents === undefined ? (
         q.isError ? (
           <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load your agents. {q.error.message}</Body>

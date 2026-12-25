@@ -5,7 +5,6 @@ import { WorkoutList } from '../../../../features/workout/WorkoutList';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body } from '../../../../ui/Text';
 
@@ -18,8 +17,7 @@ export default function WorkoutsPage() {
   const workouts = useWorkoutHistory(limit + 1);
   const more = workouts.length > limit;
   return (
-    <Screen>
-      <PageHeader eyebrow="Progress" title="Workouts" sub="Everything you finished, newest first." />
+    <Screen title="Workouts" about="Everything you finished, newest first.">
       <AgentAdding root="workouts" thing="a workout" />
       {workouts.length === 0 ? (
         <Body tone="muted">Nothing logged yet. Finished workouts land here.</Body>

@@ -10,7 +10,7 @@ import { useClock } from '../../../../lib/clock';
 import { clockOf } from '../../../../features/lifestyle/time';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
@@ -43,8 +43,8 @@ export default function PhotoScreen() {
     router.back();
   };
   return (
-    <Screen>
-      <PageHeader eyebrow="Progress photo" title={photo ? POSE_LABEL[photo.pose as keyof typeof POSE_LABEL] : 'Photo'} sub={photo ? `${dayTitle(photo.day)} · ${clock(clockOf(photo.at))}` : undefined} />
+    <Screen title={photo ? POSE_LABEL[photo.pose as keyof typeof POSE_LABEL] : 'Photo'}>
+      <PageNote>{photo ? `${dayTitle(photo.day)} · ${clock(clockOf(photo.at))}` : undefined}</PageNote>
       <PhotoGate>
         {photo ? (
           <View style={{ gap: t.space.lg }}>

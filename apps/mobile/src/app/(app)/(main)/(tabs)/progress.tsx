@@ -28,7 +28,6 @@ import { WorkoutTile } from '../../../../features/library/tiles';
 import { useWorkoutCount, useWorkoutHistory } from '../../../../features/workout/history';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Screen } from '../../../../ui/Screen';
-import { TabHeader } from '../../../../ui/TabHeader';
 import { TabBody } from '../../../../ui/TabSkeleton';
 import { Body } from '../../../../ui/Text';
 
@@ -43,8 +42,7 @@ const WORKOUT_SHELF = 10;
  */
 export default function Progress() {
   return (
-    <Screen>
-      <TabHeader title="Progress" sub="Where your training is heading." />
+    <Screen title="Progress" root>
       <TabBody tab="progress">
         <ProgressContent />
       </TabBody>

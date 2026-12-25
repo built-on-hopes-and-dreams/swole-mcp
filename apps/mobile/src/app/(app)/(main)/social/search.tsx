@@ -8,7 +8,6 @@ import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useDebounced } from '../../../../lib/useDebounced';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { TextButton } from '../../../../ui/TextButton';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { SearchField } from '../../../../ui/SearchField';
 import { Body, Label } from '../../../../ui/Text';
@@ -22,8 +21,7 @@ export default function SearchPeople() {
   const short = query.trim().length < SOCIAL_LIMITS.searchMinChars;
 
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Network" title="Find people" />
+    <SocialScreen title="Find people">
       <SearchField value={q} onChangeText={setQ} placeholder="Username or name" accessibilityLabel="Search people" autoFocus />
       <View style={{ marginTop: t.space.md }}>
         {short ? (

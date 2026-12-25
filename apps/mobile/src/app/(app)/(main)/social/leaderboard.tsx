@@ -6,7 +6,7 @@ import { useProfile } from '../../../../features/profile/data';
 import { useLeaderboard } from '../../../../features/social/data';
 import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { ChipChoice } from '../../../../ui/ChipSelect';
 import { TextButton } from '../../../../ui/TextButton';
@@ -25,8 +25,8 @@ export default function Leaderboard() {
   const vol = (kg: number) => `${Math.round(fromSI(units.load, kg)).toLocaleString('en')} ${UNITS[units.load].symbol}`;
 
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Network" title="This week" about="Friends who turned on the weekly board." sub={d ? `Since ${new Date(d.weekStart).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short' })}` : undefined} />
+    <SocialScreen title="This week" about="Friends who turned on the weekly board.">
+      <PageNote>{d ? `Since ${new Date(d.weekStart).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short' })}` : undefined}</PageNote>
       <ChipChoice label="Rank by" options={LEADERBOARD_BY.map((v) => ({ value: v, label: LEADERBOARD_BY_LABELS[v] }))} value={by} onChange={setBy} />
       {d === undefined ? (
         q.isError ? <Body tone="danger">Couldn't load the board. {q.error.message}</Body> : <UserRowsSkeleton rows={4} />

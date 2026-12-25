@@ -10,7 +10,6 @@ import { POSE_LABEL } from '../../../../features/photos/poses';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Kicker, Label } from '../../../../ui/Text';
 
@@ -32,8 +31,7 @@ export default function PhotosScreen() {
     </View>
   );
   return (
-    <Screen footer={footer}>
-      <PageHeader eyebrow="Body" title="Progress photos" about="Only you can see these." />
+    <Screen title="Progress photos" about="Only you can see these." footer={footer}>
       <PhotoGate>
         <View style={{ gap: t.space.lg }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Pose">

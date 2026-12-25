@@ -31,7 +31,6 @@ import { GhostButton, PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Body, Kicker, Label } from '../../../../ui/Text';
@@ -68,8 +67,7 @@ export default function TargetsScreen() {
   const [open, setOpen] = useState<{ from: Plan | null; matchJ?: number } | null>(null);
   const shown = open ?? (editing ? { from: editing } : null);
   return (
-    <Screen>
-      <PageHeader eyebrow="Food" title="Targets" about="Daily targets for training, rest and fasting days. Swole never changes them by itself." />
+    <Screen title="Targets" about="Daily targets for training, rest and fasting days. Swole never changes them by itself.">
       {!plans ? (
         <Skeleton width="100%" height={t.size.skeleton.sheet} />
       ) : shown ? (

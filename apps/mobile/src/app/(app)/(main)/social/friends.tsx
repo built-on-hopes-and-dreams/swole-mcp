@@ -7,7 +7,7 @@ import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { GhostButton } from '../../../../ui/Button';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { SearchField } from '../../../../ui/SearchField';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
@@ -26,8 +26,8 @@ export default function Friends() {
   const shown = r.data?.filter((f) => !term || f.username.includes(term) || (f.displayName ?? '').toLowerCase().includes(term));
 
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Network" title="Friends" sub={r.data ? `${r.data.length} ${r.data.length === 1 ? 'friend' : 'friends'}` : undefined} />
+    <SocialScreen title="Friends">
+      <PageNote>{r.data ? `${r.data.length} ${r.data.length === 1 ? 'friend' : 'friends'}` : undefined}</PageNote>
       {r.data === undefined ? (
         r.isError ? <Body tone="danger">Couldn't load friends. {r.error.message}</Body> : <UserRowsSkeleton />
       ) : r.data.length === 0 ? (

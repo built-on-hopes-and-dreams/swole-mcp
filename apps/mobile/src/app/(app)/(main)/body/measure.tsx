@@ -51,7 +51,7 @@ export default function MeasureScreen() {
   };
   const footer = <PrimaryButton label={readings.length ? `Save ${readings.length}` : 'Save'} disabled={!readings.length} onPress={() => void save()} />;
   return (
-    <Screen title={`Measurements, ${dayTitle(day).toLowerCase()}`} footer={footer}>
+    <Screen title={`Measurements, ${dayInWords(day)}`} footer={footer}>
       {!settings ? (
         <Skeleton width="100%" height={t.size.sitePicture * 3} />
       ) : (

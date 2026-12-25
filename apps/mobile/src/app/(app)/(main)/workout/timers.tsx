@@ -5,7 +5,6 @@ import { startersFor, timerLine, useTimers } from '../../../../features/workout/
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Kicker } from '../../../../ui/Text';
 
@@ -15,8 +14,7 @@ export default function Timers() {
   const timers = useTimers();
   const starters = startersFor(timers);
   return (
-    <Screen footer={<PrimaryButton label="New timer" onPress={() => router.push('/workout/timer-edit')} />}>
-      <PageHeader eyebrow="Training" title="Timers" about="Stopwatches and countdowns that say the time while you hold or carry. They play over your music and with the phone locked." />
+    <Screen title="Timers" about="Stopwatches and countdowns that say the time while you hold or carry. They play over your music and with the phone locked." footer={<PrimaryButton label="New timer" onPress={() => router.push('/workout/timer-edit')} />}>
       <View style={{ gap: t.space.xl }}>
         <VoiceNote />
         {timers.length ? (

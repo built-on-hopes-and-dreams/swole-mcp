@@ -6,6 +6,7 @@ import { profileMutationKey, useProfile } from '../../../../features/profile/dat
 import { AvatarEditor } from '../../../../features/profile/forms';
 import { healthStore } from '../../../../features/health/service';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { PersonName } from '../../../../ui/Avatar';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
 import { TileGrid } from '../../../../ui/TileGrid';
@@ -35,10 +36,10 @@ export default function ProfileHub() {
 
   return (
     <Screen title="Profile">
-      <View style={{ alignItems: 'center', gap: t.space.xxs, marginBottom: t.space.lg }}>
+      <View style={{ alignItems: 'center', gap: t.space.xs, marginBottom: t.space.lg }}>
         <AvatarEditor />
-        <Body weight="700" style={{ fontSize: t.type.title, lineHeight: 30, textAlign: 'center', marginTop: t.space.sm }}>{profile.displayName}</Body>
-        <Label style={{ fontSize: 15, lineHeight: 20 }}>{`@${profile.username} · since ${new Date(me.createdAt).getFullYear()}`}</Label>
+        <PersonName>{profile.displayName}</PersonName>
+        <Label>{`@${profile.username} · since ${new Date(me.createdAt).getFullYear()}`}</Label>
       </View>
       {last?.status === 'error' ? (
         <Body tone="danger" accessibilityLiveRegion="polite" style={{ marginBottom: t.space.md }}>

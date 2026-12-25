@@ -15,7 +15,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { NavList, NavRow } from '../../../../ui/NavRow';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Kicker } from '../../../../ui/Text';
@@ -50,8 +50,8 @@ export default function BodyScreen() {
   const latest = useLatestReadings(series, day);
   const footer = <PrimaryButton label="Weigh in" onPress={() => router.push('/body/weigh')} />;
   return (
-    <Screen footer={footer}>
-      <PageHeader eyebrow="Body" title="Weight" sub={dayTitle(day) === 'Today' ? undefined : `Up to ${dayTitle(day)}`} />
+    <Screen title="Weight" footer={footer}>
+      <PageNote>{dayTitle(day) === 'Today' ? undefined : `Up to ${dayTitle(day)}`}</PageNote>
       <View style={{ gap: t.space.xl }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Range">
           {BODY_RANGES.map((r) => (

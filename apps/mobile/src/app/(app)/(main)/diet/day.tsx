@@ -5,7 +5,7 @@ import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { DayHeader } from '../../../../features/diet/DayHeader';
 import { KindSwitch, MealSection, TotalsBand, WorkoutMarker, timeline, type DayEntry } from '../../../../features/diet/DayParts';
-import { dayTitle, useShownDay } from '../../../../features/diet/days';
+import { dayInWords, dayTitle, useShownDay } from '../../../../features/diet/days';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers, useNutritionPlans } from '../../../../features/diet/hooks';
 import { foodBriefs } from '../../../../features/diet/lists';
 import { EntryMenu, LiveNutrientsSheet, MealMenu, copyDaySheet, type Then } from '../../../../features/diet/menus';
@@ -15,7 +15,6 @@ import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Label } from '../../../../ui/Text';
@@ -58,8 +57,7 @@ export default function FoodDayScreen() {
   );
 
   return (
-    <Screen footer={footer}>
-      <PageHeader eyebrow="Food" title={dayTitle(day)} />
+    <Screen title={`Food, ${dayInWords(day)}`} footer={footer}>
       <View style={{ gap: t.space.lg }}>
         <DayHeader day={day} />
         {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}

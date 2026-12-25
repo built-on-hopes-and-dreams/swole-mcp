@@ -9,7 +9,7 @@ import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useAgo } from '../../../../../ui/Ago';
 import { GhostButton } from '../../../../../ui/Button';
 import { NavList } from '../../../../../ui/NavRow';
-import { PageHeader } from '../../../../../ui/PageHeader';
+import { PageNote } from '../../../../../ui/PageNote';
 import { Screen } from '../../../../../ui/Screen';
 import { Skeleton } from '../../../../../ui/Skeleton';
 import { Body, Label } from '../../../../../ui/Text';
@@ -33,8 +33,7 @@ export default function AgentScreen() {
 
   if (!agent) {
     return (
-      <Screen>
-        <PageHeader eyebrow="Connected agents" title={q.data ? 'Not connected' : ''} />
+      <Screen title={q.data ? 'Not connected' : 'Connected agent'}>
         {q.data ? (
           <Body tone="muted">This agent isn't connected any more.</Body>
         ) : q.isError ? (
@@ -81,8 +80,8 @@ export default function AgentScreen() {
   const undoError = undo.error instanceof ApiError ? undoErrorMessage(undo.error.code, undo.error.message) : undo.error?.message;
 
   return (
-    <Screen>
-      <AgentHeader agent={agent} />
+    <Screen title={agent.name}>
+      <AgentTimes agent={agent} />
       {setScopes.isError ? (
         <Body tone="danger" accessibilityLiveRegion="polite" style={{ marginBottom: t.space.md }}>
           That permission change didn't save and was undone. {setScopes.error.message}
@@ -132,7 +131,7 @@ export default function AgentScreen() {
   );
 }
 
-/** The agent's name and times; the times keep their own clock, so the page never redraws each minute. */
-function AgentHeader({ agent }: { agent: ConnectedAgent }) {
-  return <PageHeader eyebrow="Connected agents" title={agent.name} sub={`Connected ${useAgo(agent.connectedAt)} · last used ${useAgo(agent.lastUsedAt)}`} />;
+/** When it connected and was last used; the times keep their own clock, so the page never redraws each minute. */
+function AgentTimes({ agent }: { agent: ConnectedAgent }) {
+  return <PageNote>{`Connected ${useAgo(agent.connectedAt)} · last used ${useAgo(agent.lastUsedAt)}`}</PageNote>;
 }

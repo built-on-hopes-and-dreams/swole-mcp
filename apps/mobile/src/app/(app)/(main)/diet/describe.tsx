@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { ASSISTANT_MIN_MEMORY_BYTES, nearestSlot, scaled } from '@swole/shared';
 import { undoableAll } from '../../../../features/diet/actions';
-import { atOnDay, dayTitle, today, useShownDay } from '../../../../features/diet/days';
+import { atOnDay, dayInWords, dayTitle, today, useShownDay } from '../../../../features/diet/days';
 import { amountFor, describe, describeOffered, draftsFor, readyDrafts, type DescribeDraft } from '../../../../features/diet/describe';
 import { useFoodMeaningSource } from '../../../../features/diet/useFoodMeaning';
 import { basisAmountText, basisCellUnit, basisToSI, energyText, siToBasis } from '../../../../features/diet/format';
@@ -18,7 +18,7 @@ import { Field } from '../../../../ui/Field';
 import { CellField } from '../../../../ui/CellField';
 import { IconButton } from '../../../../ui/IconButton';
 import { NumberCell } from '../../../../ui/NumberCell';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Kicker, Label } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
@@ -36,8 +36,7 @@ export default function Describe() {
   const memory = Device.totalMemory ?? null;
   if (!describeOffered(memory))
     return (
-      <Screen>
-        <PageHeader eyebrow={`Log food · ${dayTitle(day)}`} title="Describe" />
+      <Screen title={`Describe, ${dayInWords(day)}`}>
         <View style={{ gap: t.space.md }}>
           <Body>{`Describe needs the on-device assistant, which needs at least ${Math.round(ASSISTANT_MIN_MEMORY_BYTES / 1024 ** 3)} GB of memory. This phone has ${memory == null ? 'an unknown amount' : `${(memory / 1024 ** 3).toFixed(1)} GB`}, so it isn't offered here.`}</Body>
           <Label>Search, scan and quick add work on every phone.</Label>
@@ -108,8 +107,8 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
     router.back();
   };
   return (
-    <Screen footer={drafts.length ? <PrimaryButton label={`Add all (${ready.length})`} disabled={!ready.length} onPress={() => void addAll()} /> : null}>
-      <PageHeader eyebrow={`Log food · ${dayTitle(day)}`} title="Describe" sub="Say what you ate in your words. Tap the keyboard's microphone to dictate." />
+    <Screen title={`Describe, ${dayInWords(day)}`} footer={drafts.length ? <PrimaryButton label={`Add all (${ready.length})`} disabled={!ready.length} onPress={() => void addAll()} /> : null}>
+      <PageNote>Say what you ate in your words. Tap the keyboard's microphone to dictate.</PageNote>
       <View style={{ gap: t.space.lg }}>
         {!assistant ? <ModelLine kind="assistant" title="On-device assistant" about="Describe runs on this phone, offline, with the same assistant as search." idle="Off" startLabel="Turn on" /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Meal">

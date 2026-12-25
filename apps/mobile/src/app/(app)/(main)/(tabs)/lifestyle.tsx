@@ -25,7 +25,6 @@ import { healthStore } from '../../../../features/health/service';
 import { LiveRow } from '../../../../ui/AgentEdit';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { TabHeader } from '../../../../ui/TabHeader';
 import { TabBody } from '../../../../ui/TabSkeleton';
 import { TileGrid } from '../../../../ui/TileGrid';
 import { useUserScope } from '../../../../user/UserScope';
@@ -38,8 +37,7 @@ import { useUserScope } from '../../../../user/UserScope';
 export default function Lifestyle() {
   const t = useTheme();
   return (
-    <Screen>
-      <TabHeader title="Lifestyle" sub="Food, sleep and body, day by day." />
+    <Screen title="Lifestyle" root>
       <TabBody tab="lifestyle">
         {/* First use asks for the health-data consent (DPDP); the day shows once it is given. */}
         <HealthDataGate without={<View style={{ marginTop: t.space.lg }}><TileGrid tiles={[{ key: 'measure', glyph: 'ruler', title: 'Weight and height', onPress: () => router.push('/body/measure') }]} /></View>}>

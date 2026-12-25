@@ -7,7 +7,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { AgentRow } from '../../../../features/live/AgentRow';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
@@ -39,12 +39,8 @@ export default function RoutinesPage() {
   );
 
   return (
-    <Screen>
-      <PageHeader
-        eyebrow="Library"
-        title="Routines"
-        sub={going.length ? `${going.length} on the go` : 'Plan which template you train on which day. Missed days are handled for you.'}
-      />
+    <Screen title="Routines">
+      <PageNote>{going.length ? `${going.length} on the go` : 'Plan which template you train on which day. Missed days are handled for you.'}</PageNote>
       <AgentAdding root="routines" thing="a routine" />
       {templates.length === 0 ? (
         <View style={{ gap: t.space.sm }}>

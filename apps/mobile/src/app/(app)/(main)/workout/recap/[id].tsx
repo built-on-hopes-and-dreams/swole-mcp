@@ -27,7 +27,7 @@ import { PrimaryButton } from '../../../../../ui/Button';
 import { Medal, MEDAL_NAMES } from '../../../../../ui/Medal';
 import { Screen } from '../../../../../ui/Screen';
 import { StatCell, type Stat } from '../../../../../ui/StatStrip';
-import { TabHeader } from '../../../../../ui/TabHeader';
+import { PageNote } from '../../../../../ui/PageNote';
 import { TextButton } from '../../../../../ui/TextButton';
 import { Body, Label } from '../../../../../ui/Text';
 
@@ -59,8 +59,7 @@ export default function Recap() {
 
   if (!w) {
     return (
-      <Screen footer={<PrimaryButton label="Home" onPress={() => router.dismissTo('/')} />}>
-        <TabHeader kicker="Workout" title="Workout not found" />
+      <Screen title="Workout not found" root footer={<PrimaryButton label="Home" onPress={() => router.dismissTo('/')} />}>
       </Screen>
     );
   }
@@ -100,10 +99,8 @@ export default function Recap() {
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="workout" inset={insets.top} style={{ flex: 1 }}>
-      <Screen footer={<PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />}>
-        <LiveMark field={WORKOUT.name}>
-          <TabHeader kicker={isFresh ? 'Workout done · saved' : `Workout · ${shortDate(w.startedAt)}`} title={w.name} lines={2} />
-        </LiveMark>
+      <Screen title={w.name} mark={WORKOUT.name} root footer={<PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />}>
+        <PageNote>{isFresh ? 'Workout done, saved' : shortDate(w.startedAt)}</PageNote>
 
         <View style={{ gap: t.space.md }}>
           {/* Finishing moved its end (it ran past 24 hours): said once, right after finishing. */}

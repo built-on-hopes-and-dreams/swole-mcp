@@ -8,7 +8,6 @@ import { UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Ago } from '../../../../ui/Ago';
 import { Avatar } from '../../../../ui/Avatar';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
 import { Body, Label } from '../../../../ui/Text';
@@ -32,8 +31,7 @@ export default function Notifications() {
   };
 
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Network" title="Notifications" />
+    <SocialScreen title="Notifications">
       {q.data === undefined ? (
         q.isError ? <Body tone="danger">Couldn't load notifications. {q.error.message}</Body> : <UserRowsSkeleton rows={4} />
       ) : q.data.items.length === 0 ? (

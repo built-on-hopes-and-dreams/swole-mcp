@@ -22,7 +22,7 @@ import { CELL_H, VALUE_W_WIDE } from '../../../../ui/cellSize';
 import { CellField } from '../../../../ui/CellField';
 import { IconButton } from '../../../../ui/IconButton';
 import { NumberCell } from '../../../../ui/NumberCell';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { SearchField } from '../../../../ui/SearchField';
 import { Skeleton } from '../../../../ui/Skeleton';
@@ -107,8 +107,7 @@ export default function FoodEditor() {
   const copyOf = useFood(params.copyOf ?? null)?.value ?? null;
   if ((params.id && !own) || (params.copyOf && !copyOf))
     return (
-      <Screen>
-        <PageHeader eyebrow={params.id ? 'Your food' : 'Your copy'} title={params.id ? 'Edit' : 'Correct'} />
+      <Screen title={params.id ? 'Edit food' : 'Correct food'}>
         <Skeleton width="100%" height={t.size.skeleton.sheet} />
       </Screen>
     );
@@ -198,12 +197,8 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="food" inset={insets.top} style={{ flex: 1 }}>
-      <Screen footer={<PrimaryButton label="Save" onPress={() => void save()} disabled={!dirty} />}>
-        <PageHeader
-          eyebrow={own ? (recipe ? 'Your recipe' : form.kind === 'supplement' ? 'Your supplement' : 'Your food') : copyOf ? 'Your copy' : 'New'}
-          title={own ? 'Edit' : copyOf ? 'Correct' : recipe ? 'Recipe' : form.kind === 'supplement' ? 'Supplement' : 'Food'}
-          sub={copyOf ? `A copy of ${copyOf.current.name} that only you see; fix any value.` : draft ? draft.note : 'Only you see it.'}
-        />
+      <Screen title={own ? (recipe ? 'Edit recipe' : form.kind === 'supplement' ? 'Edit supplement' : 'Edit food') : copyOf ? 'Correct food' : recipe ? 'New recipe' : form.kind === 'supplement' ? 'New supplement' : 'New food'} about={copyOf || draft ? undefined : 'Only you see it.'} footer={<PrimaryButton label="Save" onPress={() => void save()} disabled={!dirty} />}>
+        <PageNote>{copyOf ? `A copy of ${copyOf.current.name} that only you see; fix any value.` : draft?.note}</PageNote>
         <View style={{ gap: t.space.xl }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

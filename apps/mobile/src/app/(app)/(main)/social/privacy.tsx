@@ -15,7 +15,6 @@ import { useAdminReports, usePrivacy, useSavePrivacy } from '../../../../feature
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { ChipChoice } from '../../../../ui/ChipSelect';
 import { Field } from '../../../../ui/Field';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { ToggleRow } from '../../../../ui/ToggleRow';
@@ -41,8 +40,7 @@ export default function Privacy() {
 
   if (!d)
     return (
-      <SocialScreen>
-        <PageHeader eyebrow="Network" title="Privacy" />
+      <SocialScreen title="Privacy">
         {q.error != null ? (
           <Body tone="danger">Couldn't load your settings. {q.error}</Body>
         ) : (
@@ -60,8 +58,7 @@ export default function Privacy() {
   const publicOk = s.account === 'public' && !d.minor;
 
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Network" title="Privacy" about="Who sees what you train. Agents you connect read only your own training: they never see your friends' data, and they can't post or share for you." />
+    <SocialScreen title="Privacy" about="Who sees what you train. Agents you connect read only your own training: they never see your friends' data, and they can't post or share for you.">
       {save.isError ? <Body tone="danger">Couldn't save: {save.error.message}</Body> : null}
 
       <View style={{ gap: t.space.lg }}>

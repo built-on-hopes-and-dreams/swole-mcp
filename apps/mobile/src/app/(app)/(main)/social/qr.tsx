@@ -7,7 +7,6 @@ import { inviteLink, parseInvite } from '@swole/shared';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Tabs } from '../../../../ui/Tabs';
 import { Body, Label } from '../../../../ui/Text';
@@ -23,8 +22,7 @@ export default function QrCode() {
   const link = profile.username ? inviteLink(profile.username) : null;
 
   return (
-    <Screen>
-      <PageHeader eyebrow="Network" title="Add in person" about="Show your code, or scan a friend's." />
+    <Screen title="Add in person" about="Show your code, or scan a friend's.">
       <Tabs
         tabs={[
           { key: 'mine', label: 'My code' },

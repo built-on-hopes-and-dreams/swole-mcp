@@ -4,7 +4,6 @@ import { useChosenLifts } from '../../../../features/progress/hooks';
 import { liftCandidates, toggleLift } from '../../../../features/progress/lifts';
 import { useFinishedLocal } from '../../../../features/workout/history';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { Body } from '../../../../ui/Text';
@@ -20,8 +19,7 @@ export default function LiftsPage() {
   const chosen = useChosenLifts();
   const candidates = useFinishedLocal(() => liftCandidates(engine, library), [library], LIBRARY_TABLES);
   return (
-    <Screen>
-      <PageHeader eyebrow="Progress" title="Lifts to follow" about="Shown beside your weight and sleep." />
+    <Screen title="Lifts to follow" about="Shown beside your weight and sleep.">
       {candidates.length ? (
         <View style={{ gap: t.space.xs }}>
           {candidates.map((c) => (

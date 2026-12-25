@@ -6,7 +6,6 @@ import { useAnswerRequest, useCancelRequest, useRequests } from '../../../../fea
 import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useAgo } from '../../../../ui/Ago';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
 import { Body, Label } from '../../../../ui/Text';
@@ -21,8 +20,7 @@ export default function Requests() {
   const d = r.data;
 
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Network" title="Friend requests" about="Requests expire after 30 days." />
+    <SocialScreen title="Friend requests" about="Requests expire after 30 days.">
       {d === undefined ? (
         r.isError ? <Body tone="danger">Couldn't load requests. {r.error.message}</Body> : <UserRowsSkeleton />
       ) : (

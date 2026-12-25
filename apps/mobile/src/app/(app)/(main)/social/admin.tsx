@@ -6,7 +6,6 @@ import { nameOf } from '../../../../features/social/present';
 import { UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Ago } from '../../../../ui/Ago';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Tabs } from '../../../../ui/Tabs';
 import { TextButton } from '../../../../ui/TextButton';
@@ -23,8 +22,7 @@ export default function AdminReports() {
   const set = useSetReportStatus();
 
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Admin" title="Reports" />
+    <SocialScreen title="Reports">
       <Tabs tabs={REPORT_STATUSES.map((s) => ({ key: s, label: STATUS_LABELS[s] }))} value={status} onChange={setStatus} />
       <View style={{ marginTop: t.space.md }}>
         {q.data === undefined ? (

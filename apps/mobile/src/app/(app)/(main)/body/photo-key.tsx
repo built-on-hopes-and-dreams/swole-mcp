@@ -11,7 +11,7 @@ import { savePhotoKey, unlockPhotos } from '../../../../features/photos/service'
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Field } from '../../../../ui/Field';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Display, Label } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
@@ -30,7 +30,7 @@ const CHECK_WORDS = 2;
 export default function PhotoKeyScreen() {
   const { mode } = useLocalSearchParams<{ mode: 'new' | 'restore' | 'show' }>();
   return (
-    <Screen>
+    <Screen title="Recovery phrase">
       {mode === 'restore' ? <Restore /> : mode === 'show' ? <Show /> : <Create />}
     </Screen>
   );
@@ -103,14 +103,13 @@ function Create() {
   if (otherKeyNamed(account, keyIdOf(key), setup))
     return (
       <View style={{ gap: t.space.lg }}>
-        <PageHeader eyebrow="Progress photos" title="Recovery phrase" />
         <Body>Your account already has a photo key. Type its recovery phrase on this phone to open your photos.</Body>
         <PrimaryButton label="Enter recovery phrase" onPress={() => router.replace({ pathname: '/body/photo-key', params: { mode: 'restore' } })} />
       </View>
     );
   return (
     <View style={{ gap: t.space.lg }}>
-      <PageHeader eyebrow="Progress photos" title="Recovery phrase" sub="Write these 24 words down, in order, and keep them somewhere safe." />
+      <PageNote>Write these 24 words down, in order, and keep them somewhere safe.</PageNote>
       <Words words={words} />
       <Label>Anyone with these words can open your photos; without them, a new phone can’t. Swole doesn’t keep a copy.</Label>
       {ask.map((pos, i) => (
@@ -143,7 +142,7 @@ function Restore() {
   };
   return (
     <View style={{ gap: t.space.lg }}>
-      <PageHeader eyebrow="Progress photos" title="Recovery phrase" sub="Type your 24 words, in order. The first four letters of each are enough." />
+      <PageNote>Type your 24 words, in order. The first four letters of each are enough.</PageNote>
       <Field label="Recovery phrase" value={text} onChangeText={(v) => (setText(v), setError(null))} multiline autoCapitalize="none" autoCorrect={false} error={error} />
       <PrimaryButton label="Open my photos" disabled={!text.trim()} onPress={() => void restore()} />
     </View>
@@ -157,7 +156,6 @@ function Show() {
   const [open, setOpen] = useState(false);
   return (
     <View style={{ gap: t.space.lg }}>
-      <PageHeader eyebrow="Progress photos" title="Recovery phrase" />
       {!key ? (
         <Body tone="muted">This phone has no photo key yet.</Body>
       ) : open ? (

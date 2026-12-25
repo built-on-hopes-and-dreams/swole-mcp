@@ -9,7 +9,6 @@ import { useClock } from '../../../../lib/clock';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Card } from '../../../../ui/Card';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
@@ -26,8 +25,7 @@ export default function Stacks() {
   const day = useShownDay();
   const { stacks, logged } = useStacks(engine, day);
   return (
-    <Screen footer={<PrimaryButton label="New stack" onPress={() => router.push('/diet/stack')} />}>
-      <PageHeader eyebrow="Food" title="Daily stacks" about="What you take every day, in one tap." />
+    <Screen title="Daily stacks" about="What you take every day, in one tap." footer={<PrimaryButton label="New stack" onPress={() => router.push('/diet/stack')} />}>
       <View style={{ gap: t.space.md }}>
         <AgentAdding root="daily_stacks" thing="a stack" />
         {stacks.length ? (

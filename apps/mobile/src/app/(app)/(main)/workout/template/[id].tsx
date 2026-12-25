@@ -20,7 +20,7 @@ import { useUserScope } from '../../../../../user/UserScope';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { GhostButton, PrimaryButton } from '../../../../../ui/Button';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
-import { PageHeader } from '../../../../../ui/PageHeader';
+import { PageNote } from '../../../../../ui/PageNote';
 import { useAnchoredPicker } from '../../../../../ui/picker/useAnchoredPicker';
 import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
@@ -53,8 +53,8 @@ export default function TemplateSummary() {
 
   if (!found || !planned) {
     return (
-      <Screen>
-        <PageHeader eyebrow="Template" title="Not found" sub="This template is not on this phone. If you made it on another device, it arrives with the next sync." />
+      <Screen title="Template not found">
+        <PageNote>This template is not on this phone. If you made it on another device, it arrives with the next sync.</PageNote>
       </Screen>
     );
   }
@@ -99,9 +99,9 @@ export default function TemplateSummary() {
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="template" inset={insets.top} style={{ flex: 1 }}>
-      <Screen footer={footer}>
-        <LiveMark field={[TEMPLATE.name, TEMPLATE.note]}>
-          <PageHeader eyebrow={deleted ? 'Deleted template' : 'Template'} title={tpl.name} sub={tpl.note || undefined} />
+      <Screen title={tpl.name} mark={TEMPLATE.name} footer={footer}>
+        <LiveMark field={TEMPLATE.note}>
+          <PageNote>{[deleted ? 'Deleted template' : '', tpl.note].filter(Boolean).join(' · ')}</PageNote>
         </LiveMark>
         <StatStrip
           stats={[

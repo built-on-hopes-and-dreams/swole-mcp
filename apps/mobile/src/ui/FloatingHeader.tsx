@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { withAlpha } from '@swole/shared';
 import { Glyph, useTheme, type Theme } from '../theme/ThemeProvider';
+import { LiveMark } from './AgentEdit';
 import type { BlurTarget } from './backdrop/Backdrop';
 import { usePressed } from './energy';
 import { Glass } from './Glass';
@@ -18,6 +19,8 @@ export const headerRoom = (t: Theme, top: number) => top + t.space.sm + BAR_H;
 
 export interface HeaderProps {
   title: string;
+  /** The stored field the title shows: it lights up when an agent changes it (ui/AgentEdit). */
+  mark?: ComponentProps<typeof LiveMark>['field'];
   /** What the screen is for, behind an ⓘ. */
   about?: string;
   /** The page's own action, at the end of the glass. */
@@ -31,16 +34,18 @@ export interface HeaderProps {
  * name and what it can do. The page scrolls under it, and fades out towards the status bar. Drawn by `Screen`
  * when it is given a `title`.
  */
-export function FloatingHeader({ title, about, action, root, over }: HeaderProps & { over: BlurTarget }) {
+export function FloatingHeader({ title, mark, about, action, root, over }: HeaderProps & { over: BlurTarget }) {
   const t = useTheme();
   const { top } = useSafeAreaInsets();
   const press = usePressed(t, {});
   const room = headerRoom(t, top);
-  const name = (
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const words = (
     <Text accessibilityRole="header" style={{ flexShrink: 1, fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.bar, lineHeight: 22, color: t.colors.ink }}>
       {title}
     </Text>
   );
+  const name = mark ? <LiveMark field={mark} style={{ flexShrink: 1 }}>{words}</LiveMark> : words;
   const row = { flex: 1, minHeight: BAR_H, flexDirection: 'row', alignItems: 'center', gap: t.space.sm } as const;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
@@ -50,7 +55,7 @@ export function FloatingHeader({ title, about, action, root, over }: HeaderProps
           {root ? (
             <View style={row}>{name}</View>
           ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Back, ${title}`} onPress={() => router.back()} {...press.handlers} style={[row, { opacity: press.pressed ? t.effects.focusDim : 1 }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Back, ${title}`} onPress={back} {...press.handlers} style={[row, { opacity: press.pressed ? t.effects.focusDim : 1 }]}>
               <Glyph name="chevron.back" size={20} color={t.colors.ink} />
               {name}
             </Pressable>

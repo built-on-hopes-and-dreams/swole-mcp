@@ -12,7 +12,7 @@ import { nameOf } from '../../../../features/social/present';
 import { UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Body, Label } from '../../../../ui/Text';
 import { ChipChoice } from '../../../../ui/ChipSelect';
@@ -48,8 +48,8 @@ export default function Compare() {
   const best = (list: readonly RecordBest[], kind: string) => list.find((r) => r.kind === kind);
 
   return (
-    <SocialScreen>
-      <PageHeader eyebrow="Compare" title={name} sub={d ? `You and ${nameOf(d.friend)}` : undefined} />
+    <SocialScreen title={`Compare ${name}`}>
+      <PageNote>{d ? `You and ${nameOf(d.friend)}` : undefined}</PageNote>
       {d === undefined ? (
         q.isError ? <Body tone="danger">Couldn't load their PRs. {q.error.message}</Body> : <UserRowsSkeleton />
       ) : kinds.length === 0 ? (

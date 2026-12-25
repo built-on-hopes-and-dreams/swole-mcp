@@ -33,7 +33,6 @@ import { ChipChoice, ChipSelect } from '../../../../ui/ChipSelect';
 import { ChoiceGroup } from '../../../../ui/ChoiceGroup';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { Field } from '../../../../ui/Field';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { SelectField } from '../../../../ui/SelectField';
 import { TextButton } from '../../../../ui/TextButton';
@@ -155,8 +154,7 @@ export default function RoutineEditor() {
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="routine" inset={insets.top} style={{ flex: 1 }}>
-      <Screen footer={<PrimaryButton label="Save routine" onPress={save} />}>
-        <PageHeader eyebrow={shown ? 'Routine' : 'New routine'} title={shown ? 'Edit' : 'Plan your weeks'} about={started ? 'Changes to days or dates count from today. What you did so far stays.' : undefined} />
+      <Screen title={shown ? 'Edit routine' : 'New routine'} about={started ? 'Changes to days or dates count from today. What you did so far stays.' : undefined} footer={<PrimaryButton label="Save routine" onPress={save} />}>
         <View style={{ gap: t.space.xl }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

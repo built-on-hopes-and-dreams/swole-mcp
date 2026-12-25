@@ -12,7 +12,7 @@ import { lookupBarcode } from '../../../../features/diet/openFoodFacts';
 import { appPlatform, appVersion } from '../../../../lib/appInfo';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
@@ -70,8 +70,8 @@ export default function Scan() {
 
   const label = mode.kind === 'label' ? mode : null;
   return (
-    <Screen>
-      <PageHeader eyebrow="Log food" title={label ? 'Label' : 'Scan'} sub={label ? 'Photograph the nutrition table, straight on.' : 'Point the camera at the barcode.'} />
+    <Screen title={label ? 'Scan a label' : 'Scan a barcode'}>
+      <PageNote>{label ? 'Photograph the nutrition table, straight on.' : 'Point the camera at the barcode.'}</PageNote>
       {!permission ? null : !permission.granted ? (
         <View style={{ gap: t.space.md }}>
           <Body>Swole needs the camera to read barcodes and labels. Nothing is recorded; a label photo is deleted once read.</Body>

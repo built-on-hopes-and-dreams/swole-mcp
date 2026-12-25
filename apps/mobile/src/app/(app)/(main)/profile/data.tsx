@@ -10,7 +10,6 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
 import { GhostButton } from '../../../../ui/Button';
 import { Field } from '../../../../ui/Field';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
@@ -84,8 +83,7 @@ export default function YourData() {
   };
 
   return (
-    <Screen>
-      <PageHeader eyebrow="Profile" title="Your data" about="Take a copy of everything, or delete your account." />
+    <Screen title="Your data" about="Take a copy of everything, or delete your account.">
       <Part title="Export" about="Every table of your data as a spreadsheet file (CSV), with your progress photos, in one zip you can save or send.">
         {exported ? (
           <Body tone={exported.tone} accessibilityLiveRegion="polite">

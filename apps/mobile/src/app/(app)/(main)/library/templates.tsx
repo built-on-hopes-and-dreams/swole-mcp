@@ -10,7 +10,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { AgentRow } from '../../../../features/live/AgentRow';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
@@ -28,12 +28,8 @@ export default function TemplatesPage() {
   const openEditor = useOpenTemplateEditor();
 
   return (
-    <Screen>
-      <PageHeader
-        eyebrow="Library"
-        title="Templates"
-        sub={rows.length ? `${rows.length} ${rows.length === 1 ? 'plan' : 'plans'} to start in one tap` : 'Save a plan once, start it in one tap.'}
-      />
+    <Screen title="Templates">
+      <PageNote>{rows.length ? `${rows.length} ${rows.length === 1 ? 'plan' : 'plans'} to start in one tap` : 'Save a plan once, start it in one tap.'}</PageNote>
       {draft ? (
         <View style={{ marginBottom: t.space.lg }}>
           <NavList>

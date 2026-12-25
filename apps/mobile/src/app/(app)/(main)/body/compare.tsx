@@ -13,7 +13,6 @@ import { useClock } from '../../../../lib/clock';
 import { clockOf } from '../../../../features/lifestyle/time';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Kicker, Label } from '../../../../ui/Text';
 
@@ -37,8 +36,7 @@ export default function CompareScreen() {
   const before = oldestFirst.find((p) => p.id === beforeId) ?? oldestFirst.find((p) => p.id !== after?.id) ?? null;
   const [mode, setMode] = useState<'side' | 'slider'>('side');
   return (
-    <Screen>
-      <PageHeader eyebrow="Progress photos" title="Compare" />
+    <Screen title="Compare photos">
       <PhotoGate>
         <View style={{ gap: t.space.lg }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Pose">

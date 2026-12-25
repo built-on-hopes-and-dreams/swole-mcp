@@ -13,7 +13,6 @@ import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../ui/Button';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Field } from '../../../../ui/Field';
-import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Label } from '../../../../ui/Text';
@@ -28,8 +27,7 @@ export default function SavedMealEditor() {
   const meal = useAggregate(engine, 'saved_meal', id ? { id } : null, ['saved_meals', 'saved_meal_items']);
   if (id && !meal)
     return (
-      <Screen>
-        <PageHeader eyebrow="Saved meal" title="Edit" />
+      <Screen title="Edit saved meal">
         <Skeleton width="100%" height={t.size.skeleton.form} />
       </Screen>
     );
@@ -66,8 +64,7 @@ function Editor({ meal, version }: { meal: SavedMeal | null; version: string | n
   };
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="saved meal" inset={insets.top} style={{ flex: 1 }}>
-      <Screen footer={<PrimaryButton label="Save" disabled={!dirty || !ok} onPress={() => void save()} />}>
-        <PageHeader eyebrow="Saved meal" title={meal ? 'Edit' : 'New'} about="Logged in one tap from Log food." />
+      <Screen title={meal ? 'Edit saved meal' : 'New saved meal'} about="Logged in one tap from Log food." footer={<PrimaryButton label="Save" disabled={!dirty || !ok} onPress={() => void save()} />}>
         <View style={{ gap: t.space.lg }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere
