@@ -4,7 +4,7 @@
  *   node scripts/device/look.mjs <folder for the pictures>
  */
 import { execFileSync } from 'node:child_process';
-import { H, W, drag, find, go, like, picture, seen, sh, tap, use, wait } from './phone.mjs';
+import { H, W, drag, find, go, picture, sh, tap, use, wait } from './phone.mjs';
 
 const show = async (name, path, what) => {
   go(path);
@@ -33,20 +33,13 @@ const slate = async () => {
 
 seed('friends');
 await use(async () => {
-  await show('board', '/social/leaderboard', /^This week$/);
-  await wait(3000);
-  picture('board-at-rest');
-  await show('friend', '/social/u/mayalifts', /^Maya Rao/);
-  await show('network', '/network', /^Heavy lower$/);
-  for (let i = 0; i < 3 && !seen().some(like(/^Full body$/)); i++) await down(`feed-${i}`, 0.45);
-  await down('feed-long', 0.2);
-
   // An empty workout, one exercise, one set: the summary with the template to keep.
   go('/workout/start');
   tap(await find(/^Empty workout$/));
   await find(/^End$/);
   go('/workout/add');
   tap(await find(/^Barbell Bench Press - Medium Grip/));
+  tap(await find(/, 0 of 3 sets done$/));
   tap(await find(/^Set 1 done$/));
   await wait(2500);
   tap(await find(/^End$/));
@@ -75,5 +68,6 @@ await use(async () => {
   tap(await find(/^Continue$/));
   await wait(2000);
   await show('slate-feed', '/network', /^Heavy lower$/);
-  await down('slate-feed-long', 0.45);
+  await down('slate-feed-2', 0.45);
+  await down('slate-feed-long', 0.3);
 });
