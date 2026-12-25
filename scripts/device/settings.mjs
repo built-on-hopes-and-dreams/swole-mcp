@@ -162,7 +162,11 @@ await use(async () => {
     await show('sleep-log', '/sleep/log', /^Woke up$/);
     await show('food-new', '/diet/food', /^Values$/i);
     await down('food-new-2');
-    await show('targets', '/diet/targets', /^Protein/);
+    go('/diet/targets');
+    tap(await find(/^Recalculate$/i));
+    await scrollTo(/^Protein \(g per kg/, 0.3);
+    await wait(1200);
+    picture('targets');
     await down('targets-2');
     await show('routine-new', '/routine/edit', /^Name$/i);
   });

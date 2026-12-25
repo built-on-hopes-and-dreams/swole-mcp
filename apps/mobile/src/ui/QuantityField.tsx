@@ -82,7 +82,7 @@ export function QuantityField({
             cursorColor={t.colors.accent}
             maxFontSizeMultiplier={FIXED_TEXT_MAX}
             accessibilityLabel={`${label} ${p.symbol}`}
-            style={[fieldTextStyle(t), { flex: 1, paddingHorizontal: 0, fontVariant: ['tabular-nums'] }]}
+            style={[fieldTextStyle(t), { flex: 1, fontVariant: ['tabular-nums'] }]}
           />
           <Label tone={focused === i ? 'accent' : 'muted'} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{p.symbol}</Label>
         </View>

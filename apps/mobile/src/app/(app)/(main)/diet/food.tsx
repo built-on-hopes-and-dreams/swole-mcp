@@ -18,6 +18,7 @@ import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
 import { Collapsible } from '../../../../ui/Collapsible';
 import { Field } from '../../../../ui/Field';
+import { CELL_H, VALUE_W_WIDE } from '../../../../ui/cellSize';
 import { CellField } from '../../../../ui/CellField';
 import { IconButton } from '../../../../ui/IconButton';
 import { NumberCell } from '../../../../ui/NumberCell';
@@ -272,7 +273,8 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
       <Heading title="Values" about="Leave out what the label doesn't list: missing stays unknown, never zero." />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, alignItems: 'center' }}>
         <Label>Per</Label>
-        <View style={{ width: t.size.columns.narrow }}>
+        {/* A set height: in a row that wraps, a cell that may grow is measured taller than it is. */}
+        <View style={{ width: VALUE_W_WIDE, height: CELL_H }}>
           <NumberCell
             si={basisToSI(form.basisAmount, form.basisUnit)}
             unit={basisCellUnit(form.basisUnit, units)}

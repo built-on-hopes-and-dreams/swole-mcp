@@ -172,7 +172,7 @@ export interface ThemeTokens {
      */
     skeleton: { line: number; dayBar: number; row: number; stat: number; card: number; list: number; form: number; sheet: number; foodCard: number; page: number };
     /** Widths as a share of the row: a field two or three to a row, a narrow cell beside a wide one, an amount cell, a title's placeholder, a short line's. */
-    columns: { two: `${number}%`; three: `${number}%`; half: `${number}%`; narrow: `${number}%`; amount: `${number}%`; title: `${number}%`; short: `${number}%` };
+    columns: { two: `${number}%`; three: `${number}%`; half: `${number}%`; amount: `${number}%`; title: `${number}%`; short: `${number}%` };
     /**
      * The signed-in gate's skeleton (user/Gate.tsx), the app's frame before a user's data opens: where
      * the progress bar goes (`bar` high), a kicker, a title and a line, each a share of the row wide.

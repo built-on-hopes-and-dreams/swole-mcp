@@ -77,4 +77,6 @@ export const fieldTextStyle = (t: Theme): TextStyle => ({
   fontSize: 16,
   color: t.colors.ink,
   paddingVertical: t.space.sm,
+  // Android gives a text input side padding of its own; the box has it.
+  paddingHorizontal: 0,
 });
