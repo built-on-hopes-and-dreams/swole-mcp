@@ -135,8 +135,8 @@ export function open() {
 /** Goes to a screen of the app by its address. */
 export const go = (path) => sh('am', 'start', '-a', 'android.intent.action.VIEW', '-d', `swole://${path}`, APP);
 
-/** Opens the app, signs in when it asks, waits for Home, does `round`, and always reads the phone's log. */
-export async function use(round) {
+/** Opens the app, signs in when it asks, (as `who`), waits for Home, does `round`, and always reads the phone's log. */
+export async function use(round, who = LIFTER) {
   try {
     sh('settings', 'put', 'global', 'window_animation_scale', '1');
     // Typed as on a real keyboard, so the one on the screen never covers what is tapped next.
@@ -162,8 +162,8 @@ export async function use(round) {
     started = pid();
     if (form) {
       picture('sign-in');
-      await type(0, LIFTER.email);
-      await type(1, LIFTER.password);
+      await type(0, who.email);
+      await type(1, who.password);
       tap(await find(/^sign in$/i, { kind: 'Button' }));
     }
     // The first sync, then Home.

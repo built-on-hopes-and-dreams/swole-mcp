@@ -3,7 +3,7 @@
  * cheers and comments both ways. Pictures only (look.mjs); run after seed.mjs.
  */
 import { LIFTER } from './lifter.mjs';
-import { member } from './member.mjs';
+import { member, newMember } from './member.mjs';
 
 const HOUR = 3_600_000;
 const ago = (hours) => new Date(Date.now() - hours * HOUR).toISOString();
@@ -11,10 +11,7 @@ const sets = (n, values) => Array.from({ length: n }, () => ({ values }));
 const lifter = await member(LIFTER, 'token?grant_type=password');
 
 const someone = async (username, displayName, workouts) => {
-  const m = await member({ email: `${username}@swole.test`, password: 'Friend-check-1' });
-  await m.push(['set_username', { username }]);
-  await m.push(['update_profile', { displayName, units: { system: 'metric' } }]);
-  await m.push(['complete_onboarding', { birthDate: '1997-03-02', sex: 'unspecified', measurements: [{ kind: 'weight', value: 70 }, { kind: 'height', value: 1.74 }], at: ago(24 * 40) }]);
+  const m = await newMember({ email: `${username}@swole.test`, password: 'Friend-check-1', username, name: displayName });
   for (const [name, hours, length, exercises, note] of workouts)
     await m.push(['log_workout', { name, ...(note ? { note } : {}), startedAt: ago(hours + length), endedAt: ago(hours), exercises: exercises.map(([exerciseId, s]) => ({ exerciseId, sets: s })) }]);
   return m;

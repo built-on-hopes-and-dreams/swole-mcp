@@ -31,3 +31,13 @@ export async function member({ email, password }, how = 'signup') {
     api: (method, path, body) => call(method, `${API}${path}`, body, headers),
   };
 }
+
+/** Someone new, through the first questions. */
+export async function newMember({ email, password, username, name }) {
+  const m = await member({ email, password });
+  const at = new Date(Date.now() - 40 * 86_400_000).toISOString();
+  await m.push(['set_username', { username }]);
+  await m.push(['update_profile', { displayName: name, units: { system: 'metric' } }]);
+  await m.push(['complete_onboarding', { birthDate: '1997-03-02', sex: 'unspecified', measurements: [{ kind: 'weight', value: 70 }, { kind: 'height', value: 1.74 }], at }]);
+  return m;
+}
