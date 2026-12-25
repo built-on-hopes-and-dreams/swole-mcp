@@ -67,7 +67,7 @@ function ProgressContent() {
           </Body>
         ) : (
           workouts.map((wk) => (
-            <AgentRow key={wk.id} root="workouts" id={wk.id} style={{ flexDirection: 'row' }} radius={t.radius.lg}>
+            <AgentRow key={wk.id} root="workouts" id={wk.id} style={{ width: w.wide }} radius={t.radius.lg}>
               <WorkoutTile workout={wk} width={w.wide} onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: wk.id } })} />
             </AgentRow>
           ))

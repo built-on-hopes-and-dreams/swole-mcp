@@ -49,6 +49,11 @@ function useHealthPrivacyIntent() {
   }, [ready]);
 }
 
+/** The status bar's icons, readable on the theme's page. */
+function Bar() {
+  return <StatusBar style={useTheme().scheme === 'dark' ? 'light' : 'dark'} />;
+}
+
 export default function RootLayout() {
   useEffect(() => {
     // The device catalogue is made now, before anyone signs in (first launch, a new layout); a failure
@@ -62,7 +67,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <KeyboardProvider>
         <ThemeProvider>
-          <StatusBar style="light" />
+          <Bar />
           <BlurOutside>
             <FloatHost>
               <PickerHost>

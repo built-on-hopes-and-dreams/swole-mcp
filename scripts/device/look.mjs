@@ -22,40 +22,48 @@ const down = async (name, by) => {
   picture(name);
 };
 
-/** A close look at the strip of the screen around something. */
-const close = (name, n, over = 0.02, high = 0.14) => picture(name, undefined, [0, Math.max(0, n.y0 - H * over), W, H * high]);
 
 await use(async () => {
-  picture('dashboard');
   await show('library', '/library', /^Exercises$/);
-  await wait(5000); // the photos
+  await wait(4000); // the photos
   picture('library-photos');
   await show('progress', '/progress', /^Training$/);
-  await show('new-timer', '/workout/timer-edit', /^Mode$/);
-  close('close-field', await find(/^Mode: /), 0.03, 0.16);
+  await show('themes', '/profile/themes', /^Themes$/);
+  tap(await find(/^Slate$/));
+  await wait(1500);
+  picture('themes-slate');
+  await show('slate-dashboard', '/', /^Start workout$/);
+  await down('slate-dashboard-lower', 0.5);
+  await down('slate-dashboard-body', 0.5);
+  await wait(5000); // the body
+  picture('slate-body');
+  await show('slate-library', '/library', /^Exercises$/);
+  await wait(3000);
+  picture('slate-library-photos');
+  await show('slate-lifestyle', '/lifestyle', /^Food$/);
+  await show('slate-network', '/network', /^Find people$/);
+  await show('slate-progress', '/progress', /^Training$/);
+  await show('slate-timer', '/workout/timer-edit', /^Mode$/);
   tap(await find(/^Mode: /));
   await wait(6000);
-  picture('dropdown');
-  close('close-dropdown', await find(/^Stopwatch$/), 0.03, 0.16);
+  picture('slate-dropdown');
   tap(await find(/^Timer$/));
-  await wait(900);
-  tap(await find(/^Lead-in time: /));
-  await wait(2500);
-  picture('wheels-short');
-  sh('input', 'keyevent', '4');
   await wait(900);
   tap(await find(/^Goal: /));
   await wait(2500);
-  picture('wheels');
+  picture('slate-wheels');
   sh('input', 'keyevent', '4');
   await wait(900);
-  await show('progression', '/exercise/progression?id=cat-bench', /^Next session$/);
-  await show('checkin', '/sleep/checkin', /^How rested$/);
-  sh('input', 'keyevent', '4');
-  await wait(1500);
-  await show('food-day', '/diet/day', /^Food, /);
-  tap(await find(/^(Previous day|Day before)/i));
-  await wait(2000);
-  picture('food-yesterday');
-  await show('exercises', '/library/exercises', /^Exercises$/);
+  tap(await find(/^Name$/, { kind: 'EditText' }));
+  await wait(2500);
+  picture('slate-input');
+  await show('slate-account', '/profile/account', /^Account$/);
+  await show('slate-profile', '/profile', /^Profile$/);
+  await show('slate-food-day', '/diet/day', /^Food, /);
+  await show('slate-sleep', '/sleep/day', /^Sleep, /);
+  await show('slate-body-weight', '/body', /^Weight$/);
+  await show('slate-exercise', '/exercise/cat-bench', /^About$/);
+  await show('slate-progression', '/exercise/progression?id=cat-bench', /^Next session$/);
+  await show('slate-privacy', '/social/privacy', /^Privacy$/);
+  await show('slate-qr', '/social/qr', /^Add in person$/);
 });

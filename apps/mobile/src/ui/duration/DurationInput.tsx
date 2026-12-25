@@ -83,7 +83,7 @@ export function DurationInput({
             if (back) ref.current?.setValue(back, { animated: true });
           }}
           styles={{
-            theme: 'dark',
+            theme: t.scheme,
             backgroundColor: bg,
             // Labels hang right of each column; pad the left by one label so the wheels look centred.
             pickerContainer: { backgroundColor: bg, paddingLeft: 44 },

@@ -429,6 +429,13 @@ export const voltGlyphs: GlyphSet = {
     </Svg>
   ),
   // A pencil.
+  // A disc, half of it filled: one thing in two looks.
+  theme: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Circle cx="12" cy="12" r="8.4" stroke={color} strokeWidth={2.2} fill="none" />
+      <Path d="M12 3.6a8.4 8.4 0 010 16.8z" fill={color} />
+    </Svg>
+  ),
   edit: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d="M4.5 19.5l1-4.5L16 4.5 19.5 8 9 18.5z" stroke={color} strokeWidth={2.2} fill="none" strokeLinejoin="miter" />

@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contrastRatio, mixColor, themeColors, withAlpha, type ThemeSourceColors } from './theme.ts';
+import { SLATE_COLORS, SLATE_TINT } from './slate.ts';
 import { VOLT_COLORS, VOLT_TINT } from './volt.ts';
 
 /** Every bundled theme's colours and tint. A new theme goes here so the contrast checks cover it. */
-const BUNDLED = [{ id: 'volt', colors: VOLT_COLORS, tint: VOLT_TINT }];
+const BUNDLED = [{ id: 'volt', colors: VOLT_COLORS, tint: VOLT_TINT }, { id: 'slate', colors: SLATE_COLORS, tint: SLATE_TINT }];
 
 test('mixColor moves each channel the given share of the way', () => {
   assert.equal(mixColor('#000000', '#FFFFFF', 0), '#000000');
@@ -24,7 +25,7 @@ test('colour helpers refuse anything but #RRGGBB and shares outside 0–1', () =
 });
 
 test('themeColors mixes the accent into lines, outlines, tints and glow, and the ink into glass', () => {
-  const colors = { surface: '#101010', accent: '#FF0000', ink: '#FFFFFF', edge: '#808080' } as ThemeSourceColors;
+  const colors = { surface: '#101010', accent: '#FF0000', ink: '#FFFFFF', light: '#FFFFFF', edge: '#808080' } as ThemeSourceColors;
   const c = themeColors(colors, { line: 0.5, edge: 0.25, soft: 0.1, wash: 0.05, glow: 0.4, glass: 0.1, glassEdge: 0.2, topLight: 0.05 });
   assert.equal(c.line, '#880808');
   assert.equal(c.edge, '#A06060');
@@ -41,8 +42,13 @@ for (const theme of BUNDLED) {
     const c = themeColors(theme.colors, theme.tint);
     for (const bg of [c.canvas, c.surface, c.raised]) {
       assert.ok(contrastRatio(c.edge, bg) >= 3, `edge ${c.edge} on ${bg}`);
+      assert.ok(contrastRatio(c.gold, bg) >= 3 && contrastRatio(c.silver, bg) >= 3 && contrastRatio(c.bronze, bg) >= 3, `medals on ${bg}`);
       for (const fg of [c.ink, c.inkMuted, c.accent, c.danger, c.success, ...Object.values(c.setType), ...c.superset]) assert.ok(contrastRatio(fg, bg) >= 4.5, `${fg} on ${bg}`);
     }
+  });
+
+  test(`${theme.id}: words on a filled button clear 4.5:1 at both ends of its gradient`, () => {
+    for (const bg of [theme.colors.accent, theme.colors.accentEnd]) assert.ok(contrastRatio(theme.colors.onAccent, bg) >= 4.5, bg);
   });
 
   test(`${theme.id}: a superset's letters clear 4.5:1 on their colours`, () => {

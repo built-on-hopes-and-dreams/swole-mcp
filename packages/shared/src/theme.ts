@@ -7,6 +7,8 @@ import type { SetTypeId } from './set-types.ts';
 export interface ThemeTokens {
   id: string;
   name: string;
+  /** What the phone draws around the app (the status bar's clock, the system's own dialogs) and how glass blurs. */
+  scheme: 'dark' | 'light';
   colors: {
     /** Screen background. */
     canvas: string;
@@ -46,6 +48,8 @@ export interface ThemeTokens {
     gold: string;
     silver: string;
     bronze: string;
+    /** The light that falls on raised and glass things from above. */
+    light: string;
     /** The smoke in a floating glass control (ui/Glass): laid over the blurred content under it. Derived. */
     glass: string;
     /** Glass's rim, and the light along its top edge. Derived. */
@@ -277,7 +281,7 @@ export const GLYPH_SLOTS = [
   // Library shelves (ADR 0040): a saved plan, a calendar month (routines).
   'template',
   'calendar',
-  // Settings and what is measured (ADR 0073): you, a scale, a ruler, distance per time, time per distance, energy, warmth, a drink, a meal, health, who sees what, an agent, your data, references, leaving, change, a photo.
+  // Settings and what is measured (ADR 0073): you, a scale, a ruler, distance per time, time per distance, energy, warmth, a drink, a meal, health, who sees what, an agent, your data, references, leaving, change, the app's look, a photo.
   'person',
   'scale',
   'ruler',
@@ -294,6 +298,7 @@ export const GLYPH_SLOTS = [
   'book',
   'exit',
   'edit',
+  'theme',
   // Bottom control pane (one per tab).
   'tab.network',
   'tab.lifestyle',
@@ -313,7 +318,7 @@ export type DerivedColor = 'line' | 'accentSoft' | 'wash' | 'glow' | 'glass' | '
  * - `colors.edge` here is the neutral outline grey before the accent goes in.
  * - `line` is `surface` with `tint.line` of the accent mixed in; `edge` is the neutral edge with
  *   `tint.edge` of it.
- * - `glass`, `glassEdge` and `topLight` are `ink` at `tint.glass`, `tint.glassEdge` and `tint.topLight` opacity: glass has no colour of its own.
+ * - `glass` and `topLight` are `light` at `tint.glass` and `tint.topLight` opacity, `glassEdge` the `ink` at `tint.glassEdge`: glass has no colour of its own.
  * - `accentSoft`, `wash` and `glow` are the accent at `tint.soft`, `tint.wash` and `tint.glow` opacity.
  */
 export type ThemeSourceColors = Omit<ThemeTokens['colors'], DerivedColor>;
@@ -343,9 +348,9 @@ export function themeColors(colors: ThemeSourceColors, tint: ThemeTint): ThemeTo
     accentSoft: withAlpha(colors.accent, tint.soft),
     wash: withAlpha(colors.accent, tint.wash),
     glow: withAlpha(colors.accent, tint.glow),
-    glass: withAlpha(colors.ink, tint.glass),
+    glass: withAlpha(colors.light, tint.glass),
     glassEdge: withAlpha(colors.ink, tint.glassEdge),
-    topLight: withAlpha(colors.ink, tint.topLight),
+    topLight: withAlpha(colors.light, tint.topLight),
   };
 }
 

@@ -1,5 +1,5 @@
 import type { PropsWithChildren, ReactNode } from 'react';
-import { Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { AnimatedPressable, usePressed, cardLook } from '../../ui/energy';
 import { pageEdge, usePageWidth } from '../../ui/page';
@@ -57,14 +57,16 @@ export function useShelfWidths() {
   return { small: Math.round((inner - t.space.md) / 1.9), wide: Math.round((inner - t.space.md) / 1.25) };
 }
 
-/** A card on a shelf: springs on press, opens what it shows. */
+/**
+ * A card on a shelf: springs on press, opens what it shows. Its width is set on the row it lies in, on
+ * the card and on what is in it: in a row that scrolls sideways, words measured without a width count as one line, and the card came out too short.
+ */
 export function Tile({
   width,
   onPress,
   accessibilityLabel,
-  style,
   children,
-}: PropsWithChildren<{ width: number; onPress: () => void; accessibilityLabel: string; style?: StyleProp<ViewStyle> }>) {
+}: PropsWithChildren<{ width: number; onPress: () => void; accessibilityLabel: string }>) {
   const t = useTheme();
   const press = usePressed(t, {});
   return (
@@ -80,11 +82,10 @@ export function Tile({
           overflow: 'hidden',
           ...cardLook(t, press.pressed),
         },
-        style,
         press.style,
       ]}
     >
-      {children}
+      <View style={{ width, flexGrow: 1, padding: t.space.md, gap: t.space.sm }}>{children}</View>
     </AnimatedPressable>
   );
 }

@@ -9,7 +9,7 @@ New accounts are gated into a 3-step onboarding before the app opens:
 2. **Units**: Metric, Imperial or Custom in one row, over a grid of every quantity with its unit (facts for the presets, pickable for Custom).
 3. **Body**: the first height and weight (recorded as body measurements, ADR 0073), date of birth, sex.
 
-Afterwards, Profile (avatar at the right of the Home title) is a grid of tiles: Account (display name, date of birth, sex; username and email with a lock), Units and the rest. Weight and height are in Body, Measurements ([body.md](body.md)).
+Afterwards, Profile (avatar at the right of the Home title) is a grid of tiles: Account (display name, date of birth, sex; username and email with a lock), Units, Themes (a card per theme, drawn in it; the choice stays on the phone, ADR 0075) and the rest. Weight and height are in Body, Measurements ([body.md](body.md)).
 
 ## Where
 - shared: `profile.ts` (schemas, `onboardingStep()`), `units.ts`, `metrics.ts` (ADR 0007)

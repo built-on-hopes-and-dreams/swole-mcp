@@ -26,7 +26,7 @@ export function ExerciseTile({ exercise: e, stats, favorite, width, onPress }: {
   // The marks on the photo, inside its corners.
   const edge = t.space.xs;
   return (
-    <Tile width={width} onPress={onPress} accessibilityLabel={[e.name, exerciseLine(e), history, favorite ? 'Favourite' : null].filter(Boolean).join(', ')} style={{ padding: t.space.md, gap: t.space.sm }}>
+    <Tile width={width} onPress={onPress} accessibilityLabel={[e.name, exerciseLine(e), history, favorite ? 'Favourite' : null].filter(Boolean).join(', ')}>
       <ExercisePhoto imagePath={e.imagePath} style={{ width: photo, height: Math.round((photo * 2) / 3) }}>
         {favorite || e.custom ? (
           <View style={{ position: 'absolute', top: edge, left: edge, right: edge, flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -79,7 +79,7 @@ export function TemplateTile({ template, lastUsed, draft = false, starter = fals
   const name = template.name.trim() || 'New template';
   const when = draft ? 'Not saved yet' : starter ? 'Starter plan' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
   return (
-    <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`} style={{ padding: t.space.md, gap: t.space.sm }}>
+    <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <Glyph name="template" size={t.type.kickerGlyph} color={t.colors.accent} />
         <Label tone="accent" numberOfLines={1} style={{ flex: 1 }}>
@@ -106,7 +106,7 @@ export function RoutineTile({ name, overview, next, width, onPress }: { name: st
   const share = total ? done / total : 0;
   const live = overview.state === 'running';
   return (
-    <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${STATE_TEXT[overview.state]}, ${next}, ${done} of ${total} done`} style={{ padding: t.space.md, gap: t.space.sm }}>
+    <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${STATE_TEXT[overview.state]}, ${next}, ${done} of ${total} done`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <Glyph name="calendar" size={t.type.kickerGlyph} color={live ? t.colors.accent : t.colors.inkMuted} />
         <Label tone={live ? 'accent' : 'muted'} numberOfLines={1} style={{ flex: 1 }}>
@@ -145,7 +145,6 @@ export function WorkoutTile({ workout: w, width, onPress }: { workout: Workout; 
       width={width}
       onPress={onPress}
       accessibilityLabel={[name, workoutDate(w.startedAt), lengthOf(w), headText, medal ? `${prs} ${prs === 1 ? 'PR' : 'PRs'}, best ${MEDAL_NAMES[medal].toLowerCase()}` : null].filter(Boolean).join(', ')}
-      style={{ padding: t.space.md, gap: t.space.sm }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <Glyph name="calendar" size={t.type.kickerGlyph} color={t.colors.accent} />

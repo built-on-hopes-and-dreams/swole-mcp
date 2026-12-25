@@ -50,6 +50,7 @@ export default function ProfileHub() {
         tiles={[
           { key: 'account', glyph: 'person', title: 'Account', onPress: () => router.push('/profile/account') },
           { key: 'units', glyph: 'ruler', title: 'Units', onPress: () => router.push('/profile/units') },
+          { key: 'themes', glyph: 'theme', title: 'Themes', onPress: () => router.push('/profile/themes') },
           { key: 'training', glyph: 'dumbbell', title: 'Training', onPress: () => router.push('/profile/training') },
           { key: 'lifestyle', glyph: 'tab.lifestyle', title: 'Lifestyle', onPress: () => router.push('/profile/lifestyle') },
           ...(store ? [{ key: 'health', glyph: 'heart' as const, title: store.label, onPress: () => router.push('/profile/health') }] : []),

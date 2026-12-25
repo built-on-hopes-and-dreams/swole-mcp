@@ -22,7 +22,7 @@ export const wheelPanelSize = (width: number, foot: boolean) => ({
 
 /** The one look of wheels that open on a field (durations, clock times): the same face as the set cells, so the numbers read as the field's own text. */
 export const wheelStyles = (t: Theme, columnWidth: CustomTimerPickerStyles['pickerColumnWidth'], paddingLeft = 16): CustomTimerPickerStyles => ({
-  theme: 'dark',
+  theme: t.scheme,
   backgroundColor: 'transparent',
   pickerContainer: { backgroundColor: 'transparent', paddingLeft, justifyContent: paddingLeft ? undefined : 'center' },
   pickerItemContainer: { height: WHEEL_ROW },

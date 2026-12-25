@@ -18,6 +18,8 @@ import { Body, Label } from '../../../../ui/Text';
 export default function QrCode() {
   const t = useTheme();
   const { profile } = useProfile();
+  // Dark on light in every theme: many cameras can't read the reverse.
+  const [ink, paper] = t.scheme === 'dark' ? [t.colors.canvas, t.colors.ink] : [t.colors.ink, t.colors.surface];
   const [tab, setTab] = useState<'mine' | 'scan'>('mine');
   const link = profile.username ? inviteLink(profile.username) : null;
 
@@ -35,8 +37,8 @@ export default function QrCode() {
         {tab === 'mine' ? (
           link ? (
             <>
-              <View style={{ alignSelf: 'center', padding: t.space.md, backgroundColor: t.colors.ink, borderRadius: t.radius.lg }} accessibilityLabel={`QR code for @${profile.username}`}>
-                <QRCode value={link} size={220} color={t.colors.canvas} backgroundColor={t.colors.ink} />
+              <View style={{ alignSelf: 'center', padding: t.space.md, backgroundColor: paper, borderRadius: t.radius.lg }} accessibilityLabel={`QR code for @${profile.username}`}>
+                <QRCode value={link} size={220} color={ink} backgroundColor={paper} />
               </View>
               <Label style={{ alignSelf: 'center' }}>@{profile.username}</Label>
               <GhostButton label="Share invite link" glyph="share" onPress={() => void Share.share({ message: `Add me on Swole: ${link}` })} />

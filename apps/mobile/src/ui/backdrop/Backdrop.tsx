@@ -8,7 +8,7 @@ export type BlurTarget = RefObject<ComponentRef<typeof View> | null>;
 
 /**
  * The one layer drawn behind anything that sits over the app. Two looks:
- * - `dim`: the theme scrim darkens the app (inputs, dropdowns, popovers).
+ * - `dim`: the theme scrim covers the app (inputs, dropdowns, popovers).
  * - `blur`: the app behind is blurred (reordering). Pass `blurTarget`, a `BlurTargetView` that
  *   holds the content to blur and not this layer (expo-blur on Android:
  *   https://docs.expo.dev/versions/latest/sdk/blur-view/). `dimezisBlurViewSdk31Plus` blurs with
@@ -37,7 +37,7 @@ export function Backdrop({
   const style = useAnimatedStyle(() => ({ opacity: progress.value }));
   return (
     <Animated.View pointerEvents={onPress ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, style]}>
-      {blurTarget ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={45} tint="dark" style={StyleSheet.absoluteFill} /> : null}
+      {blurTarget ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={45} tint={t.scheme} style={StyleSheet.absoluteFill} /> : null}
       {onPress ? (
         <Pressable
           style={[StyleSheet.absoluteFill, dim && { backgroundColor: t.colors.scrim }]}

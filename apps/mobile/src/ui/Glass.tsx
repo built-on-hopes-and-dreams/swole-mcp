@@ -9,16 +9,16 @@ const BLURS = Platform.OS !== 'android' || Platform.Version >= 31;
 
 /**
  * Smoky glass, for the few controls that float over a page and never for the page's own content: what scrolls
- * under it is blurred and darkened, with a thin rim lit from above. `over` is the `BlurTargetView` that holds
+ * under it is blurred, with a thin rim lit from above. `over` is the `BlurTargetView` that holds
  * what it floats over; the glass is drawn after it and outside it.
  */
 export function Glass({ over, style, children }: PropsWithChildren<{ over: BlurTarget; style?: StyleProp<ViewStyle> }>) {
   const t = useTheme();
   const round = { borderRadius: t.radius.pill } as const;
   return (
-    <View style={[round, { boxShadow: `0 8px 24px ${t.colors.scrim}` }, style]}>
+    <View style={[round, { boxShadow: `0 8px 24px ${t.colors.shade}` }, style]}>
       {BLURS ? (
-        <BlurView blurTarget={over} blurMethod="dimezisBlurViewSdk31Plus" intensity={t.effects.glassBlur} tint="dark" style={[StyleSheet.absoluteFill, round, { overflow: 'hidden' }]} />
+        <BlurView blurTarget={over} blurMethod="dimezisBlurViewSdk31Plus" intensity={t.effects.glassBlur} tint={t.scheme} style={[StyleSheet.absoluteFill, round, { overflow: 'hidden' }]} />
       ) : (
         <View style={[StyleSheet.absoluteFill, round, { backgroundColor: t.colors.surface }]} />
       )}

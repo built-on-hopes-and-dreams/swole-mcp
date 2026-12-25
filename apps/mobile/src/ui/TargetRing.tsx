@@ -9,9 +9,9 @@ import { useTheme } from '../theme/ThemeProvider';
  * the soft accent: "above target", never an alarm (lifestyle X-6: no red, no failure). No target:
  * the empty track. `share` is value ÷ target.
  */
-export function TargetRing({ share, size, children, accessibilityLabel }: { share: number | null; size: number; children?: ReactNode; accessibilityLabel: string }) {
+export function TargetRing({ share, size, stroke: width, children, accessibilityLabel }: { share: number | null; size: number; /** The band's width, where the ring is small. */ stroke?: number; children?: ReactNode; accessibilityLabel: string }) {
   const t = useTheme();
-  const stroke = t.space.sm;
+  const stroke = width ?? t.space.sm;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const first = share == null ? 0 : Math.min(1, Math.max(0, share));

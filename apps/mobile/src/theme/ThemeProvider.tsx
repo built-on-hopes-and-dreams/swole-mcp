@@ -1,8 +1,10 @@
 import { createContext, use, useEffect, useMemo, type PropsWithChildren } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Appearance } from 'react-native';
 import * as SystemUI from 'expo-system-ui';
 import type { GlyphSlot, ThemeTokens } from '@swole/shared';
 import { followRootBackground } from './rootBackground';
+import { useChosenTheme } from './chosen';
+import { slate } from './slate';
 import { volt } from './volt';
 import { voltGlyphs, type GlyphProps, type GlyphSet } from './glyphs';
 import { voltBodyArt, type BodyArt, type PoseArtProps, type PoseId, type SiteArtProps, type SiteId } from './bodyArt';
@@ -13,14 +15,19 @@ export interface Theme extends ThemeTokens {
   art: BodyArt;
 }
 
-const bundledDefault: Theme = { ...volt, glyphs: voltGlyphs, art: voltBodyArt };
-const ThemeContext = createContext<Theme>(bundledDefault);
+/** The themes that come with the app, the first one its default. A new one is one more set of values here. */
+export const THEMES: readonly [Theme, ...Theme[]] = [
+  { ...volt, glyphs: voltGlyphs, art: voltBodyArt },
+  { ...slate, glyphs: voltGlyphs, art: voltBodyArt },
+];
+const ThemeContext = createContext<Theme>(THEMES[0]);
 
-/**
- * ADR 0002. Today: the bundled default. Next: the user's selected/backend theme from the
- * per-user store, falling back to this default so render never waits.
- */
-export function ThemeProvider({ children, theme = bundledDefault }: PropsWithChildren<{ theme?: Theme }>) {
+/** The theme chosen on this phone (theme/chosen), for the whole app and what the phone draws around it (ADR 0002, 0075). */
+export function ThemeProvider({ children }: PropsWithChildren) {
+  const id = useChosenTheme();
+  const theme = THEMES.find((x) => x.id === id) ?? THEMES[0];
+  // The phone's own parts: its dialogs and pickers, the bars' icons, the keyboard on iOS.
+  useEffect(() => Appearance.setColorScheme(theme.scheme), [theme.scheme]);
   // The native root view keeps the active theme's canvas, set while there is an Activity to paint
   // (theme/rootBackground.ts), so no other colour can ever flash through.
   useEffect(
@@ -32,8 +39,11 @@ export function ThemeProvider({ children, theme = bundledDefault }: PropsWithChi
       }),
     [theme.colors.canvas],
   );
-  return <ThemeContext value={theme}>{children}</ThemeContext>;
+  return <Themed theme={theme}>{children}</Themed>;
 }
+
+/** A part of the app in a theme of its own: a theme's preview is drawn by the parts it previews. */
+export const Themed = ({ theme, children }: PropsWithChildren<{ theme: Theme }>) => <ThemeContext value={theme}>{children}</ThemeContext>;
 
 export const useTheme = () => use(ThemeContext);
 

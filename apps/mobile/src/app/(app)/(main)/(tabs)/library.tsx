@@ -60,7 +60,7 @@ function Shelves() {
     <View style={{ gap: t.space.xl }}>
       <Shelf title="Exercises" count={exerciseCount} onSeeAll={() => router.push('/library/exercises')} adding={<AgentAdding root="exercises" thing="an exercise" />}>
         {exercises.map((e) => (
-          <AgentRow key={e.id} root="exercises" id={e.custom ? e.id : null} style={{ flexDirection: 'row' }} radius={t.radius.lg}>
+          <AgentRow key={e.id} root="exercises" id={e.custom ? e.id : null} style={{ width: w.small }} radius={t.radius.lg}>
             <ExerciseTile
               exercise={e}
               stats={stats.get(e.id)}
@@ -81,7 +81,7 @@ function Shelves() {
       >
         {draft ? <TemplateTile template={draft} lastUsed={null} draft width={w.wide} onPress={() => router.push('/workout/template/edit')} /> : null}
         {templates.map(({ template: tpl, lastUsed }) => (
-          <AgentRow key={tpl.id} root="templates" id={tpl.id} style={{ flexDirection: 'row' }} radius={t.radius.lg}>
+          <AgentRow key={tpl.id} root="templates" id={tpl.id} style={{ width: w.wide }} radius={t.radius.lg}>
             <TemplateTile template={tpl} lastUsed={lastUsed} width={w.wide} onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })} />
           </AgentRow>
         ))}
@@ -100,7 +100,7 @@ function Shelves() {
         adding={<AgentAdding root="routines" thing="a routine" />}
       >
         {ordered.map(({ routine, overview }) => (
-          <AgentRow key={routine.id} root="routines" id={routine.id} style={{ flexDirection: 'row' }} radius={t.radius.lg}>
+          <AgentRow key={routine.id} root="routines" id={routine.id} style={{ width: w.wide }} radius={t.radius.lg}>
             <RoutineTile name={routine.name} overview={overview} next={nextLabel(overview, names)} width={w.wide} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: routine.id } })} />
           </AgentRow>
         ))}
