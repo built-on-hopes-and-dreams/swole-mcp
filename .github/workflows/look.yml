@@ -75,7 +75,7 @@ jobs:
           echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
           nohup bash "$RUNNER_TEMP/api.sh" &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:3000/health && break; sleep 1; done
-          cd "$GITHUB_WORKSPACE" && node --conditions=@swole/source --import tsx scripts/device/seed.mjs
+          cd "$GITHUB_WORKSPACE" && LIFESTYLE=1 node --conditions=@swole/source --import tsx scripts/device/seed.mjs
       - name: Hardware speed for the emulator, and small pictures for the log
         run: |
           sudo apt-get install -y -q webp

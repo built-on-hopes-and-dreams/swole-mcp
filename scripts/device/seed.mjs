@@ -66,4 +66,10 @@ await push(['create_template', {
     { exerciseId: 'cat-farmers-walk', sets: rest(2, { load: 32, duration: 15 }, 60) },
   ],
 }]);
+// Asked for by the pictures only: the rounds start where someone new does, before the health-data notice.
+if (process.env.LIFESTYLE) {
+  const { lifestyleOf } = await import('./lifestyle.mjs');
+  const all = lifestyleOf(new Date());
+  for (let i = 0; i < all.length; i += 25) await push(...all.slice(i, i + 25));
+}
 console.log(`${LIFTER.name} has ${LOG.length} workouts.`);
