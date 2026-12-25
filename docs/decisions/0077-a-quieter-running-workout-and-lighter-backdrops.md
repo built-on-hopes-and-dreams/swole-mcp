@@ -18,4 +18,4 @@ Tune the backdrop in `volt.ts`, `slate.ts` and `theme/measures.ts`, nowhere else
 
 ## The header's timer ring under a sheet
 
-The page behind a sheet is blurred live, so anything that moves on it redraws the blur over the whole page. The timer ring in the workout's header moves once per tick of its clock while a sheet covers it (`usePageCovered`), and every frame again once it is in sight. While a sheet is open the page under it is also kept as one picture on the graphics chip (`renderToHardwareTextureAndroid` in `DialogHost`), so a moving sheet, such as the big timer, doesn't draw every card behind it twice per frame.
+The page behind a sheet is blurred live, so anything that moves on it redraws the blur over the whole page. The timer ring in the workout's header moves once per tick of its clock while a sheet covers it (`usePageCovered`), and every frame again once it is in sight.

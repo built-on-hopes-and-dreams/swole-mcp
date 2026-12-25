@@ -76,10 +76,7 @@ export function DialogHost({ children }: PropsWithChildren) {
   return (
     <DialogContext value={dialog}>
       <BlurTargetView ref={target} style={{ flex: 1 }}>
-        {/* Under a sheet the page is drawn twice, sharp and blurred, for every frame of the sheet. Kept as one picture then, it is drawn again only when it changes. */}
-        <View style={{ flex: 1 }} collapsable={false} renderToHardwareTextureAndroid={request !== null}>
-          {children}
-        </View>
+        {children}
       </BlurTargetView>
       {request ? <SheetLayer key={request.id} request={request} blurTarget={target} onGone={() => setRequest(null)} /> : null}
     </DialogContext>
