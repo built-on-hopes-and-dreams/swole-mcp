@@ -13,5 +13,6 @@ test('the app starts at an entry file that defines the background task before th
   assert.notEqual(main, 'expo-router/entry', 'that entry loads nothing of ours until something renders');
   const imports = [...readFileSync(at(main), 'utf8').matchAll(/^import '([^']+)';$/gm)].map((m) => m[1]);
   assert.ok(imports.includes('./src/features/background/task'));
+  assert.ok(imports.includes('./src/features/notifications/signOut'), 'a sign-in can end in that run too');
   assert.equal(imports.at(-1), 'expo-router/entry');
 });

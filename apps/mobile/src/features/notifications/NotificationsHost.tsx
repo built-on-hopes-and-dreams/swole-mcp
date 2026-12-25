@@ -3,29 +3,20 @@ import { router, usePathname, useRootNavigationState } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { parseNotificationPath, type NotificationRoute } from '@swole/shared';
 import { WorkoutSession } from '../../../modules/workout-session';
-import { onSignOut } from '../../auth/session';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useUserScope } from '../../user/UserScope';
 import { pickDay, today } from '../diet/days';
 import { startLifestyleReminderSync } from './lifestyleReminders';
 import { askForNotifications } from './permission';
-import { signOutReminders, startReminderSync } from './reminders';
+import { startReminderSync } from './reminders';
 import { pendingRoute } from './route';
 import { registerForFriendPushes } from '../social/push';
-import { workoutTimer } from '../workout/timer';
 import { startSetTiming } from '../workout/setTiming';
 import { startWorkoutSession } from './session';
 
 // A reminder that comes while the app is open still shows (quietly): it may be for another routine.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
-});
-
-// Whatever the next user is, nothing of this one's stays on the lock screen or goes off later.
-onSignOut(() => {
-  WorkoutSession?.stop();
-  workoutTimer.reset();
-  void signOutReminders().catch(() => {});
 });
 
 /** Phone-only marker: the notification permission was asked for (drafts table, kind/id). */

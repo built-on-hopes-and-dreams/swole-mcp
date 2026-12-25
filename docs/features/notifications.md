@@ -9,7 +9,7 @@ A sticky notification for the running workout (time, sets done, rest countdown w
 ## Where
 - shared: `packages/shared/src/notifications.ts` (channels, route kinds, `notificationPath`, `parseNotificationPath`).
 - native: `apps/mobile/modules/workout-session` (Kotlin foreground service, channels, notification builders).
-- mobile: `src/features/notifications/` (`NotificationsHost.tsx`, `session.ts` + `sessionView.ts`, `reminders.ts` + `reminderSync.ts`, `lifestyleReminders.ts` + `lifestylePlan.ts` + `ReminderRow.tsx`, `permission.ts`, `route.ts`); `src/app/+native-intent.tsx`; host mounted in `(main)/_layout.tsx`; the background task re-plans lifestyle reminders.
+- mobile: `src/features/notifications/` (`NotificationsHost.tsx`, `signOut.ts` (loaded by `index.ts`: a sign-in can end in the background run, with no screen), `session.ts` + `sessionView.ts`, `reminders.ts` + `reminderSync.ts`, `lifestyleReminders.ts` + `lifestylePlan.ts` + `ReminderRow.tsx`, `permission.ts`, `route.ts`); `src/app/+native-intent.tsx`; host mounted in `(main)/_layout.tsx`; the background task re-plans lifestyle reminders.
 - shared: `lifestyle-reminders.ts` (`planLifestyleReminders`), `REMINDERS` in `lifestyle-constants.ts`.
 - config: `expo-notifications` plugin in `app.json` (icon `assets/notification-icon.png`, accent, default channel `reminders`).
 

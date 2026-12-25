@@ -13,7 +13,7 @@ import { NOTIFICATION_SCHEME } from './links';
  *
  * Unsubscribing does not stop the notification: React unmounts when Android destroys the activity
  * (app swiped away, reclaimed in the background), and the workout goes on. Only the workout ending
- * stops it, and sign-out (`NotificationsHost`). The first sync with no workout clears whatever a
+ * stops it, and sign-out (`signOut.ts`). The first sync with no workout clears whatever a
  * previous run of the app left behind.
  */
 export function startWorkoutSession(active: ActiveWorkoutStore): () => void {

@@ -5,4 +5,5 @@
  */
 import './src/lib/query-runtime';
 import './src/features/background/task';
+import './src/features/notifications/signOut';
 import 'expo-router/entry';
