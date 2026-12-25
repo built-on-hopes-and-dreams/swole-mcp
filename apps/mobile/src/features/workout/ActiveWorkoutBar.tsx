@@ -89,7 +89,7 @@ export function ActiveWorkoutBar() {
     >
       <View style={{ flex: 1, gap: 2 }}>
         <Kicker numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>In progress</Kicker>
-        <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{w.name}</Body>
+        <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{w.name.trim() || 'Workout'}</Body>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
         <Body weight="700" tone="accent" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontVariant: ['tabular-nums'] }}>{durationOf(w, now)}</Body>

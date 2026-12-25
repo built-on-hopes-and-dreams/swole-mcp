@@ -170,7 +170,8 @@ await use(async () => {
     tap(await scrollTo(/^Time the next set$/i, 0.2));
     await wait(1500);
     picture('which-timer');
-    tap(await see(/^Plank,/));
+    // The timer's row in the sheet; the exercise behind it is "Plank, 0 of 2 sets done".
+    tap(await see(/^Plank, Ready-made/));
     await wait(1800);
     picture('get-into-place');
     await wait(15_000);
