@@ -22,11 +22,12 @@ import { Tile } from './Shelf';
 export function ExerciseTile({ exercise: e, stats, favorite, width, onPress }: { exercise: LibraryExercise; stats: ExerciseSummary | undefined; favorite: boolean; width: number; onPress: () => void }) {
   const t = useTheme();
   const history = historyLine(stats);
+  const photo = width - 2 * t.space.md;
   // The marks on the photo, inside its corners.
   const edge = t.space.xs;
   return (
     <Tile width={width} onPress={onPress} accessibilityLabel={[e.name, exerciseLine(e), history, favorite ? 'Favourite' : null].filter(Boolean).join(', ')} style={{ padding: t.space.md, gap: t.space.sm }}>
-      <ExercisePhoto imagePath={e.imagePath} style={{ aspectRatio: 3 / 2 }}>
+      <ExercisePhoto imagePath={e.imagePath} style={{ width: photo, height: Math.round((photo * 2) / 3) }}>
         {favorite || e.custom ? (
           <View style={{ position: 'absolute', top: edge, left: edge, right: edge, flexDirection: 'row', justifyContent: 'space-between' }}>
             {e.custom ? <Badge text="Yours" /> : <View />}
@@ -115,7 +116,7 @@ export function RoutineTile({ name, overview, next, width, onPress }: { name: st
       <Body weight="700" numberOfLines={2} style={{ fontSize: t.type.heading, lineHeight: 22 }}>
         {name}
       </Body>
-      <Body tone="muted" numberOfLines={2} style={{ flex: 1 }}>
+      <Body tone="muted" numberOfLines={2} style={{ flexGrow: 1 }}>
         {next}
       </Body>
       <View style={{ gap: t.space.xs }}>
@@ -156,7 +157,7 @@ export function WorkoutTile({ workout: w, width, onPress }: { workout: Workout; 
       <Body weight="700" numberOfLines={2} style={{ fontSize: t.type.heading, lineHeight: 22 }}>
         {name}
       </Body>
-      <Body tone="muted" numberOfLines={2} style={{ flex: 1 }}>
+      <Body tone="muted" numberOfLines={2} style={{ flexGrow: 1 }}>
         {exerciseNames(w.exercises, 3) || 'No exercises logged.'}
       </Body>
       <Label numberOfLines={1}>

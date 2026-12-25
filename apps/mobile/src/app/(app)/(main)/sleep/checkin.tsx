@@ -14,7 +14,6 @@ import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Display, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
-import { Heading } from '../../../../ui/Section';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
 const SCALE = [1, 2, 3, 4, 5] as const;
@@ -72,7 +71,7 @@ function CheckinForm({ day }: { day: string }) {
   };
   const scale = (label: string, words: string[], value: number | null, set: (n: number) => void) => (
     <View style={{ gap: t.space.sm }}>
-      <Heading title={label} />
+      <Label>{label}</Label>
       <ChipWrap label={label}>
         {SCALE.map((n) => (
           <Chip key={n} label={`${n} ${words[n - 1]}`} active={value === n} onPress={() => set(n)} />
@@ -85,7 +84,7 @@ function CheckinForm({ day }: { day: string }) {
       {scale('How rested', RESTED, rested, setRested)}
       {scale('Sleep quality', QUALITY, quality, setQuality)}
       <View style={{ gap: t.space.sm }}>
-        <Heading title="Tags" />
+        <Label>Tags</Label>
         <ChipWrap>
           {USER_TAGS.map((x) => (
             <Chip key={x} label={TAG_LABEL[x] ?? x} active={tags.includes(x)} onPress={() => setTags(tags.includes(x) ? tags.filter((y) => y !== x) : [...tags, x])} />

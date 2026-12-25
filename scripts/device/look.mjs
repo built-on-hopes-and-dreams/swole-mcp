@@ -27,20 +27,11 @@ const close = (name, n, over = 0.02, high = 0.14) => picture(name, undefined, [0
 
 await use(async () => {
   picture('dashboard');
-  await show('library', '/library', /^Templates$/);
+  await show('library', '/library', /^Exercises$/);
   await wait(5000); // the photos
   picture('library-photos');
-  await show('network', '/network', /^Find people$/);
-  await wait(3000);
-  picture('network-photos');
-  await show('lifestyle', '/lifestyle', /^Food$/);
   await show('progress', '/progress', /^Training$/);
-  await down('progress-lower', 0.4);
   await show('new-timer', '/workout/timer-edit', /^Mode$/);
-  tap(await find(/^Name$/, { kind: 'EditText' }));
-  await wait(2500);
-  sh('input', 'keyevent', '4');
-  await wait(1500);
   close('close-field', await find(/^Mode: /), 0.03, 0.16);
   tap(await find(/^Mode: /));
   await wait(6000);
@@ -58,6 +49,10 @@ await use(async () => {
   picture('wheels');
   sh('input', 'keyevent', '4');
   await wait(900);
+  await show('progression', '/exercise/progression?id=cat-bench', /^Next session$/);
+  await show('checkin', '/sleep/checkin', /^How rested$/);
+  sh('input', 'keyevent', '4');
+  await wait(1500);
   await show('food-day', '/diet/day', /^Food, /);
   tap(await find(/^(Previous day|Day before)/i));
   await wait(2000);

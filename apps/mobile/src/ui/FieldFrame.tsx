@@ -68,7 +68,7 @@ export function FieldFrame({
     return (
       <GroupRow>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-          <View style={trailing ? { flex: 1 } : { width: about ? column + ABOUT_W : column }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', ...(trailing ? { flex: 1 } : { width: about || right ? column + ABOUT_W : column }) }}>
             {name}
             {right}
           </View>
