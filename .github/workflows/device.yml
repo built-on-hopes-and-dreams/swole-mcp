@@ -20,6 +20,8 @@ on:
       - supabase/migrations/**
       - apps/mobile/src/features/workout/**
       - scripts/device/**
+      # Its pictures are look.yml's.
+      - '!scripts/device/look.mjs'
       - .github/workflows/device.yml
   workflow_dispatch:
 

@@ -5,7 +5,7 @@ import { useLocal } from '../../../../data/hooks';
 import { quiet } from '../../../../features/diet/actions';
 import { DayHeader } from '../../../../features/diet/DayHeader';
 import { KindSwitch, MealSection, TotalsCard, WorkoutMarker, timeline, type DayEntry } from '../../../../features/diet/DayParts';
-import { dayInWords, dayTitle, useShownDay } from '../../../../features/diet/days';
+import { dayTitle, useShownDay } from '../../../../features/diet/days';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers, useNutritionPlans } from '../../../../features/diet/hooks';
 import { foodBriefs } from '../../../../features/diet/lists';
 import { EntryMenu, LiveNutrientsSheet, MealMenu, copyDaySheet, type Then } from '../../../../features/diet/menus';
@@ -46,7 +46,7 @@ export default function FoodDayScreen() {
   const log = (slotId?: string) => router.push({ pathname: '/diet/log', params: slotId ? { slot: slotId } : {} });
 
   return (
-    <Screen title={`Food, ${dayInWords(day)}`} footer={<PrimaryButton label="Log food" onPress={() => log()} />}>
+    <Screen title="Food" footer={<PrimaryButton label="Log food" onPress={() => log()} />}>
       <View style={{ gap: t.space.lg }}>
         <DayHeader day={day} />
         {plans ? <ProposedPlans plans={plans.proposed} units={units} hide={hide} /> : null}

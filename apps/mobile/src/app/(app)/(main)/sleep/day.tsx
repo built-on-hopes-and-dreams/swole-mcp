@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { SLEEP_TAGS, type CommandInput } from '@swole/shared';
 import { quiet } from '../../../../features/diet/actions';
 import { DayHeader } from '../../../../features/diet/DayHeader';
-import { dayInWords, dayTitle, useShownDay } from '../../../../features/diet/days';
+import { dayTitle, useShownDay } from '../../../../features/diet/days';
 import { useLifestyleSettings } from '../../../../features/diet/hooks';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
@@ -84,7 +84,7 @@ export default function SleepDayScreen() {
     </View>
   );
   return (
-    <Screen title={`Sleep, ${dayInWords(day)}`} footer={footer}>
+    <Screen title="Sleep" footer={footer}>
       <PageNote>{total ? `${total.upTo ? 'Up to ' : ''}${durationText(total.totalSleepS)} in all${total.naps ? `, with ${total.naps} ${total.naps === 1 ? 'nap' : 'naps'}` : ''}` : undefined}</PageNote>
       <View style={{ gap: t.space.xl }}>
         <DayHeader day={day} />
