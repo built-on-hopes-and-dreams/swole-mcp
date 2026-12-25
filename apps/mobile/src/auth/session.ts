@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { NO_ANSWER_MS } from './verdict';
 import { SESSION_STORAGE_KEY, sessionStore, supabase } from './supabase';
 import { toUser, type SessionUser } from './sessionStore';
 
@@ -23,7 +24,7 @@ const setUser = (user: SessionUser | null) => {
   if (useSession.getState().user?.id !== user?.id) useSession.setState({ user });
 };
 
-/** How many sessions supabase-js has ended. */
+/** How many sessions have ended since the app started. */
 let ended = 0;
 
 const signOutListeners = new Set<() => void>();
@@ -83,10 +84,14 @@ export async function signOut() {
     }
   }
   const before = ended;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await supabase.auth.signOut({ scope: 'local' });
+    // It waits for a renewal under way, and one can stay open for good when the secure store fails in the middle.
+    await Promise.race([supabase.auth.signOut({ scope: 'local' }), new Promise((_, no) => (timer = setTimeout(no, NO_ANSWER_MS, new Error('no answer'))))]);
   } catch (e) {
     console.warn('sign-out: the server was not told', e);
+  } finally {
+    clearTimeout(timer);
   }
   // Ended as asked, and said so above (SIGNED_OUT). Telling the server can take longer than signing in again: the
   // next user is not to be signed out by it.
@@ -96,6 +101,7 @@ export async function signOut() {
     // server: on this phone it ends all the same.
     await sessionStore.removeItem(SESSION_STORAGE_KEY);
   } finally {
+    ended++;
     setUser(null); // even if the network call failed
     signedOut();
   }

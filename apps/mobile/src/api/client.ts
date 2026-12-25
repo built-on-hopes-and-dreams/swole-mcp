@@ -4,7 +4,7 @@ import { signOut, useSession } from '../auth/session';
 import { forgetAccount } from '../data/forget';
 import { supabase } from '../auth/supabase';
 import { SecureStoreUnreadable } from '../auth/sessionStore';
-import { endsSession } from '../auth/verdict';
+import { NO_ANSWER_MS, endsSession } from '../auth/verdict';
 import { env } from '../lib/env';
 import { createApi, type CallSession } from './request';
 
@@ -19,8 +19,6 @@ const unreadable = (e: unknown): CallSession => {
   if (e instanceof SecureStoreUnreadable) return 'offline';
   throw e;
 };
-/** Longer than supabase-js goes on trying: a renewal that never ends (it can, when the secure store fails in the middle) is no answer either. */
-const NO_ANSWER_MS = 45_000;
 const within = (p: Promise<CallSession>): Promise<CallSession> => {
   let timer: ReturnType<typeof setTimeout>;
   return Promise.race([p, new Promise<CallSession>((r) => (timer = setTimeout(r, NO_ANSWER_MS, 'offline')))]).finally(() => clearTimeout(timer));

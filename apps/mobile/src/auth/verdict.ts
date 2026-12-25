@@ -31,5 +31,8 @@ export const verdictFetch =
     return new Response(JSON.stringify({ message: `The sign-in server gave no answer (${res.status})` }), { status: 503, headers: { 'Content-Type': 'application/json' } });
   };
 
+/** Longer than supabase-js goes on trying: a renewal that never ends (it can, when the secure store fails in the middle) is no answer either. */
+export const NO_ANSWER_MS = 45_000;
+
 /** Whether an error of supabase-js means the session is over, rather than that it couldn't be renewed now. */
 export const endsSession = (error: unknown): boolean => isAuthSessionMissingError(error) || (isAuthApiError(error) && ENDS.has(error.code ?? ''));
