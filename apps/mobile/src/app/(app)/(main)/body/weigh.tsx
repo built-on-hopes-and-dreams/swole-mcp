@@ -112,7 +112,7 @@ function ReadingForm({ saved }: { saved: { value: BodyMeasurement; version: stri
       </FieldFrame>
       <Label>{last ? `Last: ${measurementText(units, kind, last.value, hide)}, ${dayInWords(dayOfAt(last.at))} at ${clock(clockOf(last.at))}` : saved ? ' ' : 'Your first weigh-in.'}</Label>
       <TimeField label={`Time, ${dayInWords(day)}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
-      <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} placeholder="After a salty dinner, new scale…" />
+      <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} placeholder={kind === 'weight' ? 'After a salty dinner, new scale…' : undefined} />
       <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />
       {saved ? (
         <TextButton label="Delete" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_measurement', { readingId: saved.value.id }, `Deleted the ${what}`))} />
