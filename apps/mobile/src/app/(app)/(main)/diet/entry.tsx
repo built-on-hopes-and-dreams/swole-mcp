@@ -24,6 +24,7 @@ import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
 import { clockOf } from '../../../../features/lifestyle/time';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 /**
  * Change one entry (lifestyle 2.10, D-1 "edit any past day"): how much, the time, the meal, a note; a
@@ -115,11 +116,11 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
         </CellField>
       )}
       <TimeField label="Time" value={form.time} onChange={(v) => set('time', v)} start={form.time} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Meal">
+      <ChipWrap label="Meal">
         {slots.map((s) => (
           <Chip key={s.id} label={s.name} active={form.slot === s.id} onPress={() => set('slot', s.id)} />
         ))}
-      </View>
+      </ChipWrap>
       <Field label="Note" value={form.note} onChangeText={(v) => set('note', v)} maxLength={500} />
       <PrimaryButton label="Save" disabled={!dirty} onPress={() => void save()} />
       <TextButton

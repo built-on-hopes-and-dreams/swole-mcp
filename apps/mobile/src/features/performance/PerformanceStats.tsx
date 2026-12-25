@@ -9,7 +9,7 @@ import { Chip } from '../../ui/Chip';
 import { LineChart } from '../../ui/LineChart';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { TextButton } from '../../ui/TextButton';
-import { Body, Display, Label } from '../../ui/Text';
+import { Body, Figure, Label } from '../../ui/Text';
 import { shortDate } from '../exercises/present';
 import { LIBRARY_TABLES } from '../exercises/library';
 import { useFinishedLocal } from '../workout/history';
@@ -19,6 +19,7 @@ import { useActiveWorkout } from '../workout/hooks';
 import { chartPoints, liveSignature, withLive, type ChartSeries } from './liveSeries';
 import { lookupFacts } from './records';
 import { perfValueText } from './present';
+import { ChipWrap } from '../../ui/ChipWrap';
 
 /** Sessions on the chart: the latest ones, so points stay far enough apart to tell. */
 const CHART_MAX = 30;
@@ -133,18 +134,18 @@ function SeriesView({
   return (
     <View style={{ gap: t.space.md }}>
       {all.length > 1 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        <ChipWrap>
           {all.map((x) => (
             <Chip key={x.metric} label={perfMetric(x.metric)!.short} active={x.metric === c.metric} accessibilityState={{ selected: x.metric === c.metric }} onPress={() => onMetric(x.metric)} />
           ))}
-        </View>
+        </ChipWrap>
       ) : null}
 
       {s ? (
         <View style={{ flexDirection: 'row', gap: t.space.md }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Label>Now</Label>
-            <Display size={24} numberOfLines={1} adjustsFontSizeToFit>{fmt(s.current.value)}</Display>
+            <Figure size={24} numberOfLines={1} adjustsFontSizeToFit>{fmt(s.current.value)}</Figure>
             <Label>{shortDate(s.current.at)}</Label>
           </View>
           <View style={{ flex: 1, gap: 2 }}>
@@ -152,7 +153,7 @@ function SeriesView({
               <Medal rank={1} size={13} />
               <Label>Best</Label>
             </View>
-            <Display size={24} tone="accent" numberOfLines={1} adjustsFontSizeToFit>{fmt(s.best.value)}</Display>
+            <Figure size={24} tone="accent" numberOfLines={1} adjustsFontSizeToFit>{fmt(s.best.value)}</Figure>
             <Label>{shortDate(s.best.at)}</Label>
           </View>
         </View>

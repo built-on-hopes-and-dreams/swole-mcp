@@ -4,7 +4,7 @@ import { bestMedal, recordAchievements, type ExerciseSummary, type RoutineOvervi
 import { env } from '../../lib/env';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { ProgressBar } from '../../ui/ProgressBar';
-import { Body, Display, Kicker, Label } from '../../ui/Text';
+import { Body, Label } from '../../ui/Text';
 import { exerciseImageUrl } from '../exercises/images';
 import { AgentField } from '../live/AgentField';
 import type { LibraryExercise } from '../exercises/library';
@@ -68,7 +68,7 @@ function Badge({ text }: { text: string }) {
   const t = useTheme();
   return (
     <View style={{ paddingHorizontal: t.space.sm, paddingVertical: 2, borderRadius: t.radius.pill, backgroundColor: t.colors.canvas }}>
-      <Kicker>{text}</Kicker>
+      <Label tone="accent">{text}</Label>
     </View>
   );
 }
@@ -86,13 +86,13 @@ export function TemplateTile({ template, lastUsed, draft = false, starter = fals
     <Tile width={width} accent={draft} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`} style={{ padding: t.space.md, gap: t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <Glyph name="template" size={t.type.kickerGlyph} color={t.colors.accent} />
-        <Kicker numberOfLines={1} style={{ flex: 1 }}>
+        <Label tone="accent" numberOfLines={1} style={{ flex: 1 }}>
           {planSummary(template.exercises)}
-        </Kicker>
+        </Label>
       </View>
-      <Display size={22} numberOfLines={2}>
+      <Body weight="700" numberOfLines={2} style={{ fontSize: t.type.heading, lineHeight: 22 }}>
         {name}
-      </Display>
+      </Body>
       <Body tone="muted" numberOfLines={2} style={{ flex: 1 }}>
         {exerciseNames(template.exercises, 3) || 'Add exercises to it in the editor.'}
       </Body>
@@ -116,13 +116,13 @@ export function RoutineTile({ name, overview, next, width, onPress }: { name: st
     <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${STATE_TEXT[overview.state]}, ${next}, ${done} of ${total} done`} style={{ padding: t.space.md, gap: t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <Glyph name="calendar" size={t.type.kickerGlyph} color={live ? t.colors.accent : t.colors.inkMuted} />
-        <Kicker tone={live ? 'accent' : 'muted'} numberOfLines={1} style={{ flex: 1 }}>
+        <Label tone={live ? 'accent' : 'muted'} numberOfLines={1} style={{ flex: 1 }}>
           {STATE_TEXT[overview.state]}
-        </Kicker>
+        </Label>
       </View>
-      <Display size={22} numberOfLines={2}>
+      <Body weight="700" numberOfLines={2} style={{ fontSize: t.type.heading, lineHeight: 22 }}>
         {name}
-      </Display>
+      </Body>
       <Body tone="muted" numberOfLines={2} style={{ flex: 1 }}>
         {next}
       </Body>
@@ -156,18 +156,18 @@ export function WorkoutTile({ workout: w, width, onPress }: { workout: Workout; 
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <Glyph name="calendar" size={t.type.kickerGlyph} color={t.colors.accent} />
-        <Kicker numberOfLines={1} style={{ flex: 1 }}>
+        <Label tone="accent" numberOfLines={1} style={{ flex: 1 }}>
           {workoutDate(w.startedAt)}
-        </Kicker>
+        </Label>
         {medal ? <Medal rank={medal} size={16} count={prs} /> : null}
       </View>
-      <Display size={22} numberOfLines={2}>
+      <Body weight="700" numberOfLines={2} style={{ fontSize: t.type.heading, lineHeight: 22 }}>
         {name}
-      </Display>
+      </Body>
       <Body tone="muted" numberOfLines={2} style={{ flex: 1 }}>
         {exerciseNames(w.exercises, 3) || 'No exercises logged.'}
       </Body>
-      <Label tone="accent" numberOfLines={1}>
+      <Label numberOfLines={1}>
         {`${lengthOf(w)} · ${headText}`}
       </Label>
     </Tile>

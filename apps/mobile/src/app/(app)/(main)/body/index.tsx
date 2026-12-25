@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import { addDays, localIsoTime } from '@swole/shared';
 import { quiet, undoable } from '../../../../features/diet/actions';
 import { dayTitle, useShownDay } from '../../../../features/diet/days';
@@ -20,6 +20,8 @@ import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Kicker } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
+import { ChipWrap } from '../../../../ui/ChipWrap';
+import { usePageWidth } from '../../../../ui/page';
 
 /** Weigh-ins shown under the chart before "All weigh-ins" (one screen). */
 const WEIGH_IN_ROWS = 7;
@@ -34,7 +36,7 @@ export default function BodyScreen() {
   const t = useTheme();
   const { engine } = useUserScope();
   const { units } = useProfile();
-  const { width } = useWindowDimensions();
+  const pageWidth = usePageWidth();
   const day = useShownDay();
   const hide = useHideNumbers();
   const settings = useLifestyleSettings();
@@ -44,7 +46,7 @@ export default function BodyScreen() {
   const body = useBody(day, range).data;
   const cycle = useCycleDays(from, day);
   const phase = usePhaseStart(day);
-  const chartW = width - t.space.lg * 2;
+  const chartW = pageWidth;
   const lastTape = useLastMeasurementDay();
   const series = useMemo(() => roundSeries((settings?.trackedMeasurements ?? []) as Series[], false), [settings?.trackedMeasurements]);
   const latest = useLatestReadings(series, day);
@@ -53,11 +55,11 @@ export default function BodyScreen() {
     <Screen title="Weight" footer={footer}>
       <PageNote>{dayTitle(day) === 'Today' ? undefined : `Up to ${dayTitle(day)}`}</PageNote>
       <View style={{ gap: t.space.xl }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Range">
+        <ChipWrap label="Range">
           {BODY_RANGES.map((r) => (
             <Chip key={r.days} label={r.label} active={range === r.days} onPress={() => setRange(r.days)} />
           ))}
-        </View>
+        </ChipWrap>
         <AgentAdding root="body_measurements" thing="a measurement" />
         {body && settings ? (
           <>

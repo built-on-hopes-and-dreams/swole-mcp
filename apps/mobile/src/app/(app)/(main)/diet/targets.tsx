@@ -37,6 +37,7 @@ import { Body, Kicker, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 import { Heading } from '../../../../ui/Section';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 type Plan = CommandOutput<'get_nutrition_plan'>['history'][number];
 type Activity = (typeof TARGETS.activityFactors)[number];
@@ -222,17 +223,17 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
     <View style={{ gap: t.space.xl }}>
       <View style={{ gap: t.space.md }}>
         <Kicker>Calculator</Kicker>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Phase">
+        <ChipWrap label="Phase">
           {PHASES.filter((p) => !(minor && p.id === 'cut')).map((p) => (
             <Chip key={p.id} label={p.label} active={phase === p.id} onPress={() => setPhase(p.id)} />
           ))}
-        </View>
+        </ChipWrap>
         {minor ? <Label>Under 18 there is no cut and no deficit: maintain and gain, with the focus on protein and nutrient quality.</Label> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Activity">
+        <ChipWrap label="Activity">
           {TARGETS.activityFactors.map((a) => (
             <Chip key={a} label={`${ACTIVITY[a]} ×${a}`} active={activity === a} onPress={() => setActivity(a)} />
           ))}
-        </View>
+        </ChipWrap>
         {activity == null ? <Label>Pick how active you are on a usual day: the calculator multiplies your resting energy by it.</Label> : null}
         {phase !== 'maintain' && hide ? (
           <Label>{`Rate: ${phase === 'cut' ? 'losing' : 'gaining'} weight at the proposed rate (the figure is hidden by Hide numbers).`}</Label>
@@ -244,17 +245,17 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         <CellField label={`Protein (g per kg, ${TARGETS.proteinRangePerKg[0]}–${TARGETS.proteinRangePerKg[1]})`}>
           <NumberCell si={proteinPerKg ?? undefined} unit={null} fraction locked={false} placeholder={String(phase === 'cut' ? TARGETS.proteinPerKgCut : TARGETS.proteinPerKg)} label="Protein per kg" onCommit={(si) => setProteinPerKg(si)} />
         </CellField>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        <ChipWrap>
           <Chip label="Mifflin–St Jeor" active={method === 'mifflin_st_jeor'} onPress={() => setMethod('mifflin_st_jeor')} />
           {result?.katchMcArdleOffered || method === 'katch_mcardle' ? <Chip label="Katch–McArdle" active={method === 'katch_mcardle'} onPress={() => setMethod('katch_mcardle')} /> : null}
-        </View>
+        </ChipWrap>
         {needsBasis ? (
           <View style={{ gap: t.space.sm }}>
             <Label>The formulas differ by sex. Pick the equations to calculate with; it shows wherever it is used.</Label>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+            <ChipWrap>
               <Chip label="Female equations" onPress={() => void quiet(engine, 'update_lifestyle_settings', { calcBasis: 'female' })} />
               <Chip label="Male equations" onPress={() => void quiet(engine, 'update_lifestyle_settings', { calcBasis: 'male' })} />
-            </View>
+            </ChipWrap>
           </View>
         ) : null}
         {calc.error ? (
@@ -289,18 +290,18 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
       ))}
       <View style={{ gap: t.space.sm }}>
         <Heading title="Pinned nutrients" about="Shown first on every day. Your diet type proposes them." />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        <ChipWrap>
           {NUTRIENTS.filter((n) => n.id !== 'energy_j').map((n) => (
             <Chip key={n.id} label={n.label} active={pinned.includes(n.id)} onPress={() => setPinned((p) => (p.includes(n.id) ? p.filter((x) => x !== n.id) : [...p, n.id]))} />
           ))}
-        </View>
+        </ChipWrap>
       </View>
       <View style={{ gap: t.space.sm }}>
         <Heading title="From" about="Past days keep the targets they had." />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        <ChipWrap>
           <Chip label="Today" active={effective === day} onPress={() => setEffective(day)} />
           <Chip label="Tomorrow" active={effective === addDays(day, 1)} onPress={() => setEffective(addDays(day, 1))} />
-        </View>
+        </ChipWrap>
       </View>
       {hide && !hasEnergy ? <Label>Energy is hidden (Hide numbers), so it can't be typed here: fill it with “Use these numbers” in the calculator, then save.</Label> : null}
       <PrimaryButton label={replaces ? 'Save changes' : 'Save targets'} disabled={!ok} onPress={() => void save()} />

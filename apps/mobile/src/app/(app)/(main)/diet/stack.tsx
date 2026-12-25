@@ -22,6 +22,7 @@ import { TimeField } from '../../../../ui/TimeField';
 import { TextButton } from '../../../../ui/TextButton';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { useUserScope } from '../../../../user/UserScope';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 
 /** A daily stack (D-11): name, items, the meal and time it is logged at, and whether it logs itself each day. Live. */
@@ -88,11 +89,11 @@ function Editor({ stack, version }: { stack: DailyStack | null; version: string 
           <LiveMark field={{ tbl: 'daily_stacks' }} style={{ gap: t.space.md }}>
             <Field label="Name" value={form.name} onChangeText={(v) => set('name', v)} maxLength={80} placeholder="Morning supplements" autoFocus={!stack} />
             <Kicker>Logged in</Kicker>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Meal">
+            <ChipWrap label="Meal">
               {slots.map((s) => (
                 <Chip key={s.id} label={s.name} active={slot === s.id} onPress={() => set('slot', s.id)} />
               ))}
-            </View>
+            </ChipWrap>
             <TimeField label="At (optional)" value={form.time} onChange={(v) => set('time', v)} start={slots.find((s) => s.id === slot)?.usualTime ?? '08:00'} optional />
             <ToggleRow label="Log it by itself each day" detail="It shows on the day with the others; delete it there on a day you skip." checked={form.auto} onToggle={() => set('auto', !form.auto)} />
           </LiveMark>

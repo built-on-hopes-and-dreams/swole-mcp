@@ -17,7 +17,9 @@ import { StatStrip } from '../../ui/StatStrip';
 import { TargetBar } from '../../ui/TargetBar';
 import { TimeChart } from '../../ui/TimeChart';
 import { WeekBars } from '../../ui/WeekBars';
-import { Body, Kicker, Label } from '../../ui/Text';
+import { Card } from '../../ui/Card';
+import { SectionTitle } from '../../ui/SectionTitle';
+import { Body, Label } from '../../ui/Text';
 import { TrendPanel, type BodyData } from '../body/BodyParts';
 import { dayOfAt, measurementText, seriesKey, siteLabel, weightText } from '../body/format';
 import { dayTitle } from '../diet/days';
@@ -31,13 +33,13 @@ const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString
 const pct = (f: number) => `${Math.round(f * 100)}%`;
 const signedPct = (f: number) => `${f > 0 ? '+' : f < 0 ? '−' : ''}${Math.abs(Math.round(f * 1000) / 10)}%`;
 
-/** A section's heading and its parts. */
+/** A part of the Progress page: its name, then its figures and charts on one card. */
 export function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const t = useTheme();
   return (
     <View style={{ gap: t.space.md }} accessibilityRole="summary">
-      <Kicker>{title}</Kicker>
-      {children}
+      <SectionTitle title={title} />
+      <Card gap="md">{children}</Card>
     </View>
   );
 }

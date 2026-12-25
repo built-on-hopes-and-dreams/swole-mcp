@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import { SLEEP, addDays, sessionChanges, sleepVsPerformance, trainingFocus, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type StatContext, type SummaryDay, type Workout } from '@swole/shared';
 import { useQuery } from '../../../../data/query';
 import { quiet } from '../../../../features/diet/actions';
@@ -30,6 +30,8 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { Screen } from '../../../../ui/Screen';
 import { TabBody } from '../../../../ui/TabSkeleton';
 import { Body } from '../../../../ui/Text';
+import { ChipWrap } from '../../../../ui/ChipWrap';
+import { usePageWidth } from '../../../../ui/page';
 
 /** How many finished workouts the shelf shows before See all. */
 const WORKOUT_SHELF = 10;
@@ -58,7 +60,6 @@ function ProgressContent() {
   return (
     <View style={{ gap: t.space.xl }}>
       <Shelf
-        glyph="calendar"
         title="Workouts"
         count={count ? `${count} finished · newest first` : 'Finished workouts land here'}
         onSeeAll={() => router.push('/progress/workouts')}
@@ -89,8 +90,8 @@ function LifestyleProgress() {
   const diet = useDietUnits();
   const hide = useHideNumbers();
   const settings = useLifestyleSettings();
-  const { width } = useWindowDimensions();
-  const chartW = width - t.space.lg * 2;
+  const pageWidth = usePageWidth();
+  const chartW = pageWidth - t.space.md * 2; // the charts lie on cards
   const day = useToday();
   const [range, setRange] = useState<number>(PROGRESS_RANGES[0].days);
   const from = addDays(day, -(range - 1));
@@ -127,11 +128,11 @@ function LifestyleProgress() {
   const photoDays = [...new Set(photos.filter((p) => p.day >= from && p.day <= day).map((p) => p.day))];
   return (
     <View style={{ gap: t.space.xl }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Range">
+      <ChipWrap label="Range">
         {PROGRESS_RANGES.map((r) => (
           <Chip key={r.days} label={r.label} active={range === r.days} onPress={() => setRange(r.days)} />
         ))}
-      </View>
+      </ChipWrap>
       {body && settings && summary && sleep && figures ? (
         <>
           <TrainingProgress weeks={figures.training} focus={figures.focus} units={units} width={chartW} />

@@ -62,7 +62,7 @@ export function WaitingOnSync({ style }: { style?: object }) {
       {waiting.map((w) => (
         <View
           key={w.changeId}
-          style={{ gap: t.space.xs, padding: t.space.md, borderRadius: t.radius.sm, borderWidth: t.effects.stroke, borderColor: t.colors.line, backgroundColor: t.colors.surface }}
+          style={{ gap: t.space.xs, padding: t.space.md, borderRadius: t.radius.lg, backgroundColor: t.colors.surface }}
         >
           <Body>{commandByName(w.command)?.title ?? w.command}</Body>
           <Body tone="muted">What it changes was removed here or on another device. It shows again, or moves to Couldn't sync, once Swole has synced.</Body>
@@ -104,7 +104,7 @@ export function CouldntSync({ style }: { style?: object }) {
       {rejected.map((r) => (
         <View
           key={r.changeId}
-          style={{ gap: t.space.xs, padding: t.space.md, borderRadius: t.radius.sm, borderWidth: t.effects.stroke, borderColor: t.colors.line, backgroundColor: t.colors.surface }}
+          style={{ gap: t.space.xs, padding: t.space.md, borderRadius: t.radius.lg, backgroundColor: t.colors.surface }}
         >
           <Body>{commandByName(r.command)?.title ?? r.command}</Body>
           <Body tone="muted">{local.get(r.changeId) ?? refusalText(r.error)}</Body>

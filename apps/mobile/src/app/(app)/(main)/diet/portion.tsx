@@ -17,6 +17,7 @@ import { StatStrip } from '../../../../ui/StatStrip';
 import { Display, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 const BASIS = 'basis';
 
@@ -70,7 +71,7 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
   const own = !isCatalogueFood(food.id);
   return (
     <View style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Portion">
+      <ChipWrap label="Portion">
         {portions.map((p) => (
           <Chip
             key={p.id}
@@ -90,7 +91,7 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
             setCount(amount ?? r.basisAmount);
           }}
         />
-      </View>
+      </ChipWrap>
       <CellField label={portion ? `How many ${portion.label.toLowerCase()}` : 'How much'}>
         <NumberCell
           key={choice}

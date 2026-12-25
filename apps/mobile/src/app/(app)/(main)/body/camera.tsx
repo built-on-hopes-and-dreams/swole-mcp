@@ -13,9 +13,10 @@ import { PoseArt, useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { Screen } from '../../../../ui/Screen';
-import { Body, Display, Label } from '../../../../ui/Text';
+import { Body, Figure, Label } from '../../../../ui/Text';
 import { notices } from '../../../../ui/notice/notices';
 import { useUserScope } from '../../../../user/UserScope';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 type Pose = (typeof PHOTO_POSES)[number];
 
@@ -111,24 +112,24 @@ function Camera() {
         {grid ? <Grid width={width} height={height} /> : null}
         {count != null ? (
           <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
-            <Display size={t.type.hero * 2}>{String(count)}</Display>
+            <Figure size={t.type.hero * 2}>{String(count)}</Figure>
           </View>
         ) : null}
       </View>
       <View style={{ paddingHorizontal: t.space.lg, gap: t.space.md }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Pose">
+        <ChipWrap label="Pose">
           {PHOTO_POSES.map((p) => (
             <Chip key={p} label={`${POSE_LABEL[p]}${taken.includes(p) ? ' ✓' : ''}`} active={pose === p} onPress={() => setPose(p)} />
           ))}
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        </ChipWrap>
+        <ChipWrap>
           <Chip label="Timer off" active={timer === 0} onPress={() => setTimer(0)} />
           {PHOTOS.timerSeconds.map((s) => (
             <Chip key={s} label={`${s} s`} active={timer === s} onPress={() => setTimer(s)} />
           ))}
           <Chip label="Grid" active={grid} onPress={() => setGrid(!grid)} />
           <Chip label={facing === 'back' ? 'Front camera' : 'Back camera'} glyph="swap" onPress={() => setFacing(facing === 'back' ? 'front' : 'back')} />
-        </View>
+        </ChipWrap>
         <Label>{last ? `Line up with your last ${POSE_LABEL[pose].toLowerCase()} photo, shown faintly.` : `Stand inside the outline for your first ${POSE_LABEL[pose].toLowerCase()} photo.`}</Label>
         {allDone ? (
           <PrimaryButton label="Done" onPress={() => router.back()} />

@@ -4,7 +4,7 @@
  * can never drift apart. Values are SI throughout; only the fields know about display units.
  */
 import { useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {
   QUANTITIES,
@@ -42,6 +42,7 @@ import { TileGrid, type TileRects } from '../../ui/TileGrid';
 import { Glyph } from '../../theme/ThemeProvider';
 import { Body, Label } from '../../ui/Text';
 import { uploadAvatar, useProfile, useSavedUsername, useUpdateProfile, useUsernameStatus, type ProfileUpdate, type UsernameStatus } from './data';
+import { usePageWidth } from '../../ui/page';
 
 const firstError = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
   r.success ? null : (r.error?.issues[0]?.message ?? 'Invalid');
@@ -205,7 +206,7 @@ const LIST_LABEL_H = 22;
 export function UnitsFields({ form }: { form: UnitsForm }) {
   const t = useTheme();
   const open = useOpenPicker();
-  const { width } = useWindowDimensions();
+  const pageWidth = usePageWidth();
   const custom = form.prefs.system === 'custom';
   return (
     <View style={{ gap: t.space.lg }}>
@@ -220,7 +221,7 @@ export function UnitsFields({ form }: { form: UnitsForm }) {
               labelRect: { ...at, y: at.y - LIST_LABEL_H, height: LIST_LABEL_H },
               anchor: at,
               // The list names units in full, which a tile is too narrow for.
-              width: Math.min(300, width - t.space.lg * 2),
+              width: Math.min(300, pageWidth),
               options: q.units.map((u) => ({ value: u, label: UNITS[u].label, detail: UNITS[u].symbol })),
               selected: unit,
               onSelect: (u) => form.setUnit(q.id, u),

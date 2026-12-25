@@ -44,7 +44,7 @@ export function Chip({ label, glyph, tone = 'ink', active, fill, ...p }: Omit<Pr
       ]}
     >
       {glyph ? <Glyph name={glyph} size={14} color={color} /> : null}
-      <Label numberOfLines={1} style={{ color, letterSpacing: 1, fontWeight: '700', flexShrink: 1 }}>{label}</Label>
+      <Label numberOfLines={1} style={{ color, fontWeight: '700', flexShrink: 1 }}>{label}</Label>
     </AnimatedPressable>
   );
 }

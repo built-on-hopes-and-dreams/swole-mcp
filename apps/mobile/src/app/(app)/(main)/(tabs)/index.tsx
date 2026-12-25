@@ -16,6 +16,8 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
 import { PrimaryButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
+import { PageTitle } from '../../../../ui/PageTitle';
+import { SectionTitle } from '../../../../ui/SectionTitle';
 import { Screen } from '../../../../ui/Screen';
 import { TabBody } from '../../../../ui/TabSkeleton';
 import { TextButton } from '../../../../ui/TextButton';
@@ -33,17 +35,17 @@ import { useUserScope } from '../../../../user/UserScope';
 export default function Dashboard() {
   const { profile } = useProfile();
   return (
-    <Screen
-      root
-      title={`${greeting()}, ${profile.displayName ?? ''}`}
+    <Screen>
+      <PageTitle
+        title="Dashboard"
         action={
           <Link href="/profile" asChild>
             <Pressable accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={8}>
-              <Avatar uri={profile.avatarUrl} size={36} />
+              <Avatar uri={profile.avatarUrl} size={40} />
             </Pressable>
           </Link>
         }
-      >
+      />
       <TabBody tab="index">
         <Home />
       </TabBody>
@@ -51,7 +53,7 @@ export default function Dashboard() {
   );
 }
 
-/** Everything under the greeting. */
+/** Everything under the title. */
 function Home() {
   const t = useTheme();
   const { units } = useProfile();
@@ -90,7 +92,7 @@ function Home() {
 
       {listed.length > 0 || addingRoutines.length > 0 ? (
         <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-          <Label>Routines</Label>
+          <SectionTitle title="Routines" />
           <AgentAdding root="routines" thing="a routine" />
           <NavList>
             {listed.slice(0, 3).map((p) => (
@@ -106,11 +108,11 @@ function Home() {
         </View>
       ) : null}
 
-      <View style={{ marginTop: t.space.xl }}>
+      <View style={{ marginTop: t.space.lg }}>
         <TrainingCard days={days} onDays={setDays} window={window} units={units} />
       </View>
 
-      <View style={{ marginTop: t.space.xl, paddingBottom: active ? 80 : 0 }}>
+      <View style={{ marginTop: t.space.xl }}>
         <TrainingCalendar />
         <View style={{ marginTop: t.space.xl }}>
           <MusclesTrained days={days} work={window.work} />
@@ -120,9 +122,4 @@ function Home() {
       </View>
     </>
   );
-}
-
-function greeting() {
-  const h = new Date().getHours();
-  return h < 5 ? 'Late one' : h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening';
 }

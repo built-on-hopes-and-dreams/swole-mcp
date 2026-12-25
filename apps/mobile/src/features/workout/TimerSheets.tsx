@@ -20,6 +20,7 @@ import { useWorkoutTimer, workoutTimer } from './timer';
 import { startsAt, type SetRef, type TimerRun } from './timerRun';
 import { timerLine, useVoice } from './timers';
 import { useTimerRing } from './useTimerRing';
+import { ChipWrap } from '../../ui/ChipWrap';
 
 /**
  * The workout timer's sheets (ADR 0009, 0071). They render at the app root (DialogHost), so the timers and
@@ -165,11 +166,11 @@ export function TimerSheet({ initial, timers, onStart, close }: { initial: numbe
   return (
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Timer" glyph="timer" aside={mode === 'mine' ? undefined : <Display size={24} tabular>{mode === 'countdown' ? formatDuration(sec) : '0:00'}</Display>} title={mode === 'mine' ? 'Timers that speak' : undefined} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+      <ChipWrap>
         <Chip label="Countdown" active={mode === 'countdown'} accessibilityState={{ selected: mode === 'countdown' }} onPress={() => setMode('countdown')} />
         <Chip label="Stopwatch" active={mode === 'stopwatch'} accessibilityState={{ selected: mode === 'stopwatch' }} onPress={() => setMode('stopwatch')} />
         <Chip label="My timers" glyph="voice" active={mode === 'mine'} accessibilityState={{ selected: mode === 'mine' }} onPress={() => setMode('mine')} />
-      </View>
+      </ChipWrap>
       {mode === 'countdown' ? <DurationInput value={sec} onChange={setSec} maxSec={COUNTDOWN_MAX} presets={COUNTDOWN_PRESETS} /> : null}
       {mode === 'mine' ? (
         <>

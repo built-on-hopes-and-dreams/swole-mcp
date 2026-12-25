@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import { dayTitle } from '../../../../features/diet/days';
 import { usePhotos } from '../../../../features/photos/hooks';
 import { PhotoGate } from '../../../../features/photos/PhotoGate';
@@ -16,6 +16,7 @@ import { Body, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { notices } from '../../../../ui/notice/notices';
 import { useUserScope } from '../../../../user/UserScope';
+import { usePageWidth } from '../../../../ui/page';
 
 /**
  * One progress photo (lifestyle B-4): the photo, Compare from it, Share (on purpose, after a
@@ -28,9 +29,9 @@ export default function PhotoScreen() {
   const t = useTheme();
   const { engine } = useUserScope();
   const dialog = useDialog();
-  const { width } = useWindowDimensions();
+  const pageWidth = usePageWidth();
   const photo = usePhotos().find((p) => p.id === id) ?? null;
-  const w = width - t.space.lg * 2;
+  const w = pageWidth;
   const share = async () => {
     if (!photo) return;
     const ok = await dialog.confirm({ title: 'Share this photo?', message: 'It leaves Swole as a plain photo to the app you pick. Swole can’t take it back from there.', confirmLabel: 'Share' });

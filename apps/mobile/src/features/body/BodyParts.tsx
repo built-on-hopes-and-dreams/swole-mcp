@@ -20,6 +20,7 @@ import type { Reading, Series } from './rounds';
 import { AgentRow } from '../live/AgentRow';
 import { dayInWords, dayTitle } from '../diet/days';
 import { HIDDEN, METHOD_LABEL, dayOfAt, changeText, directionWord, measurementText, movedText, percentText, rateText, seriesKey, siteLabel, weightText } from './format';
+import { ChipWrap } from '../../ui/ChipWrap';
 
 export type BodyData = CommandOutput<'list_body'>;
 
@@ -75,10 +76,10 @@ export const TrendPanel = memo(function TrendPanel({
         ]}
       />
       {rate ? <Label>{`Rate over ${body.rate!.windowDays} days: ${rate.range}`}</Label> : <Label>{`A rate needs weigh-ins on a few days in the last ${rateWindow}.`}</Label>}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+      <ChipWrap>
         <Chip label="14-day rate" active={rateWindow === 14} onPress={() => onRateWindow(14)} />
         <Chip label="28-day rate" active={rateWindow === 28} onPress={() => onRateWindow(28)} />
-      </View>
+      </ChipWrap>
       {hide ? (
         <Body tone="muted">{last ? `Trend ${body.rate ? directionWord(body.rate) : 'shown when there is a rate'}. Weights are hidden.` : 'No weigh-ins in this range.'}</Body>
       ) : (
@@ -187,11 +188,11 @@ export const BodyFatPanel = memo(function BodyFatPanel({
       )}
       {latest ? <Label>{derived ? `Lean and fat mass are worked out from ${dayInWords(dayOfAt(latest.at))}'s weigh-in.` : 'Lean and fat mass need a weigh-in on the day of the reading.'}</Label> : null}
       {methods.length > 1 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Method">
+        <ChipWrap label="Method">
           {methods.map((m) => (
             <Chip key={m} label={METHOD_LABEL[m] ?? m} active={shown === m} onPress={() => setMethod(m)} />
           ))}
-        </View>
+        </ChipWrap>
       ) : null}
       {series.length > 1 && !hide ? (
         <TimeChart

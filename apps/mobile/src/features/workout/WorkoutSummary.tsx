@@ -6,7 +6,7 @@ import { blocksOf, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { glow, textGlow } from '../../ui/energy';
 import { StatCell, type Stat } from '../../ui/StatStrip';
-import { Display, Kicker } from '../../ui/Text';
+import { Figure, Kicker } from '../../ui/Text';
 import { MuscleSummary } from './MuscleSummary';
 
 type Exercises = Pick<Workout, 'exercises'>['exercises'];
@@ -52,12 +52,12 @@ export function WorkoutSummary({
           </View>
           {/* Done and the total share one baseline. */}
           <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-            <Display size={t.type.hero} tone={lit ? 'accent' : 'ink'} style={lit ? textGlow(t, 'sm') : undefined}>
+            <Figure size={t.type.hero} tone={lit ? 'accent' : 'ink'} style={lit ? textGlow(t, 'sm') : undefined}>
               {String(done)}
-            </Display>
-            <Display size={t.type.stat} tone="muted">
+            </Figure>
+            <Figure size={t.type.stat} tone="muted">
               {` / ${total}`}
-            </Display>
+            </Figure>
           </View>
         </View>
         <View style={{ flex: 1, borderLeftWidth: 1, borderColor: t.colors.line }}>

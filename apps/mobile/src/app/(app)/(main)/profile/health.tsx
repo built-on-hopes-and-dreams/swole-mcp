@@ -21,6 +21,7 @@ import { ToggleRow } from '../../../../ui/ToggleRow';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 import { Heading, Section } from '../../../../ui/Section';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 const READ_LABEL: Record<ImportKind, string> = { weight: 'Weight', body_fat: 'Body fat', composition: 'Lean, bone and water mass, BMR', sleep: 'Sleep, with heart rate, HRV, breathing, blood oxygen and skin temperature', steps: 'Steps', cycle: 'Period days' };
 const WRITE_LABEL: Record<WriteKind, string> = { food: 'Food you log', water: 'Water', weight: 'Weigh-ins you enter', sleep: 'Sleep you enter' };
@@ -215,7 +216,7 @@ function PreferredSources() {
           return (
             <View key={k} style={{ gap: t.space.xs }}>
               <Label tone="ink">{KIND_LABEL[k]}</Label>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+              <ChipWrap>
                 {mine.map((s, i) => (
                   <Chip
                     key={s.id}
@@ -224,7 +225,7 @@ function PreferredSources() {
                     onPress={() => void quiet(engine, 'update_lifestyle_settings', { sourcePreferences: [...settings.sourcePreferences.filter((p) => p.dataKind !== k), { dataKind: k, sourceId: s.id }] })}
                   />
                 ))}
-              </View>
+              </ChipWrap>
             </View>
           );
         })

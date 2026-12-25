@@ -90,7 +90,7 @@ export function DurationInput({
             pickerItemContainer: { height: ROW },
             pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: 44, color: t.colors.inkMuted },
             selectedPickerItem: { color: t.colors.ink },
-            pickerLabel: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.kicker.size, letterSpacing: t.type.kicker.tracking, textTransform: 'uppercase', color: t.colors.inkMuted },
+            pickerLabel: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.caption, color: t.colors.inkMuted },
             pickerLabelGap: 8,
             pickerColumnWidth: 96,
           }}

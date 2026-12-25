@@ -23,6 +23,7 @@ import { Display, Label } from '../../../../ui/Text';
 import { TimeField } from '../../../../ui/TimeField';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 /**
  * Log sleep (lifestyle S-1, 2.10): fell asleep and woke up, prefilled with the median of the last 14
@@ -135,10 +136,10 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
         <View style={{ flex: 1 }}>{time('Fell asleep', 'start', '23:30')}</View>
         <View style={{ flex: 1 }}>{time('Woke up', 'end', '07:00')}</View>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Kind of sleep">
+      <ChipWrap label="Kind of sleep">
         <Chip label="Main sleep" active={v.main} onPress={() => f.set('main', true)} />
         <Chip label="Nap" active={!v.main} onPress={() => f.set('main', false)} />
-      </View>
+      </ChipWrap>
       <Chip label={more ? 'Less' : 'More'} glyph="chevron.down" onPress={() => setMore(!more)} />
       <Collapsible open={more} resize="spring">
         <View style={{ gap: t.space.md }}>

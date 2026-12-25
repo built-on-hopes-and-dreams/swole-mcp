@@ -3,7 +3,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { accentFill } from './energy';
 import { Body, Display, Kicker } from './Text';
 
-/** "Step 02 / 03" + segmented progress rule + poster title. Shared by every multi-step flow. */
+/** "Step 02 / 03" + segmented progress rule + title. Shared by every multi-step flow. */
 export function StepHeader({ step, total, kicker, title, lede }: { step: number; total: number; kicker: string; title: string; lede?: string }) {
   const t = useTheme();
   return (

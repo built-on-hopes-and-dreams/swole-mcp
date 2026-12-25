@@ -5,7 +5,7 @@ import { formatSI, type GlyphSlot, type ResolvedUnits } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { accentFill, textGlow } from '../../ui/energy';
 import { Medal } from '../../ui/Medal';
-import { Body, Display, Kicker, Label } from '../../ui/Text';
+import { Body, Display, Figure, Kicker, Label } from '../../ui/Text';
 import type { ExerciseLine } from './recap';
 import type { WorkoutStatsView } from './format';
 
@@ -69,9 +69,9 @@ export function Headline({
         <Glyph name={glyph} size={t.type.kickerGlyph} color={t.colors.accent} />
         <Kicker numberOfLines={1}>{label}</Kicker>
       </View>
-      <Display size={t.type.hero} tone="accent" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={textGlow(t, 'sm')}>
+      <Figure size={t.type.hero} tone="accent" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={textGlow(t, 'sm')}>
         {value}
-      </Display>
+      </Figure>
       {change ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
           <View style={{ paddingHorizontal: t.space.sm, paddingVertical: 2, borderRadius: t.radius.pill, ...(change.up ? accentFill(t) : { backgroundColor: t.colors.line }) }}>

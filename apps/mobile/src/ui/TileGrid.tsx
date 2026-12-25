@@ -4,6 +4,7 @@ import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { Body, Label } from './Text';
 import { TILE_GAP, tileLayout } from './tiles';
+import { usePageWidth } from './page';
 
 export interface TileItem {
   key: string;
@@ -33,8 +34,9 @@ export interface TileRects {
  */
 export function TileGrid({ tiles, label }: { tiles: readonly TileItem[]; label?: string }) {
   const t = useTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const { columns, stacked } = tileLayout(width - t.space.lg * 2, fontScale);
+  const { fontScale } = useWindowDimensions();
+  const pageWidth = usePageWidth();
+  const { columns, stacked } = tileLayout(pageWidth, fontScale);
   const rows: TileItem[][] = [];
   for (let i = 0; i < tiles.length; i += columns) rows.push(tiles.slice(i, i + columns));
   return (

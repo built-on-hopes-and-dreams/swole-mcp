@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { PHOTO_POSES } from '@swole/shared';
 import { dayTitle } from '../../../../features/diet/days';
 import { usePhotos, type Photo } from '../../../../features/photos/hooks';
@@ -12,6 +12,8 @@ import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Kicker, Label } from '../../../../ui/Text';
+import { ChipWrap } from '../../../../ui/ChipWrap';
+import { usePageWidth } from '../../../../ui/page';
 
 /**
  * Progress photos (lifestyle B-4, 2.10): pose buttons,
@@ -23,7 +25,7 @@ export default function PhotosScreen() {
   const t = useTheme();
   const [pose, setPose] = useState<string | null>(null);
   const photos = usePhotos(pose);
-  const { width } = useWindowDimensions();
+  const pageWidth = usePageWidth();
   const footer = (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
       <PrimaryButton label="Take photos" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/body/camera', params: pose ? { pose } : {} })} />
@@ -34,13 +36,13 @@ export default function PhotosScreen() {
     <Screen title="Progress photos" about="Only you can see these." footer={footer}>
       <PhotoGate>
         <View style={{ gap: t.space.lg }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Pose">
+          <ChipWrap label="Pose">
             <Chip label="All" active={pose === null} onPress={() => setPose(null)} />
             {PHOTO_POSES.map((p) => (
               <Chip key={p} label={POSE_LABEL[p]} active={pose === p} onPress={() => setPose(p)} />
             ))}
-          </View>
-          {photos.length ? <Timeline photos={photos} width={width - t.space.lg * 2} /> : <Body tone="muted">No photos yet. Front, side and back take under a minute.</Body>}
+          </ChipWrap>
+          {photos.length ? <Timeline photos={photos} width={pageWidth} /> : <Body tone="muted">No photos yet. Front, side and back take under a minute.</Body>}
         </View>
       </PhotoGate>
     </Screen>

@@ -118,30 +118,30 @@ export interface ThemeTokens {
   };
   /** Type rules (ADR 0032). Sizes are px. */
   type: {
-    /** From this size up, Display is set in the poster face, in caps. */
-    posterMin: number;
-    /** Poster face: tracking and line height, each as a share of the size. */
-    posterTracking: number;
-    posterLeading: number;
-    /** Bold body face (Display below posterMin, or tabular): line height as a share of the size. */
+    /** Figures in the display face: tracking and line height, each as a share of the size. */
+    figure: { tracking: number; leading: number };
+    /** Bold body face (titles, button labels): line height as a share of the size. */
     boldLeading: number;
-    /** Values in a row of stats (workout totals, dashboard numbers), in the poster face. */
+    /** Values in a row of stats (workout totals, dashboard numbers), in the display face. */
     stat: number;
     /** The one number a screen is about: sets ticked on the active workout. */
     hero: number;
-    /** Kicker over a title, and the caps label on compact buttons and slides: size and tracking. */
-    kicker: { size: number; tracking: number };
-    /** A glyph that leads a Kicker label (a stat's label, a section heading), px. */
+    /** The text of a button or slide, px. */
+    button: number;
+    /** The names on a figure drawn as a picture (the radar's corners, a time wheel's columns), px. */
+    caption: number;
+    /** A glyph that leads a small label (a stat's label, a section heading), px. */
     kickerGlyph: number;
     /** A choice's marks, px (ADR 0045): the radio ring at its end and the glyph or number that leads it. */
     mark: number;
-    caps: { size: number; tracking: number };
     /** A page's title (a tab's header, a page header, a step, the signed-in gate's error). */
     page: number;
     /** A drawer's or sheet's title (the weigh-in, quick add and log sleep drawers). */
     title: number;
     /** A page's title inside its floating header, and the text of a grouped row (ui/FormGroup), px. */
     bar: number;
+    /** The name of a part of a page (ui/SectionTitle), px. */
+    section: number;
     /** A small heading in a sheet (the calendar's month). */
     heading: number;
     /** A card's headline figure (the Sleep card's total, the Body card's weight). */

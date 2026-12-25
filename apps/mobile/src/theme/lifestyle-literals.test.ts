@@ -29,8 +29,6 @@ const ROOTS = [
   'ui/WeekBars.tsx',
   'ui/Card.tsx',
   'ui/ProgressBar.tsx',
-  'ui/PageHeader.tsx',
-  'ui/TabHeader.tsx',
   'ui/StepHeader.tsx',
   'user',
 ];

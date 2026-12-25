@@ -142,13 +142,14 @@ function Marks({ marks, color }: { marks: DayMarks; color: string }) {
 function MarksKey() {
   const t = useTheme();
   const mark = (m: Partial<DayMarks>, label: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+    // Two and two, so each lines up under the one above.
+    <View style={{ width: '50%', flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
       <Marks marks={{ food: null, sleep: false, weighIn: false, ...m }} color={t.colors.inkMuted} />
       <Label>{label}</Label>
     </View>
   );
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: t.space.md, rowGap: t.space.xs }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.xs, marginTop: t.space.xs }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {mark({ food: 'complete' }, 'Food day complete')}
       {mark({ food: 'logged' }, 'Food logged')}
       {mark({ sleep: true }, 'Sleep')}

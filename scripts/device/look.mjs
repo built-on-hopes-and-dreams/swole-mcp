@@ -19,8 +19,16 @@ const down = async (name, by) => {
 };
 
 await use(async () => {
-  picture('home');
-  await down('home-scrolled', 0.3);
+  picture('dashboard');
+  await down('dashboard-scrolled', 0.45);
+  await down('dashboard-scrolled-more', 0.45);
+  await show('library', '/library', /^Templates$/);
+  await down('library-scrolled', 0.45);
+  await show('progress', '/progress', /^Workouts$/);
+  await down('progress-scrolled', 0.45);
+  await show('lifestyle', '/lifestyle', /^Food$/);
+  await down('lifestyle-scrolled', 0.45);
+  await show('network', '/network', /^Network$/);
   await show('account', '/profile/account', /^Username is locked/);
   tap(await find(/^Display name$/, { kind: 'EditText' }));
   await wait(1200);
@@ -32,5 +40,4 @@ await use(async () => {
   await show('timer', '/workout/timer-edit', /^It counts$/i);
   await show('lifestyle-settings', '/profile/lifestyle', /^Meal slots$/);
   await down('lifestyle-settings-scrolled', 0.3);
-  await show('library', '/library', /^Templates$/i);
 });

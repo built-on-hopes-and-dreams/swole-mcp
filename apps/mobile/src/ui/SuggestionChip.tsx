@@ -40,7 +40,7 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
         })}
       >
         <Glyph name="plus" size={12} color={t.colors.inkMuted} />
-        <Label numberOfLines={1} style={{ color: t.colors.inkMuted, letterSpacing: 1, fontWeight: '700', flexShrink: 1 }}>{label}</Label>
+        <Label numberOfLines={1} style={{ color: t.colors.inkMuted, fontWeight: '700', flexShrink: 1 }}>{label}</Label>
       </Pressable>
       <Pressable
         accessibilityRole="button"

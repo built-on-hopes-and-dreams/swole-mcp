@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { radarAxisOf, radarOf, type MuscleSlug, type SideWork } from '@swole/shared';
-import { Glyph, useTheme } from '../../theme/ThemeProvider';
-import { Body, Kicker } from '../../ui/Text';
+import { useTheme } from '../../theme/ThemeProvider';
+import { Card } from '../../ui/Card';
+import { SectionTitle } from '../../ui/SectionTitle';
+import { Body } from '../../ui/Text';
 import { MuscleBody } from './MuscleBody';
 import { MuscleRadar } from './MuscleRadar';
 import { MuscleReadout } from './MuscleReadout';
@@ -23,11 +25,8 @@ export function MusclesTrained({ days, work }: { days: number; work: ReadonlyMap
   const top = useMemo(() => radar.filter((r) => r.share > 0).sort((a, b) => b.share - a.share).slice(0, 3), [radar]);
   return (
     <View style={{ gap: t.space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-        <Glyph name="muscle" size={t.type.kickerGlyph} color={t.colors.accent} />
-        <Kicker style={{ flex: 1 }}>{`Muscles trained · ${days} days`}</Kicker>
-      </View>
-      <View style={{ backgroundColor: t.colors.surface, borderRadius: t.radius.md, borderWidth: t.effects.hairline, borderColor: t.colors.line, padding: t.space.md, gap: t.space.md }}>
+      <SectionTitle title="Muscles trained" detail={`Last ${days} days`} />
+      <Card gap="md">
         <MuscleBody
           work={work}
           selection={selection}
@@ -43,7 +42,7 @@ export function MusclesTrained({ days, work }: { days: number; work: ReadonlyMap
             <MuscleRadar values={radar} lit={selection ? radarAxisOf(groupOf(selection.chosen)) : null} width={width} />
           ) : null}
         </View>
-      </View>
+      </Card>
     </View>
   );
 }

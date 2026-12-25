@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { bestMedal, recordAchievements, dateKeyAt, muscleStimulus, stimulusByGroup, type DateKey, type Workout } from '@swole/shared';
 import { useStatBasis } from '../exercises/catalog';
 import { useProfile } from '../profile/data';
@@ -11,10 +11,15 @@ import { WaitingToSync } from '../sync/CouldntSync';
 import { AgentRow } from '../live/AgentRow';
 import { clockText } from '../lifestyle/time';
 import { useClock } from '../../lib/clock';
-import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { useTheme } from '../../theme/ThemeProvider';
+import { Card } from '../../ui/Card';
+import { FormGroup, GroupRow } from '../../ui/FormGroup';
 import { IconButton } from '../../ui/IconButton';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
-import { Body, Display, Kicker, Label } from '../../ui/Text';
+import { NavList, NavRow } from '../../ui/NavRow';
+import { Heading } from '../../ui/Section';
+import { SectionTitle } from '../../ui/SectionTitle';
+import { Body } from '../../ui/Text';
 import { useFirstWorkoutStart, useMonthWorkouts } from './hooks';
 import { MonthPage } from './MonthPage';
 import { addMonths, dayTitle, monthOf, monthTitle, trainingDays, type MonthKey } from './month';
@@ -41,38 +46,47 @@ export function TrainingCalendar() {
 
   return (
     <View style={{ gap: t.space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-        <Glyph name="calendar" size={t.type.kickerGlyph} color={t.colors.accent} />
-        <Kicker style={{ flex: 1 }} numberOfLines={1}>
-          {monthTitle(shown, today.slice(0, 4))}
-        </Kicker>
-        <WaitingToSync />
-        <IconButton glyph="arrow.back" size={16} accessibilityLabel="Month before" disabled={shown <= firstMonth} onPress={() => setShown(addMonths(shown, -1))} />
-        <IconButton glyph="arrow.forward" size={16} accessibilityLabel="Month after" disabled={shown >= thisMonth} onPress={() => setShown(addMonths(shown, 1))} />
-      </View>
-      <MonthPage month={shown} tz={tz} today={today} selected={selected} onSelect={setSelected} />
+      <SectionTitle
+        title={monthTitle(shown, today.slice(0, 4))}
+        action={
+          <>
+            <WaitingToSync />
+            <IconButton glyph="chevron.back" accessibilityLabel="Month before" disabled={shown <= firstMonth} onPress={() => setShown(addMonths(shown, -1))} />
+            <IconButton glyph="chevron.forward" accessibilityLabel="Month after" disabled={shown >= thisMonth} onPress={() => setShown(addMonths(shown, 1))} />
+          </>
+        }
+      />
+      <Card>
+        <MonthPage month={shown} tz={tz} today={today} selected={selected} onSelect={setSelected} />
+      </Card>
       <AgentAdding root="workouts" thing="a workout" />
       <DayWorkouts day={selected} tz={tz} today={today} />
     </View>
   );
 }
 
-/** What was done on the chosen day: each workout as a card that opens it. */
+/** What was done on the chosen day: each workout a row that opens it. */
 function DayWorkouts({ day, tz, today }: { day: DateKey; tz: string; today: DateKey }) {
   const t = useTheme();
   const workouts = useMonthWorkouts(monthOf(day), tz);
   const done = useMemo(() => trainingDays(workouts, tz).get(day)?.workouts ?? [], [workouts, tz, day]);
   return (
     <View style={{ gap: t.space.sm }}>
-      <Display size={t.type.stat}>{day === today ? `Today · ${dayTitle(day)}` : dayTitle(day)}</Display>
+      <Heading title={day === today ? `Today, ${dayTitle(day)}` : dayTitle(day)} />
       {done.length === 0 ? (
-        <Body tone="muted">{day === today ? 'Nothing logged yet today.' : 'No workout this day.'}</Body>
+        <FormGroup>
+          <GroupRow>
+            <Body tone="muted">{day === today ? 'Nothing logged yet today.' : 'No workout this day.'}</Body>
+          </GroupRow>
+        </FormGroup>
       ) : (
-        done.map((w) => (
-          <AgentRow key={w.id} root="workouts" id={w.id} radius={t.radius.md}>
-            <DayWorkout workout={w} />
-          </AgentRow>
-        ))
+        <NavList>
+          {done.map((w) => (
+            <AgentRow key={w.id} root="workouts" id={w.id}>
+              <DayWorkout workout={w} />
+            </AgentRow>
+          ))}
+        </NavList>
       )}
     </View>
   );
@@ -95,40 +109,12 @@ function DayWorkout({ workout: w }: { workout: Workout }) {
   const time = clock(clockText(started.getHours() * 60 + started.getMinutes()));
   const headline = head.id === 'sets' ? `${head.text} sets` : head.text;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[
-        w.name,
-        `${time}, ${lengthOf(w)}`,
-        headline,
-        groups.length ? `worked ${groups.join(', ')}` : null,
-        medal ? `${prs} ${prs === 1 ? 'PR' : 'PRs'}, best ${MEDAL_NAMES[medal].toLowerCase()}` : null,
-      ]
-        .filter(Boolean)
-        .join(', ')}
+    <NavRow
+      title={w.name}
+      detail={[`${time} · ${lengthOf(w)} · ${headline}`, groups.join(' · ')].filter(Boolean).join('\n')}
+      accessory={medal ? <Medal rank={medal} size={t.type.kickerGlyph} count={prs} /> : null}
+      accessoryLabel={medal ? `${prs} ${prs === 1 ? 'PR' : 'PRs'}, best ${MEDAL_NAMES[medal].toLowerCase()}` : undefined}
       onPress={() => router.push({ pathname: '/workout/history/[id]', params: { id: w.id } })}
-      style={({ pressed }) => ({
-        backgroundColor: pressed ? t.colors.raised : t.colors.surface,
-        borderRadius: t.radius.md,
-        borderWidth: t.effects.stroke,
-        borderColor: t.colors.line,
-        padding: t.space.md,
-        gap: t.space.xs,
-      })}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <Body weight="700" numberOfLines={1} style={{ flex: 1 }}>
-          {w.name}
-        </Body>
-        {medal ? <Medal rank={medal} size={t.type.kickerGlyph} count={prs} /> : null}
-        <Glyph name="arrow.forward" size={t.type.kickerGlyph} color={t.colors.inkMuted} />
-      </View>
-      <Label numberOfLines={1}>{`${time} · ${lengthOf(w)} · ${headline}`}</Label>
-      {groups.length ? (
-        <Label tone="accent" numberOfLines={1}>
-          {groups.join(' · ')}
-        </Label>
-      ) : null}
-    </Pressable>
+    />
   );
 }

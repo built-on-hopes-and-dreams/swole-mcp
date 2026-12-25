@@ -7,6 +7,7 @@ import { useTheme } from '../theme/ThemeProvider';
 import { FloatingHeader, headerRoom, type HeaderProps } from './FloatingHeader';
 import { KeypadScrollView } from './keypad/KeypadScrollView';
 import { fieldClearance, useKeyboardLift } from './keyboard/covered';
+import { pageEdge } from './page';
 import { useOverlayInset } from './overlayInset';
 
 /**
@@ -27,7 +28,7 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const overlay = useOverlayInset();
-  const pad = { paddingHorizontal: title ? t.space.md : t.space.lg };
+  const pad = { paddingHorizontal: pageEdge(t) };
   const page = useRef<ComponentRef<typeof View>>(null);
   const covered = title ? headerRoom(t, insets.top) : 0;
   const size = useRef({ viewport: 0, content: 0 });

@@ -66,9 +66,9 @@ export const CONSENT_CSS = `:root{--canvas:${C.canvas};--surface:${C.surface};--
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.45 Barlow,"Segoe UI",Roboto,system-ui,sans-serif}
 main{max-width:440px;margin:0 auto;padding:40px 24px 64px}
-.brand{font:900 22px/1 Barlow,"Segoe UI",Roboto,system-ui,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--accent);margin:0 0 40px}
-.kicker{font:700 12px/1 Barlow,"Segoe UI",Roboto,system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
-h1{font-size:32px;line-height:1.06;margin:0 0 8px;font-weight:900;text-transform:uppercase;letter-spacing:.02em}
+.brand{font:900 22px/1 Barlow,"Segoe UI",Roboto,system-ui,sans-serif;color:var(--accent);margin:0 0 40px}
+.kicker{font:700 12px/1 Barlow,"Segoe UI",Roboto,system-ui,sans-serif;color:var(--accent);margin:0 0 8px}
+h1{font-size:32px;line-height:1.06;margin:0 0 8px;font-weight:900}
 .muted{color:var(--muted)}.small{font-size:13px}
 label{display:block;margin:0 0 16px;font-size:14px;color:var(--muted)}
 input[type=email],input[type=password]{display:block;width:100%;margin-top:6px;padding:12px;border:var(--stroke) solid var(--edge);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}

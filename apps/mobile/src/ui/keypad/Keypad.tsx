@@ -176,7 +176,7 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
           onPress={closePad}
           style={({ pressed }) => ({ flex: 2, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md') })}
         >
-          <Display size={24} tone="onAccent" maxFontSizeMultiplier={FIXED_TEXT_MAX}>
+          <Display size={t.type.button} tone="onAccent" maxFontSizeMultiplier={FIXED_TEXT_MAX}>
             Done
           </Display>
         </Pressable>

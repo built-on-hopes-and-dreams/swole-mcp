@@ -13,6 +13,7 @@ import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Field } from '../../../../ui/Field';
 import { Display, Label } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 /**
  * Quick add (D-1): a label, energy and any of protein, carbohydrate, fat and alcohol, for a meal with
@@ -57,11 +58,11 @@ function QuickForm({ day, slotParam, label: start }: { day: string; slotParam: s
   return (
     <View style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
       <Field label="Label" value={label} onChangeText={setLabel} maxLength={80} placeholder="Wedding buffet, office samosa…" autoFocus={!start} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Meal">
+      <ChipWrap label="Meal">
         {slots.map((s) => (
           <Chip key={s.id} label={s.name} active={slot?.id === s.id} onPress={() => setPicked(s.id)} />
         ))}
-      </View>
+      </ChipWrap>
       <QuickValues values={values} units={units} group="quick" onChange={setValues} />
       <PrimaryButton label="Add" disabled={!ok} onPress={() => void add()} />
       {values.energy_j == null ? <Label>Energy is needed; anything else left empty stays unknown.</Label> : null}

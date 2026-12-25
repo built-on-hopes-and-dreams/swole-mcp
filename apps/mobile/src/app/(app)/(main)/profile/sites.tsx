@@ -12,6 +12,7 @@ import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Body, Kicker } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 /** Every series a site can have: its sides and poses (B-2). */
 function variants(site: (typeof TAPE_MEASUREMENTS)[number]): Series[] {
@@ -56,11 +57,11 @@ export default function TrackedSitesScreen() {
                 <SiteArt site={site.id as MeasurementKindId} size={t.size.sitePicture} color={t.colors.inkMuted} mark={t.colors.accent} />
                 <View style={{ flex: 1, gap: t.space.sm }}>
                   <Body weight="500">{site.label}</Body>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+                  <ChipWrap>
                     {variants(site).map((v) => (
                       <Chip key={seriesKey(v)} label={variantLabel(v)} active={on.has(seriesKey(v))} onPress={() => toggle(v)} />
                     ))}
-                  </View>
+                  </ChipWrap>
                 </View>
               </View>
             ))}

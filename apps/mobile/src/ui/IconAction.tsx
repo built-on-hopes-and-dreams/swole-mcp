@@ -7,7 +7,7 @@ import { useTooltip } from './float/Tooltip';
 import { haptic } from '../lib/haptics';
 
 /**
- * Square glyph-only action for tight rows (card actions). Holding it shows its label as a tooltip
+ * Round glyph-only action for tight rows (card actions). Holding it shows its label as a tooltip
  * above the button, on the top layer (ADR 0039), until the finger lifts; a tap just acts. `badge`
  * puts short text next to the glyph (e.g. the shared rest, "1:30"). Screen readers get `label`.
  */
@@ -54,7 +54,7 @@ export function IconAction({
             alignItems: 'center',
             justifyContent: 'center',
             gap: 6,
-            borderRadius: t.radius.sm,
+            borderRadius: t.radius.pill,
             backgroundColor: press.pressed ? t.colors.line : active && tone !== 'danger' ? t.colors.accentSoft : t.colors.raised,
           },
           press.style,

@@ -4,10 +4,10 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { haptic } from '../lib/haptics';
 import { FIXED_TEXT_MAX } from './cellSize';
 import { AnimatedPressable, accentFill, glow, usePressed } from './energy';
-import { Caps, Display } from './Text';
+import { ButtonLabel } from './Text';
 
 /**
- * The screen's focal action (ADR 0032): the accent gradient with its glow, a poster-type label,
+ * The screen's focal action (ADR 0032): the accent gradient with its glow, a bold label,
  * a spring when pressed and a firm haptic when it fires.
  */
 export function PrimaryButton({ label, busy, disabled, onPress, style, ...p }: Omit<PressableProps, 'style'> & { label: string; busy?: boolean; style?: ViewStyle }) {
@@ -28,7 +28,7 @@ export function PrimaryButton({ label, busy, disabled, onPress, style, ...p }: O
       style={[
         {
           ...accentFill(t, press.pressed),
-          ...(off ? null : glow(t, press.pressed ? 'sm' : 'lg')),
+          ...(off ? null : glow(t, press.pressed ? 'sm' : 'md')),
           opacity: off ? 0.45 : 1,
           paddingHorizontal: t.space.lg,
           minHeight: 56,
@@ -37,21 +37,21 @@ export function PrimaryButton({ label, busy, disabled, onPress, style, ...p }: O
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: t.space.md,
-          borderRadius: t.radius.sm,
+          borderRadius: t.radius.pill,
         },
         style,
         press.style,
       ]}
     >
-      <Display size={24} tone="onAccent" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1 }}>
+      <ButtonLabel tone="onAccent" adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1 }}>
         {label}
-      </Display>
+      </ButtonLabel>
       {busy ? <ActivityIndicator color={t.colors.onAccent} /> : <Glyph name="arrow.forward" color={t.colors.onAccent} size={22} />}
     </AnimatedPressable>
   );
 }
 
-/** Outlined row with a provider/feature glyph and a bold caps label; it springs when pressed. */
+/** A quiet button with a provider/feature glyph and a bold label; it springs when pressed. */
 export function OutlineButton({ label, glyph, busy, style, ...p }: Omit<PressableProps, 'style'> & { label: string; glyph: GlyphSlot; busy?: boolean; style?: ViewStyle }) {
   const t = useTheme();
   const press = usePressed(t, p);
@@ -63,16 +63,14 @@ export function OutlineButton({ label, glyph, busy, style, ...p }: Omit<Pressabl
       accessibilityRole="button"
       style={[
         {
-          borderWidth: t.effects.stroke,
-          borderColor: press.pressed ? t.colors.accent : t.colors.edge,
-          backgroundColor: press.pressed ? t.colors.raised : 'transparent',
+          backgroundColor: press.pressed ? t.colors.line : t.colors.raised,
           minHeight: 56,
           paddingVertical: t.space.xs,
           paddingHorizontal: t.space.md,
           flexDirection: 'row',
           alignItems: 'center',
           gap: t.space.md,
-          borderRadius: t.radius.sm,
+          borderRadius: t.radius.pill,
           opacity: p.disabled ? 0.45 : 1,
         },
         style,
@@ -80,15 +78,15 @@ export function OutlineButton({ label, glyph, busy, style, ...p }: Omit<Pressabl
       ]}
     >
       <Glyph name={glyph} size={22} />
-      <Caps adjustsFontSizeToFit minimumFontScale={0.75} style={{ flex: 1 }}>{label}</Caps>
+      <ButtonLabel adjustsFontSizeToFit minimumFontScale={0.75} style={{ flex: 1 }}>{label}</ButtonLabel>
       <View>{busy ? <ActivityIndicator color={t.colors.ink} /> : null}</View>
     </AnimatedPressable>
   );
 }
 
 /**
- * Compact button for sheets and secondary actions, label centred in bold caps. `solid` fills it:
- * with the accent gradient and its glow for the accent tone, flat for the others.
+ * Compact button for sheets and secondary actions, label centred. A soft fill in its
+ * tone; `solid` makes it the accent gradient with its glow, flat for the other tones.
  */
 export function GhostButton({
   label,
@@ -106,7 +104,7 @@ export function GhostButton({
     ? tone === 'accent'
       ? { ...accentFill(t, press.pressed), ...(p.disabled ? null : glow(t, 'md')) }
       : { backgroundColor: color }
-    : { backgroundColor: press.pressed ? (tone === 'accent' ? t.colors.accentSoft : t.colors.raised) : 'transparent' };
+    : { backgroundColor: press.pressed ? t.colors.line : tone === 'accent' ? t.colors.accentSoft : t.colors.raised };
   return (
     <AnimatedPressable
       accessibilityRole="button"
@@ -116,9 +114,7 @@ export function GhostButton({
         {
           minHeight: 48,
           paddingVertical: t.space.xs,
-          borderRadius: t.radius.sm,
-          borderWidth: solid ? 0 : t.effects.stroke,
-          borderColor: tone === 'ink' ? (press.pressed ? t.colors.ink : t.colors.edge) : color,
+          borderRadius: t.radius.pill,
           ...fill,
           flexDirection: 'row',
           alignItems: 'center',
@@ -132,7 +128,7 @@ export function GhostButton({
       ]}
     >
       {glyph ? <Glyph name={glyph} size={18} color={fg} /> : null}
-      <Caps maxFontSizeMultiplier={FIXED_TEXT_MAX} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: fg, flexShrink: 1 }}>{label}</Caps>
+      <ButtonLabel maxFontSizeMultiplier={FIXED_TEXT_MAX} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: fg, flexShrink: 1 }}>{label}</ButtonLabel>
     </AnimatedPressable>
   );
 }

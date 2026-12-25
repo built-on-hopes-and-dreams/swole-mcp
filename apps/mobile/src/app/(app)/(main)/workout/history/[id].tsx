@@ -25,7 +25,7 @@ import { NavList, NavRow } from '../../../../../ui/NavRow';
 import { PageNote } from '../../../../../ui/PageNote';
 import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
-import { Body, Display, Label } from '../../../../../ui/Text';
+import { Body, Figure, Label } from '../../../../../ui/Text';
 import type { Medal } from '@swole/shared';
 import { rankAgainstLog } from '../../../../../features/performance/records';
 import { RecordList, prCount } from '../../../../../features/performance/RecordList';
@@ -119,7 +119,7 @@ export default function WorkoutDetail() {
         <LiveMark field={[...planFields('workout').exercises, WORKOUT.bodyMassKg]}>
           <View style={{ gap: t.space.xs }}>
             <Label>{head.label}</Label>
-            <Display size={32}>{head.text}</Display>
+            <Figure size={32}>{head.text}</Figure>
           </View>
           <StatStrip stats={supportingStats(stats)} />
         </LiveMark>

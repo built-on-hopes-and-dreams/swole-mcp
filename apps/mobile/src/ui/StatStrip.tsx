@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
-import { Display, Kicker, displayLineHeight, type Tone } from './Text';
+import { Figure, Label, figureLineHeight, type Tone } from './Text';
 
 export interface Stat {
   label: string;
@@ -15,7 +15,7 @@ export interface Stat {
 }
 
 /**
- * One stat: its label in the kicker style, its value in the poster face at `type.stat` (ADR 0032,
+ * One stat: its label small and quiet, its value in the display face at `type.stat` (ADR 0032,
  * 0033). The value's line has a fixed height and the value sits at its foot, so values in a row
  * share one bottom line even when one shrinks to fit. A screen reader hears the cell as one item:
  * label, value, then the lead mark ("PRs, 3, best gold medal").
@@ -26,20 +26,20 @@ export function StatCell({ stat: s, style }: { stat: Stat; style?: ViewStyle }) 
     <View accessible accessibilityLabel={[s.label, s.value, s.lead?.label].filter(Boolean).join(', ')} style={[{ flex: 1, gap: t.space.xs }, style]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         {s.icon ? <Glyph name={s.icon} size={t.type.kickerGlyph} color={t.colors.inkMuted} /> : null}
-        <Kicker tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
+        <Label numberOfLines={1} style={{ flexShrink: 1 }}>
           {s.label}
-        </Kicker>
+        </Label>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.xs, height: displayLineHeight(t, t.type.stat) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.xs, height: figureLineHeight(t, t.type.stat) }}>
         {s.lead ? (
           // Centred on the value's line; hidden from screen readers, which hear the cell's label.
           <View style={{ alignSelf: 'center' }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
             {s.lead.mark}
           </View>
         ) : null}
-        <Display size={t.type.stat} tone={s.tone ?? 'ink'} style={{ flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+        <Figure size={t.type.stat} tone={s.tone ?? 'ink'} style={{ flexShrink: 1 }} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
           {s.value}
-        </Display>
+        </Figure>
       </View>
     </View>
   );

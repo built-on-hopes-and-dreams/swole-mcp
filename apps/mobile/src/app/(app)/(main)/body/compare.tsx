@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { PHOTO_POSES } from '@swole/shared';
@@ -15,6 +15,8 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Kicker, Label } from '../../../../ui/Text';
+import { ChipWrap } from '../../../../ui/ChipWrap';
+import { usePageWidth } from '../../../../ui/page';
 
 /** Furthest a pinch zooms in. */
 const MAX_ZOOM = 4;
@@ -39,15 +41,15 @@ export default function CompareScreen() {
     <Screen title="Compare photos">
       <PhotoGate>
         <View style={{ gap: t.space.lg }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Pose">
+          <ChipWrap label="Pose">
             {PHOTO_POSES.map((p) => (
               <Chip key={p} label={POSE_LABEL[p]} active={pose === p} onPress={() => (setPose(p), setBefore(null), setAfter(null))} />
             ))}
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="How to compare">
+          </ChipWrap>
+          <ChipWrap label="How to compare">
             <Chip label="Side by side" active={mode === 'side'} onPress={() => setMode('side')} />
             <Chip label="Slider" active={mode === 'slider'} onPress={() => setMode('slider')} />
-          </View>
+          </ChipWrap>
           {before && after && before.id !== after.id ? (
             <>
               {mode === 'side' ? <SideBySide before={before} after={after} /> : <Slider before={before} after={after} />}
@@ -70,11 +72,11 @@ function DatePicker({ label, photos, picked, onPick }: { label: string; photos: 
   return (
     <View style={{ gap: t.space.sm }}>
       <Kicker tone="muted">{label}</Kicker>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel={label}>
+      <ChipWrap label={label}>
         {photos.map((p) => (
           <Chip key={p.id} label={`${dayTitle(p.day)} ${clock(clockOf(p.at))}`} active={p.id === picked} onPress={() => onPick(p.id)} />
         ))}
-      </View>
+      </ChipWrap>
     </View>
   );
 }
@@ -117,8 +119,8 @@ function useZoom() {
 
 function SideBySide({ before, after }: { before: Photo; after: Photo }) {
   const t = useTheme();
-  const { width } = useWindowDimensions();
-  const w = (width - t.space.lg * 2 - t.space.sm) / 2;
+  const pageWidth = usePageWidth();
+  const w = (pageWidth - t.space.sm) / 2;
   const h = (w * after.height) / after.width;
   const zoom = useZoom();
   return (
@@ -142,8 +144,8 @@ function SideBySide({ before, after }: { before: Photo; after: Photo }) {
 /** The slider wipe: After over Before, cut at the handle; drag the handle across. */
 function Slider({ before, after }: { before: Photo; after: Photo }) {
   const t = useTheme();
-  const { width } = useWindowDimensions();
-  const w = width - t.space.lg * 2;
+  const pageWidth = usePageWidth();
+  const w = pageWidth;
   const h = (w * after.height) / after.width;
   const split = useSharedValue(w / 2);
   const from = useSharedValue(w / 2);

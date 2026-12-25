@@ -17,6 +17,7 @@ import { StatCell } from '../../ui/StatStrip';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { clockText, comparisonText, durationText, recoveryText, shiftText, SIGNAL_LABEL, TAG_LABEL, TAG_RULE, verdictText, vitalText } from './format';
 import { jetLagOf, regularityOf, type SleepList, type SleepNight } from './types';
+import { ChipWrap } from '../../ui/ChipWrap';
 
 type Stages = NonNullable<NightMetrics['stages']>;
 const SHOWN_STAGES = ['deep', 'rem', 'light', 'unstaged', 'awake'] as const;
@@ -168,11 +169,11 @@ export const TagChips = memo(function TagChips({ tags, onToggle }: { tags: reado
   const autoOn = SLEEP_TAGS.filter((x) => x.automatic && tags.includes(x.id));
   return (
     <View style={{ gap: t.space.sm }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Tags">
+      <ChipWrap label="Tags">
         {SLEEP_TAGS.map((x) => (
           <Chip key={x.id} label={TAG_LABEL[x.id] ?? x.id} active={tags.includes(x.id)} onPress={() => onToggle(x.id, !tags.includes(x.id))} />
         ))}
-      </View>
+      </ChipWrap>
       {autoOn.map((x) => (
         <Label key={x.id}>{`${TAG_LABEL[x.id]}: ${TAG_RULE[x.id]}`}</Label>
       ))}

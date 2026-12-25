@@ -34,6 +34,7 @@ import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Heading } from '../../../../ui/Section';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 /** The nutrients the form shows first (2.10: "macros first, More expands"). */
 const FIRST: NutrientId[] = ['energy_j', 'protein_g', 'carbohydrate_g', 'fat_g', 'fibre_g', 'sugars_g', 'saturated_fat_g', 'sodium_mg'];
@@ -214,11 +215,11 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
             />
           ) : null}
           {!own && !copyOf && !draft ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Kind">
+            <ChipWrap label="Kind">
               {(['food', 'supplement', 'recipe'] as const).map((x) => (
                 <Chip key={x} label={x === 'food' ? 'Food' : x === 'supplement' ? 'Supplement' : 'Recipe'} active={form.kind === x} onPress={() => setForm({ ...formOf(null, { kind: x }), name: form.name })} />
               ))}
-            </View>
+            </ChipWrap>
           ) : null}
           <LiveMark field={{ tbl: 'food_revisions' }} style={{ gap: t.space.md }}>
             <Field label="Name" value={form.name} onChangeText={(v) => set('name', v)} maxLength={120} error={tried ? nameError : null} autoFocus={!form.name} />
@@ -389,10 +390,10 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
       ))}
       {tried && error ? <Label tone="danger">{error}</Label> : null}
       <Kicker>It makes</Kicker>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+      <ChipWrap>
         <Chip label="Servings" active={form.cooked === 'servings'} onPress={() => set('cooked', 'servings')} />
         <Chip label="Cooked weight" active={form.cooked === 'yield'} onPress={() => set('cooked', 'yield')} />
-      </View>
+      </ChipWrap>
       <CellField label={form.cooked === 'yield' ? 'The cooked pot weighs' : 'Servings'}>
         {form.cooked === 'yield' ? (
           <NumberCell key="yield" si={form.yieldG ?? undefined} unit={units.food} locked={false} label="Cooked weight" onCommit={(si) => set('yieldG', si != null && si > 0 ? si : null)} />

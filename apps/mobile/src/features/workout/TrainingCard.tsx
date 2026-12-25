@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import type { ResolvedUnits } from '@swole/shared';
 import { formatLength } from '../../lib/elapsed';
 import { useTheme } from '../../theme/ThemeProvider';
+import { Card } from '../../ui/Card';
 import { Segmented } from '../../ui/Segmented';
 import { StatCell, type Stat } from '../../ui/StatStrip';
 import { Label } from '../../ui/Text';
@@ -10,8 +11,8 @@ import { formatStat } from './format';
 import { WINDOWS, moved, type Totals, type TrainingWindow, type WindowDays } from './window';
 
 /**
- * Home's numbers (ADR 0067): workouts, volume, duration and distance over the last 7, 14 or 30 days, each
- * in its own part of one card, with how it moved against the same number of days before: plus in green,
+ * Home's numbers (ADR 0067): workouts, volume, duration and distance over the last 7, 14 or 30 days, all
+ * on one card, with how it moved against the same number of days before: plus in green,
  * minus in red. The move is in the stat's own unit, so it is true after a week off too, when a
  * percentage would have nothing to divide by.
  */
@@ -23,19 +24,18 @@ export function TrainingCard({ days, onDays, window: { totals, change, shortSinc
     { key: 'durationMs', stat: { label: 'Duration', icon: 'timer' }, text: formatLength },
     { key: 'distanceM', stat: { label: 'Distance', icon: 'distance' }, text: (n) => formatStat('distance', n, units) },
   ];
-  const line = { borderColor: t.colors.line };
   return (
-    <View style={{ backgroundColor: t.colors.surface, borderRadius: t.radius.md, borderWidth: t.effects.hairline, ...line, overflow: 'hidden' }}>
-      <Segmented attached label="Days shown" options={WINDOWS.map((d) => ({ value: d, label: `${d} days`, says: `Last ${d} days` }))} value={days} onChange={onDays} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {cells.map(({ key, stat, text }, i) => {
+    <Card gap="md">
+      <Segmented inCard label="Days shown" options={WINDOWS.map((d) => ({ value: d, label: `${d} days`, says: `Last ${d} days` }))} value={days} onChange={onDays} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.lg }}>
+        {cells.map(({ key, stat, text }) => {
           const by = change && moved(change[key], text);
           return (
             <View
               key={key}
               accessible
               accessibilityLabel={`${stat.label}, ${text(totals[key])}${change ? `, ${by ? `${by.up ? 'up' : 'down'} ${by.text.slice(1)}` : 'no change'} on the ${days} days before` : ''}`}
-              style={{ width: '50%', padding: t.space.md, gap: t.space.xs, borderLeftWidth: i % 2 ? t.effects.hairline : 0, borderTopWidth: i > 1 ? t.effects.hairline : 0, ...line }}
+              style={{ width: '50%', paddingRight: t.space.sm, gap: t.space.xs }}
             >
               {/* Heard as part of the cell around it. */}
               <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -50,9 +50,7 @@ export function TrainingCard({ days, onDays, window: { totals, change, shortSinc
           );
         })}
       </View>
-      <View style={{ paddingHorizontal: t.space.md, paddingVertical: t.space.sm, borderTopWidth: t.effects.hairline, ...line }}>
-        <Label>{shortSince ? `Compared with the ${days} days before, when you had only started (${shortDate(shortSince)})` : change ? `Compared with the ${days} days before` : `Trends show once you have trained for more than ${days} days`}</Label>
-      </View>
-    </View>
+      <Label>{shortSince ? `Compared with the ${days} days before, when you had only started (${shortDate(shortSince)})` : change ? `Compared with the ${days} days before` : `Trends show once you have trained for more than ${days} days`}</Label>
+    </Card>
   );
 }

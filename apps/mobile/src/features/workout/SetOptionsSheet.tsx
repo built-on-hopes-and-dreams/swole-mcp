@@ -14,6 +14,7 @@ import { DurationCell } from '../../ui/duration/DurationCell';
 import { SelectField } from '../../ui/SelectField';
 import { SetMark, setTypeMark } from '../../ui/SetMark';
 import { SheetTitle } from '../../ui/SheetTitle';
+import { ChipWrap } from '../../ui/ChipWrap';
 
 /**
  * Options for one set: how it performed (once done), type (only the ones this exercise offers),
@@ -128,11 +129,11 @@ function RestPicker({ value, fallback, onChange }: { value: number | null; fallb
           onCommit={(sec) => onChange(sec && sec > 0 ? sec : null)}
         />
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.xs }}>
+      <ChipWrap>
         {REST_PRESETS.map((sec) => (
           <Chip key={sec} fill label={formatRest(sec)} active={sec === value} accessibilityState={{ selected: sec === value }} onPress={() => onChange(sec)} />
         ))}
-      </View>
+      </ChipWrap>
     </View>
   );
 }

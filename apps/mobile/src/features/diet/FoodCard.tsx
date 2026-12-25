@@ -2,12 +2,12 @@ import { memo } from 'react';
 import { Pressable, View } from 'react-native';
 import type { CommandOutput } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Card } from '../../ui/Card';
+import { Card, CardTitle } from '../../ui/Card';
 import { GhostButton } from '../../ui/Button';
 import { TextButton } from '../../ui/TextButton';
 import { TargetBar } from '../../ui/TargetBar';
 import { TargetRing } from '../../ui/TargetRing';
-import { Display, Kicker, Label } from '../../ui/Text';
+import { Display, Label } from '../../ui/Text';
 import { atLeast, energyNumber, grams, HIDDEN, waterText, type DietUnits } from './format';
 import { UNITS } from '@swole/shared';
 
@@ -58,10 +58,7 @@ export const FoodCard = memo(function FoodCard({
   return (
     <Card gap="md">
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel="Open food for this day" style={{ gap: t.space.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Kicker>Food</Kicker>
-          <Label>{day.kind === 'training' ? 'Training day' : day.kind === 'rest' ? 'Rest day' : 'Fasting day'}</Label>
-        </View>
+        <CardTitle title="Food" aside={day.kind === 'training' ? 'Training day' : day.kind === 'rest' ? 'Rest day' : 'Fasting day'} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.lg }}>
           <TargetRing
             share={hide ? null : share}

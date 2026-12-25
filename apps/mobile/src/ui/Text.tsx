@@ -1,4 +1,4 @@
-import { Text, type TextProps, type TextStyle } from 'react-native';
+import { Text, type TextProps } from 'react-native';
 import type { ThemeTokens } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -10,31 +10,38 @@ function useTone(tone: Tone) {
   return { ink: colors.ink, muted: colors.inkMuted, accent: colors.accent, danger: colors.danger, onAccent: colors.onAccent, success: colors.success }[tone];
 }
 
-/** Line height of `Display` at a size: poster leading, or bold leading when it is in the body face (small sizes, `tabular`). */
-export function displayLineHeight(t: ThemeTokens, size: number, bodyFace = false) {
-  return Math.round(size * (size >= t.type.posterMin && !bodyFace ? t.type.posterLeading : t.type.boldLeading));
+/** Line height of a `Figure` at a size. */
+export function figureLineHeight(t: ThemeTokens, size: number) {
+  return Math.round(size * t.type.figure.leading);
 }
 
-/**
- * Bold type for titles, hero numbers and action labels (ADR 0032). From the theme's posterMin up it is the
- * theme's display face, all caps with a little tracking: screen and sheet titles, big numbers.
- * Below that, and wherever `tabular` asks for figures that keep their width (a running timer, a
- * keypad), it is the body face in bold, as written.
- */
+/** Bold type in the body face, as written: titles, names, a running clock (`tabular` keeps its figures the same width) (ADR 0074). */
 export function Display({ size = 32, tone = 'ink', tabular = false, style, ...p }: TextProps & { size?: number; tone?: Tone; tabular?: boolean }) {
   const t = useTheme();
   const color = useTone(tone);
-  const poster = size >= t.type.posterMin && !tabular;
-  const face: TextStyle = poster
-    ? {
-        fontFamily: t.fonts.display,
-        fontWeight: '900',
-        textTransform: 'uppercase',
-        letterSpacing: size * t.type.posterTracking,
-        lineHeight: displayLineHeight(t, size),
-      }
-    : { fontFamily: t.fonts.body, fontWeight: '700', lineHeight: displayLineHeight(t, size, true) };
-  return <Text {...p} style={[face, { fontSize: size, color, includeFontPadding: false }, tabular ? { fontVariant: ['tabular-nums'] } : null, style]} />;
+  return (
+    <Text
+      {...p}
+      style={[
+        { fontFamily: t.fonts.body, fontWeight: '700', fontSize: size, lineHeight: Math.round(size * t.type.boldLeading), color, includeFontPadding: false },
+        tabular ? { fontVariant: ['tabular-nums'] } : null,
+        style,
+      ]}
+    />
+  );
+}
+
+/** A number the screen is about, in the theme's display face: sets done, a total, a record (ADR 0074). Words are never set in it. */
+export function Figure({ size, tone = 'ink', style, ...p }: TextProps & { size?: number; tone?: Tone }) {
+  const t = useTheme();
+  const color = useTone(tone);
+  const px = size ?? t.type.stat;
+  return (
+    <Text
+      {...p}
+      style={[{ fontFamily: t.fonts.display, fontWeight: '900', fontSize: px, letterSpacing: px * t.type.figure.tracking, lineHeight: figureLineHeight(t, px), color, includeFontPadding: false }, style]}
+    />
+  );
 }
 
 export function Body({ weight = '400', tone = 'ink', style, ...p }: TextProps & { weight?: '400' | '500' | '700'; tone?: Tone }) {
@@ -50,49 +57,13 @@ export function Label({ tone = 'muted', style, ...p }: TextProps & { tone?: Tone
   return <Text {...p} style={[{ fontFamily: t.fonts.body, fontWeight: '500', fontSize: 13, lineHeight: 17, color }, style]} />;
 }
 
-/** The short line over a screen title ("Library", "Afternoon"): small bold caps in the accent (ADR 0032). */
+/** A small bold line that says what the thing under or beside it is ("In progress", a card's date). */
 export function Kicker({ tone = 'accent', style, ...p }: TextProps & { tone?: Tone }) {
-  const t = useTheme();
-  const color = useTone(tone);
-  return (
-    <Text
-      {...p}
-      style={[
-        {
-          fontFamily: t.fonts.body,
-          fontWeight: '700',
-          fontSize: t.type.kicker.size,
-          lineHeight: Math.round(t.type.kicker.size * t.type.boldLeading),
-          letterSpacing: t.type.kicker.tracking,
-          textTransform: 'uppercase',
-          color,
-        },
-        style,
-      ]}
-    />
-  );
+  return <Label tone={tone} {...p} style={[{ fontWeight: '700' }, style]} />;
 }
 
-/** The label on compact buttons and slides: bold caps in the body face, one line (ADR 0032). */
-export function Caps({ tone = 'ink', style, ...p }: TextProps & { tone?: Tone }) {
+/** The label on every button and slide: bold, as written, one line. */
+export function ButtonLabel({ tone = 'ink', style, ...p }: TextProps & { tone?: Tone }) {
   const t = useTheme();
-  const color = useTone(tone);
-  return (
-    <Text
-      numberOfLines={1}
-      {...p}
-      style={[
-        {
-          fontFamily: t.fonts.body,
-          fontWeight: '700',
-          fontSize: t.type.caps.size,
-          lineHeight: Math.round(t.type.caps.size * t.type.boldLeading),
-          letterSpacing: t.type.caps.tracking,
-          textTransform: 'uppercase',
-          color,
-        },
-        style,
-      ]}
-    />
-  );
+  return <Display numberOfLines={1} size={t.type.button} tone={tone} {...p} style={style} />;
 }

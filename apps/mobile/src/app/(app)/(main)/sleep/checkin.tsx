@@ -15,6 +15,7 @@ import { Display, Kicker, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 import { Heading } from '../../../../ui/Section';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 const SCALE = [1, 2, 3, 4, 5] as const;
 const RESTED = ['Exhausted', 'Tired', 'OK', 'Rested', 'Fresh'];
@@ -72,11 +73,11 @@ function CheckinForm({ day }: { day: string }) {
   const scale = (label: string, words: string[], value: number | null, set: (n: number) => void) => (
     <View style={{ gap: t.space.sm }}>
       <Kicker>{label}</Kicker>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel={label}>
+      <ChipWrap label={label}>
         {SCALE.map((n) => (
           <Chip key={n} label={`${n} ${words[n - 1]}`} active={value === n} onPress={() => set(n)} />
         ))}
-      </View>
+      </ChipWrap>
     </View>
   );
   return (
@@ -85,11 +86,11 @@ function CheckinForm({ day }: { day: string }) {
       {scale('Sleep quality', QUALITY, quality, setQuality)}
       <View style={{ gap: t.space.sm }}>
         <Heading title="Tags" about="Late caffeine, alcohol, a late meal and late training are tagged from what you logged." />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        <ChipWrap>
           {USER_TAGS.map((x) => (
             <Chip key={x} label={TAG_LABEL[x] ?? x} active={tags.includes(x)} onPress={() => setTags(tags.includes(x) ? tags.filter((y) => y !== x) : [...tags, x])} />
           ))}
-        </View>
+        </ChipWrap>
       </View>
       <PrimaryButton label="Save" disabled={rested == null || quality == null} onPress={() => void save()} />
       {saved ? <TextButton label="Delete check-in" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_sleep_checkin', { day }, 'Deleted the check-in'))} /> : null}

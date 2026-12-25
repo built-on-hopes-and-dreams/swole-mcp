@@ -22,6 +22,7 @@ import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Kicker, Label } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 /**
  * Describe (lifestyle 2.10, D-5): type or dictate what you ate ("2 rotis, a bowl of dal and 150 g
@@ -111,11 +112,11 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
       <PageNote>Say what you ate in your words. Tap the keyboard's microphone to dictate.</PageNote>
       <View style={{ gap: t.space.lg }}>
         {!assistant ? <ModelLine kind="assistant" title="On-device assistant" about="Describe runs on this phone, offline, with the same assistant as search." idle="Off" startLabel="Turn on" /> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Meal">
+        <ChipWrap label="Meal">
           {slots.map((s) => (
             <Chip key={s.id} label={s.name} active={slot?.id === s.id} onPress={() => setPicked(s.id)} />
           ))}
-        </View>
+        </ChipWrap>
         <Field label="What did you eat?" value={text} onChangeText={setText} placeholder="2 rotis, a katori of dal and 150 g chicken curry" multiline maxLength={400} autoFocus />
         <PrimaryButton label={state === 'thinking' ? 'Reading…' : 'Find the foods'} disabled={!assistant || !text.trim() || state === 'thinking'} onPress={() => void find()} />
         {state === 'failed' ? <Label tone="ink">The assistant couldn't read that. Try shorter, one food at a time, or search.</Label> : null}
@@ -133,11 +134,11 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
               {f ? (
                 <>
                   <Body weight="500">{f.name}</Body>
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.xs }}>
+                  <ChipWrap>
                     {d.matches.map((m, i) =>
                       i === d.pick ? null : <Chip key={m.id} label={m.name} onPress={() => update(d.key, { pick: i, ...amountFor(engine, m, d.said) })} />,
                     )}
-                  </View>
+                  </ChipWrap>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
                     <View style={{ flex: 1 }}>
                       <CellField stack label={portion ? `How many (${portion.label})` : 'How much'}>

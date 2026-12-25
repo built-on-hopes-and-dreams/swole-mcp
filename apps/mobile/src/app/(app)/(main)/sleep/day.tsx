@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { View, useWindowDimensions } from 'react-native';
+import { View } from 'react-native';
 import { SLEEP_TAGS, type CommandInput } from '@swole/shared';
 import { quiet } from '../../../../features/diet/actions';
 import { DayHeader } from '../../../../features/diet/DayHeader';
@@ -22,6 +22,7 @@ import { Skeleton } from '../../../../ui/Skeleton';
 import { Body, Kicker, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
+import { usePageWidth } from '../../../../ui/page';
 
 const AUTOMATIC = new Set<string>(SLEEP_TAGS.filter((x) => x.automatic).map((x) => x.id));
 
@@ -36,7 +37,7 @@ export default function SleepDayScreen() {
   const t = useTheme();
   const { engine } = useUserScope();
   const dialog = useDialog();
-  const { width } = useWindowDimensions();
+  const pageWidth = usePageWidth();
   const day = useShownDay();
   const sleep = useSleepDay(day).data;
   const checkin = useCheckin(day)?.value ?? null;
@@ -96,7 +97,7 @@ export default function SleepDayScreen() {
           <AgentRow root="sleep_sessions" id={main.id} radius={t.radius.md}>
             <View style={{ gap: t.space.lg }}>
               {session && session.segments.some((s) => s.stage !== 'asleep') ? (
-                <Hypnogram segments={session.segments} width={width - t.space.lg * 2} startMin={main.metrics.startMin} endMin={main.metrics.endMin} />
+                <Hypnogram segments={session.segments} width={pageWidth} startMin={main.metrics.startMin} endMin={main.metrics.endMin} />
               ) : null}
               {main.metrics.stages ? <StageBar stages={main.metrics.stages} /> : null}
               <MetricGrid metrics={main.metrics} onPick={define} />

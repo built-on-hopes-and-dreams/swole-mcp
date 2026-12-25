@@ -47,9 +47,9 @@ const DOT = space.xs + space.sm;
 function room(screen: number, timer: string, scale: number) {
   const inset = space.xs + effects.stroke + space.sm; // cardContentInset
   const s = Math.min(scale, FIXED_TEXT_MAX);
-  // WorkoutTimer: ring, padding, glyph, gap, text. GhostButton: border, padding, caps.
+  // WorkoutTimer: ring, padding, glyph, gap, text. GhostButton: border, padding, label.
   const timerW = 8 + 20 + 16 + 6 + medium(timer, 13 * Math.min(scale, HEADER_TEXT_MAX));
-  const end = 2 * effects.stroke + 2 * space.md + bold('END', type.caps.size * s, type.caps.tracking);
+  const end = 2 * effects.stroke + 2 * space.md + bold('End', type.button * s);
   return screen - inset - space.md - CELL_H - 3 * GAP - DOT - timerW - end;
 }
 

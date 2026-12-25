@@ -15,7 +15,7 @@ const RINGS = [1 / 3, 2 / 3, 1];
 export function MuscleRadar({ values, lit, width }: { values: readonly RadarValue[]; lit: RadarAxisId | null; width: number }) {
   const t = useTheme();
   // The words are drawn in the picture, so they take the phone's text size here, up to what fits beside the web.
-  const size = t.type.kicker.size * Math.min(useWindowDimensions().fontScale, FIXED_TEXT_MAX);
+  const size = t.type.caption * Math.min(useWindowDimensions().fontScale, FIXED_TEXT_MAX);
   const line = size + 3;
   const side = size * 7;
   const r = Math.max(40, Math.min((width - side * 2) / 2, 120));

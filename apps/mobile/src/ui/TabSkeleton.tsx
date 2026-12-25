@@ -55,7 +55,7 @@ function TabSkeleton({ tab, pulses }: { tab: TabName; pulses: boolean }) {
     <Animated.View accessible accessibilityRole="progressbar" accessibilityLabel={`Loading ${tabLabel(tab)}`} style={style}>
       {tab === 'index' ? (
         <>
-          {block('100%', 56)}
+          {block('100%', 56, t.radius.pill)}
           {section(
             block('100%', 280),
           )}

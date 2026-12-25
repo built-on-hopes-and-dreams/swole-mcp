@@ -20,6 +20,7 @@ import { AgentRow } from '../live/AgentRow';
 import type { FoodDay } from './FoodCard';
 import { atLeast, energyNumber, energyText, grams, HIDDEN, nutrientAmount, portionText, type DietUnits } from './format';
 import { LockedField } from '../../ui/LockedField';
+import { ChipWrap } from '../../ui/ChipWrap';
 
 export type DayEntry = FoodDay['entries'][number];
 const total = (day: FoodDay, id: string) => day.totals.find((t) => t.nutrient === id)!;
@@ -74,11 +75,11 @@ export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: 
   }
   return (
     <View style={{ gap: t.space.sm }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Kind of day">
+      <ChipWrap label="Kind of day">
         {KINDS.map((k) => (
           <Chip key={k.id} label={k.label} active={day.kind === k.id} onPress={() => onKind(k.id)} />
         ))}
-      </View>
+      </ChipWrap>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
         {day.kind === 'fasting' ? (
           <Label>A fasting day counts as complete.</Label>

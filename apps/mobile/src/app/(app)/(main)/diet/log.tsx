@@ -21,6 +21,7 @@ import { Skeleton } from '../../../../ui/Skeleton';
 import { Body, Kicker, Label } from '../../../../ui/Text';
 import { useOverlayInset } from '../../../../ui/overlayInset';
 import { useUserScope } from '../../../../user/UserScope';
+import { ChipWrap } from '../../../../ui/ChipWrap';
 
 type Item = { key: string; head: string } | { key: string; food: FoodBrief; last: LastUse | null; origin: EntryOrigin } | { key: string; node: ReactNode };
 
@@ -84,11 +85,11 @@ export default function LogFood() {
         node: (
           <View style={{ gap: t.space.sm, paddingVertical: t.space.md }}>
             <Body tone="muted">{`Nothing called “${q}”.`}</Body>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+            <ChipWrap>
               <Chip label="Make it a food" glyph="plus" onPress={() => router.push({ pathname: '/diet/food', params: { name: q } })} />
               <Chip label="Quick add" glyph="plus" onPress={() => router.push({ pathname: '/diet/quick', params: { label: q, ...(slotId ? { slot: slotId } : {}) } })} />
               <Chip label="Scan" glyph="camera" onPress={() => router.push('/diet/scan')} />
-            </View>
+            </ChipWrap>
           </View>
         ),
       });
@@ -163,20 +164,20 @@ export default function LogFood() {
     <Screen title={`Log food, ${dayInWords(day)}`} scroll={false} footer={<TrayBar day={day} slotId={slotId} at={at} units={units} hide={hide} />}>
       <View style={{ gap: t.space.md, flex: 1 }}>
         {slots.length ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Meal">
+          <ChipWrap label="Meal">
             {slots.map((s) => (
               <Chip key={s.id} label={s.name} active={s.id === slotId} onPress={() => setPicked(s.id)} />
             ))}
-          </View>
+          </ChipWrap>
         ) : (
           <Skeleton width={t.size.columns.title} height={t.size.skeleton.line} />
         )}
         <SearchField value={query} onChangeText={setQuery} placeholder="Roti, dal, paneer…" accessibilityLabel="Search foods" autoFocus />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+        <ChipWrap>
           <Chip label="Scan" glyph="camera" onPress={() => router.push('/diet/scan')} />
           <Chip label="Describe" glyph="note" onPress={() => router.push({ pathname: '/diet/describe', params: slotId ? { slot: slotId } : {} })} />
           <Chip label="Quick add" glyph="plus" onPress={() => router.push({ pathname: '/diet/quick', params: slotId ? { slot: slotId } : {} })} />
-        </View>
+        </ChipWrap>
         <FlatList
           style={{ flex: 1 }}
           data={items}

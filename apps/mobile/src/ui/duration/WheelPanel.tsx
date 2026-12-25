@@ -27,7 +27,7 @@ export const wheelStyles = (t: Theme, columnWidth: CustomTimerPickerStyles['pick
   pickerItemContainer: { height: WHEEL_ROW },
   pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: 18, color: t.colors.inkMuted },
   selectedPickerItem: { color: t.colors.ink },
-  pickerLabel: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.kicker.size, letterSpacing: t.type.kicker.tracking, textTransform: 'uppercase', color: t.colors.inkMuted },
+  pickerLabel: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.caption, color: t.colors.inkMuted },
   pickerLabelGap: 4,
   pickerColumnWidth: columnWidth,
 });
