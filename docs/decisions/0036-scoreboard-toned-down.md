@@ -1,6 +1,6 @@
 # 0036 — The scoreboard back, toned down
 
-**Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0076 (the slash is gone; the scoreboard is a card) · **Builds on:** 0032, 0033, 0034 · **Supersedes:** 0035's summary and its Tokens bullet (its header stays, tinted)
+**Date:** 2026-12-17 · **Status:** accepted, partly superseded by 0076 (the slash is gone; the scoreboard is a card) and 0077 (volume and PRs in one row) · **Builds on:** 0032, 0033, 0034 · **Supersedes:** 0035's summary and its Tokens bullet (its header stays, tinted)
 
 ## Context
 0035 replaced 0034's scoreboard with one quiet line of figures. The user preferred the

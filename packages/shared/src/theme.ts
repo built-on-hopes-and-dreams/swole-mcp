@@ -178,6 +178,8 @@ export interface ThemeTokens {
   size: {
     /** Height of a chart over time (the weight trend, body fat, a measurement). */
     chart: number;
+    /** The least width two small stats need beside a large figure; with less they go under it. */
+    statsBeside: number;
     /** Height of a small chart drawn beside others (the Progress tab's measurement small multiples). */
     chartSmall: number;
     /** Height of a night's stage chart (the hypnogram). */

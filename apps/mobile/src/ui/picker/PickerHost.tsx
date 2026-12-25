@@ -215,8 +215,8 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Backdrop progress={progress} dim onPress={() => close()}>
-        {/* Gone where a wide list lies over it. */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: request.labelRect.x, top: labelTop, width: Math.ceil(request.labelRect.width) + 1, opacity: request.beside && left < request.labelRect.x + request.labelRect.width ? 0 : 1 }}>
+        {/* Gone where a wide list lies over it. Moved up with the list, it covers what it lands on. */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: request.labelRect.x, top: labelTop, width: Math.ceil(request.labelRect.width) + 1, borderRadius: t.radius.sm, backgroundColor: labelTop === request.labelRect.y ? 'transparent' : t.colors.canvas, opacity: request.beside && left < request.labelRect.x + request.labelRect.width ? 0 : 1 }}>
           {request.beside ? <Body tone="accent">{request.label}</Body> : <Label tone="accent">{request.label}</Label>}
         </View>
       </Backdrop>

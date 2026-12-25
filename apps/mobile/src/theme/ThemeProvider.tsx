@@ -4,6 +4,8 @@ import * as SystemUI from 'expo-system-ui';
 import type { GlyphSlot, ThemeTokens } from '@swole/shared';
 import { followRootBackground } from './rootBackground';
 import { useChosenTheme } from './chosen';
+import { orchid } from './orchid';
+import { ronin } from './ronin';
 import { slate } from './slate';
 import { volt } from './volt';
 import { voltGlyphs, type GlyphProps, type GlyphSet } from './glyphs';
@@ -19,6 +21,8 @@ export interface Theme extends ThemeTokens {
 export const THEMES: readonly [Theme, ...Theme[]] = [
   { ...volt, glyphs: voltGlyphs, art: voltBodyArt },
   { ...slate, glyphs: voltGlyphs, art: voltBodyArt },
+  { ...orchid, glyphs: voltGlyphs, art: voltBodyArt },
+  { ...ronin, glyphs: voltGlyphs, art: voltBodyArt },
 ];
 const ThemeContext = createContext<Theme>(THEMES[0]);
 

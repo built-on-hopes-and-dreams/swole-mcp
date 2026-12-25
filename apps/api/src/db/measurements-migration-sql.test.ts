@@ -85,6 +85,13 @@ describe('the move to one measurements table, with rows in the old ones', { skip
     assert.equal(one(`select count(*) from app.quantities where id = 'stature';`), '0');
   });
 
+  test('the old tables are set aside with every row, out of reach of the app, and none of their triggers runs', () => {
+    const count = (table: string) => one(`select count(*) from old_measurements.${table};`);
+    assert.deepEqual(['weigh_ins', 'circumference_readings', 'tracked_sites', 'measurement_sites', 'profile_stature', 'stature_unit'].map(count), ['2', '2', '2', '2', '1', '1']);
+    for (const role of ['anon', 'authenticated', 'service_role', 'swole_api']) assert.equal(one(`select has_schema_privilege('${role}', 'old_measurements', 'usage');`), 'f', role);
+    assert.equal(one(`select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relnamespace = 'old_measurements'::regnamespace and not t.tgisinternal and t.tgenabled <> 'D';`), '0');
+  });
+
   test('changes from before the move are undone after it: a deleted weigh-in returns, a changed tape reading goes back', async () => {
     kit.pg.sql(`set swole.purging = 'on';
       insert into app.consents (owner_id, id, purpose, notice_version, granted_at) values (${q(A)}, gen_random_uuid(), 'health_data', ${q(CONSENT_NOTICES.health_data.version)}, now());
@@ -102,5 +109,11 @@ describe('the move to one measurements table, with rows in the old ones', { skip
     const me = (await run('get_profile', {})) as { bodyMassKg: number; statureM: number };
     assert.deepEqual([me.bodyMassKg, me.statureM], [69, 1.6764]);
     await run('list_changes', {});
+  });
+
+  test("deleting an account, as the API does it, takes its rows set aside along", () => {
+    one(`begin; set local role swole_api; select sync.begin(${q(A)}, 'app', '00000000-0000-4000-8000-0000000000c1', 'app', null, null, null); select app.delete_account(); commit;`);
+    one(`delete from auth.users where id = ${q(A)};`);
+    for (const table of ['weigh_ins', 'circumference_readings', 'tracked_sites', 'profile_stature', 'stature_unit']) assert.equal(one(`select count(*) from old_measurements.${table};`), '0', table);
   });
 });

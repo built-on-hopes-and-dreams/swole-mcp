@@ -170,7 +170,9 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
   const openOptions = () => {
     const ranks = s.doneAt ? (live ? live.records.getState().ranks?.sets.get(s.id) : viewRanks) : undefined;
     const performance = ranks ? { ranks, units } : undefined;
-    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={e} set={s} actions={a} performance={performance} counted={library.counted()} close={close} restDefault={restDefault} />);
+    // This row doesn't redraw for its neighbours, so the exercise as it is now comes from the plan: its sets name this one.
+    const now = ed.exercises?.().find((x) => x.id === e.id) ?? e;
+    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={now} set={s} actions={a} performance={performance} counted={library.counted()} close={close} restDefault={restDefault} />);
     else if (performance || share)
       dialog.sheet((close) => <SetPerformanceSheet exercise={e} type={s.type} label={label} ranks={ranks ?? []} units={units} close={close} onShare={share && (() => close(share))} />);
   };

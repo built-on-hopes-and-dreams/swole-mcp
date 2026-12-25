@@ -1,7 +1,7 @@
 import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { BlurView } from 'expo-blur';
-import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useOverAnother } from './layers';
 
@@ -42,20 +42,21 @@ export function Backdrop({
   const t = useTheme();
   const style = useAnimatedStyle(() => ({ opacity: progress.value }));
   const over = useOverAnother(live && dim);
-  const scrim = dim ? { backgroundColor: t.colors.scrim, opacity: over ? t.effects.scrimOver : 1 } : null;
+  // Eased: the layer under it may close while this one is opening.
+  const share = useAnimatedStyle(() => ({ opacity: withTiming(over ? t.effects.scrimOver : 1, { duration: t.motion.base }) }));
   return (
     <Animated.View pointerEvents={onPress ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, style]}>
       {blurTarget ? <BlurView blurTarget={blurTarget} blurMethod="dimezisBlurViewSdk31Plus" intensity={t.effects.backdropBlur} tint={t.scheme} style={StyleSheet.absoluteFill} /> : null}
+      {dim ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.scrim }, share]} /> : null}
       {onPress ? (
         <Pressable
-          style={[StyleSheet.absoluteFill, scrim]}
+          style={StyleSheet.absoluteFill}
           // Screen readers activate with a press, never a press-in, so onPress stays.
           onPress={onPress}
           onPressIn={closeOnPressIn ? onPress : undefined}
+          accessibilityRole="button"
           accessibilityLabel="Close"
         />
-      ) : scrim ? (
-        <View style={[StyleSheet.absoluteFill, scrim]} />
       ) : null}
       {children}
     </Animated.View>

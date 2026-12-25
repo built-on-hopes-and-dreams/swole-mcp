@@ -14,7 +14,7 @@ export const MEASURES = {
   type: { figure: { tracking: 0.02, leading: 1.2 }, boldLeading: 1.18, stat: 26, hero: 40, button: 17, caption: 12, kickerGlyph: 14, mark: 18, page: 32, title: 24, bar: 17, section: 21, heading: 18, cardValue: 28, detail: 14, ring: { size: 24, longSize: 18, longFrom: 7 } },
   size: {
     chart: 180,
-    chartSmall: 96,
+    statsBeside: 140, chartSmall: 96,
     hypnogram: 104,
     sitePicture: 96,
     photoTile: 132,

@@ -15,7 +15,7 @@ the progression screen the day before: screens explained their rules in lines un
 - **One list says what can be measured** (`BODY_MEASUREMENTS`, shared `body.ts`; lookup `app.measurement_kinds`): each kind's quantity, range, whether it has
   sides and poses, whether it is essential, and a unit it is read in instead (inches → feet and inches for a height). A new kind is a line there.
 - **One table holds every reading**: `app.body_measurements` (kind, side, pose, `value` in the quantity's SI unit). `weigh_ins`, `circumference_readings`,
-  `tracked_sites`, `measurement_sites` and `profiles.stature_m` are gone; the migration carries every row over with its id, day and version, rewrites the change
+  `tracked_sites`, `measurement_sites` and `profiles.stature_m` are set aside in the schema `old_measurements`; the migration carries every row over with its id, day and version, rewrites the change
   log so older changes can still be undone, and stops if a row is missing. The profile's height and weight are the latest readings of those kinds.
 - **One set of commands**: `log_measurements`, `update_measurement`, `delete_measurement`; `log_weight` stays as the short form of the commonest one. Onboarding
   records the first two through the same code.

@@ -39,7 +39,7 @@ export function WorkoutSummary({
   const lit = done > 0;
   return (
     <ScorePanel>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.lg, paddingTop: t.space.sm, paddingHorizontal: t.space.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: t.space.lg, paddingTop: t.space.sm, paddingHorizontal: t.space.md }}>
         <View
           accessible
           accessibilityRole="progressbar"
@@ -60,7 +60,8 @@ export function WorkoutSummary({
             </Figure>
           </View>
         </View>
-        <View style={{ flex: 1 }}>
+        {/* Under the progress when the text is too large for both on one line. */}
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: t.size.statsBeside }}>
           <StatStrip stats={stats} size={t.type.section} />
         </View>
       </View>

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { ActiveWorkoutBar, useBottomSpace } from '../../../features/workout/ActiveWorkoutBar';
 import { NotificationsHost } from '../../../features/notifications/NotificationsHost';
 import { useTheme } from '../../../theme/ThemeProvider';
-import { DRAWER_SCREEN } from '../../../ui/drawer/Drawer';
+import { DRAWERS, DRAWER_SCREEN } from '../../../ui/drawer/Drawer';
 import { OverlayInsetProvider } from '../../../ui/overlayInset';
 import { SnackbarHost } from '../../../ui/snackbar/SnackbarHost';
 import { PerfProfiler } from '../../../lib/PerfProfiler';
@@ -23,15 +23,9 @@ export default function MainLayout() {
     () => (
       <Stack screenOptions={{ headerShown: false, animation: PAGE_ANIMATION, contentStyle: { backgroundColor: t.colors.canvas } }}>
         {/* Drawers: transparent modal routes; the Drawer component animates them (ui/drawer). */}
-        <Stack.Screen name="workout/add" options={DRAWER_SCREEN} />
-        <Stack.Screen name="exercise/[id]" options={DRAWER_SCREEN} />
-        <Stack.Screen name="diet/portion" options={DRAWER_SCREEN} />
-        <Stack.Screen name="diet/entry" options={DRAWER_SCREEN} />
-        <Stack.Screen name="diet/quick" options={DRAWER_SCREEN} />
-        <Stack.Screen name="body/weigh" options={DRAWER_SCREEN} />
-        <Stack.Screen name="body/fat" options={DRAWER_SCREEN} />
-        <Stack.Screen name="sleep/log" options={DRAWER_SCREEN} />
-        <Stack.Screen name="sleep/checkin" options={DRAWER_SCREEN} />
+        {DRAWERS.map((name) => (
+          <Stack.Screen key={name} name={name} options={DRAWER_SCREEN} />
+        ))}
         {/* One screen per person: opening a profile that is already in the stack brings that one
             forward instead of stacking another copy, so friend-of-friend hops never pile up (ADR 0045). */}
         <Stack.Screen name="social/u/[username]" getId={profileId} />

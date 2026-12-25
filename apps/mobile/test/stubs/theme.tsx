@@ -2,10 +2,12 @@
 // without the provider (which reads the phone's choice). Glyphs draw as a plain
 // element carrying their props.
 import { createContext, createElement, use, type ReactNode } from 'react';
+import { orchid } from '../../src/theme/orchid';
+import { ronin } from '../../src/theme/ronin';
 import { slate } from '../../src/theme/slate';
 import { volt } from '../../src/theme/volt';
 
-export const THEMES = [volt, slate];
+export const THEMES = [volt, slate, orchid, ronin];
 const Context = createContext<typeof volt>(volt);
 export const useTheme = () => use(Context);
 export const Themed = ({ theme, children }: { theme: typeof volt; children?: ReactNode }) => createElement(Context, { value: theme }, children);

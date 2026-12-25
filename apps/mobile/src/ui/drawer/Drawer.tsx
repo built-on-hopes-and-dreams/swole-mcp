@@ -1,5 +1,5 @@
-import { router, useIsFocused } from 'expo-router';
-import { createContext, use, useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { router, useNavigation, useRoute } from 'expo-router';
+import { createContext, use, useCallback, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -20,6 +20,21 @@ import { useTheme } from '../../theme/ThemeProvider';
  * Expo Router's modal presentations have no drag-to-dismiss on Android, hence our own.
  */
 export const DRAWER_SCREEN = { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const;
+/** Every route that is a drawer. */
+export const DRAWERS = ['workout/add', 'exercise/[id]', 'diet/portion', 'diet/entry', 'diet/quick', 'body/weigh', 'body/fat', 'sleep/log', 'sleep/checkin'] as const;
+
+/** Whether this drawer can be seen: nothing over it, or only other drawers. */
+function useInSight(): boolean {
+  const navigation = useNavigation();
+  const { key } = useRoute();
+  return useSyncExternalStore(
+    (changed) => navigation.addListener('state', changed),
+    () => {
+      const routes = navigation.getState()?.routes ?? [];
+      return routes.slice(routes.findIndex((r) => r.key === key) + 1).every((r) => (DRAWERS as readonly string[]).includes(r.name));
+    },
+  );
+}
 
 const Ctx = createContext<{ close: (after?: () => void) => void; rises: number } | null>(null);
 
@@ -60,13 +75,13 @@ export function Drawer({ header, children, heightRatio, scroll = true }: { heade
   const room = scroll ? sheetRoom(screenH, insets.top + t.space.md, h) : 0;
   const covered = useCovered();
   const sheet = useAnimatedStyle(() => ({ transform: [{ translateY: m.off.value - Math.min(room, covered.value) }] }), [room]);
-  const focused = useIsFocused();
+  const inSight = useInSight();
   const ctx = useMemo(() => ({ close, rises: room }), [close, room]);
 
   return (
     <Ctx value={ctx}>
       <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
-        <Backdrop progress={m.shown} dim live={focused} onPress={() => close()} />
+        <Backdrop progress={m.shown} dim live={inSight} onPress={() => close()} />
         <Animated.View
           style={[
             {

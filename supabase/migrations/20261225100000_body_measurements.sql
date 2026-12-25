@@ -1,7 +1,8 @@
 -- Every body measurement in one table (ADR 0073): weight, height and the tape sites are rows of
 -- app.body_measurements, and what can be measured is configuration (app.measurement_kinds, seeded from
 -- BODY_MEASUREMENTS in packages/shared/src/body.ts). It replaces weigh_ins, circumference_readings,
--- measurement_sites, tracked_sites and profiles.stature_m; every row they hold is carried over with its id.
+-- measurement_sites, tracked_sites and profiles.stature_m; every row they hold is carried over with its id, and the old
+-- tables are kept, set aside.
 -- Not a command: purging is on, so nothing here is stamped or logged (phones take a new snapshot: SYNC_PROTOCOL 3).
 select set_config('swole.purging', 'on', false);
 -- The server still runs: nothing is written to these between the copy and the drop.
@@ -108,6 +109,16 @@ create trigger a_measurement_range before insert or update of value, kind_id on 
 alter table app.workouts drop constraint workouts_owner_id_body_mass_weigh_in_id_fkey;
 alter table app.workouts add foreign key (owner_id, body_mass_weigh_in_id) references app.body_measurements (owner_id, id) on delete set null (body_mass_weigh_in_id);
 
+-- What this replaces is set aside in old_measurements, rows and all, as the old app was in old_app: nothing is lost here,
+-- and dropping it is a later migration, once its owner says so. Each row stays tied to its account, so deleting one
+-- takes them along; they no longer hold on to a data source.
+create schema old_measurements;
+comment on schema old_measurements is 'Weigh-ins, tape readings and heights before body_measurements (ADR 0073), kept as they were. Nothing reads it.';
+create table old_measurements.profile_stature as select owner_id, stature_m, version from app.profiles where stature_m is not null;
+alter table old_measurements.profile_stature add primary key (owner_id), add foreign key (owner_id) references app.accounts on delete cascade;
+create table old_measurements.stature_unit as select * from app.unit_preferences where quantity_id = 'stature';
+alter table old_measurements.stature_unit add primary key (owner_id), add foreign key (owner_id) references app.accounts on delete cascade;
+
 -- Height is shown in the unit of every other length (inches read as feet and inches): one choice, not two.
 delete from app.unit_preferences where quantity_id = 'stature';
 delete from app.units where quantity_id = 'stature';
@@ -135,10 +146,22 @@ delete from sync.change_rows where tbl = 'unit_preferences' and row_key ->> 'qua
 update sync.change_sets set command = 'update_measurement' where command = 'update_weigh_in';
 update sync.change_sets set command = 'delete_measurement' where command = 'delete_weigh_in';
 
--- ── the old tables go ──
+-- ── the old tables are set aside ──
 delete from sync.tables where name in ('weigh_ins', 'circumference_readings', 'tracked_sites');
-drop table app.weigh_ins, app.circumference_readings, app.tracked_sites, app.measurement_sites;
-drop function app.check_site_shape();
+do $$
+declare name text;
+begin
+  foreach name in array array['weigh_ins', 'circumference_readings', 'tracked_sites', 'measurement_sites'] loop
+    execute format('alter table app.%I disable trigger user', name);
+    execute format('alter table app.%I set schema old_measurements', name);
+  end loop;
+end $$;
+alter table old_measurements.weigh_ins drop constraint weigh_ins_owner_id_source_id_fkey;
+alter table old_measurements.circumference_readings drop constraint circumference_readings_owner_id_source_id_fkey;
+alter function app.check_site_shape() set schema old_measurements;
+revoke all on schema old_measurements from public, anon, authenticated, service_role, swole_api;
+revoke all on all tables in schema old_measurements from public, anon, authenticated, service_role, swole_api;
+revoke all on function old_measurements.check_site_shape() from public;
 alter table app.profiles drop column stature_m;               -- takes the check that named it along
 alter table app.profiles add constraint profiles__onboarded_at__complete check (onboarded_at is null
   or (username is not null and display_name is not null and birth_date is not null and sex is not null));

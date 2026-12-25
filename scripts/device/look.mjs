@@ -3,6 +3,7 @@
  * is listed here and pushing takes the pictures; `settings.mjs` and the other rounds check the finished thing.
  *   node scripts/device/look.mjs <folder for the pictures>
  */
+import { execFileSync } from 'node:child_process';
 import { H, W, drag, find, go, picture, seen, sh, tap, use, wait } from './phone.mjs';
 
 const show = async (name, path, what) => {
@@ -35,32 +36,32 @@ const workout = async () => {
   await wait(1500);
 };
 
-const superset = /^Superset: A .* sets done$/;
-/** The pictures of the running workout itself, at the text size the phone has now. */
-const pages = async (shot) => {
-  await step('the workout', async () => {
-    await workout();
-    up();
-    await wait(1200);
-    shot('workout-top');
-    tap(await find(superset));
-    await wait(1500);
-    down(0.5);
-    await wait(1500);
-    shot('superset');
-    for (let i = 0; i < 4; i++) down(0.6);
-    await wait(1500);
-    shot('workout-end');
-  });
+const slideToEnd = async () => {
+  const slide = await find(/^Slide to finish$/);
+  drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 1200);
+  await wait(2500);
 };
+
+/** One theme across the app; `set` is ticked for its rest timer. */
 const round = async (theme, set) => {
+  const id = theme.toLowerCase();
+  const shot = (name) => picture(`${id}-${name}`);
   await step('the theme', async () => {
     go('/profile/themes');
     tap(await find(new RegExp(`^${theme}$`)));
     await wait(1500);
+    shot('themes');
   });
-  const shot = (name) => picture(`${name}-${theme.toLowerCase()}`);
-  // While a rest runs nothing on the screen stands still for the reader, so its picture comes first.
+  await step('the main screens', async () => {
+    await show(`${id}-dashboard`, '/', /^(Start workout|In progress)$/);
+    await show(`${id}-library`, '/library', /^Exercises$/);
+    await show(`${id}-lifestyle`, '/lifestyle', /^Food$/);
+    await show(`${id}-network`, '/network', /^Heavy lower$/);
+    await show(`${id}-progress`, '/progress', /^Training$/);
+    down(0.6);
+    await wait(1500);
+    shot('progress-calendar');
+  });
   await step('the rest timer', async () => {
     await workout();
     up();
@@ -74,14 +75,24 @@ const round = async (theme, set) => {
     if (stop) tap(stop);
     await wait(2500);
   });
-  await pages(shot);
+  await step('the workout', async () => {
+    await workout();
+    up();
+    await wait(1200);
+    shot('workout');
+    tap(await find(/^Superset: A .* sets done$/));
+    await wait(1500);
+    down(0.5);
+    await wait(1500);
+    shot('superset');
+  });
   await step('entering a set', async () => {
     await workout();
     up();
     await wait(1200);
     tap(await find(/^Set 3 · Weight/));
     await wait(2500);
-    shot('entering-a-set');
+    shot('keypad');
     back();
     await wait(1200);
   });
@@ -89,61 +100,60 @@ const round = async (theme, set) => {
     tap(await find(/^Set 3.*Options$/));
     await find(/^Type: /);
     await wait(1200);
-    shot('set-options');
+    shot('set-sheet');
     tap(await find(/^Type: /));
     await wait(2500);
-    shot('set-type-dropdown');
+    shot('dropdown');
     back();
     await wait(900);
     back();
     await wait(1200);
   });
-  await step('rest after every set', async () => {
-    tap(await find(/^Rest .*after every set$/));
-    await wait(2500);
-    shot('rest-wheel');
-    back();
-    await wait(1200);
+  await step('a muscle body', async () => {
+    await show(`${id}-exercise`, '/exercise/cat-bench', /^About$/i);
+    const box = await find(/^Muscles it works$/);
+    drag(W * 0.8, box.y + 90, W * 0.2, box.y + 90, 400);
+    await wait(4000);
+    shot('muscle-body');
   });
-  await step('a timer', async () => {
-    go('/workout/timer-edit');
-    tap(await find(/^Mode: /));
-    await wait(2500);
-    shot('timer-dropdown');
-    back();
+  // The workout has no name now: the sheet says so.
+  await step('a missing name', async () => {
+    await workout();
+    up();
+    up();
+    tap(await find(/^End$/));
+    await slideToEnd();
+    if (!seen().some((n) => n.focused && n.kind.includes('EditText'))) await slideToEnd();
+    shot('missing-name');
+    sh('input', 'keyevent', '4');
     await wait(1000);
-  });
-  await step('an exercise', async () => {
-    await show(`exercise-${theme.toLowerCase()}`, '/exercise/cat-bench', /^About$/i);
-  });
-  await step('large text', async () => {
-    sh('settings', 'put', 'system', 'font_scale', '1.3');
-    try {
-      await wait(3000);
-      await pages((name) => shot(`large-${name}`));
-    } finally {
-      sh('settings', 'put', 'system', 'font_scale', '1.0');
-      await wait(3000);
-    }
+    const keep = seen().find((n) => n.text === 'Keep going');
+    if (keep) tap(keep);
+    await wait(1200);
   });
 };
 
+execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', 'scripts/device/friends.mjs'], { stdio: 'inherit' });
 await use(async () => {
+  await step('water past its target', async () => {
+    go('/lifestyle');
+    for (let i = 0; i < 3; i++) {
+      tap(await find(/^Log a bottle/));
+      await wait(1200);
+    }
+  });
   go('/workout/start');
   tap(await find(/Upper and core$/));
   tap(await find(/^Start workout$/));
   await find(/^End$/);
   await wait(2500);
-  // A big volume: 1,234.5 kg for 10.
-  await step('a heavy set', async () => {
-    tap(await find(/^Set 1 · Weight/));
-    await wait(1500);
-    for (const k of [/^1$/, /^2$/, /^3$/, /^4$/, /^Decimal point$/, /^5$/, /^Done$/]) {
-      tap(await find(k, { kind: 'Button' }));
-      await wait(300);
-    }
+  await step('no name', async () => {
+    tap(await find(/./, { kind: 'EditText' }));
+    await wait(1200);
+    sh('input', 'keyevent', '123', ...Array(24).fill('67'));
+    sh('input', 'keyevent', '66');
     await wait(1000);
   });
-  await round('Volt', 1);
-  await round('Slate', 2);
+  await round('Orchid', 1);
+  await round('Ronin', 2);
 });
