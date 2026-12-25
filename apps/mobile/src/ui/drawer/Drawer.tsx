@@ -82,7 +82,6 @@ export function Drawer({ header, children, heightRatio, scroll = true }: { heade
               borderTopLeftRadius: t.radius.lg,
               borderTopRightRadius: t.radius.lg,
               ...glow(t, 'lg'),
-              paddingBottom: insets.bottom,
             },
             sheet,
           ]}
@@ -96,7 +95,7 @@ export function Drawer({ header, children, heightRatio, scroll = true }: { heade
           {scroll === true ? (
             <DrawerScroll>{children}</DrawerScroll>
           ) : (
-            <View style={{ flex: 1 }}>{children}</View>
+            <View style={{ flex: 1, paddingBottom: scroll === 'pages' ? 0 : insets.bottom }}>{children}</View>
           )}
         </Animated.View>
       </View>
@@ -104,13 +103,14 @@ export function Drawer({ header, children, heightRatio, scroll = true }: { heade
   );
 }
 
-/** A drawer's scrolling content: all of it, or one page of a `scroll="pages"` drawer. */
+/** A drawer's scrolling content: all of it, or one page of a `scroll="pages"` drawer. It runs behind the system's bar and ends above it. */
 export function DrawerScroll({ children }: { children: ReactNode }) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const c = use(Ctx);
   if (!c) throw new Error('DrawerScroll must be inside a Drawer');
   return (
-    <KeypadScrollView rises={c.rises} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: t.space.lg }}>
+    <KeypadScrollView rises={c.rises} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingBottom: insets.bottom + t.space.lg }}>
       {children}
     </KeypadScrollView>
   );

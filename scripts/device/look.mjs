@@ -4,7 +4,7 @@
  *   node scripts/device/look.mjs <folder for the pictures>
  */
 import { execFileSync } from 'node:child_process';
-import { H, W, drag, find, go, picture, sh, tap, use, wait } from './phone.mjs';
+import { H, W, drag, find, go, picture, seen, sh, tap, use, wait } from './phone.mjs';
 
 const show = async (name, path, what) => {
   go(path);
@@ -59,16 +59,18 @@ const round = async (theme, set) => {
     tap(await find(/^Open timer/));
     await wait(2500);
     shot('rest-timer');
-    tap(await find(/^Stop timer$/));
+    // The rest may have run out while the screen was read; then its sheet has nothing to stop.
+    const stop = seen().find((n) => n.says === 'Stop timer' || n.text === 'Stop timer');
+    if (stop) tap(stop);
     await wait(2500);
-    back();
-    await wait(1200);
     await workout();
     down(0.36);
     await wait(1500);
     shot('workout-sets');
   });
   await step('a set by time', async () => {
+    tap(await find(/^Plank, 0 of 2 sets done$/));
+    await wait(1500);
     const cell = await find(/^Set 1 · (Time|Duration), /);
     tap(cell);
     await wait(2500);
@@ -145,6 +147,7 @@ const nameless = async (theme) => {
     up();
     tap(await find(/^End$/));
     await slideToEnd();
+    if (!seen().some((n) => n.focused && n.kind.includes('EditText'))) await slideToEnd();
     picture(`end-sheet-no-name-${theme.toLowerCase()}`);
     tap(await find(/^Keep going$/));
     await wait(1200);
@@ -158,10 +161,6 @@ await use(async () => {
   tap(await find(/^Start workout$/));
   await find(/^End$/);
   await wait(2500);
-  down(0.36);
-  await wait(1000);
-  tap(await find(/^Plank, 0 of 2 sets done$/));
-  await wait(2000);
   await round('Volt', 1);
   await round('Slate', 2);
   await workout();

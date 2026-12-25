@@ -61,7 +61,7 @@ export function SetOptionsSheet({
 
   return (
     <View style={{ gap: t.space.md }}>
-      <SheetTitle kicker={e.name} glyph="dumbbell" title={setName(type, label)} lead={<SetMark mark={setTypeMark(type)} color={t.colors.setType[type]} />} />
+      <SheetTitle kicker={e.name} glyph="dumbbell" title={setName(type, label)} lead={<SetMark mark={type === 'main' ? label : setTypeMark(type)} color={t.colors.setType[type]} />} />
 
       {performance ? (
         <View style={{ gap: t.space.sm }}>

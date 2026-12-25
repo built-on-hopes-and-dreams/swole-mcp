@@ -6,7 +6,8 @@ import { Body } from '../../ui/Text';
 import { useTextSpotlight } from '../../ui/focus/textSpotlight';
 import { outline } from '../../ui/FieldFrame';
 
-const OUTLINE_GAP = 6;
+/** The outline's distance from the letters in the header, whose margin is narrow; elsewhere it is wider, clear of the pill's curve. */
+const HEADER_GAP = 6;
 
 /**
  * A workout's or template's name, edited in place (workout header, end sheet, template editor). Keeps its own draft so typing is never
@@ -47,6 +48,7 @@ export function WorkoutTitleInput({
   // A text field can't end in "…" on Android: while it isn't being typed in, its text is drawn over it.
   const cut = row !== undefined && !focused && draft !== '';
   const font = { fontFamily: t.fonts.body, fontWeight: '700', fontSize: size } as const;
+  const gap = row === undefined ? t.space.sm + t.space.xs : HEADER_GAP;
   const input = (
     <TextInput
       ref={ref}
@@ -70,8 +72,8 @@ export function WorkoutTitleInput({
         color: cut ? 'transparent' : t.colors.ink,
         ...(row === undefined ? { paddingVertical: 4 } : { height: row, paddingVertical: 0, textAlignVertical: 'center' }),
         // The outline stands clear of the letters, which stay where they are without it.
-        marginHorizontal: -OUTLINE_GAP - t.effects.stroke,
-        paddingHorizontal: OUTLINE_GAP,
+        marginHorizontal: -gap - t.effects.stroke,
+        paddingHorizontal: gap,
         borderWidth: t.effects.stroke,
         borderRadius: t.radius.field,
         borderColor: focused || invalid ? outline(t, { active: focused, error: invalid }) : 'transparent',

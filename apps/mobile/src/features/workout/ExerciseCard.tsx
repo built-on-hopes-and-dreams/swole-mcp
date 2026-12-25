@@ -17,6 +17,7 @@ import { SupersetSheet } from './SupersetSheets';
 import { ReorderHandle } from '../../ui/reorder/Reorder';
 import { useRevealAbovePad } from '../../ui/keypad/KeypadScrollView';
 import { cardLook } from '../../ui/energy';
+import { inner } from '../../ui/nest';
 import { Body, Label } from '../../ui/Text';
 import { Skeleton } from '../../ui/Skeleton';
 import { LiveMark } from '../../ui/AgentEdit';
@@ -73,7 +74,8 @@ export function AddRow({ label, onPress }: { label: string; onPress: () => void 
           alignItems: 'center',
           justifyContent: 'center',
           gap: t.space.xs,
-          borderRadius: t.radius.sm,
+          borderCurve: 'continuous',
+          borderRadius: inner(t.radius.lg, t.space.sm + t.effects.stroke),
           borderWidth: t.effects.stroke,
           borderColor: t.colors.edge,
           backgroundColor: pressed ? t.colors.raised : 'transparent',
