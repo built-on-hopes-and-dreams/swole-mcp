@@ -17,60 +17,47 @@ const show = async (name, path, what) => {
 };
 
 
-/** What the phone says of the bars' icons: which windows asked for dark ones. */
-const bars = (when) => console.log(when, (sh('dumpsys', 'window').match(/^.*(apr=|mLastAppearance|mFocusedApp|LIGHT_STATUS|LIGHT_NAV).*$/gm) ?? []).map((l) => l.trim()).slice(0, 14).join(' || '));
-
 await use(async () => {
-  await show('lifestyle-today', '/lifestyle', /^Food$/);
-  tap(await find(/^Day before$/));
-  await wait(2000);
-  picture('lifestyle-yesterday');
-  tap(await find(/^Today$/));
-  await wait(1500);
+  await show('lifestyle-partly', '/lifestyle', /^Food$/);
   for (let i = 0; i < 3; i++) {
     tap(await find(/^Log a bottle/));
     await wait(1200);
   }
   await wait(6000);
-  picture('water-over');
-  tap(await find(/^Take back the last water$/));
-  await wait(6000);
-  picture('water-back');
-  await show('food-today', '/diet/day', /^Food, /);
+  picture('lifestyle-over');
+  await show('food', '/diet/day', /^Targets$/);
   tap(await find(/^Day before$/));
   await wait(2000);
   picture('food-yesterday');
   tap(await find(/^Today$/));
-  bars('volt');
-  await show('themes', '/profile/themes', /^Themes$/);
+  await show('sleep', '/sleep/day', /^Total sleep$/);
+  await show('themes-volt', '/profile/themes', /^Themes$/);
   tap(await find(/^Slate$/));
-  await wait(1500);
-  picture('themes-slate');
-  bars('slate');
-  await wait(3000);
-  bars('slate, 3 s later');
-  sh('input', 'keyevent', '3');
   await wait(2000);
-  go('/lifestyle');
-  await wait(3000);
-  picture('slate-lifestyle');
-  bars('slate, after the launcher');
+  picture('themes-slate');
   await show('slate-dashboard', '/', /^Start workout$/);
-  await show('slate-account', '/profile/account', /^Account$/);
-  await show('slate-food-day', '/diet/day', /^Food, /);
+  await show('slate-library', '/library', /^Exercises$/);
+  await wait(3000);
+  picture('slate-library-photos');
+  await show('slate-lifestyle', '/lifestyle', /^Food$/);
   await show('slate-timer', '/workout/timer-edit', /^Mode$/);
   tap(await find(/^Mode: /));
   await wait(6000);
   picture('slate-dropdown');
   sh('input', 'keyevent', '4');
   await wait(900);
-  tap(await find(/^Lead-in time: /));
+  await show('slate-account', '/profile/account', /^Account$/);
+  await show('slate-network', '/network', /^Find people$/);
+  await show('slate-progress', '/progress', /^Training$/);
+  // A new Activity (Back closed the old one) keeps the theme and its bars.
+  for (let i = 0; i < 4; i++) sh('input', 'keyevent', '4');
   await wait(2500);
-  picture('slate-wheels');
-  sh('input', 'keyevent', '4');
-  await wait(900);
+  await show('slate-opened-again', '/', /^Start workout$/);
   sh('cmd', 'overlay', 'enable', 'com.android.internal.systemui.navbar.threebutton');
   await wait(4000);
   await show('slate-three-buttons', '/library', /^Exercises$/);
-  await show('slate-three-buttons-qr', '/social/qr', /^Add in person$/);
+  await show('back-to-volt', '/profile/themes', /^Themes$/);
+  tap(await find(/^Volt$/));
+  await wait(2000);
+  picture('volt-three-buttons');
 });
