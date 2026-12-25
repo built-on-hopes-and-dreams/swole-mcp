@@ -1,14 +1,15 @@
 import type { ComponentRef, PropsWithChildren, ReactNode, Ref } from 'react';
 import { View, type TextStyle, type ViewStyle } from 'react-native';
 import { useTheme, type Theme } from '../theme/ThemeProvider';
+import { GroupRow, useInGroup, useNameColumn } from './FormGroup';
 import { InfoButton } from './InfoButton';
 import { Body, Label } from './Text';
 
 /**
  * The one look every form input shares: label on top, a value box in the color behind it with a soft outline,
  * then a hint or error line. The outline turns to the accent while it is being edited, to danger while it is
- * wrong. Field, SelectField, DateField, DurationField and
- * TimeField all render through this; a number is a cell, not a box (ui/CellField).
+ * wrong. In a FormGroup it is a row, the label beside the box. Field, SelectField, DateField, DurationField
+ * and TimeField all render through this; a number is a cell, not a box (ui/CellField).
  */
 export function FieldFrame({
   label,
@@ -33,31 +34,59 @@ export function FieldFrame({
   boxRef?: Ref<ComponentRef<typeof View>>;
 }>) {
   const t = useTheme();
-  return (
-    <View style={{ gap: t.space.xs }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
-          <View ref={labelRef} collapsable={false} style={{ flexShrink: 1 }}>
-            <Label tone={error ? 'danger' : active ? 'accent' : 'muted'}>{label}</Label>
-          </View>
-          {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
-        </View>
-        {right}
+  const grouped = useInGroup();
+  const column = useNameColumn();
+  const beside = grouped && column !== null;
+  const tone = error ? 'danger' : active ? 'accent' : beside ? 'ink' : 'muted';
+  const name = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+      <View ref={labelRef} collapsable={false} style={{ flexShrink: 1 }}>
+        {beside ? <Body tone={tone}>{label}</Body> : <Label tone={tone}>{label}</Label>}
       </View>
-      <View ref={boxRef} collapsable={false} style={fieldBoxStyle(t, { active, error: !!error })}>
-        {children}
-      </View>
-      {error ? (
-        <Body tone="danger" style={{ fontSize: 13 }} accessibilityLiveRegion="polite">{error}</Body>
-      ) : hint ? (
-        typeof hint === 'string' ? <Body tone="muted" style={{ fontSize: 13 }}>{hint}</Body> : hint
-      ) : null}
+      {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
     </View>
   );
+  const box = (
+    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error }), beside ? { flex: 1 } : null]}>
+      {children}
+    </View>
+  );
+  const below = error ? (
+    <Body tone="danger" style={{ fontSize: 13 }} accessibilityLiveRegion="polite">{error}</Body>
+  ) : hint ? (
+    typeof hint === 'string' ? <Body tone="muted" style={{ fontSize: 13 }}>{hint}</Body> : hint
+  ) : null;
+  if (beside)
+    return (
+      <GroupRow>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+          <View style={{ width: column }}>
+            {name}
+            {right}
+          </View>
+          {box}
+        </View>
+        {below}
+      </GroupRow>
+    );
+  const stacked = (
+    <View style={{ gap: t.space.xs }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        {name}
+        {right}
+      </View>
+      {box}
+      {below}
+    </View>
+  );
+  return grouped ? <GroupRow>{stacked}</GroupRow> : stacked;
 }
 
 /** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else the hairline every divider has. */
 export const outline = (t: Theme, s: { active?: boolean; error?: boolean }) => (s.error ? t.colors.danger : s.active ? t.colors.accent : t.colors.line);
+
+/** From a box's outer edge to its text. */
+export const FIELD_PAD = 13;
 
 export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean }): ViewStyle => {
   const width = s.active || s.error ? t.effects.stroke : t.effects.hairline;
@@ -67,16 +96,17 @@ export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean }
     gap: t.space.sm,
     minHeight: 44,
     // The text stays where it is when the outline thickens.
-    paddingHorizontal: 13 - width,
+    paddingHorizontal: FIELD_PAD - width,
     borderRadius: t.radius.sm,
     borderWidth: width,
     borderColor: outline(t, s),
   };
 };
 
-export const fieldTextStyle = (t: Theme): TextStyle => ({
+/** `grouped`: in a row of a FormGroup, where its name beside it is the same size. */
+export const fieldTextStyle = (t: Theme, grouped = false): TextStyle => ({
   fontFamily: t.fonts.body,
-  fontWeight: '700',
+  fontWeight: grouped ? '500' : '700',
   fontSize: 16,
   color: t.colors.ink,
   paddingVertical: t.space.sm,

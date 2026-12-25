@@ -2,6 +2,7 @@ import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { TextInput, type TextInputProps } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
+import { useInGroup } from './FormGroup';
 
 export type FieldProps = TextInputProps & {
   label: string;
@@ -18,6 +19,7 @@ export type FieldProps = TextInputProps & {
 /** Text input in the shared field frame; its outline lights up in the accent on focus. */
 export function Field({ label, about, hint, error, right, leading, trailing, ref, editable = true, ...p }: FieldProps) {
   const t = useTheme();
+  const grouped = useInGroup();
   const [focused, setFocused] = useState(false);
   return (
     <FieldFrame label={label} about={about} active={focused} hint={hint} error={error} right={right}>
@@ -32,7 +34,7 @@ export function Field({ label, about, hint, error, right, leading, trailing, ref
         placeholderTextColor={t.colors.inkMuted}
         selectionColor={t.colors.accent}
         cursorColor={t.colors.accent}
-        style={[fieldTextStyle(t), { flex: 1 }, p.style]}
+        style={[fieldTextStyle(t, grouped), { flex: 1 }, p.style]}
       />
       {trailing}
     </FieldFrame>

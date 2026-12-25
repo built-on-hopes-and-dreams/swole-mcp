@@ -46,6 +46,10 @@ export interface ThemeTokens {
     gold: string;
     silver: string;
     bronze: string;
+    /** The smoke in a floating glass control (ui/Glass): laid over the blurred content under it. Derived. */
+    glass: string;
+    /** Glass's rim, and the light along its top edge. Derived. */
+    glassEdge: string;
     /** Skeleton block base colour. */
     skeleton: string;
     /** Tint laid over blurred content behind popovers (include alpha). */
@@ -72,8 +76,8 @@ export interface ThemeTokens {
   fonts: { display: string; body: string; mono: string };
   /** xxs: the gap between a row's name and its detail line. */
   space: { xxs: number; xs: number; sm: number; md: number; lg: number; xl: number; xxl: number };
-  /** sm: keys, cells, chips, buttons. md: cards, sheets. pill: tags and counts. */
-  radius: { sm: number; md: number; pill: number };
+  /** sm: keys, cells, chips, buttons. md: cards, sheets. lg: a group of rows on a page. pill: tags, counts and floating glass. */
+  radius: { sm: number; md: number; lg: number; pill: number };
   /** How lit things are drawn (ADR 0032). */
   effects: {
     /** Angle of the accent gradient, in degrees (CSS: 0 = upward, 90 = to the right). */
@@ -91,6 +95,8 @@ export interface ThemeTokens {
      * border in menus and lists, and for a hold-menu option under the finger.
      */
     typeBox: { fill: number; border: number; pressed: number };
+    /** Floating glass (ui/Glass): how strongly it blurs what is under it (0–100). */
+    glassBlur: number;
     /** Thickness of a progress rail: the active workout's exercise rail. */
     rail: number;
     /**
@@ -134,6 +140,8 @@ export interface ThemeTokens {
     page: number;
     /** A drawer's or sheet's title (the weigh-in, quick add and log sleep drawers). */
     title: number;
+    /** A page's title inside its floating header, and the text of a grouped row (ui/FormGroup), px. */
+    bar: number;
     /** A small heading in a sheet (the calendar's month). */
     heading: number;
     /** A card's headline figure (the Sleep card's total, the Body card's weight). */
@@ -209,6 +217,7 @@ export const GLYPH_SLOTS = [
   'arrow.back',
   'brand.mark',
   'chevron.down',
+  'chevron.back',
   // Supersets, progression and timers (ADRs 0069 to 0071): exercises done together, split up again, put in order, a row's grip, weight going up, time this set, spoken aloud.
   'link',
   'unlink',
@@ -282,7 +291,7 @@ export const GLYPH_SLOTS = [
 export type GlyphSlot = (typeof GLYPH_SLOTS)[number];
 
 /** The colours the framework works out from a theme's accent (ADR 0038); a source does not write them. */
-export type DerivedColor = 'line' | 'accentSoft' | 'wash' | 'glow';
+export type DerivedColor = 'line' | 'accentSoft' | 'wash' | 'glow' | 'glass' | 'glassEdge';
 
 /**
  * What a theme author writes (ADR 0038). Colours that should carry the accent are not chosen
@@ -291,6 +300,7 @@ export type DerivedColor = 'line' | 'accentSoft' | 'wash' | 'glow';
  * - `colors.edge` here is the neutral outline grey before the accent goes in.
  * - `line` is `surface` with `tint.line` of the accent mixed in; `edge` is the neutral edge with
  *   `tint.edge` of it.
+ * - `glass` and `glassEdge` are `ink` at `tint.glass` and `tint.glassEdge` opacity: glass has no colour of its own.
  * - `accentSoft`, `wash` and `glow` are the accent at `tint.soft`, `tint.wash` and `tint.glow` opacity.
  */
 export type ThemeSourceColors = Omit<ThemeTokens['colors'], DerivedColor>;
@@ -300,6 +310,8 @@ export interface ThemeTint {
   soft: number;
   wash: number;
   glow: number;
+  glass: number;
+  glassEdge: number;
 }
 export type ThemeSource = Omit<ThemeTokens, 'colors'> & { colors: ThemeSourceColors; tint: ThemeTint };
 
@@ -317,6 +329,8 @@ export function themeColors(colors: ThemeSourceColors, tint: ThemeTint): ThemeTo
     accentSoft: withAlpha(colors.accent, tint.soft),
     wash: withAlpha(colors.accent, tint.wash),
     glow: withAlpha(colors.accent, tint.glow),
+    glass: withAlpha(colors.ink, tint.glass),
+    glassEdge: withAlpha(colors.ink, tint.glassEdge),
   };
 }
 

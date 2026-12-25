@@ -1,8 +1,10 @@
-import { useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { RefreshControl, View } from 'react-native';
+import { BlurTargetView } from 'expo-blur';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
+import { FloatingHeader, headerRoom } from './FloatingHeader';
 import { KeypadScrollView } from './keypad/KeypadScrollView';
 import { fieldClearance, useKeyboardLift } from './keyboard/covered';
 import { useOverlayInset } from './overlayInset';
@@ -15,14 +17,19 @@ import { useOverlayInset } from './overlayInset';
  * When the content runs under the footer, a hairline and a little air separate the two, so the
  * last card never looks glued to the button.
  *
+ * With a `title` the page has a floating glass header (ui/FloatingHeader): it scrolls under the header and the
+ * status bar, and starts below them.
+ *
  * Keyboard (ui/keyboard/covered): the footer rides on top of it, and the focused field scrolls clear of
  * both. A non-scrolling screen's content ends at the footer, so its own list shrinks. `refresh` adds pull-down refresh for server data.
  */
-export function Screen({ children, footer, scroll = true, refresh }: PropsWithChildren<{ footer?: ReactNode; scroll?: boolean; refresh?: () => Promise<unknown> }>) {
+export function Screen({ children, title, footer, scroll = true, refresh }: PropsWithChildren<{ title?: string; footer?: ReactNode; scroll?: boolean; refresh?: () => Promise<unknown> }>) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const overlay = useOverlayInset();
-  const pad = { paddingHorizontal: t.space.lg };
+  const pad = { paddingHorizontal: title ? t.space.md : t.space.lg };
+  const page = useRef<ComponentRef<typeof View>>(null);
+  const covered = title ? headerRoom(t, insets.top) : 0;
   const size = useRef({ viewport: 0, content: 0 });
   const [under, setUnder] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -40,27 +47,38 @@ export function Screen({ children, footer, scroll = true, refresh }: PropsWithCh
   const riding = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.value }] }));
   const shrinking = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
   const measure = () => setUnder(size.current.content > size.current.viewport + 1);
+  const content = scroll ? (
+    <KeypadScrollView
+      covered={covered}
+      bottomOffset={fieldClearance({ air: t.space.lg, footer: footer ? footerHeight - hidden : 0 })}
+      keyboardShouldPersistTaps="handled"
+      refreshControl={pull ? <RefreshControl refreshing={refreshing} progressViewOffset={covered} onRefresh={pull} tintColor={t.colors.inkMuted} colors={[t.colors.accent]} progressBackgroundColor={t.colors.surface} /> : undefined}
+      onLayout={(e) => {
+        size.current.viewport = e.nativeEvent.layout.height;
+        measure();
+      }}
+      onContentSizeChange={(_w, h) => {
+        size.current.content = h;
+        measure();
+      }}
+      contentContainerStyle={{ flexGrow: 1, paddingTop: covered + t.space.md, paddingBottom: t.space.lg + (footer ? 0 : Math.max(overlay, insets.bottom)), ...pad }}
+    >
+      {children}
+    </KeypadScrollView>
+  ) : (
+    <View style={{ flex: 1, paddingTop: covered + t.space.md, ...pad }}>{children}</View>
+  );
   return (
-    <Animated.View style={[{ flex: 1, backgroundColor: t.colors.canvas, paddingTop: insets.top }, scroll ? null : shrinking]}>
-      {scroll ? (
-        <KeypadScrollView
-          bottomOffset={fieldClearance({ air: t.space.lg, footer: footer ? footerHeight - hidden : 0 })}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={t.colors.inkMuted} colors={[t.colors.accent]} progressBackgroundColor={t.colors.surface} /> : undefined}
-          onLayout={(e) => {
-            size.current.viewport = e.nativeEvent.layout.height;
-            measure();
-          }}
-          onContentSizeChange={(_w, h) => {
-            size.current.content = h;
-            measure();
-          }}
-          contentContainerStyle={{ flexGrow: 1, paddingTop: t.space.md, paddingBottom: t.space.lg + (footer ? 0 : Math.max(overlay, insets.bottom)), ...pad }}
-        >
-          {children}
-        </KeypadScrollView>
+    <Animated.View style={[{ flex: 1, backgroundColor: t.colors.canvas, paddingTop: title ? 0 : insets.top }, scroll ? null : shrinking]}>
+      {title ? (
+        <>
+          <BlurTargetView ref={page} style={{ flex: 1, backgroundColor: t.colors.canvas }}>
+            {content}
+          </BlurTargetView>
+          <FloatingHeader title={title} over={page} />
+        </>
       ) : (
-        <View style={{ flex: 1, paddingTop: t.space.md, ...pad }}>{children}</View>
+        content
       )}
       {footer ? (
         <Animated.View

@@ -33,8 +33,9 @@ export const useRevealAbovePad = () => use(RevealContext);
  *   (https://kirillzyusko.github.io/react-native-keyboard-controller/docs/api/components/keyboard-aware-scroll-view).
  * - It tells what is in it that it moved (ui/inView), so something heavy can stop while it is off the screen.
  * - `rises`: inside a sheet that moves up for either keyboard, by how much at most (ui/drawer/Drawer).
+ * - `covered`: how much of its top a floating header lies over (ui/FloatingHeader).
  */
-export function KeypadScrollView({ children, onScroll, onContentSizeChange, rises = 0, ...props }: KeyboardAwareScrollViewProps & { children?: ReactNode; rises?: number }) {
+export function KeypadScrollView({ children, onScroll, onContentSizeChange, rises = 0, covered = 0, ...props }: KeyboardAwareScrollViewProps & { children?: ReactNode; rises?: number; covered?: number }) {
   const t = useTheme();
   const host = useKeypadHost();
   const win = useWindowDimensions();
@@ -60,7 +61,7 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
       laidOut(() =>
         frame.current?.measureInWindow((_lx, listTop, _lw, listH) =>
           field?.measureInWindow((_x, fy, _w, fh) => {
-            const top = listTop + margin;
+            const top = listTop + covered + margin;
             const bottom = Math.min(listTop + listH, win.height - padH) - margin;
             let by = 0;
             if (fy < top) by = fy - top;
@@ -81,7 +82,7 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
         if (shownAt.current !== y.current) show(field);
       },
     };
-  }, [margin, padH, rises, t.motion.base, win.height]);
+  }, [covered, margin, padH, rises, t.motion.base, win.height]);
 
   return (
     <PageMovesContext value={moves}>

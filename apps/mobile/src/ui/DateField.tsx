@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { TextInput, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
+import { useInGroup } from './FormGroup';
 import { Label } from './Text';
 
 const SEGMENTS = [
@@ -41,6 +42,7 @@ export function DateField({
   right?: ReactNode;
 }) {
   const t = useTheme();
+  const grouped = useInGroup();
   const [y0, m0, d0] = value ? value.split('-') : ['', '', ''];
   const [parts, setParts] = useState<Record<'d' | 'm' | 'y', string>>({ d: d0 ?? '', m: m0 ?? '', y: y0 ?? '' });
   const [focused, setFocused] = useState(-1);
@@ -78,7 +80,7 @@ export function DateField({
             selectionColor={t.colors.accent}
             cursorColor={t.colors.accent}
             accessibilityLabel={`${label} ${s.label}`}
-            style={[fieldTextStyle(t), { flex: 1, fontVariant: ['tabular-nums'] }]}
+            style={[fieldTextStyle(t, grouped), { flex: 1, fontVariant: ['tabular-nums'] }]}
           />
           {i < SEGMENTS.length - 1 ? <Label>/</Label> : null}
         </View>

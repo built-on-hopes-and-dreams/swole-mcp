@@ -2,6 +2,8 @@ import { Pressable, View } from 'react-native';
 import { haptic } from '../lib/haptics';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { useTooltip } from './float/Tooltip';
+import { FIELD_PAD } from './FieldFrame';
+import { GroupRow, useInGroup, useNameColumn } from './FormGroup';
 import { Body, Label } from './Text';
 
 /**
@@ -10,15 +12,20 @@ import { Body, Label } from './Text';
  */
 export function LockedField({ label, value, why }: { label: string; value: string; why: string }) {
   const t = useTheme();
-  return (
+  const grouped = useInGroup();
+  const column = useNameColumn();
+  const beside = grouped && column !== null;
+  const row = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-      <View style={{ flex: 1, gap: t.space.xxs }} accessible accessibilityLabel={`${label}: ${value}`}>
-        <Label>{label}</Label>
-        <Body style={{ fontSize: 18, lineHeight: 24 }}>{value}</Body>
+      <View style={beside ? { flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm } : { flex: 1, gap: t.space.xxs }} accessible accessibilityLabel={`${label}: ${value}`}>
+        {beside ? <Body style={{ width: column }}>{label}</Body> : <Label>{label}</Label>}
+        {/* In a group its text starts where an input's does. */}
+        <Body tone={beside ? 'muted' : 'ink'} style={beside ? { flex: 1, paddingLeft: FIELD_PAD } : { fontSize: 18, lineHeight: 24 }}>{value}</Body>
       </View>
       <Lock what={label} why={why} />
     </View>
   );
+  return grouped ? <GroupRow>{row}</GroupRow> : row;
 }
 
 /** The lock itself: hold it for the reason. A screen reader hears the reason at once. */

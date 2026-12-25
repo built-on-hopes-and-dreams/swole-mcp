@@ -32,6 +32,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { AvatarPicker } from '../../ui/Avatar';
 import { DateField } from '../../ui/DateField';
 import { Field } from '../../ui/Field';
+import { FieldStack } from '../../ui/FormGroup';
 import { LockedField } from '../../ui/LockedField';
 import { useOpenPicker } from '../../ui/picker/PickerHost';
 import { QuantityField } from '../../ui/QuantityField';
@@ -93,9 +94,8 @@ function UsernameHint({ status }: { status: UsernameStatus }) {
 
 /** `avatar` off where the picture is edited elsewhere (profile hub). */
 export function BasicsFields({ form, email, avatar = true }: { form: BasicsForm; email: string | null; avatar?: boolean }) {
-  const t = useTheme();
   return (
-    <View style={{ gap: t.space.lg }}>
+    <FieldStack>
       {avatar ? <AvatarEditor /> : null}
       <Field
         label="Display name"
@@ -128,7 +128,7 @@ export function BasicsFields({ form, email, avatar = true }: { form: BasicsForm;
         />
       )}
       {email ? <LockedField label="Email" value={email} why="It comes from the account you sign in with." /> : null}
-    </View>
+    </FieldStack>
   );
 }
 
@@ -261,13 +261,12 @@ export function useAboutYouForm(profile: Profile) {
 export type AboutYouForm = ReturnType<typeof useAboutYouForm>;
 
 export function AboutYouFields({ form }: { form: AboutYouForm }) {
-  const t = useTheme();
   const age = form.birthDate && !form.errors.birthDate ? ageOnDay(form.birthDate, deviceDay(new Date())) : null;
   return (
-    <View style={{ gap: t.space.lg }}>
+    <FieldStack>
       <DateField label="Date of birth" value={form.birthDate} onChange={form.setBirthDate} error={form.errors.birthDate} right={age === null ? null : <Label tone="ink">{`${age} years`}</Label>} />
       <SelectField label="Sex" about="Used for calorie and strength estimates." value={form.sex} options={SEX_OPTIONS} onChange={form.setSex} error={form.errors.sex} />
-    </View>
+    </FieldStack>
   );
 }
 

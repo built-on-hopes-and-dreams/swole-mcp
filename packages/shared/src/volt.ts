@@ -47,4 +47,4 @@ export const VOLT_COLORS: ThemeSourceColors = {
  * How much of the accent goes into Volt's derived colours. Line and edge keep the contrast the old
  * greys had (line about 1.4:1 on surface, edge about 4:1 on canvas), so they change hue, not weight.
  */
-export const VOLT_TINT: ThemeTint = { line: 0.12, edge: 0.15, soft: 0.14, wash: 0.08, glow: 0.45 };
+export const VOLT_TINT: ThemeTint = { line: 0.12, edge: 0.15, soft: 0.14, wash: 0.08, glow: 0.45, glass: 0.1, glassEdge: 0.16 };

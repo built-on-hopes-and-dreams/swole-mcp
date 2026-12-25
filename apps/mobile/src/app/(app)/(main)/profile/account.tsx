@@ -4,7 +4,7 @@ import { useProfile, useUpdateProfile } from '../../../../features/profile/data'
 import { AboutYouFields, BasicsFields, useAboutYouForm, useBasicsForm } from '../../../../features/profile/forms';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
-import { PageHeader } from '../../../../ui/PageHeader';
+import { FormGroup } from '../../../../ui/FormGroup';
 import { Screen } from '../../../../ui/Screen';
 
 /**
@@ -29,11 +29,14 @@ export default function AccountScreen() {
   };
 
   return (
-    <Screen footer={renamed || you.dirty ? <PrimaryButton label="Save" onPress={save} /> : null}>
-      <PageHeader eyebrow="Profile" title="Account" />
+    <Screen title="Account" footer={renamed || you.dirty ? <PrimaryButton label="Save" onPress={save} /> : null}>
       <View style={{ gap: t.space.lg }}>
-        <BasicsFields form={basics} email={me.email} avatar={false} />
-        <AboutYouFields form={you} />
+        <FormGroup>
+          <BasicsFields form={basics} email={me.email} avatar={false} />
+        </FormGroup>
+        <FormGroup>
+          <AboutYouFields form={you} />
+        </FormGroup>
       </View>
     </Screen>
   );

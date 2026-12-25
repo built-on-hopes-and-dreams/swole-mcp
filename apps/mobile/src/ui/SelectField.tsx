@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, fieldTextStyle } from './FieldFrame';
+import { useInGroup } from './FormGroup';
 import { useKeyboardsGone } from './keyboard/useKeyboardsGone';
 import { useOpenPicker, type PickerOption } from './picker/PickerHost';
 import { SetMark } from './SetMark';
@@ -34,6 +35,7 @@ export function SelectField<V extends string>({
   right?: ReactNode;
 }) {
   const t = useTheme();
+  const grouped = useInGroup();
   const open = useOpenPicker();
   const keyboardsGone = useKeyboardsGone();
   const labelRef = useRef<ComponentRef<typeof View>>(null);
@@ -69,7 +71,7 @@ export function SelectField<V extends string>({
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
         {current?.mark ? <SetMark mark={current.mark.text} color={current.mark.color} size={24} /> : null}
-        <Body style={[fieldTextStyle(t), { flex: 1 }, !current && { color: t.colors.inkMuted }]} numberOfLines={1}>
+        <Body style={[fieldTextStyle(t, grouped), { flex: 1 }, !current && { color: t.colors.inkMuted }]} numberOfLines={1}>
           {current?.label ?? placeholder}
         </Body>
         {current?.detail ? <Label tone="ink">{current.detail}</Label> : null}
