@@ -236,12 +236,14 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         <CellField label={`Protein (g per kg, ${TARGETS.proteinRangePerKg[0]}–${TARGETS.proteinRangePerKg[1]})`}>
           <NumberCell si={proteinPerKg ?? undefined} unit={null} fraction locked={false} placeholder={String(phase === 'cut' ? TARGETS.proteinPerKgCut : TARGETS.proteinPerKg)} label="Protein per kg" onCommit={(si) => setProteinPerKg(si)} />
         </CellField>
-        <SelectField
-          label="Formula"
-          value={method}
-          options={[{ value: 'mifflin_st_jeor' as const, label: 'Mifflin–St Jeor' }, ...(result?.katchMcArdleOffered || method === 'katch_mcardle' ? [{ value: 'katch_mcardle' as const, label: 'Katch–McArdle' }] : [])]}
-          onChange={setMethod}
-        />
+        {result?.katchMcArdleOffered || method === 'katch_mcardle' ? (
+          <SelectField
+            label="Formula"
+            value={method}
+            options={[{ value: 'mifflin_st_jeor' as const, label: 'Mifflin–St Jeor' }, { value: 'katch_mcardle' as const, label: 'Katch–McArdle' }]}
+            onChange={setMethod}
+          />
+        ) : null}
         {needsBasis ? (
           <SelectField
             label="Equations"

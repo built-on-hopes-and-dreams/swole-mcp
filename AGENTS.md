@@ -72,7 +72,7 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 
 - **Screens name things, they don't explain themselves** (ADR 0073). No rule, limit or how-it-works line under a control: that goes behind the ⓘ (`about`). What can't be changed is a `LockedField`, never a disabled input. Menus are `TileGrid` tiles, an icon and a title.
-- **Reusable UI.** Screens compose components from `apps/mobile/src/ui` (Screen, Section, FormGroup, Card, NavRow, FieldFrame and its fields, CellField for numbers, …). A screen says what is on it; surfaces, corners, shadows, lines between rows, outlines and type come from the kit and the theme only (ADR 0074, checked by `ui/look.test.ts`). Need something new: add or extend a kit part, never style a one-off.
+- **Reusable UI.** Screens compose components from `apps/mobile/src/ui` (Screen, Section, FormGroup, Card, NavRow, FieldFrame and its fields, CellField for numbers, …). A screen says what is on it; surfaces, corners, shadows, lines between rows, outlines and type come from the kit and the theme only (ADR 0074, checked by `ui/look.test.ts`). Rounded inside rounded shares one corner center: take the numbers from `ui/nest.ts`, never by hand. Need something new: add or extend a kit part, never style a one-off.
 
 
 

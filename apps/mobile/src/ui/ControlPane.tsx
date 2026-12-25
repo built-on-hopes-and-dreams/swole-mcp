@@ -155,7 +155,7 @@ function PaneButton({
               style={{
                 width: RAISED,
                 height: RAISED,
-                borderRadius: t.radius.lg + 4,
+                borderRadius: RAISED / 2,
                 borderWidth: 4,
                 borderColor: t.colors.surface,
                 backgroundColor: pressed ? t.colors.line : t.colors.raised,
@@ -167,7 +167,7 @@ function PaneButton({
               {/* Lit: the accent fill and its glow, and the glyph in onAccent, as the spotlight reaches it. */}
               <Animated.View
                 pointerEvents="none"
-                style={{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: t.radius.lg + 4, borderWidth: 4, borderColor: t.colors.surface, ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md'), opacity: lit }}
+                style={{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: RAISED / 2, borderWidth: 4, borderColor: t.colors.surface, ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md'), opacity: lit }}
               />
               <Animated.View style={{ opacity: unlit }}>
                 <Glyph name={glyph} size={26} color={t.colors.ink} />

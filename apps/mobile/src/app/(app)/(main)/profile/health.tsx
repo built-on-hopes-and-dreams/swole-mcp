@@ -141,7 +141,7 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
         <NavRow title="Ask for access again" tone="accent" onPress={busy ? undefined : () => void work('ask', () => ask(status.grants.write))} />
         <NavRow
           title={busy === 'history' ? 'Reading…' : 'Read older history'}
-          detail={link.historyReadAt ? `Read ${when(link.historyReadAt)}` : `Last ${IMPORT.firstReadDays} days read`}
+          detail={link.historyReadAt ? `Read ${when(link.historyReadAt)}` : link.lastRunAt ? `Last ${IMPORT.firstReadDays} days read` : undefined}
           tone="accent"
           onPress={
             busy

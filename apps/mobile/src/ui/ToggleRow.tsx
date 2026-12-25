@@ -1,9 +1,10 @@
 import { Pressable, View } from 'react-native';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
-import { Checkbox } from './Checkbox';
+import { CHECKBOX, Checkbox } from './Checkbox';
 import { RowLine, usePlace } from './FormGroup';
 import { InfoButton } from './InfoButton';
 import { Lock } from './LockedField';
+import { rowHeight, tuckEnd } from './nest';
 import { Body, Label } from './Text';
 
 /**
@@ -38,7 +39,7 @@ export function ToggleRow({
       {detail ? <Label>{detail}</Label> : null}
     </View>
   );
-  const row = { flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: grouped ? 52 : 48, paddingVertical: t.space.sm, paddingHorizontal: grouped ? t.space.md : 0 } as const;
+  const row = { flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: grouped ? rowHeight(t) : 48, paddingVertical: t.space.sm, paddingHorizontal: grouped ? t.space.md : 0 } as const;
   if (locked || !onToggle)
     return (
       <View style={row}>
@@ -65,7 +66,7 @@ export function ToggleRow({
       {grouped ? <RowLine /> : null}
       {body}
       {/* The row is the one control screen readers see; the box is its tick. */}
-      <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={grouped ? { marginRight: tuckEnd(t, CHECKBOX) } : undefined}>
         <Checkbox checked={checked} onPress={onToggle} label={label} />
       </View>
     </Pressable>

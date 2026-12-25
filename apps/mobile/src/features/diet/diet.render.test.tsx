@@ -94,7 +94,7 @@ test('Food day: totals band, kind switch and the Complete tick; a fixed day chan
     </>,
   );
   assert.match(text(r), /kcal/);
-  const fasting = r.root.findAll((n) => n.props?.label === 'Fasting' && typeof n.props?.onPress === 'function')[0]!;
+  const fasting = r.root.findAll((n) => n.props?.accessibilityLabel === 'Fasting' && typeof n.props?.onPress === 'function')[0]!;
   await act(async () => fasting.props.onPress());
   assert.deepEqual(kinds, ['fasting']);
   const fixed = await render(t, <KindSwitch day={{ ...day, fixed: true }} onKind={noop} onComplete={noop} />);

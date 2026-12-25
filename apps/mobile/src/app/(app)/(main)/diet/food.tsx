@@ -26,6 +26,7 @@ import { SearchField } from '../../../../ui/SearchField';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { SelectField } from '../../../../ui/SelectField';
 import { StatStrip } from '../../../../ui/StatStrip';
+import { Segmented } from '../../../../ui/Segmented';
 import { Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
@@ -281,11 +282,16 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
           onCommit={(si) => si != null && si > 0 && set('basisAmount', siToBasis(si, form.basisUnit))}
         />
       </CellField>
-      <ChipWrap label="Counted in">
-        {(['g', 'ml', 'unit'] as const).map((u) => (
-          <Chip key={u} label={u === 'g' ? (units.food === 'oz' ? 'Ounces' : 'Grams') : u === 'ml' ? (units.fluid === 'fl_oz' ? 'Fluid ounces' : 'Millilitres') : 'Units'} active={form.basisUnit === u} onPress={() => set('basisUnit', u)} />
-        ))}
-      </ChipWrap>
+      <Segmented
+        label="Counted in"
+        options={[
+          { value: 'g' as const, label: units.food === 'oz' ? 'Ounces' : 'Grams' },
+          { value: 'ml' as const, label: units.fluid === 'fl_oz' ? 'Fluid ounces' : 'Millilitres' },
+          { value: 'unit' as const, label: 'Units' },
+        ]}
+        value={form.basisUnit}
+        onChange={(u) => set('basisUnit', u)}
+      />
       {FIRST.map((id, i) => cell(id, i))}
       <Collapsible open={more} resize="instant">{rest.map((id, i) => cell(id, FIRST.length + i))}</Collapsible>
       <NavRow title={more ? 'Fewer nutrients' : `More nutrients (${rest.length})`} tone="accent" onPress={() => setMore(!more)} />

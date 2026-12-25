@@ -21,7 +21,7 @@ import { TimeChart } from '../../ui/TimeChart';
 import { Body, Label } from '../../ui/Text';
 import type { Reading, Series } from './rounds';
 import { AgentRow } from '../live/AgentRow';
-import { dayInWords, dayTitle } from '../diet/days';
+import { dayTitle } from '../diet/days';
 import { HIDDEN, METHOD_LABEL, dayOfAt, changeText, directionWord, measurementText, movedText, percentText, rateText, seriesKey, siteLabel, weightText } from './format';
 
 export type BodyData = CommandOutput<'list_body'>;
@@ -120,7 +120,7 @@ export const WeighInList = memo(function WeighInList({ body, units, hide, onOpen
     <NavList>
       {rows.map((w) => (
         <AgentRow key={w.id} root="body_measurements" id={w.id}>
-          <NavRow title={weightText(units, w.massKg, hide)} detail={w.note || undefined} onPress={() => onOpen(w.id)} end={<Label>{`${dayTitle(dayOfAt(w.at))} · ${clock(clockOf(w.at))}`}</Label>} />
+          <NavRow title={weightText(units, w.massKg, hide)} detail={w.note || undefined} onPress={() => onOpen(w.id)} value={dayTitle(dayOfAt(w.at))} valueDetail={clock(clockOf(w.at))} />
         </AgentRow>
       ))}
       {body.weighIns.length > limit ? <NavRow title={`All ${body.weighIns.length} weigh-ins`} tone="accent" onPress={onAll} /> : null}
@@ -205,7 +205,7 @@ export const BodyFatPanel = memo(function BodyFatPanel({
       {imported.length ? (
         <Section title="From your scale">
           {imported.map(({ kind, last }) => (
-            <NavRow key={kind.id} title={COMPOSITION_LABEL[kind.id]!} end={<Body>{kind.quantity === 'power' ? (hide ? HIDDEN : `${formatSI(units.energy, (last!.value * DAY_MS) / 1000)} a day`) : weightText(units, last!.value, hide)}</Body>} />
+            <NavRow key={kind.id} title={COMPOSITION_LABEL[kind.id]!} value={kind.quantity === 'power' ? (hide ? HIDDEN : `${formatSI(units.energy, (last!.value * DAY_MS) / 1000)} a day`) : weightText(units, last!.value, hide)} />
           ))}
         </Section>
       ) : null}
@@ -245,7 +245,7 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
         const moved = last && prev && last.value !== prev.value && !(hide && s.kind === 'weight') ? movedText(units, s.kind, last.value - prev.value) : null;
         return (
           <AgentRow key={seriesKey(s)} root="body_measurements" id={last?.id ?? null}>
-            <NavRow title={siteLabel(s)} detail={moved ?? undefined} onPress={last ? () => onOpen(last.id) : undefined} end={<Body tone={last ? 'ink' : 'muted'}>{last ? measurementText(units, s.kind, last.value, hide) : '—'}</Body>} />
+            <NavRow title={siteLabel(s)} detail={moved ?? undefined} onPress={last ? () => onOpen(last.id) : undefined} value={last ? measurementText(units, s.kind, last.value, hide) : '—'} />
           </AgentRow>
         );
       })}

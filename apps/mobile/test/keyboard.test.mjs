@@ -23,10 +23,9 @@ test('no file listens to the keyboard through React Native: it can miss a keyboa
 test('a vertical list or scroll view of its own is one that knows about the keyboard, or holds no field', () => {
   // Each with why it is safe. A new one belongs in Screen, Drawer or KeypadScrollView.
   const own = {
-    'app/(app)/(main)/diet/log.tsx': 'fills a non-scrolling Screen, which ends at the keyboard',
-    'features/exercises/ExerciseList.tsx': 'ends with KeyboardSpace',
     'features/library/Shelf.tsx': 'sideways',
     'ui/ChipRow.tsx': 'sideways',
+    'ui/PageList.tsx': 'fills a non-scrolling Screen, which ends at the keyboard; in a drawer it ends with KeyboardSpace',
     'ui/duration/captureFlatList.tsx': 'the duration dial',
     'ui/picker/PickerHost.tsx': 'the option list, no field',
     'ui/reorder/SortableRows.tsx': 'rows put in order, no field',

@@ -16,15 +16,14 @@ import { IconButton } from '../../ui/IconButton';
 import { NavList, NavRow } from '../../ui/NavRow';
 import { Heading, Section } from '../../ui/Section';
 import { ToggleRow } from '../../ui/ToggleRow';
-import { Chip } from '../../ui/Chip';
 import { StatCell } from '../../ui/StatStrip';
 import { SheetTitle } from '../../ui/SheetTitle';
+import { Segmented } from '../../ui/Segmented';
 import { Body, Label } from '../../ui/Text';
 import { AgentRow } from '../live/AgentRow';
 import type { FoodDay } from './FoodCard';
 import { atLeast, energyNumber, energyText, grams, HIDDEN, nutrientAmount, portionText, type DietUnits } from './format';
 import { LockedField } from '../../ui/LockedField';
-import { ChipWrap } from '../../ui/ChipWrap';
 
 export type DayEntry = FoodDay['entries'][number];
 const total = (day: FoodDay, id: string) => day.totals.find((t) => t.nutrient === id)!;
@@ -85,11 +84,7 @@ export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: 
   }
   return (
     <FormGroup>
-      <ChipWrap label="Kind of day">
-        {KINDS.map((k) => (
-          <Chip key={k.id} label={k.label} active={day.kind === k.id} onPress={() => onKind(k.id)} />
-        ))}
-      </ChipWrap>
+      <Segmented label="Kind of day" options={KINDS.map((k) => ({ value: k.id, label: k.label }))} value={day.kind} onChange={onKind} />
       {day.kind === 'fasting' ? (
         <GroupRow>
           <Body tone="muted">A fasting day counts as complete.</Body>
@@ -116,12 +111,8 @@ export const EntryRow = memo(function EntryRow({ e, basisUnit, units, hide, onPr
         onLongPress={onMenu}
         hint="Hold for move, copy and delete"
         menuLabel="Move, copy or delete"
-        end={
-          <View style={{ alignItems: 'flex-end', gap: t.space.xxs }}>
-            <Body weight="500">{energy == null ? '–' : energyText(energy, units.energy, hide)}</Body>
-            <Label>{protein == null ? 'protein –' : `${grams(protein)} protein`}</Label>
-          </View>
-        }
+        value={energy == null ? '–' : energyText(energy, units.energy, hide)}
+        valueDetail={protein == null ? 'protein –' : `${grams(protein)} protein`}
       />
     </AgentRow>
   );

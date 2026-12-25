@@ -50,8 +50,6 @@ export interface ThemeTokens {
     glass: string;
     /** Glass's rim, and the light along its top edge. Derived. */
     glassEdge: string;
-    /** The cool light beside the accent's in a page's background (ui/PageGlow). */
-    cool: string;
     /** The shadow a raised card throws (ui/energy cardLook). */
     shade: string;
     /** The light caught by a raised card's top edge. Derived. */
@@ -80,12 +78,12 @@ export interface ThemeTokens {
    * keep their width (running timers, keys).
    */
   fonts: { display: string; body: string; mono: string };
-  /** xxs: the gap between a row's name and its detail line. */
-  space: { xxs: number; xs: number; sm: number; md: number; lg: number; xl: number; xxl: number };
-  /** sm: keys, cells, chips, buttons. md: cards, sheets. lg: a group of rows on a page. pill: tags, counts and floating glass. */
+  /** xxs: the gap between a row's name and its detail line. nest: around a control tucked into a card's corner (ui/nest). */
+  space: { nest: number; xxs: number; xs: number; sm: number; md: number; lg: number; xl: number; xxl: number };
   /**
-   * Corners. `lg`: groups, cards, open lists and anything too tall for a pill (a box of several lines). `field`: an
-   * input's or dropdown's box, a number cell, a chip. `md`, `sm`: pictures and small marks. `pill`: buttons.
+   * Corners. `lg`: groups, cards and open lists. What lies in their corners is worked out from it (ui/nest): `md` is a
+   * picture inside a card's padding, so it is `lg` less `space.md`. `field`: a number cell, a chip. `sm`: small
+   * marks. `pill`: buttons.
    */
   radius: { sm: number; md: number; lg: number; field: number; pill: number };
   /** How lit things are drawn (ADR 0032). */
@@ -107,11 +105,6 @@ export interface ThemeTokens {
     typeBox: { fill: number; border: number; pressed: number };
     /** Floating glass (ui/Glass): how strongly it blurs what is under it (0–100). */
     glassBlur: number;
-    /**
-     * The soft lights behind every page (ui/PageGlow): where each is (shares of the page), its radius as a share of
-     * the page's width, and how strong it is at its middle (0–1). Faint: text lies on them.
-     */
-    pageGlow: readonly { color: 'accent' | 'cool'; x: number; y: number; radius: number; strength: number }[];
     /** How dark a page gets behind its floating footer, at the bottom edge (0–1). */
     edgeShade: number;
     /** How far a raised card stands off the page: its shadow's drop and blur, px. */

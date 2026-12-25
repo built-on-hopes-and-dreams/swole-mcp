@@ -6,6 +6,8 @@ import { perfLap, perfStart } from '../lib/perf';
 
 /** If the tick drawn on press never arrives as `checked`, take it back after this long. */
 const UNCONFIRMED_MS = 5000;
+/** The box's side. */
+export const CHECKBOX = 32;
 
 /**
  * Square tick box. Checked = solid fill in its tone: `success`, or `done` (green) for a finished set
@@ -21,7 +23,7 @@ export function Checkbox({
   checked,
   onPress,
   label,
-  size = 32,
+  size = CHECKBOX,
   tone = 'success',
 }: {
   checked: boolean;

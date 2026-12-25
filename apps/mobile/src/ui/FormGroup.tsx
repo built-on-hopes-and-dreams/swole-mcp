@@ -1,6 +1,7 @@
 import { createContext, use, type PropsWithChildren } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { cardLook } from './energy';
+import { rowHeight } from './nest';
 import { useTheme } from '../theme/ThemeProvider';
 
 /**
@@ -46,7 +47,7 @@ export function GroupRow({ children }: PropsWithChildren) {
   if (usePlace() !== 'group') return children;
   return (
     <PlaceContext value="row">
-      <View style={{ minHeight: 56, justifyContent: 'center', gap: t.space.xs, paddingVertical: t.space.sm, paddingHorizontal: t.space.md }}>
+      <View style={{ minHeight: rowHeight(t), justifyContent: 'center', gap: t.space.xs, paddingVertical: t.space.sm, paddingHorizontal: t.space.md }}>
         <RowLine />
         {children}
       </View>

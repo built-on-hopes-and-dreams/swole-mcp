@@ -14,12 +14,13 @@ And how: "i dont want minimum change, i want common components to be extracted s
 
 | Look | One place |
 |---|---|
-| Page: header, footer, edges, lights behind | `Screen` (`FloatingHeader`, `edgeFade`, `PageGlow`), `PageList` for a page that is a list, `PageTitle` for Home |
+| Page: header, footer, edges | `Screen` (`FloatingHeader`, `edgeFade`), `PageList` for a page that is a list, `PageTitle` for Home |
 | A surface (card, group, tile): fill, corners, shadow | `cardLook` in `energy.ts`, used by `Card`, `FormGroup`, `TileGrid` |
 | Rows and the line between them | `FormGroup`, `GroupRow`, `RowLine`; `NavRow`, `ToggleRow`, `SettingRow`, `ChoiceGroup` |
 | Names of parts | `Section`, `Heading` (small, over a group), `SectionTitle` (large, on Home and the tabs) |
 | Inputs at rest, edited, wrong | `FieldFrame` (`Field`, `SelectField`, `DateField`, `TimeField`, `DurationField`); numbers: `NumberCell` in `CellField` |
 | What opens from an input | `picker/panel.ts` |
+| Corners inside corners | `nest.ts` |
 | Buttons and chips | `Button`, `TextButton`, `Chip` (`softFill`) |
 | Words | `Text.tsx`: written as they are read, never in caps; the condensed face is for numbers only (`Figure`) |
 
@@ -28,10 +29,15 @@ And how: "i dont want minimum change, i want common components to be extracted s
 - **Nothing has an outline at rest** but a lone input on a page and a tick box: a group is its rows' frame. An outline means "you are in it" or "this is wrong".
 - **A group knows it is one.** Controls ask `usePlace()` and drop their own frame, so the same `SelectField` stands alone or is a row, with nothing passed in.
 - **One of a few is `Segmented` or a dropdown; chips are for several at once** or for short lists that wrap.
+- **Rounded shapes inside rounded shapes are concentric** ("radius of concentric components must have same center"): inner corner = outer corner less the gap. It follows
+  from two theme values, a card's corner (`radius.lg`, 28) and the gap (`space.nest`, 6): a control tucked into a corner has corner 22 and height 44, so it is a full
+  pill; a row is 56, so a group of one row is a pill too. `nest.ts` works these out (`controlRadius`, `controlHeight`, `rowHeight`, `tuck`, `tuckEnd`), and nothing is set by hand.
+  A picture inside a card's padding has `radius.md` (28 less 16). A tick box keeps its small corner: made concentric it would be a circle, and read as a radio mark.
 - **No text explains a feature.** An empty list says it is empty in a few words. Kept in view: errors, what someone agrees to, who sees what.
 
 ## Consequences
 - `ui/look.test.ts` fails when a screen or feature draws its own shadow, caps, or line under a row. Its short list of exceptions says why each one is there.
 - The running workout and the template editor keep their compact docked header (0034 to 0036): the sets need the height, and the clock and Finish stay in it.
 - The page header has one line, so a screen's own actions sit at the end of the glass (`action`), its ⓘ too (`about`).
+- Tried and dropped: soft colored lights behind every page. Side by side the user chose plain black.
 - Rejected: a style prop per screen (the look would drift again); a UI library (none has this look, and each brings its own theming).

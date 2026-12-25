@@ -19,7 +19,7 @@ const FLOW_LABEL: Record<(typeof CYCLE_FLOWS)[number], string> = { spotting: 'Sp
 export const CycleMarks = memo(function CycleMarks({ engine, day, marks }: { engine: Engine; day: string; marks: readonly CycleDay[] }) {
   const mark = marks.find((m) => m.day === day) ?? null;
   return (
-    <Section title="Period days" end={<Label>{`${marks.length} marked`}</Label>}>
+    <Section title="Period days" about="Only you see these." end={<Label>{`${marks.length} marked`}</Label>}>
       <SelectField
         label={dayTitle(day)}
         value={mark ? mark.flow : NOT_MARKED}

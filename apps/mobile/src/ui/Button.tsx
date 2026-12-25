@@ -4,6 +4,7 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { haptic } from '../lib/haptics';
 import { FIXED_TEXT_MAX } from './cellSize';
 import { AnimatedPressable, accentFill, glow, softFill, usePressed } from './energy';
+import { controlHeight } from './nest';
 import { ButtonLabel } from './Text';
 
 /**
@@ -114,7 +115,7 @@ export function GhostButton({
       {...press.handlers}
       style={[
         {
-          minHeight: 48,
+          minHeight: controlHeight(t),
           paddingVertical: t.space.xs,
           borderRadius: t.radius.pill,
           ...fill,

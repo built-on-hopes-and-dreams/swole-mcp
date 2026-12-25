@@ -10,7 +10,7 @@ export default function SearchSettings() {
       <ModelLine
         kind="meaning"
         title="Meaning search"
-        idle="Not downloaded"
+        idle="Downloads on Wi-Fi when you first search"
         startLabel="Download"
       />
       <ModelLine

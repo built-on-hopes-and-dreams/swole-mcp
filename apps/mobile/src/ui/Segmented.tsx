@@ -1,11 +1,15 @@
 import { Pressable, View } from 'react-native';
 import { haptic } from '../lib/haptics';
 import { useTheme } from '../theme/ThemeProvider';
+import { FIXED_TEXT_MAX } from './cellSize';
+import { GroupRow, usePlace } from './FormGroup';
+import { controlRadius, inner, tuck } from './nest';
 import { Label } from './Text';
 
 /**
  * One of a few short choices, side by side in one row (days shown, the unit system). A rounded track, the
- * chosen one a pill in it; `inCard`: the track is cut into the card it lies on.
+ * chosen one a pill in it. In a card (`inCard`; `top` when it opens the card) or a group's row the track is tucked
+ * into the corners (ui/nest).
  */
 export function Segmented<V extends string | number>({
   label,
@@ -19,11 +23,20 @@ export function Segmented<V extends string | number>({
   options: readonly { value: V; label: string; says?: string }[];
   value: V;
   onChange: (value: V) => void;
-  inCard?: boolean;
+  inCard?: boolean | 'top';
 }) {
   const t = useTheme();
-  const frame = { borderRadius: t.radius.pill, backgroundColor: inCard ? t.colors.canvas : t.colors.surface, padding: t.space.xs };
-  return (
+  const inRow = usePlace() === 'group';
+  const radius = controlRadius(t);
+  const frame = {
+    borderRadius: radius,
+    backgroundColor: inCard || inRow ? t.colors.canvas : t.colors.surface,
+    padding: t.space.xs,
+    marginHorizontal: inCard || inRow ? tuck(t) : 0,
+    marginTop: inCard === 'top' ? tuck(t) : 0,
+    marginVertical: inRow ? t.space.nest - t.space.sm : undefined,
+  };
+  const track = (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', ...frame }}>
       {options.map((o) => (
         <Pressable
@@ -43,13 +56,14 @@ export function Segmented<V extends string | number>({
             paddingVertical: t.space.sm,
             alignItems: 'center',
             justifyContent: 'center',
-            borderRadius: t.radius.pill,
+            borderRadius: inner(radius, t.space.xs),
             backgroundColor: o.value === value ? t.colors.accentSoft : pressed ? t.colors.raised : 'transparent',
           })}
         >
-          <Label tone={o.value === value ? 'accent' : 'muted'} style={{ fontWeight: '700' }}>{o.label}</Label>
+          <Label tone={o.value === value ? 'accent' : 'muted'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontWeight: '700' }}>{o.label}</Label>
         </Pressable>
       ))}
     </View>
   );
+  return <GroupRow>{track}</GroupRow>;
 }

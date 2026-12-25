@@ -288,7 +288,7 @@ export default function EditExercise() {
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={own ? 'Edit exercise' : 'New exercise'} footer={<PrimaryButton label={into} onPress={save} />}>
+      <Screen title={own ? 'Edit exercise' : 'New exercise'} about="Only you see it." footer={<PrimaryButton label={into} onPress={save} />}>
         <View style={{ gap: t.space.xl }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

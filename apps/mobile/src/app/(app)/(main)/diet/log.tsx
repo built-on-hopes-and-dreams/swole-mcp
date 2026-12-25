@@ -28,6 +28,9 @@ import { ChipWrap } from '../../../../ui/ChipWrap';
 /** A part of the list: its rows as one group under their heading, or something else. */
 type Item = { key: string; head: string; rows: ReactNode } | { key: string; node: ReactNode };
 
+/** How many rows of a section show at first, and each time more are asked for. */
+const PART = 25;
+
 /**
  * Log food (lifestyle 2.10, D-1): search on top, focused; with an empty box, Recent, Frequent for this
  * meal, yesterday's same meal, Saved meals, Stacks, My foods and Supplements. A tap opens the portion
@@ -73,15 +76,20 @@ export default function LogFood() {
     tray.add({ foodId: f.id, name: f.name, amount: a.portionId ? null : a.basisAmount, portionId: a.portionId, quantity: a.quantity, text: a.text, energyJ: v.energy_j ?? null, proteinG: v.protein_g ?? null, origin });
   };
 
+  // A long list shows a part at a time: a section draws all its rows at once.
+  const [shown, setShown] = useState<Record<string, number>>({});
   const items: Item[] = [];
   const rows = (head: string, list: readonly (FoodBrief & { last?: LastUse })[], origin: EntryOrigin) => {
     if (!list.length) return;
     items.push({
       key: head,
       head,
-      rows: list.map((f) => (
+      rows: [
+        ...list.slice(0, shown[head] ?? PART).map((f) => (
         <FoodRow key={f.id} food={f} last={f.last ?? null} units={units} hide={hide} onOpen={() => open(f, origin)} onAdd={() => add(f, f.last ?? null, origin)} />
-      )),
+        )),
+        list.length > (shown[head] ?? PART) ? <NavRow key="more" title="Show more" tone="accent" onPress={() => setShown((s) => ({ ...s, [head]: (s[head] ?? PART) + PART }))} /> : null,
+      ],
     });
   };
   if (results) {

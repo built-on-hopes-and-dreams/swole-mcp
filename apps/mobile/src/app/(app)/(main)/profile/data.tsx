@@ -89,15 +89,14 @@ export default function YourData() {
       </Section>
       <Section title="Delete account">
         <GroupRow>
-          <Body tone="muted">Deletes your account and all your data, on every phone.</Body>
+          <Body tone="muted">{`Deletes your account and all your data, on every phone. Type ${expected} to confirm.`}</Body>
         </GroupRow>
         <Field
-          label="Confirm"
+          label={profile.username ? 'Username' : 'Confirm'}
           value={confirm}
           onChangeText={setConfirm}
           autoCapitalize="none"
           autoCorrect={false}
-          placeholder={`Type ${expected}`}
           editable={!deleting}
         />
         {deleteError ? (

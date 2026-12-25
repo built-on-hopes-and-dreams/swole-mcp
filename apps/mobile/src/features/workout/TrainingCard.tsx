@@ -26,7 +26,7 @@ export function TrainingCard({ days, onDays, window: { totals, change, shortSinc
   ];
   return (
     <Card gap="md">
-      <Segmented inCard label="Days shown" options={WINDOWS.map((d) => ({ value: d, label: `${d} days`, says: `Last ${d} days` }))} value={days} onChange={onDays} />
+      <Segmented inCard="top" label="Days shown" options={WINDOWS.map((d) => ({ value: d, label: `${d} days`, says: `Last ${d} days` }))} value={days} onChange={onDays} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: t.space.lg }}>
         {cells.map(({ key, stat, text }) => {
           const by = change && moved(change[key], text);

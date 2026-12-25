@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { compareInstants, formatSI, rateDirection, type CommandOutput, type ResolvedUnits } from '@swole/shared';
 import { useClock } from '../../lib/clock';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Card as Frame, CardTitle } from '../../ui/Card';
+import { Card as Frame, CardActions, CardTitle } from '../../ui/Card';
 import { GhostButton } from '../../ui/Button';
 import { TextButton } from '../../ui/TextButton';
 import { Body, Figure, Label } from '../../ui/Text';
@@ -66,10 +66,12 @@ export const SleepCard = memo(function SleepCard({
       ) : (
         <Body tone="muted">No sleep recorded for this night.</Body>
       )}
-      <View style={{ flexDirection: 'row', gap: t.space.sm }}>
-        {!main ? <GhostButton label="Log sleep" tone="accent" glyph="plus" onPress={onLog} /> : null}
-        {!checkedIn ? <GhostButton label="Check in" tone="accent" onPress={onCheckIn} /> : null}
-      </View>
+      {!main || !checkedIn ? (
+        <CardActions>
+          {!main ? <GhostButton label="Log sleep" tone="accent" glyph="plus" style={{ flex: 1 }} onPress={onLog} /> : null}
+          {!checkedIn ? <GhostButton label="Check in" tone="accent" style={{ flex: 1 }} onPress={onCheckIn} /> : null}
+        </CardActions>
+      ) : null}
     </Card>
   );
 });
@@ -114,9 +116,9 @@ export const BodyCard = memo(function BodyCard({
         <Body tone="muted">No weigh-ins in the last weeks.</Body>
       )}
       {due ? <Label tone="ink">{due}</Label> : null}
-      <View style={{ flexDirection: 'row' }}>
-        <GhostButton label="Weigh in" tone="accent" glyph="plus" onPress={onWeighIn} />
-      </View>
+      <CardActions>
+        <GhostButton label="Weigh in" tone="accent" glyph="plus" style={{ flex: 1 }} onPress={onWeighIn} />
+      </CardActions>
     </Card>
   );
 });

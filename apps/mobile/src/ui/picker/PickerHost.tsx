@@ -6,6 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Body, Label } from '../Text';
+import { controlHeight } from '../nest';
 import { chosenLook, panelLook } from './panel';
 import { Backdrop } from '../backdrop/Backdrop';
 import { SetMark } from '../SetMark';
@@ -32,9 +33,9 @@ export interface PickerRequest<V extends string = string> {
   /** Field label, re-drawn sharp above the darkened app at its on-screen position. */
   label: string;
   labelRect: Rect;
-  /** The field is a row of a group, where its name is body text. */
-  grouped?: boolean;
-  /** The field's value box: the list opens exactly over it. */
+  /** The field's name stands beside it (a row of a group), as body text. */
+  beside?: boolean;
+  /** The field's value box: the list opens over it, wider where its words need it. */
   anchor: Rect;
   options: readonly PickerOption<V>[];
   selected: V | null;
@@ -159,9 +160,12 @@ function PopoverLayer({ request, onGone }: { request: PopoverRequest; onGone: ()
   );
 }
 
-const ROW = 52;
-/** Around the rows, so the chosen one is a pill inside the panel. */
-const INSET = 6;
+/** A row with a second line under its label. */
+const TALL_ROW = 52;
+/** About how wide a letter of an option is, and what stands beside its words (the tick, a mark). */
+const LETTER_W = 9.5;
+const TICK_W = 28;
+const MARK_W = 32;
 
 const MAX_VISIBLE_ROWS = 6;
 
@@ -180,6 +184,8 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
     motion.close();
   };
 
+  const INSET = t.space.nest;
+  const ROW = request.options.some((o) => o.sub) ? TALL_ROW : controlHeight(t);
   // Geometry: open over the field; if the list would run off the bottom, slide it (and the label) up.
   // A long list shows half of the next row, so it reads as "scroll for more" before any scrollbar.
   const scrolls = request.options.length > MAX_VISIBLE_ROWS;
@@ -188,7 +194,8 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   const bottomLimit = win.height - insets.bottom - t.space.md;
   const top = Math.max(insets.top + t.space.xl, Math.min(request.anchor.y, bottomLimit - panelHeight));
   const labelTop = top - (request.anchor.y - request.labelRect.y);
-  const width = Math.max(request.anchor.width, request.width ?? 0);
+  const words = Math.max(...request.options.map((o) => (o.label.length + (o.detail ? o.detail.length + 1 : 0)) * LETTER_W + (o.mark ? MARK_W : 0)));
+  const width = Math.min(win.width - 2 * t.space.md, Math.max(request.anchor.width, request.width ?? 0, words + TICK_W + 2 * (t.space.md + INSET)));
   const left = Math.max(t.space.md, Math.min(request.anchor.x, win.width - width - t.space.md));
   const selectedIndex = Math.max(0, request.options.findIndex((o) => o.value === request.selected));
   const initialOffset = Math.max(0, Math.min(selectedIndex * ROW - ROW * 2, request.options.length * ROW - rows * ROW));
@@ -201,8 +208,9 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Backdrop progress={progress} dim onPress={() => close()}>
-        <View pointerEvents="none" style={{ position: 'absolute', left: request.labelRect.x, top: labelTop }}>
-          {request.grouped ? <Body tone="accent">{request.label}</Body> : <Label tone="accent">{request.label}</Label>}
+        {/* Gone where a wide list lies over it. */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: request.labelRect.x, top: labelTop, width: Math.ceil(request.labelRect.width) + 1, opacity: request.beside && left < request.labelRect.x + request.labelRect.width ? 0 : 1 }}>
+          {request.beside ? <Body tone="accent">{request.label}</Body> : <Label tone="accent">{request.label}</Label>}
         </View>
       </Backdrop>
 

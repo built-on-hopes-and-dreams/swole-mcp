@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, View } from 'react-native';
 import type { CommandOutput } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Card, CardTitle } from '../../ui/Card';
+import { Card, CardActions, CardTitle } from '../../ui/Card';
 import { GhostButton } from '../../ui/Button';
 import { TextButton } from '../../ui/TextButton';
 import { TargetBar } from '../../ui/TargetBar';
@@ -105,7 +105,9 @@ export const FoodCard = memo(function FoodCard({
         )}
         {bottleM3 ? <TextButton label={`Add a bottle (${waterText(bottleM3, units)})`} glyph="plus" onPress={() => onWater('bottle')} /> : null}
       </View>
-      <GhostButton label="Log food" tone="accent" solid onPress={onLog} />
+      <CardActions>
+        <GhostButton label="Log food" tone="accent" solid style={{ flex: 1 }} onPress={onLog} />
+      </CardActions>
     </Card>
   );
 });

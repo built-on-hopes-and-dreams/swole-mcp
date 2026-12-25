@@ -7,7 +7,7 @@ import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { useClock } from '../../../../lib/clock';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { Card } from '../../../../ui/Card';
+import { Card, CardActions } from '../../../../ui/Card';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
@@ -39,13 +39,16 @@ export default function Stacks() {
                   <TextButton label="Edit" onPress={() => router.push({ pathname: '/diet/stack', params: { id: s.id } })} />
                 </View>
                 <Label>{`${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}${s.localTime ? ` at ${clock(s.localTime)}` : ''}${s.autoLog ? ' · logs itself each day' : ''}`}</Label>
+                <CardActions>
                 <GhostButton
+                  style={{ flex: 1 }}
                   label={logged.has(s.id) ? 'Logged' : 'Log now'}
                   tone="accent"
                   solid={!logged.has(s.id)}
                   disabled={logged.has(s.id)}
                   onPress={() => void logStack(engine, s, day)}
                 />
+                </CardActions>
               </Card>
             </AgentRow>
           ))

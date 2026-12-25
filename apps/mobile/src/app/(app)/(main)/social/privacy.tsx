@@ -13,6 +13,7 @@ import {
 } from '@swole/shared';
 import { useAdminReports, usePrivacy, useSavePrivacy } from '../../../../features/social/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { LockedField } from '../../../../ui/LockedField';
 import { Field } from '../../../../ui/Field';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Skeleton } from '../../../../ui/Skeleton';
@@ -64,17 +65,17 @@ export default function Privacy() {
 
       <View style={{ gap: t.space.xl }}>
         <FormGroup>
+        {d.minor ? (
+          <LockedField label="Account" value="Private" why="Accounts under 18 are private: only friends see what you share." />
+        ) : (
         <SelectField
           label="Account"
-          about={
-            d.minor
-              ? 'Accounts under 18 are private: only friends see what you share.'
-              : 'Private: only friends see what you share. Your name and picture still show in search. Public: anything set to Everyone can be seen by anyone signed in to Swole.'
-          }
-          options={(d.minor ? (['private'] as const) : (['private', 'public'] as const)).map((a) => ({ value: a, label: a === 'private' ? 'Private' : 'Public' }))}
+          about="Private: only friends see what you share. Your name and picture still show in search. Public: anything set to Everyone can be seen by anyone signed in to Swole."
+          options={(['private', 'public'] as const).map((a) => ({ value: a, label: a === 'private' ? 'Private' : 'Public' }))}
           value={s.account}
           onChange={(account) => set({ account })}
         />
+        )}
           <ToggleRow label="Show me in search" about="Off: you don't show in search at all. People can still add you from your QR code or an invite link." checked={s.discoverable} onToggle={() => set({ discoverable: !s.discoverable })} />
           <ToggleRow label="Let friends copy my workouts" checked={s.allowCopy} onToggle={() => set({ allowCopy: !s.allowCopy })} />
           <ToggleRow label="Hide weights on new posts" checked={s.hideWeightsByDefault} onToggle={() => set({ hideWeightsByDefault: !s.hideWeightsByDefault })} />

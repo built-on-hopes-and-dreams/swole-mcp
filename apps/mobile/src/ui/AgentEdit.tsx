@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { FLASH_MS, tagHolder, touches, type FieldMark, type LiveEdit } from '../data/marks';
 import { useTheme } from '../theme/ThemeProvider';
+import { usePlace } from './FormGroup';
 import { accentFill, glow } from './energy';
 import { Label } from './Text';
 
@@ -188,7 +189,7 @@ export function AddingRow({ by, thing, announce }: { by: string; thing: string; 
     <Animated.View
       entering={FadeIn.duration(t.motion.base)}
       exiting={FadeOut.duration(t.motion.base)}
-      style={{ paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line, alignItems: 'flex-start' }}
+      style={{ paddingVertical: t.space.md, alignItems: 'flex-start' }}
     >
       <Shimmer />
       <View style={{ paddingHorizontal: t.space.sm, paddingVertical: TAG_PAD_Y, borderRadius: t.radius.pill, ...accentFill(t), ...glow(t, 'md') }}>
@@ -254,6 +255,7 @@ function Glow({ on, change, radius }: { on: boolean; change: number; radius?: nu
  */
 function Tag({ text, live = false }: { text: string; live?: boolean }) {
   const t = useTheme();
+  const grouped = usePlace() !== 'none';
   return (
     <Animated.View
       entering={FadeIn.duration(t.motion.base)}
@@ -261,7 +263,8 @@ function Tag({ text, live = false }: { text: string; live?: boolean }) {
       pointerEvents="none"
       style={{
         position: 'absolute',
-        top: -t.space.xs,
+        // A group cuts off what stands out of its rows.
+        top: grouped ? t.space.xxs : -t.space.xs,
         right: t.space.sm,
         paddingHorizontal: t.space.sm,
         paddingVertical: TAG_PAD_Y,

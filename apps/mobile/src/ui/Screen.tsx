@@ -5,11 +5,10 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 import { edgeFade } from './energy';
-import { FloatingHeader, headerRoom, type HeaderProps } from './FloatingHeader';
+import { FloatingHeader, HEADER_H, headerRoom, type HeaderProps } from './FloatingHeader';
 import { KeypadScrollView } from './keypad/KeypadScrollView';
 import { fieldClearance, useKeyboardLift } from './keyboard/covered';
 import { pageEdge } from './page';
-import { PageGlow } from './PageGlow';
 import { OverlayInsetProvider, useOverlayInset } from './overlayInset';
 
 /**
@@ -23,8 +22,6 @@ import { OverlayInsetProvider, useOverlayInset } from './overlayInset';
  * With a `title` the page has a floating glass header (ui/FloatingHeader): it scrolls under the header and the
  * status bar, and starts below them.
  *
- * It lies on the soft lights every page has (ui/PageGlow).
- *
  * Keyboard (ui/keyboard/covered): the footer rides on top of it, and the focused field scrolls clear of
  * both. A non-scrolling screen's content ends at the keyboard, so its own list shrinks. `refresh` adds pull-down refresh for server data.
  */
@@ -34,7 +31,9 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
   const overlay = useOverlayInset();
   const pad = { paddingHorizontal: pageEdge(t) };
   const page = useRef<ComponentRef<typeof View>>(null);
-  const covered = title ? headerRoom(t, insets.top) : insets.top;
+  // The glass is as tall as its title needs.
+  const [glass, setGlass] = useState(HEADER_H);
+  const covered = title ? headerRoom(t, insets.top, glass) : insets.top;
   const [refreshing, setRefreshing] = useState(false);
   const pull = refresh
     ? () => {
@@ -60,7 +59,7 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
       {children}
     </KeypadScrollView>
   ) : (
-    <OverlayInsetProvider value={footer ? footerHeight : overlay}>
+    <OverlayInsetProvider value={footer ? footerHeight : Math.max(overlay, insets.bottom)}>
       <View style={{ flex: 1, paddingTop: covered + (title ? t.space.lg : t.space.md), ...pad }}>{children}</View>
     </OverlayInsetProvider>
   );
@@ -69,14 +68,12 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
       {title ? (
         <>
           <BlurTargetView ref={page} style={{ flex: 1, backgroundColor: t.colors.canvas }}>
-            <PageGlow />
             {content}
           </BlurTargetView>
-          <FloatingHeader title={title} mark={mark} about={about} action={action} root={root} over={page} />
+          <FloatingHeader title={title} mark={mark} about={about} action={action} root={root} over={page} height={glass} onHeight={setGlass} />
         </>
       ) : (
         <>
-          <PageGlow />
           {content}
           <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + t.space.lg, ...edgeFade(t, 'top') }} />
         </>

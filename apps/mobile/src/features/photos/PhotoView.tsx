@@ -17,9 +17,9 @@ export const PhotoView = memo(function PhotoView({ photo, width, height, style }
   if (o.kind === 'loading') return <Skeleton width={width} height={height} style={style} />;
   if (o.kind !== 'ok')
     return (
-      <View style={[{ width, height, alignItems: 'center', justifyContent: 'center', padding: t.space.sm, backgroundColor: t.colors.raised, borderRadius: t.radius.sm }, style]}>
+      <View style={[{ width, height, alignItems: 'center', justifyContent: 'center', padding: t.space.sm, backgroundColor: t.colors.raised, borderRadius: t.radius.md }, style]}>
         <Label style={{ textAlign: 'center' }}>{photoProblem(o)}</Label>
       </View>
     );
-  return <Image source={{ uri: o.uri }} style={[{ width, height, borderRadius: t.radius.sm }, style as ImageStyle]} resizeMode="cover" accessibilityIgnoresInvertColors />;
+  return <Image source={{ uri: o.uri }} style={[{ width, height, borderRadius: t.radius.md }, style as ImageStyle]} resizeMode="cover" accessibilityIgnoresInvertColors />;
 });

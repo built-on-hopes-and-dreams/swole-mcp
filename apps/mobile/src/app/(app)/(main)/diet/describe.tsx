@@ -40,7 +40,7 @@ export default function Describe() {
   const memory = Device.totalMemory ?? null;
   if (!describeOffered(memory))
     return (
-      <Screen title={`Describe, ${dayInWords(day)}`}>
+      <Screen title={`Describe, ${dayInWords(day)}`} about="Read on this phone, offline.">
         <View style={{ gap: t.space.md }}>
           <Body>{`Describe needs the on-device assistant, which needs at least ${Math.round(ASSISTANT_MIN_MEMORY_BYTES / 1024 ** 3)} GB of memory. This phone has ${memory == null ? 'an unknown amount' : `${(memory / 1024 ** 3).toFixed(1)} GB`}, so it isn't offered here.`}</Body>
           <Label>Search, scan and quick add work on every phone.</Label>
@@ -111,7 +111,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
     router.back();
   };
   return (
-    <Screen title={`Describe, ${dayInWords(day)}`} footer={drafts.length ? <PrimaryButton label={`Add all (${ready.length})`} disabled={!ready.length} onPress={() => void addAll()} /> : null}>
+    <Screen title={`Describe, ${dayInWords(day)}`} about="Read on this phone, offline." footer={drafts.length ? <PrimaryButton label={`Add all (${ready.length})`} disabled={!ready.length} onPress={() => void addAll()} /> : null}>
       <View style={{ gap: t.space.lg }}>
         {!assistant ? <NavList><ModelLine kind="assistant" title="On-device assistant" idle="Off" startLabel="Turn on" /></NavList> : null}
         <ChipWrap label="Meal">
@@ -143,7 +143,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
                   />
                   <CellField
                     label={portion ? `How many ${portion.label.toLowerCase()}` : 'How much'}
-                    hint={d.check ? 'Check the amount' : undefined}
+                    hint={d.check ? 'Check the amount. It isn’t added until you do' : undefined}
                   >
                     <NumberCell
                       key={`${d.key}-${d.pick}`}

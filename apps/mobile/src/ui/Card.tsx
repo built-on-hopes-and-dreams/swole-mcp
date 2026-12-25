@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { cardLook } from './energy';
+import { tuck } from './nest';
 import { Display, Label } from './Text';
 
 /**
@@ -18,6 +19,12 @@ export function Card({ gap = 'sm', onPress, label, children }: { gap?: 'sm' | 'm
       {children}
     </Pressable>
   );
+}
+
+/** Buttons at a card's foot, tucked into its corners (ui/nest). */
+export function CardActions({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return <View style={{ flexDirection: 'row', gap: t.space.nest, marginHorizontal: tuck(t), marginBottom: tuck(t), marginTop: t.space.xs }}>{children}</View>;
 }
 
 /** A card's own name, with something about it at the end (a trend, the kind of day). */

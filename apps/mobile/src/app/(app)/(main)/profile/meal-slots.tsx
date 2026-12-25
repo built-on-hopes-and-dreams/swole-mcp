@@ -62,7 +62,7 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
     if (r) router.back();
   };
   return (
-    <Screen title="Meal slots" footer={<PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />}>
+    <Screen title="Meal slots" about="A meal you remove keeps the foods already logged in it." footer={<PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />}>
       <View style={{ gap: t.space.lg }}>
         {rows.map((r, i) => (
           <Card key={r.key}>

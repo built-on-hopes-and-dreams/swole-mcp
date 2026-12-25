@@ -47,7 +47,7 @@ function TabSkeleton({ tab, pulses }: { tab: TabName; pulses: boolean }) {
     return () => cancelAnimation(pulse);
   }, [pulses, pulse]);
   const style = useAnimatedStyle(() => ({ opacity: pulse.value }));
-  const block = (width: DimensionValue, height: number, radius = t.radius.md) => <View style={{ width, height, borderRadius: radius, backgroundColor: t.colors.skeleton }} />;
+  const block = (width: DimensionValue, height: number, radius = t.radius.lg) => <View style={{ width, height, borderRadius: radius, backgroundColor: t.colors.skeleton }} />;
   const label = <View style={{ width: '35%', height: 14, borderRadius: t.radius.sm, backgroundColor: t.colors.skeleton }} />;
   const section = (children: ReactNode, top = true) => <View style={{ gap: t.space.sm, marginTop: top ? t.space.xl : 0 }}>{children}</View>;
 
@@ -59,7 +59,7 @@ function TabSkeleton({ tab, pulses }: { tab: TabName; pulses: boolean }) {
           {section(
             block('100%', 280),
           )}
-          {section(<View style={{ width: '100%', aspectRatio: 1, borderRadius: t.radius.md, backgroundColor: t.colors.skeleton }} />)}
+          {section(<View style={{ width: '100%', aspectRatio: 1, borderRadius: t.radius.lg, backgroundColor: t.colors.skeleton }} />)}
         </>
       ) : tab === 'library' ? (
         <View style={{ gap: t.space.xl }}>

@@ -58,7 +58,7 @@ export function DurationField({
             secondStep: step,
             onCommit: (sec) => onChange(sec > 0 ? sec : null),
             onClose: () => setOpen(false),
-            onClear: none && value !== null ? () => onChange(null) : undefined,
+            onClear: none ? () => value !== null && onChange(null) : undefined,
             clearLabel: none,
           });
         }}

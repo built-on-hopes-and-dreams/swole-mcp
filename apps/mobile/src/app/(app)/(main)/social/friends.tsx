@@ -40,6 +40,7 @@ export default function Friends() {
         <View style={{ gap: t.space.md }}>
         <SearchField value={q} onChangeText={setQ} placeholder="Search your friends" accessibilityLabel="Search your friends" />
         {shown!.length === 0 ? <Body tone="muted">No friend matches “{q.trim()}”</Body> : null}
+        {shown!.length ? (
         <NavList>
         {shown!.map((f) => (
           <UserRow
@@ -69,6 +70,7 @@ export default function Friends() {
           />
         ))}
         </NavList>
+        ) : null}
         </View>
       )}
     </SocialScreen>

@@ -10,6 +10,7 @@ import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { haptic } from '../../lib/haptics';
 import { Body, Kicker } from '../Text';
 import { useFloat, useFloatSize } from '../float/FloatHost';
+import { controlRadius } from '../nest';
 import { panelLook } from '../picker/panel';
 import { SetMark } from '../SetMark';
 
@@ -29,7 +30,7 @@ const HOLD_MS = 250;
 /** The hold feedback starts late, so a tap never flashes it. */
 const FEEDBACK_DELAY_MS = 90;
 /** One row of the menu: a finger-sized target. */
-const ROW = 48;
+const ROW = 44;
 /** Around the rows, so the lit one is a pill inside the menu. */
 const INSET = 6;
 const MENU_W = 216;
@@ -275,7 +276,7 @@ function Row<V extends string>({ item, index, hovered, current, onPress }: { ite
   });
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: current }} accessibilityLabel={item.label}>
-      <Animated.View style={[{ height: ROW, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginHorizontal: INSET, paddingHorizontal: t.space.sm, borderRadius: t.radius.pill }, lit]}>
+      <Animated.View style={[{ height: ROW, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginHorizontal: INSET, paddingHorizontal: t.space.sm, borderRadius: controlRadius(t) }, lit]}>
         <SetMark mark={item.mark} color={item.color} />
         <Body weight={current ? '700' : '500'} style={{ flex: 1 }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
           {item.label}

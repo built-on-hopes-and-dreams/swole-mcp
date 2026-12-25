@@ -3,6 +3,7 @@ import { View, type TextStyle, type ViewStyle } from 'react-native';
 import { useTheme, type Theme } from '../theme/ThemeProvider';
 import { GroupRow, useNameColumn, usePlace } from './FormGroup';
 import { InfoButton } from './InfoButton';
+import { controlHeight, controlRadius, tuck } from './nest';
 import { Body, Label } from './Text';
 
 /**
@@ -19,7 +20,6 @@ export function FieldFrame({
   error,
   right,
   trailing,
-  tall,
   labelRef,
   boxRef,
   children,
@@ -34,8 +34,6 @@ export function FieldFrame({
   right?: ReactNode;
   /** In a group: the name takes the row and a short value (a time) stands at its end, for names longer than the names' column. */
   trailing?: boolean;
-  /** The box holds several lines. */
-  tall?: boolean;
   labelRef?: Ref<ComponentRef<typeof View>>;
   boxRef?: Ref<ComponentRef<typeof View>>;
 }>) {
@@ -54,7 +52,7 @@ export function FieldFrame({
     </View>
   );
   const box = (
-    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look, tall }), beside ? { flex: trailing ? undefined : 1, marginRight: t.space.xs - FIELD_PAD } : look === 'plain' ? { marginHorizontal: -FIELD_PAD } : null]}>
+    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), beside ? { flex: trailing ? undefined : 1, marginRight: tuck(t), marginVertical: t.space.nest - t.space.sm } : look === 'plain' ? { marginHorizontal: -FIELD_PAD } : null]}>
       {children}
     </View>
   );
@@ -67,7 +65,7 @@ export function FieldFrame({
     return (
       <GroupRow>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-          <View style={trailing ? { flex: 1 } : { width: column }}>
+          <View style={trailing ? { flex: 1 } : { width: about ? column + ABOUT_W : column }}>
             {name}
             {right}
           </View>
@@ -98,12 +96,13 @@ interface BoxState {
   active?: boolean;
   error?: boolean;
   look?: BoxLook;
-  /** Several lines: too tall for a pill. */
-  tall?: boolean;
 }
 
 /** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else what its look has at rest. */
 export const outline = (t: Theme, { active, error, look = 'outlined' }: BoxState) => (error ? t.colors.danger : active ? t.colors.accent : look === 'outlined' ? t.colors.line : 'transparent');
+
+/** What the ⓘ adds to a name, so its longest word stays whole. */
+const ABOUT_W = 32;
 
 /** From a box's outer edge to its text. */
 export const FIELD_PAD = 16;
@@ -114,10 +113,10 @@ export const fieldBoxStyle = (t: Theme, s: BoxState): ViewStyle => {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.space.sm,
-    minHeight: 44,
+    minHeight: controlHeight(t),
     // The text stays where it is when the outline thickens.
     paddingHorizontal: FIELD_PAD - width,
-    borderRadius: s.tall ? t.radius.lg : t.radius.field,
+    borderRadius: controlRadius(t),
     borderCurve: 'continuous',
     borderWidth: width,
     borderColor: outline(t, s),

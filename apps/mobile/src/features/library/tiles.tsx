@@ -27,13 +27,15 @@ export function ExerciseTile({ exercise: e, stats, favorite, width, onPress }: {
   const url = exerciseImageUrl(e.imagePath, env.supabaseUrl);
   const history = historyLine(stats);
   const art = Math.round(width * 0.72);
+  // The marks on the photo share the center of the card's corners.
+  const corner = t.radius.lg - (t.type.kickerGlyph / 2 + t.space.xs);
   return (
     <Tile width={width} onPress={onPress} accessibilityLabel={[e.name, exerciseLine(e), history, favorite ? 'Favourite' : null].filter(Boolean).join(', ')}>
       <View style={{ height: art, backgroundColor: t.colors.raised, alignItems: 'center', justifyContent: 'center' }}>
         <Glyph name="dumbbell" size={art / 3} color={t.colors.edge} />
         {url ? <Image source={url} cachePolicy="memory-disk" contentFit="cover" transition={t.motion.base} style={StyleSheet.absoluteFill} /> : null}
         {favorite || e.custom ? (
-          <View style={{ position: 'absolute', top: t.space.sm, left: t.space.sm, right: t.space.sm, flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View style={{ position: 'absolute', top: corner, left: corner, right: corner, flexDirection: 'row', justifyContent: 'space-between' }}>
             {e.custom ? <Badge text="Yours" /> : <View />}
             {favorite ? (
               // An agent's change to the favourite (through MCP) lights the star, as on the list's rows.
@@ -74,14 +76,14 @@ function Badge({ text }: { text: string }) {
 }
 
 /**
- * A template on the shelf: how big it is, its name, the exercises in it, and when you last trained it.
+ * A template on the shelf: how big it is, its name, and when you last trained it.
  * `draft`: your unsaved edit. `starter`: a starter plan (templates/choices.ts), not a template of
  * yours, so it says so instead of "Not used yet".
  */
-export function TemplateTile({ template, lastUsed, draft = false, starter = false, width, onPress }: { template: { name: string; exercises: readonly Pick<WorkoutExercise, 'name' | 'sets'>[] }; lastUsed: string | null; draft?: boolean; starter?: boolean; width: number; onPress: () => void }) {
+export function TemplateTile({ template, lastUsed, draft = false, starter = false, width, onPress }: { template: { name: string; exercises: readonly Pick<WorkoutExercise, 'sets'>[] }; lastUsed: string | null; draft?: boolean; starter?: boolean; width: number; onPress: () => void }) {
   const t = useTheme();
   const name = template.name.trim() || 'New template';
-  const when = draft ? 'Not saved yet · continue editing' : starter ? 'Starter plan · open it to make it yours' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
+  const when = draft ? 'Not saved yet' : starter ? 'Starter plan' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
   return (
     <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`} style={{ padding: t.space.md, gap: t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
@@ -92,9 +94,6 @@ export function TemplateTile({ template, lastUsed, draft = false, starter = fals
       </View>
       <Body weight="700" numberOfLines={2} style={{ fontSize: t.type.heading, lineHeight: 22 }}>
         {name}
-      </Body>
-      <Body tone="muted" numberOfLines={2} style={{ flex: 1 }}>
-        {exerciseNames(template.exercises, 3) || 'Add exercises to it in the editor.'}
       </Body>
       <Label tone={draft ? 'accent' : 'muted'} numberOfLines={1}>
         {when}

@@ -21,11 +21,12 @@ export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const began = Date.now();
 export const since = () => Math.round((Date.now() - began) / 1000);
 let step = 0;
-export function picture(name, png = adb(['exec-out', 'screencap', '-p'])) {
+/** `part`: only this much of the screen, [x, y, width, height] in its own pixels, for a close look. */
+export function picture(name, png = adb(['exec-out', 'screencap', '-p']), part) {
   const file = `${String(++step).padStart(2, '0')}-${name}.png`;
   writeFileSync(join(OUT, file), png);
   // A small copy in the log too, so a run can be looked at with nothing but its log (a made-up account; nobody's data).
-  const small = execFileSync('cwebp', ['-quiet', '-q', '60', '-resize', '480', '0', join(OUT, file), '-o', '-'], { maxBuffer: 1 << 26 });
+  const small = execFileSync('cwebp', ['-quiet', '-q', '60', ...(part ? ['-crop', ...part.map((v) => String(Math.round(v)))] : []), '-resize', part ? '720' : '480', '0', join(OUT, file), '-o', '-'], { maxBuffer: 1 << 26 });
   console.log(`picture ${file} data:image/webp;base64,${small.toString('base64')}`);
 }
 

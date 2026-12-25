@@ -20,6 +20,7 @@ import { useUserScope } from '../../../../../user/UserScope';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { GhostButton, PrimaryButton } from '../../../../../ui/Button';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
+import { pageEdge } from '../../../../../ui/page';
 import { PageNote } from '../../../../../ui/PageNote';
 import { useAnchoredPicker } from '../../../../../ui/picker/useAnchoredPicker';
 import { Screen } from '../../../../../ui/Screen';
@@ -139,7 +140,7 @@ export default function TemplateSummary() {
         <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
           <Label>{planSummary(tpl.exercises)}</Label>
           {/* Cards run edge to edge, like in a workout. */}
-          <View style={{ marginHorizontal: -t.space.lg }}>
+          <View style={{ marginHorizontal: -pageEdge(t) }}>
             <PlanEditorProvider value={VIEW}>
               <PlanCards exercises={tpl.exercises} units={units} openIds={openIds} onToggle={toggle} ready={ready} empty="This template has no exercises." />
             </PlanEditorProvider>

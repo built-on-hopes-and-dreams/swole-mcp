@@ -139,7 +139,7 @@ export function PostPhotos({ workout: w, lookup }: { workout: SharedWorkout; loo
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', gap: t.space.xs }}>
       {shown.map((p, i) => (
-        <View key={p.id} style={{ flex: 1, aspectRatio: 1, borderRadius: t.radius.sm, overflow: 'hidden', backgroundColor: t.colors.raised }}>
+        <View key={p.id} style={{ flex: 1, aspectRatio: 1, borderRadius: t.radius.md, overflow: 'hidden', backgroundColor: t.colors.raised }}>
           <Image source={p.url} cachePolicy="memory-disk" contentFit="cover" transition={t.motion.base} style={StyleSheet.absoluteFill} />
           {i === shown.length - 1 && more > 0 ? (
             <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.scrim }]}>

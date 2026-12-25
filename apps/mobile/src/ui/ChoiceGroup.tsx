@@ -4,6 +4,7 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { Radio } from './Radio';
 import { RowLine } from './FormGroup';
 import { Section } from './Section';
+import { rowHeight } from './nest';
 import { Body, Label } from './Text';
 
 export interface Choice<V extends string> {
@@ -52,7 +53,7 @@ export function ChoiceGroup<V extends string>({
               flexDirection: 'row',
               alignItems: 'center',
               gap: t.space.md,
-              minHeight: 52,
+              minHeight: rowHeight(t),
               paddingVertical: t.space.sm,
               paddingHorizontal: t.space.md,
               backgroundColor: pressed ? t.colors.raised : 'transparent',

@@ -34,7 +34,7 @@ export default function PhotosScreen() {
     </View>
   );
   return (
-    <Screen title="Progress photos" footer={footer}>
+    <Screen title="Progress photos" about="Only you can see these." footer={footer}>
       <PhotoGate>
         <View style={{ gap: t.space.lg }}>
           <ChipWrap label="Pose">

@@ -22,6 +22,7 @@ import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
 import { WORKOUT, planFields } from '../../../../../features/live/fields';
 import { GhostButton } from '../../../../../ui/Button';
 import { NavList, NavRow } from '../../../../../ui/NavRow';
+import { pageEdge } from '../../../../../ui/page';
 import { PageNote } from '../../../../../ui/PageNote';
 import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
@@ -133,7 +134,7 @@ export default function WorkoutDetail() {
           </LiveMark>
         ) : null}
 
-        <View style={{ marginTop: t.space.lg, marginHorizontal: -t.space.lg }}>
+        <View style={{ marginTop: t.space.lg, marginHorizontal: -pageEdge(t) }}>
           <PlanEditorProvider value={view}>
             <PlanCards exercises={w.exercises} units={units} openIds={openIds} onToggle={toggle} ready={ready} empty="No sets were logged." />
           </PlanEditorProvider>

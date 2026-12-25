@@ -22,7 +22,6 @@ import { Dimmed, FocusDimProvider } from '../../../../../ui/focus/FocusDim';
 import { KeypadScrollView } from '../../../../../ui/keypad/KeypadScrollView';
 import { NoteField } from '../../../../../ui/NoteField';
 import { ReorderProvider } from '../../../../../ui/reorder/Reorder';
-import { PageGlow } from '../../../../../ui/PageGlow';
 import { Body, Display, Label } from '../../../../../ui/Text';
 import { useShake } from '../../../../../ui/useShake';
 import { ChangedElsewhere } from '../../../../../ui/ChangedElsewhere';
@@ -146,7 +145,6 @@ export default function TemplateEditor() {
       <ReorderProvider keys={keys} renderRow={renderRow} onMove={actions.moveExercise} action="reorder">
         <FocusDimProvider>
           <View style={{ flex: 1, paddingTop: insets.top }}>
-            <PageGlow />
             <AgentEditScope editing={agent.editing} shown={agent.shown} what="template" style={{ flex: 1 }}>
               <View style={{ paddingHorizontal: t.space.md, paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line, gap: t.space.xs }}>
                 <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, height: BAR_H }}>
@@ -287,7 +285,6 @@ function NothingOpen() {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, paddingTop: insets.top + t.space.xl, paddingHorizontal: t.space.lg, gap: t.space.md }}>
-      <PageGlow />
       <Display size={28}>Nothing to edit</Display>
       <Body tone="muted">This template was saved or closed.</Body>
       <GhostButton label="Templates" onPress={() => router.replace('/library/templates')} />

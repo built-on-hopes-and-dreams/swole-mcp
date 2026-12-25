@@ -5,7 +5,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { useDialog } from '../../ui/dialog/DialogHost';
-import { Card } from '../../ui/Card';
+import { Card, CardActions } from '../../ui/Card';
 import { AgentRow } from '../live/AgentRow';
 import { useUserScope } from '../../user/UserScope';
 import { quiet } from './actions';
@@ -50,10 +50,10 @@ export function ProposedPlans({ plans, units, hide }: { plans: readonly Plan[]; 
               {reasons.map((r) => (
                 <Label key={r}>{r}</Label>
               ))}
-              <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+              <CardActions>
                 <GhostButton label="Confirm" tone="accent" solid style={{ flex: 1 }} onPress={() => void confirm(p)} />
                 <GhostButton label="Edit" style={{ flex: 1 }} onPress={() => router.push({ pathname: '/diet/targets', params: { edit: p.id } })} />
-              </View>
+              </CardActions>
             </Card>
           </AgentRow>
         );

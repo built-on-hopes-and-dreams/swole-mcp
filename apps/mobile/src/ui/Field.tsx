@@ -22,7 +22,7 @@ export function Field({ label, about, hint, error, right, leading, trailing, ref
   const grouped = usePlace() !== 'none';
   const [focused, setFocused] = useState(false);
   return (
-    <FieldFrame label={label} about={about} active={focused} hint={hint} error={error} right={right} tall={p.multiline}>
+    <FieldFrame label={label} about={about} active={focused} hint={hint} error={error} right={right}>
       {leading}
       <TextInput
         accessibilityLabel={label}
