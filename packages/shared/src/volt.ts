@@ -17,6 +17,7 @@ export const VOLT_COLORS: ThemeSourceColors = {
   accent: '#CCFF00',
   accentEnd: '#8CFF2E',
   onAccent: '#08090B',
+  cool: '#2E9BFF',
   danger: '#FF6B78',
   success: '#2EE6FF',
   onSuccess: '#08090B',

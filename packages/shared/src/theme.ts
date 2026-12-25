@@ -50,6 +50,8 @@ export interface ThemeTokens {
     glass: string;
     /** Glass's rim, and the light along its top edge. Derived. */
     glassEdge: string;
+    /** The cool light beside the accent's in a page's background (ui/PageGlow). */
+    cool: string;
     /** Skeleton block base colour. */
     skeleton: string;
     /** Tint laid over blurred content behind popovers (include alpha). */
@@ -97,6 +99,11 @@ export interface ThemeTokens {
     typeBox: { fill: number; border: number; pressed: number };
     /** Floating glass (ui/Glass): how strongly it blurs what is under it (0–100). */
     glassBlur: number;
+    /**
+     * The soft lights behind every page (ui/PageGlow): where each is (shares of the page), its radius as a share of
+     * the page's width, and how strong it is at its middle (0–1). Faint: text lies on them.
+     */
+    pageGlow: readonly { color: 'accent' | 'cool'; x: number; y: number; radius: number; strength: number }[];
     /** Thickness of a progress rail: the active workout's exercise rail. */
     rail: number;
     /**

@@ -19,6 +19,8 @@ const down = async (name, by) => {
 };
 
 await use(async () => {
+  picture('dashboard');
+  await down('dashboard-scrolled', 0.45);
   await show('timer', '/workout/timer-edit', /^Mode$/);
   tap(await find(/^Mode: /));
   await wait(1200);
@@ -33,6 +35,7 @@ await use(async () => {
   picture('timer-set');
   await down('timer-lower', 0.45);
   await show('timers', '/workout/timers', /^New timer$/);
+  await show('library', '/library', /^Templates$/);
   await show('food-new', '/diet/food', /^Values$/);
   await down('food-new-lower', 0.45);
   await show('meal', '/diet/meal', /^Name$/);

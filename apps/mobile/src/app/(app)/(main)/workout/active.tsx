@@ -47,6 +47,7 @@ import { SlideToConfirm } from '../../../../ui/SlideToConfirm';
 import { ReorderProvider } from '../../../../ui/reorder/Reorder';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { glow } from '../../../../ui/energy';
+import { PageGlow } from '../../../../ui/PageGlow';
 import { Body, Display, Kicker, Label } from '../../../../ui/Text';
 import { MEDAL_NAMES, Medal } from '../../../../ui/Medal';
 import { useLiveRecordCount } from '../../../../features/performance/hooks';
@@ -156,9 +157,9 @@ export default function ActiveWorkout() {
           pointerEvents={leaving ? 'none' : 'auto'}
           style={{
             flex: 1,
-            backgroundColor: t.colors.canvas,
           }}
         >
+          <PageGlow />
           <Header workout={w} units={units} topInset={insets.top} />
           {/* Set inputs use the app keypad; this keeps the focused one above it. */}
           <KeypadScrollView
@@ -478,12 +479,12 @@ function NothingRunning() {
     <View
       style={{
         flex: 1,
-        backgroundColor: t.colors.canvas,
         paddingTop: insets.top + t.space.xl,
         paddingHorizontal: t.space.lg,
         gap: t.space.md,
       }}
     >
+      <PageGlow />
       <Display size={28}>No workout running</Display>
       <GhostButton label="Home" onPress={() => router.dismissTo('/')} />
     </View>

@@ -8,6 +8,7 @@ import { FloatingHeader, headerRoom, type HeaderProps } from './FloatingHeader';
 import { KeypadScrollView } from './keypad/KeypadScrollView';
 import { fieldClearance, useKeyboardLift } from './keyboard/covered';
 import { pageEdge } from './page';
+import { PageGlow } from './PageGlow';
 import { useOverlayInset } from './overlayInset';
 
 /**
@@ -20,6 +21,8 @@ import { useOverlayInset } from './overlayInset';
  *
  * With a `title` the page has a floating glass header (ui/FloatingHeader): it scrolls under the header and the
  * status bar, and starts below them.
+ *
+ * It lies on the soft lights every page has (ui/PageGlow).
  *
  * Keyboard (ui/keyboard/covered): the footer rides on top of it, and the focused field scrolls clear of
  * both. A non-scrolling screen's content ends at the footer, so its own list shrinks. `refresh` adds pull-down refresh for server data.
@@ -74,12 +77,16 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
       {title ? (
         <>
           <BlurTargetView ref={page} style={{ flex: 1, backgroundColor: t.colors.canvas }}>
+            <PageGlow />
             {content}
           </BlurTargetView>
           <FloatingHeader title={title} mark={mark} about={about} action={action} root={root} over={page} />
         </>
       ) : (
-        content
+        <>
+          <PageGlow />
+          {content}
+        </>
       )}
       {footer ? (
         <Animated.View
