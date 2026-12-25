@@ -2,6 +2,7 @@ import { useRef, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
+import { cardLook } from './energy';
 import { Body, Label } from './Text';
 import { TILE_GAP, tileLayout } from './tiles';
 import { usePageWidth } from './page';
@@ -68,8 +69,6 @@ function Tile({ tile: { glyph, title, value, onPress, picks, tone }, stacked }: 
     minHeight: 48,
     paddingHorizontal: 10,
     paddingVertical: t.space.sm,
-    borderRadius: t.radius.lg,
-    borderWidth: t.effects.hairline,
   } as const;
   const inside: ReactNode = (
     <>
@@ -88,7 +87,7 @@ function Tile({ tile: { glyph, title, value, onPress, picks, tone }, stacked }: 
   if (!onPress)
     return (
       <View style={{ flex: 1 }}>
-        <View accessible accessibilityLabel={value ? `${title}: ${value}` : title} style={{ ...frame, borderColor: 'transparent', backgroundColor: t.colors.surface }}>
+        <View accessible accessibilityLabel={value ? `${title}: ${value}` : title} style={{ ...frame, ...cardLook(t) }}>
           {inside}
         </View>
       </View>
@@ -99,7 +98,7 @@ function Tile({ tile: { glyph, title, value, onPress, picks, tone }, stacked }: 
         accessibilityRole="button"
         accessibilityLabel={value ? `${title}: ${value}` : title}
         onPress={() => box.current?.measureInWindow((x, y, width, height) => onPress({ x, y, width, height }))}
-        style={({ pressed }) => ({ ...frame, borderColor: pressed ? t.colors.accent : 'transparent', backgroundColor: pressed ? t.colors.accentSoft : t.colors.raised })}
+        style={({ pressed }) => ({ ...frame, ...cardLook(t, pressed) })}
       >
         {inside}
       </Pressable>

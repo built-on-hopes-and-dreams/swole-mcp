@@ -22,6 +22,17 @@ export const accentFill = (t: Theme, pressed = false): ViewStyle =>
         backgroundImage: `linear-gradient(${t.effects.gradientAngle}deg, ${t.colors.accent}, ${t.colors.accentEnd})`,
       };
 
+/** What lifts a thing off the page: a soft shadow under it and a faint light along its top edge. */
+const lift = (t: Theme) => `0 ${t.effects.elevation.drop}px ${t.effects.elevation.blur}px ${t.colors.shade}, inset 0 1px 0 ${t.colors.topLight}`;
+
+/** The one look of every card, group and tile (ADR 0074): a rounded surface raised off the page, never outlined. */
+export const cardLook = (t: Theme, pressed = false): ViewStyle => ({
+  borderRadius: t.radius.lg,
+  borderCurve: 'continuous',
+  backgroundColor: pressed ? t.colors.raised : t.colors.surface,
+  boxShadow: lift(t),
+});
+
 /** Light thrown around a lit thing, in the theme's glow colour, at one of the theme's glow sizes. */
 export const glow = (t: Theme, size: keyof Theme['effects']['glow']): ViewStyle => ({ boxShadow: `0 0 ${t.effects.glow[size]}px ${t.colors.glow}` });
 

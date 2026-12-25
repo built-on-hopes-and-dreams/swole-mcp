@@ -11,6 +11,7 @@ import { IconAction } from '../../ui/IconAction';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { Skeleton } from '../../ui/Skeleton';
 import { StatCell, type Stat } from '../../ui/StatStrip';
+import { cardLook } from '../../ui/energy';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { useExerciseLookup } from '../exercises/catalog';
 import type { LibraryExercise } from '../exercises/library';
@@ -198,7 +199,7 @@ export const FeedCard = memo(function FeedCard({ item, units, onCheer, open = tr
   const whole = !item.share || item.share.kind === 'workout';
   const catalog = usePostCatalog();
   return (
-    <View style={{ padding: t.space.md, gap: t.space.md, borderRadius: t.radius.lg, backgroundColor: t.colors.surface }}>
+    <View style={{ padding: t.space.md, gap: t.space.md, ...cardLook(t) }}>
       <Pressable
         onPress={() => router.push({ pathname: '/social/u/[username]', params: { username: item.owner.username } })}
         accessibilityRole="button"
@@ -252,7 +253,7 @@ export function FeedSkeleton() {
   return (
     <View accessibilityLabel="Loading posts" style={{ gap: t.space.md, marginTop: t.space.md }}>
       {[0, 1].map((i) => (
-        <View key={i} style={{ gap: t.space.md, padding: t.space.md, borderRadius: t.radius.lg, backgroundColor: t.colors.surface }}>
+        <View key={i} style={{ gap: t.space.md, padding: t.space.md, ...cardLook(t) }}>
           <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
             <Skeleton width={36} height={36} style={{ borderRadius: 18 }} />
             <Skeleton width="45%" height={16} />

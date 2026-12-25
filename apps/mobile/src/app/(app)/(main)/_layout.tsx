@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
-import { ActiveWorkoutBar, useWorkoutBarSpace } from '../../../features/workout/ActiveWorkoutBar';
+import { ActiveWorkoutBar, useBottomSpace } from '../../../features/workout/ActiveWorkoutBar';
 import { NotificationsHost } from '../../../features/notifications/NotificationsHost';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { DRAWER_SCREEN } from '../../../ui/drawer/Drawer';
@@ -57,5 +57,5 @@ export default function MainLayout() {
 
 /** Tells screens how much the workout bar covers. Re-renders with the route; its children don't. */
 function BarSpace({ children }: { children: ReactNode }) {
-  return <OverlayInsetProvider value={useWorkoutBarSpace()}>{children}</OverlayInsetProvider>;
+  return <OverlayInsetProvider value={useBottomSpace('screen')}>{children}</OverlayInsetProvider>;
 }

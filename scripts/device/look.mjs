@@ -20,6 +20,8 @@ const down = async (name, by) => {
 
 await use(async () => {
   picture('dashboard');
+  await down('dashboard-scrolled', 0.45);
+  await show('library', '/library', /^Templates$/);
   await show('new-timer', '/workout/timer-edit', /^Mode$/);
   tap(await find(/^Name$/, { kind: 'EditText' }));
   await wait(1500);

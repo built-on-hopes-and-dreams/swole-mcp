@@ -1,5 +1,6 @@
 import { createContext, use, type PropsWithChildren } from 'react';
 import { View, useWindowDimensions } from 'react-native';
+import { cardLook } from './energy';
 import { useTheme } from '../theme/ThemeProvider';
 
 /**
@@ -17,9 +18,11 @@ export function FormGroup({ children }: PropsWithChildren) {
   if (usePlace() !== 'none') return children;
   return (
     <PlaceContext value="group">
-      <View style={{ borderRadius: t.radius.lg, borderCurve: 'continuous', backgroundColor: t.colors.surface, overflow: 'hidden' }}>
+      <View style={cardLook(t)}>
         {/* The first row's line falls outside the group. */}
-        <View style={{ marginTop: -t.effects.hairline }}>{children}</View>
+        <View style={{ borderRadius: t.radius.lg, overflow: 'hidden' }}>
+          <View style={{ marginTop: -t.effects.hairline }}>{children}</View>
+        </View>
       </View>
     </PlaceContext>
   );
@@ -31,10 +34,10 @@ export function FieldStack({ children }: PropsWithChildren) {
   return <View style={{ gap: usePlace() === 'none' ? t.space.lg : 0 }}>{children}</View>;
 }
 
-/** The line above a row, from its text to the group's edge. */
+/** The line above a row, as wide as what the row holds. */
 export function RowLine() {
   const t = useTheme();
-  return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: t.space.md, right: 0, height: t.effects.hairline, backgroundColor: t.colors.line }} />;
+  return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: t.space.md, right: t.space.md, height: t.effects.hairline, backgroundColor: t.colors.line }} />;
 }
 
 /** One row of a group. On a page, or inside another row, only what it holds. */

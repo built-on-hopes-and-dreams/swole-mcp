@@ -6,6 +6,7 @@ import type { Engine } from '../../data/engine';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useUserScope } from '../../user/UserScope';
 import { refusalText } from './refusals';
+import { cardLook } from '../../ui/energy';
 import { Body, Label } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
 
@@ -62,7 +63,7 @@ export function WaitingOnSync({ style }: { style?: object }) {
       {waiting.map((w) => (
         <View
           key={w.changeId}
-          style={{ gap: t.space.xs, padding: t.space.md, borderRadius: t.radius.lg, backgroundColor: t.colors.surface }}
+          style={{ gap: t.space.xs, padding: t.space.md, ...cardLook(t) }}
         >
           <Body>{commandByName(w.command)?.title ?? w.command}</Body>
           <Body tone="muted">What it changes was removed here or on another device. It shows again, or moves to Couldn't sync, once Swole has synced.</Body>
@@ -104,7 +105,7 @@ export function CouldntSync({ style }: { style?: object }) {
       {rejected.map((r) => (
         <View
           key={r.changeId}
-          style={{ gap: t.space.xs, padding: t.space.md, borderRadius: t.radius.lg, backgroundColor: t.colors.surface }}
+          style={{ gap: t.space.xs, padding: t.space.md, ...cardLook(t) }}
         >
           <Body>{commandByName(r.command)?.title ?? r.command}</Body>
           <Body tone="muted">{local.get(r.changeId) ?? refusalText(r.error)}</Body>

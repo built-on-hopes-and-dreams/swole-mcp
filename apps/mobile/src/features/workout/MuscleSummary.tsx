@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { addWork, evenWork, muscleStimulus, stimulusByGroup, stimulusByMuscle, type MuscleGroupStimulus, sideText, type MuscleShare, type SideWork, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
-import { accentFill } from '../../ui/energy';
+import { accentFill, cardLook } from '../../ui/energy';
 import { Collapsible } from '../../ui/Collapsible';
 import { draggedOffset, settledPage } from '../../ui/pages/settle';
 import { Body, Kicker, Label } from '../../ui/Text';
@@ -131,7 +131,7 @@ export function MuscleSummary({
   const placed = (i: number) => (i === page ? { marginLeft: width * i } : { position: 'absolute' as const, top: 0, left: width * i });
 
   return (
-    <View style={[{ overflow: 'hidden' }, framed ? { backgroundColor: t.colors.surface, borderRadius: t.radius.lg } : null]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+    <View style={[{ overflow: 'hidden' }, framed ? cardLook(t) : null]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       <Pressable
         onPress={() => setOpen((v) => !v)}
         disabled={!ready}

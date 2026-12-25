@@ -3,6 +3,7 @@ import { RefreshControl, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { withAlpha } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 import { FloatingHeader, headerRoom, type HeaderProps } from './FloatingHeader';
 import { KeypadScrollView } from './keypad/KeypadScrollView';
@@ -16,8 +17,8 @@ import { useOverlayInset } from './overlayInset';
  * pinned under the content (primary action). Top inset sits on the container so nothing scrolls
  * under the status bar. Scroll content and the footer clear anything floating at the bottom (the
  * In progress workout bar, ui/overlayInset); a non-scrolling screen's own list does that itself.
- * When the content runs under the footer, a hairline and a little air separate the two, so the
- * last card never looks glued to the button.
+ * The footer floats: the page runs on behind it, darkening toward the bottom edge, and pads its end by the
+ * footer's height, so its last row scrolls clear. A non-scrolling page's own list ends above it.
  *
  * With a `title` the page has a floating glass header (ui/FloatingHeader): it scrolls under the header and the
  * status bar, and starts below them.
@@ -34,8 +35,6 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
   const pad = { paddingHorizontal: pageEdge(t) };
   const page = useRef<ComponentRef<typeof View>>(null);
   const covered = title ? headerRoom(t, insets.top) : 0;
-  const size = useRef({ viewport: 0, content: 0 });
-  const [under, setUnder] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const pull = refresh
     ? () => {
@@ -50,22 +49,13 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
   const [footerHeight, setFooterHeight] = useState(0);
   const riding = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.value }] }));
   const shrinking = useAnimatedStyle(() => ({ paddingBottom: lift.value }));
-  const measure = () => setUnder(size.current.content > size.current.viewport + 1);
   const content = scroll ? (
     <KeypadScrollView
       covered={covered}
       bottomOffset={fieldClearance({ air: t.space.lg, footer: footer ? footerHeight - hidden : 0 })}
       keyboardShouldPersistTaps="handled"
       refreshControl={pull ? <RefreshControl refreshing={refreshing} progressViewOffset={covered} onRefresh={pull} tintColor={t.colors.inkMuted} colors={[t.colors.accent]} progressBackgroundColor={t.colors.surface} /> : undefined}
-      onLayout={(e) => {
-        size.current.viewport = e.nativeEvent.layout.height;
-        measure();
-      }}
-      onContentSizeChange={(_w, h) => {
-        size.current.content = h;
-        measure();
-      }}
-      contentContainerStyle={{ flexGrow: 1, paddingTop: title ? covered + t.space.lg : t.space.md, paddingBottom: t.space.lg + (footer ? 0 : Math.max(overlay, insets.bottom)), ...pad }}
+      contentContainerStyle={{ flexGrow: 1, paddingTop: title ? covered + t.space.lg : t.space.md, paddingBottom: t.space.lg + (footer ? footerHeight : Math.max(overlay, insets.bottom)), ...pad }}
     >
       {children}
     </KeypadScrollView>
@@ -90,16 +80,15 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
       )}
       {footer ? (
         <Animated.View
+          pointerEvents="box-none"
           onLayout={(e) => setFooterHeight(e.nativeEvent.layout.height)}
           style={[
             {
               ...pad,
-              paddingTop: under ? t.space.md : t.space.sm,
+              paddingTop: t.space.lg,
               paddingBottom: rest,
-              borderTopWidth: 1,
-              borderColor: under ? t.colors.line : 'transparent',
-              backgroundColor: t.colors.canvas,
             },
+            scroll ? { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundImage: `linear-gradient(180deg, ${withAlpha(t.colors.canvas, 0)}, ${withAlpha(t.colors.canvas, t.effects.footerShade)})` } : null,
             scroll ? riding : null,
           ]}
         >

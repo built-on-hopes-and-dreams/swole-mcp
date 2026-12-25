@@ -16,6 +16,7 @@ import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
 import { SupersetSheet } from './SupersetSheets';
 import { ReorderHandle } from '../../ui/reorder/Reorder';
 import { useRevealAbovePad } from '../../ui/keypad/KeypadScrollView';
+import { cardLook } from '../../ui/energy';
 import { Body, Label } from '../../ui/Text';
 import { Skeleton } from '../../ui/Skeleton';
 import { LiveMark } from '../../ui/AgentEdit';
@@ -33,16 +34,15 @@ import { TimeSetAction } from './TimeSetAction';
 /**
  * Each exercise is its own panel (ADR 0045): a rounded surface a little in from the screen edge, so
  * cards read as cards and the gap between them separates exercises. The outline says where the card
- * stands: quiet when closed, brighter when open, green once every set is done. Corners follow the
+ * stands: none when closed, brighter when open, green once every set is done. Corners follow the
  * set rows inside (row radius plus the padding around them).
  */
 export function cardPanel(t: Theme, state: 'closed' | 'open' | 'complete'): ViewStyle {
   return {
     marginHorizontal: t.space.xs,
-    backgroundColor: t.colors.surface,
-    borderRadius: t.radius.sm + t.space.sm,
+    ...cardLook(t),
     borderWidth: t.effects.stroke,
-    borderColor: state === 'complete' ? withAlpha(t.colors.done, t.effects.typeBox.border) : state === 'open' ? t.colors.edge : t.colors.line,
+    borderColor: state === 'complete' ? withAlpha(t.colors.done, t.effects.typeBox.border) : state === 'open' ? t.colors.edge : 'transparent',
   };
 }
 /** A card's header, which opens it: the press highlight runs its full width and keeps the card's top corners (all four while it is closed). */
@@ -52,10 +52,10 @@ export const cardHeader = (t: Theme, open: boolean, pressed: boolean): ViewStyle
   gap: ROW_GAP,
   paddingVertical: t.space.sm,
   paddingHorizontal: t.space.sm,
-  borderTopLeftRadius: t.radius.sm + t.space.sm,
-  borderTopRightRadius: t.radius.sm + t.space.sm,
-  borderBottomLeftRadius: open ? 0 : t.radius.sm + t.space.sm,
-  borderBottomRightRadius: open ? 0 : t.radius.sm + t.space.sm,
+  borderTopLeftRadius: t.radius.lg,
+  borderTopRightRadius: t.radius.lg,
+  borderBottomLeftRadius: open ? 0 : t.radius.lg,
+  borderBottomRightRadius: open ? 0 : t.radius.lg,
   backgroundColor: pressed ? t.colors.raised : 'transparent',
 });
 

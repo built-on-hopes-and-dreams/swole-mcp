@@ -9,6 +9,7 @@ import { Chip } from '../../ui/Chip';
 import { LineChart } from '../../ui/LineChart';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { TextButton } from '../../ui/TextButton';
+import { cardLook } from '../../ui/energy';
 import { Body, Figure, Label } from '../../ui/Text';
 import { shortDate } from '../exercises/present';
 import { LIBRARY_TABLES } from '../exercises/library';
@@ -182,7 +183,7 @@ function SeriesView({
       </View>
 
       {hit?.live ? (
-        <View style={{ padding: t.space.md, gap: t.space.xs, borderRadius: t.radius.sm, backgroundColor: t.colors.surface }}>
+        <View style={{ padding: t.space.md, gap: t.space.xs, ...cardLook(t) }}>
           <Label>In progress</Label>
           <RunningName />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
@@ -192,7 +193,7 @@ function SeriesView({
           <TextButton label="Back to workout" glyph="arrow.forward" onPress={onResume} />
         </View>
       ) : hit ? (
-        <View style={{ padding: t.space.md, gap: t.space.xs, borderRadius: t.radius.sm, backgroundColor: t.colors.surface }}>
+        <View style={{ padding: t.space.md, gap: t.space.xs, ...cardLook(t) }}>
           <Label>{shortDate(hit.point.at)}</Label>
           <Body weight="700" numberOfLines={1}>{names.get(hit.point.workoutId) ?? 'Workout'}</Body>
           <Body style={{ fontVariant: ['tabular-nums'] }}>{`${d.label}: ${fmt(hit.point.value)}`}</Body>

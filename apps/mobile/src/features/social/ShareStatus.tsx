@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { AUDIENCE_LABELS, PRIVACY_KINDS, PRIVACY_KIND_LABELS, effectiveAudience, type Audience, type GlyphSlot, type MyPrivacyResponse, type PrivacyKind } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Skeleton } from '../../ui/Skeleton';
+import { cardLook } from '../../ui/energy';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { usePrivacy } from './data';
 import { AUDIENCE_GLYPHS } from './present';
@@ -44,10 +45,7 @@ export function ShareStatus() {
       style={({ pressed }) => ({
         gap: t.space.sm,
         padding: t.space.md,
-        borderRadius: t.radius.sm,
-        borderWidth: t.effects.stroke,
-        borderColor: t.colors.line,
-        backgroundColor: pressed ? t.colors.raised : t.colors.surface,
+        ...cardLook(t, pressed),
       })}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>

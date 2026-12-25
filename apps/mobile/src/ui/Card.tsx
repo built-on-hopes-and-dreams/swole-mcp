@@ -1,19 +1,20 @@
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
+import { cardLook } from './energy';
 import { Display, Label } from './Text';
 
 /**
- * A card's frame (the lifestyle cards, plan and stack cards): surface, the lg radius and
- * padding, its parts `gap` apart. With `onPress` the whole card is one button that lifts to
+ * A card's frame (the lifestyle cards, plan and stack cards): the raised surface and
+ * its padding, its parts `gap` apart. With `onPress` the whole card is one button that lifts to
  * `raised` while pressed; `label` names it for screen readers.
  */
 export function Card({ gap = 'sm', onPress, label, children }: { gap?: 'sm' | 'md'; onPress?: () => void; label?: string; children: ReactNode }) {
   const t = useTheme();
-  const frame = { gap: t.space[gap], padding: t.space.md, borderRadius: t.radius.lg, borderCurve: 'continuous' as const };
-  if (!onPress) return <View style={{ ...frame, backgroundColor: t.colors.surface }}>{children}</View>;
+  const frame = { gap: t.space[gap], padding: t.space.md };
+  if (!onPress) return <View style={{ ...frame, ...cardLook(t) }}>{children}</View>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ ...frame, backgroundColor: pressed ? t.colors.raised : t.colors.surface })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => ({ ...frame, ...cardLook(t, pressed) })}>
       {children}
     </Pressable>
   );

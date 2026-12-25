@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { formatSI, type GlyphSlot, type ResolvedUnits } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
-import { accentFill, textGlow } from '../../ui/energy';
+import { accentFill, textGlow, cardLook } from '../../ui/energy';
 import { Medal } from '../../ui/Medal';
 import { Body, Display, Figure, Kicker, Label } from '../../ui/Text';
 import type { ExerciseLine } from './recap';
@@ -15,7 +15,7 @@ export function RecapBlock({ index, fresh, framed = true, children }: PropsWithC
   return (
     <Animated.View
       entering={fresh ? FadeInDown.delay(t.motion.base + t.motion.fast * index).duration(t.motion.slow) : undefined}
-      style={framed ? { backgroundColor: t.colors.surface, borderRadius: t.radius.lg, borderWidth: t.effects.stroke, borderColor: t.colors.line, padding: t.space.md, gap: t.space.sm } : undefined}
+      style={framed ? { ...cardLook(t), padding: t.space.md, gap: t.space.sm } : undefined}
     >
       {children}
     </Animated.View>
@@ -93,7 +93,7 @@ export function Fact({ glyph, label, value, line }: { glyph: GlyphSlot; label: s
     <View
       accessible
       accessibilityLabel={[label, value, line].filter(Boolean).join(', ')}
-      style={{ flex: 1, backgroundColor: t.colors.surface, borderRadius: t.radius.lg, borderWidth: t.effects.stroke, borderColor: t.colors.line, padding: t.space.md, gap: t.space.xs }}
+      style={{ flex: 1, ...cardLook(t), padding: t.space.md, gap: t.space.xs }}
     >
       <BlockHead glyph={glyph} text={label} />
       <Display size={22} numberOfLines={2}>

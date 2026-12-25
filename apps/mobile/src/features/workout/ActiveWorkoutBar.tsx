@@ -30,21 +30,24 @@ function barBottom(path: string, safeBottom: number, gap: number) {
   return isTabPath(path) ? CONTROL_PANE_HEIGHT + safeBottom + gap : safeBottom + gap;
 }
 
+/** How much of a tab page's bottom is covered: by the tabs' control pane with its raised button, or, higher, by the bar docked over it. */
+const tabSpace = (bar: boolean, safeBottom: number, gap: number) => CONTROL_PANE_HEIGHT + safeBottom + (bar ? BAR_HEIGHT + 2 * gap : CONTROL_PANE_LIFT);
+
 /**
- * How much of the bottom of the current screen the bar covers, plus a gap: what lists and screens
- * pad by (ui/overlayInset). Tab screens already end LIFT above the control pane, so only the bar and
- * its gap, less that lift, count there.
+ * How much of the bottom of the current screen something floating covers, plus a gap: what lists and
+ * screens pad by (ui/overlayInset). `of: 'tabs'`: for the tab pages alone, which keep theirs while a
+ * screen is open over them, so nothing in them moves as it comes and goes.
  */
-export function useWorkoutBarSpace(): number {
+export function useBottomSpace(of: 'screen' | 'tabs'): number {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const path = usePathname();
   const running = useActiveWorkout((s) => !!s.workout);
-  const last = useRef(0);
-  if (isDrawerPath(path)) return last.current;
-  const space = barHidden(path, running) ? 0 : isTabPath(path) ? BAR_HEIGHT + 2 * t.space.md - CONTROL_PANE_LIFT : insets.bottom + BAR_HEIGHT + 2 * t.space.md;
-  last.current = space;
-  return space;
+  const last = useRef(of === 'tabs' ? tabSpace(false, insets.bottom, t.space.md) : 0);
+  if (isDrawerPath(path) || (of === 'tabs' && !isTabPath(path))) return last.current;
+  const bar = !barHidden(path, running);
+  last.current = isTabPath(path) ? tabSpace(bar, insets.bottom, t.space.md) : bar ? insets.bottom + BAR_HEIGHT + 2 * t.space.md : 0;
+  return last.current;
 }
 
 export function ActiveWorkoutBar() {
@@ -72,7 +75,7 @@ export function ActiveWorkoutBar() {
         right: t.space.md,
         bottom: barBottom(path, insets.bottom, t.space.md),
         height: BAR_HEIGHT,
-        borderRadius: t.radius.sm,
+        borderRadius: t.radius.lg,
         backgroundColor: pressed ? t.colors.raised : t.colors.surface,
         // A running workout is live state: outlined in the accent with its glow (ADR 0032).
         borderWidth: t.effects.stroke,

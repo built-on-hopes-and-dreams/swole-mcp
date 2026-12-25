@@ -1,7 +1,7 @@
 import type { PropsWithChildren, ReactNode } from 'react';
 import { Pressable, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
-import { AnimatedPressable, usePressed } from '../../ui/energy';
+import { AnimatedPressable, usePressed, cardLook } from '../../ui/energy';
 import { pageEdge, usePageWidth } from '../../ui/page';
 import { SectionTitle } from '../../ui/SectionTitle';
 import { Body, Label } from '../../ui/Text';
@@ -41,9 +41,9 @@ function ShelfRow({ children }: PropsWithChildren) {
       horizontal
       showsHorizontalScrollIndicator={false}
       decelerationRate="fast"
-      style={{ flexGrow: 0, marginHorizontal: -pageEdge(t), marginVertical: -t.space.sm }}
-      // Room above and below the cards for an agent's tag and glow, which sit just outside a card.
-      contentContainerStyle={{ gap: t.space.sm + t.space.xs, paddingHorizontal: pageEdge(t), paddingVertical: t.space.sm, alignItems: 'stretch' }}
+      style={{ flexGrow: 0, marginHorizontal: -pageEdge(t), marginTop: -t.space.md, marginBottom: -t.space.xl }}
+      // Room above and below the cards for their shadows, and for an agent's tag and glow just outside a card.
+      contentContainerStyle={{ gap: t.space.sm + t.space.xs, paddingHorizontal: pageEdge(t), paddingTop: t.space.md, paddingBottom: t.space.xl, alignItems: 'stretch' }}
     >
       {children}
     </ScrollView>
@@ -78,12 +78,10 @@ export function Tile({
         {
           width,
           flexGrow: 1,
-          borderRadius: t.radius.lg,
-          borderCurve: 'continuous',
           borderWidth: t.effects.stroke,
           borderColor: accent ? t.colors.accent : 'transparent',
-          backgroundColor: press.pressed ? t.colors.raised : t.colors.surface,
           overflow: 'hidden',
+          ...cardLook(t, press.pressed),
         },
         style,
         press.style,
@@ -104,9 +102,7 @@ export function NewTile({ width, label, line, onPress }: { width: number; label:
       onPress={onPress}
       style={({ pressed }) => ({
         width,
-        borderRadius: t.radius.lg,
-        borderCurve: 'continuous',
-        backgroundColor: pressed ? t.colors.raised : t.colors.surface,
+        ...cardLook(t, pressed),
         padding: t.space.md,
         justifyContent: 'center',
         gap: t.space.sm,

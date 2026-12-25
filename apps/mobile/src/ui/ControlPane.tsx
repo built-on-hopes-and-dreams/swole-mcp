@@ -24,8 +24,8 @@ const BAND_EDGE = 10;
 
 /**
  * Bottom control pane: the tab bar of the app's tabs (ADR 0018, 0042), a solid surface
- * docked to the bottom edge holding the sections. One button can stand raised in the middle, set
- * into a canvas-coloured notch.
+ * floating over the page at the bottom edge, holding the sections; what lies beside its corners and its raised button is the page. One button can stand raised in the middle, set
+ * into a ring of the pane's own surface.
  *
  * Glyphs and labels are muted; the selected tab is lit by a spotlight that only colours them: a band
  * of the accent, soft at its edges, seen through their shapes (a mask, not a patch of light). The
@@ -61,7 +61,7 @@ export function ControlPane({ state, emitter, position, jumpTo, insets, badges }
   }, [state.index]);
 
   return (
-    <View style={{ height: CONTROL_PANE_HEIGHT + LIFT + insets.bottom, justifyContent: 'flex-end' }}>
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: CONTROL_PANE_HEIGHT + LIFT + insets.bottom, justifyContent: 'flex-end' }}>
       <View
         style={{
           position: 'absolute',
@@ -72,10 +72,12 @@ export function ControlPane({ state, emitter, position, jumpTo, insets, badges }
           backgroundColor: t.colors.surface,
           borderTopLeftRadius: t.radius.lg,
           borderTopRightRadius: t.radius.lg,
+          boxShadow: `0 -${t.effects.elevation.drop}px ${t.effects.elevation.blur}px ${t.colors.shade}`,
         }}
       />
       <View
         accessibilityRole="tablist"
+        pointerEvents="box-none"
         onLayout={(e) => setWidth(e.nativeEvent.layout.width / state.routes.length)}
         style={{ flexDirection: 'row', alignItems: 'flex-end', paddingBottom: insets.bottom }}
       >
@@ -155,7 +157,7 @@ function PaneButton({
                 height: RAISED,
                 borderRadius: t.radius.lg + 4,
                 borderWidth: 4,
-                borderColor: t.colors.canvas,
+                borderColor: t.colors.surface,
                 backgroundColor: pressed ? t.colors.line : t.colors.raised,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -165,7 +167,7 @@ function PaneButton({
               {/* Lit: the accent fill and its glow, and the glyph in onAccent, as the spotlight reaches it. */}
               <Animated.View
                 pointerEvents="none"
-                style={{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: t.radius.lg + 4, borderWidth: 4, borderColor: t.colors.canvas, ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md'), opacity: lit }}
+                style={{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: t.radius.lg + 4, borderWidth: 4, borderColor: t.colors.surface, ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md'), opacity: lit }}
               />
               <Animated.View style={{ opacity: unlit }}>
                 <Glyph name={glyph} size={26} color={t.colors.ink} />
