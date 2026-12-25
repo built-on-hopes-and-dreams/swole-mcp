@@ -22,3 +22,8 @@ export function useOverAnother(live: boolean): boolean {
   }, [id, live]);
   return useSyncExternalStore(subscribe, () => showing.indexOf(id) > 0);
 }
+
+/** Whether any backdrop covers the page now: what lies under it is blurred and dimmed, so it can hold its animations still. */
+export function usePageCovered(): boolean {
+  return useSyncExternalStore(subscribe, () => showing.length > 0);
+}

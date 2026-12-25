@@ -4,6 +4,7 @@ import Animated, { Easing, FadeIn, LayoutAnimationConfig, useDerivedValue, useRe
 import { scheduleOnUI } from 'react-native-worklets';
 import { useNow } from '../../lib/useNow';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { usePageCovered } from '../../ui/backdrop/layers';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { Label } from '../../ui/Text';
 import { ProgressFrame } from '../../ui/ProgressFrame';
@@ -47,7 +48,8 @@ export function WorkoutTimer({ workoutId, height = 38 }: { workoutId: string; /*
   const run = useWorkoutTimer(workoutId);
   const [lastCountdown, setLastCountdown] = useState(90);
   const now = useNow(1000, clockAnchor(run));
-  const ring = useTimerRing(run);
+  const covered = usePageCovered();
+  const ring = useTimerRing(run, covered ? now : null);
   const v = timerView(run, now, t);
   const shown = v.finished ? v.text : timerButtonText(v.prefix, v.text);
   const kind = !run ? 'idle' : v.finished ? 'done' : v.paused ? 'stopped' : 'running';

@@ -16,8 +16,11 @@ const LAP_MS = 60_000;
  * fixed and change only its length) eases from what the ring shows to the new reading over
  * `motion.slow`: a new countdown fills up, then empties. When it reaches zero a faint full ring
  * (`lapped`) in the finished colour marks it done.
+ *
+ * `eachTick`: the time the clock beside it shows, while the ring lies under a sheet. It then moves once
+ * per tick instead of every frame, because each move redraws the blur over the whole page.
  */
-export function useTimerRing(run: TimerRun | null) {
+export function useTimerRing(run: TimerRun | null, eachTick: number | null = null) {
   const slow = useTheme().motion.slow;
   const progress = useSharedValue(0);
   const lapped = useSharedValue(0);
@@ -81,11 +84,12 @@ export function useTimerRing(run: TimerRun | null) {
   const frame = useFrameCallback(onFrame, false);
   const moving = run !== null && !(run.mode === 'stopwatch' && run.pausedAt != null);
   const { setActive } = frame;
+  const everyFrame = moving && eachTick === null;
   useEffect(() => {
-    setActive(moving);
-    // Held still: one drawing of where it stopped (or of nothing).
-    if (!moving) scheduleOnUI(draw, Date.now());
-  }, [moving, run, setActive, draw]);
+    setActive(everyFrame);
+    // Not moving: one drawing of where it stopped (or of nothing). Under a sheet: one per tick.
+    if (!everyFrame) scheduleOnUI(draw, Date.now());
+  }, [everyFrame, eachTick, run, setActive, draw]);
 
   return { progress, lapped };
 }

@@ -15,7 +15,9 @@ const adb = (args, o = {}) => execFileSync('adb', args, { maxBuffer: 1 << 28, ti
 export const sh = (...args) => adb(['shell', ...args], { encoding: 'utf8' });
 /** Reading a screen that keeps moving can take this emulator longer than any other step. */
 export const setUp = () => adb(['push', process.env.LOOK, '/data/local/tmp/look.jar']);
-const look = () => adb(['shell', 'CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/look.jar', 'app_process', '/', 'Look'], { encoding: 'utf8', timeout: 180_000 });
+// With a timer's ring running, each question waits for a frame the emulator draws in software: a full screen took 90 s on a
+// fast runner and over 180 s on a slow one.
+const look = () => adb(['shell', 'CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/look.jar', 'app_process', '/', 'Look'], { encoding: 'utf8', timeout: 420_000 });
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const began = Date.now();

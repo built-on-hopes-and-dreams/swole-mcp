@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { useOverAnother } from './layers';
+import { useOverAnother, usePageCovered } from './layers';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -27,4 +27,21 @@ test('only a layer over another one counts as over', async (t) => {
   // One closes as the next opens: the next stands alone.
   await show(<><Layer key="next" name="next" /></>);
   assert.equal(over.next, false);
+});
+
+test('the page is covered while any layer shows, and no longer', async (t) => {
+  let covered = false;
+  function Page() {
+    covered = usePageCovered();
+    return null;
+  }
+  let r!: ReactTestRenderer;
+  const show = (el: React.ReactElement) => act(async () => void (r ? r.update(el) : (r = create(el))));
+  t.after(() => act(async () => r.unmount()));
+  await show(<><Page key="page" /></>);
+  assert.equal(covered, false);
+  await show(<><Page key="page" /><Layer key="sheet" name="sheet" /></>);
+  assert.equal(covered, true);
+  await show(<><Page key="page" /><Layer key="sheet" name="sheet" live={false} /></>);
+  assert.equal(covered, false);
 });
