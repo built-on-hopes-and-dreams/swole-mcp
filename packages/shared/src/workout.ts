@@ -233,8 +233,9 @@ export const WORKOUT_STATS = [
     compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) => doneSets(w, ctx).reduce((sum, { s }) => sum + (s.values.distance ?? 0), 0),
   },
   {
+    // The done sets' own durations (a run, a plank), not the workout's length (workoutLengthMs).
     id: 'time',
-    label: 'Time',
+    label: 'Timed sets',
     quantity: 'duration',
     compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) => doneSets(w, ctx).reduce((sum, { s }) => sum + (s.values.duration ?? 0), 0),
   },
@@ -250,6 +251,9 @@ export const WORKOUT_STATS = [
   quantity: 'count' | 'load' | 'duration' | 'distance';
   compute: (w: Pick<Workout, 'exercises'>, ctx: StatContext) => number;
 }[];
+/** A workout's length, start to finish; up to `now` while it is still going. */
+export const workoutLengthMs = (w: Pick<Workout, 'startedAt' | 'endedAt'>, now = Date.now()) => (w.endedAt ? Date.parse(w.endedAt) : now) - Date.parse(w.startedAt);
+
 export type WorkoutStatId = (typeof WORKOUT_STATS)[number]['id'];
 
 /**

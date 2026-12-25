@@ -83,7 +83,7 @@ await use(async () => {
       await wait(900);
       picture(`rule-${name}`);
     };
-    for (const [about, name] of [[/^About Deload$/, 'rule-info-deload'], [/^About Type$/, 'rule-info']]) {
+    for (const [about, name] of [[/^About Deload$/, 'rule-info-deload'], [/^About Progression type$/, 'rule-info']]) {
       tap(await see(about));
       await wait(3500);
       picture(name);

@@ -71,7 +71,7 @@ export function FieldFrame({
     return (
       <GroupRow>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-          <View style={trailing ? { flex: 1 } : { width: about ? column + ABOUT_W : column }}>
+          <View style={trailing ? { flex: 1 } : about ? { minWidth: column, maxWidth: column + ABOUT_W } : { width: column }}>
             {name}
             {right}
           </View>
@@ -107,7 +107,7 @@ interface BoxState {
 /** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else what its look has at rest. */
 export const outline = (t: Theme, { active, error, look = 'outlined' }: BoxState) => (error ? t.colors.danger : active ? t.colors.accent : look === 'outlined' ? t.colors.line : 'transparent');
 
-/** What the ⓘ adds to a name, so its longest word stays whole. */
+/** How far a name with an ⓘ may run past the names' column, so its longest word stays whole; a short one keeps to the column. */
 const ABOUT_W = 32;
 
 /** From a box's outer edge to its text. */

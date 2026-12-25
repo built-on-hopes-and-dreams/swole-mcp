@@ -90,7 +90,7 @@ const facts: Record<string, ExerciseFacts> = {
 };
 const ctx = (w: Workout): StatContext => ({ facts: (id) => facts[id], bodyMassKg: w.bodyMassKg, counted: COUNTED_BY_DEFAULT });
 
-test('weekly training: sessions, counted sets, volume, time and medals per week, as the recap counts them', () => {
+test('weekly training: sessions, counted sets, volume, length and medals per week, as the recap counts them', () => {
   const weeks = weeksEnding('2026-12-14', 2);
   const sessions = [
     session('2026-12-02', [['bench', [trainSet({ load: 100, reps: 5 }), trainSet({ load: 60, reps: 10 }, true, 'warmup'), trainSet({ load: 200, reps: 1 }, false)]], ['plank', [trainSet({ duration: 60 }), trainSet({ duration: 45 }, false)]]], 50, 1),
@@ -100,12 +100,12 @@ test('weekly training: sessions, counted sets, volume, time and medals per week,
   ];
   const w = weeklyTraining(sessions, weeks, ctx);
   assert.deepEqual(
-    w.map((x) => [x.from, x.to, x.sessions, x.sets, x.volumeKg, x.timeS, x.records]),
+    w.map((x) => [x.from, x.to, x.sessions, x.sets, x.volumeKg, x.durationMs, x.records]),
     [
-      ['2026-12-01', '2026-12-07', 1, 2, 500, 60, 1],
-      ['2026-12-08', '2026-12-14', 2, 5, 500 + 1400 + 450, 1200, 2],
+      ['2026-12-01', '2026-12-07', 1, 2, 500, 50 * 60_000, 1],
+      ['2026-12-08', '2026-12-14', 2, 5, 500 + 1400 + 450, 100 * 60_000, 2],
     ],
-    'warm-ups and undone sets count nowhere; time is the recap’s, the done sets’ durations, not start to finish; a session outside the weeks is left out',
+    'warm-ups and undone sets count nowhere; the length is start to finish; a session outside the weeks is left out',
   );
 });
 

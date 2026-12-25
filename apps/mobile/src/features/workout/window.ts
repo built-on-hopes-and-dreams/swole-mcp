@@ -2,7 +2,7 @@
  * The dashboard's sliding window (ADR 0067): what was done in the last 7, 14 or 30 days, set against the
  * same number of days just before them.
  */
-import { WORKOUT_STATS, addWork, muscleStimulus, stimulusByMuscle, type MuscleSlug, type SideWork, type StatContext, type Workout } from '@swole/shared';
+import { WORKOUT_STATS, addWork, muscleStimulus, stimulusByMuscle, workoutLengthMs, type MuscleSlug, type SideWork, type StatContext, type Workout } from '@swole/shared';
 
 export const WINDOWS = [7, 14, 30] as const;
 export type WindowDays = (typeof WINDOWS)[number];
@@ -36,7 +36,7 @@ function totalsOf(list: readonly Workout[], ctx: (w: Workout) => StatContext): T
   for (const w of list) {
     out.volumeKg += stat('volume').compute(w, ctx(w));
     out.distanceM += stat('distance').compute(w, ctx(w));
-    out.durationMs += Date.parse(w.endedAt!) - Date.parse(w.startedAt);
+    out.durationMs += workoutLengthMs(w);
   }
   return out;
 }

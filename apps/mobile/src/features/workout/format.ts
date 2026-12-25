@@ -15,6 +15,7 @@ import {
   type UnitId,
   type Workout,
   type WorkoutExercise,
+  workoutLengthMs,
 } from '@swole/shared';
 import { formatElapsed, formatLength } from '../../lib/elapsed';
 
@@ -83,11 +84,11 @@ export function supportingStats(stats: WorkoutStatsView, max = 3) {
 }
 
 export const durationOf = (w: Pick<Workout, 'startedAt' | 'endedAt'>, now = Date.now()) =>
-  formatElapsed((w.endedAt ? Date.parse(w.endedAt) : now) - Date.parse(w.startedAt));
+  formatElapsed(workoutLengthMs(w, now));
 
 /** A finished workout's length in words ("1 h 31 min"), for lists and headers beside a date. */
 export const lengthOf = (w: Pick<Workout, 'startedAt' | 'endedAt'>, now = Date.now()) =>
-  formatLength((w.endedAt ? Date.parse(w.endedAt) : now) - Date.parse(w.startedAt));
+  formatLength(workoutLengthMs(w, now));
 
 /** "4 sets": left and right are one, done one side at a time. */
 export const setsLabel = (sets: readonly { type: SetTypeId }[]) => {

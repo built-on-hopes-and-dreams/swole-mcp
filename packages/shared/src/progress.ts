@@ -9,7 +9,7 @@ import { SLEEP } from './lifestyle-constants.ts';
 import { circularSdMin } from './stats.ts';
 import { relativeStrength } from './body/trend.ts';
 import { addWork, type SideWork } from './muscles/sides.ts';
-import { WORKOUT_STATS, muscleStimulus, stimulusByGroup, type StatContext, type Workout, type WorkoutStatId } from './workout.ts';
+import { WORKOUT_STATS, muscleStimulus, stimulusByGroup, workoutLengthMs, type StatContext, type Workout, type WorkoutStatId } from './workout.ts';
 
 export interface Week {
   from: string;
@@ -215,8 +215,8 @@ export interface TrainingWeek extends Week {
   sets: number;
   /** Load × reps of those sets, kg (bodyweight sets at the body mass that workout used). */
   volumeKg: number;
-  /** The recap's Time (WORKOUT_STATS 'time'): the durations of those sets, seconds. */
-  timeS: number;
+  /** The workouts' lengths, start to finish (workoutLengthMs), as Dashboard and a recap show them, ms. */
+  durationMs: number;
   /** Medals earned (its records). */
   records: number;
 }
@@ -225,7 +225,7 @@ const stat = (id: WorkoutStatId) => WORKOUT_STATS.find((s) => s.id === id)!;
 
 /**
  * Weekly training over `weeks` (lifestyle X-3, "volume, strength and trends over weeks"): sessions,
- * sets, volume, time and medals per week, each from the definitions the recap uses, so a week is the
+ * sets, volume, length and medals per week, each from the definitions the recap uses, so a week is the
  * sum of its workouts' own figures. `ctx` gives each workout's exercise facts and body mass.
  */
 export function weeklyTraining(sessions: readonly TrainingSession[], weeks: readonly Week[], ctx: (w: Workout) => StatContext): TrainingWeek[] {
@@ -237,7 +237,7 @@ export function weeklyTraining(sessions: readonly TrainingSession[], weeks: read
       sessions: own.length,
       sets: sum((s) => stat('sets').compute(s.workout, ctx(s.workout))),
       volumeKg: sum((s) => stat('volume').compute(s.workout, ctx(s.workout))),
-      timeS: sum((s) => stat('time').compute(s.workout, ctx(s.workout))),
+      durationMs: sum((s) => workoutLengthMs(s.workout)),
       records: sum((s) => s.workout.records.length),
     };
   });

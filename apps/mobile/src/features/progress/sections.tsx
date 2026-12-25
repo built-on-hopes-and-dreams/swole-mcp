@@ -26,6 +26,7 @@ import { dayTitle } from '../diet/days';
 import { HIDDEN, energyNumber, energyText, nutrientAmount, type DietUnits } from '../diet/format';
 import { durationText } from '../sleep/format';
 import { formatStat } from '../workout/format';
+import { formatLength } from '../../lib/elapsed';
 import type { LiftView } from './lifts';
 import { InfoButton } from '../../ui/InfoButton';
 
@@ -47,7 +48,7 @@ export function Section({ title, children }: { title: string; children: React.Re
 // ── Training ──────────────────────────────────────────────────────────────────
 
 /**
- * Training over the range (X-3, tabs.md "analysis"): the range's sessions, sets, volume and time, the
+ * Training over the range (X-3, tabs.md "analysis"): the range's sessions, sets, volume and length, the
  * weekly volume and sets as bars, medals by week, and where the work went by muscle group. Every
  * figure is the recap's own (WORKOUT_STATS, muscleStimulus) summed by the shared progress functions.
  */
@@ -66,7 +67,7 @@ export const TrainingProgress = memo(function TrainingProgress({ weeks, focus, u
           { label: 'Workouts', value: String(sessions) },
           { label: 'Sets', value: String(sum((w) => w.sets)) },
           { label: 'Volume', value: formatStat('load', sum((w) => w.volumeKg), units) },
-          { label: 'Time', value: durationText(sum((w) => w.timeS)) },
+          { label: 'Duration', value: formatLength(sum((w) => w.durationMs)) },
         ]}
       />
       {sessions === 0 ? (
