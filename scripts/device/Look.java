@@ -29,7 +29,7 @@ public final class Look {
       AccessibilityNodeInfo root = null;
       // Just connected, or between two windows, there is no window for a moment.
       for (long until = SystemClock.uptimeMillis() + 5000; root == null && SystemClock.uptimeMillis() < until; ) {
-        root = ui.getRootInActiveWindow(BRANCH);
+        root = ui.getRootInActiveWindow();
         if (root == null) SystemClock.sleep(100);
       }
       if (root == null) throw new IllegalStateException("no window to look at");
