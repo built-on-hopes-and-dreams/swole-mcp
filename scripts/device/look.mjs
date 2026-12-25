@@ -43,7 +43,7 @@ const slideToEnd = async () => {
 };
 
 /** One theme across the app; `set` is ticked for its rest timer. */
-const round = async (theme, set) => {
+const round = async (theme, set, all = true) => {
   const id = theme.toLowerCase();
   const shot = (name) => picture(`${id}-${name}`);
   await step('the theme', async () => {
@@ -52,7 +52,7 @@ const round = async (theme, set) => {
     await wait(1500);
     shot('themes');
   });
-  await step('the main screens', async () => {
+  if (all) await step('the main screens', async () => {
     await show(`${id}-dashboard`, '/', /^(Start workout|In progress)$/);
     await show(`${id}-library`, '/library', /^Exercises$/);
     await show(`${id}-lifestyle`, '/lifestyle', /^Food$/);
@@ -66,8 +66,13 @@ const round = async (theme, set) => {
     await workout();
     up();
     await wait(1200);
-    tap(await find(new RegExp(`^Set ${set} done$`)));
-    await wait(1500);
+    if (set) {
+      tap(await find(new RegExp(`^Set ${set} done$`)));
+    } else {
+      tap(await find(/^Start a timer$/));
+      tap(await find(/^Start$/));
+    }
+    await wait(2500);
     tap(await find(/^Open timer/));
     await wait(2500);
     shot('rest-timer');
@@ -75,7 +80,7 @@ const round = async (theme, set) => {
     if (stop) tap(stop);
     await wait(2500);
   });
-  await step('the workout', async () => {
+  if (all) await step('the workout', async () => {
     await workout();
     up();
     await wait(1200);
@@ -86,7 +91,7 @@ const round = async (theme, set) => {
     await wait(1500);
     shot('superset');
   });
-  await step('entering a set', async () => {
+  if (all) await step('entering a set', async () => {
     await workout();
     up();
     await wait(1200);
@@ -97,6 +102,9 @@ const round = async (theme, set) => {
     await wait(1200);
   });
   await step('the set and its type', async () => {
+    await workout();
+    up();
+    await wait(1200);
     tap(await find(/^Set 3.*Options$/));
     await find(/^Type: /);
     await wait(1200);
@@ -109,15 +117,25 @@ const round = async (theme, set) => {
     back();
     await wait(1200);
   });
-  await step('a muscle body', async () => {
+  if (all) await step('a muscle body', async () => {
     await show(`${id}-exercise`, '/exercise/cat-bench', /^About$/i);
     const box = await find(/^Muscles it works$/);
     drag(W * 0.8, box.y + 90, W * 0.2, box.y + 90, 400);
     await wait(4000);
     shot('muscle-body');
   });
+  await step('a time wheel', async () => {
+    await workout();
+    up();
+    await wait(1200);
+    tap(await find(/^Rest .* after every set$/));
+    await wait(2500);
+    shot('time-wheel');
+    back();
+    await wait(1200);
+  });
   // The workout has no name now: the sheet says so.
-  await step('a missing name', async () => {
+  if (all) await step('a missing name', async () => {
     await workout();
     up();
     up();
@@ -156,4 +174,6 @@ await use(async () => {
   });
   await round('Orchid', 1);
   await round('Ronin', 2);
+  await round('Volt', 3, false);
+  await round('Slate', null, false);
 });
