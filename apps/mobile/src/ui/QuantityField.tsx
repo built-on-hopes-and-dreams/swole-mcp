@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { UNITS, joinToSI, splitSI, type Unit, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
-import { FIXED_TEXT_MAX, VALUE_W_WIDE } from './cellSize';
+import { FIXED_TEXT_MAX, VALUE_W, VALUE_W_WIDE } from './cellSize';
 import { fieldBoxStyle, fieldTextStyle } from './FieldFrame';
 import { SettingRow } from './SettingRow';
 import { Label } from './Text';
@@ -69,7 +69,7 @@ export function QuantityField({
   return (
     <SettingRow label={label} about={about} error={error}>
       {parts.map((p, i) => (
-        <View key={p.symbol} style={[fieldBoxStyle(t, { active: focused === i, error: !!error }), { width: VALUE_W_WIDE, gap: t.space.xs }]}>
+        <View key={p.symbol} style={[fieldBoxStyle(t, { active: focused === i, error: !!error }), { width: parts.length > 1 ? VALUE_W : VALUE_W_WIDE, paddingHorizontal: t.space.sm, gap: t.space.xs }]}>
           <TextInput
             value={texts[i]}
             onChangeText={(x) => update(i, x)}

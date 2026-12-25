@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
-import { outline } from './FieldFrame';
 import { InfoButton } from './InfoButton';
 import { SettingRow, ValueCell } from './SettingRow';
 import { Label } from './Text';
@@ -9,7 +8,7 @@ import { Label } from './Text';
 /**
  * A number in a form: its name and one value cell (NumberCell), as small as the number needs. In a row the
  * name is on the left and the cell on the right, lined up with the rows around it; `stack` puts the name
- * above, for cells side by side in a grid. `active` marks a value worth a look (one read from a label).
+ * above, for cells side by side in a grid. `active` lights the name of a value worth a look (one read from a label).
  */
 export function CellField({ label, about, error, active, stack, children }: { label: string; about?: string; error?: string | null; active?: boolean; stack?: boolean; children: ReactNode }) {
   const t = useTheme();
@@ -17,7 +16,7 @@ export function CellField({ label, about, error, active, stack, children }: { la
     <View style={{ alignSelf: 'stretch' }}>
       {children}
       {/* Over the cell, which draws its own outline while it is typed in. */}
-      {error || active ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: t.radius.sm, borderWidth: t.effects.stroke, borderColor: outline(t, { active, error: !!error }) }]} /> : null}
+      {error ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: t.radius.sm, borderWidth: t.effects.stroke, borderColor: t.colors.danger }]} /> : null}
     </View>
   );
   if (!stack)

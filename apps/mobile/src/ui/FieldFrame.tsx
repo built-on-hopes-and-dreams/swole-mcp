@@ -73,7 +73,7 @@ export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean }
 
 export const fieldTextStyle = (t: Theme): TextStyle => ({
   fontFamily: t.fonts.body,
-  fontWeight: '600',
+  fontWeight: '700',
   fontSize: 16,
   color: t.colors.ink,
   paddingVertical: t.space.sm,

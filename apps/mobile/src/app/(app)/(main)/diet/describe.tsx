@@ -141,7 +141,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
                     <View style={{ flex: 1 }}>
-                      <CellField label={portion ? `How many (${portion.label})` : 'How much'}>
+                      <CellField stack label={portion ? `How many (${portion.label})` : 'How much'}>
                         <NumberCell
                           key={`${d.key}-${d.pick}`}
                           si={portion ? d.quantity : basisToSI(d.quantity, f.basisUnit)}

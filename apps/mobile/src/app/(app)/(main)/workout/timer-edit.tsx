@@ -17,6 +17,7 @@ import { ChipChoice } from '../../../../ui/ChipSelect';
 import { DurationField } from '../../../../ui/DurationField';
 import { formatDuration } from '../../../../ui/duration/format';
 import { Field } from '../../../../ui/Field';
+import { FieldPair } from '../../../../ui/FieldPair';
 import { IconButton } from '../../../../ui/IconButton';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
@@ -136,12 +137,11 @@ export default function TimerEdit() {
               const put = (patch: Partial<typeof c>) => set({ checkpoints: f.checkpoints.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
               return (
                 <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
-                  <View style={{ flex: 2 }}>
-                    <DurationField label={down ? 'Time left' : 'At'} value={c.atSec} onChange={(sec) => sec && put({ atSec: sec })} start={30} maxSec={TIMER_MAX_SEC} error={checked.get(`checkpoints.${i}.atSec`)} />
-                  </View>
-                  <View style={{ flex: 3 }}>
-                    <Field label="Then say (optional)" value={c.say} onChangeText={(say) => put({ say })} placeholder="Keep going" maxLength={60} />
-                  </View>
+                  <FieldPair
+                    timeFirst
+                    time={<DurationField label={down ? 'Time left' : 'At'} value={c.atSec} onChange={(sec) => sec && put({ atSec: sec })} start={30} maxSec={TIMER_MAX_SEC} error={checked.get(`checkpoints.${i}.atSec`)} />}
+                    text={<Field label="Then say (optional)" value={c.say} onChangeText={(say) => put({ say })} placeholder="Keep going" maxLength={60} />}
+                  />
                   <View style={{ paddingTop: t.space.lg }}>
                     <IconButton glyph="trash" accessibilityLabel={`Remove the checkpoint at ${formatDuration(c.atSec)}`} onPress={() => set({ checkpoints: f.checkpoints.filter((_, j) => j !== i) })} />
                   </View>

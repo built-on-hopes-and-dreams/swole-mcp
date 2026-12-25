@@ -180,6 +180,11 @@ await use(async () => {
       await down('narrow-units-2', 0.4);
       await show('narrow-measure', '/body/measure', /^Weight \(/);
       await show('narrow-lifestyle-settings', '/profile/lifestyle', /^Meal slots$/);
+      await show('narrow-timer', '/workout/timer-edit', /^It counts$/i);
+      tap(await scrollTo(/^Add a checkpoint$/, 0.4));
+      await wait(1200);
+      await scrollTo(/^Add a checkpoint$/, 0.3);
+      picture('narrow-timer-checkpoint');
       await show('narrow-meal-slots', '/profile/meal-slots', /^Breakfast$/i);
       await show('narrow-privacy', '/social/privacy', /^Private$/);
     } finally {

@@ -147,7 +147,7 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
           {climbs.length > 1 ? (
             <SelectField<ClimbMetric>
               label="Metric"
-                options={climbs.map((m) => ({ value: m, label: metric(m).label }))}
+              options={climbs.map((m) => ({ value: m, label: metric(m).label }))}
               value={f.climb}
               // Another column: its numbers mean nothing here, so its own usual ones come in.
               onChange={(climb) => setForm({ ...restyled({ ...f, climb, from: null, to: null, step: null }, f.style, ex, units, display), sets: f.sets.map((s) => ({ ...s, climb: null })) })}

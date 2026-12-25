@@ -4,6 +4,9 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { FIXED_TEXT_MAX } from '../../ui/cellSize';
 import { Body } from '../../ui/Text';
 import { useTextSpotlight } from '../../ui/focus/textSpotlight';
+import { outline } from '../../ui/FieldFrame';
+
+const OUTLINE_GAP = 6;
 
 /**
  * A workout's or template's name, edited in place (workout header, end sheet, template editor). Keeps its own draft so typing is never
@@ -24,7 +27,7 @@ export function WorkoutTitleInput({
   onChange: (name: string) => void;
   size?: number;
   ref?: Ref<ComponentRef<typeof TextInput>>;
-  /** Draws the underline in danger (e.g. end blocked for a missing name). */
+  /** Outlines it in danger (e.g. end blocked for a missing name). */
   invalid?: boolean;
   /** FocusDim group lit while focused (the rest of the screen darkens). */
   spotlight?: string;
@@ -66,9 +69,12 @@ export function WorkoutTitleInput({
         ...font,
         color: cut ? 'transparent' : t.colors.ink,
         ...(row === undefined ? { paddingVertical: 4 } : { height: row, paddingVertical: 0, textAlignVertical: 'center' }),
-        paddingHorizontal: 0,
-        borderBottomWidth: t.effects.stroke,
-        borderColor: invalid ? t.colors.danger : focused ? t.colors.accent : 'transparent',
+        // The outline stands clear of the letters, which stay where they are without it.
+        marginHorizontal: -OUTLINE_GAP - t.effects.stroke,
+        paddingHorizontal: OUTLINE_GAP,
+        borderWidth: t.effects.stroke,
+        borderRadius: t.radius.sm,
+        borderColor: outline(t, { active: focused, error: invalid }),
       }}
     />
   );

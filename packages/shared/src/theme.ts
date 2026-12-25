@@ -17,7 +17,7 @@ export interface ThemeTokens {
     /** Hairlines and dividers between content: `surface` with the theme's accent mixed in (`defineTheme`, ADR 0038). */
     line: string;
     /**
-     * The outline of an interactive control (chip, outlined button, input underline): at least 3:1 on canvas.
+     * The outline of an interactive control (chip, outlined button): at least 3:1 on canvas.
      * A neutral grey with the theme's accent mixed in (`defineTheme`, ADR 0038).
      */
     edge: string;
