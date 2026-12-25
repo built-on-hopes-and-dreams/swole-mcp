@@ -15,8 +15,7 @@ const adb = (args, o = {}) => execFileSync('adb', args, { maxBuffer: 1 << 28, ti
 export const sh = (...args) => adb(['shell', ...args], { encoding: 'utf8' });
 /** Reading a screen that keeps moving can take this emulator longer than any other step. */
 export const setUp = () => adb(['push', process.env.LOOK, '/data/local/tmp/look.jar']);
-// With a timer's ring running, each question waits for a frame the emulator draws in software: a full screen took 90 s on a
-// fast runner and over 180 s on a slow one.
+// A timer's ring moves every frame, and the emulator draws each one in software: reading a full screen then has taken over 180 s.
 const look = () => adb(['shell', 'CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/look.jar', 'app_process', '/', 'Look'], { encoding: 'utf8', timeout: 420_000 });
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -40,7 +39,9 @@ export function seen() {
   for (let i = 0; i < 4; i++) {
     try {
       const xml = look();
-      if (!xml.includes('<done/>')) throw new Error(`the screen was not read: ${xml.slice(0, 300)}`);
+      const done = xml.match(/<done nodes="(\d+)" gone="(\d+)" ms="(\d+)"\/>/);
+      if (!done) throw new Error(`the screen was not read: ${xml.slice(0, 300)}`);
+      if (done[3] > 10_000 || done[2] > 0) console.log(`${since()} s: reading ${done[1]} parts of the screen took ${Math.round(done[3] / 1000)} s, ${done[2]} were gone`);
       const nodes = [...xml.matchAll(/<node [^>]*?>/g)].map(([n]) => {
         const of = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`)) ?? [])[1] ?? '';
         const [x0, y0, x1, y1] = (of('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
