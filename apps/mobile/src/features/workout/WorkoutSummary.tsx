@@ -1,10 +1,10 @@
-import { useEffect, useState, type PropsWithChildren } from 'react';
+import { useEffect, type PropsWithChildren } from 'react';
 import { View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Defs, Line, LinearGradient, Polygon, Stop } from 'react-native-svg';
 import { blocksOf, type Workout } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { cardLook, glow, textGlow } from '../../ui/energy';
+import { inner } from '../../ui/nest';
 import { StatCell, type Stat } from '../../ui/StatStrip';
 import { Figure, Kicker } from '../../ui/Text';
 import { MuscleSummary } from './MuscleSummary';
@@ -17,7 +17,7 @@ type Exercises = Pick<Workout, 'exercises'>['exercises'];
  * through the session), big, beside volume and records. Under them a rail with one segment per
  * exercise, in plan order, each filling with lime as its sets are ticked, so the whole session
  * reads at a glance and the exercise in progress glows. Then the muscles row. A faint lime tint
- * falls from the top; the panel ends in a shallow slash traced by a thin line that fades out.
+ * falls from the top of the card.
  */
 export function WorkoutSummary({
   workout,
@@ -37,7 +37,7 @@ export function WorkoutSummary({
   const done = workout.exercises.reduce((n, e) => n + e.sets.filter((s) => s.doneAt).length, 0);
   const lit = done > 0;
   return (
-    <ScorePanel edge="band">
+    <ScorePanel>
       <View style={{ flexDirection: 'row', paddingTop: t.space.sm }}>
         <View
           accessible
@@ -85,26 +85,16 @@ export function WorkoutSummary({
 }
 
 /**
- * The scoreboard's frame, shared by the running workout, its recap and an opened post (ADR 0040): the surface with a
- * faint accent tint falling from the top. `edge` is how it ends: a `card` like the others, round at all four corners
- * (the recap); the `slash` under round top corners (a post); or, for the running workout's header, which runs edge to
- * edge, a `band` with the slash.
+ * The scoreboard's frame, shared by the running workout, its recap and an opened post (ADR 0040, 0076): a card like the
+ * others with a faint accent tint falling from the top. `inside` another card it is a quieter block on that card's own
+ * corners, with no shadow of its own.
  */
-export function ScorePanel({ children, edge }: PropsWithChildren<{ edge: 'card' | 'slash' | 'band' }>) {
+export function ScorePanel({ children, inside = false }: PropsWithChildren<{ inside?: boolean }>) {
   const t = useTheme();
-  // The header's lime tint carries on from the top and is gone before the bottom edge, so the panel meets what is
-  // under it without a seam.
-  const tint = { backgroundImage: `linear-gradient(180deg, ${t.colors.wash} 0%, transparent ${t.effects.wash}%)` };
-  if (edge === 'card')
-    return (
-      <View style={cardLook(t)}>
-        <View style={{ borderRadius: t.radius.lg, overflow: 'hidden', ...tint }}>{children}</View>
-      </View>
-    );
+  const radius = inside ? inner(t.radius.lg, t.space.md) : t.radius.lg;
   return (
-    <View>
-      <View style={{ ...(edge === 'slash' ? { borderTopLeftRadius: t.radius.lg, borderTopRightRadius: t.radius.lg, overflow: 'hidden' } : null), backgroundColor: t.colors.surface, ...tint }}>{children}</View>
-      <Slash />
+    <View style={inside ? { borderRadius: radius, borderCurve: 'continuous', backgroundColor: t.colors.raised } : cardLook(t)}>
+      <View style={{ borderRadius: radius, overflow: 'hidden', backgroundImage: `linear-gradient(180deg, ${t.colors.wash} 0%, transparent ${t.effects.wash}%)` }}>{children}</View>
     </View>
   );
 }
@@ -157,35 +147,6 @@ function RailSegment({ weight, fill, live }: { weight: number; fill: number; liv
           bar,
         ]}
       />
-    </View>
-  );
-}
-
-/**
- * The panel's bottom edge: a shallow diagonal from the full panel on the left down to nothing on the
- * right, traced by a thin lime line (`effects.stroke`) that starts at `slash.strength` and fades out to the right, so it
- * marks the edge without shining. The line is inset by half its width so its ends are not clipped.
- */
-function Slash() {
-  const t = useTheme();
-  const [w, setW] = useState(0);
-  const { height: h, strength } = t.effects.slash;
-  const stroke = t.effects.stroke;
-  const inset = stroke / 2;
-  return (
-    <View style={{ height: h }} onLayout={(e) => setW(e.nativeEvent.layout.width)} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      {w > 0 ? (
-        <Svg width={w} height={h}>
-          <Defs>
-            <LinearGradient id="slash" x1="0" y1="0" x2={w} y2="0" gradientUnits="userSpaceOnUse">
-              <Stop offset="0" stopColor={t.colors.accent} stopOpacity={strength} />
-              <Stop offset="1" stopColor={t.colors.accent} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Polygon points={`0,0 ${w},0 0,${h}`} fill={t.colors.surface} />
-          <Line x1={0} y1={h - inset} x2={w} y2={inset} stroke="url(#slash)" strokeWidth={stroke} />
-        </Svg>
-      ) : null}
     </View>
   );
 }

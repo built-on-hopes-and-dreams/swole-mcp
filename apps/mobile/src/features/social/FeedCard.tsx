@@ -93,7 +93,7 @@ export function PostSets({ workout: w, units, named = true }: { workout: SharedW
  * The figures of a shared workout: its headline total, time (a whole workout), one more figure and records. Worked
  * out on this phone from what was shared, with no body data, so a hidden weight or figure counts as nothing, never as
  * a guess. `score` is how they stand: a `board`, as on the recap (ADR 0040, 0045), its total lit over the rail of the
- * exercises and the slash; or a `row`, all alike and small, under a name that is the point (ADR 0076).
+ * exercises; or a `row`, all alike and small, under a name that is the point (ADR 0076).
  */
 export function PostScore({ workout: w, units, whole, facts, score }: { workout: SharedWorkout; units: ResolvedUnits; whole: boolean; facts: PostCatalog; score: 'board' | 'row' }) {
   const t = useTheme();
@@ -115,7 +115,7 @@ export function PostScore({ workout: w, units, whole, facts, score }: { workout:
   ];
   if (score === 'row') return <StatStrip size={t.type.section} stats={[{ label: stats[head.id].label, value: head.text, icon: STAT_GLYPH[head.id] }, ...side]} />;
   return (
-    <ScorePanel edge="slash">
+    <ScorePanel inside>
       <ScoreFace head={head} side={side} change={null} />
       <ExerciseRail exercises={plan.exercises} finished />
     </ScorePanel>

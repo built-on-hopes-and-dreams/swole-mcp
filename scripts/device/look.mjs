@@ -4,7 +4,7 @@
  *   node scripts/device/look.mjs <folder for the pictures>
  */
 import { execFileSync } from 'node:child_process';
-import { H, W, drag, find, go, picture, sh, tap, type, use, wait } from './phone.mjs';
+import { H, W, drag, find, go, picture, seen, sh, tap, use, wait } from './phone.mjs';
 
 const show = async (name, path, what) => {
   go(path);
@@ -17,60 +17,154 @@ const show = async (name, path, what) => {
   picture(name);
 };
 
-const seed = (script) => execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', `scripts/device/${script}.mjs`], { stdio: 'inherit' });
 
-/** The page further down. */
-const down = async (name, by = 0.5) => {
-  drag(W * 0.03, H * 0.8, W * 0.03, H * (0.8 - by), 700);
-  await wait(1800);
-  picture(name);
+/** One step that fails costs its own pictures, not the rest. */
+const step = async (what, run) => {
+  try {
+    await run();
+  } catch (e) {
+    console.log(`FAULT in ${what}: ${e.message}`);
+    process.exitCode = 1;
+  }
 };
-const slate = async () => {
-  await show('themes', '/profile/themes', /^Themes$/);
-  tap(await find(/^Slate$/));
+const down = (by) => drag(W * 0.015, H * 0.85, W * 0.015, H * (0.85 - by), 800);
+const up = () => drag(W * 0.015, H * 0.35, W * 0.015, H * 0.9, 300);
+const back = () => sh('input', 'keyevent', '4');
+const workout = async () => {
+  go('/workout/active');
+  await find(/^End$/);
   await wait(1500);
 };
+const slideToEnd = async () => {
+  const slide = await find(/^Slide to finish$/);
+  drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 1200);
+  await wait(2500);
+};
 
-seed('friends');
-await use(async () => {
-  // An empty workout, one exercise, one set: the summary with the template to keep.
-  go('/workout/start');
-  tap(await find(/^Empty workout$/));
-  await find(/^End$/);
-  await type(0, 'Benchday');
-  sh('input', 'keyevent', '66');
-  await wait(800);
-  go('/workout/add');
-  tap(await find(/^Barbell Bench Press - Medium Grip/));
-  tap(await find(/, 0 of 3 sets done$/));
-  tap(await find(/^Set 1 done$/));
-  await wait(2500);
-  tap(await find(/^End$/));
-  for (let i = 0, slide; i < 5 && (slide = await find(/^Slide to finish$/, { ms: 6000 }).catch(() => null)); i++) {
-    drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 900 + i * 700);
+const round = async (theme) => {
+  await step('the theme', async () => {
+    go('/profile/themes');
+    tap(await find(new RegExp(`^${theme}$`)));
+    await wait(1500);
+  });
+  const shot = (name) => picture(`${name}-${theme.toLowerCase()}`);
+  await step('the workout', async () => {
+    await workout();
+    up();
+    up();
+    await wait(1500);
+    shot('workout-top');
+    down(0.32);
+    await wait(1500);
+    shot('workout-sets');
+  });
+  await step('entering a set', async () => {
+    const cells = seen().filter((n) => n.kind.includes('EditText') && n.y > H * 0.2 && n.y < H * 0.85);
+    tap(cells.at(-2) ?? cells[0]);
+    await wait(2500);
+    shot('entering-a-set');
+    back();
+    await wait(1200);
+  });
+  await step('the set and its type', async () => {
+    tap(await find(/^Set 3.*Options$/));
+    await find(/^Type: /);
+    await wait(1200);
+    shot('set-options');
+    tap(await find(/^Type: /));
+    await wait(2500);
+    shot('set-type-dropdown');
+    back();
+    await wait(900);
+    back();
+    await wait(1200);
+  });
+  await step('rest after every set', async () => {
+    tap(await find(/^Rest .*after every set$/));
+    await wait(2500);
+    shot('rest-wheel');
+    back();
+    await wait(1200);
+  });
+  await step('the rest timer', async () => {
+    tap(await find(/^Open timer/));
+    await wait(2500);
+    shot('rest-timer');
+    back();
+    await wait(1200);
+  });
+  await step('ending it', async () => {
+    tap(await find(/^End$/));
+    await find(/^Slide to finish$/);
+    await wait(1200);
+    shot('end-sheet');
+    tap(await find(/^Keep going$/));
+    await wait(1200);
+  });
+  await step('a timer', async () => {
+    await show(`timer-fields-${theme.toLowerCase()}`, '/workout/timer-edit', /^Mode$/);
+    tap(await find(/^Goal: /));
+    await wait(2500);
+    shot('timer-wheel');
+    back();
+    await wait(1000);
+    tap(await find(/^Mode: /));
+    await wait(2500);
+    shot('timer-dropdown');
+    back();
+    await wait(1000);
+  });
+  await step('an exercise', async () => {
+    await show(`exercise-${theme.toLowerCase()}`, '/exercise/cat-bench', /^About$/i);
+  });
+  await step('a post', async () => {
+    go('/network');
+    await find(/^Heavy lower$/);
+    tap(await find(/^View post$/));
     await wait(4000);
-  }
-  await find(/^Continue$/);
-  await wait(3000);
-  picture('summary-top');
-  tap(await find(/^Muscles worked/));
-  await wait(2000);
-  picture('summary-muscles-folded');
-  await down('summary-middle', 0.5);
-  await down('summary-end', 0.6);
-  await down('summary-very-end', 0.6);
-  await slate();
-  sh('input', 'keyevent', '4');
-  await find(/^Continue$/);
+    shot('post-opened');
+  });
+};
+/** Ending a workout with no name. */
+const nameless = async (theme) => {
+  await step('no name', async () => {
+    await workout();
+    up();
+    up();
+    tap(await find(/^End$/));
+    await slideToEnd();
+    picture(`end-sheet-no-name-${theme.toLowerCase()}`);
+    tap(await find(/^Keep going$/));
+    await wait(1200);
+  });
+};
+
+execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', 'scripts/device/friends.mjs'], { stdio: 'inherit' });
+await use(async () => {
+  go('/workout/start');
+  tap(await find(/Upper and core$/));
+  tap(await find(/^Start workout$/));
+  await find(/^End$/);
   await wait(2500);
-  picture('slate-summary-end');
-  drag(W * 0.03, H * 0.25, W * 0.03, H * 0.85, 400);
-  drag(W * 0.03, H * 0.25, W * 0.03, H * 0.85, 400);
-  await wait(2500);
-  picture('slate-summary-top');
-  tap(await find(/^Continue$/));
-  await wait(2000);
-  await show('slate-feed', '/network', /^Heavy lower$/);
-  await down('slate-feed-2', 0.45);
-  await down('slate-feed-long', 0.3);
+  tap(await find(/^Set 1 done$/));
+  await wait(1500);
+  tap(await find(/^Set 2 done$/));
+  await wait(1500);
+  await round('Volt');
+  await round('Slate');
+  await workout();
+  up();
+  up();
+  await wait(1000);
+  const title = await find(/./, { kind: 'EditText' });
+  tap(title);
+  await wait(1200);
+  sh('input', 'keyevent', '123', ...Array(24).fill('67'));
+  sh('input', 'keyevent', '66');
+  await wait(1000);
+  await nameless('Slate');
+  go('/profile/themes');
+  tap(await find(/^Volt$/));
+  await wait(1500);
+  await nameless('Volt');
 });

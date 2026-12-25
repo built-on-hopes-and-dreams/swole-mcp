@@ -130,11 +130,6 @@ export interface ThemeTokens {
     faded: number;
     /** A panel's accent wash (`colors.wash`): how far down it reaches before it is gone, as a share (%) of the panel's height. */
     wash: number;
-    /**
-     * The diagonal cut that ends a hero panel (ADR 0034, 0036): its height, px, and how strong the line
-     * that traces it (`stroke` wide) starts on the left (0–1) before it fades out to the right.
-     */
-    slash: { height: number; strength: number };
   };
   /** Type rules (ADR 0032). Sizes are px. */
   type: {

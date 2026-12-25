@@ -163,14 +163,14 @@ export default function ActiveWorkout() {
           <KeypadScrollView
             {...hold.scrollProps}
             keyboardShouldPersistTaps="handled"
-            // Cards run edge to edge (they pad themselves narrowly); the rest keeps a margin.
+            // Cards keep a narrow margin of their own.
             contentContainerStyle={{
-              // The summary sits flush under the header.
+              paddingTop: t.space.md,
               paddingBottom: insets.bottom + t.space.xl,
               gap: t.space.md,
             }}
           >
-            <Dimmed>
+            <Dimmed style={{ marginHorizontal: t.space.xs }}>
               <WorkoutSummary
                 workout={w}
                 stats={[
@@ -189,7 +189,7 @@ export default function ActiveWorkout() {
                 ready={ready}
               />
             </Dimmed>
-            {/* The list's heading sits under the summary's slash (ADR 0034, 0036), its icon and Add
+            {/* The list's heading, its icon and Add
                 lined up with the cards' content (ADR 0045). */}
             <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingHorizontal: cardContentInset(t) }}>
               <Glyph name="dumbbell" size={t.type.kickerGlyph} color={t.colors.accent} />
@@ -280,7 +280,7 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
         paddingRight: t.space.md,
         paddingTop: topInset + t.space.sm,
         paddingBottom: t.space.sm,
-        // The top panel's upper half: surface with the lime tint the scoreboard's wash falls from (ADR 0036).
+        // Surface with a faint lime tint (ADR 0036).
         backgroundColor: t.colors.surface,
         backgroundImage: `linear-gradient(${t.colors.wash}, ${t.colors.wash})`,
         borderBottomWidth: 1,

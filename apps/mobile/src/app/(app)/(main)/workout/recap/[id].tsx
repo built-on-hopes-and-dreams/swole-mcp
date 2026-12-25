@@ -104,7 +104,7 @@ export default function Recap() {
           {isFresh && notice?.workoutId === w.id ? <Body tone="muted">{notice.message}</Body> : null}
           {block(
             <LiveMark field={[...planFields('workout').exercises, WORKOUT.bodyMassKg, WORKOUT.startedAt, WORKOUT.endedAt, WORKOUT.records]}>
-              <ScorePanel edge="card">
+              <ScorePanel>
                 <ScoreFace
                   head={head}
                   side={side}

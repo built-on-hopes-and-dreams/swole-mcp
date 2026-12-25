@@ -151,7 +151,6 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
             borderTopLeftRadius: t.radius.lg,
             borderTopRightRadius: t.radius.lg,
             ...glow(t, 'lg'),
-            paddingHorizontal: t.space.lg,
             paddingBottom: insets.bottom + t.space.lg,
           },
           panel,
@@ -165,6 +164,8 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
         <KeyboardAwareScrollView
           mode="layout"
           style={{ flexGrow: 0, flexShrink: 1 }}
+          // Its padding is inside it, so an outline or a shadow at the side is not cut off.
+          contentContainerStyle={{ paddingHorizontal: t.space.lg }}
           extraKeyboardSpace={-insets.bottom}
           bottomOffset={fieldClearance({ air: t.space.lg, rises: sheetRoom(screenH, top, height) })}
           keyboardShouldPersistTaps="handled"
