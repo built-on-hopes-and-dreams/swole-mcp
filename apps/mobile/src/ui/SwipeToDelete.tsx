@@ -77,7 +77,7 @@ export function SwipeToDelete({
   // also takes the accent tint behind its content, which sets it off from the panel and leaves its
   // raised input cells standing out (ADR 0045).
   const panelFill = t.colors.surface;
-  const radius = t.radius.sm;
+  const radius = t.radius.field;
   const row = useAnimatedStyle(() => {
     const up = Math.max(hold.value, lifted.value);
     return {

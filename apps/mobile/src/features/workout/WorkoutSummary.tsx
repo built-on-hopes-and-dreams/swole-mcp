@@ -94,7 +94,7 @@ export function ScorePanel({ children, rounded = false }: PropsWithChildren<{ /*
     <View>
       <View
         style={{
-          ...(rounded ? { borderTopLeftRadius: t.radius.md, borderTopRightRadius: t.radius.md, overflow: 'hidden' } : null),
+          ...(rounded ? { borderTopLeftRadius: t.radius.lg, borderTopRightRadius: t.radius.lg, overflow: 'hidden' } : null),
           backgroundColor: t.colors.surface,
           // The header's lime tint carries on from the top and is gone before the bottom edge, so
           // the panel meets the slash (plain surface) without a seam.

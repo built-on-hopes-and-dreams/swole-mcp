@@ -19,7 +19,9 @@ import { PageNote } from '../../../../ui/PageNote';
 import { useAnchoredPicker } from '../../../../ui/picker/useAnchoredPicker';
 import { Screen } from '../../../../ui/Screen';
 import { StatStrip } from '../../../../ui/StatStrip';
-import { Body, Label } from '../../../../ui/Text';
+import { Card } from '../../../../ui/Card';
+import { Heading, Section } from '../../../../ui/Section';
+import { Body } from '../../../../ui/Text';
 
 const PAST_SHOWN = 6;
 const AHEAD_SHOWN = 8;
@@ -120,6 +122,7 @@ export default function RoutineOverviewScreen() {
           <PageNote>{[eyebrow === 'Routine' ? '' : eyebrow, r.note || schedule].filter(Boolean).join(' · ')}</PageNote>
         </LiveMark>
         <LiveMark field={[{ tbl: 'routine_history' }, { tbl: 'routines', col: 'ended_at' }]}>
+          <Card>
           <StatStrip
             stats={[
               { label: 'Done', value: String(o.counts.done) },
@@ -127,6 +130,7 @@ export default function RoutineOverviewScreen() {
               { label: 'To go', value: r.endDate || r.endedAt ? String(o.counts.ahead) : 'Open' },
             ]}
           />
+          </Card>
         </LiveMark>
         {deleted ? null : (
           <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.md }}>
@@ -149,30 +153,29 @@ export default function RoutineOverviewScreen() {
         )}
 
         {ahead.length > 0 ? (
-          <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-            <Label>Coming up</Label>
+          <View style={{ marginTop: t.space.lg, gap: t.space.sm }}>
+            <Heading title="Coming up" />
             {rows(ahead)}
           </View>
         ) : null}
         {past.length > 0 ? (
-          <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-            <Label>So far</Label>
+          <View style={{ marginTop: t.space.lg, gap: t.space.sm }}>
+            <Heading title="So far" />
             {rows(past)}
           </View>
         ) : null}
 
-        <LiveMark field={[{ tbl: 'routines', col: 'start_date' }, { tbl: 'routines', col: 'end_date' }, { tbl: 'routines', col: 'missed_policy' }, { tbl: 'routines', col: 'reminder_time' }]} style={{ marginTop: t.space.xl, gap: t.space.xs }}>
-          <Label>How it runs</Label>
-          <Body tone="muted">
-            {[
-              `${dayLabel(r.startDate, today)} to ${r.endDate ? dayLabel(r.endDate, today) : 'no end date'}`,
-              POLICY_TEXT[r.missedPolicy],
-              r.reminder ? `Reminder at ${reminderLabel(r.reminder.time)} on workout days` : 'No reminder',
-            ].join('. ')}
-            .
-          </Body>
+        <LiveMark field={[{ tbl: 'routines', col: 'start_date' }, { tbl: 'routines', col: 'end_date' }, { tbl: 'routines', col: 'missed_policy' }, { tbl: 'routines', col: 'reminder_time' }]} style={{ marginTop: t.space.lg }}>
+          <Section title="Schedule">
+            <Detail label="Starts" value={dayLabel(r.startDate, today)} />
+            <Detail label="Ends" value={r.endDate ? dayLabel(r.endDate, today) : 'Open'} />
+            <Detail label="Missed workout" value={POLICY_TEXT[r.missedPolicy]} />
+            <Detail label="Reminder" value={r.reminder ? reminderLabel(r.reminder.time) : 'None'} />
+          </Section>
         </LiveMark>
       </Screen>
     </AgentEditScope>
   );
 }
+
+const Detail = ({ label, value }: { label: string; value: string }) => <NavRow title={label} end={<Body tone="muted">{value}</Body>} />;

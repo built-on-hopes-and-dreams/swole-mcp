@@ -20,6 +20,9 @@ import { IconButton } from '../../../../ui/IconButton';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
+import { GroupRow } from '../../../../ui/FormGroup';
+import { Section } from '../../../../ui/Section';
+import { SelectField } from '../../../../ui/SelectField';
 import { Body, Kicker, Label } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
@@ -109,9 +112,8 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
   };
   return (
     <Screen title={`Describe, ${dayInWords(day)}`} footer={drafts.length ? <PrimaryButton label={`Add all (${ready.length})`} disabled={!ready.length} onPress={() => void addAll()} /> : null}>
-      <PageNote>Say what you ate in your words. Tap the keyboard's microphone to dictate.</PageNote>
       <View style={{ gap: t.space.lg }}>
-        {!assistant ? <ModelLine kind="assistant" title="On-device assistant" about="Describe runs on this phone, offline, with the same assistant as search." idle="Off" startLabel="Turn on" /> : null}
+        {!assistant ? <ModelLine kind="assistant" title="On-device assistant" idle="Off" startLabel="Turn on" /> : null}
         <ChipWrap label="Meal">
           {slots.map((s) => (
             <Chip key={s.id} label={s.name} active={slot?.id === s.id} onPress={() => setPicked(s.id)} />
@@ -126,42 +128,44 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
           const amount = f ? (portion ? d.quantity * portion.basisAmount : d.quantity) : 0;
           const energy = f?.energyJ != null ? scaled({ energy_j: f.energyJ }, f, amount).energy_j! : null;
           return (
-            <View key={d.key} style={{ gap: t.space.sm, paddingBottom: t.space.md, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-                <Kicker style={{ flex: 1 }}>{`“${d.said.amount} ${d.said.unit} ${d.said.query}”`}</Kicker>
-                <IconButton glyph="trash" accessibilityLabel={`Remove ${d.said.query}`} onPress={() => setDrafts((x) => x.filter((y) => y.key !== d.key))} />
-              </View>
+            <Section
+              key={d.key}
+              title={`“${d.said.amount} ${d.said.unit} ${d.said.query}”`}
+              end={<IconButton glyph="trash" accessibilityLabel={`Remove ${d.said.query}`} onPress={() => setDrafts((x) => x.filter((y) => y.key !== d.key))} />}
+            >
               {f ? (
                 <>
-                  <Body weight="500">{f.name}</Body>
-                  <ChipWrap>
-                    {d.matches.map((m, i) =>
-                      i === d.pick ? null : <Chip key={m.id} label={m.name} onPress={() => update(d.key, { pick: i, ...amountFor(engine, m, d.said) })} />,
-                    )}
-                  </ChipWrap>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-                    <View style={{ flex: 1 }}>
-                      <CellField stack label={portion ? `How many (${portion.label})` : 'How much'}>
-                        <NumberCell
-                          key={`${d.key}-${d.pick}`}
-                          si={portion ? d.quantity : basisToSI(d.quantity, f.basisUnit)}
-                          unit={portion ? null : basisCellUnit(f.basisUnit, units)}
-                          fraction={!!portion || f.basisUnit === 'unit'}
-                          locked={false}
-                          label={`${f.name} amount`}
-                          group="describe"
-                          onCommit={(si) => si != null && si > 0 && update(d.key, { quantity: portion ? si : siToBasis(si, f.basisUnit), check: false })}
-                        />
-                      </CellField>
-                    </View>
+                  <SelectField
+                    label="Food"
+                    value={String(d.pick)}
+                    options={d.matches.map((m, i) => ({ value: String(i), label: m.name }))}
+                    onChange={(i) => update(d.key, { pick: Number(i), ...amountFor(engine, d.matches[Number(i)]!, d.said) })}
+                  />
+                  <CellField
+                    label={portion ? `How many ${portion.label.toLowerCase()}` : 'How much'}
+                    hint={d.check ? 'Check the amount' : undefined}
+                  >
+                    <NumberCell
+                      key={`${d.key}-${d.pick}`}
+                      si={portion ? d.quantity : basisToSI(d.quantity, f.basisUnit)}
+                      unit={portion ? null : basisCellUnit(f.basisUnit, units)}
+                      fraction={!!portion || f.basisUnit === 'unit'}
+                      locked={false}
+                      label={`${f.name} amount`}
+                      group="describe"
+                      onCommit={(si) => si != null && si > 0 && update(d.key, { quantity: portion ? si : siToBasis(si, f.basisUnit), check: false })}
+                    />
+                  </CellField>
+                  <GroupRow>
                     <Label>{`${basisAmountText(amount, f.basisUnit, units)}${energy == null ? '' : ` · ${energyText(energy, units.energy, hide)}`}`}</Label>
-                  </View>
-                  {d.check ? <Label tone="accent">Check the amount: this food has no portion for what you said. Add all leaves it out until you set it.</Label> : null}
+                  </GroupRow>
                 </>
               ) : (
-                <Label>Nothing in the catalogue matched. Remove it, or search for it.</Label>
+                <GroupRow>
+                  <Body tone="muted">No match</Body>
+                </GroupRow>
               )}
-            </View>
+            </Section>
           );
         })}
       </View>

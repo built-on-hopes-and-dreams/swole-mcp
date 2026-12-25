@@ -25,7 +25,7 @@ export function stateLine(state: ModelState, sizeMb: number, idle: string): stri
 }
 
 /** One quiet settings line for an on-device model: what it does, where its download is, and Remove. */
-export function ModelLine({ kind, title, about, idle, startLabel }: { kind: ModelKind; title: string; about: string; idle: string; startLabel?: string }) {
+export function ModelLine({ kind, title, about, idle, startLabel }: { kind: ModelKind; title: string; about?: string; idle: string; startLabel?: string }) {
   const t = useTheme();
   const m = useModel(kind);
   const size = MODEL_SIZE_MB[kind];
@@ -36,7 +36,7 @@ export function ModelLine({ kind, title, about, idle, startLabel }: { kind: Mode
     <View style={{ gap: t.space.xs, paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <Body weight="700">{title}</Body>
-        <InfoButton title={title} about={[{ text: about }]} />
+        {about ? <InfoButton title={title} about={[{ text: about }]} /> : null}
       </View>
       <Body tone="muted" accessibilityLiveRegion="polite">{m.available ? stateLine(s, size, idle) : 'Not in this version of the app yet.'}</Body>
       {timing ? <Body tone="muted">{timing}</Body> : null}

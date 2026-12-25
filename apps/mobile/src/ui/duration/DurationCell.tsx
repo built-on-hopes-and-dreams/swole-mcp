@@ -61,7 +61,7 @@ export function DurationCell({
         height: CELL_H,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: t.radius.sm,
+        borderRadius: t.radius.field,
         backgroundColor: locked ? 'transparent' : pressed ? t.colors.line : t.colors.raised,
       })}
     >

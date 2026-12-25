@@ -68,7 +68,7 @@ function Tile({ tile: { glyph, title, value, onPress, picks, tone }, stacked }: 
     minHeight: 48,
     paddingHorizontal: 10,
     paddingVertical: t.space.sm,
-    borderRadius: t.radius.md,
+    borderRadius: t.radius.lg,
     borderWidth: t.effects.hairline,
   } as const;
   const inside: ReactNode = (

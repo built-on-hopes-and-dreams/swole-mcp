@@ -1,15 +1,14 @@
 import { memo } from 'react';
-import { View } from 'react-native';
 import { CYCLE_FLOWS } from '@swole/shared';
 import type { Engine } from '../../data/engine';
-import { useTheme } from '../../theme/ThemeProvider';
-import { Chip } from '../../ui/Chip';
-import { Kicker, Label } from '../../ui/Text';
+import { Section } from '../../ui/Section';
+import { SelectField } from '../../ui/SelectField';
+import { Label } from '../../ui/Text';
 import { quiet, undoable } from '../diet/actions';
 import { dayInWords, dayTitle } from '../diet/days';
 import type { CycleDay } from './hooks';
-import { ChipWrap } from '../../ui/ChipWrap';
 
+const NOT_MARKED = 'none';
 const FLOW_LABEL: Record<(typeof CYCLE_FLOWS)[number], string> = { spotting: 'Spotting', light: 'Light', medium: 'Medium', heavy: 'Heavy', unspecified: 'Period' };
 
 /**
@@ -18,19 +17,18 @@ const FLOW_LABEL: Record<(typeof CYCLE_FLOWS)[number], string> = { spotting: 'Sp
  * user turned cycle markers on; never shared and never seen by an agent.
  */
 export const CycleMarks = memo(function CycleMarks({ engine, day, marks }: { engine: Engine; day: string; marks: readonly CycleDay[] }) {
-  const t = useTheme();
   const mark = marks.find((m) => m.day === day) ?? null;
   return (
-    <View style={{ gap: t.space.sm }}>
-      <Kicker>Period days</Kicker>
-      <Label>{`${dayTitle(day)}${mark ? `: ${FLOW_LABEL[mark.flow as keyof typeof FLOW_LABEL] ?? mark.flow}` : ''}`}</Label>
-      <ChipWrap label="Flow">
-        {CYCLE_FLOWS.map((f) => (
-          <Chip key={f} label={FLOW_LABEL[f]} active={mark?.flow === f} onPress={() => void quiet(engine, 'log_cycle_marker', { day, flow: f })} />
-        ))}
-        {mark ? <Chip label="Not a period day" onPress={() => void undoable(engine, 'delete_cycle_marker', { markerId: mark.id }, `Took the mark off ${dayInWords(day)}`)} /> : null}
-      </ChipWrap>
-      <Label>{`${marks.length} marked ${marks.length === 1 ? 'day' : 'days'} in this range. Only you see these.`}</Label>
-    </View>
+    <Section title="Period days" end={<Label>{`${marks.length} marked`}</Label>}>
+      <SelectField
+        label={dayTitle(day)}
+        value={mark ? mark.flow : NOT_MARKED}
+        options={[{ value: NOT_MARKED, label: 'None' }, ...CYCLE_FLOWS.map((f) => ({ value: f as string, label: FLOW_LABEL[f] }))]}
+        onChange={(v) => {
+          if (v !== NOT_MARKED) void quiet(engine, 'log_cycle_marker', { day, flow: v as (typeof CYCLE_FLOWS)[number] });
+          else if (mark) void undoable(engine, 'delete_cycle_marker', { markerId: mark.id }, `Took the mark off ${dayInWords(day)}`);
+        }}
+      />
+    </Section>
   );
 });

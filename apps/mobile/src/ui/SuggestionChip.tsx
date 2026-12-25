@@ -15,7 +15,7 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
         alignItems: 'stretch',
         minHeight: 32,
         maxWidth: '100%',
-        borderRadius: t.radius.sm,
+        borderRadius: t.radius.field,
         borderWidth: t.effects.stroke,
         borderStyle: 'dashed',
         borderColor: t.colors.edge,
@@ -34,8 +34,8 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
           paddingVertical: 2,
           paddingLeft: 10,
           paddingRight: 4,
-          borderTopLeftRadius: t.radius.sm,
-          borderBottomLeftRadius: t.radius.sm,
+          borderTopLeftRadius: t.radius.field,
+          borderBottomLeftRadius: t.radius.field,
           backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >
@@ -51,8 +51,8 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
           justifyContent: 'center',
           paddingLeft: 4,
           paddingRight: 8,
-          borderTopRightRadius: t.radius.sm,
-          borderBottomRightRadius: t.radius.sm,
+          borderTopRightRadius: t.radius.field,
+          borderBottomRightRadius: t.radius.field,
           backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >

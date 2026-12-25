@@ -4,19 +4,20 @@ import type { CustomTimerPickerStyles } from 'react-native-timer-picker';
 import { haptic } from '../../lib/haptics';
 import { useTheme, type Theme } from '../../theme/ThemeProvider';
 import { FIXED_TEXT_MAX } from '../cellSize';
+import { chosenLook } from '../picker/panel';
 import { Label } from '../Text';
 
 export const WHEEL_ROW = 44; // = a set cell's height, so the selected row covers the cell exactly
 export const WHEEL_PAD = 2; // rows shown above and below the selected one
-const BORDER = 1.5;
+const INSET = 6;
 const FOOT = 40;
 const WHEELS_H = WHEEL_ROW * (WHEEL_PAD * 2 + 1);
 
 /** The popover's size for a panel this wide: its selected row lands on the field's middle, whatever the field's width. */
 export const wheelPanelSize = (width: number, foot: boolean) => ({
   width,
-  height: WHEELS_H + (foot ? FOOT : 0) + BORDER * 2,
-  centerAt: BORDER + WHEEL_ROW * WHEEL_PAD + WHEEL_ROW / 2,
+  height: WHEELS_H + (foot ? FOOT : 0),
+  centerAt: WHEEL_ROW * WHEEL_PAD + WHEEL_ROW / 2,
 });
 
 /** The one look of wheels that open on a field (durations, clock times): the same face as the set cells, so the numbers read as the field's own text. */
@@ -40,15 +41,15 @@ export function WheelPanel({ width, clearLabel, onClear, children }: { width: nu
   const t = useTheme();
   return (
     <View>
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: WHEEL_ROW * WHEEL_PAD, height: WHEEL_ROW, backgroundColor: t.colors.accentSoft }} />
-      <View style={{ alignItems: 'center', justifyContent: 'center', height: WHEELS_H, width: width - BORDER * 2 }}>{children}</View>
+      <View pointerEvents="none" style={{ position: 'absolute', left: INSET, right: INSET, top: WHEEL_ROW * WHEEL_PAD, height: WHEEL_ROW, ...chosenLook(t) }} />
+      <View style={{ alignItems: 'center', justifyContent: 'center', height: WHEELS_H, width }}>{children}</View>
       {clearLabel ? (
         <Pressable
           accessibilityRole="button"
           onPress={onClear}
-          style={({ pressed }) => ({ height: FOOT, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderColor: t.colors.line, backgroundColor: pressed ? t.colors.raised : 'transparent' })}
+          style={({ pressed }) => ({ height: FOOT, alignItems: 'center', justifyContent: 'center', borderTopWidth: t.effects.hairline, borderColor: t.colors.line, backgroundColor: pressed ? t.colors.line : 'transparent' })}
         >
-          <Label tone="danger" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{clearLabel}</Label>
+          <Label tone="accent" style={{ fontWeight: '700' }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{clearLabel}</Label>
         </Pressable>
       ) : null}
     </View>

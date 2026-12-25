@@ -18,11 +18,11 @@ export function Heading({ title, about, end }: { title: string; about?: string; 
 }
 
 /** One part of a settings screen: its name, what it means behind an ⓘ, and its controls in one group. Each is a row (ui/FormGroup). */
-export function Section({ title, about, children }: { title: string; about?: string; children: ReactNode }) {
+export function Section({ title, about, end, children }: { title: string; about?: string; end?: ReactNode; children: ReactNode }) {
   const t = useTheme();
   return (
     <View style={{ gap: t.space.sm }}>
-      <Heading title={title} about={about} />
+      <Heading title={title} about={about} end={end} />
       <FormGroup>{children}</FormGroup>
     </View>
   );

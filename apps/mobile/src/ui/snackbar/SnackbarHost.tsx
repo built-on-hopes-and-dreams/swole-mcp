@@ -40,7 +40,7 @@ export function SnackbarHost() {
             paddingVertical: t.space.sm,
             paddingLeft: t.space.md,
             paddingRight: t.space.sm,
-            borderRadius: t.radius.md,
+            borderRadius: t.radius.lg,
             borderWidth: t.effects.stroke,
             borderColor: t.colors.edge,
             backgroundColor: t.colors.raised,

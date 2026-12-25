@@ -30,7 +30,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { Screen } from '../../../../ui/Screen';
 import { TabBody } from '../../../../ui/TabSkeleton';
 import { Body } from '../../../../ui/Text';
-import { usePageWidth } from '../../../../ui/page';
+import { useCardWidth } from '../../../../ui/page';
 
 /** How many finished workouts the shelf shows before See all. */
 const WORKOUT_SHELF = 10;
@@ -89,8 +89,7 @@ function LifestyleProgress() {
   const diet = useDietUnits();
   const hide = useHideNumbers();
   const settings = useLifestyleSettings();
-  const pageWidth = usePageWidth();
-  const chartW = pageWidth - t.space.md * 2; // the charts lie on cards
+  const chartW = useCardWidth();
   const day = useToday();
   const [range, setRange] = useState<number>(PROGRESS_RANGES[0].days);
   const from = addDays(day, -(range - 1));

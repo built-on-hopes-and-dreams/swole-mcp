@@ -19,6 +19,7 @@ export function FieldFrame({
   error,
   right,
   trailing,
+  tall,
   labelRef,
   boxRef,
   children,
@@ -33,6 +34,8 @@ export function FieldFrame({
   right?: ReactNode;
   /** In a group: the name takes the row and a short value (a time) stands at its end, for names longer than the names' column. */
   trailing?: boolean;
+  /** The box holds several lines. */
+  tall?: boolean;
   labelRef?: Ref<ComponentRef<typeof View>>;
   boxRef?: Ref<ComponentRef<typeof View>>;
 }>) {
@@ -51,7 +54,7 @@ export function FieldFrame({
     </View>
   );
   const box = (
-    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), beside ? (trailing ? null : { flex: 1 }) : look === 'plain' ? { marginHorizontal: -FIELD_PAD } : null]}>
+    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look, tall }), beside ? (trailing ? null : { flex: 1 }) : look === 'plain' ? { marginHorizontal: -FIELD_PAD } : null]}>
       {children}
     </View>
   );
@@ -95,13 +98,15 @@ interface BoxState {
   active?: boolean;
   error?: boolean;
   look?: BoxLook;
+  /** Several lines: too tall for a pill. */
+  tall?: boolean;
 }
 
 /** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else what its look has at rest. */
 export const outline = (t: Theme, { active, error, look = 'outlined' }: BoxState) => (error ? t.colors.danger : active ? t.colors.accent : look === 'outlined' ? t.colors.line : 'transparent');
 
 /** From a box's outer edge to its text. */
-export const FIELD_PAD = 13;
+export const FIELD_PAD = 16;
 
 export const fieldBoxStyle = (t: Theme, s: BoxState): ViewStyle => {
   const width = s.active || s.error ? t.effects.stroke : t.effects.hairline;
@@ -112,7 +117,8 @@ export const fieldBoxStyle = (t: Theme, s: BoxState): ViewStyle => {
     minHeight: 44,
     // The text stays where it is when the outline thickens.
     paddingHorizontal: FIELD_PAD - width,
-    borderRadius: t.radius.sm,
+    borderRadius: s.tall ? t.radius.lg : t.radius.field,
+    borderCurve: 'continuous',
     borderWidth: width,
     borderColor: outline(t, s),
     backgroundColor: s.look === 'filled' ? t.colors.raised : 'transparent',

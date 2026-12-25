@@ -195,7 +195,7 @@ function TypedCell({
         selectTextOnFocus
         maxFontSizeMultiplier={FIXED_TEXT_MAX}
         accessibilityLabel={label}
-        style={{ flex: 1, height: CELL_H, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.ink, backgroundColor: locked ? 'transparent' : t.colors.raised, borderRadius: t.radius.sm }}
+        style={{ flex: 1, height: CELL_H, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.ink, backgroundColor: locked ? 'transparent' : t.colors.raised, borderRadius: t.radius.field }}
       />
     );
   }
@@ -216,7 +216,7 @@ function TypedCell({
         placeholderColor={color(t.colors.inkMuted)}
         fillColor={color(locked ? 'transparent' : t.colors.raised)}
         accentColor={color(t.colors.accent)}
-        radius={t.radius.sm}
+        radius={t.radius.field}
         borderWidth={t.effects.stroke}
         fontFamily={t.fonts.body}
         fontWeight={700}

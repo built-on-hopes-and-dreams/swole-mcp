@@ -11,16 +11,18 @@ import { BODY_FAT_METHODS, COMPOSITION_KINDS, DAY_MS, composition, dayNumber, fo
 import { useClock } from '../../lib/clock';
 import { clockOf } from '../lifestyle/time';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Chip } from '../../ui/Chip';
-import { GhostButton } from '../../ui/Button';
+import { Card } from '../../ui/Card';
+import { NavList, NavRow } from '../../ui/NavRow';
+import { Section } from '../../ui/Section';
+import { Segmented } from '../../ui/Segmented';
+import { TextButton } from '../../ui/TextButton';
 import { StatStrip } from '../../ui/StatStrip';
 import { TimeChart } from '../../ui/TimeChart';
-import { Body, Kicker, Label } from '../../ui/Text';
+import { Body, Label } from '../../ui/Text';
 import type { Reading, Series } from './rounds';
 import { AgentRow } from '../live/AgentRow';
 import { dayInWords, dayTitle } from '../diet/days';
 import { HIDDEN, METHOD_LABEL, dayOfAt, changeText, directionWord, measurementText, movedText, percentText, rateText, seriesKey, siteLabel, weightText } from './format';
-import { ChipWrap } from '../../ui/ChipWrap';
 
 export type BodyData = CommandOutput<'list_body'>;
 
@@ -67,7 +69,7 @@ export const TrendPanel = memo(function TrendPanel({
     ? `Weight trend ${weightText(units, last.trendKg, hide)}${body.rate ? `, ${directionWord(body.rate)}` : ''}, ${body.trend.length} weigh-in days`
     : 'No weigh-ins in this range';
   return (
-    <View style={{ gap: t.space.md }}>
+    <Card gap="md">
       <StatStrip
         stats={[
           { label: 'Trend', value: last ? weightText(units, last.trendKg, hide) : '—' },
@@ -75,11 +77,17 @@ export const TrendPanel = memo(function TrendPanel({
           { label: phase ? `Since ${PHASE_LABEL[phase.phase] ?? phase.phase}` : 'In range', value: phaseChange != null ? changeText(units, phaseChange, hide) : body.trendChangeKg != null ? changeText(units, body.trendChangeKg, hide) : '—' },
         ]}
       />
-      {rate ? <Label>{`Rate over ${body.rate!.windowDays} days: ${rate.range}`}</Label> : <Label>{`A rate needs weigh-ins on a few days in the last ${rateWindow}.`}</Label>}
-      <ChipWrap>
-        <Chip label="14-day rate" active={rateWindow === 14} onPress={() => onRateWindow(14)} />
-        <Chip label="28-day rate" active={rateWindow === 28} onPress={() => onRateWindow(28)} />
-      </ChipWrap>
+      {rate ? <Label>{`Rate over ${body.rate!.windowDays} days: ${rate.range}`}</Label> : null}
+      <Segmented
+        inCard
+        label="Rate over"
+        options={[
+          { value: 14, label: '14-day rate' },
+          { value: 28, label: '28-day rate' },
+        ]}
+        value={rateWindow}
+        onChange={onRateWindow}
+      />
       {hide ? (
         <Body tone="muted">{last ? `Trend ${body.rate ? directionWord(body.rate) : 'shown when there is a rate'}. Weights are hidden.` : 'No weigh-ins in this range.'}</Body>
       ) : (
@@ -98,36 +106,25 @@ export const TrendPanel = memo(function TrendPanel({
         />
       )}
       {pickedDay && !hide ? <Label tone="ink">{`${dayTitle(pickedDay.day)}: ${weightText(units, pickedDay.massKg, false)}, trend ${weightText(units, pickedDay.trendKg, false)}`}</Label> : null}
-      {cycleDays.length && !hide ? <Label>Shaded days are marked period days.</Label> : null}
-    </View>
+      {cycleDays.length && !hide ? <Label>Shaded: period days</Label> : null}
+    </Card>
   );
 });
 
 /** The weigh-ins in the range, newest first; each opens the weigh-in sheet. */
-export const WeighInList = memo(function WeighInList({ body, units, hide, onOpen, limit }: { body: BodyData; units: ResolvedUnits; hide: boolean; onOpen: (id: string) => void; limit: number }) {
+export const WeighInList = memo(function WeighInList({ body, units, hide, onOpen, onAll, limit }: { body: BodyData; units: ResolvedUnits; hide: boolean; onOpen: (id: string) => void; onAll: () => void; limit: number }) {
   const clock = useClock();
-  const t = useTheme();
   const rows = [...body.weighIns].reverse().slice(0, limit);
-  if (!rows.length) return <Body tone="muted">No weigh-ins yet.</Body>;
+  if (!rows.length) return <Body tone="muted">No weigh-ins yet</Body>;
   return (
-    <View>
+    <NavList>
       {rows.map((w) => (
         <AgentRow key={w.id} root="body_measurements" id={w.id}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${dayTitle(dayOfAt(w.at))} ${clock(clockOf(w.at))}, ${weightText(units, w.massKg, hide)}`}
-            onPress={() => onOpen(w.id)}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
-          >
-            <View style={{ flex: 1 }}>
-              <Body weight="500">{weightText(units, w.massKg, hide)}</Body>
-              {w.note ? <Label numberOfLines={1}>{w.note}</Label> : null}
-            </View>
-            <Label>{`${dayTitle(dayOfAt(w.at))} · ${clock(clockOf(w.at))}`}</Label>
-          </Pressable>
+          <NavRow title={weightText(units, w.massKg, hide)} detail={w.note || undefined} onPress={() => onOpen(w.id)} end={<Label>{`${dayTitle(dayOfAt(w.at))} · ${clock(clockOf(w.at))}`}</Label>} />
         </AgentRow>
       ))}
-    </View>
+      {body.weighIns.length > limit ? <NavRow title={`All ${body.weighIns.length} weigh-ins`} tone="accent" onPress={onAll} /> : null}
+    </NavList>
   );
 });
 
@@ -172,7 +169,8 @@ export const BodyFatPanel = memo(function BodyFatPanel({
   return (
     <View style={{ gap: t.space.md }}>
       {latest ? (
-        <AgentRow root="body_fat_readings" id={latest.id}>
+        <Card gap="md">
+          <AgentRow root="body_fat_readings" id={latest.id}>
           <Pressable accessibilityRole="button" onPress={() => onOpen(latest.id)}>
             <StatStrip
               stats={[
@@ -182,48 +180,34 @@ export const BodyFatPanel = memo(function BodyFatPanel({
               ]}
             />
           </Pressable>
-        </AgentRow>
+          </AgentRow>
+          {methods.length > 1 ? <Segmented inCard label="Method" options={methods.map((m) => ({ value: m as string, label: METHOD_LABEL[m] ?? m }))} value={shown!} onChange={setMethod} /> : null}
+          {series.length > 1 && !hide ? (
+            <TimeChart
+              width={width}
+              from={dayNumber(from)}
+              to={dayNumber(to)}
+              dots={series.map((b) => ({ x: dayNumber(dayOfAt(b.at)), y: b.fraction }))}
+              line={series.map((b) => ({ x: dayNumber(dayOfAt(b.at)), y: b.fraction }))}
+              format={(f) => percentText(f, false)}
+              summary={`Body fat by ${METHOD_LABEL[shown!] ?? shown}, ${series.length} readings`}
+            />
+          ) : null}
+        </Card>
       ) : (
-        <Body tone="muted">No body-fat readings in this range.</Body>
+        <Body tone="muted">No body-fat readings in this range</Body>
       )}
-      {latest ? <Label>{derived ? `Lean and fat mass are worked out from ${dayInWords(dayOfAt(latest.at))}'s weigh-in.` : 'Lean and fat mass need a weigh-in on the day of the reading.'}</Label> : null}
-      {methods.length > 1 ? (
-        <ChipWrap label="Method">
-          {methods.map((m) => (
-            <Chip key={m} label={METHOD_LABEL[m] ?? m} active={shown === m} onPress={() => setMethod(m)} />
-          ))}
-        </ChipWrap>
-      ) : null}
-      {series.length > 1 && !hide ? (
-        <TimeChart
-          width={width}
-          from={dayNumber(from)}
-          to={dayNumber(to)}
-          dots={series.map((b) => ({ x: dayNumber(dayOfAt(b.at)), y: b.fraction }))}
-          line={series.map((b) => ({ x: dayNumber(dayOfAt(b.at)), y: b.fraction }))}
-          format={(f) => percentText(f, false)}
-          summary={`Body fat by ${METHOD_LABEL[shown!] ?? shown}, ${series.length} readings`}
-        />
-      ) : null}
       {body.navyEstimate ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-          <View style={{ flex: 1, gap: t.space.xs }}>
-            <Body weight="500">{`US Navy estimate: ${percentText(body.navyEstimate.fraction, hide)}`}</Body>
-            <Label>An estimate from your neck, waist{body.navyEstimate.basis === 'female' ? ', hips' : ''} and height, not a measurement.</Label>
-          </View>
-          <GhostButton label="Save estimate" tone="accent" onPress={() => onSaveEstimate(body.navyEstimate!.fraction)} />
-        </View>
+        <NavList>
+          <NavRow title="US Navy estimate" detail={percentText(body.navyEstimate.fraction, hide)} end={<TextButton label="Save" accessibilityLabel="Save the estimate" onPress={() => onSaveEstimate(body.navyEstimate!.fraction)} />} />
+        </NavList>
       ) : null}
       {imported.length ? (
-        <View style={{ gap: t.space.xs }}>
-          <Kicker tone="muted">From your scale</Kicker>
+        <Section title="From your scale">
           {imported.map(({ kind, last }) => (
-            <View key={kind.id} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Label>{COMPOSITION_LABEL[kind.id]}</Label>
-              <Body>{kind.quantity === 'power' ? (hide ? HIDDEN : `${formatSI(units.energy, (last!.value * DAY_MS) / 1000)} a day`) : weightText(units, last!.value, hide)}</Body>
-            </View>
+            <NavRow key={kind.id} title={COMPOSITION_LABEL[kind.id]!} end={<Body>{kind.quantity === 'power' ? (hide ? HIDDEN : `${formatSI(units.energy, (last!.value * DAY_MS) / 1000)} a day`) : weightText(units, last!.value, hide)}</Body>} />
           ))}
-        </View>
+        </Section>
       ) : null}
     </View>
   );
@@ -254,26 +238,18 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
   const t = useTheme();
   return (
     <View style={{ gap: t.space.sm }}>
-      {due ? <Label tone="ink">{due}</Label> : null}
+      {due ? <Label>{due}</Label> : null}
+      <NavList>
       {series.map((s) => {
         const [last, prev] = latest.get(seriesKey(s)) ?? [];
         const moved = last && prev && last.value !== prev.value && !(hide && s.kind === 'weight') ? movedText(units, s.kind, last.value - prev.value) : null;
-        const value = last ? `${measurementText(units, s.kind, last.value, hide)}${moved ? `  (${moved})` : ''}` : '—';
         return (
           <AgentRow key={seriesKey(s)} root="body_measurements" id={last?.id ?? null}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${siteLabel(s)}, ${value}`}
-              disabled={!last}
-              onPress={() => last && onOpen(last.id)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: 44, paddingVertical: t.space.xs, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}
-            >
-              <Label style={{ flex: 1 }}>{siteLabel(s)}</Label>
-              <Body style={{ flexShrink: 1, textAlign: 'right' }}>{value}</Body>
-            </Pressable>
+            <NavRow title={siteLabel(s)} detail={moved ?? undefined} onPress={last ? () => onOpen(last.id) : undefined} end={<Body tone={last ? 'ink' : 'muted'}>{last ? measurementText(units, s.kind, last.value, hide) : '—'}</Body>} />
           </AgentRow>
         );
       })}
+      </NavList>
     </View>
   );
 });

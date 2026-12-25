@@ -34,7 +34,7 @@ export function Chip({ label, glyph, tone = 'ink', active, fill, ...p }: Omit<Pr
           flexGrow: fill ? 1 : 0,
           paddingVertical: 2,
           paddingHorizontal: fill ? t.space.xs : 10,
-          borderRadius: t.radius.sm,
+          borderRadius: t.radius.field,
           borderWidth: t.effects.stroke,
           borderColor: grouped ? 'transparent' : active ? t.colors.accent : t.colors.edge,
           backgroundColor: press.pressed ? t.colors.line : active ? t.colors.accentSoft : grouped ? t.colors.raised : 'transparent',

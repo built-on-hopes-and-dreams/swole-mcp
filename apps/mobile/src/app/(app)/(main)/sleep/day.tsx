@@ -19,10 +19,13 @@ import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { SheetTitle } from '../../../../ui/SheetTitle';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Body, Kicker, Label } from '../../../../ui/Text';
+import { Card } from '../../../../ui/Card';
+import { NavRow } from '../../../../ui/NavRow';
+import { Section } from '../../../../ui/Section';
+import { Body, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
-import { usePageWidth } from '../../../../ui/page';
+import { useCardWidth } from '../../../../ui/page';
 
 const AUTOMATIC = new Set<string>(SLEEP_TAGS.filter((x) => x.automatic).map((x) => x.id));
 
@@ -37,7 +40,7 @@ export default function SleepDayScreen() {
   const t = useTheme();
   const { engine } = useUserScope();
   const dialog = useDialog();
-  const pageWidth = usePageWidth();
+  const cardWidth = useCardWidth();
   const day = useShownDay();
   const sleep = useSleepDay(day).data;
   const checkin = useCheckin(day)?.value ?? null;
@@ -89,68 +92,56 @@ export default function SleepDayScreen() {
         {!sleep ? (
           <Skeleton width="100%" height={t.size.hypnogram * 3} />
         ) : !main ? (
-          <View style={{ gap: t.space.md }}>
-            <Body tone="muted">No sleep recorded for this night.</Body>
-            <Chip label="Log sleep" glyph="plus" onPress={() => router.push('/sleep/log')} />
-          </View>
+          <Body tone="muted">No sleep recorded for this night</Body>
         ) : (
-          <AgentRow root="sleep_sessions" id={main.id} radius={t.radius.md}>
+          <AgentRow root="sleep_sessions" id={main.id} radius={t.radius.lg}>
             <View style={{ gap: t.space.lg }}>
-              {session && session.segments.some((s) => s.stage !== 'asleep') ? (
-                <Hypnogram segments={session.segments} width={pageWidth} startMin={main.metrics.startMin} endMin={main.metrics.endMin} />
-              ) : null}
-              {main.metrics.stages ? <StageBar stages={main.metrics.stages} /> : null}
-              <MetricGrid metrics={main.metrics} onPick={define} />
-              <View style={{ gap: t.space.sm }}>
-                <Kicker>Overnight</Kicker>
-                <VitalsPanel night={main} baselines={baselinesOf(sleep)} />
-              </View>
-              <View style={{ gap: t.space.sm }}>
-                <Kicker>Tags</Kicker>
+              <Card gap="md">
+                {session && session.segments.some((s) => s.stage !== 'asleep') ? (
+                  <Hypnogram segments={session.segments} width={cardWidth} startMin={main.metrics.startMin} endMin={main.metrics.endMin} />
+                ) : null}
+                {main.metrics.stages ? <StageBar stages={main.metrics.stages} /> : null}
+                <MetricGrid metrics={main.metrics} onPick={define} />
+              </Card>
+              <VitalsPanel night={main} baselines={baselinesOf(sleep)} />
+              <Section title="Tags">
                 <TagChips tags={main.tags} onToggle={(tag, on) => toggleTag(main, tag, on)} />
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, flexWrap: 'wrap' }}>
-                <Label style={{ flex: 1 }}>{`From ${source(main.sourceId)}${main.manual ? ', entered by hand' : ''}.`}</Label>
-                <Chip label="Change" onPress={() => router.push({ pathname: '/sleep/log', params: { id: main.id } })} />
-              </View>
-              {others.map((o) => (
-                <View key={o.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-                  <Label style={{ flex: 1 }}>{`${source(o.sourceId)} also recorded this night${o.metrics.totalSleepS != null ? ` (${durationText(o.metrics.totalSleepS)})` : ''}.`}</Label>
-                  <Chip label={`Use ${source(o.sourceId)}`} onPress={() => prefer(o.sourceId)} />
-                </View>
-              ))}
+              </Section>
+              <Section title="Source">
+                <NavRow title={source(main.sourceId)} detail={main.manual ? 'Entered by hand' : undefined} onPress={() => router.push({ pathname: '/sleep/log', params: { id: main.id } })} />
+                {others.map((o) => (
+                  <NavRow
+                    key={o.id}
+                    title={source(o.sourceId)}
+                    detail={o.metrics.totalSleepS != null ? durationText(o.metrics.totalSleepS) : undefined}
+                    end={<Chip label="Use" onPress={() => prefer(o.sourceId)} />}
+                  />
+                ))}
+              </Section>
             </View>
           </AgentRow>
         )}
-        <View style={{ gap: t.space.sm }}>
-          <Kicker>Check-in</Kicker>
-          {checkin ? (
+        {checkin ? (
+          <Section title="Check-in">
             <AgentRow root="sleep_checkins" id={day}>
-              <Body>{`Rested ${checkin.rested} of 5 · quality ${checkin.quality} of 5${checkin.note ? ` · ${checkin.note}` : ''}`}</Body>
+              <NavRow title={`Rested ${checkin.rested} of 5, quality ${checkin.quality} of 5`} detail={checkin.note || undefined} onPress={() => router.push('/sleep/checkin')} />
             </AgentRow>
-          ) : (
-            <Label>How rested do you feel? Three taps.</Label>
-          )}
-        </View>
+          </Section>
+        ) : null}
         {naps.length ? (
-          <View style={{ gap: t.space.sm }}>
-            <Kicker>Naps</Kicker>
+          <Section title="Naps">
             {naps.map((n) => (
               <AgentRow key={n.id} root="sleep_sessions" id={n.id}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-                  <Body style={{ flex: 1 }}>{`${n.metrics.startMin != null ? clock(clockText(n.metrics.startMin)) : ''} – ${n.metrics.endMin != null ? clock(clockText(n.metrics.endMin)) : ''} · ${n.metrics.totalSleepS != null ? durationText(n.metrics.totalSleepS) : ''}`}</Body>
-                  <Chip label="Change" onPress={() => router.push({ pathname: '/sleep/log', params: { id: n.id } })} />
-                </View>
+                <NavRow
+                  title={`${n.metrics.startMin != null ? clock(clockText(n.metrics.startMin)) : ''} – ${n.metrics.endMin != null ? clock(clockText(n.metrics.endMin)) : ''}`}
+                  detail={n.metrics.totalSleepS != null ? durationText(n.metrics.totalSleepS) : undefined}
+                  onPress={() => router.push({ pathname: '/sleep/log', params: { id: n.id } })}
+                />
               </AgentRow>
             ))}
-          </View>
+          </Section>
         ) : null}
-        {sleep ? (
-          <View style={{ gap: t.space.md }}>
-            <Kicker>Over time</Kicker>
-            <OverTime sleep={sleep} />
-          </View>
-        ) : null}
+        {sleep ? <OverTime sleep={sleep} /> : null}
       </View>
     </Screen>
   );

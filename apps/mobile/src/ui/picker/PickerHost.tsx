@@ -5,8 +5,8 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
-import { glow } from '../energy';
 import { Body, Label } from '../Text';
+import { chosenLook, panelLook } from './panel';
 import { Backdrop } from '../backdrop/Backdrop';
 import { SetMark } from '../SetMark';
 
@@ -149,7 +149,7 @@ function PopoverLayer({ request, onGone }: { request: PopoverRequest; onGone: ()
       <Backdrop progress={progress} dim onPress={() => close()} closeOnPressIn />
       <Animated.View
         style={[
-          { position: 'absolute', left, top, width, height, transformOrigin: `50% ${centerAt}px`, backgroundColor: t.colors.surface, borderRadius: t.radius.sm, borderWidth: t.effects.stroke, borderColor: t.colors.accent, overflow: 'hidden', ...glow(t, 'md') },
+          { position: 'absolute', left, top, width, height, transformOrigin: `50% ${centerAt}px`, ...panelLook(t) },
           panel,
         ]}
       >
@@ -160,6 +160,9 @@ function PopoverLayer({ request, onGone }: { request: PopoverRequest; onGone: ()
 }
 
 const ROW = 52;
+/** Around the rows, so the chosen one is a pill inside the panel. */
+const INSET = 6;
+
 const MAX_VISIBLE_ROWS = 6;
 
 function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => void }) {
@@ -181,7 +184,7 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   // A long list shows half of the next row, so it reads as "scroll for more" before any scrollbar.
   const scrolls = request.options.length > MAX_VISIBLE_ROWS;
   const rows = scrolls ? MAX_VISIBLE_ROWS + 0.5 : request.options.length;
-  const panelHeight = rows * ROW + 3;
+  const panelHeight = rows * ROW + INSET * 2;
   const bottomLimit = win.height - insets.bottom - t.space.md;
   const top = Math.max(insets.top + t.space.xl, Math.min(request.anchor.y, bottomLimit - panelHeight));
   const labelTop = top - (request.anchor.y - request.labelRect.y);
@@ -211,18 +214,13 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
             top,
             width,
             height: panelHeight,
-            backgroundColor: t.colors.surface,
-            borderWidth: t.effects.stroke,
-            borderColor: t.colors.accent,
-            borderRadius: t.radius.sm,
             transformOrigin: 'top',
-            overflow: 'hidden',
-            ...glow(t, 'md'),
+            ...panelLook(t),
           },
           panel,
         ]}
       >
-        <ScrollView contentOffset={{ x: 0, y: initialOffset }} showsVerticalScrollIndicator={scrolls} persistentScrollbar={scrolls}>
+        <ScrollView contentContainerStyle={{ padding: INSET }} contentOffset={{ x: 0, y: initialOffset }} showsVerticalScrollIndicator={scrolls} persistentScrollbar={scrolls}>
           {request.options.map((o) => {
             const selected = o.value === chosen;
             return (
@@ -236,17 +234,16 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: t.space.sm,
-                  paddingRight: t.space.md,
-                  backgroundColor: pressed ? t.colors.raised : selected ? t.colors.accentSoft : 'transparent',
+                  paddingHorizontal: t.space.md,
+                  ...(selected || pressed ? chosenLook(t) : null),
                 })}
               >
-                <View style={{ width: 3, alignSelf: 'stretch', backgroundColor: selected ? t.colors.accent : 'transparent' }} />
-                {o.mark ? <SetMark mark={o.mark.text} color={o.mark.color} size={24} style={{ marginLeft: t.space.sm }} /> : null}
-                <View style={{ flex: 1, marginLeft: t.space.sm }}>
+                {o.mark ? <SetMark mark={o.mark.text} color={o.mark.color} size={24} /> : null}
+                <View style={{ flex: 1 }}>
                   <Body
-                    weight={selected ? '700' : '400'}
+                    weight={selected ? '700' : '500'}
                     tone={(request.tone as Record<string, 'danger'> | undefined)?.[o.value] ?? 'ink'}
-                    style={{ fontSize: 18 }}
+                    style={{ fontSize: t.type.bar }}
                     numberOfLines={1}
                     maxFontSizeMultiplier={o.sub ? TWO_LINE_TEXT_MAX : FIXED_TEXT_MAX}
                   >

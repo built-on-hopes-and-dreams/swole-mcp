@@ -111,7 +111,7 @@ test('measurements: weight, height and the latest of each tracked site and its c
   const quiet = text(await render(t, <MeasurementsPanel series={series} latest={latest} units={units} hide due={null} onOpen={() => undefined} />));
   assert.doesNotMatch(quiet, /\d kg/, 'hide numbers hides the weight here too');
   const w = body.weighIns[body.weighIns.length - 1]!;
-  const r = await render(t, <WeighInList body={body} units={units} hide={false} limit={3} onOpen={noop} />);
+  const r = await render(t, <WeighInList onAll={() => {}} body={body} units={units} hide={false} limit={3} onOpen={noop} />);
   await act(async () => scope.marks!.hint({ by: 'Claude', docs: [{ entity: 'body_measurements', id: w.id, base: String(engine.read('body_measurements', { id: w.id }, [], 1)[0]!.version) }] }));
   assert.match(text(r), /Claude is editing/);
 });

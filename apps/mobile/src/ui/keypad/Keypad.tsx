@@ -174,7 +174,7 @@ function Pad({ label, extra, step }: { label: string; extra: 'dot' | 'sep' | nul
           accessibilityRole="button"
           accessibilityLabel="Done"
           onPress={closePad}
-          style={({ pressed }) => ({ flex: 2, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md') })}
+          style={({ pressed }) => ({ flex: 2, height: ROW, borderRadius: t.radius.field, alignItems: 'center', justifyContent: 'center', ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md') })}
         >
           <Display size={t.type.button} tone="onAccent" maxFontSizeMultiplier={FIXED_TEXT_MAX}>
             Done
@@ -233,9 +233,9 @@ function Key({
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={() => pressKey(k)}
-        style={{ flex: 1, height: ROW, borderRadius: t.radius.sm, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: t.colors.raised }}
+        style={{ flex: 1, height: ROW, borderRadius: t.radius.field, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: t.colors.raised }}
       >
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.accentSoft, borderWidth: t.effects.stroke, borderColor: t.colors.accent, borderRadius: t.radius.sm }, highlight]} />
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.accentSoft, borderWidth: t.effects.stroke, borderColor: t.colors.accent, borderRadius: t.radius.field }, highlight]} />
         {children ?? <Display size={small ? 18 : 24} tabular maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ color: t.colors.ink }}>{label}</Display>}
       </View>
     </GestureDetector>
@@ -245,7 +245,7 @@ function Key({
 function BarButton({ glyph, flip, label, onPress }: { glyph: 'chevron.down'; flip?: boolean; label: string; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={({ pressed }) => ({ width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.sm, backgroundColor: pressed ? t.colors.raised : 'transparent' })}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={6} style={({ pressed }) => ({ width: 40, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.field, backgroundColor: pressed ? t.colors.raised : 'transparent' })}>
       <View style={flip ? { transform: [{ rotate: '180deg' }] } : undefined}>
         <Glyph name={glyph} size={18} color={t.colors.ink} />
       </View>

@@ -14,7 +14,7 @@ import { REST_MAX_SEC, DEFAULT_REST_SEC, columnLabel, formatRestClock, setValues
 import { finishedRev } from '../../../../features/workout/read';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { GhostButton, PrimaryButton } from '../../../../ui/Button';
+import { PrimaryButton } from '../../../../ui/Button';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Checkbox } from '../../../../ui/Checkbox';
 import { DurationCell } from '../../../../ui/duration/DurationCell';
@@ -28,8 +28,10 @@ import { SelectField } from '../../../../ui/SelectField';
 import { SettingRow, ValueCell } from '../../../../ui/SettingRow';
 import { setTypeMark } from '../../../../ui/SetMark';
 import { CELL_H } from '../../../../ui/cellSize';
-import { Body, Kicker, Label } from '../../../../ui/Text';
-import { TextButton } from '../../../../ui/TextButton';
+import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
+import { NavList, NavRow } from '../../../../ui/NavRow';
+import { Card, CardTitle } from '../../../../ui/Card';
+import { Body, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
 
@@ -132,6 +134,7 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
           ) : null}
           <NextSession ex={ex} rule={rule} problem={Object.values(errors ?? {}).find((e) => e !== REQUIRED) ?? null} display={display} />
 
+          <FormGroup>
           <SelectField<ProgressionStyle>
             label="Progression type"
             options={stylesOf(ex).map((s) => ({ value: s, label: typeName(s, f.climb), sub: typeMoves(s, f.climb, ex) }))}
@@ -153,8 +156,9 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
               onChange={(climb) => setForm({ ...restyled({ ...f, climb, from: null, to: null, step: null }, f.style, ex, units, display), sets: f.sets.map((s) => ({ ...s, climb: null })) })}
             />
           ) : null}
+          </FormGroup>
 
-          <View style={{ gap: t.space.sm }}>
+          <FormGroup>
             {range ? (
               <SettingRow label={named(`${climbNoun(f.climb)} range`, unit)} error={wrong('from') ?? wrong('to')}>
                 {climbCell(`${climbNoun(f.climb)} range, min`, 'from', 0)}
@@ -176,10 +180,10 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
                 <Cell label={help ? 'Assistance decrement' : 'Load increment'} value={f.loadStepKg} unit={loadUnit} order={3} onChange={(loadStepKg) => set({ loadStepKg })} />
               </SettingRow>
             ) : null}
-          </View>
+          </FormGroup>
 
           {load ? (
-            <View style={{ gap: t.space.sm }}>
+            <FormGroup>
               <SettingRow
                 label="Deload"
                 onPress={() => set({ lighter: !f.lighter })}
@@ -197,11 +201,15 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
                   </SettingRow>
                 </>
               ) : null}
-            </View>
+            </FormGroup>
           ) : null}
 
           <SetScheme ex={ex} form={f} display={display} errors={tried ? errors : null} onChange={(sets) => set({ sets })} />
-          {saved ? <GhostButton label="Remove progression" tone="danger" glyph="trash" onPress={() => void remove()} /> : null}
+          {saved ? (
+            <NavList>
+              <NavRow title="Remove progression" tone="danger" glyph="trash" onPress={() => void remove()} />
+            </NavList>
+          ) : null}
         </View>
       </Screen>
     </AgentEditScope>
@@ -227,8 +235,9 @@ function NextSession({ ex, rule, problem, display }: { ex: LibraryExercise; rule
   const e = { metrics: ex.metrics, display };
   const labels = next ? setLabels(next.targets.sets) : [];
   return (
-    <View style={{ gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.md, borderWidth: t.effects.stroke, borderColor: t.colors.edge, backgroundColor: t.colors.surface }} accessibilityLiveRegion="polite">
-      <Kicker>Next session</Kicker>
+    <View accessibilityLiveRegion="polite">
+    <Card>
+      <CardTitle title="Next session" />
       {next ? (
         <>
           <Body weight="700">{progressionStepName(next.targets.step, ex.metrics)}</Body>
@@ -245,6 +254,7 @@ function NextSession({ ex, rule, problem, display }: { ex: LibraryExercise; rule
       ) : (
         <Body tone={problem ? 'danger' : 'muted'}>{problem ?? 'Incomplete'}</Body>
       )}
+    </Card>
     </View>
   );
 }
@@ -276,11 +286,12 @@ function SetScheme({ ex, form: f, display, errors, onChange }: { ex: LibraryExer
   // The rule's own numbers go in these, so there is nothing to type.
   const ruled = (name: string) => <Body tone="muted" style={{ textAlign: 'center' }} accessibilityLabel={`${name}: set by the progression`}>–</Body>;
   return (
-    <View style={{ gap: t.space.sm }}>
+    <FormGroup>
       <SettingRow label="Set scheme" onPress={() => onChange(on ? [] : begin())} about={`The same sets every session, in place of the template’s. Working sets follow the progression; warm-ups, drop sets and cool-downs have targets of their own${percents ? ', with the load as a percentage of the working load' : ''}. A set with no rest here keeps the template’s or the exercise’s.`}>
         <Checkbox label="Set scheme" checked={on} onPress={() => onChange(on ? [] : begin())} />
       </SettingRow>
       {on ? (
+        <GroupRow>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.sm }}>
           <Label style={{ width: CELL_H, textAlign: 'center' }}>Set</Label>
           {percents ? header('Load %') : null}
@@ -288,12 +299,13 @@ function SetScheme({ ex, form: f, display, errors, onChange }: { ex: LibraryExer
           {header('Rest')}
           <View style={{ width: CELL_H }} />
         </View>
+        </GroupRow>
       ) : null}
       {f.sets.map((s, i) => {
         const error = errors?.[`sets.${i}`] ?? errors?.[`sets.${i}.climb`] ?? errors?.[`sets.${i}.loadPercent`];
         const own = !isWorking(s.type);
         return (
-          <View key={i} style={{ gap: t.space.xs }}>
+          <GroupRow key={i}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
               {/* A set that follows the rule has no numbers of its own. */}
               <MarkSelect<SetTypeId>
@@ -311,11 +323,15 @@ function SetScheme({ ex, form: f, display, errors, onChange }: { ex: LibraryExer
               <IconButton glyph="trash" accessibilityLabel={`Remove set ${i + 1}`} onPress={() => onChange(f.sets.filter((_, j) => j !== i))} />
             </View>
             {error ? <Label tone="danger">{error}</Label> : null}
-          </View>
+          </GroupRow>
         );
       })}
-      {errors?.sets ? <Label tone="danger">{errors.sets}</Label> : null}
-      {on && f.sets.length < PROGRESSION_SETS_MAX ? <TextButton label="Add set" glyph="plus" onPress={() => onChange([...f.sets, { ...f.sets.at(-1)! }])} /> : null}
-    </View>
+      {errors?.sets ? (
+        <GroupRow>
+          <Label tone="danger">{errors.sets}</Label>
+        </GroupRow>
+      ) : null}
+      {on && f.sets.length < PROGRESSION_SETS_MAX ? <NavRow title="Add set" glyph="plus" tone="accent" onPress={() => onChange([...f.sets, { ...f.sets.at(-1)! }])} /> : null}
+    </FormGroup>
   );
 }

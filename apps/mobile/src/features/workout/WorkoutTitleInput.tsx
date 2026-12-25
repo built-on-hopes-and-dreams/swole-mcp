@@ -73,7 +73,7 @@ export function WorkoutTitleInput({
         marginHorizontal: -OUTLINE_GAP - t.effects.stroke,
         paddingHorizontal: OUTLINE_GAP,
         borderWidth: t.effects.stroke,
-        borderRadius: t.radius.sm,
+        borderRadius: t.radius.field,
         borderColor: focused || invalid ? outline(t, { active: focused, error: invalid }) : 'transparent',
       }}
     />

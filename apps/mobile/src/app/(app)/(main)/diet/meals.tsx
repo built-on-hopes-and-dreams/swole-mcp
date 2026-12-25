@@ -16,7 +16,7 @@ export default function SavedMeals() {
   const { engine } = useUserScope();
   const meals = useLocal(engine, ['saved_meals', 'saved_meal_items'], () => engine.aggregates('saved_meal', { archived_at: null }, [['name', 'asc']]).map((x) => x.value), []);
   return (
-    <Screen title="Saved meals" about="Foods you eat together, logged in one tap." footer={<PrimaryButton label="New saved meal" onPress={() => router.push('/diet/meal')} />}>
+    <Screen title="Saved meals" footer={<PrimaryButton label="New saved meal" onPress={() => router.push('/diet/meal')} />}>
       <View style={{ gap: t.space.md }}>
         <AgentAdding root="saved_meals" thing="a saved meal" />
         {meals.length ? (

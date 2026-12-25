@@ -13,15 +13,15 @@ import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
-import { Chip } from '../../../../ui/Chip';
+import { SectionTitle } from '../../../../ui/SectionTitle';
+import { Segmented } from '../../../../ui/Segmented';
+import { TextButton } from '../../../../ui/TextButton';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Kicker } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
-import { ChipWrap } from '../../../../ui/ChipWrap';
-import { usePageWidth } from '../../../../ui/page';
+import { useCardWidth } from '../../../../ui/page';
 
 /** Weigh-ins shown under the chart before "All weigh-ins" (one screen). */
 const WEIGH_IN_ROWS = 7;
@@ -36,7 +36,6 @@ export default function BodyScreen() {
   const t = useTheme();
   const { engine } = useUserScope();
   const { units } = useProfile();
-  const pageWidth = usePageWidth();
   const day = useShownDay();
   const hide = useHideNumbers();
   const settings = useLifestyleSettings();
@@ -46,7 +45,7 @@ export default function BodyScreen() {
   const body = useBody(day, range).data;
   const cycle = useCycleDays(from, day);
   const phase = usePhaseStart(day);
-  const chartW = pageWidth;
+  const chartW = useCardWidth();
   const lastTape = useLastMeasurementDay();
   const series = useMemo(() => roundSeries((settings?.trackedMeasurements ?? []) as Series[], false), [settings?.trackedMeasurements]);
   const latest = useLatestReadings(series, day);
@@ -55,11 +54,7 @@ export default function BodyScreen() {
     <Screen title="Weight" footer={footer}>
       <PageNote>{dayTitle(day) === 'Today' ? undefined : `Up to ${dayTitle(day)}`}</PageNote>
       <View style={{ gap: t.space.xl }}>
-        <ChipWrap label="Range">
-          {BODY_RANGES.map((r) => (
-            <Chip key={r.days} label={r.label} active={range === r.days} onPress={() => setRange(r.days)} />
-          ))}
-        </ChipWrap>
+        <Segmented label="Range" options={BODY_RANGES.map((r) => ({ value: r.days as number, label: r.label }))} value={range} onChange={setRange} />
         <AgentAdding root="body_measurements" thing="a measurement" />
         {body && settings ? (
           <>
@@ -75,11 +70,17 @@ export default function BodyScreen() {
               rateWindow={settings.rateWindowDays}
               onRateWindow={(d) => void quiet(engine, 'update_lifestyle_settings', { rateWindowDays: d })}
             />
-            <WeighInList body={body} units={units} hide={hide} limit={allWeighIns ? body.weighIns.length : WEIGH_IN_ROWS} onOpen={(id) => router.push({ pathname: '/body/weigh', params: { id } })} />
-            {body.weighIns.length > WEIGH_IN_ROWS && !allWeighIns ? <Chip label={`All ${body.weighIns.length} weigh-ins`} onPress={() => setAllWeighIns(true)} /> : null}
+            <WeighInList
+              body={body}
+              units={units}
+              hide={hide}
+              limit={allWeighIns ? body.weighIns.length : WEIGH_IN_ROWS}
+              onOpen={(id) => router.push({ pathname: '/body/weigh', params: { id } })}
+              onAll={() => setAllWeighIns(true)}
+            />
             {settings.cycleMarkersEnabled ? <CycleMarks engine={engine} day={day} marks={cycle} /> : null}
             <View style={{ gap: t.space.md }}>
-              <Kicker>Body fat</Kicker>
+              <SectionTitle title="Body fat" action={<TextButton label="Log" accessibilityLabel="Log body fat" onPress={() => router.push('/body/fat')} />} />
               <AgentAdding root="body_fat_readings" thing="a body-fat reading" />
               <BodyFatPanel
                 body={body}
@@ -91,12 +92,10 @@ export default function BodyScreen() {
                 onOpen={(id) => router.push({ pathname: '/body/fat', params: { id } })}
                 onSaveEstimate={(fraction) => void undoable(engine, 'log_body_fat', { fraction, method: 'navy', at: localIsoTime(engine.now()), note: '' }, 'Saved the Navy estimate')}
               />
-              <Chip label="Log body fat" glyph="plus" onPress={() => router.push('/body/fat')} />
             </View>
             <View style={{ gap: t.space.md }}>
-              <Kicker>Measurements</Kicker>
+              <SectionTitle title="Measurements" action={<TextButton label="Measure" onPress={() => router.push('/body/measure')} />} />
               <MeasurementsPanel series={series} latest={latest} units={units} hide={hide} due={measurementDue(settings.measurementCadenceDays, lastTape, day)} onOpen={(id) => router.push({ pathname: '/body/weigh', params: { id } })} />
-              <Chip label="Measure" glyph="plus" onPress={() => router.push('/body/measure')} />
             </View>
           </>
         ) : (

@@ -70,8 +70,8 @@ export function ControlPane({ state, emitter, position, jumpTo, insets, badges }
           bottom: 0,
           height: CONTROL_PANE_HEIGHT + insets.bottom,
           backgroundColor: t.colors.surface,
-          borderTopLeftRadius: t.radius.md,
-          borderTopRightRadius: t.radius.md,
+          borderTopLeftRadius: t.radius.lg,
+          borderTopRightRadius: t.radius.lg,
         }}
       />
       <View
@@ -153,7 +153,7 @@ function PaneButton({
               style={{
                 width: RAISED,
                 height: RAISED,
-                borderRadius: t.radius.md + 4,
+                borderRadius: t.radius.lg + 4,
                 borderWidth: 4,
                 borderColor: t.colors.canvas,
                 backgroundColor: pressed ? t.colors.line : t.colors.raised,
@@ -165,7 +165,7 @@ function PaneButton({
               {/* Lit: the accent fill and its glow, and the glyph in onAccent, as the spotlight reaches it. */}
               <Animated.View
                 pointerEvents="none"
-                style={{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: t.radius.md + 4, borderWidth: 4, borderColor: t.colors.canvas, ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md'), opacity: lit }}
+                style={{ position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderRadius: t.radius.lg + 4, borderWidth: 4, borderColor: t.colors.canvas, ...accentFill(t, pressed), ...glow(t, pressed ? 'sm' : 'md'), opacity: lit }}
               />
               <Animated.View style={{ opacity: unlit }}>
                 <Glyph name={glyph} size={26} color={t.colors.ink} />

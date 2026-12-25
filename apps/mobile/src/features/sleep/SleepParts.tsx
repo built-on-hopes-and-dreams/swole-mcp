@@ -14,6 +14,11 @@ import { useClock } from '../../lib/clock';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
 import { StatCell } from '../../ui/StatStrip';
+import { Card } from '../../ui/Card';
+import { GroupRow } from '../../ui/FormGroup';
+import { NavRow } from '../../ui/NavRow';
+import { Section } from '../../ui/Section';
+import { SectionTitle } from '../../ui/SectionTitle';
 import { Body, Kicker, Label } from '../../ui/Text';
 import { clockText, comparisonText, durationText, recoveryText, shiftText, SIGNAL_LABEL, TAG_LABEL, TAG_RULE, verdictText, vitalText } from './format';
 import { jetLagOf, regularityOf, type SleepList, type SleepNight } from './types';
@@ -140,44 +145,28 @@ export const MetricGrid = memo(function MetricGrid({ metrics, onPick }: { metric
 
 /** Overnight vitals (S-2) with each one's week against the user's own normal (S-4), per source. */
 export const VitalsPanel = memo(function VitalsPanel({ night, baselines }: { night: SleepNight; baselines: readonly Baseline[] }) {
-  const t = useTheme();
-  if (!night.vitals.length) return <Label>No overnight vitals from this source.</Label>;
+  if (!night.vitals.length) return null;
   return (
-    <View style={{ gap: t.space.sm }}>
+    <Section title="Overnight">
       {night.vitals.map((v) => {
         const b = baselines.find((x) => x.signal === v.vitalId && x.sourceId === night.sourceId);
-        return (
-          <View key={v.vitalId} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: t.space.md }}>
-            <Label>{SIGNAL_LABEL[v.vitalId] ?? v.vitalId}</Label>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Body weight="500">{vitalText(v.vitalId, v.value)}</Body>
-              <Label>{b ? `this week ${verdictText(b.verdict)}` : `your normal needs ${SLEEP.baselineMinNights} nights`}</Label>
-            </View>
-          </View>
-        );
+        return <NavRow key={v.vitalId} title={SIGNAL_LABEL[v.vitalId] ?? v.vitalId} detail={b ? `This week ${verdictText(b.verdict)}` : undefined} end={<Body weight="500">{vitalText(v.vitalId, v.value)}</Body>} />;
       })}
-    </View>
+    </Section>
   );
 });
 
 /**
  * The night's tags (S-5): automatic ones (from food, caffeine, alcohol and workouts) and the user's.
- * A tap on an on tag takes it off; on an off one adds it. An automatic tag's rule shows under it.
+ * A tap on an on tag takes it off; on an off one adds it.
  */
 export const TagChips = memo(function TagChips({ tags, onToggle }: { tags: readonly string[]; onToggle: (tag: string, on: boolean) => void }) {
-  const t = useTheme();
-  const autoOn = SLEEP_TAGS.filter((x) => x.automatic && tags.includes(x.id));
   return (
-    <View style={{ gap: t.space.sm }}>
-      <ChipWrap label="Tags">
-        {SLEEP_TAGS.map((x) => (
-          <Chip key={x.id} label={TAG_LABEL[x.id] ?? x.id} active={tags.includes(x.id)} onPress={() => onToggle(x.id, !tags.includes(x.id))} />
-        ))}
-      </ChipWrap>
-      {autoOn.map((x) => (
-        <Label key={x.id}>{`${TAG_LABEL[x.id]}: ${TAG_RULE[x.id]}`}</Label>
+    <ChipWrap label="Tags">
+      {SLEEP_TAGS.map((x) => (
+        <Chip key={x.id} label={TAG_LABEL[x.id] ?? x.id} active={tags.includes(x.id)} onPress={() => onToggle(x.id, !tags.includes(x.id))} />
       ))}
-    </View>
+    </ChipWrap>
   );
 });
 
@@ -195,45 +184,45 @@ export const OverTime = memo(function OverTime({ sleep }: { sleep: SleepList }) 
   const week = sleep.averages.week;
   const month = sleep.averages.month;
   return (
-    <View style={{ gap: t.space.lg }}>
-      <View style={{ flexDirection: 'row' }}>
-        <StatCell stat={{ label: `${SLEEP.averageWindows[0]}-day average`, value: week ? durationText(week.meanS) : '—' }} />
-        <StatCell stat={{ label: `${SLEEP.averageWindows[1]}-day average`, value: month ? durationText(month.meanS) : '—' }} />
-      </View>
-      {week || month ? <Label>{`Averages over the days with sleep: ${week?.days ?? 0} of ${SLEEP.averageWindows[0]}, ${month?.days ?? 0} of ${SLEEP.averageWindows[1]}.`}</Label> : null}
-      <View style={{ gap: t.space.xs }}>
-        <Kicker tone="muted">Need and debt</Kicker>
+    <View style={{ gap: t.space.md }}>
+      <SectionTitle title="Over time" />
+      <Card gap="md">
+        <View style={{ flexDirection: 'row' }}>
+          <StatCell stat={{ label: `${SLEEP.averageWindows[0]}-day average`, value: week ? durationText(week.meanS) : '—' }} />
+          <StatCell stat={{ label: `${SLEEP.averageWindows[1]}-day average`, value: month ? durationText(month.meanS) : '—' }} />
+        </View>
         {sleep.needS != null ? (
-          <Body>{`You need ${durationText(sleep.needS)}.${sleep.debt ? ` Over the last ${sleep.debt.days} ${sleep.debt.days === 1 ? 'day' : 'days'} with sleep: ${sleep.debt.debtS > 0 ? `${durationText(sleep.debt.debtS)} short` : sleep.debt.debtS < 0 ? `${durationText(-sleep.debt.debtS)} over` : 'right on it'}.` : ''}`}</Body>
-        ) : (
-          <Label>Set your sleep need in Profile, Lifestyle (or your birth date, for a proposal).</Label>
-        )}
-      </View>
-      <View style={{ gap: t.space.xs }}>
-        <Kicker tone="muted">Regularity</Kicker>
-        {reg ? (
-          <Body>{`Over your last ${reg.blocks} nights, falling asleep moves about ${Math.round(reg.startSdMin)} min, waking about ${Math.round(reg.endSdMin)} min and the midpoint about ${Math.round(reg.midpointSdMin)} min night to night.`}</Body>
-        ) : (
-          <Label>Regularity needs a few nights.</Label>
-        )}
-        {sleep.sleepRegularityIndex != null ? <Body>{`Sleep Regularity Index: ${Math.round(sleep.sleepRegularityIndex)} of 100 over ${SLEEP.sriDays} days (100 is the same sleep and wake times every day).`}</Body> : <Label>{`The Sleep Regularity Index needs one source to record each of the last ${SLEEP.sriDays} nights.`}</Label>}
-      </View>
-      <View style={{ gap: t.space.xs }}>
-        <Kicker tone="muted">Social jet lag</Kicker>
-        {jet ? (
-          <Body>{`On free days your sleep midpoint is ${shiftText(jet.minutes)} than on work days (${jet.freeNights} free nights, ${jet.workNights} work nights in ${SLEEP.socialJetLagWindowDays} days).`}</Body>
-        ) : (
-          <Label>Needs your work days (Profile, Lifestyle) and nights on both kinds of day.</Label>
-        )}
-      </View>
-      <View style={{ gap: t.space.xs }}>
-        <Kicker tone="muted">Recovery signals</Kicker>
-        {signals.length ? signals.map((b) => <Body key={`${b.signal}:${b.sourceId}`}>{recoveryText(b)}</Body>) : <Label>{`Your normal needs ${SLEEP.baselineMinNights} nights from one source; one night alone swings too much to judge.`}</Label>}
-      </View>
-      <View style={{ gap: t.space.xs }}>
-        <Kicker tone="muted">What affects your sleep</Kicker>
-        {comparisons.length ? comparisons.map((c) => <Body key={`${c.tag}:${c.metric}`}>{comparisonText(c)}</Body>) : <Label>{`After ${SLEEP.compareAfterDays / 7} weeks, nights with a tag are compared with nights without it, once there are ${SLEEP.compareMinEach} of each.`}</Label>}
-      </View>
+          <View style={{ flexDirection: 'row' }}>
+            <StatCell stat={{ label: 'Need', value: durationText(sleep.needS) }} />
+            <StatCell stat={{ label: sleep.debt && sleep.debt.debtS < 0 ? 'Over' : 'Debt', value: sleep.debt ? durationText(Math.abs(sleep.debt.debtS)) : '—' }} />
+          </View>
+        ) : null}
+        {sleep.sleepRegularityIndex != null || jet ? (
+          <View style={{ flexDirection: 'row' }}>
+            <StatCell stat={{ label: 'Regularity index', value: sleep.sleepRegularityIndex != null ? String(Math.round(sleep.sleepRegularityIndex)) : '—' }} />
+            <StatCell stat={{ label: 'Social jet lag', value: jet ? `${Math.round(jet.minutes)} min` : '—' }} />
+          </View>
+        ) : null}
+        {reg ? <Label>{`Night to night: asleep ±${Math.round(reg.startSdMin)} min, awake ±${Math.round(reg.endSdMin)} min, midpoint ±${Math.round(reg.midpointSdMin)} min`}</Label> : null}
+      </Card>
+      {signals.length ? (
+        <Section title="Recovery signals">
+          {signals.map((b) => (
+            <GroupRow key={`${b.signal}:${b.sourceId}`}>
+              <Body>{recoveryText(b)}</Body>
+            </GroupRow>
+          ))}
+        </Section>
+      ) : null}
+      {comparisons.length ? (
+        <Section title="What affects your sleep">
+          {comparisons.map((c) => (
+            <GroupRow key={`${c.tag}:${c.metric}`}>
+              <Body>{comparisonText(c)}</Body>
+            </GroupRow>
+          ))}
+        </Section>
+      ) : null}
     </View>
   );
 });

@@ -25,12 +25,12 @@ export default function Stacks() {
   const day = useShownDay();
   const { stacks, logged } = useStacks(engine, day);
   return (
-    <Screen title="Daily stacks" about="What you take every day, in one tap." footer={<PrimaryButton label="New stack" onPress={() => router.push('/diet/stack')} />}>
+    <Screen title="Daily stacks" footer={<PrimaryButton label="New stack" onPress={() => router.push('/diet/stack')} />}>
       <View style={{ gap: t.space.md }}>
         <AgentAdding root="daily_stacks" thing="a stack" />
         {stacks.length ? (
           stacks.map((s) => (
-            <AgentRow key={s.id} root="daily_stacks" id={s.id} radius={t.radius.md}>
+            <AgentRow key={s.id} root="daily_stacks" id={s.id} radius={t.radius.lg}>
               <Card>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                   <Body weight="700" style={{ flex: 1 }}>

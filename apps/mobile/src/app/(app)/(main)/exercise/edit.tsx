@@ -31,13 +31,16 @@ import { useAssistant } from '../../../../features/exercises/useAssistant';
 import type { CustomExerciseSuggestion } from '../../../../features/exercises/assistant';
 import { useFormFill } from '../../../../features/exercises/useFormFill';
 import { SelectField } from '../../../../ui/SelectField';
+import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
+import { NavList, NavRow } from '../../../../ui/NavRow';
+import { Section } from '../../../../ui/Section';
 import { Label } from '../../../../ui/Text';
 import { useExercise, useExercises } from '../../../../features/exercises/catalog';
 import { sameNamed } from '../../../../features/exercises/search';
 import { planTargetOf, usePlanTarget } from '../../../../features/workout/planTarget';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
-import { GhostButton, PrimaryButton } from '../../../../ui/Button';
+import { PrimaryButton } from '../../../../ui/Button';
 import { TextButton } from '../../../../ui/TextButton';
 import { ChipChoice, ChipSelect } from '../../../../ui/ChipSelect';
 import { Field } from '../../../../ui/Field';
@@ -240,7 +243,6 @@ export default function EditExercise() {
   const droppedError = droppedMetrics({ metrics, body }).length > 0 ? 'Assistance needs the exercise to lift your body weight: pick how much above, or untick it' : null;
   const metricsError = droppedError ?? (columns.length === 0 ? 'Pick at least one thing to log' : null);
   const shownCategories = categories ?? columnsFromPick({ metrics, body }).categories;
-  const bodyHint = BODY_SHARES.find((b) => b.id === body)!.detail;
   const into = params.replace ? 'Save and replace' : params.add ? 'Save and add' : 'Save';
 
   // Saving runs a few commands; a second press meanwhile would save a second copy.
@@ -286,7 +288,7 @@ export default function EditExercise() {
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={own ? 'Edit exercise' : 'New exercise'} about="Only you see it." footer={<PrimaryButton label={into} onPress={save} />}>
+      <Screen title={own ? 'Edit exercise' : 'New exercise'} footer={<PrimaryButton label={into} onPress={save} />}>
         <View style={{ gap: t.space.xl }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere
@@ -301,7 +303,8 @@ export default function EditExercise() {
               onDiscard={() => router.back()}
             />
           ) : null}
-          <LiveMark field={F.name} style={{ gap: t.space.xs }}>
+          <LiveMark field={F.name}>
+<FormGroup>
             <Field
               label="Name"
               value={name}
@@ -312,27 +315,24 @@ export default function EditExercise() {
               hint={twin ? `${twin.name} is already in the library` : undefined}
               autoFocus={!own && !name}
             />
-            {twin ? (
-              <View style={{ alignSelf: 'flex-start' }}>
-                <TextButton label={params.replace ? `Use ${twin.name} instead` : params.add ? `Add ${twin.name} instead` : `Open ${twin.name}`} onPress={useTwin} />
-              </View>
-            ) : null}
+            {twin ? <NavRow title={params.replace ? `Use ${twin.name} instead` : params.add ? `Add ${twin.name} instead` : `Open ${twin.name}`} tone="accent" onPress={useTwin} /> : null}
             {filledAny ? (
-              <View style={{ gap: t.space.xs, marginTop: t.space.xs }}>
-                <Label>
+              <GroupRow>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+                <Label style={{ flex: 1 }}>
                   {!fill ? 'Filled in from the earlier name' : !fill.done ? 'Filling in from the name…' : 'Filled in from the name'}
                   {fill?.fields.muscles && 'muscles' in applied ? `, muscles like ${fill.fields.muscles.from.name}` : ''}
                 </Label>
-                <View style={{ alignSelf: 'flex-start' }}>
-                  <TextButton label="Undo" tone="muted" onPress={undoFilled} />
-                </View>
+                <TextButton label="Undo" tone="muted" onPress={undoFilled} />
               </View>
+              </GroupRow>
             ) : null}
+</FormGroup>
           </LiveMark>
+          <Section title="Logging">
           <LiveMark field={F.body}>
             <ChipChoice
               label="Lifts your body weight"
-              about={`Like ${bodyHint.toLowerCase()}`}
               options={BODY}
               value={body}
               onChange={setBody}
@@ -352,11 +352,13 @@ export default function EditExercise() {
             />
           </LiveMark>
           <LiveMark field={F.setTypes}>
-            <ChipChoice label="Sides" options={SIDES} value={sides} onChange={setSides} />
+            <SelectField label="Sides" options={SIDES} value={sides} onChange={setSides} />
           </LiveMark>
-          <LiveMark field={F.muscles} style={{ gap: t.space.xl }}>
+          </Section>
+          <LiveMark field={F.muscles}>
+          <Section title="Muscles">
             <ChipSelect
-              label="Main muscles"
+              label="Main"
               options={MUSCLES}
               value={primary}
               onChange={(v) => {
@@ -377,26 +379,32 @@ export default function EditExercise() {
                 setExact(null);
               }}
             />
+          </Section>
           </LiveMark>
+          <Section title="Details">
           <LiveMark field={F.categories}>
             <ChipSelect
               label="Category"
               options={CATEGORY_OPTIONS}
               value={shownCategories}
               onChange={(v) => (touch('categories'), setCategories(v))}
-              about="Set from what you log until you change it."
             />
           </LiveMark>
           <LiveMark field={F.equipment}>
             <ChipSelect label="Equipment" options={EQUIPMENT_OPTIONS} value={equipment} onChange={(v) => (touch('equipment'), setEquipment(v))} />
           </LiveMark>
           <LiveMark field={F.pattern}>
-            <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} about="Helps search find it next to similar exercises." />
+            <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} />
           </LiveMark>
           <LiveMark field={F.description}>
             <Field label="How to (optional)" value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder="Cues, setup, anything you want to remember" />
           </LiveMark>
-          {own ? <GhostButton label="Delete exercise" tone="danger" glyph="trash" onPress={remove} /> : null}
+          </Section>
+          {own ? (
+            <NavList>
+              <NavRow title="Delete exercise" tone="danger" glyph="trash" onPress={() => void remove()} />
+            </NavList>
+          ) : null}
         </View>
       </Screen>
     </AgentEditScope>

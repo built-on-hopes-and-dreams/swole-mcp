@@ -8,9 +8,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { withAlpha } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { haptic } from '../../lib/haptics';
-import { glow } from '../energy';
 import { Body, Kicker } from '../Text';
 import { useFloat, useFloatSize } from '../float/FloatHost';
+import { panelLook } from '../picker/panel';
 import { SetMark } from '../SetMark';
 
 export interface HoldMenuItem<V extends string = string> {
@@ -30,6 +30,8 @@ const HOLD_MS = 250;
 const FEEDBACK_DELAY_MS = 90;
 /** One row of the menu: a finger-sized target. */
 const ROW = 48;
+/** Around the rows, so the lit one is a pill inside the menu. */
+const INSET = 6;
 const MENU_W = 216;
 /** How far outside the menu's sides the finger still counts as on it. */
 const SLOP = 32;
@@ -207,7 +209,7 @@ function Menu<V extends string>({
   const layer = useFloatSize();
   const insets = useSafeAreaInsets();
   const head = t.space.xl;
-  const height = head + items.length * ROW;
+  const height = head + items.length * ROW + INSET;
   const currentIndex = Math.max(0, items.findIndex((i) => i.value === current));
   // Beside the trigger, on its right unless that runs off the screen; the current row level with it.
   const rightSide = anchor.x + anchor.width + t.space.sm + MENU_W <= layer.width - t.space.sm;
@@ -244,12 +246,7 @@ function Menu<V extends string>({
             width: MENU_W,
             height,
             transformOrigin: `${rightSide ? 0 : MENU_W}px ${anchor.y + anchor.height / 2 - top}px`,
-            backgroundColor: t.colors.surface,
-            borderRadius: t.radius.md,
-            borderWidth: t.effects.stroke,
-            borderColor: t.colors.edge,
-            overflow: 'hidden',
-            ...glow(t, 'md'),
+            ...panelLook(t),
           },
           panel,
         ]}
@@ -276,13 +273,11 @@ function Row<V extends string>({ item, index, hovered, current, onPress }: { ite
       transform: [{ scale: withSpring(on ? 1.04 : 1, t.motion.pop) }],
     };
   });
-  const bar = useAnimatedStyle(() => ({ opacity: withTiming(hovered.value === index || current ? 1 : 0, { duration: t.motion.fast }) }));
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: current }} accessibilityLabel={item.label}>
-      <Animated.View style={[{ height: ROW, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingRight: t.space.md }, lit]}>
-        <Animated.View style={[{ width: 3, alignSelf: 'stretch', backgroundColor: item.color }, bar]} />
+      <Animated.View style={[{ height: ROW, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginHorizontal: INSET, paddingHorizontal: t.space.sm, borderRadius: t.radius.pill }, lit]}>
         <SetMark mark={item.mark} color={item.color} />
-        <Body weight={current ? '700' : '400'} style={{ flex: 1 }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
+        <Body weight={current ? '700' : '500'} style={{ flex: 1 }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
           {item.label}
         </Body>
         {current ? <Glyph name="check" size={16} color={item.color} /> : null}

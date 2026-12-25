@@ -76,7 +76,7 @@ export function SlideToConfirm({
       accessibilityLabel={label}
       accessibilityActions={[{ name: 'activate', label }]}
       onAccessibilityAction={() => (canConfirm && !canConfirm() ? onBlocked?.() : onConfirm())}
-      style={{ height: KNOB, borderRadius: t.radius.sm, borderWidth: t.effects.stroke, borderColor: color, justifyContent: 'center', overflow: 'hidden' }}
+      style={{ height: KNOB, borderRadius: t.radius.field, borderWidth: t.effects.stroke, borderColor: color, justifyContent: 'center', overflow: 'hidden' }}
     >
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: color, opacity: 0.18 }, fill]} />
       <Animated.View style={[{ position: 'absolute', left: KNOB + t.space.md, right: t.space.md }, hint]} pointerEvents="none">
@@ -84,7 +84,7 @@ export function SlideToConfirm({
       </Animated.View>
       <Animated.View
         {...responder.panHandlers}
-        style={[{ width: KNOB, height: KNOB - 2 * t.effects.stroke, borderRadius: t.radius.sm - t.effects.stroke, ...(tone === 'danger' ? { backgroundColor: color } : accentFill(t)), alignItems: 'center', justifyContent: 'center' }, knob]}
+        style={[{ width: KNOB, height: KNOB - 2 * t.effects.stroke, borderRadius: t.radius.field, ...(tone === 'danger' ? { backgroundColor: color } : accentFill(t)), alignItems: 'center', justifyContent: 'center' }, knob]}
       >
         <Glyph name="arrow.forward" size={26} color={tone === 'danger' ? t.colors.canvas : t.colors.onAccent} />
       </Animated.View>

@@ -17,6 +17,7 @@ import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
+import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
@@ -64,14 +65,9 @@ export default function FoodDayScreen() {
         {food ? (
           <>
             <TotalsBand day={food} units={units} hide={hide} onOpen={() => dialog.sheet(() => <LiveNutrientsSheet engine={engine} day={day} units={units} />)} />
-            {!food.target ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-                <Label style={{ flex: 1 }}>No targets yet.</Label>
-                <Chip label="Set targets" onPress={() => router.push('/diet/targets')} />
-              </View>
-            ) : (
-              <Chip label="Targets" onPress={() => router.push('/diet/targets')} />
-            )}
+            <NavList>
+              <NavRow title={food.target ? 'Targets' : 'Set targets'} onPress={() => router.push('/diet/targets')} />
+            </NavList>
             <KindSwitch day={food} onKind={(kind) => setStatus({ kind })} onComplete={(complete) => setStatus({ complete })} />
             <AgentAdding root="food_entries" thing="food" />
             <Meals day={food} basis={basis} units={units} hide={hide} then={then} onLog={log} />

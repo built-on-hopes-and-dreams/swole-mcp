@@ -41,7 +41,7 @@ export function NoticeHost() {
               gap: t.space.md,
               paddingVertical: t.space.md,
               paddingHorizontal: t.space.md,
-              borderRadius: t.radius.md,
+              borderRadius: t.radius.lg,
               borderWidth: t.effects.stroke,
               borderColor: t.colors.accent,
               backgroundColor: pressed ? t.colors.raised : t.colors.surface,

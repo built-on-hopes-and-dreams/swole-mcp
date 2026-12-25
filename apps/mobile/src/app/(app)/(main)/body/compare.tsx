@@ -14,7 +14,10 @@ import { clockOf } from '../../../../features/lifestyle/time';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
 import { Screen } from '../../../../ui/Screen';
-import { Body, Kicker, Label } from '../../../../ui/Text';
+import { FormGroup } from '../../../../ui/FormGroup';
+import { Segmented } from '../../../../ui/Segmented';
+import { SelectField } from '../../../../ui/SelectField';
+import { Body, Label } from '../../../../ui/Text';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 import { usePageWidth } from '../../../../ui/page';
 
@@ -36,6 +39,8 @@ export default function CompareScreen() {
   const [afterId, setAfter] = useState<string | null>(params.after ?? null);
   const after = photos.find((p) => p.id === afterId) ?? photos[0] ?? null;
   const before = oldestFirst.find((p) => p.id === beforeId) ?? oldestFirst.find((p) => p.id !== after?.id) ?? null;
+  const clock = useClock();
+  const dates = oldestFirst.map((p) => ({ value: p.id, label: `${dayTitle(p.day)}, ${clock(clockOf(p.at))}` }));
   const [mode, setMode] = useState<'side' | 'slider'>('side');
   return (
     <Screen title="Compare photos">
@@ -46,16 +51,22 @@ export default function CompareScreen() {
               <Chip key={p} label={POSE_LABEL[p]} active={pose === p} onPress={() => (setPose(p), setBefore(null), setAfter(null))} />
             ))}
           </ChipWrap>
-          <ChipWrap label="How to compare">
-            <Chip label="Side by side" active={mode === 'side'} onPress={() => setMode('side')} />
-            <Chip label="Slider" active={mode === 'slider'} onPress={() => setMode('slider')} />
-          </ChipWrap>
+          <Segmented
+            label="How to compare"
+            options={[
+              { value: 'side' as const, label: 'Side by side' },
+              { value: 'slider' as const, label: 'Slider' },
+            ]}
+            value={mode}
+            onChange={setMode}
+          />
           {before && after && before.id !== after.id ? (
             <>
               {mode === 'side' ? <SideBySide before={before} after={after} /> : <Slider before={before} after={after} />}
-              <Label>Pinch to zoom; both photos zoom together.</Label>
-              <DatePicker label="Before" photos={oldestFirst} picked={before.id} onPick={setBefore} />
-              <DatePicker label="After" photos={oldestFirst} picked={after.id} onPick={setAfter} />
+              <FormGroup>
+                <SelectField label="Before" value={before.id} options={dates} onChange={setBefore} />
+                <SelectField label="After" value={after.id} options={dates} onChange={setAfter} />
+              </FormGroup>
             </>
           ) : (
             <Body tone="muted">{`Comparing needs two ${POSE_LABEL[pose as keyof typeof POSE_LABEL].toLowerCase()} photos.`}</Body>
@@ -63,21 +74,6 @@ export default function CompareScreen() {
         </View>
       </PhotoGate>
     </Screen>
-  );
-}
-
-function DatePicker({ label, photos, picked, onPick }: { label: string; photos: readonly Photo[]; picked: string; onPick: (id: string) => void }) {
-  const clock = useClock();
-  const t = useTheme();
-  return (
-    <View style={{ gap: t.space.sm }}>
-      <Kicker tone="muted">{label}</Kicker>
-      <ChipWrap label={label}>
-        {photos.map((p) => (
-          <Chip key={p.id} label={`${dayTitle(p.day)} ${clock(clockOf(p.at))}`} active={p.id === picked} onPress={() => onPick(p.id)} />
-        ))}
-      </ChipWrap>
-    </View>
   );
 }
 

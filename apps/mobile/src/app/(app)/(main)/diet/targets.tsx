@@ -26,17 +26,19 @@ import { useDietUnits, useHideNumbers, useLifestyleSettings, useNutritionPlans }
 import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { Card } from '../../../../ui/Card';
+import { Card, CardTitle } from '../../../../ui/Card';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Body, Kicker, Label } from '../../../../ui/Text';
+import { GroupRow } from '../../../../ui/FormGroup';
+import { SelectField } from '../../../../ui/SelectField';
+import { Body, Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
-import { Heading } from '../../../../ui/Section';
+import { Heading, Section } from '../../../../ui/Section';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
 type Plan = CommandOutput<'get_nutrition_plan'>['history'][number];
@@ -68,7 +70,7 @@ export default function TargetsScreen() {
   const [open, setOpen] = useState<{ from: Plan | null; matchJ?: number } | null>(null);
   const shown = open ?? (editing ? { from: editing } : null);
   return (
-    <Screen title="Targets" about="Daily targets for training, rest and fasting days. Swole never changes them by itself.">
+    <Screen title="Targets">
       {!plans ? (
         <Skeleton width="100%" height={t.size.skeleton.sheet} />
       ) : shown ? (
@@ -83,8 +85,8 @@ export default function TargetsScreen() {
           </View>
           <Expenditure units={units} hide={hide} onMatch={(matchJ) => setOpen({ from: plans.current, matchJ })} />
           {plans.history.length > 1 ? (
-            <View style={{ gap: t.space.md }}>
-              <Kicker>History</Kicker>
+            <View style={{ gap: t.space.sm }}>
+              <Heading title="History" />
               {plans.history
                 .filter((p) => p.id !== plans.current?.id)
                 .map((p) => (
@@ -101,7 +103,7 @@ export default function TargetsScreen() {
 function PlanCard({ plan, units, hide, title }: { plan: Plan; units: DietUnits; hide: boolean; title: string }) {
   return (
     <Card>
-      <Kicker>{title}</Kicker>
+      <CardTitle title={title} />
       <Body weight="700">{`${PHASES.find((p) => p.id === plan.phase)?.label ?? plan.phase} from ${plan.effectiveFrom}${plan.rateKgPerWeek ? ` · ${rateText(plan.rateKgPerWeek, units, hide)}` : ''}`}</Body>
       {DAY_KINDS.map((k) => {
         const d = plan.targets[k]!;
@@ -121,19 +123,18 @@ function Expenditure({ units, hide, onMatch }: { units: DietUnits; hide: boolean
   if (!s) return <Skeleton width="100%" height={t.size.skeleton.stat} />;
   const e = s.expenditure as { energyJ?: number; lowJ?: number; highJ?: number; notYet?: boolean; completeDays: number; weighInDays: number; needs?: { completeDays: number; weighInDays: number } };
   return (
-    <View style={{ gap: t.space.xs }}>
-      <Kicker>What you spend</Kicker>
+    <Card>
+      <CardTitle title="Energy you spend" />
       {e.energyJ != null ? (
         <>
-          <Body weight="700">{hide ? HIDDEN : `${energyText(e.energyJ, units.energy, false)} a day (${energyText(e.lowJ!, units.energy, false)}–${energyText(e.highJ!, units.energy, false)}, ${ENERGY.expenditureInterval * 100}% range)`}</Body>
-          <Label>{`From your weight trend and ${e.completeDays} complete days. It is in terms of your log: if you log less than you eat, it reads lower by the same amount, which is what your targets need.`}</Label>
+          <Body weight="700">{hide ? HIDDEN : `${energyText(e.energyJ, units.energy, false)} a day (${energyText(e.lowJ!, units.energy, false)}–${energyText(e.highJ!, units.energy, false)})`}</Body>
           <GhostButton label="Update targets to match" onPress={() => onMatch(e.energyJ!)} />
         </>
       ) : (
-        <Label>{`Shows once there are ${e.needs!.completeDays} complete days and ${e.needs!.weighInDays} weigh-in days in ${ENERGY.expenditureWindowDays} days (now ${e.completeDays} and ${e.weighInDays}). Tick “everything I ate is logged” on a day to count it.`}</Label>
+        <Label>{`${e.completeDays} of ${e.needs!.completeDays} complete days, ${e.weighInDays} of ${e.needs!.weighInDays} weigh-in days`}</Label>
       )}
-      {s.steps ? <Label tone="ink">{`Steps: ${Math.round(s.steps.mean).toLocaleString()} a day on average over the same ${s.steps.windowDays} days (${s.steps.days} with a count).`}</Label> : null}
-    </View>
+      {s.steps ? <Label>{`${Math.round(s.steps.mean).toLocaleString()} steps a day`}</Label> : null}
+    </Card>
   );
 }
 
@@ -205,8 +206,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
     onDone();
   };
   const cell = (k: DayKind, key: keyof DayTargets, label: string) => (
-    <View key={key} style={{ flexBasis: t.size.columns.two, flexGrow: 1 }}>
-      <CellField stack label={label}>
+      <CellField key={key} label={label}>
         <NumberCell
           si={key === 'waterM3' ? (targets[k].waterM3 ?? undefined) : targets[k][key] || undefined}
           unit={key === 'energyJ' ? units.energy : key === 'waterM3' ? (units.fluid === 'fl_oz' ? 'fl_oz' : 'ml') : null}
@@ -217,27 +217,18 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
           onCommit={(si) => setDay(k, key, si)}
         />
       </CellField>
-    </View>
   );
   return (
     <View style={{ gap: t.space.xl }}>
-      <View style={{ gap: t.space.md }}>
-        <Kicker>Calculator</Kicker>
-        <ChipWrap label="Phase">
-          {PHASES.filter((p) => !(minor && p.id === 'cut')).map((p) => (
-            <Chip key={p.id} label={p.label} active={phase === p.id} onPress={() => setPhase(p.id)} />
-          ))}
-        </ChipWrap>
-        {minor ? <Label>Under 18 there is no cut and no deficit: maintain and gain, with the focus on protein and nutrient quality.</Label> : null}
-        <ChipWrap label="Activity">
-          {TARGETS.activityFactors.map((a) => (
-            <Chip key={a} label={`${ACTIVITY[a]} ×${a}`} active={activity === a} onPress={() => setActivity(a)} />
-          ))}
-        </ChipWrap>
-        {activity == null ? <Label>Pick how active you are on a usual day: the calculator multiplies your resting energy by it.</Label> : null}
-        {phase !== 'maintain' && hide ? (
-          <Label>{`Rate: ${phase === 'cut' ? 'losing' : 'gaining'} weight at the proposed rate (the figure is hidden by Hide numbers).`}</Label>
-        ) : phase !== 'maintain' ? (
+      <Section title="Calculator">
+        <SelectField label="Phase" value={phase} options={PHASES.filter((p) => !(minor && p.id === 'cut')).map((p) => ({ value: p.id, label: p.label }))} onChange={setPhase} />
+        <SelectField
+          label="Activity"
+          value={activity == null ? null : String(activity)}
+          options={TARGETS.activityFactors.map((a) => ({ value: String(a), label: ACTIVITY[a], detail: `×${a}` }))}
+          onChange={(a) => setActivity(Number(a) as Activity)}
+        />
+        {phase !== 'maintain' && !hide ? (
           <CellField label={`Rate a week (${UNITS[resolved.body_mass].symbol}), ${phase === 'cut' ? 'loss' : 'gain'}`}>
             <NumberCell si={rate == null ? (result ? Math.abs(result.rateKgPerWeek) : undefined) : Math.abs(rate)} unit={resolved.body_mass} locked={false} label="Rate a week" onCommit={(si) => setRate(si)} />
           </CellField>
@@ -245,64 +236,63 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         <CellField label={`Protein (g per kg, ${TARGETS.proteinRangePerKg[0]}–${TARGETS.proteinRangePerKg[1]})`}>
           <NumberCell si={proteinPerKg ?? undefined} unit={null} fraction locked={false} placeholder={String(phase === 'cut' ? TARGETS.proteinPerKgCut : TARGETS.proteinPerKg)} label="Protein per kg" onCommit={(si) => setProteinPerKg(si)} />
         </CellField>
-        <ChipWrap>
-          <Chip label="Mifflin–St Jeor" active={method === 'mifflin_st_jeor'} onPress={() => setMethod('mifflin_st_jeor')} />
-          {result?.katchMcArdleOffered || method === 'katch_mcardle' ? <Chip label="Katch–McArdle" active={method === 'katch_mcardle'} onPress={() => setMethod('katch_mcardle')} /> : null}
-        </ChipWrap>
+        <SelectField
+          label="Formula"
+          value={method}
+          options={[{ value: 'mifflin_st_jeor' as const, label: 'Mifflin–St Jeor' }, ...(result?.katchMcArdleOffered || method === 'katch_mcardle' ? [{ value: 'katch_mcardle' as const, label: 'Katch–McArdle' }] : [])]}
+          onChange={setMethod}
+        />
         {needsBasis ? (
-          <View style={{ gap: t.space.sm }}>
-            <Label>The formulas differ by sex. Pick the equations to calculate with; it shows wherever it is used.</Label>
-            <ChipWrap>
-              <Chip label="Female equations" onPress={() => void quiet(engine, 'update_lifestyle_settings', { calcBasis: 'female' })} />
-              <Chip label="Male equations" onPress={() => void quiet(engine, 'update_lifestyle_settings', { calcBasis: 'male' })} />
-            </ChipWrap>
-          </View>
+          <SelectField
+            label="Equations"
+            value={null}
+            options={[
+              { value: 'female', label: 'Female' },
+              { value: 'male', label: 'Male' },
+            ]}
+            onChange={(calcBasis) => void quiet(engine, 'update_lifestyle_settings', { calcBasis: calcBasis as 'female' })}
+          />
         ) : null}
         {calc.error ? (
-          <View style={{ gap: t.space.xs }}>
+          <GroupRow>
             <Label tone="ink">{calc.error.message}</Label>
             {missing?.length ? <Label>{`Missing: ${missing.join(', ')}.`}</Label> : null}
             {missing?.some((m) => m === 'a weigh-in' || m === 'height') ? <GhostButton label="Measure" onPress={() => router.push('/body/measure')} /> : null}
             {missing?.includes('birth date') ? <GhostButton label="Open your account" onPress={() => router.push('/profile/account')} /> : null}
-          </View>
+          </GroupRow>
         ) : result ? (
-          <View style={{ gap: t.space.xs }}>
-            {hide ? <Label>Energy figures are hidden (Hide numbers). The protein, carbohydrate and fat it proposes are filled in below.</Label> : result.workings.map((w) => <Label key={w} tone="ink">{w}</Label>)}
-            {result.guard.needsConfirmation ? <Label>{`${guardReasons(result, units, hide).join('. ')}. It asks you to confirm before it takes effect.`}</Label> : null}
+          <GroupRow>
+            {hide ? null : result.workings.map((w) => <Label key={w} tone="ink">{w}</Label>)}
+            {result.guard.needsConfirmation ? <Label>{`${guardReasons(result, units, hide).join('. ')}`}</Label> : null}
             <GhostButton label="Use these numbers" tone="accent" solid onPress={use} />
-          </View>
+          </GroupRow>
         ) : activity != null ? (
           <Skeleton width="100%" height={t.size.skeleton.card} />
         ) : null}
-      </View>
+      </Section>
       {DAY_KINDS.map((k) => (
-        <View key={k} style={{ gap: t.space.sm }}>
-          <Heading title={KIND_LABEL[k]} about={k === 'fasting' ? 'Fasting days use their own numbers; the calculator starts them from the rest day.' : undefined} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>
-            {hide ? null : cell(k, 'energyJ', `Energy (${UNITS[units.energy].symbol})`)}
-            {cell(k, 'proteinG', 'Protein (g)')}
-            {cell(k, 'carbohydrateG', 'Carbohydrate (g)')}
-            {cell(k, 'fatG', 'Fat (g)')}
-            {cell(k, 'fibreG', 'Fibre (g)')}
-            {cell(k, 'waterM3', `Water (${units.fluid === 'fl_oz' ? 'fl oz' : 'ml'})`)}
-          </View>
-        </View>
+        <Section key={k} title={KIND_LABEL[k]}>
+          {hide ? null : cell(k, 'energyJ', `Energy (${UNITS[units.energy].symbol})`)}
+          {cell(k, 'proteinG', 'Protein (g)')}
+          {cell(k, 'carbohydrateG', 'Carbohydrate (g)')}
+          {cell(k, 'fatG', 'Fat (g)')}
+          {cell(k, 'fibreG', 'Fibre (g)')}
+          {cell(k, 'waterM3', `Water (${units.fluid === 'fl_oz' ? 'fl oz' : 'ml'})`)}
+        </Section>
       ))}
-      <View style={{ gap: t.space.sm }}>
-        <Heading title="Pinned nutrients" about="Shown first on every day. Your diet type proposes them." />
+      <Section title="Pinned nutrients">
         <ChipWrap>
           {NUTRIENTS.filter((n) => n.id !== 'energy_j').map((n) => (
             <Chip key={n.id} label={n.label} active={pinned.includes(n.id)} onPress={() => setPinned((p) => (p.includes(n.id) ? p.filter((x) => x !== n.id) : [...p, n.id]))} />
           ))}
         </ChipWrap>
-      </View>
-      <View style={{ gap: t.space.sm }}>
-        <Heading title="From" about="Past days keep the targets they had." />
+      </Section>
+      <Section title="Starts">
         <ChipWrap>
           <Chip label="Today" active={effective === day} onPress={() => setEffective(day)} />
           <Chip label="Tomorrow" active={effective === addDays(day, 1)} onPress={() => setEffective(addDays(day, 1))} />
         </ChipWrap>
-      </View>
+      </Section>
       {hide && !hasEnergy ? <Label>Energy is hidden (Hide numbers), so it can't be typed here: fill it with “Use these numbers” in the calculator, then save.</Label> : null}
       <PrimaryButton label={replaces ? 'Save changes' : 'Save targets'} disabled={!ok} onPress={() => void save()} />
       <GhostButton label="Cancel" onPress={onDone} />

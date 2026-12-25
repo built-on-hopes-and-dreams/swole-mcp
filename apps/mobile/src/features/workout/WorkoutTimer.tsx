@@ -77,7 +77,7 @@ export function WorkoutTimer({ workoutId, height = 38 }: { workoutId: string; /*
   // flexShrink 0 in a row: the content keeps its natural width even when the box is narrower.
   const row = { flexDirection: 'row', alignItems: 'center', gap: GLYPH_GAP, paddingHorizontal: PAD_X, flexShrink: 0 } as const;
   return (
-    <ProgressFrame progress={ring.progress} base={ring.lapped} color={v.color} trackColor={t.colors.line} radius={t.radius.sm} gap={RING_GAP} stroke={STROKE} width={morph.width} style={{ height }}>
+    <ProgressFrame progress={ring.progress} base={ring.lapped} color={v.color} trackColor={t.colors.line} radius={t.radius.field} gap={RING_GAP} stroke={STROKE} width={morph.width} style={{ height }}>
       {/* The ring's track is the outline in every state. */}
       <Pressable
         onPress={run ? live : choose}
@@ -90,7 +90,7 @@ export function WorkoutTimer({ workoutId, height = 38 }: { workoutId: string; /*
           justifyContent: 'center',
           alignItems: 'center',
           overflow: 'hidden',
-          borderRadius: t.radius.sm,
+          borderRadius: t.radius.field,
           backgroundColor: pressed ? t.colors.raised : 'transparent',
         })}
       >

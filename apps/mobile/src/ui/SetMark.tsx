@@ -14,7 +14,7 @@ export function SetMark({ mark, color, size = 28, style }: { mark: string; color
       style={[{
         width: size,
         height: size,
-        borderRadius: t.radius.sm,
+        borderRadius: t.radius.field,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: withAlpha(color, t.effects.typeBox.fill),

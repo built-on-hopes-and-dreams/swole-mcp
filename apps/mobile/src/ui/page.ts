@@ -9,3 +9,8 @@ export function usePageWidth(): number {
   const t = useTheme();
   return useWindowDimensions().width - pageEdge(t) * 2;
 }
+
+/** How wide the inside of a card on the page is (ui/Card). */
+export function useCardWidth(): number {
+  return usePageWidth() - useTheme().space.md * 2;
+}

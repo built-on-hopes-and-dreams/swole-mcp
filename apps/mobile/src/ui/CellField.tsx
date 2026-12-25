@@ -16,7 +16,7 @@ export function CellField({ label, about, hint, error, active, stack, children }
     <View style={{ alignSelf: 'stretch' }}>
       {children}
       {/* Over the cell, which draws its own outline while it is typed in. */}
-      {error ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: t.radius.sm, borderWidth: t.effects.stroke, borderColor: t.colors.danger }]} /> : null}
+      {error ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: t.radius.field, borderWidth: t.effects.stroke, borderColor: t.colors.danger }]} /> : null}
     </View>
   );
   if (!stack)

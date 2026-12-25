@@ -11,7 +11,8 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { Screen } from '../../../../ui/Screen';
-import { Body, Kicker, Label } from '../../../../ui/Text';
+import { Heading } from '../../../../ui/Section';
+import { Body, Label } from '../../../../ui/Text';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 import { usePageWidth } from '../../../../ui/page';
 
@@ -33,7 +34,7 @@ export default function PhotosScreen() {
     </View>
   );
   return (
-    <Screen title="Progress photos" about="Only you can see these." footer={footer}>
+    <Screen title="Progress photos" footer={footer}>
       <PhotoGate>
         <View style={{ gap: t.space.lg }}>
           <ChipWrap label="Pose">
@@ -42,7 +43,7 @@ export default function PhotosScreen() {
               <Chip key={p} label={POSE_LABEL[p]} active={pose === p} onPress={() => setPose(p)} />
             ))}
           </ChipWrap>
-          {photos.length ? <Timeline photos={photos} width={pageWidth} /> : <Body tone="muted">No photos yet. Front, side and back take under a minute.</Body>}
+          {photos.length ? <Timeline photos={photos} width={pageWidth} /> : <Body tone="muted">No photos yet</Body>}
         </View>
       </PhotoGate>
     </Screen>
@@ -61,7 +62,7 @@ function Timeline({ photos, width }: { photos: readonly Photo[]; width: number }
         const tileW = Math.min((width - t.space.sm * 2) / 3, (tileH * 3) / 4);
         return (
           <View key={day} style={{ gap: t.space.sm }}>
-            <Kicker tone="muted">{dayTitle(day)}</Kicker>
+            <Heading title={dayTitle(day)} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
               {row.map((p) => (
                 <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${POSE_LABEL[p.pose as keyof typeof POSE_LABEL]} photo, ${dayTitle(day)}`} onPress={() => router.push({ pathname: '/body/photo', params: { id: p.id } })} style={{ gap: t.space.xs }}>

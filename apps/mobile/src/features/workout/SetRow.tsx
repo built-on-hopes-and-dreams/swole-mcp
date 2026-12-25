@@ -194,7 +194,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
                 left: 0,
                 right: 0,
                 bottom: 0,
-                borderRadius: t.radius.sm,
+                borderRadius: t.radius.field,
                 overflow: 'hidden',
                 backgroundImage: `linear-gradient(90deg, ${withAlpha(t.colors.done, t.effects.doneTint.from)}, ${withAlpha(t.colors.done, t.effects.doneTint.to)})`,
               }}
@@ -219,7 +219,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
                   height: CELL_H,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  borderRadius: t.radius.sm,
+                  borderRadius: t.radius.field,
                   backgroundColor: pressed ? t.colors.raised : 'transparent',
                 })}
               >

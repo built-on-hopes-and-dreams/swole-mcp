@@ -79,7 +79,11 @@ export interface ThemeTokens {
   /** xxs: the gap between a row's name and its detail line. */
   space: { xxs: number; xs: number; sm: number; md: number; lg: number; xl: number; xxl: number };
   /** sm: keys, cells, chips, buttons. md: cards, sheets. lg: a group of rows on a page. pill: tags, counts and floating glass. */
-  radius: { sm: number; md: number; lg: number; pill: number };
+  /**
+   * Corners. `lg`: groups, cards, open lists and anything too tall for a pill (a box of several lines). `field`: an
+   * input's or dropdown's box, a number cell, a chip. `md`, `sm`: pictures and small marks. `pill`: buttons.
+   */
+  radius: { sm: number; md: number; lg: number; field: number; pill: number };
   /** How lit things are drawn (ADR 0032). */
   effects: {
     /** Angle of the accent gradient, in degrees (CSS: 0 = upward, 90 = to the right). */

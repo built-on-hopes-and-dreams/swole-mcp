@@ -71,7 +71,7 @@ function Editor({ stack, version }: { stack: DailyStack | null; version: string 
   };
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="stack" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={stack ? 'Edit daily stack' : 'New daily stack'} about="Logged with one tap, or by itself each day." footer={<PrimaryButton label="Save" disabled={!dirty || !ok} onPress={() => void save()} />}>
+      <Screen title={stack ? 'Edit daily stack' : 'New daily stack'} footer={<PrimaryButton label="Save" disabled={!dirty || !ok} onPress={() => void save()} />}>
         <View style={{ gap: t.space.lg }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere
@@ -91,7 +91,7 @@ function Editor({ stack, version }: { stack: DailyStack | null; version: string 
             <Field label="Name" value={form.name} onChangeText={(v) => set('name', v)} maxLength={80} placeholder="Morning supplements" autoFocus={!stack} />
             <SelectField label="Meal" value={slot ?? ''} options={slots.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => set('slot', v)} />
             <TimeField label="At (optional)" value={form.time} onChange={(v) => set('time', v)} start={slots.find((s) => s.id === slot)?.usualTime ?? '08:00'} optional />
-            <ToggleRow label="Log it by itself each day" detail="It shows on the day with the others; delete it there on a day you skip." checked={form.auto} onToggle={() => set('auto', !form.auto)} />
+            <ToggleRow label="Log it by itself each day" checked={form.auto} onToggle={() => set('auto', !form.auto)} />
 </FormGroup>
           </LiveMark>
           <LiveMark field={{ tbl: 'daily_stack_items' }}>
