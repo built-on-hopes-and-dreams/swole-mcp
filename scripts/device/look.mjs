@@ -3,20 +3,8 @@
  * is listed here and pushing takes the pictures; `settings.mjs` and the other rounds check the finished thing.
  *   node scripts/device/look.mjs <folder for the pictures>
  */
-import { execFileSync } from 'node:child_process';
-import { APP, find, go, logged, picture, sh, since, tap, use, wait } from './phone.mjs';
+import { APP, find, go, picture, sh, since, tap, use, wait } from './phone.mjs';
 
-const read = (flags) => {
-  const at = Date.now();
-  let got;
-  try {
-    const xml = execFileSync('adb', ['shell', 'CLASSPATH=/system/framework/uiautomator.jar:/data/local/tmp/look.jar', 'app_process', '/', 'Look', String(flags)], { encoding: 'utf8', timeout: 200_000, maxBuffer: 1 << 28 });
-    got = `${xml.match(/<done.*/)?.[0]} timer button: ${/Stop/.test(xml)}`;
-  } catch (e) {
-    got = String(e.stderr || e.message).trim().slice(0, 160);
-  }
-  console.log(`${since()} s: MEASURE flags ${flags}: ${got} (${Date.now() - at} ms)`);
-};
 const frames = async (name) => {
   sh('dumpsys', 'gfxinfo', APP, 'reset');
   await wait(8000);
@@ -26,7 +14,7 @@ const frames = async (name) => {
 const measure = async (name) => {
   picture(name);
   await frames(name);
-  for (const flags of [8, 8, 40, 42, 8]) read(flags);
+  await frames(name);
 };
 
 await use(async () => {
@@ -46,5 +34,4 @@ await use(async () => {
   tap(await find(/^Open timer/));
   await wait(3000);
   await measure('ring-in-a-sheet');
-  console.log(logged(/am_kill|Killing|lowmemorykiller|Accessib|UiAutomation|SIGKILL/).slice(-60).map((l) => `MEASURE ${l.slice(0, 220)}`).join('\n'));
 });

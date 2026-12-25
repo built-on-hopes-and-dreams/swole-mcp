@@ -76,7 +76,9 @@ export function DialogHost({ children }: PropsWithChildren) {
   return (
     <DialogContext value={dialog}>
       <BlurTargetView ref={target} style={{ flex: 1 }}>
-        {children}
+        <View style={{ flex: 1 }} collapsable={false} renderToHardwareTextureAndroid={request !== null}>
+          {children}
+        </View>
       </BlurTargetView>
       {request ? <SheetLayer key={request.id} request={request} blurTarget={target} onGone={() => setRequest(null)} /> : null}
     </DialogContext>
