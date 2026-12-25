@@ -10,14 +10,11 @@ import android.view.accessibility.AccessibilityNodeInfo;
  */
 public final class Look {
   private static final StringBuilder OUT = new StringBuilder();
-  // Asks for whole branches at once: each question waits for the app's next frame, and with a timer's ring running the emulator needs long for one.
-  private static int branch = AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST;
   private static int nodes = 0;
   private static int gone = 0;
-  private static int again = 0;
+  private static int reads = 1;
 
   public static void main(String[] args) throws Exception {
-    if (args.length > 0) branch = Integer.parseInt(args[0]);
     Class<?> wrapper = Class.forName("com.android.uiautomator.core.UiAutomationShellWrapper");
     Object w = wrapper.getConstructor().newInstance();
     wrapper.getMethod("connect").invoke(w);
@@ -25,25 +22,37 @@ public final class Look {
     try {
       wrapper.getMethod("setCompressedLayoutHierarchy", boolean.class).invoke(w, false);
       UiAutomation ui = (UiAutomation) wrapper.getMethod("getUiAutomation").invoke(w);
-      AccessibilityNodeInfo root = null;
-      // Just connected, or between two windows, there is no window for a moment.
-      for (long until = SystemClock.uptimeMillis() + 5000; root == null && SystemClock.uptimeMillis() < until; ) {
-        root = ui.getRootInActiveWindow();
-        if (root == null) SystemClock.sleep(100);
+      // The app hears that someone is looking on its own drawing thread. While that is busy with slow frames, whole branches
+      // come back empty for some seconds, at once. A screen with parts missing is read again from the top.
+      for (; ; reads++) {
+        OUT.setLength(0);
+        nodes = 0;
+        gone = 0;
+        ui.clearCache();
+        AccessibilityNodeInfo root = ui.getRootInActiveWindow();
+        if (root != null) {
+          Rect screen = new Rect();
+          root.getBoundsInScreen(screen);
+          print(root, screen);
+          if (gone == 0) break;
+        }
+        // Just connected, or between two windows, there is no window for a moment.
+        if (SystemClock.uptimeMillis() > began + (root == null ? 5_000 : 60_000)) {
+          if (root == null) throw new IllegalStateException("no window to look at");
+          break;
+        }
+        SystemClock.sleep(root == null ? 100 : 500);
       }
-      if (root == null) throw new IllegalStateException("no window to look at");
-      Rect screen = new Rect();
-      root.getBoundsInScreen(screen);
-      print(root, screen);
-      System.out.println(OUT.append("<done nodes=\"" + nodes + "\" gone=\"" + gone + "\" again=\"" + again + "\" ms=\"" + (SystemClock.uptimeMillis() - began) + "\"/>"));
+      System.out.println(OUT.append("<done nodes=\"" + nodes + "\" gone=\"" + gone + "\" reads=\"" + reads + "\" ms=\"" + (SystemClock.uptimeMillis() - began) + "\"/>"));
     } finally {
       wrapper.getMethod("disconnect").invoke(w);
     }
     System.exit(0);
   }
 
+  // Asks for whole branches at once: each question waits for the app's next frame, which here takes a while when something on it moves.
   private static void print(AccessibilityNodeInfo n, Rect screen) {
-    if (n == null || !n.isVisibleToUser()) return;
+    if (!n.isVisibleToUser()) return;
     nodes++;
     Rect r = new Rect();
     n.getBoundsInScreen(r);
@@ -53,19 +62,11 @@ public final class Look {
         .append("\" content-desc=\"").append(safe(n.getContentDescription()))
         .append("\" focused=\"").append(n.isFocused())
         .append("\" bounds=\"[").append(r.left).append(',').append(r.top).append("][").append(r.right).append(',').append(r.bottom).append("]\">\n");
-    for (int i = 0; i < n.getChildCount(); i++) print(child(n, i), screen);
-  }
-
-  // While the screen moves, an answer can be "nothing there" for something that is. Asked again before it counts as gone.
-  private static AccessibilityNodeInfo child(AccessibilityNodeInfo n, int i) {
-    for (int tries = 0; tries < 8; tries++) {
-      AccessibilityNodeInfo c = n.getChild(i, branch);
-      if (c != null) return c;
-      again++;
-      SystemClock.sleep(150);
+    for (int i = 0; i < n.getChildCount(); i++) {
+      AccessibilityNodeInfo c = n.getChild(i, AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST);
+      if (c == null) gone++;
+      else print(c, screen);
     }
-    gone++;
-    return null;
   }
 
   private static String safe(CharSequence s) {
