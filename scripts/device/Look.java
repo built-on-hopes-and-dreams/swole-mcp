@@ -10,15 +10,14 @@ import android.view.accessibility.AccessibilityNodeInfo;
  */
 public final class Look {
   private static final StringBuilder OUT = new StringBuilder();
-  // Each question waits for the app's next frame, and with a timer's ring running the emulator needs long for one. So each
-  // asks for a node with its siblings and whole branch, and the next question doesn't cut that answer short.
-  private static final int BRANCH = AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST
-      | AccessibilityNodeInfo.FLAG_PREFETCH_SIBLINGS
-      | AccessibilityNodeInfo.FLAG_PREFETCH_UNINTERRUPTIBLE;
+  // Asks for whole branches at once: each question waits for the app's next frame, and with a timer's ring running the emulator needs long for one.
+  private static int branch = AccessibilityNodeInfo.FLAG_PREFETCH_DESCENDANTS_DEPTH_FIRST;
   private static int nodes = 0;
   private static int gone = 0;
+  private static int again = 0;
 
   public static void main(String[] args) throws Exception {
+    if (args.length > 0) branch = Integer.parseInt(args[0]);
     Class<?> wrapper = Class.forName("com.android.uiautomator.core.UiAutomationShellWrapper");
     Object w = wrapper.getConstructor().newInstance();
     wrapper.getMethod("connect").invoke(w);
@@ -36,7 +35,7 @@ public final class Look {
       Rect screen = new Rect();
       root.getBoundsInScreen(screen);
       print(root, screen);
-      System.out.println(OUT.append("<done nodes=\"" + nodes + "\" gone=\"" + gone + "\" ms=\"" + (SystemClock.uptimeMillis() - began) + "\"/>"));
+      System.out.println(OUT.append("<done nodes=\"" + nodes + "\" gone=\"" + gone + "\" again=\"" + again + "\" ms=\"" + (SystemClock.uptimeMillis() - began) + "\"/>"));
     } finally {
       wrapper.getMethod("disconnect").invoke(w);
     }
@@ -57,12 +56,13 @@ public final class Look {
     for (int i = 0; i < n.getChildCount(); i++) print(child(n, i), screen);
   }
 
-  // The app has 5 s to answer; a slow frame takes longer, and the answer is then "nothing there". Asked again before it counts as gone.
+  // While the screen moves, an answer can be "nothing there" for something that is. Asked again before it counts as gone.
   private static AccessibilityNodeInfo child(AccessibilityNodeInfo n, int i) {
-    for (int tries = 0; tries < 4; tries++) {
-      AccessibilityNodeInfo c = n.getChild(i, BRANCH);
+    for (int tries = 0; tries < 8; tries++) {
+      AccessibilityNodeInfo c = n.getChild(i, branch);
       if (c != null) return c;
-      if (!n.refresh() || i >= n.getChildCount()) break;
+      again++;
+      SystemClock.sleep(150);
     }
     gone++;
     return null;

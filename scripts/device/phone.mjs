@@ -39,9 +39,9 @@ export function seen() {
   for (let i = 0; i < 4; i++) {
     try {
       const xml = look();
-      const done = xml.match(/<done nodes="(\d+)" gone="(\d+)" ms="(\d+)"\/>/);
+      const done = xml.match(/<done nodes="(\d+)" gone="(\d+)" again="(\d+)" ms="(\d+)"\/>/);
       if (!done) throw new Error(`the screen was not read: ${xml.slice(0, 300)}`);
-      if (done[3] > 10_000 || done[2] > 0) console.log(`${since()} s: reading ${done[1]} parts of the screen took ${Math.round(done[3] / 1000)} s, ${done[2]} were gone`);
+      if (done[4] > 10_000 || done[2] > 0) console.log(`${since()} s: reading ${done[1]} parts of the screen took ${Math.round(done[4] / 1000)} s, ${done[3]} asked again, ${done[2]} gone`);
       const nodes = [...xml.matchAll(/<node [^>]*?>/g)].map(([n]) => {
         const of = (k) => (n.match(new RegExp(` ${k}="([^"]*)"`)) ?? [])[1] ?? '';
         const [x0, y0, x1, y1] = (of('bounds').match(/\d+/g) ?? [0, 0, 0, 0]).map(Number);
