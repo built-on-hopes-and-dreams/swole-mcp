@@ -10,7 +10,9 @@ import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Body, Kicker } from '../../../../ui/Text';
+import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
+import { Section } from '../../../../ui/Section';
+import { Body } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
@@ -40,20 +42,19 @@ export default function TrackedSitesScreen() {
     void quiet(engine, 'update_lifestyle_settings', { trackedMeasurements: [...next].sort((a, b) => order.indexOf(seriesKey(a)) - order.indexOf(seriesKey(b))) });
   };
   return (
-    <Screen title="Measurements" about="The sites you measure and how often.">
+    <Screen title="Measurements">
       {!s ? (
         <Skeleton width="100%" height={t.size.sitePicture * 4} />
       ) : (
         <View style={{ gap: t.space.xl }}>
-          <View style={{ gap: t.space.sm }}>
-            <CellField label="Days between rounds" about="Shows when measurements are due. Leave it empty for no reminder.">
+          <FormGroup>
+            <CellField label="Days between rounds">
               <NumberCell si={s.measurementCadenceDays ?? undefined} unit={null} locked={false} label="Days between measurement rounds" onCommit={(d) => void quiet(engine, 'update_lifestyle_settings', { measurementCadenceDays: d != null && d >= 1 ? Math.round(d) : null })} />
             </CellField>
-          </View>
-          <View style={{ gap: t.space.lg }}>
-            <Kicker>Sites</Kicker>
+          </FormGroup>
+          <Section title="Sites">
             {TAPE_MEASUREMENTS.map((site) => (
-              <View key={site.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
+              <GroupRow key={site.id}><View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
                 <SiteArt site={site.id as MeasurementKindId} size={t.size.sitePicture} color={t.colors.inkMuted} mark={t.colors.accent} />
                 <View style={{ flex: 1, gap: t.space.sm }}>
                   <Body weight="500">{site.label}</Body>
@@ -63,9 +64,9 @@ export default function TrackedSitesScreen() {
                     ))}
                   </ChipWrap>
                 </View>
-              </View>
+              </View></GroupRow>
             ))}
-          </View>
+          </Section>
         </View>
       )}
     </Screen>

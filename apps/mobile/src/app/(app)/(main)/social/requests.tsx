@@ -8,7 +8,8 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { useAgo } from '../../../../ui/Ago';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
-import { Body, Label } from '../../../../ui/Text';
+import { Section } from '../../../../ui/Section';
+import { Body } from '../../../../ui/Text';
 import { TileGrid } from '../../../../ui/TileGrid';
 
 /** Friend requests (S2): theirs to answer, yours still waiting. A decline is never announced. */
@@ -20,15 +21,14 @@ export default function Requests() {
   const d = r.data;
 
   return (
-    <SocialScreen title="Friend requests" about="Requests expire after 30 days.">
+    <SocialScreen title="Friend requests">
       {d === undefined ? (
         r.isError ? <Body tone="danger">Couldn't load requests. {r.error.message}</Body> : <UserRowsSkeleton />
       ) : (
         <View style={{ gap: t.space.lg }}>
-          <View>
-            <Label>For you</Label>
-            {d.incoming.length ? (
-              d.incoming.map((x) => (
+          {d.incoming.length ? (
+            <Section title="For you">
+              {d.incoming.map((x) => (
                 <RequestRow
                   key={x.id}
                   user={x.from}
@@ -40,21 +40,17 @@ export default function Requests() {
                     </View>
                   }
                 />
-              ))
-            ) : (
-              <Body tone="muted">No requests waiting.</Body>
-            )}
-          </View>
-          <View>
-            <Label>Sent</Label>
-            {d.sent.length ? (
-              d.sent.map((x) => (
+              ))}
+            </Section>
+          ) : null}
+          {d.sent.length ? (
+            <Section title="Sent">
+              {d.sent.map((x) => (
                 <RequestRow key={x.id} user={x.to} at={x.at} right={<TextButton label="Cancel" tone="muted" disabled={cancel.isPending} onPress={() => cancel.mutate({ id: x.id, userId: x.to.id })} />} />
-              ))
-            ) : (
-              <Body tone="muted">You have no requests waiting on others.</Body>
-            )}
-          </View>
+              ))}
+            </Section>
+          ) : null}
+          {d.incoming.length || d.sent.length ? null : <Body tone="muted">No requests</Body>}
           <TileGrid
             tiles={[
               { key: 'friends', glyph: 'friends', title: 'Friends', onPress: () => router.push('/social/friends') },

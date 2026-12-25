@@ -2,6 +2,8 @@ import { View } from 'react-native';
 import type { ChangeSummary } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
+import { NavList } from '../../ui/NavRow';
+import { GroupRow } from '../../ui/FormGroup';
 import { Body, Label } from '../../ui/Text';
 import { Ago } from '../../ui/Ago';
 import { changeLine } from './present';
@@ -18,15 +20,15 @@ export function ChangeList({
   undoing: string | null;
 }) {
   const t = useTheme();
-  if (changes.length === 0) return <Body tone="muted">No changes yet.</Body>;
+  if (changes.length === 0) return <Body tone="muted">No changes yet</Body>;
   return (
-    <View style={{ borderTopWidth: 1, borderColor: t.colors.line }}>
+    <NavList>
       {changes.map((c) => {
         const l = changeLine(c);
         return (
-          <View key={c.id} style={{ paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line, gap: t.space.sm }}>
+          <GroupRow key={c.id}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: t.space.md }}>
-              <Body weight="700" style={{ flex: 1 }}>{l.title}</Body>
+              <Body weight="500" style={{ flex: 1 }}>{l.title}</Body>
               <Label>
                 <Ago at={c.at} />
               </Label>
@@ -50,9 +52,9 @@ export function ChangeList({
                 style={{ alignSelf: 'flex-start' }}
               />
             ) : null}
-          </View>
+          </GroupRow>
         );
       })}
-    </View>
+    </NavList>
   );
 }

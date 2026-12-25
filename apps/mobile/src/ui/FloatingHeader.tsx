@@ -3,11 +3,10 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { withAlpha } from '@swole/shared';
 import { Glyph, useTheme, type Theme } from '../theme/ThemeProvider';
 import { LiveMark } from './AgentEdit';
 import type { BlurTarget } from './backdrop/Backdrop';
-import { usePressed } from './energy';
+import { edgeFade, usePressed } from './energy';
 import { Glass } from './Glass';
 import { InfoButton } from './InfoButton';
 
@@ -49,7 +48,7 @@ export function FloatingHeader({ title, mark, about, action, root, over }: Heade
   const row = { flex: 1, minHeight: BAR_H, flexDirection: 'row', alignItems: 'center', gap: t.space.sm } as const;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: room, backgroundImage: `linear-gradient(180deg, ${t.colors.canvas} ${Math.round((top / room) * 100)}%, ${withAlpha(t.colors.canvas, 0)})` }} />
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: room, ...edgeFade(t, 'top') }} />
       <Animated.View style={[{ marginTop: top + t.space.sm, marginHorizontal: t.space.md }, press.style]}>
         <Glass over={over} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: root ? 20 : 14, paddingRight: about || action ? 6 : 20 }}>
           {root ? (

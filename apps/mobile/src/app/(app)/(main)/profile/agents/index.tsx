@@ -6,10 +6,11 @@ import { scopeSummary } from '../../../../../features/agents/present';
 import { env } from '../../../../../lib/env';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useAgo } from '../../../../../ui/Ago';
-import { GhostButton } from '../../../../../ui/Button';
 import { NavList, NavRow } from '../../../../../ui/NavRow';
 import { Screen } from '../../../../../ui/Screen';
 import { Skeleton } from '../../../../../ui/Skeleton';
+import { GroupRow } from '../../../../../ui/FormGroup';
+import { Section } from '../../../../../ui/Section';
 import { Body, Label } from '../../../../../ui/Text';
 
 /** Profile > Connected agents: every AI agent the user let in, and how to add one (ADR 0026). */
@@ -20,7 +21,7 @@ export default function AgentsScreen() {
   const url = `${env.apiBaseUrl}/mcp`;
 
   return (
-    <Screen title="Connected agents" about="AI agents you let read or change your training. Every change they make shows here and can be undone.">
+    <Screen title="Connected agents">
       {agents === undefined ? (
         q.isError ? (
           <Body tone="danger" accessibilityLiveRegion="polite">Couldn't load your agents. {q.error.message}</Body>
@@ -31,7 +32,7 @@ export default function AgentsScreen() {
           </View>
         )
       ) : agents.length === 0 ? (
-        <Body tone="muted">No agents connected yet.</Body>
+        <Body tone="muted">No agents connected</Body>
       ) : (
         <NavList>
           {agents.map((a) => (
@@ -40,13 +41,14 @@ export default function AgentsScreen() {
         </NavList>
       )}
 
-      <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-        <Label>Connect an agent</Label>
-        <Body>Add Swole as a custom connector in your agent's settings, with this address. It sends you to a page to sign in and pick what it may do.</Body>
-        <Body weight="700" selectable accessibilityLabel={`Connector address: ${url}`} style={{ marginVertical: t.space.sm }}>
-          {url}
-        </Body>
-        <GhostButton label="Share address" onPress={() => Share.share({ message: url })} style={{ alignSelf: 'flex-start' }} />
+      <View style={{ marginTop: t.space.xl }}>
+        <Section title="Connect an agent" about="Add this address as a custom connector in your agent's settings.">
+          <GroupRow>
+            <Label>Connector address</Label>
+            <Body selectable accessibilityLabel={`Connector address: ${url}`}>{url}</Body>
+          </GroupRow>
+          <NavRow glyph="share" title="Share address" tone="accent" onPress={() => void Share.share({ message: url })} />
+        </Section>
       </View>
     </Screen>
   );

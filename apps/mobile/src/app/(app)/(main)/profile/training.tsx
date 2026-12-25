@@ -21,11 +21,10 @@ export default function TrainingSettings() {
   const { counted } = useStatBasis();
   const choose = (id: SetTypeId) => void quiet(engine, 'update_profile', { setCounts: { [id]: !counted.has(id) } });
   return (
-    <Screen title="Training" about="What counts in your numbers, and your timers.">
+    <Screen title="Training">
       <View style={{ gap: t.space.xl }}>
         <Section
           title="Sets that count"
-          about="Volume, sets, reps, records, charts and muscles follow this, past workouts too. Medals you already earned stay as they are. A left and a right set together are one set; each works its own side of the body."
         >
           <NavList>
             {SET_TYPES.map((s) => (

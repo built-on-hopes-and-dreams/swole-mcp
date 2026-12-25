@@ -9,6 +9,8 @@ import { Ago } from '../../../../ui/Ago';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Tabs } from '../../../../ui/Tabs';
 import { TextButton } from '../../../../ui/TextButton';
+import { NavList } from '../../../../ui/NavRow';
+import { GroupRow } from '../../../../ui/FormGroup';
 import { Body, Label } from '../../../../ui/Text';
 
 type Status = (typeof REPORT_STATUSES)[number];
@@ -30,9 +32,10 @@ export default function AdminReports() {
         ) : q.data.length === 0 ? (
           <Body tone="muted">Nothing here.</Body>
         ) : (
-          q.data.map((r) => (
-            <View key={r.id} style={{ paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line, gap: 2 }}>
-              <Body weight="700">
+          <NavList>
+          {q.data.map((r) => (
+            <GroupRow key={r.id}>
+              <Body weight="500">
                 {nameOf(r.target)} · {REPORT_REASON_LABELS[r.reason]}
               </Body>
               <Label>
@@ -47,8 +50,9 @@ export default function AdminReports() {
                   <TextButton label="Dismiss" tone="muted" onPress={() => set.mutate({ id: r.id, status: 'dismissed' })} />
                 </View>
               ) : null}
-            </View>
-          ))
+            </GroupRow>
+          ))}
+          </NavList>
         )}
       </View>
     </SocialScreen>

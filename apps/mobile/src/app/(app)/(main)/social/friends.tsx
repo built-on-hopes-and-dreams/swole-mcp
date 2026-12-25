@@ -11,6 +11,7 @@ import { PageNote } from '../../../../ui/PageNote';
 import { SearchField } from '../../../../ui/SearchField';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
+import { NavList } from '../../../../ui/NavRow';
 import { Body } from '../../../../ui/Text';
 
 /** Your friends, searchable: mute one's posts (S3), unfriend quietly, or block (S4). */
@@ -32,13 +33,14 @@ export default function Friends() {
         r.isError ? <Body tone="danger">Couldn't load friends. {r.error.message}</Body> : <UserRowsSkeleton />
       ) : r.data.length === 0 ? (
         <View style={{ gap: t.space.md }}>
-          <Body tone="muted">No friends yet.</Body>
+          <Body tone="muted">No friends yet</Body>
           <GhostButton label="Find people" glyph="search" onPress={() => router.push('/social/search')} />
         </View>
       ) : (
-        <View style={{ gap: t.space.sm }}>
+        <View style={{ gap: t.space.md }}>
         <SearchField value={q} onChangeText={setQ} placeholder="Search your friends" accessibilityLabel="Search your friends" />
-        {shown!.length === 0 ? <Body tone="muted">No friend matches "{q.trim()}".</Body> : null}
+        {shown!.length === 0 ? <Body tone="muted">No friend matches “{q.trim()}”</Body> : null}
+        <NavList>
         {shown!.map((f) => (
           <UserRow
             key={f.id}
@@ -66,6 +68,7 @@ export default function Friends() {
             }
           />
         ))}
+        </NavList>
         </View>
       )}
     </SocialScreen>

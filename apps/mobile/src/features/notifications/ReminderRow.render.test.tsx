@@ -33,7 +33,7 @@ const field = (r: ReactTestRenderer) => r.root.findAll((n) => (n.type as unknown
 test('on: a time picked saves at once', async (t) => {
   const got: ReminderSetting[] = [];
   const r = await render(t, <ReminderRow kind="sleep_checkin" label="Morning check-in" setting={{ kind: 'sleep_checkin', enabled: true, localTime: '21:00' }} onChange={(n) => got.push(n)} />);
-  assert.equal(field(r).props.label, 'Morning check-in time');
+  assert.equal(field(r).props.label, 'Time');
   assert.equal(field(r).props.value, '21:00');
   await act(async () => field(r).props.onChange('20:30'));
   assert.deepEqual(got, [{ kind: 'sleep_checkin', enabled: true, localTime: '20:30' }]);

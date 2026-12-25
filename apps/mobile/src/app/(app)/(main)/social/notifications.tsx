@@ -10,6 +10,8 @@ import { Ago } from '../../../../ui/Ago';
 import { Avatar } from '../../../../ui/Avatar';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { TextButton } from '../../../../ui/TextButton';
+import { NavList } from '../../../../ui/NavRow';
+import { GroupRow } from '../../../../ui/FormGroup';
 import { Body, Label } from '../../../../ui/Text';
 
 /** Everything friends did that concerns you (S15), newest first. Opening the list marks it read. */
@@ -35,14 +37,15 @@ export default function Notifications() {
       {q.data === undefined ? (
         q.isError ? <Body tone="danger">Couldn't load notifications. {q.error.message}</Body> : <UserRowsSkeleton rows={4} />
       ) : q.data.items.length === 0 ? (
-        <Body tone="muted">Nothing yet. Requests, cheers and comments show up here.</Body>
+        <Body tone="muted">No notifications</Body>
       ) : (
-        q.data.items.map((n) => (
-          <View key={n.id} style={{ paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line, gap: t.space.xs }}>
+        <NavList>
+        {q.data.items.map((n) => (
+          <GroupRow key={n.id}>
             <Pressable onPress={() => open(n)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
               <Avatar uri={n.actor.avatarUrl} size={36} />
               <View style={{ flex: 1 }}>
-                <Body weight={n.read ? '400' : '700'}>{notificationText(n)}</Body>
+                <Body weight={n.read ? '400' : '500'}>{notificationText(n)}</Body>
                 <Label>
                   <Ago at={n.at} />
                 </Label>
@@ -56,8 +59,9 @@ export default function Notifications() {
             ) : n.kind === 'tag' && n.tagStatus && n.tagStatus !== 'pending' ? (
               <Label style={{ paddingLeft: 36 + t.space.md }}>{n.tagStatus === 'accepted' ? 'On your profile' : 'Not on your profile'}</Label>
             ) : null}
-          </View>
-        ))
+          </GroupRow>
+        ))}
+        </NavList>
       )}
     </SocialScreen>
   );

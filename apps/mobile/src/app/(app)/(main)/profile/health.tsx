@@ -12,16 +12,16 @@ import { healthStopped, healthStore, syncHealth } from '../../../../features/hea
 import { useHealthStatus, type HealthStatus } from '../../../../features/health/useHealth';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
-import { Chip } from '../../../../ui/Chip';
 import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Body, Kicker, Label } from '../../../../ui/Text';
+import { NavRow } from '../../../../ui/NavRow';
+import { SelectField } from '../../../../ui/SelectField';
+import { Body } from '../../../../ui/Text';
 import { ToggleRow } from '../../../../ui/ToggleRow';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
-import { Heading, Section } from '../../../../ui/Section';
-import { ChipWrap } from '../../../../ui/ChipWrap';
+import { Section } from '../../../../ui/Section';
 
 const READ_LABEL: Record<ImportKind, string> = { weight: 'Weight', body_fat: 'Body fat', composition: 'Lean, bone and water mass, BMR', sleep: 'Sleep, with heart rate, HRV, breathing, blood oxygen and skin temperature', steps: 'Steps', cycle: 'Period days' };
 const WRITE_LABEL: Record<WriteKind, string> = { food: 'Food you log', water: 'Water', weight: 'Weigh-ins you enter', sleep: 'Sleep you enter' };
@@ -65,7 +65,7 @@ export default function HealthScreen() {
     }
   };
   return (
-    <Screen title={title} about="Weigh-ins, sleep and steps from your scale, watch and apps.">
+    <Screen title={title}>
       {status === null ? (
         <Skeleton width="100%" height={t.size.chart} />
       ) : status.availability !== 'available' ? (
@@ -125,67 +125,61 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
   };
   return (
     <View style={{ gap: t.space.xl }}>
-      <View style={{ gap: t.space.sm }}>
-        <Body>{link.lastRunAt ? `Last read ${when(link.lastRunAt)}.` : 'Not read yet.'}</Body>
+      <View style={{ gap: t.space.md }}>
+        <PageNote>{link.lastRunAt ? `Last read ${when(link.lastRunAt)}` : 'Not read yet'}</PageNote>
         {link.lastError ? <Body tone="danger">{`The last read stopped: ${link.lastError}`}</Body> : null}
         <View style={{ flexDirection: 'row', gap: t.space.sm }}>
           <GhostButton label={busy === 'read' ? 'Reading…' : 'Read now'} tone="accent" disabled={!!busy} onPress={() => void work('read', () => runImport(engine, store, { stopped: healthStopped(engine) }))} />
           <GhostButton label={`Open ${title}`} onPress={() => store.openSettings()} />
         </View>
       </View>
-      <View style={{ gap: t.space.sm }}>
-        <Kicker>Reading</Kicker>
+      <Section title="Reading">
         {IMPORT_KINDS.map((k) => (
           <ToggleRow key={k} label={READ_LABEL[k]} checked={status.grants.read.includes(k)} locked={`Set in ${title}.`} />
         ))}
-        <ToggleRow label="In the background" about="Reads while Swole is closed, when the phone allows it." checked={status.grants.background} locked={status.backgroundSupported || status.grants.background ? `Set in ${title}.` : 'This phone can\'t read in the background.'} />
-        <GhostButton label="Ask again" disabled={!!busy} onPress={() => void work('ask', () => ask(status.grants.write))} />
-      </View>
-      <View style={{ gap: t.space.sm }}>
-        <Kicker>Older history</Kicker>
-        <Body tone="muted">{link.historyReadAt ? `Read ${when(link.historyReadAt)}.` : `Swole reads the last ${IMPORT.firstReadDays} days when you link. Older records come in only when you ask.`}</Body>
-        <GhostButton
-          label={busy === 'history' ? 'Reading…' : 'Read older history'}
-          disabled={!!busy}
-          onPress={() =>
-            void work('history', async () => {
-              if (!status.grants.history) await ask(status.grants.write, { history: true });
-              await importHistory(engine, store);
-            })
+        <ToggleRow label="In the background" checked={status.grants.background} locked={status.backgroundSupported || status.grants.background ? `Set in ${title}.` : 'This phone can\'t read in the background.'} />
+        <NavRow title="Ask for access again" tone="accent" onPress={busy ? undefined : () => void work('ask', () => ask(status.grants.write))} />
+        <NavRow
+          title={busy === 'history' ? 'Reading…' : 'Read older history'}
+          detail={link.historyReadAt ? `Read ${when(link.historyReadAt)}` : `Last ${IMPORT.firstReadDays} days read`}
+          tone="accent"
+          onPress={
+            busy
+              ? undefined
+              : () =>
+                  void work('history', async () => {
+                    if (!status.grants.history) await ask(status.grants.write, { history: true });
+                    await importHistory(engine, store);
+                  })
           }
         />
-      </View>
+      </Section>
       <PreferredSources />
-      <Section title={`Write to ${title}`} about="Each is off until you turn it on. Entries from your agents and your other phones are written too, and deletions follow.">
+      <Section title={`Write to ${title}`} about="Includes entries from your agents and your other phones. Deletions follow.">
         {WRITE_KINDS.map((k) => (
           <ToggleRow key={k} label={WRITE_LABEL[k]} checked={link.writes.includes(k)} onToggle={busy ? undefined : () => void toggleWrite(k)} />
         ))}
       </Section>
-      <View style={{ gap: t.space.sm }}>
-        <Kicker>Not imported</Kicker>
-        {notImported.length === 0 ? (
-          <Body tone="muted">Every record so far met Swole's rules.</Body>
-        ) : (
-          notImported.map((n) => (
-            <View key={`${n.kind}|${n.origin}|${n.externalId ?? n.when}`} style={{ gap: t.space.xs, paddingVertical: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
-              <Body weight="500">{`${READ_LABEL[n.kind].split(',')[0]} · ${n.when.slice(0, 10)}`}</Body>
-              <Label>{`${n.reason} · from ${n.origin}`}</Label>
-            </View>
-          ))
-        )}
-      </View>
-      <View style={{ gap: t.space.sm }}>
-        <Kicker>History</Kicker>
-        {runs.length === 0 ? (
-          <Body tone="muted">No reads yet.</Body>
-        ) : (
-          runs.map((r) => (
-            <Label key={r.at} tone={r.error ? 'danger' : 'muted'}>
-              {`${when(r.at)}${r.background ? ' · background' : ''} · ${r.inserted} new, ${r.updated} changed, ${r.deleted} removed${r.notImported ? `, ${r.notImported} not imported` : ''}${r.error ? ` · ${r.error}` : ''}`}
-            </Label>
-          ))
-        )}
-      </View>
+      {notImported.length ? (
+        <Section title="Not imported">
+          {notImported.map((n) => (
+            <NavRow key={`${n.kind}|${n.origin}|${n.externalId ?? n.when}`} title={`${READ_LABEL[n.kind].split(',')[0]} · ${n.when.slice(0, 10)}`} detail={`${n.reason} · from ${n.origin}`} end={null} />
+          ))}
+        </Section>
+      ) : null}
+      {runs.length ? (
+        <Section title="History">
+          {runs.map((r) => (
+            <NavRow
+              key={r.at}
+              title={`${when(r.at)}${r.background ? ' · background' : ''}`}
+              detail={`${r.inserted} new, ${r.updated} changed, ${r.deleted} removed${r.notImported ? `, ${r.notImported} not imported` : ''}${r.error ? ` · ${r.error}` : ''}`}
+              tone={r.error ? 'danger' : 'ink'}
+              end={null}
+            />
+          ))}
+        </Section>
+      ) : null}
       <GhostButton label="Unlink" tone="danger" onPress={() => void unlink()} />
     </View>
   );
@@ -193,7 +187,6 @@ function Linked({ status, title }: { status: HealthStatus; title: string }) {
 
 /** One truth per day (principle 8): which source a kind shows when two report the same weigh-in, night or day. */
 function PreferredSources() {
-  const t = useTheme();
   const { engine } = useUserScope();
   const settings = useLifestyleSettings();
   const sources = useLocal(engine, ['data_sources'], () => engine.read('data_sources', {}, [['seq', 'asc']]).map((s) => ({ id: String(s.id), kind: String(s.kind), label: String(s.label) })));
@@ -203,33 +196,23 @@ function PreferredSources() {
   );
   if (!settings) return null;
   const kinds = (Object.keys(KIND_ROWS) as (keyof typeof KIND_ROWS)[]).filter((k) => (writers[k]?.size ?? 0) > 1);
+  if (!kinds.length) return null;
   return (
-    <View style={{ gap: t.space.sm }}>
-      <Heading title="Preferred source" about="When two sources report the same weigh-in, night or day's steps, the one you pick is shown." />
-      {kinds.length === 0 ? (
-        <Body tone="muted">One source so far.</Body>
-      ) : (
-        kinds.map((k) => {
-          const rank = rankFor(k, settings.sourcePreferences, sources);
-          const order = sourceOrder(rank);
-          const mine = sources.filter((s) => writers[k]!.has(s.id)).sort((a, b) => order(a.id) - order(b.id));
-          return (
-            <View key={k} style={{ gap: t.space.xs }}>
-              <Label tone="ink">{KIND_LABEL[k]}</Label>
-              <ChipWrap>
-                {mine.map((s, i) => (
-                  <Chip
-                    key={s.id}
-                    label={s.label}
-                    active={i === 0}
-                    onPress={() => void quiet(engine, 'update_lifestyle_settings', { sourcePreferences: [...settings.sourcePreferences.filter((p) => p.dataKind !== k), { dataKind: k, sourceId: s.id }] })}
-                  />
-                ))}
-              </ChipWrap>
-            </View>
-          );
-        })
-      )}
-    </View>
+    <Section title="Preferred source">
+      {kinds.map((k) => {
+        const rank = rankFor(k, settings.sourcePreferences, sources);
+        const order = sourceOrder(rank);
+        const mine = sources.filter((s) => writers[k]!.has(s.id)).sort((a, b) => order(a.id) - order(b.id));
+        return (
+          <SelectField
+            key={k}
+            label={KIND_LABEL[k]}
+            value={mine[0]?.id ?? null}
+            options={mine.map((s) => ({ value: s.id, label: s.label }))}
+            onChange={(id) => void quiet(engine, 'update_lifestyle_settings', { sourcePreferences: [...settings.sourcePreferences.filter((p) => p.dataKind !== k), { dataKind: k, sourceId: id }] })}
+          />
+        );
+      })}
+    </Section>
   );
 }

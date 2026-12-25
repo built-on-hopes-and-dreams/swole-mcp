@@ -73,7 +73,6 @@ test('trend panel: the rate with its range and window; hide numbers drops the ch
   assert.match(s, /Rate over 14 days: likely −/);
   assert.match(s, /Since cut/);
   assert.match(s, /"Polyline"/, 'the smoothed line');
-  assert.match(s, /Shaded days are marked period days/);
   s = text(await render(t, <TrendPanel {...props} hide />));
   assert.doesNotMatch(s, /"Polyline"/);
   assert.doesNotMatch(s, /\d kg/);
@@ -90,7 +89,7 @@ test('body fat: the reading by its method, lean and fat mass from the same day, 
   assert.match(s, /Lean mass/);
   assert.match(s, /63\.\d kg/, 'lean = 79.1 × 0.8');
   assert.match(s, /US Navy estimate/);
-  const save = r.root.findAll((n) => n.props.label === 'Save estimate')[0]!;
+  const save = r.root.findAll((n) => n.props.accessibilityLabel === 'Save the estimate' && typeof n.props.onPress === 'function')[0]!;
   await act(async () => save.props.onPress());
   assert.ok(saved && saved > 0.1);
   const hidden = text(await render(t, <BodyFatPanel body={body} units={units} hide width={360} from={FROM} to={DAY} onOpen={noop} onSaveEstimate={noop} />));
@@ -152,17 +151,16 @@ test('a manual night shows the figures it has and no stage tiles; a tap asks for
   assert.deepEqual(picked, ['totalSleep']);
 });
 
-test('over time in plain words: averages, need and debt, and what each figure still needs', async (t) => {
+test('over time: averages, need and debt; a figure with nothing yet is a dash or left out', async (t) => {
   const { sleep } = await aNight();
   const s = text(await render(t, <OverTime sleep={sleep} />));
   assert.match(s, /7-day average/);
-  assert.match(s, /You need 8 h 00 min/);
-  assert.match(s, /30 min short/);
-  assert.match(s, /Your normal needs 14 nights/);
-  assert.match(s, /After 4 weeks/);
+  assert.match(s, /Need.*8 h 00 min/s);
+  assert.match(s, /Debt.*30 min/s);
+  assert.doesNotMatch(s, /Recovery signals|What affects your sleep/);
 });
 
-test('over time words its windows from SLEEP: another window reads in every line that names it', async (t) => {
+test('over time words its windows from SLEEP: another window names its average', async (t) => {
   const { sleep } = await aNight();
   const k = SLEEP as unknown as Record<string, unknown>;
   const was = { averageWindows: k.averageWindows, sriDays: k.sriDays, baselineMinNights: k.baselineMinNights, socialJetLagWindowDays: k.socialJetLagWindowDays };
@@ -171,19 +169,16 @@ test('over time words its windows from SLEEP: another window reads in every line
   const s = text(await render(t, <OverTime sleep={{ ...sleep, sleepRegularityIndex: null }} />));
   assert.match(s, /5-day average/);
   assert.match(s, /21-day average/);
-  assert.match(s, /of 5, \d+ of 21/);
-  assert.match(s, /each of the last 9 nights/);
-  assert.match(s, /Your normal needs 11 nights/);
-  assert.doesNotMatch(s, /7-day|28-day|of 28|last 7 nights|needs 14 nights/);
+  assert.doesNotMatch(s, /7-day|28-day/);
 });
 
-test('automatic tags show their rule; the user tags are there to add', async (t) => {
+test("the night's tags, the automatic ones lit; the user's are there to add", async (t) => {
   const { sleep } = await aNight();
   const main = nightsOf(sleep)[0]!;
   assert.ok(main.tags.includes('late_meal'));
-  const s = text(await render(t, <TagChips tags={main.tags} onToggle={noop} />));
-  assert.match(s, /Late meal: Food logged within 2 h before you fell asleep/);
-  assert.match(s, /Screens in bed/);
+  const r = await render(t, <TagChips tags={main.tags} onToggle={noop} />);
+  assert.equal(r.root.findByProps({ label: 'Late meal' }).props.active, true);
+  assert.equal(r.root.findByProps({ label: 'Screens in bed' }).props.active, false);
 });
 
 test('the steps line: the count against the target, Link steps when none and a health store can be linked, else None imported', async (t) => {

@@ -1,3 +1,4 @@
+import { Card } from '../../../../ui/Card';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -61,10 +62,10 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
     if (r) router.back();
   };
   return (
-    <Screen title="Meal slots" about="The meals your day is split into, in order, with their usual times. A meal you remove keeps the foods already logged in it." footer={<PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />}>
+    <Screen title="Meal slots" footer={<PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />}>
       <View style={{ gap: t.space.lg }}>
         {rows.map((r, i) => (
-          <View key={r.key} style={{ gap: t.space.sm, paddingBottom: t.space.md, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
+          <Card key={r.key}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.sm }}>
               <FieldPair
                 text={<Field label="Name" value={r.name} onChangeText={(v) => update(r.key, { name: v })} maxLength={40} />}
@@ -76,7 +77,7 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
               {i > 0 ? <TextButton label="Move up" tone="muted" onPress={() => move(i, -1)} /> : null}
               {i < rows.length - 1 ? <TextButton label="Move down" tone="muted" onPress={() => move(i, 1)} /> : null}
             </View>
-          </View>
+          </Card>
         ))}
         <TextButton label="Add a meal" glyph="plus" onPress={() => setRows((r) => [...r, { key: `s${++keys}`, id: null, name: '', time: '' }])} />
       </View>

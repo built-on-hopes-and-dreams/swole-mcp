@@ -136,7 +136,7 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
 
           <FormGroup>
           <SelectField<ProgressionStyle>
-            label="Progression type"
+            label="Type"
             options={stylesOf(ex).map((s) => ({ value: s, label: typeName(s, f.climb), sub: typeMoves(s, f.climb, ex) }))}
             value={f.style}
             onChange={(style) => setForm(restyled(f, style, ex, units, display))}

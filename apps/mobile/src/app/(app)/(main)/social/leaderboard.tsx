@@ -8,8 +8,8 @@ import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PageNote } from '../../../../ui/PageNote';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
-import { ChipChoice } from '../../../../ui/ChipSelect';
-import { TextButton } from '../../../../ui/TextButton';
+import { Segmented } from '../../../../ui/Segmented';
+import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Body } from '../../../../ui/Text';
 
 /**
@@ -25,25 +25,28 @@ export default function Leaderboard() {
   const vol = (kg: number) => `${Math.round(fromSI(units.load, kg)).toLocaleString('en')} ${UNITS[units.load].symbol}`;
 
   return (
-    <SocialScreen title="This week" about="Friends who turned on the weekly board.">
+    <SocialScreen title="This week">
       <PageNote>{d ? `Since ${new Date(d.weekStart).toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'short' })}` : undefined}</PageNote>
-      <ChipChoice label="Rank by" options={LEADERBOARD_BY.map((v) => ({ value: v, label: LEADERBOARD_BY_LABELS[v] }))} value={by} onChange={setBy} />
+      <View style={{ marginBottom: t.space.lg }}>
+        <Segmented label="Rank by" options={LEADERBOARD_BY.map((v) => ({ value: v, label: LEADERBOARD_BY_LABELS[v] }))} value={by} onChange={setBy} />
+      </View>
       {d === undefined ? (
         q.isError ? <Body tone="danger">Couldn't load the board. {q.error.message}</Body> : <UserRowsSkeleton rows={4} />
       ) : (
         <View style={{ gap: t.space.md }}>
           {!d.joined ? (
-            <View style={{ gap: t.space.xs }}>
-              <Body tone="muted">You're not on the board. Join to see yourself beside your friends.</Body>
-              <TextButton label="Join in Privacy" glyph="arrow.forward" onPress={() => router.push('/social/privacy')} />
-            </View>
+            <NavList>
+              <NavRow glyph="shield" title="Join the board" onPress={() => router.push('/social/privacy')} />
+            </NavList>
           ) : null}
           {d.rows.length === 0 ? (
-            <Body tone="muted">No friends on the board yet this week.</Body>
+            <Body tone="muted">No one on the board yet</Body>
           ) : (
-            d.rows.map((r, i) => (
+            <NavList>
+            {d.rows.map((r, i) => (
               <UserRow key={r.user.id} user={r.user} detail={`${i + 1}. ${r.sessions} ${r.sessions === 1 ? 'workout' : 'workouts'} · ${r.sets} sets · ${vol(r.volumeKg)}`} />
-            ))
+            ))}
+            </NavList>
           )}
         </View>
       )}

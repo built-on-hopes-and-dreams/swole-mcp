@@ -1,7 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
 import { REMINDERS, type ReminderKind } from '@swole/shared';
-import { useTheme } from '../../theme/ThemeProvider';
 import { TimeField } from '../../ui/TimeField';
 import { ToggleRow } from '../../ui/ToggleRow';
 
@@ -11,12 +9,6 @@ export interface ReminderSetting {
   localTime: string | null;
 }
 
-const DETAIL: Record<ReminderKind, string> = {
-  weigh_in: 'Each morning, unless you already weighed in.',
-  sleep_checkin: 'After waking, unless you already checked in.',
-  daily_stack: 'Names the stacks you haven’t logged that day; stacks that log themselves need none.',
-};
-
 /**
  * One timed reminder's switch and, while on, its time (`TimeField`, ADR 0063). Turning it on starts
  * at its time, else `startTime`; with neither, the time field shows empty and the reminder comes on
@@ -24,20 +16,17 @@ const DETAIL: Record<ReminderKind, string> = {
  */
 export function TimedReminder({
   label,
-  about,
   enabled,
   time,
   startTime,
   onChange,
 }: {
   label: string;
-  about: string;
   enabled: boolean;
   time: string | null;
   startTime: string | null;
   onChange: (next: { enabled: boolean; localTime: string | null }) => void;
 }) {
-  const t = useTheme();
   const [picking, setPicking] = useState(false);
   const shown = time ?? startTime ?? '';
   const on = enabled || picking;
@@ -52,11 +41,11 @@ export function TimedReminder({
     else setPicking(true);
   };
   return (
-    <View style={{ gap: t.space.xs }}>
-      <ToggleRow label={label} about={about} checked={on} onToggle={toggle} />
+    <>
+      <ToggleRow label={label} checked={on} onToggle={toggle} />
       {on ? (
         <TimeField
-          label={`${label} time`}
+          label="Time"
           value={shown}
           onChange={(localTime) => {
             setPicking(false);
@@ -65,7 +54,7 @@ export function TimedReminder({
           start="13:00"
         />
       ) : null}
-    </View>
+    </>
   );
 }
 
@@ -77,7 +66,6 @@ export function ReminderRow({ kind, label, setting, onChange }: { kind: Reminder
   return (
     <TimedReminder
       label={label}
-      about={DETAIL[kind]}
       enabled={!!setting?.enabled}
       time={setting?.localTime ?? null}
       startTime={REMINDERS.defaultTimes[kind]}
@@ -94,7 +82,6 @@ export function MealReminderRow({ slot, onChange }: { slot: { id: string; name: 
   return (
     <TimedReminder
       label={slot.name}
-      about={`Log ${slot.name}, unless it already has food or the day is complete.`}
       enabled={slot.reminderTime != null}
       time={slot.reminderTime}
       startTime={slot.usualTime}

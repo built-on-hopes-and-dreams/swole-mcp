@@ -4,7 +4,7 @@ import { AgentAdding } from '../live/AgentAdding';
 import { AgentField } from '../live/AgentField';
 import { AgentRow } from '../live/AgentRow';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import {
   CATEGORIES,
   EQUIPMENT,
@@ -21,6 +21,7 @@ import {
   type MuscleGroupId,
 } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { PageList } from '../../ui/PageList';
 import { Chip } from '../../ui/Chip';
 import { ChipRow } from '../../ui/ChipRow';
 import { FilterChip, ToggleChip } from '../../ui/FilterChip';
@@ -30,7 +31,6 @@ import { Sparkline } from '../../ui/Sparkline';
 import { SuggestionChip } from '../../ui/SuggestionChip';
 import { Body, Label } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
-import { useOverlayInset } from '../../ui/overlayInset';
 import { useExercises, useExerciseStats, useFavorites } from './catalog';
 import { useQueryMeaning } from './MeaningSearch';
 import { useModel } from '../models/registry';
@@ -119,7 +119,6 @@ export function ExerciseList({
   padded?: boolean;
 }) {
   const t = useTheme();
-  const overlay = useOverlayInset();
   const all = useExercises();
   const stats = useExerciseStats();
   const favorites = useFavorites();
@@ -265,8 +264,6 @@ export function ExerciseList({
             gap: t.space.md,
             paddingTop: t.space.sm,
             paddingBottom: t.space.md,
-            borderBottomWidth: 1,
-            borderBottomColor: t.colors.line,
           }}
         >
           <Label style={{ flex: 1 }} numberOfLines={2}>
@@ -280,17 +277,16 @@ export function ExerciseList({
           />
         </View>
       </View>
-      <FlatList
+      <PageList
         data={items}
         keyExtractor={(i) => i.key}
-        keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         initialNumToRender={14}
         maxToRenderPerBatch={10}
         windowSize={7}
         removeClippedSubviews
         style={{ opacity: stale ? 0.4 : 1 }}
-        contentContainerStyle={{ paddingHorizontal: padded ? t.space.lg : 0, paddingBottom: t.space.xl + overlay }}
+        contentContainerStyle={{ paddingHorizontal: padded ? t.space.lg : 0 }}
         renderItem={renderItem}
         ListHeaderComponent={<AgentAdding root="exercises" thing="an exercise" />}
         ListFooterComponent={KeyboardSpace}

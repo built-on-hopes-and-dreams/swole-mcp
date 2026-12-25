@@ -17,7 +17,7 @@ export default function UnitsScreen() {
   };
 
   return (
-    <Screen title="Units" about="Only changes how numbers are shown. Your data stays the same." footer={dirty ? <PrimaryButton label="Save" onPress={save} /> : null}>
+    <Screen title="Units" footer={dirty ? <PrimaryButton label="Save" onPress={save} /> : null}>
       <UnitsFields form={form} />
     </Screen>
   );

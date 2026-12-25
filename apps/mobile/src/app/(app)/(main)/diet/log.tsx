@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
-import { FlatList, View } from 'react-native';
+import { View } from 'react-native';
 import { DIET, addDays, nearestSlot, scaled, type EntryOrigin } from '@swole/shared';
 import { useLocal } from '../../../../data/hooks';
 import { logStack, undoable } from '../../../../features/diet/actions';
-import { atOnDay, dayInWords, dayTitle, useShownDay } from '../../../../features/diet/days';
+import { atOnDay, dayInWords, useShownDay } from '../../../../features/diet/days';
 import { FoodRow, rowAmount } from '../../../../features/diet/FoodRow';
 import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers } from '../../../../features/diet/hooks';
 import { frequentForSlot, myFoods, recentFoods, supplements, type FoodBrief, type LastUse } from '../../../../features/diet/lists';
@@ -15,13 +15,13 @@ import { TrayBar } from '../../../../features/diet/TrayBar';
 import { tray } from '../../../../features/diet/tray';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
+import { PageList } from '../../../../ui/PageList';
 import { Screen } from '../../../../ui/Screen';
 import { SearchField } from '../../../../ui/SearchField';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Section } from '../../../../ui/Section';
 import { Body, Label } from '../../../../ui/Text';
-import { useOverlayInset } from '../../../../ui/overlayInset';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
@@ -41,7 +41,6 @@ export default function LogFood() {
   const units = useDietUnits();
   const hide = useHideNumbers();
   const food = useFoodDay(day).data;
-  const overlay = useOverlayInset();
   const [query, setQuery] = useState('');
   const q = useDeferredValue(query.trim());
   const [picked, setPicked] = useState<string | null>(params.slot ?? null);
@@ -186,12 +185,11 @@ export default function LogFood() {
           <Chip label="Describe" glyph="note" onPress={() => router.push({ pathname: '/diet/describe', params: slotId ? { slot: slotId } : {} })} />
           <Chip label="Quick add" glyph="plus" onPress={() => router.push({ pathname: '/diet/quick', params: slotId ? { slot: slotId } : {} })} />
         </ChipWrap>
-        <FlatList
+        <PageList
           style={{ flex: 1 }}
           data={items}
           keyExtractor={(i) => i.key}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: t.space.lg, paddingBottom: overlay + t.space.lg }}
+          contentContainerStyle={{ gap: t.space.lg }}
           initialNumToRender={4}
           renderItem={({ item }) => ('head' in item ? <Section title={item.head}>{item.rows}</Section> : <>{item.node}</>)}
           ListEmptyComponent={<Label>Nothing logged yet</Label>}

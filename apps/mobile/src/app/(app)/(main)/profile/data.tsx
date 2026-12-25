@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { DELETE_ACCOUNT_WORD } from '@swole/shared';
 import { useSession } from '../../../../auth/session';
@@ -11,28 +11,20 @@ import { useUserScope } from '../../../../user/UserScope';
 import { GhostButton } from '../../../../ui/Button';
 import { Field } from '../../../../ui/Field';
 import { Screen } from '../../../../ui/Screen';
-import { Body, Label } from '../../../../ui/Text';
+import { GroupRow } from '../../../../ui/FormGroup';
+import { Section } from '../../../../ui/Section';
+import { NavRow } from '../../../../ui/NavRow';
+import { Body } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 
 type Status = { tone: 'muted' | 'success' | 'danger'; text: string } | null;
-
-/** One part of the screen, drawn like the other settings lines (title, what it does, its action). */
-function Part({ title, about, children }: { title: string; about: string; children: ReactNode }) {
-  const t = useTheme();
-  return (
-    <View style={{ gap: t.space.sm, paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line }}>
-      <Label>{title}</Label>
-      <Body tone="muted">{about}</Body>
-      {children}
-    </View>
-  );
-}
 
 /**
  * Your data (build spec §11): a copy of everything as files through the share sheet, and deleting
  * the account. Deleting asks for the username typed out, then once more.
  */
 export default function YourData() {
+  const t = useTheme();
   const { engine } = useUserScope();
   const userId = useSession((s) => s.user?.id ?? null);
   const { profile } = useProfile();
@@ -83,32 +75,41 @@ export default function YourData() {
   };
 
   return (
-    <Screen title="Your data" about="Take a copy of everything, or delete your account.">
-      <Part title="Export" about="Every table of your data as a spreadsheet file (CSV), with your progress photos, in one zip you can save or send.">
+    <Screen title="Your data">
+      <View style={{ gap: t.space.xl }}>
+      <Section title="Export" about="A zip with every table as CSV, and your progress photos.">
         {exported ? (
-          <Body tone={exported.tone} accessibilityLiveRegion="polite">
-            {exported.text}
-          </Body>
+          <GroupRow>
+            <Body tone={exported.tone} accessibilityLiveRegion="polite">
+              {exported.text}
+            </Body>
+          </GroupRow>
         ) : null}
-        <GhostButton label={exporting ? 'Exporting…' : 'Export my data'} disabled={exporting} onPress={() => void runExport()} />
-      </Part>
-      <Part title="Delete account" about="Deletes your account and all your data from Swole and from every phone you're signed in on.">
+        <NavRow glyph="share" title={exporting ? 'Exporting…' : 'Export my data'} tone="accent" onPress={exporting ? undefined : () => void runExport()} />
+      </Section>
+      <Section title="Delete account">
+        <GroupRow>
+          <Body tone="muted">Deletes your account and all your data, on every phone.</Body>
+        </GroupRow>
         <Field
-          label={profile.username ? 'Type your username to confirm' : `Type "${DELETE_ACCOUNT_WORD}" to confirm`}
+          label="Confirm"
           value={confirm}
           onChangeText={setConfirm}
           autoCapitalize="none"
           autoCorrect={false}
-          placeholder={expected}
+          placeholder={`Type ${expected}`}
           editable={!deleting}
         />
         {deleteError ? (
-          <Body tone="danger" accessibilityLiveRegion="polite">
-            Your account wasn't deleted. {deleteError}
-          </Body>
+          <GroupRow>
+            <Body tone="danger" accessibilityLiveRegion="polite">
+              Your account wasn't deleted. {deleteError}
+            </Body>
+          </GroupRow>
         ) : null}
-        <GhostButton label={deleting ? 'Deleting…' : 'Delete account'} tone="danger" solid disabled={!confirmed || deleting} onPress={() => void runDelete()} />
-      </Part>
+        </Section>
+      <GhostButton label={deleting ? 'Deleting…' : 'Delete account'} tone="danger" solid disabled={!confirmed || deleting} onPress={() => void runDelete()} />
+      </View>
     </Screen>
   );
 }

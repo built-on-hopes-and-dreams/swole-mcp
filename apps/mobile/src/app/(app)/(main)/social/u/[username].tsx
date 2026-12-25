@@ -25,12 +25,12 @@ import { Glyph, useTheme } from '../../../../../theme/ThemeProvider';
 import { Avatar, PersonName } from '../../../../../ui/Avatar';
 import { GhostButton } from '../../../../../ui/Button';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
-import { IconAction } from '../../../../../ui/IconAction';
 import { SocialScreen } from '../../../../../features/social/SocialScreen';
 import { Skeleton } from '../../../../../ui/Skeleton';
 import { Tabs } from '../../../../../ui/Tabs';
 import { IconButton } from '../../../../../ui/IconButton';
 import { TextButton } from '../../../../../ui/TextButton';
+import { NavList, NavRow } from '../../../../../ui/NavRow';
 import { Body, Display, Label } from '../../../../../ui/Text';
 
 type Tab = 'activity' | 'records' | 'achievements' | 'friends';
@@ -160,7 +160,7 @@ function ProfileBody({ p, as, setAs }: { p: ProfileView; as: ViewAs | null; setA
         {as !== null ? (
           <View
             accessibilityLiveRegion="polite"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.sm, backgroundColor: t.colors.accentSoft }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, padding: t.space.md, borderRadius: t.radius.lg, backgroundColor: t.colors.accentSoft }}
           >
             <Glyph name={VIEW_AS_GLYPHS[as]} size={t.type.kickerGlyph} color={t.colors.accent} />
             <Body weight="700" style={{ flex: 1 }}>
@@ -257,24 +257,24 @@ function Records({ p, as }: { p: ProfileView; as: ViewAs | null }) {
   }
   const compare = p.user.relationship === 'friends' && as === null;
   return (
-    <View style={{ gap: t.space.sm }}>
+    <NavList>
       {[...byExercise].map(([id, row]) => (
-        <View key={id} style={{ paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line, gap: 2 }}>
-          <Body weight="700">{row.name}</Body>
-          <Label>{row.lines.join(' · ')}</Label>
-          {compare ? (
-            <TextButton label="Compare with mine" glyph="arrow.forward" onPress={() => router.push({ pathname: '/social/compare', params: { username: p.user.username, exerciseId: id } })} />
-          ) : null}
-        </View>
+        <NavRow
+          key={id}
+          title={row.name}
+          detail={row.lines.join(' · ')}
+          hint={compare ? 'Compare with yours' : undefined}
+          onPress={compare ? () => router.push({ pathname: '/social/compare', params: { username: p.user.username, exerciseId: id } }) : undefined}
+        />
       ))}
-    </View>
+    </NavList>
   );
 }
 
 function Achievements({ username, as }: { username: string; as: ViewAs | null }) {
   const r = useProfileAchievements(username, true, as);
   if (r.data === undefined) return r.isError ? <Body tone="danger">Couldn't load achievements.</Body> : <UserRowsSkeleton rows={1} />;
-  if (!r.data.length) return <Body tone="muted">No achievements yet. They arrive with the achievements feature.</Body>;
+  if (!r.data.length) return <Body tone="muted">No achievements yet</Body>;
   return (
     <View>
       {r.data.map((a) => (
@@ -289,10 +289,10 @@ function Friends({ username, as }: { username: string; as: ViewAs | null }) {
   if (r.data === undefined) return r.isError ? <Body tone="danger">Couldn't load friends.</Body> : <UserRowsSkeleton />;
   if (!r.data.length) return <Body tone="muted">No friends to show.</Body>;
   return (
-    <View>
+    <NavList>
       {r.data.map((f) => (
         <UserRow key={f.id} user={f} />
       ))}
-    </View>
+    </NavList>
   );
 }

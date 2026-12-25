@@ -8,11 +8,11 @@ import { undoErrorMessage } from '../../../../../features/agents/present';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useAgo } from '../../../../../ui/Ago';
 import { GhostButton } from '../../../../../ui/Button';
-import { NavList } from '../../../../../ui/NavRow';
 import { PageNote } from '../../../../../ui/PageNote';
 import { Screen } from '../../../../../ui/Screen';
 import { Skeleton } from '../../../../../ui/Skeleton';
-import { Body, Label } from '../../../../../ui/Text';
+import { Heading, Section } from '../../../../../ui/Section';
+import { Body } from '../../../../../ui/Text';
 import { ToggleRow } from '../../../../../ui/ToggleRow';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
 
@@ -93,8 +93,7 @@ export default function AgentScreen() {
           You approved it, but what it may do wasn't saved, so it can't use Swole yet. Pick below; reading is always on once you do.
         </Body>
       )}
-      <Label style={{ marginBottom: t.space.sm }}>What it may do</Label>
-      <NavList>
+      <Section title="What it may do">
         {AGENT_SCOPES.map((s) =>
           s === 'read' ? (
             agent.permissionsSet ? (
@@ -106,10 +105,10 @@ export default function AgentScreen() {
             <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={agent.scopes.includes(s)} onToggle={() => toggle(s)} />
           ),
         )}
-      </NavList>
+      </Section>
 
       <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-        <Label>Recent changes</Label>
+        <Heading title="Recent changes" />
         {undoError ? (
           <Body tone="danger" accessibilityLiveRegion="polite">{undoError}</Body>
         ) : undo.isSuccess ? (

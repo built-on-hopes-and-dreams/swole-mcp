@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { withAlpha } from '@swole/shared';
 import type { Theme } from '../theme/ThemeProvider';
 
 /**
@@ -21,6 +22,14 @@ export const accentFill = (t: Theme, pressed = false): ViewStyle =>
         backgroundColor: t.colors.accent,
         backgroundImage: `linear-gradient(${t.effects.gradientAngle}deg, ${t.colors.accent}, ${t.colors.accentEnd})`,
       };
+
+/** The accent's soft tint as a fill nothing shows through, for what floats over a page. */
+export const softFill = (t: Theme): ViewStyle => ({ backgroundColor: t.colors.raised, backgroundImage: `linear-gradient(${t.colors.accentSoft}, ${t.colors.accentSoft})` });
+
+/** The page darkening toward a screen's edge, under what stands there (the status bar, the footer) and never cut off. */
+export const edgeFade = (t: Theme, edge: 'top' | 'bottom'): ViewStyle => ({
+  backgroundImage: `linear-gradient(${edge === 'top' ? 0 : 180}deg, ${withAlpha(t.colors.canvas, 0)}, ${withAlpha(t.colors.canvas, t.effects.edgeShade)}${edge === 'top' ? ' 50%' : ''})`,
+});
 
 /** What lifts a thing off the page: a soft shadow under it and a faint light along its top edge. */
 const lift = (t: Theme) => `0 ${t.effects.elevation.drop}px ${t.effects.elevation.blur}px ${t.colors.shade}, inset 0 1px 0 ${t.colors.topLight}`;

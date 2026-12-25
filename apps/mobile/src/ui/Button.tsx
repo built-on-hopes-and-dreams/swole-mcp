@@ -3,12 +3,12 @@ import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { haptic } from '../lib/haptics';
 import { FIXED_TEXT_MAX } from './cellSize';
-import { AnimatedPressable, accentFill, glow, usePressed } from './energy';
+import { AnimatedPressable, accentFill, glow, softFill, usePressed } from './energy';
 import { ButtonLabel } from './Text';
 
 /**
  * The screen's focal action (ADR 0032): the accent gradient with its glow, a bold label,
- * a spring when pressed and a firm haptic when it fires.
+ * a spring when pressed and a firm haptic when it fires. Off, it is a quiet solid: it may float over a page.
  */
 export function PrimaryButton({ label, busy, disabled, onPress, style, ...p }: Omit<PressableProps, 'style'> & { label: string; busy?: boolean; style?: ViewStyle }) {
   const t = useTheme();
@@ -27,9 +27,7 @@ export function PrimaryButton({ label, busy, disabled, onPress, style, ...p }: O
       }}
       style={[
         {
-          ...accentFill(t, press.pressed),
-          ...(off ? null : glow(t, press.pressed ? 'sm' : 'md')),
-          opacity: off ? 0.45 : 1,
+          ...(off ? { backgroundColor: t.colors.raised } : { ...accentFill(t, press.pressed), ...glow(t, press.pressed ? 'sm' : 'md') }),
           paddingHorizontal: t.space.lg,
           minHeight: 56,
           paddingVertical: t.space.xs,
@@ -43,10 +41,10 @@ export function PrimaryButton({ label, busy, disabled, onPress, style, ...p }: O
         press.style,
       ]}
     >
-      <ButtonLabel tone="onAccent" adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1 }}>
+      <ButtonLabel tone={off ? 'muted' : 'onAccent'} adjustsFontSizeToFit minimumFontScale={0.75} style={{ flexShrink: 1 }}>
         {label}
       </ButtonLabel>
-      {busy ? <ActivityIndicator color={t.colors.onAccent} /> : <Glyph name="arrow.forward" color={t.colors.onAccent} size={22} />}
+      {busy ? <ActivityIndicator color={t.colors.inkMuted} /> : <Glyph name="arrow.forward" color={off ? t.colors.inkMuted : t.colors.onAccent} size={22} />}
     </AnimatedPressable>
   );
 }
@@ -99,12 +97,16 @@ export function GhostButton({
   const t = useTheme();
   const press = usePressed(t, p);
   const color = { ink: t.colors.ink, accent: t.colors.accent, danger: t.colors.danger }[tone];
-  const fg = solid ? t.colors.onAccent : color;
-  const fill: ViewStyle = solid
+  const fg = p.disabled ? t.colors.inkMuted : solid ? t.colors.onAccent : color;
+  const fill: ViewStyle = p.disabled
+    ? { backgroundColor: t.colors.raised }
+    : solid
     ? tone === 'accent'
-      ? { ...accentFill(t, press.pressed), ...(p.disabled ? null : glow(t, 'md')) }
+      ? { ...accentFill(t, press.pressed), ...glow(t, 'md') }
       : { backgroundColor: color }
-    : { backgroundColor: press.pressed ? t.colors.line : tone === 'accent' ? t.colors.accentSoft : t.colors.raised };
+    : press.pressed || tone !== 'accent'
+      ? { backgroundColor: press.pressed ? t.colors.line : t.colors.raised }
+      : softFill(t);
   return (
     <AnimatedPressable
       accessibilityRole="button"
@@ -121,7 +123,7 @@ export function GhostButton({
           justifyContent: 'center',
           gap: t.space.sm,
           paddingHorizontal: t.space.md,
-          opacity: p.disabled ? 0.45 : press.pressed && solid && tone !== 'accent' ? 0.85 : 1,
+          opacity: press.pressed && solid && tone !== 'accent' ? 0.85 : 1,
         },
         style,
         press.style,

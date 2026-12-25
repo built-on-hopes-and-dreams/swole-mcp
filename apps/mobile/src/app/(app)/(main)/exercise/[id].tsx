@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { Image } from 'expo-image';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { UNITS, equipmentLabel, formatSI, metric, unitChoicesFor, usableUnits, type MetricId, type ResolvedUnits, type UnitId, type Workout } from '@swole/shared';
 import { useExercise, useExercisePref, useExerciseStats, useFavorites } from '../../../../features/exercises/catalog';
@@ -10,7 +10,7 @@ import { shortDate } from '../../../../features/exercises/present';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import type { CatalogExercise } from '../../../../features/exercises/types';
 import { useProfile } from '../../../../features/profile/data';
-import { DEFAULT_REST_SEC, REST_MAX_SEC, REST_PRESETS, formatRest, unitFor } from '../../../../features/workout/format';
+import { DEFAULT_REST_SEC, REST_MAX_SEC, unitFor } from '../../../../features/workout/format';
 import { useTimers } from '../../../../features/workout/timers';
 import { useExerciseHistory } from '../../../../features/workout/history';
 import { env } from '../../../../lib/env';
@@ -24,17 +24,18 @@ import { AgentEditScope, AgentEditTop, LiveMark } from '../../../../ui/AgentEdit
 import { Drawer, DrawerScroll, useDrawer } from '../../../../ui/drawer/Drawer';
 import { IconButton } from '../../../../ui/IconButton';
 import { StatStrip } from '../../../../ui/StatStrip';
-import { TextButton } from '../../../../ui/TextButton';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { SwipePages } from '../../../../ui/pages/SwipePages';
 import { Tabs } from '../../../../ui/Tabs';
-import { Body, Display, Kicker, Label } from '../../../../ui/Text';
+import { Section } from '../../../../ui/Section';
+import { GroupRow } from '../../../../ui/FormGroup';
+import { DurationField } from '../../../../ui/DurationField';
+import { Body, Display, Label } from '../../../../ui/Text';
+import { cardLook } from '../../../../ui/energy';
 import { Medal } from '../../../../ui/Medal';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { NoteField } from '../../../../ui/NoteField';
 import { SelectField } from '../../../../ui/SelectField';
-import { Chip } from '../../../../ui/Chip';
-import { DurationInput } from '../../../../ui/duration/DurationInput';
 import { MuscleSummary } from '../../../../features/workout/MuscleSummary';
 import { PerformanceStats } from '../../../../features/performance/PerformanceStats';
 
@@ -86,7 +87,7 @@ export default function ExerciseInfo() {
           <View style={{ gap: t.space.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
               <LiveMark field={[{ tbl: 'exercises', col: 'name' }, { tbl: 'exercise_equipment' }]} style={{ flex: 1, gap: t.space.sm }}>
-                <Kicker tone="muted">{ex ? [...ex.equipment.map(equipmentLabel), ex.custom ? 'Yours' : null, ex.deleted ? 'Deleted' : null].filter(Boolean).join(' · ') || 'Exercise' : 'Exercise'}</Kicker>
+                <Label>{ex ? [...ex.equipment.map(equipmentLabel), ex.custom ? 'Yours' : null, ex.deleted ? 'Deleted' : null].filter(Boolean).join(' · ') || 'Exercise' : 'Exercise'}</Label>
                 <Display size={24} numberOfLines={2}>
                   {ex?.name ?? 'Unknown exercise'}
                 </Display>
@@ -180,9 +181,9 @@ function Stats({ exercise, ready }: { exercise: CatalogExercise; ready: boolean 
     return (
       <View style={{ gap: t.space.lg }}>
         {ready ? (
-          <PerformanceStats exerciseId={exercise.id} onResume={resume} empty={<Body tone="muted">No finished sets yet. Log it once and your numbers start here.</Body>} />
+          <PerformanceStats exerciseId={exercise.id} onResume={resume} empty={<Body tone="muted">No finished sets yet</Body>} />
         ) : (
-          <Body tone="muted">No finished sets yet. Log it once and your numbers start here.</Body>
+          <Body tone="muted">No finished sets yet</Body>
         )}
       </View>
     );
@@ -230,12 +231,14 @@ function About({ ex }: { ex: CatalogExercise }) {
     <>
       {replacement ? (
         // A retired catalogue exercise names the one that took its place (design doc: replaced_by).
-        <NavRow glyph="swap" title={`Replaced by ${replacement.name}`} onPress={() => router.replace({ pathname: '/exercise/[id]', params: { id: replacement.id } })} />
+        <NavList>
+          <NavRow glyph="swap" title={`Replaced by ${replacement.name}`} onPress={() => router.replace({ pathname: '/exercise/[id]', params: { id: replacement.id } })} />
+        </NavList>
       ) : null}
       {ex.custom && !ex.deleted ? (
-        <View style={{ alignItems: 'flex-start' }}>
-          <TextButton label="Edit exercise" glyph="note" onPress={() => drawer.close(() => router.push({ pathname: '/exercise/edit', params: { id: ex.id } }))} />
-        </View>
+        <NavList>
+          <NavRow title="Edit exercise" onPress={() => drawer.close(() => router.push({ pathname: '/exercise/edit', params: { id: ex.id } }))} />
+        </NavList>
       ) : null}
       <LiveMark field={{ tbl: 'exercise_muscles' }}>
         <MuscleSummary muscles={ex.muscles} title="Muscles it works" />
@@ -252,7 +255,7 @@ function About({ ex }: { ex: CatalogExercise }) {
           cachePolicy="memory-disk"
           contentFit="cover"
           transition={150}
-          style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: t.radius.sm }}
+          style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: t.radius.lg }}
           accessibilityLabel={`${ex.name} demonstration`}
         />
       ) : null}
@@ -275,16 +278,17 @@ function Settings({ ex }: { ex: CatalogExercise }) {
   const drawer = useDrawer();
   const timers = useTimers();
   return (
-    <View style={{ gap: t.space.md }}>
-      <Label>Your settings</Label>
+    <Section title="Your settings">
       <LiveMark field={{ tbl: 'exercise_preferences', col: 'note' }}>
+        <GroupRow>
         <NoteField
           value={pref?.note ?? ''}
           // Typing stays in the field; the note is saved once, when the field closes.
           onType={() => {}}
           onCommit={(note) => note !== (pref?.note ?? '') && library.setPref(ex.id, { note })}
-          placeholder="Pinned note: shows on this exercise in every workout"
+          placeholder="Pinned note"
         />
+        </GroupRow>
       </LiveMark>
       {columns.map((m) => {
         const own = (usableUnits(pref?.units ?? {}, [m])[m] as UnitId | undefined) ?? null;
@@ -310,94 +314,28 @@ function Settings({ ex }: { ex: CatalogExercise }) {
       })}
       {climbsOf(ex).length ? (
         <LiveMark field={[{ tbl: 'exercise_progressions' }, { tbl: 'exercise_progression_sets' }]}>
-          <NavList>
             <NavRow
-              glyph="trend"
               title={pref?.progression ? typeName(styleOf(pref.progression), pref.progression.climb) : 'Progression'}
               detail={pref?.progression ? ruleLine(pref.progression, ex, units, usableUnits(pref.units, ex.metrics) as Partial<Record<string, UnitId>>) : undefined}
               onPress={() => drawer.close(() => router.push({ pathname: '/exercise/progression', params: { id: ex.id } }))}
             />
-          </NavList>
         </LiveMark>
       ) : null}
       {ex.metrics.includes('duration') ? (
-        <LiveMark field={{ tbl: 'exercise_timers' }} style={{ gap: t.space.sm }}>
+        <LiveMark field={{ tbl: 'exercise_timers' }}>
           <SelectField<string>
-            label="Timer for its sets"
+            label="Timer"
             value={pref?.timerId ?? ''}
-            options={[{ value: '', label: 'Ask me the first time' }, ...timers.map((x) => ({ value: x.id, label: x.name }))]}
+            options={[{ value: '', label: 'Ask first' }, ...timers.map((x) => ({ value: x.id, label: x.name }))]}
             onChange={(timerId) => library.setPref(ex.id, { timerId: timerId || null })}
           />
-          <View style={{ alignItems: 'flex-start' }}>
-            <TextButton label={timers.length ? 'Edit timers' : 'Make a timer'} glyph="stopwatch" onPress={() => drawer.close(() => router.push('/workout/timers'))} />
-          </View>
+          <NavRow title="Timers" onPress={() => drawer.close(() => router.push('/workout/timers'))} />
         </LiveMark>
       ) : null}
       <LiveMark field={{ tbl: 'exercise_preferences', col: 'rest_s' }}>
-        <RestSetting exerciseId={ex.id} saved={rest} />
+        <DurationField label="Rest" value={rest} start={DEFAULT_REST_SEC} maxSec={REST_MAX_SEC} none="None" onChange={(restSec) => library.setPref(ex.id, { restSec })} />
       </LiveMark>
-    </View>
-  );
-}
-
-/**
- * The rest saved for an exercise, on the same dial as a set's rest. The dial turns freely (0:00
- * included, as in the set sheet); the setting is saved once the dial has been still for a moment,
- * at once for Add rest / Off, and when the screen closes, so turning it never writes per step.
- */
-function RestSetting({ exerciseId, saved }: { exerciseId: string; saved: number | null }) {
-  const t = useTheme();
-  const { library } = useUserScope();
-  const [rest, setRest] = useState<number | null>(saved);
-  const pending = useRef<{ value: number | null } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const flush = useCallback(() => {
-    clearTimeout(timer.current);
-    const p = pending.current;
-    pending.current = null;
-    if (p) library.setPref(exerciseId, { restSec: p.value != null && p.value > 0 ? p.value : null });
-  }, [library, exerciseId]);
-  useEffect(() => flush, [flush]);
-  // A change made elsewhere (another device, an agent) shows here unless a turn of the dial waits
-  // to be saved; a dial left at 0:00 stays open though it saves as no rest.
-  useEffect(() => {
-    if (!pending.current) setRest((shown) => (saved == null && shown === 0 ? shown : saved));
-  }, [saved]);
-  const save = (value: number | null, now: boolean) => {
-    pending.current = { value };
-    clearTimeout(timer.current);
-    if (now) flush();
-    else timer.current = setTimeout(flush, 800);
-  };
-  return (
-    <View style={{ gap: t.space.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Label>Rest after each set · {formatRest(rest)}</Label>
-        <Chip
-          label={rest == null ? 'Add rest' : 'Off'}
-          glyph={rest == null ? 'timer' : undefined}
-          onPress={() => {
-            const next = rest == null ? DEFAULT_REST_SEC : null;
-            setRest(next);
-            save(next, true);
-          }}
-        />
-      </View>
-      {rest != null ? (
-        <DurationInput
-          value={rest}
-          maxSec={REST_MAX_SEC}
-          presets={REST_PRESETS}
-          onChange={(sec) => {
-            setRest(sec);
-            save(sec, false);
-          }}
-        />
-      ) : null}
-      <Body tone="muted" style={{ fontSize: 13 }}>
-        Used when you add this exercise to a workout or template.
-      </Body>
-    </View>
+    </Section>
   );
 }
 
@@ -424,7 +362,7 @@ function History({ exercise, who }: { exercise: CatalogExercise; who: string }) 
   const t = useTheme();
   const { units } = useProfile();
   const workouts = useExerciseHistory(exercise.id);
-  if (workouts.length === 0) return <Body tone="muted">No finished workouts with this exercise yet. Log it once and every session shows up here.</Body>;
+  if (workouts.length === 0) return <Body tone="muted">No finished workouts yet</Body>;
   return (
     <View style={{ gap: t.space.lg }}>
       <Label>
@@ -442,9 +380,9 @@ function Session({ workout: w, exerciseId, units }: { workout: Workout; exercise
   const date = new Date(w.startedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const entries = w.exercises.filter((e) => e.exerciseId === exerciseId);
   return (
-    <AgentRow root="workouts" id={w.id} only={[WORKOUT.name, WORKOUT.startedAt, ...entries.flatMap((e) => planFields('workout').exercise(e.id))]} style={{ gap: t.space.sm, borderTopWidth: 1, borderColor: t.colors.line, paddingTop: t.space.md }}>
+    <AgentRow root="workouts" id={w.id} only={[WORKOUT.name, WORKOUT.startedAt, ...entries.flatMap((e) => planFields('workout').exercise(e.id))]} style={{ gap: t.space.sm, padding: t.space.md, ...cardLook(t) }}>
       <Label>{date}</Label>
-      <Body weight="700">{w.name}</Body>
+      <Body weight="500">{w.name}</Body>
       {entries.map((e) => {
         const done = e.sets.filter((s) => s.doneAt);
         return (

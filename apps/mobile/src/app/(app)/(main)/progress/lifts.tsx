@@ -1,4 +1,3 @@
-import { View } from 'react-native';
 import { LIBRARY_TABLES } from '../../../../features/exercises/library';
 import { useChosenLifts } from '../../../../features/progress/hooks';
 import { liftCandidates, toggleLift } from '../../../../features/progress/lifts';
@@ -6,6 +5,7 @@ import { useFinishedLocal } from '../../../../features/workout/history';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Screen } from '../../../../ui/Screen';
 import { ToggleRow } from '../../../../ui/ToggleRow';
+import { NavList } from '../../../../ui/NavRow';
 import { Body } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
 
@@ -19,15 +19,15 @@ export default function LiftsPage() {
   const chosen = useChosenLifts();
   const candidates = useFinishedLocal(() => liftCandidates(engine, library), [library], LIBRARY_TABLES);
   return (
-    <Screen title="Lifts to follow" about="Shown beside your weight and sleep.">
+    <Screen title="Lifts to follow">
       {candidates.length ? (
-        <View style={{ gap: t.space.xs }}>
+        <NavList>
           {candidates.map((c) => (
             <ToggleRow key={c.id} label={c.name} checked={chosen.includes(c.id)} onToggle={() => toggleLift(engine, c.id, !chosen.includes(c.id))} />
           ))}
-        </View>
+        </NavList>
       ) : (
-        <Body tone="muted">Finish a workout with a weighted lift and it shows here.</Body>
+        <Body tone="muted">No weighted lifts yet</Body>
       )}
     </Screen>
   );

@@ -22,7 +22,7 @@ export default function QrCode() {
   const link = profile.username ? inviteLink(profile.username) : null;
 
   return (
-    <Screen title="Add in person" about="Show your code, or scan a friend's.">
+    <Screen title="Add in person">
       <Tabs
         tabs={[
           { key: 'mine', label: 'My code' },
@@ -35,7 +35,7 @@ export default function QrCode() {
         {tab === 'mine' ? (
           link ? (
             <>
-              <View style={{ alignSelf: 'center', padding: t.space.md, backgroundColor: t.colors.ink, borderRadius: t.radius.md }} accessibilityLabel={`QR code for @${profile.username}`}>
+              <View style={{ alignSelf: 'center', padding: t.space.md, backgroundColor: t.colors.ink, borderRadius: t.radius.lg }} accessibilityLabel={`QR code for @${profile.username}`}>
                 <QRCode value={link} size={220} color={t.colors.canvas} backgroundColor={t.colors.ink} />
               </View>
               <Label style={{ alignSelf: 'center' }}>@{profile.username}</Label>
@@ -67,7 +67,7 @@ function Scanner() {
     );
   return (
     <View style={{ gap: t.space.sm }}>
-      <View style={{ height: 320, borderRadius: t.radius.md, overflow: 'hidden' }}>
+      <View style={{ height: 320, borderRadius: t.radius.lg, overflow: 'hidden' }}>
         <CameraView
           style={{ flex: 1 }}
           facing="back"
@@ -81,7 +81,7 @@ function Scanner() {
           }}
         />
       </View>
-      <Label>{wrong ? "That code isn't a Swole profile." : 'Point the camera at their code.'}</Label>
+      {wrong ? <Label tone="danger" accessibilityLiveRegion="polite">That code isn't a Swole profile.</Label> : null}
     </View>
   );
 }

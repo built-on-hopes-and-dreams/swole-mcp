@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { CONSENT_NOTICES } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
-import { GhostButton } from '../../ui/Button';
-import { TextButton } from '../../ui/TextButton';
-import { Body, Kicker, Label } from '../../ui/Text';
+import { GroupRow } from '../../ui/FormGroup';
+import { Section } from '../../ui/Section';
+import { NavRow } from '../../ui/NavRow';
+import { Body } from '../../ui/Text';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { useUserScope } from '../../user/UserScope';
 import { quiet } from '../diet/actions';
@@ -35,17 +36,17 @@ export function ConsentSettings() {
   };
   const agree = () => void quiet(engine, 'give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version });
   return (
-    <View style={{ gap: t.space.sm }}>
-      <Kicker>Consent</Kicker>
-      <Body>
+    <View style={{ gap: t.space.md }}>
+      <Section title="Consent">
+      <GroupRow><Body>
         {consent.open
           ? `You agreed on ${dateText(consent.open.grantedAt)} to Swole keeping your food, body and sleep data${consent.current ? '.' : ' (an earlier notice; the Lifestyle tab asks about the new one).'}`
           : 'Not agreed: Swole records no food, body fat, measurements, photos or sleep.'}
-      </Body>
-      <TextButton label={open ? 'Hide the notice' : 'Read the notice'} onPress={() => setOpen(!open)} />
+      </Body></GroupRow>
+      <NavRow title={open ? 'Hide the notice' : 'Read the notice'} tone="accent" onPress={() => setOpen(!open)} />
+      {consent.open ? <NavRow title="Withdraw consent" tone="danger" onPress={() => void withdraw()} /> : <NavRow title="Agree" tone="accent" onPress={agree} />}
+      </Section>
       {open ? <ConsentNotice purpose="health_data" /> : null}
-      {consent.open ? <GhostButton label="Withdraw consent" tone="danger" onPress={() => void withdraw()} /> : <GhostButton label="Agree" tone="accent" onPress={agree} />}
-      <Label>Withdrawing stops new records; what you logged stays to export or erase in Your data.</Label>
     </View>
   );
 }

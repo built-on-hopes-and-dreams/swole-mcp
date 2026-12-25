@@ -4,7 +4,9 @@ import { legalContacts } from '../../lib/env';
 import { useTheme } from '../../theme/ThemeProvider';
 import { PrimaryButton } from '../../ui/Button';
 import { TextButton } from '../../ui/TextButton';
-import { Body, Kicker, Label } from '../../ui/Text';
+import { GroupRow } from '../../ui/FormGroup';
+import { Section } from '../../ui/Section';
+import { Body, Label } from '../../ui/Text';
 
 /**
  * A DPDP consent notice (lifestyle X-7, 2.12; DPDP Rules 2025 rule 3): each item of personal data with
@@ -19,15 +21,15 @@ export function ConsentNotice({ purpose, agreeLabel, busy, onAgree }: { purpose:
   const legal = legalContacts();
   return (
     <View style={{ gap: t.space.md }}>
-      <Kicker>{n.title}</Kicker>
-      <View style={{ gap: t.space.sm }}>
+      <Section title={n.title}>
         {n.items.map((i) => (
-          <View key={i.data} style={{ gap: t.space.xs, paddingBottom: t.space.sm, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
+          <GroupRow key={i.data}>
             <Body weight="500">{i.data}</Body>
             <Label>{`For: ${i.purpose}`}</Label>
-          </View>
+          </GroupRow>
         ))}
-      </View>
+      </Section>
+      <View style={{ gap: t.space.md, paddingHorizontal: t.space.md }}>
       <Body>{n.enables}</Body>
       <Label tone="ink">{n.withdraw}</Label>
       <Label>{n.rights}</Label>
@@ -38,6 +40,7 @@ export function ConsentNotice({ purpose, agreeLabel, busy, onAgree }: { purpose:
         <Label>Privacy policy: not published yet.</Label>
       )}
       <Label>{`Notice version ${n.version}`}</Label>
+      </View>
       {onAgree && agreeLabel ? <PrimaryButton label={agreeLabel} busy={busy} onPress={onAgree} /> : null}
     </View>
   );

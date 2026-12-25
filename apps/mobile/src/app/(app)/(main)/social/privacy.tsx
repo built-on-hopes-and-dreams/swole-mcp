@@ -13,12 +13,13 @@ import {
 } from '@swole/shared';
 import { useAdminReports, usePrivacy, useSavePrivacy } from '../../../../features/social/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { ChipChoice } from '../../../../ui/ChipSelect';
 import { Field } from '../../../../ui/Field';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { ToggleRow } from '../../../../ui/ToggleRow';
-import { Body, Label } from '../../../../ui/Text';
+import { FormGroup } from '../../../../ui/FormGroup';
+import { SelectField } from '../../../../ui/SelectField';
+import { Body } from '../../../../ui/Text';
 import { Section } from '../../../../ui/Section';
 import { TileGrid } from '../../../../ui/TileGrid';
 
@@ -58,11 +59,12 @@ export default function Privacy() {
   const publicOk = s.account === 'public' && !d.minor;
 
   return (
-    <SocialScreen title="Privacy" about="Who sees what you train. Agents you connect read only your own training: they never see your friends' data, and they can't post or share for you.">
+    <SocialScreen title="Privacy" about="Agents you connect read only your own training. They never see your friends' data, and can't post or share for you.">
       {save.isError ? <Body tone="danger">Couldn't save: {save.error.message}</Body> : null}
 
-      <View style={{ gap: t.space.lg }}>
-        <ChipChoice
+      <View style={{ gap: t.space.xl }}>
+        <FormGroup>
+        <SelectField
           label="Account"
           about={
             d.minor
@@ -73,15 +75,12 @@ export default function Privacy() {
           value={s.account}
           onChange={(account) => set({ account })}
         />
-
-        <View>
           <ToggleRow label="Show me in search" about="Off: you don't show in search at all. People can still add you from your QR code or an invite link." checked={s.discoverable} onToggle={() => set({ discoverable: !s.discoverable })} />
-          <ToggleRow label="Let friends copy my workouts" about="They get the exercises and sets as a template of their own." checked={s.allowCopy} onToggle={() => set({ allowCopy: !s.allowCopy })} />
-          <ToggleRow label="Hide weights on new posts" about="You can still change it on each post." checked={s.hideWeightsByDefault} onToggle={() => set({ hideWeightsByDefault: !s.hideWeightsByDefault })} />
+          <ToggleRow label="Let friends copy my workouts" checked={s.allowCopy} onToggle={() => set({ allowCopy: !s.allowCopy })} />
+          <ToggleRow label="Hide weights on new posts" checked={s.hideWeightsByDefault} onToggle={() => set({ hideWeightsByDefault: !s.hideWeightsByDefault })} />
           {d.minor ? null : (
-            <ToggleRow label="Weekly friends board" about="Your sessions, sets and volume this week, beside your friends'." checked={s.leaderboard} onToggle={() => set({ leaderboard: !s.leaderboard })} />
+            <ToggleRow label="Weekly friends board" about="Friends see your sessions, sets and volume this week." checked={s.leaderboard} onToggle={() => set({ leaderboard: !s.leaderboard })} />
           )}
-        </View>
 
         <Field
           label="Bio"
@@ -93,11 +92,11 @@ export default function Privacy() {
           hint={`${(bio ?? '').length}/${SOCIAL_LIMITS.bioMax}`}
           onBlur={() => bio !== null && bio.trim() !== d.bio && set({ bio: bio.trim() })}
         />
+        </FormGroup>
 
-        <View style={{ gap: t.space.md }}>
-          <Label>Who sees each part</Label>
+        <Section title="Who sees what">
           {PRIVACY_KINDS.map((k) => (
-            <ChipChoice
+            <SelectField
               key={k}
               label={PRIVACY_KIND_LABELS[k]}
               // What is chosen for a public account waits behind the ⓘ while the account is private.
@@ -114,9 +113,9 @@ export default function Privacy() {
               onChange={(a) => set({ audiences: { [k]: a } })}
             />
           ))}
-        </View>
+        </Section>
 
-        <Section title="Notifications" about="Pushes to your phone. Everything still shows in Notifications.">
+        <Section title="Notifications">
           {SOCIAL_NOTIFICATION_KINDS.map((k) => (
             <ToggleRow key={k} label={SOCIAL_NOTIFICATION_LABELS[k]} checked={s.notify[k]} onToggle={() => set({ notify: { [k]: !s.notify[k] } })} />
           ))}

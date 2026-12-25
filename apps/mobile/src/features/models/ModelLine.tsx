@@ -2,7 +2,8 @@ import { View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { InfoButton } from '../../ui/InfoButton';
-import { Body } from '../../ui/Text';
+import { GroupRow } from '../../ui/FormGroup';
+import { Body, Label } from '../../ui/Text';
 import { TextButton } from '../../ui/TextButton';
 import { MODEL_SIZE_MB, useModel, type ModelKind, type ModelState } from './registry';
 import { timingLine, useModelTimings } from './timing';
@@ -12,11 +13,11 @@ export function stateLine(state: ModelState, sizeMb: number, idle: string): stri
     case 'absent':
       return idle;
     case 'waiting':
-      return state.progress > 0 ? `Paused at ${Math.round(state.progress * 100)}%: carries on when you're on Wi-Fi with the app open` : `Waiting for Wi-Fi (about ${sizeMb} MB)`;
+      return state.progress > 0 ? `Paused at ${Math.round(state.progress * 100)}%, waiting for Wi-Fi` : `Waiting for Wi-Fi · ${sizeMb} MB`;
     case 'downloading':
-      return `Downloading ${Math.round(state.progress * 100)}% of about ${sizeMb} MB`;
+      return `Downloading ${Math.round(state.progress * 100)}% of ${sizeMb} MB`;
     case 'ready':
-      return `On this phone (about ${sizeMb} MB)`;
+      return `On this phone · ${sizeMb} MB`;
     case 'failed':
       return `Download stopped at ${Math.round(state.progress * 100)}%: ${state.error}`;
     case 'unusable':
@@ -33,13 +34,13 @@ export function ModelLine({ kind, title, about, idle, startLabel }: { kind: Mode
   const timings = useModelTimings(kind);
   const timing = s.status === 'ready' ? timingLine(kind, timings) : null;
   return (
-    <View style={{ gap: t.space.xs, paddingVertical: t.space.md, borderBottomWidth: 1, borderColor: t.colors.line }}>
+    <GroupRow>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-        <Body weight="700">{title}</Body>
+        <Body weight="500">{title}</Body>
         {about ? <InfoButton title={title} about={[{ text: about }]} /> : null}
       </View>
-      <Body tone="muted" accessibilityLiveRegion="polite">{m.available ? stateLine(s, size, idle) : 'Not in this version of the app yet.'}</Body>
-      {timing ? <Body tone="muted">{timing}</Body> : null}
+      <Label accessibilityLiveRegion="polite">{m.available ? stateLine(s, size, idle) : 'Not in this version'}</Label>
+      {timing ? <Label>{timing}</Label> : null}
       {s.status === 'downloading' || s.status === 'waiting' ? <ProgressBar value={s.progress} accessibilityLabel={`${title} download`} /> : null}
       {m.available ? (
         <View style={{ flexDirection: 'row', gap: t.space.lg }}>
@@ -49,6 +50,6 @@ export function ModelLine({ kind, title, about, idle, startLabel }: { kind: Mode
           {s.status !== 'absent' ? <TextButton label="Remove" tone="muted" glyph="close" onPress={() => void m.remove()} /> : null}
         </View>
       ) : null}
-    </View>
+    </GroupRow>
   );
 }

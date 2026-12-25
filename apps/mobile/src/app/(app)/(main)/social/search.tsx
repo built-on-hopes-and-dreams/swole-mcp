@@ -7,10 +7,10 @@ import { RelationButton } from '../../../../features/social/RelationButton';
 import { UserRow, UserRowsSkeleton } from '../../../../features/social/UserRow';
 import { useDebounced } from '../../../../lib/useDebounced';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { TextButton } from '../../../../ui/TextButton';
 import { SocialScreen } from '../../../../features/social/SocialScreen';
 import { SearchField } from '../../../../ui/SearchField';
-import { Body, Label } from '../../../../ui/Text';
+import { NavList, NavRow } from '../../../../ui/NavRow';
+import { Body } from '../../../../ui/Text';
 
 /** Find people by username or name (S3). Private accounts show too, unless they turned search off (S6). */
 export default function SearchPeople() {
@@ -25,16 +25,15 @@ export default function SearchPeople() {
       <SearchField value={q} onChangeText={setQ} placeholder="Username or name" accessibilityLabel="Search people" autoFocus />
       <View style={{ marginTop: t.space.md }}>
         {short ? (
-          <View style={{ gap: t.space.sm }}>
-            <Label>Type at least {SOCIAL_LIMITS.searchMinChars} letters.</Label>
-            <TextButton label="Scan a friend's QR code" glyph="qr" onPress={() => router.push('/social/qr')} />
-          </View>
+          <NavList>
+            <NavRow glyph="qr" title="Scan a QR code" onPress={() => router.push('/social/qr')} />
+          </NavList>
         ) : r.data === undefined ? (
           r.isError ? <Body tone="danger">Couldn't search. {r.error.message}</Body> : <UserRowsSkeleton />
         ) : r.data.length === 0 ? (
-          <Body tone="muted">No one matches “{query.trim()}”.</Body>
+          <Body tone="muted">No one matches “{query.trim()}”</Body>
         ) : (
-          r.data.map((u) => <UserRow key={u.id} user={u} right={<RelationButton user={u} compact />} />)
+          <NavList>{r.data.map((u) => <UserRow key={u.id} user={u} right={<RelationButton user={u} compact />} />)}</NavList>
         )}
       </View>
     </SocialScreen>

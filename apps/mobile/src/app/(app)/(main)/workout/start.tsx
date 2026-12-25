@@ -10,7 +10,7 @@ import { TextButton } from '../../../../ui/TextButton';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Screen } from '../../../../ui/Screen';
-import { Body, Label } from '../../../../ui/Text';
+import { Heading } from '../../../../ui/Section';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 
@@ -32,11 +32,10 @@ export default function StartWorkout() {
   };
 
   return (
-    <Screen title="Start a workout" about="Pick a template or start empty and add as you go.">
+    <Screen title="Start a workout">
       {active ? (
         <View style={{ gap: t.space.sm }}>
-          <Body tone="accent">You have a workout running. Finish or cancel it to start another.</Body>
-          <NavList>
+                    <NavList>
             <NavRow detail="In progress" title={active.name} onPress={() => router.replace('/workout/active')} />
           </NavList>
         </View>
@@ -48,10 +47,7 @@ export default function StartWorkout() {
             </NavList>
           </View>
           <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Label>Templates</Label>
-              <TextButton label={choices.saved ? 'Manage' : 'New template'} onPress={() => router.push('/library/templates')} />
-            </View>
+            <Heading title={choices.saved ? 'Templates' : 'Starter templates'} end={<TextButton label={choices.saved ? 'See all' : 'New template'} onPress={() => router.push('/library/templates')} />} />
             <AgentAdding root="templates" thing="a template" />
             {choices.saved ? (
               <NavList>
@@ -66,14 +62,11 @@ export default function StartWorkout() {
                 ))}
               </NavList>
             ) : (
-              <>
-                <Body tone="muted">No templates yet. Start from one of these, make your own in Library, or finish this workout and keep it as one.</Body>
                 <NavList>
                   {choices.starters.map((s) => (
                     <NavRow key={s.key} detail={`${s.note} · ${planSummary(s.exercises)}`} title={s.name} onPress={() => void openEditor(null, starterSeed(s, Crypto.randomUUID))} />
                   ))}
                 </NavList>
-              </>
             )}
           </View>
         </>

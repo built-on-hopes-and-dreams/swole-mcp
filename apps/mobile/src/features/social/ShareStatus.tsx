@@ -4,7 +4,7 @@ import { AUDIENCE_LABELS, PRIVACY_KINDS, PRIVACY_KIND_LABELS, effectiveAudience,
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Skeleton } from '../../ui/Skeleton';
 import { cardLook } from '../../ui/energy';
-import { Body, Kicker, Label } from '../../ui/Text';
+import { Body, Label } from '../../ui/Text';
 import { usePrivacy } from './data';
 import { AUDIENCE_GLYPHS } from './present';
 
@@ -49,8 +49,8 @@ export function ShareStatus() {
       })}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <Kicker style={{ flex: 1 }}>Who sees what</Kicker>
-        <Glyph name="arrow.forward" size={t.type.kickerGlyph} color={t.colors.accent} />
+        <Body weight="500" style={{ flex: 1 }}>Who sees what</Body>
+        <Glyph name="chevron.forward" size={16} color={t.colors.inkMuted} />
       </View>
       {d === undefined ? (
         q.error != null ? (
@@ -81,8 +81,7 @@ export function ShareStatus() {
                   paddingHorizontal: t.space.sm,
                   paddingVertical: t.space.xs / 2,
                   borderRadius: t.radius.pill,
-                  borderWidth: t.effects.stroke,
-                  borderColor: t.colors.line,
+                  backgroundColor: t.colors.raised,
                   overflow: 'hidden',
                 }}
               >

@@ -75,7 +75,7 @@ await use(async () => {
     console.log(`rule: ${words()}`);
     if (!seen().some((n) => n.kind.includes('EditText') && n.text === '2.5')) faults.push('the load increment does not show as 2.5');
     const pick = async (from, to, name) => {
-      tap(await see(new RegExp(`^Progression type: ${from}`)));
+      tap(await see(new RegExp(`^Type: ${from}`)));
       // The list fades in; an emulator draws that slowly.
       await wait(name === 'linear' ? 3000 : 700);
       if (name === 'linear') picture('rule-dropdown');
@@ -83,7 +83,7 @@ await use(async () => {
       await wait(900);
       picture(`rule-${name}`);
     };
-    for (const [about, name] of [[/^About Deload$/, 'rule-info-deload'], [/^About Progression type$/, 'rule-info']]) {
+    for (const [about, name] of [[/^About Deload$/, 'rule-info-deload'], [/^About Type$/, 'rule-info']]) {
       tap(await see(about));
       await wait(3500);
       picture(name);

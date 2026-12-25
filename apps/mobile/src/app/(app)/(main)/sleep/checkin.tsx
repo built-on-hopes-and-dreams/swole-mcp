@@ -11,7 +11,7 @@ import { AgentEditScope } from '../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
-import { Display, Kicker, Label } from '../../../../ui/Text';
+import { Display, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 import { Heading } from '../../../../ui/Section';
@@ -72,7 +72,7 @@ function CheckinForm({ day }: { day: string }) {
   };
   const scale = (label: string, words: string[], value: number | null, set: (n: number) => void) => (
     <View style={{ gap: t.space.sm }}>
-      <Kicker>{label}</Kicker>
+      <Heading title={label} />
       <ChipWrap label={label}>
         {SCALE.map((n) => (
           <Chip key={n} label={`${n} ${words[n - 1]}`} active={value === n} onPress={() => set(n)} />
@@ -85,7 +85,7 @@ function CheckinForm({ day }: { day: string }) {
       {scale('How rested', RESTED, rested, setRested)}
       {scale('Sleep quality', QUALITY, quality, setQuality)}
       <View style={{ gap: t.space.sm }}>
-        <Heading title="Tags" about="Late caffeine, alcohol, a late meal and late training are tagged from what you logged." />
+        <Heading title="Tags" />
         <ChipWrap>
           {USER_TAGS.map((x) => (
             <Chip key={x} label={TAG_LABEL[x] ?? x} active={tags.includes(x)} onPress={() => setTags(tags.includes(x) ? tags.filter((y) => y !== x) : [...tags, x])} />

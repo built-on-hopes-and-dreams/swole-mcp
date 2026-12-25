@@ -113,7 +113,7 @@ export interface ThemeTokens {
      */
     pageGlow: readonly { color: 'accent' | 'cool'; x: number; y: number; radius: number; strength: number }[];
     /** How dark a page gets behind its floating footer, at the bottom edge (0–1). */
-    footerShade: number;
+    edgeShade: number;
     /** How far a raised card stands off the page: its shadow's drop and blur, px. */
     elevation: { drop: number; blur: number };
     /** Thickness of a progress rail: the active workout's exercise rail. */

@@ -3,22 +3,22 @@ import { RefreshControl, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { withAlpha } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
+import { edgeFade } from './energy';
 import { FloatingHeader, headerRoom, type HeaderProps } from './FloatingHeader';
 import { KeypadScrollView } from './keypad/KeypadScrollView';
 import { fieldClearance, useKeyboardLift } from './keyboard/covered';
 import { pageEdge } from './page';
 import { PageGlow } from './PageGlow';
-import { useOverlayInset } from './overlayInset';
+import { OverlayInsetProvider, useOverlayInset } from './overlayInset';
 
 /**
  * Standard screen: canvas background, safe areas, keyboard-aware scroll, and an optional footer
- * pinned under the content (primary action). Top inset sits on the container so nothing scrolls
- * under the status bar. Scroll content and the footer clear anything floating at the bottom (the
- * In progress workout bar, ui/overlayInset); a non-scrolling screen's own list does that itself.
+ * pinned under the content (primary action). The page scrolls on behind the status bar, darkening toward the
+ * top edge so the clock stays readable. Scroll content and the footer clear anything floating at the bottom (the
+ * In progress workout bar, ui/overlayInset); a non-scrolling screen's own list does that itself, with `useOverlayInset` inside the screen (ui/PageList).
  * The footer floats: the page runs on behind it, darkening toward the bottom edge, and pads its end by the
- * footer's height, so its last row scrolls clear. A non-scrolling page's own list ends above it.
+ * footer's height, so its last row scrolls clear.
  *
  * With a `title` the page has a floating glass header (ui/FloatingHeader): it scrolls under the header and the
  * status bar, and starts below them.
@@ -26,7 +26,7 @@ import { useOverlayInset } from './overlayInset';
  * It lies on the soft lights every page has (ui/PageGlow).
  *
  * Keyboard (ui/keyboard/covered): the footer rides on top of it, and the focused field scrolls clear of
- * both. A non-scrolling screen's content ends at the footer, so its own list shrinks. `refresh` adds pull-down refresh for server data.
+ * both. A non-scrolling screen's content ends at the keyboard, so its own list shrinks. `refresh` adds pull-down refresh for server data.
  */
 export function Screen({ children, title, mark, about, action, root, footer, scroll = true, refresh }: PropsWithChildren<Partial<HeaderProps> & { footer?: ReactNode; scroll?: boolean; refresh?: () => Promise<unknown> }>) {
   const t = useTheme();
@@ -34,7 +34,7 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
   const overlay = useOverlayInset();
   const pad = { paddingHorizontal: pageEdge(t) };
   const page = useRef<ComponentRef<typeof View>>(null);
-  const covered = title ? headerRoom(t, insets.top) : 0;
+  const covered = title ? headerRoom(t, insets.top) : insets.top;
   const [refreshing, setRefreshing] = useState(false);
   const pull = refresh
     ? () => {
@@ -55,15 +55,17 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
       bottomOffset={fieldClearance({ air: t.space.lg, footer: footer ? footerHeight - hidden : 0 })}
       keyboardShouldPersistTaps="handled"
       refreshControl={pull ? <RefreshControl refreshing={refreshing} progressViewOffset={covered} onRefresh={pull} tintColor={t.colors.inkMuted} colors={[t.colors.accent]} progressBackgroundColor={t.colors.surface} /> : undefined}
-      contentContainerStyle={{ flexGrow: 1, paddingTop: title ? covered + t.space.lg : t.space.md, paddingBottom: t.space.lg + (footer ? footerHeight : Math.max(overlay, insets.bottom)), ...pad }}
+      contentContainerStyle={{ flexGrow: 1, paddingTop: covered + (title ? t.space.lg : t.space.md), paddingBottom: t.space.lg + (footer ? footerHeight : Math.max(overlay, insets.bottom)), ...pad }}
     >
       {children}
     </KeypadScrollView>
   ) : (
-    <View style={{ flex: 1, paddingTop: title ? covered + t.space.lg : t.space.md, ...pad }}>{children}</View>
+    <OverlayInsetProvider value={footer ? footerHeight : overlay}>
+      <View style={{ flex: 1, paddingTop: covered + (title ? t.space.lg : t.space.md), ...pad }}>{children}</View>
+    </OverlayInsetProvider>
   );
   return (
-    <Animated.View style={[{ flex: 1, backgroundColor: t.colors.canvas, paddingTop: title ? 0 : insets.top }, scroll ? null : shrinking]}>
+    <Animated.View style={[{ flex: 1, backgroundColor: t.colors.canvas }, scroll ? null : shrinking]}>
       {title ? (
         <>
           <BlurTargetView ref={page} style={{ flex: 1, backgroundColor: t.colors.canvas }}>
@@ -76,6 +78,7 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
         <>
           <PageGlow />
           {content}
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top + t.space.lg, ...edgeFade(t, 'top') }} />
         </>
       )}
       {footer ? (
@@ -88,8 +91,8 @@ export function Screen({ children, title, mark, about, action, root, footer, scr
               paddingTop: t.space.lg,
               paddingBottom: rest,
             },
-            scroll ? { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundImage: `linear-gradient(180deg, ${withAlpha(t.colors.canvas, 0)}, ${withAlpha(t.colors.canvas, t.effects.footerShade)})` } : null,
-            scroll ? riding : null,
+            { position: 'absolute', left: 0, right: 0, bottom: 0, ...edgeFade(t, 'bottom') },
+            riding,
           ]}
         >
           {footer}

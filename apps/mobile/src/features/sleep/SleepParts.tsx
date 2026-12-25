@@ -19,8 +19,8 @@ import { GroupRow } from '../../ui/FormGroup';
 import { NavRow } from '../../ui/NavRow';
 import { Section } from '../../ui/Section';
 import { SectionTitle } from '../../ui/SectionTitle';
-import { Body, Kicker, Label } from '../../ui/Text';
-import { clockText, comparisonText, durationText, recoveryText, shiftText, SIGNAL_LABEL, TAG_LABEL, TAG_RULE, verdictText, vitalText } from './format';
+import { Body, Label } from '../../ui/Text';
+import { clockText, comparisonText, durationText, recoveryText, shiftText, SIGNAL_LABEL, TAG_LABEL, verdictText, vitalText } from './format';
 import { jetLagOf, regularityOf, type SleepList, type SleepNight } from './types';
 import { ChipWrap } from '../../ui/ChipWrap';
 
@@ -200,7 +200,7 @@ export const OverTime = memo(function OverTime({ sleep }: { sleep: SleepList }) 
         {sleep.sleepRegularityIndex != null || jet ? (
           <View style={{ flexDirection: 'row' }}>
             <StatCell stat={{ label: 'Regularity index', value: sleep.sleepRegularityIndex != null ? String(Math.round(sleep.sleepRegularityIndex)) : '—' }} />
-            <StatCell stat={{ label: 'Social jet lag', value: jet ? `${Math.round(jet.minutes)} min` : '—' }} />
+            <StatCell stat={{ label: 'Social jet lag', value: jet ? shiftText(jet.minutes) : '—' }} />
           </View>
         ) : null}
         {reg ? <Label>{`Night to night: asleep ±${Math.round(reg.startSdMin)} min, awake ±${Math.round(reg.endSdMin)} min, midpoint ±${Math.round(reg.midpointSdMin)} min`}</Label> : null}
