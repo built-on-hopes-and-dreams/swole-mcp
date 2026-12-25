@@ -5,9 +5,9 @@ import { InfoButton } from './InfoButton';
 import { Body, Label } from './Text';
 
 /**
- * The one look every form input shares: label on top, a filled value box with no line under it (the look of
- * the value cells), then a hint or error line. The box's outline shows only what needs seeing: the accent
- * while it is being edited, danger while it is wrong. Field, SelectField, DateField, DurationField and
+ * The one look every form input shares: label on top, a value box in the color behind it with a soft outline,
+ * then a hint or error line. The outline turns to the accent while it is being edited, to danger while it is
+ * wrong. Field, SelectField, DateField, DurationField and
  * TimeField all render through this; a number is a cell, not a box (ui/CellField).
  */
 export function FieldFrame({
@@ -56,20 +56,23 @@ export function FieldFrame({
   );
 }
 
-/** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else none. */
-export const outline = (t: Theme, s: { active?: boolean; error?: boolean }) => (s.error ? t.colors.danger : s.active ? t.colors.accent : 'transparent');
+/** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else the hairline every divider has. */
+export const outline = (t: Theme, s: { active?: boolean; error?: boolean }) => (s.error ? t.colors.danger : s.active ? t.colors.accent : t.colors.line);
 
-export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean }): ViewStyle => ({
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: t.space.sm,
-  minHeight: 44,
-  paddingHorizontal: 12,
-  borderRadius: t.radius.sm,
-  backgroundColor: t.colors.raised,
-  borderWidth: t.effects.stroke,
-  borderColor: outline(t, s),
-});
+export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean }): ViewStyle => {
+  const width = s.active || s.error ? t.effects.stroke : t.effects.hairline;
+  return {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.space.sm,
+    minHeight: 44,
+    // The text stays where it is when the outline thickens.
+    paddingHorizontal: 13 - width,
+    borderRadius: t.radius.sm,
+    borderWidth: width,
+    borderColor: outline(t, s),
+  };
+};
 
 export const fieldTextStyle = (t: Theme): TextStyle => ({
   fontFamily: t.fonts.body,
