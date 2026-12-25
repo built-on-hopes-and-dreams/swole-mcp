@@ -14,7 +14,7 @@ import { useDietUnits, useFoodDay, useLifestyleSettings } from '../../../../feat
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
@@ -66,18 +66,12 @@ export default function LifestyleSettingsScreen() {
             ]}
           />
           <Section title="Water" about="The sizes one tap of water logs.">
-            <View style={{ flexDirection: 'row', gap: t.space.md }}>
-              <View style={{ flex: 1 }}>
-                <FieldFrame label={`Glass (${UNITS[fluid].symbol})`}>
-                  <NumberCell si={s.glassM3 ?? undefined} unit={fluid} locked={false} label="Glass size" group="water" order={0} onCommit={(si) => set({ glassM3: si && si > 0 ? si : null })} />
-                </FieldFrame>
-              </View>
-              <View style={{ flex: 1 }}>
-                <FieldFrame label={`Bottle (${UNITS[fluid].symbol})`}>
-                  <NumberCell si={s.bottleM3 ?? undefined} unit={fluid} locked={false} label="Bottle size" group="water" order={1} onCommit={(si) => set({ bottleM3: si && si > 0 ? si : null })} />
-                </FieldFrame>
-              </View>
-            </View>
+            <CellField label={`Glass (${UNITS[fluid].symbol})`}>
+              <NumberCell si={s.glassM3 ?? undefined} unit={fluid} locked={false} label="Glass size" group="water" order={0} onCommit={(si) => set({ glassM3: si && si > 0 ? si : null })} />
+            </CellField>
+            <CellField label={`Bottle (${UNITS[fluid].symbol})`}>
+              <NumberCell si={s.bottleM3 ?? undefined} unit={fluid} locked={false} label="Bottle size" group="water" order={1} onCommit={(si) => set({ bottleM3: si && si > 0 ? si : null })} />
+            </CellField>
           </Section>
           <Section title="Diet type" about="Proposes the nutrients pinned on top of each day (vegetarian and vegan: B12, iron, zinc, calcium, vitamin D, omega-3).">
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
@@ -115,9 +109,9 @@ export default function LifestyleSettingsScreen() {
             </View>
           </Section>
           <Section title="Sleep" about={needProposal != null ? `For your age the guidance is ${durationText(needProposal)} (National Sleep Foundation); sleep debt uses it until you set your own.` : 'Sleep debt needs a sleep need, or your birth date for a proposal.'}>
-            <FieldFrame label="Sleep need">
+            <CellField label="Sleep need">
               <NumberCell si={s.sleepNeedS ?? undefined} unit="clock" locked={false} label="Sleep need" onCommit={(si) => set({ sleepNeedS: si != null && si > 0 ? Math.round(si) : null })} />
-            </FieldFrame>
+            </CellField>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Label>Work days</Label>
               <InfoButton title="Work days" about={[{ text: 'Social jet lag compares your sleep on work days with free days.' }]} />
@@ -129,9 +123,9 @@ export default function LifestyleSettingsScreen() {
             </View>
           </Section>
           <Section title="Steps" about="Steps come from your phone's health store. Leave it empty for no target.">
-            <FieldFrame label="Daily step target">
+            <CellField label="Daily step target">
               <NumberCell si={s.stepTarget ?? undefined} unit={null} locked={false} label="Daily step target" onCommit={(n) => set({ stepTarget: n != null && n > 0 ? Math.round(n) : null })} />
-            </FieldFrame>
+            </CellField>
           </Section>
           <Section title="Body">
             <ToggleRow label="Cycle markers" about="Mark period days so weight changes across your cycle show on the weight chart. Never shared, never seen by an agent." checked={s.cycleMarkersEnabled} onToggle={() => set({ cycleMarkersEnabled: !s.cycleMarkersEnabled })} />

@@ -10,7 +10,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { StatStrip } from '../../../../ui/StatStrip';
@@ -91,7 +91,7 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
           }}
         />
       </View>
-      <FieldFrame label={portion ? `How many ${portion.label.toLowerCase()}` : 'How much'}>
+      <CellField label={portion ? `How many ${portion.label.toLowerCase()}` : 'How much'}>
         <NumberCell
           key={choice}
           si={count == null ? undefined : portion ? count : basisToSI(count, r.basisUnit)}
@@ -102,7 +102,7 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
           onType={(si) => setCount(si == null ? null : portion ? si : siToBasis(si, r.basisUnit))}
           onCommit={(si) => setCount(si == null ? null : portion ? si : siToBasis(si, r.basisUnit))}
         />
-      </FieldFrame>
+      </CellField>
       <Macros v={v} units={units} hide={hide} />
       <PrimaryButton label={amount && amount > 0 ? `Add ${text}` : 'Add'} disabled={!amount || amount <= 0} onPress={add} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>

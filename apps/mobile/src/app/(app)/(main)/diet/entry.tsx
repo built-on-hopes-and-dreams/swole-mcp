@@ -15,7 +15,7 @@ import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Field } from '../../../../ui/Field';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Display, Label } from '../../../../ui/Text';
@@ -103,7 +103,7 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
           <QuickValues values={form.quick as QuickNumbers} units={units} group="entry-quick" onChange={(v) => set('quick', v)} />
         </>
       ) : (
-        <FieldFrame label={entry.portion ? `How many ${entry.portion.label.toLowerCase()}` : 'How much'}>
+        <CellField label={entry.portion ? `How many ${entry.portion.label.toLowerCase()}` : 'How much'}>
           <NumberCell
             si={entry.portion ? form.quantity : basisUnit ? basisToSI(form.quantity, basisUnit) : form.quantity}
             unit={entry.portion || !basisUnit ? null : basisCellUnit(basisUnit, units)}
@@ -112,7 +112,7 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
             label="Amount"
             onCommit={(si) => si != null && si > 0 && set('quantity', entry.portion || !basisUnit ? si : siToBasis(si, basisUnit))}
           />
-        </FieldFrame>
+        </CellField>
       )}
       <TimeField label="Time" value={form.time} onChange={(v) => set('time', v)} start={form.time} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Meal">

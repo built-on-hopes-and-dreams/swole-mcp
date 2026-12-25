@@ -6,7 +6,7 @@ import { seriesKey } from '../../../../features/body/format';
 import type { Series } from '../../../../features/body/rounds';
 import { SiteArt, useTheme } from '../../../../theme/ThemeProvider';
 import { Chip } from '../../../../ui/Chip';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
@@ -47,9 +47,9 @@ export default function TrackedSitesScreen() {
       ) : (
         <View style={{ gap: t.space.xl }}>
           <View style={{ gap: t.space.sm }}>
-            <FieldFrame label="Days between rounds" about="Shows when measurements are due. Leave it empty for no reminder.">
+            <CellField label="Days between rounds" about="Shows when measurements are due. Leave it empty for no reminder.">
               <NumberCell si={s.measurementCadenceDays ?? undefined} unit={null} locked={false} label="Days between measurement rounds" onCommit={(d) => void quiet(engine, 'update_lifestyle_settings', { measurementCadenceDays: d != null && d >= 1 ? Math.round(d) : null })} />
-            </FieldFrame>
+            </CellField>
           </View>
           <View style={{ gap: t.space.lg }}>
             <Kicker>Sites</Kicker>

@@ -16,7 +16,7 @@ import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
 import { Collapsible } from '../../../../ui/Collapsible';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Display, Label } from '../../../../ui/Text';
@@ -147,18 +147,12 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
             <View style={{ flex: 1 }}>{time('Out of bed', 'outOfBed', '07:15', true)}</View>
           </View>
           {time('Started trying to sleep', 'trySleep', '23:15', true)}
-          <View style={{ flexDirection: 'row', gap: t.space.md }}>
-            <View style={{ flex: 1 }}>
-              <FieldFrame label="Awakenings">
-                <NumberCell si={v.awakenings ?? undefined} unit={null} locked={false} label="Awakenings" group="sleep" order={0} onCommit={(n) => f.set('awakenings', n != null && n >= 0 ? Math.round(n) : null)} />
-              </FieldFrame>
-            </View>
-            <View style={{ flex: 1 }}>
-              <FieldFrame label="Minutes awake" about="After first falling asleep. They are taken off your total; without them it reads “up to”.">
-                <NumberCell si={v.awakeMin ?? undefined} unit={null} locked={false} label="Minutes awake" group="sleep" order={1} onCommit={(n) => f.set('awakeMin', n != null && n >= 0 ? Math.round(n) : null)} />
-              </FieldFrame>
-            </View>
-          </View>
+          <CellField label="Awakenings">
+            <NumberCell si={v.awakenings ?? undefined} unit={null} locked={false} label="Awakenings" group="sleep" order={0} onCommit={(n) => f.set('awakenings', n != null && n >= 0 ? Math.round(n) : null)} />
+          </CellField>
+          <CellField label="Minutes awake" about="After first falling asleep. They are taken off your total; without them it reads “up to”.">
+            <NumberCell si={v.awakeMin ?? undefined} unit={null} locked={false} label="Minutes awake" group="sleep" order={1} onCommit={(n) => f.set('awakeMin', n != null && n >= 0 ? Math.round(n) : null)} />
+          </CellField>
         </View>
       </Collapsible>
       <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />

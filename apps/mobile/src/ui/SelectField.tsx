@@ -21,7 +21,6 @@ export function SelectField<V extends string>({
   hint,
   about,
   right,
-  filled,
 }: {
   label: string;
   value: V | null;
@@ -33,8 +32,6 @@ export function SelectField<V extends string>({
   hint?: string;
   /** At the end of the label row (an info button). */
   right?: ReactNode;
-  /** A filled box instead of the underline. */
-  filled?: boolean;
 }) {
   const t = useTheme();
   const open = useOpenPicker();
@@ -63,7 +60,7 @@ export function SelectField<V extends string>({
   };
 
   return (
-    <FieldFrame label={label} about={about} active={isOpen} error={error} hint={hint} right={right} filled={filled} labelRef={labelRef} boxRef={boxRef}>
+    <FieldFrame label={label} about={about} active={isOpen} error={error} hint={hint} right={right} labelRef={labelRef} boxRef={boxRef}>
       <Pressable
         onPress={() => void show()}
         accessibilityRole="button"
@@ -72,7 +69,7 @@ export function SelectField<V extends string>({
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
         {current?.mark ? <SetMark mark={current.mark.text} color={current.mark.color} size={24} /> : null}
-        <Body style={[fieldTextStyle(t), { flex: 1 }, filled && { fontSize: 18, fontWeight: '700' }, !current && { color: t.colors.inkMuted }]} numberOfLines={1}>
+        <Body style={[fieldTextStyle(t), { flex: 1 }, !current && { color: t.colors.inkMuted }]} numberOfLines={1}>
           {current?.label ?? placeholder}
         </Body>
         {current?.detail ? <Label tone="ink">{current.detail}</Label> : null}

@@ -40,7 +40,7 @@ export function SearchField({
         placeholderTextColor={t.colors.inkMuted}
         selectionColor={t.colors.accent}
         cursorColor={t.colors.accent}
-        style={[fieldTextStyle(t), { flex: 1, fontSize: 18 }]}
+        style={[fieldTextStyle(t), { flex: 1 }]}
       />
       {value ? <IconButton glyph="close" size={16} accessibilityLabel="Clear search" onPress={() => onChangeText('')} /> : null}
     </View>

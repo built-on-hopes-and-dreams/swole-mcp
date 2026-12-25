@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { guarded } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
 import { useFoodDay } from '../../../../features/diet/hooks';
@@ -61,6 +61,7 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
     const r = await guarded(() => engine.run('update_meal_slots', { slots: rows.map((x) => ({ ...(x.id ? { id: x.id } : {}), name: x.name.trim(), usualTime: x.time || null })) }));
     if (r) router.back();
   };
+  const { fontScale } = useWindowDimensions();
   return (
     <Screen footer={<PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />}>
       <PageHeader eyebrow="Lifestyle" title="Meal slots" about="The meals your day is split into, in order, with their usual times. A meal you remove keeps the foods already logged in it." />
@@ -68,11 +69,14 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
         {rows.map((r, i) => (
           <View key={r.key} style={{ gap: t.space.sm, paddingBottom: t.space.md, borderBottomWidth: t.effects.hairline, borderColor: t.colors.line }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.sm }}>
-              <View style={{ flex: 2 }}>
-                <Field label="Name" value={r.name} onChangeText={(v) => update(r.key, { name: v })} maxLength={40} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <TimeField label="Usual time" value={r.time} onChange={(v) => update(r.key, { time: v })} start="13:00" optional />
+              {/* Side by side while a time still fits its box at the phone's text size, else one under the other. */}
+              <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
+                <View style={{ flexGrow: 1, flexBasis: 84 * fontScale }}>
+                  <Field label="Name" value={r.name} onChangeText={(v) => update(r.key, { name: v })} maxLength={40} />
+                </View>
+                <View style={{ flexGrow: 1, flexBasis: 54 + 58 * fontScale }}>
+                  <TimeField label="Usual time" value={r.time} onChange={(v) => update(r.key, { time: v })} start="13:00" optional />
+                </View>
               </View>
               <IconButton glyph="trash" accessibilityLabel={`Remove ${r.name}`} disabled={rows.length === 1} onPress={() => setRows((x) => x.filter((y) => y.key !== r.key))} />
             </View>

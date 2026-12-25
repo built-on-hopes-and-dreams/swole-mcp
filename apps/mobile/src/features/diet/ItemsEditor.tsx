@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { DIET, foodOwner, type CommandInput, type Food, type MealItem } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { useTheme } from '../../theme/ThemeProvider';
-import { FieldFrame } from '../../ui/FieldFrame';
+import { CellField } from '../../ui/CellField';
 import { IconButton } from '../../ui/IconButton';
 import { NumberCell } from '../../ui/NumberCell';
 import { SearchField } from '../../ui/SearchField';
@@ -60,7 +60,7 @@ export function ItemsEditor({ engine, items, onChange, units, placeholder }: { e
               <Label>{i.portion ? `× ${i.portion.label} (${basisAmountText(i.portion.basisAmount, unit, units)})` : basisAmountText(i.quantity, unit, units)}</Label>
             </View>
             <View style={{ width: t.size.columns.amount }}>
-              <FieldFrame label={i.portion ? 'How many' : 'How much'}>
+              <CellField stack label={i.portion ? 'How many' : 'How much'}>
                 <NumberCell
                   si={i.portion ? i.quantity : basisToSI(i.quantity, unit)}
                   unit={i.portion ? null : basisCellUnit(unit, units)}
@@ -70,7 +70,7 @@ export function ItemsEditor({ engine, items, onChange, units, placeholder }: { e
                   group="items"
                   onCommit={(si) => si != null && si > 0 && update(i.key, i.portion ? si : siToBasis(si, unit))}
                 />
-              </FieldFrame>
+              </CellField>
             </View>
             <IconButton glyph="trash" accessibilityLabel={`Remove ${f?.current.name ?? 'item'}`} onPress={() => onChange(items.filter((x) => x.key !== i.key))} />
           </View>

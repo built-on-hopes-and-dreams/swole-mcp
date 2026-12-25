@@ -72,7 +72,7 @@ npm run deploy         # manual deploy, same scripts as CI (docs/ci-cd.md)
 
 
 - **Screens name things, they don't explain themselves** (ADR 0073). No rule, limit or how-it-works line under a control: that goes behind the ⓘ (`about`). What can't be changed is a `LockedField`, never a disabled input. Menus are `TileGrid` tiles, an icon and a title.
-- **Reusable UI.** Screens compose components from `apps/mobile/src/ui` (FieldFrame, Field, SelectField, Screen, Masthead, …). Add or extend a kit component instead of styling one-offs, so every feature looks uniform.
+- **Reusable UI.** Screens compose components from `apps/mobile/src/ui` (FieldFrame, Field, SelectField, CellField for numbers, Screen, Masthead, …). Add or extend a kit component instead of styling one-offs, so every feature looks uniform.
 
 
 

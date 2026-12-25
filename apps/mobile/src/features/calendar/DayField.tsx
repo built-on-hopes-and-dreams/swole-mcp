@@ -25,7 +25,7 @@ export function DayField({ label, value, onChange, today, min, error }: { label:
   return (
     <FieldFrame label={label} error={error}>
       <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${label}: ${shown}`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <Body numberOfLines={1} style={[fieldTextStyle(t), { flex: 1, lineHeight: 26 }, !value && { color: t.colors.inkMuted }]}>
+        <Body numberOfLines={1} style={[fieldTextStyle(t), { flex: 1, lineHeight: 22 }, !value && { color: t.colors.inkMuted }]}>
           {shown}
         </Body>
         <Glyph name="calendar" size={18} color={t.colors.inkMuted} />

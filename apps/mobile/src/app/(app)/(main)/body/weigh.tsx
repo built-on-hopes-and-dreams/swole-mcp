@@ -17,7 +17,7 @@ import { PrimaryButton } from '../../../../ui/Button';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Field } from '../../../../ui/Field';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Display, Label } from '../../../../ui/Text';
@@ -107,9 +107,9 @@ function ReadingForm({ saved }: { saved: { value: BodyMeasurement; version: stri
           onDiscard={() => drawer.close()}
         />
       ) : null}
-      <FieldFrame label={`${siteLabel({ kind, side, pose })} (${UNITS[unit].symbol})`}>
+      <CellField label={`${siteLabel({ kind, side, pose })} (${UNITS[unit].symbol})`}>
         <NumberCell si={f.form.value ?? undefined} unit={unit} locked={false} label={siteLabel({ kind, side, pose })} group="weigh" order={0} onCommit={(si) => f.set('value', si != null && si > 0 ? si : null)} />
-      </FieldFrame>
+      </CellField>
       <Label>{last ? `Last: ${measurementText(units, kind, last.value, hide)}, ${dayInWords(dayOfAt(last.at))} at ${clock(clockOf(last.at))}` : saved ? ' ' : 'Your first weigh-in.'}</Label>
       <TimeField label={`Time, ${dayInWords(day)}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
       <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} placeholder={kind === 'weight' ? 'After a salty dinner, new scale…' : undefined} />

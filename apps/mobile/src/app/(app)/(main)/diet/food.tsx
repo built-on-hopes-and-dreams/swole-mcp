@@ -18,7 +18,7 @@ import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
 import { Collapsible } from '../../../../ui/Collapsible';
 import { Field } from '../../../../ui/Field';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { IconButton } from '../../../../ui/IconButton';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -251,7 +251,7 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
     const highlight = read.has(id);
     return (
       <View key={id} style={{ flexBasis: t.size.columns.two, flexGrow: 1 }}>
-        <FieldFrame label={`${def.label} (${unit})${highlight ? ` · ${readFrom}, check it` : ''}`} active={highlight} error={id === 'energy_j' && tried ? energyError : null}>
+        <CellField stack label={`${def.label} (${unit})${highlight ? ` · ${readFrom}, check it` : ''}`} active={highlight} error={id === 'energy_j' && tried ? energyError : null}>
           <NumberCell
             si={form.values[id]}
             unit={def.unit === 'J' ? units.energy : null}
@@ -262,7 +262,7 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
             order={order}
             onCommit={(si) => set('values', { ...form.values, [id]: si ?? undefined })}
           />
-        </FieldFrame>
+        </CellField>
       </View>
     );
   };
@@ -316,7 +316,7 @@ function Portions({ form, set, units }: { form: Form; set: SetField; units: Diet
             <IconButton glyph="trash" accessibilityLabel={`Remove ${p.label || 'portion'}`} onPress={() => set('portions', form.portions.filter((x) => x.key !== p.key))} />
           </View>
           <Field label="Label" value={p.label} onChangeText={(v) => update(p.key, { label: v })} maxLength={40} />
-          <FieldFrame label={form.kind === 'recipe' ? 'Servings or grams it is' : 'How much it is'}>
+          <CellField label={form.kind === 'recipe' ? 'Servings or grams it is' : 'How much it is'}>
             <NumberCell
               si={basisToSI(p.basisAmount, form.kind === 'recipe' ? (form.cooked === 'yield' ? 'g' : 'unit') : form.basisUnit)}
               unit={form.kind === 'recipe' ? (form.cooked === 'yield' ? units.food : null) : basisCellUnit(form.basisUnit, units)}
@@ -325,7 +325,7 @@ function Portions({ form, set, units }: { form: Form; set: SetField; units: Diet
               label="Portion amount"
               onCommit={(si) => si != null && si > 0 && update(p.key, { basisAmount: siToBasis(si, form.kind === 'recipe' ? (form.cooked === 'yield' ? 'g' : 'unit') : form.basisUnit) })}
             />
-          </FieldFrame>
+          </CellField>
         </View>
       ))}
       <TextButton label="Add a portion" glyph="plus" onPress={() => set('portions', [...form.portions, { key: k(), measureId: null, label: '', basisAmount: form.kind === 'recipe' ? 1 : form.basisAmount }])} />
@@ -396,13 +396,13 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
         <Chip label="Servings" active={form.cooked === 'servings'} onPress={() => set('cooked', 'servings')} />
         <Chip label="Cooked weight" active={form.cooked === 'yield'} onPress={() => set('cooked', 'yield')} />
       </View>
-      <FieldFrame label={form.cooked === 'yield' ? 'The cooked pot weighs' : 'Servings'}>
+      <CellField label={form.cooked === 'yield' ? 'The cooked pot weighs' : 'Servings'}>
         {form.cooked === 'yield' ? (
           <NumberCell key="yield" si={form.yieldG ?? undefined} unit={units.food} locked={false} label="Cooked weight" onCommit={(si) => set('yieldG', si != null && si > 0 ? si : null)} />
         ) : (
           <NumberCell key="servings" si={form.servings ?? undefined} unit={null} fraction locked={false} label="Servings" onCommit={(si) => set('servings', si != null && si > 0 ? si : null)} />
         )}
-      </FieldFrame>
+      </CellField>
       {preview ? (
         <View style={{ gap: t.space.xs }}>
           <Label>{form.cooked === 'yield' ? `Per 100 g cooked` : 'Per serving'}</Label>

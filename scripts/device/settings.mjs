@@ -147,6 +147,26 @@ await use(async () => {
     await show('new-exercise', '/exercise/edit', /^Lifts your body weight$/i);
   });
 
+  await part('inputs', async () => {
+    // Being edited: the outline alone says which one.
+    go('/profile/account');
+    await find(/^Username is locked/);
+    await wait(1200);
+    tap(seen().find((n) => n.kind.includes('EditText')));
+    await wait(1800);
+    picture('input-focused');
+    back();
+    await wait(800);
+    await show('weigh-in', '/body/weigh', /^Weight \(/);
+    await show('body-fat', '/body/fat', /^Body fat \(%\)$/);
+    await show('sleep-log', '/sleep/log', /^Woke up$/);
+    await show('food-new', '/diet/food', /^Values$/i);
+    await down('food-new-2');
+    await show('targets', '/diet/targets', /^Protein/);
+    await down('targets-2');
+    await show('routine-new', '/routine/edit', /^Name$/i);
+  });
+
   // A small phone read by someone who needs large text: nothing may be cut off or run out of the screen.
   await part('narrow, with large text', async () => {
     const density = sh('wm', 'density').match(/(\d+)/)[1];
@@ -160,6 +180,7 @@ await use(async () => {
       await down('narrow-units-2', 0.4);
       await show('narrow-measure', '/body/measure', /^Weight \(/);
       await show('narrow-lifestyle-settings', '/profile/lifestyle', /^Meal slots$/);
+      await show('narrow-meal-slots', '/profile/meal-slots', /^Breakfast$/i);
       await show('narrow-privacy', '/social/privacy', /^Private$/);
     } finally {
       sh('settings', 'put', 'system', 'font_scale', '1.0');
@@ -199,6 +220,10 @@ await use(async () => {
     await find(/^Height$/);
     await wait(1500);
     picture('onboarding-3');
+    // Wrong or missing: each says so in words, in its outline too.
+    tap(await find(/^Start lifting$/i));
+    await wait(1500);
+    picture('onboarding-3-errors');
     for (const [i, text] of ['178', '78', '12', '04', '1998'].entries()) await type(i, text);
     tap(await scrollTo(/^Sex: /, 0.3));
     await wait(1200);

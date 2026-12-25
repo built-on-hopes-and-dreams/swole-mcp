@@ -14,7 +14,7 @@ import { useProfile } from '../../../../features/profile/data';
 import { SiteArt, useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
@@ -66,9 +66,9 @@ export default function MeasureScreen() {
               <View key={seriesKey(r)} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
                 <SiteArt site={r.kind} size={t.size.sitePicture} color={t.colors.inkMuted} mark={t.colors.accent} side={r.side === 'none' ? undefined : r.side} />
                 <View style={{ flex: 1, gap: t.space.xs }}>
-                  <FieldFrame label={`${siteLabel(r)} (${UNITS[unit].symbol})`}>
+                  <CellField label={`${siteLabel(r)} (${UNITS[unit].symbol})`}>
                     <NumberCell si={values[seriesKey(r)]} unit={unit} locked={false} label={siteLabel(r)} group="tape" order={i} onCommit={(si) => setValues((v) => { const n = { ...v }; if (si != null && si > 0) n[seriesKey(r)] = si; else delete n[seriesKey(r)]; return n; })} />
-                  </FieldFrame>
+                  </CellField>
                   <Label>{prev ? `Last: ${measurementText(units, r.kind, prev.value, hide)}, ${dayInWords(dayOfAt(prev.at))}` : ' '}</Label>
                 </View>
               </View>

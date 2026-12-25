@@ -5,9 +5,10 @@ import { InfoButton } from './InfoButton';
 import { Body, Label } from './Text';
 
 /**
- * The one look every form input shares: mono label on top, underlined (or filled) value box, then a hint or
- * error line. Field, SelectField, QuantityField and DateField all render through this, so a theme
- * change (or a design change) touches one file.
+ * The one look every form input shares: label on top, a filled value box with no line under it (the look of
+ * the value cells), then a hint or error line. The box's outline shows only what needs seeing: the accent
+ * while it is being edited, danger while it is wrong. Field, SelectField, DateField, DurationField and
+ * TimeField all render through this; a number is a cell, not a box (ui/CellField).
  */
 export function FieldFrame({
   label,
@@ -18,7 +19,6 @@ export function FieldFrame({
   right,
   labelRef,
   boxRef,
-  filled,
   children,
 }: PropsWithChildren<{
   label: string;
@@ -31,8 +31,6 @@ export function FieldFrame({
   right?: ReactNode;
   labelRef?: Ref<ComponentRef<typeof View>>;
   boxRef?: Ref<ComponentRef<typeof View>>;
-  /** A filled box, like the value cells beside it, instead of the underline. */
-  filled?: boolean;
 }>) {
   const t = useTheme();
   return (
@@ -46,7 +44,7 @@ export function FieldFrame({
         </View>
         {right}
       </View>
-      <View ref={boxRef} collapsable={false} style={fieldBoxStyle(t, { active, error: !!error, filled })}>
+      <View ref={boxRef} collapsable={false} style={fieldBoxStyle(t, { active, error: !!error })}>
         {children}
       </View>
       {error ? (
@@ -58,19 +56,25 @@ export function FieldFrame({
   );
 }
 
-export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean; filled?: boolean }): ViewStyle => ({
+/** An input's outline: danger while it is wrong, also while it is edited; the accent while edited; else none. */
+export const outline = (t: Theme, s: { active?: boolean; error?: boolean }) => (s.error ? t.colors.danger : s.active ? t.colors.accent : 'transparent');
+
+export const fieldBoxStyle = (t: Theme, s: { active?: boolean; error?: boolean }): ViewStyle => ({
   flexDirection: 'row',
   alignItems: 'center',
   gap: t.space.sm,
-  minHeight: 48,
-  ...(s.filled
-    ? { paddingHorizontal: t.space.md, borderRadius: t.radius.sm, backgroundColor: t.colors.raised, borderWidth: t.effects.stroke, borderColor: s.error ? t.colors.danger : s.active ? t.colors.accent : 'transparent' }
-    : { borderBottomWidth: s.active ? 2 : 1, borderBottomColor: s.error ? t.colors.danger : s.active ? t.colors.accent : t.colors.edge }),
+  minHeight: 44,
+  paddingHorizontal: 12,
+  borderRadius: t.radius.sm,
+  backgroundColor: t.colors.raised,
+  borderWidth: t.effects.stroke,
+  borderColor: outline(t, s),
 });
 
 export const fieldTextStyle = (t: Theme): TextStyle => ({
   fontFamily: t.fonts.body,
-  fontSize: 20,
+  fontWeight: '600',
+  fontSize: 16,
   color: t.colors.ink,
   paddingVertical: t.space.sm,
 });

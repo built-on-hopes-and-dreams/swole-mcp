@@ -15,7 +15,7 @@ export type FieldProps = TextInputProps & {
   ref?: Ref<ComponentRef<typeof TextInput>>;
 };
 
-/** Text input in the shared field frame; the rule lights up in the accent on focus. */
+/** Text input in the shared field frame; its outline lights up in the accent on focus. */
 export function Field({ label, about, hint, error, right, leading, trailing, ref, editable = true, ...p }: FieldProps) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);

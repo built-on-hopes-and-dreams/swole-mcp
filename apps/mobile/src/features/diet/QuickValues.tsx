@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { UNITS, type NutrientId } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
-import { FieldFrame } from '../../ui/FieldFrame';
+import { CellField } from '../../ui/CellField';
 import { NumberCell } from '../../ui/NumberCell';
 import type { DietUnits } from './format';
 
@@ -25,15 +25,15 @@ export function QuickValues({ values, units, group, onChange }: { values: QuickN
   const set = (id: NutrientId, v: number | null) => onChange({ ...values, [id]: v ?? undefined });
   return (
     <>
-      <FieldFrame label={`Energy (${UNITS[units.energy].symbol})`}>
+      <CellField label={`Energy (${UNITS[units.energy].symbol})`}>
         <NumberCell si={values.energy_j} unit={units.energy} locked={false} label="Energy" group={group} order={0} onCommit={(si) => set('energy_j', si)} />
-      </FieldFrame>
+      </CellField>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>
         {GRAMS.map((g, i) => (
           <View key={g.id} style={{ flexBasis: t.size.columns.two, flexGrow: 1 }}>
-            <FieldFrame label={g.label}>
+            <CellField stack label={g.label}>
               <NumberCell si={values[g.id]} unit={null} fraction locked={false} label={g.label} group={group} order={i + 1} onCommit={(si) => set(g.id, si)} />
-            </FieldFrame>
+            </CellField>
           </View>
         ))}
       </View>

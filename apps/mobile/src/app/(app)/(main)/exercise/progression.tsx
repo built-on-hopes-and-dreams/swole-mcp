@@ -134,7 +134,6 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
 
           <SelectField<ProgressionStyle>
             label="Progression type"
-            filled
             options={stylesOf(ex).map((s) => ({ value: s, label: typeName(s, f.climb), sub: typeMoves(s, f.climb, ex) }))}
             value={f.style}
             onChange={(style) => setForm(restyled(f, style, ex, units, display))}
@@ -148,8 +147,7 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
           {climbs.length > 1 ? (
             <SelectField<ClimbMetric>
               label="Metric"
-              filled
-              options={climbs.map((m) => ({ value: m, label: metric(m).label }))}
+                options={climbs.map((m) => ({ value: m, label: metric(m).label }))}
               value={f.climb}
               // Another column: its numbers mean nothing here, so its own usual ones come in.
               onChange={(climb) => setForm({ ...restyled({ ...f, climb, from: null, to: null, step: null }, f.style, ex, units, display), sets: f.sets.map((s) => ({ ...s, climb: null })) })}
@@ -213,7 +211,7 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
 /** One number of the rule: a length on the wheels, anything else on the pad. */
 function Cell({ label, value, unit, order, onChange }: { label: string; value: number | null; unit: UnitId | null; order: number; onChange: (v: number | null) => void }) {
   return (
-    <ValueCell clock={unit === 'clock'}>
+    <ValueCell wide={unit === 'clock'}>
       <NumberCell si={value ?? undefined} unit={unit} locked={false} placeholder="–" label={label} group="rule" order={order} onCommit={(v) => onChange(v && v > 0 ? v : null)} />
     </ValueCell>
   );

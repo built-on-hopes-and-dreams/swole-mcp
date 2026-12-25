@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { UNITS, joinToSI, splitSI, type Unit, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
-import { FieldFrame, fieldTextStyle } from './FieldFrame';
+import { FIXED_TEXT_MAX, VALUE_W_WIDE } from './cellSize';
+import { fieldBoxStyle, fieldTextStyle } from './FieldFrame';
+import { SettingRow } from './SettingRow';
 import { Label } from './Text';
 
 const toText = (n: number | undefined) => (n === undefined || Number.isNaN(n) ? '' : String(n));
@@ -24,7 +26,7 @@ function clean(raw: string, part: { decimals: number; max?: number }): string {
 
 /**
  * A measurement typed in the user's unit and reported in SI. Compound units (ft + in, st + lb)
- * render one box per part. The typed text is the source of truth while editing — we never
+ * render one box per part, beside the name as every number in a form is. The typed text is the source of truth while editing — we never
  * re-derive it from SI mid-edit, so values don't drift through rounding. Key it by unit so a unit
  * change starts from the converted value.
  */
@@ -34,7 +36,6 @@ export function QuantityField({
   valueSI,
   onChangeSI,
   error,
-  hint,
   about,
 }: {
   label: string;
@@ -42,7 +43,6 @@ export function QuantityField({
   valueSI: number | null;
   onChangeSI: (si: number | null) => void;
   error?: string | null;
-  hint?: string;
   about?: string;
 }) {
   const t = useTheme();
@@ -67,9 +67,9 @@ export function QuantityField({
   };
 
   return (
-    <FieldFrame label={label} about={about} active={focused >= 0} error={error} hint={hint}>
+    <SettingRow label={label} about={about} error={error}>
       {parts.map((p, i) => (
-        <View key={p.symbol} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        <View key={p.symbol} style={[fieldBoxStyle(t, { active: focused === i, error: !!error }), { width: VALUE_W_WIDE, gap: t.space.xs }]}>
           <TextInput
             value={texts[i]}
             onChangeText={(x) => update(i, x)}
@@ -80,12 +80,13 @@ export function QuantityField({
             placeholderTextColor={t.colors.inkMuted}
             selectionColor={t.colors.accent}
             cursorColor={t.colors.accent}
+            maxFontSizeMultiplier={FIXED_TEXT_MAX}
             accessibilityLabel={`${label} ${p.symbol}`}
-            style={[fieldTextStyle(t), { flex: 1, fontVariant: ['tabular-nums'] }]}
+            style={[fieldTextStyle(t), { flex: 1, paddingHorizontal: 0, fontVariant: ['tabular-nums'] }]}
           />
-          <Label tone={focused === i ? 'accent' : 'muted'}>{p.symbol}</Label>
+          <Label tone={focused === i ? 'accent' : 'muted'} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{p.symbol}</Label>
         </View>
       ))}
-    </FieldFrame>
+    </SettingRow>
   );
 }

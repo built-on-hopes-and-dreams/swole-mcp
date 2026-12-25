@@ -15,7 +15,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { Field } from '../../../../ui/Field';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { IconButton } from '../../../../ui/IconButton';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { PageHeader } from '../../../../ui/PageHeader';
@@ -141,7 +141,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
                     <View style={{ flex: 1 }}>
-                      <FieldFrame label={portion ? `How many (${portion.label})` : 'How much'}>
+                      <CellField label={portion ? `How many (${portion.label})` : 'How much'}>
                         <NumberCell
                           key={`${d.key}-${d.pick}`}
                           si={portion ? d.quantity : basisToSI(d.quantity, f.basisUnit)}
@@ -152,7 +152,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
                           group="describe"
                           onCommit={(si) => si != null && si > 0 && update(d.key, { quantity: portion ? si : siToBasis(si, f.basisUnit), check: false })}
                         />
-                      </FieldFrame>
+                      </CellField>
                     </View>
                     <Label>{`${basisAmountText(amount, f.basisUnit, units)}${energy == null ? '' : ` · ${energyText(energy, units.energy, hide)}`}`}</Label>
                   </View>

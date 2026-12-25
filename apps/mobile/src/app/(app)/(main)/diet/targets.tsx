@@ -29,7 +29,7 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { Card } from '../../../../ui/Card';
 import { GhostButton, PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { PageHeader } from '../../../../ui/PageHeader';
 import { Screen } from '../../../../ui/Screen';
@@ -207,7 +207,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
   };
   const cell = (k: DayKind, key: keyof DayTargets, label: string) => (
     <View key={key} style={{ flexBasis: t.size.columns.two, flexGrow: 1 }}>
-      <FieldFrame label={label}>
+      <CellField stack label={label}>
         <NumberCell
           si={key === 'waterM3' ? (targets[k].waterM3 ?? undefined) : targets[k][key] || undefined}
           unit={key === 'energyJ' ? units.energy : key === 'waterM3' ? (units.fluid === 'fl_oz' ? 'fl_oz' : 'ml') : null}
@@ -217,7 +217,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
           group={`plan-${k}`}
           onCommit={(si) => setDay(k, key, si)}
         />
-      </FieldFrame>
+      </CellField>
     </View>
   );
   return (
@@ -239,13 +239,13 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         {phase !== 'maintain' && hide ? (
           <Label>{`Rate: ${phase === 'cut' ? 'losing' : 'gaining'} weight at the proposed rate (the figure is hidden by Hide numbers).`}</Label>
         ) : phase !== 'maintain' ? (
-          <FieldFrame label={`Rate a week (${UNITS[resolved.body_mass].symbol}), ${phase === 'cut' ? 'loss' : 'gain'}`}>
+          <CellField label={`Rate a week (${UNITS[resolved.body_mass].symbol}), ${phase === 'cut' ? 'loss' : 'gain'}`}>
             <NumberCell si={rate == null ? (result ? Math.abs(result.rateKgPerWeek) : undefined) : Math.abs(rate)} unit={resolved.body_mass} locked={false} label="Rate a week" onCommit={(si) => setRate(si)} />
-          </FieldFrame>
+          </CellField>
         ) : null}
-        <FieldFrame label={`Protein (g per kg, ${TARGETS.proteinRangePerKg[0]}–${TARGETS.proteinRangePerKg[1]})`}>
+        <CellField label={`Protein (g per kg, ${TARGETS.proteinRangePerKg[0]}–${TARGETS.proteinRangePerKg[1]})`}>
           <NumberCell si={proteinPerKg ?? undefined} unit={null} fraction locked={false} placeholder={String(phase === 'cut' ? TARGETS.proteinPerKgCut : TARGETS.proteinPerKg)} label="Protein per kg" onCommit={(si) => setProteinPerKg(si)} />
-        </FieldFrame>
+        </CellField>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
           <Chip label="Mifflin–St Jeor" active={method === 'mifflin_st_jeor'} onPress={() => setMethod('mifflin_st_jeor')} />
           {result?.katchMcArdleOffered || method === 'katch_mcardle' ? <Chip label="Katch–McArdle" active={method === 'katch_mcardle'} onPress={() => setMethod('katch_mcardle')} /> : null}

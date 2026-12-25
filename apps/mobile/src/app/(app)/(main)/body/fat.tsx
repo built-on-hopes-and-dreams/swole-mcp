@@ -15,7 +15,7 @@ import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Field } from '../../../../ui/Field';
-import { FieldFrame } from '../../../../ui/FieldFrame';
+import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { Display, Label } from '../../../../ui/Text';
@@ -99,9 +99,9 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
           onDiscard={() => drawer.close()}
         />
       ) : null}
-      <FieldFrame label="Body fat (%)" about="Methods disagree by several points, so each is charted on its own.">
+      <CellField label="Body fat (%)" about="Methods disagree by several points, so each is charted on its own.">
         <NumberCell si={f.form.percent ?? undefined} unit={null} fraction locked={false} label="Body fat percent" group="fat" order={0} onCommit={(v) => f.set('percent', v != null && v > 0 ? v : null)} />
-      </FieldFrame>
+      </CellField>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }} accessibilityLabel="Method">
         {BODY_FAT_METHODS.map((m) => (
           <Chip key={m} label={METHOD_LABEL[m] ?? m} active={f.form.method === m} onPress={() => f.set('method', m)} />

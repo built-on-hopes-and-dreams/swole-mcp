@@ -52,7 +52,7 @@ export function TimeField({
         accessibilityState={{ expanded: isOpen }}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}
       >
-        <Body numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[fieldTextStyle(t), { flex: 1, lineHeight: 26, fontVariant: ['tabular-nums'] }, !value && { color: t.colors.inkMuted }]}>
+        <Body numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={[fieldTextStyle(t), { flex: 1, lineHeight: 22, fontVariant: ['tabular-nums'] }, !value && { color: t.colors.inkMuted }]}>
           {shown}
         </Body>
         <Glyph name="chevron.down" size={18} color={isOpen ? t.colors.accent : t.colors.inkMuted} />

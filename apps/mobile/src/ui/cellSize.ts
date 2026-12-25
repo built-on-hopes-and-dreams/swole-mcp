@@ -11,6 +11,6 @@ export const FIXED_TEXT_MAX = 1.4;
 export const TWO_LINE_TEXT_MAX = 1.2;
 /** A native field's font size within that (it takes the phone's text size itself). */
 export const cellFontSize = (size: number, fontScale: number) => (size * Math.min(fontScale, FIXED_TEXT_MAX)) / fontScale;
-/** Width of one value in a settings row (ui/SettingRow), so the cells of a form line up; a length of time ("1:02:30") needs more. */
+/** Width of one value in a settings row (ui/SettingRow), so the cells of a form line up; a length of time ("1:02:30") or a measurement ("5 10.1") needs more. */
 export const VALUE_W = 72;
-export const VALUE_W_CLOCK = 96;
+export const VALUE_W_WIDE = 96;

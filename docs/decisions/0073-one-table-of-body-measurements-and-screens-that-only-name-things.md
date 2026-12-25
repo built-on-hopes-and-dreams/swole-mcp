@@ -28,6 +28,9 @@ the progression screen the day before: screens explained their rules in lines un
 - **A screen names things; what they mean is behind an ⓘ** (`about` on `PageHeader`, `Section`, `FieldFrame` and its fields, `ToggleRow`, `ChipChoice`). Lines in
   view say something of the user's: a value, a date, an error, what they are about to agree to (an agent's permissions, a consent).
 - **Nothing is a disabled input.** What can't be changed is plain text with a lock (`LockedField`, `Lock`); holding the lock shows why.
+- **Inputs have no line under them.** Text, choices, dates and times sit in one filled box (`FieldFrame`); a number is a value cell only as wide as it needs, beside
+  its name (`CellField`, `SettingRow`) or under it in a grid (`stack`). The box's outline appears for two things only: the accent while editing, danger while wrong
+  (with the reason in words).
 - **Menus are tiles** (`TileGrid`): an icon and a title. The same grid shows facts with a value (units), flat; a tile is filled only when it can be pressed.
   Columns follow the width and the text size (`tileLayout`): two on a phone, since a third would cut "measurements" at 360 dp.
 - **`NavRow`** is the title first, an icon for an action or a place, and a `detail` only for what tells the user's own things apart.
