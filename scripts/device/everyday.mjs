@@ -271,6 +271,9 @@ await use(async () => {
     await wait(1200);
     await submit(/^Save$/);
     await shows(/^Give it a name$/, 'the form does not answer after its list was closed with Back');
+    // Left open, its Save would be found under the panels that follow.
+    back();
+    await left(/^New timer$/);
   });
 
   await part('offline and back', async () => {
@@ -284,7 +287,7 @@ await use(async () => {
       go('/body/weigh');
       await write(/^Weight$/, '80.2');
       await submit(/^Save$/);
-      await wait(2000);
+      await left(/^Weight \(/);
       go('/library/exercises');
       await write(/^Search exercises$/, 'Made offline');
       await find(/^Made offline$/);

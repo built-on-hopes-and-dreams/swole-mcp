@@ -110,7 +110,11 @@ export async function type(nth, text) {
     if (b?.focused) {
       if (b.text) sh('input', 'keyevent', '123', ...Array(b.text.length + 2).fill('67'));
       // `input text` writes a space as %s.
-      sh('input', 'text', text.replaceAll(' ', '%s'));
+      // All at once first; a page that draws slowly loses letters that come faster than any finger: then a few at a time.
+      for (const some of i < 3 ? [text] : text.match(/.{1,3}/gs)) {
+        sh('input', 'text', some.replaceAll(' ', '%s'));
+        if (i >= 3) await wait(500);
+      }
       await wait(900);
       // A password shows as dots, as many as there are letters, the last one plain for a moment.
       const got = box()?.text ?? '';
