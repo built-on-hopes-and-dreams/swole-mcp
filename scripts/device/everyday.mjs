@@ -97,9 +97,13 @@ await use(async () => {
         await submit(/^Save$/);
         await wait(1500);
         picture('exercise-says-what-is-missing');
-        await shows(/^Pick at least one main muscle$/, 'Save does not say what is missing');
-        await shows(/^Chest$/, 'the page did not go to what is missing');
+        await shows(/^Add at least one muscle$/, 'Save does not say what is missing');
+        await press(/^Add muscles$/);
         await press(/^Chest$/);
+        await press(/^Triceps$/);
+        await press(/^Done$/);
+        await wait(1200);
+        await shows(/^Triceps, percent of the effort/, 'the muscles are not on the form');
         await submit(/^Save$/);
         await left(/^New exercise$/);
       },

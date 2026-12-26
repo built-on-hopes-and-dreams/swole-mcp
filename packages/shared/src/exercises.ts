@@ -312,32 +312,6 @@ export function pickFromColumns(e: Pick<Exercise, 'metrics' | 'bodyFraction'>): 
 export const structuralSetTypes = (oneSideAtATime: boolean): SetTypeId[] =>
   oneSideAtATime ? ['warmup', 'main', 'left', 'right', 'cooldown'] : ['warmup', 'main', 'cooldown'];
 
-/**
- * Muscle shares from a user's pick: primary muscles take twice the share of secondary ones.
- * Slugs may be groups (Chest) or single muscles; stats split a group over its muscles.
- */
-export function sharesFromPick(primary: readonly string[], secondary: readonly string[]): { slug: string; share: number }[] {
-  const sec = secondary.filter((s) => !primary.includes(s));
-  const total = primary.length * 2 + sec.length;
-  if (total === 0) return [];
-  const raw = [...primary.map((slug) => ({ slug, w: 2 })), ...sec.map((slug) => ({ slug, w: 1 }))];
-  const shares = raw.map(({ slug, w }) => ({ slug, share: Math.round((w / total) * 1000) / 1000 }));
-  // Rounding: give the remainder to the first muscle so shares sum to exactly 1.
-  const rest = 1 - shares.reduce((s, x) => s + x.share, 0);
-  shares[0]!.share = Math.round((shares[0]!.share + rest) * 1000) / 1000;
-  return shares;
-}
-
-/** Inverse of `sharesFromPick`: the biggest share(s) are primary, the rest secondary. */
-export function pickFromShares(muscles: readonly { slug: string; share: number }[]): { primary: string[]; secondary: string[] } {
-  if (muscles.length === 0) return { primary: [], secondary: [] };
-  const max = Math.max(...muscles.map((m) => m.share));
-  return {
-    primary: muscles.filter((m) => m.share >= max * 0.75).map((m) => m.slug),
-    secondary: muscles.filter((m) => m.share < max * 0.75).map((m) => m.slug),
-  };
-}
-
 // ── catalogue source → exercise ───────────────────────────────────────────────
 
 /** One row of data/exercises/exercises.json (free-exercise-db + researched muscle shares). */

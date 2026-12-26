@@ -10,7 +10,6 @@ import {
   droppedMetrics,
   exerciseEdits,
   exercisePrefSchema,
-  sharesFromPick,
   structuralSetTypes,
   type CategoryId,
   type CustomColumnsPick,
@@ -48,17 +47,12 @@ export interface CustomExerciseInput {
   /** What each set records (any mix of columns) and how much body weight the move lifts. */
   columns: CustomColumnsPick;
   oneSideAtATime: boolean;
-  primary: readonly string[];
-  secondary: readonly string[];
+  /** How the work splits over its muscles: shares that sum to 1. */
+  muscles: MuscleAllocation;
   equipment: readonly EquipmentId[];
   description: string;
   /** Which joint moves and how (kept as it was when left out). */
   movementPattern?: MovementPatternId;
-  /**
-   * Exact muscle shares to save instead of the primary/secondary split: those of the catalogue
-   * exercise the assistant matched (ADR 0027), used only while the user keeps its muscle choice.
-   */
-  muscles?: MuscleAllocation;
   /** The categories the user (or the assistant's fill) set; left out, what is logged decides them. */
   categories?: readonly CategoryId[];
 }
@@ -111,7 +105,7 @@ export function customFromForm(input: CustomExerciseInput, old: CustomExercise |
     ...(old ?? {}),
     id,
     name: input.name,
-    muscles: input.muscles ?? sharesFromPick(input.primary, input.secondary),
+    muscles: input.muscles,
     movementPattern: input.movementPattern ?? old?.movementPattern ?? 'other',
     bodyFraction: old && bodyShareOf(old.bodyFraction) === input.columns.body ? old.bodyFraction : cols.bodyFraction,
     categories: input.categories ? [...input.categories] : cols.categories,

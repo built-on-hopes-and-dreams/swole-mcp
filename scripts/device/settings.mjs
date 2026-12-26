@@ -144,7 +144,7 @@ await use(async () => {
     await show('start-list', '/workout/start', /^Empty workout$/);
     await show('exercise-progression-row', '/exercise/cat-bench', /BENCH PRESS/i);
     await show('timer-edit-about', '/workout/timer-edit', /^Mode$/);
-    await show('new-exercise', '/exercise/edit', /^Lifts your body weight$/i);
+    await show('new-exercise', '/exercise/edit', /^Add muscles$/i);
   });
 
   await part('inputs', async () => {

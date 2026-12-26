@@ -63,7 +63,7 @@ test('library merges the catalogue, later releases and own exercises', async () 
   assert.deepEqual(library.all().map((e) => e.id), ['cat-bench', 'cat-plank', 'cat-pullup']);
   release(engine, 2, [ex('cat-bench', { name: 'Bench press' }), ex('cat-new')], [ex('cat-plank', { metrics: ['duration'] })]);
   assert.equal(engine.catalogRev('exercises'), 2);
-  const mine = await library.saveCustom({ name: 'Cable fly', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: ['cable'], description: '' });
+  const mine = await library.saveCustom({ name: 'Cable fly', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, muscles: [{ slug: 'chest', share: 1 }], equipment: ['cable'], description: '' });
   assert.deepEqual(library.all().map((e) => e.name), ['Bench press', 'Cable fly', 'cat-new', 'cat-pullup']);
   assert.equal(library.get('cat-plank')?.deleted, true, 'retired exercise still resolves for history');
   assert.equal(library.get(mine.id)?.custom, true);
@@ -85,7 +85,7 @@ test('exercises retired from the catalogue stay known, as deleted', () => {
 
 test('saving an own exercise sends only what changed since the form was filled; a deleted one kept open comes back', async () => {
   const { engine, library } = setup();
-  const form: CustomExerciseInput = { name: 'Landmine press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: ['barbell'], description: '' };
+  const form: CustomExerciseInput = { name: 'Landmine press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, muscles: [{ slug: 'chest', share: 1 }], equipment: ['barbell'], description: '' };
   const mine = await library.saveCustom(form);
   const base = library.own(mine.id)!;
   await library.saveCustom({ ...form, id: mine.id, description: 'Elbows in' }, base);
@@ -101,7 +101,7 @@ test('saving an own exercise sends only what changed since the form was filled; 
 
 test('removing a column from your own exercise removes its saved unit', async () => {
   const { library } = setup();
-  const form: CustomExerciseInput = { name: 'Sled', columns: { metrics: ['load', 'distance'], body: 'none' }, oneSideAtATime: false, primary: ['quads'], secondary: [], equipment: [], description: '' };
+  const form: CustomExerciseInput = { name: 'Sled', columns: { metrics: ['load', 'distance'], body: 'none' }, oneSideAtATime: false, muscles: [{ slug: 'quads', share: 1 }], equipment: [], description: '' };
   const mine = await library.saveCustom(form);
   await library.setPref(mine.id, { units: { load: 'lb', distance: 'mi' }, note: 'Low handles' });
   await library.saveCustom({ ...form, id: mine.id, columns: { metrics: ['distance'], body: 'none' } });
@@ -112,7 +112,7 @@ test('removing a column from your own exercise removes its saved unit', async ()
 test('stats stay equal to a full rebuild through every way the facts or workouts change', async () => {
   const { engine, library } = setup();
   let mass: number | null = 80;
-  const mine = await library.saveCustom({ name: 'Dip', columns: { metrics: ['load', 'reps'], body: 'full' }, oneSideAtATime: false, primary: ['triceps'], secondary: ['chest'], equipment: [], description: '' });
+  const mine = await library.saveCustom({ name: 'Dip', columns: { metrics: ['load', 'reps'], body: 'full' }, oneSideAtATime: false, muscles: [{ slug: 'triceps', share: 0.667 }, { slug: 'chest', share: 0.333 }], equipment: [], description: '' });
   await logWorkout(engine, [
     { exerciseId: 'cat-bench', sets: [{ load: 100, reps: 5 }, { load: 90, reps: 8 }] },
     { exerciseId: 'cat-pullup', sets: [{ added_load: 0, reps: 10 }] },
@@ -127,7 +127,7 @@ test('stats stay equal to a full rebuild through every way the facts or workouts
   assertFresh(engine, library, mass, 'after a catalogue release');
 
   // 2. An edit of an own exercise (bodyweight → plain reps).
-  await library.saveCustom({ id: mine.id, name: 'Dip', columns: { metrics: ['reps'], body: 'none' }, oneSideAtATime: false, primary: ['triceps'], secondary: [], equipment: [], description: '' });
+  await library.saveCustom({ id: mine.id, name: 'Dip', columns: { metrics: ['reps'], body: 'none' }, oneSideAtATime: false, muscles: [{ slug: 'triceps', share: 1 }], equipment: [], description: '' });
   assertFresh(engine, library, mass, 'after an edit');
 
   // 3. Body mass changes (old workouts without their own weigh-in use it).
@@ -179,19 +179,18 @@ test('the bundled snapshot is the generated catalogue and every row is a valid e
 test('own exercises keep a movement pattern and exact shares when given', async () => {
   const { library } = setup();
   const shares = [{ slug: 'chest', share: 0.7 }, { slug: 'triceps', share: 0.3 }];
-  const mine = await library.saveCustom({ name: 'Floor press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: ['triceps'], equipment: ['dumbbell'], description: '', movementPattern: 'horizontal-press', muscles: shares });
+  const mine = await library.saveCustom({ name: 'Floor press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, muscles: shares, equipment: ['dumbbell'], description: '', movementPattern: 'horizontal-press' });
   assert.equal(mine.movementPattern, 'horizontal-press');
   assert.deepEqual(mine.muscles, shares);
-  // An edit that leaves both out keeps the pattern and goes back to the 2:1 split.
-  const edited = await library.saveCustom({ id: mine.id, name: 'Floor press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: ['triceps'], equipment: ['dumbbell'], description: '' });
+  // An edit that leaves the pattern out keeps it.
+  const edited = await library.saveCustom({ id: mine.id, name: 'Floor press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false, muscles: [{ slug: 'chest', share: 0.667 }, { slug: 'triceps', share: 0.333 }], equipment: ['dumbbell'], description: '' });
   assert.equal(edited.movementPattern, 'horizontal-press');
-  assert.deepEqual(edited.muscles.map((m) => m.slug), ['chest', 'triceps']);
-  assert.ok(Math.abs(edited.muscles[0]!.share - 2 / 3) < 0.01);
+  assert.deepEqual(edited.muscles, [{ slug: 'chest', share: 0.667 }, { slug: 'triceps', share: 0.333 }]);
 });
 
 test('own exercises save the categories set on the form, or the ones what is logged stands for', async () => {
   const { library } = setup();
-  const base = { columns: { metrics: ['load', 'reps'], body: 'none' } as const, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: [], description: '' };
+  const base = { columns: { metrics: ['load', 'reps'], body: 'none' } as const, oneSideAtATime: false, muscles: [{ slug: 'chest', share: 1 }], equipment: [], description: '' };
   assert.deepEqual((await library.saveCustom({ name: 'Floor press', ...base })).categories, ['strength']);
   assert.deepEqual((await library.saveCustom({ name: 'Floor press 2', ...base, categories: ['compound', 'powerlifting'] })).categories, ['compound', 'powerlifting']);
 });
@@ -200,12 +199,12 @@ test('assistance with no body weight lifted is refused, not dropped', async () =
   const { library } = setup();
   const before = library.all().length;
   await assert.rejects(
-    library.saveCustom({ name: 'Ring dip', columns: { metrics: ['assistance', 'reps'], body: 'none' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: [], description: '' }),
+    library.saveCustom({ name: 'Ring dip', columns: { metrics: ['assistance', 'reps'], body: 'none' }, oneSideAtATime: false, muscles: [{ slug: 'chest', share: 1 }], equipment: [], description: '' }),
     /assistance/,
   );
   assert.equal(library.all().length, before);
   // With the body lifted it is kept.
-  const dip = await library.saveCustom({ name: 'Ring dip', columns: { metrics: ['assistance', 'reps'], body: 'full' }, oneSideAtATime: false, primary: ['chest'], secondary: [], equipment: [], description: '' });
+  const dip = await library.saveCustom({ name: 'Ring dip', columns: { metrics: ['assistance', 'reps'], body: 'full' }, oneSideAtATime: false, muscles: [{ slug: 'chest', share: 1 }], equipment: [], description: '' });
   assert.ok(dip.metrics.includes('assistance'));
 });
 

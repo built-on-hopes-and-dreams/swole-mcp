@@ -90,7 +90,7 @@ test('own exercises are embedded on the phone once, and again after a rename', a
   const { library, store } = setup([ex('cat-bench')]);
   const mine = await library.saveCustom({
     name: 'Landmine Press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
-    primary: ['chest'], secondary: [], equipment: ['barbell'], description: '',
+    muscles: [{ slug: 'chest', share: 1 }], equipment: ['barbell'], description: '',
   });
   const embedder = fakeEmbedder();
   assert.equal(await embedOwnExercises(store, library.all(), embedder), 1);
@@ -98,7 +98,7 @@ test('own exercises are embedded on the phone once, and again after a rename', a
   assert.equal(await embedOwnExercises(store, library.all(), embedder), 0);
   await library.saveCustom({
     id: mine.id, name: 'Landmine Chest Press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
-    primary: ['chest'], secondary: [], equipment: ['barbell'], description: '',
+    muscles: [{ slug: 'chest', share: 1 }], equipment: ['barbell'], description: '',
   });
   assert.equal(store.toEmbed(library.all()).length, 1);
   assert.equal(await embedOwnExercises(store, library.all(), embedder), 1);
@@ -108,7 +108,7 @@ test('own exercises are embedded on the phone once, and again after a rename', a
 test('embedding stops when aborted', async () => {
   const { library, store } = setup([]);
   for (const name of ['A move', 'B move']) {
-    await library.saveCustom({ name, columns: { metrics: ['reps'], body: 'none' }, oneSideAtATime: false, primary: [], secondary: [], equipment: [], description: '' });
+    await library.saveCustom({ name, columns: { metrics: ['reps'], body: 'none' }, oneSideAtATime: false, muscles: [], equipment: [], description: '' });
   }
   const ac = new AbortController();
   ac.abort();
@@ -153,7 +153,7 @@ test('a saved exercise is embedded at once, and found by meaning without the bac
   const { library, store } = setup([ex('cat-bench')]);
   const saved = await library.saveCustom({
     name: 'Landmine Press', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
-    primary: ['chest'], secondary: [], equipment: ['barbell'], description: '',
+    muscles: [{ slug: 'chest', share: 1 }], equipment: ['barbell'], description: '',
   });
   const mine = library.get(saved.id)!;
   const embedder = fakeEmbedder();
@@ -170,7 +170,7 @@ test('a save and the background pass at the same moment embed the new exercise o
   const { library, store } = setup([ex('cat-bench')]);
   const saved = await library.saveCustom({
     name: 'Sled Push', columns: { metrics: ['load', 'reps'], body: 'none' }, oneSideAtATime: false,
-    primary: ['quads'], secondary: [], equipment: [], description: '',
+    muscles: [{ slug: 'quads', share: 1 }], equipment: [], description: '',
   });
   const mine = library.get(saved.id)!;
   const embedder = fakeEmbedder();

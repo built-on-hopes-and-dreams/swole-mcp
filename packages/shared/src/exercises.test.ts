@@ -11,8 +11,6 @@ import {
   usableUnits,
   mainMuscleGroup,
   pickFromColumns,
-  pickFromShares,
-  sharesFromPick,
 } from './exercises.ts';
 
 test('catalogue source rows map to exercise documents', () => {
@@ -28,14 +26,6 @@ test('catalogue source rows map to exercise documents', () => {
     setTypes: ['main'], defaultSetCount: 3, defaultValues: { reps: 12 },
   });
   assert.deepEqual([pushup.metrics, pushup.defaults], [['added_load', 'reps'], { added_load: 0, reps: 12 }]);
-});
-
-test('muscle pick ↔ shares: primary counts double and shares sum to one', () => {
-  const shares = sharesFromPick(['chest', 'triceps'], ['shoulders', 'chest']);
-  assert.deepEqual(shares.map((s) => s.slug), ['chest', 'triceps', 'shoulders']);
-  assert.equal(Math.round(shares.reduce((s, x) => s + x.share, 0) * 1000), 1000);
-  assert.deepEqual(pickFromShares(shares), { primary: ['chest', 'triceps'], secondary: ['shoulders'] });
-  assert.deepEqual(sharesFromPick([], []), []);
 });
 
 test('custom columns: any mix of metrics, in a fixed order, and back again', () => {
@@ -87,10 +77,10 @@ test('main muscle group is the group of the biggest single muscle', () => {
   assert.equal(mainMuscleGroup(pullup), 'lats');
   assert.equal(mainMuscleGroup([]), null);
   // Your own exercises store whole groups: each competes as one, and a tie goes to the first pick.
-  assert.equal(mainMuscleGroup(sharesFromPick(['chest'], ['triceps', 'shoulders'])), 'chest');
-  assert.equal(mainMuscleGroup(sharesFromPick(['chest', 'triceps'], [])), 'chest');
-  assert.equal(mainMuscleGroup(sharesFromPick(['quads', 'glutes'], [])), 'quads');
-  assert.equal(mainMuscleGroup(sharesFromPick(['chest'], ['lats'])), 'chest');
+  assert.equal(mainMuscleGroup([{ slug: 'chest', share: 0.5 }, { slug: 'triceps', share: 0.25 }, { slug: 'shoulders', share: 0.25 }]), 'chest');
+  assert.equal(mainMuscleGroup([{ slug: 'chest', share: 0.5 }, { slug: 'triceps', share: 0.5 }]), 'chest');
+  assert.equal(mainMuscleGroup([{ slug: 'quads', share: 0.5 }, { slug: 'glutes', share: 0.5 }]), 'quads');
+  assert.equal(mainMuscleGroup([{ slug: 'chest', share: 0.667 }, { slug: 'lats', share: 0.333 }]), 'chest');
 });
 
 test('custom columns: holds are isometric with or without weight; level is cardio', () => {

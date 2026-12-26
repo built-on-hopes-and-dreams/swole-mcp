@@ -11,20 +11,16 @@ import {
   MUSCLE_TOP_LEVEL_GROUP_IDS,
   columnsFromPick,
   droppedMetrics,
-  isMuscleGroupId,
-  isMuscleSlug,
   metric,
   muscleGroup,
+  muscleSlugLabel,
   pickFromColumns,
-  pickFromShares,
-  topLevelGroupIdOf,
   type BodyShareId,
   type CategoryId,
   type CustomMetricId,
   type EquipmentId,
   type MovementPatternId,
-  type MuscleAllocation,
-  type MuscleGroupId,
+  type MuscleShareSlug,
 } from '@swole/shared';
 import { useExerciseFill } from '../../../../features/exercises/AssistantSearch';
 import { useEmbedOnSave, useMeaningTools } from '../../../../features/exercises/MeaningSearch';
@@ -44,7 +40,12 @@ import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { TextButton } from '../../../../ui/TextButton';
-import { ChipChoice, ChipSelect } from '../../../../ui/ChipSelect';
+import { CellField } from '../../../../ui/CellField';
+import { IconButton } from '../../../../ui/IconButton';
+import { MultiSelectField, useChoices, type Choice } from '../../../../ui/MultiSelectField';
+import { NumberCell } from '../../../../ui/NumberCell';
+import { ProblemText } from '../../../../ui/ProblemText';
+import { effortLabel, effortOf, effortProblem, fitEffort, percentsOf, sharesOf, typeEffort, withMuscles, type EffortRow } from '../../../../features/exercises/effort';
 import { Field } from '../../../../ui/Field';
 import { Screen } from '../../../../ui/Screen';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
@@ -55,10 +56,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLiveMarkView } from '../../../../data/useMarks';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 
-const MUSCLES = MUSCLE_TOP_LEVEL_GROUP_IDS.map((id) => ({ value: id, label: muscleGroup(id).label }));
+/** Every muscle group, its muscles behind it (one that is a single muscle has none). */
+const MUSCLES: Choice<MuscleShareSlug>[] = MUSCLE_TOP_LEVEL_GROUP_IDS.map((id) => {
+  const { label, leafIds } = muscleGroup(id);
+  return { value: id, label, parts: leafIds.length > 1 ? leafIds.map((slug) => ({ value: slug, label: muscleSlugLabel(slug) })) : undefined };
+});
 const EQUIPMENT_OPTIONS = EQUIPMENT.map((e) => ({ value: e.id, label: e.label }));
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.label }));
-const BODY = BODY_SHARES.map((b) => ({ value: b.id, label: b.label }));
+const BODY = BODY_SHARES.map((b) => ({ value: b.id, label: b.id === 'none' ? 'Not lifted' : b.label }));
 const PATTERNS = MOVEMENT_PATTERNS.map((p) => ({ value: p.id, label: p.label }));
 /** Each form field's rows, for the live marks of an agent's change. */
 const F = {
@@ -90,14 +95,14 @@ function metricOptions(body: BodyShareId, ticked: readonly CustomMetricId[]) {
   }));
 }
 
-/** The form fields the assistant can fill; muscles go together (main, also works, exact shares). */
+/** The form fields the assistant can fill. */
 type FillForm = {
   metrics: CustomMetricId[];
   equipment: EquipmentId[];
   pattern: MovementPatternId;
   /** Null: what is logged decides them (columnsFromPick), until the user or the assistant sets them. */
   categories: CategoryId[] | null;
-  muscles: { primary: MuscleGroupId[]; secondary: MuscleGroupId[]; exact: MuscleAllocation | null };
+  muscles: EffortRow[];
 };
 
 /**
@@ -110,26 +115,11 @@ function fillFieldsOf(f: Partial<CustomExerciseSuggestion>): Partial<FillForm> {
   if (f.movementPattern) out.pattern = f.movementPattern;
   if (f.metrics) out.metrics = [...f.metrics];
   if (f.categories) out.categories = [...f.categories];
-  if (f.muscles) {
-    const pick = pickFromShares(f.muscles.shares);
-    const primary = asGroups(pick.primary);
-    out.muscles = { primary, secondary: asGroups(pick.secondary).filter((g) => !primary.includes(g)), exact: f.muscles.shares };
-  }
+  if (f.muscles) out.muscles = effortOf(f.muscles.shares);
   return out;
 }
 
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
-
-/** Muscle slugs (leaves or groups) as the top-level groups the form offers. */
-function asGroups(slugs: readonly string[]): MuscleGroupId[] {
-  const out = new Set<MuscleGroupId>();
-  for (const s of slugs) {
-    if ((MUSCLE_TOP_LEVEL_GROUP_IDS as readonly string[]).includes(s)) out.add(s as MuscleGroupId);
-    else if (isMuscleSlug(s)) out.add(topLevelGroupIdOf(s));
-    else if (isMuscleGroupId(s)) out.add(s);
-  }
-  return [...out];
-}
 
 /**
  * Create or edit one of the user's own exercises. Opened from the picker (`add` / `replace`: the new
@@ -152,20 +142,15 @@ export default function EditExercise() {
   // Every field, as the stored exercise fills them, with the stored version it was read at: a
   // change made elsewhere while this is open (an agent, another phone) reloads or asks (ADR 0030).
   const formOf = (x: typeof ownNow) => {
-    const picked = x ? pickFromShares(x.muscles) : { primary: [], secondary: [] };
     const start = x ? pickFromColumns(x) : { metrics: ['load', 'reps'] as CustomMetricId[], body: 'none' as BodyShareId };
     return {
       name: x?.name ?? params.name ?? '',
       metrics: [...start.metrics] as CustomMetricId[],
       body: start.body as BodyShareId,
       sides: (x?.setTypes.includes('left') ? 'one' : 'both') as 'both' | 'one',
-      primary: asGroups(picked.primary),
-      secondary: asGroups(picked.secondary).filter((g) => !asGroups(picked.primary).includes(g)),
+      muscles: effortOf(x?.muscles ?? []),
       equipment: x ? [...x.equipment] : ([] as EquipmentId[]),
       pattern: (x?.movementPattern ?? 'other') as MovementPatternId,
-      // Exact shares kept while the muscle choice is unchanged: the exercise's own, or the ones the
-      // assistant copied from a catalogue exercise. Changing the muscles goes back to the 2:1 split.
-      exact: (x ? x.muscles : null) as MuscleAllocation | null,
       // An own exercise whose categories are still what its columns stand for keeps following them.
       categories: (x && !sameList(x.categories, columnsFromPick(start).categories) ? [...x.categories] : null) as CategoryId[] | null,
       description: x?.description ?? '',
@@ -182,14 +167,12 @@ export default function EditExercise() {
   const [metrics, setMetrics] = useState<CustomMetricId[]>(seed.form.metrics);
   const [body, setBody] = useState<BodyShareId>(seed.form.body);
   const [sides, setSides] = useState<'both' | 'one'>(seed.form.sides);
-  const [primary, setPrimary] = useState<MuscleGroupId[]>(seed.form.primary);
-  const [secondary, setSecondary] = useState<MuscleGroupId[]>(seed.form.secondary);
+  const [muscles, setMuscles] = useState<EffortRow[]>(seed.form.muscles);
   const [equipment, setEquipment] = useState<EquipmentId[]>(seed.form.equipment);
   const [pattern, setPattern] = useState<MovementPatternId>(seed.form.pattern);
-  const [exact, setExact] = useState<MuscleAllocation | null>(seed.form.exact);
   const [categories, setCategories] = useState<CategoryId[] | null>(seed.form.categories);
   const [description, setDescription] = useState(seed.form.description);
-  const formState = { name, metrics, body, sides, primary, secondary, equipment, pattern, exact, categories, description };
+  const formState = { name, metrics, body, sides, muscles, equipment, pattern, categories, description };
   const dirty = JSON.stringify(formState) !== JSON.stringify(seed.form);
   const reload = () => {
     const next = seedOf();
@@ -199,11 +182,9 @@ export default function EditExercise() {
     setMetrics(f.metrics);
     setBody(f.body);
     setSides(f.sides);
-    setPrimary(f.primary);
-    setSecondary(f.secondary);
+    setMuscles(f.muscles);
     setEquipment(f.equipment);
     setPattern(f.pattern);
-    setExact(f.exact);
     setCategories(f.categories);
     setDescription(f.description);
   };
@@ -217,15 +198,13 @@ export default function EditExercise() {
   // arrives, except the ones the user set; Undo puts back what the assistant changed.
   const fill = useExerciseFill(useAssistant(), own ? '' : name, { items: all, ...useMeaningTools() });
   const embedOnSave = useEmbedOnSave();
-  const formNow = (): FillForm => ({ metrics, equipment, pattern, categories, muscles: { primary, secondary, exact } });
+  const formNow = (): FillForm => ({ metrics, equipment, pattern, categories, muscles });
   const setForm = (v: FillForm) => {
     setMetrics(v.metrics);
     setEquipment(v.equipment);
     setPattern(v.pattern);
     setCategories(v.categories);
-    setPrimary(v.muscles.primary);
-    setSecondary(v.muscles.secondary);
-    setExact(v.muscles.exact);
+    setMuscles(v.muscles);
   };
   const { touch, undo: undoFilled, filledAny, applied } = useFormFill<FillForm>({ fill, enabled: !own, read: formNow, write: setForm, fieldsOf: fillFieldsOf });
   // A second "Sled push" splits its history in two: point at the one that's there before a copy is made.
@@ -238,7 +217,13 @@ export default function EditExercise() {
     else router.replace({ pathname: '/exercise/[id]', params: { id: twin.id } });
   };
   const nameError = !name.trim() ? 'Give it a name' : null;
-  const muscleError = primary.length === 0 ? 'Pick at least one main muscle' : null;
+  const muscleError = effortProblem(muscles);
+  const percents = percentsOf(muscles);
+  const choose = useChoices();
+  const changeMuscles = (next: EffortRow[]) => {
+    touch('muscles');
+    setMuscles(next);
+  };
   const columns = metrics.length ? columnsFromPick({ metrics, body }).metrics : [];
   // Shown at once, not only after Save: a ticked column the body choice can't keep is never lost quietly.
   const droppedError = droppedMetrics({ metrics, body }).length > 0 ? 'Assistance needs the exercise to lift your body weight: pick how much above, or untick it' : null;
@@ -252,12 +237,10 @@ export default function EditExercise() {
       name: name.trim(),
       columns: { metrics, body },
       oneSideAtATime: sides === 'one',
-      primary,
-      secondary: secondary.filter((g) => !primary.includes(g)),
+      muscles: sharesOf(muscles),
       equipment,
       description,
       movementPattern: pattern,
-      muscles: exact ?? undefined,
       categories: categories ?? undefined,
     }, seed.base);
     // Its own save is not a change made elsewhere.
@@ -325,77 +308,66 @@ export default function EditExercise() {
             ) : null}
 </FormGroup>
           </LiveMark>
-          <Section title="Logging">
-          <LiveMark field={F.body}>
-            <ChipChoice
-              label="Lifts your body weight"
-              options={BODY}
-              value={body}
-              onChange={setBody}
-            />
-          </LiveMark>
-          <LiveMark field={F.metrics}>
-            <ChipSelect
-              label="What you log"
-              options={metricOptions(body, metrics)}
-              value={metrics}
-              onChange={(v) => {
-                touch('metrics');
-                setMetrics(v);
-              }}
-              hint={columns.length ? `Each set: ${columns.map((c) => metric(c).label).join(' · ')}` : undefined}
-              error={droppedError ?? (tried ? metricsError : null)}
-            />
-          </LiveMark>
-          <LiveMark field={F.setTypes}>
-            <SelectField label="Sides" options={SIDES} value={sides} onChange={setSides} />
-          </LiveMark>
-          </Section>
+          <FormGroup>
+            <LiveMark field={F.metrics}>
+              <MultiSelectField
+                label="You log"
+                kicker="Each set"
+                options={metricOptions(body, metrics)}
+                value={metrics}
+                onChange={(v) => {
+                  touch('metrics');
+                  setMetrics(v);
+                }}
+                error={droppedError ?? (tried ? metricsError : null)}
+              />
+            </LiveMark>
+            <LiveMark field={F.body}>
+              <SelectField label="Body weight" about="Whether the move lifts your own body: a push-up lifts part of it, a pull-up all of it." options={BODY} value={body} onChange={setBody} />
+            </LiveMark>
+            <LiveMark field={F.setTypes}>
+              <SelectField label="Sides" options={SIDES} value={sides} onChange={setSides} />
+            </LiveMark>
+          </FormGroup>
           <LiveMark field={F.muscles}>
-          <Section title="Muscles">
-            <ChipSelect
-              label="Main"
-              options={MUSCLES}
-              value={primary}
-              onChange={(v) => {
-                touch('muscles');
-                setPrimary(v);
-                setSecondary((s) => s.filter((g) => !v.includes(g)));
-                setExact(null);
-              }}
-              error={tried ? muscleError : null}
-            />
-            <ChipSelect
-              label="Also works"
-              options={MUSCLES.filter((m) => !primary.includes(m.value))}
-              value={secondary}
-              onChange={(v) => {
-                touch('muscles');
-                setSecondary(v);
-                setExact(null);
-              }}
-            />
-          </Section>
+            <Section title="Muscles">
+              <FormGroup>
+                {muscles.map((m, i) => (
+                  <CellField key={m.slug} label={effortLabel(m)} active={m.typed !== null}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+                      <View style={{ flex: 1 }}>
+                        <NumberCell si={percents[i]} unit={null} locked={muscles.length === 1} well label={`${effortLabel(m)}, percent of the effort`} order={i} onCommit={(n) => changeMuscles(typeEffort(muscles, m.slug, n))} />
+                      </View>
+                      <Label>%</Label>
+                      <IconButton glyph="close" size={16} accessibilityLabel={`Remove ${effortLabel(m)}`} onPress={() => changeMuscles(withMuscles(muscles, muscles.filter((x) => x !== m).map((x) => x.slug)))} />
+                    </View>
+                  </CellField>
+                ))}
+                {muscles.length && muscleError ? <NavRow title="Make it 100%" tone="accent" onPress={() => changeMuscles(fitEffort(muscles))} /> : null}
+                <NavRow
+                  title={muscles.length ? 'Add or change muscles' : 'Add muscles'}
+                  glyph="plus"
+                  tone="accent"
+                  onPress={() => void choose({ kicker: 'What it works', title: 'Muscles', options: MUSCLES, value: muscles.map((m) => m.slug), onChange: (v) => (touch('muscles'), setMuscles((rows) => withMuscles(rows, v))) })}
+                />
+              </FormGroup>
+              <ProblemText text={muscles.length || tried ? muscleError : null} />
+            </Section>
           </LiveMark>
-          <Section title="Details">
-          <LiveMark field={F.categories}>
-            <ChipSelect
-              label="Category"
-              options={CATEGORY_OPTIONS}
-              value={shownCategories}
-              onChange={(v) => (touch('categories'), setCategories(v))}
-            />
-          </LiveMark>
-          <LiveMark field={F.equipment}>
-            <ChipSelect label="Equipment" options={EQUIPMENT_OPTIONS} value={equipment} onChange={(v) => (touch('equipment'), setEquipment(v))} />
-          </LiveMark>
-          <LiveMark field={F.pattern}>
-            <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} />
-          </LiveMark>
-          <LiveMark field={F.description}>
-            <Field label="How to (optional)" value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder="Cues, setup, anything you want to remember" />
-          </LiveMark>
-          </Section>
+          <FormGroup>
+            <LiveMark field={F.equipment}>
+              <MultiSelectField label="Equipment" kicker="What it needs" options={EQUIPMENT_OPTIONS} value={equipment} onChange={(v) => (touch('equipment'), setEquipment(v))} />
+            </LiveMark>
+            <LiveMark field={F.categories}>
+              <MultiSelectField label="Category" kicker="What it is" options={CATEGORY_OPTIONS} value={shownCategories} onChange={(v) => (touch('categories'), setCategories(v))} />
+            </LiveMark>
+            <LiveMark field={F.pattern}>
+              <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} />
+            </LiveMark>
+            <LiveMark field={F.description}>
+              <Field label="How to" value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder="Cues, setup" />
+            </LiveMark>
+          </FormGroup>
           {own ? (
             <NavList>
               <NavRow title="Delete exercise" tone="danger" glyph="trash" onPress={() => void remove()} />
