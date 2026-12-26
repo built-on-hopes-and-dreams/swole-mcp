@@ -33,7 +33,8 @@ buttons looked like a demo; and the end-workout sheet's radio tiles overflowed t
   end; the Add exercise button under the list is gone.
 - **Rest after a set.** The set options sheet shows the rest as the kit's `DurationCell` (which now
   takes a start value, a maximum, a clear label and a format), opening the duration popover (Off
-  clears it), with the presets as one row of equal chips under it.
+  clears it), with the presets as one row of equal chips under it. *Since 2026-12-26 a `DurationField`
+  row without presets (0024).*
 - **Workout header.** One row: back, then the session clock (fits to its column, shrinking to 60%
   before it would overflow) over the workout name, then the timer and End.
 - **Card panels.** `cardPanel` makes each exercise card (in a workout and in the template editor,

@@ -130,7 +130,7 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
           onDiscard={() => drawer.close()}
         />
       ) : null}
-      <Label>{`Woke up ${dayInWords(day)}${prefill && !saved ? '. Your usual times are filled in.' : '.'}`}</Label>
+      <Label>{`Woke up ${dayInWords(day)}`}</Label>
       <View style={{ flexDirection: 'row', gap: t.space.md }}>
         <View style={{ flex: 1 }}>{time('Fell asleep', 'start', '23:30')}</View>
         <View style={{ flex: 1 }}>{time('Woke up', 'end', '07:00')}</View>

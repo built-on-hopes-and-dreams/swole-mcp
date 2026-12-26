@@ -26,7 +26,6 @@ import { SetOptionsSheet } from './SetOptionsSheet';
 import { haptic } from '../../lib/haptics';
 import { useUserScope } from '../../user/UserScope';
 import { useStore } from 'zustand';
-import { NoteBox } from '../../ui/NoteField';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { NO_LIVE_RECORDS } from '../performance/live';
 import { SetPerformanceSheet } from '../performance/SetPerformance';
@@ -261,8 +260,10 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
           ) : null}
         </View>
         {s.note ? (
-          <Pressable onPress={openOptions} disabled={!opens} style={{ marginLeft: INDEX_W + ROW_GAP, marginRight: CHECK_W + ROW_GAP, marginTop: ROW_RIM }}>
-            <NoteBox sunk text={s.note} />
+          <Pressable onPress={openOptions} disabled={!opens} style={{ marginLeft: INDEX_W + ROW_GAP, marginRight: CHECK_W + ROW_GAP, paddingBottom: ROW_RIM }}>
+            <Body tone="muted" numberOfLines={2} accessibilityLabel={`Note: ${s.note}`} style={{ fontSize: 14, lineHeight: 19 }}>
+              {s.note}
+            </Body>
           </Pressable>
         ) : null}
         </View>

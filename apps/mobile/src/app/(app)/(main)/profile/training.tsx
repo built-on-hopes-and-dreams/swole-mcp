@@ -28,7 +28,7 @@ export default function TrainingSettings() {
         >
           <NavList>
             {SET_TYPES.map((s) => (
-              <ToggleRow key={s.id} label={s.label} about={s.detail} checked={counted.has(s.id)} locked={s.choice ? undefined : 'Always counts toward your numbers.'} onToggle={() => choose(s.id)} />
+              <ToggleRow key={s.id} label={s.label} about={s.id === 'main' ? undefined : s.detail} checked={counted.has(s.id)} locked={s.choice ? undefined : 'Always counts toward your numbers.'} onToggle={() => choose(s.id)} />
             ))}
           </NavList>
         </Section>

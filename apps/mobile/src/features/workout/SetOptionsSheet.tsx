@@ -1,22 +1,21 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { inSentence, setLabels, setName, setType, type CountedSets, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { inSentence, perfMetricsFor, setLabels, setName, setType, type CountedSets, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { useStore, type StoreApi } from 'zustand';
 import { NO_LIVE_RECORDS, type LiveRecordsState } from '../performance/live';
 import { SetPerformance } from '../performance/SetPerformance';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
-import { Chip } from '../../ui/Chip';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { NoteField } from '../../ui/NoteField';
-import { Label } from '../../ui/Text';
 import type { PlanActions } from './planEdits';
-import { REST_MAX_SEC, REST_PRESETS, formatRest, formatRestClock } from './format';
-import { DurationCell } from '../../ui/duration/DurationCell';
+import { REST_MAX_SEC } from './format';
+import { DurationField } from '../../ui/DurationField';
+import { FormGroup } from '../../ui/FormGroup';
+import { Panes } from '../../ui/Panes';
 import { SelectField } from '../../ui/SelectField';
 import { SetMark, setTypeMark } from '../../ui/SetMark';
 import { SheetTitle } from '../../ui/SheetTitle';
-import { ChipWrap } from '../../ui/ChipWrap';
 import { Tabs } from '../../ui/Tabs';
 import { useKeyboardsGone } from '../../ui/keyboard/useKeyboardsGone';
 
@@ -27,7 +26,8 @@ const TABS = [
 
 /**
  * Options for one set: type (only the ones this exercise offers), rest after it, a note, delete. A done
- * set has two tabs, how it performed (open first) and these settings; one still to do has only the settings.
+ * set has two tabs, how it performed (open first) and these settings; one still to do has only the settings. The sheet
+ * keeps one height, whichever tab shows and however long the note.
  * Rendered by DialogHost at the app root, so the store's actions come in as a prop.
  */
 export function SetOptionsSheet({
@@ -72,6 +72,34 @@ export function SetOptionsSheet({
       if (await dialog.confirm({ title: `Delete ${inSentence(setName(type, label))}?`, confirmLabel: 'Delete', tone: 'danger' })) a.removeSet(e.id, s.id);
     });
 
+  const settings = (
+    <View style={{ gap: t.space.md }}>
+      <FormGroup>
+        <SelectField<SetTypeId>
+          label="Type"
+          value={type}
+          options={typeOptions}
+          onChange={(id) => {
+            setTypeState(id);
+            a.setSetType(e.id, s.id, id);
+          }}
+        />
+        <DurationField
+          label="Rest after"
+          value={rest || null}
+          start={restDefault}
+          maxSec={REST_MAX_SEC}
+          none="Off"
+          onChange={(next) => {
+            setRest(next);
+            a.setRest(e.id, s.id, next);
+          }}
+        />
+      </FormGroup>
+      <NoteField label="Note" lines={2} value={s.note} onType={(n) => a.typeSetNote(e.id, s.id, n)} onCommit={(n) => a.setSetNote(e.id, s.id, n)} placeholder="Felt easy, pin 6, spotter…" />
+    </View>
+  );
+
   return (
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker={e.name} glyph="dumbbell" title={setName(type, label)} lead={<SetMark mark={label} color={t.colors.setType[type]} />} />
@@ -86,37 +114,29 @@ export function SetOptionsSheet({
           }}
         />
       ) : null}
-      {performance && tab === 'performance' ? (
-        <SetPerformance ranks={ranks} exercise={e} units={performance.units} none={counted.has(type) ? undefined : 'Sets of this type don’t count toward your records.'} />
-      ) : null}
-
-      {/* Kept while the other tab shows, so a note being written stays as it is. */}
-      <View style={{ gap: t.space.md, display: tab === 'settings' ? 'flex' : 'none' }}>
-        <SelectField<SetTypeId>
-          label="Type"
-          value={type}
-          options={typeOptions}
-          hint={counted.has(type) ? setType(type).detail : `${setType(type).detail}. Not in your totals.`}
-          onChange={(id) => {
-            setTypeState(id);
-            a.setSetType(e.id, s.id, id);
-          }}
+      {performance ? (
+        <Panes
+          shown={tab}
+          panes={[
+            {
+              key: 'performance',
+              content: (
+                <SetPerformance
+                  ranks={ranks}
+                  exercise={e}
+                  units={performance.units}
+                  none={counted.has(type) ? undefined : 'Sets of this type don’t count toward your records.'}
+                  // Room for all it could ever rank, so another type changes no height either.
+                  room={perfMetricsFor({ metrics: e.metrics, bodyFraction: 1 }).filter((m) => m.scope === 'set').length}
+                />
+              ),
+            },
+            { key: 'settings', content: settings },
+          ]}
         />
-
-        <View style={{ gap: t.space.sm }}>
-          <Label>Rest after</Label>
-          <RestPicker
-            value={rest}
-            fallback={restDefault}
-            onChange={(next) => {
-              setRest(next);
-              a.setRest(e.id, s.id, next);
-            }}
-          />
-        </View>
-
-        <NoteField label="Note" value={s.note} onType={(n) => a.typeSetNote(e.id, s.id, n)} onCommit={(n) => a.setSetNote(e.id, s.id, n)} placeholder="Felt easy, pin 6, spotter…" />
-      </View>
+      ) : (
+        settings
+      )}
 
       <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.sm }}>
         {tab === 'settings' ? <GhostButton label="Delete set" glyph="trash" tone="danger" onPress={remove} style={{ flex: 1 }} /> : null}
@@ -126,34 +146,3 @@ export function SetOptionsSheet({
   );
 }
 
-
-/**
- * Rest after a set, picked like any duration (ADR 0045): a field that opens the wheels on itself,
- * with the presets under it, edge to edge with the field: one row, or two where the text is too large for one.
- */
-function RestPicker({ value, fallback, onChange }: { value: number | null; fallback: number; onChange: (sec: number | null) => void }) {
-  const t = useTheme();
-  const off = value == null || value === 0;
-  return (
-    <View style={{ gap: t.space.xs }}>
-      <View style={{ flexDirection: 'row' }}>
-        <DurationCell
-          sec={off ? undefined : value}
-          locked={false}
-          placeholder={formatRest(null)}
-          title="Rest after"
-          start={fallback}
-          maxSec={REST_MAX_SEC}
-          clearLabel="Off"
-          format={formatRestClock}
-          onCommit={(sec) => onChange(sec && sec > 0 ? sec : null)}
-        />
-      </View>
-      <ChipWrap>
-        {REST_PRESETS.map((sec) => (
-          <Chip key={sec} fill label={formatRest(sec)} active={sec === value} accessibilityState={{ selected: sec === value }} onPress={() => onChange(sec)} />
-        ))}
-      </ChipWrap>
-    </View>
-  );
-}

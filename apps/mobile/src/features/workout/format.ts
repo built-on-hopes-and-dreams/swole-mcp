@@ -121,8 +121,6 @@ export function setCountLine(e: { sets: readonly { type: SetTypeId; values: Part
   return `${setCount(e.sets)} × ${parts.join(' · ')}`;
 }
 
-/** Quick picks under the rest wheels, seconds. Any other value is one wheel-turn away. */
-export const REST_PRESETS = [30, 60, 90, 120, 180, 300] as const;
 /** Longest rest the wheels offer. */
 export { REST_MAX_SEC } from '@swole/shared';
 export const DEFAULT_REST_SEC = 90;

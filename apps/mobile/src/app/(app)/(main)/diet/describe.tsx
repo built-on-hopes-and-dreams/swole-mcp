@@ -43,7 +43,6 @@ export default function Describe() {
       <Screen title={`Describe, ${dayInWords(day)}`} about="Read on this phone, offline.">
         <View style={{ gap: t.space.md }}>
           <Body>{`Describe needs the on-device assistant, which needs at least ${Math.round(ASSISTANT_MIN_MEMORY_BYTES / 1024 ** 3)} GB of memory. This phone has ${memory == null ? 'an unknown amount' : `${(memory / 1024 ** 3).toFixed(1)} GB`}, so it isn't offered here.`}</Body>
-          <Label>Search, scan and quick add work on every phone.</Label>
           <PrimaryButton label="Search instead" onPress={() => router.replace({ pathname: '/diet/log', params: params.slot ? { slot: params.slot } : {} })} />
         </View>
       </Screen>

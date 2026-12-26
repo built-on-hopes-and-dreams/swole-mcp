@@ -206,7 +206,7 @@ export default function EditExercise() {
     setCategories(v.categories);
     setMuscles(v.muscles);
   };
-  const { touch, undo: undoFilled, filledAny, applied } = useFormFill<FillForm>({ fill, enabled: !own, read: formNow, write: setForm, fieldsOf: fillFieldsOf });
+  const { touch, undo: undoFilled, filledAny } = useFormFill<FillForm>({ fill, enabled: !own, read: formNow, write: setForm, fieldsOf: fillFieldsOf });
   // A second "Sled push" splits its history in two: point at the one that's there before a copy is made.
   const twin = useMemo(() => sameNamed(all, name, own?.id)[0], [all, name, own?.id]);
   const useTwin = () => {
@@ -300,13 +300,7 @@ export default function EditExercise() {
             {twin ? <NavRow title={params.replace ? `Use ${twin.name} instead` : params.add ? `Add ${twin.name} instead` : `Open ${twin.name}`} tone="accent" onPress={useTwin} /> : null}
             {filledAny ? (
               <GroupRow>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-                <Label style={{ flex: 1 }}>
-                  {!fill ? 'Filled in from the earlier name' : !fill.done ? 'Filling in from the name…' : 'Filled in from the name'}
-                  {fill?.fields.muscles && 'muscles' in applied ? `, muscles like ${fill.fields.muscles.from.name}` : ''}
-                </Label>
-                <TextButton label="Undo" tone="muted" onPress={undoFilled} />
-              </View>
+                <TextButton label="Undo auto-fill" tone="muted" onPress={undoFilled} />
               </GroupRow>
             ) : null}
 </FormGroup>

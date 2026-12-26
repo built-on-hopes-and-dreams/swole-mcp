@@ -202,7 +202,6 @@ export function SetTimerSheet({ name, timers, starters, onPick, close }: { name:
   return (
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Time your sets" glyph="stopwatch" title={name} />
-      <Label>The timer you pick times this exercise from now on. Its settings hold it.</Label>
       <VoiceNote />
       <NavList>
         {timers.map((x) => (

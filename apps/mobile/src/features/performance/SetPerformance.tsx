@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { perfMetric, setName, type PerfRank, type ResolvedUnits, type SetTypeId, type WorkoutExercise } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Medal } from '../../ui/Medal';
@@ -7,15 +7,25 @@ import { Body, Label } from '../../ui/Text';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { perfValueText, rankWords } from './present';
 
+/** A metric's name over where it placed. */
+const ROW_H = 40;
+
 /**
  * One completed set, metric by metric: its value and where it placed against every earlier set of
  * the exercise ("Best ever", "2nd best", "Ties your best"), with a medal on the ones that earned one.
  */
-export function SetPerformance({ ranks, exercise, units, none = 'This set has no numbers to compare yet.' }: { ranks: readonly PerfRank[]; exercise: Pick<WorkoutExercise, 'display'>; units: ResolvedUnits; /** Said when it has no ranks. */ none?: string }) {
+export function SetPerformance({ ranks, exercise, units, none = 'This set has no numbers to compare yet.', room = 0 }: { ranks: readonly PerfRank[]; exercise: Pick<WorkoutExercise, 'display'>; units: ResolvedUnits; /** Said when it has no ranks. */ none?: string; /** Rows to keep room for, ranked or not. */ room?: number }) {
   const t = useTheme();
-  if (ranks.length === 0) return <Body tone="muted">{none}</Body>;
+  const { fontScale } = useWindowDimensions();
+  const minHeight = room ? room * ROW_H * fontScale + (room - 1) * t.space.sm : undefined;
+  if (ranks.length === 0)
+    return (
+      <View style={{ minHeight }}>
+        <Body tone="muted">{none}</Body>
+      </View>
+    );
   return (
-    <View style={{ gap: t.space.sm }}>
+    <View style={{ gap: t.space.sm, minHeight }}>
       {ranks.map((r) => {
         const d = perfMetric(r.metric)!;
         return (
@@ -23,7 +33,7 @@ export function SetPerformance({ ranks, exercise, units, none = 'This set has no
             key={`${r.metric}|${r.group}`}
             accessible
             accessibilityLabel={`${d.label}: ${perfValueText(r.metric, r.value, units, exercise)}. ${rankWords(r)}${r.medal ? '. Medal' : ''}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: 36 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: ROW_H }}
           >
             <View style={{ width: 20, alignItems: 'center' }}>{r.medal ? <Medal rank={r.medal} size={18} /> : null}</View>
             <View style={{ flex: 1 }}>

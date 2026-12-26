@@ -28,4 +28,6 @@
 - Push notifications: these are in-app notices only. A system notification for PRs can come later on top of the same queue.
 
 Update (2026-12-26): a done set's sheet in a running workout has two tabs, **Performance** (open first) and **Set
-settings**; a set still to do has only its settings and no tabs (the user's request).
+settings**; a set still to do has only its settings and no tabs (the user's request). The sheet keeps
+one height whichever tab shows (`ui/Panes`: both laid out, one seen; the note box has two lines and scrolls inside), and
+Type and Rest after are name-and-value rows, the rest without presets.

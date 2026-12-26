@@ -9,7 +9,7 @@ row cut square at the card's edge, and the green gradient showing bands).
 ## Decision
 - **`glassRow` in `ui/energy`**: `raised` with the theme's glass light from the top, a hairline rim and a small shadow. Drawn, never a live blur: a workout has dozens of rows that scroll and slide,
   and a blur per row is a render target per row.
-- **One shape.** The row is `CELL_H` plus a rim of 4 px all round; its cells are pills and its check a circle (`Checkbox round`), concentric with the row's end. A set's note lies in the same glass.
+- **One shape.** The row is `CELL_H` plus a rim of 4 px all round; its cells are pills and its check a circle (`Checkbox round`), concentric with the row's end. A set's note lies in the same glass, as plain text; its box is in the set's sheet, where it is written.
 - **States**: to do, the cells are wells in `surface`; being typed in, the cell has the accent outline; done, the wells close and the glass turns green from the top (`doneTint`), with a solid check; swiped,
   the row is cut to its own rounded place over the delete button of the same shape (`SwipeToDelete radius`).
 - The card is never outlined, also when all its sets are done; its count and rows say so.

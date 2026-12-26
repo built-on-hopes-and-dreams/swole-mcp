@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { TextInput, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { FieldFrame, fieldBoxStyle, fieldTextStyle } from './FieldFrame';
 import { usePlace } from './FormGroup';
 import { Body, Label } from './Text';
 import { useTextSpotlight } from './focus/textSpotlight';
+
+const LINE_H = 22;
 
 /**
  * Free-text note (exercise notes, set notes) in the box every input has; `label` names it in a form, a card leaves that to the placeholder. Each keystroke goes to `onType`
@@ -21,6 +23,7 @@ export function NoteField({
   placeholder,
   autoFocus,
   spotlight,
+  lines,
 }: {
   label?: string;
   value: string;
@@ -31,8 +34,11 @@ export function NoteField({
   autoFocus?: boolean;
   /** FocusDim group lit while focused (the rest of the screen fades back). */
   spotlight?: string;
+  /** Always this many lines tall, a longer note moving inside it (a sheet that keeps its height). Left out, it grows with its text. */
+  lines?: number;
 }) {
   const t = useTheme();
+  const { fontScale } = useWindowDimensions();
   const [draft, setDraft] = useState(value);
   const [focused, setFocused] = useState(false);
   const grouped = usePlace() !== 'none';
@@ -85,7 +91,7 @@ export function NoteField({
       accessibilityLabel={label ?? 'Note'}
       autoFocus={autoFocus}
       multiline
-      style={[fieldTextStyle(t, true), { flex: 1 }]}
+      style={[fieldTextStyle(t, true), { flex: 1 }, lines ? { height: lines * LINE_H * fontScale + 2 * (t.space.sm - (focused ? t.effects.stroke : t.effects.hairline)), lineHeight: LINE_H, textAlignVertical: 'top' } : null]}
     />
   );
   if (label)
@@ -97,16 +103,13 @@ export function NoteField({
   return <View style={fieldBoxStyle(t, { active: focused, look: grouped ? 'filled' : 'outlined' })}>{input}</View>;
 }
 
-/** A set's note: lower than its cells, which hold what was lifted. */
-const SUNK_H = 36;
-
-/** A note where it is only read (a pinned one, a finished workout's): the same box; `mark` says which note it is; `sunk`, in a raised row, like its cells. */
-export function NoteBox({ text, mark, sunk }: { text: string; mark?: string; sunk?: boolean }) {
+/** A note where it is only read (a pinned one, a finished workout's): the same box; `mark` says which note it is. */
+export function NoteBox({ text, mark }: { text: string; mark?: string }) {
   const t = useTheme();
   return (
-    <View accessible accessibilityLabel={`${mark ?? 'Note'}: ${text}`} style={[fieldBoxStyle(t, { look: 'outlined' }), sunk && { minHeight: SUNK_H, paddingHorizontal: t.space.md, backgroundColor: t.colors.surface }]}>
+    <View accessible accessibilityLabel={`${mark ?? 'Note'}: ${text}`} style={fieldBoxStyle(t, { look: 'outlined' })}>
       {mark ? <Label tone="accent">{mark}</Label> : null}
-      <Body tone="muted" numberOfLines={sunk ? 2 : undefined} style={[{ flex: 1, paddingVertical: sunk ? t.space.xs : t.space.sm }, sunk && { fontSize: 14 }]}>
+      <Body tone="muted" style={{ flex: 1, paddingVertical: t.space.sm }}>
         {text}
       </Body>
     </View>

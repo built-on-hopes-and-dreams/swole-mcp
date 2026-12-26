@@ -1,6 +1,6 @@
 /**
  * In a running workout, on its open exercise card: a set still to do opens on its settings alone; a done one has two
- * tabs, Performance first; and the exercise's menu shows only its choices. Leaves set 1 done.
+ * tabs, Performance first, at one height; and the exercise's menu shows only its choices. Leaves set 1 done.
  */
 import { find, like, picture, scrollTo, seen, sh, tap, wait, words } from './phone.mjs';
 
@@ -30,8 +30,11 @@ export async function setSheet() {
   picture('set-sheet-performance');
   expect(on(/^Performance$/) && on(/^Set settings$/), 'a done set has no tabs');
   expect(!on(/^Rest after$/), 'a done set does not open on its performance');
+  const top = () => seen().find(like(/^Performance$/)).y0;
+  const at = top();
   tap(await find(/^Set settings$/));
   await wait(1200);
+  expect(top() === at, `the sheet moved with its tab: from ${at} to ${top()}`);
   picture('set-sheet-settings');
   expect(on(/^Rest after$/) && on(/^Delete set$/), "the settings tab lacks the set's settings");
   tap(await find(/^Performance$/));

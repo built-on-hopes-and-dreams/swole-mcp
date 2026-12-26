@@ -46,7 +46,7 @@ import { SlideToConfirm } from '../../../../ui/SlideToConfirm';
 import { ReorderProvider } from '../../../../ui/reorder/Reorder';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { glow } from '../../../../ui/energy';
-import { Body, Display, Kicker, Label } from '../../../../ui/Text';
+import { Body, Display, Kicker } from '../../../../ui/Text';
 import { MEDAL_NAMES, Medal } from '../../../../ui/Medal';
 import { useLiveRecordCount } from '../../../../features/performance/hooks';
 import { useRecordNotices } from '../../../../features/performance/useRecordNotices';
@@ -450,7 +450,6 @@ function EndSheet({
       ) : null}
       {/* Who sees it is chosen here, as the workout is saved (ADR 0039). */}
       <AudienceChoice workout={w} privacy={privacy} onChange={(audience) => actions.setSharing(w.id, { audience })} />
-      {!privacy && w.audience === 'default' ? <Label>Your Workouts privacy setting applies unless you pick one here.</Label> : null}
       <SlideToConfirm
         label="Slide to finish"
         // No name, no save: shake the field and put the cursor in it.
