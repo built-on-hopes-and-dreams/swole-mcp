@@ -3,8 +3,7 @@
  * it in minutes: pictures of screens, or parts of a round alone.
  *   node scripts/device/look.mjs <folder for the pictures>
  */
-import { execFileSync } from 'node:child_process';
-import { find, go, picture, seen, sh, tap, use, wait } from './phone.mjs';
+import { find, go, network, picture, seen, sh, tap, use, wait } from './phone.mjs';
 
 const back = () => sh('input', 'keyevent', '4');
 const press = async (what) => {
@@ -16,26 +15,17 @@ await use(async () => {
   go('/profile/themes');
   await press(/^Orchid$/);
   // How long a sheet takes to come back down once the keyboard goes: pictures alone, since reading the screen slows it.
-  // Which box has the caret, and whether the phone counts as touched: only an untouched one hands a lost caret to another box.
-  const state = (when) => {
-    const boxes = sh('dumpsys', 'activity', 'top').split('\n').filter((l) => /EditText\{\S+ \S+ \.F/.test(l)).map((l) => l.trim());
-    const mode = sh('dumpsys', 'window').split('\n').filter((l) => /touch_?mode/i.test(l)).map((l) => l.trim());
-    console.log(`state ${when}: ${boxes.join(' ; ') || 'no caret'} | ${mode.join(' ; ')}`);
-  };
-  const watch = async (name, act) => {
-    sh('dumpsys', 'gfxinfo', 'com.swolemcp.app', 'reset');
-    act();
-    const from = Date.now();
-    for (let i = 1; i <= 5; i++) {
-      state(`${name} ${i}`);
-      const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 });
-      const at = Date.now() - from;
-      picture(`${name}-${i}`, png);
-      console.log(`${name} ${i}: ${at} ms`);
-    }
-    console.log(`${name}: ${sh('dumpsys', 'gfxinfo', 'com.swolemcp.app').match(/Total frames rendered: \d+|(50|90|99)th percentile: \d+ms/g).slice(0, 4).join(', ')}`);
-  };
-  const hidden = () => /mInputShown=false/.test(sh('dumpsys', 'input_method'));
+  // Going offline over Library, as the everyday round does: what the phone says of the app then.
+  const named = (when) => console.log(`named ${when}: ${sh('sh', '-c', '"pidof com.swolemcp.app; echo exit $?; ps -A -o PID,PPID,NAME | grep swolemcp"').trim().replaceAll('\n', ' ; ')}`);
+  go('/library');
+  await wait(1500);
+  named('online');
+  network(false);
+  go('/exercise/edit');
+  for (let i = 0; i < 12; i++) named(`offline ${i}`);
+  network(true);
+  back();
+  await wait(1500);
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   const box = () => seen().filter((n) => n.kind.includes('EditText')).at(-1);
   go('/workout/start');
@@ -48,18 +38,19 @@ await use(async () => {
   await press(/^Set 1\b.*Options$/);
   await press(/^Set settings$/);
   const perf = await find(/^Performance$/);
+  const settings = await find(/^Set settings$/);
   const note = box();
-  const lifted = { x: perf.x, y: perf.y - 820 };
-  for (const how of ['tab', 'tab']) {
-    await watch(`${how}-up`, () => tap(note));
-    await wait(6000);
-    state('typing');
-    console.log(`keyboard hidden before: ${hidden()}`);
-    await watch(`${how}-down`, () => (how === 'back' ? back() : tap(lifted)));
-    console.log(`keyboard hidden after: ${hidden()}`);
-    await wait(4000);
-    await press(/^Set settings$/);
-    await wait(1500);
+  // The box that is typed into, by what it says when empty: the note, or the workout's name behind the sheet.
+  const typed = () => [...new Set(sh('dumpsys', 'input_method').match(/hintText=[^\n]*|mInputShown=\w+/g) ?? [])].join(' ');
+  for (let round = 1; round <= 3; round++) {
+    tap(note);
+    await wait(9000);
+    console.log(`round ${round} typing: ${typed()}`);
+    tap({ x: perf.x, y: perf.y - 820 });
+    for (let i = 1; i <= 14; i++) console.log(`round ${round} look ${i}: ${typed()}`);
+    picture(`round-${round}`);
+    tap(settings);
+    await wait(5000);
   }
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
 });

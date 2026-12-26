@@ -66,21 +66,31 @@ export function seen() {
   return [];
 }
 export const words = () => seen().filter((n) => n.text || n.says || n.kind.includes('EditText')).map((n) => `[${n.kind.split('.').pop()}] ${n.text || n.says}`).join(' | ').slice(0, 3000);
-const pid = () => {
-  try {
-    return sh('pidof', APP).trim();
-  } catch {
-    return '';
+/** The processes that go by the app's name, asked again when the phone answers with none: an app that ended stays gone. */
+const pids = () => {
+  for (let asks = 1; ; asks++) {
+    let now = '';
+    let why = '';
+    try {
+      now = sh('pidof', APP).trim();
+    } catch (e) {
+      why = `exit ${e.status ?? e.signal} ${String(e.stderr ?? '').trim().slice(0, 160)}`;
+    }
+    if (now) return now.split(/\s+/);
+    console.log(`${since()} s: the phone names no process of the app (${why})`);
+    if (asks === 4) return [];
+    execFileSync('sleep', ['1.5']);
   }
 };
 let started = '';
 /** The app was ended on purpose, or opened anew: the next one is the one to watch. */
 export const restarted = () => (started = '');
 export function alive(when) {
-  const now = pid();
-  if (!now || (started && now !== started)) {
+  const now = pids();
+  // The one that was opened must be there still; a process the app splits off for a moment carries its name too.
+  if (!now.length || (started && !now.includes(started))) {
     picture('the-app-ended');
-    throw new Error(`the app ended: ${when}`);
+    throw new Error(`the app ended (process ${started || 'unknown'}, now ${now.join(' ') || 'none'}): ${when}`);
   }
 }
 export const like = (what) => (n) => what.test(n.text) || what.test(n.says);
@@ -141,7 +151,7 @@ export async function scrollTo(what, by = 0.45, foot = 0.86) {
   throw new Error(`${what} isn't on the page. On the screen: ${words()}`);
 }
 /** What the app holds, MB, as the kernel counts it. */
-export const memory = () => Number(sh('cat', `/proc/${pid()}/status`).match(/VmRSS:\s+(\d+)/)?.[1] ?? 0) / 1024;
+export const memory = () => Number(sh('cat', `/proc/${pids()[0]}/status`).match(/VmRSS:\s+(\d+)/)?.[1] ?? 0) / 1024;
 
 export function open() {
   sh('am', 'start', '-W', '-n', `${APP}/.MainActivity`);
@@ -174,7 +184,7 @@ export async function use(round, who = LIFTER) {
       if (Date.now() > until) throw new Error(`the app never opened. On the screen: ${words()}`);
       await wait(700);
     }
-    started = pid();
+    started = pids()[0] ?? '';
     if (form) {
       picture('sign-in');
       await type(0, who.email);
