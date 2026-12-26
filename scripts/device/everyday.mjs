@@ -297,7 +297,8 @@ await use(async () => {
     await saved('its correction', `select round(value::numeric, 3) from app.body_measurements where owner_id = '${me}' and id = '${id}'`, (v) => v === '0.817');
     await left(/^Waist/, 0.3);
     go('/body');
-    tap(await scrollTo(/^Waist/, 0.4));
+    // Clear of the page's button, which floats over its foot, above the running workout's bar.
+    tap(await scrollTo(/^Waist/, 0.3, 0.72));
     await find(/^Waist.*\(cm\)$/);
     picture('waist-reopened');
     back();

@@ -129,11 +129,11 @@ export async function type(nth, text) {
 }
 export const drag = (x0, y0, x1, y1, ms = 300) => sh('input', 'swipe', ...[x0, y0, x1, y1, ms].map((v) => String(Math.round(v))));
 export const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
-export async function scrollTo(what, by = 0.45) {
+export async function scrollTo(what, by = 0.45, foot = 0.86) {
   for (let i = 0; i < 14; i++) {
     alive(`scrolling to ${what}`);
     const n = seen().find(like(what));
-    if (n && n.y1 < H * 0.86 && n.y0 > H * 0.08) return n;
+    if (n && n.y1 < H * foot && n.y0 > H * 0.08) return n;
     drag(W * 0.1, H * 0.7, W * 0.1, H * (0.7 - by), 500);
     await wait(500);
   }
@@ -202,7 +202,8 @@ export async function use(round, who = LIFTER) {
       .filter((l) => !/: \tat |already finished thread|nativeloader|CoreBackPreview|before receiving UP/.test(l));
     console.log(`the app's log:\n${about.slice(-220).map((l) => l.slice(0, 1200)).join('\n')}`);
     // The last is React Native closing the whole app's screen over a fault in one view: it stays running, and black.
-    if (/FATAL EXCEPTION|Fatal signal|ANR in com\.swolemcp|handleHostException/.test(log)) process.exitCode = 1;
+    // A fatal exception names its process on the next line; what reads the screen is one of its own, and its end isn't the app's.
+    if (/AndroidRuntime: Process: com\.swolemcp|Fatal signal|ANR in com\.swolemcp|handleHostException/.test(log)) process.exitCode = 1;
   }
 }
 
