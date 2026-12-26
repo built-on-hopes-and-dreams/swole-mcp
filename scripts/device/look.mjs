@@ -38,9 +38,9 @@ await use(async () => {
   await list('add');
   await search('db chest');
   picture('add-search');
-  await search('zzqx');
+  await search('wwwwwwjjjjjj');
   picture('add-nothing');
-  await find(/^Create “zzqx”$/);
+  await find(/^Create “wwwwwwjjjjjj”$/);
   await search('squat');
   await press(/^Equipment: /);
   await wait(2000);

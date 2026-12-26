@@ -8,6 +8,7 @@ import { Backdrop } from '../backdrop/Backdrop';
 import { glow } from '../energy';
 import { sheetRoom, useCovered } from '../keyboard/covered';
 import { KeypadScrollView } from '../keypad/KeypadScrollView';
+import { OverlayInsetProvider, useOverlayInset } from '../overlayInset';
 import { GrabBar, useSheetMotion } from '../sheet/sheetMotion';
 import { useTheme } from '../../theme/ThemeProvider';
 
@@ -66,6 +67,7 @@ export function useDrawer() {
 export function Drawer({ header, children, heightRatio, scroll = true }: { header?: ReactNode; children: ReactNode; heightRatio?: number; scroll?: boolean | 'pages' }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const overlay = useOverlayInset();
   const { height: screenH } = useWindowDimensions();
   const h = Math.min(screenH * (heightRatio ?? t.size.drawer.xl), screenH - insets.top - t.space.md);
   const m = useSheetMotion({ fixedHeight: h, onClosed: useRemoveRoute() });
@@ -120,7 +122,10 @@ export function Drawer({ header, children, heightRatio, scroll = true }: { heade
           {scroll === true ? (
             <DrawerScroll>{children}</DrawerScroll>
           ) : (
-            <View style={{ flex: 1, paddingBottom: scroll === 'pages' ? 0 : insets.bottom }}>{children}</View>
+            // A list of its own (ui/PageList) or its pages run on behind the system's bar, and end above it.
+            <OverlayInsetProvider value={Math.max(overlay, insets.bottom)}>
+              <View style={{ flex: 1 }}>{children}</View>
+            </OverlayInsetProvider>
           )}
         </Animated.View>
       </View>
