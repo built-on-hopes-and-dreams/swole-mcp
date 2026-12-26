@@ -5,13 +5,11 @@
  */
 import { H, W, drag, find, go, like, picture, seen, sh, tap, type, use, wait } from './phone.mjs';
 
-const back = () => sh('input', 'keyevent', '4');
 const press = async (what) => {
   tap(await find(what));
   await wait(1300);
 };
 const dp = W / 411.4;
-const touch = (what, x, y) => sh('input', 'motionevent', what, String(Math.round(x)), String(Math.round(y)));
 
 await use(async () => {
   go('/profile/themes');
@@ -31,39 +29,15 @@ await use(async () => {
   picture('sets');
   const at = seen().filter(like(/^Set [123]\b.*(Options|done)$/)).map((n) => `${n.says}: ${Math.round((n.y1 - n.y0) / dp)} high at ${Math.round(n.y / dp)}`);
   console.log(`rows: ${at.join(' | ')}`);
-  // A touch in the gap over a well types in it.
-  const well = seen().find(like(/^Set 3 · Reps/i)) ?? seen().filter((n) => n.kind.includes('EditText')).at(-1);
-  sh('input', 'tap', String(Math.round(well.x)), String(Math.round(well.y0 - 4 * dp)));
-  await wait(3000);
-  picture('typing');
-  const typing = seen().some(like(/^Next$/));
-  console.log(`a touch over the well: ${typing ? 'types in it' : 'does nothing'}`);
-  if (typing) {
-    // From one cell to the next, in the gap again: the pad stays, for the new cell.
-    const kg = seen().find(like(/^Set 3 · (Load|Weight)/i));
-    if (kg) {
-      sh('input', 'tap', String(Math.round(kg.x)), String(Math.round(kg.y0 - 4 * dp)));
-      await wait(2500);
-      picture('typing-beside');
-      console.log(`from cell to cell in the gap: the pad ${seen().some(like(/^Next$/)) ? 'stays' : 'closes'}`);
-    }
-    back();
-    await wait(2000);
-  }
-  // Held and pulled left.
+  // Held, then pulled left, slowly enough for a picture on the way.
   const row = await find(/^Set 3\b.*Options$/);
-  touch('DOWN', W * 0.7, row.y);
-  await wait(900);
-  for (const x of [0.65, 0.6, 0.52, 0.48]) touch('MOVE', W * x, row.y);
-  await wait(900);
+  sh(`input draganddrop ${Math.round(W * 0.62)} ${Math.round(row.y)} ${Math.round(W * 0.45)} ${Math.round(row.y)} 9000 > /dev/null 2>&1 &`);
+  await wait(8000);
   picture('swiped');
-  touch('MOVE', W * 0.7, row.y);
-  touch('UP', W * 0.7, row.y);
-  await wait(2000);
-  // A cancelled swipe asks nothing; a question left open would cover the page.
+  await wait(6000);
   const ask = seen().find(like(/^(Cancel|Keep|Not now)$/));
   if (ask) tap(ask);
-  await wait(1500);
+  await wait(2000);
   await press(/^Superset: /);
   await wait(1500);
   drag(W * 0.5, H * 0.75, W * 0.5, H * 0.35, 500);

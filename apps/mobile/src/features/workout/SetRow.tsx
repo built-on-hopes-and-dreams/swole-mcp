@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { UNITS, inSentence, setName, setType, type MetricId, type ResolvedUnits, type SetTypeId, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Checkbox } from '../../ui/Checkbox';
@@ -41,6 +41,9 @@ export const ROW_H = WELL_H + 2 * ROW_RIM;
 export const SET_GAP = WELL_SLOP.top + WELL_SLOP.bottom - 2 * ROW_RIM;
 /** So a row of one line is a pill, and one with a note keeps the same corners. */
 const ROW_RADIUS = ROW_H / 2;
+
+/** How much the set box's two lines grow with the phone's text: a cap on the letters alone would let their lines grow past the row. */
+const useTwoLineScale = () => Math.min(useWindowDimensions().fontScale, TWO_LINE_TEXT_MAX);
 
 /** The column after the values: the tick, in a live workout only. */
 export const hasEndColumn = (ed: ReturnType<typeof usePlanEditor>) => ed.mode === 'live';
@@ -134,6 +137,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
   const live = ed.mode === 'live' ? ed.live : undefined;
   const locked = s.doneAt !== null && ed.mode === 'live';
   // The type's colour marks the set box, done or not (ADR 0039).
+  const grown = useTwoLineScale();
   const typeColor = t.colors.setType[s.type];
   const typeItems = useMemo(
     () => e.setTypes.map((id) => ({ value: id, label: setType(id).label, mark: setTypeMark(id), color: t.colors.setType[id] })),
@@ -218,7 +222,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
                   <>
                     {/* As high as the wells beside it, so its round end shares the row's centre. */}
                     {pressed ? <View style={{ position: 'absolute', left: 0, right: 0, top: ROW_RIM, bottom: ROW_RIM, borderRadius: t.radius.field, backgroundColor: t.colors.line }} /> : null}
-                    <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX} style={{ color: typeColor, fontSize: 15, lineHeight: 16 }}>
+                    <Body weight="700" numberOfLines={1} allowFontScaling={false} style={{ color: typeColor, fontSize: 15 * grown, lineHeight: 16 * grown }}>
                       {label}
                     </Body>
                     {s.restSec ? <RestLine workoutId={ed.mode === 'live' ? ed.live?.workoutId : undefined} set={s} /> : null}
@@ -309,6 +313,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
  * the set's options.
  */
 function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: WorkoutSet }) {
+  const grown = useTwoLineScale();
   // Only the live workout has a running rest (a template shares its set ids with workouts from it).
   const live = useRestAfter(workoutId, s.id);
   const now = useNow(1000, live?.endsAt ?? null);
@@ -316,7 +321,7 @@ function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: W
   const resting = live !== null && left > 0;
   return (
     <View pointerEvents="none" style={{ alignSelf: 'stretch', alignItems: 'center' }}>
-      <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX} style={{ fontSize: 11, lineHeight: 11, fontVariant: ['tabular-nums'] }}>
+      <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} allowFontScaling={false} style={{ fontSize: 11 * grown, lineHeight: 11 * grown, fontVariant: ['tabular-nums'] }}>
         {resting ? formatRestClock(left) : formatRest(s.restSec)}
       </Label>
     </View>
