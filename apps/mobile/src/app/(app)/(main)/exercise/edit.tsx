@@ -336,7 +336,7 @@ export default function EditExercise() {
                   <CellField key={m.slug} label={effortLabel(m)} active={m.typed !== null}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
                       <View style={{ flex: 1 }}>
-                        <NumberCell si={percents[i]} unit={null} locked={muscles.length === 1} well label={`${effortLabel(m)}, percent of the effort`} order={i} onCommit={(n) => changeMuscles(typeEffort(muscles, m.slug, n))} />
+                        <NumberCell si={percents[i]} unit={null} locked={muscles.length === 1} label={`${effortLabel(m)}, percent of the effort`} order={i} onCommit={(n) => changeMuscles(typeEffort(muscles, m.slug, n))} />
                       </View>
                       <Label>%</Label>
                       <IconButton glyph="close" size={16} accessibilityLabel={`Remove ${effortLabel(m)}`} onPress={() => changeMuscles(withMuscles(muscles, muscles.filter((x) => x !== m).map((x) => x.slug)))} />
