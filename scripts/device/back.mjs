@@ -32,7 +32,14 @@ await use(async () => {
   const tabs = await find(/^Your stats/);
   drag(W * 0.5, tabs.y - H * 0.08, W * 0.5, H * 0.9, 250);
   await wait(1500);
-  tap(await find(/^See all exercises$/i));
+  // The slow phone can lose a tap that lands while the drawer is still being taken away; a drawer left over the page takes them all.
+  const all = await find(/^See all exercises$/i);
+  const opened = () => seen().some(like(/^Search/i));
+  for (let taps = 1; taps <= 3 && !opened(); taps++) {
+    if (taps > 1) console.log(`See all: tap ${taps}`);
+    tap(all);
+    await wait(4000);
+  }
   await find(/^Search/i);
   picture('library-answers');
 });
