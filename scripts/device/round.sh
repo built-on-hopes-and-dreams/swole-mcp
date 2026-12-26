@@ -9,10 +9,9 @@ case "$1" in
     exit $failed
     ;;
   settings)
-    failed=0
-    node scripts/device/back.mjs "$out/back" || failed=1
-    node scripts/device/settings.mjs "$out/settings" || failed=1
-    exit $failed
+    # A page that stopped answering would fail everything after it.
+    node scripts/device/back.mjs "$out/back" || exit 1
+    node scripts/device/settings.mjs "$out/settings"
     ;;
   screens)
     # Each part runs even when one before it failed, so one run shows everything.

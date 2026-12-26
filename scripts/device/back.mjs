@@ -15,7 +15,7 @@ await use(async () => {
   tap(await find(/^Your stats/));
   await wait(1500);
   tap(await scrollTo(/^Gold: .*Open workout$/));
-  await find(/^(Muscles worked|Volume|Duration)$/i);
+  await find(/^Share this exercise$/i);
   picture('workout-over-the-drawer');
   back();
   await wait(2500);
@@ -27,7 +27,7 @@ await use(async () => {
   back();
   await wait(1500);
   if (seen().some(like(/^Your stats/))) throw new Error('Back did not close the drawer');
-  // Closed by a drag, then another opened at once.
+  // Closed by a drag, the page answers too.
   tap(await find(EXERCISE));
   const tabs = await find(/^Your stats/);
   drag(W * 0.5, tabs.y - H * 0.08, W * 0.5, H * 0.9, 250);
