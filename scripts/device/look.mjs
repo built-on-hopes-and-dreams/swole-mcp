@@ -4,81 +4,53 @@
  *   node scripts/device/look.mjs <folder for the pictures>
  */
 import { execFileSync } from 'node:child_process';
-import { H, W, drag, find, go, like, picture, seen, sh, tap, type, use, wait } from './phone.mjs';
+import { find, go, picture, seen, sh, tap, use, wait } from './phone.mjs';
 
 const back = () => sh('input', 'keyevent', '4');
 const press = async (what) => {
   tap(await find(what));
   await wait(1300);
 };
-const cell = (name) => seen().filter((n) => n.kind.includes('EditText')).findLastIndex(like(name));
 
 await use(async () => {
   go('/profile/themes');
   await press(/^Orchid$/);
-  const list = async (name) => {
-    await find(/^Search exercises$/);
-    await wait(3500);
-    picture(name);
+  // How long a sheet takes to come back down once the keyboard goes: pictures alone, since reading the screen slows it.
+  const watch = async (name, act) => {
+    sh('dumpsys', 'gfxinfo', 'com.swolemcp.app', 'reset');
+    act();
+    const from = Date.now();
+    for (let i = 1; i <= 6; i++) {
+      await wait(400);
+      const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 });
+      const at = Date.now() - from;
+      picture(`${name}-${i}`, png);
+      console.log(`${name} ${i}: ${at} ms`);
+    }
+    console.log(`${name}: ${sh('dumpsys', 'gfxinfo', 'com.swolemcp.app').match(/Total frames rendered: \d+|(50|90|99)th percentile: \d+ms/g).slice(0, 4).join(', ')}`);
   };
-  go('/exercise/progression?id=cat-bench');
-  await find(/^Next session$/i);
-  await wait(3000);
-  await press(/^Set scheme$/);
-  await wait(2500);
-  for (let i = 0; i < 2; i++) drag(W * 0.1, H * 0.75, W * 0.1, H * 0.25, 500);
-  await wait(2000);
-  picture('rule-scheme-further');
-  back();
-  await wait(1500);
-  // People, found by name: made-up ones.
-  execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', 'scripts/device/friends.mjs'], { stdio: 'inherit' });
-  go('/social/search');
-  await wait(4000);
-  await type(0, 'ines');
-  await wait(4000);
-  picture('people-search');
-  // The exercise list from a template, and the space under the filters while it scrolls.
-  go('/library/templates');
-  await press(/^New template$/);
-  await press(/^Add exercise$/);
-  await list('template-list');
-  drag(W * 0.5, H * 0.8, W * 0.5, H * 0.45, 600);
-  await wait(2500);
-  picture('under-the-filters', undefined, [0, H * 0.18, W, H * 0.24]);
-  back();
-  await wait(1500);
+  const hidden = () => /mInputShown=false/.test(sh('dumpsys', 'input_method'));
+  sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  const box = () => seen().filter((n) => n.kind.includes('EditText')).at(-1);
   go('/workout/start');
   await press(/Upper and core$/);
   await press(/^Start workout$/);
   await find(/^End$/);
   await wait(2500);
-  // From a superset.
-  await press(/^Superset$/);
-  await press(/^Add another exercise$/);
-  await list('superset-list');
-  back();
-  await wait(1500);
-  // The set's sheet with the whole keyboard on the screen, both tabs.
-  sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
-  tap(await find(/^Set 1 done$/));
-  await wait(2500);
   await press(/^Set 1\b.*Options$/);
   await press(/^Set settings$/);
-  await wait(1500);
-  const top = () => seen().find(like(/^Performance$/)).y0;
-  const before = top();
-  picture('sheet-before-the-keyboard');
-  tap(seen().filter((n) => n.kind.includes('EditText'))[cell(/^(Note|Felt easy)/)]);
-  await wait(4000);
-  picture('sheet-with-the-keyboard');
-  sh('input', 'text', 'Felt%seasy');
-  await wait(2500);
-  picture('sheet-typed');
-  await press(/^Performance$/);
-  await wait(3000);
-  picture('sheet-keyboard-gone');
-  console.log(`the sheet's top before and after the keyboard: ${before} ${top()}`);
-  if (top() !== before) throw new Error('the sheet did not come back to its height');
+  const perf = await find(/^Performance$/);
+  const note = box();
+  const lifted = { x: perf.x, y: perf.y - 820 };
+  for (const how of ['tab', 'back']) {
+    await watch(`${how}-up`, () => tap(note));
+    await wait(6000);
+    console.log(`keyboard hidden before: ${hidden()}`);
+    await watch(`${how}-down`, () => (how === 'back' ? back() : tap(lifted)));
+    console.log(`keyboard hidden after: ${hidden()}`);
+    await wait(4000);
+    await press(/^Set settings$/);
+    await wait(1500);
+  }
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
 });
