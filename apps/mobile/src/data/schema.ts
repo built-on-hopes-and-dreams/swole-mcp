@@ -178,21 +178,15 @@ export function prepareUserDb(sql: SqlDb): void {
   }
 }
 
+/** An update that was moving rows failed, whichever statement it was: a full phone may say so only at COMMIT. */
 class NotCarried extends Error {}
-/** A step of the move: its failure is told from every other (a file that can't be opened at all still fails). */
-const moving = (step: () => void) => {
-  try {
-    step();
-  } catch (e) {
-    throw new NotCarried('the rows could not be moved', { cause: e });
-  }
-};
 
 /** `carry`: move an older mirror's rows into the new one. */
 function prepare(sql: SqlDb, carry: boolean): void {
   sql.execSync('PRAGMA foreign_keys = OFF');
   const hasMeta = sql.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name = '_meta'`)!.n > 0;
   const engineOk = hasMeta && meta(sql, 'engine_hash') === ENGINE_SCHEMA_HASH;
+  let moving = false;
   sql.execSync('BEGIN');
   try {
     if (!engineOk) {
@@ -204,13 +198,14 @@ function prepare(sql: SqlDb, carry: boolean): void {
       // The unsent commands stay, in this version's words (pushing needs only their input); what they showed on the old mirror goes.
       const keepDrafts = meta(sql, 'local_hash') === LOCAL_SCHEMA_HASH;
       const before = mirrorTables(sql);
-      if (carry) moving(() => setAside(sql, before));
+      moving = carry && before.length > 0;
+      if (moving) setAside(sql, before);
       dropMirror(sql, before, keepDrafts);
       for (const t of ['_shadow', '_pending_writes', '_undo', '_changes', '_authors']) sql.execSync(`DELETE FROM ${t}`);
       for (const s of [...MIRROR_DDL, ...LOCAL_DDL.filter((d) => !keepDrafts || !d.startsWith('CREATE TABLE drafts '))]) sql.execSync(s);
       setMeta(sql, 'mirror_hash', MIRROR_SCHEMA_HASH);
       setMeta(sql, 'local_hash', LOCAL_SCHEMA_HASH);
-      if (carry) moving(() => carryOver(sql));
+      if (moving) carryOver(sql);
       // The rows are as of the cursor, but the server's own version of the new tables is still to come.
       if (!carry) setMeta(sql, 'cursor', null);
       else if (meta(sql, 'cursor') != null) setMeta(sql, 'carried', '1');
@@ -224,8 +219,12 @@ function prepare(sql: SqlDb, carry: boolean): void {
     }
     sql.execSync('COMMIT');
   } catch (e) {
-    sql.execSync('ROLLBACK');
-    throw e;
+    try {
+      sql.execSync('ROLLBACK');
+    } catch {
+      // SQLite has rolled back already (a full disk does that).
+    }
+    throw moving ? new NotCarried('the rows could not be moved', { cause: e }) : e;
   } finally {
     sql.execSync('PRAGMA foreign_keys = ON');
   }

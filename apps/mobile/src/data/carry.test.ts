@@ -111,6 +111,30 @@ test('rows that can’t be moved never keep the app shut: it starts empty with t
   assert.equal(readMeta(sql, 'cursor'), null);
 });
 
+test('a phone that fills up at any point of the move opens all the same', () => {
+  for (const at of ['ALTER TABLE', 'CREATE TABLE profiles', 'INSERT OR IGNORE', 'COMMIT']) {
+    const sql = build11();
+    const exec = sql.execSync;
+    let full = true;
+    const failing = {
+      ...sql,
+      execSync(source: string) {
+        if (full && source.includes(at)) {
+          full = false;
+          // As SQLite does it: the transaction is gone when the error arrives.
+          exec('ROLLBACK');
+          throw new Error('database or disk is full');
+        }
+        exec(source);
+      },
+    };
+    const { engine } = testEngine(ME, { sql: failing });
+    assert.equal(full, false, at);
+    assert.equal(engine.status().pending, 2, at);
+    assert.equal(readMeta(sql, 'cursor'), null);
+  }
+});
+
 test('a row this version refuses, and what hangs on it, is left out; the rest still opens', () => {
   const sql = build11();
   sql.execSync(`PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON; UPDATE workouts SET audience = 'nobody' WHERE name = 'Push'; PRAGMA ignore_check_constraints = OFF`);
