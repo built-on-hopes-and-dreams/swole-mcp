@@ -260,9 +260,12 @@ export async function preparePicture(uri: string, width: number, height: number)
     await RNBlobUtil.fs.unlink(saved.uri.replace('file://', '')).catch(() => {});
     return { jpeg: bytes(saved.base64), width: saved.width, height: saved.height };
   } finally {
-    await RNBlobUtil.fs.unlink(uri.replace('file://', '')).catch(() => {});
+    await discardPicture(uri);
   }
 }
+
+/** Deletes the camera's own file: a plain picture, which nothing may leave on the phone. */
+export const discardPicture = (uri: string): Promise<void> => RNBlobUtil.fs.unlink(uri.replace('file://', '')).catch(() => {});
 
 const opened = new Map<string, string>();
 

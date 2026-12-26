@@ -29,6 +29,8 @@ test('weigh-ins: logged, fixed and undone through the engine; list_body gives th
   assert.match(r.range, /^likely −.* to .* \(14 weigh-in days in 14\)$/);
   assert.deepEqual(rateText(units, body.rate!, true), { value: 'losing', range: 'over 14 days' }, 'hide numbers keeps the direction only');
   assert.equal(weightText(units, 80, true), '•••');
+  assert.equal(weightText(units, 72.35, false, true), '72.35 kg', 'a weigh-in reads as typed');
+  assert.equal(weightText(units, 72.35, false), '72.4 kg', 'a trend keeps one decimal');
   assert.equal(changeText(units, -1.2, true), 'down');
 
   const last = body.weighIns[body.weighIns.length - 1]!;

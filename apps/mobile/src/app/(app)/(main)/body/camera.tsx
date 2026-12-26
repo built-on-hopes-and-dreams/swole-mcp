@@ -7,7 +7,7 @@ import { usePhotoKey, usePhotos, useOpenedPhoto } from '../../../../features/pho
 import { HealthDataGate } from '../../../../features/lifestyle/HealthDataGate';
 import { PhotoGate } from '../../../../features/photos/PhotoGate';
 import { POSE_LABEL } from '../../../../features/photos/poses';
-import { kickPhotoQueue, photoFiles, photoQueue, preparePicture } from '../../../../features/photos/service';
+import { discardPicture, kickPhotoQueue, photoFiles, photoQueue, preparePicture } from '../../../../features/photos/service';
 import { keepPhoto } from '../../../../features/photos/store';
 import type { PoseId } from '../../../../theme/bodyArt';
 import { PoseArt, THEMES, Themed, useTheme } from '../../../../theme/ThemeProvider';
@@ -24,10 +24,19 @@ type Pose = (typeof PHOTO_POSES)[number];
 
 /** How long a phone's camera gets for one picture. Its module never answers when the camera isn't there: not started yet, or gone meanwhile. */
 const CAPTURE_MS = 20_000;
-/** `p`, or the failure said when it takes longer. */
-function within<T>(p: Promise<T>, ms: number, said: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>;
-  return Promise.race([p, new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(said)), ms)))]).finally(() => clearTimeout(timer));
+/** The picture, or the failure said when it takes longer: one that comes after that is nobody's, so its plain file goes. */
+function inTime<T extends { uri: string }>(picture: Promise<T>): Promise<T> {
+  return new Promise((yes, no) => {
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      no(new Error('The camera didn’t answer. Try again.'));
+    }, CAPTURE_MS);
+    picture.then(
+      (p) => (late ? void discardPicture(p.uri) : yes(p)),
+      no,
+    ).finally(() => clearTimeout(timer));
+  });
 }
 
 /**
@@ -61,7 +70,8 @@ function Camera() {
   const [timer, setTimer] = useState<number>(0);
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [ready, setReady] = useState(false);
+  /** The live view: a picture asked for before it is 'on' never comes. */
+  const [view, setView] = useState<'starting' | 'on' | 'failed'>('starting');
   const [taken, setTaken] = useState<Pose[]>([]);
   const key = usePhotoKey();
   const camera = useRef<CameraView>(null);
@@ -87,7 +97,7 @@ function Camera() {
     setBusy(true);
     try {
       if (!camera.current) throw new Error('The camera isn’t open. Go back and open it again.');
-      const pic = await within(camera.current.takePictureAsync({ quality: 1, exif: false }), CAPTURE_MS, 'The camera didn’t answer. Try again.');
+      const pic = await inTime(camera.current.takePictureAsync({ quality: 1, exif: false }));
       const { jpeg, width: w, height: h } = await preparePicture(pic.uri, pic.width, pic.height);
       const id = engine.uuid();
       await keepPhoto({ owner: engine.owner, item: { photoId: id, at: localIsoTime(engine.now()), pose, width: w, height: h }, jpeg, key, files: photoFiles(engine.owner), queue: photoQueue(engine) });
@@ -116,7 +126,7 @@ function Camera() {
     // The picture runs from edge to edge of the phone; what is under it keeps the page's margin.
     <View style={{ flex: 1, gap: t.space.md, marginHorizontal: -pageEdge(t) }}>
       <View style={{ width, height, overflow: 'hidden' }}>
-        <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} mode="picture" animateShutter={false} onCameraReady={() => setReady(true)} />
+        <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} mode="picture" animateShutter={false} onCameraReady={() => setView('on')} onMountError={() => setView('failed')} />
         {overlay.kind === 'ok' ? <Image source={{ uri: overlay.uri }} style={[StyleSheet.absoluteFill, { opacity: PHOTOS.overlayOpacity }]} resizeMode="cover" /> : null}
         {/* Lines on a live picture are light in every theme: a dark one is lost in a dim room. */}
         <Themed theme={OVER_PICTURE}>
@@ -135,13 +145,13 @@ function Camera() {
             <Chip key={s} label={`${s} s`} active={timer === s} onPress={() => setTimer(s)} />
           ))}
           <Chip label="Grid" active={grid} onPress={() => setGrid(!grid)} />
-          <Chip label={facing === 'back' ? 'Front camera' : 'Back camera'} glyph="swap" onPress={() => (setReady(false), setFacing(facing === 'back' ? 'front' : 'back'))} />
+          <Chip label={facing === 'back' ? 'Front camera' : 'Back camera'} glyph="swap" disabled={busy || count != null} onPress={() => (setView('starting'), setFacing(facing === 'back' ? 'front' : 'back'))} />
         </ChipWrap>
-        <Label>{last ? `Line up with your last ${POSE_LABEL[pose].toLowerCase()} photo, shown faintly.` : `Stand inside the outline for your first ${POSE_LABEL[pose].toLowerCase()} photo.`}</Label>
+        <Label>{view === 'failed' ? `The ${facing} camera didn’t open. Use the other one, or go back and open this again.` : last ? `Line up with your last ${POSE_LABEL[pose].toLowerCase()} photo, shown faintly.` : `Stand inside the outline for your first ${POSE_LABEL[pose].toLowerCase()} photo.`}</Label>
         {allDone ? (
           <PrimaryButton label="Done" onPress={() => router.back()} />
         ) : (
-          <PrimaryButton label={busy ? 'Saving…' : `Take ${POSE_LABEL[pose].toLowerCase()}`} busy={busy} disabled={!ready || busy || count != null} onPress={() => (timer ? setCount(timer) : void shoot())} />
+          <PrimaryButton label={busy ? 'Saving…' : `Take ${POSE_LABEL[pose].toLowerCase()}`} busy={busy} disabled={view !== 'on' || busy || count != null} onPress={() => (timer ? setCount(timer) : void shoot())} />
         )}
       </View>
     </View>

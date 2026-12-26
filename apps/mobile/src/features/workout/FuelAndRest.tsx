@@ -53,7 +53,7 @@ export const FuelAndRest = memo(function FuelAndRest({ fuel, units, diet, hide }
       <BlockHead glyph="timer" text="Fuel and rest" />
       <View style={{ flexDirection: 'row', gap: t.space.md }}>
         <StatCell stat={{ label: 'Slept', value: fuel.night?.totalSleepS != null ? durationText(fuel.night.totalSleepS) : '—' }} />
-        <StatCell stat={{ label: 'Body weight', value: fuel.bodyMassKg != null ? weightText(units, fuel.bodyMassKg, hide) : '—' }} />
+        <StatCell stat={{ label: 'Body weight', value: fuel.bodyMassKg != null ? weightText(units, fuel.bodyMassKg, hide, true) : '—' }} />
       </View>
       {row('The night before', nightText(fuel.night))}
       {row('4 h before the start', windowText(fuel.before, diet, hide))}

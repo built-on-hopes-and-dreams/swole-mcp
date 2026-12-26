@@ -8,10 +8,11 @@ import { HIDDEN } from '../diet/format';
 
 export { HIDDEN };
 
-export const weightText = (units: ResolvedUnits, kg: number, hide: boolean) => (hide ? HIDDEN : formatSI(units.body_mass, kg));
+/** A weight. `typed`: a weigh-in as the user put it in, not a trend or a worked-out mass. */
+export const weightText = (units: ResolvedUnits, kg: number, hide: boolean, typed = false) => (hide ? HIDDEN : formatSI(units.body_mass, kg, typed));
 
 /** A measurement's value in the unit it is read in (a height in inches: "5 ft 10 in"); hide numbers hides the weight. */
-export const measurementText = (units: ResolvedUnits, kind: string, value: number, hide: boolean) => (hide && kind === 'weight' ? HIDDEN : formatSI(measurementUnit(kind, units), value));
+export const measurementText = (units: ResolvedUnits, kind: string, value: number, hide: boolean) => (hide && kind === 'weight' ? HIDDEN : formatSI(measurementUnit(kind, units), value, true));
 
 /** How far a measurement moved, signed, in its quantity's plain unit ("+0.5 in"). */
 export const movedText = (units: ResolvedUnits, kind: string, by: number) => `${by < 0 ? '−' : '+'}${formatSI(units[measurementKind(kind).quantity], Math.abs(by))}`;

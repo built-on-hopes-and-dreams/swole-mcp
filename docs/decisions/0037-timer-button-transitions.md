@@ -43,3 +43,6 @@ the size changes etc, make it predictable and elegant instead of glitchy". Two c
   - the workout notification's progress bar (native change in `modules/workout-session`);
   - the hold-to-confirm pill (`HoldRing`), which counts its seconds down, now empties too.
   A stopwatch still fills once a minute: it has no end to empty to.
+
+Update (2026-12-26): the rest bar under a set was removed at the user's request; a running rest under a
+set shows its countdown only.

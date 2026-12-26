@@ -42,7 +42,7 @@ export function progressValue(s: ExerciseSummary, v: number | null, units: Resol
   const q = metric(kind).quantity;
   if (q === 'count') return `${metric(kind).label} ${Math.round(v)}`;
   if (q === 'duration') return formatSI('clock', v);
-  return formatSI(units[q], v);
+  return formatSI(units[q], v, true);
 }
 
 export function shortDate(iso: string | null): string {

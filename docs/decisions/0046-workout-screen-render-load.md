@@ -73,3 +73,6 @@ a workout is open:
   of native memory (714 MB of it swapped out), are not explained by the code alone. The on-device
   models stay loaded once a screen has used them (ADR 0027; the assistant opens with the exercise
   list), which is the first suspect for that memory; changing that is the user's call.
+
+Update (2026-12-26): the rest bar under a set was removed at the user's request; a running rest under a
+set shows its countdown only.

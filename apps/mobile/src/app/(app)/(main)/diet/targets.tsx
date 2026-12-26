@@ -298,7 +298,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
       {hide && !hasEnergy ? <Label>Energy is hidden (Hide numbers), so it can't be typed here: fill it with “Use these numbers” in the calculator, then save.</Label> : null}
       <SaveButton label={replaces ? 'Save changes' : 'Save targets'} save={save} />
       <GhostButton label="Cancel" onPress={onDone} />
-      {signedRate && !hide ? <Label>{`Energy change for ${formatSI(resolved.body_mass, Math.abs(signedRate))} a week: ${energyText(Math.abs(dailyEnergyChangeJ(signedRate)), units.energy, false)} a day (${energyText(ENERGY.perKgJ, units.energy, false)} per ${UNITS.kg.symbol}, an approximation).`}</Label> : null}
+      {signedRate && !hide ? <Label>{`Energy change for ${formatSI(resolved.body_mass, Math.abs(signedRate), true)} a week: ${energyText(Math.abs(dailyEnergyChangeJ(signedRate)), units.energy, false)} a day (${energyText(ENERGY.perKgJ, units.energy, false)} per ${UNITS.kg.symbol}, an approximation).`}</Label> : null}
     </View>
   );
 }

@@ -105,7 +105,7 @@ export const TrendPanel = memo(function TrendPanel({
           summary={summary}
         />
       )}
-      {pickedDay && !hide ? <Label tone="ink">{`${dayTitle(pickedDay.day)}: ${weightText(units, pickedDay.massKg, false)}, trend ${weightText(units, pickedDay.trendKg, false)}`}</Label> : null}
+      {pickedDay && !hide ? <Label tone="ink">{`${dayTitle(pickedDay.day)}: ${weightText(units, pickedDay.massKg, false, true)}, trend ${weightText(units, pickedDay.trendKg, false)}`}</Label> : null}
       {cycleDays.length && !hide ? <Label>Shaded: period days</Label> : null}
     </Card>
   );
@@ -120,7 +120,7 @@ export const WeighInList = memo(function WeighInList({ body, units, hide, onOpen
     <NavList>
       {rows.map((w) => (
         <AgentRow key={w.id} root="body_measurements" id={w.id}>
-          <NavRow title={weightText(units, w.massKg, hide)} detail={w.note || undefined} onPress={() => onOpen(w.id)} value={dayTitle(dayOfAt(w.at))} valueDetail={clock(clockOf(w.at))} />
+          <NavRow title={weightText(units, w.massKg, hide, true)} detail={w.note || undefined} onPress={() => onOpen(w.id)} value={dayTitle(dayOfAt(w.at))} valueDetail={clock(clockOf(w.at))} />
         </AgentRow>
       ))}
       {body.weighIns.length > limit ? <NavRow title={`All ${body.weighIns.length} weigh-ins`} tone="accent" onPress={onAll} /> : null}

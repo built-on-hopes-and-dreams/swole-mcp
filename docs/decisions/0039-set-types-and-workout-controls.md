@@ -52,3 +52,6 @@ don't fill the screen.
   load after it opened still pick the default tile.
 - **Exercise search:** filters sit on one line and applied/suggested tags on one more, each
   scrolling sideways (`ui/ChipRow`).
+
+Update (2026-12-26): the rest bar under a set was removed at the user's request; a running rest under a
+set shows its countdown only.

@@ -23,7 +23,7 @@ export const dietUnits = (u: ResolvedUnits): DietUnits => ({ energy: u.energy as
 export function rateText(kgPerWeek: number, units: DietUnits, hide: boolean): string {
   if (kgPerWeek === 0) return 'holding weight';
   if (hide) return kgPerWeek < 0 ? 'losing weight' : 'gaining weight';
-  return `${kgPerWeek > 0 ? '+' : '−'}${formatSI(units.bodyMass, Math.abs(kgPerWeek))} a week`;
+  return `${kgPerWeek > 0 ? '+' : '−'}${formatSI(units.bodyMass, Math.abs(kgPerWeek), true)} a week`;
 }
 
 /** Shown in place of a hidden figure. */
@@ -123,6 +123,6 @@ export function guardReasons(
     }
     return hide
       ? `The loss rate is faster than ${share} of body weight a week`
-      : `It loses ${formatSI(units.bodyMass, Math.abs(p.rateKgPerWeek))} a week, faster than ${share} of your body weight (${formatSI(units.bodyMass, p.guard.lossLineKgPerWeek)})`;
+      : `It loses ${formatSI(units.bodyMass, Math.abs(p.rateKgPerWeek), true)} a week, faster than ${share} of your body weight (${formatSI(units.bodyMass, p.guard.lossLineKgPerWeek)})`;
   });
 }
