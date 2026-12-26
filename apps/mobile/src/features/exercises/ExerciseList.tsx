@@ -211,7 +211,7 @@ export function ExerciseList({
   const renderItem = useCallback(
     ({ item }: { item: Item }) =>
       item.kind === 'header' ? (
-        <View style={{ marginTop: t.space.lg, marginBottom: t.space.sm }}>
+        <View style={{ marginTop: t.space.md, marginBottom: t.space.sm }}>
           <Heading title={item.title} />
         </View>
       ) : (
@@ -227,7 +227,7 @@ export function ExerciseList({
   const bleed = padded ? t.space.lg : 0;
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: bleed, gap: t.space.sm }}>
+      <View style={{ paddingHorizontal: bleed, gap: t.space.sm, paddingBottom: t.space.sm }}>
         <SearchField value={query} onChangeText={setQuery} placeholder="Name, muscle, equipment…" accessibilityLabel="Search exercises" />
         {/* Filters on one line and suggestions on one more, each scrolling sideways (ADR 0039). */}
         <ChipRow bleed={bleed} accessibilityLabel="Filters">
