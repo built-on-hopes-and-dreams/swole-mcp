@@ -16,7 +16,7 @@ And how: "i dont want minimum change, i want common components to be extracted s
 |---|---|
 | Page: header, footer, edges | `Screen` (`FloatingHeader`, `edgeFade`), `PageList` for a page that is a list, `TabScreen` for a main tab, `PageTitle` for Home's greeting |
 | A surface (card, group, tile): fill, corners, shadow | `cardLook` in `energy.ts`, used by `Card`, `FormGroup`, `TileGrid` |
-| Rows and the line between them | `FormGroup`, `GroupRow`, `RowLine`; `NavRow`, `ToggleRow`, `SettingRow`, `ChoiceGroup` |
+| Rows and the line between them | `FormGroup`, `GroupSlice` (a group drawn one row at a time by a long list), `GroupRow`, `RowLine`; `NavRow`, `ToggleRow`, `SettingRow`, `ChoiceGroup` |
 | The day or month on show, with its arrows | `PeriodHeader`: nothing in it moves, "Today" keeps its place while hidden |
 | Names of parts | `Section`, `Heading` (small, over a group), `SectionTitle` (large, on Home and the tabs) |
 | Inputs at rest, edited, wrong | `FieldFrame` (`Field`, `SelectField`, `DateField`, `TimeField`, `DurationField`); numbers: `NumberCell` in `CellField` |

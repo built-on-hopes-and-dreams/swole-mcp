@@ -1,6 +1,6 @@
 import { createContext, use, type PropsWithChildren } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import { cardLook } from './energy';
+import { cardLook, sliceLook } from './energy';
 import { rowHeight } from './nest';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -24,6 +24,19 @@ export function FormGroup({ children }: PropsWithChildren) {
         <View style={{ borderRadius: t.radius.lg, overflow: 'hidden' }}>
           <View style={{ marginTop: -t.effects.hairline }}>{children}</View>
         </View>
+      </View>
+    </PlaceContext>
+  );
+}
+
+/** A row of a group that a list draws one row at a time (ui/PageList): put together, `first` to `last`, they look like one FormGroup. */
+export function GroupSlice({ first, last, children }: PropsWithChildren<{ first: boolean; last: boolean }>) {
+  const t = useTheme();
+  return (
+    <PlaceContext value="group">
+      <View style={sliceLook(t, first, last)}>
+        {/* As in a FormGroup, the first row's line falls outside. */}
+        <View style={{ marginTop: first ? -t.effects.hairline : 0 }}>{children}</View>
       </View>
     </PlaceContext>
   );

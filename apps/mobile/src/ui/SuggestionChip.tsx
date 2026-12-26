@@ -3,8 +3,8 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { Label } from './Text';
 
 /**
- * A filter the app suggests but hasn't applied: a dashed outline, so it never passes for one you
- * set. Tapping the label applies it; the cross removes the suggestion.
+ * A filter the app suggests but hasn't applied: a plus before its name and
+ * never the accent's tint, so it doesn't pass for one you set. Tapping the label applies it; the cross removes the suggestion.
  */
 export function SuggestionChip({ label, onApply, onRemove }: { label: string; onApply: () => void; onRemove: () => void }) {
   const t = useTheme();
@@ -16,9 +16,8 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
         minHeight: 32,
         maxWidth: '100%',
         borderRadius: t.radius.field,
-        borderWidth: t.effects.stroke,
-        borderStyle: 'dashed',
-        borderColor: t.colors.edge,
+        overflow: 'hidden',
+        backgroundColor: t.colors.raised,
       }}
     >
       <Pressable
@@ -31,16 +30,14 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
           alignItems: 'center',
           gap: 6,
           flexShrink: 1,
-          paddingVertical: 2,
-          paddingLeft: 10,
+          paddingVertical: 4,
+          paddingLeft: 12,
           paddingRight: 4,
-          borderTopLeftRadius: t.radius.field,
-          borderBottomLeftRadius: t.radius.field,
-          backgroundColor: pressed ? t.colors.raised : 'transparent',
+          backgroundColor: pressed ? t.colors.line : 'transparent',
         })}
       >
-        <Glyph name="plus" size={12} color={t.colors.inkMuted} />
-        <Label numberOfLines={1} style={{ color: t.colors.inkMuted, fontWeight: '700', flexShrink: 1 }}>{label}</Label>
+        <Glyph name="plus" size={12} color={t.colors.accent} />
+        <Label numberOfLines={1} style={{ color: t.colors.ink, fontWeight: '700', flexShrink: 1 }}>{label}</Label>
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -51,9 +48,7 @@ export function SuggestionChip({ label, onApply, onRemove }: { label: string; on
           justifyContent: 'center',
           paddingLeft: 4,
           paddingRight: 8,
-          borderTopRightRadius: t.radius.field,
-          borderBottomRightRadius: t.radius.field,
-          backgroundColor: pressed ? t.colors.raised : 'transparent',
+          backgroundColor: pressed ? t.colors.line : 'transparent',
         })}
       >
         <Glyph name="close" size={12} color={t.colors.inkMuted} />

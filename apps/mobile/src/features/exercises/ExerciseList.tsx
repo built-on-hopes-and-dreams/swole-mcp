@@ -4,7 +4,7 @@ import { AgentAdding } from '../live/AgentAdding';
 import { AgentField } from '../live/AgentField';
 import { AgentRow } from '../live/AgentRow';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import {
   CATEGORIES,
   EQUIPMENT,
@@ -29,8 +29,9 @@ import { IconButton } from '../../ui/IconButton';
 import { SearchField } from '../../ui/SearchField';
 import { Sparkline } from '../../ui/Sparkline';
 import { SuggestionChip } from '../../ui/SuggestionChip';
-import { Body, Label } from '../../ui/Text';
-import { TextButton } from '../../ui/TextButton';
+import { GroupSlice } from '../../ui/FormGroup';
+import { NavRow } from '../../ui/NavRow';
+import { Heading, Section } from '../../ui/Section';
 import { useExercises, useExerciseStats, useFavorites } from './catalog';
 import { useQueryMeaning } from './MeaningSearch';
 import { useModel } from '../models/registry';
@@ -64,13 +65,20 @@ const EQUIPMENT_OPTIONS = EQUIPMENT.map((e) => ({ value: e.id, label: e.label })
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.label }));
 const PATTERN_OPTIONS = MOVEMENT_PATTERNS.filter((p) => p.id !== 'other').map((p) => ({ value: p.id, label: p.label }));
 
-type Item = { kind: 'header'; key: string; title: string } | { kind: 'row'; key: string; ex: LibraryExercise };
+type Item = { kind: 'header'; key: string; title: string } | { kind: 'row'; key: string; ex: LibraryExercise; first: boolean; last: boolean };
+/** A named group of rows; nothing when it has none. */
+const group = (key: string, title: string, list: readonly LibraryExercise[]): Item[] =>
+  list.length === 0
+    ? []
+    : [{ kind: 'header', key: `h-${key}`, title }, ...list.map((ex, i): Item => ({ kind: 'row', key: `${key}-${ex.id}`, ex, first: i === 0, last: i === list.length - 1 }))];
 
 export function chipLabel(c: SuggestedChip): string {
   const name =
     c.kind === 'muscle' ? muscleGroup(c.id).label : c.kind === 'equipment' ? equipmentLabel(c.id) : c.kind === 'category' ? categoryLabel(c.id) : movementPatternLabel(c.id);
   return c.avoid ? `No ${name.toLowerCase()}` : name;
 }
+
+const count = (n: number) => `${n} ${n === 1 ? 'exercise' : 'exercises'}`;
 
 /** Strict filters the single-value pickers can't show: a second value of a kind, and avoids. */
 function extraFilters(f: ExerciseFilters): { label: string; remove: (f: ExerciseFilters) => ExerciseFilters }[] {
@@ -108,6 +116,7 @@ export function ExerciseList({
   onSelect: (ex: LibraryExercise) => void;
   /** Picker only: the (i) on each row opens the details. */
   onInfo?: (ex: LibraryExercise) => void;
+  /** Nothing matched: make it, named after the search. (Making one at any time is the page's own button.) */
   onCreate: (name: string) => void;
   mode: SearchMode;
   replacing?: LibraryExercise;
@@ -179,49 +188,37 @@ export function ExerciseList({
     // Nothing asked for (empty, or only what to leave out, like "no barbell"): the sectioned view.
     const browsing = wantedText(typed) === '' && suggested.length === 0;
     if (!browsing) {
-      const ranked = exerciseRanker.rank({ items: all, query: q, filters, ctx, suggested, meaning });
-      return ranked.filter((e) => e.id !== replacing?.id && !e.deleted).map((ex) => ({ kind: 'row', key: ex.id, ex }));
+      const ranked = exerciseRanker.rank({ items: all, query: q, filters, ctx, suggested, meaning }).filter((e) => e.id !== replacing?.id && !e.deleted);
+      return group('found', count(ranked.length), ranked);
     }
     const box = emptyBox(all, filters, ctx);
-    const list: Item[] = [];
-    const section = (key: string, title: string, rows: readonly LibraryExercise[]) => {
-      if (rows.length === 0) return;
-      list.push({ kind: 'header', key: `h-${key}`, title }, ...rows.map((ex): Item => ({ kind: 'row', key: `${key}-${ex.id}`, ex })));
-    };
-    section('suggested', mode === 'replace' ? 'Similar' : 'Suggested for this workout', box.suggested);
-    section('favorites', 'Favourites', box.favorites);
-    section('recent', 'Recent', box.recent);
     const rest = exerciseRanker
       .rank({ items: all, query: '', filters, ctx: { ...ctx, mode: 'browse' }, suggested: [] })
       .filter((e) => e.id !== replacing?.id && !e.deleted)
       .sort((a, b) => a.name.localeCompare(b.name));
-    if (list.length) list.push({ kind: 'header', key: 'h-all', title: 'All exercises' });
-    for (const ex of rest) list.push({ kind: 'row', key: ex.id, ex });
-    return list;
+    const above = [
+      ...group('suggested', mode === 'replace' ? 'Similar' : 'Suggested for this workout', box.suggested),
+      ...group('favorites', 'Favourites', box.favorites),
+      ...group('recent', 'Recent', box.recent),
+    ];
+    return [...above, ...group('all', hasFilters(filters) ? count(rest.length) : 'All exercises', rest)];
   }, [all, q, typed, filters, ctx, suggested, meaning, replacing, mode]);
 
   const set = <K extends keyof ExerciseFilters>(k: K, v: ExerciseFilters[K]) => setFilters((f) => ({ ...f, [k]: v }));
   const extras = useMemo(() => extraFilters(filters), [filters]);
-  // Sections repeat rows of All: count each exercise once.
-  const rows = useMemo(() => new Set(items.flatMap((i) => (i.kind === 'row' ? [i.ex.id] : []))).size, [items]);
   // The list catches up a moment after the typing: fade the old results so they never pass for the new ones.
   const stale = q !== query;
-  const summary = `${rows} ${rows === 1 ? 'exercise' : 'exercises'}${typed ? ` for “${typed}”` : hasFilters(filters) ? ' with these filters' : ''}`;
-
   const renderItem = useCallback(
     ({ item }: { item: Item }) =>
       item.kind === 'header' ? (
-        <Label style={{ marginTop: t.space.lg, marginBottom: t.space.xs }}>{item.title}</Label>
+        <View style={{ marginTop: t.space.lg, marginBottom: t.space.sm }}>
+          <Heading title={item.title} />
+        </View>
       ) : (
         <AgentRow root="exercises" id={item.ex.id}>
-          <ExerciseRow
-            ex={item.ex}
-            summary={stats.get(item.ex.id)}
-            favorite={favorites.has(item.ex.id)}
-            onPress={onSelect}
-            onInfo={onInfo}
-            onStar={showStar?.toggle}
-          />
+          <GroupSlice first={item.first} last={item.last}>
+            <ExerciseRow ex={item.ex} summary={stats.get(item.ex.id)} favorite={favorites.has(item.ex.id)} onPress={onSelect} onInfo={onInfo} onStar={showStar?.toggle} />
+          </GroupSlice>
         </AgentRow>
       ),
     [t, stats, favorites, onSelect, onInfo, showStar?.toggle],
@@ -256,26 +253,6 @@ export function ExerciseList({
             ))}
           </ChipRow>
         ) : null}
-        {/* Always in view, whatever the list shows: how many matched, and the way to add your own. */}
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: t.space.md,
-            paddingTop: t.space.sm,
-            paddingBottom: t.space.md,
-          }}
-        >
-          <Label style={{ flex: 1 }} numberOfLines={2}>
-            {summary}
-          </Label>
-          {/* Only an empty search hands its words over as the new exercise's name. */}
-          <TextButton
-            label={!stale && typed && rows === 0 ? `Create “${typed}”` : 'New exercise'}
-            glyph="plus"
-            onPress={() => onCreate(!stale && rows === 0 ? typed : '')}
-          />
-        </View>
       </View>
       <PageList
         data={items}
@@ -291,8 +268,11 @@ export function ExerciseList({
         ListHeaderComponent={<AgentAdding root="exercises" thing="an exercise" />}
         ListFooterComponent={KeyboardSpace}
         ListEmptyComponent={
-          <View style={{ paddingVertical: t.space.xl, gap: t.space.sm }}>
-            <Body tone="muted">No exercise matches {typed ? `“${typed}”` : 'these filters'}.</Body>
+          // Only an empty search hands its words over as the new exercise's name.
+          <View style={{ marginTop: t.space.lg }}>
+            <Section title={typed ? `No exercise matches “${typed}”` : 'No exercise matches these filters'}>
+              <NavRow glyph="plus" tone="accent" title={typed ? `Create “${typed}”` : 'New exercise'} onPress={() => !stale && onCreate(typed)} />
+            </Section>
           </View>
         }
       />
@@ -318,47 +298,38 @@ const ExerciseRow = memo(function ExerciseRow({
   const t = useTheme();
   const history = historyLine(summary);
   const points = summary?.progress.points.map((p) => p.value) ?? [];
+  // An agent's change to the favourite (through MCP) lights the star.
+  const starField = { root: 'exercise_preferences', id: ex.id, field: { tbl: 'exercise_preferences', col: 'favorite' }, what: 'exercise' } as const;
+  const starred = favorite && !onStar;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={summary?.lastMedal ? `${ex.name}, ${MEDAL_NAMES[summary.lastMedal].toLowerCase()} medal last time` : ex.name}
-        onPress={() => onPress(ex)}
-        style={({ pressed }) => ({
-          flex: 1,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: t.space.md,
-          paddingVertical: t.space.md,
-          paddingHorizontal: t.space.sm,
-          marginHorizontal: -t.space.sm,
-          borderRadius: t.radius.sm,
-          backgroundColor: pressed ? t.colors.raised : 'transparent',
-        })}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Body weight="700" style={{ fontSize: 17, flexShrink: 1 }} numberOfLines={1}>
-              {ex.name}
-            </Body>
-            {favorite && !onStar ? (
-              <AgentField root="exercise_preferences" id={ex.id} field={{ tbl: 'exercise_preferences', col: 'favorite' }} what="exercise">
-                <Glyph name="star.filled" size={12} color={t.colors.inkMuted} />
+    <NavRow
+      title={ex.name}
+      detail={[exerciseLine(ex), history].filter(Boolean).join(' · ')}
+      onPress={() => onPress(ex)}
+      accessoryLabel={[summary?.lastMedal ? `${MEDAL_NAMES[summary.lastMedal].toLowerCase()} medal last time` : null, starred ? 'favourite' : null].filter(Boolean).join(', ')}
+      accessory={
+        summary?.lastMedal || starred || points.length >= 2 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+            {starred ? (
+              <AgentField {...starField}>
+                <Glyph name="star.filled" size={14} color={t.colors.accent} />
               </AgentField>
             ) : null}
             {/* A record in its latest session (ADR 0024). */}
-            {summary?.lastMedal ? <Medal rank={summary.lastMedal} size={13} /> : null}
+            {summary?.lastMedal ? <Medal rank={summary.lastMedal} size={16} /> : null}
+            {points.length >= 2 ? <Sparkline values={points} width={48} /> : null}
           </View>
-          <Label numberOfLines={1}>{history ? `${exerciseLine(ex)} · ${history}` : exerciseLine(ex)}</Label>
-        </View>
-        {points.length >= 2 ? <Sparkline values={points} /> : null}
-      </Pressable>
-      {onStar ? (
-        <AgentField root="exercise_preferences" id={ex.id} field={{ tbl: 'exercise_preferences', col: 'favorite' }} what="exercise">
-          <IconButton glyph={favorite ? 'star.filled' : 'star'} size={18} accessibilityLabel={favorite ? `Unfavourite ${ex.name}` : `Favourite ${ex.name}`} onPress={() => onStar(ex, !favorite)} />
-        </AgentField>
-      ) : null}
-      {onInfo ? <IconButton glyph="info" size={18} accessibilityLabel={`About ${ex.name}`} onPress={() => onInfo(ex)} /> : null}
-    </View>
+        ) : null
+      }
+      end={
+        onStar ? (
+          <AgentField {...starField}>
+            <IconButton glyph={favorite ? 'star.filled' : 'star'} size={18} accessibilityLabel={favorite ? `Unfavourite ${ex.name}` : `Favourite ${ex.name}`} onPress={() => onStar(ex, !favorite)} />
+          </AgentField>
+        ) : onInfo ? (
+          <IconButton glyph="info" size={18} accessibilityLabel={`About ${ex.name}`} onPress={() => onInfo(ex)} />
+        ) : undefined
+      }
+    />
   );
 });

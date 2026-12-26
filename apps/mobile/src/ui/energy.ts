@@ -42,6 +42,17 @@ export const cardLook = (t: Theme, pressed = false): ViewStyle => ({
   boxShadow: lift(t),
 });
 
+/** One row's part of such a surface, in a list too long to stand on one (ui/FormGroup GroupSlice): only its first and last row are rounded, and no shadow, which would fall on the row above. */
+export const sliceLook = (t: Theme, first: boolean, last: boolean): ViewStyle => ({
+  borderTopLeftRadius: first ? t.radius.lg : 0,
+  borderTopRightRadius: first ? t.radius.lg : 0,
+  borderBottomLeftRadius: last ? t.radius.lg : 0,
+  borderBottomRightRadius: last ? t.radius.lg : 0,
+  borderCurve: 'continuous',
+  overflow: 'hidden',
+  backgroundColor: t.colors.surface,
+});
+
 /**
  * A raised pill of drawn glass on a card, for rows that scroll and slide by the dozen (ADR 0082): light falling from
  * its top edge, a thin rim and a small shadow, with nothing blurred, so it costs no more than a plain fill. `lit`: a

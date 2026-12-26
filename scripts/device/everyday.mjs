@@ -469,7 +469,10 @@ await use(async () => {
     try {
       go('/exercise/edit');
       await write(/^Name$/, 'Made offline');
-      tap(await scrollTo(/^Chest$/, 0.3));
+      await press(/^Add muscles$/);
+      await press(/^Chest$/);
+      await press(/^Done$/);
+      await wait(1200);
       await submit(/^Save$/);
       await left(/^New exercise$/);
       go('/body/weigh');
