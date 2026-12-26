@@ -8,7 +8,12 @@ case "$1" in
     node scripts/device/update.mjs "$out/update" || failed=1
     exit $failed
     ;;
-  settings) node scripts/device/settings.mjs "$out/settings" ;;
+  settings)
+    failed=0
+    node scripts/device/back.mjs "$out/back" || failed=1
+    node scripts/device/settings.mjs "$out/settings" || failed=1
+    exit $failed
+    ;;
   screens)
     # Each part runs even when one before it failed, so one run shows everything.
     failed=0
