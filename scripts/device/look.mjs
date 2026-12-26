@@ -16,12 +16,18 @@ await use(async () => {
   go('/profile/themes');
   await press(/^Orchid$/);
   // How long a sheet takes to come back down once the keyboard goes: pictures alone, since reading the screen slows it.
+  // Which box has the caret, and whether the phone counts as touched: only an untouched one hands a lost caret to another box.
+  const state = (when) => {
+    const boxes = sh('dumpsys', 'activity', 'top').split('\n').filter((l) => /EditText\{\S+ \S+ \.F/.test(l)).map((l) => l.trim());
+    const mode = sh('dumpsys', 'window').split('\n').filter((l) => /touch_?mode/i.test(l)).map((l) => l.trim());
+    console.log(`state ${when}: ${boxes.join(' ; ') || 'no caret'} | ${mode.join(' ; ')}`);
+  };
   const watch = async (name, act) => {
     sh('dumpsys', 'gfxinfo', 'com.swolemcp.app', 'reset');
     act();
     const from = Date.now();
-    for (let i = 1; i <= 6; i++) {
-      await wait(400);
+    for (let i = 1; i <= 5; i++) {
+      state(`${name} ${i}`);
       const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 });
       const at = Date.now() - from;
       picture(`${name}-${i}`, png);
@@ -44,9 +50,10 @@ await use(async () => {
   const perf = await find(/^Performance$/);
   const note = box();
   const lifted = { x: perf.x, y: perf.y - 820 };
-  for (const how of ['tab', 'back']) {
+  for (const how of ['tab', 'tab']) {
     await watch(`${how}-up`, () => tap(note));
     await wait(6000);
+    state('typing');
     console.log(`keyboard hidden before: ${hidden()}`);
     await watch(`${how}-down`, () => (how === 'back' ? back() : tap(lifted)));
     console.log(`keyboard hidden after: ${hidden()}`);
