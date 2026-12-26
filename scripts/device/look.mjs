@@ -23,10 +23,31 @@ await use(async () => {
   await press(/^Done$/);
   tap(await scrollTo(/^Chest, percent of the effort/, 0.2));
   await wait(1500);
-  for (const k of ['6', '0']) await press(new RegExp(`^${k}$`));
+  const shown = () => ['Chest', 'Triceps', 'Front delt'].map((m) => seen().find((n) => n.kind.includes('EditText') && n.says.startsWith(`${m}, percent`))?.text);
+  const expect = (want, when) => {
+    const got = shown().join(' ');
+    console.log(`${when}: ${got}`);
+    if (got !== want) throw new Error(`${when}: ${got}, not ${want}. ${words()}`);
+  };
+  const keys = async (n) => {
+    for (const k of n) await press(new RegExp(`^${k}$`));
+  };
+  // Several in a row on one pad, the last typed holding.
+  await keys('60');
+  await press(/^Next$/);
+  await keys('30');
   await press(/^Done$/);
-  await wait(800);
+  await wait(1000);
+  expect('60 30 10', 'typed two');
   picture('form-percent');
+  // Too much for the others, then removed with the pad open: it stays gone.
+  tap(await find(/^Triceps, percent of the effort/));
+  await wait(1200);
+  await keys('99');
+  await press(/^Remove Triceps$/);
+  await wait(1500);
+  if (shown()[1] !== undefined) throw new Error('a removed muscle came back');
+  picture('form-removed');
 
   // Every kind of note, and the unit of a column.
   go('/exercise/cat-bench');
