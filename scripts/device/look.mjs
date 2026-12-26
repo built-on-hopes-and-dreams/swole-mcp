@@ -3,7 +3,7 @@
  * it in minutes: pictures of screens, or parts of a round alone.
  *   node scripts/device/look.mjs <folder for the pictures>
  */
-import { H, W, drag, find, go, like, picture, seen, sh, tap, type, use, wait } from './phone.mjs';
+import { H, W, drag, find, go, like, picture, seen, sh, tap, use, wait } from './phone.mjs';
 
 const press = async (what) => {
   tap(await find(what));
@@ -19,11 +19,6 @@ await use(async () => {
   await press(/^Start workout$/);
   await find(/^End$/);
   await wait(2500);
-  // A note of two lines on the second set.
-  await press(/^Set 2\b.*Options$/);
-  await type(seen().filter((n) => n.kind.includes('EditText')).length - 1, 'Slow on the way down and a full stop at the chest, elbows in');
-  await press(/^Done$/);
-  await wait(1500);
   tap(await find(/^Set 1 done$/));
   await wait(3500);
   picture('sets');
