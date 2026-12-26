@@ -3,7 +3,7 @@
  * holds what an earlier version left and a month of made-up training, food, sleep and body. Each kind of thing is made,
  * looked up on the server, opened again, changed and saved; Back is pressed on every panel; two things are made offline.
  *   node scripts/device/everyday.mjs <folder for the pictures>
- * DB_URL is the local database.
+ * DB_URL is the local database. ONLY: the name of one part, to run it alone.
  */
 import { execFileSync } from 'node:child_process';
 import { LIFTER, PLAN } from './lifter.mjs';
@@ -12,6 +12,7 @@ import { H, alive, find, go, like, network, picture, scrollTo, seen, sh, tap, ty
 const faults = [];
 const done = [];
 async function part(name, run) {
+  if (process.env.ONLY && process.env.ONLY !== name) return;
   try {
     await run();
     alive(name);
@@ -59,9 +60,10 @@ async function shows(what, why) {
   const n = await find(what, { ms: 15_000 }).catch(() => null);
   if (!n || n.y0 < H * 0.05 || n.y1 > H * 0.97) throw new Error(`${why}. On the screen: ${words()}`);
 }
-/** Out of the form it was in. */
-const left = async (title) => {
-  for (const until = Date.now() + 20_000; seen().some(like(title)); await wait(800)) if (Date.now() > until) throw new Error(`Save did not leave the form. On the screen: ${words()}`);
+/** Out of the form it was in: its title is gone from the top (the page behind may have a button with the same words lower down). */
+const left = async (title, top = 0.13) => {
+  const there = () => seen().some((n) => like(title)(n) && n.y1 < H * top);
+  for (const until = Date.now() + 20_000; there(); await wait(800)) if (Date.now() > until) throw new Error(`Save did not leave the form. On the screen: ${words()}`);
 };
 /** A thing with a name and a page to change it: made, saved, opened again, renamed, saved. */
 async function named(table, { make, edit, button = /^Save$/, title = /^Edit / }) {
@@ -287,7 +289,7 @@ await use(async () => {
       go('/body/weigh');
       await write(/^Weight$/, '80.2');
       await submit(/^Save$/);
-      await left(/^Weight \(/);
+      await left(/^Weight \(/, 0.3);
       go('/library/exercises');
       await write(/^Search exercises$/, 'Made offline');
       await find(/^Made offline$/);
