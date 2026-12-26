@@ -1,5 +1,9 @@
 /** Height of a value cell in a set row (typed, duration). One number so rows line up and stay compact. */
 export const CELL_H = 36;
+/** A cell sunk into a set's row (`well`), and the row's round check: slimmer, so a workout's sets fit on a screen. */
+export const WELL_H = 28;
+/** How far a finger may miss a well, up and down and to the sides: its touch reaches half-way to the next row and the next cell. */
+export const WELL_SLOP = { top: 6, bottom: 6, left: 4, right: 4 } as const;
 
 /**
  * Text in a box whose height is fixed (a set row's cell, a keypad key, a menu row the finger is

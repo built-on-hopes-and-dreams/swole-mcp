@@ -23,7 +23,7 @@ import { planFields } from '../live/fields';
 import { AddRow, RuleLine, cardHeader, cardPanel, openRule } from './ExerciseCard';
 import { MemberBadge, useMemberColor } from './MemberBadge';
 import { usePlanEditor } from './PlanContext';
-import { INDEX_W, ROW_GAP, ROW_H, SetRow, hasEndColumn } from './SetRow';
+import { INDEX_W, ROW_GAP, ROW_H, SET_GAP, SetRow, hasEndColumn } from './SetRow';
 import { TimeSetAction } from './TimeSetAction';
 import { MemberSheet, OrderSheet, SupersetSheet } from './SupersetSheets';
 import { DEFAULT_REST_SEC, REST_MAX_SEC, columnLabel, formatRest, setsLabel, unitFor } from './format';
@@ -284,9 +284,11 @@ export function SupersetCardSkeleton({ block: b, open }: { block: Block; open: b
           {runsOf(b).map((run) => (
             <View key={run.turns[0]!.set.id} style={{ gap: t.space.xs }}>
               <View style={{ height: 28 }} />
-              {run.turns.map((x) => (
-                <Skeleton key={x.set.id} width="100%" height={ROW_H} style={{ borderRadius: ROW_H / 2 }} />
-              ))}
+              <View style={{ gap: SET_GAP }}>
+                {run.turns.map((x) => (
+                  <Skeleton key={x.set.id} width="100%" height={ROW_H} style={{ borderRadius: ROW_H / 2 }} />
+                ))}
+              </View>
             </View>
           ))}
           <Skeleton width={2 * CELL_H} height={CELL_H} style={{ alignSelf: 'center' }} />

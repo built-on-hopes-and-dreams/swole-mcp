@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Pressable } from 'react-native';
+import { Pressable, type Insets } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { perfLap, perfStart } from '../lib/perf';
@@ -26,6 +26,7 @@ export function Checkbox({
   size = CHECKBOX,
   tone = 'success',
   round = false,
+  hitSlop = 8,
 }: {
   checked: boolean;
   onPress: () => void;
@@ -34,6 +35,8 @@ export function Checkbox({
   tone?: 'success' | 'done';
   /** A circle, for the end of a pill. */
   round?: boolean;
+  /** Where a finger may miss it: more in a slim row, up to the next one's. */
+  hitSlop?: number | Insets;
 }) {
   const t = useTheme();
   const radius = round ? size / 2 : t.radius.sm;
@@ -84,7 +87,7 @@ export function Checkbox({
         }
         onPress();
       }}
-      hitSlop={8}
+      hitSlop={hitSlop}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}

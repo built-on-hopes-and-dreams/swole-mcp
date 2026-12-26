@@ -36,9 +36,20 @@ await use(async () => {
   sh('input', 'tap', String(Math.round(well.x)), String(Math.round(well.y0 - 4 * dp)));
   await wait(3000);
   picture('typing');
-  console.log(`a touch over the well: ${seen().some(like(/^Next$/)) ? 'types in it' : 'does nothing'}`);
-  back();
-  await wait(2000);
+  const typing = seen().some(like(/^Next$/));
+  console.log(`a touch over the well: ${typing ? 'types in it' : 'does nothing'}`);
+  if (typing) {
+    // From one cell to the next, in the gap again: the pad stays, for the new cell.
+    const kg = seen().find(like(/^Set 3 · (Load|Weight)/i));
+    if (kg) {
+      sh('input', 'tap', String(Math.round(kg.x)), String(Math.round(kg.y0 - 4 * dp)));
+      await wait(2500);
+      picture('typing-beside');
+      console.log(`from cell to cell in the gap: the pad ${seen().some(like(/^Next$/)) ? 'stays' : 'closes'}`);
+    }
+    back();
+    await wait(2000);
+  }
   // Held and pulled left.
   const row = await find(/^Set 3\b.*Options$/);
   touch('DOWN', W * 0.7, row.y);
@@ -49,7 +60,13 @@ await use(async () => {
   touch('MOVE', W * 0.7, row.y);
   touch('UP', W * 0.7, row.y);
   await wait(2000);
-  for (let i = 0; i < 2; i++) drag(W * 0.5, H * 0.75, W * 0.5, H * 0.35, 500);
+  // A cancelled swipe asks nothing; a question left open would cover the page.
+  const ask = seen().find(like(/^(Cancel|Keep|Not now)$/));
+  if (ask) tap(ask);
+  await wait(1500);
+  await press(/^Superset: /);
+  await wait(1500);
+  drag(W * 0.5, H * 0.75, W * 0.5, H * 0.35, 500);
   await wait(2500);
   picture('superset');
   // The phone's text at its larger size.

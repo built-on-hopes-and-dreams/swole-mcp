@@ -28,7 +28,7 @@ import { DEFAULT_REST_SEC, REST_MAX_SEC, formatRest, setsLabel } from './format'
 import { useExercisePref } from '../exercises/catalog';
 import { styleOf, typeName } from '../exercises/progression';
 import { useDurationPopover } from '../../ui/duration/DurationPopover';
-import { CHECK_W, ColumnHeader, INDEX_W, ROW_GAP, ROW_H, ROW_RIM, SetRow, hasEndColumn } from './SetRow';
+import { CHECK_W, ColumnHeader, INDEX_W, ROW_GAP, ROW_H, ROW_RIM, SET_GAP, SetRow, hasEndColumn } from './SetRow';
 import { haptic } from '../../lib/haptics';
 import { TimeSetAction } from './TimeSetAction';
 
@@ -59,7 +59,7 @@ export const cardHeader = (t: Theme, open: boolean, pressed: boolean): ViewStyle
   backgroundColor: pressed ? t.colors.raised : 'transparent',
 });
 
-/** A text button across the card's foot. It looks as tall as a set row and takes the touches of the space around it too. */
+/** A text button across the card's foot. It takes the touches of the space around it too. */
 export function AddRow({ label, onPress }: { label: string; onPress: () => void }) {
   const t = useTheme();
   return (
@@ -148,7 +148,7 @@ export function ExerciseCardSkeleton({ exercise: e, open }: { exercise: WorkoutE
           <View>
             <View style={{ height: 19 }} />
             {e.sets.map((s, i) => (
-              <Skeleton key={s.id} width="100%" height={ROW_H} style={{ borderRadius: ROW_H / 2, marginTop: i === 0 ? 0 : t.space.sm }} />
+              <Skeleton key={s.id} width="100%" height={ROW_H} style={{ borderRadius: ROW_H / 2, marginTop: i === 0 ? 0 : SET_GAP }} />
             ))}
           </View>
           <Skeleton width={2 * CELL_H} height={CELL_H} style={{ alignSelf: 'center' }} />

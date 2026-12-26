@@ -1,11 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
-import { CELL_H, FIXED_TEXT_MAX, cellFontSize } from './cellSize';
-import { TextInput, View, processColor, useWindowDimensions } from 'react-native';
+import { CELL_H, FIXED_TEXT_MAX, WELL_H, WELL_SLOP, cellFontSize } from './cellSize';
+import { Pressable, TextInput, View, processColor, useWindowDimensions } from 'react-native';
 import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 import { DurationCell } from './duration/DurationCell';
 import { KeypadFieldView, type Extra, type KeypadFieldHandle } from '../../modules/keypad-field';
 import { keypad } from './keypad/keypadState';
+import { claimTouch } from './focus/BlurOutside';
 import { useRevealAbovePad } from './keypad/KeypadScrollView';
 
 /** SI → what the cell shows: plain number (unit lives in the column header), or m:ss for clock. */
@@ -66,7 +67,7 @@ export function NumberCell({
   order?: number;
   /** Not reachable now (its card is collapsed): skipped by next/previous; closes if active. */
   hidden?: boolean;
-  /** In a raised row: the cell is sunk into it instead of standing on the page. */
+  /** In a raised row: the cell is sunk into it instead of standing on the page, slimmer than its touch. */
   well?: boolean;
 }) {
   if (unit === 'clock') return <DurationCell well={well} sec={si} locked={locked} placeholder={placeholder} title={label} onCommit={onCommit} />;
@@ -120,6 +121,7 @@ function TypedCell({
   well?: boolean;
 }) {
   const t = useTheme();
+  const height = well ? WELL_H : CELL_H;
   const fill = locked ? 'transparent' : well ? t.colors.surface : t.colors.raised;
   const { fontScale } = useWindowDimensions();
   const id = useId();
@@ -201,13 +203,24 @@ function TypedCell({
         selectTextOnFocus
         maxFontSizeMultiplier={FIXED_TEXT_MAX}
         accessibilityLabel={label}
-        style={{ flex: 1, height: CELL_H, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.ink, backgroundColor: fill, borderRadius: t.radius.field }}
+        style={{ flex: 1, height, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.ink, backgroundColor: fill, borderRadius: t.radius.field }}
       />
     );
   }
 
   return (
     <View ref={box} collapsable={false} style={{ flex: 1 }}>
+      {/* A well is slimmer than a finger, and Android only gives the field the touches on it: this takes those around it. */}
+      {well && !locked && !hidden ? (
+        <Pressable
+          accessible={false}
+          focusable={false}
+          importantForAccessibility="no"
+          onTouchStart={claimTouch}
+          onPress={() => void field.current?.focus()}
+          style={{ position: 'absolute', top: -WELL_SLOP.top, bottom: -WELL_SLOP.bottom, left: -WELL_SLOP.left, right: -WELL_SLOP.right }}
+        />
+      ) : null}
       <KeypadFieldView
         ref={field}
         value={saved}
@@ -239,7 +252,7 @@ function TypedCell({
             reveal?.show(box.current);
           } else keypad.blurred(id, commit);
         }}
-        style={{ flex: 1, height: CELL_H }}
+        style={{ flex: 1, height }}
       />
     </View>
   );

@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { UNITS, inSentence, setName, setType, type MetricId, type ResolvedUnits, type SetTypeId, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Checkbox } from '../../ui/Checkbox';
-import { CELL_H, FIXED_TEXT_MAX, TWO_LINE_TEXT_MAX } from '../../ui/cellSize';
+import { CELL_H, FIXED_TEXT_MAX, TWO_LINE_TEXT_MAX, WELL_H, WELL_SLOP } from '../../ui/cellSize';
 import { glassRow } from '../../ui/energy';
 import { Dimmed } from '../../ui/focus/FocusDim';
 import { useDialog } from '../../ui/dialog/DialogHost';
@@ -30,13 +30,15 @@ import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { NO_LIVE_RECORDS } from '../performance/live';
 import { SetPerformanceSheet } from '../performance/SetPerformance';
 
-/** Set number and checkbox are as wide as a cell is high; one gap between everything in a row. */
+/** The set number's column, which the cards' and the header's own first column lines up with; the check is as wide as it is high; one gap between everything in a row. */
 export const INDEX_W = CELL_H;
-export const CHECK_W = CELL_H;
+export const CHECK_W = WELL_H;
 export const ROW_GAP = 8;
 /** The rim of glass around a row's cells: with it, the round check sits in the row's round end as one shape. */
-export const ROW_RIM = 4;
-export const ROW_H = CELL_H + 2 * ROW_RIM;
+export const ROW_RIM = 3;
+export const ROW_H = WELL_H + 2 * ROW_RIM;
+/** Between two sets. What can be tapped in a row reaches to the middle of it. */
+export const SET_GAP = WELL_SLOP.top + WELL_SLOP.bottom - 2 * ROW_RIM;
 /** So a row of one line is a pill, and one with a note keeps the same corners. */
 const ROW_RADIUS = ROW_H / 2;
 
@@ -193,36 +195,40 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP }}>
           {/* Set box (ADR 0039, look restored in 0040): one plain button, as the set number always
               looked, holding the set's number or letter in its type's colour and, under it, the
-              rest after the set. Tap for the set's options (type, rest, note); hold and slide for
+              rest after the set: two lines, so it has the row's whole height. Tap for the set's options (type, rest, note); hold and slide for
               its type. */}
-          <View style={{ width: INDEX_W, height: CELL_H }}>
+          <View style={{ width: INDEX_W, height: ROW_H, marginVertical: -ROW_RIM }}>
             <HoldMenuTrigger items={typeItems} value={s.type} title={`${setName(s.type, label)}: type`} onSelect={pickType} enabled={!!a && typeItems.length > 1}>
               <Pressable
                 onPress={openOptions}
                 // In a finished workout, a hold goes straight to sharing a set of your own (ADR 0029).
                 onLongPress={share}
                 disabled={!opens}
-                hitSlop={{ top: 4, bottom: 4, left: 8, right: 4 }}
+                hitSlop={{ top: SET_GAP / 2, bottom: SET_GAP / 2, left: 8, right: 4 }}
                 accessibilityRole={opens ? 'button' : 'text'}
                 accessibilityLabel={`${setName(s.type, label)}${medal ? `, ${MEDAL_NAMES[medal]} medal` : ''}${s.restSec ? `, rest ${formatRest(s.restSec)}` : ''}${a ? '. Options' : opens ? '. Performance' : ''}`}
                 {...(a && typeItems.length > 1 ? holdMenuActions(typeItems, pickType) : {})}
-                style={({ pressed }) => ({
-                  height: CELL_H,
+                style={{
+                  height: ROW_H,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  borderRadius: t.radius.field,
-                  backgroundColor: pressed ? t.colors.line : 'transparent',
-                })}
+                }}
               >
-                <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX} style={{ color: typeColor, fontSize: 15, lineHeight: 18 }}>
-                  {label}
-                </Body>
-                {s.restSec ? <RestLine workoutId={ed.mode === 'live' ? ed.live?.workoutId : undefined} set={s} /> : null}
-                {medal ? (
-                  <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, right: 0 }}>
-                    <Medal rank={medal} size={12} />
-                  </View>
-                ) : null}
+                {({ pressed }) => (
+                  <>
+                    {/* As high as the wells beside it, so its round end shares the row's centre. */}
+                    {pressed ? <View style={{ position: 'absolute', left: 0, right: 0, top: ROW_RIM, bottom: ROW_RIM, borderRadius: t.radius.field, backgroundColor: t.colors.line }} /> : null}
+                    <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX} style={{ color: typeColor, fontSize: 15, lineHeight: 16 }}>
+                      {label}
+                    </Body>
+                    {s.restSec ? <RestLine workoutId={ed.mode === 'live' ? ed.live?.workoutId : undefined} set={s} /> : null}
+                    {medal ? (
+                      <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: ROW_RIM, right: 0 }}>
+                        <Medal rank={medal} size={12} />
+                      </View>
+                    ) : null}
+                  </>
+                )}
               </Pressable>
             </HoldMenuTrigger>
           </View>
@@ -230,8 +236,8 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
             const unit = unitFor(m, e, units);
             if (!a)
               return (
-                <View key={m} style={{ flex: 1, height: CELL_H, alignItems: 'center', justifyContent: 'center' }}>
-                  <Body weight="700" style={{ fontSize: 18, fontVariant: ['tabular-nums'] }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
+                <View key={m} style={{ flex: 1, height: WELL_H, alignItems: 'center', justifyContent: 'center' }}>
+                  <Body weight="700" style={{ fontSize: 18, lineHeight: 20, fontVariant: ['tabular-nums'] }} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>
                     {s.values[m] == null ? '–' : cellText(s.values[m], unit)}
                   </Body>
                 </View>
@@ -255,12 +261,12 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
           })}
           {live ? (
             <View style={{ width: CHECK_W }}>
-              <Checkbox checked={locked} onPress={toggle} label={`${setName(s.type, label)} done`} size={CELL_H} tone="done" round />
+              <Checkbox checked={locked} onPress={toggle} label={`${setName(s.type, label)} done`} size={WELL_H} tone="done" round hitSlop={{ ...WELL_SLOP, right: 12 }} />
             </View>
           ) : null}
         </View>
         {s.note ? (
-          <Pressable onPress={openOptions} disabled={!opens} accessibilityRole={opens ? 'button' : 'text'} hitSlop={{ top: 4, bottom: 8 }} style={{ marginLeft: INDEX_W + ROW_GAP, marginRight: CHECK_W + ROW_GAP, paddingBottom: ROW_RIM }}>
+          <Pressable onPress={openOptions} disabled={!opens} accessibilityRole={opens ? 'button' : 'text'} hitSlop={{ bottom: WELL_SLOP.bottom }} style={{ marginLeft: INDEX_W + ROW_GAP, marginRight: CHECK_W + ROW_GAP, paddingBottom: ROW_RIM }}>
             <Body tone="muted" numberOfLines={2} accessibilityLabel={`Note: ${s.note}`} style={{ fontSize: 14, lineHeight: 19 }}>
               {s.note}
             </Body>
@@ -292,7 +298,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
         row
       )}
       {/* The same small gap after every set; rest lives in the set column, not between rows. */}
-      {last ? null : <View style={{ height: t.space.sm }} />}
+      {last ? null : <View style={{ height: SET_GAP }} />}
     </>
   );
 }, sameRow);
@@ -310,7 +316,7 @@ function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: W
   const resting = live !== null && left > 0;
   return (
     <View pointerEvents="none" style={{ alignSelf: 'stretch', alignItems: 'center' }}>
-      <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX} style={{ fontSize: 11, lineHeight: 12, fontVariant: ['tabular-nums'] }}>
+      <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX} style={{ fontSize: 11, lineHeight: 11, fontVariant: ['tabular-nums'] }}>
         {resting ? formatRestClock(left) : formatRest(s.restSec)}
       </Label>
     </View>

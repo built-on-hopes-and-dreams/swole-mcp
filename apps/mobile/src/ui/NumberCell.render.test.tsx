@@ -244,3 +244,18 @@ test('select part of the value and type over it', async () => {
   act(() => s.r.unmount());
 });
 
+
+test('a well in a set row is slim: a touch just beside it focuses it, except once the set is done', async () => {
+  const well = (locked: boolean) => <NumberCell well si={80} unit="kg" locked={locked} label="well" onCommit={() => {}} />;
+  let r!: ReactTestRenderer;
+  act(() => {
+    r = create(well(false));
+  });
+  const around = () => r.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.focusable === false);
+  act(() => around()[0]!.props.onPress());
+  assert.equal(fake.focused(), 'well');
+  act(() => r.update(well(true)));
+  assert.equal(around().length, 0);
+  await settle();
+  act(() => r.unmount());
+});

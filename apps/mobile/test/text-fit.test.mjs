@@ -38,8 +38,13 @@ function styleProps(el, src) {
 function scan(text, path = 'x.tsx') {
   const src = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const consts = new Map([...text.matchAll(/const ([A-Z][A-Z_]*) = (\d+)/g)].map((m) => [m[1], Number(m[2])]));
-  consts.set('CELL_H', 36);
-  const px = (v) => (/^\d+$/.test(v) ? Number(v) : (consts.get(v) ?? null));
+  consts.set('CELL_H', 36).set('WELL_H', 28).set('ROW_H', 34);
+  // A height that depends (`well ? WELL_H : CELL_H`) counts as its smaller one.
+  const px = (v) => {
+    const either = v.match(/^[^?]+\?([^:?]+):([^:?]+)$/);
+    if (either) return Math.min(...either.slice(1).map((x) => px(x.trim()) ?? Infinity));
+    return /^\d+$/.test(v) ? Number(v) : (consts.get(v) ?? null);
+  };
   const bad = [];
   const at = (n) => `${path}:${src.getLineAndCharacterOfPosition(n.getStart(src)).line + 1}`;
   const chipsIn = (n) => {
@@ -74,6 +79,7 @@ function scan(text, path = 'x.tsx') {
 
 test('the check itself sees each fault', () => {
   assert.equal(scan('const a = <Pressable style={{ height: 32 }}><Label>{x}</Label></Pressable>;').length, 1);
+  assert.equal(scan('const a = <Pressable style={{ height: well ? WELL_H : CELL_H }}><Body>{x}</Body></Pressable>;').length, 1);
   assert.equal(scan('const a = <View style={{ flex: 1 }}><Chip label="0:30" /></View>;').length, 1);
   assert.equal(scan("const a = <View style={{ flexDirection: 'row' }}>{xs.map((x) => <Chip label={x} />)}</View>;").length, 1);
   assert.equal(scan('const a = <GhostButton label="End" style={{ height: 38 }} />;').length, 1);

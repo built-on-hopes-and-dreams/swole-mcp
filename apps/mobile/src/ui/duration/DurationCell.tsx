@@ -1,5 +1,5 @@
 import { Pressable } from 'react-native';
-import { CELL_H, FIXED_TEXT_MAX } from '../cellSize';
+import { CELL_H, FIXED_TEXT_MAX, WELL_H, WELL_SLOP } from '../cellSize';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Body } from '../Text';
 import { useDurationPopover } from './DurationPopover';
@@ -47,6 +47,7 @@ export function DurationCell({
     <Pressable
       ref={picker.ref}
       disabled={locked}
+      hitSlop={well ? WELL_SLOP : undefined}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${empty ? (clearLabel ?? 'empty') : format(sec)}`}
       onPress={() =>
@@ -61,7 +62,7 @@ export function DurationCell({
       }
       style={({ pressed }) => ({
         flex: 1,
-        height: CELL_H,
+        height: well ? WELL_H : CELL_H,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: t.radius.field,
@@ -69,7 +70,7 @@ export function DurationCell({
       })}
     >
       {/* Locked (a done set) keeps full ink: it is finished, not disabled. */}
-      <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: 18, fontVariant: ['tabular-nums'], color: empty ? t.colors.inkMuted : t.colors.ink }}>
+      <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: 18, lineHeight: well ? 20 : 22, fontVariant: ['tabular-nums'], color: empty ? t.colors.inkMuted : t.colors.ink }}>
         {empty ? placeholder : format(sec)}
       </Body>
     </Pressable>
