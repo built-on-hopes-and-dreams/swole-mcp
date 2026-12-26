@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { LIFTER, PLAN } from './lifter.mjs';
-import { APP, H, alive, find, go, like, network, open, picture, restarted, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
+import { APP, H, W, alive, drag, find, go, like, network, open, picture, restarted, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
 
 const faults = [];
 const done = [];
@@ -365,8 +365,12 @@ await use(async () => {
     await wait(1500);
     tap(await scrollTo(/^Add a comment$/, 0.4));
     await write(/^Add a comment$/, 'Nice work');
-    // The running workout's bar floats over the foot of the page.
-    tap(await scrollTo(/^Post comment$/, 0.3));
+    // The last thing on the page: a running workout's bar floats over it until the page is at its end.
+    for (let i = 0; i < 2; i++) {
+      drag(W * 0.1, H * 0.6, W * 0.1, H * 0.2, 500);
+      await wait(700);
+    }
+    await press(/^Post comment$/);
     await saved('the comment', `select count(*) from app.comments where user_id = '${me}' and body = 'Nice work'`, (v) => v === '1');
     picture('comment-posted');
     back();
