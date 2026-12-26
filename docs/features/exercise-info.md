@@ -20,7 +20,8 @@ The (i) on a workout card or an add/replace row, or a row in Library > Exercises
   local, per-user db. Another user's history comes from the API later, never from this db.
 - Drawer = `transparentModal` route + our own Reanimated motion: Expo Router modals have no
   drag-to-dismiss on Android. Drag the grab bar or header down, tap the scrim, or press back.
-  Content closes it with `useDrawer().close(after)`.
+  Content closes it with `useDrawer().close(after)`. It handles Back only while it is in front, and
+  removes its own route, not the top one (ADR 0080).
 - Add/replace exercise uses the same Drawer.
 
 ## Gotchas

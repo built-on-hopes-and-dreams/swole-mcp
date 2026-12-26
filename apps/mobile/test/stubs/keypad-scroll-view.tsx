@@ -1,1 +1,4 @@
+import { createElement, type ReactNode } from 'react';
+
 export const useRevealAbovePad = () => null;
+export const KeypadScrollView = ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) => createElement('KeypadScrollView', props, children);

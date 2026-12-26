@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { nodeSqlite, testEngine } from '../../test/node-sqlite';
+import { QUANTITY_IDS } from '@swole/shared';
 import { ENGINE_SCHEMA_HASH, readMeta } from './schema';
 import { MIRROR_TABLES } from './mirror.gen';
 
@@ -41,7 +42,8 @@ test('the app opens on everything the old version held, offline', async () => {
     ['weight', 'none', 'none', 79, '2026-12-24'],
   ]);
   assert.deepEqual(engine.read('tracked_measurements', {}, [['position', 'asc']]).map((r) => r.kind_id), ['neck', 'upper_arm']);
-  assert.deepEqual(engine.read('unit_preferences').map((r) => r.quantity_id), ['load']);
+  // Every quantity still has its unit: the app draws nothing without one.
+  assert.deepEqual(engine.read('unit_preferences').map((r) => r.quantity_id).sort(), [...QUANTITY_IDS].sort());
 
   // What wasn't sent still waits, the running workout goes on, and the health store's link stays.
   assert.equal(engine.status().pending, 2);

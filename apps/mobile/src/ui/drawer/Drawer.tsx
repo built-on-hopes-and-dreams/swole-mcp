@@ -1,4 +1,4 @@
-import { router, useNavigation, useRoute } from 'expo-router';
+import { useIsFocused, useNavigation, useRoute } from 'expo-router';
 import { createContext, use, useCallback, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -16,7 +16,8 @@ import { useTheme } from '../../theme/ThemeProvider';
  * `transparentModal` with `animation: 'none'` (see DRAWER_SCREEN); this component does the motion,
  * the same as every sheet's (ui/sheet/sheetMotion): slides up on open, follows a drag on the grab
  * bar / header, slides down to close (drag, flick, scrim tap, Android back, or
- * `useDrawer().close()` from the content), then pops the route.
+ * `useDrawer().close()` from the content), then removes its own route, whatever is open over it by then:
+ * a drawer that has slid away but keeps its route lies over the app unseen and takes every touch (ADR 0080).
  * Expo Router's modal presentations have no drag-to-dismiss on Android, hence our own.
  */
 export const DRAWER_SCREEN = { presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } } as const;
@@ -34,6 +35,15 @@ function useInSight(): boolean {
       return routes.slice(routes.findIndex((r) => r.key === key) + 1).every((r) => (DRAWERS as readonly string[]).includes(r.name));
     },
   );
+}
+
+/** Removes the route this is called in from its stack, and no other. */
+function useRemoveRoute(): () => void {
+  const navigation = useNavigation();
+  const { key } = useRoute();
+  return useCallback(() => {
+    navigation.dispatch({ type: 'POP', payload: { count: 1 }, source: key, target: navigation.getState()?.key });
+  }, [navigation, key]);
 }
 
 const Ctx = createContext<{ close: (after?: () => void) => void; rises: number } | null>(null);
@@ -58,19 +68,19 @@ export function Drawer({ header, children, heightRatio, scroll = true }: { heade
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
   const h = Math.min(screenH * (heightRatio ?? t.size.drawer.xl), screenH - insets.top - t.space.md);
-  const popRoute = useCallback(() => {
-    if (router.canGoBack()) router.back();
-  }, []);
-  const m = useSheetMotion({ fixedHeight: h, onClosed: popRoute });
+  const m = useSheetMotion({ fixedHeight: h, onClosed: useRemoveRoute() });
   const { close } = m;
 
+  // Back is for the page in front. Under a page opened from it, the drawer leaves Back alone.
+  const focused = useIsFocused();
   useEffect(() => {
+    if (!focused) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       close();
       return true;
     });
     return () => sub.remove();
-  }, [close]);
+  }, [close, focused]);
 
   const room = scroll ? sheetRoom(screenH, insets.top + t.space.md, h) : 0;
   const covered = useCovered();

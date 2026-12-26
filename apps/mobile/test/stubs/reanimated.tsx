@@ -22,7 +22,12 @@ export function useSharedValue<T>(v: T) {
 }
 export const useAnimatedStyle = (f: () => object) => f();
 export const cancelAnimation = () => {};
-export const withTiming = (v: number) => v;
+/** Where it ends, and its callback right after, as an animation nothing interrupts. */
+export const withTiming = (v: number, _config?: object, done?: (finished: boolean) => void) => {
+  if (done) queueMicrotask(() => done(true));
+  return v;
+};
+export const useDerivedValue = <T,>(f: () => T) => ({ value: f() });
 export const withSpring = (v: number) => v;
 export const withDelay = (_ms: number, v: number) => v;
 export const withSequence = (...v: number[]) => v[v.length - 1];

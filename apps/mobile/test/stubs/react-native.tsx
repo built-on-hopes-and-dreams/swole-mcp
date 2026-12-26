@@ -88,3 +88,14 @@ export const Animated = {
 
 /** A phone-sized window. */
 export const useWindowDimensions = () => ({ width: 400, height: 800, scale: 2, fontScale: 1 });
+
+/** The phone's Back button: the newest listener is asked first, until one says it dealt with it. */
+const backListeners: (() => boolean)[] = [];
+export const back = { press: () => [...backListeners].reverse().some((l) => l()) };
+export const BackHandler = {
+  addEventListener: (_event: 'hardwareBackPress', l: () => boolean) => {
+    backListeners.push(l);
+    return { remove: () => void backListeners.splice(backListeners.indexOf(l), 1) };
+  },
+};
+export const StyleSheet = { absoluteFill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, create: <T,>(o: T) => o };
