@@ -21,6 +21,7 @@ import { Field } from '../../../../ui/Field';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { PageNote } from '../../../../ui/PageNote';
+import { ProblemText } from '../../../../ui/ProblemText';
 import { Screen } from '../../../../ui/Screen';
 import { SearchField } from '../../../../ui/SearchField';
 import { Skeleton } from '../../../../ui/Skeleton';
@@ -389,7 +390,7 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
             ))}
           </NavList>
         ) : null}
-        {tried && error ? <Label tone="danger">{error}</Label> : null}
+        <ProblemText text={tried ? error : null} />
       </View>
       <Section title="It makes">
         <ChipWrap>

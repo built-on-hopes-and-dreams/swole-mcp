@@ -132,8 +132,9 @@ export function LiveMark({
   field,
   active = true,
   style,
+  radius,
   children,
-}: PropsWithChildren<{ field: FieldMark | readonly FieldMark[]; active?: boolean; style?: StyleProp<ViewStyle> }>) {
+}: PropsWithChildren<{ field: FieldMark | readonly FieldMark[]; active?: boolean; style?: StyleProp<ViewStyle>; /** Corner radius of what it marks; `radius.sm` when left out. */ radius?: number }>) {
   const { shown, marks, holder } = use(AgentEditContext);
   const fields: readonly FieldMark[] = Array.isArray(field) ? field : [field as FieldMark];
   const key = JSON.stringify(fields);
@@ -149,7 +150,7 @@ export function LiveMark({
   return (
     <View style={style}>
       {children}
-      <Glow on={lit} change={shown?.key ?? 0} />
+      <Glow on={lit} change={shown?.key ?? 0} radius={radius} />
       {lit && holder === id.current ? <Tag text={didWhat(shown!)} /> : null}
     </View>
   );

@@ -138,7 +138,7 @@ export function BasicsFields({ form, email, avatar = true }: { form: BasicsForm;
 export function AvatarEditor() {
   const { profile } = useProfile();
   const { userId } = useUserScope();
-  const update = useUpdateProfile();
+  const update = useUpdateProfile({ said: true });
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

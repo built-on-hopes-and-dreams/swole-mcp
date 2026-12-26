@@ -17,12 +17,13 @@ export async function undoable<N extends CommandName>(engine: Engine, name: N, i
   return r?.output ?? null;
 }
 
-/** Runs several commands as one change (one SQLite transaction, one group) and offers to undo them all. */
-export async function undoableAll(engine: Engine, commands: readonly GroupCommand[], message: string): Promise<void> {
-  if (!commands.length) return;
+/** Runs several commands as one change (one SQLite transaction, one group) and offers to undo them all. False when nothing changed. */
+export async function undoableAll(engine: Engine, commands: readonly GroupCommand[], message: string): Promise<boolean> {
+  if (!commands.length) return false;
   const rs = await guarded(() => engine.runAll(commands, { groupId: engine.uuid() }));
   const first = rs?.find((r) => r.changeId);
   if (first?.changeId) snackbar.show({ message, undo: () => undoChange(engine, first.changeId!) });
+  return !!rs;
 }
 
 /**

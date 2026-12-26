@@ -32,6 +32,7 @@ import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { ChipSelect } from '../../../../ui/ChipSelect';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { Field } from '../../../../ui/Field';
+import { ProblemText } from '../../../../ui/ProblemText';
 import { Screen } from '../../../../ui/Screen';
 import { SelectField } from '../../../../ui/SelectField';
 import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
@@ -185,7 +186,7 @@ export default function RoutineEditor() {
                 ))}
                 {err('no-days') ? (
                   <GroupRow>
-                    <Label tone="danger">{err('no-days')}</Label>
+                    <ProblemText text={err('no-days')} />
                   </GroupRow>
                 ) : null}
               </>

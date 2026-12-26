@@ -1,4 +1,5 @@
 import { CommandError } from '@swole/shared';
+import { ApiError } from '../../api/request';
 import { notices } from './notices';
 
 /** Why a change didn't save, in the user's words: the rule that refused it, or that the fault is ours. */
@@ -9,7 +10,12 @@ export function whyNotSaved(e: unknown): string {
     if (e.code === 'stale' || (e.code === 'conflict' && e.detail.table)) return 'It was changed somewhere else in the meantime. Open it again to see how it is now.';
     if (e.code !== 'internal') return e.message;
   }
-  return 'Something went wrong on this phone, and nothing was changed. Try again; if it keeps failing, close Swole and open it.';
+  if (e instanceof ApiError) {
+    if (e.status === 0) return "Can't reach Swole right now. Check your connection.";
+    if (e.status < 500) return e.message;
+    return "Swole's server had a problem. Try again in a moment.";
+  }
+  return 'Something went wrong in the app, so nothing was changed. Try again.';
 }
 
 /**

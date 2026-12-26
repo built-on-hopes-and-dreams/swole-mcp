@@ -10,8 +10,8 @@ import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { manualInstants } from '../../../../features/sleep/entry';
 import { useManualPrefill, useSleepSession } from '../../../../features/sleep/hooks';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { PrimaryButton } from '../../../../ui/Button';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
 import { Collapsible } from '../../../../ui/Collapsible';
@@ -80,9 +80,8 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
   });
   const v = f.form;
   const sameTime = v.start !== '' && v.start === v.end;
-  const ok = v.start !== '' && v.end !== '' && !sameTime && (!saved || f.dirty);
-  const save = async () => {
-    if (!ok) return;
+  const problem = v.start === '' ? 'Say when you fell asleep' : v.end === '' ? 'Say when you woke up' : sameTime ? 'You woke up at the time you fell asleep' : null;
+  const save = useSave(problem, async () => {
     const at = manualInstants(day, v, saved?.value ?? null);
     const reported = { awakenings: v.awakenings, awakeS: v.awakeMin != null ? v.awakeMin * 60 : null };
     const r = saved
@@ -112,7 +111,7 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
           }),
         );
     if (r) drawer.close();
-  };
+  });
   const time = (label: string, key: 'start' | 'end' | 'inBed' | 'outOfBed' | 'trySleep', start: string, optional = false) => (
     <TimeField label={label} value={v[key]} onChange={(x) => f.set(key, x)} start={start} optional={optional} error={key === 'end' && sameTime ? 'The same as falling asleep' : null} />
   );
@@ -156,7 +155,7 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
           </CellField>
         </View>
       </Collapsible>
-      <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />
+      <SaveButton save={save} disabled={!!saved && !f.dirty} />
       {saved ? <TextButton label="Delete" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_sleep', { sleepId: saved.value.id }, 'Deleted the night'))} /> : null}
     </AgentEditScope>
   );

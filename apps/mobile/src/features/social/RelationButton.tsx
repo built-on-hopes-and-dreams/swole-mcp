@@ -24,22 +24,19 @@ export function RelationButton({ user, compact }: { user: Pick<UserCard, 'id' | 
   const cancel = useCancelRequest();
   const remove = useRemoveFriend();
   const online = useOnline();
-  const [error, setError] = useState<string | null>(null);
   const { label, action } = RELATION_ACTION[user.relationship];
   if (!action) return null;
   const busy = send.isPending || answer.isPending || cancel.isPending || remove.isPending;
-  const fail = (e: Error) => setError(e.message);
 
   const press = async () => {
-    setError(null);
-    if (action === 'request') send.mutate({ username: user.username, userId: user.id }, { onSuccess: () => void askForFriendPushes(), onError: fail });
-    else if (action === 'accept' && user.requestId) answer.mutate({ id: user.requestId, accept: true, userId: user.id }, { onSuccess: () => void askForFriendPushes(), onError: fail });
+    if (action === 'request') send.mutate({ username: user.username, userId: user.id }, { onSuccess: () => void askForFriendPushes() });
+    else if (action === 'accept' && user.requestId) answer.mutate({ id: user.requestId, accept: true, userId: user.id }, { onSuccess: () => void askForFriendPushes() });
     else if (action === 'cancel' && user.requestId) {
       const id = user.requestId;
-      if (await dialog.confirm({ title: `Cancel your request to ${nameOf(user)}?`, confirmLabel: 'Cancel request', cancelLabel: 'Keep it' })) cancel.mutate({ id, userId: user.id }, { onError: fail });
+      if (await dialog.confirm({ title: `Cancel your request to ${nameOf(user)}?`, confirmLabel: 'Cancel request', cancelLabel: 'Keep it' })) cancel.mutate({ id, userId: user.id });
     } else if (action === 'remove') {
       if (await dialog.confirm({ title: `Unfriend ${nameOf(user)}?`, message: "You'll stop seeing each other's friends-only posts. They aren't told.", confirmLabel: 'Unfriend', tone: 'danger' }))
-        remove.mutate(user.id, { onError: fail });
+        remove.mutate(user.id);
     }
   };
 
@@ -47,7 +44,7 @@ export function RelationButton({ user, compact }: { user: Pick<UserCard, 'id' | 
     <View style={{ alignItems: compact ? 'flex-end' : 'flex-start', gap: t.space.xs }}>
       <TextButton label={label} tone={action === 'remove' || action === 'cancel' ? 'muted' : 'accent'} glyph={action === 'request' ? 'person.add' : undefined} // A request made a moment ago has no id until the server answers: wait for it, as for busy.
         disabled={busy || !online || ((action === 'cancel' || action === 'accept') && !user.requestId)} onPress={() => void press()} />
-      {!online ? <Label>Needs a connection</Label> : error ? <Label tone="danger">{error}</Label> : null}
+      {!online ? <Label>Needs a connection</Label> : null}
     </View>
   );
 }

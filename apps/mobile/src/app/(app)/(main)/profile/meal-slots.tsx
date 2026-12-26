@@ -6,10 +6,10 @@ import { guarded } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
 import { useFoodDay } from '../../../../features/diet/hooks';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { PrimaryButton } from '../../../../ui/Button';
 import { Field } from '../../../../ui/Field';
 import { FieldPair } from '../../../../ui/FieldPair';
 import { IconButton } from '../../../../ui/IconButton';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { TimeField } from '../../../../ui/TimeField';
@@ -55,20 +55,20 @@ function Editor({ slots }: { slots: readonly { id: string; name: string; usualTi
       next.splice(i + by, 0, x!);
       return next;
     });
-  const ok = rows.length > 0 && rows.every((r) => r.name.trim());
-  const save = async () => {
-    if (!ok) return;
+  const unnamed = rows.findIndex((r) => !r.name.trim());
+  const problem = !rows.length ? 'Add at least one meal' : unnamed >= 0 ? `Meal ${unnamed + 1} needs a name` : null;
+  const save = useSave(problem, async () => {
     const r = await guarded(() => engine.run('update_meal_slots', { slots: rows.map((x) => ({ ...(x.id ? { id: x.id } : {}), name: x.name.trim(), usualTime: x.time || null })) }));
     if (r) router.back();
-  };
+  });
   return (
-    <Screen title="Meal slots" about="A meal you remove keeps the foods already logged in it." footer={<PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />}>
+    <Screen title="Meal slots" about="A meal you remove keeps the foods already logged in it." footer={<SaveButton save={save} />}>
       <View style={{ gap: t.space.lg }}>
         {rows.map((r, i) => (
           <Card key={r.key}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.sm }}>
               <FieldPair
-                text={<Field label="Name" value={r.name} onChangeText={(v) => update(r.key, { name: v })} maxLength={40} />}
+                text={<Field label="Name" value={r.name} onChangeText={(v) => update(r.key, { name: v })} maxLength={40} error={save.tried && !r.name.trim() ? 'It needs a name' : null} />}
                 time={<TimeField label="Usual time" value={r.time} onChange={(v) => update(r.key, { time: v })} start="13:00" optional />}
               />
               <IconButton glyph="trash" accessibilityLabel={`Remove ${r.name}`} disabled={rows.length === 1} onPress={() => setRows((x) => x.filter((y) => y.key !== r.key))} />

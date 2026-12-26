@@ -119,7 +119,7 @@ export default function LogFood() {
               detail={`${lists.yesterday} ${lists.yesterday === 1 ? 'food' : 'foods'}`}
               glyph="plus"
               end={null}
-              onPress={() => void undoable(engine, 'copy_meal', { fromDay: addDays(day, -1), mealSlotId: slot.id, toDay: day, toMealSlotId: slot.id }, `Logged yesterday's ${slot.name.toLowerCase()}`).then(() => router.back())}
+              onPress={() => void undoable(engine, 'copy_meal', { fromDay: addDays(day, -1), mealSlotId: slot.id, toDay: day, toMealSlotId: slot.id }, `Logged yesterday's ${slot.name.toLowerCase()}`).then((logged) => logged && router.back())}
             />
           </NavList>
         ),
@@ -138,7 +138,7 @@ export default function LogFood() {
             glyph="plus"
             end={null}
             hint="Logs it now. Hold to change it"
-            onPress={() => slotId && void undoable(engine, 'log_saved_meal', { savedMealId: m.id, at: at(), mealSlotId: slotId }, `Logged ${m.name}`).then(() => router.back())}
+            onPress={() => slotId && void undoable(engine, 'log_saved_meal', { savedMealId: m.id, at: at(), mealSlotId: slotId }, `Logged ${m.name}`).then((logged) => logged && router.back())}
             onLongPress={() => router.push({ pathname: '/diet/meal', params: { id: m.id } })}
           />
         )),

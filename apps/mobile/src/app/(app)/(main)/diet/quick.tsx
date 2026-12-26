@@ -7,7 +7,7 @@ import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
 import { useDietUnits, useFoodDay } from '../../../../features/diet/hooks';
 import { QuickValues, type QuickNumbers } from '../../../../features/diet/QuickValues';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { PrimaryButton } from '../../../../ui/Button';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Field } from '../../../../ui/Field';
@@ -49,12 +49,11 @@ function QuickForm({ day, slotParam, label: start }: { day: string; slotParam: s
   const slot = slots.find((s) => s.id === picked) ?? nearestSlot(slots, atOnDay(day, engine.now()));
   const [label, setLabel] = useState(start);
   const [values, setValues] = useState<QuickNumbers>({});
-  const ok = label.trim().length > 0 && values.energy_j != null && !!slot;
-  const add = async () => {
-    if (!ok) return;
+  const problem = !label.trim() ? 'Give it a label' : values.energy_j == null ? 'Energy is needed' : !slot ? 'Pick a meal' : null;
+  const add = useSave(problem, async () => {
     const r = await quiet(engine, 'log_food', { items: [{ quick: { label: label.trim(), values } }], at: atOnDay(day, engine.now(), slot!.usualTime), mealSlotId: slot!.id, origin: 'quick' });
     if (r) drawer.close();
-  };
+  });
   return (
     <View style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
       <Field label="Label" value={label} onChangeText={setLabel} maxLength={80} placeholder="Wedding buffet, office samosa…" autoFocus={!start} />
@@ -64,7 +63,7 @@ function QuickForm({ day, slotParam, label: start }: { day: string; slotParam: s
         ))}
       </ChipWrap>
       <QuickValues values={values} units={units} group="quick" onChange={setValues} />
-      <PrimaryButton label="Add" disabled={!ok} onPress={() => void add()} />
+      <SaveButton label="Add" save={add} />
       {values.energy_j == null ? <Label>Energy is needed; anything else left empty stays unknown.</Label> : null}
     </View>
   );

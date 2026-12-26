@@ -17,18 +17,24 @@ export interface Reveal {
   showBlock: (block: Target) => void;
 }
 const RevealContext = createContext<Reveal | null>(null);
-const ProblemContext = createContext<((field: Target) => void) | null>(null);
+/** The fields of a page that are wrong now, for `showProblems`. */
+const ProblemContext = createContext<Set<{ current: Target }> | null>(null);
+const pages = new Set<() => void>();
 /**
- * A field that turns out wrong is brought into view, the topmost first when several do at once (a Save pressed at
- * the foot of a long form): what is wrong is never off the screen (ADR 0081). Put the ref on the field's outer view.
+ * Brings the topmost wrong field of the page into view: called when a Save is pressed that can't save, so what is
+ * wrong is never off the screen (ADR 0081). Only then: a field that turns wrong while it is typed in moves nothing.
  */
+export const showProblems = () => pages.forEach((show) => show());
+/** Tells the page a field is wrong, so `showProblems` can go to it. Put the ref on the field's outer view. */
 export function useProblemInView(error: string | null | undefined) {
-  const report = use(ProblemContext);
+  const problems = use(ProblemContext);
   const ref = useRef<ComponentRef<typeof View>>(null);
   const wrong = !!error;
   useEffect(() => {
-    if (wrong) report?.(ref.current);
-  }, [wrong, report]);
+    if (!wrong || !problems) return;
+    problems.add(ref);
+    return () => void problems.delete(ref);
+  }, [wrong, problems]);
   return ref;
 }
 /** For keypad fields: keep me in view above the pad (null outside a KeypadScrollView). */
@@ -102,12 +108,11 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
 
   const showBlock = useRef(reveal.showBlock);
   showBlock.current = reveal.showBlock;
-  const wrong = useRef<Target[]>([]);
-  const [report] = useState(() => (field: Target) => {
-    if (wrong.current.push(field) > 1) return;
-    requestAnimationFrame(() => {
-      const fields = wrong.current;
-      wrong.current = [];
+  const [problems] = useState(() => new Set<{ current: Target }>());
+  const goToProblem = useRef(() => {
+    // Once the fields have been told: they turn wrong in the render that follows the press.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const fields = [...problems].map((r) => r.current);
       let left = fields.length;
       let first: { y: number; field: Target } | null = null;
       const measured = (field: Target, y: number) => {
@@ -115,12 +120,16 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
         if (--left === 0 && first) showBlock.current(first.field);
       };
       for (const f of fields) if (f) f.measureInWindow((_x, y) => measured(f, y)); else measured(null, 0);
-    });
-  });
+    }));
+  }).current;
+  useEffect(() => {
+    pages.add(goToProblem);
+    return () => void pages.delete(goToProblem);
+  }, [goToProblem]);
 
   return (
     <PageMovesContext value={moves}>
-      <ProblemContext value={report}>
+      <ProblemContext value={problems}>
       <RevealContext value={reveal}>
         <View ref={frame} collapsable={false} style={{ flex: 1 }}>
           <KeyboardAwareScrollView

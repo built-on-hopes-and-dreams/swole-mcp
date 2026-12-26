@@ -90,7 +90,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
   const ready = readyDrafts(drafts);
   const addAll = async () => {
     if (!slot || !ready.length) return;
-    await undoableAll(
+    const logged = await undoableAll(
       engine,
       [
         {
@@ -108,7 +108,8 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
       ],
       `Logged ${ready.length} ${ready.length === 1 ? 'food' : 'foods'}`,
     );
-    router.back();
+    // Not logged: what was described stays, to try again.
+    if (logged) router.back();
   };
   return (
     <Screen title={`Describe, ${dayInWords(day)}`} about="Read on this phone, offline." footer={drafts.length ? <PrimaryButton label={`Add all (${ready.length})`} disabled={!ready.length} onPress={() => void addAll()} /> : null}>

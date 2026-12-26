@@ -44,7 +44,7 @@ test('a save that fails says why, and can be pressed again', async (t) => {
     throw new TypeError('x is undefined');
   });
   await f.press();
-  assert.match(words(f.r), /Something went wrong on this phone/);
+  assert.match(words(f.r), /Something went wrong in the app/);
   assert.doesNotMatch(words(f.r), /undefined/);
   let saved = false;
   await f.show(null, async () => (saved = true));

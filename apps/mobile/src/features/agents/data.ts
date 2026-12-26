@@ -46,6 +46,7 @@ export function useSetAgentScopes(clientId: string) {
   const o = useOptimisticAgents();
   return useMutation({
     mutationKey: ['agents', 'scopes', clientId],
+    meta: { said: true },
     scope: { id: `agent-${clientId}` },
     mutationFn: (scopes: AgentScope[]) => api(`/v1/agents/${encodeURIComponent(clientId)}`, agentsVoid, json('PATCH', { scopes })),
     onMutate: (scopes) => o.apply((list) => list.map((a) => (a.clientId === clientId ? { ...a, scopes, permissionsSet: true } : a))),
@@ -77,6 +78,7 @@ export function useUndoChange() {
   const { engine } = useUserScope();
   return useMutation({
     mutationKey: ['agents', 'undo'],
+    meta: { said: true },
     mutationFn: (changeId: string) => engine.queue('undo_change', { changeId }),
     onSettled: () => qc.invalidateQueries({ queryKey: agentsQueryKey }),
   });

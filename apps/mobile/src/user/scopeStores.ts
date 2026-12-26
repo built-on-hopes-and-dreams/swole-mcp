@@ -8,7 +8,8 @@
  * background, the screen reader, the services it starts) comes in as ScopeServices (user/scopeServices.ts
  * on the phone), so render tests make the real scope over the real host.
  */
-import { QueryClient } from '@tanstack/react-query';
+import { notSaved } from '../ui/notice/notSaved';
+import { MutationCache, QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { Where } from '@swole/shared';
 import type { Engine } from '../data/engine';
@@ -60,6 +61,8 @@ export function createUserScope(files: UserFiles, services: ScopeServices): User
   const { userId, engine } = files;
   const cache = scopedCache(files.storage);
   const queryClient = new QueryClient({
+    // A change the server refused is said, as one made on the phone is (ADR 0081), unless its screen says it (`meta.said`).
+    mutationCache: new MutationCache({ onError: (e, _v, _r, m) => m.meta?.said || notSaved(String(m.options.mutationKey?.join(' ') ?? 'a change'), e) }),
     defaultOptions: { queries: { gcTime: MAX_CACHE_AGE, staleTime: 30_000, retry: 2 } },
   });
   const persister = createAsyncStoragePersister({ storage: cache, key: 'query-cache' });

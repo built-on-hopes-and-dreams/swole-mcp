@@ -107,11 +107,12 @@ export function useSavedUsername(profile: Profile): string | null {
  * Runs one profile save as the commands it is made of, in order. The username first and awaited
  * (server-only: unique across accounts): it resolves with the row on the phone.
  */
-export function useUpdateProfile() {
+export function useUpdateProfile({ said = false }: { /** The form waits for it and says a failure itself. */ said?: boolean } = {}) {
   const { engine } = useUserScope();
   return useMutation({
     mutationKey: profileMutationKey,
     scope: { id: 'profile' },
+    meta: { said },
     mutationFn: async ({ patch }: { patch: ProfileUpdate }) => {
       const { username, units, ...fields } = patch;
       if (username !== undefined) await engine.online('set_username', { username });
@@ -132,6 +133,7 @@ export function useFinishOnboarding() {
   return useMutation({
     mutationKey: profileMutationKey,
     scope: { id: 'profile' },
+    meta: { said: true },
     mutationFn: ({ birthDate, sex, bodyMassKg, statureM }: OnboardingBody) => {
       const now = readProfile(engine);
       const typed = [

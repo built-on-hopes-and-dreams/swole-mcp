@@ -21,7 +21,7 @@ export default function Basics() {
   const { profile } = useProfile();
   const email = useEmail();
   const form = useBasicsForm(profile);
-  const update = useUpdateProfile();
+  const update = useUpdateProfile({ said: true });
   const [error, setError] = useState<string | null>(null);
 
   const next = async () => {

@@ -26,8 +26,9 @@ import { useDietUnits, useHideNumbers, useLifestyleSettings, useNutritionPlans }
 import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { Card, CardTitle } from '../../../../ui/Card';
-import { GhostButton, PrimaryButton } from '../../../../ui/Button';
+import { GhostButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
@@ -184,10 +185,9 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
   };
   const setDay = (k: DayKind, key: keyof DayTargets, v: number | null) => setTargets((x) => ({ ...x, [k]: { ...x[k], [key]: key === 'waterM3' ? v : (v ?? 0) } }));
   const hasEnergy = targets.training.energyJ > 0 && targets.rest.energyJ > 0;
-  const ok = hasEnergy && targets.fasting.energyJ >= 0;
   const signedRate = phase === 'maintain' ? 0 : phase === 'cut' ? -Math.abs(rate ?? result?.rateKgPerWeek ?? 0) : Math.abs(rate ?? result?.rateKgPerWeek ?? 0);
-  const save = async () => {
-    if (!ok) return;
+  const problem = !hasEnergy ? 'Set the energy for training days and rest days first' : targets.fasting.energyJ < 0 ? 'Energy on fasting days cannot be below zero' : null;
+  const save = useSave(problem, async () => {
     const input = { effectiveFrom: effective, phase, rateKgPerWeek: signedRate, targets, pinned: pinned as never };
     const out = await savePlan(engine, input, replaces);
     if (!out) return;
@@ -204,7 +204,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
       if (yes) await quiet(engine, 'confirm_nutrition_plan', { planId: out.id });
     }
     onDone();
-  };
+  });
   const cell = (k: DayKind, key: keyof DayTargets, label: string) => (
       <CellField key={key} label={label}>
         <NumberCell
@@ -296,7 +296,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         </ChipWrap>
       </Section>
       {hide && !hasEnergy ? <Label>Energy is hidden (Hide numbers), so it can't be typed here: fill it with “Use these numbers” in the calculator, then save.</Label> : null}
-      <PrimaryButton label={replaces ? 'Save changes' : 'Save targets'} disabled={!ok} onPress={() => void save()} />
+      <SaveButton label={replaces ? 'Save changes' : 'Save targets'} save={save} />
       <GhostButton label="Cancel" onPress={onDone} />
       {signedRate && !hide ? <Label>{`Energy change for ${formatSI(resolved.body_mass, Math.abs(signedRate))} a week: ${energyText(Math.abs(dailyEnergyChangeJ(signedRate)), units.energy, false)} a day (${energyText(ENERGY.perKgJ, units.energy, false)} per ${UNITS.kg.symbol}, an approximation).`}</Label> : null}
     </View>

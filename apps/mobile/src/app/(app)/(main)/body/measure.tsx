@@ -12,7 +12,7 @@ import { useConsent } from '../../../../features/lifestyle/useConsent';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { useProfile } from '../../../../features/profile/data';
 import { SiteArt, useTheme } from '../../../../theme/ThemeProvider';
-import { PrimaryButton } from '../../../../ui/Button';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { Chip } from '../../../../ui/Chip';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
@@ -44,12 +44,11 @@ export default function MeasureScreen() {
   const previous = useLatestReadings(rows, day);
   const hide = useHideNumbers();
   const readings = rows.filter((r) => values[seriesKey(r)] != null).map((r) => ({ ...r, value: values[seriesKey(r)]! }));
-  const save = async () => {
-    if (!readings.length) return;
+  const save = useSave(readings.length ? null : 'Put in a number first', async () => {
     const out = await quiet(engine, 'log_measurements', { readings, at: atOnDay(day, engine.now()), note: '' });
     if (out) router.back();
-  };
-  const footer = <PrimaryButton label={readings.length ? `Save ${readings.length}` : 'Save'} disabled={!readings.length} onPress={() => void save()} />;
+  });
+  const footer = <SaveButton label={readings.length ? `Save ${readings.length}` : 'Save'} save={save} />;
   return (
     <Screen title={`Measurements, ${dayInWords(day)}`} footer={footer}>
       {!settings ? (

@@ -7,8 +7,8 @@ import { TAG_LABEL } from '../../../../features/sleep/format';
 import { useCheckin } from '../../../../features/sleep/hooks';
 import { useLiveMarkView } from '../../../../data/useMarks';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { PrimaryButton } from '../../../../ui/Button';
 import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Display, Label } from '../../../../ui/Text';
@@ -54,8 +54,8 @@ function CheckinForm({ day }: { day: string }) {
   const [quality, setQuality] = useState<number | null>(saved?.quality ?? null);
   const [tags, setTags] = useState<string[]>(saved?.tags ?? []);
   const agent = useLiveMarkView(marks, 'sleep_checkins', day);
-  const save = async () => {
-    if (rested == null || quality == null) return;
+  const problem = rested == null ? 'Say how rested you feel' : quality == null ? 'Say how good your sleep was' : null;
+  const save = useSave(problem, async () => {
     const now = engine.now();
     const r = await guarded(() =>
       engine.run('log_sleep_checkin', {
@@ -68,7 +68,7 @@ function CheckinForm({ day }: { day: string }) {
       }),
     );
     if (r) drawer.close();
-  };
+  });
   const scale = (label: string, words: string[], value: number | null, set: (n: number) => void) => (
     <View style={{ gap: t.space.sm }}>
       <Label>{label}</Label>
@@ -91,7 +91,7 @@ function CheckinForm({ day }: { day: string }) {
           ))}
         </ChipWrap>
       </View>
-      <PrimaryButton label="Save" disabled={rested == null || quality == null} onPress={() => void save()} />
+      <SaveButton save={save} />
       {saved ? <TextButton label="Delete check-in" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_sleep_checkin', { day }, 'Deleted the check-in'))} /> : null}
     </AgentEditScope>
   );

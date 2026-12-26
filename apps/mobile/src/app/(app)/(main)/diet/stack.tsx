@@ -11,9 +11,9 @@ import { useDietUnits, useFoodDay } from '../../../../features/diet/hooks';
 import { ItemsEditor, editItems, itemInputs, type EditItem } from '../../../../features/diet/ItemsEditor';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
-import { PrimaryButton } from '../../../../ui/Button';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Field } from '../../../../ui/Field';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { FormGroup } from '../../../../ui/FormGroup';
@@ -60,18 +60,15 @@ function Editor({ stack, version }: { stack: DailyStack | null; version: string 
   const agent = useLiveMarkView(marks, 'daily_stacks', stack?.id ?? null, dirty);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const slot = form.slot ?? slots[0]?.id ?? null;
-  const ok = form.name.trim().length > 0 && form.items.length > 0 && !!slot;
-  const saving = useRef(false);
-  const save = async () => {
-    if (!ok || saving.current) return;
-    saving.current = true;
+  const problem = !form.name.trim() ? 'Give it a name' : !form.items.length ? 'Add at least one food' : !slot ? 'Pick a meal' : null;
+  const save = useSave(problem, async () => {
     const input = { name: form.name.trim(), items: itemInputs(engine, form.items as EditItem[]), mealSlotId: slot!, localTime: form.time || null, autoLog: form.auto };
-    const r = await guarded(() => (stack ? engine.run('update_stack', { stackId: stack.id, version: seed.version ?? undefined, ...input }) : engine.run('create_stack', input))).finally(() => (saving.current = false));
+    const r = await guarded(() => (stack ? engine.run('update_stack', { stackId: stack.id, version: seed.version ?? undefined, ...input }) : engine.run('create_stack', input)));
     if (r) router.back();
-  };
+  });
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="stack" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={stack ? 'Edit daily stack' : 'New daily stack'} footer={<PrimaryButton label="Save" disabled={!dirty || !ok} onPress={() => void save()} />}>
+      <Screen title={stack ? 'Edit daily stack' : 'New daily stack'} footer={<SaveButton save={save} disabled={!!stack && !dirty} />}>
         <View style={{ gap: t.space.lg }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere
@@ -88,7 +85,7 @@ function Editor({ stack, version }: { stack: DailyStack | null; version: string 
           ) : null}
           <LiveMark field={{ tbl: 'daily_stacks' }}>
 <FormGroup>
-            <Field label="Name" value={form.name} onChangeText={(v) => set('name', v)} maxLength={80} placeholder="Morning supplements" autoFocus={!stack} />
+            <Field label="Name" value={form.name} onChangeText={(v) => set('name', v)} maxLength={80} placeholder="Morning supplements" error={save.tried && !form.name.trim() ? 'Give it a name' : null} autoFocus={!stack} />
             <SelectField label="Meal" value={slot ?? ''} options={slots.map((s) => ({ value: s.id, label: s.name }))} onChange={(v) => set('slot', v)} />
             <TimeField label="At (optional)" value={form.time} onChange={(v) => set('time', v)} start={slots.find((s) => s.id === slot)?.usualTime ?? '08:00'} optional />
             <ToggleRow label="Log it by itself each day" checked={form.auto} onToggle={() => set('auto', !form.auto)} />

@@ -10,10 +10,11 @@ Looking for more of the same: any fault that wasn't a `CommandError` left two fo
 ## Decision
 - **One Save for forms** (`ui/SaveButton`: `useSave`, `SaveButton`). A press with a problem says the first one right above the button, in words that name the field; a press without one runs once,
   and a failure is said in the same place with the form kept. No form holds its own `tried` and `saving`.
-- **The page goes to the field.** A field whose error appears reports itself (`useProblemInView` in `FieldFrame` and `ChipSelect`) and the scroll view brings the topmost into view.
+- **The page goes to the field.** Wrong fields register with their page (`useProblemInView`, in every field, row and cell; `ProblemText` for a part without one), and a Save that can't save brings the topmost into view (`showProblems`). Only that press does: a field that turns wrong while it is typed in moves nothing.
 - **A change no form waits for ends in `notSaved`** (`ui/notice/notSaved.ts`): a notice with the reason. `guarded` uses it for every failure, not only for refusals.
+  Changes made on the server end there too, from the query client's `MutationCache`; one whose screen says the failure carries `meta.said`.
   `whyNotSaved` turns refusals meant for an agent (row ids) into the user's words.
 - **Checked as a person would**: `scripts/device/everyday.mjs`, the phone check's round after an update.
 
 ## Consequences
-A write with `.catch(console.warn)` is a bug. Greyed-out Saves stay where the form is one or two fields in view.
+A write with `.catch(console.warn)` is a bug. A Save is grey only when nothing was changed on a thing that exists; a new one always presses. A page never leaves on a failed change: what was filled in stays.

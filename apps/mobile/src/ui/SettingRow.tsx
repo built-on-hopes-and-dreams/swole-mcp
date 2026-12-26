@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { CELL_H, VALUE_W, VALUE_W_WIDE } from './cellSize';
 import { GroupRow, usePlace } from './FormGroup';
+import { useProblemInView } from './keypad/KeypadScrollView';
 import { InfoButton } from './InfoButton';
 import { tuckEnd } from './nest';
 import { Body, Label } from './Text';
@@ -15,9 +16,10 @@ import { Body, Label } from './Text';
 export function SettingRow({ label, about, hint, error, onPress, children }: { label: string; about?: string; /** For a tick: the name toggles it too. */ onPress?: () => void; /** Something about this value worth a look (where it was read from). */ hint?: string; error?: string | null; children: ReactNode }) {
   const t = useTheme();
   const grouped = usePlace() === 'group';
+  const problem = useProblemInView(error);
   return (
     <GroupRow>
-    <View style={{ gap: t.space.xs }}>
+    <View ref={problem} collapsable={false} style={{ gap: t.space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, minHeight: CELL_H, marginRight: grouped && !onPress ? tuckEnd(t, CELL_H) : 0 }}>
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
           {onPress ? (

@@ -10,9 +10,9 @@ import { useDietUnits } from '../../../../features/diet/hooks';
 import { ItemsEditor, editItems, itemInputs, type EditItem } from '../../../../features/diet/ItemsEditor';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
-import { PrimaryButton } from '../../../../ui/Button';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Field } from '../../../../ui/Field';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { Screen } from '../../../../ui/Screen';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { FormGroup } from '../../../../ui/FormGroup';
@@ -54,18 +54,15 @@ function Editor({ meal, version }: { meal: SavedMeal | null; version: string | n
   };
   const live = useLiveDraft(engine, { root: 'saved_meals', key: meal ? { id: meal.id } : null, base: seed.version, dirty, reload });
   const agent = useLiveMarkView(marks, 'saved_meals', meal?.id ?? null, dirty);
-  const ok = name.trim().length > 0 && items.length > 0;
-  const saving = useRef(false);
-  const save = async () => {
-    if (!ok || saving.current) return;
-    saving.current = true;
+  const problem = !name.trim() ? 'Give it a name' : !items.length ? 'Add at least one food' : null;
+  const save = useSave(problem, async () => {
     const input = { name: name.trim(), items: itemInputs(engine, items) };
-    const r = await guarded(() => (meal ? engine.run('update_saved_meal', { savedMealId: meal.id, version: seed.version ?? undefined, ...input }) : engine.run('create_saved_meal', input))).finally(() => (saving.current = false));
+    const r = await guarded(() => (meal ? engine.run('update_saved_meal', { savedMealId: meal.id, version: seed.version ?? undefined, ...input }) : engine.run('create_saved_meal', input)));
     if (r) router.back();
-  };
+  });
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="saved meal" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={meal ? 'Edit saved meal' : 'New saved meal'} footer={<PrimaryButton label="Save" disabled={!dirty || !ok} onPress={() => void save()} />}>
+      <Screen title={meal ? 'Edit saved meal' : 'New saved meal'} footer={<SaveButton save={save} disabled={!!meal && !dirty} />}>
         <View style={{ gap: t.space.lg }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere
@@ -82,7 +79,7 @@ function Editor({ meal, version }: { meal: SavedMeal | null; version: string | n
           ) : null}
           <LiveMark field={{ tbl: 'saved_meals', col: 'name' }}>
 <FormGroup>
-            <Field label="Name" value={name} onChangeText={setName} maxLength={80} placeholder="Usual breakfast" autoFocus={!meal} />
+            <Field label="Name" value={name} onChangeText={setName} maxLength={80} placeholder="Usual breakfast" error={save.tried && !name.trim() ? 'Give it a name' : null} autoFocus={!meal} />
 </FormGroup>
           </LiveMark>
           <LiveMark field={{ tbl: 'saved_meal_items' }}>

@@ -54,7 +54,7 @@ export function NoticeHost() {
                 {n.title}
               </Body>
               {n.body ? (
-                <Label tone="muted" numberOfLines={2}>
+                <Label tone="muted" numberOfLines={3}>
                   {n.body}
                 </Label>
               ) : null}

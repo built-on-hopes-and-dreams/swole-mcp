@@ -9,8 +9,8 @@ import { METHOD_LABEL } from '../../../../features/body/format';
 import { atTime, clockOf } from '../../../../features/lifestyle/time';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { PrimaryButton } from '../../../../ui/Button';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
@@ -66,9 +66,8 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
       note: saved?.value.note ?? '',
     }),
   });
-  const ok = f.form.percent != null && (!saved || f.dirty);
-  const save = async () => {
-    if (!ok) return;
+  const problem = f.form.percent == null ? 'Put in a number first' : null;
+  const save = useSave(problem, async () => {
     const fraction = f.form.percent! / 100;
     const at = atTime(day, f.form.time, saved?.value.at);
     const r = saved
@@ -84,7 +83,7 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
         )
       : await guarded(() => engine.run('log_body_fat', { fraction, method: f.form.method, at, note: f.form.note }));
     if (r) drawer.close();
-  };
+  });
   return (
     <AgentEditScope editing={f.agent.editing} shown={f.agent.shown} what="body-fat reading" style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
       {f.live.state.kind === 'changed' || f.live.state.kind === 'deleted' ? (
@@ -110,7 +109,7 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
       </ChipWrap>
       <TimeField label={`Time, ${dayInWords(day)}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
       <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} />
-      <PrimaryButton label="Save" disabled={!ok} onPress={() => void save()} />
+      <SaveButton save={save} disabled={!!saved && !f.dirty} />
       {saved ? (
         <TextButton label="Delete" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_body_fat', { readingId: saved.value.id }, 'Deleted the body-fat reading'))} />
       ) : null}

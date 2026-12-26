@@ -100,6 +100,7 @@ export function useSavePrivacy() {
   const { engine } = useUserScope();
   return useMutation({
     mutationKey: ['social', 'me', 'save'],
+    meta: { said: true },
     scope: { id: 'social-me' },
     mutationFn: (patch: PrivacyPatch) => engine.run('update_privacy', patch),
   });
@@ -271,6 +272,7 @@ export function useAddComment(key: string) {
   const edit = useEditItem();
   return useMutation({
     mutationKey: ['social', 'comment', key],
+    meta: { said: true },
     mutationFn: (body: string) => api(`/v1/social/items/${enc(key)}/comments`, z.object({ id: z.string() }), json('POST', { body })),
     onSuccess: () => edit(key, (i) => ({ ...i, comments: i.comments + 1 })),
     onSettled: () => qc.invalidateQueries({ queryKey: k.comments(key) }),
@@ -327,6 +329,8 @@ export function useMarkRead() {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: ['social', 'read'],
+    // Not a change the user made.
+    meta: { said: true },
     mutationFn: (ids?: string[]) => api('/v1/social/notifications/read', ok, json('POST', ids ? { ids } : {})),
     onSettled: () => qc.invalidateQueries({ queryKey: k.notifications }),
   });

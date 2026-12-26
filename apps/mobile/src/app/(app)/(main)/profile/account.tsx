@@ -5,6 +5,7 @@ import { AboutYouFields, BasicsFields, useAboutYouForm, useBasicsForm } from '..
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { FormGroup } from '../../../../ui/FormGroup';
+import { showProblems } from '../../../../ui/keypad/KeypadScrollView';
 import { Screen } from '../../../../ui/Screen';
 
 /**
@@ -24,7 +25,7 @@ export default function AccountScreen() {
   const save = () => {
     basics.touch();
     you.submit();
-    if (!basics.valid || !you.values) return;
+    if (!basics.valid || !you.values) return showProblems();
     update.mutate({ patch: { ...(renamed ? { displayName } : {}), ...(you.dirty ? you.values : {}) } });
     router.back();
   };

@@ -187,7 +187,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
   const opens = !!a || !!viewRanks || !!share;
 
   const row = (
-    <LiveMark field={planFields(ed.plan).set(s.id)} active={!hidden}>
+    <LiveMark field={planFields(ed.plan).set(s.id)} active={!hidden} radius={ROW_RADIUS}>
       <Dimmed owner={s.id}>
         {/* A raised pill of glass, the note in it too; green once the set is done (ADR 0082). */}
         <View style={[glassRow(t, ROW_RADIUS, locked ? t.colors.done : undefined), { padding: ROW_RIM - t.effects.hairline }]}>

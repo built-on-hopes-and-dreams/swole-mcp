@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { InfoButton } from './InfoButton';
+import { useProblemInView } from './keypad/KeypadScrollView';
 import { SettingRow, ValueCell } from './SettingRow';
 import { Label } from './Text';
 
@@ -12,6 +13,7 @@ import { Label } from './Text';
  */
 export function CellField({ label, about, hint, error, active, stack, children }: { label: string; about?: string; hint?: string; error?: string | null; active?: boolean; stack?: boolean; children: ReactNode }) {
   const t = useTheme();
+  const problem = useProblemInView(stack ? error : null);
   const cell = (
     <View style={{ alignSelf: 'stretch' }}>
       {children}
@@ -26,7 +28,7 @@ export function CellField({ label, about, hint, error, active, stack, children }
       </SettingRow>
     );
   return (
-    <View style={{ gap: t.space.xs }}>
+    <View ref={problem} collapsable={false} style={{ gap: t.space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Label tone={error ? 'danger' : active ? 'accent' : 'muted'} style={{ flexShrink: 1 }}>{label}</Label>
         {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}

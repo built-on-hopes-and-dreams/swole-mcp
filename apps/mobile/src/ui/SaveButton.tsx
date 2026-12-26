@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { PrimaryButton } from './Button';
+import { showProblems } from './keypad/KeypadScrollView';
 import { Body } from './Text';
 import { whyNotSaved } from './notice/notSaved';
 
@@ -29,7 +30,7 @@ export function useSave(problem: string | null, run: () => Promise<unknown>): Sa
     if (busy.current) return;
     setTried(true);
     setFailed(null);
-    if (latest.current.problem) return;
+    if (latest.current.problem) return showProblems();
     busy.current = true;
     void (async () => {
       try {

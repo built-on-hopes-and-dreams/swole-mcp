@@ -23,6 +23,7 @@ import { useDialog } from '../../../../../ui/dialog/DialogHost';
 import { pageEdge } from '../../../../../ui/page';
 import { PageNote } from '../../../../../ui/PageNote';
 import { useAnchoredPicker } from '../../../../../ui/picker/useAnchoredPicker';
+import { notSaved } from '../../../../../ui/notice/notSaved';
 import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
 import { Card } from '../../../../../ui/Card';
@@ -69,7 +70,8 @@ export default function TemplateSummary() {
   };
   const remove = async () => {
     // A routine that plans it can't start those days once it goes: said before the user decides.
-    const routines = await templates.usedBy(tpl.id);
+    const routines = await templates.usedBy(tpl.id).catch((e: unknown) => (notSaved('deleting a template', e), null));
+    if (!routines) return;
     const planned = routines.length
       ? ` ${routines.length === 1 ? `The routine ${routines[0]} plans it` : `The routines ${routines.join(', ')} plan it`}: those days can't be started until you change ${routines.length === 1 ? 'it' : 'them'}.`
       : '';
@@ -82,7 +84,7 @@ export default function TemplateSummary() {
     if (yes) templates.remove(tpl.id);
   };
   const duplicate = async () => {
-    const copy = await templates.duplicate(tpl.id);
+    const copy = await templates.duplicate(tpl.id).catch((e: unknown) => (notSaved('a copy of a template', e), null));
     if (copy) router.push({ pathname: '/workout/template/[id]', params: { id: copy } });
   };
 
