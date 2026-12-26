@@ -358,7 +358,7 @@ await use(async () => {
     await wait(1500);
     tap(await scrollTo(/^Add a comment$/, 0.4));
     await write(/^Add a comment$/, 'Nice work');
-    tap(await scrollTo(/^Post comment$/, 0.2));
+    await press(/^Post comment$/);
     await saved('the comment', `select count(*) from app.comments where user_id = '${me}' and body = 'Nice work'`, (v) => v === '1');
     picture('comment-posted');
     back();
@@ -380,9 +380,7 @@ await use(async () => {
       const nth = Number((box.says || box.text).match(/\d+/)[0]);
       await type(seen().filter((n) => n.kind.includes('EditText')).findIndex((n) => (n.says || n.text).startsWith(`Word ${nth}`)), all[nth - 1]);
     }
-    back();
-    await wait(900);
-    tap(await scrollTo(/^I’ve saved it$/, 0.3));
+    await press(/^I’ve saved it$/);
     await press(/^Take photos$/);
     if (seen().some(like(/^Allow camera$/))) await press(/^Allow camera$/);
     await wait(4000);
