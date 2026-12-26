@@ -11,9 +11,9 @@ import { Body, Label } from '../../ui/Text';
 export function FoodAmountRow({ name, detail, onCommit, onRemove, ...cell }: { name: string; detail?: string; onCommit: (si: number) => void; onRemove: () => void } & Pick<ComponentProps<typeof NumberCell>, 'si' | 'unit' | 'fraction' | 'group'>) {
   const t = useTheme();
   return (
-    <GroupRow>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <View style={{ flex: 1, gap: t.space.xxs }}>
+    <GroupRow control>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginRight: -t.space.sm }}>
+        <View style={{ flex: 1, gap: t.space.xxs, paddingVertical: t.space.sm }}>
           <Body numberOfLines={2}>{name}</Body>
           {detail ? <Label>{detail}</Label> : null}
         </View>

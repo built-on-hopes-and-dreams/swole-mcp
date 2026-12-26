@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { FormGroup, RowLine, usePlace } from './FormGroup';
-import { rowHeight } from './nest';
+import { rowHeight, textPad } from './nest';
 import { Body, Label } from './Text';
 
 /** A list of NavRows or ToggleRows, as one group (settings-style menu). */
@@ -62,7 +62,7 @@ export function NavRow({
     alignItems: 'center',
     gap: t.space.md,
     minHeight: grouped ? rowHeight(t) : 48,
-    paddingVertical: t.space.sm,
+    paddingVertical: grouped ? textPad(t) : t.space.sm,
   } as const;
   const says = [title, value, valueDetail, detail, accessoryLabel].filter(Boolean).join(', ');
   const body = (
@@ -105,8 +105,8 @@ export function NavRow({
           {body}
         </View>
       )}
-      {/* A control of its own, beside what the row does, so a screen reader reaches both. */}
-      {end}
+      {/* A control of its own, beside what the row does, so a screen reader reaches both. Its mark, not its touch area, ends where the row's text would. */}
+      {end ? <View style={{ marginRight: grouped ? -t.space.sm : 0 }}>{end}</View> : null}
     </View>
   );
 }

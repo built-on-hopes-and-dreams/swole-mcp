@@ -298,7 +298,7 @@ function SetScheme({ ex, form: f, display, errors, onChange }: { ex: LibraryExer
         const error = errors?.[`sets.${i}`] ?? errors?.[`sets.${i}.climb`] ?? errors?.[`sets.${i}.loadPercent`];
         const own = !isWorking(s.type);
         return (
-          <GroupRow key={i}>
+          <GroupRow key={i} control>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
               {/* A set that follows the rule has no numbers of its own. */}
               <MarkSelect<SetTypeId>

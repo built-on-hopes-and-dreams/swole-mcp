@@ -3,8 +3,8 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { CHECKBOX, Checkbox } from './Checkbox';
 import { RowLine, usePlace } from './FormGroup';
 import { InfoButton } from './InfoButton';
-import { Lock } from './LockedField';
-import { rowHeight, tuckEnd } from './nest';
+import { LOCK, Lock } from './LockedField';
+import { rowHeight, textPad, tuckEnd } from './nest';
 import { Body, Label } from './Text';
 
 /**
@@ -31,7 +31,7 @@ export function ToggleRow({
   const t = useTheme();
   const grouped = usePlace() === 'group';
   const body = (
-    <View style={{ flex: 1, gap: t.space.xxs }}>
+    <View style={{ flex: 1, gap: t.space.xxs, paddingVertical: grouped ? textPad(t) : t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
         <Body weight={grouped ? '500' : '700'} style={{ flexShrink: 1 }}>{label}</Body>
         {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
@@ -39,14 +39,14 @@ export function ToggleRow({
       {detail ? <Label>{detail}</Label> : null}
     </View>
   );
-  const row = { flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: grouped ? rowHeight(t) : 48, paddingVertical: t.space.sm, paddingHorizontal: grouped ? t.space.md : 0 } as const;
+  const row = { flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: grouped ? rowHeight(t) : 48, paddingHorizontal: grouped ? t.space.md : 0 } as const;
   if (locked || !onToggle)
     return (
       <View style={row}>
         {grouped ? <RowLine /> : null}
         {body}
         {locked ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: grouped ? tuckEnd(t, LOCK) : 0 }}>
             <View accessible accessibilityLabel={`${label}: ${checked ? 'on' : 'off'}`}>
               <Glyph name={checked ? 'check' : 'close'} size={16} color={checked ? t.colors.accent : t.colors.inkMuted} />
             </View>

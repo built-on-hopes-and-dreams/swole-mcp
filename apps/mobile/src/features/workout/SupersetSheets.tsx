@@ -8,7 +8,7 @@ import { NavList, NavRow } from '../../ui/NavRow';
 import { NoteField } from '../../ui/NoteField';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { TextButton } from '../../ui/TextButton';
-import { rowHeight } from '../../ui/nest';
+import { rowHeight, textPad } from '../../ui/nest';
 import { FormGroup, RowLine } from '../../ui/FormGroup';
 import { Body, Label } from '../../ui/Text';
 import { SortableRows } from '../../ui/reorder/SortableRows';
@@ -54,7 +54,7 @@ export function SupersetSheet({ exercises, from, actions: a, onAddNew, close }: 
                 alignItems: 'center',
                 gap: t.space.md,
                 minHeight: rowHeight(t),
-                paddingVertical: t.space.sm,
+                paddingVertical: textPad(t),
                 paddingHorizontal: t.space.md,
                 opacity: full ? t.effects.faded : 1,
                 backgroundColor: pressed ? t.colors.raised : 'transparent',

@@ -7,7 +7,7 @@ import { GroupRow } from './FormGroup';
 export function ChipWrap({ children, label }: PropsWithChildren<{ label?: string }>) {
   const t = useTheme();
   return (
-    <GroupRow>
+    <GroupRow control>
       <View accessibilityLabel={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, paddingVertical: t.space.xs }}>
         {children}
       </View>

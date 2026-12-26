@@ -4,6 +4,7 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { useTooltip } from './float/Tooltip';
 import { FIELD_PAD } from './FieldFrame';
 import { GroupRow, useNameColumn, usePlace } from './FormGroup';
+import { tuckEnd } from './nest';
 import { Body, Label } from './Text';
 
 /**
@@ -16,16 +17,21 @@ export function LockedField({ label, value, why }: { label: string; value: strin
   const beside = usePlace() === 'group' && column !== null;
   const row = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-      <View style={beside ? { flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm } : { flex: 1, gap: t.space.xxs }} accessible accessibilityLabel={`${label}: ${value}`}>
+      <View style={beside ? { flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, paddingVertical: t.space.sm } : { flex: 1, gap: t.space.xxs }} accessible accessibilityLabel={`${label}: ${value}`}>
         {beside ? <Body style={{ width: column }}>{label}</Body> : <Label>{label}</Label>}
         {/* In a group its text starts where an input's does. */}
         <Body tone={beside ? 'muted' : 'ink'} style={beside ? { flex: 1, paddingLeft: FIELD_PAD } : { fontSize: 18, lineHeight: 24 }}>{value}</Body>
       </View>
-      <Lock what={label} why={why} />
+      <View style={beside ? { marginRight: tuckEnd(t, LOCK) } : undefined}>
+        <Lock what={label} why={why} />
+      </View>
     </View>
   );
-  return <GroupRow>{row}</GroupRow>;
+  return <GroupRow control>{row}</GroupRow>;
 }
+
+/** A lock's touch area. */
+export const LOCK = 44;
 
 /** The lock itself: hold it for the reason. A screen reader hears the reason at once. */
 export function Lock({ what, why }: { what: string; why: string }) {
@@ -42,7 +48,7 @@ export function Lock({ what, why }: { what: string; why: string }) {
           tip.show();
         }}
         onPressOut={tip.hide}
-        style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.pill, backgroundColor: pressed ? t.colors.raised : 'transparent' })}
+        style={({ pressed }) => ({ width: LOCK, height: LOCK, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.pill, backgroundColor: pressed ? t.colors.raised : 'transparent' })}
       >
         <Glyph name="lock" size={16} color={t.colors.inkMuted} />
       </Pressable>

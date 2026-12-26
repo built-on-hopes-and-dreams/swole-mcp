@@ -60,7 +60,7 @@ export function FieldFrame({
     </View>
   );
   const box = (
-    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), covered && { borderColor: 'transparent' }, beside ? { flex: trailing ? undefined : 1, marginRight: tuck(t), marginVertical: t.space.nest - t.space.sm } : look === 'plain' ? { marginHorizontal: -FIELD_PAD } : null]}>
+    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), covered && { borderColor: 'transparent' }, beside ? { flex: trailing ? undefined : 1, marginRight: tuck(t), marginVertical: t.space.nest - t.space.sm } : look === 'plain' ? { marginHorizontal: -FIELD_PAD, marginBottom: -t.space.sm } : null]}>
       {children}
     </View>
   );
@@ -71,15 +71,15 @@ export function FieldFrame({
   ) : null;
   if (beside)
     return (
-      <GroupRow>
+      <GroupRow control>
         <View ref={problem} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
           <View style={trailing ? { flex: 1 } : about ? { minWidth: column, maxWidth: column + ABOUT_W } : { width: column }}>
-            {name}
+            <View style={{ paddingVertical: t.space.sm }}>{name}</View>
             {right}
           </View>
           {box}
         </View>
-        {below}
+        {below ? <View style={{ paddingBottom: t.space.sm }}>{below}</View> : null}
       </GroupRow>
     );
   const stacked = (

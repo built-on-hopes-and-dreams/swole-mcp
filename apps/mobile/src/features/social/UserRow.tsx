@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import type { UserCard } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Avatar } from '../../ui/Avatar';
-import { rowHeight } from '../../ui/nest';
+import { rowHeight, textPad } from '../../ui/nest';
 import { RowLine, usePlace } from '../../ui/FormGroup';
 import { Skeleton } from '../../ui/Skeleton';
 import { Body, Display, Label } from '../../ui/Text';
@@ -16,7 +16,7 @@ export function UserRow({ user, detail, right, lead, focus, onPress }: { user: P
   const grouped = usePlace() === 'group';
   const open = onPress ?? (() => router.push({ pathname: '/social/u/[username]', params: { username: user.username } }));
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: rowHeight(t), paddingVertical: t.space.sm, paddingHorizontal: grouped ? t.space.md : 0 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: rowHeight(t), paddingVertical: grouped ? textPad(t) - t.space.xs : t.space.sm, paddingHorizontal: grouped ? t.space.md : 0 }}>
       {grouped ? <RowLine /> : null}
       <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${nameOf(user)}, open profile`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
         {lead}

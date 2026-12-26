@@ -18,10 +18,11 @@ export function SettingRow({ label, about, hint, error, onPress, children }: { l
   const grouped = usePlace() === 'group';
   const problem = useProblemInView(error);
   return (
-    <GroupRow>
+    <GroupRow control>
     <View ref={problem} collapsable={false} style={{ gap: t.space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, minHeight: CELL_H, marginRight: grouped && !onPress ? tuckEnd(t, CELL_H) : 0 }}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+        {/* Its own space above and below, for a name of two lines beside cells that stand closer. */}
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.xs, paddingVertical: grouped ? t.space.sm : 0 }}>
           {onPress ? (
             // The tick beside it is the control a screen reader gets.
             <Pressable onPress={onPress} hitSlop={8} style={{ flexShrink: 1 }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -34,8 +35,8 @@ export function SettingRow({ label, about, hint, error, onPress, children }: { l
         </View>
         {children}
       </View>
-      {hint && !error ? <Label tone="accent" style={{ textAlign: 'right' }}>{hint}</Label> : null}
-      {error ? <Label tone="danger" style={{ textAlign: 'right' }} accessibilityLiveRegion="polite">{error}</Label> : null}
+      {hint && !error ? <Label tone="accent" style={{ textAlign: 'right', paddingBottom: grouped ? t.space.sm : 0 }}>{hint}</Label> : null}
+      {error ? <Label tone="danger" style={{ textAlign: 'right', paddingBottom: grouped ? t.space.sm : 0 }} accessibilityLiveRegion="polite">{error}</Label> : null}
     </View>
     </GroupRow>
   );

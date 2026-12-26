@@ -65,5 +65,5 @@ export function Segmented<V extends string | number>({
       ))}
     </View>
   );
-  return <GroupRow>{track}</GroupRow>;
+  return <GroupRow control>{track}</GroupRow>;
 }

@@ -1,7 +1,7 @@
 import { createContext, use, type PropsWithChildren } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { cardLook, sliceLook } from './energy';
-import { rowHeight } from './nest';
+import { rowHeight, textPad } from './nest';
 import { useTheme } from '../theme/ThemeProvider';
 
 /**
@@ -54,13 +54,16 @@ export function RowLine() {
   return <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: t.space.md, right: t.space.md, height: t.effects.hairline, backgroundColor: t.colors.line }} />;
 }
 
-/** One row of a group. On a page, or inside another row, only what it holds. */
-export function GroupRow({ children }: PropsWithChildren) {
+/**
+ * One row of a group. On a page, or inside another row, only what it holds. `control`: it holds an input, cells or chips, which
+ * stand closer to its edges than text does (ui/nest).
+ */
+export function GroupRow({ control, children }: PropsWithChildren<{ control?: boolean }>) {
   const t = useTheme();
   if (usePlace() !== 'group') return children;
   return (
     <PlaceContext value="row">
-      <View style={{ minHeight: rowHeight(t), justifyContent: 'center', gap: t.space.xs, paddingVertical: t.space.sm, paddingHorizontal: t.space.md }}>
+      <View style={{ minHeight: rowHeight(t), justifyContent: 'center', gap: t.space.xs, paddingVertical: control ? t.space.sm : textPad(t), paddingHorizontal: t.space.md }}>
         <RowLine />
         {children}
       </View>

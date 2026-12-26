@@ -19,6 +19,13 @@ export const controlHeight = (t: Theme) => 2 * controlRadius(t);
 /** A row that holds one such control with the gap around it: a group of one row is itself a pill. */
 export const rowHeight = (t: Theme) => 2 * t.radius.lg;
 
+/**
+ * Text in a card or a row stands as far from its top and bottom as from its sides, so it never crowds the rounded corner:
+ * the space Apple's own grouped lists keep. One line then fills a row's height; more make it taller. A control is
+ * tucked closer (above), because its own corner follows the card's.
+ */
+export const textPad = (t: Theme) => t.space.md;
+
 /** What takes a control from a card's padding out to the gap: a margin, below zero. */
 export const tuck = (t: Theme) => t.space.nest - t.space.md;
 /** The same for a pill `height` tall in the middle of a row: as far from the row's end as from its edges. */

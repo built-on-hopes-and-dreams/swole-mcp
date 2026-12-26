@@ -37,6 +37,10 @@ And how: "i dont want minimum change, i want common components to be extracted s
   from two theme values, a card's corner (`radius.lg`, 28) and the gap (`space.nest`, 6): a control tucked into a corner has corner 22 and height 44, so it is a full
   pill; a row is 56, so a group of one row is a pill too. `nest.ts` works these out (`controlRadius`, `controlHeight`, `rowHeight`, `tuck`, `tuckEnd`), and nothing is set by hand.
   A picture inside a card's padding has `radius.md` (28 less 16). A tick box keeps its small corner: made concentric it would be a circle, and read as a radio mark.
+- **Text keeps 16 on every side; a control keeps 6** (2026-12-26, the user on the exercise list: "the text is too close to the edge. check real design guide"). Apple's
+  guide gives lists "a larger row height and padding" so content has "room to breathe", and grouped rows on iOS 26 keep about 15 above and below their text. Rows had 8, so
+  the first and last lines of a tall row ran into the 28 corner. `textPad` in `nest.ts` is the one value; `GroupRow control` is for rows that hold inputs, cells or chips, whose
+  own corners follow the group's. A mark at a row's end (ⓘ, a star, a lock) stands as far from the edge as the text does.
 - **No text explains a feature.** An empty list says it is empty in a few words. Kept in view: errors, what someone agrees to, who sees what.
 
 ## Consequences

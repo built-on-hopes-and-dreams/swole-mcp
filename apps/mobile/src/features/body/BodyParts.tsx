@@ -15,7 +15,7 @@ import { Card } from '../../ui/Card';
 import { NavList, NavRow } from '../../ui/NavRow';
 import { Section } from '../../ui/Section';
 import { Segmented } from '../../ui/Segmented';
-import { TextButton } from '../../ui/TextButton';
+import { Chip } from '../../ui/Chip';
 import { StatStrip } from '../../ui/StatStrip';
 import { TimeChart } from '../../ui/TimeChart';
 import { Body, Label } from '../../ui/Text';
@@ -199,7 +199,7 @@ export const BodyFatPanel = memo(function BodyFatPanel({
       )}
       {body.navyEstimate ? (
         <NavList>
-          <NavRow title="US Navy estimate" detail={percentText(body.navyEstimate.fraction, hide)} end={<TextButton label="Save" accessibilityLabel="Save the estimate" onPress={() => onSaveEstimate(body.navyEstimate!.fraction)} />} />
+          <NavRow title="US Navy estimate" detail={percentText(body.navyEstimate.fraction, hide)} end={<Chip label="Save" accessibilityLabel="Save the estimate" onPress={() => onSaveEstimate(body.navyEstimate!.fraction)} />} />
         </NavList>
       ) : null}
       {imported.length ? (
