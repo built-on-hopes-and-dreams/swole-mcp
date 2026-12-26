@@ -465,6 +465,9 @@ await use(async () => {
   });
 
   await part('offline and back', async () => {
+    // Over a page without a New exercise button of its own, which would pass for the form still open.
+    go('/library');
+    await wait(1500);
     network(false);
     try {
       go('/exercise/edit');

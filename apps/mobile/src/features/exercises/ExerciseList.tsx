@@ -215,11 +215,11 @@ export function ExerciseList({
           <Heading title={item.title} />
         </View>
       ) : (
-        <AgentRow root="exercises" id={item.ex.id}>
-          <GroupSlice first={item.first} last={item.last}>
+        <GroupSlice first={item.first} last={item.last}>
+          <AgentRow root="exercises" id={item.ex.id}>
             <ExerciseRow ex={item.ex} summary={stats.get(item.ex.id)} favorite={favorites.has(item.ex.id)} onPress={onSelect} onInfo={onInfo} onStar={showStar?.toggle} />
-          </GroupSlice>
-        </AgentRow>
+          </AgentRow>
+        </GroupSlice>
       ),
     [t, stats, favorites, onSelect, onInfo, showStar?.toggle],
   );
