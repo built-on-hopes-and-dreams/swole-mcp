@@ -174,7 +174,8 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
   // The set's own performance shows once it is done: in the options (editable) or alone (read-only).
   const openOptions = () => {
     const ranks = s.doneAt ? (live ? live.records.getState().ranks?.sets.get(s.id) : viewRanks) : undefined;
-    const performance = ranks ? { ranks, units } : undefined;
+    // Every set done in the running workout has a Performance tab, ranked or not.
+    const performance = ranks || (live && s.doneAt) ? { ranks: ranks ?? [], units } : undefined;
     // This row doesn't redraw for its neighbours, so the exercise as it is now comes from the plan: its sets name this one.
     const now = ed.exercises?.().find((x) => x.id === e.id) ?? e;
     if (a) dialog.sheet((close) => <SetOptionsSheet exercise={now} set={s} actions={a} performance={performance} counted={library.counted()} close={close} restDefault={restDefault} />);

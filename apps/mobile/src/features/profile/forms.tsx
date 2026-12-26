@@ -201,9 +201,6 @@ export function useUnitsForm(profile: Profile) {
 }
 export type UnitsForm = ReturnType<typeof useUnitsForm>;
 
-/** Room for the quantity's name above its list of units. */
-const LIST_LABEL_H = 22;
-
 /** The three systems in one row, and every quantity with its unit: facts at a glance, or in Custom, a choice each. */
 export function UnitsFields({ form }: { form: UnitsForm }) {
   const t = useTheme();
@@ -220,7 +217,6 @@ export function UnitsFields({ form }: { form: UnitsForm }) {
           const pick = (at: TileRects) =>
             open<UnitId>({
               label: q.label,
-              labelRect: { ...at, y: at.y - LIST_LABEL_H, height: LIST_LABEL_H },
               anchor: at,
               // The list names units in full, which a tile is too narrow for.
               width: Math.min(300, pageWidth),

@@ -31,9 +31,13 @@ export interface PickerOption<V extends string = string> {
 }
 
 export interface PickerRequest<V extends string = string> {
-  /** Field label, re-drawn sharp above the dimmed app at its on-screen position. */
+  /** What is being chosen: the list's name for a screen reader. */
   label: string;
-  labelRect: Rect;
+  /**
+   * Where the field's name stands on the screen, to redraw it sharp over the dimmed app. Left out when no name stands
+   * there (an icon, a chip, a mark, a tile): the list then shows only itself.
+   */
+  labelRect?: Rect;
   /** The field's name stands beside it (a row of a group), as body text. */
   beside?: boolean;
   /** The field's value box: the list opens over it, wider where its words need it. */
@@ -198,7 +202,6 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   const panelHeight = rows * ROW + INSET * 2;
   const bottomLimit = win.height - insets.bottom - t.space.md;
   const top = Math.max(insets.top + t.space.xl, Math.min(request.anchor.y, bottomLimit - panelHeight));
-  const labelTop = top - (request.anchor.y - request.labelRect.y);
   const words = Math.max(...request.options.map((o) => (o.label.length + (o.detail ? o.detail.length + 1 : 0)) * LETTER_W + (o.mark ? MARK_W : 0)));
   const width = Math.min(win.width - 2 * t.space.md, Math.max(request.anchor.width, request.width ?? 0, words + TICK_W + 2 * FIELD_PAD));
   // A list wider than its field keeps the edge nearest the screen's: the field's right one on the right half, else its left.
@@ -215,13 +218,11 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Backdrop progress={progress} dim onPress={() => close()}>
-        {/* Gone where a wide list lies over it. Moved up with the list, it covers what it lands on. */}
-        <View pointerEvents="none" style={{ position: 'absolute', left: request.labelRect.x, top: labelTop, width: Math.ceil(request.labelRect.width) + 1, borderRadius: t.radius.sm, backgroundColor: labelTop === request.labelRect.y ? 'transparent' : t.colors.canvas, opacity: request.beside && left < request.labelRect.x + request.labelRect.width ? 0 : 1 }}>
-          {request.beside ? <Body tone="accent">{request.label}</Body> : <Label tone="accent">{request.label}</Label>}
-        </View>
+        {request.labelRect ? <FieldName request={request} rect={request.labelRect} listTop={top} listLeft={left} /> : null}
       </Backdrop>
 
       <Animated.View
+        accessibilityLabel={request.label}
         style={[
           {
             position: 'absolute',
@@ -273,6 +274,18 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
           })}
         </ScrollView>
       </Animated.View>
+    </View>
+  );
+}
+
+/** The field's own name, redrawn over the dimmed app: gone where a wide list lies over it. Moved up with the list, it covers what it lands on. */
+function FieldName({ request, rect, listTop, listLeft }: { request: PickerRequest; rect: Rect; listTop: number; listLeft: number }) {
+  const t = useTheme();
+  const top = listTop - (request.anchor.y - rect.y);
+  if (request.beside && listLeft < rect.x + rect.width) return null;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: rect.x, top, width: Math.ceil(rect.width) + 1, borderRadius: t.radius.sm, backgroundColor: top === rect.y ? 'transparent' : t.colors.canvas }}>
+      {request.beside ? <Body tone="accent">{request.label}</Body> : <Label tone="accent">{request.label}</Label>}
     </View>
   );
 }

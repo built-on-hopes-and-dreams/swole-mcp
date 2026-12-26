@@ -26,3 +26,6 @@
 - A chart library: `react-native-svg` is already in the app and draws what we need, with no native rebuild.
 - Ranking with a list per board that is searched linearly: boards are built sorted (O(n log n)) and searched by bisection, and the history boards are cached until the log changes, so a tick ranks only the workout's own sets.
 - Push notifications: these are in-app notices only. A system notification for PRs can come later on top of the same queue.
+
+Update (2026-12-26): a done set's sheet in a running workout has two tabs, **Performance** (open first) and **Set
+settings**; a set still to do has only its settings and no tabs (the user's request).

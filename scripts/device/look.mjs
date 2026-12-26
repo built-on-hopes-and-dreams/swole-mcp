@@ -3,7 +3,17 @@
  * it in minutes: pictures of screens, or parts of a round alone.
  *   node scripts/device/look.mjs <folder for the pictures>
  */
-process.env.ONLY = 'a template,friends';
-process.env.FROM = '12';
-await import('./update.mjs');
-await import('./everyday.mjs');
+import { find, go, tap, use, wait } from './phone.mjs';
+import { setSheet } from './set-sheet.mjs';
+
+await use(async () => {
+  go('/profile/themes');
+  tap(await find(/^Orchid$/));
+  await wait(1200);
+  go('/workout/start');
+  tap(await find(/Upper and core$/));
+  tap(await find(/^Start workout$/));
+  await find(/^End$/);
+  await wait(2500);
+  await setSheet();
+});

@@ -15,7 +15,7 @@ export function MarkSelect<V extends string>({ label, value, mark, options, onCh
   const show = async () => {
     await keyboardsGone();
     box.current?.measureInWindow((x, y, width, height) =>
-      open<V>({ label, labelRect: { x, y: y - 24, width: PANEL_W, height: 20 }, anchor: { x, y, width, height }, width: PANEL_W, options, selected: value, onSelect: onChange, onClose: () => {} }),
+      open<V>({ label, anchor: { x, y, width, height }, width: PANEL_W, options, selected: value, onSelect: onChange, onClose: () => {} }),
     );
   };
   return (

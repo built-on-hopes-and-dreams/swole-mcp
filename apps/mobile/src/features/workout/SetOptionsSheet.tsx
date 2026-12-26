@@ -15,10 +15,17 @@ import { SelectField } from '../../ui/SelectField';
 import { SetMark, setTypeMark } from '../../ui/SetMark';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { ChipWrap } from '../../ui/ChipWrap';
+import { Tabs } from '../../ui/Tabs';
+import { useKeyboardsGone } from '../../ui/keyboard/useKeyboardsGone';
+
+const TABS = [
+  { key: 'performance', label: 'Performance' },
+  { key: 'settings', label: 'Set settings' },
+] as const;
 
 /**
- * Options for one set: how it performed (once done), type (only the ones this exercise offers),
- * rest after it, a note, delete.
+ * Options for one set: type (only the ones this exercise offers), rest after it, a note, delete. A done
+ * set has two tabs, how it performed (open first) and these settings; one still to do has only the settings.
  * Rendered by DialogHost at the app root, so the store's actions come in as a prop.
  */
 export function SetOptionsSheet({
@@ -45,6 +52,8 @@ export function SetOptionsSheet({
   const dialog = useDialog();
   const [type, setTypeState] = useState(s.type);
   const [rest, setRest] = useState(s.restSec);
+  const [tab, setTab] = useState<(typeof TABS)[number]['key']>(performance ? 'performance' : 'settings');
+  const keyboardsGone = useKeyboardsGone();
   // Named after the type it has now, which this sheet changes.
   const label = setLabels(e.sets.map((x) => (x.id === s.id ? { type } : x)))[e.sets.findIndex((x) => x.id === s.id)]!;
   // A dropdown, each type with its colour mark (ADR 0039).
@@ -64,42 +73,52 @@ export function SetOptionsSheet({
       <SheetTitle kicker={e.name} glyph="dumbbell" title={setName(type, label)} lead={<SetMark mark={label} color={t.colors.setType[type]} />} />
 
       {performance ? (
-        <View style={{ gap: t.space.sm }}>
-          <Label>Performance</Label>
-          <SetPerformance ranks={performance.ranks} exercise={e} units={performance.units} />
-        </View>
-      ) : null}
-
-      <SelectField<SetTypeId>
-        label="Type"
-        value={type}
-        options={typeOptions}
-        hint={counted.has(type) ? setType(type).detail : `${setType(type).detail}. Not in your totals.`}
-        onChange={(id) => {
-          setTypeState(id);
-          a.setSetType(e.id, s.id, id);
-        }}
-      />
-
-      <View style={{ gap: t.space.sm }}>
-        <Label>Rest after</Label>
-        <RestPicker
-          value={rest}
-          fallback={restDefault}
+        <Tabs
+          tabs={TABS}
+          value={tab}
           onChange={(next) => {
-            setRest(next);
-            a.setRest(e.id, s.id, next);
+            void keyboardsGone();
+            setTab(next);
           }}
         />
-      </View>
+      ) : null}
+      {performance && tab === 'performance' ? (
+        <SetPerformance ranks={performance.ranks} exercise={e} units={performance.units} none={counted.has(type) ? undefined : 'Sets of this type don’t count toward your records.'} />
+      ) : null}
 
-      <View style={{ gap: t.space.sm }}>
-        <Label>Note</Label>
-        <NoteField value={s.note} onType={(n) => a.typeSetNote(e.id, s.id, n)} onCommit={(n) => a.setSetNote(e.id, s.id, n)} placeholder="Felt easy, pin 6, spotter…" />
+      {/* Kept while the other tab shows, so a note being written stays as it is. */}
+      <View style={{ gap: t.space.md, display: tab === 'settings' ? 'flex' : 'none' }}>
+        <SelectField<SetTypeId>
+          label="Type"
+          value={type}
+          options={typeOptions}
+          hint={counted.has(type) ? setType(type).detail : `${setType(type).detail}. Not in your totals.`}
+          onChange={(id) => {
+            setTypeState(id);
+            a.setSetType(e.id, s.id, id);
+          }}
+        />
+
+        <View style={{ gap: t.space.sm }}>
+          <Label>Rest after</Label>
+          <RestPicker
+            value={rest}
+            fallback={restDefault}
+            onChange={(next) => {
+              setRest(next);
+              a.setRest(e.id, s.id, next);
+            }}
+          />
+        </View>
+
+        <View style={{ gap: t.space.sm }}>
+          <Label>Note</Label>
+          <NoteField value={s.note} onType={(n) => a.typeSetNote(e.id, s.id, n)} onCommit={(n) => a.setSetNote(e.id, s.id, n)} placeholder="Felt easy, pin 6, spotter…" />
+        </View>
       </View>
 
       <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.sm }}>
-        <GhostButton label="Delete set" glyph="trash" tone="danger" onPress={remove} style={{ flex: 1 }} />
+        {tab === 'settings' ? <GhostButton label="Delete set" glyph="trash" tone="danger" onPress={remove} style={{ flex: 1 }} /> : null}
         <GhostButton label="Done" tone="accent" solid onPress={() => close()} style={{ flex: 1 }} />
       </View>
     </View>

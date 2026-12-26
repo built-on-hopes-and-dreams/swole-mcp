@@ -5,6 +5,7 @@
  *   node scripts/device/training.mjs <folder for the pictures>
  */
 import { PLAN } from './lifter.mjs';
+import { setSheet } from './set-sheet.mjs';
 import { H, W, alive, drag, find, go, like, logged, picture, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
 
 const faults = [];
@@ -133,6 +134,13 @@ await use(async () => {
     picture('workout');
     console.log(`workout: ${words()}`);
     if (!seen().some(like(/^Increment$/i))) faults.push('the rule did not say what it did on the card');
+  });
+
+  await part("a set's sheet", async () => {
+    await setSheet();
+    // Back to the top, where the rest begins.
+    for (let i = 0; i < 4; i++) down(-0.25);
+    await wait(800);
   });
 
   await part('a superset', async () => {

@@ -11,9 +11,9 @@ import { perfValueText, rankWords } from './present';
  * One completed set, metric by metric: its value and where it placed against every earlier set of
  * the exercise ("Best ever", "2nd best", "Ties your best"), with a medal on the ones that earned one.
  */
-export function SetPerformance({ ranks, exercise, units }: { ranks: readonly PerfRank[]; exercise: Pick<WorkoutExercise, 'display'>; units: ResolvedUnits }) {
+export function SetPerformance({ ranks, exercise, units, none = 'This set has no numbers to compare yet.' }: { ranks: readonly PerfRank[]; exercise: Pick<WorkoutExercise, 'display'>; units: ResolvedUnits; /** Said when it has no ranks. */ none?: string }) {
   const t = useTheme();
-  if (ranks.length === 0) return <Body tone="muted">This set has no numbers to compare yet.</Body>;
+  if (ranks.length === 0) return <Body tone="muted">{none}</Body>;
   return (
     <View style={{ gap: t.space.sm }}>
       {ranks.map((r) => {

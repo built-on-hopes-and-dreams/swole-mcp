@@ -4,7 +4,7 @@ import { useOpenPicker, type PickerOption, type PickerRequest } from './PickerHo
 
 /**
  * Open the shared picker layer anchored on any element (column header, menu button), not just a
- * SelectField. Attach `ref` to the element; `open()` measures it and shows the list over it.
+ * SelectField: no name of its own stands there, so the list shows none. Attach `ref` to the element; `open()` measures it and shows the list over it.
  */
 export function useAnchoredPicker() {
   const ref = useRef<ComponentRef<typeof View>>(null);
@@ -20,7 +20,6 @@ export function useAnchoredPicker() {
     ref.current?.measureInWindow((x, y, width, height) =>
       openPicker<V>({
         label: o.label,
-        labelRect: { x, y: y - 20, width, height: 16 },
         anchor: { x, y, width, height },
         options: o.options,
         selected: o.selected ?? null,
