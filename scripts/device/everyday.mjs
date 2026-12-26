@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { LIFTER, PLAN } from './lifter.mjs';
-import { APP, H, alive, find, go, like, network, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
+import { APP, H, alive, find, go, like, logged, network, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
 
 const faults = [];
 const done = [];
@@ -387,7 +387,10 @@ await use(async () => {
     if (seen().some(like(/^Allow camera$/))) await press(/^Allow camera$/);
     await wait(4000);
     await press(/^Take front$/);
-    await find(/^Front ✓$/, { ms: 60_000 });
+    await find(/^Front ✓$/, { ms: 60_000 }).catch((e) => {
+      console.log(logged(/amera|ImageCapture|CXCP|\[photo\]|libjpeg|JPEG/).slice(-120).map((l) => l.slice(0, 260)).join('\n'));
+      throw e;
+    });
     picture('photo-taken');
     back();
     await saved('the photo', `select count(*) from app.body_photos where owner_id = '${me}'`, (v) => v === '1');
