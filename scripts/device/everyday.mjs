@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { LIFTER, PLAN } from './lifter.mjs';
-import { APP, H, alive, find, go, like, network, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
+import { APP, H, alive, find, go, like, network, open, picture, restarted, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
 
 const faults = [];
 const done = [];
@@ -23,6 +23,11 @@ async function part(name, run) {
     faults.push(`${name}: ${e.message}`);
     console.log(`FAULT in ${name}: ${e.message}`);
     picture('fault');
+    // What it left open would be in the next one's way.
+    sh('am', 'force-stop', APP);
+    restarted();
+    open();
+    await find(/^Good (morning|afternoon|evening|night)/, { ms: 60_000 }).catch(() => {});
   }
 }
 const back = () => sh('input', 'keyevent', '4');
@@ -360,7 +365,8 @@ await use(async () => {
     await wait(1500);
     tap(await scrollTo(/^Add a comment$/, 0.4));
     await write(/^Add a comment$/, 'Nice work');
-    await press(/^Post comment$/);
+    // The running workout's bar floats over the foot of the page.
+    tap(await scrollTo(/^Post comment$/, 0.3));
     await saved('the comment', `select count(*) from app.comments where user_id = '${me}' and body = 'Nice work'`, (v) => v === '1');
     picture('comment-posted');
     back();

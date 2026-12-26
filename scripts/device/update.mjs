@@ -23,8 +23,9 @@ await use(async () => {
   rmSync(file, { force: true });
   const db = new DatabaseSync(file);
   for (const s of JSON.parse(readFileSync(`apps/mobile/test/fixtures/phone-build-${FROM}.json`, 'utf8'))) db.exec(s.replaceAll('00000000-0000-4000-8000-0000000000b1', id));
-  // This server never heard from that phone: its changes are its first.
-  db.exec(`UPDATE _meta SET value = NULL WHERE key = 'registered'`);
+  // This server never heard from that phone: its changes are its first, and it has had none of the server's.
+  // (A phone that says it is up to date to a change never asks for the ones before it.)
+  db.exec(`UPDATE _meta SET value = NULL WHERE key = 'registered'; UPDATE _meta SET value = '0' WHERE key = 'cursor'`);
   const first = db.prepare('SELECT min(id) AS n FROM _pending').get().n - 1;
   db.exec(`UPDATE _pending SET id = id - ${first}; UPDATE _pending_writes SET mutation_id = mutation_id - ${first}; UPDATE _meta SET value = value - ${first} WHERE key = 'mutation_id'`);
   db.close();
@@ -56,6 +57,8 @@ await use(async () => {
   if (arrived() !== '1') faults.push('what the old version could not send never reached the server');
   go('/');
   await find(/^Resume workout$/i, { ms: 60_000 });
+  // And what the server had comes to the phone.
+  await find(new RegExp(LIFTER.name), { ms: 60_000 });
   picture('back-online');
 }).catch((e) => faults.push(e.message));
 
