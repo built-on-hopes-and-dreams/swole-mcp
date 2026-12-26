@@ -26,6 +26,7 @@ import { SetOptionsSheet } from './SetOptionsSheet';
 import { haptic } from '../../lib/haptics';
 import { useUserScope } from '../../user/UserScope';
 import { useStore } from 'zustand';
+import { NoteBox } from '../../ui/NoteField';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { NO_LIVE_RECORDS } from '../performance/live';
 import { SetPerformanceSheet } from '../performance/SetPerformance';
@@ -261,11 +262,8 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
           ) : null}
         </View>
         {s.note ? (
-          // Sunk into the row like its cells, and as round.
-          <Pressable onPress={openOptions} disabled={!opens} accessibilityLabel={`Note: ${s.note}`} style={{ marginLeft: INDEX_W + ROW_GAP, marginRight: CHECK_W + ROW_GAP, marginTop: ROW_RIM, minHeight: CELL_H - 8, justifyContent: 'center', paddingHorizontal: t.space.md, paddingVertical: t.space.xs, borderRadius: t.radius.field, backgroundColor: locked ? 'transparent' : t.colors.surface, borderWidth: t.effects.hairline, borderColor: t.colors.line }}>
-            <Body tone="muted" style={{ fontSize: 14 }} numberOfLines={2}>
-              {s.note}
-            </Body>
+          <Pressable onPress={openOptions} disabled={!opens} style={{ marginLeft: INDEX_W + ROW_GAP, marginRight: CHECK_W + ROW_GAP, marginTop: ROW_RIM }}>
+            <NoteBox sunk text={s.note} />
           </Pressable>
         ) : null}
         </View>

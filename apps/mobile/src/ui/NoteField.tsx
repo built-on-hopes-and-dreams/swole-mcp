@@ -97,13 +97,16 @@ export function NoteField({
   return <View style={fieldBoxStyle(t, { active: focused, look: grouped ? 'filled' : 'outlined' })}>{input}</View>;
 }
 
-/** A note where it is only read (a pinned one, a finished workout's): the same box; `mark` says which note it is. */
-export function NoteBox({ text, mark }: { text: string; mark?: string }) {
+/** A set's note: lower than its cells, which hold what was lifted. */
+const SUNK_H = 36;
+
+/** A note where it is only read (a pinned one, a finished workout's): the same box; `mark` says which note it is; `sunk`, in a raised row, like its cells. */
+export function NoteBox({ text, mark, sunk }: { text: string; mark?: string; sunk?: boolean }) {
   const t = useTheme();
   return (
-    <View accessible accessibilityLabel={`${mark ?? 'Note'}: ${text}`} style={fieldBoxStyle(t, { look: 'outlined' })}>
+    <View accessible accessibilityLabel={`${mark ?? 'Note'}: ${text}`} style={[fieldBoxStyle(t, { look: 'outlined' }), sunk && { minHeight: SUNK_H, paddingHorizontal: t.space.md, backgroundColor: t.colors.surface }]}>
       {mark ? <Label tone="accent">{mark}</Label> : null}
-      <Body tone="muted" style={{ flex: 1, paddingVertical: t.space.sm }}>
+      <Body tone="muted" numberOfLines={sunk ? 2 : undefined} style={[{ flex: 1, paddingVertical: sunk ? t.space.xs : t.space.sm }, sunk && { fontSize: 14 }]}>
         {text}
       </Body>
     </View>
