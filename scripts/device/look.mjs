@@ -24,19 +24,34 @@ await use(async () => {
   await find(/^End$/);
   await wait(2500);
   // Done, undone, and one with a value being typed.
+  const typing = async (what) => {
+    const box = () => seen().filter((n) => n.kind.includes('EditText'))[4];
+    const before = box();
+    tap(before);
+    await wait(2500);
+    const after = box();
+    const pad = seen().find(like(/^Next$/));
+    picture(`typing-${what}`);
+    console.log(`typing ${what}: the cell was at ${before?.y0}-${before?.y1}, is at ${after?.y0}-${after?.y1}, the pad starts at ${pad?.y0}`);
+    if (!pad || !after || after.y1 > pad.y0) throw new Error('the pad covers the cell');
+    tap(await find(/^Done$/));
+    await wait(1500);
+  };
+  await step('typing before anything', () => typing('first'));
   await step('two sets done', async () => {
     for (const n of [1, 2]) {
       tap(await find(new RegExp(`^Set ${n} done$`)));
       await wait(1500);
     }
   });
-  for (const theme of ['Orchid', 'Volt', 'Slate', 'Ronin']) {
+  await step('typing after two sets', () => typing('after-sets'));
+  for (const theme of ['Orchid', 'Volt']) {
     await step(theme, async () => {
       go('/profile/themes');
       tap(await find(new RegExp(`^${theme}$`)));
       await wait(1200);
       go('/workout/active');
-      const end = await find(/^End$/);
+      await find(/^End$/);
       await wait(1500);
       // The clock runs on without the rest bar's movement hiding anything.
       picture(`${theme}-rows`);
@@ -50,12 +65,7 @@ await use(async () => {
       picture(`${theme}-swiped`, undefined, card(row));
       await new Promise((r) => finger.on('exit', r));
       await wait(1200);
-      if (theme !== 'Orchid') return;
-      const box = seen().filter((n) => n.kind.includes('EditText') && n.y > row.y + 200)[0];
-      tap(box);
-      await wait(1500);
-      picture('Orchid-typing');
-      void end;
+      await typing(`${theme}-after-a-swipe`);
     });
   }
   await step('the form', async () => {
