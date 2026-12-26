@@ -37,6 +37,8 @@ await use(async () => {
   await press(/^Start workout$/);
   await find(/^End$/);
   await wait(2500);
+  tap(await find(/^Set 1 done$/));
+  await wait(2500);
   await press(/^Set 1\b.*Options$/);
   await press(/^Set settings$/);
   const perf = await find(/^Performance$/);
