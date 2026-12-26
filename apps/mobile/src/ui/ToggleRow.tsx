@@ -3,7 +3,7 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { CHECKBOX, Checkbox } from './Checkbox';
 import { RowLine, usePlace } from './FormGroup';
 import { InfoButton } from './InfoButton';
-import { LOCK, Lock } from './LockedField';
+import { Lock } from './LockedField';
 import { rowHeight, textPad, tuckEnd } from './nest';
 import { Body, Label } from './Text';
 
@@ -46,7 +46,7 @@ export function ToggleRow({
         {grouped ? <RowLine /> : null}
         {body}
         {locked ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: grouped ? tuckEnd(t, LOCK) : 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View accessible accessibilityLabel={`${label}: ${checked ? 'on' : 'off'}`}>
               <Glyph name={checked ? 'check' : 'close'} size={16} color={checked ? t.colors.accent : t.colors.inkMuted} />
             </View>

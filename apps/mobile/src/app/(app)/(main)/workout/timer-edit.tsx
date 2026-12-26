@@ -115,7 +115,7 @@ export default function TimerEdit() {
               const put = (patch: Partial<typeof c>) => set({ checkpoints: f.checkpoints.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
               return (
                 <GroupRow key={i}>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm }}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.sm, marginRight: -t.space.sm }}>
                   <FieldPair
                     timeFirst
                     time={<DurationField label="Time" value={c.atSec} onChange={(sec) => sec && put({ atSec: sec })} start={30} maxSec={TIMER_MAX_SEC} error={checked.get(`checkpoints.${i}.atSec`)} />}

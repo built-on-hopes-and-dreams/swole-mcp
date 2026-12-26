@@ -60,7 +60,7 @@ export function FieldFrame({
     </View>
   );
   const box = (
-    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), covered && { borderColor: 'transparent' }, beside ? { flex: trailing ? undefined : 1, marginRight: tuck(t), marginVertical: t.space.nest - t.space.sm } : look === 'plain' ? { marginHorizontal: -FIELD_PAD, marginBottom: -t.space.sm } : null]}>
+    <View ref={boxRef} collapsable={false} style={[fieldBoxStyle(t, { active, error: !!error, look }), covered && { borderColor: 'transparent' }, beside ? { flex: trailing ? undefined : 1, marginRight: tuck(t), marginVertical: t.space.nest - t.space.sm } : look === 'plain' ? { marginHorizontal: -FIELD_PAD, marginBottom: error || hint ? 0 : -t.space.sm } : null]}>
       {children}
     </View>
   );
@@ -74,8 +74,10 @@ export function FieldFrame({
       <GroupRow control>
         <View ref={problem} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
           <View style={trailing ? { flex: 1 } : about ? { minWidth: column, maxWidth: column + ABOUT_W } : { width: column }}>
-            <View style={{ paddingVertical: t.space.sm }}>{name}</View>
-            {right}
+            <View style={{ paddingVertical: t.space.sm }}>
+              {name}
+              {right}
+            </View>
           </View>
           {box}
         </View>

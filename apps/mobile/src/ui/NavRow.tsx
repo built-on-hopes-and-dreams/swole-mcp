@@ -3,7 +3,8 @@ import { Pressable, View } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { FormGroup, RowLine, usePlace } from './FormGroup';
-import { rowHeight, textPad } from './nest';
+import { CHIP_H } from './Chip';
+import { rowHeight, textPad, tuckEnd } from './nest';
 import { Body, Label } from './Text';
 
 /** A list of NavRows or ToggleRows, as one group (settings-style menu). */
@@ -27,6 +28,7 @@ export function NavRow({
   value,
   valueDetail,
   end,
+  endFilled,
   onLongPress,
   hint,
   menuLabel,
@@ -47,6 +49,8 @@ export function NavRow({
   valueDetail?: string;
   /** The row's own control in place of the arrow (a remove button); null for a row that goes nowhere. */
   end?: ReactNode;
+  /** That control has a shape of its own (a chip), not a bare mark: it stands in from the edge as a control does. */
+  endFilled?: boolean;
   onLongPress?: () => void;
   /** What a hold does, for a screen reader. */
   hint?: string;
@@ -106,7 +110,7 @@ export function NavRow({
         </View>
       )}
       {/* A control of its own, beside what the row does, so a screen reader reaches both. Its mark, not its touch area, ends where the row's text would. */}
-      {end ? <View style={{ marginRight: grouped ? -t.space.sm : 0 }}>{end}</View> : null}
+      {end ? <View style={{ marginRight: grouped ? (endFilled ? tuckEnd(t, CHIP_H) : -t.space.sm) : 0 }}>{end}</View> : null}
     </View>
   );
 }

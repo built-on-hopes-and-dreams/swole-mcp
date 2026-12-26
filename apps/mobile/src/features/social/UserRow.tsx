@@ -16,7 +16,7 @@ export function UserRow({ user, detail, right, lead, focus, onPress }: { user: P
   const grouped = usePlace() === 'group';
   const open = onPress ?? (() => router.push({ pathname: '/social/u/[username]', params: { username: user.username } }));
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: rowHeight(t), paddingVertical: grouped ? textPad(t) - t.space.xs : t.space.sm, paddingHorizontal: grouped ? t.space.md : 0 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: rowHeight(t), paddingVertical: grouped ? textPad(t) : t.space.sm, paddingHorizontal: grouped ? t.space.md : 0 }}>
       {grouped ? <RowLine /> : null}
       <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={`${nameOf(user)}, open profile`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
         {lead}

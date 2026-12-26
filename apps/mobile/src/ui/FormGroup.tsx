@@ -34,7 +34,8 @@ export function GroupSlice({ first, last, children }: PropsWithChildren<{ first:
   const t = useTheme();
   return (
     <PlaceContext value="group">
-      <View style={sliceLook(t, first, last)}>
+      {/* Over the edge of the slice before it: two that only touch let the page through where they meet between pixels. */}
+      <View style={[sliceLook(t, first, last), !first && { marginTop: -t.effects.hairline }]}>
         {/* As in a FormGroup, the first row's line falls outside. */}
         <View style={{ marginTop: first ? -t.effects.hairline : 0 }}>{children}</View>
       </View>

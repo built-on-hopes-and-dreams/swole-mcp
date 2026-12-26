@@ -4,6 +4,8 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { AnimatedPressable, softFill, usePressed } from './energy';
 import { Label } from './Text';
 
+export const CHIP_H = 32;
+
 /**
  * Small rounded action with a glyph: card options (note, replace, remove). A soft fill, never an outline;
  * active: accent on a soft accent fill. It springs when pressed. Its text is always one whole line: the chip is as wide as its
@@ -26,7 +28,7 @@ export function Chip({ label, glyph, tone = 'ink', active, ...p }: Omit<Pressabl
           alignItems: 'center',
           justifyContent: 'center',
           gap: 6,
-          minHeight: 32,
+          minHeight: CHIP_H,
           maxWidth: '100%',
           paddingVertical: 4,
           paddingHorizontal: 12,

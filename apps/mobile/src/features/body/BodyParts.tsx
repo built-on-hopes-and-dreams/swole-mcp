@@ -199,7 +199,7 @@ export const BodyFatPanel = memo(function BodyFatPanel({
       )}
       {body.navyEstimate ? (
         <NavList>
-          <NavRow title="US Navy estimate" detail={percentText(body.navyEstimate.fraction, hide)} end={<Chip label="Save" accessibilityLabel="Save the estimate" onPress={() => onSaveEstimate(body.navyEstimate!.fraction)} />} />
+          <NavRow title="US Navy estimate" detail={percentText(body.navyEstimate.fraction, hide)} endFilled end={<Chip label="Save" accessibilityLabel="Save the estimate" onPress={() => onSaveEstimate(body.navyEstimate!.fraction)} />} />
         </NavList>
       ) : null}
       {imported.length ? (

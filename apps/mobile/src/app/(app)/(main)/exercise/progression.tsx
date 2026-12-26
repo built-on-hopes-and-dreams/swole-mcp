@@ -285,7 +285,7 @@ function SetScheme({ ex, form: f, display, errors, onChange }: { ex: LibraryExer
       </SettingRow>
       {on ? (
         <GroupRow>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.sm, marginRight: -t.space.sm }}>
           <Label style={{ width: CELL_H, textAlign: 'center' }}>Set</Label>
           {percents ? header('Load %') : null}
           {header(columnLabel(f.climb, climbUnit))}
@@ -299,7 +299,7 @@ function SetScheme({ ex, form: f, display, errors, onChange }: { ex: LibraryExer
         const own = !isWorking(s.type);
         return (
           <GroupRow key={i} control>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, marginRight: -t.space.sm }}>
               {/* A set that follows the rule has no numbers of its own. */}
               <MarkSelect<SetTypeId>
                 label={`Set ${i + 1}`}
@@ -315,7 +315,7 @@ function SetScheme({ ex, form: f, display, errors, onChange }: { ex: LibraryExer
               {column('rest', <DurationCell sec={s.restSec ?? undefined} locked={false} title={`Set ${i + 1}, rest`} start={DEFAULT_REST_SEC} maxSec={REST_MAX_SEC} clearLabel="Default" format={formatRestClock} onCommit={(restSec) => put(i, { restSec })} />)}
               <IconButton glyph="trash" accessibilityLabel={`Remove set ${i + 1}`} onPress={() => onChange(f.sets.filter((_, j) => j !== i))} />
             </View>
-            {error ? <Label tone="danger">{error}</Label> : null}
+            {error ? <Label tone="danger" style={{ paddingBottom: t.space.sm }}>{error}</Label> : null}
           </GroupRow>
         );
       })}

@@ -114,6 +114,7 @@ export default function SleepDayScreen() {
                     key={o.id}
                     title={source(o.sourceId)}
                     detail={o.metrics.totalSleepS != null ? durationText(o.metrics.totalSleepS) : undefined}
+                    endFilled
                     end={<Chip label="Use" onPress={() => prefer(o.sourceId)} />}
                   />
                 ))}

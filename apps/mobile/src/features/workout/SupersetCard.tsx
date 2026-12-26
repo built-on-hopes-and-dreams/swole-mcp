@@ -145,7 +145,7 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
       <View style={{ width: INDEX_W, alignItems: 'center' }}>
         <Glyph name="link" size={20} color={t.colors.inkMuted} />
       </View>
-      <View style={{ flex: 1, gap: t.space.xs }}>
+      <View style={{ flex: 1, gap: t.space.xs, paddingVertical: t.space.nest }}>
         {b.exercises.map((e, i) => (
           <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
             <MemberBadge member={i} />

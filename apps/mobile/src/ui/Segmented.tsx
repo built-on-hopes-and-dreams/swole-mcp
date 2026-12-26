@@ -33,8 +33,8 @@ export function Segmented<V extends string | number>({
     backgroundColor: inCard || inRow ? t.colors.canvas : t.colors.surface,
     padding: t.space.xs,
     marginHorizontal: inCard || inRow ? tuck(t) : 0,
-    marginTop: inCard === 'top' ? tuck(t) : 0,
-    marginVertical: inRow ? t.space.nest - t.space.sm : undefined,
+    marginTop: inCard === 'top' ? tuck(t) : inRow ? t.space.nest - t.space.sm : 0,
+    marginBottom: inRow ? t.space.nest - t.space.sm : 0,
   };
   const track = (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', ...frame }}>

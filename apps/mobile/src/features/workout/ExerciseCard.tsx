@@ -244,7 +244,7 @@ export const ExerciseCard = memo(function ExerciseCard({
           onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })}
         />
       </View>
-      <Body weight="700" style={{ flex: 1, fontSize: 18 }} numberOfLines={2}>
+      <Body weight="700" style={{ flex: 1, fontSize: 18, paddingVertical: t.space.nest }} numberOfLines={2}>
         {e.name}
       </Body>
       {live ? <CountBadge done={done} total={e.sets.length} open={open} /> : <CountBadge label={setsLabel(e.sets)} open={open} />}

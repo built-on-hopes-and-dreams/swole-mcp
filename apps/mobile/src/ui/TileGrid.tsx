@@ -3,6 +3,7 @@ import { Pressable, View, useWindowDimensions } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { cardLook } from './energy';
+import { textPad } from './nest';
 import { Body, Label } from './Text';
 import { TILE_GAP, tileLayout } from './tiles';
 import { usePageWidth } from './page';
@@ -68,7 +69,7 @@ function Tile({ tile: { glyph, title, value, onPress, picks, tone }, stacked }: 
     gap: t.space.sm,
     minHeight: 48,
     paddingHorizontal: 10,
-    paddingVertical: t.space.sm,
+    paddingVertical: stacked ? textPad(t) : t.space.sm,
   } as const;
   const inside: ReactNode = (
     <>
