@@ -88,7 +88,7 @@ function Request({ request: x }: { request: RequestsResponse['incoming'][number]
   return (
     <Card>
       <UserRow user={x.from} detail={`@${x.from.username} · ${useAgo(x.at)}`} focus />
-      {!online ? <Label>Needs a connection</Label> : answer.isError ? <Label tone="danger">{answer.error.message}</Label> : null}
+      {!online ? <Label>Needs a connection</Label> : null}
       <CardActions>
         <GhostButton label="Decline" style={{ flex: 1 }} disabled={off} onPress={() => answer.mutate({ id: x.id, accept: false, userId: x.from.id })} />
         <GhostButton label="Accept" tone="accent" solid style={{ flex: 1 }} disabled={off} onPress={() => answer.mutate({ id: x.id, accept: true, userId: x.from.id }, { onSuccess: () => void askForFriendPushes() })} />

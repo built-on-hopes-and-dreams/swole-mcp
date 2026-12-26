@@ -33,4 +33,4 @@ Afterwards, Profile (avatar at the right of Home's greeting) is a grid of tiles:
 - Persisted query cache outlives app updates: changing a response shape must bump `API_CONTRACT_VERSION` (shared) — it is the persister `buster`.
 - Compound parts cap their digits by range (inches → 2), so pasted junk can't fill the box.
 - Typed routes: new route files need Metro running (it regenerates `.expo/types`) before `typecheck` sees them.
-- Edit screens save optimistically and go back at once (ADR 0003); a failed save rolls back and the hub shows it via `useMutationState` on `profileMutationKey`.
+- Edit screens save optimistically and go back at once (ADR 0003); a failed save rolls back and a notice says so (ADR 0081).

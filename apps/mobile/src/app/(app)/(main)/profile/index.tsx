@@ -1,14 +1,13 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { useMutationState } from '@tanstack/react-query';
 import { signOut } from '../../../../auth/session';
-import { profileMutationKey, useMemberSince, useProfile } from '../../../../features/profile/data';
+import { useMemberSince, useProfile } from '../../../../features/profile/data';
 import { AvatarEditor } from '../../../../features/profile/forms';
 import { healthStore } from '../../../../features/health/service';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PersonName } from '../../../../ui/Avatar';
 import { Screen } from '../../../../ui/Screen';
-import { Body, Label } from '../../../../ui/Text';
+import { Label } from '../../../../ui/Text';
 import { TileGrid } from '../../../../ui/TileGrid';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 
@@ -32,8 +31,6 @@ export default function ProfileHub() {
   const { profile } = useProfile();
   const since = useMemberSince();
   const store = healthStore();
-  // Edit screens navigate back before the save lands (ADR 0003); a failure is reported here.
-  const last = useMutationState({ filters: { mutationKey: profileMutationKey }, select: (m) => m.state }).at(-1);
 
   return (
     <Screen title="Profile">
@@ -42,11 +39,6 @@ export default function ProfileHub() {
         <PersonName>{profile.displayName}</PersonName>
         <Label>{`@${profile.username} · since ${since}`}</Label>
       </View>
-      {last?.status === 'error' ? (
-        <Body tone="danger" accessibilityLiveRegion="polite" style={{ marginBottom: t.space.md }}>
-          Your last change did not save and was undone. {last.error?.message}
-        </Body>
-      ) : null}
       <TileGrid
         tiles={[
           { key: 'account', glyph: 'person', title: 'Account', onPress: () => router.push('/profile/account') },

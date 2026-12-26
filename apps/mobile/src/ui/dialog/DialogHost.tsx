@@ -133,6 +133,7 @@ function SheetLayer({ request, blurTarget, onGone }: { request: Request; blurTar
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Backdrop progress={m.shown} dim blurTarget={blurTarget} onPress={dismiss} />
       <Animated.View
+        pointerEvents={m.gone ? 'none' : 'auto'}
         onLayout={(e) => {
           m.onLayout(e);
           // Its own height, without a keyboard: what is left above it is how far it can rise.

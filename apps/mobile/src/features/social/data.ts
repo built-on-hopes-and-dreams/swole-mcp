@@ -185,10 +185,11 @@ function setRelationEverywhere(data: unknown, userId: string, relationship: Rela
  * all instead of each patching its own. These need a connection (they depend on the other
  * person's state), so they never queue offline: the buttons say so instead (useOnline).
  */
-function useRelation<V>(name: string, call: (v: V) => Promise<unknown>, optimistic?: (v: V) => { userId: string; relationship: Relationship } | null) {
+function useRelation<V>(name: string, call: (v: V) => Promise<unknown>, optimistic?: (v: V) => { userId: string; relationship: Relationship } | null, /** Its form says a failure itself. */ said = false) {
   const qc = useQueryClient();
   return useMutation({
     mutationKey: ['social', 'relation', name],
+    meta: { said },
     scope: { id: 'social-relation' },
     networkMode: 'always',
     mutationFn: call,
@@ -219,7 +220,7 @@ export const useRemoveFriend = () =>
 export const useMuteFriend = () => useRelation('mute', ({ id, muted }: { id: string; muted: boolean }) => api(`/v1/social/friends/${enc(id)}/mute`, ok, json('PUT', { muted })));
 export const useBlock = () => useRelation('block', (id: string) => api(`/v1/social/blocks/${enc(id)}`, ok, { method: 'PUT' }));
 export const useUnblock = () => useRelation('unblock', (id: string) => api(`/v1/social/blocks/${enc(id)}`, ok, { method: 'DELETE' }));
-export const useReport = () => useRelation('report', (r: ReportRequest) => api('/v1/social/reports', ok, json('POST', r)));
+export const useReport = () => useRelation('report', (r: ReportRequest) => api('/v1/social/reports', ok, json('POST', r)), undefined, true);
 
 // ── posts ──────────────────────────────────────────────────────────────────────
 

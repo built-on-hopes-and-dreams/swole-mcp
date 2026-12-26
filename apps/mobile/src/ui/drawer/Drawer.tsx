@@ -93,6 +93,7 @@ export function Drawer({ header, children, heightRatio, scroll = true }: { heade
       <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
         <Backdrop progress={m.shown} dim live={inSight} onPress={() => close()} />
         <Animated.View
+          pointerEvents={m.gone ? 'none' : 'auto'}
           style={[
             {
               position: 'absolute',

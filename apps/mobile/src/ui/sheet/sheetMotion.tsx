@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { usePanGesture } from 'react-native-gesture-handler';
 import { Easing, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -26,6 +26,8 @@ export interface SheetMotion {
   shown: SharedValue<number>;
   /** Slide down, then run `after`. Repeated calls while closing do nothing. */
   close: (after?: () => void) => void;
+  /** On its way out: the sheet takes no more touches (`pointerEvents`), so a second tap on Save doesn't save again. */
+  gone: boolean;
   /** Put on the sheet's outer view when its height comes from its content. */
   onLayout: (e: LayoutChangeEvent) => void;
   /** Wrap the grab bar (and a header) in a GestureDetector with this. */
@@ -43,6 +45,7 @@ export function useSheetMotion({ fixedHeight, dismissable = true, onClosed }: { 
   const off = useSharedValue(fixedHeight ?? screenH);
   const shown = useSharedValue(0);
   const closing = useRef(false);
+  const [gone, setGone] = useState(false);
   /** Closing, for the drag: a sheet on its way out can't be caught. */
   const leaving = useSharedValue(false);
   const opened = useRef(false);
@@ -65,6 +68,7 @@ export function useSheetMotion({ fixedHeight, dismissable = true, onClosed }: { 
     (after?: () => void) => {
       if (closing.current) return;
       closing.current = true;
+      setGone(true);
       leaving.value = true;
       const done = () => {
         onClosed();
@@ -112,7 +116,7 @@ export function useSheetMotion({ fixedHeight, dismissable = true, onClosed }: { 
     },
   });
 
-  return { off, height, shown, close, onLayout, drag };
+  return { off, height, shown, close, gone, onLayout, drag };
 }
 
 /** The handle at the top of every sheet: where a drag to close starts. */

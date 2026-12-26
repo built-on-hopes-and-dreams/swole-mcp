@@ -23,4 +23,5 @@ test('a sheet closed before it was laid out stays closed: its first layout does 
   assert.notEqual(m.off.value, 0);
   assert.equal(m.shown.value, 0);
   assert.equal(closed, 1);
+  assert.ok(m.gone, 'it takes no more touches: a second tap on Save saves nothing');
 });

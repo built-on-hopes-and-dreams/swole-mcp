@@ -25,11 +25,14 @@ await use(async () => {
   await wait(2500);
   // Done, undone, and one with a value being typed.
   const typing = async (what) => {
-    const box = () => seen().filter((n) => n.kind.includes('EditText'))[4];
-    const before = box();
+    const at = async () => {
+      const row = await find(/^Set 3 done$/);
+      return seen().find((n) => n.kind.includes('EditText') && Math.abs(n.y - row.y) < 20);
+    };
+    const before = await at();
     tap(before);
     await wait(2500);
-    const after = box();
+    const after = await at();
     const pad = seen().find(like(/^Next$/));
     picture(`typing-${what}`);
     console.log(`typing ${what}: the cell was at ${before?.y0}-${before?.y1}, is at ${after?.y0}-${after?.y1}, the pad starts at ${pad?.y0}`);
