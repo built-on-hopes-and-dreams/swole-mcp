@@ -2,7 +2,12 @@
 # One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings` or `away`.
 out="$RUNNER_TEMP/device"
 case "$1" in
-  away) node scripts/device/away.mjs "$out/away" ;;
+  away)
+    failed=0
+    node scripts/device/away.mjs "$out/away" || failed=1
+    node scripts/device/update.mjs "$out/update" || failed=1
+    exit $failed
+    ;;
   settings) node scripts/device/settings.mjs "$out/settings" ;;
   screens)
     # Each part runs even when one before it failed, so one run shows everything.

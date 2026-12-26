@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useMutationState } from '@tanstack/react-query';
 import { signOut } from '../../../../auth/session';
-import { profileMutationKey, useProfile } from '../../../../features/profile/data';
+import { profileMutationKey, useMemberSince, useProfile } from '../../../../features/profile/data';
 import { AvatarEditor } from '../../../../features/profile/forms';
 import { healthStore } from '../../../../features/health/service';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -29,7 +29,8 @@ export default function ProfileHub() {
     if (yes) signOut();
   };
   const t = useTheme();
-  const { me, profile } = useProfile();
+  const { profile } = useProfile();
+  const since = useMemberSince();
   const store = healthStore();
   // Edit screens navigate back before the save lands (ADR 0003); a failure is reported here.
   const last = useMutationState({ filters: { mutationKey: profileMutationKey }, select: (m) => m.state }).at(-1);
@@ -39,7 +40,7 @@ export default function ProfileHub() {
       <View style={{ alignItems: 'center', gap: t.space.xs, marginBottom: t.space.lg }}>
         <AvatarEditor />
         <PersonName>{profile.displayName}</PersonName>
-        <Label>{`@${profile.username} · since ${new Date(me.createdAt).getFullYear()}`}</Label>
+        <Label>{`@${profile.username} · since ${since}`}</Label>
       </View>
       {last?.status === 'error' ? (
         <Body tone="danger" accessibilityLiveRegion="polite" style={{ marginBottom: t.space.md }}>

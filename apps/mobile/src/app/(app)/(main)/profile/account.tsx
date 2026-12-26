@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { useProfile, useUpdateProfile } from '../../../../features/profile/data';
+import { useEmail, useProfile, useUpdateProfile } from '../../../../features/profile/data';
 import { AboutYouFields, BasicsFields, useAboutYouForm, useBasicsForm } from '../../../../features/profile/forms';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -13,7 +13,8 @@ import { Screen } from '../../../../ui/Screen';
  */
 export default function AccountScreen() {
   const t = useTheme();
-  const { me, profile } = useProfile();
+  const { profile } = useProfile();
+  const email = useEmail();
   const basics = useBasicsForm(profile);
   const you = useAboutYouForm(profile);
   const update = useUpdateProfile();
@@ -32,7 +33,7 @@ export default function AccountScreen() {
     <Screen title="Account" footer={renamed || you.dirty ? <PrimaryButton label="Save" onPress={save} /> : null}>
       <View style={{ gap: t.space.lg }}>
         <FormGroup>
-          <BasicsFields form={basics} email={me.email} avatar={false} />
+          <BasicsFields form={basics} email={email} avatar={false} />
         </FormGroup>
         <FormGroup>
           <AboutYouFields form={you} />

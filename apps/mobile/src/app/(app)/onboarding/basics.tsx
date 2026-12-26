@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { signOut } from '../../../auth/session';
-import { useProfile, useUpdateProfile } from '../../../features/profile/data';
+import { useEmail, useProfile, useUpdateProfile } from '../../../features/profile/data';
 import { basicsSaveFailure } from '../../../features/profile/basicsSave';
 import { BasicsFields, useBasicsForm } from '../../../features/profile/forms';
 import { PrimaryButton } from '../../../ui/Button';
@@ -18,7 +18,8 @@ import { TextButton } from '../../../ui/TextButton';
  * but not on the phone yet is locked (savedUsername), and Next saves the rest.
  */
 export default function Basics() {
-  const { me, profile } = useProfile();
+  const { profile } = useProfile();
+  const email = useEmail();
   const form = useBasicsForm(profile);
   const update = useUpdateProfile();
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export default function Basics() {
     <Screen footer={<PrimaryButton label="Next" busy={update.isPending} disabled={!form.valid} onPress={next} />}>
       <Masthead right={<TextButton label="Not you? Sign out" tone="muted" onPress={signOut} />} />
       <StepHeader step={1} total={3} kicker="Basics" title="Who's lifting?" />
-      <BasicsFields form={form} email={me.email} />
+      <BasicsFields form={form} email={email} />
       {error ? <Body tone="danger" style={{ marginTop: 16 }} accessibilityLiveRegion="polite">{error}</Body> : null}
     </Screen>
   );

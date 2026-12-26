@@ -11,7 +11,7 @@
  *   key they touched is rebuilt from shadow plus what is still pending. A refused command flips to the
  *   server's truth and is listed under "Couldn't sync"; a row left pointing at something gone is
  *   parked and its command marked `conflicted` ("Waiting on sync").
- * - Snapshot on first sync and when the server's log no longer reaches the cursor; the device catalogue
+ * - Snapshot on first sync, after an update that changed the mirror (data/carry.ts), and when the server's log no longer reaches the cursor; the device catalogue
  *   (`cat`) is brought up to the release a page names before the page is applied.
  * - Listeners hear table names after each commit, so every screen reading a table re-reads (useLocal,
  *   useRows); `onApplied` hands pulled rows (who wrote them, which columns) to the live marks.
@@ -164,6 +164,13 @@ export interface RejectedChange {
   at: string;
 }
 
+export type SyncFault = 'silent' | 'server' | 'refused' | 'phone';
+const faultOf = (e: unknown): SyncFault | null => {
+  if (e == null) return null;
+  const f = failure(e);
+  return !f ? 'phone' : f.status === 0 ? 'silent' : f.status >= 500 ? 'server' : 'refused';
+};
+
 export interface SyncStatus {
   /** Commands not yet acknowledged. */
   pending: number;
@@ -179,6 +186,11 @@ export interface SyncStatus {
    * (ServerTimeoutError): the phone reached out but nothing came back, as opposed to offline.
    */
   timedOut: boolean;
+  /**
+   * What the last sync failed at, null after a good one: no answer (`silent`), a server in trouble (`server`,
+   * 5xx, as while it wakes), an answer that says no (`refused`), or the phone's own storage (`phone`).
+   */
+  fault: SyncFault | null;
   /** A snapshot is filling the mirror (first sign-in, or the log no longer reaches the cursor). */
   snapshotting: boolean;
 }
@@ -1022,7 +1034,7 @@ export function createEngine(deps: EngineDeps): Engine {
   }
 
   async function pull(quiet = false): Promise<void> {
-    if (readMeta(sql, 'cursor') == null) {
+    if (readMeta(sql, 'cursor') == null || readMeta(sql, 'carried')) {
       await snapshot();
       quiet = true;
     }
@@ -1090,6 +1102,7 @@ export function createEngine(deps: EngineDeps): Engine {
         markWaiting(MIRROR_TABLES);
         dropSnapshotStaging(sql);
         writeMeta(sql, 'cursor', String(at));
+        writeMeta(sql, 'carried', null);
       });
       notify([...MIRROR_TABLES, '_pending']);
     } finally {
@@ -1132,6 +1145,8 @@ export function createEngine(deps: EngineDeps): Engine {
           } catch (e) {
             const f = failure(e);
             if (!f || f.status === 0 || f.status === 426) throw e;
+            // What an update carried over shows the unsent changes too, but not as changes of their own: the server's rows would hide them until they are sent.
+            if (readMeta(sql, 'carried')) throw e;
             pushFailed = e;
           }
           await pull();
@@ -1218,7 +1233,7 @@ export function createEngine(deps: EngineDeps): Engine {
     status() {
       const c = sql.getFirstSync<{ n: number; k: number }>(`SELECT count(*) AS n, coalesce(sum(state = 'conflicted'), 0) AS k FROM _pending`)!;
       const r = sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _rejected WHERE undone_by_id IS NULL')!;
-      return { pending: c.n, conflicted: c.k, rejected: r.n, upgradeRequired, lastError, timedOut: lastFailure instanceof ServerTimeoutError, snapshotting };
+      return { pending: c.n, conflicted: c.k, rejected: r.n, upgradeRequired, lastError, timedOut: lastFailure instanceof ServerTimeoutError, fault: faultOf(lastFailure), snapshotting };
     },
     rejected: readRejected,
     async retry(changeId) {

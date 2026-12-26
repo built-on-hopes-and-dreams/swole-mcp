@@ -20,7 +20,6 @@ const bySuffix = [
   ['/src/ui/Screen.tsx', here('screen.tsx')],
   ['/src/auth/session.ts', here('session.ts')],
   ['/src/user/UserScope.tsx', here('user-scope.tsx')],
-  ['/src/user/me.ts', here('me.ts')],
   ['/src/lib/env.ts', here('env.ts')],
 ];
 

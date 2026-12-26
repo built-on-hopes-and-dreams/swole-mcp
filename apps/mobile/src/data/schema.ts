@@ -1,13 +1,15 @@
 /**
  * The user's database `user-<id>.rel.db` (build spec §6.1–6.3): the generated mirror of every
  * registered table, the engine's own tables, and the phone-only caches. Structure is checked by hash
- * on open: a new mirror (the baseline changed) drops the mirror and its overlay and takes a fresh
- * snapshot, keeping the unsent commands; a new engine layout starts the file over (in development
- * there is nothing to migrate).
+ * on open. An update that changed the mirror moves the user's rows into the new one on the phone
+ * (data/carry.ts), keeps the unsent commands, and asks for a fresh snapshot: the app opens on the
+ * rows it had, with or without a connection. A new engine layout would start the file over and lose
+ * what wasn't sent, so a test holds it still (carry.test.ts).
  */
 import { AGGREGATES } from '@swole/shared';
 import { MIRROR_DDL, MIRROR_SCHEMA_HASH, MIRROR_TABLES } from './mirror.gen';
 import { keyColumns, storableColumns } from './rows';
+import { carryOver, setAside } from './carry';
 import { upgradeOutbox } from './outbox';
 import type { SqlDb } from './sqlite';
 
@@ -125,10 +127,18 @@ function dropAll(sql: SqlDb) {
   for (const o of objects.filter((x) => x.type === 'table')) sql.execSync(`DROP TABLE IF EXISTS main."${o.name}"`);
 }
 
-/** Drops the mirror and the caches computed from it. `keepDrafts` leaves what only this phone holds (unsaved edits, the health store's link). */
-function dropMirror(sql: SqlDb, keepDrafts: boolean) {
+const LOCAL = new Set<string>(LOCAL_TABLES);
+/** The mirror's tables in the file, whichever version made them. */
+const mirrorTables = (sql: SqlDb) =>
+  sql
+    .getAllSync<{ name: string }>(`SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_*'`)
+    .map((x) => x.name)
+    .filter((x) => !LOCAL.has(x));
+
+/** Drops these mirror tables and the caches computed from them. `keepDrafts` leaves what only this phone holds (unsaved edits, the health store's link). */
+function dropMirror(sql: SqlDb, tables: readonly string[], keepDrafts: boolean) {
   dropSnapshotStaging(sql);
-  for (const t of [...LOCAL_TABLES.filter((x) => !keepDrafts || x !== 'drafts'), ...[...MIRROR_TABLES].reverse()]) sql.execSync(`DROP TABLE IF EXISTS main."${t}"`);
+  for (const t of [...LOCAL_TABLES.filter((x) => !keepDrafts || x !== 'drafts'), ...tables]) sql.execSync(`DROP TABLE IF EXISTS main."${t}"`);
 }
 
 // ── snapshot staging (build spec §5.4) ─────────────────────────────────────────────────────────
@@ -153,9 +163,33 @@ export function dropSnapshotStaging(sql: SqlDb): void {
 
 /**
  * Makes the file what this build expects. Foreign keys are switched on (they are per connection and
- * can't change inside a transaction). A file with no cursor takes a snapshot when the engine starts.
+ * can't change inside a transaction). A file with no cursor, or with rows an update carried over
+ * (`carried`), takes a snapshot at its next sync.
  */
 export function prepareUserDb(sql: SqlDb): void {
+  try {
+    prepare(sql, true);
+  } catch (e) {
+    if (!(e instanceof NotCarried)) throw e;
+    // The rows wouldn't move (a full phone, a file no version should have left): the server has them, and what wasn't
+    // sent stays in the queue, so the new mirror starts empty and the next sync fills it. Never an app that won't open.
+    console.warn('[sync] the rows could not be carried over', e.cause);
+    prepare(sql, false);
+  }
+}
+
+class NotCarried extends Error {}
+/** A step of the move: its failure is told from every other (a file that can't be opened at all still fails). */
+const moving = (step: () => void) => {
+  try {
+    step();
+  } catch (e) {
+    throw new NotCarried('the rows could not be moved', { cause: e });
+  }
+};
+
+/** `carry`: move an older mirror's rows into the new one. */
+function prepare(sql: SqlDb, carry: boolean): void {
   sql.execSync('PRAGMA foreign_keys = OFF');
   const hasMeta = sql.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name = '_meta'`)!.n > 0;
   const engineOk = hasMeta && meta(sql, 'engine_hash') === ENGINE_SCHEMA_HASH;
@@ -169,12 +203,19 @@ export function prepareUserDb(sql: SqlDb): void {
     if (meta(sql, 'mirror_hash') !== MIRROR_SCHEMA_HASH || meta(sql, 'local_hash') !== LOCAL_SCHEMA_HASH) {
       // The unsent commands stay, in this version's words (pushing needs only their input); what they showed on the old mirror goes.
       const keepDrafts = meta(sql, 'local_hash') === LOCAL_SCHEMA_HASH;
-      dropMirror(sql, keepDrafts);
+      const before = mirrorTables(sql);
+      if (carry) moving(() => setAside(sql, before));
+      dropMirror(sql, before, keepDrafts);
       for (const t of ['_shadow', '_pending_writes', '_undo', '_changes', '_authors']) sql.execSync(`DELETE FROM ${t}`);
       for (const s of [...MIRROR_DDL, ...LOCAL_DDL.filter((d) => !keepDrafts || !d.startsWith('CREATE TABLE drafts '))]) sql.execSync(s);
       setMeta(sql, 'mirror_hash', MIRROR_SCHEMA_HASH);
       setMeta(sql, 'local_hash', LOCAL_SCHEMA_HASH);
-      setMeta(sql, 'cursor', null);
+      if (carry) moving(() => carryOver(sql));
+      // The rows are as of the cursor, but the server's own version of the new tables is still to come.
+      if (!carry) setMeta(sql, 'cursor', null);
+      else if (meta(sql, 'cursor') != null) setMeta(sql, 'carried', '1');
+      // What each waiting command wrote went with the overlay, so a new one can no longer tell whether it may merge into it.
+      sql.execSync('UPDATE _pending SET coalesce_key = NULL');
       upgradeOutbox(sql, () => {
         const id = Number(meta(sql, 'mutation_id') ?? 0) + 1;
         setMeta(sql, 'mutation_id', String(id));

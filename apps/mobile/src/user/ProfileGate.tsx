@@ -1,9 +1,9 @@
-import { memo, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Stack } from 'expo-router';
-import type { Engine } from '../data/engine';
+import { SERVER_CALL_TIMEOUT_MS, type Engine } from '../data/engine';
 import { useLocal } from '../data/hooks';
+import { useOnline } from '../lib/useOnline';
 import { useTheme } from '../theme/ThemeProvider';
-import { useMe } from './me';
 import { GateError, GateSkeleton } from './Gate';
 import { useUserScope } from './UserScope';
 
@@ -15,25 +15,24 @@ const profileState = (engine: Engine): ProfileState => {
 };
 
 /**
- * Profile gate = one guard on the first load: who the user is (the cached /me) and their profile row
- * on the phone. A returning user renders from both on the first frame; a brand-new account (or a
- * reinstall) waits for its first /me and the first sync of its rows (skeleton). Once the app is shown
- * it stays mounted: a snapshot swaps the mirror in one transaction, so the row never goes missing.
+ * Profile gate = one guard on the first load: the user's profile row on the phone, and nothing the
+ * server has to say (ADR 0079). A returning user renders from it on the first frame, offline and after an
+ * update too (data/carry.ts); a brand-new account (or a reinstall) waits for the first sync of its rows
+ * (skeleton). Once the app is shown it stays mounted: a snapshot swaps the mirror in one transaction, so the row never goes missing.
  * The gate hears only the row's state (not every profile edit), and the stack re-renders only when
- * onboarding flips or the theme's canvas changes, never on a sync, a command or a /me refetch.
+ * onboarding flips or the theme's canvas changes, never on a sync or a command.
  * Finishing onboarding is the server's to say: its row brings `onboarded_at` and the guard swaps the
  * stacks, with no navigation calls. It swaps one way only: once the app is open, nothing takes the
  * user back to onboarding.
  */
 export function ProfileGate() {
-  const me = useMe();
   const { engine } = useUserScope();
   const profile = useLocal(engine, ['profiles'], () => profileState(engine), [], () => profileState(engine));
-  // Which stack shows, once both have loaded; kept from then on, so nothing later unmounts the app.
+  // Which stack shows, once the row is there; kept from then on, so nothing later unmounts the app.
   const onboardedRef = useRef<boolean | null>(null);
-  if (me.data && profile !== 'missing') onboardedRef.current ||= profile === 'onboarded';
+  if (profile !== 'missing') onboardedRef.current ||= profile === 'onboarded';
   const onboarded = onboardedRef.current;
-  if (onboarded === null) return <FirstLoad engine={engine} me={me} hasProfile={profile !== 'missing'} />;
+  if (onboarded === null) return <FirstLoad engine={engine} />;
   return <AppStack onboarded={onboarded} />;
 }
 
@@ -55,31 +54,43 @@ const AppStack = memo(function AppStack({ onboarded }: { onboarded: boolean }) {
 });
 
 /**
- * Before the first load: the skeleton, or "Can't reach Swole" once a sync failed with nothing to show
- * ("Swole is slow to answer" when the server's answer didn't come in time: the connection works). Hears
- * only the sync's own state changes.
+ * Before the first load: the skeleton for as long as the server may still be waking (it sleeps when idle, and
+ * can fail calls while it starts), with syncs tried again behind it (data/open.ts startSync). Then, or at once
+ * with no connection or for a failure waiting won't cure, what is wrong in its own words. Hears only the sync's own state changes; a sync that
+ * gets through opens the app from either.
  */
-function FirstLoad({ engine, me, hasProfile }: { engine: Engine; me: ReturnType<typeof useMe>; hasProfile: boolean }) {
+function FirstLoad({ engine }: { engine: Engine }) {
+  const online = useOnline();
   const sync = useLocal(engine, ['_status'], () => engine.status(), [], () => {
     const s = engine.status();
-    return `${s.lastError != null}|${s.timedOut}|${s.snapshotting}`;
+    return `${s.lastError}|${s.upgradeRequired}|${s.snapshotting}`;
   });
-  const failed = me.isError || (!hasProfile && sync.lastError != null && !sync.snapshotting);
-  const slow = !me.isError && sync.timedOut;
-  return failed ? (
-    <GateError
-      title={slow ? 'Swole is slow to answer.' : "Can't reach Swole."}
-      retry={() => {
-        if (me.isError) void me.refetch();
-        if (!hasProfile) void engine.sync();
-      }}
-      retrying={me.isFetching || sync.snapshotting}
-    >
-      {slow
-        ? "We need to load your profile once before you start. Swole's server didn't answer in time. Try again in a minute."
-        : 'We need to load your profile once before you start. Check your connection and try again.'}
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setWaited(true), SERVER_CALL_TIMEOUT_MS);
+    return () => clearTimeout(id);
+  }, []);
+  const [retrying, setRetrying] = useState(false);
+  const retry = () => {
+    setRetrying(true);
+    void engine.sync().finally(() => setRetrying(false));
+  };
+  // No answer, or a server in trouble, may be one that is waking.
+  const waking = sync.fault === 'silent' || sync.fault === 'server';
+  const failed = sync.fault != null && !sync.snapshotting && (!waking || !online || waited);
+  if (!failed) return <GateSkeleton progress={{ label: 'Getting your data from Swole. This happens once on this phone and needs the internet. It can take a minute if the server was asleep.' }} />;
+  const [title, words] = sync.upgradeRequired
+    ? ['Update Swole.', "This version is too old to load your data. Install the newest one."]
+    : !online
+      ? ["You're offline.", 'Swole needs the internet once to get your data onto this phone. Connect, and it goes on by itself.']
+      : sync.fault === 'phone'
+        ? ["Couldn't load your data.", `Something went wrong storing it on this phone (${sync.lastError}). Your data is safe on Swole.`]
+        : sync.fault !== 'silent'
+          ? ["Couldn't load your data.", `Your connection works, but something went wrong on Swole's side (${sync.lastError}). Your data is safe there. Swole keeps trying.`]
+          : ["Swole isn't answering.", "Your phone is online, but Swole's server hasn't answered yet. Swole keeps trying, and you can try now."];
+  return (
+    <GateError title={title!} retry={retry} retrying={retrying}>
+      {words}
     </GateError>
-  ) : (
-    <GateSkeleton progress={{ label: 'Getting your data from Swole. This happens once on this phone and needs the internet. It can take a minute if the server was asleep.' }} />
   );
 }

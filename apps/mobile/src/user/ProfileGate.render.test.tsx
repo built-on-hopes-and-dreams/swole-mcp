@@ -1,7 +1,7 @@
 /// <reference types="node" />
 // The signed-in gate rendered in Node with a real engine (Node SQLite) behind a fake server: once the
-// app is shown it stays mounted through a snapshot, and the root Stack doesn't re-render on a command,
-// a sync or a /me refetch; onboarding finishing swaps the stacks.
+// app is shown it stays mounted through a snapshot, and the root Stack doesn't re-render on a command
+// or a sync; onboarding finishing swaps the stacks.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -9,9 +9,9 @@ import { act, create } from 'react-test-renderer';
 import type { Rec, SyncPullResponse, SyncSnapshotResponse } from '@swole/shared';
 import { testEngine } from '../../test/node-sqlite';
 import { stack } from '../../test/stubs/expo-router';
-import { me } from '../../test/stubs/me';
 import { scope } from '../../test/stubs/user-scope';
-import { ServerTimeoutError, type SyncTransport } from '../data/engine';
+import { onlineManager } from '@tanstack/react-query';
+import { SERVER_CALL_TIMEOUT_MS, ServerTimeoutError, type SyncTransport } from '../data/engine';
 import { ProfileGate } from './ProfileGate';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -51,7 +51,6 @@ async function shown(t: TestContext, row: Rec) {
   server.s.row = row;
   const { engine } = testEngine(ME, { transport: server.transport });
   scope.engine = engine;
-  me.set({ data: { id: ME }, isError: false, isFetching: false });
   stack.renders = stack.mounts = stack.unmounts = 0;
   let r!: ReturnType<typeof create>;
   closeAfter(t, () => r);
@@ -81,9 +80,6 @@ test('once shown, the app stays mounted through a snapshot, and nothing re-rende
   server.s.next = [profile({ display_name: 'Sam S', version: 3 })];
   await act(async () => engine.sync());
   assert.equal(engine.aggregate('profile', {})!.value.displayName, 'Sam S');
-  // /me read again.
-  await act(async () => me.set({ isFetching: true }));
-  await act(async () => me.set({ isFetching: false, data: { id: ME } }));
   // The server asks for a snapshot: staged, then swapped in one transaction.
   server.s.reset = true;
   server.s.row = profile({ display_name: 'Snap', version: 4 });
@@ -92,7 +88,7 @@ test('once shown, the app stays mounted through a snapshot, and nothing re-rende
 
   assert.equal(stack.unmounts, 0, 'never unmounted');
   assert.equal(stack.mounts, 1);
-  assert.equal(stack.renders, renders, 'no command, sync, snapshot or /me read re-rendered the Stack');
+  assert.equal(stack.renders, renders, 'no command, sync or snapshot re-rendered the Stack');
 });
 
 test('finishing onboarding swaps the stacks without remounting the app', async (t) => {
@@ -111,26 +107,74 @@ test('finishing onboarding swaps the stacks without remounting the app', async (
   assert.deepEqual(guards(), [true, false]);
 });
 
-/** The gate's words when the first sync fails with nothing on the phone yet. */
-async function firstLoadFails(t: TestContext, failure: unknown): Promise<string> {
-  const { engine } = testEngine(ME, { transport: { register: () => Promise.reject(failure) }, log: () => {} });
+/** A first load on an empty phone: its syncs fail with `failure` until `heal`. */
+async function firstLoad(t: TestContext, failure: unknown) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.after(() => onlineManager.setOnline(true));
+  const server = fakeServer();
+  let broken = true;
+  const { engine } = testEngine(ME, { transport: Object.fromEntries(Object.entries(server.transport).map(([k, call]) => [k, (...a: never[]) => (broken ? Promise.reject(failure) : (call as (...a: never[]) => unknown)(...a))])) as Partial<SyncTransport>, log: () => {} });
   scope.engine = engine;
-  me.set({ data: { id: ME }, isError: false, isFetching: false });
+  stack.renders = stack.mounts = stack.unmounts = 0;
   let r!: ReturnType<typeof create>;
   closeAfter(t, () => r);
   await act(async () => {
     r = create(<ProfileGate />);
   });
   await act(async () => engine.sync());
-  return JSON.stringify(r.toJSON());
+  return {
+    text: () => JSON.stringify(r.toJSON()),
+    wait: (ms: number) => act(async () => t.mock.timers.tick(ms)),
+    sync: () => act(async () => engine.sync()),
+    heal: () => void (broken = false),
+  };
 }
+const NO_ANSWER = Object.assign(new Error('Network request failed'), { status: 0 });
 
-test('a first load whose server call got no answer in time says the server is slow, not to check the connection', async (t) => {
-  const offline = await firstLoadFails(t, Object.assign(new Error('Network request failed'), { status: 0 }));
-  assert.match(offline, /Can't reach Swole\./);
-  assert.match(offline, /Check your connection/);
-  const slow = await firstLoadFails(t, new ServerTimeoutError());
-  assert.match(slow, /Swole is slow to answer\./);
-  assert.match(slow, /didn't answer in time/);
-  assert.doesNotMatch(slow, /Check your connection/);
+test('a first load while the server wakes: calls that fail show the skeleton, and the sync that gets through opens the app', async (t) => {
+  for (const failure of [NO_ANSWER, Object.assign(new Error('Bad gateway'), { status: 502 }), new ServerTimeoutError()]) {
+    await t.test(String(failure), async (t) => {
+      const gate = await firstLoad(t, failure);
+      assert.match(gate.text(), /Getting your data from Swole/, 'no wall yet');
+      await gate.wait(SERVER_CALL_TIMEOUT_MS - 1);
+      assert.match(gate.text(), /Getting your data from Swole/);
+      gate.heal();
+      await gate.sync();
+      assert.equal(stack.mounts, 1);
+    });
+  }
+});
+
+test('a first load that can’t: offline says so at once; a server that stays silent or answers wrongly is never blamed on the connection', async (t) => {
+  await t.test('offline', async (t) => {
+    onlineManager.setOnline(false);
+    const gate = await firstLoad(t, NO_ANSWER);
+    assert.match(gate.text(), /You're offline\./);
+    // Back online, it goes on by itself.
+    await act(async () => onlineManager.setOnline(true));
+    assert.match(gate.text(), /Getting your data from Swole/);
+  });
+  await t.test('silent', async (t) => {
+    const gate = await firstLoad(t, NO_ANSWER);
+    await gate.wait(SERVER_CALL_TIMEOUT_MS);
+    assert.match(gate.text(), /Swole isn't answering\./);
+    assert.doesNotMatch(gate.text(), /offline|Check your connection/);
+    gate.heal();
+    await gate.sync();
+    assert.equal(stack.mounts, 1, 'a later sync opens the app from here too');
+  });
+  await t.test('refused, or failing on the phone: said at once', async (t) => {
+    const refused = await firstLoad(t, Object.assign(new Error('No'), { status: 403 }));
+    assert.match(refused.text(), /Couldn't load your data\..*Swole's side/s);
+  });
+  await t.test('full', async (t) => {
+    const full = await firstLoad(t, new Error('database or disk is full'));
+    assert.match(full.text(), /on this phone \(.*disk is full/s);
+  });
+  await t.test('wrong', async (t) => {
+    const gate = await firstLoad(t, Object.assign(new Error('Internal'), { status: 500 }));
+    await gate.wait(SERVER_CALL_TIMEOUT_MS);
+    assert.match(gate.text(), /Couldn't load your data\./);
+    assert.match(gate.text(), /500/);
+  });
 });

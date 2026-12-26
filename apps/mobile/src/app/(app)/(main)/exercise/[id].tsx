@@ -57,7 +57,7 @@ export default function ExerciseInfo() {
   const t = useTheme();
   const { id, user } = useLocalSearchParams<{ id: string; user?: string }>();
   const { userId, library, marks } = useUserScope();
-  const { me } = useProfile();
+  const { profile } = useProfile();
   const ex = useExercise(id);
   // An agent's change shows live: on your own exercise (the document) and on your settings for it.
   const agent = useLiveMarkView(marks, 'exercises', ex?.custom ? id : null);
@@ -140,7 +140,7 @@ export default function ExerciseInfo() {
                 ),
               },
               { key: 'stats', render: () => <Page>{mine ? <Stats exercise={ex} ready={ready} /> : <Theirs />}</Page> },
-              { key: 'history', render: () => <Page>{!mine ? <Theirs /> : ready ? <History exercise={ex} who={me.profile.username ?? 'you'} /> : <Skeleton width="100%" height={120} />}</Page> },
+              { key: 'history', render: () => <Page>{!mine ? <Theirs /> : ready ? <History exercise={ex} who={profile.username ?? 'you'} /> : <Skeleton width="100%" height={120} />}</Page> },
             ]}
           />
         ) : (

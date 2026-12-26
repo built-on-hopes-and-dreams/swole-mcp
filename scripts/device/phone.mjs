@@ -34,6 +34,9 @@ export function picture(name, png = adb(['exec-out', 'screencap', '-p']), part) 
 /** A file on the phone. */
 export const read = (path) => adb(['exec-out', 'cat', path]);
 
+/** Puts a file of this machine on the phone. */
+export const push = (from, to) => adb(['push', from, to]);
+
 /** Everything on the screen that says something: its words and where it is. */
 export function seen() {
   for (let i = 0; i < 4; i++) {

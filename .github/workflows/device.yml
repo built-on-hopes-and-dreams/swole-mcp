@@ -14,6 +14,9 @@ on:
       - apps/mobile/assets/**
       - apps/mobile/src/auth/**
       - apps/mobile/src/api/**
+      - apps/mobile/src/data/**
+      - apps/mobile/src/user/**
+      - apps/mobile/test/fixtures/**
       - apps/mobile/src/features/muscles/**
       - apps/mobile/src/features/profile/**
       - apps/mobile/src/ui/**
@@ -39,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each on a phone and a stack of its own: the screens, the settings, and leaving the app for hours (scripts/device/away.mjs).
+        # Each on a phone and a stack of its own: the screens, the settings, and leaving the app for hours, then updating it offline (scripts/device/away.mjs, update.mjs).
         round: [screens, settings, away]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000

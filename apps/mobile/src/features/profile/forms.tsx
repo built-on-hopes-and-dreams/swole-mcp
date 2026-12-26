@@ -29,6 +29,7 @@ import {
   type UnitSystem,
 } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
+import { useUserScope } from '../../user/UserScope';
 import { AvatarPicker } from '../../ui/Avatar';
 import { DateField } from '../../ui/DateField';
 import { Field } from '../../ui/Field';
@@ -135,7 +136,8 @@ export function BasicsFields({ form, email, avatar = true }: { form: BasicsForm;
 
 /** Picks, crops square, uploads, then points the profile at the new file — saved immediately. */
 export function AvatarEditor() {
-  const { me, profile } = useProfile();
+  const { profile } = useProfile();
+  const { userId } = useUserScope();
   const update = useUpdateProfile();
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -149,7 +151,7 @@ export function AvatarEditor() {
     setBusy(true);
     setError(null);
     try {
-      const path = await uploadAvatar(me.id, uri);
+      const path = await uploadAvatar(userId, uri);
       await update.mutateAsync({ patch: { avatarPath: path } });
     } catch (e) {
       setPreview(null);

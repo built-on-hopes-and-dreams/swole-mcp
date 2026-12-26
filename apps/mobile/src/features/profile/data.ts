@@ -10,7 +10,6 @@ import {
   resolveUnits,
   usernameAvailabilitySchema,
   usernameSchema,
-  type MeResponse,
   type MeasurementKindId,
   type Profile,
   type ResolvedUnits,
@@ -21,13 +20,13 @@ import { supabase } from '../../auth/supabase';
 import { draftsTable, type Engine } from '../../data/engine';
 import { useLocal } from '../../data/hooks';
 import { env } from '../../lib/env';
-import { useMe } from '../../user/me';
+import { useSession } from '../../auth/session';
 import { useUserScope } from '../../user/UserScope';
 
 /**
  * The user's profile (ADR 0047): their profile rows and latest weight and height on the phone, so a change
- * from anywhere (a weigh-in an agent logs over MCP, another phone) shows at once; who they are
- * (email, sign-in providers, since when) comes from /me. Every change is a command run here first,
+ * from anywhere (a weigh-in an agent logs over MCP, another phone) shows at once; the email is the
+ * sign-in's, also on the phone. Every change is a command run here first,
  * but two that wait for the server: the username (unique across accounts) and finishing onboarding.
  */
 
@@ -150,13 +149,21 @@ export function useFinishOnboarding() {
   });
 }
 
-/** The signed-in profile (only rendered under the profile gate, so both parts are present). */
-export function useProfile(): { me: MeResponse; profile: Profile; units: ResolvedUnits } {
-  const { data } = useMe();
+/** The signed-in profile (only rendered under the profile gate, so its row is there). */
+export function useProfile(): { profile: Profile; units: ResolvedUnits } {
   const profile = useLocalProfile();
   const units = useMemo(() => resolveUnits(profile?.units ?? null), [profile?.units]);
-  if (!data || !profile) throw new Error('useProfile must be used under the profile gate');
-  return { me: data, profile, units };
+  if (!profile) throw new Error('useProfile must be used under the profile gate');
+  return { profile, units };
+}
+
+/** The address they sign in with. */
+export const useEmail = (): string | null => useSession((s) => s.user?.email ?? null);
+
+/** The year the account was made. */
+export function useMemberSince(): number {
+  const { engine } = useUserScope();
+  return useLocal(engine, ['profiles'], () => new Date(engine.aggregate('profile', {})!.value.createdAt).getFullYear());
 }
 
 function useDebounced<T>(value: T, ms: number): T {
