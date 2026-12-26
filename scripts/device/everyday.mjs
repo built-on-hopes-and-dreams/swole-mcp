@@ -400,9 +400,9 @@ await use(async () => {
     await press(/^Front photo, /);
     await find(/^Delete$/);
     picture('photo-reopened');
+    // Gone at once, and from the server when its Undo has gone.
     await press(/^Delete$/);
-    await wait(1200);
-    tap(seen().filter(like(/^Delete$/)).sort((a, b) => a.y - b.y).at(-1));
+    await find(/^No photos yet$/);
     await saved('the deleted photo', `select count(*) from app.body_photos where owner_id = '${me}'`, (v) => v === '0');
   });
 

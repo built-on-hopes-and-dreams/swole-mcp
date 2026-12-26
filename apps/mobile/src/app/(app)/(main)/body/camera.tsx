@@ -135,7 +135,7 @@ function Camera() {
             <Chip key={s} label={`${s} s`} active={timer === s} onPress={() => setTimer(s)} />
           ))}
           <Chip label="Grid" active={grid} onPress={() => setGrid(!grid)} />
-          <Chip label={facing === 'back' ? 'Front camera' : 'Back camera'} glyph="swap" onPress={() => setFacing(facing === 'back' ? 'front' : 'back')} />
+          <Chip label={facing === 'back' ? 'Front camera' : 'Back camera'} glyph="swap" onPress={() => (setReady(false), setFacing(facing === 'back' ? 'front' : 'back'))} />
         </ChipWrap>
         <Label>{last ? `Line up with your last ${POSE_LABEL[pose].toLowerCase()} photo, shown faintly.` : `Stand inside the outline for your first ${POSE_LABEL[pose].toLowerCase()} photo.`}</Label>
         {allDone ? (
