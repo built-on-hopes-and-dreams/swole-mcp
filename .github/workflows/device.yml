@@ -44,8 +44,8 @@ jobs:
       fail-fast: false
       matrix:
         # Each on a phone and a stack of its own: the screens, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
-        # version offline, then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
-        round: [screens, settings, away, everyday]
+        # version offline (build 11, and 12, whose file already has this version's tables), then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
+        round: [screens, settings, away, everyday, everyday-12]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -120,7 +120,7 @@ jobs:
           echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
           nohup bash "$RUNNER_TEMP/api.sh" &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:3000/health && break; sleep 1; done
-          cd "$GITHUB_WORKSPACE" && LIFESTYLE=${{ matrix.round == 'everyday' && '1' || '' }} node --conditions=@swole/source --import tsx scripts/device/seed.mjs
+          cd "$GITHUB_WORKSPACE" && LIFESTYLE=${{ startsWith(matrix.round, 'everyday') && '1' || '' }} node --conditions=@swole/source --import tsx scripts/device/seed.mjs
       - name: Hardware speed for the emulator, and small pictures for the log
         run: |
           sudo apt-get install -y -q webp
@@ -148,7 +148,7 @@ jobs:
           disk-size: 6000M
           disable-animations: false
           # With swiftshader_indirect the emulator itself (not the app) ended each time the 3D body closed; swangle draws the same and stays up.
-          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back ${{ startsWith(matrix.round, 'everyday') && 'emulated' || 'none' }}
           script: |
             adb install app.apk
             adb reverse tcp:3000 tcp:3000

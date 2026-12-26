@@ -3,16 +3,16 @@
  * holds what an earlier version left and a month of made-up training, food, sleep and body. Each kind of thing is made,
  * looked up on the server, opened again, changed and saved; Back is pressed on every panel; two things are made offline.
  *   node scripts/device/everyday.mjs <folder for the pictures>
- * DB_URL is the local database. ONLY: the name of one part, to run it alone.
+ * DB_URL is the local database. ONLY: the names of the parts to run, with commas.
  */
 import { execFileSync } from 'node:child_process';
 import { LIFTER, PLAN } from './lifter.mjs';
-import { H, alive, find, go, like, network, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
+import { APP, H, alive, find, go, like, network, picture, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
 
 const faults = [];
 const done = [];
 async function part(name, run) {
-  if (process.env.ONLY && process.env.ONLY !== name) return;
+  if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return;
   try {
     await run();
     alive(name);
@@ -233,6 +233,168 @@ await use(async () => {
     await write(/^Awakenings$/, '4');
     await submit(/^Save$/);
     await saved('its awakenings', `select reported_awakenings from app.sleep_sessions where owner_id = '${me}' and id = '${id}'`, (v) => v === '4');
+  });
+
+  await part('a new night and a nap', async () => {
+    const today = `select id from app.sleep_sessions where owner_id = '${me}' and is_main order by end_at desc limit 1`;
+    const old = server(today);
+    go(`/sleep/log?id=${old}`);
+    await press(/^Delete$/);
+    await saved('the deleted night', `select count(*) from app.sleep_sessions where owner_id = '${me}' and id = '${old}'`, (v) => v === '0');
+    go('/sleep/log');
+    await press(/^More$/);
+    tap(await scrollTo(/^Awakenings$/, 0.3));
+    await write(/^Awakenings$/, '3');
+    await submit(/^Save$/);
+    const id = await saved('the new night', `select id from app.sleep_sessions where owner_id = '${me}' and reported_awakenings = 3 and end_at > now() - interval '2 days' limit 1`);
+    go(`/sleep/log?id=${id}`);
+    await find(/^Woke up: /);
+    picture('new-night-reopened');
+    back();
+    await left(/^Night$/, 0.3);
+  });
+  await part('a check-in', async () => {
+    const row = `select rested || ' ' || quality from app.sleep_checkins where owner_id = '${me}' order by day desc limit 1`;
+    const days = Number(server(`select count(*) from app.sleep_checkins where owner_id = '${me}'`));
+    go('/sleep/checkin');
+    await press(/^Delete check-in$/);
+    await saved('the deleted check-in', `select count(*) from app.sleep_checkins where owner_id = '${me}'`, (v) => Number(v) === days - 1);
+    go('/sleep/checkin');
+    await submit(/^Save$/);
+    await shows(/^Say how rested you feel$/, 'Save does not say what is missing');
+    const scale = (n) => seen().filter((x) => x.kind.includes('Button') || x.kind.includes('Radio')).filter(like(new RegExp(`^${n} `))).sort((a, b) => a.y - b.y);
+    tap(scale(4)[0]);
+    await wait(700);
+    tap(scale(2).at(-1));
+    await wait(700);
+    picture('check-in');
+    await submit(/^Save$/);
+    await saved('the check-in', row, (v) => v === '4 2');
+    go('/sleep/checkin');
+    await press(/^Delete check-in$/).catch(() => {
+      throw new Error('the saved check-in did not open again');
+    });
+    await saved('the check-in deleted again', `select count(*) from app.sleep_checkins where owner_id = '${me}'`, (v) => Number(v) === days - 1);
+  });
+  await part('tape measurements', async () => {
+    go('/body/measure');
+    await find(/^Measurements, /);
+    await submit(/^Save$/);
+    await shows(/^Put in a number first$/, 'Save does not say what is missing');
+    await write(/^Waist/, '82.5');
+    await wait(500);
+    await submit(/^Save 1$/);
+    const id = await saved('the waist', `select id from app.body_measurements where owner_id = '${me}' and round(value::numeric, 3) = 0.825 limit 1`);
+    await left(/^Measurements, /);
+    go(`/body/weigh?id=${id}`);
+    await write(/^Waist/, '81.7');
+    await submit(/^Save$/);
+    await saved('its correction', `select round(value::numeric, 3) from app.body_measurements where owner_id = '${me}' and id = '${id}'`, (v) => v === '0.817');
+    await left(/^Waist/, 0.3);
+    go('/body');
+    tap(await scrollTo(/^Waist/, 0.4));
+    await find(/^Waist.*\(cm\)$/);
+    picture('waist-reopened');
+    back();
+  });
+  await part('targets', async () => {
+    go('/diet/targets');
+    await press(/^Edit$/);
+    await wait(1200);
+    const box = await scrollTo(/^Training day Energy/, 0.3);
+    tap(box);
+    await wait(900);
+    await type(seen().filter((n) => n.kind.includes('EditText')).findIndex(like(/^Training day Energy/)), '2800');
+    await press(/^Done$/);
+    await wait(900);
+    tap(await scrollTo(/^Save targets$/, 0.5));
+    await saved('the targets', `select count(*) from app.nutrition_plans p where p.owner_id = '${me}' and p.created_at > now() - interval '10 minutes'`, (v) => Number(v) > 0);
+    await find(/^Edit$/);
+    await shows(/^Training day: 2,?800 kcal/, 'the new targets are not shown');
+    picture('targets-saved');
+  });
+  await part('a progression', async () => {
+    const step = `select load_step_kg from app.exercise_progressions where owner_id = '${me}' and exercise_id = 'cat-bench'`;
+    for (const kg of ['5', '1.25']) {
+      go('/exercise/progression?id=cat-bench');
+      await find(/^Next session$/i);
+      await write(/^Load increment$/, kg);
+      await submit(/^Save$/);
+      await saved('the progression', step, (v) => Number(v) === Number(kg));
+      await left(/^Progression$/);
+    }
+    go('/exercise/progression?id=cat-bench');
+    await find(/^1\.25$/);
+    picture('progression-reopened');
+    back();
+    await left(/^Progression$/);
+  });
+  await part('friends', async () => {
+    execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', 'scripts/device/friends.mjs'], { stdio: 'inherit' });
+    const idOfUser = (u) => server(`select owner_id from app.profiles where username = '${u}'`);
+    const friends = (u) => `select count(*) from app.friendships where user_a = least('${me}'::uuid, '${idOfUser(u)}'::uuid) and user_b = greatest('${me}'::uuid, '${idOfUser(u)}'::uuid)`;
+    go('/social/activity');
+    await press(/^Accept$/);
+    await saved('the accepted request', friends('inesv'), (v) => v === '1');
+    go('/social/friends');
+    await find(/Ines Vidal/);
+    const beside = async (name, label) => {
+      const at = await find(name);
+      return seen().filter(like(label)).sort((a, b) => Math.abs(a.y - at.y) - Math.abs(b.y - at.y))[0];
+    };
+    tap(await beside(/^Ines Vidal/, /^Mute$/));
+    await saved('the mute', `select count(*) from app.friend_mutes where owner_id = '${me}'`, (v) => v === '1');
+    picture('friend-muted');
+    tap(await beside(/^Ines Vidal/, /^Unfriend$/));
+    await find(/^Unfriend Ines/);
+    tap(seen().filter(like(/^Unfriend$/)).sort((a, b) => a.y - b.y).at(-1));
+    await saved('the unfriending', friends('inesv'), (v) => v === '0');
+    go('/social/u/inesv');
+    await press(/^(Add friend|Add)$/);
+    await saved('the request sent', `select count(*) from app.friend_requests where from_id = '${me}' and to_id = '${idOfUser('inesv')}' and status = 'pending'`, (v) => v === '1');
+    go('/network');
+    tap(await scrollTo(/Heavy lower/, 0.4));
+    await write(/^Add a comment/, 'Nice work');
+    await press(/^Post comment$/);
+    await saved('the comment', `select count(*) from app.comments where user_id = '${me}' and body = 'Nice work'`, (v) => v === '1');
+    picture('comment-posted');
+    back();
+  });
+  await part('a progress photo', async () => {
+    try {
+      sh('pm', 'grant', APP, 'android.permission.CAMERA');
+    } catch (e) {
+      console.log(`the camera permission: ${e.message}`);
+    }
+    go('/body/photos');
+    await press(/^Set up$/);
+    const phrase = await find(/^Recovery phrase: /);
+    const all = (phrase.says || phrase.text).replace('Recovery phrase: ', '').split(' ');
+    for (let i = 0; i < 2; i++) {
+      tap(await scrollTo(/^Word \d+$/, 0.3));
+      const box = seen().filter((n) => n.kind.includes('EditText') && /^Word \d+/.test(n.says || n.text))[i];
+      const nth = Number((box.says || box.text).match(/\d+/)[0]);
+      await type(seen().filter((n) => n.kind.includes('EditText')).findIndex((n) => (n.says || n.text).startsWith(`Word ${nth}`)), all[nth - 1]);
+    }
+    back();
+    await wait(900);
+    tap(await scrollTo(/^I’ve saved it$/, 0.3));
+    await press(/^Take photos$/);
+    if (seen().some(like(/^Allow camera$/))) await press(/^Allow camera$/);
+    await wait(4000);
+    await press(/^Take front$/);
+    await find(/^Front ✓$/, { ms: 60_000 });
+    picture('photo-taken');
+    back();
+    await saved('the photo', `select count(*) from app.body_photos where owner_id = '${me}'`, (v) => v === '1');
+    go('/body/photos');
+    await press(/^Front photo, /);
+    await find(/^Delete$/);
+    picture('photo-reopened');
+    await press(/^Delete$/);
+    await wait(1200);
+    tap(seen().filter(like(/^Delete$/)).sort((a, b) => a.y - b.y).at(-1));
+    await saved('the deleted photo', `select count(*) from app.body_photos where owner_id = '${me}'`, (v) => v === '0');
   });
 
   await part('Back on every panel', async () => {

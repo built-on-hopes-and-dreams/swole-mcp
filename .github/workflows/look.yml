@@ -105,7 +105,7 @@ jobs:
           disk-size: 6000M
           disable-animations: false
           # With swiftshader_indirect the emulator itself (not the app) ended each time the 3D body closed; swangle draws the same and stays up.
-          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back emulated
           script: |
             adb install app.apk
             adb reverse tcp:3000 tcp:3000

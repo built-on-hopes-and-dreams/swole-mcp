@@ -1,5 +1,4 @@
 import { memo, useEffect, useMemo } from 'react';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { Pressable, View } from 'react-native';
 import { UNITS, inSentence, setName, setType, type MetricId, type ResolvedUnits, type SetTypeId, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
@@ -300,7 +299,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
 
 /**
  * The rest after a set, under its number in the set box: the planned time, or while resting (live)
- * the time left in the accent with a bar that empties. Part of the set box; the rest is changed in
+ * the time left in the accent. Part of the set box; the rest is changed in
  * the set's options.
  */
 function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: WorkoutSet }) {
@@ -314,39 +313,6 @@ function RestLine({ workoutId, set: s }: { workoutId: string | undefined; set: W
       <Label tone={resting ? 'accent' : 'muted'} numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX} style={{ fontSize: 11, lineHeight: 12, fontVariant: ['tabular-nums'] }}>
         {resting ? formatRestClock(left) : formatRest(s.restSec)}
       </Label>
-      {resting ? <RestBar endsAt={live!.endsAt} totalSec={live!.total} /> : null}
-    </View>
-  );
-}
-
-/**
- * A live rest's bar, like every countdown (ADR 0037): a rest that has just started fills up over
- * `motion.slow`, then empties smoothly to zero on the UI thread, timed from the rest's end, so it
- * never steps with the clock's text. Shown again mid-rest (a card reopened), it starts at what is
- * left; +/- seconds (a new end or length) ease from what it shows. The emptying is information,
- * not decoration, so it runs with the system's reduced motion on too.
- */
-function RestBar({ endsAt, totalSec }: { endsAt: number; totalSec: number }) {
-  const t = useTheme();
-  const left = (now: number) => Math.max(0, Math.min(1, (endsAt - now) / (totalSec * 1000)));
-  const shown = useSharedValue(left(Date.now()) < 1 - t.motion.slow / (totalSec * 1000) ? left(Date.now()) : 0);
-  useEffect(() => {
-    const now = Date.now();
-    const total = totalSec * 1000;
-    const slow = Math.max(0, Math.min(t.motion.slow, endsAt - now));
-    const after = Math.max(0, (endsAt - now - slow) / total);
-    shown.value = withSequence(
-      withTiming(after, { duration: slow, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }),
-      withTiming(0, { duration: Math.max(0, endsAt - now - slow), easing: Easing.linear, reduceMotion: ReduceMotion.Never }),
-    );
-  }, [endsAt, totalSec, shown, t.motion.slow]);
-  // Scaled from its left edge, not resized: a rest's bar moves on every frame for its whole length,
-  // and a transform is drawn by the view itself, where a width would lay out the screen each frame.
-  // The bar has square ends, so scaling never squashes a corner.
-  const bar = useAnimatedStyle(() => ({ transform: [{ scaleX: Math.min(1, shown.value) }] }));
-  return (
-    <View style={{ alignSelf: 'stretch', marginHorizontal: t.space.xs, height: t.effects.rail / 2, backgroundColor: t.colors.line }}>
-      <Animated.View style={[{ height: '100%', backgroundColor: t.colors.accent, transformOrigin: 'left' }, bar]} />
     </View>
   );
 }

@@ -58,6 +58,19 @@ test('the app opens on everything the old version held, offline', async () => {
   assert.equal(testEngine(ME, { sql }).engine.read('workouts').length, 2);
 });
 
+test('the version before this one opens as it was, offline, with what it could not send', async () => {
+  const sql = nodeSqlite();
+  sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
+  for (const s of JSON.parse(readFileSync(join(import.meta.dirname, '../../test/fixtures/phone-build-12.json'), 'utf8')) as string[]) sql.execSync(s);
+  const { engine } = testEngine(ME, { sql });
+  assert.ok(engine.read('profiles')[0]!.onboarded_at, 'past the gate');
+  assert.deepEqual(engine.read('workouts', {}, [['started_at', 'asc']]).map((w) => w.name), ['Push', 'Still going']);
+  assert.equal(engine.read('sleep_sessions').length, 1);
+  assert.equal(engine.read('body_measurements').length, 5);
+  assert.equal(engine.status().pending, 2);
+  await engine.run('finish_workout', { workoutId: engine.read('workouts', { ended_at: null })[0]!.id });
+});
+
 test('the next sync takes the server’s rows in place of the carried ones, once', async () => {
   const sql = build11();
   const calls: string[] = [];

@@ -3,7 +3,7 @@
  * the app starts on the file that version left on the phone (apps/mobile/test/fixtures, made by its own code, the
  * lifter's id put in), and must open on what was in it. Back online, what was never sent reaches the server.
  *   node scripts/device/update.mjs <folder for the pictures>
- * DB_URL is the local database.
+ * DB_URL is the local database, FROM the build updated from (11 when left out).
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
@@ -12,16 +12,17 @@ import { DatabaseSync } from 'node:sqlite';
 import { LIFTER } from './lifter.mjs';
 import { APP, find, go, like, network, open, picture, push, restarted, seen, sh, since, use, wait, words } from './phone.mjs';
 
+const FROM = process.env.FROM || '11';
 const faults = [];
 const server = (q) => execFileSync('psql', [process.env.DB_URL, '-At', '-c', q], { encoding: 'utf8' }).trim();
 const root = (command) => sh('su', '0', 'sh', '-c', `'${command}'`);
 
 await use(async () => {
   const id = server(`select id from auth.users where email = '${LIFTER.email}'`);
-  const file = join(process.env.RUNNER_TEMP, 'build-11.db');
+  const file = join(process.env.RUNNER_TEMP, `build-${FROM}.db`);
   rmSync(file, { force: true });
   const db = new DatabaseSync(file);
-  for (const s of JSON.parse(readFileSync('apps/mobile/test/fixtures/phone-build-11.json', 'utf8'))) db.exec(s.replaceAll('00000000-0000-4000-8000-0000000000b1', id));
+  for (const s of JSON.parse(readFileSync(`apps/mobile/test/fixtures/phone-build-${FROM}.json`, 'utf8'))) db.exec(s.replaceAll('00000000-0000-4000-8000-0000000000b1', id));
   // This server never heard from that phone: its changes are its first.
   db.exec(`UPDATE _meta SET value = NULL WHERE key = 'registered'`);
   const first = db.prepare('SELECT min(id) AS n FROM _pending').get().n - 1;
@@ -31,9 +32,9 @@ await use(async () => {
   sh('am', 'force-stop', APP);
   restarted();
   const there = `/data/data/${APP}/files/SQLite/user-${id}.rel.db`;
-  push(file, '/data/local/tmp/build-11.db');
+  push(file, '/data/local/tmp/build-from.db');
   const [owner] = root(`stat -c %U ${there}`).trim().split('\n');
-  root(`rm -f ${there}-wal ${there}-shm; cp /data/local/tmp/build-11.db ${there}; chown ${owner}:${owner} ${there}; restorecon ${there}`);
+  root(`rm -f ${there}-wal ${there}-shm; cp /data/local/tmp/build-from.db ${there}; chown ${owner}:${owner} ${there}; restorecon ${there}`);
 
   network(false);
   try {
@@ -41,7 +42,7 @@ await use(async () => {
     open();
     restarted();
     await find(/^Resume workout$/i, { ms: 90_000 });
-    console.log(`opened with no connection ${since() - began} s after the update`);
+    console.log(`opened with no connection ${since() - began} s after the update from build ${FROM}`);
     picture('opened-after-an-update-offline');
     if (seen().some(like(/reach Swole|offline\.|answering|Getting your data/i))) faults.push(`a wall after the update: ${words()}`);
     go('/profile');

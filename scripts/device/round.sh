@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings`, `away` or `everyday`.
+# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings`, `away`, `everyday` (updated from build 11) or `everyday-12`.
 out="$RUNNER_TEMP/device"
 case "$1" in
   away) node scripts/device/away.mjs "$out/away" ;;
-  everyday)
+  everyday | everyday-12)
     # On the phone the update left: what an earlier version had, carried over, then a month of the server's.
+    [ "$1" = everyday-12 ] && export FROM=12
     node scripts/device/update.mjs "$out/update" || exit 1
     node scripts/device/everyday.mjs "$out/everyday"
     ;;
