@@ -260,7 +260,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
           ) : null}
         </View>
         {s.note ? (
-          <Pressable onPress={openOptions} disabled={!opens} style={{ marginLeft: INDEX_W + ROW_GAP, marginRight: CHECK_W + ROW_GAP, paddingBottom: ROW_RIM }}>
+          <Pressable onPress={openOptions} disabled={!opens} accessibilityRole={opens ? 'button' : 'text'} hitSlop={{ top: 4, bottom: 8 }} style={{ marginLeft: INDEX_W + ROW_GAP, marginRight: CHECK_W + ROW_GAP, paddingBottom: ROW_RIM }}>
             <Body tone="muted" numberOfLines={2} accessibilityLabel={`Note: ${s.note}`} style={{ fontSize: 14, lineHeight: 19 }}>
               {s.note}
             </Body>

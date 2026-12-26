@@ -37,8 +37,8 @@ export function SetPerformance({ ranks, exercise, units, none = 'This set has no
           >
             <View style={{ width: 20, alignItems: 'center' }}>{r.medal ? <Medal rank={r.medal} size={18} /> : null}</View>
             <View style={{ flex: 1 }}>
-              <Body style={{ fontSize: 15 }}>{d.label}</Body>
-              <Label tone={r.medal ? 'ink' : 'muted'}>{rankWords(r)}</Label>
+              <Body numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: 15 }}>{d.label}</Body>
+              <Label numberOfLines={1} tone={r.medal ? 'ink' : 'muted'}>{rankWords(r)}</Label>
             </View>
             <Body weight="700" style={{ fontVariant: ['tabular-nums'] }}>
               {perfValueText(r.metric, r.value, units, exercise)}

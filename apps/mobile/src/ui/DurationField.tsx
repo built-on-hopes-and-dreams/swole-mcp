@@ -23,6 +23,7 @@ export function DurationField({
   about,
   step,
   trailing,
+  format = formatDuration,
 }: {
   label: string;
   value: number | null;
@@ -38,6 +39,8 @@ export function DurationField({
   step?: number;
   /** Its name is long: the time stands at the row's end (ui/FieldFrame). */
   trailing?: boolean;
+  /** A rest reads in minutes and seconds alone, as in the set column. */
+  format?: (sec: number) => string;
 }) {
   const t = useTheme();
   const popover = useDurationPopover();
@@ -45,7 +48,7 @@ export function DurationField({
   const place = usePlace();
   const column = useNameColumn();
   const short = trailing && place === 'group' && column !== null;
-  const shown = value === null ? (none ?? 'Choose') : formatDuration(value);
+  const shown = value === null ? (none ?? 'Choose') : format(value);
   return (
     <FieldFrame label={label} about={about} covered={isOpen} error={error} hint={hint} trailing={trailing} boxRef={popover.ref}>
       <Pressable

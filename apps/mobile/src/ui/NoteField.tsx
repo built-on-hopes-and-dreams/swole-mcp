@@ -74,6 +74,7 @@ export function NoteField({
 
   const input = (
     <TextInput
+      // The outline's own width is taken off its height, so it stays the same box when that thickens.
       value={draft}
       onChangeText={change}
       onFocus={() => {
@@ -91,7 +92,7 @@ export function NoteField({
       accessibilityLabel={label ?? 'Note'}
       autoFocus={autoFocus}
       multiline
-      style={[fieldTextStyle(t, true), { flex: 1 }, lines ? { height: lines * LINE_H * fontScale + 2 * (t.space.sm - (focused ? t.effects.stroke : t.effects.hairline)), lineHeight: LINE_H, textAlignVertical: 'top' } : null]}
+      style={[fieldTextStyle(t, true), { flex: 1 }, lines ? { height: lines * LINE_H * fontScale + 2 * (t.space.sm + t.effects.stroke - (focused ? t.effects.stroke : t.effects.hairline)), lineHeight: LINE_H, textAlignVertical: 'top' } : null]}
     />
   );
   if (label)

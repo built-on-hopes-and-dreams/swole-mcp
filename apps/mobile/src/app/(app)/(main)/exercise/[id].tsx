@@ -10,7 +10,7 @@ import { shortDate } from '../../../../features/exercises/present';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import type { CatalogExercise } from '../../../../features/exercises/types';
 import { useProfile } from '../../../../features/profile/data';
-import { DEFAULT_REST_SEC, REST_MAX_SEC, unitFor } from '../../../../features/workout/format';
+import { DEFAULT_REST_SEC, REST_MAX_SEC, formatRestClock, unitFor } from '../../../../features/workout/format';
 import { useTimers } from '../../../../features/workout/timers';
 import { useExerciseHistory } from '../../../../features/workout/history';
 import { env } from '../../../../lib/env';
@@ -332,7 +332,7 @@ function Settings({ ex }: { ex: CatalogExercise }) {
         </LiveMark>
       ) : null}
       <LiveMark field={{ tbl: 'exercise_preferences', col: 'rest_s' }}>
-        <DurationField label="Rest" value={rest} start={DEFAULT_REST_SEC} maxSec={REST_MAX_SEC} none="None" onChange={(restSec) => library.setPref(ex.id, { restSec })} />
+        <DurationField label="Rest" value={rest} start={DEFAULT_REST_SEC} maxSec={REST_MAX_SEC} none="None" format={formatRestClock} onChange={(restSec) => library.setPref(ex.id, { restSec })} />
       </LiveMark>
     </Section>
   );

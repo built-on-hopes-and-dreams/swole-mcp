@@ -8,7 +8,7 @@ import { formatDuration } from './format';
 const MAX_SEC = 4 * 3600;
 
 /**
- * A duration value in a set row (plank, carry, cardio), or a set's rest in its options sheet
+ * A duration value in a set row (plank, carry, cardio), or a set's rest in a progression rule
  * (ADR 0045). Looks like the other cells; tap opens the duration wheels right on the cell
  * (DurationPopover), instead of typing "1:30" on a keyboard.
  */

@@ -9,7 +9,7 @@ import { GhostButton } from '../../ui/Button';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { NoteField } from '../../ui/NoteField';
 import type { PlanActions } from './planEdits';
-import { REST_MAX_SEC } from './format';
+import { REST_MAX_SEC, formatRestClock } from './format';
 import { DurationField } from '../../ui/DurationField';
 import { FormGroup } from '../../ui/FormGroup';
 import { Panes } from '../../ui/Panes';
@@ -90,6 +90,7 @@ export function SetOptionsSheet({
           start={restDefault}
           maxSec={REST_MAX_SEC}
           none="Off"
+          format={formatRestClock}
           onChange={(next) => {
             setRest(next);
             a.setRest(e.id, s.id, next);

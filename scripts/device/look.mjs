@@ -35,11 +35,14 @@ await use(async () => {
   tops.push(top());
   picture('sheet-settings');
   await press(/^Type: /);
+  await find(/^Warm-up$/);
+  await wait(1500);
   picture('type-list');
   await press(/^Warm-up$/);
   tops.push(top());
   picture('sheet-warm-up');
   await press(/^Rest after: /);
+  await wait(3000);
   picture('rest-wheels');
   sh('input', 'keyevent', '4');
   await wait(1200);

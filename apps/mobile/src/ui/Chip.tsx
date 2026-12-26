@@ -8,9 +8,9 @@ import { Label } from './Text';
  * Small rounded action with a glyph: card options (note, replace, remove). A soft fill, never an outline;
  * active: accent on a soft accent fill. It springs when pressed. Its text is always one whole line: the chip is as wide as its
  * words and as tall as the user's text size needs, so put chips in a row that wraps or scrolls (ChipRow),
- * never in equal shares of one. `fill`: chips that share a wrapping row edge to edge (the rest presets).
+ * never in equal shares of one.
  */
-export function Chip({ label, glyph, tone = 'ink', active, fill, ...p }: Omit<PressableProps, 'style'> & { label: string; glyph?: GlyphSlot; tone?: 'ink' | 'danger'; active?: boolean; fill?: boolean }) {
+export function Chip({ label, glyph, tone = 'ink', active, ...p }: Omit<PressableProps, 'style'> & { label: string; glyph?: GlyphSlot; tone?: 'ink' | 'danger'; active?: boolean }) {
   const t = useTheme();
   const press = usePressed(t, p);
   const color = p.disabled ? t.colors.inkMuted : tone === 'danger' ? t.colors.danger : active ? t.colors.accent : t.colors.ink;
@@ -28,9 +28,8 @@ export function Chip({ label, glyph, tone = 'ink', active, fill, ...p }: Omit<Pr
           gap: 6,
           minHeight: 32,
           maxWidth: '100%',
-          flexGrow: fill ? 1 : 0,
           paddingVertical: 4,
-          paddingHorizontal: fill ? t.space.xs : 12,
+          paddingHorizontal: 12,
           borderRadius: t.radius.field,
           ...(active && !press.pressed ? softFill(t) : { backgroundColor: press.pressed ? t.colors.line : t.colors.raised }),
         },
