@@ -23,6 +23,7 @@ import {
   type StatContext,
 } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { notSavedAs } from '../../ui/notice/notSaved';
 
 /**
  * Every exercise the user can pick (ADR 0021): the device catalogue (`catalog.db`) and the user's own
@@ -182,7 +183,6 @@ export function createExerciseLibrary(engine: Engine, opts: { now?: () => string
     if (!e) throw new Error(`Exercise ${id} was not saved`);
     return e;
   };
-  const warn = (what: string) => (e: unknown) => console.warn(`[library] ${what} failed:`, e);
 
   return {
     subscribe: (fn) => engine.subscribe(tables, fn),
@@ -218,6 +218,6 @@ export function createExerciseLibrary(engine: Engine, opts: { now?: () => string
   function setPref(exerciseId: string, patch: PrefPatch): Promise<void> {
     // A unit its column doesn't offer is refused here, before anything is sent (ADR 0031).
     if (patch.units) exercisePrefSchema.shape.units.parse(patch.units);
-    return engine.run('set_exercise_preference', { exerciseId, ...patch }).then(() => undefined, warn('saving an exercise setting'));
+    return engine.run('set_exercise_preference', { exerciseId, ...patch }).then(() => undefined, notSavedAs('an exercise setting'));
   }
 }

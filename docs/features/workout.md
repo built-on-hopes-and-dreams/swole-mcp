@@ -60,5 +60,5 @@ Home → Start workout → empty or template (summary first) → active workout 
 - A label that changes rarely ("8 min ago", today's date) uses `useClockValue`, which re-renders only when the label changes; never pass a ticking `now` down a list (ADR 0046).
 - `Dimmed` must sit inside `SwipeToDelete` (on the row content): dimming the whole swipe row shows its red underlay.
 - Saving a workout twice (Update/Save as template re-links it) must stay idempotent: the stats triggers insert only missing ids (local migration 5). `active.test.ts` covers Update, Keep and Save as new.
-- A done set's row is a green gradient (`colors.done` at `effects.doneTint.from` under the set number, rising to `.to` at the checkbox), its corners rounded at the checkbox's `radius.sm`, and its checkbox is solid `done` green with an `onDone` tick (ADR 0042).
+- A set's row is a raised pill of drawn glass (`ui/energy glassRow`, ADR 0082): cells are wells until the set is done, then the glass is green (`effects.doneTint`) with a solid round check. Never put a live blur in it.
 - A tick is drawn by the Checkbox on the UI thread at once; the row follows on the next render. Set rows are memoised (`sameRow`) and each rest tag selects only its own countdown (`useRestAfter`), so a tick redraws one row, not the workout.

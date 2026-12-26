@@ -46,6 +46,7 @@ export function NumberCell({
   group,
   order,
   hidden,
+  well,
   fraction,
 }: {
   si: number | undefined;
@@ -65,10 +66,12 @@ export function NumberCell({
   order?: number;
   /** Not reachable now (its card is collapsed): skipped by next/previous; closes if active. */
   hidden?: boolean;
+  /** In a raised row: the cell is sunk into it instead of standing on the page. */
+  well?: boolean;
 }) {
-  if (unit === 'clock') return <DurationCell sec={si} locked={locked} placeholder={placeholder} title={label} onCommit={onCommit} />;
+  if (unit === 'clock') return <DurationCell well={well} sec={si} locked={locked} placeholder={placeholder} title={label} onCommit={onCommit} />;
   return (
-    <TypedCell si={si} unit={unit} fraction={!!fraction} locked={locked} placeholder={placeholder} onType={onType ?? onCommit} onCommit={onCommit} label={label} group={group} order={order} hidden={hidden} />
+    <TypedCell si={si} unit={unit} fraction={!!fraction} locked={locked} placeholder={placeholder} onType={onType ?? onCommit} onCommit={onCommit} label={label} group={group} order={order} hidden={hidden} well={well} />
   );
 }
 
@@ -101,6 +104,7 @@ function TypedCell({
   group,
   order,
   hidden,
+  well,
 }: {
   si: number | undefined;
   unit: UnitId | null;
@@ -113,8 +117,10 @@ function TypedCell({
   group?: string;
   order?: number;
   hidden?: boolean;
+  well?: boolean;
 }) {
   const t = useTheme();
+  const fill = locked ? 'transparent' : well ? t.colors.surface : t.colors.raised;
   const { fontScale } = useWindowDimensions();
   const id = useId();
   const reveal = useRevealAbovePad();
@@ -195,7 +201,7 @@ function TypedCell({
         selectTextOnFocus
         maxFontSizeMultiplier={FIXED_TEXT_MAX}
         accessibilityLabel={label}
-        style={{ flex: 1, height: CELL_H, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.ink, backgroundColor: locked ? 'transparent' : t.colors.raised, borderRadius: t.radius.field }}
+        style={{ flex: 1, height: CELL_H, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.ink, backgroundColor: fill, borderRadius: t.radius.field }}
       />
     );
   }
@@ -214,7 +220,7 @@ function TypedCell({
         // A done set is locked, not disabled: its values stay full ink, only the cell's fill goes.
         textColor={color(t.colors.ink)}
         placeholderColor={color(t.colors.inkMuted)}
-        fillColor={color(locked ? 'transparent' : t.colors.raised)}
+        fillColor={color(fill)}
         accentColor={color(t.colors.accent)}
         radius={t.radius.field}
         borderWidth={t.effects.stroke}

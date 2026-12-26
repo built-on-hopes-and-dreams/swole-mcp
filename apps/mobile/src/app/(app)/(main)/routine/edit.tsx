@@ -28,7 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLiveMarkView } from '../../../../data/useMarks';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { PrimaryButton } from '../../../../ui/Button';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { ChipSelect } from '../../../../ui/ChipSelect';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { Field } from '../../../../ui/Field';
@@ -92,7 +92,6 @@ export default function RoutineEditor() {
   const seedOf = () => ({ form: formFromRoutine(own, today), version: own ? (existing?.version ?? null) : null, base: existing?.routine ?? kept.current ?? null });
   const [seed, setSeed] = useState(seedOf);
   const [form, setForm] = useState<RoutineForm>(seed.form);
-  const [problem, setProblem] = useState<FormProblem | null>(null);
   const newId = useRef(Crypto.randomUUID());
   // A reminder needs notifications: asked when it is turned on, and said plainly when they are off.
   const [allowed, setAllowed] = useState(true);
@@ -102,7 +101,6 @@ export default function RoutineEditor() {
   }, [wantsReminder]);
   const set = (patch: Partial<RoutineForm>) => {
     setForm((f) => ({ ...f, ...patch }));
-    setProblem(null);
   };
 
   const names = new Map(templates.map((r) => [r.template.id, r.template.name]));
@@ -117,7 +115,6 @@ export default function RoutineEditor() {
     const next = seedOf();
     setSeed(next);
     setForm(next.form);
-    setProblem(null);
   };
   const live = useLiveDraft(engine, { root: 'routines', key: id ? { id } : null, base: seed.version, dirty, reload });
   // An agent's work on this routine: "is editing", then what it changed (held while the form has changes).
@@ -130,30 +127,23 @@ export default function RoutineEditor() {
       .then((yes) => yes && repeat());
   });
 
-  // Saving runs a few commands; a second press meanwhile would save twice.
-  const saving = useRef(false);
-  const save = async () => {
-    if (saving.current) return;
-    const base = own ?? kept.current ?? { id: newId.current, timeZone: deviceTimeZone(), createdAt: new Date().toISOString() };
-    const r = routineFromForm(form, base, Date.now());
-    if (!r.ok) {
-      setProblem(r.problem);
-      return;
-    }
-    saving.current = true;
-    const savedId = await routines.save(r.routine, seed.base).finally(() => (saving.current = false));
+  const base = own ?? kept.current ?? { id: newId.current, timeZone: deviceTimeZone(), createdAt: new Date().toISOString() };
+  const made = routineFromForm(form, base, Date.now());
+  const save = useSave(made.ok ? null : PROBLEM_TEXT[made.problem], async () => {
+    if (!made.ok) return;
+    const savedId = await routines.save(made.routine, seed.base);
     const saved = engine.aggregate('routine', { id: savedId });
     // Its own save is not a change made elsewhere.
     setSeed({ form, version: saved ? String(saved.root.version) : null, base: saved?.value ?? null });
     allowLeave();
     if (!own || !router.canGoBack()) router.replace({ pathname: '/routine/[id]', params: { id: savedId } });
     else router.back();
-  };
-  const err = (...p: FormProblem[]) => (problem && p.includes(problem) ? PROBLEM_TEXT[problem] : null);
+  });
+  const err = (...p: FormProblem[]) => (save.tried && !made.ok && p.includes(made.problem) ? PROBLEM_TEXT[made.problem] : null);
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="routine" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={shown ? 'Edit routine' : 'New routine'} footer={<PrimaryButton label="Save routine" onPress={save} />}>
+      <Screen title={shown ? 'Edit routine' : 'New routine'} footer={<SaveButton label="Save routine" save={save} />}>
         <View style={{ gap: t.space.xl }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

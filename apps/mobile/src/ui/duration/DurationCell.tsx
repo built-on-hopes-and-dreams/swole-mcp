@@ -22,6 +22,7 @@ export function DurationCell({
   clearLabel,
   format = formatDuration,
   onCommit,
+  well,
 }: {
   sec: number | undefined;
   locked: boolean;
@@ -36,6 +37,8 @@ export function DurationCell({
   /** How a value reads on the cell (a rest reads as its clock, "60:00"). */
   format?: (sec: number) => string;
   onCommit: (sec: number | null) => void;
+  /** Sunk into a raised row, as NumberCell's. */
+  well?: boolean;
 }) {
   const t = useTheme();
   const picker = useDurationPopover();
@@ -62,7 +65,7 @@ export function DurationCell({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: t.radius.field,
-        backgroundColor: locked ? 'transparent' : pressed ? t.colors.line : t.colors.raised,
+        backgroundColor: locked ? 'transparent' : pressed ? t.colors.line : well ? t.colors.surface : t.colors.raised,
       })}
     >
       {/* Locked (a done set) keeps full ink: it is finished, not disabled. */}

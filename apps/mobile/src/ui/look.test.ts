@@ -22,7 +22,6 @@ const MAY: Record<string, string> = {
   'features/workout/WorkoutSummary.tsx': "the running workout's scoreboard",
   'features/workout/ExerciseCard.tsx': 'the outline is the state of the exercise: open, complete',
   'features/workout/MemberBadge.tsx': 'an empty place in a superset',
-  'features/workout/SetRow.tsx': 'the green that fills a done set',
   'features/workout/WorkoutTitleInput.tsx': 'the title turns into a box while it is edited',
   'features/calendar/MonthPage.tsx': 'the outline is data: today, food logged',
   'features/muscles/MuscleReadout.tsx': 'a color scale',

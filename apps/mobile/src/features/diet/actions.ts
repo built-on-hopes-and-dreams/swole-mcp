@@ -3,9 +3,9 @@
  * Undo snackbar (lifestyle principle 10, 2.10); Undo writes the previous version back as a new change
  * through the same `undo_change` agents use, whether or not the first change has been pushed yet.
  */
-import { CommandError, type CommandInput, type CommandName, type CommandOutput } from '@swole/shared';
+import { type CommandInput, type CommandName, type CommandOutput } from '@swole/shared';
 import type { Engine, GroupCommand } from '../../data/engine';
-import { notices } from '../../ui/notice/notices';
+import { notSaved } from '../../ui/notice/notSaved';
 import { snackbar } from '../../ui/snackbar/snackbar';
 import { atOnDay } from './days';
 import { cupText, type DietUnits } from './format';
@@ -31,13 +31,12 @@ export async function undoableAll(engine: Engine, commands: readonly GroupComman
  */
 export const undoChange = (engine: Engine, changeId: string) => guarded(() => engine.undo(changeId));
 
-/** A command the phone refuses says why, as a notice; anything else is a fault and throws. */
+/** A change that doesn't save says why, as a notice, whatever stopped it; null then. */
 export async function guarded<T>(fn: () => Promise<T>): Promise<T | null> {
   try {
     return await fn();
   } catch (e) {
-    if (!(e instanceof CommandError)) throw e;
-    notices.show({ key: `diet:${e.code}`, group: 'diet', title: "That didn't save", body: e.message });
+    notSaved('a change', e);
     return null;
   }
 }

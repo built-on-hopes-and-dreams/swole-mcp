@@ -20,6 +20,7 @@ on:
       - apps/mobile/src/features/muscles/**
       - apps/mobile/src/features/profile/**
       - apps/mobile/src/ui/**
+      - apps/mobile/src/app/**
       - supabase/migrations/**
       - apps/mobile/src/features/workout/**
       - scripts/device/**
@@ -42,8 +43,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each on a phone and a stack of its own: the screens, the settings, and leaving the app for hours, then updating it offline (scripts/device/away.mjs, update.mjs).
-        round: [screens, settings, away]
+        # Each on a phone and a stack of its own: the screens, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
+        # version offline, then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
+        round: [screens, settings, away, everyday]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -118,7 +120,7 @@ jobs:
           echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
           nohup bash "$RUNNER_TEMP/api.sh" &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:3000/health && break; sleep 1; done
-          cd "$GITHUB_WORKSPACE" && node --conditions=@swole/source --import tsx scripts/device/seed.mjs
+          cd "$GITHUB_WORKSPACE" && LIFESTYLE=${{ matrix.round == 'everyday' && '1' || '' }} node --conditions=@swole/source --import tsx scripts/device/seed.mjs
       - name: Hardware speed for the emulator, and small pictures for the log
         run: |
           sudo apt-get install -y -q webp

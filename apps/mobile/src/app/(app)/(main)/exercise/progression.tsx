@@ -14,7 +14,7 @@ import { REST_MAX_SEC, DEFAULT_REST_SEC, columnLabel, formatRestClock, setValues
 import { finishedRev } from '../../../../features/workout/read';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { PrimaryButton } from '../../../../ui/Button';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Checkbox } from '../../../../ui/Checkbox';
 import { DurationCell } from '../../../../ui/duration/DurationCell';
@@ -72,7 +72,6 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
   };
   const [seed, setSeed] = useState(read);
   const [f, setForm] = useState(seed.form);
-  const [tried, setTried] = useState(false);
   const set = (patch: Partial<RuleForm>) => setForm((cur) => ({ ...cur, ...patch }));
   const reload = () => {
     const next = read();
@@ -86,19 +85,15 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
   const load = loadMetricOf(ex.metrics);
   const climbs = climbsOf(ex);
   const { rule, errors } = useMemo(() => ruleOf(f, ex), [f, ex]);
+  const problem = Object.values(errors ?? {}).find((e) => e !== REQUIRED) ?? null;
+  const save = useSave(rule ? null : (problem ?? 'Fill in the empty numbers'), async () => {
+    if (rule && (await guarded(() => engine.run('set_exercise_preference', { exerciseId: ex.id, progression: rule })))) router.back();
+  });
+  const { tried } = save;
   const wrong = (field: string) => (tried ? (errors?.[field] ?? null) : null);
   const loadUnit = load ? unitFor(load, { display }, units) : null;
   const help = load === 'assistance';
 
-  const saving = useRef(false);
-  const save = async () => {
-    setTried(true);
-    if (!rule || saving.current) return;
-    saving.current = true;
-    const done = await guarded(() => engine.run('set_exercise_preference', { exerciseId: ex.id, progression: rule }));
-    saving.current = false;
-    if (done) router.back();
-  };
   const remove = async () => {
     const yes = await dialog.confirm({ title: 'Remove progression?', message: `${ex.name} goes back to its template targets.`, confirmLabel: 'Remove', tone: 'danger' });
     if (yes && (await guarded(() => engine.run('set_exercise_preference', { exerciseId: ex.id, progression: null })))) router.back();
@@ -116,7 +111,7 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title="Progression" footer={<PrimaryButton label="Save" onPress={() => void save()} />}>
+      <Screen title="Progression" footer={<SaveButton save={save} />}>
         <PageNote>{ex.name}</PageNote>
         <View style={{ gap: t.space.lg }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
@@ -132,7 +127,7 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
               onDiscard={() => router.back()}
             />
           ) : null}
-          <NextSession ex={ex} rule={rule} problem={Object.values(errors ?? {}).find((e) => e !== REQUIRED) ?? null} display={display} />
+          <NextSession ex={ex} rule={rule} problem={problem} display={display} />
 
           <FormGroup>
           <SelectField<ProgressionStyle>

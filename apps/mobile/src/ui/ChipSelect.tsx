@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 import { Chip } from './Chip';
 import { GroupRow, usePlace } from './FormGroup';
+import { useProblemInView } from './keypad/KeypadScrollView';
 import { InfoButton } from './InfoButton';
 import { Body, Label } from './Text';
 
@@ -24,10 +25,11 @@ export function ChipSelect<V extends string>({
   onChange: (value: V[]) => void;
 }) {
   const t = useTheme();
+  const problem = useProblemInView(error);
   const grouped = usePlace() !== 'none';
   return (
     <GroupRow>
-    <View style={{ gap: t.space.sm }} accessibilityLabel={label}>
+    <View ref={problem} collapsable={false} style={{ gap: t.space.sm }} accessibilityLabel={label}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         {grouped ? <Body style={{ flexShrink: 1 }}>{label}</Body> : <Label style={{ flexShrink: 1 }}>{label}</Label>}
         {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}

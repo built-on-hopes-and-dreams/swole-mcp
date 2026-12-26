@@ -7,6 +7,7 @@
  */
 import { METRICS, exerciseOwner, type Notice, type Rec } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { notSavedAs } from '../../ui/notice/notSaved';
 import { parentFkOf, referencedKey } from '../../data/writer';
 import type { createNotices } from '../../ui/notice/notices';
 
@@ -67,7 +68,7 @@ export function postAnswerNotices(engine: Engine, notices: Notices, announce: (t
         key: shown.key,
         title: shown.title,
         body: shown.body,
-        ...(shown.undo ? { onPress: () => void engine.undo(changeId).catch((e: unknown) => console.warn('[sync] undo failed:', e)) } : {}),
+        ...(shown.undo ? { onPress: () => void engine.undo(changeId).catch(notSavedAs('an undo')) } : {}),
       });
       announce(`${shown.title} ${shown.body}`);
     }

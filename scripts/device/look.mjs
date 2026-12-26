@@ -3,19 +3,8 @@
  * is listed here and pushing takes the pictures; `settings.mjs` and the other rounds check the finished thing.
  *   node scripts/device/look.mjs <folder for the pictures>
  */
-import { H, W, drag, find, go, picture, seen, sh, tap, use, wait } from './phone.mjs';
-
-const show = async (name, path, what) => {
-  go(path);
-  // One screen that isn't there costs its own picture, not the rest.
-  await find(what).catch((e) => {
-    console.log(e.message);
-    process.exitCode = 1;
-  });
-  await wait(1500);
-  picture(name);
-};
-
+import { spawn } from 'node:child_process';
+import { H, W, drag, find, go, like, picture, seen, tap, use, wait } from './phone.mjs';
 
 /** One step that fails costs its own pictures, not the rest. */
 const step = async (what, run) => {
@@ -26,20 +15,7 @@ const step = async (what, run) => {
     process.exitCode = 1;
   }
 };
-const down = (by) => drag(W * 0.015, H * 0.85, W * 0.015, H * (0.85 - by), 800);
-const up = () => drag(W * 0.015, H * 0.35, W * 0.015, H * 0.9, 300);
-const back = () => sh('input', 'keyevent', '4');
-const workout = async () => {
-  go('/workout/active');
-  await find(/^End$/);
-  await wait(1500);
-};
-
-const slideToEnd = async () => {
-  const slide = await find(/^Slide to finish$/);
-  drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 1200);
-  await wait(2500);
-};
+const card = (n) => [0, Math.max(0, n.y0 - 40), W, Math.min(H * 0.55, H - n.y0)];
 
 await use(async () => {
   go('/workout/start');
@@ -47,22 +23,46 @@ await use(async () => {
   tap(await find(/^Start workout$/));
   await find(/^End$/);
   await wait(2500);
-  await step('no name', async () => {
-    tap(await find(/./, { kind: 'EditText' }));
-    await wait(1200);
-    sh('input', 'keyevent', '123', ...Array(24).fill('67'));
-    sh('input', 'keyevent', '66');
-    await wait(1000);
+  // Done, undone, and one with a value being typed.
+  await step('two sets done', async () => {
+    for (const n of [1, 2]) {
+      tap(await find(new RegExp(`^Set ${n} done$`)));
+      await wait(1500);
+    }
   });
-  go('/profile/themes');
-  tap(await find(/^Ronin$/));
-  await wait(1500);
-  await step('a missing name', async () => {
-    await workout();
-    tap(await find(/^End$/));
-    for (let i = 0; i < 3 && !seen().some((n) => n.focused && n.kind.includes('EditText')); i++) await slideToEnd();
-    await wait(800);
-    picture('ronin-missing-name');
+  for (const theme of ['Orchid', 'Volt', 'Slate', 'Ronin']) {
+    await step(theme, async () => {
+      go('/profile/themes');
+      tap(await find(new RegExp(`^${theme}$`)));
+      await wait(1200);
+      go('/workout/active');
+      const end = await find(/^End$/);
+      await wait(1500);
+      // The clock runs on without the rest bar's movement hiding anything.
+      picture(`${theme}-rows`);
+      const row = await find(/^Set 1 done$/);
+      picture(`${theme}-rows-close`, undefined, card(row));
+      // Held and pulled left, the finger still down.
+      const y = String(Math.round(row.y));
+      const x = Math.round(W * 0.5);
+      const finger = spawn('adb', ['shell', `input motionevent DOWN ${x} ${y}; sleep 0.7; for i in 1 2 3 4 5 6 7 8; do input motionevent MOVE $((${x} - i * 32)) ${y}; done; sleep 4; input motionevent MOVE ${x} ${y}; input motionevent UP ${x} ${y}`]);
+      await wait(3500);
+      picture(`${theme}-swiped`, undefined, card(row));
+      await new Promise((r) => finger.on('exit', r));
+      await wait(1200);
+      if (theme !== 'Orchid') return;
+      const box = seen().filter((n) => n.kind.includes('EditText') && n.y > row.y + 200)[0];
+      tap(box);
+      await wait(1500);
+      picture('Orchid-typing');
+      void end;
+    });
+  }
+  await step('the form', async () => {
+    go('/exercise/edit');
+    tap(await find(/^Save$/));
+    await wait(1500);
+    picture('exercise-says-what-is-missing');
+    if (!seen().some(like(/^Give it a name$/))) throw new Error('nothing said why it did not save');
   });
-  await show('ronin-bar-no-name', '/library', /^Exercises$/);
 });

@@ -1,6 +1,7 @@
 import { createStore, type StoreApi } from 'zustand';
 import { blockOf, blocksOf, commandUuid, exerciseOwner, localIsoTime, pastSessions, readNow, startedWorkout, toLibraryEntry, type LibraryEntry, type MetricId, type Notice, type ScheduledRef, type Template, type Workout } from '@swole/shared';
 import type { Engine, RunOptions } from '../../data/engine';
+import { notSaved, notSavedAs } from '../../ui/notice/notSaved';
 import type { PlanLinkIds } from '../templates/templates';
 import { keepEqual } from '../../lib/keepEqual';
 import type { CatalogExercise } from '../exercises/types';
@@ -115,8 +116,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
   };
   const unsubscribe = engine.subscribe(WORKOUT_TABLES, refresh);
 
-  const warn = (what: string) => (e: unknown) => console.warn(`[workout] ${what} failed:`, e);
-  const run = (command: string, input: unknown, o2?: RunOptions) => engine.run(command, input, o2).catch(warn(command));
+  const run = (command: string, input: unknown, o2?: RunOptions) => engine.run(command, input, o2).catch(notSavedAs(command));
   const current = () => store.getState().workout;
   /** The last plan with a change of the phone's own made to the saved workout. */
   const keepLastPlan = (workoutId: string, patch: Partial<Workout>) => {
@@ -173,7 +173,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
         void engine
           .run<{ instanceId: string }>('add_workout_exercise', { workoutId: w.id, exerciseId: ex.id, afterId: b.exercises.at(-1)!.id }, { groupId })
           .then(({ output }) => engine.run('set_workout_superset', { workoutId: w.id, instanceIds: [...b.exercises.map((e) => e.id), output.instanceId], ...(b.superset ? { supersetId: b.key } : {}) }, { groupId }))
-          .catch(warn('adding to a superset'));
+          .catch(notSavedAs('adding to a superset'));
       }),
     replaceExercise: (instanceId, ex) => act(() => void run('replace_workout_exercise', { instanceId, exerciseId: ex.id })),
     removeExercise: (instanceId) => act(() => void run('remove_workout_exercise', { instanceId })),
@@ -195,7 +195,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
     setRoundRest: (instanceId, restSec) =>
       act(() => {
         const rests = [...roundRests(current()?.exercises ?? [], instanceId, restSec)];
-        void engine.runAll(rests.map(([setId, sec]) => ({ name: 'update_workout_set', input: { setId, restSec: sec } })), { groupId: engine.uuid() }).catch(warn('update_workout_set'));
+        void engine.runAll(rests.map(([setId, sec]) => ({ name: 'update_workout_set', input: { setId, restSec: sec } })), { groupId: engine.uuid() }).catch(notSavedAs('update_workout_set'));
       }),
     setNote: (instanceId, note) => act(() => void run('update_workout_exercise', { instanceId, note })),
     setDisplayUnit: (instanceId, metric, unit) => act(() => void run('update_workout_exercise', { instanceId, display: { [metric]: unit } })),
@@ -206,7 +206,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
     setRestAll: (instanceId, restSec) =>
       act(() => {
         const sets = current()?.exercises.find((e) => e.id === instanceId)?.sets ?? [];
-        void engine.runAll(sets.map((x) => ({ name: 'update_workout_set', input: { setId: x.id, restSec } })), { groupId: engine.uuid() }).catch(warn('update_workout_set'));
+        void engine.runAll(sets.map((x) => ({ name: 'update_workout_set', input: { setId: x.id, restSec } })), { groupId: engine.uuid() }).catch(notSavedAs('update_workout_set'));
       }),
     setSetNote: (_instanceId, setId, note) => act(() => void run('update_workout_set', { setId, note })),
     setValue: (instanceId, setId, metric, si) => act(() => setValue(instanceId, setId, metric, si)),
@@ -226,7 +226,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
         const startedAt = localIsoTime(engine.now());
         const preview = optimisticStart(engine, changeId, startedAt, template, scheduled ?? null);
         // No preview: the template isn't on the phone or was deleted, so the start would be refused. Nothing starts, and the screen never waits on it blank.
-        if (!preview) return warn('start_workout')(new Error(`No template with id ${template?.id} on this phone`));
+        if (!preview) return notSaved('start_workout', new Error(`No template with id ${template?.id} on this phone`));
         pendingStart = preview;
         store.setState({ starting: true, workout: pendingStart });
         void run('start_workout', { templateId: template?.id ?? null, scheduled: scheduled ?? null, startedAt }, { changeId }).finally(() => {
@@ -249,7 +249,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
           { name: 'update_workout_set', input: { setId, values: { duration: sec } } },
           { name: 'complete_workout_set', input: { setId, done: true, doneAt: localIsoTime(new Date(atMs)) } },
         ];
-        void engine.runAll(steps, { groupId: engine.uuid() }).catch(warn('timing a set'));
+        void engine.runAll(steps, { groupId: engine.uuid() }).catch(notSavedAs('timing a set'));
       }),
     rename: (name) => {
       const w = current();
@@ -290,7 +290,7 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
         });
         return saved;
       } catch (e) {
-        warn('finish_workout')(e);
+        notSaved('finish_workout', e);
         return null;
       }
     },

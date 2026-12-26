@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings` or `away`.
+# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings`, `away` or `everyday`.
 out="$RUNNER_TEMP/device"
 case "$1" in
-  away)
-    failed=0
-    node scripts/device/away.mjs "$out/away" || failed=1
-    node scripts/device/update.mjs "$out/update" || failed=1
-    exit $failed
+  away) node scripts/device/away.mjs "$out/away" ;;
+  everyday)
+    # On the phone the update left: what an earlier version had, carried over, then a month of the server's.
+    node scripts/device/update.mjs "$out/update" || exit 1
+    node scripts/device/everyday.mjs "$out/everyday"
     ;;
   settings)
     # A page that stopped answering would fail everything after it.

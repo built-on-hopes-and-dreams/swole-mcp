@@ -11,7 +11,7 @@ import { VoiceNote } from '../../../../features/workout/TimerSheets';
 import { useVoice } from '../../../../features/workout/timers';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { PrimaryButton } from '../../../../ui/Button';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { DurationField } from '../../../../ui/DurationField';
 import { formatDuration } from '../../../../ui/duration/format';
@@ -50,7 +50,6 @@ export default function TimerEdit() {
   };
   const [seed, setSeed] = useState(read);
   const [f, setForm] = useState<Form>(seed.form);
-  const [tried, setTried] = useState(false);
   const set = (patch: Partial<Form>) => setForm((cur) => ({ ...cur, ...patch }));
   const reload = () => {
     const next = read();
@@ -70,18 +69,14 @@ export default function TimerEdit() {
   const down = f.direction === 'down';
   const says = down && f.durationSec === null ? [] : cuesOf(f, f.durationSec);
 
-  const saving = useRef(false);
-  const save = async () => {
-    setTried(true);
-    if (nameError || checked.size || saving.current) return;
-    saving.current = true;
+  const save = useSave(nameError ?? [...checked.values()][0] ?? null, async () => {
     const form = { ...f, name: f.name.trim(), checkpoints: [...f.checkpoints].sort((a, b) => a.atSec - b.atSec) };
     // One deleted elsewhere and kept here is made again.
     const exists = editing && engine.aggregate('timer', { id: editing });
     const done = await guarded(() => (exists ? engine.run('update_timer', { timerId: editing, ...form }) : engine.run('create_timer', form)));
-    saving.current = false;
     if (done) router.back();
-  };
+  });
+  const { tried } = save;
   const remove = async () => {
     if (!editing) return;
     const yes = await dialog.confirm({ title: `Delete ${seed.form.name}?`, message: 'Exercises timed with it ask for another the next time.', confirmLabel: 'Delete', tone: 'danger' });
@@ -90,7 +85,7 @@ export default function TimerEdit() {
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="timer" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={editing ? 'Edit timer' : 'New timer'} footer={<PrimaryButton label="Save" onPress={() => void save()} />}>
+      <Screen title={editing ? 'Edit timer' : 'New timer'} footer={<SaveButton save={save} />}>
         <View style={{ gap: t.space.lg }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

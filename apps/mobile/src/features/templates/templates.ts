@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createStore, type StoreApi } from 'zustand';
 import { aggregateTables, templateEdits, uniqueTemplateName, workoutExerciseSchema, type Plan, type Template, type TemplateDraftContent, type WorkoutExercise } from '@swole/shared';
 import type { Engine, GroupCommand } from '../../data/engine';
+import { notSaved, notSavedAs } from '../../ui/notice/notSaved';
 import { createPlanActions, type PlanActions, type PrefLookup } from '../workout/planEdits';
 
 /**
@@ -111,7 +112,6 @@ const draftOf = (t: Template, version: string): TemplateDraft => ({
   base: contentOf(t),
 });
 const SAVE_DEBOUNCE_MS = 300;
-const warn = (what: string) => (e: unknown) => console.warn(`[templates] ${what} failed:`, e);
 
 export function createTemplateStore(engine: Engine, o: { now?: () => string; /** Saved units and rest for an exercise added to a template. */ prefs?: PrefLookup } = {}): TemplateStore {
   const now = o.now ?? (() => new Date().toISOString());
@@ -132,10 +132,10 @@ export function createTemplateStore(engine: Engine, o: { now?: () => string; /**
     get,
     live,
     uniqueName,
-    remove: (id) => void engine.run('delete_template', { templateId: id }).catch(warn('delete')),
+    remove: (id) => void engine.run('delete_template', { templateId: id }).catch(notSavedAs('a template')),
     usedBy: async (id) =>
       (await engine.run('delete_template', { templateId: id }, { dryRun: true })).notices.filter((n) => n.code === 'used_by_routine').map((n) => String(n.detail?.routineName)),
-    restore: (id) => void engine.run('restore_template', { templateId: id }).catch(warn('restore')),
+    restore: (id) => void engine.run('restore_template', { templateId: id }).catch(notSavedAs('a template')),
     duplicate: async (id) => (await engine.run<{ template: { id: string } }>('copy_template', { templateId: id })).output.template.id,
     fromPlan: async (plan, name, first = []) => {
       const [create] = templateEdits('', null, { name, note: '', exercises: plan.exercises });
@@ -260,7 +260,7 @@ function createTemplateEditor(engine: Engine, templates: Omit<TemplateStore, 'ed
         const edits = templateEdits(d.id, d.isNew ? null : d.base, content, { restore }).map((e) => ({ name: e.command, input: e.input }));
         for (const r of await engine.runAll(edits, { groupId })) id ??= (r.output as { template?: { id: string } }).template?.id ?? null;
       } catch (e) {
-        warn('save')(e);
+        notSaved('a template', e);
         return { ok: false, reason: 'failed' };
       }
       const template = id ? templates.get(id)?.template : null;

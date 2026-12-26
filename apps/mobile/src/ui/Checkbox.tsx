@@ -25,14 +25,18 @@ export function Checkbox({
   label,
   size = CHECKBOX,
   tone = 'success',
+  round = false,
 }: {
   checked: boolean;
   onPress: () => void;
   label: string;
   size?: number;
   tone?: 'success' | 'done';
+  /** A circle, for the end of a pill. */
+  round?: boolean;
 }) {
   const t = useTheme();
+  const radius = round ? size / 2 : t.radius.sm;
   const fillColor = tone === 'done' ? t.colors.done : t.colors.success;
   const tickColor = tone === 'done' ? t.colors.onDone : t.colors.onSuccess;
   const on = useSharedValue(checked ? 1 : 0);
@@ -87,7 +91,7 @@ export function Checkbox({
       style={({ pressed }) => ({
         width: size,
         height: size,
-        borderRadius: t.radius.sm,
+        borderRadius: radius,
         borderWidth: t.effects.stroke,
         // Once confirmed, the border matches the fill, so no grey hairline shows at the corners.
         borderColor: checked ? fillColor : pressed ? t.colors.ink : t.colors.edge,
@@ -99,7 +103,7 @@ export function Checkbox({
       {/* The checked look, over the unchecked box: fill and border in the tone's colour. */}
       <Animated.View
         pointerEvents="none"
-        style={[{ position: 'absolute', top: -t.effects.stroke, left: -t.effects.stroke, right: -t.effects.stroke, bottom: -t.effects.stroke, borderRadius: t.radius.sm, backgroundColor: fillColor }, fill]}
+        style={[{ position: 'absolute', top: -t.effects.stroke, left: -t.effects.stroke, right: -t.effects.stroke, bottom: -t.effects.stroke, borderRadius: radius, backgroundColor: fillColor }, fill]}
       />
       <Animated.View pointerEvents="none" style={tick}>
         <Glyph name="check" size={size * 0.62} color={tickColor} />

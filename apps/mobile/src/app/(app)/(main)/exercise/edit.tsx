@@ -5,6 +5,7 @@ import {
   BODY_SHARES,
   CATEGORIES,
   CUSTOM_METRICS,
+  EXERCISE_METRICS_MAX,
   EQUIPMENT,
   MOVEMENT_PATTERNS,
   MUSCLE_TOP_LEVEL_GROUP_IDS,
@@ -35,12 +36,13 @@ import { FormGroup, GroupRow } from '../../../../ui/FormGroup';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Section } from '../../../../ui/Section';
 import { Label } from '../../../../ui/Text';
+import { guarded } from '../../../../features/diet/actions';
 import { useExercise, useExercises } from '../../../../features/exercises/catalog';
 import { sameNamed } from '../../../../features/exercises/search';
 import { planTargetOf, usePlanTarget } from '../../../../features/workout/planTarget';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
-import { PrimaryButton } from '../../../../ui/Button';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { TextButton } from '../../../../ui/TextButton';
 import { ChipChoice, ChipSelect } from '../../../../ui/ChipSelect';
 import { Field } from '../../../../ui/Field';
@@ -209,7 +211,6 @@ export default function EditExercise() {
   const live = useLiveDraft(engine, { root: 'exercises', key: liveId ? { id: liveId } : null, base: seed.version, dirty, reload });
   // An agent's work on this exercise: "is editing", then what it changed (held while the form has changes).
   const agent = useLiveMarkView(marks, 'exercises', liveId, dirty);
-  const [tried, setTried] = useState(false);
 
   const all = useExercises();
   // The assistant's fill for a new exercise from its name (ADR 0027): each field goes in as it
@@ -241,16 +242,11 @@ export default function EditExercise() {
   const columns = metrics.length ? columnsFromPick({ metrics, body }).metrics : [];
   // Shown at once, not only after Save: a ticked column the body choice can't keep is never lost quietly.
   const droppedError = droppedMetrics({ metrics, body }).length > 0 ? 'Assistance needs the exercise to lift your body weight: pick how much above, or untick it' : null;
-  const metricsError = droppedError ?? (columns.length === 0 ? 'Pick at least one thing to log' : null);
+  const metricsError = droppedError ?? (columns.length === 0 ? 'Pick at least one thing to log' : columns.length > EXERCISE_METRICS_MAX ? `Pick up to ${EXERCISE_METRICS_MAX} things to log` : null);
   const shownCategories = categories ?? columnsFromPick({ metrics, body }).categories;
   const into = params.replace ? 'Save and replace' : params.add ? 'Save and add' : 'Save';
 
-  // Saving runs a few commands; a second press meanwhile would save a second copy.
-  const saving = useRef(false);
-  const save = async () => {
-    setTried(true);
-    if (nameError || muscleError || metricsError || saving.current) return;
-    saving.current = true;
+  const save = useSave(nameError ?? metricsError ?? muscleError, async () => {
     const saved = await library.saveCustom({
       id: own?.id,
       name: name.trim(),
@@ -263,7 +259,7 @@ export default function EditExercise() {
       movementPattern: pattern,
       muscles: exact ?? undefined,
       categories: categories ?? undefined,
-    }, seed.base).finally(() => (saving.current = false));
+    }, seed.base);
     // Its own save is not a change made elsewhere.
     setSeed({ form: formState, version: versionOf(saved.id), base: library.own(saved.id) });
     const ex = library.get(saved.id);
@@ -271,7 +267,8 @@ export default function EditExercise() {
     if (ex && params.replace) actions.replaceExercise(params.replace, ex);
     else if (ex && params.add) actions.addExercise(ex, params.superset);
     router.back();
-  };
+  });
+  const { tried } = save;
 
   const remove = async () => {
     if (!own) return;
@@ -282,13 +279,12 @@ export default function EditExercise() {
       tone: 'danger',
     });
     if (!yes) return;
-    await library.deleteCustom(own.id);
-    router.back();
+    if (await guarded(() => library.deleteCustom(own.id).then(() => true))) router.back();
   };
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={own ? 'Edit exercise' : 'New exercise'} about="Only you see it." footer={<PrimaryButton label={into} onPress={save} />}>
+      <Screen title={own ? 'Edit exercise' : 'New exercise'} about="Only you see it." footer={<SaveButton label={into} save={save} />}>
         <View style={{ gap: t.space.xl }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
             <ChangedElsewhere

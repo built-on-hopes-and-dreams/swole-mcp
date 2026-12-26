@@ -102,7 +102,7 @@ test('an Undo refused because the rows changed since says why, and throws nothin
   await engine.run('update_food_entry', { entryId: e.id, version: e.version, amount: 80 }); // an agent's edit, say
   const undo = snackbar.getState().snack!.undo;
   assert.equal(await undo(), null);
-  assert.equal(notices.getState().queue[0]?.key, 'diet:conflict');
+  assert.equal(notices.getState().queue[0]?.body, 'It was changed somewhere else in the meantime. Open it again to see how it is now.');
   assert.equal((await dayOf(engine)).entries.length, 1, 'the edit stays');
 });
 
@@ -333,7 +333,7 @@ test('editing a proposal saves the new plan and deletes the proposal as one chan
   notices.clear();
   assert.equal(await savePlan(engine, input, proposal.id), null);
   assert.equal((await plans()).history.length, 0, 'nothing saved');
-  assert.equal(notices.getState().queue[0]?.key, 'diet:not_found');
+  assert.equal(notices.getState().queue[0]?.body, 'It was deleted in the meantime.');
   const again = ((await engine.run('set_nutrition_plan', { ...input, targets: { ...input.targets, rest: d(1000) } })).output as CommandOutput<'set_nutrition_plan'>).plan;
   assert.equal((await savePlan(engine, input, again.id))?.status, 'active');
   const after = await plans();

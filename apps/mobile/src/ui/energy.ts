@@ -42,6 +42,20 @@ export const cardLook = (t: Theme, pressed = false): ViewStyle => ({
   boxShadow: lift(t),
 });
 
+/**
+ * A raised pill of drawn glass on a card, for rows that scroll and slide by the dozen (ADR 0082): light falling from
+ * its top edge, a thin rim and a small shadow, with nothing blurred, so it costs no more than a plain fill. `lit`: a
+ * colour in the glass (a done set's green).
+ */
+export const glassRow = (t: Theme, radius: number, lit?: string): ViewStyle => ({
+  borderRadius: radius,
+  backgroundColor: t.colors.raised,
+  backgroundImage: lit ? `linear-gradient(180deg, ${withAlpha(lit, t.effects.doneTint.from)}, ${withAlpha(lit, t.effects.doneTint.to)})` : `linear-gradient(180deg, ${t.colors.glass}, transparent)`,
+  borderWidth: t.effects.hairline,
+  borderColor: lit ? withAlpha(lit, t.effects.typeBox.border) : t.colors.glassEdge,
+  boxShadow: `0 ${t.effects.rowLift.drop}px ${t.effects.rowLift.blur}px ${t.colors.shade}, inset 0 1px 0 ${t.colors.glassEdge}`,
+});
+
 /** Light thrown around a lit thing, in the theme's glow colour, at one of the theme's glow sizes. */
 export const glow = (t: Theme, size: keyof Theme['effects']['glow']): ViewStyle => ({ boxShadow: `0 0 ${t.effects.glow[size]}px ${t.colors.glow}` });
 

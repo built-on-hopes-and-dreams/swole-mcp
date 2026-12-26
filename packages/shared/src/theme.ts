@@ -119,11 +119,10 @@ export interface ThemeTokens {
     elevation: { drop: number; blur: number };
     /** Thickness of a progress rail: the active workout's exercise rail. */
     rail: number;
-    /**
-     * A done set row's gradient (ADR 0042): `colors.done` at the `from` share (0–1) under the set
-     * number, rising to the `to` share at the checkbox.
-     */
+    /** The done colour in a done set's glass (0–1): its share at the top edge, where the light falls, and at the foot. */
     doneTint: { from: number; to: number };
+    /** How far a raised row stands off its card: its shadow's drop and blur, px. */
+    rowLift: { drop: number; blur: number };
     /** How strongly the app is blurred behind a sheet, over the scrim (0–100). */
     backdropBlur: number;
     /** The share (0–1) of the scrim that a layer over another layer adds: a list open in a sheet. */

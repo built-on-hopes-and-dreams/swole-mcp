@@ -1,4 +1,5 @@
 import type { ComponentRef, PropsWithChildren, ReactNode, Ref } from 'react';
+import { useProblemInView } from './keypad/KeypadScrollView';
 import { View, type TextStyle, type ViewStyle } from 'react-native';
 import { useTheme, type Theme } from '../theme/ThemeProvider';
 import { GroupRow, useNameColumn, usePlace } from './FormGroup';
@@ -44,6 +45,7 @@ export function FieldFrame({
   boxRef?: Ref<ComponentRef<typeof View>>;
 }>) {
   const t = useTheme();
+  const problem = useProblemInView(error);
   const place = usePlace();
   const column = useNameColumn();
   const beside = place === 'group' && column !== null;
@@ -70,7 +72,7 @@ export function FieldFrame({
   if (beside)
     return (
       <GroupRow>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+        <View ref={problem} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
           <View style={trailing ? { flex: 1 } : about ? { minWidth: column, maxWidth: column + ABOUT_W } : { width: column }}>
             {name}
             {right}
@@ -81,7 +83,7 @@ export function FieldFrame({
       </GroupRow>
     );
   const stacked = (
-    <View style={{ gap: t.space.xs }}>
+    <View ref={problem} collapsable={false} style={{ gap: t.space.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         {name}
         {right}

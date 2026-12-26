@@ -1,10 +1,11 @@
 import { memo, useEffect, useMemo } from 'react';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { Pressable, View } from 'react-native';
-import { UNITS, inSentence, setName, setType, withAlpha, type MetricId, type ResolvedUnits, type SetTypeId, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { UNITS, inSentence, setName, setType, type MetricId, type ResolvedUnits, type SetTypeId, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { Checkbox } from '../../ui/Checkbox';
 import { CELL_H, FIXED_TEXT_MAX, TWO_LINE_TEXT_MAX } from '../../ui/cellSize';
+import { glassRow } from '../../ui/energy';
 import { Dimmed } from '../../ui/focus/FocusDim';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { NumberCell, cellText } from '../../ui/NumberCell';
@@ -30,10 +31,15 @@ import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { NO_LIVE_RECORDS } from '../performance/live';
 import { SetPerformanceSheet } from '../performance/SetPerformance';
 
-/** Set number and checkbox are squares the height of a cell; one gap between everything in a row. */
+/** Set number and checkbox are as wide as a cell is high; one gap between everything in a row. */
 export const INDEX_W = CELL_H;
 export const CHECK_W = CELL_H;
 export const ROW_GAP = 8;
+/** The rim of glass around a row's cells: with it, the round check sits in the row's round end as one shape. */
+export const ROW_RIM = 4;
+export const ROW_H = CELL_H + 2 * ROW_RIM;
+/** So a row of one line is a pill, and one with a note keeps the same corners. */
+const ROW_RADIUS = ROW_H / 2;
 
 /** The column after the values: the tick, in a live workout only. */
 export const hasEndColumn = (ed: ReturnType<typeof usePlanEditor>) => ed.mode === 'live';
@@ -183,25 +189,9 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
   const row = (
     <LiveMark field={planFields(ed.plan).set(s.id)} active={!hidden}>
       <Dimmed owner={s.id}>
+        {/* A raised pill of glass, the note in it too; green once the set is done (ADR 0082). */}
+        <View style={[glassRow(t, ROW_RADIUS, locked ? t.colors.done : undefined), { padding: ROW_RIM - t.effects.hairline }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP }}>
-          {/* A done row is green, faint under the set number and deepest at the checkbox. The tint
-              is its own clipped layer, rounded as the checkbox is, so every done row has the same
-              corners whatever else the row draws (ADR 0042, 0045). */}
-          {locked ? (
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                borderRadius: t.radius.field,
-                overflow: 'hidden',
-                backgroundImage: `linear-gradient(90deg, ${withAlpha(t.colors.done, t.effects.doneTint.from)}, ${withAlpha(t.colors.done, t.effects.doneTint.to)})`,
-              }}
-            />
-          ) : null}
           {/* Set box (ADR 0039, look restored in 0040): one plain button, as the set number always
               looked, holding the set's number or letter in its type's colour and, under it, the
               rest after the set. Tap for the set's options (type, rest, note); hold and slide for
@@ -222,7 +212,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderRadius: t.radius.field,
-                  backgroundColor: pressed ? t.colors.raised : 'transparent',
+                  backgroundColor: pressed ? t.colors.line : 'transparent',
                 })}
               >
                 <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={TWO_LINE_TEXT_MAX} style={{ color: typeColor, fontSize: 15, lineHeight: 18 }}>
@@ -249,6 +239,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
               );
             return (
               <NumberCell
+                well
                 key={`${m}:${unit}`}
                 si={s.values[m]}
                 unit={unit}
@@ -265,7 +256,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
           })}
           {live ? (
             <View style={{ width: CHECK_W }}>
-              <Checkbox checked={locked} onPress={toggle} label={`${setName(s.type, label)} done`} size={CELL_H} tone="done" />
+              <Checkbox checked={locked} onPress={toggle} label={`${setName(s.type, label)} done`} size={CELL_H} tone="done" round />
             </View>
           ) : null}
         </View>
@@ -276,6 +267,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
             </Body>
           </Pressable>
         ) : null}
+        </View>
       </Dimmed>
     </LiveMark>
   );
@@ -284,6 +276,7 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
     <>
       {a ? (
         <SwipeToDelete
+          radius={ROW_RADIUS}
           confirm={() =>
             dialog.confirm({
               title: `Delete ${inSentence(setName(s.type, label))}?`,

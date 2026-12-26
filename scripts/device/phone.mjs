@@ -109,7 +109,8 @@ export async function type(nth, text) {
     const b = box();
     if (b?.focused) {
       if (b.text) sh('input', 'keyevent', '123', ...Array(b.text.length + 2).fill('67'));
-      sh('input', 'text', text);
+      // `input text` writes a space as %s.
+      sh('input', 'text', text.replaceAll(' ', '%s'));
       await wait(900);
       // A password shows as dots, as many as there are letters, the last one plain for a moment.
       const got = box()?.text ?? '';
@@ -203,3 +204,9 @@ export async function use(round, who = LIFTER) {
 
 /** The phone's log lines so far that match. */
 export const logged = (what) => adb(['logcat', '-d'], { encoding: 'utf8' }).split('\n').filter((l) => what.test(l));
+
+/** The phone's connections, all of them: the way to this machine's own servers does not go through its network. */
+export const network = (on) => {
+  for (const kind of ['wifi', 'data']) sh('svc', kind, on ? 'enable' : 'disable');
+  for (const port of [3000, 54321]) adb(on ? ['reverse', `tcp:${port}`, `tcp:${port}`] : ['reverse', '--remove', `tcp:${port}`]);
+};

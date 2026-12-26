@@ -3,23 +3,18 @@
  * the app starts on the file that version left on the phone (apps/mobile/test/fixtures, made by its own code, the
  * lifter's id put in), and must open on what was in it. Back online, what was never sent reaches the server.
  *   node scripts/device/update.mjs <folder for the pictures>
- * DB_URL is the local database. After away.mjs: the lifter is signed in.
+ * DB_URL is the local database.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { LIFTER } from './lifter.mjs';
-import { APP, find, go, like, open, picture, push, restarted, seen, sh, since, use, wait, words } from './phone.mjs';
+import { APP, find, go, like, network, open, picture, push, restarted, seen, sh, since, use, wait, words } from './phone.mjs';
 
 const faults = [];
 const server = (q) => execFileSync('psql', [process.env.DB_URL, '-At', '-c', q], { encoding: 'utf8' }).trim();
 const root = (command) => sh('su', '0', 'sh', '-c', `'${command}'`);
-const network = (on) => {
-  for (const kind of ['wifi', 'data']) sh('svc', kind, on ? 'enable' : 'disable');
-  // The way to this machine's own servers does not go through the phone's network.
-  for (const port of [3000, 54321]) execFileSync('adb', on ? ['reverse', `tcp:${port}`, `tcp:${port}`] : ['reverse', '--remove', `tcp:${port}`]);
-};
 
 await use(async () => {
   const id = server(`select id from auth.users where email = '${LIFTER.email}'`);

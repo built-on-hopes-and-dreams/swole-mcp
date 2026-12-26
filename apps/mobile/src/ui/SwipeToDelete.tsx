@@ -26,8 +26,9 @@ export function SwipeToDelete({
   confirm,
   onDelete,
   enabled = true,
+  radius,
   children,
-}: PropsWithChildren<{ confirm: () => Promise<boolean>; onDelete: () => void; enabled?: boolean }>) {
+}: PropsWithChildren<{ confirm: () => Promise<boolean>; onDelete: () => void; enabled?: boolean; /** The row's own corners: the delete button under it has the same, and a row on its way out is cut to them. */ radius: number }>) {
   const t = useTheme();
   const x = useSharedValue(0);
   const hold = useSharedValue(0); // 0 → 1 while holding still
@@ -77,7 +78,6 @@ export function SwipeToDelete({
   // also takes the accent tint behind its content, which sets it off from the panel and leaves its
   // raised input cells standing out (ADR 0045).
   const panelFill = t.colors.surface;
-  const radius = t.radius.field;
   const row = useAnimatedStyle(() => {
     const up = Math.max(hold.value, lifted.value);
     return {
@@ -94,9 +94,12 @@ export function SwipeToDelete({
     };
   });
   const underlay = useAnimatedStyle(() => ({ opacity: x.value < 0 ? 1 : 0 }));
+  // Cut to the row's own place, and so its rounded ends, only while it is out of it: at rest its shadow and marks may stand out.
+  const place = useAnimatedStyle(() => ({ overflow: x.value !== 0 ? 'hidden' : 'visible' }));
 
   return (
-    <View
+    <Animated.View
+      style={[{ borderRadius: radius }, place]}
       accessibilityActions={enabled ? [{ name: 'delete', label: 'Delete' }] : undefined}
       onAccessibilityAction={(e) => {
         if (e.nativeEvent.actionName === 'delete') void ask();
@@ -112,12 +115,11 @@ export function SwipeToDelete({
         </Animated.View>
       </Animated.View>
       <GestureDetector gesture={pan}>
-        {/* Rounded as a set row's checkbox is, lifted or not, so the row never shows a square corner. */}
         <Animated.View style={[{ borderRadius: radius }, row]}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.accentSoft, borderRadius: radius }, liftTint]} />
           {children}
         </Animated.View>
       </GestureDetector>
-    </View>
+    </Animated.View>
   );
 }

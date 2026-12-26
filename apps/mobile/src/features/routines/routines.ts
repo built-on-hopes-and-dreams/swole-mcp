@@ -1,5 +1,6 @@
 import { aggregateTables, doneOccurrences, routineEdits, type DoneOccurrences, type Routine, type ScheduledWorkout } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { notSavedAs } from '../../ui/notice/notSaved';
 
 /**
  * Workout routines on the phone (ADR 0025): read from their rows, every change a command (ADR 0048).
@@ -49,7 +50,6 @@ export function scheduledWorkouts(engine: Engine, routineId?: string): Map<strin
 }
 
 export function createRoutineStore(engine: Engine): RoutineStore {
-  const warn = (what: string) => (e: unknown) => console.warn(`[routines] ${what} failed:`, e);
   const get = (id: string): StoredRoutine | null => {
     const e = engine.aggregate('routine', { id });
     return e ? { routine: e.value, deleted: e.root.archived_at != null, version: String(e.root.version) } : null;
@@ -73,8 +73,8 @@ export function createRoutineStore(engine: Engine): RoutineStore {
       for (const r of await engine.runAll(edits, { groupId })) id ??= (r.output as { routine?: { id: string } }).routine?.id ?? null;
       return id!;
     },
-    end: (id) => void engine.run('end_routine', { routineId: id }).catch(warn('end')),
-    remove: (id) => void engine.run('delete_routine', { routineId: id }).catch(warn('delete')),
-    restore: (id) => void engine.run('restore_routine', { routineId: id }).catch(warn('restore')),
+    end: (id) => void engine.run('end_routine', { routineId: id }).catch(notSavedAs('a routine')),
+    remove: (id) => void engine.run('delete_routine', { routineId: id }).catch(notSavedAs('a routine')),
+    restore: (id) => void engine.run('restore_routine', { routineId: id }).catch(notSavedAs('a routine')),
   };
 }

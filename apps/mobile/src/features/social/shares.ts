@@ -1,5 +1,6 @@
 import type { Share, ShareKind } from '@swole/shared';
 import type { Engine } from '../../data/engine';
+import { notSavedAs } from '../../ui/notice/notSaved';
 import { useLocal } from '../../data/hooks';
 import { useUserScope } from '../../user/UserScope';
 
@@ -29,7 +30,7 @@ export interface ShareStore {
 export function createShareStore(engine: Engine): ShareStore {
   return {
     create: async (input) => (await engine.run<{ shareId: string }>('create_share', input)).output.shareId,
-    remove: (id) => void engine.run('delete_share', { shareId: id }).catch((e: unknown) => console.warn('[shares] delete failed:', e)),
+    remove: (id) => void engine.run('delete_share', { shareId: id }).catch(notSavedAs('a share')),
   };
 }
 

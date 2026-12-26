@@ -1,4 +1,4 @@
-import { createContext, use, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { createContext, use, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewProps, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
@@ -17,6 +17,20 @@ export interface Reveal {
   showBlock: (block: Target) => void;
 }
 const RevealContext = createContext<Reveal | null>(null);
+const ProblemContext = createContext<((field: Target) => void) | null>(null);
+/**
+ * A field that turns out wrong is brought into view, the topmost first when several do at once (a Save pressed at
+ * the foot of a long form): what is wrong is never off the screen (ADR 0081). Put the ref on the field's outer view.
+ */
+export function useProblemInView(error: string | null | undefined) {
+  const report = use(ProblemContext);
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const wrong = !!error;
+  useEffect(() => {
+    if (wrong) report?.(ref.current);
+  }, [wrong, report]);
+  return ref;
+}
 /** For keypad fields: keep me in view above the pad (null outside a KeypadScrollView). */
 export const useRevealAbovePad = () => use(RevealContext);
 
@@ -47,6 +61,7 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
   const padH = host?.height ?? 0;
   const open = host?.open ?? false;
   const margin = t.space.lg;
+  const foot = typeof props.bottomOffset === 'number' ? props.bottomOffset : 0;
   const none = useSharedValue(0);
   const shown = host?.shown ?? none;
   // Full height the moment the pad opens (so the reveal below is never clamped); shrinks with the
@@ -62,7 +77,8 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
         frame.current?.measureInWindow((_lx, listTop, _lw, listH) =>
           field?.measureInWindow((_x, fy, _w, fh) => {
             const top = listTop + covered + margin;
-            const bottom = Math.min(listTop + listH, win.height - padH) - margin;
+            // A floating footer lies over the list's end; a block must clear it to be seen.
+            const bottom = Math.min(listTop + listH, win.height - padH) - (block ? Math.max(margin, foot) : margin);
             let by = 0;
             if (fy < top) by = fy - top;
             // A block taller than the view stops with its top at the top.
@@ -82,10 +98,29 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
         if (shownAt.current !== y.current) show(field);
       },
     };
-  }, [covered, margin, padH, rises, t.motion.base, win.height]);
+  }, [covered, foot, margin, padH, rises, t.motion.base, win.height]);
+
+  const showBlock = useRef(reveal.showBlock);
+  showBlock.current = reveal.showBlock;
+  const wrong = useRef<Target[]>([]);
+  const [report] = useState(() => (field: Target) => {
+    if (wrong.current.push(field) > 1) return;
+    requestAnimationFrame(() => {
+      const fields = wrong.current;
+      wrong.current = [];
+      let left = fields.length;
+      let first: { y: number; field: Target } | null = null;
+      const measured = (field: Target, y: number) => {
+        if (field && (!first || y < first.y)) first = { y, field };
+        if (--left === 0 && first) showBlock.current(first.field);
+      };
+      for (const f of fields) if (f) f.measureInWindow((_x, y) => measured(f, y)); else measured(null, 0);
+    });
+  });
 
   return (
     <PageMovesContext value={moves}>
+      <ProblemContext value={report}>
       <RevealContext value={reveal}>
         <View ref={frame} collapsable={false} style={{ flex: 1 }}>
           <KeyboardAwareScrollView
@@ -110,6 +145,7 @@ export function KeypadScrollView({ children, onScroll, onContentSizeChange, rise
           </KeyboardAwareScrollView>
         </View>
       </RevealContext>
+      </ProblemContext>
     </PageMovesContext>
   );
 }

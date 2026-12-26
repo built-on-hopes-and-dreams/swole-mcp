@@ -13,7 +13,7 @@ import { useFoodMeaning } from '../../../../features/diet/useFoodMeaning';
 import { today } from '../../../../features/diet/days';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
-import { PrimaryButton } from '../../../../ui/Button';
+import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
 import { Collapsible } from '../../../../ui/Collapsible';
@@ -137,61 +137,52 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
   const live = useLiveDraft(engine, { root: 'foods', key: own ? { id: own.id } : null, base: seed.version, dirty, reload });
   const agent = useLiveMarkView(marks, 'foods', own?.id ?? null, dirty);
   const [more, setMore] = useState(false);
-  const [tried, setTried] = useState(false);
   const set = <K extends keyof Form>(key: K, v: Form[K]) => setForm((f) => ({ ...f, [key]: v }));
   const recipe = form.kind === 'recipe';
   const read = new Set(draft?.read ?? []);
 
   const nameError = !form.name.trim() ? 'Give it a name' : null;
   const energyError = !recipe && form.values.energy_j == null ? 'Energy is needed' : null;
-  const barcodeError = form.barcode && !/^[0-9]{8,14}$/.test(form.barcode) ? '8 to 14 digits' : null;
-  const recipeError = recipe ? (!form.ingredients.length ? 'Add an ingredient' : form.cooked === 'yield' ? (!form.yieldG ? 'Weigh the cooked pot' : null) : !form.servings ? 'How many servings' : null) : null;
-  const errors = [nameError, energyError, barcodeError, recipeError].filter(Boolean);
+  const barcodeError = form.barcode && !/^[0-9]{8,14}$/.test(form.barcode) ? 'A barcode has 8 to 14 digits' : null;
+  const recipeError = recipe ? (!form.ingredients.length ? 'Add at least one ingredient' : form.cooked === 'yield' ? (!form.yieldG ? 'Weigh the cooked pot' : null) : !form.servings ? 'Say how many servings it makes' : null) : null;
 
-  const saving = useRef(false);
-  const save = async () => {
-    setTried(true);
-    if (errors.length || saving.current) return;
-    saving.current = true;
-    try {
-      const fields = {
-        name: form.name.trim(),
-        brand: form.brand.trim() || null,
-        barcode: form.barcode || null,
-        portions: form.portions.filter((p) => p.label.trim() && p.basisAmount > 0).map((p) => ({ measureId: p.measureId, label: p.label.trim(), basisAmount: p.basisAmount })),
-        ...(recipe
-          ? { ingredients: form.ingredients.map((i) => ({ foodId: i.foodId, amount: i.amount })), ...(form.cooked === 'yield' ? { yieldG: form.yieldG! } : { servings: form.servings! }) }
-          : { basis: { amount: form.basisAmount, unit: form.basisUnit }, values: form.values }),
-      };
-      if (!own) {
-        const source = copyOf ? 'copy' : (draft?.source ?? 'own');
-        const r = await guarded(() => engine.run('create_food', { kind: form.kind, ...fields, source, sourceRef: copyOf?.id ?? draft?.sourceRef ?? null }));
-        if (!r) return;
-        // A scanned food, once checked and saved, goes on to how much was eaten (D-4).
-        if (draft) router.replace({ pathname: '/diet/portion', params: { food: (r.output as CommandOutput<'create_food'>).food.id, origin: draft.source === 'off' ? 'barcode' : 'label' } });
-        else router.back();
-        return;
-      }
-      const before = own.current.revision;
-      const r = await guarded(() => engine.run('update_food', { foodId: own.id, version: seed.version ?? undefined, ...fields }));
+  const save = useSave(nameError ?? energyError ?? barcodeError ?? recipeError, async () => {
+    const fields = {
+      name: form.name.trim(),
+      brand: form.brand.trim() || null,
+      barcode: form.barcode || null,
+      portions: form.portions.filter((p) => p.label.trim() && p.basisAmount > 0).map((p) => ({ measureId: p.measureId, label: p.label.trim(), basisAmount: p.basisAmount })),
+      ...(recipe
+        ? { ingredients: form.ingredients.map((i) => ({ foodId: i.foodId, amount: i.amount })), ...(form.cooked === 'yield' ? { yieldG: form.yieldG! } : { servings: form.servings! }) }
+        : { basis: { amount: form.basisAmount, unit: form.basisUnit }, values: form.values }),
+    };
+    if (!own) {
+      const source = copyOf ? 'copy' : (draft?.source ?? 'own');
+      const r = await guarded(() => engine.run('create_food', { kind: form.kind, ...fields, source, sourceRef: copyOf?.id ?? draft?.sourceRef ?? null }));
       if (!r) return;
-      setSeed({ form, version: String(engine.read('foods', { id: own.id }, [], 1)[0]?.version ?? seed.version) });
-      const after = (r.output as { revision: number }).revision;
-      const older = after !== before ? (engine.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM main.food_entries WHERE owner_id = ? AND food_id = ? AND food_revision <> ?', engine.owner, own.id, after)?.n ?? 0) : 0;
-      if (older) {
-        const yes = await dialog.confirm({
-          title: 'Change past days too?',
-          message: `${older} ${older === 1 ? 'entry was' : 'entries were'} logged with the old values. Past days keep them unless you apply the new ones.`,
-          confirmLabel: 'Apply to past',
-          cancelLabel: 'Keep past days',
-        });
-        if (yes) await undoable(engine, 'apply_food_to_past', { foodId: own.id }, `Applied ${form.name.trim()} to past entries`);
-      }
-      router.back();
-    } finally {
-      saving.current = false;
+      // A scanned food, once checked and saved, goes on to how much was eaten (D-4).
+      if (draft) router.replace({ pathname: '/diet/portion', params: { food: (r.output as CommandOutput<'create_food'>).food.id, origin: draft.source === 'off' ? 'barcode' : 'label' } });
+      else router.back();
+      return;
     }
-  };
+    const before = own.current.revision;
+    const r = await guarded(() => engine.run('update_food', { foodId: own.id, version: seed.version ?? undefined, ...fields }));
+    if (!r) return;
+    setSeed({ form, version: String(engine.read('foods', { id: own.id }, [], 1)[0]?.version ?? seed.version) });
+    const after = (r.output as { revision: number }).revision;
+    const older = after !== before ? (engine.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM main.food_entries WHERE owner_id = ? AND food_id = ? AND food_revision <> ?', engine.owner, own.id, after)?.n ?? 0) : 0;
+    if (older) {
+      const yes = await dialog.confirm({
+        title: 'Change past days too?',
+        message: `${older} ${older === 1 ? 'entry was' : 'entries were'} logged with the old values. Past days keep them unless you apply the new ones.`,
+        confirmLabel: 'Apply to past',
+        cancelLabel: 'Keep past days',
+      });
+      if (yes) await undoable(engine, 'apply_food_to_past', { foodId: own.id }, `Applied ${form.name.trim()} to past entries`);
+    }
+    router.back();
+  });
+  const { tried } = save;
   const remove = async () => {
     if (!own) return;
     router.back();
@@ -200,7 +191,7 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
 
   return (
     <AgentEditScope editing={agent.editing} shown={agent.shown} what="food" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={own ? (recipe ? 'Edit recipe' : form.kind === 'supplement' ? 'Edit supplement' : 'Edit food') : copyOf ? 'Correct food' : recipe ? 'New recipe' : form.kind === 'supplement' ? 'New supplement' : 'New food'} about={copyOf || draft ? undefined : 'Only you see it.'} footer={<PrimaryButton label="Save" onPress={() => void save()} disabled={!dirty} />}>
+      <Screen title={own ? (recipe ? 'Edit recipe' : form.kind === 'supplement' ? 'Edit supplement' : 'Edit food') : copyOf ? 'Correct food' : recipe ? 'New recipe' : form.kind === 'supplement' ? 'New supplement' : 'New food'} about={copyOf || draft ? undefined : 'Only you see it.'} footer={<SaveButton save={save} disabled={!dirty} />}>
         <PageNote>{copyOf ? `A copy of ${copyOf.current.name} that only you see; fix any value.` : draft?.note}</PageNote>
         <View style={{ gap: t.space.xl }}>
           {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (

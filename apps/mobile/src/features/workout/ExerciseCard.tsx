@@ -28,21 +28,21 @@ import { DEFAULT_REST_SEC, REST_MAX_SEC, formatRest, setsLabel } from './format'
 import { useExercisePref } from '../exercises/catalog';
 import { styleOf, typeName } from '../exercises/progression';
 import { useDurationPopover } from '../../ui/duration/DurationPopover';
-import { CHECK_W, ColumnHeader, INDEX_W, ROW_GAP, SetRow, hasEndColumn } from './SetRow';
+import { CHECK_W, ColumnHeader, INDEX_W, ROW_GAP, ROW_H, ROW_RIM, SetRow, hasEndColumn } from './SetRow';
 import { haptic } from '../../lib/haptics';
 import { TimeSetAction } from './TimeSetAction';
 
 /**
  * Each exercise is its own panel (ADR 0045): a rounded surface a little in from the screen edge, so
- * cards read as cards and the gap between them separates exercises. Its only outline is the green one
- * once every set is done; an open card is known by its shadow and its sets, like every other card.
+ * cards read as cards and the gap between them separates exercises. Never outlined: a card whose sets are all
+ * done is known by its count and its green rows.
  */
-export function cardPanel(t: Theme, complete = false): ViewStyle {
+export function cardPanel(t: Theme): ViewStyle {
   return {
     marginHorizontal: t.space.xs,
     ...cardLook(t),
     borderWidth: t.effects.stroke,
-    borderColor: complete ? withAlpha(t.colors.done, t.effects.typeBox.border) : 'transparent',
+    borderColor: 'transparent',
   };
 }
 /** A card's header, which opens it: the press highlight runs its full width and keeps the card's top corners (all four while it is closed). */
@@ -148,15 +148,7 @@ export function ExerciseCardSkeleton({ exercise: e, open }: { exercise: WorkoutE
           <View>
             <View style={{ height: 19 }} />
             {e.sets.map((s, i) => (
-              <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, marginTop: i === 0 ? 0 : t.space.sm }}>
-                <Skeleton width={INDEX_W} height={CELL_H} />
-                {e.metrics.map((m) => (
-                  <View key={m} style={{ flex: 1 }}>
-                    <Skeleton width="100%" height={CELL_H} />
-                  </View>
-                ))}
-                <Skeleton width={CHECK_W} height={CELL_H} />
-              </View>
+              <Skeleton key={s.id} width="100%" height={ROW_H} style={{ borderRadius: ROW_H / 2, marginTop: i === 0 ? 0 : t.space.sm }} />
             ))}
           </View>
           <Skeleton width={2 * CELL_H} height={CELL_H} style={{ alignSelf: 'center' }} />
@@ -260,7 +252,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   );
 
   return (
-    <View ref={card} collapsable={false} style={cardPanel(t, live && e.sets.length > 0 && done >= e.sets.length)}>
+    <View ref={card} collapsable={false} style={cardPanel(t)}>
       {/* An agent's change anywhere in this exercise lights its title, so a closed card shows it too. */}
       <LiveMark field={planFields(ed.plan).exercise(e.id)}>
         <Dimmed>{a ? <ReorderHandle id={e.id}>{header}</ReorderHandle> : header}</Dimmed>
@@ -355,6 +347,8 @@ export const ExerciseCard = memo(function ExerciseCard({
                 alignItems: 'center',
                 gap: ROW_GAP,
                 paddingBottom: 2,
+                // The columns line up with the cells inside the rows' glass.
+                paddingHorizontal: ROW_RIM,
               }}
             >
               <Label style={{ width: INDEX_W, textAlign: 'center' }}>Set</Label>
