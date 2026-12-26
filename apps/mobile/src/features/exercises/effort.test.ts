@@ -37,6 +37,8 @@ test('two muscles always make 100 together; too much typed is said and can be ma
   let two = withMuscles([], ['chest', 'triceps']);
   two = typeEffort(typeEffort(two, 'chest', 70), 'triceps', 45);
   assert.deepEqual(shown(two), ['chest 55', 'triceps 45']);
+  assert.deepEqual(shown(typeEffort(two, 'chest', 150)), ['chest 99', 'triceps 1'], 'the other keeps some');
+  assert.equal(typeEffort(two, 'lats', 40).length, 2, 'a row that is gone stays gone');
   let three = withMuscles([], ['chest', 'triceps', 'shoulders']);
   three = typeEffort(typeEffort(three, 'chest', 80), 'triceps', 60);
   assert.equal(effortProblem(three), 'Together they make 141%, not 100%');
@@ -50,8 +52,9 @@ test('two muscles always make 100 together; too much typed is said and can be ma
 test('a library exercise with many muscles shows its groups and keeps its exact shares', () => {
   const rows = effortOf(BENCH);
   assert.deepEqual(shown(rows), ['chest 62', 'triceps 28', 'front-delt 10']);
-  const same = (a: MuscleAllocation) => [...a].sort((x, y) => x.slug.localeCompare(y.slug));
-  assert.deepEqual(same(sharesOf(rows)), same(BENCH), 'untouched, nothing changes');
+  // In the order the store reads them: by share, then name. So saving a new name writes no muscles.
+  const stored = [...BENCH].sort((x, y) => y.share - x.share || x.slug.localeCompare(y.slug));
+  assert.deepEqual(sharesOf(effortOf(stored)), stored, 'untouched, nothing changes');
   const more = valid(typeEffort(rows, 'chest', 80));
   const chest = more.filter((m) => m.slug.endsWith('chest') || m.slug === 'serratus-anterior');
   assert.ok(Math.abs(chest.reduce((s, m) => s + m.share, 0) - 0.8) < 0.003);

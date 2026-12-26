@@ -65,9 +65,11 @@ export function percentsOf(rows: readonly EffortRow[]): number[] {
 /** `slug` takes `percent` of the work (null: whatever the others leave it). Once every row was typed, the one typed longest ago gives way. */
 export function typeEffort(rows: readonly EffortRow[], slug: string, percent: number | null): EffortRow[] {
   // One muscle does all of it.
-  if (rows.length < 2) return [...rows];
+  if (rows.length < 2 || !rows.some((r) => r.slug === slug)) return [...rows];
+  // The others keep at least 1 each.
+  const most = 101 - rows.length;
   const turn = 1 + Math.max(0, ...rows.map((r) => r.turn));
-  const next = rows.map((r) => (r.slug === slug ? { ...r, typed: percent === null || percent <= 0 ? null : Math.min(100, Math.round(percent)), turn } : r));
+  const next = rows.map((r) => (r.slug === slug ? { ...r, typed: percent === null || percent <= 0 ? null : Math.min(most, Math.round(percent)), turn } : r));
   if (next.some((r) => r.typed === null)) return next;
   const oldest = next.filter((r) => r.slug !== slug).reduce((a, b) => (b.turn < a.turn ? b : a));
   return next.map((r) => (r === oldest ? { ...r, typed: null } : r));
@@ -97,16 +99,19 @@ export function effortProblem(rows: readonly EffortRow[]): string | null {
   return all === 100 ? null : `Together they make ${all}%, not 100%`;
 }
 
+/** As the store reads them back, so an edit that leaves them alone writes nothing. */
+const inOrder = (m: MuscleAllocation) => [...m].sort((a, b) => b.share - a.share || a.slug.localeCompare(b.slug));
+
 /** What is stored: shares that sum to 1. Untouched ones go back exactly as they came. */
 export function sharesOf(rows: readonly EffortRow[]): MuscleAllocation {
   const whole = partsOfWhole(rows);
   const total = sum(rows.map((r) => r.weight));
   const asStored = Math.abs(total - 1) < 1e-3 && rows.every((r) => r.typed === null);
   const out = rows.flatMap((r, i) => (r.parts ?? [r]).map((p) => ({ slug: p.slug, share: asStored ? p.weight : Math.max(0.001, Math.round((p.weight / r.weight) * whole[i]! * 1000) / 1000) })));
-  if (asStored) return out;
+  if (asStored) return inOrder(out);
   const big = out.reduce((a, b) => (b.share > a.share ? b : a));
   big.share = Math.round((big.share + 1 - sum(out.map((m) => m.share))) * 1000) / 1000;
-  return out;
+  return inOrder(out);
 }
 
 export const effortLabel = (r: EffortRow) => muscleSlugLabel(r.slug);

@@ -38,6 +38,7 @@ export function MultiSelectField<V extends string>({
   kicker,
   value,
   options,
+  onOpen,
   onChange,
   placeholder = 'None',
   error,
@@ -49,6 +50,8 @@ export function MultiSelectField<V extends string>({
   kicker: string;
   value: readonly V[];
   options: readonly Choice<V>[];
+  /** The list is opening: from here on the choice is the user's. */
+  onOpen?: () => void;
   onChange: (value: V[]) => void;
   placeholder?: string;
   about?: About;
@@ -63,7 +66,10 @@ export function MultiSelectField<V extends string>({
   return (
     <FieldFrame label={label} about={about} error={error} hint={hint}>
       <Pressable
-        onPress={() => void open({ kicker, title: label, options, value, onChange })}
+        onPress={() => {
+          onOpen?.();
+          void open({ kicker, title: label, options, value, onChange });
+        }}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${chosen.join(', ') || placeholder}`}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}

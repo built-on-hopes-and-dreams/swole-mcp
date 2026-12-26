@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { inSentence, setLabels, setName, setType, type CountedSets, type PerfRank, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { inSentence, setLabels, setName, setType, type CountedSets, type SetTypeId, type ResolvedUnits, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
+import { useStore, type StoreApi } from 'zustand';
+import { NO_LIVE_RECORDS, type LiveRecordsState } from '../performance/live';
 import { SetPerformance } from '../performance/SetPerformance';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
@@ -41,7 +43,7 @@ export function SetOptionsSheet({
   set: WorkoutSet;
   actions: PlanActions;
   /** A completed set's ranks (ADR 0024), and the units to show them in. */
-  performance?: { ranks: readonly PerfRank[]; units: ResolvedUnits };
+  performance?: { records: StoreApi<LiveRecordsState>; units: ResolvedUnits };
   /** The set types the user counts (ADR 0068). */
   counted: CountedSets;
   close: (after?: () => void) => void;
@@ -52,6 +54,8 @@ export function SetOptionsSheet({
   const dialog = useDialog();
   const [type, setTypeState] = useState(s.type);
   const [rest, setRest] = useState(s.restSec);
+  // Live: another type can rank it anew, or take it out of the records.
+  const ranks = useStore(performance?.records ?? NO_LIVE_RECORDS, (r) => r.ranks?.sets.get(s.id)) ?? [];
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>(performance ? 'performance' : 'settings');
   const keyboardsGone = useKeyboardsGone();
   // Named after the type it has now, which this sheet changes.
@@ -83,7 +87,7 @@ export function SetOptionsSheet({
         />
       ) : null}
       {performance && tab === 'performance' ? (
-        <SetPerformance ranks={performance.ranks} exercise={e} units={performance.units} none={counted.has(type) ? undefined : 'Sets of this type don’t count toward your records.'} />
+        <SetPerformance ranks={ranks} exercise={e} units={performance.units} none={counted.has(type) ? undefined : 'Sets of this type don’t count toward your records.'} />
       ) : null}
 
       {/* Kept while the other tab shows, so a note being written stays as it is. */}

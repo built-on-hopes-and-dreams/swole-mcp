@@ -220,10 +220,13 @@ export default function EditExercise() {
   const muscleError = effortProblem(muscles);
   const percents = percentsOf(muscles);
   const choose = useChoices();
-  const changeMuscles = (next: EffortRow[]) => {
+  // From the rows as they are then: a cell can still tell its last number after a row was added or removed.
+  const changeMuscles = (next: (rows: EffortRow[]) => EffortRow[]) => {
     touch('muscles');
     setMuscles(next);
   };
+  // Each time the pad closes, the cells are drawn anew: they show what the rows hold, not a cleared or too big number.
+  const [settled, setSettled] = useState(0);
   const columns = metrics.length ? columnsFromPick({ metrics, body }).metrics : [];
   // Shown at once, not only after Save: a ticked column the body choice can't keep is never lost quietly.
   const droppedError = droppedMetrics({ metrics, body }).length > 0 ? 'Assistance needs the exercise to lift your body weight: pick how much above, or untick it' : null;
@@ -315,10 +318,8 @@ export default function EditExercise() {
                 kicker="Each set"
                 options={metricOptions(body, metrics)}
                 value={metrics}
-                onChange={(v) => {
-                  touch('metrics');
-                  setMetrics(v);
-                }}
+                onOpen={() => touch('metrics')}
+                onChange={setMetrics}
                 error={droppedError ?? (tried ? metricsError : null)}
               />
             </LiveMark>
@@ -336,19 +337,20 @@ export default function EditExercise() {
                   <CellField key={m.slug} label={effortLabel(m)} active={m.typed !== null}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
                       <View style={{ flex: 1 }}>
-                        <NumberCell si={percents[i]} unit={null} locked={muscles.length === 1} label={`${effortLabel(m)}, percent of the effort`} order={i} onCommit={(n) => changeMuscles(typeEffort(muscles, m.slug, n))} />
+                        <NumberCell key={settled} si={percents[i]} unit={null} locked={muscles.length === 1} label={`${effortLabel(m)}, percent of the effort`} order={i} onType={(n) => changeMuscles((rows) => typeEffort(rows, m.slug, n))} onCommit={() => setSettled((n) => n + 1)} />
                       </View>
                       <Label>%</Label>
-                      <IconButton glyph="close" size={16} accessibilityLabel={`Remove ${effortLabel(m)}`} onPress={() => changeMuscles(withMuscles(muscles, muscles.filter((x) => x !== m).map((x) => x.slug)))} />
+                      <IconButton glyph="close" size={16} accessibilityLabel={`Remove ${effortLabel(m)}`} onPress={() => changeMuscles((rows) => withMuscles(rows, rows.map((x) => x.slug).filter((x) => x !== m.slug)))} />
                     </View>
                   </CellField>
                 ))}
-                {muscles.length && muscleError ? <NavRow title="Make it 100%" tone="accent" onPress={() => changeMuscles(fitEffort(muscles))} /> : null}
+                {muscles.length && muscleError ? <NavRow title="Make it 100%" tone="accent" onPress={() => (changeMuscles(fitEffort), setSettled((n) => n + 1))} /> : null}
                 <NavRow
                   title={muscles.length ? 'Add or change muscles' : 'Add muscles'}
                   glyph="plus"
                   tone="accent"
-                  onPress={() => void choose({ kicker: 'What it works', title: 'Muscles', options: MUSCLES, value: muscles.map((m) => m.slug), onChange: (v) => (touch('muscles'), setMuscles((rows) => withMuscles(rows, v))) })}
+                  // Once the user is choosing, the assistant's answer leaves the muscles alone.
+                  onPress={() => (touch('muscles'), void choose({ kicker: 'What it works', title: 'Muscles', options: MUSCLES, value: muscles.map((m) => m.slug), onChange: (v) => setMuscles((rows) => withMuscles(rows, v)) }))}
                 />
               </FormGroup>
               <ProblemText text={muscles.length || tried ? muscleError : null} />
@@ -356,10 +358,10 @@ export default function EditExercise() {
           </LiveMark>
           <FormGroup>
             <LiveMark field={F.equipment}>
-              <MultiSelectField label="Equipment" kicker="What it needs" options={EQUIPMENT_OPTIONS} value={equipment} onChange={(v) => (touch('equipment'), setEquipment(v))} />
+              <MultiSelectField label="Equipment" kicker="What it needs" options={EQUIPMENT_OPTIONS} value={equipment} onOpen={() => touch('equipment')} onChange={setEquipment} />
             </LiveMark>
             <LiveMark field={F.categories}>
-              <MultiSelectField label="Category" kicker="What it is" options={CATEGORY_OPTIONS} value={shownCategories} onChange={(v) => (touch('categories'), setCategories(v))} />
+              <MultiSelectField label="Category" kicker="What it is" options={CATEGORY_OPTIONS} value={shownCategories} onOpen={() => touch('categories')} onChange={setCategories} />
             </LiveMark>
             <LiveMark field={F.pattern}>
               <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} />

@@ -174,14 +174,13 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
 
   // The set's own performance shows once it is done: in the options (editable) or alone (read-only).
   const openOptions = () => {
-    const ranks = s.doneAt ? (live ? live.records.getState().ranks?.sets.get(s.id) : viewRanks) : undefined;
     // Every set done in the running workout has a Performance tab, ranked or not.
-    const performance = ranks || (live && s.doneAt) ? { ranks: ranks ?? [], units } : undefined;
+    const performance = live && s.doneAt ? { records: live.records, units } : undefined;
     // This row doesn't redraw for its neighbours, so the exercise as it is now comes from the plan: its sets name this one.
     const now = ed.exercises?.().find((x) => x.id === e.id) ?? e;
     if (a) dialog.sheet((close) => <SetOptionsSheet exercise={now} set={s} actions={a} performance={performance} counted={library.counted()} close={close} restDefault={restDefault} />);
-    else if (performance || share)
-      dialog.sheet((close) => <SetPerformanceSheet exercise={e} type={s.type} label={label} ranks={ranks ?? []} units={units} close={close} onShare={share && (() => close(share))} />);
+    else if (viewRanks || share)
+      dialog.sheet((close) => <SetPerformanceSheet exercise={e} type={s.type} label={label} ranks={viewRanks ?? []} units={units} close={close} onShare={share && (() => close(share))} />);
   };
   // Your own finished set can be shared from its detail, ranked or not (ADR 0029).
   const share = ed.mode === 'view' && s.doneAt && ed.share ? () => ed.share!.set(e.id, s.id) : undefined;
