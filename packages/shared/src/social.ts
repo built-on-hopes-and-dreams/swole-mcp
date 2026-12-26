@@ -521,6 +521,9 @@ export const requestsResponseSchema = z.object({
 });
 export type RequestsResponse = z.infer<typeof requestsResponseSchema>;
 
+/** What muting a friend answers: how they are now. */
+export const muteResponseSchema = z.object({ muted: z.boolean() });
+export type MuteResponse = z.infer<typeof muteResponseSchema>;
 export const friendsResponseSchema = z.object({ friends: z.array(userCardSchema.extend({ muted: z.boolean() })) });
 export const blocksResponseSchema = z.object({ blocked: z.array(userCardSchema.omit({ relationship: true, requestId: true }).extend({ at: z.string() })) });
 

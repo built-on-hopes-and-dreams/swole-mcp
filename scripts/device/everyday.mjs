@@ -344,6 +344,8 @@ await use(async () => {
     };
     tap(await beside(/^Ines Vidal/, /^Mute$/));
     await saved('the mute', `select count(*) from app.friend_mutes where owner_id = '${me}'`, (v) => v === '1');
+    await wait(1500);
+    if (seen().some(like(/^That didn't save$/))) throw new Error('muting says it did not save');
     picture('friend-muted');
     tap(await beside(/^Ines Vidal/, /^Unfriend$/));
     await find(/^Unfriend Ines/);

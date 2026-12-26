@@ -18,8 +18,17 @@ import { Body, Figure, Label } from '../../../../ui/Text';
 import { notices } from '../../../../ui/notice/notices';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
+import { pageEdge } from '../../../../ui/page';
 
 type Pose = (typeof PHOTO_POSES)[number];
+
+/** How long a phone's camera gets for one picture. Its module never answers when the camera went away meanwhile. */
+const CAPTURE_MS = 20_000;
+/** `p`, or the failure said when it takes longer. */
+function within<T>(p: Promise<T>, ms: number, said: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  return Promise.race([p, new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(said)), ms)))]).finally(() => clearTimeout(timer));
+}
 
 /**
  * The progress photo camera (lifestyle B-4, 2.7): the pose's outline and the last photo of that pose
@@ -52,6 +61,7 @@ function Camera() {
   const [timer, setTimer] = useState<number>(0);
   const [count, setCount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState(false);
   const [taken, setTaken] = useState<Pose[]>([]);
   const key = usePhotoKey();
   const camera = useRef<CameraView>(null);
@@ -76,11 +86,15 @@ function Camera() {
     if (busy || !key) return;
     setBusy(true);
     try {
-      const pic = await camera.current?.takePictureAsync({ quality: 1, exif: false });
-      if (!pic) return;
+      if (!camera.current) throw new Error('The camera isn’t open. Go back and open it again.');
+      const began = Date.now();
+      const pic = await within(camera.current.takePictureAsync({ quality: 1, exif: false }), CAPTURE_MS, 'The camera didn’t answer. Try again.');
+      console.log(`[photo] taken after ${Date.now() - began} ms: ${pic.width} x ${pic.height}`);
       const { jpeg, width: w, height: h } = await preparePicture(pic.uri, pic.width, pic.height);
+      console.log(`[photo] ready after ${Date.now() - began} ms: ${jpeg.length} bytes`);
       const id = engine.uuid();
       await keepPhoto({ owner: engine.owner, item: { photoId: id, at: localIsoTime(engine.now()), pose, width: w, height: h }, jpeg, key, files: photoFiles(engine.owner), queue: photoQueue(engine) });
+      console.log(`[photo] sealed after ${Date.now() - began} ms`);
       kickPhotoQueue(engine);
       const done = [...new Set([...taken, pose])];
       setTaken(done);
@@ -103,16 +117,17 @@ function Camera() {
     );
   const allDone = PHOTO_POSES.every((p) => taken.includes(p));
   return (
-    <View style={{ flex: 1, gap: t.space.md }}>
+    // The picture runs from edge to edge of the phone; what is under it keeps the page's margin.
+    <View style={{ flex: 1, gap: t.space.md, marginHorizontal: -pageEdge(t) }}>
       <View style={{ width, height, overflow: 'hidden' }}>
-        <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} mode="picture" animateShutter={false} />
+        <CameraView ref={camera} style={StyleSheet.absoluteFill} facing={facing} mode="picture" animateShutter={false} onCameraReady={() => setReady(true)} />
         {overlay.kind === 'ok' ? <Image source={{ uri: overlay.uri }} style={[StyleSheet.absoluteFill, { opacity: PHOTOS.overlayOpacity }]} resizeMode="cover" /> : null}
         {/* Lines on a live picture are light in every theme: a dark one is lost in a dim room. */}
         <Themed theme={OVER_PICTURE}>
           <Guides pose={pose} grid={grid} count={count} width={width} height={height} />
         </Themed>
       </View>
-      <View style={{ paddingHorizontal: t.space.lg, gap: t.space.md }}>
+      <View style={{ paddingHorizontal: pageEdge(t), gap: t.space.md }}>
         <ChipWrap label="Pose">
           {PHOTO_POSES.map((p) => (
             <Chip key={p} label={`${POSE_LABEL[p]}${taken.includes(p) ? ' ✓' : ''}`} active={pose === p} onPress={() => setPose(p)} />
@@ -130,7 +145,7 @@ function Camera() {
         {allDone ? (
           <PrimaryButton label="Done" onPress={() => router.back()} />
         ) : (
-          <PrimaryButton label={busy ? 'Saving…' : `Take ${POSE_LABEL[pose].toLowerCase()}`} busy={busy} disabled={busy || count != null} onPress={() => (timer ? setCount(timer) : void shoot())} />
+          <PrimaryButton label={busy ? 'Saving…' : `Take ${POSE_LABEL[pose].toLowerCase()}`} busy={busy} disabled={!ready || busy || count != null} onPress={() => (timer ? setCount(timer) : void shoot())} />
         )}
       </View>
     </View>

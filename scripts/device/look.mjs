@@ -3,5 +3,5 @@
  * it in minutes. Pictures of screens, or parts of a round alone.
  *   node scripts/device/look.mjs <folder for the pictures>
  */
-process.env.ONLY = 'friends,a progress photo';
+process.env.ONLY = 'a progress photo,friends';
 await import('./everyday.mjs');

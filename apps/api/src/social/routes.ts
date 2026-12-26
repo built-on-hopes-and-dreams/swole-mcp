@@ -40,6 +40,7 @@ import {
   type SharedWorkout,
   type UserCard,
   type Workout,
+  type MuteResponse,
 } from '@swole/shared';
 import { z } from 'zod';
 import { countedOf, exerciseOf, foodEntriesOf, revisionsOf, shareOf, sleepSessionsOf, weighInsOf, workoutOf, type LifestyleRows, type RowSetJson, type SocialStore } from './store.js';
@@ -384,7 +385,7 @@ export const socialRoutes =
       const parsed = z.object({ muted: z.boolean() }).safeParse(req.body ?? {});
       if (!parsed.success || !uuid.safeParse(req.params.id).success) return bad(reply, 'muted required');
       return (await store.call<boolean>('social_mute', { viewer: req.auth.claims.sub, other: req.params.id, muted: parsed.data.muted }))
-        ? { muted: parsed.data.muted }
+        ? ({ muted: parsed.data.muted } satisfies MuteResponse)
         : notFound(reply);
     });
 

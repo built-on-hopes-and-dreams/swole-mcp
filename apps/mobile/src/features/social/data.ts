@@ -10,6 +10,7 @@ import {
   feedItemSchema,
   feedPageSchema,
   friendsResponseSchema,
+  muteResponseSchema,
   leaderboardResponseSchema,
   myPrivacyResponseSchema,
   notificationsResponseSchema,
@@ -217,7 +218,7 @@ export const useCancelRequest = () =>
   );
 export const useRemoveFriend = () =>
   useRelation('remove', (id: string) => api(`/v1/social/friends/${enc(id)}`, ok, { method: 'DELETE' }), (id) => ({ userId: id, relationship: 'none' }));
-export const useMuteFriend = () => useRelation('mute', ({ id, muted }: { id: string; muted: boolean }) => api(`/v1/social/friends/${enc(id)}/mute`, ok, json('PUT', { muted })));
+export const useMuteFriend = () => useRelation('mute', ({ id, muted }: { id: string; muted: boolean }) => api(`/v1/social/friends/${enc(id)}/mute`, muteResponseSchema, json('PUT', { muted })));
 export const useBlock = () => useRelation('block', (id: string) => api(`/v1/social/blocks/${enc(id)}`, ok, { method: 'PUT' }));
 export const useUnblock = () => useRelation('unblock', (id: string) => api(`/v1/social/blocks/${enc(id)}`, ok, { method: 'DELETE' }));
 export const useReport = () => useRelation('report', (r: ReportRequest) => api('/v1/social/reports', ok, json('POST', r)), undefined, true);
