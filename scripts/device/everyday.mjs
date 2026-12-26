@@ -45,6 +45,15 @@ async function write(label, text) {
   await type(seen().filter((n) => n.kind.includes('EditText')).findIndex(like(label)), text);
 }
 const press = async (what) => tap(await find(what));
+/** The form's button. The app's keypad lies over the foot of a page: put away first, with its Done. A panel's button comes after the page's behind it. */
+const submit = async (what = /^Save$/) => {
+  if (seen().some(like(/^Next$/))) {
+    await press(/^Done$/);
+    await wait(900);
+  }
+  await find(what);
+  tap(seen().filter(like(what)).filter((n) => n.y1 > n.y0).at(-1));
+};
 /** The words are on the screen and not behind its edges. */
 async function shows(what, why) {
   const n = await find(what, { ms: 15_000 }).catch(() => null);
@@ -63,7 +72,7 @@ async function named(table, { make, edit, button = /^Save$/, title = /^Edit / })
   await find(title);
   await write(/^(Name|Template name)$/, `${name} 2`);
   await wait(700);
-  tap(await find(button));
+  await submit(button);
   await saved(`${name}'s new name`, nameOf(table, id), (v) => v === `${name} 2`);
   go(edit(id));
   await find(new RegExp(`^${name} 2$`));
@@ -78,13 +87,13 @@ await use(async () => {
       make: async (name) => {
         go('/exercise/edit');
         await write(/^Name$/, name);
-        await press(/^Save$/);
+        await submit(/^Save$/);
         await wait(1500);
         picture('exercise-says-what-is-missing');
         await shows(/^Pick at least one main muscle$/, 'Save does not say what is missing');
         await shows(/^Chest$/, 'the page did not go to what is missing');
         await press(/^Chest$/);
-        await press(/^Save$/);
+        await submit(/^Save$/);
         await left(/^New exercise$/);
       },
       edit: (id) => `/exercise/edit?id=${id}`,
@@ -94,10 +103,10 @@ await use(async () => {
     named('timer_presets', {
       make: async (name) => {
         go('/workout/timer-edit');
-        await press(/^Save$/);
+        await submit(/^Save$/);
         await shows(/^Give it a name$/, 'Save does not say what is missing');
         await write(/^Name$/, name);
-        await press(/^Save$/);
+        await submit(/^Save$/);
         await left(/^New timer$/);
       },
       edit: (id) => `/workout/timer-edit?id=${id}`,
@@ -108,19 +117,19 @@ await use(async () => {
     go('/library/templates');
     await press(/^New template$/);
     await write(/^Template name$/, name);
-    await press(/^Save$/);
+    await submit(/^Save$/);
     await wait(1200);
     picture('template-says-what-is-missing');
     await press(/^Add exercise$/);
     await press(/^(Barbell Bench Press - Medium Grip|Everyday exercises 2)/);
     await wait(1500);
     await press(/^(Add|Add 1|Done|Add \d+ exercises?)$/).catch(() => {});
-    await press(/^Save$/);
+    await submit(/^Save$/);
     const id = await saved(name, idOf('templates', name));
     go(`/workout/template/${id}`);
     await press(/^Edit/);
     await write(/^Template name$/, `${name} 2`);
-    await press(/^Save$/);
+    await submit(/^Save$/);
     await saved(`${name}'s new name`, nameOf('templates', id), (v) => v === `${name} 2`);
     go(`/workout/template/${id}`);
     await find(new RegExp(`^${name} 2$`));
@@ -131,7 +140,7 @@ await use(async () => {
       button: /^Save routine$/,
       make: async (name) => {
         go('/routine/edit');
-        await press(/^Save routine$/);
+        await submit(/^Save routine$/);
         await wait(1200);
         picture('routine-says-what-is-missing');
         await shows(/^Give it a name$/, 'Save does not say what is missing');
@@ -139,7 +148,7 @@ await use(async () => {
         tap(await scrollTo(/^Monday: /, 0.25));
         await press(new RegExp(`^${PLAN}`));
         await wait(1000);
-        await press(/^Save routine$/);
+        await submit(/^Save routine$/);
         await left(/^New routine$/);
       },
       edit: (id) => `/routine/edit?id=${id}`,
@@ -149,18 +158,18 @@ await use(async () => {
     const name = 'Everyday food';
     go('/diet/food');
     await write(/^Name$/, name);
-    await press(/^Save$/);
+    await submit(/^Save$/);
     await wait(1200);
     picture('food-says-what-is-missing');
     await shows(/^Energy is needed$/, 'Save does not say what is missing');
     await write(/^Energy/, '250');
-    await press(/^Save$/);
+    await submit(/^Save$/);
     await left(/^New food$/);
     const id = await saved(name, `select f.id from app.foods f join app.food_revisions r on r.food_id = f.id where f.owner_id = '${me}' and r.name = '${name}' limit 1`);
     go(`/diet/food?id=${id}`);
     await find(/^Edit food$/);
     await write(/^Brand$/, 'Kitchen');
-    await press(/^Save$/);
+    await submit(/^Save$/);
     await saved('its brand', `select count(*) from app.food_revisions where food_id = '${id}' and brand = 'Kitchen'`, (v) => Number(v) > 0);
   });
   for (const [what, table, path, title, search] of [
@@ -179,7 +188,7 @@ await use(async () => {
           if (!first) throw new Error(`no food was found. On the screen: ${words()}`);
           tap(first);
           await wait(1200);
-          await press(/^Save$/);
+          await submit(/^Save$/);
           await left(title);
         },
         edit: (id) => `${path}?id=${id}`,
@@ -189,29 +198,29 @@ await use(async () => {
     go('/diet/quick');
     await write(/^Label$/, 'Everyday samosa');
     await write(/^Energy/, '310');
-    await press(/^Add$/);
+    await submit(/^Add$/);
     const q = `select id from app.food_entries where owner_id = '${me}' and quick_label = 'Everyday samosa' limit 1`;
     const id = await saved('the entry', q);
     go(`/diet/entry?id=${id}`);
     await write(/^Note$/, 'with chutney');
-    await press(/^Save$/);
+    await submit(/^Save$/);
     await saved('its note', `select note from app.food_entries where id = '${id}' and owner_id = '${me}'`, (v) => v === 'with chutney');
   });
   await part('a weigh-in', async () => {
     go('/body/weigh');
     await write(/^Weight$/, '81.3');
-    await press(/^Save$/);
+    await submit(/^Save$/);
     const last = `select id from app.body_measurements where owner_id = '${me}' and round(value::numeric, 1) = 81.3 limit 1`;
     const id = await saved('the weigh-in', last);
     go(`/body/weigh?id=${id}`);
     await write(/^Weight$/, '80.9');
-    await press(/^Save$/);
+    await submit(/^Save$/);
     await saved('its correction', `select round(value::numeric, 1) from app.body_measurements where owner_id = '${me}' and id = '${id}'`, (v) => v === '80.9');
   });
   await part('body fat', async () => {
     go('/body/fat');
     await write(/^Body fat percent$/, '16.4');
-    await press(/^Save$/);
+    await submit(/^Save$/);
     await saved('the reading', `select id from app.body_fat_readings where owner_id = '${me}' and round(fraction::numeric, 3) = 0.164`);
   });
   await part('a night', async () => {
@@ -220,7 +229,7 @@ await use(async () => {
     await press(/^More$/);
     tap(await scrollTo(/^Awakenings$/, 0.3));
     await write(/^Awakenings$/, '4');
-    await press(/^Save$/);
+    await submit(/^Save$/);
     await saved('its awakenings', `select reported_awakenings from app.sleep_sessions where owner_id = '${me}' and id = '${id}'`, (v) => v === '4');
   });
 
@@ -260,7 +269,7 @@ await use(async () => {
     await wait(1200);
     back();
     await wait(1200);
-    await press(/^Save$/);
+    await submit(/^Save$/);
     await shows(/^Give it a name$/, 'the form does not answer after its list was closed with Back');
   });
 
@@ -270,11 +279,11 @@ await use(async () => {
       go('/exercise/edit');
       await write(/^Name$/, 'Made offline');
       tap(await scrollTo(/^Chest$/, 0.3));
-      await press(/^Save$/);
+      await submit(/^Save$/);
       await left(/^New exercise$/);
       go('/body/weigh');
       await write(/^Weight$/, '80.2');
-      await press(/^Save$/);
+      await submit(/^Save$/);
       await wait(2000);
       go('/library/exercises');
       await write(/^Search exercises$/, 'Made offline');

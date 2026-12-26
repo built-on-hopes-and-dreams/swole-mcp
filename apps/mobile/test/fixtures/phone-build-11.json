@@ -189,7 +189,7 @@
  "INSERT INTO \"circumference_readings\" (\"owner_id\", \"id\", \"at\", \"utc_offset_min\", \"site_id\", \"side\", \"pose\", \"length_m\", \"source_id\", \"note\", \"seq\", \"version\") VALUES ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000c2', '2026-12-20T02:35:00.000Z', 330, 'neck', 'none', 'none', 0.4, '00000000-0000-4000-8000-0000000000d1', 'morning', 5, 1)",
  "INSERT INTO \"stats_dirty\" (\"exercise_id\") VALUES ('d9a18e9c-8a74-5855-a3c3-820e03f9f27e')",
  "INSERT INTO \"finished_rev\" (\"id\", \"n\") VALUES (1, 1)",
- "INSERT INTO \"drafts\" (\"kind\", \"id\", \"value\") VALUES ('health', 'link', '{\"on\":true}')",
+ "INSERT INTO \"drafts\" (\"kind\", \"id\", \"value\") VALUES ('health', 'link', '{\"platform\":\"health_connect\",\"linkedAt\":\"2026-12-20T07:00:00.000Z\",\"tokens\":{},\"writes\":[],\"historyReadAt\":null,\"lastRunAt\":null,\"lastError\":null}')",
  "CREATE INDEX _pending_writes_key ON _pending_writes (tbl, row_key)",
  "CREATE INDEX _changes_group ON _changes (group_id) WHERE group_id IS NOT NULL",
  "CREATE INDEX _undo_key ON _undo (tbl, row_key)",

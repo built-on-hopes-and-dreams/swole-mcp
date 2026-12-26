@@ -47,7 +47,7 @@ test('the app opens on everything the old version held, offline', async () => {
 
   // What wasn't sent still waits, the running workout goes on, and the health store's link stays.
   assert.equal(engine.status().pending, 2);
-  assert.deepEqual(engine.drafts.get('health', 'link'), { on: true });
+  assert.equal(engine.drafts.get<{ platform: string }>('health', 'link')?.platform, 'health_connect');
   const [running] = engine.read('workouts', { ended_at: null });
   await engine.run('finish_workout', { workoutId: running!.id });
   assert.equal(engine.read('workouts', { ended_at: null }).length, 0);
