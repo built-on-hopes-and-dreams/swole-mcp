@@ -49,7 +49,7 @@ export function changeLine(c: TemplateChange, units: ResolvedUnits): string {
     case 'values': {
       const label = metric(c.metric).label.toLowerCase();
       const unit = unitFor(c.metric, { display: c.display }, units);
-      const fmt = (v: number | null) => (v == null ? '–' : unit == null ? String(v) : formatSI(unit, v));
+      const fmt = (v: number | null) => (v == null ? '–' : unit == null ? String(v) : formatSI(unit, v, true));
       const n = c.to.length;
       const sets = n === 1 ? '1 set' : `${n} sets`;
       if (allSame(c.from) && allSame(c.to)) return `${c.exercise}: ${label} ${fmt(c.from[0] ?? null)} → ${fmt(c.to[0] ?? null)} on ${sets}`;

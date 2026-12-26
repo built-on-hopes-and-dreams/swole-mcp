@@ -30,6 +30,8 @@ export interface Unit {
   offset?: number;
   symbol: string;
   decimals: number;
+  /** Decimals a typed value keeps when it has just these (`typed`): 1.25 kg, the smallest plates, reads as typed; 135 lb in kilograms is still 61.2. */
+  exact?: number;
   /** Compound display, largest part first (ft+in, st+lb, h:mm:ss). */
   parts?: readonly UnitPart[];
 }
@@ -56,8 +58,8 @@ export const UNITS = {
     { symbol: 'in', factor: 0.0254, decimals: 1, max: 12 },
   ]),
   // mass
-  kg: linear('kg', 'Kilograms', 'kg', 1, 1),
-  lb: linear('lb', 'Pounds', 'lb', 0.45359237, 1),
+  kg: { ...linear('kg', 'Kilograms', 'kg', 1, 1), exact: 2 },
+  lb: { ...linear('lb', 'Pounds', 'lb', 0.45359237, 1), exact: 2 },
   st_lb: compound('st_lb', 'Stone + pounds', [
     { symbol: 'st', factor: 6.35029318, decimals: 0 },
     { symbol: 'lb', factor: 0.45359237, decimals: 1, max: 14 },
@@ -202,10 +204,14 @@ const round = (v: number, decimals: number) => {
   return Math.round(v * p) / p;
 };
 
-/** Split an SI value into display parts. Linear units → one part. Carries rounding overflow (5 ft 12 in → 6 ft 0 in). */
-export function splitSI(unit: UnitId, si: number): number[] {
+/** Split an SI value into display parts. Linear units → one part. Carries rounding overflow (5 ft 12 in → 6 ft 0 in). `typed`: a number the user put in, not one worked out from others. */
+export function splitSI(unit: UnitId, si: number, typed = false): number[] {
   const u: Unit = UNITS[unit];
-  if (!u.parts) return [round(fromSI(unit, si), u.decimals)];
+  if (!u.parts) {
+    const v = fromSI(unit, si);
+    const whole = round(v, (typed && u.exact) || u.decimals);
+    return [Math.abs(whole - v) < 1e-9 ? whole : round(v, u.decimals)];
+  }
   const parts = u.parts;
   const out: number[] = [];
   let rest = si;
@@ -235,9 +241,9 @@ export function joinToSI(unit: UnitId, parts: readonly number[]): number {
 }
 
 /** "82.5 kg", "5 ft 11 in", "1:05:00", "5:30 min/km". */
-export function formatSI(unit: UnitId, si: number): string {
+export function formatSI(unit: UnitId, si: number, typed = false): string {
   const u: Unit = UNITS[unit];
-  const parts = splitSI(unit, si);
+  const parts = splitSI(unit, si, typed);
   if (unit === 'clock') {
     const [h, m, s] = parts as [number, number, number];
     const mm = String(m).padStart(2, '0');
@@ -247,6 +253,6 @@ export function formatSI(unit: UnitId, si: number): string {
   if (unit === 'min_per_km' || unit === 'min_per_mi') {
     return `${parts[0]}:${String(parts[1]).padStart(2, '0')} ${unit === 'min_per_km' ? 'min/km' : 'min/mi'}`;
   }
-  if (!u.parts) return `${parts[0]!.toLocaleString('en', { maximumFractionDigits: u.decimals })} ${u.symbol}`;
+  if (!u.parts) return `${parts[0]!.toLocaleString('en', { maximumFractionDigits: u.exact ?? u.decimals })} ${u.symbol}`;
   return u.parts.map((p, i) => `${parts[i]} ${p.symbol}`).join(' ');
 }

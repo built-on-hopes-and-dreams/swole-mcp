@@ -17,7 +17,7 @@ export function perfValueText(metricId: string, value: number, units: ResolvedUn
     const n = Math.round(value).toLocaleString('en');
     return d.unit === 'reps' ? `${n} ${value === 1 ? 'rep' : 'reps'}` : d.unit === 'level' ? `level ${n}` : n;
   }
-  return formatSI(unit, value);
+  return formatSI(unit, value, d.id !== 'e1rm');
 }
 
 export const ordinal = (n: number) => {

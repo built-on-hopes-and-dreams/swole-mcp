@@ -64,3 +64,12 @@ test('profile rules', () => {
   assert.equal(onboardingStep({ ...base, username: 'a', displayName: 'A' }), 'units');
   assert.equal(onboardingStep({ ...base, username: 'a', displayName: 'A', units: { system: 'metric', custom: {} } }), 'body');
 });
+
+test('a load reads as it was typed, down to the smallest plates; one from another unit is rounded', () => {
+  assert.equal(formatSI('kg', 61.25, true), '61.25 kg');
+  assert.deepEqual(splitSI('kg', 1.25, true), [1.25]);
+  assert.equal(formatSI('kg', joinToSI('lb', [135]), true), '61.2 kg');
+  assert.equal(formatSI('lb', joinToSI('lb', [2.25]), true), '2.25 lb');
+  assert.equal(formatSI('kg', 80, true), '80 kg');
+  assert.equal(formatSI('kg', 0.49), '0.5 kg', 'worked out: a rate, a trend');
+});

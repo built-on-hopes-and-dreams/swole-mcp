@@ -154,12 +154,12 @@ export function ruleOf(f: RuleForm, e: Ex): { rule: Progression; errors: null } 
 export function climbText(climb: ClimbMetric, v: number, e: Pick<Ex, 'metrics'>, units: ResolvedUnits, display: Partial<Record<string, UnitId>> = {}): string {
   if (climb === 'duration') return formatDuration(v);
   const unit = unitFor(climb, { display }, units);
-  if (unit) return formatSI(unit, v);
+  if (unit) return formatSI(unit, v, true);
   const word = metric(climb).label.toLowerCase();
   return climb === 'reps' ? `${v} ${v === 1 ? 'rep' : 'reps'}` : `${word} ${v}`;
 }
 
-const weightText = (kg: number, units: ResolvedUnits, unit?: UnitId) => formatSI(unit ?? units.load, kg);
+const weightText = (kg: number, units: ResolvedUnits, unit?: UnitId) => formatSI(unit ?? units.load, kg, true);
 
 /** A rule's numbers in one line, beside its name: "8–12 reps, +2.5 kg". */
 export function ruleLine(r: Progression, e: Pick<Ex, 'metrics'>, units: ResolvedUnits, display: Partial<Record<string, UnitId>> = {}): string {

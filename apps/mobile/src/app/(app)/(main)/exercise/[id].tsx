@@ -411,7 +411,7 @@ function setLine(metrics: readonly MetricId[], values: Partial<Record<MetricId, 
       if (v == null) return null;
       const u = unitFor(m, e, units);
       if (u == null) return m === 'reps' ? `${v} reps` : `${metric(m).label} ${v}`;
-      return `${m === 'added_load' ? '+' : m === 'assistance' ? '−' : ''}${formatSI(u, v)}`;
+      return `${m === 'added_load' ? '+' : m === 'assistance' ? '−' : ''}${formatSI(u, v, true)}`;
     })
     .filter(Boolean)
     .join(' × ');

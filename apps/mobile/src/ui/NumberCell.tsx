@@ -13,7 +13,7 @@ export function cellText(si: number | undefined, unit: UnitId | null, fraction =
   if (si == null) return '';
   if (unit == null) return String(fraction ? Math.round(si * 100) / 100 : Math.round(si));
   if (unit === 'clock') return formatSI('clock', si);
-  const parts = splitSI(unit, si);
+  const parts = splitSI(unit, si, true);
   return UNITS[unit].parts ? parts.join(' ') : String(parts[0]);
 }
 

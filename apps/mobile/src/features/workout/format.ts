@@ -103,7 +103,7 @@ export const setValuesLine = (e: Pick<WorkoutExercise, 'metrics' | 'display'>, v
       const v = values[m];
       if (v == null) return [];
       const u = unitFor(m, e, units);
-      return [u == null ? `${v} ${metric(m).label.toLowerCase()}` : formatSI(u, v)];
+      return [u == null ? `${v} ${metric(m).label.toLowerCase()}` : formatSI(u, v, true)];
     })
     .join(' × ');
 
@@ -115,7 +115,7 @@ export function setCountLine(e: { sets: readonly { type: SetTypeId; values: Part
       const v = first.values[m];
       if (v == null) return null;
       const u = unitFor(m, { display: {} }, units);
-      return u == null ? `${v} ${metric(m).label.toLowerCase()}` : formatSI(u, v);
+      return u == null ? `${v} ${metric(m).label.toLowerCase()}` : formatSI(u, v, true);
     })
     .filter(Boolean);
   return `${setCount(e.sets)} × ${parts.join(' · ')}`;

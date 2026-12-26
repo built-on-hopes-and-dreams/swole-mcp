@@ -353,9 +353,12 @@ await use(async () => {
     await press(/^(Add friend|Add)$/);
     await saved('the request sent', `select count(*) from app.friend_requests where from_id = '${me}' and to_id = '${idOfUser('inesv')}' and status = 'pending'`, (v) => v === '1');
     go('/network');
-    tap(await scrollTo(/Heavy lower/, 0.4));
-    await write(/^Add a comment/, 'Nice work');
-    await press(/^Post comment$/);
+    await find(/Heavy lower/);
+    tap(await scrollTo(/^Comments$/, 0.3));
+    await wait(1500);
+    tap(await scrollTo(/^Add a comment$/, 0.4));
+    await write(/^Add a comment$/, 'Nice work');
+    tap(await scrollTo(/^Post comment$/, 0.2));
     await saved('the comment', `select count(*) from app.comments where user_id = '${me}' and body = 'Nice work'`, (v) => v === '1');
     picture('comment-posted');
     back();
@@ -368,8 +371,9 @@ await use(async () => {
     }
     go('/body/photos');
     await press(/^Set up$/);
-    const phrase = await find(/^Recovery phrase: /);
-    const all = (phrase.says || phrase.text).replace('Recovery phrase: ', '').split(' ');
+    await find(/^24\.$/);
+    const said = seen().map((n) => n.text).filter(Boolean);
+    const all = Array.from({ length: 24 }, (_, i) => said[said.indexOf(`${i + 1}.`) + 1]);
     for (let i = 0; i < 2; i++) {
       tap(await scrollTo(/^Word \d+$/, 0.3));
       const box = seen().filter((n) => n.kind.includes('EditText') && /^Word \d+/.test(n.says || n.text))[i];

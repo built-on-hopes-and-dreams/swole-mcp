@@ -11,7 +11,7 @@ export function setLine(values: Partial<Record<MetricId, number>>, metrics: read
       const v = values[m];
       if (v == null) return [];
       const u = unitFor(m, { display: {} }, units);
-      return [u == null ? `${v} ${metric(m).label.toLowerCase()}` : formatSI(u, v)];
+      return [u == null ? `${v} ${metric(m).label.toLowerCase()}` : formatSI(u, v, true)];
     })
     .join(' × ');
 }
