@@ -83,7 +83,8 @@ export function useSheetMotion({ fixedHeight, dismissable = true, onClosed }: { 
     (e: LayoutChangeEvent) => {
       const h = e.nativeEvent.layout.height;
       height.value = h;
-      if (!opened.current) {
+      // Closed before it was ever laid out (Back at once): opening it now would stop the close half-way for good.
+      if (!opened.current && !closing.current) {
         off.value = h;
         open();
       }
