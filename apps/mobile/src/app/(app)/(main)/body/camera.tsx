@@ -22,7 +22,7 @@ import { pageEdge } from '../../../../ui/page';
 
 type Pose = (typeof PHOTO_POSES)[number];
 
-/** How long a phone's camera gets for one picture. Its module never answers when the camera went away meanwhile. */
+/** How long a phone's camera gets for one picture. Its module never answers when the camera isn't there: not started yet, or gone meanwhile. */
 const CAPTURE_MS = 20_000;
 /** `p`, or the failure said when it takes longer. */
 function within<T>(p: Promise<T>, ms: number, said: string): Promise<T> {
@@ -87,14 +87,10 @@ function Camera() {
     setBusy(true);
     try {
       if (!camera.current) throw new Error('The camera isn’t open. Go back and open it again.');
-      const began = Date.now();
       const pic = await within(camera.current.takePictureAsync({ quality: 1, exif: false }), CAPTURE_MS, 'The camera didn’t answer. Try again.');
-      console.log(`[photo] taken after ${Date.now() - began} ms: ${pic.width} x ${pic.height}`);
       const { jpeg, width: w, height: h } = await preparePicture(pic.uri, pic.width, pic.height);
-      console.log(`[photo] ready after ${Date.now() - began} ms: ${jpeg.length} bytes`);
       const id = engine.uuid();
       await keepPhoto({ owner: engine.owner, item: { photoId: id, at: localIsoTime(engine.now()), pose, width: w, height: h }, jpeg, key, files: photoFiles(engine.owner), queue: photoQueue(engine) });
-      console.log(`[photo] sealed after ${Date.now() - began} ms`);
       kickPhotoQueue(engine);
       const done = [...new Set([...taken, pose])];
       setTaken(done);
