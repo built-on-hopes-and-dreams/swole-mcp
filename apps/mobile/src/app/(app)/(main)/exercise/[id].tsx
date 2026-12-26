@@ -28,7 +28,6 @@ import { Skeleton } from '../../../../ui/Skeleton';
 import { SwipePages } from '../../../../ui/pages/SwipePages';
 import { Tabs } from '../../../../ui/Tabs';
 import { Section } from '../../../../ui/Section';
-import { GroupRow } from '../../../../ui/FormGroup';
 import { DurationField } from '../../../../ui/DurationField';
 import { Body, Display, Label } from '../../../../ui/Text';
 import { Card } from '../../../../ui/Card';
@@ -283,31 +282,28 @@ function Settings({ ex }: { ex: CatalogExercise }) {
   return (
     <Section title="Your settings">
       <LiveMark field={{ tbl: 'exercise_preferences', col: 'note' }}>
-        <GroupRow>
         <NoteField
+          label="Pinned note"
           value={pref?.note ?? ''}
           // Typing stays in the field; the note is saved once, when the field closes.
           onType={() => {}}
           onCommit={(note) => note !== (pref?.note ?? '') && library.setPref(ex.id, { note })}
-          placeholder="Pinned note"
+          placeholder="Seat height 4, narrow grip…"
         />
-        </GroupRow>
       </LiveMark>
       {columns.map((m) => {
-        const own = (usableUnits(pref?.units ?? {}, [m])[m] as UnitId | undefined) ?? null;
-        const profile = units[metric(m).quantity as keyof ResolvedUnits];
+        const own = usableUnits(pref?.units ?? {}, [m])[m] as UnitId | undefined;
+        // The unit from Profile, until another one is chosen here; choosing that one again follows Profile again.
+        const profile = units[metric(m).quantity as keyof ResolvedUnits] as UnitId;
         return (
           <LiveMark key={m} field={{ tbl: 'exercise_preference_units', key: { metric_id: m } }}>
             <SelectField<string>
               label={`${metric(m).label} in`}
-              value={own ?? ''}
-              options={[
-                { value: '', label: 'Your usual unit', detail: UNITS[profile as UnitId].symbol },
-                ...unitChoicesFor(m).map((u) => ({ value: u, label: UNITS[u as UnitId].label, detail: UNITS[u as UnitId].symbol })),
-              ]}
+              value={own ?? profile}
+              options={unitChoicesFor(m).map((u) => ({ value: u, label: UNITS[u as UnitId].label, detail: UNITS[u as UnitId].symbol }))}
               onChange={(u) => {
                 const next = { ...pref?.units };
-                if (u) next[m] = u;
+                if (u !== profile) next[m] = u;
                 else delete next[m];
                 library.setPref(ex.id, { units: next });
               }}

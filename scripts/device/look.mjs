@@ -48,4 +48,24 @@ await use(async () => {
   await press(/^Save$/);
   await wait(2500);
   picture('saved');
+
+  // Every kind of note, and the unit of a column.
+  go('/exercise/cat-bench');
+  await wait(2500);
+  tap(await scrollTo(/^Pinned note$/, 0.3));
+  await wait(800);
+  await type(cell(/Pinned note|^Seat height/), 'Seat 4, grip on the rings');
+  picture('pinned-note');
+  go('/workout/start');
+  await press(/Upper and core$/);
+  await press(/^Start workout$/);
+  await find(/^End$/);
+  await wait(2500);
+  await press(/^Note$/);
+  await type(cell(/^(Note|Seat height)/), 'Slow negatives');
+  await press(/^Set 1\b.*Options$/);
+  await type(cell(/^(Note|Felt easy)/), 'Felt easy');
+  picture('set-note');
+  await press(/^Done$/);
+  picture('notes-on-the-card');
 });

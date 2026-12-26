@@ -166,10 +166,7 @@ export function MemberSheet({
   return (
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Superset" glyph="link" title={e.name} lead={<MemberBadge member={member} size={28} />} />
-      <View style={{ gap: t.space.sm }}>
-        <Label>Note</Label>
-        <NoteField value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" />
-      </View>
+      <NoteField label="Note" value={e.note} onType={(n) => a.typeNote(e.id, n)} onCommit={(n) => a.setNote(e.id, n)} placeholder="Seat height 4, slow negatives…" />
       {e.metrics.map((m) => {
         const choices = unitChoices(m);
         const unit = unitFor(m, { display }, units);

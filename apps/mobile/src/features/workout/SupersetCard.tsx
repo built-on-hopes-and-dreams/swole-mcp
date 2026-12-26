@@ -9,6 +9,7 @@ import { LiveMark } from '../../ui/AgentEdit';
 import { Collapsible } from '../../ui/Collapsible';
 import { CountBadge } from '../../ui/CountBadge';
 import { IconAction } from '../../ui/IconAction';
+import { NoteBox } from '../../ui/NoteField';
 import { Skeleton } from '../../ui/Skeleton';
 import { Body, Label } from '../../ui/Text';
 import { CELL_H } from '../../ui/cellSize';
@@ -228,10 +229,10 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
                     </Pressable>
                   </Dimmed>
                   {opening ? <RuleLine exercise={e} /> : null}
-                  {opening && pref?.note ? <Note mark="Pin" text={pref.note} /> : null}
+                  {opening && pref?.note ? <Dimmed><NoteBox mark="Pinned" text={pref.note} /></Dimmed> : null}
                   {opening && e.note ? (
                     <LiveMark field={planFields(ed.plan).exerciseNote(e.id)} active={open}>
-                      <Note text={e.note} />
+                      <Dimmed><NoteBox text={e.note} /></Dimmed>
                     </LiveMark>
                   ) : null}
                   <View>
@@ -262,18 +263,6 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
     </View>
   );
 }, sameCard);
-
-/** An exercise's note under its name; `mark` for the one pinned to it everywhere. */
-function Note({ mark, text }: { mark?: string; text: string }) {
-  return (
-    <Dimmed style={{ flexDirection: 'row', gap: ROW_GAP }}>
-      <Label style={{ width: INDEX_W, textAlign: 'center' }}>{mark ?? ''}</Label>
-      <Body tone="muted" style={{ flex: 1, fontStyle: mark ? 'normal' : 'italic' }}>
-        {text}
-      </Body>
-    </Dimmed>
-  );
-}
 
 /** Stand-in while the screen opens, as ExerciseCardSkeleton: the same header lines and one row per set. */
 export function SupersetCardSkeleton({ block: b, open }: { block: Block; open: boolean }) {

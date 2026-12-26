@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { TextInput } from 'react-native';
+import { TextInput, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
+import { FieldFrame, fieldBoxStyle, fieldTextStyle } from './FieldFrame';
+import { usePlace } from './FormGroup';
+import { Body, Label } from './Text';
 import { useTextSpotlight } from './focus/textSpotlight';
 
 /**
- * Free-text note with an accent rule (exercise notes, set notes). Each keystroke goes to `onType`
+ * Free-text note (exercise notes, set notes) in the box every input has; `label` names it in a form, a card leaves that to the placeholder. Each keystroke goes to `onType`
  * (the store's typing buffer, ADR 0013: renders nothing, applied before any other action), so
  * ticking a set or closing a sheet mid-typing never loses text. Blur and unmount store the trimmed
  * text via `onCommit`. A new `value` from outside replaces what is shown while the user hasn't typed. Inside a KeypadScrollView it
  * stays above the keyboard.
  */
 export function NoteField({
+  label,
   value,
   onType,
   onCommit,
@@ -18,6 +22,7 @@ export function NoteField({
   autoFocus,
   spotlight,
 }: {
+  label?: string;
   value: string;
   /** Every keystroke, cheaply. Defaults to onCommit. */
   onType?: (v: string) => void;
@@ -29,6 +34,8 @@ export function NoteField({
 }) {
   const t = useTheme();
   const [draft, setDraft] = useState(value);
+  const [focused, setFocused] = useState(false);
+  const grouped = usePlace() !== 'none';
   const latest = useRef({ draft, value, onType: onType ?? onCommit, onCommit });
   latest.current = { draft, value, onType: onType ?? onCommit, onCommit };
   const commit = () => {
@@ -59,26 +66,46 @@ export function NoteField({
   }, [value]);
   const focus = useTextSpotlight(spotlight, { onBlur: commit });
 
-  return (
+  const input = (
     <TextInput
       value={draft}
       onChangeText={change}
-      onFocus={focus.onFocus}
-      onBlur={focus.onBlur}
+      onFocus={() => {
+        setFocused(true);
+        focus.onFocus?.();
+      }}
+      onBlur={() => {
+        setFocused(false);
+        focus.onBlur?.();
+      }}
       placeholder={placeholder}
       placeholderTextColor={t.colors.inkMuted}
+      selectionColor={t.colors.accent}
+      cursorColor={t.colors.accent}
+      accessibilityLabel={label ?? 'Note'}
       autoFocus={autoFocus}
       multiline
-      style={{
-        minHeight: 44,
-        fontFamily: t.fonts.body,
-        fontSize: 16,
-        color: t.colors.ink,
-        borderLeftWidth: 2,
-        borderColor: t.colors.accent,
-        paddingLeft: t.space.sm,
-        paddingVertical: t.space.xs,
-      }}
+      style={[fieldTextStyle(t, true), { flex: 1 }]}
     />
+  );
+  if (label)
+    return (
+      <FieldFrame label={label} active={focused}>
+        {input}
+      </FieldFrame>
+    );
+  return <View style={fieldBoxStyle(t, { active: focused, look: grouped ? 'filled' : 'outlined' })}>{input}</View>;
+}
+
+/** A note where it is only read (a pinned one, a finished workout's): the same box; `mark` says which note it is. */
+export function NoteBox({ text, mark }: { text: string; mark?: string }) {
+  const t = useTheme();
+  return (
+    <View accessible accessibilityLabel={`${mark ?? 'Note'}: ${text}`} style={fieldBoxStyle(t, { look: 'outlined' })}>
+      {mark ? <Label tone="accent">{mark}</Label> : null}
+      <Body tone="muted" style={{ flex: 1, paddingVertical: t.space.sm }}>
+        {text}
+      </Body>
+    </View>
   );
 }

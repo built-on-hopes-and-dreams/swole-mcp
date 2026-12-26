@@ -11,7 +11,7 @@ import { IconButton } from '../../ui/IconButton';
 import { Dimmed } from '../../ui/focus/FocusDim';
 import { CountBadge } from '../../ui/CountBadge';
 import { useDialog } from '../../ui/dialog/DialogHost';
-import { NoteField } from '../../ui/NoteField';
+import { NoteBox, NoteField } from '../../ui/NoteField';
 import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
 import { SupersetSheet } from './SupersetSheets';
 import { ReorderHandle } from '../../ui/reorder/Reorder';
@@ -317,12 +317,7 @@ export const ExerciseCard = memo(function ExerciseCard({
           {pref?.note ? (
             // The pinned note from the exercise's settings: the same in every workout and template.
             <AgentField root="exercise_preferences" id={e.exerciseId} field={{ tbl: 'exercise_preferences', col: 'note' }} what="exercise">
-              <View style={{ flexDirection: 'row', gap: ROW_GAP }} accessibilityLabel={`Pinned note: ${pref.note}`}>
-                <Label style={{ width: INDEX_W, textAlign: 'center' }}>Pin</Label>
-                <Body tone="muted" style={{ flex: 1 }}>
-                  {pref.note}
-                </Body>
-              </View>
+              <NoteBox mark="Pinned" text={pref.note} />
             </AgentField>
           ) : null}
           {a && noteOpen ? (
@@ -334,9 +329,7 @@ export const ExerciseCard = memo(function ExerciseCard({
           ) : null}
           {!a && e.note ? (
             <LiveMark field={planFields(ed.plan).exerciseNote(e.id)} active={open}>
-              <Body tone="muted" style={{ paddingLeft: INDEX_W + ROW_GAP, fontStyle: 'italic' }}>
-                {e.note}
-              </Body>
+              <NoteBox text={e.note} />
             </LiveMark>
           ) : null}
 

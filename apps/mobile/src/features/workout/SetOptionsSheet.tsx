@@ -111,10 +111,7 @@ export function SetOptionsSheet({
           />
         </View>
 
-        <View style={{ gap: t.space.sm }}>
-          <Label>Note</Label>
-          <NoteField value={s.note} onType={(n) => a.typeSetNote(e.id, s.id, n)} onCommit={(n) => a.setSetNote(e.id, s.id, n)} placeholder="Felt easy, pin 6, spotter…" />
-        </View>
+        <NoteField label="Note" value={s.note} onType={(n) => a.typeSetNote(e.id, s.id, n)} onCommit={(n) => a.setSetNote(e.id, s.id, n)} placeholder="Felt easy, pin 6, spotter…" />
       </View>
 
       <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.sm }}>

@@ -43,6 +43,7 @@ export async function setSheet() {
   await find(/^Replace exercise$/);
   await wait(800);
   picture('exercise-menu');
-  expect(!on(/^Exercise$/), "the menu's own name lies over the card");
+  // Its text, not its name for a screen reader.
+  expect(!seen().some((n) => n.text === 'Exercise'), "the menu's own name lies over the card");
   await back();
 }

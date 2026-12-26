@@ -261,8 +261,9 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
           ) : null}
         </View>
         {s.note ? (
-          <Pressable onPress={openOptions} disabled={!opens} style={{ paddingLeft: INDEX_W + ROW_GAP, paddingBottom: 4 }}>
-            <Body tone="muted" style={{ fontSize: 14, fontStyle: 'italic' }} numberOfLines={2}>
+          // Sunk into the row like its cells, and as round.
+          <Pressable onPress={openOptions} disabled={!opens} accessibilityLabel={`Note: ${s.note}`} style={{ marginLeft: INDEX_W + ROW_GAP, marginRight: CHECK_W + ROW_GAP, marginTop: ROW_RIM, minHeight: CELL_H - 8, justifyContent: 'center', paddingHorizontal: t.space.md, paddingVertical: t.space.xs, borderRadius: t.radius.field, backgroundColor: locked ? 'transparent' : t.colors.surface, borderWidth: t.effects.hairline, borderColor: t.colors.line }}>
+            <Body tone="muted" style={{ fontSize: 14 }} numberOfLines={2}>
               {s.note}
             </Body>
           </Pressable>
