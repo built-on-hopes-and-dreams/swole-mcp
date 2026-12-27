@@ -72,8 +72,11 @@ const check = async () => {
 };
 /** Restarts from whatever button is on the screen, and waits for Home. */
 const restart = async () => {
-  await press(/^Restart$/);
+  await find(/^Restart$/);
+  // The screen under a hold is read too, its bar's button with it: the wide one is the hold's.
+  tap(seen().filter((n) => n.kind.includes('Button') && like(/^Restart$/)(n)).sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0))[0]);
   await wait(4000);
+  for (const until = Date.now() + 60_000; shows(/^Update Swole$/); await wait(2000)) if (Date.now() > until) throw new Error('Restart left the app at the update screen');
   await find(/^(Start workout|Resume workout|End)$/i, { ms: 120_000 });
 };
 
