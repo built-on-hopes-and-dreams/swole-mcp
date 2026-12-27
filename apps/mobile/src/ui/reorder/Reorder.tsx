@@ -46,7 +46,8 @@ interface Shared {
   holdMs: number;
   enabled: boolean;
   begin: (key: string, absY: number) => void;
-  drop: () => void;
+  /** The finger left, at this height; null when the touch was taken away. */
+  drop: (absY: number | null) => void;
 }
 const ReorderContext = createContext<Shared | null>(null);
 
@@ -127,12 +128,14 @@ export function ReorderProvider({
   useEffect(() => () => void (dragRef.current && setRowHeld(false)), []);
 
   const finish = useCallback(() => setDrag(null), []);
-  const drop = useCallback(() => {
+  const drop = useCallback((absY: number | null) => {
     const d = dragRef.current;
     if (!d) return;
     dragRef.current = null;
     setRowHeld(false);
-    const to = target.value;
+    // Where the finger left counts: a busy phone may have told of few moves before it, or none.
+    const to = absY === null ? target.value : Math.max(0, Math.min(d.keys.length - 1, Math.round((absY - box.current.y - ROW / 2 - listTop.value) / ROW)));
+    target.value = to;
     // Settle the lifted row into its slot while the blur fades; the list underneath reorders now.
     fingerY.value = withSpring(box.current.y + listTop.value + to * ROW + ROW / 2, { ...t.motion.spring, overshootClamping: true });
     lift.value = withTiming(0, { duration: t.motion.base });
@@ -309,13 +312,13 @@ export function ReorderHandle({ id, children }: PropsWithChildren<{ id: string }
       'worklet';
       if (dragging.value) fingerY.value = e.absoluteY;
     },
-    onFinalize: () => {
+    onFinalize: (e) => {
       'worklet';
       cancelAnimation(progress);
       progress.value = 0;
       if (dragging.value) {
         dragging.value = 0;
-        scheduleOnRN(drop);
+        scheduleOnRN(drop, e.canceled ? null : e.absoluteY);
       }
     },
   });
