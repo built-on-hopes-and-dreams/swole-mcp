@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { H, W, find, go, like, open, picture, push, restarted, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
+import { H, W, find, go, like, logged, open, picture, push, restarted, scrollTo, seen, setUp, sh, tap, use, wait, words } from './phone.mjs';
 import { LIFTER } from './lifter.mjs';
 import { member } from './member.mjs';
 
@@ -63,6 +63,30 @@ for (let i = 0; indexed().length < 3; i++) {
   await wait(3000);
 }
 console.log(`the gallery has ${indexed().join(', ')}`);
+// Android's own picker keeps a copy of that index and fills it in its own time after it is first opened: opened by itself until it shows them.
+setUp();
+for (let i = 1; ; i++) {
+  sh('am', 'start', '-W', '-a', 'android.provider.action.PICK_IMAGES');
+  await wait(6000);
+  const shown = words();
+  console.log(`picker, look ${i}: ${shown.slice(0, 700)}`);
+  const there = seen().some(like(/^(Photo|Video)\b.*\btaken\b/i));
+  if (there || i === 12) picture(there ? 'picker-ready' : 'picker-empty');
+  sh('input', 'keyevent', '4');
+  await wait(1500);
+  sh('input', 'keyevent', '3');
+  if (there) break;
+  if (i === 12) {
+    console.log(logged(/picker/i).slice(-80).map((l) => l.slice(0, 300)).join('\n'));
+    throw new Error("the phone's picker stays empty");
+  }
+  // Written again, so that the phone tells its picker of something new.
+  for (const name of ['photo.jpg', 'set.mp4', 'long.mp4']) {
+    sh('touch', `/sdcard/DCIM/Camera/${name}`);
+    sh('content', 'call', '--uri', 'content://media', '--method', 'scan_file', '--arg', `/sdcard/DCIM/Camera/${name}`);
+  }
+  await wait(8000);
+}
 
 execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', 'scripts/device/friends.mjs'], { stdio: 'inherit' });
 const me = await member(LIFTER, 'token?grant_type=password');
