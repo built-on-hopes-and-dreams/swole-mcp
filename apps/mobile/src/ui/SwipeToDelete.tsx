@@ -1,9 +1,10 @@
-import { useCallback, type PropsWithChildren } from 'react';
+import { useCallback, useEffect, useRef, type PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { Easing, cancelAnimation, interpolate, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
+import { setRowHeld } from './heldRow';
 
 const OPEN_W = 88;
 /** Hold this long before the row comes loose. Shorter than reorder's hold: it only lifts one row. */
@@ -39,6 +40,14 @@ export function SwipeToDelete({
     else x.value = withSpring(0, SPRING);
   }, [confirm, onDelete, x]);
 
+  // Taken off the page while it is held: nothing is in the hand any more.
+  const mine = useRef(false);
+  const setHeld = useCallback((on: boolean) => {
+    mine.current = on;
+    setRowHeld(on);
+  }, []);
+  useEffect(() => () => void (mine.current && setRowHeld(false)), []);
+
   const pan = usePanGesture({
     enabled,
     activateAfterLongPress: HOLD_MS,
@@ -52,6 +61,7 @@ export function SwipeToDelete({
       cancelAnimation(hold);
       hold.value = 0;
       lifted.value = withTiming(1, { duration: 120 });
+      scheduleOnRN(setHeld, true);
     },
     onUpdate: (e) => {
       'worklet';
@@ -64,6 +74,7 @@ export function SwipeToDelete({
       cancelAnimation(hold);
       hold.value = withTiming(0, { duration: 120 });
       if (!lifted.value) return;
+      scheduleOnRN(setHeld, false);
       lifted.value = withTiming(0, { duration: 160 });
       if (x.value < -OPEN_W * 0.6) {
         x.value = withSpring(-OPEN_W, SPRING);

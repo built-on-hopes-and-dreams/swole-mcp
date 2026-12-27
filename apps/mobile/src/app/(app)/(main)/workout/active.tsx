@@ -18,6 +18,8 @@ import { PlanEditorProvider, type PlanEditor } from '../../../../features/workou
 import { allSetsDone, applyAdvance, createAutoAdvance, type Advance } from '../../../../features/workout/autoAdvance';
 import { finishTimedSet, onTimedSet } from '../../../../features/workout/setTiming';
 import { PerfProfiler } from '../../../../lib/PerfProfiler';
+import { pageCovered } from '../../../../ui/backdrop/layers';
+import { rowHeld } from '../../../../ui/heldRow';
 import { keypad } from '../../../../ui/keypad/keypadState';
 import { cardContentInset } from '../../../../features/workout/ExerciseCard';
 import { INDEX_W, ROW_GAP } from '../../../../features/workout/SetRow';
@@ -82,7 +84,7 @@ export default function ActiveWorkout() {
   const scope = useUserScope();
 
   // Auto-advance (features/workout/autoAdvance.ts): finishing an exercise's last set lets the tick
-  // play, then closes that card and opens the next with an open set. Any touch in the pause cancels.
+  // play, then closes that card and opens the next with an open set, once the screen has been left alone for the pause.
   const openRef = useRef(openIds);
   openRef.current = openIds;
   const heights = useRef(new Map<string, () => number>());
@@ -98,7 +100,7 @@ export default function ActiveWorkout() {
   const [advance] = useState(() =>
     createAutoAdvance({
       read: () => scope.activeWorkout.getState().workout,
-      busy: () => keypad.active() !== null,
+      busy: () => keypad.active() !== null || pageCovered() || rowHeld(),
       apply: (a) => applyRef.current(a),
     }),
   );
@@ -116,6 +118,13 @@ export default function ActiveWorkout() {
       advance.ticked(id);
     },
     [advance],
+  );
+  const toggleCard = useCallback(
+    (ids: readonly string[], collapsingBy: number) => {
+      if (!ids.some((id) => openRef.current.has(id))) advance.opened(ids);
+      toggle(ids, collapsingBy);
+    },
+    [advance, toggle],
   );
   // A timed set writes itself down when its clock stops, wherever that was stopped (ADR 0071).
   useEffect(() => onTimedSet((set) => advance.ticked(set.exerciseId)), [advance]);
@@ -150,8 +159,10 @@ export default function ActiveWorkout() {
     <ReorderProvider keys={keys} renderRow={renderRow} onMove={actions.moveExercise} action="reorder">
       <FocusDimProvider>
         <View
-          // Bubbling touch start (never the responder): any touch during the pause keeps cards still.
-          onTouchStart={advance.touched}
+          // Bubbling touches (never the responder): cards keep still under a finger.
+          onTouchStart={() => advance.down('finger')}
+          onTouchEnd={(e) => e.nativeEvent.touches.length === 0 && advance.up('finger')}
+          onTouchCancel={() => advance.up('finger')}
           pointerEvents={leaving ? 'none' : 'auto'}
           style={{
             flex: 1,
@@ -161,6 +172,13 @@ export default function ActiveWorkout() {
           {/* Set inputs use the app keypad; this keeps the focused one above it. */}
           <KeypadScrollView
             {...hold.scrollProps}
+            onScroll={(e) => {
+              hold.scrollProps.onScroll(e);
+              advance.stirred();
+            }}
+            // A scroll takes the touch from the page: the finger is the list's until it lets go.
+            onScrollBeginDrag={() => advance.down('scroll')}
+            onScrollEndDrag={() => advance.up('scroll')}
             keyboardShouldPersistTaps="handled"
             // Cards keep a narrow margin of their own.
             contentContainerStyle={{
@@ -199,7 +217,7 @@ export default function ActiveWorkout() {
               exercises={w.exercises}
               units={units}
               openIds={openIds}
-              onToggle={toggle}
+              onToggle={toggleCard}
               ready={ready}
               onSetDone={setDone}
               reveal={reveal}

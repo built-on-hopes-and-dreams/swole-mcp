@@ -16,6 +16,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
+import { setRowHeld } from '../heldRow';
 import { keypad } from '../keypad/keypadState';
 import { HoldRing } from '../HoldRing';
 import { haptic } from '../../lib/haptics';
@@ -117,6 +118,7 @@ export function ReorderProvider({
       });
       dragRef.current = { key, from, keys: ks };
       setDrag(dragRef.current);
+      setRowHeld(true);
     },
     [insets.bottom, insets.top, lift, listTop, t.motion.base, t.space.md, target],
   );
@@ -126,6 +128,7 @@ export function ReorderProvider({
     const d = dragRef.current;
     if (!d) return;
     dragRef.current = null;
+    setRowHeld(false);
     const to = target.value;
     // Settle the lifted row into its slot while the blur fades; the list underneath reorders now.
     fingerY.value = withSpring(box.current.y + listTop.value + to * ROW + ROW / 2, { ...t.motion.spring, overshootClamping: true });
