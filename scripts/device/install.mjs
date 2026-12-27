@@ -61,8 +61,10 @@ await use(async () => {
   tap(seen().find(like(YES)));
   for (const until = Date.now() + 120_000; Date.now() < until && build() !== '2'; ) await wait(2000);
   if (build() !== '2') throw new Error(`the phone still has build ${build()}`);
-  await wait(4000);
-  if (!sh('dumpsys', 'notification', '--noredact').includes('Swole is updated')) fault('nothing says the app was updated');
+  // Android tells the new app that it is there in its own time, on this phone after half a minute sometimes.
+  const says = () => sh('dumpsys', 'notification', '--noredact').includes('Swole is updated');
+  for (const until = Date.now() + 90_000; Date.now() < until && !says(); ) await wait(2000);
+  if (!says()) fault('nothing says the app was updated');
   sh('cmd', 'statusbar', 'expand-notifications');
   await wait(2500);
   picture('android-says-it-is-updated');
