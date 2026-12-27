@@ -144,7 +144,9 @@ export async function scrollTo(what, by = 0.45, foot = 0.86) {
     alive(`scrolling to ${what}`);
     const n = seen().find(like(what));
     if (n && n.y1 < H * foot && n.y0 > H * 0.08) return n;
-    drag(W * 0.1, H * 0.7, W * 0.1, H * (0.7 - by), 500);
+    // A drag that the slow phone took for a flick may have gone past it: back by what it stands too high.
+    if (n && n.y0 <= H * 0.08) drag(W * 0.1, H * 0.3, W * 0.1, Math.min(H * 0.75, H * 0.42 - n.y0), 900);
+    else drag(W * 0.1, H * 0.7, W * 0.1, H * (0.7 - by), 500);
     await wait(500);
   }
   picture('not-found');

@@ -153,7 +153,14 @@ await use(async () => {
     tap(await see(/^Order of the sets$/i));
     await wait(1500);
     picture('superset-order');
-    const rows = seen().filter(like(/^[AB], .*set 1/i)).sort((a, b) => a.y - b.y);
+    // Where they stand once the sheet has stopped: on this slow phone it is still on its way up.
+    const sets = () => seen().filter(like(/^[AB], .*set 1/i)).sort((a, b) => a.y - b.y);
+    let rows = sets();
+    for (let i = 0, before; i < 12; i++) {
+      await wait(1000);
+      [before, rows] = [rows, sets()];
+      if (rows.length > 1 && rows.every((n, k) => n.y === before[k]?.y)) break;
+    }
     if (rows.length < 2) throw new Error(`the order sheet shows ${words()}`);
     const [first, second] = rows;
     // Slowly, so it is a drag and not a flick.

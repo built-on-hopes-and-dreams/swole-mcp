@@ -117,6 +117,17 @@ await use(async () => {
     await wait(3000);
     tap(await ready());
   });
+
+  // The rounds after this one start their own.
+  go('/workout/active');
+  for (let i = 0; i < 4 && !seen().some(like(/^Workout options$/)); i++) {
+    sh('input', 'swipe', ...[W * 0.04, H * 0.8, W * 0.04, H * 0.2, 250].map((v) => String(Math.round(v))));
+    await wait(1200);
+  }
+  tap(await find(/^Workout options$/));
+  tap(await find(/^Cancel workout$/));
+  tap(await find(/^Discard$/));
+  await wait(2000);
 });
 if (faults.length) {
   console.log(`FAULTS:\n${faults.join('\n')}`);
