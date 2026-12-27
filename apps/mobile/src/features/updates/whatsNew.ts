@@ -13,3 +13,10 @@ export const newestHere = (): number => WHATS_NEW[0]!.id;
 
 /** What a release brings that this app doesn't have yet. */
 export const newIn = (release: readonly WhatsNewEntry[], have: number = newestHere()): WhatsNewEntry[] => release.filter((e) => e.id > have);
+
+/** The entries with those of one day put together, in their order. */
+export const byDay = (entries: readonly WhatsNewEntry[]): WhatsNewEntry[] =>
+  entries.reduce<WhatsNewEntry[]>((days, e) => {
+    const last = days.at(-1);
+    return last?.date === e.date ? [...days.slice(0, -1), { ...last, items: [...last.items, ...e.items] }] : [...days, e];
+  }, []);

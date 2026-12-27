@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { SYNC_PROTOCOL, appReleaseSchema, type AppRelease } from '@swole/shared';
 import { createInstaller } from './installer';
 import { LOOK_AGAIN_MS, LOOK_AGAIN_SOON_MS, barOf, createUpdater, heldBy, offerOf } from './updater';
-import { WHATS_NEW, newIn } from './whatsNew';
+import { WHATS_NEW, byDay, newIn } from './whatsNew';
 import { actionOf, barWords, stateWords } from './words';
 
 const release = (build: number, protocol = SYNC_PROTOCOL): AppRelease =>
@@ -144,6 +144,8 @@ test('what is new: valid, newest first, and a release shows only what this app l
   assert.ok(WHATS_NEW.length > 0);
   const top = WHATS_NEW[0]!;
   assert.deepEqual(newIn([{ ...top, id: top.id + 2 }, { ...top, id: top.id + 1 }, top]).map((e) => e.id), [top.id + 2, top.id + 1]);
+  const on = (id: number, date: string) => ({ id, date, items: [`Item ${id}`] });
+  assert.deepEqual(byDay([on(3, '2026-12-28'), on(2, '2026-12-27'), on(1, '2026-12-27')]).map((e) => e.items), [['Item 3'], ['Item 2', 'Item 1']]);
 });
 
 test('installing: the button follows the download, a workout holds it back, and a No to Android is not a failure', async () => {

@@ -9,6 +9,7 @@ import { Body } from '../../ui/Text';
 import { installer } from './phoneInstaller';
 import { updater, useRestart } from './phone';
 import type { Offer } from './updater';
+import { byDay } from './whatsNew';
 import { actionOf, dayText } from './words';
 
 /** The one button for what there is to do: look, restart, or install the new build. */
@@ -33,9 +34,9 @@ export function InstallLine() {
   return s.step === 'failed' ? <Body tone="danger" accessibilityLiveRegion="polite">{s.why}</Body> : null;
 }
 
-/** What each update brought, newest first. */
+/** What each update brought, newest first, a day at a time. */
 export function News({ entries }: { entries: readonly WhatsNewEntry[] }) {
-  return entries.map((e) => (
+  return byDay(entries).map((e) => (
     <Section key={e.id} title={dayText(e.date)}>
       {e.items.map((item) => (
         <GroupRow key={item}>
