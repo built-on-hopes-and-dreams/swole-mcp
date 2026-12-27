@@ -45,7 +45,7 @@ Get it from `useUserScope().engine` (`Engine`, `data/engine.ts`).
 
 **Sync state.**
 - `engine.status()`: `{ pending, conflicted, rejected, upgradeRequired, lastError, timedOut, fault, snapshotting }`. Read it through `useLocal` with a gate on the part you show (`usePendingCount`): `_pending` changes with every command.
-- `WaitingToSync` (under the calendar): the waiting count, or "Update Swole to keep syncing" after a 426 (the queue is kept). `WaitingOnSync` and `CouldntSync` (Home): commands waiting on sync and those the server refused.
+- `WaitingToSync` (under the calendar): the waiting count, or "Sync is paused until Swole is updated" after a 426 (the queue is kept; ADR 0085). `WaitingOnSync` and `CouldntSync` (Home): commands waiting on sync and those the server refused.
 - `useRejected(engine)` + `engine.retry(changeId)` / `engine.discard(changeId)`: the "Couldn't sync" list (command, input, the server's error), shown under the calendar on Home (`features/sync/CouldntSync.tsx`, with `WaitingToSync`). A change the user had already undone on the phone is not listed when the server refuses it, and neither is its undo (`not_found`: the server never made it). When only part of a saved group was refused and the undo of the group is refused too, both are listed, the undo naming a part the server has, so Try again can work.
 - `engine.queue(name, input)`: queue a command with no preview (Undo of an agent's change, which the phone's log doesn't hold).
 - `engine.changedHereSince(table, key, since)`: whether this phone's own commands after a time wrote that row, synced or not (the template offer's "you also edited this template": a local edit doesn't move `version`).

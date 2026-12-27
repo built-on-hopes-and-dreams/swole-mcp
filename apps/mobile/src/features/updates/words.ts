@@ -21,7 +21,7 @@ export function barWords(b: Bar): { title: string; label?: string; button?: stri
 /** The page's own line on where this app stands. */
 export function stateWords(offer: Offer | null, s: Pick<UpdatesState, 'checking' | 'checkFailed' | 'checkedAt'>): string {
   if (offer?.kind === 'restart') return 'Update ready';
-  if (offer?.kind === 'downloading') return `Getting an update, ${Math.round(offer.progress * 100)}%`;
+  if (offer?.kind === 'downloading') return 'Getting an update';
   if (offer?.kind === 'install') return `Build ${offer.release.build} is out`;
   if (s.checking) return 'Looking for updates';
   if (s.checkFailed) return "Couldn't look for updates";

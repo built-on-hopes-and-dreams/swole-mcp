@@ -14,6 +14,8 @@ the phone's own download manager may do it for the app. That permission and the 
   release while it is copied into the installer's session, so nothing can change it in between. Android itself refuses a package that isn't signed with this app's key, and asks the user
   every time. `UPDATE_PACKAGES_WITHOUT_USER_ACTION` would skip that question later on; it is left out, since an app that closes by itself reads as a crash.
 - **A No is not an error**, and the downloaded file is kept for the next try. A damaged file is thrown away.
+- **An app that can't install the build isn't held for it**: after a failed try the hold (ADR 0085) lets go, and the app runs on without syncing.
+- **Android is asked only with the app in front**, since it drops a question from the background; a download that ends while the app is away waits for it.
 - **Nothing starts during a workout**; one begun while the file came down holds the install back.
 - Android ends the app when it replaces it and opens nothing, so a notification says "Swole is updated" and leads back in.
 - The link in a browser is gone: every app that runs this code has the module.

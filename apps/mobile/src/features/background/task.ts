@@ -30,8 +30,13 @@ export const BACKGROUND_TASK = 'swole-background-sync';
 export const BACKGROUND_INTERVAL_MIN = 60;
 
 TaskManager.defineTask(BACKGROUND_TASK, async () => {
-  // First and on its own: an update found now is what the app starts with next time.
+  const done = await userRun();
+  // Last, and whoever is signed in: a slow download never takes the time the user's own work needs.
   await lookWhileAway().catch((e: unknown) => console.warn('background: looking for updates failed', e));
+  return done;
+});
+
+async function userRun(): Promise<BackgroundTask.BackgroundTaskResult> {
   const userId = useSession.getState().user?.id;
   if (!userId) return BackgroundTask.BackgroundTaskResult.Success;
   // Stops with the reminder syncs at sign-out (signOutReminders waits only for reminder planning in
@@ -48,7 +53,7 @@ TaskManager.defineTask(BACKGROUND_TASK, async () => {
   } finally {
     unregister();
   }
-});
+}
 
 /** Asks the OS to run the task while someone is signed in (once per install; a second call changes nothing). */
 export async function registerBackgroundTask(): Promise<void> {

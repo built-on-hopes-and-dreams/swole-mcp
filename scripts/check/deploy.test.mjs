@@ -8,7 +8,7 @@ import { checkAll, checkGoogle } from '../deploy/check.mjs';
 import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
 import { progress } from '../deploy/app-build.mjs';
 import { appEnv, usable } from '../deploy/mobile.mjs';
-import { LATEST, REPO, describe, notes, protocolIn } from '../deploy/release.mjs';
+import { LATEST, REPO, describe, notes, protocolIn, released } from '../deploy/release.mjs';
 import { line } from '../deploy/recent-saves.mjs';
 import { applySettings, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
 import { readSettings } from '../deploy/settings.mjs';
@@ -218,4 +218,9 @@ test('a release says what the build is, with the news and the protocol of its ow
   assert.equal(LATEST, `https://github.com/${REPO}/releases/latest/download/latest.json`);
   assert.throws(() => describe({ build: { appBuildVersion: null }, news, sync, apk: {} }), /no build number/);
   assert.throws(() => protocolIn(''), /names no SYNC_PROTOCOL/);
+  const asked = [];
+  const gh = (rows) => (args) => (asked.push(args), JSON.stringify(rows));
+  assert.equal(released('app-build-13', gh([{ tagName: 'app-build-13', isDraft: false }])), true);
+  assert.equal(released('app-build-13', gh([{ tagName: 'app-build-12', isDraft: false }, { tagName: 'app-build-13', isDraft: true }])), false);
+  assert.equal(asked.at(-1), 'release delete app-build-13 --yes', "a cut-off run's draft goes");
 });

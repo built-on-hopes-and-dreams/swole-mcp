@@ -64,7 +64,7 @@ function Bars() {
 
 export default function RootLayout() {
   useEffect(() => {
-    void clearInstalled();
+    clearInstalled();
     // The device catalogue is made now, before anyone signs in (first launch, a new layout); a failure
     // shows when the signed-in area opens the user's data, which tries again.
     deviceCatalog.ready().catch((e: unknown) => console.warn('[catalogue] making the device catalogue failed', e));

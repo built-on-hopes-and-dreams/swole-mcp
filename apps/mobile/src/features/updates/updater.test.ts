@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SYNC_PROTOCOL, appReleaseSchema, type AppRelease } from '@swole/shared';
-import { LOOK_AGAIN_MS, LOOK_AGAIN_OUTDATED_MS, barOf, createUpdater, heldBy, offerOf } from './updater';
 import { createInstaller } from './installer';
+import { LOOK_AGAIN_MS, LOOK_AGAIN_SOON_MS, barOf, createUpdater, heldBy, offerOf } from './updater';
 import { WHATS_NEW, newIn } from './whatsNew';
 import { actionOf, barWords, stateWords } from './words';
 
@@ -67,6 +67,9 @@ test('too old for the server: held only once an update that helps can be had, an
   latest = release(14, SYNC_PROTOCOL + 1);
   await a.u.look();
   assert.equal(held(a), 'install');
+  a.u.setStuck(14);
+  assert.equal(held(a), null, 'it will not install here: the app goes on');
+  a.u.setStuck(null);
   a.u.setOnline(false);
   assert.equal(held(a), null, 'offline there is no way to get it');
   a.u.setCode(ready);
@@ -107,9 +110,26 @@ test('looks: at once the first time, then after a while; an outdated app looks a
   a.u.setOutdated();
   await a.u.look();
   assert.equal(a.looks(), 3, 'both and this one joined');
-  a.later(LOOK_AGAIN_OUTDATED_MS);
+  a.later(LOOK_AGAIN_SOON_MS);
   await a.u.lookIfDue();
   assert.equal(a.looks(), 4);
+});
+
+test('a look that failed is made up for once the phone is back online, and otherwise tried again soon', async () => {
+  let fail = true;
+  const a = app({ code: async () => (fail ? Promise.reject(new Error('offline')) : undefined) });
+  await a.u.lookIfDue();
+  await a.u.setOnline(false);
+  a.later(LOOK_AGAIN_MS);
+  await a.u.lookIfDue();
+  assert.equal(a.looks(), 1, 'no connection, no look');
+  await a.u.setOnline(true);
+  assert.equal(a.looks(), 2);
+  a.later(LOOK_AGAIN_SOON_MS);
+  fail = false;
+  await a.u.lookIfDue();
+  assert.equal(a.looks(), 3);
+  assert.equal(a.u.getState().checkFailed, false);
 });
 
 test('after an update the bar says so until it is seen, and gives way to the next offer', () => {
@@ -131,7 +151,10 @@ test('installing: the button follows the download, a workout holds it back, and 
   let answer: { code: string } | null = null;
   const cleared: string[] = [];
   const done: string[] = [];
+  let stuck: number | null = null;
   const i = createInstaller({
+    inFront: async () => {},
+    stuck: (b) => void (stuck = b),
     download: async (r, p) => (p(0.4), assert.equal(actionOf({ kind: 'install', release: r }, false, i.getState()).label, 'Downloading, 40%'), `/swole-${r.build}.apk`),
     install: async (path) => {
       if (answer) throw answer;
@@ -153,8 +176,10 @@ test('installing: the button follows the download, a workout holds it back, and 
   answer = { code: 'ERR_DAMAGED' };
   await i.start(release(13));
   assert.equal(label(), 'Try again');
+  assert.equal(stuck, 13);
   assert.deepEqual(cleared, ['cleared']);
   answer = null;
   await i.start(release(13));
   assert.deepEqual(done, ['/swole-13.apk']);
+  assert.equal(stuck, null);
 });

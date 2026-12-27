@@ -10,9 +10,10 @@ import { onlineManager } from '@tanstack/react-query';
 import { SYNC_PROTOCOL, appReleaseSchema, type AppRelease } from '@swole/shared';
 import * as Updates from 'expo-updates';
 import { useSession } from '../../auth/session';
+import { NO_ANSWER_MS } from '../../auth/verdict';
 import { env } from '../../lib/env';
 import { useTheme } from '../../theme/ThemeProvider';
-import { LOOK_AGAIN_OUTDATED_MS, createUpdater, heldBy } from './updater';
+import { LOOK_AGAIN_SOON_MS, createUpdater, heldBy } from './updater';
 import { newestHere } from './whatsNew';
 
 /** The Android version code, or iOS's build number: what the phone calls this build. */
@@ -25,17 +26,25 @@ export function buildNumber(): number {
 /** A code update, if there is one, onto the phone. A build made for development has none. */
 async function fetchCode(): Promise<void> {
   if (!Updates.isEnabled || __DEV__) return;
-  if ((await Updates.checkForUpdateAsync()).isAvailable) await Updates.fetchUpdateAsync();
+  const found = await Updates.checkForUpdateAsync();
+  if (found.isAvailable || found.isRollBackToEmbedded) await Updates.fetchUpdateAsync();
 }
 
 /** The newest Android build's release. Only Android's builds are given out this way. */
 async function fetchRelease(): Promise<AppRelease | null> {
   if (Platform.OS !== 'android') return null;
-  const res = await fetch(env.releaseUrl, { headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' } });
-  // No build has been released yet.
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`The release list answered ${res.status}`);
-  return appReleaseSchema.parse(await res.json());
+  // The phone's HTTP client waits for ever on a connection that went quiet, and every later look would join this one.
+  const quiet = new AbortController();
+  const timer = setTimeout(() => quiet.abort(), NO_ANSWER_MS);
+  try {
+    const res = await fetch(env.releaseUrl, { headers: { Accept: 'application/json', 'Cache-Control': 'no-cache' }, signal: quiet.signal });
+    // No build has been released yet.
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`The release list answered ${res.status}`);
+    return appReleaseSchema.parse(await res.json());
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export const updater = createUpdater({ fetchCode, fetchRelease, build: buildNumber(), now: Date.now });
@@ -58,22 +67,21 @@ export function useRestart(): () => Promise<void> {
 
 /** Keeps the updater in step with the phone, and looks for updates: at the start, coming to the front, back online, and while the app stays open. */
 export function UpdatesHost() {
-  const { isDownloading, downloadProgress, isUpdatePending } = Updates.useUpdates();
-  useEffect(() => updater.setCode({ downloading: isDownloading, progress: downloadProgress ?? 0, ready: isUpdatePending }), [isDownloading, downloadProgress, isUpdatePending]);
+  const { isDownloading, downloadProgress, isUpdatePending, isUpdateAvailable } = Updates.useUpdates();
+  // One that didn't start last time stays on the phone as pending, but isn't available any more.
+  const ready = isUpdatePending && isUpdateAvailable;
+  useEffect(() => updater.setCode({ downloading: isDownloading, progress: downloadProgress ?? 0, ready }), [isDownloading, downloadProgress, ready]);
   useEffect(() => {
     const seen = Storage.getItemSync(SEEN);
     // Never kept: a phone new to Swole has no news to go back to; one that is signed in was just updated to the first app that keeps it.
     if (seen === null && !useSession.getState().user) seenNews();
     else updater.setUpdated(Number(seen ?? 0) < newestHere());
 
-    const net = () => {
-      updater.setOnline(onlineManager.isOnline());
-      if (onlineManager.isOnline()) void updater.lookIfDue();
-    };
+    const net = () => void updater.setOnline(onlineManager.isOnline());
     net();
     const stopNet = onlineManager.subscribe(net);
     const front = AppState.addEventListener('change', (s) => s === 'active' && void updater.lookIfDue());
-    const timer = setInterval(() => AppState.currentState === 'active' && onlineManager.isOnline() && void updater.lookIfDue(), LOOK_AGAIN_OUTDATED_MS);
+    const timer = setInterval(() => AppState.currentState === 'active' && void updater.lookIfDue(), LOOK_AGAIN_SOON_MS);
     return () => {
       stopNet();
       front.remove();
