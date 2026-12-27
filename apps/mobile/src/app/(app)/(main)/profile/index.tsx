@@ -52,6 +52,7 @@ export default function ProfileHub() {
           { key: 'public', glyph: 'globe', title: 'Public profile', onPress: () => profile.username && router.push({ pathname: '/social/u/[username]', params: { username: profile.username } }) },
           { key: 'agents', glyph: 'agent', title: 'Connected agents', onPress: () => router.push('/profile/agents') },
           { key: 'data', glyph: 'data', title: 'Your data', onPress: () => router.push('/profile/data') },
+          { key: 'updates', glyph: 'download', title: 'App updates', onPress: () => router.push('/profile/updates') },
           { key: 'attributions', glyph: 'book', title: 'Attributions', onPress: () => router.push('/profile/attributions') },
           { key: 'sign-out', glyph: 'exit', title: 'Sign out', tone: 'danger', onPress: () => void confirmSignOut() },
         ]}

@@ -56,7 +56,7 @@ describe('sync protocol', { skip: PG_BIN ? false : 'no Postgres binaries (set PG
     const reg = await http('POST', '/v1/sync/register', { clientId: CLIENT, deviceId: DEVICE, platform: 'android', name: 'Pixel', appVersion: '1.0.0', protocol: SYNC_PROTOCOL });
     assert.equal(reg.statusCode, 200, reg.body);
     assert.deepEqual(reg.json(), { clientId: CLIENT, lastMutationId: 0 });
-    const old = await http('POST', '/v1/sync/register', { clientId: CLIENT, deviceId: DEVICE, platform: 'android', appVersion: '1.0.0', protocol: SYNC_PROTOCOL + 1 });
+    const old = await http('POST', '/v1/sync/register', { clientId: CLIENT, deviceId: DEVICE, platform: 'android', appVersion: '1.0.0', protocol: SYNC_PROTOCOL - 1 });
     assert.equal(old.statusCode, 426);
     const stranger = await http('POST', '/v1/sync/push', { clientId: u(0xc9), protocol: SYNC_PROTOCOL, baseSeq: 0, mutations: [mutation('start_workout', {}, { id: 1 })] });
     assert.equal(stranger.statusCode, 409);

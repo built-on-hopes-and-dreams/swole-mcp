@@ -18,7 +18,6 @@ const RULES: [string, RegExp][] = [
 const MAY: Record<string, string> = {
   'app/(app)/(main)/workout/active.tsx': 'the running workout has a docked header of its own (ADR 0034)',
   'app/(app)/(main)/workout/template/edit.tsx': 'the template editor shares that header',
-  'features/workout/ActiveWorkoutBar.tsx': 'the bar over the tabs, lit as the live thing',
   'features/workout/WorkoutSummary.tsx': "the running workout's scoreboard",
   'features/workout/ExerciseCard.tsx': 'the outline is the state of the exercise: open, complete',
   'features/workout/MemberBadge.tsx': 'an empty place in a superset',

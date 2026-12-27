@@ -5,6 +5,7 @@ import { forgetAccount } from '../data/forget';
 import { supabase } from '../auth/supabase';
 import { SecureStoreUnreadable } from '../auth/sessionStore';
 import { NO_ANSWER_MS, endsSession } from '../auth/verdict';
+import { updater } from '../features/updates/phone';
 import { env } from '../lib/env';
 import { createApi, type CallSession } from './request';
 
@@ -45,6 +46,7 @@ export const api = createApi({
   signedInUser: () => useSession.getState().user?.id ?? null,
   forgetAccount,
   signOut,
+  outdated: updater.setOutdated,
   fetch: (url, init) => fetch(url, init),
 });
 

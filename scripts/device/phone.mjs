@@ -223,5 +223,5 @@ export const logged = (what) => adb(['logcat', '-d'], { encoding: 'utf8' }).spli
 /** The phone's connections, all of them: the way to this machine's own servers does not go through its network. */
 export const network = (on) => {
   for (const kind of ['wifi', 'data']) sh('svc', kind, on ? 'enable' : 'disable');
-  for (const port of [3000, 54321]) adb(on ? ['reverse', `tcp:${port}`, `tcp:${port}`] : ['reverse', '--remove', `tcp:${port}`]);
+  for (const port of [3000, 54321, 4000]) adb(on ? ['reverse', `tcp:${port}`, `tcp:${port}`] : ['reverse', '--remove', `tcp:${port}`]);
 };

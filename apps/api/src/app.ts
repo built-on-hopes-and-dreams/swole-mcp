@@ -1,6 +1,7 @@
 import Fastify, { type FastifyPluginAsync } from 'fastify';
 import { env } from './env.js';
 import { protectedScope } from './auth/plugin.js';
+import { sameProtocol } from './auth/protocol.js';
 import { supabaseTokenVerifier, type TokenVerifier } from './auth/verify.js';
 import { healthRoutes } from './routes/health.js';
 import { profileRoutes } from './profile/routes.js';
@@ -75,18 +76,27 @@ export function buildApp(deps: Partial<AppDeps> = {}) {
 
   // Protected by default: add new user-facing routes here. Agents' tokens are refused.
   const userRoutes: FastifyPluginAsync = async (scope) => {
+    // Leaving works from any version: an app too old for the rest can still delete its account.
+    await scope.register(accountRoutes(d.db, d.accounts));
+    await scope.register(appRoutes);
+  };
+  const appRoutes: FastifyPluginAsync = async (scope) => {
+    scope.addHook('onRequest', sameProtocol);
     await scope.register(profileRoutes(d.profiles));
     await scope.register(catalogRoutes(d.catalog));
     await scope.register(foodRoutes(d.db));
     await scope.register(syncRoutes(d.db, { report }));
     await scope.register(agentRoutes(d.db, d.access, d.oauth));
     await scope.register(socialRoutes({ store: d.social, admins: d.admins }));
-    await scope.register(accountRoutes(d.db, d.accounts));
   };
   app.register(protectedScope(d.verifyToken, userRoutes));
 
   // Commands: agents (and the app's read-only commands); the runner checks each agent's permissions.
-  app.register(protectedScope(d.verifyToken, commandRoutes(d.db, resolve), { allowAgents: true }));
+  const commands: FastifyPluginAsync = async (scope) => {
+    scope.addHook('onRequest', sameProtocol);
+    await scope.register(commandRoutes(d.db, resolve));
+  };
+  app.register(protectedScope(d.verifyToken, commands, { allowAgents: true }));
 
   return app;
 }

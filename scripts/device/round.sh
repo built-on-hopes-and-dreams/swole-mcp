@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings`, `away`, `everyday` (updated from build 11) or `everyday-12`.
+# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings`, `away`, `everyday` (updated from build 11), `everyday-12` or `updates`.
 out="$RUNNER_TEMP/device"
 case "$1" in
   away) node scripts/device/away.mjs "$out/away" ;;
@@ -9,6 +9,7 @@ case "$1" in
     node scripts/device/update.mjs "$out/update" || exit 1
     node scripts/device/everyday.mjs "$out/everyday"
     ;;
+  updates) node scripts/device/updates.mjs "$out/updates" "$NEXT" ;;
   settings)
     # A page that stopped answering would fail everything after it.
     node scripts/device/back.mjs "$out/back" || exit 1

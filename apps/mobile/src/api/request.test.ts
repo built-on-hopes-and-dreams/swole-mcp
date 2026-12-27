@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
-import { ACCOUNT_DELETED, SIGN_IN_UNCHECKED } from '@swole/shared';
+import { ACCOUNT_DELETED, PROTOCOL_HEADER, SERVER_BEHIND, SIGN_IN_UNCHECKED, SYNC_PROTOCOL, UPGRADE_REQUIRED } from '@swole/shared';
 import { ApiError, createApi, type CallSession } from './request';
 
 const A = '00000000-0000-4000-8000-0000000000a1';
@@ -14,6 +14,7 @@ function app(first: string) {
   let user: string | null = first;
   const marked: string[] = [];
   const signedOut: string[] = [];
+  let outdated = 0;
   let answer: (res: Response) => void = () => assert.fail('no call is out');
   let sent: () => void = () => {};
   const api = createApi({
@@ -22,6 +23,7 @@ function app(first: string) {
     renew: async () => assert.fail('no new token is asked for'),
     signedInUser: () => user,
     forgetAccount: (id) => void marked.push(id),
+    outdated: () => void outdated++,
     signOut: async () => {
       if (user) signedOut.push(user);
       user = null;
@@ -29,6 +31,7 @@ function app(first: string) {
     fetch: (_url, init) =>
       new Promise((resolve) => {
         assert.equal((init.headers as Record<string, string>).Authorization, `Bearer token of ${user}`);
+        assert.equal((init.headers as Record<string, string>)[PROTOCOL_HEADER], String(SYNC_PROTOCOL));
         answer = resolve;
         sent();
       }),
@@ -37,6 +40,7 @@ function app(first: string) {
     api,
     marked,
     signedOut,
+    outdated: () => outdated,
     signIn: (id: string | null) => void (user = id),
     answer: (res: Response) => answer(res),
     /** Resolves once a call has gone out. */
@@ -45,6 +49,19 @@ function app(first: string) {
 }
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+test('every call names the protocol, and a 426 says the app is too old; a 503 for a server that is behind does not', async () => {
+  const a = app(A);
+  for (const [status, code, told] of [[503, SERVER_BEHIND, 0], [426, UPGRADE_REQUIRED, 1]] as const) {
+    const out = a.out();
+    const call = a.api('/v1/sync/pull', z.unknown());
+    await out;
+    a.answer(json(status, { error: status === 426 ? 'upgrade_required' : 'unavailable', code, message: 'no' }));
+    await assert.rejects(call, (e: ApiError) => e.status === status && e.code === code);
+    assert.equal(a.outdated(), told);
+  }
+  assert.deepEqual(a.signedOut, []);
+});
 
 test('a 401 account_deleted marks the account whose token made the call and signs it out', async () => {
   const a = app(A);
@@ -97,6 +114,7 @@ function scripted(answers: Response[], renewed: CallSession) {
     },
     signedInUser: () => user,
     forgetAccount: () => assert.fail('nothing is deleted'),
+    outdated: () => assert.fail('the app is not too old'),
     signOut: async () => void (user = null),
     fetch: async (_url, init) => {
       sent.push((init.headers as Record<string, string>).Authorization!);

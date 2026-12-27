@@ -6,7 +6,6 @@ import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import {
   OWNED_TABLES,
   SCHEMA,
-  SYNC_PROTOCOL,
   SYNC_PULL_LIMIT,
   SYNC_SNAPSHOT_LIMIT,
   commandByName,
@@ -25,15 +24,13 @@ import {
 } from '@swole/shared';
 import { MutationGap, UnknownClient, runMutation, type MutationResult } from '../commands/runner.js';
 import type { Db } from '../db/client.js';
+import { refuseProtocol } from '../auth/protocol.js';
 import { appActor, readUnit, type Sql } from '../db/unit.js';
 import { toWire } from '../db/wire.js';
 
 /** A unit of work found the account deleted (its devices sign out). */
 const GONE = Symbol('account deleted');
 const bad = (reply: FastifyReply, message: string, code = 'invalid') => reply.code(400).send({ error: 'bad_request', code, message } satisfies ApiError);
-const upgrade = (reply: FastifyReply) =>
-  reply.code(426).send({ error: 'upgrade_required', code: 'upgrade_required', message: `This server speaks sync protocol ${SYNC_PROTOCOL}. Update Swole to keep syncing.` });
-
 /** A query value that is JSON, or undefined when it isn't. */
 const jsonOf = (text: string): unknown => {
   try {
@@ -197,10 +194,15 @@ async function snapshotTable(sql: Sql, owner: string, table: string, after: Reco
 export const syncRoutes =
   (db: () => Db, o: { report?: (e: unknown) => void } = {}): FastifyPluginAsync =>
   async (app) => {
+    // A sync request names its protocol in its body too: builds from before the header (ADR 0085) say it nowhere else.
+    app.addHook('preValidation', async (req, reply) => {
+      const said = (req.body as { protocol?: unknown } | null | undefined)?.protocol;
+      return said === undefined ? undefined : refuseProtocol(said, reply);
+    });
+
     app.post('/v1/sync/register', async (req, reply) => {
       const p = syncRegisterSchema.safeParse(req.body ?? {});
       if (!p.success) return bad(reply, p.error.issues[0]?.message ?? 'Invalid registration');
-      if (p.data.protocol !== SYNC_PROTOCOL) return upgrade(reply);
       const user = req.auth.claims.sub;
       const r = p.data;
       const last = await db().begin(async (sql) => {
@@ -221,10 +223,8 @@ export const syncRoutes =
     app.post('/v1/sync/push', async (req, reply): Promise<SyncPushResponse | void> => {
       const p = syncPushRequestSchema.safeParse(req.body ?? {});
       if (!p.success) {
-        if ((req.body as { protocol?: unknown } | null)?.protocol !== undefined && (req.body as { protocol: unknown }).protocol !== SYNC_PROTOCOL) return upgrade(reply);
         return bad(reply, p.error.issues[0]?.message ?? 'Invalid push');
       }
-      if (p.data.protocol !== SYNC_PROTOCOL) return upgrade(reply);
       const user = req.auth.claims.sub;
       const { clientId, baseSeq, mutations } = p.data;
       const device = await readUnit(db(), appActor(user, clientId), async (sql) => {

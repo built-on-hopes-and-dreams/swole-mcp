@@ -80,7 +80,7 @@ function FirstLoad({ engine }: { engine: Engine }) {
   const failed = sync.fault != null && !sync.snapshotting && (!waking || !online || waited);
   if (!failed) return <GateSkeleton progress={{ label: 'Getting your data from Swole. This happens once on this phone and needs the internet. It can take a minute if the server was asleep.' }} />;
   const [title, words] = sync.upgradeRequired
-    ? ['Update Swole.', "This version is too old to load your data. Install the newest one."]
+    ? ['Update Swole.', "This version is too old to load your data. Swole is looking for the new one."]
     : !online
       ? ["You're offline.", 'Swole needs the internet once to get your data onto this phone. Connect, and it goes on by itself.']
       : sync.fault === 'phone'

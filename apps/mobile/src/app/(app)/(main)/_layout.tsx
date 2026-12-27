@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
 import { ActiveWorkoutBar, useBottomSpace } from '../../../features/workout/ActiveWorkoutBar';
+import { UpdateBar } from '../../../features/updates/UpdateBar';
 import { NotificationsHost } from '../../../features/notifications/NotificationsHost';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { DRAWERS, DRAWER_SCREEN } from '../../../ui/drawer/Drawer';
@@ -40,6 +41,7 @@ export default function MainLayout() {
       </PerfProfiler>
       {/* Lets the user roam the app mid-workout; always one tap back in. */}
       <ActiveWorkoutBar />
+      <UpdateBar />
       <NotificationsHost />
       {/* What a destructive or bulk action did, with Undo (lifestyle principle 10). */}
       <BarSpace>

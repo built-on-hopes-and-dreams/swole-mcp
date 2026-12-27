@@ -128,7 +128,7 @@ test('the catalogue release is read from the file once and kept by every release
   assert.equal(reads, after, 'the release applied set it');
 });
 
-test('a server on another protocol (426): "Update Swole to keep syncing" is heard on _status, the queue is kept, and no more syncs run', async () => {
+test('a server too new for this app (426, on a push or a pull) is heard on _status, the queue is kept, and no more syncs run', async () => {
   let pushes = 0;
   const { engine, sql } = testEngine(ME, {
     transport: {
@@ -149,6 +149,14 @@ test('a server on another protocol (426): "Update Swole to keep syncing" is hear
   assert.equal(engine.status().pending, 1, 'the queue is kept');
   await engine.sync();
   assert.equal(pushes, 1, 'nothing is sent until the app is updated');
+
+  const refuse = async () => {
+    throw Object.assign(new Error('upgrade'), { status: 426, code: 'upgrade_required' });
+  };
+  const reader = testEngine(ME, { transport: { pull: refuse, snapshot: refuse, catalog: refuse } });
+  writeMeta(reader.sql, 'registered', '1');
+  await reader.engine.sync();
+  assert.equal(reader.engine.status().upgradeRequired, true, 'with nothing to send, reading says it');
 });
 
 test('a server-only command (set_username) is pushed as the next mutation and awaited; a refusal is thrown, not listed; out of reach, nothing is queued', async () => {

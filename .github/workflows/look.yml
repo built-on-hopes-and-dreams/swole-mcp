@@ -25,6 +25,8 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       # Every local stack's own key (apps/mobile/.env.example).
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+      # scripts/device/releases.mjs, which stands in for Expo's update server and this repo's Releases page.
+      EXPO_PUBLIC_RELEASE_URL: http://127.0.0.1:4000/latest.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -110,6 +112,7 @@ jobs:
             adb install app.apk
             adb reverse tcp:3000 tcp:3000
             adb reverse tcp:54321 tcp:54321
+            adb reverse tcp:4000 tcp:4000
             tail -n 3 "$RUNNER_TEMP/photos.log"
             node scripts/device/look.mjs "$RUNNER_TEMP/device/look"
       - name: API log

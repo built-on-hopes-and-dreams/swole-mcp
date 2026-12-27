@@ -307,6 +307,8 @@ export const GLYPH_SLOTS = [
   'exit',
   'edit',
   'theme',
+  // An update of the app to get.
+  'download',
   // Water: a glass, a bottle, and taking the last back.
   'glass',
   'bottle',

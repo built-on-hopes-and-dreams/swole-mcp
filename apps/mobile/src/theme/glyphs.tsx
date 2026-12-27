@@ -436,6 +436,13 @@ export const voltGlyphs: GlyphSet = {
       <Path d="M12 3.6a8.4 8.4 0 010 16.8z" fill={color} />
     </Svg>
   ),
+  // Down onto a line: an update to get.
+  download: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M12 3.5v11.5M7 10.5l5 5 5-5" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+      <Path d="M4.5 20h15" stroke={color} strokeWidth={2.4} fill="none" strokeLinecap="square" />
+    </Svg>
+  ),
   // A water glass, a bottle, and the last thing taken back.
   glass: ({ size = 20, color }) => (
     <Svg width={size} height={size} viewBox="0 0 24 24">

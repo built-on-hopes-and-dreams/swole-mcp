@@ -18,6 +18,8 @@ export const NOTIFICATION_CHANNELS = {
   reminders: { id: 'reminders', name: 'Workout reminders', importance: 'default' },
   /** Lifestyle reminders (X-11): weigh-in, meal logging, check-in, daily stack. */
   lifestyle: { id: 'lifestyle', name: 'Lifestyle reminders', importance: 'default' },
+  /** A new version of the app to install (ADR 0085). */
+  updates: { id: 'updates', name: 'App updates', importance: 'default' },
   /** Reserved for friends: requests, cheers. */
   social: { id: 'social', name: 'Friends', importance: 'default' },
 } as const;
@@ -27,6 +29,7 @@ export const notificationRouteSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('active-workout') }),
   z.object({ kind: z.literal('routine'), id: z.uuid() }),
   z.object({ kind: z.literal('home') }),
+  z.object({ kind: z.literal('updates') }),
   // Friends (ADR 0029).
   z.object({ kind: z.literal('profile'), username: z.string().regex(USERNAME_PATTERN) }),
   z.object({ kind: z.literal('item'), key: z.string().regex(/^(share|workout)\.[0-9a-f-]{36}\.[0-9a-f-]{36}$/) }),
@@ -44,6 +47,7 @@ const ROUTE_ARG = {
   'active-workout': null,
   routine: 'id',
   home: null,
+  updates: null,
   profile: 'username',
   item: 'key',
   activity: null,

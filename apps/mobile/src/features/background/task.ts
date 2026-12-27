@@ -3,7 +3,7 @@
  * app now and then, even when it was closed, and this runs for the user signed in on the phone, without
  * React or the screens: logs today's stacks that log themselves, imports from Health Connect or Apple
  * Health (when the user allowed background reading) and writes back, re-plans the lifestyle reminders,
- * and pushes and pulls once with the stored session. If the session can't refresh, everything is kept
+ * looks for updates of the app (ADR 0085), and pushes and pulls once with the stored session. If the session can't refresh, everything is kept
  * on the phone and goes at the next foreground. The OS decides when it runs; the foreground import on
  * opening the app is what makes last night show at once.
  *
@@ -16,6 +16,7 @@ import { onSignOut, useSession } from '../../auth/session';
 import { userData } from '../../data/open';
 import { syncHealth } from '../health/service';
 import { planReminders } from '../notifications/lifestyleReminders';
+import { lookWhileAway } from '../updates/away';
 import { registerReminderSync } from '../notifications/reminders';
 import { backgroundRunFor, runStop } from './run';
 
@@ -29,6 +30,8 @@ export const BACKGROUND_TASK = 'swole-background-sync';
 export const BACKGROUND_INTERVAL_MIN = 60;
 
 TaskManager.defineTask(BACKGROUND_TASK, async () => {
+  // First and on its own: an update found now is what the app starts with next time.
+  await lookWhileAway().catch((e: unknown) => console.warn('background: looking for updates failed', e));
   const userId = useSession.getState().user?.id;
   if (!userId) return BackgroundTask.BackgroundTaskResult.Success;
   // Stops with the reminder syncs at sign-out (signOutReminders waits only for reminder planning in

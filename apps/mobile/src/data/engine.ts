@@ -177,7 +177,7 @@ export interface SyncStatus {
   /** Of those, the ones whose preview points at something gone ("Waiting on sync"). */
   conflicted: number;
   rejected: number;
-  /** The server speaks another protocol: "Update Swole to keep syncing". The queue is kept. */
+  /** The server is too new for this app (426, ADR 0085): nothing syncs until it is updated. The queue is kept. */
   upgradeRequired: boolean;
   /** The last sync's failure, null after a good one. */
   lastError: string | null;
@@ -789,10 +789,6 @@ export function createEngine(deps: EngineDeps): Engine {
         });
       } catch (e) {
         const f = failure(e);
-        if (f?.status === 426) {
-          upgradeRequired = true;
-          notify(['_status']);
-        }
         if (f?.status === 409 && f.code === 'unregistered') await locked(() => writeMeta(sql, 'registered', null));
         throw e;
       }
@@ -1158,6 +1154,7 @@ export function createEngine(deps: EngineDeps): Engine {
           if (e instanceof EngineStoppedError) return;
           lastFailure = e;
           const f = failure(e);
+          if (f?.status === 426) upgradeRequired = true;
           lastError = f ? `${f.status}${f.code ? ` ${f.code}` : ''}${f.message ? `: ${f.message}` : ''}` : e instanceof Error ? e.message : String(e);
           // Offline and 426 are states the screens show; a call that got no answer in time is logged too:
           // the backoff tries the same page again, and a page too slow for every try must leave a trace.

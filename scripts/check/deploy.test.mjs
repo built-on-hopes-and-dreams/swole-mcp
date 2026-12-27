@@ -8,6 +8,7 @@ import { checkAll, checkGoogle } from '../deploy/check.mjs';
 import { SECRETS, apiChangedSince, need } from '../deploy/lib.mjs';
 import { progress } from '../deploy/app-build.mjs';
 import { appEnv, usable } from '../deploy/mobile.mjs';
+import { LATEST, REPO, describe, notes, protocolIn } from '../deploy/release.mjs';
 import { line } from '../deploy/recent-saves.mjs';
 import { applySettings, deploy, findService, liveCommit, reachesDatabase, renderApi, runningCommit } from '../deploy/render.mjs';
 import { readSettings } from '../deploy/settings.mjs';
@@ -28,7 +29,7 @@ test('render.yaml is the one place the service, its branch and the Supabase proj
   assert.equal(s.plain.SUPABASE_URL, `https://${s.ref}.supabase.co`);
   assert.throws(() => readSettings('services: []'));
   assert.throws(() => readSettings('services: [{ name: a, envVars: [{ key: SUPABASE_URL, value: "https://a.b" }, { key: X }] }]'), /value or sync/);
-  assert.deepEqual(appEnv(s, 'https://api.example'), { EXPO_PUBLIC_API_BASE_URL: 'https://api.example', EXPO_PUBLIC_SUPABASE_URL: s.plain.SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: s.plain.SUPABASE_PUBLISHABLE_KEY });
+  assert.deepEqual(appEnv(s, 'https://api.example'), { EXPO_PUBLIC_API_BASE_URL: 'https://api.example', EXPO_PUBLIC_SUPABASE_URL: s.plain.SUPABASE_URL, EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: s.plain.SUPABASE_PUBLISHABLE_KEY, EXPO_PUBLIC_RELEASE_URL: LATEST });
 });
 
 test('Render already as render.yaml says: nothing is written, and nothing asks for a deploy', async () => {
@@ -204,5 +205,17 @@ test('following an app build: it ends when the build does, says why a failed one
   const w = parse(readFileSync(new URL('../../.github/workflows/app-build.yml', import.meta.url), 'utf8'));
   assert.deepEqual(w.permissions, { contents: 'read' });
   assert.match(w.jobs.follow.if, /^github\.ref == 'refs\/heads\/main' && /);
-  assert.deepEqual(w.jobs.follow.steps.flatMap((s) => Object.keys(s.env ?? {})), ['EXPO_TOKEN']);
+  assert.deepEqual(w.jobs.follow.steps.flatMap((s) => Object.keys(s.env ?? {})), ['EXPO_TOKEN', 'GH_TOKEN']);
+  assert.deepEqual(w.jobs.follow.permissions, { contents: 'write' });
+});
+
+test('a release says what the build is, with the news and the protocol of its own commit; the address phones ask is the newest one', () => {
+  const news = JSON.stringify([{ id: 2, date: '2026-12-28', items: ['One', 'Two'] }, { id: 1, date: '2026-12-27', items: ['Zero'] }]);
+  const sync = readFileSync(new URL('../../packages/shared/src/sync.ts', import.meta.url), 'utf8');
+  const r = describe({ build: { appBuildVersion: '13', appVersion: '1.0.0' }, news, sync, apk: { size: 5, sha256: 'a'.repeat(64) }, now: new Date(0) });
+  assert.deepEqual([r.build, r.version, r.protocol, r.apk.url], [13, '1.0.0', protocolIn(sync), `https://github.com/${REPO}/releases/download/app-build-13/swole-13.apk`]);
+  assert.equal(notes(r), '- One\n- Two');
+  assert.equal(LATEST, `https://github.com/${REPO}/releases/latest/download/latest.json`);
+  assert.throws(() => describe({ build: { appBuildVersion: null }, news, sync, apk: {} }), /no build number/);
+  assert.throws(() => protocolIn(''), /names no SYNC_PROTOCOL/);
 });

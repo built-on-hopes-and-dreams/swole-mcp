@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { ACCOUNT_DELETED, apiErrorSchema, commandErrorSchema } from '@swole/shared';
+import { ACCOUNT_DELETED, PROTOCOL_HEADER, SYNC_PROTOCOL, UPGRADE_REQUIRED, apiErrorSchema, commandErrorSchema } from '@swole/shared';
 
 export class ApiError extends Error {
   /**
@@ -25,6 +25,8 @@ export interface ApiDeps {
   /** Marks the account deleted on this phone (data/forget.ts). */
   forgetAccount: (userId: string) => void;
   signOut: () => Promise<void>;
+  /** The server is too new for this app (ADR 0085): only an update helps. */
+  outdated: () => void;
   fetch: (url: string, init: RequestInit) => Promise<Response>;
 }
 
@@ -49,6 +51,7 @@ export function createApi(deps: ApiDeps) {
           ...(init?.body ? { 'Content-Type': 'application/json' } : null),
           Authorization: `Bearer ${token}`,
           Accept: 'application/json',
+          [PROTOCOL_HEADER]: String(SYNC_PROTOCOL),
         },
       })
       .catch(() => {
@@ -96,6 +99,7 @@ export function createApi(deps: ApiDeps) {
     const body: unknown = await res.json().catch(() => null);
     if (!res.ok) {
       const err = apiErrorSchema.safeParse(body).data;
+      if (res.status === 426 && err?.code === UPGRADE_REQUIRED) deps.outdated();
       if (err) throw new ApiError(res.status, err.message, err.code);
       const cmd = commandErrorSchema.safeParse(body).data;
       throw new ApiError(res.status, cmd?.message ?? res.statusText, cmd?.error, cmd?.detail);

@@ -24,6 +24,7 @@ jobs:
       # Actions are pinned to a commit: a tag can be moved, a commit can't.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # what is new is compared with main
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -33,6 +34,11 @@ jobs:
       - name: Postgres for the SQL tests
         run: ls /usr/lib/postgresql/*/bin/initdb
       - run: npm ci
+      # On main, with what main was before this push; elsewhere, with where the branch left it.
+      - name: What is new is written down
+        env:
+          BEFORE: ${{ github.ref == 'refs/heads/main' && github.event.before || '' }}
+        run: node scripts/check/whats-new.mjs "$(if [ -n "$BEFORE" ]; then echo "$BEFORE"; elif [ "$GITHUB_REF" = refs/heads/main ]; then git rev-parse HEAD; else git merge-base HEAD origin/main; fi)"
       - name: Typecheck
         run: npm run typecheck
       - name: Test

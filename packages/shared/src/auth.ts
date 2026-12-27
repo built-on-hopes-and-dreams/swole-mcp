@@ -40,7 +40,7 @@ export type Credentials = z.infer<typeof credentialsSchema>;
  * fetch the keys it checks tokens with) answers 503 `sign_in_unchecked`, never 401.
  */
 export const apiErrorSchema = z.object({
-  error: z.enum(['unauthorized', 'forbidden', 'not_found', 'bad_request', 'conflict', 'rate_limited', 'internal', 'unavailable']),
+  error: z.enum(['unauthorized', 'forbidden', 'not_found', 'bad_request', 'conflict', 'rate_limited', 'internal', 'unavailable', 'upgrade_required']),
   /** Machine-readable reason, e.g. 'username_taken', 'username_locked', 'profile_incomplete'. */
   code: z.string().optional(),
   message: z.string(),

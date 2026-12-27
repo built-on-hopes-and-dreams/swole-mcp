@@ -99,6 +99,8 @@ function open(route: NotificationRoute, pathname: string, workoutRunning: boolea
       return at(`/social/post/${route.key}`, () => router.push({ pathname: '/social/post/[key]', params: { key: route.key } }));
     case 'activity':
       return at('/social/activity', () => router.push('/social/activity'));
+    case 'updates':
+      return at('/profile/updates', () => router.push('/profile/updates'));
     case 'home':
       return at('/', () => router.dismissTo('/'));
     case 'lifestyle':

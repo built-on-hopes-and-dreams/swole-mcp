@@ -8,6 +8,8 @@ export const env = {
   apiBaseUrl: required('EXPO_PUBLIC_API_BASE_URL', process.env.EXPO_PUBLIC_API_BASE_URL),
   supabaseUrl: required('EXPO_PUBLIC_SUPABASE_URL', process.env.EXPO_PUBLIC_SUPABASE_URL),
   supabasePublishableKey: required('EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY),
+  /** Where the newest Android build's release is described (shared release.ts, ADR 0085). */
+  releaseUrl: required('EXPO_PUBLIC_RELEASE_URL', process.env.EXPO_PUBLIC_RELEASE_URL),
 };
 
 /**

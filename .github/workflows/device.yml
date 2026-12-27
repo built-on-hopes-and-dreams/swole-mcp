@@ -24,6 +24,7 @@ on:
       - supabase/migrations/**
       - apps/mobile/src/features/workout/**
       - scripts/device/**
+      - apps/mobile/src/features/updates/**
       # Its pictures are look.yml's.
       - '!scripts/device/look.mjs'
       - .github/workflows/device.yml
@@ -45,12 +46,15 @@ jobs:
       matrix:
         # Each on a phone and a stack of its own: the screens, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
         # version offline (build 11, and 12, whose file already has this version's tables), then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
-        round: [screens, settings, away, everyday, everyday-12]
+        # Then updates of the app itself, from a stand-in for Expo's server (updates.mjs, ADR 0085).
+        round: [screens, settings, away, everyday, everyday-12, updates]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
       # Every local stack's own key (apps/mobile/.env.example).
       EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH
+      # scripts/device/releases.mjs, which stands in for Expo's update server and this repo's Releases page.
+      EXPO_PUBLIC_RELEASE_URL: http://127.0.0.1:4000/latest.json
       TOKEN_S: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,10 +79,15 @@ jobs:
         with:
           path: app.apk
           key: device-apk-${{ hashFiles('apps/mobile/**', '!apps/mobile/node_modules/**', 'packages/shared/**', '!packages/shared/node_modules/**', 'package-lock.json', 'patches/**', 'data/exercises/**') }}
+      # Its updates come from this machine (scripts/device/releases.mjs), never from Expo.
       - name: Android project
         if: steps.built.outputs.cache-hit != 'true'
         working-directory: apps/mobile
-        run: npx expo prebuild --platform android --no-install
+        run: |
+          sed -i -E 's#https://u\.expo\.dev/[0-9a-f-]+#http://127.0.0.1:4000/manifest#' app.json
+          grep -q 127.0.0.1:4000 app.json
+          npx expo prebuild --platform android --no-install
+          git checkout -- app.json
       # The local stack answers on http; the app that ships keeps Android's https-only rule.
       - name: Let this build talk to this machine
         if: steps.built.outputs.cache-hit != 'true'
@@ -121,6 +130,11 @@ jobs:
           nohup bash "$RUNNER_TEMP/api.sh" &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:3000/health && break; sleep 1; done
           cd "$GITHUB_WORKSPACE" && LIFESTYLE=${{ startsWith(matrix.round, 'everyday') && '1' || '' }} node --conditions=@swole/source --import tsx scripts/device/seed.mjs
+      - name: The versions after this one
+        if: matrix.round == 'updates'
+        run: |
+          echo "NEXT=$RUNNER_TEMP/next" >> "$GITHUB_ENV"
+          bash scripts/device/next-versions.sh "$RUNNER_TEMP/next"
       - name: Hardware speed for the emulator, and small pictures for the log
         run: |
           sudo apt-get install -y -q webp
@@ -153,6 +167,7 @@ jobs:
             adb install app.apk
             adb reverse tcp:3000 tcp:3000
             adb reverse tcp:54321 tcp:54321
+            adb reverse tcp:4000 tcp:4000
             bash scripts/device/round.sh ${{ matrix.round }}
       - name: API log
         if: always()

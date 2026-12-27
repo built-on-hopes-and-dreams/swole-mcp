@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { head, need, out, printOnlyMessages, run } from './lib.mjs';
+import { LATEST } from './release.mjs';
 import { findService, renderApi } from './render.mjs';
 import { readSettings } from './settings.mjs';
 
@@ -25,6 +26,7 @@ export const appEnv = (settings, apiUrl) => ({
   EXPO_PUBLIC_API_BASE_URL: apiUrl,
   EXPO_PUBLIC_SUPABASE_URL: settings.plain.SUPABASE_URL,
   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: settings.plain.SUPABASE_PUBLISHABLE_KEY,
+  EXPO_PUBLIC_RELEASE_URL: LATEST,
 });
 
 /** Writes them only when Expo has something else, so a normal deploy needs no write there. */

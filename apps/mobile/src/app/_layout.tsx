@@ -11,6 +11,7 @@ import { KeypadHost } from '../ui/keypad/Keypad';
 import { NoticeHost } from '../ui/notice/NoticeHost';
 import { PickerHost } from '../ui/picker/PickerHost';
 import { FloatHost } from '../ui/float/FloatHost';
+import { UpdateGate } from '../features/updates/UpdateGate';
 import { deleteDeletedAccounts, deviceCatalog } from '../data/open';
 import { HealthIntent } from '../../modules/health-intent';
 import { SystemBars } from '../../modules/system-bars';
@@ -79,7 +80,9 @@ export default function RootLayout() {
               <PickerHost>
                 <DialogHost>
                   <KeypadHost>
-                    <RootNavigator />
+                    <UpdateGate>
+                      <RootNavigator />
+                    </UpdateGate>
                   </KeypadHost>
                   <NoticeHost />
                 </DialogHost>

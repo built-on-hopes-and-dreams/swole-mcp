@@ -1,10 +1,12 @@
 // Follows the newest app build on Expo to its end, after a deploy (app-build.yml): the deploy starts one and
 // doesn't wait, since a build can sit in Expo's queue for longer than a deploy should hold up the next.
-// Prints its state, its version, its commit and the page to install it from; fails when the build did.
+// Prints its state, its version, its commit and its page; fails when the build did. A finished one is released (release.mjs),
+// which is what the installed apps hear of.
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { need, out, printOnlyMessages } from './lib.mjs';
 import { EAS_CLI, MOBILE, usable } from './mobile.mjs';
+import { release } from './release.mjs';
 
 const EVERY_MS = 60_000;
 const LONGEST_MS = 150 * 60_000;
@@ -29,7 +31,7 @@ async function main() {
     if (said !== before) console.log(`${new Date().toISOString()} ${said}`);
     before = said;
     if (failed) throw new Error('The app build did not finish. The page above has its log; the next deploy starts a new one.');
-    if (over) return;
+    if (over) return console.log(await release(newest));
     if (Date.now() > until) throw new Error('Still building. Run this again to go on following it.');
     await new Promise((r) => setTimeout(r, EVERY_MS));
   }

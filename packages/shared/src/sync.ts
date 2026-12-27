@@ -7,8 +7,10 @@ import { z } from 'zod';
 import { commandErrorSchema, noticeSchema } from './commands/define.ts';
 
 /**
- * The protocol this build speaks. A phone on another gets 426 and keeps its queue ("Update Swole to keep syncing").
- * It goes up whenever a synced table is added or replaced: an app from before it can't store that table's rows. History:
+ * The protocol this build speaks, and the one number that says whether an app and a server can work together (ADR 0085).
+ * An app on a lower one gets 426, keeps its queue, and is held at an update screen once there is an update to get.
+ * It goes up whenever an app from before can't work with this server: a synced table added or replaced (such an app can't
+ * store its rows; sync-protocol.test.ts asks), or any other call it makes that would now fail. Nothing else raises it. History:
  * 1 the relational tables (ADR 0049) · 2 progression rules, counted sets and timers (ADRs 0068, 0069, 0071) · 3 one table of body measurements (ADR 0073)
  */
 export const SYNC_PROTOCOL = 3;
