@@ -44,10 +44,14 @@ const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 /** The migration that sets the old app aside, and the first of today's app. */
 export const ARCHIVE_VERSION = '20261219000000';
-/** Migrations that move or drop what people have entered, each with its backup's name. A new one that does is added here. */
+/**
+ * Migrations a backup is made before, each with its backup's name: every one that moves or drops what people have entered (a new
+ * one that does is added here), and one that replaces what deletes it (workout media: the account's deletion and its files).
+ */
 export const REWRITES = [
   { version: ARCHIVE_VERSION, label: 'before-relational' },
   { version: '20261225100000', label: 'before-body-measurements' },
+  { version: '20261227130000', label: 'before-workout-media' },
 ];
 
 /** The backup to make before this deploy's migrations: the first rewrite the database hasn't had, while there are tables to lose. */
@@ -60,7 +64,7 @@ export function backUpIfDue() {
   const [{ tables }] = query(`select count(*) as tables from pg_tables where schemaname in ('public', 'app')`);
   const label = dueBackup(versions, Number(tables));
   if (label) backUp(label);
-  else console.log('No backup is due: no migration to come rewrites what is stored.');
+  else console.log('No backup is due: no migration to come needs one.');
 }
 
 function backUp(label) {

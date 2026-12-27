@@ -15,6 +15,7 @@ test('a backup is due before a migration that moves or drops what people entered
   assert.equal(dueBackup([], 0), null);
   for (const r of REWRITES) assert.ok(versions.includes(r.version), r.version);
   assert.equal(dueBackup(versions.filter((v) => v < '20261225100000'), 90), 'before-body-measurements');
+  assert.equal(dueBackup(versions.filter((v) => v < '20261227130000'), 90), 'before-workout-media');
   assert.equal(dueBackup(versions, 90), null);
   // Any migration of today's app that drops a table or a column needs its backup.
   const drops = files.filter((f) => f.split('_')[0] > ARCHIVE_VERSION && /^\s*(drop table app\.|alter table app\.\S+ drop column)/m.test(readFileSync(new URL(f, dir), 'utf8')));
