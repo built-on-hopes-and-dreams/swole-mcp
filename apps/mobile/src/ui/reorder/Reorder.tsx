@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -16,6 +16,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
+import { setRowHeld } from '../heldRow';
 import { keypad } from '../keypad/keypadState';
 import { HoldRing } from '../HoldRing';
 import { haptic } from '../../lib/haptics';
@@ -117,15 +118,20 @@ export function ReorderProvider({
       });
       dragRef.current = { key, from, keys: ks };
       setDrag(dragRef.current);
+      setRowHeld(true);
     },
     [insets.bottom, insets.top, lift, listTop, t.motion.base, t.space.md, target],
   );
+
+  // Left while a row was in the hand: nothing is any more.
+  useEffect(() => () => void (dragRef.current && setRowHeld(false)), []);
 
   const finish = useCallback(() => setDrag(null), []);
   const drop = useCallback(() => {
     const d = dragRef.current;
     if (!d) return;
     dragRef.current = null;
+    setRowHeld(false);
     const to = target.value;
     // Settle the lifted row into its slot while the blur fades; the list underneath reorders now.
     fingerY.value = withSpring(box.current.y + listTop.value + to * ROW + ROW / 2, { ...t.motion.spring, overshootClamping: true });

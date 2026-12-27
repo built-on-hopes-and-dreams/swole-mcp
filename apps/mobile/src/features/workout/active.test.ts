@@ -5,6 +5,7 @@ import { blocksOf, exerciseSchema, templateChanges, type TemplateExercise, type 
 import { catalogOf, testEngine } from '../../../test/node-sqlite';
 import { createTemplateStore } from '../templates/templates';
 import { createActiveWorkoutStore } from './active';
+import { planAdvance } from './autoAdvance';
 import { saveTemplateFrom, templateEditedSince, updateTemplateFrom } from '../templates/fromWorkout';
 
 const ME = '00000000-0000-4000-8000-000000000001';
@@ -292,4 +293,27 @@ test('a superset: made, put in another order, given a round, and split, each one
   await engine.settled();
   assert.equal(blocksOf(now()).length, 2);
   assert.ok(now().every((e) => e.supersetId === null && e.sets.length === 4));
+});
+
+test("an exercise counts as finished once its last tick is saved, which is when completeSet and logTime resolve (the move to the next one asks then)", async () => {
+  for (const how of ['tick', 'time'] as const) {
+    const { engine, active, tpl } = await setup();
+    active.actions.start(tpl);
+    await engine.settled();
+    const [bench, ohp] = active.getState().workout!.exercises;
+    const finish = (id: string) => (how === 'tick' ? active.actions.completeSet(bench!.id, id) : active.actions.logTime(bench!.id, id, 30, engine.now().getTime()));
+    // Sets of kilos and reps take no time: the clock case only needs its last one refused or saved, so it ticks the rest.
+    for (const s of bench!.sets.slice(0, -1)) assert.equal(await active.actions.completeSet(bench!.id, s.id), true);
+    const last = bench!.sets.at(-1)!.id;
+    if (how === 'time') {
+      assert.equal(await finish(last), false, 'a refused time is not a tick');
+      assert.equal(planAdvance(active.getState().workout!, bench!.id), null);
+      continue;
+    }
+    const ticked = finish(last);
+    assert.equal(planAdvance(active.getState().workout!, bench!.id), null, 'not saved yet: asking now finds an open set');
+    assert.equal(await ticked, true);
+    assert.deepEqual(planAdvance(active.getState().workout!, bench!.id), { collapse: [bench!.id], open: [ohp!.id] });
+    assert.equal(await active.actions.completeSet(bench!.id, last), false, 'done already');
+  }
 });

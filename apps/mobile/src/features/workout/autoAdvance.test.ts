@@ -120,14 +120,100 @@ test(
 );
 
 test(
-  'a touch during the pause cancels it (un-tick, manual toggle, scroll, reorder, add…)',
+  'a touch during the pause puts it off, never drops it: it moves once the finger is up and the pause has passed',
   withTimers(() => {
     const h = harness(wk(ex('a', 'x.'), ex('b', '..')));
     h.set(tick(h.get(), 'a1'));
     h.c.ticked('a');
     mock.timers.tick(200);
-    h.c.touched();
+    h.c.down('finger');
+    mock.timers.tick(ADVANCE_DELAY_MS * 5);
+    assert.equal(h.applied.length, 0, 'nothing moves under a finger');
+    h.c.up('finger');
+    mock.timers.tick(ADVANCE_DELAY_MS - 1);
+    assert.equal(h.applied.length, 0);
+    mock.timers.tick(1);
+    assert.deepEqual(h.applied, [{ collapse: ['a'], open: ['b'] }]);
+  }),
+);
+
+test(
+  'a page still gliding after a scroll is waited for',
+  withTimers(() => {
+    const h = harness(wk(ex('a', 'x.'), ex('b', '..')));
+    h.set(tick(h.get(), 'a1'));
+    h.c.ticked('a');
+    // The scroll takes the touch over: the finger is gone from the page, not from the glass.
+    h.c.down('finger');
+    h.c.down('scroll');
+    h.c.up('finger');
+    mock.timers.tick(ADVANCE_DELAY_MS * 3);
+    assert.equal(h.applied.length, 0);
+    h.c.up('scroll');
+    for (let i = 0; i < 20; i++) {
+      mock.timers.tick(100);
+      h.c.stirred();
+    }
+    assert.equal(h.applied.length, 0);
     mock.timers.tick(ADVANCE_DELAY_MS);
+    assert.equal(h.applied.length, 1);
+  }),
+);
+
+test(
+  'a drag whose end was never told is over with the next lone finger',
+  withTimers(() => {
+    const h = harness(wk(ex('a', 'x.'), ex('b', '..')));
+    h.set(tick(h.get(), 'a1'));
+    h.c.ticked('a');
+    h.c.down('scroll');
+    mock.timers.tick(ADVANCE_DELAY_MS * 3);
+    h.c.down('finger', true);
+    h.c.up('finger');
+    mock.timers.tick(ADVANCE_DELAY_MS);
+    assert.equal(h.applied.length, 1);
+  }),
+);
+
+test(
+  "the finger that ticks doesn't count, whichever of its events comes first",
+  withTimers(() => {
+    const h = harness(wk(ex('a', 'x.'), ex('b', '..')));
+    h.c.down('finger');
+    h.set(tick(h.get(), 'a1'));
+    h.c.ticked('a');
+    h.c.up('finger');
+    mock.timers.tick(ADVANCE_DELAY_MS);
+    assert.equal(h.applied.length, 1);
+  }),
+);
+
+test(
+  'the user opens another card, or ticks a set there: the finished one closes and nothing else moves',
+  withTimers(() => {
+    for (const goOn of ['open', 'tick']) {
+      const h = harness(wk(ex('a', 'x.'), ex('b', '..'), ex('c', '..')));
+      h.set(tick(h.get(), 'a1'));
+      h.c.ticked('a');
+      if (goOn === 'open') h.c.opened(['c']);
+      else {
+        h.set(tick(h.get(), 'c0'));
+        h.c.ticked('c');
+      }
+      mock.timers.tick(ADVANCE_DELAY_MS);
+      assert.deepEqual(h.applied, [{ collapse: ['a'], open: null }], goOn);
+    }
+  }),
+);
+
+test(
+  'the finished card opened again stays open',
+  withTimers(() => {
+    const h = harness(wk(ex('a', 'x.'), ex('b', '..')));
+    h.set(tick(h.get(), 'a1'));
+    h.c.ticked('a');
+    h.c.opened(['a']);
+    mock.timers.tick(ADVANCE_DELAY_MS * 3);
     assert.equal(h.applied.length, 0);
   }),
 );
@@ -165,19 +251,24 @@ test(
 );
 
 test(
-  'keypad open when it fires: nothing moves under the field',
+  'the keypad or a sheet open when it fires: nothing moves under it, and it moves once that is closed',
   withTimers(() => {
     const h = harness(wk(ex('a', 'x.'), ex('b', '..')));
     h.set(tick(h.get(), 'a1'));
     h.c.ticked('a');
     h.busy(true);
-    mock.timers.tick(ADVANCE_DELAY_MS);
+    mock.timers.tick(ADVANCE_DELAY_MS * 10);
     assert.equal(h.applied.length, 0);
+    h.c.flush(); // out of the app with a sheet open: still waiting
+    assert.equal(h.applied.length, 0);
+    h.busy(false);
+    mock.timers.tick(ADVANCE_DELAY_MS);
+    assert.deepEqual(h.applied, [{ collapse: ['a'], open: ['b'] }]);
   }),
 );
 
 test(
-  'a second finishing tick replaces the first pause',
+  'a second exercise finished in the pause: both close, and the next one opens',
   withTimers(() => {
     const h = harness(wk(ex('a', 'x.'), ex('b', 'x.'), ex('c', '..')));
     h.set(tick(h.get(), 'a1'));
@@ -186,7 +277,7 @@ test(
     h.set(tick(h.get(), 'b1'));
     h.c.ticked('b');
     mock.timers.tick(ADVANCE_DELAY_MS);
-    assert.deepEqual(h.applied, [{ collapse: ['b'], open: ['c'] }]);
+    assert.deepEqual(h.applied, [{ collapse: ['a', 'b'], open: ['c'] }]);
   }),
 );
 

@@ -23,7 +23,10 @@ export function useOverAnother(live: boolean): boolean {
   return useSyncExternalStore(subscribe, () => showing.indexOf(id) > 0);
 }
 
+/** Whether a sheet, a menu or a drawer is open now, for what isn't drawn. */
+export const pageCovered = () => showing.length > 0;
+
 /** Whether any backdrop covers the page now: what lies under it is blurred and dimmed, so it can hold its animations still. */
 export function usePageCovered(): boolean {
-  return useSyncExternalStore(subscribe, () => showing.length > 0);
+  return useSyncExternalStore(subscribe, pageCovered);
 }

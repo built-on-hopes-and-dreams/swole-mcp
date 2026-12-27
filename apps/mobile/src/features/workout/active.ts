@@ -45,10 +45,11 @@ export interface ActiveWorkoutState {
 export interface ActiveWorkoutActions extends PlanActions {
   /** Starts empty, or from a template (its exercises and sets, today's columns), maybe for a routine workout. */
   start: (template?: Template, scheduled?: ScheduledRef | null) => void;
-  completeSet: (instanceId: string, setId: string) => void;
+  /** Resolves once the tick is saved and in the workout: true, or false when it was done already or refused. */
+  completeSet: (instanceId: string, setId: string) => Promise<boolean>;
   resetSet: (instanceId: string, setId: string) => void;
   /** A set that was timed (ADR 0071): its time is written into it and it is done, as of `atMs`. */
-  logTime: (instanceId: string, setId: string, sec: number, atMs: number) => void;
+  logTime: (instanceId: string, setId: string, sec: number, atMs: number) => Promise<boolean>;
   rename: (name: string) => void;
   cancel: () => void;
   /**
@@ -151,10 +152,12 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
   };
   const stopBackground = o.onBackground?.(commitTyped);
   /** Every action but typing sends what was typed first, so it acts on what was typed. */
-  const act = (fn: () => void) => {
+  const act = <T,>(fn: () => T): T => {
     commitTyped();
-    fn();
+    return fn();
   };
+  /** Whether it was saved; a refusal is said, as everywhere. */
+  const saved = (command: string, done: Promise<unknown>) => done.then(() => true, (e: unknown) => (notSaved(command, e), false));
 
   const setValue = (instanceId: string, setId: string, metric: MetricId, si: number | null) => {
     const s = setOf(instanceId, setId);
@@ -237,19 +240,19 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
       }),
     completeSet: (instanceId, setId) =>
       act(() => {
-        if (setOf(instanceId, setId)?.doneAt) return;
-        void run('complete_workout_set', { setId, done: true });
+        if (setOf(instanceId, setId)?.doneAt) return Promise.resolve(false);
+        return saved('complete_workout_set', engine.run('complete_workout_set', { setId, done: true }));
       }),
     resetSet: (_instanceId, setId) => act(() => void run('complete_workout_set', { setId, done: false })),
     logTime: (instanceId, setId, sec, atMs) =>
       act(() => {
         const s = setOf(instanceId, setId);
-        if (!s || s.doneAt) return;
+        if (!s || s.doneAt) return Promise.resolve(false);
         const steps = [
           { name: 'update_workout_set', input: { setId, values: { duration: sec } } },
           { name: 'complete_workout_set', input: { setId, done: true, doneAt: localIsoTime(new Date(atMs)) } },
         ];
-        void engine.runAll(steps, { groupId: engine.uuid() }).catch(notSavedAs('timing a set'));
+        return saved('timing a set', engine.runAll(steps, { groupId: engine.uuid() }));
       }),
     rename: (name) => {
       const w = current();

@@ -11,7 +11,7 @@ After the slanted edge went, the user picked three more changes to the running w
 - **Fuel and rest is on the recap and the finished workout's page only.** `FuelStrip` takes an end time; the running screen no longer reads `get_workout_fuel`. The command still answers for a running workout, for agents.
 - **What is behind a layer stays readable.** The values are the theme's: `colors.scrim` (per theme), `effects.backdropBlur` (sheets, reordering) and `effects.focusDim` (the rest of the screen while a field is typed in), the scrim and the dimming about half as strong as before, the blur a fifth, since at half of it words were still smeared away. Two looks, no more: lists, wheels, menus and drawers have the scrim; sheets the scrim and the blur.
 - **One component draws it.** `Backdrop` also serves the drawer and the hold menu, which had their own. Over another backdrop the scrim counts for half (`effects.scrimOver`, `ui/backdrop/layers.ts`), so a list in a sheet, or a drawer over a drawer, doesn't bring the old darkness back.
-- A control under the finger or with nothing to do (`effects.held`) and the veil on a photo under "+3" (`effects.photoVeil`) have their own values, unchanged to the eye: they had borrowed the two above.
+- A control under the finger or with nothing to do (`effects.held`) and the veil on a photo under "+3" (`effects.photoVeil`) have their own values, unchanged to the eye: they had borrowed the two above. (2026-12-27: `photoVeil` went with the photos in posts.)
 
 ## Consequences
 Tune the backdrop in `volt.ts`, `slate.ts` and `theme/measures.ts`, nowhere else.

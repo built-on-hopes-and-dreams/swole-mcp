@@ -140,10 +140,9 @@ const AUDIENCE_CHOICES: Record<Audience, { glyph: GlyphSlot; detail: string }> =
 
 /**
  * Who sees one workout, as radio tiles: Only me, Friends, and Everyone where the account may share
- * with everyone. A workout on `default` shows the account's Workouts setting as chosen, tagged
- * "Your default"; picking a tile sets the workout's own audience. In the end-workout sheet and on
- * the recap. `privacy` is the account's settings: sheets render outside the
- * user scope, so it comes in as a prop.
+ * with everyone. A workout on `default` shows the account's Workouts setting as chosen; picking a tile
+ * sets the workout's own audience. In the end-workout sheet and on the recap. `privacy` is the account's settings: sheets
+ * render outside the user scope, so it comes in as a prop.
  */
 export function AudienceChoice({
   workout: w,
@@ -169,7 +168,6 @@ export function AudienceChoice({
         value: a,
         label: AUDIENCE_LABELS[a],
         ...AUDIENCE_CHOICES[a],
-        tag: a === fallsBack ? 'Your default' : undefined,
       }))}
       disabled={disabled}
       onChange={(a) => a !== chosen && onChange(a)}

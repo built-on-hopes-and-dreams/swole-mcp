@@ -12,7 +12,9 @@
     "items": [
       "Set rows are slimmer, so more sets fit on the screen",
       "The app tells you when an update is ready, and restarts into it with one tap",
-      "What changed in each update is listed under Profile, App updates"
+      "What changed in each update is listed under Profile, App updates",
+      "Finishing an exercise closes it and opens the next one again",
+      "Workout posts no longer show pictures from the exercise library"
     ]
   }
 ]

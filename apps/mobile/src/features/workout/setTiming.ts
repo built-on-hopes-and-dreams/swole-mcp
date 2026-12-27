@@ -33,8 +33,9 @@ export function finishTimedSet(active: ActiveWorkoutStore, now = Date.now()): bo
   else workoutTimer.reset();
   if (!log) return false;
   haptic('tick');
-  active.actions.logTime(exerciseId, setId, sec, endedAt);
-  for (const fn of heard) fn({ exerciseId, setId });
+  void active.actions.logTime(exerciseId, setId, sec, endedAt).then((saved) => {
+    if (saved) for (const fn of heard) fn({ exerciseId, setId });
+  });
   return true;
 }
 

@@ -1,7 +1,7 @@
 import { memo, useMemo } from 'react';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { bestMedal, perfMetric, recordAchievements, withAlpha, type FeedItem, type ResolvedUnits, type SharedWorkout, type ShareKind } from '@swole/shared';
+import { Pressable, View } from 'react-native';
+import { bestMedal, perfMetric, recordAchievements, type FeedItem, type ResolvedUnits, type SharedWorkout, type ShareKind } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
 import { useAgo } from '../../ui/Ago';
 import { Avatar } from '../../ui/Avatar';
@@ -10,10 +10,9 @@ import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { Skeleton } from '../../ui/Skeleton';
 import { StatStrip, type Stat } from '../../ui/StatStrip';
 import { cardLook } from '../../ui/energy';
-import { Body, Display, Kicker, Label } from '../../ui/Text';
+import { Body, Display, Label } from '../../ui/Text';
 import { useExerciseLookup } from '../exercises/catalog';
 import type { LibraryExercise } from '../exercises/library';
-import { ExercisePhoto } from '../exercises/ExercisePhoto';
 import { durationOf, headlineOf, supportingStats, workoutStats } from '../workout/format';
 import { STAT_GLYPH, ScoreFace } from '../workout/RecapParts';
 import { ExerciseRail, ScorePanel } from '../workout/WorkoutSummary';
@@ -23,16 +22,12 @@ import { nameOf, postDid, postLine, postTitle, setLine, setTypePrefix, sharedPla
 
 /**
  * What a cover reads from the user's exercise library: one lookup, giving each exercise's facts for
- * the scoreboard and its catalogue photo. Passed in, because the share preview is drawn in a sheet,
- * outside the signed-in scope the library hook needs.
+ * the scoreboard. Passed in, because the share preview is drawn in a sheet, outside the signed-in scope the library hook needs.
  */
 export type PostCatalog = (exerciseId: string) => LibraryExercise | undefined;
 
 /** The library a cover reads, live: call inside the signed-in scope and pass it down. */
 export const usePostCatalog: () => PostCatalog = useExerciseLookup;
-
-/** Exercise photos a cover shows, the last one counting the rest ("+4"). */
-const COVER_PHOTOS = 3;
 
 /**
  * Every set of a shared workout, exercise by exercise, then its note, its records and what the owner
@@ -122,45 +117,16 @@ export function PostScore({ workout: w, units, whole, facts, score }: { workout:
   );
 }
 
-/**
- * The exercises' catalogue photos in a row: the first few, the last one counting the rest. An
- * exercise with no photo (one of the owner's own) is left out; a post with none shows no row.
- */
-export function PostPhotos({ workout: w, lookup }: { workout: SharedWorkout; lookup: PostCatalog }) {
-  const t = useTheme();
-  const photos = w.exercises.flatMap((e) => {
-    const imagePath = lookup(e.exerciseId)?.imagePath;
-    return imagePath ? [{ id: e.id, imagePath }] : [];
-  });
-  if (photos.length === 0) return null;
-  const shown = photos.slice(0, COVER_PHOTOS);
-  const more = photos.length - shown.length;
-  return (
-    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ flexDirection: 'row', gap: t.space.xs }}>
-      {shown.map((p, i) => (
-        <ExercisePhoto key={p.id} imagePath={p.imagePath} style={{ flex: 1, aspectRatio: 1 }}>
-          {i === shown.length - 1 && more > 0 ? (
-            <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(t.colors.canvas, t.effects.photoVeil) }]}>
-              <Kicker tone="ink">{`+${more}`}</Kicker>
-            </View>
-          ) : null}
-        </ExercisePhoto>
-      ))}
-    </View>
-  );
-}
-
 /** Which parts a cover has; each place that shows one says (ADR 0076). */
 export interface CoverParts {
   /** The name of the workout or exercise as the headline, the largest words in the post. */
   title: boolean;
   score: 'board' | 'row';
-  photos: boolean;
 }
 /** In a list of posts, and in the preview of one: the name first, its figures small under it. */
-export const COVER_IN_FEED: CoverParts = { title: true, score: 'row', photos: false };
+export const COVER_IN_FEED: CoverParts = { title: true, score: 'row' };
 /** On the post's own page, where the header above names the workout. */
-export const COVER_OPENED: CoverParts = { title: false, score: 'board', photos: true };
+export const COVER_OPENED: CoverParts = { title: false, score: 'board' };
 
 /** What a post is about, as a cover (ADR 0045, 0076): the parts it is given, and the exercises' names. A shared set or exercise adds its sets, being small. */
 export function PostCover({ workout: w, share, units, catalog, caption, parts }: { workout: SharedWorkout; share: { kind: ShareKind } | null; units: ResolvedUnits; catalog: PostCatalog; caption?: string; parts: CoverParts }) {
@@ -175,7 +141,6 @@ export function PostCover({ workout: w, share, units, catalog, caption, parts }:
       ) : null}
       {caption ? <Body>{caption}</Body> : null}
       <PostScore workout={w} units={units} whole={whole} facts={catalog} score={parts.score} />
-      {parts.photos ? <PostPhotos workout={w} lookup={catalog} /> : null}
       {whole ? (
         <FirstExercises names={w.exercises.map((e) => e.name)} />
       ) : (
