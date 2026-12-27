@@ -47,7 +47,7 @@ don't fill the screen.
   `AudienceChoice` is radio tiles (`ChoiceGroup`, which now takes a glyph, a tag and a radio mark):
   Only me (lock), Friends (two lifters), Everyone (globe) where the account may share with
   everyone, each with a plain line on who can see it. A workout on `default` shows the account's
-  Workouts setting chosen and tagged "Your default"; there is no "Default" tile. The recap uses the
+  Workouts setting chosen (its "Your default" tag was removed on 2026-12-27: the user didn't want it); there is no "Default" tile. The recap uses the
   same tiles. The end sheet reads the privacy settings live (`lib/useLiveValue`), so settings that
   load after it opened still pick the default tile.
 - **Exercise search:** filters sit on one line and applied/suggested tags on one more, each

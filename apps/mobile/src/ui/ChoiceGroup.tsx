@@ -14,13 +14,11 @@ export interface Choice<V extends string> {
   detail?: string;
   /** Leads the row (Only me's lock, Friends, Everyone's globe). */
   glyph?: GlyphSlot;
-  /** A short tag beside the label ("Your default"). */
-  tag?: string;
 }
 
 /**
  * Mutually exclusive choices (radio group), a row each in one group under their name: the glyph
- * that leads it, its label with an optional tag and one-line detail, and the radio mark at its end (ADR 0045, 0074).
+ * that leads it, its label with an optional one-line detail, and the radio mark at its end (ADR 0045, 0074).
  */
 export function ChoiceGroup<V extends string>({
   label,
@@ -62,10 +60,7 @@ export function ChoiceGroup<V extends string>({
             <RowLine />
             {c.glyph ? <Glyph name={c.glyph} size={t.type.mark} color={selected ? t.colors.accent : t.colors.inkMuted} /> : null}
             <View style={{ flex: 1, minWidth: 0 }}>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: t.space.sm }}>
-                <Body weight="500">{c.label}</Body>
-                {c.tag ? <Label tone={selected ? 'accent' : 'muted'}>{c.tag}</Label> : null}
-              </View>
+              <Body weight="500">{c.label}</Body>
               {c.detail ? <Label tone={selected ? 'ink' : 'muted'}>{c.detail}</Label> : null}
             </View>
             <Radio on={selected} />
