@@ -55,15 +55,21 @@ const gallery = (name) => {
   push(f(name), `/sdcard/DCIM/Camera/${name}`);
 };
 for (const name of ['photo.jpg', 'set.mp4', 'long.mp4']) gallery(name);
-// The gallery shows what the phone has indexed: asked for the whole of its storage, and again until all three are in.
-const indexed = () => ['images', 'video'].flatMap((k) => sh('content', 'query', '--uri', `content://media/external/${k}/media`, '--projection', '_display_name').match(/_display_name=\S+/g) ?? []);
+// A pushed file stays marked as unfinished, which the phone's own picker leaves out, until its whole storage is scanned.
+const indexed = () =>
+  ['images', 'video'].flatMap((k) =>
+    sh('content', 'query', '--uri', `content://media/external/${k}/media`, '--projection', '_display_name:is_pending')
+      .split('\n')
+      .filter((l) => /is_pending=0/.test(l))
+      .map((l) => l.match(/_display_name=([^,]+)/)?.[1]),
+  );
 for (let i = 0; indexed().length < 3; i++) {
   if (i === 20) throw new Error(`the phone's gallery only has ${indexed().join(', ') || 'nothing'}`);
-  console.log(`scan: ${sh('content', 'call', '--uri', 'content://media', '--method', 'scan_volume', '--arg', 'external_primary').trim().slice(0, 200)}`);
+  sh('content', 'call', '--uri', 'content://media', '--method', 'scan_volume', '--arg', 'external_primary');
   await wait(3000);
 }
 console.log(`the gallery has ${indexed().join(', ')}`);
-// Android's own picker keeps a copy of that index and fills it in its own time after it is first opened: opened by itself until it shows them.
+// The picker keeps a copy of that list and brings it up to date as it opens: opened by itself first, so that it is there when the app asks.
 setUp();
 for (let i = 1; ; i++) {
   sh('am', 'start', '-W', '-a', 'android.provider.action.PICK_IMAGES');
@@ -79,11 +85,6 @@ for (let i = 1; ; i++) {
   if (i === 12) {
     console.log(logged(/picker/i).slice(-80).map((l) => l.slice(0, 300)).join('\n'));
     throw new Error("the phone's picker stays empty");
-  }
-  // Written again, so that the phone tells its picker of something new.
-  for (const name of ['photo.jpg', 'set.mp4', 'long.mp4']) {
-    sh('touch', `/sdcard/DCIM/Camera/${name}`);
-    sh('content', 'call', '--uri', 'content://media', '--method', 'scan_file', '--arg', `/sdcard/DCIM/Camera/${name}`);
   }
   await wait(8000);
 }
