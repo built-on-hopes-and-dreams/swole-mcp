@@ -195,12 +195,15 @@ export async function use(round, who = LIFTER) {
         if (Date.now() > until) throw new Error(`the app never opened. On the screen: ${words()}`);
         await wait(700);
       }
-      // Android gives an app two seconds to take over its splash screen. When this phone, just started, is slower, it drops the
-      // hand-over halfway and leaves the app's whole window a status bar's height too low, so that every tap lands beside its mark.
+      // The app has two seconds to take over its splash screen, said in the log up to that long after the form shows. When it is still
+      // busy then, as on this phone just started, Android drops the hand-over at its first step: the app's whole window stays
+      // where that animation begins, 20 dp too low, and every tap lands beside its mark.
+      await wait(2500);
       if (logged(/Activity transferring splash screen timeout for ActivityRecord\{\S+ \S+ com\.swolemcp\.app/).length < opens) break;
       picture('window-left-too-low');
       if (opens === 3) throw new Error('Android dropped the splash screen three times over');
-      console.log(`${since()} s: Android dropped the splash screen and left the window too low; the app is opened again`);
+      // On the run's own page too: seen on every run, it says the app's start has become slower.
+      console.log(`::warning::The app was too busy to take over its splash screen (open ${opens}), so its window sat too low; it is opened again`);
       sh('am', 'force-stop', APP);
     }
     started = pids()[0] ?? '';
