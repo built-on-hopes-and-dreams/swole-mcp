@@ -90,6 +90,7 @@ export function TrimSheet({ uri, durationMs, onDone }: { uri: string; durationMs
       <GestureDetector gesture={drag}>
         <View
           onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          accessible
           accessibilityRole="adjustable"
           accessibilityLabel="Start of the minute"
           accessibilityValue={{ text: formatRestClock(start / 1000) }}

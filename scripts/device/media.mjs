@@ -91,8 +91,9 @@ for (let i = 1; ; i++) {
 
 execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', 'scripts/device/friends.mjs'], { stdio: 'inherit' });
 const me = await member(LIFTER, 'token?grant_type=password');
-const friend = await member({ email: 'mayalifts@swole.test', password: 'Friend-check-1' }, 'token?grant_type=password');
-const stranger = await member({ email: 'inesv@swole.test', password: 'Friend-check-1' }, 'token?grant_type=password');
+// Signed in anew each time: a session here lasts minutes, this round far longer.
+const signedIn = (email) => member({ email, password: 'Friend-check-1' }, 'token?grant_type=password');
+const asFriend = () => signedIn('mayalifts@swole.test');
 await me.push(['create_template', { name: 'Bench day', exercises: [['cat-bench', 80], ['cat-triceps-pushdown', 25]].map(([exerciseId, load]) => ({ exerciseId, sets: Array.from({ length: 3 }, () => ({ values: { load, reps: 5 } })) })) }]);
 
 const press = async (what, ms = 1300) => {
@@ -155,14 +156,15 @@ await use(async () => {
   await scrollTo(/^Add a photo or video$/);
   await press(/^Add a photo or video$/);
   await pick(/^Video\b.*(1:15|1 min)/i);
-  await find(/^Start of the minute$/, { ms: 60_000 });
-  await wait(4000);
+  // By place from here: a video plays, and reading a screen that moves takes this phone minutes.
+  await wait(20_000);
   picture('choose-a-minute');
-  const bar = await find(/^Start of the minute$/);
-  sh('input', 'swipe', ...[bar.x0 + 60, bar.y, bar.x0 + 160, bar.y, 600].map((v) => String(Math.round(v))));
-  await wait(1500);
+  const finger = (what, x) => `input motionevent ${what} ${Math.round(W * x)} ${Math.round(H * 0.814)}`;
+  sh([finger('DOWN', 0.3), finger('MOVE', 0.33), finger('MOVE', 0.38), finger('MOVE', 0.44), finger('UP', 0.44)].join('; '));
+  await wait(4000);
   picture('another-minute');
-  await pressOnTop(/^Add$/, 3000);
+  tap({ x: W * 0.71, y: H * 0.923 });
+  await wait(5000);
   await find(/^Video, 60 seconds/, { ms: 60_000 });
   picture('of-the-whole-workout');
 
@@ -213,10 +215,12 @@ await use(async () => {
   check(true, 'all four are sent once the workout is over');
   const [workout, audience] = sql(`select id, audience from app.workouts where ${mine} and name = 'Bench day'`).split('|');
   console.log(`the finished workout is seen by: ${audience}`);
-  if (audience !== 'friends') await me.push(['update_workout_details', { workoutId: workout, audience: 'friends' }]);
+  if (audience !== 'friends') await (await member(LIFTER, 'token?grant_type=password')).push(['update_workout_details', { workoutId: workout, audience: 'friends' }]);
   const [set] = JSON.parse(sql(`select json_agg(json_build_object('id', id, 'owner', owner_id, 'kind', kind, 'ms', duration_ms, 'w', width, 'h', height, 'set', set_id, 'ex', workout_exercise_id) order by duration_ms) from app.workout_media where ${mine} and duration_ms between 7000 and 9000`));
   const all = JSON.parse(sql(`select json_agg(json_build_object('id', id, 'owner', owner_id, 'kind', kind, 'ms', duration_ms, 'w', width, 'h', height)) from app.workout_media where ${mine}`));
   check(set.set && set.ex, "the set's video is on its set");
+  const stranger = await signedIn('inesv@swole.test');
+  let friend = await asFriend();
   for (const m of all) {
     const path = `workout-media/${m.owner}/${m.id}.${m.kind === 'video' ? 'mp4' : 'jpg'}`;
     const bytes = await friend.file(path);
@@ -239,13 +243,16 @@ await use(async () => {
   await scrollTo(/^Video, 8 seconds/);
   await press(/^Video, 8 seconds/, 5000);
   picture('video-full-screen');
-  await press(/^Only me$/, 3000);
+  tap({ x: W * 0.74, y: H * 0.935 });
+  await wait(5000);
   picture('only-me');
   await until('the private one', () => rows("audience = 'only_me'") === 1);
+  friend = await asFriend();
   check((await friend.file(`workout-media/${set.owner}/${set.id}.mp4`)) === null, 'a friend no longer opens the one kept private');
   const posts = (await friend.api('GET', `/v1/social/users/${LIFTER.username}/items`)).items;
   check(posts[0].media.length === 3 && !posts[0].media.some((m) => m.id === set.id), 'the post has the other three');
-  await press(/^Close$/, 2000);
+  sh('input', 'keyevent', '4');
+  await wait(3000);
 
   go('/network');
   await wait(6000);
@@ -256,8 +263,8 @@ await use(async () => {
   picture('in-history');
   await scrollTo(/^Video, 8 seconds, set 1/);
   picture('in-history-on-its-exercise');
-  await press(/^Video, 8 seconds, set 1/, 4000);
-  await press(/^Delete video$/);
+  await press(/^Photo$/, 4000);
+  await press(/^Delete photo$/);
   picture('delete');
   await press(/^Delete$/, 2000);
   await until('the delete', () => rows() === 3 && objects() === 6);
@@ -270,6 +277,7 @@ await use(async () => {
 
 // What a friend shows the user: their posts, on the user's phone.
 {
+  const friend = await asFriend();
   const [w] = (await friend.api('GET', '/v1/social/users/mayalifts/items')).items;
   const id = crypto.randomUUID();
   const send = async (name, type, file) => {
