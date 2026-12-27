@@ -4,15 +4,14 @@
  * is left), a video kept as it was picked until it is made small (queue.ts, modules/video-prep), the
  * files in the app's own folder, and the queue run whenever no workout is running.
  */
-import { AppState } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { createStore } from 'zustand/vanilla';
 import { WORKOUT_MEDIA, WORKOUT_MEDIA_BUCKET, workoutMediaPath, type WorkoutMedia, type WorkoutMediaKind } from '@swole/shared';
 import { VideoPrep } from '../../../modules/video-prep';
-import { EngineStoppedError, type Engine } from '../../data/engine';
-import { RETRY_WAITS_S, STORAGE_URL, storageHttp, storageToken } from '../../lib/storage/phone';
+import type { Engine } from '../../data/engine';
+import { keepSending, STORAGE_URL, storageHttp, storageToken } from '../../lib/storage/phone';
 import { notices } from '../../ui/notice/notices';
 import { createMediaQueue, cutOf, mediaFile, sizeWithin, tooLong, type MediaFiles, type MediaQueue } from './queue';
 
@@ -119,33 +118,11 @@ const kicks = new WeakMap<Engine, () => void>();
 /** Goes on with what is left now (one just added after a workout, Try again). */
 export const kickMedia = (engine: Engine) => kicks.get(engine)?.();
 
-/** Runs the queue now, when a workout ends, on each return to the app and after failures (growing waits). Returns stop. */
+/** Keeps the queue going (keepSending), and runs it when a workout ends. Returns stop. */
 export function startMediaQueue(engine: Engine): () => void {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let failures = 0;
-  let stopped = false;
-  const go = () => {
-    if (stopped) return;
-    if (timer) clearTimeout(timer);
-    timer = null;
-    void mediaQueue(engine)
-      .run()
-      .then(
-        (r) => {
-          if (stopped) return;
-          failures = r === 'waiting' ? failures + 1 : 0;
-          if (r === 'waiting') timer = setTimeout(go, RETRY_WAITS_S[Math.min(failures, RETRY_WAITS_S.length) - 1]! * 1000);
-        },
-        (e: unknown) => {
-          // The user's data closed under the run (sign-out, ADR 0058): what is left waits for their next sign-in.
-          if (!(e instanceof EngineStoppedError)) throw e;
-        },
-      );
-  };
-  kicks.set(engine, go);
   mediaQueue(engine).sweep();
-  go();
-  const sub = AppState.addEventListener('change', (s) => s === 'active' && go());
+  const { go, stop } = keepSending(() => mediaQueue(engine).run());
+  kicks.set(engine, go);
   const running = () => engine.read('workouts', { ended_at: null }, [], 1).length > 0;
   let was = running();
   const unWorkouts = engine.subscribe(['workouts'], () => {
@@ -158,12 +135,10 @@ export function startMediaQueue(engine: Engine): () => void {
   // One refused, tried again or let go.
   const unRefused = engine.subscribe(['_rejected'], go);
   return () => {
-    stopped = true;
+    stop();
     unRefused();
     kicks.delete(engine);
     unWorkouts();
-    sub.remove();
-    if (timer) clearTimeout(timer);
     void VideoPrep?.stop();
   };
 }

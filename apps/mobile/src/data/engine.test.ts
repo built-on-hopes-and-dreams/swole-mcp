@@ -371,6 +371,32 @@ test(`a server call that gets no answer ends after ${SERVER_CALL_TIMEOUT_MS / 10
   await engine.stop();
 });
 
+test('a new connection ends the call that waits on the old one, and syncs at once: what was made offline is not held up by it', async () => {
+  const signals: AbortSignal[] = [];
+  let quiet = true;
+  const { engine } = testEngine(ME, {
+    log: () => assert.fail('no more than offline is'),
+    transport: {
+      register: (_b, o) => {
+        signals.push(o.signal);
+        return quiet ? new Promise(() => {}) : Promise.reject(Object.assign(new Error('reached'), { status: 0 }));
+      },
+    },
+  });
+  await engine.run('start_workout', { name: 'Queued' });
+  const stuck = engine.sync();
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(signals.length, 1);
+  quiet = false;
+  await engine.reconnected();
+  await stuck;
+  assert.equal(signals[0]!.aborted, true);
+  assert.equal(signals.length, 2, 'the server is asked again');
+  assert.equal(engine.status().lastError, '0: reached');
+  assert.equal(engine.status().pending, 1, 'nothing lost');
+  await engine.stop();
+});
+
 test('offline is not a timeout: a call that never reached the server fails as status 0, not timed out, and is not logged', async () => {
   const logged: unknown[] = [];
   const { engine } = testEngine(ME, { log: (_m, e) => void logged.push(e), transport: { register: () => Promise.reject(Object.assign(new Error('Network request failed'), { status: 0 })) } });

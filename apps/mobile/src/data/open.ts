@@ -8,6 +8,7 @@
  */
 import { AppState } from 'react-native';
 import { onlineManager } from '@tanstack/react-query';
+import { onReconnect } from '../lib/connection';
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import { defaultDatabaseDirectory, deleteDatabaseSync, openDatabaseAsync, openDatabaseSync } from 'expo-sqlite';
@@ -80,7 +81,7 @@ const backoffMs = (attempt: number) => Math.min(15 * 60_000, 5_000 * 2 ** Math.m
 
 /**
  * Keeps the user's data syncing while their screens are up: at once, whenever the app comes to the
- * front or the network comes back, and again with backoff after a failure the server caused. A local
+ * front or the connection is a new one, and again with backoff after a failure the server caused. A local
  * command kicks a push itself; the live signal pulls (user/scopeStores.ts). Returns stop, which ends
  * these triggers; the host ends the engine's server calls when the user's data must close, and stops
  * the engine before it closes the file.
@@ -89,10 +90,10 @@ export function startSync(engine: Engine): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let attempt = 0;
   let stopped = false;
-  const run = async () => {
+  const run = async (sync = engine.sync) => {
     if (timer) clearTimeout(timer);
     timer = null;
-    await engine.sync();
+    await sync();
     // Stopped meanwhile: the engine may be stopped too, and nothing is to be planned.
     if (stopped) return;
     const s = engine.status();
@@ -100,7 +101,7 @@ export function startSync(engine: Engine): () => void {
     else attempt = 0;
   };
   const app = AppState.addEventListener('change', (s) => s === 'active' && void run());
-  const net = onlineManager.subscribe((online) => online && void run());
+  const net = onReconnect(() => void run(engine.reconnected));
   void run();
   return () => {
     stopped = true;

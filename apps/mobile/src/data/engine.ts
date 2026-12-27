@@ -155,6 +155,15 @@ export class ServerTimeoutError extends Error implements TransportError {
   }
 }
 
+/** A server call begun before the phone's connection was a new one: its own is gone, so no answer comes. Fails as offline does. */
+export class ConnectionLostError extends Error implements TransportError {
+  readonly status = 0;
+  constructor() {
+    super('The connection this call was on is gone');
+    this.name = 'ConnectionLostError';
+  }
+}
+
 /** A command the server refused: shown under "Couldn't sync" with Try again and Discard. */
 export interface RejectedChange {
   changeId: string;
@@ -290,6 +299,12 @@ export interface Engine {
   version(tables: readonly string[]): string;
   /** Push, then pull to the head. Never throws: failures land in `status().lastError`. */
   sync(): Promise<void>;
+  /**
+   * The phone's connection is a new one (lib/connection.ts): ends the server calls begun before, whose connection is gone (a sync joins the one
+   * under way, so it would wait with it, up to SERVER_CALL_TIMEOUT_MS), then syncs. What such a call sent may have
+   * arrived: it goes again under the same mutation ids, which never write twice.
+   */
+  reconnected(): Promise<void>;
   /** A sync soon: pushes during a session are batched (at most one every PUSH_BATCH_MS). */
   kick(): void;
   /** The live signal (§5.8): pull when it names a change past the cursor that another writer made. */
@@ -1170,6 +1185,12 @@ export function createEngine(deps: EngineDeps): Engine {
     return running;
   }
 
+  async function reconnected(): Promise<void> {
+    for (const end of [...inFlight]) end(new ConnectionLostError());
+    await running;
+    await sync();
+  }
+
   function endServerCalls() {
     if (serverCallsEnded) return;
     serverCallsEnded = true;
@@ -1290,6 +1311,7 @@ export function createEngine(deps: EngineDeps): Engine {
         notify([draftsTable(kind)]);
       },
     },
+    reconnected,
     endServerCalls,
     async stop() {
       endServerCalls();

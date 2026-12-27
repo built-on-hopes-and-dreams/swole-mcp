@@ -1,11 +1,16 @@
 import { AppState, Platform } from 'react-native';
 import * as Network from 'expo-network';
 import { focusManager, onlineManager } from '@tanstack/react-query';
+import { networkIs } from './connection';
 
 // https://tanstack.com/query/latest/docs/framework/react/react-native
 onlineManager.setEventListener((setOnline) => {
-  Network.getNetworkStateAsync().then((s) => setOnline(!!s.isConnected));
-  const sub = Network.addNetworkStateListener((s) => setOnline(!!s.isConnected));
+  const hear = (s: Network.NetworkState) => {
+    setOnline(!!s.isConnected);
+    networkIs(s);
+  };
+  Network.getNetworkStateAsync().then(hear);
+  const sub = Network.addNetworkStateListener(hear);
   return () => sub.remove();
 });
 

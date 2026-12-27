@@ -17,7 +17,7 @@ import { bytesToHex, hexToBytes } from '@noble/ciphers/utils.js';
 import { PHOTOS, bodyPhotoPath } from '@swole/shared';
 import { onSignOut } from '../../auth/session';
 import { EngineStoppedError, type Engine } from '../../data/engine';
-import { RETRY_WAITS_S, STORAGE_URL, storageHttp, storageToken } from '../../lib/storage/phone';
+import { keepSending, STORAGE_URL, storageHttp, storageToken } from '../../lib/storage/phone';
 import { notices } from '../../ui/notice/notices';
 import { SNACK_MS, snackbar } from '../../ui/snackbar/snackbar';
 import { keyIdOf } from './crypto';
@@ -178,33 +178,14 @@ async function settle(engine: Engine): Promise<void> {
   }
 }
 
-/** Runs the queue now, on each return to the foreground and after failures (growing waits). Returns stop. */
+/** Keeps the queue going (keepSending). Returns stop. */
 export function startPhotoQueue(engine: Engine): () => void {
   const q = photoQueue(engine);
   // Deletes held when the app last closed, and copies of photos deleted on another phone.
   void settle(engine);
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let failures = 0;
   let stopped = false;
-  const go = () => {
-    if (stopped) return;
-    if (timer) clearTimeout(timer);
-    timer = null;
-    void q.run().then(
-      (r) => {
-        if (stopped) return;
-        failures = r === 'done' ? 0 : failures + 1;
-        if (r === 'waiting') timer = setTimeout(go, RETRY_WAITS_S[Math.min(failures, RETRY_WAITS_S.length) - 1]! * 1000);
-      },
-      (e: unknown) => {
-        // The user's data closed under the run (sign-out, ADR 0058): what is left waits for their next sign-in.
-        if (!(e instanceof EngineStoppedError)) throw e;
-      },
-    );
-  };
+  const { go, stop } = keepSending(() => q.run());
   kicks.set(engine, go);
-  go();
-  const sub = AppState.addEventListener('change', (s) => s === 'active' && go());
   // Records the server refused after this phone ran them arrive with a sync (and may wait from the last run).
   const refusals = () =>
     void settleRefusedRecords(
@@ -218,10 +199,9 @@ export function startPhotoQueue(engine: Engine): () => void {
   const unRejected = engine.subscribe(['_rejected'], refusals);
   return () => {
     stopped = true;
+    stop();
     kicks.delete(engine);
     unRejected();
-    sub.remove();
-    if (timer) clearTimeout(timer);
   };
 }
 
