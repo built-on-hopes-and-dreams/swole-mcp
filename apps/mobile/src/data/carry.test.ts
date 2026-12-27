@@ -22,7 +22,7 @@ function build11() {
 test('the app opens on everything the old version held, offline', async () => {
   const sql = build11();
   const n = (t: string) => sql.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM "${t}"`)!.n;
-  const kept = MIRROR_TABLES.filter((t) => !['body_measurements', 'tracked_measurements', 'unit_preferences'].includes(t));
+  const kept = MIRROR_TABLES.filter((t) => !['body_measurements', 'tracked_measurements', 'unit_preferences', 'workout_media'].includes(t));
   const before = new Map(kept.map((t) => [t, n(t)]));
   const { engine } = testEngine(ME, { sql });
   for (const t of kept) assert.equal(n(t), before.get(t), `${t}: every row`);

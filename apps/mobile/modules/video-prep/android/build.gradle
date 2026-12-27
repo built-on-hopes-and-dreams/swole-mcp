@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.swolemcp'
+version = '0.1.0'
+
+android {
+  namespace "com.swolemcp.videoprep"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}
+
+dependencies {
+  // The version expo-video plays with (its android/build.gradle): two Media3 versions can't sit in one app.
+  def media3 = "1.9.1"
+  implementation "androidx.media3:media3-common:${media3}"
+  implementation "androidx.media3:media3-effect:${media3}"
+  implementation "androidx.media3:media3-transformer:${media3}"
+}

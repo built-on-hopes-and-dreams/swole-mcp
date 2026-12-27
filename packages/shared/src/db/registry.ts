@@ -70,6 +70,7 @@ const uuidChild = (fk: string) => ({ rootFk: fk, rootKey: 'id', rootKeyType: 'uu
 const textChild = (fk: string) => ({ rootFk: fk, rootKey: 'id', rootKeyType: 'text' as const });
 
 const BODY_MEASUREMENTS_MIGRATION = '20261225100000_body_measurements.sql';
+const WORKOUT_MEDIA_MIGRATION = '20261227130000_workout_media.sql';
 const TRAINING_PLAN = '20261224040000_training_plan_features.sql';
 
 export const REGISTRY: readonly TableDef[] = [
@@ -165,6 +166,7 @@ export const REGISTRY: readonly TableDef[] = [
   child('timer_checkpoints', 73, 'timer_presets', { ...uuidChild('timer_id'), key: ['owner_id', 'timer_id', 'at_s'], readClass: 'training', writeScope: 'write:workouts', deleteMode: 'hard', migration: TRAINING_PLAN }),
   child('exercise_timers', 74, 'exercise_preferences', { rootFk: 'exercise_id', rootKey: 'exercise_id', rootKeyType: 'text', key: ['owner_id', 'exercise_id'], readClass: 'training', writeScope: 'write:exercises', deleteMode: 'hard', migration: TRAINING_PLAN }),
   ownerChild('set_type_counts', 75, 'profiles', { key: ['owner_id', 'set_type_id'], readClass: 'training', writeScope: null, deleteMode: 'hard', migration: TRAINING_PLAN }),
+  root('workout_media', 76, { key: OI, readClass: 'training', writeScope: null, deleteMode: 'hard', migration: WORKOUT_MEDIA_MIGRATION, phoneIndexes: [['workout_id', 'created_at']] }),
 
   // ── server-owned: written by API routes and app.social_* security-definer functions; never mirrored ──
   ...other(

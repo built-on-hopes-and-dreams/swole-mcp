@@ -37,6 +37,7 @@ import {
   type NotificationItem,
   type ProfileView,
   type RequestsResponse,
+  type SharedMedia,
   type SharedWorkout,
   type UserCard,
   type Workout,
@@ -81,6 +82,7 @@ interface RawItem {
   cheered: boolean;
   comments: number;
   companions: string[];
+  media: SharedMedia[];
 }
 /** A report in the admin queue as the SQL returns it (social_admin_reports). */
 interface RawReport {
@@ -196,6 +198,7 @@ export const socialRoutes =
         cheers: raw.cheers,
         cheered: raw.cheered,
         comments: raw.comments,
+        media: raw.media,
       };
     };
 

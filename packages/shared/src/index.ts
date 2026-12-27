@@ -32,6 +32,7 @@ export * from './commands/index.ts';
 export * from './agents.ts';
 export * from './search-vectors.ts';
 export * from './assistant.ts';
+export * from './workout-media.ts';
 export * from './social.ts';
 export * from './social-lifestyle.ts';
 export * from './body.ts';

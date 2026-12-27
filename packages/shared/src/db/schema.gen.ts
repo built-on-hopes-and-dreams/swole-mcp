@@ -2440,6 +2440,33 @@ export const SCHEMA = {
     exclusions: [],
     indexes: [{"name":"workout_exercises_exercise_fk","unique":false,"method":"btree","keys":["exercise_owner_id","exercise_id"],"desc":[false,false],"predicate":null},{"name":"workout_exercises_history","unique":false,"method":"btree","keys":["owner_id","exercise_id"],"desc":[false,false],"predicate":null},{"name":"workout_exercises_owner_id_id_metric_mask_key","unique":true,"method":"btree","keys":["owner_id","id","metric_mask"],"desc":[false,false,false],"predicate":null},{"name":"workout_exercises_owner_id_id_workout_id_key","unique":true,"method":"btree","keys":["owner_id","id","workout_id"],"desc":[false,false,false],"predicate":null},{"name":"workout_exercises_pkey","unique":true,"method":"btree","keys":["owner_id","id"],"desc":[false,false],"predicate":null},{"name":"workout_exercises_template","unique":false,"method":"btree","keys":["owner_id","template_exercise_id"],"desc":[false,false],"predicate":"(template_exercise_id IS NOT NULL)"},{"name":"workout_exercises_workout","unique":false,"method":"btree","keys":["owner_id","workout_id","\"position\"","id"],"desc":[false,false,false,false],"predicate":null}],
   },
+  workout_media: {
+    kind: "owned",
+    columns: [
+      { name: "owner_id", type: "uuid", nullable: false, generated: null, default: null },
+      { name: "id", type: "uuid", nullable: false, generated: null, default: null },
+      { name: "workout_id", type: "uuid", nullable: false, generated: null, default: null },
+      { name: "workout_exercise_id", type: "uuid", nullable: true, generated: null, default: null },
+      { name: "set_id", type: "uuid", nullable: true, generated: null, default: null },
+      { name: "kind", type: "text", nullable: false, generated: null, default: null },
+      { name: "width", type: "integer", nullable: false, generated: null, default: null },
+      { name: "height", type: "integer", nullable: false, generated: null, default: null },
+      { name: "duration_ms", type: "integer", nullable: true, generated: null, default: null },
+      { name: "audience", type: "text", nullable: false, generated: null, default: null },
+      { name: "created_at", type: "timestamp with time zone", nullable: false, generated: null, default: null },
+      { name: "uploaded_at", type: "timestamp with time zone", nullable: true, generated: null, default: null },
+      { name: "seq", type: "bigint", nullable: false, generated: null, default: "0" },
+      { name: "version", type: "bigint", nullable: false, generated: null, default: "0" },
+    ],
+    /** Columns a write names: no generated column, no seq or version. */
+    write: ["owner_id","id","workout_id","workout_exercise_id","set_id","kind","width","height","duration_ms","audience","created_at","uploaded_at"],
+    primaryKey: ["owner_id","id"],
+    uniques: [],
+    foreignKeys: [{"name":"workout_media_owner_id_fkey","columns":["owner_id"],"refSchema":"app","refTable":"accounts","refColumns":["id"],"onDelete":"cascade","onUpdate":"no action","setNullColumns":null,"deferrable":false},{"name":"workout_media_owner_id_set_id_fkey","columns":["owner_id","set_id"],"refSchema":"app","refTable":"workout_sets","refColumns":["owner_id","id"],"onDelete":"set null","onUpdate":"no action","setNullColumns":["set_id"],"deferrable":false},{"name":"workout_media_owner_id_workout_exercise_id_workout_id_fkey","columns":["owner_id","workout_exercise_id","workout_id"],"refSchema":"app","refTable":"workout_exercises","refColumns":["owner_id","id","workout_id"],"onDelete":"set null","onUpdate":"no action","setNullColumns":["workout_exercise_id"],"deferrable":false},{"name":"workout_media_owner_id_workout_id_fkey","columns":["owner_id","workout_id"],"refSchema":"app","refTable":"workouts","refColumns":["owner_id","id"],"onDelete":"cascade","onUpdate":"no action","setNullColumns":null,"deferrable":false}],
+    checks: [{"name":"workout_media_audience_check","def":"CHECK ((audience = ANY (ARRAY['workout'::text, 'only_me'::text])))"},{"name":"workout_media_check","def":"CHECK (((kind = 'video'::text) = (duration_ms IS NOT NULL)))"},{"name":"workout_media_duration_ms_check","def":"CHECK (((duration_ms >= 1) AND (duration_ms <= 61000)))"},{"name":"workout_media_height_check","def":"CHECK (((height >= 1) AND (height <= 20000)))"},{"name":"workout_media_kind_check","def":"CHECK ((kind = ANY (ARRAY['photo'::text, 'video'::text])))"},{"name":"workout_media_width_check","def":"CHECK (((width >= 1) AND (width <= 20000)))"}],
+    exclusions: [],
+    indexes: [{"name":"workout_media_instance","unique":false,"method":"btree","keys":["owner_id","workout_exercise_id"],"desc":[false,false],"predicate":"(workout_exercise_id IS NOT NULL)"},{"name":"workout_media_pkey","unique":true,"method":"btree","keys":["owner_id","id"],"desc":[false,false],"predicate":null},{"name":"workout_media_set","unique":false,"method":"btree","keys":["owner_id","set_id"],"desc":[false,false],"predicate":"(set_id IS NOT NULL)"},{"name":"workout_media_workout","unique":false,"method":"btree","keys":["owner_id","workout_id","created_at"],"desc":[false,false,false],"predicate":null}],
+  },
   workout_records: {
     kind: "owned",
     columns: [

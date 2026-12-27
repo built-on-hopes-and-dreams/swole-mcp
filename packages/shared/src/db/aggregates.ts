@@ -7,6 +7,7 @@
  * Rows here are written rows: every write column (schema.gen.ts `write`), owner included. Positions
  * of fractional lists come from the previous rows (`prev`), so a saved list rewrites only what moved.
  */
+import type { WorkoutMedia } from '../workout-media.ts';
 import { WEEKDAYS, type Weekday } from '../calendar.ts';
 import { metric, type MetricId } from '../metrics.ts';
 import { CATEGORIES, EQUIPMENT, type Exercise, type CustomExercise, type ExercisePref } from '../exercises.ts';
@@ -572,6 +573,48 @@ export const shareAggregate = defineAggregate<Share>({
   },
 });
 
+export const workoutMediaAggregate = defineAggregate<WorkoutMedia>({
+  name: 'workout_media',
+  root: 'workout_media',
+  children: [],
+  keep: [],
+  keyOf: (m) => ({ id: m.id }),
+  toRows: (owner, m) => ({
+    workout_media: [
+      {
+        owner_id: owner,
+        id: m.id,
+        workout_id: m.workoutId,
+        workout_exercise_id: m.exerciseInstanceId,
+        set_id: m.setId,
+        kind: m.kind,
+        width: m.width,
+        height: m.height,
+        duration_ms: m.durationMs,
+        audience: m.audience,
+        created_at: m.createdAt,
+        uploaded_at: m.uploadedAt,
+      },
+    ],
+  }),
+  fromRows: (rows) => mediaOfRow(rows.workout_media![0]!),
+});
+
+/** One `workout_media` row as the app reads it. */
+export const mediaOfRow = (m: Rec): WorkoutMedia => ({
+  id: String(m.id),
+  workoutId: String(m.workout_id),
+  exerciseInstanceId: (m.workout_exercise_id as string | null) ?? null,
+  setId: (m.set_id as string | null) ?? null,
+  kind: m.kind as WorkoutMedia['kind'],
+  width: Number(m.width),
+  height: Number(m.height),
+  durationMs: m.duration_ms == null ? null : Number(m.duration_ms),
+  audience: m.audience as WorkoutMedia['audience'],
+  createdAt: canonicalInstant(String(m.created_at)),
+  uploadedAt: m.uploaded_at == null ? null : canonicalInstant(String(m.uploaded_at)),
+});
+
 /** The choices in `set_type_counts` rows. */
 export const setCountsOf = (rows: readonly Rec[]): SetCountChoices => Object.fromEntries(rows.map((r) => [String(r.set_type_id), r.counts === true || r.counts === 1]));
 
@@ -734,6 +777,7 @@ export const AGGREGATES = {
   exercise: exerciseAggregate,
   exercise_preference: exercisePreferenceAggregate,
   share: shareAggregate,
+  workout_media: workoutMediaAggregate,
   timer: timerAggregate,
   profile: profileAggregate,
   privacy: privacyAggregate,

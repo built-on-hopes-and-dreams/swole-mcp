@@ -1172,6 +1172,28 @@ const workout_exercisesShape = {
 const workout_exercisesRow = z.strictObject(workout_exercisesShape);
 const workout_exercisesWrite = z.strictObject(omit(workout_exercisesShape, ["exercise_owner_id","seq"]));
 
+const workout_mediaShape = {
+    owner_id: z.guid(),
+    id: z.guid(),
+    workout_id: z.guid(),
+    workout_exercise_id: z.guid().nullable(),
+    set_id: z.guid().nullable(),
+    kind: z.enum(["photo","video"]),
+    width: z.int().gte(-2147483648).lte(2147483647).gte(1).lte(20000),
+    height: z.int().gte(-2147483648).lte(2147483647).gte(1).lte(20000),
+    duration_ms: z.int().gte(-2147483648).lte(2147483647).gte(1).lte(61000).nullable(),
+    audience: z.enum(["workout","only_me"]),
+    created_at: z.iso.datetime({ offset: true }),
+    uploaded_at: z.iso.datetime({ offset: true }).nullable(),
+    seq: z.int(),
+    version: z.int(),
+};
+const workout_mediaRules = (r: Record<string, unknown>, ctx: z.RefinementCtx) => {
+    if (sql.eq(sql.eq(r.kind, "video"), (r.duration_ms != null)) === false) ctx.addIssue({ code: 'custom', path: ["kind"], message: "check workout_media_check" });
+  };
+const workout_mediaRow = z.strictObject(workout_mediaShape).superRefine(workout_mediaRules);
+const workout_mediaWrite = z.strictObject(omit(workout_mediaShape, ["seq","version"])).superRefine(workout_mediaRules);
+
 const workout_recordsShape = {
     owner_id: z.guid(),
     id: z.guid(),
@@ -1326,6 +1348,7 @@ export const ROW = {
   workout_exercise_metrics: workout_exercise_metricsRow,
   workout_exercise_set_types: workout_exercise_set_typesRow,
   workout_exercises: workout_exercisesRow,
+  workout_media: workout_mediaRow,
   workout_records: workout_recordsRow,
   workout_sets: workout_setsRow,
   workouts: workoutsRow,
@@ -1406,6 +1429,7 @@ export const WRITE = {
   workout_exercise_metrics: workout_exercise_metricsWrite,
   workout_exercise_set_types: workout_exercise_set_typesWrite,
   workout_exercises: workout_exercisesWrite,
+  workout_media: workout_mediaWrite,
   workout_records: workout_recordsWrite,
   workout_sets: workout_setsWrite,
   workouts: workoutsWrite,

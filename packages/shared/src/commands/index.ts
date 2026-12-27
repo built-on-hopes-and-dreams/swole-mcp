@@ -16,6 +16,7 @@ import { EXERCISE_COMMANDS } from './exercises.ts';
 import { PROFILE_COMMANDS } from './profile.ts';
 import { ROUTINE_COMMANDS } from './routines.ts';
 import { SHARE_COMMANDS } from './shares.ts';
+import { WORKOUT_MEDIA_COMMANDS } from './workout-media.ts';
 import { TEMPLATE_COMMANDS } from './templates.ts';
 import { TIMER_COMMANDS } from './timers.ts';
 import { WORKOUT_COMMANDS } from './workouts.ts';
@@ -52,6 +53,7 @@ export const COMMANDS: readonly CommandDef[] = ([
   ...PROFILE_COMMANDS,
   ...MEASUREMENT_COMMANDS,
   ...SHARE_COMMANDS,
+  ...WORKOUT_MEDIA_COMMANDS,
   ...DIET_COMMANDS,
   ...BODY_COMMANDS,
   ...SLEEP_COMMANDS,
@@ -74,6 +76,7 @@ type AnyCommand =
   | (typeof ROUTINE_COMMANDS)[number]
   | (typeof PROFILE_COMMANDS)[number]
   | (typeof SHARE_COMMANDS)[number]
+  | (typeof WORKOUT_MEDIA_COMMANDS)[number]
   | (typeof DIET_COMMANDS)[number]
   | (typeof MEASUREMENT_COMMANDS)[number]
   | (typeof BODY_COMMANDS)[number]

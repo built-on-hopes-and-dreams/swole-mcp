@@ -77,5 +77,6 @@ export const SCOPE_OF_TABLE = {
   timer_checkpoints: 'write:workouts',
   exercise_timers: 'write:exercises',
   set_type_counts: null,
+  workout_media: null,
 } as const satisfies Record<string, WriteScope | null>;
 export type OwnedTableName = keyof typeof SCOPE_OF_TABLE;

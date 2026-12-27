@@ -6,6 +6,7 @@
  * the item's audience allows them (`allows`). Friends see Friends items; any signed-in user sees
  * Everyone items, and only on a public account that isn't a minor's.
  */
+import { sharedMediaSchema } from './workout-media.ts';
 import { z } from 'zod';
 import { metric, type MetricId } from './metrics.ts';
 import { perfMetric } from './performance.ts';
@@ -506,6 +507,8 @@ export const feedItemSchema = z.object({
   cheers: z.number().int(),
   cheered: z.boolean(),
   comments: z.number().int(),
+  /** The owner's photos and videos of what this item shows, oldest first, that this viewer may see. */
+  media: z.array(sharedMediaSchema),
 });
 export type FeedItem = z.infer<typeof feedItemSchema>;
 

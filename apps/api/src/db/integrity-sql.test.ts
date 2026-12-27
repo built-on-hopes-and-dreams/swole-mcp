@@ -265,7 +265,7 @@ describe('baseline integrity', { skip: PG_BIN ? false : 'no Postgres binaries (s
     assert.equal(count(`select 1 from sync.change_rows where coalesce(before::text, '') || coalesce(after::text, '') like '%${D}%'`), 0);
     assert.deepEqual(
       pg.json<string[]>(`select json_agg(payload->>'bucket' order by payload->>'bucket') from private.jobs where owner_id = ${q(D)} and kind = 'delete_storage';`),
-      ['avatars', 'body-photos'],
+      ['avatars', 'body-photos', 'workout-media'],
     );
   });
 
