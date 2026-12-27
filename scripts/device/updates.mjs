@@ -8,7 +8,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APP, drag, find, go, like, network, open, picture, restarted, seen, sh, tap, use, wait, words } from './phone.mjs';
+import { APP, drag, find, go, like, logged, network, open, picture, restarted, seen, sh, tap, use, wait, words } from './phone.mjs';
 import { releases, updateOf } from './releases.mjs';
 
 const NEXT = process.argv[3];
@@ -163,7 +163,14 @@ await use(async () => {
   // ── and it installs from inside the app: a No first, then a Yes ──
   const apk = readFileSync('app-2.apk');
   store.offer({ release: { ...release(2, protocol + 1), apk: { url: store.url('app-2.apk'), size: apk.length, sha256: createHash('sha256').update(apk).digest('hex') } } });
-  await check();
+  // The app looks at each start; with a build on offer its page has no button to look with.
+  sh('am', 'force-stop', APP);
+  open();
+  restarted();
+  await find(/^Start workout$/, { ms: 120_000 });
+  await find(/^New version of Swole/, { ms: 60_000 });
+  go('/profile/updates');
+  await find(/^Build 2 is out$/, { ms: 60_000 });
   await press(/^Install, \d+ MB$/, { ms: 60_000 });
   // The first time, Android asks whether Swole may install apps at all.
   await find(/^Settings$/, { ms: 180_000 });
