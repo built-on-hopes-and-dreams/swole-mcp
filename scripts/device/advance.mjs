@@ -121,6 +121,27 @@ await use(async () => {
     tap(await ready());
   });
 
+  // An exercise held and dragged one place down lands there, also when the finger leaves right after its last move.
+  go('/workout/active');
+  await wait(2000);
+  top();
+  await wait(1800);
+  {
+    const names = () => cards().map((c) => c.name.replace(/,.*/, ''));
+    const before = names();
+    const [first] = cards();
+    const row = (64 * Number(sh('wm', 'density').match(/(\d+)\s*$/)[1])) / 160;
+    const x = Math.round(W * 0.4);
+    const finger = (what, dy) => `input motionevent ${what} ${x} ${Math.round(first.y + dy)}`;
+    sh(`${finger('DOWN', 0)}; sleep 2.5; ${finger('MOVE', row * 0.5)}; ${finger('MOVE', row)}; ${finger('UP', row)}`);
+    await wait(2500);
+    picture('an-exercise-dragged-down');
+    const after = names();
+    const ok = after[0] === before[1] && after[1] === before[0] && after[2] === before[2];
+    console.log(`DRAG ${ok ? 'moved' : 'did not move it one down'}: ${before.join(' | ')} -> ${after.join(' | ')}`);
+    if (!ok) faults.push('dragging an exercise one place down');
+  }
+
   // The rounds after this one start their own.
   go('/workout/active');
   for (let i = 0; i < 4 && !seen().some(like(/^Workout options$/)); i++) {
