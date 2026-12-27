@@ -24,6 +24,8 @@ export interface MediaJob {
   added: boolean;
   /** Its row went (with its workout, say) at this time; what is here is kept as long as the bucket keeps its files. */
   goneAt: number | null;
+  /** The server refused its row, which waits under "Couldn't sync". */
+  refused: boolean;
 }
 export type MediaJobs = Record<string, MediaJob>;
 
@@ -41,6 +43,13 @@ export interface MediaFiles {
   waiting(): string[];
   /** Uploaded: from now on Android may clear it when the phone runs out of room. */
   release(name: string): void;
+}
+
+/** The user discards the workout these are of, which nothing brings back: their files go at the queue's next run. */
+export function letGo(drafts: MediaQueueDeps['drafts'], ids: readonly string[]) {
+  const all = drafts.get<MediaJobs>(MEDIA_JOBS.kind, MEDIA_JOBS.id) ?? {};
+  const mine = ids.filter((id) => all[id]);
+  if (mine.length) drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, { ...all, ...Object.fromEntries(mine.map((id) => [id, { ...all[id]!, goneAt: 0 }])) });
 }
 
 export interface MediaQueueDeps {
@@ -148,13 +157,18 @@ export function createMediaQueue(d: MediaQueueDeps): MediaQueue {
       const job = jobs()[id];
       if (!job) continue;
       if (!d.row(id)) {
-        // Still being added, or refused.
-        if (!job.added || d.refused(id)) continue;
-        if (job.goneAt === null) save(id, { goneAt: d.now() });
+        if (!job.added) continue;
+        if (d.refused(id)) {
+          save(id, { refused: true });
+          continue;
+        }
+        // The refused change was let go.
+        if (job.refused) await drop(id, job.kind);
+        else if (job.goneAt === null) save(id, { goneAt: d.now() });
         else if (d.now() - job.goneAt > GONE_KEEP_MS) await drop(id, job.kind);
         continue;
       }
-      if (job.goneAt !== null) save(id, { goneAt: null });
+      if (job.goneAt !== null || job.refused) save(id, { goneAt: null, refused: false });
       if (job.failed) continue;
       try {
         const r = await one(id, job);
@@ -183,7 +197,7 @@ export function createMediaQueue(d: MediaQueueDeps): MediaQueue {
   return {
     jobs,
     add(id, job) {
-      d.drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, { ...jobs(), [id]: { ...job, urls: {}, sent: [], failed: false, added: false, goneAt: null } satisfies MediaJob });
+      d.drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, { ...jobs(), [id]: { ...job, urls: {}, sent: [], failed: false, added: false, goneAt: null, refused: false } satisfies MediaJob });
     },
     added: (id) => save(id, { added: true }),
     sweep() {

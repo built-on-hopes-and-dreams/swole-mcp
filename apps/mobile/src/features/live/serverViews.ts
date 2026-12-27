@@ -4,7 +4,7 @@ import { agentsQueryKey } from '../agents/keys';
 import { socialKeys } from '../social/keys';
 
 /** The roots whose changes your own posts show (a post follows its workout, design decision 2). */
-const POSTED: ReadonlySet<string> = new Set(['workouts', 'shares']);
+const POSTED: ReadonlySet<string> = new Set(['workouts', 'shares', 'workout_media']);
 
 /**
  * Screens built from server reads, not from the phone's own copy, follow the user's data live

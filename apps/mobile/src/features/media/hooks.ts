@@ -42,11 +42,14 @@ export function usePostMedia(engine: Engine, owner: string, media: readonly Shar
   const mine = useLocal(engine, ['workout_media'], () => new Map(owner === engine.owner ? media.map((m) => [m.id, engine.aggregates('workout_media', { id: m.id })[0]?.value.audience]) : []), [owner, ids]);
   return useMemo(
     () =>
-      media.map((m) => {
-        const audience = mine.get(m.id);
-        return { ...m, owner, own: audience ? { audience, state: 'uploaded' as const } : null };
-      }),
-    [media, owner, mine],
+      owner !== engine.owner
+        ? media.map((m) => ({ ...m, owner, own: null }))
+        : // One the user has just deleted is gone here before the post is read again.
+          media.flatMap((m) => {
+            const audience = mine.get(m.id);
+            return audience ? { ...m, owner, own: { audience, state: 'uploaded' as const } } : [];
+          }),
+    [engine, media, owner, mine],
   );
 }
 

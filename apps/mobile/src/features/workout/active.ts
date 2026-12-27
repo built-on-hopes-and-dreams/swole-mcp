@@ -5,6 +5,7 @@ import { notSaved, notSavedAs } from '../../ui/notice/notSaved';
 import type { PlanLinkIds } from '../templates/templates';
 import { keepEqual } from '../../lib/keepEqual';
 import type { CatalogExercise } from '../exercises/types';
+import { letGo } from '../media/queue';
 import { roundRests, supersetIdOf, type PlanActions } from './planEdits';
 import { WORKOUT_TABLES } from './read';
 
@@ -265,7 +266,9 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
     cancel: () =>
       act(() => {
         const w = current();
-        if (w) void run('discard_workout', { workoutId: w.id });
+        if (!w) return;
+        letGo(engine.drafts, engine.read('workout_media', { workout_id: w.id }).map((m) => String(m.id)));
+        void run('discard_workout', { workoutId: w.id });
       }),
     finish: async () => {
       commitTyped();

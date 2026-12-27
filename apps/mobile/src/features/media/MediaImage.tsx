@@ -29,7 +29,7 @@ export const MediaImage = memo(function MediaImage({ item, sharp = false, fit = 
   const full = useMemo(() => (sharp && item.kind === 'photo' ? mediaSource(item, 'photo', token) : null), [item, sharp, token]);
   const source = full ?? thumb;
   // Not here and not reachable: offline, or still on the phone that took it. Tried again from elsewhere, or once there is a connection.
-  const from = `${source?.uri} ${token} ${online}`;
+  const from = `${source?.uri} ${token} ${online} ${item.own?.state}`;
   const [failed, setFailed] = useState<string | null>(null);
   const missing = failed === from;
   return (

@@ -33,7 +33,8 @@ export default function MediaScreen() {
   const { items, at } = useLocalSearchParams<{ items: string; at: string }>();
   const given = useMemo(() => JSON.parse(items) as MediaItem[], [items]);
   const { engine } = useUserScope();
-  const workoutId = given[0]!.own ? String(engine.read('workout_media', { id: given[0]!.id })[0]?.workout_id ?? '') : '';
+  // Found once: the one it is read from may be deleted while this is open.
+  const [workoutId] = useState(() => String(given.flatMap((g) => (g.own ? engine.read('workout_media', { id: g.id }) : []))[0]?.workout_id ?? ''));
   const now = useWorkoutMedia(engine, workoutId);
   // Gone ones leave; the order they were opened in stays.
   const shown = given.flatMap((g) => (g.own ? (now.find((m) => m.id === g.id) ?? []) : g));

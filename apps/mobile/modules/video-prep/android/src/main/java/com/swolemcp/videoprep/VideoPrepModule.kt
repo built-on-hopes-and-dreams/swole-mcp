@@ -124,7 +124,11 @@ class VideoPrepModule : Module() {
         .build()
       running = {
         running = null
-        transformer.cancel()
+        try {
+          transformer.cancel()
+        } catch (_: RuntimeException) {
+          // Its codec failed while it was let go: it has ended all the same.
+        }
         file(to).delete()
         promise.reject(VideoPrepException("ERR_STOPPED", "Told to stop"))
       }

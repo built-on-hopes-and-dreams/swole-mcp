@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { WORKOUT_MEDIA_BUCKET } from '@swole/shared';
 import { lifestyleEngine, OWNER } from '../../../test/lifestyle-kit';
 import { TUS_CHUNK_BYTES, type Http } from '../../lib/storage/tus';
-import { GONE_KEEP_MS, createMediaQueue, cutOf, mediaFile, sizeWithin } from './queue';
+import { GONE_KEEP_MS, createMediaQueue, cutOf, letGo, mediaFile, sizeWithin } from './queue';
 
 function storage() {
   const uploads = new Map<string, { length: number; got: number; object: string }>();
@@ -46,7 +46,7 @@ async function setup() {
   const store = storage();
   const files = new Map<string, number>();
   const released: string[] = [];
-  const state = { busy: false, shrinks: 0, breaks: false, during: async (): Promise<boolean | void> => {}, now: Date.parse('2026-12-27T10:00:00Z') };
+  const state = { busy: false, shrinks: 0, breaks: false, refused: '', during: async (): Promise<boolean | void> => {}, now: Date.parse('2026-12-27T10:00:00Z') };
   const make = () =>
     createMediaQueue({
       owner: OWNER,
@@ -71,7 +71,7 @@ async function setup() {
       },
       drafts: engine.drafts,
       row: (id) => engine.aggregates('workout_media', { id })[0]?.value ?? null,
-      refused: () => false,
+      refused: (id) => state.refused === id,
       run: (name, input) => engine.run(name, input),
       busy: () => state.busy,
       now: () => state.now,
@@ -196,6 +196,30 @@ test('one added, or tried again, while another is being made goes up in the same
   };
   assert.equal(await q.run(), 'done');
   assert.ok(s.uploadedAt(first) && s.uploadedAt(second));
+});
+
+test('a discarded workout’s files go at once, and those of a refused one when it is let go', async () => {
+  const s = await setup();
+  const q = s.make();
+  s.state.busy = true;
+  const id = await s.add(q, 'video');
+  letGo(s.engine.drafts, [id, randomUUID()]);
+  await s.engine.run('discard_workout', { workoutId: s.w });
+  s.state.busy = false;
+  assert.equal(await q.run(), 'done');
+  assert.equal(s.files.size, 0);
+  assert.deepEqual(q.jobs(), {});
+
+  const no = randomUUID();
+  s.files.set(mediaFile(no, 'photo'), 5);
+  q.add(no, { kind: 'photo', cut: null });
+  q.added(no);
+  s.state.refused = no;
+  await q.run();
+  assert.equal(s.files.size, 1);
+  s.state.refused = '';
+  await q.run();
+  assert.equal(s.files.size, 0);
 });
 
 test('a video stopped for a workout is made afterwards; one deleted while it was being made leaves no file', async () => {
