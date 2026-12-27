@@ -115,7 +115,7 @@ await use(async () => {
   await newerApi();
   await startWorkout();
   await finishWorkout();
-  await find(/^Sync is paused until Swole is updated$/, { ms: 90_000 });
+  await find(/^Sync is paused$/, { ms: 90_000 });
   if (shows(/^Update Swole$/)) fault('held with no update to get');
   picture('too-old-and-nothing-to-get-yet');
   if (saved('Upper and core') !== '1') fault(`the server has ${saved('Upper and core')} workouts, not the one from before it moved on`);
@@ -195,6 +195,8 @@ await use(async () => {
   picture('the-new-build');
 }).catch((e) => fault(e.message));
 store.stop();
+// What the updater said, and any error of the app's own.
+console.log(logged(/dev\.expo\.updates|ReactNativeJS|AndroidRuntime|unstable|ReactHost/).filter((l) => !/DownloadProgress/.test(l)).slice(-140).map((l) => l.slice(0, 420)).join('\n'));
 if (faults.length) {
   console.log(`FAULTS:\n${faults.join('\n')}`);
   process.exitCode = 1;

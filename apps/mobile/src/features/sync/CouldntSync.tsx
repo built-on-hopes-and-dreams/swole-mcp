@@ -29,7 +29,7 @@ function useSyncBlocked(engine: Engine): 'upgrade' | 'timeout' | null {
 }
 
 /**
- * "3 waiting to sync", "Sync is paused until Swole is updated" when the server answered 426, or "Swole's server
+ * "3 waiting to sync", "Sync is paused" when the server answered 426, or "Swole's server
  * is slow to answer" when its last call timed out (not offline): its own component, so a command's
  * round trip re-renders this line alone.
  */
@@ -37,7 +37,7 @@ export function WaitingToSync() {
   const { engine } = useUserScope();
   const pending = usePendingCount(engine);
   const blocked = useSyncBlocked(engine);
-  if (blocked === 'upgrade') return <Label tone="accent">Sync is paused until Swole is updated</Label>;
+  if (blocked === 'upgrade') return <Label tone="accent">Sync is paused</Label>;
   if (blocked === 'timeout') return <Label tone="accent">{pending > 0 ? `${pending} waiting to sync: Swole's server is slow to answer` : "Swole's server is slow to answer"}</Label>;
   return pending > 0 ? <Label>{`${pending} waiting to sync`}</Label> : null;
 }
