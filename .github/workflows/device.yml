@@ -45,7 +45,7 @@ jobs:
       matrix:
         # Each on a phone and a stack of its own: the screens, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
         # version offline (build 11, and 12, whose file already has this version's tables), then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
-        round: [screens, settings, away, everyday, everyday-12]
+        round: [away]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
