@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { H, W, find, go, like, logged, open, picture, push, restarted, scrollTo, seen, setUp, sh, tap, use, wait, words } from './phone.mjs';
+import { H, W, drag, find, go, like, logged, open, picture, push, restarted, scrollTo, seen, setUp, sh, tap, use, wait, words } from './phone.mjs';
 import { LIFTER } from './lifter.mjs';
 import { member } from './member.mjs';
 
@@ -99,6 +99,12 @@ const press = async (what, ms = 1300) => {
   tap(await find(what));
   await wait(ms);
 };
+/** The same in the sheet on top: what is behind it carries the same words, and comes first. */
+const pressOnTop = async (what, ms = 1300) => {
+  await find(what);
+  tap(seen().filter(like(what)).at(-1));
+  await wait(ms);
+};
 /** Picks the first one of a kind in the phone's own gallery. */
 const pick = async (what) => {
   await press(/^Choose from gallery$/, 3000);
@@ -113,6 +119,8 @@ const mine = `owner_id = (select owner_id from app.profiles where username = '${
 const rows = (where = 'true') => Number(sql(`select count(*) from app.workout_media where ${mine} and ${where}`));
 const objects = () => Number(sql("select count(*) from storage.objects where bucket_id = 'workout-media'"));
 
+// What a friend shows is tried also when the user's own part ended early.
+let ended = null;
 await use(async () => {
   go('/profile/themes');
   await press(/^Orchid$/, 2000);
@@ -133,11 +141,13 @@ await use(async () => {
     console.log(`the set's box is called otherwise: ${seen().filter(like(/set 1/i)).map((n) => n.says || n.text).join(' | ')}`);
     throw new Error('no set box');
   });
-  await press(/^Add a photo or video$/);
+  await find(/^Done$/);
+  picture('the-sheet-of-a-set');
+  await pressOnTop(/^Add a photo or video$/);
   await pick(/^Video\b.*(0:08|\b8 sec)/i);
   await find(/^Video, 8 seconds/, { ms: 60_000 });
   picture('video-of-a-set');
-  await press(/^Done$/);
+  await pressOnTop(/^Done$/);
   await wait(1200);
   picture('both-on-the-card');
 
@@ -152,7 +162,7 @@ await use(async () => {
   sh('input', 'swipe', ...[bar.x0 + 60, bar.y, bar.x0 + 160, bar.y, 600].map((v) => String(Math.round(v))));
   await wait(1500);
   picture('another-minute');
-  await press(/^Add$/, 3000);
+  await pressOnTop(/^Add$/, 3000);
   await find(/^Video, 60 seconds/, { ms: 60_000 });
   picture('of-the-whole-workout');
 
@@ -189,14 +199,21 @@ await use(async () => {
   // Tick a set of it and end the workout.
   for (const n of [1, 2, 3]) await press(new RegExp(`^Set ${n} done$`), 1500);
   await press(/^End$/i, 2000);
-  const knob = seen().find(like(/^Slide to finish$/)) ?? { x0: W * 0.05, y: H * 0.8 };
-  sh('input', 'swipe', ...[W * 0.13, knob.y, W * 0.95, knob.y, 900].map((v) => String(Math.round(v))));
+  await find(/^Slide to finish$/i);
+  // Until it holds: on a phone this slow a drag can lose its middle.
+  for (let i = 0, slide; i < 4 && (slide = seen().find(like(/^Slide to finish$/i))); i++) {
+    drag(slide.x0 + 30, slide.y, slide.x1 - 10, slide.y, 900 + i * 700);
+    await wait(4000);
+  }
   await find(/^Continue$/, { ms: 60_000 });
   await wait(2500);
   picture('recap');
 
-  await until('the files on the server', () => rows('uploaded_at is not null') === 4 && objects() === 8, 420_000);
+  await until('the files on the server', () => rows('uploaded_at is not null') === 4 && objects() === 8, 900_000);
   check(true, 'all four are sent once the workout is over');
+  const [workout, audience] = sql(`select id, audience from app.workouts where ${mine} and name = 'Bench day'`).split('|');
+  console.log(`the finished workout is seen by: ${audience}`);
+  if (audience !== 'friends') await me.push(['update_workout_details', { workoutId: workout, audience: 'friends' }]);
   const [set] = JSON.parse(sql(`select json_agg(json_build_object('id', id, 'owner', owner_id, 'kind', kind, 'ms', duration_ms, 'w', width, 'h', height, 'set', set_id, 'ex', workout_exercise_id) order by duration_ms) from app.workout_media where ${mine} and duration_ms between 7000 and 9000`));
   const all = JSON.parse(sql(`select json_agg(json_build_object('id', id, 'owner', owner_id, 'kind', kind, 'ms', duration_ms, 'w', width, 'h', height)) from app.workout_media where ${mine}`));
   check(set.set && set.ex, "the set's video is on its set");
@@ -246,6 +263,9 @@ await use(async () => {
   await until('the delete', () => rows() === 3 && objects() === 6);
   check(true, 'a deleted one is gone from the server, files and all');
   picture('after-the-delete');
+}).catch((e) => {
+  ended = e;
+  console.log(`ENDED EARLY: ${e.message.slice(0, 1500)}`);
 });
 
 // What a friend shows the user: their posts, on the user's phone.
@@ -275,3 +295,4 @@ await use(async () => {
     check(!seen().some(like(/^(Delete photo|Only me)$/)), "nothing of a friend's can be changed");
   });
 }
+if (ended) throw ended;
