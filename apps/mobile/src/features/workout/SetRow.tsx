@@ -122,7 +122,7 @@ interface SetRowProps {
   last: boolean;
   /** The column after the values (the tick) is shown on this card. */
   endColumn: boolean;
-  /** Live: called right after this set is ticked (auto-advance decides what follows). */
+  /** Live: called once this set's tick is saved (auto-advance decides what follows). */
   onDone: () => void;
   /** Where the rest dial opens when the set has no rest (the exercise's saved rest, else the app's). */
   restDefault: number;
@@ -159,11 +159,11 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
       if (workoutTimer.get()?.set?.setId === s.id && finishTimedSet(activeWorkout)) return;
       perfStart(`tick:${s.id}`);
       haptic('tick');
-      live.complete(e.id, s.id);
+      // What follows the tick reads the workout with it in, so it waits for the save.
+      void live.complete(e.id, s.id).then((saved) => saved && onDone());
       perfLap(`tick:${s.id}`, 'tick: store updated');
       // The set's rest starts the moment it is ticked; it replaces whatever timer was running but a set's own clock.
       if (s.restSec) workoutTimer.rest(live.workoutId, s.restSec, { exerciseId: e.id, setId: s.id });
-      onDone();
       return;
     }
     const yes = await dialog.confirm({

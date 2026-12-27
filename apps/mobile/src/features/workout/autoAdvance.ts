@@ -125,7 +125,7 @@ export function createAutoAdvance({
   }
 
   return {
-    /** A set of `exerciseId` was just ticked. Starts the pause if that finished the exercise. */
+    /** A set of `exerciseId` was just ticked and saved: `read` has it done. Starts the pause if that finished the exercise. */
     ticked(exerciseId: string) {
       const w = read();
       const before = pending?.from.filter((id) => id !== exerciseId) ?? [];

@@ -1,12 +1,14 @@
 /**
  * Finishing an exercise in the running workout moves on to the next one (docs/features/workout.md), whatever the fingers do
- * around the tick. On a connected emulator (.github/workflows/device.yml), with the made-up lifter's plan. Every case is tried
+ * around the tick. On a connected emulator (.github/workflows/device.yml), with a plan of its own that has no rests: the rest's ring
+ * moves every frame, and reading a screen with it takes this phone many seconds. Every case is tried
  * and told before a fault ends the run.
  *   node scripts/device/advance.mjs <folder for the pictures>
  */
-import { PLAN } from './lifter.mjs';
+import { execFileSync } from 'node:child_process';
 import { H, W, find, go, like, open, picture, restarted, seen, sh, tap, use, wait } from './phone.mjs';
 
+const PLAN = 'One set each';
 const at = (n) => `${Math.round(n.x)} ${Math.round(n.y)}`;
 const swipe = (x0, y0, x1, y1, ms) => `input swipe ${[x0, y0, x1, y1, ms].map(Math.round).join(' ')}`;
 /** Both begin together on the phone, so what `later` does comes that long after the tap. */
@@ -31,9 +33,9 @@ async function ready() {
     } else if (!first.open) {
       tap(first);
     } else if (first.done) {
-      tap(await find(/^Set 3 done$/));
+      tap(await find(/^Set 1 done$/));
       tap(await find(/^Reset$/));
-    } else return find(/^Set 3 done$/);
+    } else return find(/^Set 1 done$/);
     await wait(1800);
   }
   throw new Error('the cards never came to where the case begins');
@@ -62,16 +64,20 @@ async function moves(name, act) {
   }
 }
 
+execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', '--input-type=module', '-e', `
+  import { LIFTER } from './scripts/device/lifter.mjs';
+  import { member } from './scripts/device/member.mjs';
+  const { push } = await member(LIFTER, 'token?grant_type=password');
+  const one = (exerciseId, load) => ({ exerciseId, sets: [{ values: { load, reps: 8 } }] });
+  await push(['create_template', { name: '${PLAN}', exercises: [one('cat-bench', 70), one('cat-barbell-shoulder-press', 40), one('cat-triceps-pushdown', 25)] }]);
+`], { stdio: 'inherit' });
+
 await use(async () => {
   go('/workout/start');
   tap(await find(new RegExp(`${PLAN}$`)));
   tap(await find(/^Start workout$/i));
   await find(/^End$/i);
   await wait(3000);
-  for (const set of [1, 2]) {
-    tap(await find(new RegExp(`^Set ${set} done$`)));
-    await wait(1500);
-  }
   const scroll = swipe(W * 0.5, H * 0.75, W * 0.5, H * 0.55, 150);
 
   await moves('only the tick', (tick) => tap(tick));
@@ -85,12 +91,12 @@ await use(async () => {
     tap(reps ?? { x: W * 0.62, y: tick.y });
     await wait(2500);
     picture('the-pad');
-    tap(await find(/^Set 3 done$/));
+    tap(await find(/^Set 1 done$/));
   });
   await moves('typing the reps, the tick, then a scroll', async (tick) => {
     tap({ x: W * 0.62, y: tick.y });
     await wait(2500);
-    tapThen(await find(/^Set 3 done$/), 0.3, scroll);
+    tapThen(await find(/^Set 1 done$/), 0.3, scroll);
   });
   await moves('out to the home screen and back', async (tick) => {
     tapThen(tick, 0.2, 'input keyevent 3');

@@ -22,7 +22,7 @@ export interface PlanEditor {
   /** Live only: the running workout, and ticking a set. */
   live?: {
     workoutId: string;
-    complete: (instanceId: string, setId: string) => void;
+    complete: (instanceId: string, setId: string) => Promise<boolean>;
     reset: (instanceId: string, setId: string) => void;
     /** A set of this exercise is about to be timed: how tall its open card is, for when that finishes it. */
     timing: (instanceId: string, bodyHeight: () => number) => void;

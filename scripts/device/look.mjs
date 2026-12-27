@@ -11,6 +11,14 @@ const press = async (what) => {
   await wait(1300);
 };
 
+// The move to the next exercise, whatever the fingers do around the tick.
+let failed = false;
+try {
+  execFileSync('node', ['scripts/device/advance.mjs', `${process.argv[2]}/advance`], { stdio: 'inherit' });
+} catch {
+  failed = true;
+}
+
 await use(async () => {
   go('/profile/themes');
   await press(/^Orchid$/);
@@ -23,5 +31,4 @@ await use(async () => {
   await wait(6000);
   picture('a-post-opened');
 });
-// The move to the next exercise, whatever the fingers do around the tick.
-execFileSync('node', ['scripts/device/advance.mjs', `${process.argv[2]}/advance`], { stdio: 'inherit' });
+if (failed) process.exitCode = 1;

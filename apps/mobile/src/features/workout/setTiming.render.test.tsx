@@ -38,16 +38,18 @@ async function setup(t: { after: (fn: () => void) => void }) {
 
 test('a stopwatch stopped writes whole seconds, ticks the set and starts its rest', async (t) => {
   const { engine, active, workoutId, e, ref } = await setup(t);
-  const heard: string[] = [];
-  t.after(onTimedSet((s) => heard.push(s.setId)));
+  // Told once it is saved: what follows (the move to the next exercise) reads the workout with it in.
+  const heard: [string, boolean][] = [];
+  t.after(onTimedSet((s) => heard.push([s.setId, e().sets[0]!.doneAt !== null])));
   const first = ref(0);
   workoutTimer.stopwatch(workoutId, first);
   mock.timers.tick(47_600);
   finishTimedSet(active);
   await engine.settled();
+  await new Promise((r) => setImmediate(r));
   assert.equal(e().sets[0]!.values.duration, 47);
   assert.ok(e().sets[0]!.doneAt);
-  assert.deepEqual(heard, [first.setId]);
+  assert.deepEqual(heard, [[first.setId, true]]);
   const rest = workoutTimer.get();
   assert.ok(rest?.mode === 'countdown' && rest.rest?.setId === first.setId && rest.total === 60);
 });
