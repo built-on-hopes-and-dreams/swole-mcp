@@ -8,6 +8,7 @@ import { Section } from '../../ui/Section';
 import { Body } from '../../ui/Text';
 import { updater, useRestart } from './phone';
 import type { Offer } from './updater';
+import { byDay } from './whatsNew';
 import { actionOf, dayText } from './words';
 
 /** The one button for what there is to do: look, restart, or get the new build from its link. */
@@ -24,9 +25,9 @@ export function UpdateButton({ offer }: { offer: Offer | null }) {
   return <PrimaryButton label={label} disabled={off} busy={offer ? offer.kind === 'downloading' : checking} onPress={act} />;
 }
 
-/** What each update brought, newest first. */
+/** What each update brought, newest first, a day at a time. */
 export function News({ entries }: { entries: readonly WhatsNewEntry[] }) {
-  return entries.map((e) => (
+  return byDay(entries).map((e) => (
     <Section key={e.id} title={dayText(e.date)}>
       {e.items.map((item) => (
         <GroupRow key={item}>
