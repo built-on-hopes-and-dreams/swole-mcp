@@ -137,6 +137,14 @@ export async function type(nth, text) {
   picture('not-found');
   throw new Error(`text box ${nth + 1} never took what was typed. On the screen: ${words()}`);
 }
+/**
+ * A row taken in the hand (after `hold` seconds), moved and let go. `input swipe` sends moves only until its time is up, each
+ * once the app took the one before: on a slow phone that can be none at all, which no finger does. Here every move arrives.
+ */
+export const carry = (x, y0, y1, hold = 0) => {
+  const finger = (what, share) => `input motionevent ${what} ${Math.round(x)} ${Math.round(y0 + (y1 - y0) * share)}`;
+  sh([finger('DOWN', 0), `sleep ${hold}`, ...[0.1, 0.4, 0.7, 1].map((s) => finger('MOVE', s)), finger('UP', 1)].join('; '));
+};
 export const drag = (x0, y0, x1, y1, ms = 300) => sh('input', 'swipe', ...[x0, y0, x1, y1, ms].map((v) => String(Math.round(v))));
 export const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
 export async function scrollTo(what, by = 0.45, foot = 0.86) {

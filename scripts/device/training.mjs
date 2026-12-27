@@ -6,7 +6,7 @@
  */
 import { PLAN } from './lifter.mjs';
 import { setSheet } from './set-sheet.mjs';
-import { H, W, alive, drag, find, go, like, logged, picture, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
+import { H, W, alive, carry, drag, find, go, like, logged, picture, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
 
 const faults = [];
 async function part(name, run) {
@@ -163,8 +163,7 @@ await use(async () => {
     }
     if (rows.length < 2) throw new Error(`the order sheet shows ${words()}`);
     const [first, second] = rows;
-    // Slowly, so it is a drag and not a flick.
-    drag(first.x1 - 40, first.y, first.x1 - 40, second.y + (second.y1 - second.y0) * 0.4, 1500);
+    carry(first.x1 - 40, first.y, second.y + (second.y1 - second.y0) * 0.4);
     await wait(1200);
     picture('superset-reordered');
     const after = seen().filter(like(/^[AB], .*set 1/i)).sort((a, b) => a.y - b.y);
