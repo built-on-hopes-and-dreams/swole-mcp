@@ -78,14 +78,17 @@ await use(async () => {
   tap(await find(/^Start workout$/i));
   await find(/^End$/i);
   await wait(3000);
-  const scroll = swipe(W * 0.5, H * 0.75, W * 0.5, H * 0.55, 150);
+  // From the empty middle of the "Exercises" line: a swipe that begins on a card's header can count as a tap there on this slow
+  // phone, and opening a card yourself rightly wins over the move.
+  const line = (await find(/^Exercises/i)).y;
+  const scroll = swipe(W * 0.5, line, W * 0.5, line - H * 0.2, 150);
 
   await moves('only the tick', (tick) => tap(tick));
   await moves('a scroll 0.2 s after', (tick) => tapThen(tick, 0.2, scroll));
   await moves('a scroll 0.45 s after', (tick) => tapThen(tick, 0.45, scroll));
   await moves('a scroll 1.5 s after', (tick) => tapThen(tick, 1.5, scroll));
   await moves('a touch on nothing 0.3 s after', (tick) => tapThen(tick, 0.3, `input tap ${Math.round(W * 0.5)} ${Math.round(H * 0.96)}`));
-  await moves('a slow finger 0.2 s after', (tick) => tapThen(tick, 0.2, swipe(W * 0.5, H * 0.75, W * 0.5, H * 0.6, 1600)));
+  await moves('a slow finger 0.2 s after', (tick) => tapThen(tick, 0.2, swipe(W * 0.5, line, W * 0.5, line - H * 0.15, 1600)));
   await moves('typing the reps, then the tick', async (tick) => {
     const reps = seen().filter((f) => f.kind.includes('EditText') && Math.abs(f.y - tick.y) < 30).at(-1);
     tap(reps ?? { x: W * 0.62, y: tick.y });

@@ -145,9 +145,14 @@ function Row({
       finger.value = e.absoluteY;
       follow();
     },
-    onFinalize: () => {
+    onFinalize: (e) => {
       'worklet';
       if (held.value !== id) return;
+      // Where the finger left counts: a busy phone may have told of few moves before it, or none.
+      if (!e.canceled) {
+        finger.value = e.absoluteY;
+        follow();
+      }
       held.value = null;
       scheduleOnRN(drop, places.value);
     },
