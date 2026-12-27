@@ -7,10 +7,15 @@ All logic is in `scripts/deploy/*.mjs`; the workflow only says where, when and w
 |---|---|---|
 | `ci.yml` | every PR; every push to a `claude/` branch (+ called by deploy) | `npm ci`, typecheck, tests, muscle-atlas check, API bundle, Android JS bundle. Has no keys |
 | `deploy.yml` | push to `main`; manual run on `main` | `ci.yml`, then the steps below in order, each with only the keys it uses |
-| `device.yml` | a push to a `claude/` branch that changes native code, the app's pictures, signing in, the workout screens, the profile, the UI kit, a migration or the 3D body; manual run | builds the real Android app and uses it on an emulator against the whole stack on that machine, with a made-up account; three rounds side by side: the screens, the settings (also on a narrow phone with large text, and a new account's onboarding) and hours away (`scripts/device/round.sh`); pictures in the run's `device-screens`, `device-settings` and `device-away` artifacts. Has no keys |
+| `device.yml` | a push to a `claude/` branch that changes native code, the app's pictures, signing in, the workout screens, the profile, the UI kit, a migration or the 3D body; manual run | builds the real Android app and uses it on an emulator against the whole stack on that machine, with a made-up account; six rounds side by side: the screens, the settings (also on a narrow phone with large text, and a new account's onboarding) and hours away (`scripts/device/round.sh`), the updates from builds 11 and 12, and updates of the app itself; pictures in the run's `device-screens`, `device-settings` and `device-away` artifacts. Has no keys |
 | `look.yml` | a push to a `claude/` branch that changes `scripts/device/look.mjs`; manual run | a few pictures while a look is being settled: puts this commit's screens into the last app `device` built, so it takes minutes. Not a check: native code stays as built. Has no keys |
 | `app-build.yml` | after a deploy; manual run on `main` | follows the newest app build on Expo to its end, then puts its APK and `latest.json` (what it is, what is new) on this repo's Releases page, where every installed app finds it (ADR 0085). Fails when the build did; a build is released once |
 | `recent-saves.yml` | manual run on `main` only | Reads what the server answered to the 20 newest saves (command, status, a refusal's type; nothing that was saved). Changes and deploys nothing |
+
+**A crash that is the emulator's, not the app's.** About one start in a hundred on an x86_64 emulator ends with `Fatal signal 11 (SIGSEGV), code 2
+(SEGV_ACCERR)` on the main thread, its frames in `libhermesvm.so` down to `hoost_make_fcontext`: Android's own memory check (GWP-ASan) loses its way
+while the UI runtime compiles JavaScript ([reanimated#10960](https://github.com/software-mansion/react-native-reanimated/issues/10960); not seen on
+arm64). Run that round again. Any other fatal signal is a fault of the app.
 
 | Step | Script | Does |
 |---|---|---|
