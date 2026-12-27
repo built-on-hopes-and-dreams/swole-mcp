@@ -20,13 +20,15 @@ export interface MediaJob {
   sent: ('full' | 'thumb')[];
   /** The phone could not make it (a video it can't read): it waits for Try again or a delete. */
   failed: boolean;
+  /** Its row was written. One without never was: the app closed while it was being added. */
+  added: boolean;
   /** Its row went (with its workout, say) at this time; what is here is kept as long as the bucket keeps its files. */
   goneAt: number | null;
 }
 export type MediaJobs = Record<string, MediaJob>;
 
-/** A workout deleted with its photos can come back this long (the table's own rule for the files in the bucket). */
-export const GONE_KEEP_MS = 7 * 86_400_000;
+/** What went with a workout can come back this long: an agent's change is kept 2 years (sync.keep_change_set), and the bucket keeps its files by the same rule. */
+export const GONE_KEEP_MS = 731 * 86_400_000;
 
 export const mediaFile = (id: string, file: WorkoutMediaKind | 'thumb' | 'original') => (file === 'original' ? `${id}.original` : workoutMediaPath('', id, file).slice(1));
 
@@ -35,6 +37,8 @@ export interface MediaFiles {
   size(name: string): number | null;
   read(name: string, offset: number, length: number): Promise<Uint8Array>;
   remove(name: string): void;
+  /** Every one that waits here, half-written ones too. */
+  waiting(): string[];
   /** Uploaded: from now on Android may clear it when the phone runs out of room. */
   release(name: string): void;
 }
@@ -46,8 +50,8 @@ export interface MediaQueueDeps {
   token: () => Promise<string | null>;
   http: Http;
   files: MediaFiles;
-  /** Makes `to` from `from`; rejects when the phone can't read or write the video, leaving no `to`. */
-  shrink: (from: string, to: string, cut: { startMs: number; endMs: number }) => Promise<unknown>;
+  /** Makes `to` from `from`: 'stopped' when it was told to stop or another is still being made; rejects when the phone can't read or write the video. Only a whole `to` is ever there. */
+  shrink: (from: string, to: string, cut: { startMs: number; endMs: number }) => Promise<'made' | 'stopped'>;
   drafts: { get<T>(kind: string, id: string): T | null; put(kind: string, id: string, value: unknown): void };
   row: (id: string) => WorkoutMedia | null;
   /** Its add was refused by the server and still waits under "Couldn't sync". */
@@ -60,11 +64,15 @@ export interface MediaQueueDeps {
 
 export interface MediaQueue {
   jobs(): MediaJobs;
+  /** Before its row, which would wait for ever without it; `added` says the row is there. */
   add(id: string, job: Pick<MediaJob, 'kind' | 'cut'>): void;
+  added(id: string): void;
   retry(id: string): void;
   /** Deletes one's files here and in the bucket, and whatever was left to do for it. */
   drop(id: string, kind: WorkoutMediaKind): Promise<void>;
-  /** Does what is left, one at a time. 'waiting' when something should be tried again later, 'held' when a workout started. */
+  /** At the start, before any is added: files and jobs that never became a photo or video go. */
+  sweep(): void;
+  /** Does what is left, one at a time, and what is added meanwhile. 'waiting' when something should be tried again later, 'held' when a workout started. */
   run(): Promise<'done' | 'waiting' | 'held'>;
 }
 
@@ -83,15 +91,22 @@ export function createMediaQueue(d: MediaQueueDeps): MediaQueue {
     return token ? { http: d.http, storageUrl: d.storageUrl, headers: { authorization: `Bearer ${token}` } } : null;
   };
   let running: Promise<'done' | 'waiting' | 'held'> | null = null;
+  /** Asked again while it ran: it goes over what is left once more. */
+  let again = false;
 
   async function one(id: string, job: MediaJob): Promise<'done' | 'waiting' | 'held'> {
     const full = mediaFile(id, job.kind);
     if (job.cut) {
       const original = mediaFile(id, 'original');
       try {
-        await d.shrink(original, full, job.cut);
+        if ((await d.shrink(original, full, job.cut)) === 'stopped') return d.busy() ? 'held' : 'waiting';
       } catch {
         save(id, { failed: true });
+        return 'done';
+      }
+      // Deleted meanwhile.
+      if (!jobs()[id]) {
+        d.files.remove(full);
         return 'done';
       }
       save(id, { cut: null });
@@ -133,7 +148,8 @@ export function createMediaQueue(d: MediaQueueDeps): MediaQueue {
       const job = jobs()[id];
       if (!job) continue;
       if (!d.row(id)) {
-        if (d.refused(id)) continue;
+        // Still being added, or refused.
+        if (!job.added || d.refused(id)) continue;
         if (job.goneAt === null) save(id, { goneAt: d.now() });
         else if (d.now() - job.goneAt > GONE_KEEP_MS) await drop(id, job.kind);
         continue;
@@ -167,12 +183,34 @@ export function createMediaQueue(d: MediaQueueDeps): MediaQueue {
   return {
     jobs,
     add(id, job) {
-      d.drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, { ...jobs(), [id]: { ...job, urls: {}, sent: [], failed: false, goneAt: null } satisfies MediaJob });
+      d.drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, { ...jobs(), [id]: { ...job, urls: {}, sent: [], failed: false, added: false, goneAt: null } satisfies MediaJob });
+    },
+    added: (id) => save(id, { added: true }),
+    sweep() {
+      for (const [id, job] of Object.entries(jobs())) {
+        if (job.added || d.refused(id)) continue;
+        // Its row may have been written just before the app closed.
+        if (d.row(id)) save(id, { added: true });
+        else {
+          save(id, null);
+          for (const name of local(id, job.kind)) d.files.remove(name);
+        }
+      }
+      const mine = new Set(Object.entries(jobs()).flatMap(([id, job]) => local(id, job.kind)));
+      for (const name of d.files.waiting()) if (!mine.has(name)) d.files.remove(name);
     },
     retry: (id) => save(id, { failed: false }),
     drop,
     run() {
-      running ??= drain().finally(() => {
+      if (running) again = true;
+      running ??= (async () => {
+        let result: 'done' | 'waiting' | 'held';
+        do {
+          again = false;
+          result = await drain();
+        } while (again && result !== 'held');
+        return result;
+      })().finally(() => {
         running = null;
       });
       return running;
@@ -180,9 +218,12 @@ export function createMediaQueue(d: MediaQueueDeps): MediaQueue {
   };
 }
 
-/** The stretch a video keeps: from `startMs`, at most the longest a video may be. */
+/** Too long to keep whole: which minute of it is asked. */
+export const tooLong = (durationMs: number) => durationMs > WORKOUT_MEDIA.videoSec * 1000 + WORKOUT_MEDIA.videoSlackMs;
+
+/** The stretch a video keeps: all of it, or a minute from `startMs`. */
 export function cutOf(durationMs: number, startMs = 0): { startMs: number; endMs: number } {
-  const max = WORKOUT_MEDIA.videoSec * 1000;
+  const max = tooLong(durationMs) ? WORKOUT_MEDIA.videoSec * 1000 : durationMs;
   const start = Math.max(0, Math.min(startMs, durationMs - Math.min(max, durationMs)));
   return { startMs: Math.round(start), endMs: Math.round(Math.min(durationMs, start + max)) };
 }

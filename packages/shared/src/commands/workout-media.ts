@@ -39,8 +39,7 @@ export const addWorkoutMedia = defineCommand({
         .number()
         .int()
         .min(1)
-        // An encoder ends on a whole frame, a little past the cut.
-        .max(WORKOUT_MEDIA.videoSec * 1000 + 1000)
+        .max(WORKOUT_MEDIA.videoSec * 1000 + WORKOUT_MEDIA.videoSlackMs)
         .nullable()
         .default(null),
     })

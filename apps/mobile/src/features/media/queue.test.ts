@@ -46,7 +46,7 @@ async function setup() {
   const store = storage();
   const files = new Map<string, number>();
   const released: string[] = [];
-  const state = { busy: false, shrinks: 0, breaks: false, now: Date.parse('2026-12-27T10:00:00Z') };
+  const state = { busy: false, shrinks: 0, breaks: false, during: async (): Promise<boolean | void> => {}, now: Date.parse('2026-12-27T10:00:00Z') };
   const make = () =>
     createMediaQueue({
       owner: OWNER,
@@ -57,13 +57,17 @@ async function setup() {
         size: (f) => files.get(f) ?? null,
         read: async (f, at, len) => new Uint8Array(Math.min(len, files.get(f)! - at)),
         remove: (f) => void files.delete(f),
+        waiting: () => [...files.keys()].filter((f) => !released.includes(f)),
         release: (f) => void released.push(f),
       },
       shrink: async (from, to) => {
         assert.ok(files.has(from), 'the original is there');
         state.shrinks++;
         if (state.breaks) throw new Error('ERR_VIDEO');
+        const stopped = await state.during();
+        if (stopped) return 'stopped';
         files.set(to, TUS_CHUNK_BYTES * 2 + 10);
+        return 'made';
       },
       drafts: engine.drafts,
       row: (id) => engine.aggregates('workout_media', { id })[0]?.value ?? null,
@@ -81,6 +85,7 @@ async function setup() {
     else files.set(mediaFile(id, 'original'), 90_000_000);
     q.add(id, { kind, cut: kind === 'video' ? { startMs: 0, endMs: 12_000 } : null });
     await engine.run('add_workout_media', { mediaId: id, workoutId: w, kind, width: 1200, height: 1600, ...(kind === 'video' ? { durationMs: 12_000 } : {}) });
+    q.added(id);
     return id;
   };
   const uploadedAt = (id: string) => engine.read('workout_media', { id })[0]?.uploaded_at ?? null;
@@ -156,7 +161,7 @@ test('a video the phone can’t read waits for Try again and holds up no other',
   assert.ok(s.uploadedAt(bad));
 });
 
-test('deleting one mid-way leaves no file, job or object; one whose workout went is kept a week, as the bucket keeps its files', async () => {
+test('deleting one mid-way leaves no file, job or object; one whose workout went is kept as long as the bucket keeps its files', async () => {
   const s = await setup();
   const q = s.make();
   const id = await s.add(q, 'video');
@@ -179,8 +184,61 @@ test('deleting one mid-way leaves no file, job or object; one whose workout went
   assert.deepEqual(q.jobs(), {});
 });
 
+test('one added, or tried again, while another is being made goes up in the same run', async () => {
+  const s = await setup();
+  const q = s.make();
+  const first = await s.add(q, 'video');
+  let second = '';
+  s.state.during = async () => {
+    if (second) return;
+    second = await s.add(q, 'photo');
+    void q.run();
+  };
+  assert.equal(await q.run(), 'done');
+  assert.ok(s.uploadedAt(first) && s.uploadedAt(second));
+});
+
+test('a video stopped for a workout is made afterwards; one deleted while it was being made leaves no file', async () => {
+  const s = await setup();
+  const q = s.make();
+  const id = await s.add(q, 'video');
+  s.state.during = async () => (s.state.busy = true);
+  assert.equal(await q.run(), 'held');
+  assert.equal(q.jobs()[id]!.failed, false);
+  s.state.busy = false;
+  s.state.during = async () => true;
+  assert.equal(await q.run(), 'waiting', 'another is still being made');
+  s.state.during = async () => {
+    await s.engine.run('delete_workout_media', { mediaId: id });
+    await q.drop(id, 'video');
+  };
+  assert.equal(await q.run(), 'done');
+  assert.equal(s.files.size, 0);
+  assert.equal(s.store.uploads.size, 0);
+});
+
+test('a start of the app removes what never became a photo or video, and nothing else', async () => {
+  const s = await setup();
+  const q = s.make();
+  const kept = await s.add(q, 'photo');
+  const cutOff = randomUUID();
+  s.files.set(mediaFile(cutOff, 'original'), 5);
+  q.add(cutOff, { kind: 'video', cut: { startMs: 0, endMs: 1 } });
+  s.files.set(mediaFile(randomUUID(), 'thumb'), 5);
+  s.files.set(`${mediaFile(kept, 'video')}.part`, 5);
+  const late = randomUUID();
+  s.files.set(mediaFile(late, 'photo'), 5);
+  q.add(late, { kind: 'photo', cut: null });
+  await s.engine.run('add_workout_media', { mediaId: late, workoutId: s.w, kind: 'photo', width: 10, height: 10 });
+  s.make().sweep();
+  assert.deepEqual([...s.files.keys()].sort(), [mediaFile(kept, 'photo'), mediaFile(kept, 'thumb'), mediaFile(late, 'photo')].sort());
+  assert.deepEqual(Object.keys(q.jobs()).sort(), [kept, late].sort());
+  assert.equal(q.jobs()[late]!.added, true);
+});
+
 test('a video keeps at most a minute, from where it was cut; sizes come down to the limit and never up', () => {
   assert.deepEqual(cutOf(12_345), { startMs: 0, endMs: 12_345 });
+  assert.deepEqual(cutOf(60_600), { startMs: 0, endMs: 60_600 });
   assert.deepEqual(cutOf(95_000, 20_000), { startMs: 20_000, endMs: 80_000 });
   assert.deepEqual(cutOf(95_000, 90_000), { startMs: 35_000, endMs: 95_000 });
   assert.deepEqual(sizeWithin(2160, 3840, { short: 720 }), { width: 720, height: 1280 });

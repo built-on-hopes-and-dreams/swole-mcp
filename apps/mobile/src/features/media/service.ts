@@ -14,7 +14,7 @@ import { VideoPrep } from '../../../modules/video-prep';
 import { EngineStoppedError, type Engine } from '../../data/engine';
 import { RETRY_WAITS_S, STORAGE_URL, storageHttp, storageToken } from '../../lib/storage/phone';
 import { notices } from '../../ui/notice/notices';
-import { createMediaQueue, cutOf, mediaFile, sizeWithin, type MediaFiles, type MediaQueue } from './queue';
+import { createMediaQueue, cutOf, mediaFile, sizeWithin, tooLong, type MediaFiles, type MediaQueue } from './queue';
 
 export interface MediaTarget {
   workoutId: string;
@@ -56,6 +56,7 @@ const filesOf = (owner: string): MediaFiles => ({
     removeFile(new File(kept(owner), name));
     removeFile(new File(spare(owner), name));
   },
+  waiting: () => (kept(owner).exists ? kept(owner).list().map((f) => f.name) : []),
   release(name) {
     const dir = spare(owner);
     if (!dir.exists) dir.create({ intermediates: true });
@@ -92,8 +93,14 @@ export function mediaQueue(engine: Engine): MediaQueue {
         // Written beside and moved over, so a file by the real name is always a whole one.
         const part = keptFile(engine.owner, `${to}.part`);
         removeFile(part);
-        await VideoPrep!.shrink(keptFile(engine.owner, from).uri, part.uri, { ...cut, shortSide: WORKOUT_MEDIA.videoPx, bitrate: WORKOUT_MEDIA.videoBitrate });
+        try {
+          await VideoPrep!.shrink(keptFile(engine.owner, from).uri, part.uri, { ...cut, shortSide: WORKOUT_MEDIA.videoPx, bitrate: WORKOUT_MEDIA.videoBitrate });
+        } catch (e) {
+          if ((e as { code?: unknown }).code === 'ERR_STOPPED') return 'stopped';
+          throw e;
+        }
         part.moveSync(keptFile(engine.owner, to), { overwrite: true });
+        return 'made';
       },
       drafts: engine.drafts,
       row: (id) => engine.aggregates('workout_media', { id })[0]?.value ?? null,
@@ -135,13 +142,16 @@ export function startMediaQueue(engine: Engine): () => void {
       );
   };
   kicks.set(engine, go);
-  void pickedWhileClosed(engine).finally(go);
+  mediaQueue(engine).sweep();
+  go();
   const sub = AppState.addEventListener('change', (s) => s === 'active' && go());
   const running = () => engine.read('workouts', { ended_at: null }, [], 1).length > 0;
   let was = running();
   const unWorkouts = engine.subscribe(['workouts'], () => {
     const is = running();
     if (was && !is) go();
+    // Its encoder would take the phone's speed from the workout; it starts over afterwards.
+    if (!was && is) void VideoPrep?.stop();
     was = is;
   });
   return () => {
@@ -150,6 +160,7 @@ export function startMediaQueue(engine: Engine): () => void {
     unWorkouts();
     sub.remove();
     if (timer) clearTimeout(timer);
+    void VideoPrep?.stop();
   };
 }
 
@@ -168,11 +179,11 @@ export const adding = createStore<{ to: readonly MediaTarget[] }>(() => ({ to: [
 const say = (title: string, body: string) => notices.show({ key: 'workout-media', group: 'workout-media', title, body });
 export const mediaOf = (engine: Engine, workoutId: string) => engine.aggregates('workout_media', { workout_id: workoutId }, [['created_at', 'asc'], ['id', 'asc']]).map((x) => x.value);
 
-/**
- * Takes or chooses photos and videos and adds them to a part of a workout. `trim` asks which minute of a longer
- * video to keep (its start, ms; null drops it).
- */
-export async function addMedia(engine: Engine, target: MediaTarget, source: MediaSource, trim: (video: { uri: string; durationMs: number }) => Promise<number | null>): Promise<void> {
+/** Asks which minute of a longer video to keep: its start, ms; null drops it. */
+export type Trim = (video: { uri: string; durationMs: number }) => Promise<number | null>;
+
+/** Takes or chooses photos and videos and adds them to a part of a workout. */
+export async function addMedia(engine: Engine, target: MediaTarget, source: MediaSource, trim: Trim): Promise<void> {
   const left = WORKOUT_MEDIA.perWorkout - mediaOf(engine, target.workoutId).length;
   if (left <= 0) return say('This workout is full', `It holds up to ${WORKOUT_MEDIA.perWorkout} photos and videos.`);
   if (source !== 'library' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return say('No camera', 'Allow the camera for Swole in your phone’s settings, or choose from your gallery.');
@@ -191,16 +202,16 @@ export async function addMedia(engine: Engine, target: MediaTarget, source: Medi
   if (!picked.canceled) await addPicked(engine, target, picked.assets.slice(0, left), trim);
 }
 
-/** What was picked when Android ended the app under the camera or the gallery. */
-async function pickedWhileClosed(engine: Engine): Promise<void> {
+/** Adds what was picked when Android ended the app under the camera or the gallery. */
+export async function addPickedWhileClosed(engine: Engine, trim: Trim): Promise<void> {
   const target = engine.drafts.get<MediaTarget>(PICK_DRAFT.kind, PICK_DRAFT.id);
   if (!target) return;
   engine.drafts.remove(PICK_DRAFT.kind, PICK_DRAFT.id);
   const r = await ImagePicker.getPendingResultAsync();
-  if (r && 'assets' in r && r.assets) await addPicked(engine, target, r.assets, async () => 0);
+  if (r && 'assets' in r && r.assets) await addPicked(engine, target, r.assets, trim);
 }
 
-async function addPicked(engine: Engine, target: MediaTarget, assets: readonly ImagePicker.ImagePickerAsset[], trim: (video: { uri: string; durationMs: number }) => Promise<number | null>) {
+async function addPicked(engine: Engine, target: MediaTarget, assets: readonly ImagePicker.ImagePickerAsset[], trim: Trim) {
   for (const a of assets) {
     adding.setState((s) => ({ to: [...s.to, target] }));
     try {
@@ -234,12 +245,12 @@ async function addPhoto(engine: Engine, target: MediaTarget, uri: string) {
   }
 }
 
-async function addVideo(engine: Engine, target: MediaTarget, uri: string, trim: (video: { uri: string; durationMs: number }) => Promise<number | null>) {
+async function addVideo(engine: Engine, target: MediaTarget, uri: string, trim: Trim) {
   const id = engine.uuid();
   const { owner } = engine;
   try {
     const seen = await VideoPrep!.info(uri);
-    const start = seen.durationMs > WORKOUT_MEDIA.videoSec * 1000 ? await trim({ uri, durationMs: seen.durationMs }) : 0;
+    const start = tooLong(seen.durationMs) ? await trim({ uri, durationMs: seen.durationMs }) : 0;
     if (start === null) return;
     const cut = cutOf(seen.durationMs, start);
     await VideoPrep!.frame(uri, cut.startMs, WORKOUT_MEDIA.thumbPx, WORKOUT_MEDIA.thumbQuality, keptFile(owner, mediaFile(id, 'thumb')).uri);
@@ -262,6 +273,7 @@ async function record(engine: Engine, target: MediaTarget, m: Pick<WorkoutMedia,
   const exercise = w?.exercises.find((e) => e.id === target.exerciseInstanceId);
   const set = exercise?.sets.find((s) => s.id === target.setId);
   await engine.run('add_workout_media', { mediaId: id, workoutId: target.workoutId, exerciseInstanceId: exercise?.id ?? null, setId: set?.id ?? null, ...rest });
+  mediaQueue(engine).added(m.id);
 }
 
 /** The picker's own copy in the cache: never the user's original. */

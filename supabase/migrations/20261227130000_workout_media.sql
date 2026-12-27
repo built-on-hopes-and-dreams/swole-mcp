@@ -28,8 +28,9 @@ select sync.register(name) from sync.tables where name in ('workout_media') orde
 -- END GENERATED registry
 
 -- ── files ─────────────────────────────────────────────────────────────────────
--- A row that goes with its workout can come back (undo_change), so its files wait a week before they
--- go; coming back keeps them. One deleted by itself has its files removed at once (delete_workout_media).
+-- A row that goes with its workout can come back for as long as its change is kept (sync.keep_change_set:
+-- 90 days, 2 years for an agent's), so its files wait that long and a week more; coming back keeps them.
+-- One deleted by itself has its files removed at once (delete_workout_media).
 create function app.workout_media_files() returns trigger language plpgsql security definer set search_path = '' as $$
 declare names text[]; m app.workout_media := coalesce(new, old);
 begin
@@ -39,7 +40,8 @@ begin
       and j.payload ->> 'bucket' = 'workout-media' and j.payload ->> 'path' = any (names);
   elsif coalesce(current_setting('swole.purging', true), '') <> 'on' then
     insert into private.jobs (owner_id, kind, payload, run_after)
-    select m.owner_id, 'delete_storage', jsonb_build_object('bucket', 'workout-media', 'path', n), now() + interval '7 days' from unnest(names) n;
+    select m.owner_id, 'delete_storage', jsonb_build_object('bucket', 'workout-media', 'path', n),
+      now() + interval '7 days' + case sync.actor_kind() when 'app' then interval '90 days' else interval '2 years' end from unnest(names) n;
   end if;
   return null;
 end $$;
@@ -111,7 +113,7 @@ grant execute on function app.can_view_workout_media(uuid, uuid, uuid) to swole_
 create schema access;
 grant usage on schema access to authenticated;
 create function access.workout_media_file(name text) returns boolean language sql stable security definer set search_path = '' as $$
-  select case when name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}(-thumb)?\.(jpg|mp4)$'
+  select case when name ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}(-thumb)?\.(jpg|mp4)$'
     then app.can_view_workout_media((select auth.uid()), split_part(name, '/', 1)::uuid, left(split_part(name, '/', 2), 36)::uuid)
     else false end $$;
 revoke execute on function access.workout_media_file(text) from public;

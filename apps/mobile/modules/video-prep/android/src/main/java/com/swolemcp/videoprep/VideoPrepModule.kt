@@ -15,6 +15,7 @@ import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -51,7 +52,8 @@ class ShrinkOptions : Record {
 @OptIn(UnstableApi::class)
 class VideoPrepModule : Module() {
   private val main = Handler(Looper.getMainLooper())
-  private var running: Transformer? = null
+  /** The one being made, and how to end it. Only touched on the main thread. */
+  private var running: (() -> Unit)? = null
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
@@ -75,14 +77,19 @@ class VideoPrepModule : Module() {
       main.post { shrink(uri, to, options, promise) }
     }
 
+    AsyncFunction("stop") {
+      main.post { running?.invoke() }
+      Unit
+    }
+
     OnDestroy {
-      main.post { running?.cancel() }
+      main.post { running?.invoke() }
     }
   }
 
   private fun shrink(uri: String, to: String, o: ShrinkOptions, promise: Promise) {
     try {
-      if (running != null) throw VideoPrepException("ERR_BUSY", "Another video is being made smaller")
+      if (running != null) throw VideoPrepException("ERR_STOPPED", "Another video is being made smaller")
       val size = read(uri) { sizeOf(it) }
       val clip = MediaItem.ClippingConfiguration.Builder().setStartPositionMs(o.startMs).setEndPositionMs(o.endMs).build()
       val effects = if (min(size["width"] as Int, size["height"] as Int) > o.shortSide) listOf<Effect>(Presentation.createForShortSide(o.shortSide)) else listOf()
@@ -115,8 +122,17 @@ class VideoPrepModule : Module() {
           }
         })
         .build()
-      running = transformer
-      transformer.start(item, file(to).path)
+      running = {
+        running = null
+        transformer.cancel()
+        file(to).delete()
+        promise.reject(VideoPrepException("ERR_STOPPED", "Told to stop"))
+      }
+      // A newer phone films in HDR: brought down to the colours H.264 and every screen show, or it would stay HEVC.
+      val composition = Composition.Builder(EditedMediaItemSequence.Builder(item).build())
+        .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+        .build()
+      transformer.start(composition, file(to).path)
     } catch (e: CodedException) {
       promise.reject(e)
     } catch (e: Exception) {

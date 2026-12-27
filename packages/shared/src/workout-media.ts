@@ -18,6 +18,8 @@ export const WORKOUT_MEDIA = {
   thumbQuality: 0.7,
   /** The longest video, s: one long set with its set-up. */
   videoSec: 60,
+  /** A video this much longer is kept whole: a camera stops a little past its minute. */
+  videoSlackMs: 1000,
   /** A video's short side and bit rate: 720p at 2.5 Mbit/s, about 19 MB a minute. */
   videoPx: 720,
   videoBitrate: 2_500_000,

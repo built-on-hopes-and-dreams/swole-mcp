@@ -17,6 +17,7 @@ Take, record or choose photos and videos for a set, an exercise or the whole wor
 
 ## Gotchas
 - `modules/video-prep` names the Media3 version `expo-video` uses: raise both together.
-- Android may end the app while the camera or gallery is open. What it was opened for is kept in a draft, and the next start adds the pick (`pickedWhileClosed`).
+- Android may end the app while the camera or gallery is open. What it was opened for is kept in a draft, and the next start adds the pick (`PickedWhileClosed`), asking for the minute of a long video as usual.
 - The queue holds still while any workout is running, so in a test finish it first.
+- A job knows whether its row was written (`added`): at the start of the app, `sweep` removes files and jobs that never became one.
 - The sheet of a set closes before one opens full screen: sheets are drawn over every page.

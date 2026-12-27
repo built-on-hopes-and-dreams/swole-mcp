@@ -1,13 +1,15 @@
+import { memo, useEffect } from 'react';
 import { View } from 'react-native';
 import type { Engine } from '../../data/engine';
+import { useUserScope } from '../../user/UserScope';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../../ui/Chip';
 import { IconAction } from '../../ui/IconAction';
 import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
-import { useAdding, useAddMedia, useWorkoutMedia } from './hooks';
+import { useAdding, useAddMedia, useTrim, useWorkoutMedia } from './hooks';
 import { MediaStrip, openMedia } from './MediaStrip';
 import { BlockHead } from '../workout/RecapParts';
-import { canFilm, type MediaSource, type MediaTarget } from './service';
+import { addPickedWhileClosed, canFilm, type MediaSource, type MediaTarget } from './service';
 
 const SOURCES: { value: MediaSource; label: string }[] = [
   { value: 'photo', label: 'Take a photo' },
@@ -29,10 +31,10 @@ export function AddMedia({ engine, target, as, size }: { engine: Engine; target:
 }
 
 /** The strip of one exercise's card: its own and its sets', each set's with its mark. */
-export function ExerciseMedia({ engine, workoutId, exerciseId, marks, bleed }: { engine: Engine; workoutId: string; exerciseId: string; marks: (setId: string) => string | undefined; bleed: number }) {
+export const ExerciseMedia = memo(function ExerciseMedia({ engine, workoutId, exerciseId, marks, bleed }: { engine: Engine; workoutId: string; exerciseId: string; marks: (setId: string) => string | undefined; bleed: number }) {
   const part = { exercise: exerciseId };
   return <MediaStrip items={useWorkoutMedia(engine, workoutId, part)} adding={useAdding(workoutId, part)} marks={marks} bleed={bleed} />;
-}
+});
 
 /** In a set's sheet: its own, and the button to add one. `close` takes the sheet away before one opens full screen. */
 export function SetMedia({ engine, target, close }: { engine: Engine; target: MediaTarget & { setId: string }; close: (after: () => void) => void }) {
@@ -57,4 +59,12 @@ export function WorkoutMediaBlock({ engine, workoutId, all = false, bleed }: { e
       <MediaStrip items={useWorkoutMedia(engine, workoutId, part)} adding={useAdding(workoutId, part)} bleed={bleed} />
     </View>
   );
+}
+
+/** Goes on with what was picked when Android ended the app under the camera or the gallery. Draws nothing. */
+export function PickedWhileClosed() {
+  const { engine } = useUserScope();
+  const trim = useTrim();
+  useEffect(() => void addPickedWhileClosed(engine, trim), [engine, trim]);
+  return null;
 }

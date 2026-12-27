@@ -17,6 +17,8 @@ import { durationOf, headlineOf, supportingStats, workoutStats } from '../workou
 import { STAT_GLYPH, ScoreFace } from '../workout/RecapParts';
 import { ExerciseRail, ScorePanel } from '../workout/WorkoutSummary';
 import { medalWords, perfValueText } from '../performance/present';
+import { useUserScope } from '../../user/UserScope';
+import { usePostMedia } from '../media/hooks';
 import { PostMedia } from '../media/MediaStrip';
 import { FirstExercises } from './FirstExercises';
 import { nameOf, postDid, postLine, postTitle, setLine, setTypePrefix, sharedPlan } from './present';
@@ -163,7 +165,8 @@ export const FeedCard = memo(function FeedCard({ item, units, onCheer, opened = 
   const catalog = usePostCatalog();
   const when = `${ago}${item.edited ? ' · edited' : ''}`;
   const did = postDid(item.share, item.workout);
-  const media = useMemo(() => item.media.map((m) => ({ ...m, owner: item.owner.id, own: null })), [item.media, item.owner.id]);
+  const { engine } = useUserScope();
+  const media = usePostMedia(engine, item.owner.id, item.media);
   return (
     <View style={{ padding: t.space.md, gap: t.space.md, ...cardLook(t) }}>
       <Pressable

@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEventListener } from 'expo';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { WorkoutMediaAudience } from '@swole/shared';
 import { mediaWords } from '../../../../features/media/MediaStrip';
-import { MediaImage, useMediaSource } from '../../../../features/media/MediaImage';
+import { MediaImage, mediaSource, type MediaSource } from '../../../../features/media/MediaImage';
 import { useWorkoutMedia, type MediaItem } from '../../../../features/media/hooks';
 import { deleteMedia, kickMedia, mediaQueue } from '../../../../features/media/service';
+import { useStorageToken } from '../../../../lib/storage/phone';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../user/UserScope';
 import { IconAction } from '../../../../ui/IconAction';
@@ -110,14 +112,23 @@ function Viewer({ items, start, onShow }: { items: readonly MediaItem[]; start: 
 
 /** Plays while it is the one shown, over and over, with the phone's own controls. */
 function Video({ item }: { item: MediaItem }) {
-  const source = useMediaSource(item, 'video');
-  return source ? <Playing source={source} /> : <MediaImage item={item} fit="contain" style={{ flex: 1 }} />;
+  const token = useStorageToken();
+  const { id, owner } = item;
+  // Kept while it plays: its small copy may take the original's place, or move once uploaded. When that ends it, it goes on from there.
+  const [from, setFrom] = useState({ at: 0, tries: 0 });
+  const ready = token !== null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const source = useMemo(() => mediaSource({ id, owner }, 'video', token), [id, owner, ready, from]);
+  const failed = (at: number) => from.tries < 3 && setFrom({ at, tries: from.tries + 1 });
+  return source ? <Playing key={from.tries} source={source} at={from.at} onFail={failed} /> : <MediaImage item={item} fit="contain" style={{ flex: 1 }} />;
 }
 
-function Playing({ source }: { source: { uri: string; headers?: Record<string, string> } }) {
+function Playing({ source, at, onFail }: { source: MediaSource; at: number; onFail: (at: number) => void }) {
   const player = useVideoPlayer({ uri: source.uri, headers: source.headers, useCaching: source.uri.startsWith('http') }, (p) => {
     p.loop = true;
+    p.currentTime = at;
     p.play();
   });
+  useEventListener(player, 'statusChange', ({ status }) => status === 'error' && onFail(player.currentTime));
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />;
 }

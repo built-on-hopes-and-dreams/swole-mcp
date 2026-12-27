@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import type { GlyphSlot } from '@swole/shared';
@@ -35,11 +35,11 @@ function Mark({ glyph, text, tone = 'ink' }: { glyph?: GlyphSlot; text?: string;
 export const mediaWords = (m: MediaItem, of?: string) =>
   [m.kind === 'video' ? `Video, ${Math.round(m.durationMs! / 1000)} seconds` : 'Photo', of, m.own?.audience === 'only_me' ? 'only you see it' : null, m.own?.state === 'failed' ? 'not uploaded' : null].filter(Boolean).join(', ');
 
-export const MediaTile = memo(function MediaTile({ item: m, width, height, mark, sharp, onPress }: { item: MediaItem; width: number | '100%'; /** Left out: as its own shape asks. */ height?: number; /** The set it is of. */ mark?: string; sharp?: boolean; /** Left out: only to look at. */ onPress?: () => void }) {
+export const MediaTile = memo(function MediaTile({ item: m, width, height, mark, sharp, at = 0, onOpen }: { item: MediaItem; width: number | '100%'; /** Left out: as its own shape asks. */ height?: number; /** The set it is of. */ mark?: string; sharp?: boolean; /** Its place among those it stands with. */ at?: number; /** Left out: only to look at. */ onOpen?: (at: number) => void }) {
   const t = useTheme();
   const size = height === undefined ? { width, aspectRatio: shape(m, 0.8, 1.78) } : { width, height };
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'imagebutton' : 'image'} accessibilityLabel={mediaWords(m, mark ? `set ${mark}` : undefined)} style={({ pressed }) => ({ ...size, opacity: pressed ? 0.7 : 1 })}>
+    <Pressable onPress={onOpen && (() => onOpen(at))} disabled={!onOpen} accessibilityRole={onOpen ? 'imagebutton' : 'image'} accessibilityLabel={mediaWords(m, mark ? `set ${mark}` : undefined)} style={({ pressed }) => ({ ...size, opacity: pressed ? 0.7 : 1 })}>
       <MediaImage item={m} sharp={sharp} style={{ width: '100%', height: '100%', borderRadius: t.radius.md }} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 6, right: 6, top: 6, flexDirection: 'row', justifyContent: 'space-between' }}>
         <View>{mark ? <Mark text={mark} /> : null}</View>
@@ -54,24 +54,28 @@ export const MediaTile = memo(function MediaTile({ item: m, width, height, mark,
 });
 
 /** Photos and videos side by side at one height, with a place for each still being added. Nothing at all when there are none. */
-export function MediaStrip({ items, adding = 0, height = 96, marks, bleed = 0, onOpen = (at) => openMedia(items, at) }: { items: readonly MediaItem[]; adding?: number; height?: number; /** The mark of a set, by its id. */ marks?: (setId: string) => string | undefined; /** How far it scrolls past the edge of what holds it. */ bleed?: number; /** Null: only to look at. */ onOpen?: ((at: number) => void) | null }) {
+export const MediaStrip = memo(function MediaStrip({ items, adding = 0, height = 96, marks, bleed = 0, onOpen }: { items: readonly MediaItem[]; adding?: number; height?: number; /** The mark of a set, by its id. */ marks?: (setId: string) => string | undefined; /** How far it scrolls past the edge of what holds it. */ bleed?: number; /** Null: only to look at. */ onOpen?: ((at: number) => void) | null }) {
   const t = useTheme();
+  // One and the same between renders, so a tick in the card above draws no picture again.
+  const openOne = useCallback((at: number) => openMedia(items, at), [items]);
+  const open = onOpen === null ? undefined : (onOpen ?? openOne);
   if (!items.length && !adding) return null;
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -bleed, flexGrow: 0 }} contentContainerStyle={{ gap: t.space.sm, paddingHorizontal: bleed }}>
       {items.map((m, i) => (
-        <MediaTile key={m.id} item={m} height={height} width={Math.round(height * shape(m, 0.7, 1.4))} mark={m.setId ? marks?.(m.setId) : undefined} onPress={onOpen ? () => onOpen(i) : undefined} />
+        <MediaTile key={m.id} item={m} height={height} width={Math.round(height * shape(m, 0.7, 1.4))} mark={m.setId ? marks?.(m.setId) : undefined} at={i} onOpen={open} />
       ))}
       {Array.from({ length: adding }, (_, i) => (
         <Skeleton key={i} width={Math.round(height * 0.75)} height={height} style={{ borderRadius: t.radius.md }} />
       ))}
     </ScrollView>
   );
-}
+});
 
 /** What a post shows: one picture as wide as the post, several side by side. `still`: a preview, nothing to open. */
 export function PostMedia({ items, still = false }: { items: readonly MediaItem[]; still?: boolean }) {
+  const open = useCallback((at: number) => openMedia(items, at), [items]);
   if (!items.length) return null;
-  if (items.length === 1) return <MediaTile item={items[0]!} width="100%" sharp onPress={still ? undefined : () => openMedia(items, 0)} />;
+  if (items.length === 1) return <MediaTile item={items[0]!} width="100%" sharp onOpen={still ? undefined : open} />;
   return <MediaStrip items={items} height={208} onOpen={still ? null : undefined} />;
 }

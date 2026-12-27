@@ -68,7 +68,7 @@ describe('photos and videos of a workout', { skip: PG_BIN ? false : 'no Postgres
     return res.json().items;
   };
   const place = (id: string) => one(`select coalesce(workout_exercise_id::text, '-') || ' ' || coalesce(set_id::text, '-') from app.workout_media where id = '${id}';`);
-  const waiting = (id: string) => Number(one(`select count(*) from private.jobs where kind = 'delete_storage' and done_at is null and payload ->> 'path' like '%${id}%' and run_after > now() + interval '6 days';`));
+  const waiting = (id: string) => Number(one(`select count(*) from private.jobs where kind = 'delete_storage' and done_at is null and payload ->> 'path' like '%${id}%' and run_after > now() + interval '95 days';`));
 
   before(async () => {
     kit = await startKit([ME, FRIEND, STRANGER]);
@@ -163,7 +163,7 @@ describe('photos and videos of a workout', { skip: PG_BIN ? false : 'no Postgres
     await cmd('delete_workout', { workoutId: w });
   });
 
-  test('deleting one removes its files at once; those of a deleted workout wait a week and stay if it comes back', async () => {
+  test('deleting one removes its files at once; those of a deleted workout wait as long as it can come back, and stay if it does', async () => {
     const { w, exercises, sets } = await running();
     await done(sets[0]![0]!);
     const a = await add(w, { exerciseInstanceId: exercises[0]! }, 'video');
@@ -190,6 +190,7 @@ describe('photos and videos of a workout', { skip: PG_BIN ? false : 'no Postgres
     assert.equal(r.status, 'rejected');
     const as = { role: 'authenticated' as const, uid: STRANGER };
     assert.throws(() => kit.pg.sql(`insert into storage.objects (bucket_id, name, owner) values ('workout-media', '${ME}/${randomUUID()}.jpg', '${STRANGER}');`, as), /row-level security/);
+    assert.equal(kit.pg.sql(`select access.workout_media_file('${'-'.repeat(36)}/${'-'.repeat(36)}.jpg');`, as), 'f', 'a name that is no id is refused, not an error');
     assert.equal(kit.pg.sql(`select count(*) from storage.objects where bucket_id = 'workout-media';`, as), '0');
     await cmd('discard_workout', { workoutId: w });
     assert.equal(one(`select count(*) from app.workout_media where workout_id = '${w}';`), '0');
