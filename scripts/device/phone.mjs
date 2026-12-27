@@ -184,15 +184,27 @@ export async function use(round, who = LIFTER) {
     sh('am', 'force-stop', APP);
     // Said yes to beforehand: the phone's own question would cover the app in the middle of a workout.
     sh('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS');
-    open();
     // The sign-in form, or Home when an earlier round signed in.
     let form = false;
-    for (const until = Date.now() + 120_000; ; ) {
-      const now = seen();
-      form = now.some(like(/^Create account$/i));
-      if (form || now.some(like(/^(Start workout|Resume workout|End)$/i))) break;
-      if (Date.now() > until) throw new Error(`the app never opened. On the screen: ${words()}`);
-      await wait(700);
+    for (let opens = 1; ; opens++) {
+      open();
+      for (const until = Date.now() + 120_000; ; ) {
+        const now = seen();
+        form = now.some(like(/^Create account$/i));
+        if (form || now.some(like(/^(Start workout|Resume workout|End)$/i))) break;
+        if (Date.now() > until) throw new Error(`the app never opened. On the screen: ${words()}`);
+        await wait(700);
+      }
+      // The app has two seconds to take over its splash screen, said in the log up to that long after the form shows. When it is still
+      // busy then, as on this phone just started, Android drops the hand-over at its first step: the app's whole window stays
+      // where that animation begins, 20 dp too low, and every tap lands beside its mark.
+      await wait(2500);
+      if (logged(/Activity transferring splash screen timeout for ActivityRecord\{\S+ \S+ com\.swolemcp\.app/).length < opens) break;
+      picture('window-left-too-low');
+      if (opens === 3) throw new Error('Android dropped the splash screen three times over');
+      // On the run's own page too: seen on every run, it says the app's start has become slower.
+      console.log(`::warning::The app was too busy to take over its splash screen (open ${opens}), so its window sat too low; it is opened again`);
+      sh('am', 'force-stop', APP);
     }
     started = pids()[0] ?? '';
     if (form) {

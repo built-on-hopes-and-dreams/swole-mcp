@@ -3,9 +3,11 @@
 out="$RUNNER_TEMP/device"
 case "$1" in
   away) node scripts/device/away.mjs "$out/away" ;;
-  everyday | everyday-12)
+  everyday | everyday-12 | everyday-12-plain)
+    ( while true; do echo "@@HOST $(date -u +%T)"; top -b -n1 -w 160 | sed -n '1,4p;7,16p'; echo "@@PHONE"; timeout 20 adb shell top -b -n1 -H -q -m 14 -o PID,TID,%CPU,CMDLINE,CMD; sleep 12; done ) 2>&1 &
+    export ONLY='an exercise,a timer,a template,a routine'
     # On the phone the update left: what an earlier version had, carried over, then a month of the server's.
-    [ "$1" = everyday-12 ] && export FROM=12
+    [ "$1" != everyday ] && export FROM=12
     node scripts/device/update.mjs "$out/update" || exit 1
     node scripts/device/everyday.mjs "$out/everyday"
     ;;

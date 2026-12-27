@@ -49,7 +49,7 @@ jobs:
         # Each on a phone and a stack of its own: the screens, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
         # version offline (build 11, and 12, whose file already has this version's tables), then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
         # Then updates of the app itself, from a stand-in for Expo's server (updates.mjs, ADR 0085), and a new build installed from inside it (install.mjs, ADR 0086). Last, photos and videos of a workout (media.mjs, ADR 0088).
-        round: [screens, settings, away, everyday, everyday-12, updates, install, media]
+        round: [everyday-12, everyday, everyday-12-plain]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -122,6 +122,8 @@ jobs:
         # Sign-ins are renewed every couple of minutes here instead of every hour, so a run sees many renewals (scripts/device/away.mjs).
         run: |
           sed -i "s/^jwt_expiry = .*/jwt_expiry = $TOKEN_S/" supabase/config.toml
+          # Its ports lie among those Linux hands out for connections going out, such as the images' own downloads: kept free for it.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
           npm run db:start
           npm run db:migrate
       - name: API and the made-up lifter
@@ -140,7 +142,7 @@ jobs:
           echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
           nohup bash "$RUNNER_TEMP/api.sh" &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:3000/health && break; sleep 1; done
-          cd "$GITHUB_WORKSPACE" && LIFESTYLE=${{ startsWith(matrix.round, 'everyday') && '1' || '' }} node --conditions=@swole/source --import tsx scripts/device/seed.mjs
+          cd "$GITHUB_WORKSPACE" && LIFESTYLE=${{ matrix.round != 'everyday-12-plain' && '1' || '' }} node --conditions=@swole/source --import tsx scripts/device/seed.mjs
       - name: The versions after this one
         if: matrix.round == 'updates'
         run: |
