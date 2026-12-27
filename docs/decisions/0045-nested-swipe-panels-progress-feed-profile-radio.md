@@ -72,4 +72,4 @@ buttons looked like a demo; and the end-workout sheet's radio tiles overflowed t
   that was under it before.
 - What a cover reads from the library comes in as `PostCatalog`, because the share preview is drawn
   in a sheet, outside the signed-in scope.
-- If posts later carry the user's own photos, `PostPhotos` takes them in place of the catalogue's.
+- 2026-12-27: the catalogue's photos are out of posts (`PostPhotos` is gone). They were our idea, not the user's, and a photo in a post reads as the person's own.
