@@ -5,10 +5,9 @@
  * API_START is the command that starts the API, DB_URL the local database.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APP, drag, find, go, like, logged, network, open, picture, restarted, seen, sh, tap, use, wait, words } from './phone.mjs';
+import { drag, find, go, like, logged, network, picture, seen, sh, tap, use, wait, words } from './phone.mjs';
 import { releases, updateOf } from './releases.mjs';
 
 const NEXT = process.argv[3];
@@ -159,50 +158,6 @@ await use(async () => {
   go('/');
   await find(/^New version of Swole/);
   picture('a-new-build-bar');
-
-  // ── and it installs from inside the app: a No first, then a Yes ──
-  const apk = readFileSync('app-2.apk');
-  store.offer({ release: { ...release(2, protocol + 1), apk: { url: store.url('app-2.apk'), size: apk.length, sha256: createHash('sha256').update(apk).digest('hex') } } });
-  // The app looks at each start; with a build on offer its page has no button to look with.
-  sh('am', 'force-stop', APP);
-  open();
-  restarted();
-  await find(/^Start workout$/, { ms: 120_000 });
-  await find(/^New version of Swole/, { ms: 60_000 });
-  go('/profile/updates');
-  await find(/^Build 2 is out$/, { ms: 60_000 });
-  await press(/^Install, \d+ MB$/, { ms: 60_000 });
-  // The first time, Android asks whether Swole may install apps at all.
-  await find(/^Settings$/, { ms: 180_000 });
-  picture('android-asks-once');
-  await press(/^Settings$/);
-  await press(/^Allow from this source$/);
-  sh('input', 'keyevent', '4');
-  await find(/^(Update|Install)$/, { ms: 60_000 });
-  picture('android-asks-to-update');
-  await press(/^Cancel$/);
-  await find(/^Install, \d+ MB$/, { ms: 60_000 });
-  if (shows(/couldn't install|stopped|damaged/i)) fault('a No to Android read as a failure');
-  await press(/^Install, \d+ MB$/);
-  await find(/^(Update|Install)$/, { ms: 60_000 });
-  restarted();
-  tap(seen().find(like(/^(Update|Install)$/)));
-  const build = () => sh('dumpsys', 'package', APP).match(/versionCode=(\d+)/)?.[1];
-  for (const until = Date.now() + 120_000; Date.now() < until && build() !== '2'; ) await wait(2000);
-  if (build() !== '2') throw new Error(`the phone still has build ${build()}`);
-  await wait(4000);
-  const told = sh('dumpsys', 'notification', '--noredact').includes('Swole is updated');
-  if (!told) fault('nothing says the app was updated');
-  sh('cmd', 'statusbar', 'expand-notifications');
-  await wait(2500);
-  picture('android-says-it-is-updated');
-  sh('cmd', 'statusbar', 'collapse');
-  open();
-  restarted();
-  await find(/^Start workout$/, { ms: 120_000 });
-  go('/profile/updates');
-  await find(/^This version: 1\.0\.0 \(2\)$/, { ms: 60_000 });
-  picture('the-new-build');
 }).catch((e) => fault(e.message));
 store.stop();
 // What the updater said, and any error of the app's own.

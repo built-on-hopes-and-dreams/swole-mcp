@@ -46,8 +46,8 @@ jobs:
       matrix:
         # Each on a phone and a stack of its own: the screens, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
         # version offline (build 11, and 12, whose file already has this version's tables), then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
-        # Then updates of the app itself, from a stand-in for Expo's server (updates.mjs, ADR 0085).
-        round: [screens, settings, away, everyday, everyday-12, updates]
+        # Then updates of the app itself, from a stand-in for Expo's server (updates.mjs, ADR 0085), and a new build installed from inside it (install.mjs, ADR 0086).
+        round: [screens, settings, away, everyday, everyday-12, updates, install]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -100,7 +100,7 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/app.apk"
-          # And the build after it, the same app with a higher number, for the updates round to install over the first.
+          # And the build after it, the same app with a higher number, for the install round to put over the first.
           grep -qE '^ *versionCode 1$' app/build.gradle
           sed -i -E 's/^( *)versionCode 1$/\1versionCode 2/' app/build.gradle
           ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon

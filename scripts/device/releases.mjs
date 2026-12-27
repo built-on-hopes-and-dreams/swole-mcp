@@ -40,7 +40,8 @@ export async function releases() {
       return res.writeHead(200, { ...headers, 'content-type': 'application/expo+json' }).end(JSON.stringify({ ...out.update, runtimeVersion: req.headers['expo-runtime-version'] }));
     }
     if (pathname === '/latest.json') return out.release ? res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(out.release)) : res.writeHead(404).end();
-    const [, folder, path] = pathname.match(/^\/files\/([^/]+)\/(.+)$/) ?? [];
+    // An export's folder and a path in it, or one file.
+    const [, folder, path = ''] = pathname.match(/^\/files\/([^/]+)(?:\/(.+))?$/) ?? [];
     const file = folder ? join(decodeURIComponent(folder), path) : null;
     if (!file || !existsSync(file)) return res.writeHead(404).end();
     res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': statSync(file).size });
