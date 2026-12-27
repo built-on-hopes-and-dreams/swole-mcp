@@ -8,7 +8,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { H, W, find, go, like, open, picture, push, restarted, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
+import { H, W, find, go, like, open, picture, push, restarted, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
 import { LIFTER } from './lifter.mjs';
 import { member } from './member.mjs';
 
@@ -53,9 +53,16 @@ function readsPlace(file) {
 sh('mkdir', '-p', '/sdcard/DCIM/Camera');
 const gallery = (name) => {
   push(f(name), `/sdcard/DCIM/Camera/${name}`);
-  sh('content', 'call', '--uri', 'content://media', '--method', 'scan_file', '--arg', `/sdcard/DCIM/Camera/${name}`);
 };
 for (const name of ['photo.jpg', 'set.mp4', 'long.mp4']) gallery(name);
+// The gallery shows what the phone has indexed: asked for the whole of its storage, and again until all three are in.
+const indexed = () => ['images', 'video'].flatMap((k) => sh('content', 'query', '--uri', `content://media/external/${k}/media`, '--projection', '_display_name').match(/_display_name=\S+/g) ?? []);
+for (let i = 0; indexed().length < 3; i++) {
+  if (i === 20) throw new Error(`the phone's gallery only has ${indexed().join(', ') || 'nothing'}`);
+  console.log(`scan: ${sh('content', 'call', '--uri', 'content://media', '--method', 'scan_volume', '--arg', 'external_primary').trim().slice(0, 200)}`);
+  await wait(3000);
+}
+console.log(`the gallery has ${indexed().join(', ')}`);
 
 execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', 'scripts/device/friends.mjs'], { stdio: 'inherit' });
 const me = await member(LIFTER, 'token?grant_type=password');
@@ -71,6 +78,7 @@ const press = async (what, ms = 1300) => {
 const pick = async (what) => {
   await press(/^Choose from gallery$/, 3000);
   picture('gallery');
+  console.log(`gallery: ${words()}`);
   tap(await find(what, { ms: 60_000 }));
   await wait(1200);
   await press(/^(Add|Done)( \(\d+\))?$/, 2500);
@@ -101,7 +109,7 @@ await use(async () => {
     throw new Error('no set box');
   });
   await press(/^Add a photo or video$/);
-  await pick(/^Video\b.*0?0:08/i);
+  await pick(/^Video\b.*(0:08|\b8 sec)/i);
   await find(/^Video, 8 seconds/, { ms: 60_000 });
   picture('video-of-a-set');
   await press(/^Done$/);
@@ -111,7 +119,7 @@ await use(async () => {
   // One longer than a minute, for the whole workout.
   await scrollTo(/^Add a photo or video$/);
   await press(/^Add a photo or video$/);
-  await pick(/^Video\b.*1:15/i);
+  await pick(/^Video\b.*(1:15|1 min)/i);
   await find(/^Start of the minute$/, { ms: 60_000 });
   await wait(4000);
   picture('choose-a-minute');
