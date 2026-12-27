@@ -131,8 +131,6 @@ export interface ThemeTokens {
     focusDim: number;
     /** Opacity of a control under the finger, or with nothing to do now. */
     held: number;
-    /** How strongly the canvas colour covers a photo under words (0–1). */
-    photoVeil: number;
     /** Opacity of what is shown but out of scope: a calendar day outside the month shown. */
     faded: number;
     /** A panel's accent wash (`colors.wash`): how far down it reaches before it is gone, as a share (%) of the panel's height. */

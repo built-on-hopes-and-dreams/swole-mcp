@@ -161,6 +161,21 @@ test(
 );
 
 test(
+  'a drag whose end was never told is over with the next lone finger',
+  withTimers(() => {
+    const h = harness(wk(ex('a', 'x.'), ex('b', '..')));
+    h.set(tick(h.get(), 'a1'));
+    h.c.ticked('a');
+    h.c.down('scroll');
+    mock.timers.tick(ADVANCE_DELAY_MS * 3);
+    h.c.down('finger', true);
+    h.c.up('finger');
+    mock.timers.tick(ADVANCE_DELAY_MS);
+    assert.equal(h.applied.length, 1);
+  }),
+);
+
+test(
   "the finger that ticks doesn't count, whichever of its events comes first",
   withTimers(() => {
     const h = harness(wk(ex('a', 'x.'), ex('b', '..')));

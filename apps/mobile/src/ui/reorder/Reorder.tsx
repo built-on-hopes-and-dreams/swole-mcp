@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -122,6 +122,9 @@ export function ReorderProvider({
     },
     [insets.bottom, insets.top, lift, listTop, t.motion.base, t.space.md, target],
   );
+
+  // Left while a row was in the hand: nothing is any more.
+  useEffect(() => () => void (dragRef.current && setRowHeld(false)), []);
 
   const finish = useCallback(() => setDrag(null), []);
   const drop = useCallback(() => {

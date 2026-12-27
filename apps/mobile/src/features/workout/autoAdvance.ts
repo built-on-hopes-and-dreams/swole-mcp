@@ -8,9 +8,9 @@ import { blocksOf, type Block, type Workout } from '@swole/shared';
  * Rules, in one place:
  * - Only a tick starts it. Deleting the last open set, adding/removing exercises, or resuming never
  *   moves cards by themselves.
- * - It waits, it doesn't give up (ADR 0087). A finger on the screen, a scroll, the keypad, an open sheet or menu
+ * - It waits, it doesn't give up (ADR 0087). A finger on the screen, a scroll, either keyboard, an open sheet or menu
  *   and a held row put it off; it happens once the screen has been left alone for the pause.
- * - Going on elsewhere yourself (opening another card, ticking a set there) closes the finished card and
+ * - Going on elsewhere yourself (opening another card, a field or a tick there) closes the finished card and
  *   leaves the rest where you put it. Opening the finished card again keeps it open.
  * - When it fires it re-reads the workout: a card that is gone or not all done any more stays as it is.
  * - Leaving the app during the pause applies it at once, so you come back to the next exercise.
@@ -74,7 +74,7 @@ type Timer = ReturnType<typeof setTimeout>;
 
 /**
  * The pause between a finishing tick and the move. The screen calls `ticked` after a set is ticked, `opened` when the
- * user opens a card, `down`, `up` and `stirred` for what the fingers and the page do, `flush` when the app leaves the
+ * user opens a card or goes to a field in one, `down`, `up` and `stirred` for what the fingers and the page do, `flush` when the app leaves the
  * foreground, and `dispose` on unmount.
  */
 export function createAutoAdvance({
@@ -87,7 +87,7 @@ export function createAutoAdvance({
 }: {
   /** The workout as it is now. */
   read: () => Exercises | null;
-  /** Something is in progress that a move would disturb: the keypad, a sheet, a menu, a held row. */
+  /** Something is in progress that a move would disturb: a keyboard, a sheet, a menu, a held row. */
   busy: () => boolean;
   apply: (a: Advance) => void;
   delayMs?: number;
@@ -132,15 +132,19 @@ export function createAutoAdvance({
       if (w && planAdvance(w, exerciseId)) wait([...before, exerciseId], false);
       else if (before.length) wait(before, true);
     },
-    /** The user opened the card these exercises are on. */
+    /** The user opened the card these exercises are on, or went to a field in it. */
     opened(ids: readonly string[]) {
       if (!pending) return;
       const left = pending.from.filter((id) => !ids.includes(id));
       if (left.length) wait(left, true);
       else stop();
     },
-    /** A finger is on the screen, or drags the page. */
-    down: (what: 'finger' | 'scroll') => void touching.add(what),
+    /** A finger is on the screen (`alone`: the only one), or drags the page. */
+    down(what: 'finger' | 'scroll', alone = false) {
+      // Android doesn't always tell the end of a drag it took away: the only finger on the glass means no other is.
+      if (alone) touching.clear();
+      touching.add(what);
+    },
     up(what: 'finger' | 'scroll') {
       touching.delete(what);
       again();

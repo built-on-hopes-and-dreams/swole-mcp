@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { AppState, Pressable, View } from 'react-native';
+import { KeyboardController } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore, type StoreApi } from 'zustand';
 import type { MyPrivacyResponse, ResolvedUnits, StatContext, Workout } from '@swole/shared';
@@ -100,7 +101,7 @@ export default function ActiveWorkout() {
   const [advance] = useState(() =>
     createAutoAdvance({
       read: () => scope.activeWorkout.getState().workout,
-      busy: () => keypad.active() !== null || pageCovered() || rowHeld(),
+      busy: () => keypad.active() !== null || KeyboardController.isVisible() || pageCovered() || rowHeld(),
       apply: (a) => applyRef.current(a),
     }),
   );
@@ -112,6 +113,16 @@ export default function ActiveWorkout() {
       advance.dispose();
     };
   }, [advance]);
+  // A field of another card is where the user went on: nothing opens or scrolls away from it.
+  useEffect(
+    () =>
+      keypad.subscribePad(() => {
+        const set = keypad.pad().group;
+        const at = set && scope.activeWorkout.getState().workout?.exercises.find((e) => e.sets.some((s) => s.id === set));
+        if (at) advance.opened([at.id]);
+      }),
+    [advance, scope],
+  );
   const setDone = useCallback(
     (id: string, bodyHeight: () => number) => {
       heights.current.set(id, bodyHeight);
@@ -160,7 +171,7 @@ export default function ActiveWorkout() {
       <FocusDimProvider>
         <View
           // Bubbling touches (never the responder): cards keep still under a finger.
-          onTouchStart={() => advance.down('finger')}
+          onTouchStart={(e) => advance.down('finger', e.nativeEvent.touches.length === 1)}
           onTouchEnd={(e) => e.nativeEvent.touches.length === 0 && advance.up('finger')}
           onTouchCancel={() => advance.up('finger')}
           pointerEvents={leaving ? 'none' : 'auto'}

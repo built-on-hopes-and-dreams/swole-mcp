@@ -43,6 +43,7 @@ export function SwipeToDelete({
   // Taken off the page while it is held: nothing is in the hand any more.
   const mine = useRef(false);
   const setHeld = useCallback((on: boolean) => {
+    if (on === mine.current) return;
     mine.current = on;
     setRowHeld(on);
   }, []);
@@ -73,8 +74,8 @@ export function SwipeToDelete({
       'worklet';
       cancelAnimation(hold);
       hold.value = withTiming(0, { duration: 120 });
-      if (!lifted.value) return;
       scheduleOnRN(setHeld, false);
+      if (!lifted.value) return;
       lifted.value = withTiming(0, { duration: 160 });
       if (x.value < -OPEN_W * 0.6) {
         x.value = withSpring(-OPEN_W, SPRING);
