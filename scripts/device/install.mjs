@@ -43,7 +43,13 @@ await use(async () => {
   picture('android-asks-once');
   await press(/^Settings$/);
   await press(/^Allow from this source$/);
-  sh('input', 'keyevent', '4');
+  await wait(3000);
+  picture('allowed');
+  for (let i = 1; i <= 4 && seen().some(like(/^Allow from this source$/)); i++) {
+    sh('input', 'keyevent', '4');
+    await wait(4000);
+    console.log(`back ${i}: ${words().slice(0, 300)}`);
+  }
   await find(YES, { ms: 60_000 });
   picture('android-asks-to-update');
   await press(/^Cancel$/);
@@ -73,7 +79,7 @@ await use(async () => {
   picture('the-new-build');
 }).catch((e) => fault(e.message));
 store.stop();
-console.log(logged(/ReactNativeJS|AndroidRuntime|PackageInstaller|AppInstaller/).slice(-80).map((l) => l.slice(0, 420)).join('\n'));
+console.log(logged(/ReactNativeJS|AndroidRuntime|PackageInstaller|AppInstaller|ActivityTaskManager: (START|Displayed)/).slice(-80).map((l) => l.slice(0, 420)).join('\n'));
 if (faults.length) {
   console.log(`FAULTS:\n${faults.join('\n')}`);
   process.exitCode = 1;
