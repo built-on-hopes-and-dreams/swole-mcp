@@ -23,6 +23,8 @@ import { ToggleRow } from '../../ui/ToggleRow';
 import { Body, Display, Label } from '../../ui/Text';
 import { workoutDate } from '../workout/WorkoutList';
 import { postDid } from './present';
+import { PostMedia } from '../media/MediaStrip';
+import type { MediaItem } from '../media/hooks';
 import { COVER_IN_FEED, PostCover, type PostCatalog } from './FeedCard';
 import type { ShareStore } from './shares';
 
@@ -51,6 +53,7 @@ export function ShareComposer({
   bodyFraction,
   counted,
   catalog,
+  media,
   close,
 }: {
   workout: Workout;
@@ -66,6 +69,8 @@ export function ShareComposer({
   counted: CountedSets;
   /** The library the preview's cover reads (from the scope the sheet was opened in). */
   catalog: PostCatalog;
+  /** Its photos and videos, those kept to the user left out. */
+  media: (scope: ShareScope) => MediaItem[];
   close: (after?: () => void) => void;
 }) {
   const t = useTheme();
@@ -91,6 +96,8 @@ export function ShareComposer({
     });
     return scopeCopy(copy, scope);
   }, [w, scope, includeNote, hideWeights, settings, bodyFraction, counted]);
+
+  const shown = useMemo(() => media(scope), [media, scope]);
 
   const post = async () => {
     try {
@@ -133,6 +140,7 @@ export function ShareComposer({
             <Glyph name="brand.mark" size={20} color={t.colors.accent} />
           </View>
           <PostCover workout={preview} share={scope} units={units} catalog={catalog} caption={caption.trim() || undefined} parts={COVER_IN_FEED} />
+          <PostMedia items={shown} still />
         </View>
       ) : (
         <Body tone="danger">This part of the workout is no longer there.</Body>

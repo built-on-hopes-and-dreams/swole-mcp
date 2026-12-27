@@ -20,6 +20,7 @@ import { useRevealAbovePad } from '../../ui/keypad/KeypadScrollView';
 import { ReorderHandle } from '../../ui/reorder/Reorder';
 import { useExercisePrefs } from '../exercises/catalog';
 import { planFields } from '../live/fields';
+import { AddMedia, ExerciseMedia } from '../media/AddMedia';
 import { AddRow, RuleLine, cardHeader, cardPanel, openRule } from './ExerciseCard';
 import { MemberBadge, useMemberColor } from './MemberBadge';
 import { usePlanEditor } from './PlanContext';
@@ -218,6 +219,7 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
                         {e.name}
                       </Body>
                       <TimeSetAction exercise={e} setIds={run.turns.map((x) => x.set.id)} bodyHeight={() => bodyH.value} size={28} />
+                      {ed.media && opening ? <AddMedia engine={ed.media.engine} target={{ workoutId: ed.media.workoutId, exerciseInstanceId: e.id, setId: null }} as="icon" size={28} /> : null}
                       <Label numberOfLines={1}>{e.metrics.map((m) => columnLabel(m, unitFor(m, e, units))).join(' · ')}</Label>
                       {ed.share && opening ? (
                         <IconAction glyph="share" size={28} label={`Share ${e.name}`} onPress={() => ed.share!.exercise(e.id)} />
@@ -234,6 +236,11 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
                     <LiveMark field={planFields(ed.plan).exerciseNote(e.id)} active={open}>
                       <Dimmed><NoteBox text={e.note} /></Dimmed>
                     </LiveMark>
+                  ) : null}
+                  {ed.media && opening ? (
+                    <Dimmed>
+                      <ExerciseMedia engine={ed.media.engine} workoutId={ed.media.workoutId} exerciseId={e.id} marks={(setId) => labels[run.member]![e.sets.findIndex((s) => s.id === setId)]} bleed={t.space.sm} />
+                    </Dimmed>
                   ) : null}
                   <View>
                     {run.turns.map((x, i) => (

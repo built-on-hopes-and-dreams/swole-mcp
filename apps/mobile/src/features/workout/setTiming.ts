@@ -35,6 +35,8 @@ export function finishTimedSet(active: ActiveWorkoutStore, now = Date.now()): bo
   haptic('tick');
   void active.actions.logTime(exerciseId, setId, sec, endedAt).then((saved) => {
     if (saved) for (const fn of heard) fn({ exerciseId, setId });
+    // Refused (said on the screen): a set that isn't done has no rest.
+    else workoutTimer.cancelRestFor(setId);
   });
   return true;
 }

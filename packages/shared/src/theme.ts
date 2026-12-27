@@ -255,6 +255,8 @@ export const GLYPH_SLOTS = [
   'globe',
   'avatar.empty',
   'camera',
+  // A video (ADR 0088).
+  'play',
   'plus',
   'more',
   'timer',

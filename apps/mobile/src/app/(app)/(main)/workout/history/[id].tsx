@@ -1,3 +1,4 @@
+import { WorkoutMediaBlock } from '../../../../../features/media/AddMedia';
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
@@ -69,6 +70,7 @@ export default function WorkoutDetail() {
       mode: 'view',
       plan: 'workout',
       actions: null,
+      media: w ? { engine, workoutId: w.id } : undefined,
       medal: (setId: string) => medals.get(setId),
       ranks: ranks ? (setId: string) => ranks.sets.get(setId) : undefined,
       share: share && {
@@ -76,7 +78,7 @@ export default function WorkoutDetail() {
         set: (exerciseInstanceId: string, setId: string) => share({ kind: 'set', exerciseInstanceId, setId }),
       },
     };
-  }, [w, ranks, share]);
+  }, [w, ranks, share, engine]);
 
   if (!w) {
     return (
@@ -126,6 +128,10 @@ export default function WorkoutDetail() {
             <StatStrip stats={supportingStats(stats)} />
           </Card>
         </LiveMark>
+
+        <View style={{ marginTop: t.space.lg }}>
+          <WorkoutMediaBlock engine={engine} workoutId={w.id} all bleed={pageEdge(t)} />
+        </View>
 
         {w.records.length ? (
           <LiveMark field={WORKOUT.records} style={{ marginTop: t.space.lg, gap: t.space.sm }}>

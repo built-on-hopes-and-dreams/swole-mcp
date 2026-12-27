@@ -136,6 +136,11 @@ export const voltGlyphs: GlyphSet = {
       <Circle cx="12" cy="13.5" r="3.5" stroke={color} strokeWidth={2.2} fill="none" />
     </Svg>
   ),
+  play: ({ size = 20, color }) => (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d="M7 4.5l13 7.5-13 7.5z" fill={color} />
+    </Svg>
+  ),
   // A plate ring with a lightning bolt through it: the brand mark for this theme.
   'brand.mark': ({ size = 28, color }) => (
     <Svg width={size} height={size} viewBox="0 0 32 32">

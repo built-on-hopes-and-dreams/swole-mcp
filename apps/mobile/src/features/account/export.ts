@@ -1,11 +1,11 @@
 /**
  * The data export (build spec §11, X-7 / DPDP): every table of the user's own data as one CSV, in
  * registry rank order, with the columns `schema.gen.ts` lists, private tables included (it is their
- * own copy), plus the body photos, zipped for the share sheet. Generic over the registry: a new table
+ * own copy), plus the body photos and the workouts' photos and videos, zipped for the share sheet. Generic over the registry: a new table
  * is exported with no code here. It waits for nothing unsent: the mirror must hold everything, so it
  * syncs first and refuses while changes still wait. RN-free (the share sheet is in share.ts).
  */
-import { FOOD_SOURCES, NUTRIENT_IDS, OWNED_TABLES, SCHEMA, type Order, type TableName } from '@swole/shared';
+import { FOOD_SOURCES, NUTRIENT_IDS, OWNED_TABLES, SCHEMA, type Order, type TableName, type WorkoutMedia } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { utf8 } from '../../lib/zip';
 import { readNotImported, readRuns } from '../health/link';
@@ -46,6 +46,7 @@ records it did not import, with the reason, and its import runs.
 body-photos holds your progress photos as JPEG files, opened with the photo key on the phone that
 made the export (a photo sealed with a key that phone doesn't hold, or one that won't open, is left
 out and counted).
+workout-media holds the photos and videos of your workouts, named by their id in workout_media.csv.
 `;
 
 /**
@@ -78,9 +79,9 @@ export interface ExportTarget {
  * Writes the export's files to `out`, one at a time, so only one table's CSV or one photo is held.
  * `photo` gives a body photo's JPEG, opened with the user's key (downloaded when the phone has no
  * copy), or null when it can't be had. `held`: photos whose delete is held for Undo, left out (row and
- * file) as the screens leave them out. Resolves with how many photos couldn't be included.
+ * file) as the screens leave them out. `media`: the file of a workout's photo or video, the same way. Resolves with how many photos couldn't be included.
  */
-export async function writeExport(engine: Engine, photo: (p: { id: string; keyId: string; storagePath: string }) => Promise<Uint8Array | null>, out: ExportTarget, held: readonly string[]): Promise<{ missingPhotos: number }> {
+export async function writeExport(engine: Engine, photo: (p: { id: string; keyId: string; storagePath: string }) => Promise<Uint8Array | null>, out: ExportTarget, held: readonly string[], media: (m: WorkoutMedia) => Promise<Uint8Array | null>): Promise<{ missingPhotos: number }> {
   const skip = new Set(held);
   const rows = (table: string, order: Order) => engine.read(table, {}, order).filter((r) => table !== 'body_photos' || !skip.has(String(r.id)));
   await out.add('README.txt', utf8(README));
@@ -94,6 +95,11 @@ export async function writeExport(engine: Engine, photo: (p: { id: string; keyId
     // A photo that won't open (damaged, or tampered with) is counted, never the end of the export.
     const bytes = await photo({ id: String(p.id), keyId: String(p.key_id), storagePath: path }).catch(() => null);
     if (bytes) await out.add(`body-photos/${path.slice(path.indexOf('/') + 1)}`, bytes);
+    else missingPhotos++;
+  }
+  for (const { value: m } of engine.aggregates('workout_media', {}, [['created_at', 'asc'], ['id', 'asc']])) {
+    const bytes = await media(m).catch(() => null);
+    if (bytes) await out.add(`workout-media/${m.id}.${m.kind === 'video' ? 'mp4' : 'jpg'}`, bytes);
     else missingPhotos++;
   }
   return { missingPhotos };

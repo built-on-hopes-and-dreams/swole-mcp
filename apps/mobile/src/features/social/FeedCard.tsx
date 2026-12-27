@@ -17,6 +17,7 @@ import { durationOf, headlineOf, supportingStats, workoutStats } from '../workou
 import { STAT_GLYPH, ScoreFace } from '../workout/RecapParts';
 import { ExerciseRail, ScorePanel } from '../workout/WorkoutSummary';
 import { medalWords, perfValueText } from '../performance/present';
+import { PostMedia } from '../media/MediaStrip';
 import { FirstExercises } from './FirstExercises';
 import { nameOf, postDid, postLine, postTitle, setLine, setTypePrefix, sharedPlan } from './present';
 
@@ -162,6 +163,7 @@ export const FeedCard = memo(function FeedCard({ item, units, onCheer, opened = 
   const catalog = usePostCatalog();
   const when = `${ago}${item.edited ? ' · edited' : ''}`;
   const did = postDid(item.share, item.workout);
+  const media = useMemo(() => item.media.map((m) => ({ ...m, owner: item.owner.id, own: null })), [item.media, item.owner.id]);
   return (
     <View style={{ padding: t.space.md, gap: t.space.md, ...cardLook(t) }}>
       <Pressable
@@ -191,6 +193,8 @@ export const FeedCard = memo(function FeedCard({ item, units, onCheer, opened = 
       </Pressable>
       <Pressable onPress={opened ? undefined : go} disabled={opened} accessibilityRole={opened ? undefined : 'button'} accessibilityHint={opened ? undefined : 'Opens the post'} style={({ pressed }) => ({ gap: t.space.sm, opacity: pressed ? 0.7 : 1 })}>
         <PostCover workout={item.workout} share={item.share} units={units} catalog={catalog} caption={item.share?.caption} parts={opened ? COVER_OPENED : COVER_IN_FEED} />
+        {/* Their own taps: each opens full screen. */}
+        <PostMedia items={media} />
         {item.companions.length ? <Label>With {item.companions.map(nameOf).join(', ')}</Label> : null}
       </Pressable>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>

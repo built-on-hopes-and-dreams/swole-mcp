@@ -15,6 +15,7 @@ import { waitLine } from '../live/waitLine';
 import { useFriends, usePrivacy } from './data';
 import { AUDIENCE_GLYPHS, SHARE_KIND_LINES, nameOf } from './present';
 import { usePostCatalog } from './FeedCard';
+import { sharedMediaOf } from '../media/hooks';
 import { ShareComposer, type ShareScope } from './ShareComposer';
 import { useSharesOf } from './shares';
 
@@ -27,7 +28,7 @@ const FALLBACK = { settings: DEFAULT_PRIVACY, minor: false } as const;
 
 export function useShareComposer(w: Workout | null | undefined): ((scope: ShareScope) => void) | undefined {
   const dialog = useDialog();
-  const { shares, library } = useUserScope();
+  const { engine, shares, library } = useUserScope();
   const { profile, units } = useProfile();
   const loaded = usePrivacy().data;
   const privacy = loaded ?? FALLBACK;
@@ -43,7 +44,7 @@ export function useShareComposer(w: Workout | null | undefined): ((scope: ShareS
         ? undefined
         : (scope: ShareScope) =>
             dialog.sheet((close) => (
-              <ShareComposer workout={w} scope={scope} settings={privacy.settings} minor={privacy.minor} provisional={provisional} ownerName={ownerName} shares={shares} units={units} bodyFraction={bodyFraction} counted={library.counted()} catalog={catalog} close={close} />
+              <ShareComposer workout={w} scope={scope} settings={privacy.settings} minor={privacy.minor} provisional={provisional} ownerName={ownerName} shares={shares} units={units} bodyFraction={bodyFraction} counted={library.counted()} catalog={catalog} media={(part) => sharedMediaOf(engine, w.id, part)} close={close} />
             )),
     [w, privacy, provisional, ownerName, shares, unitsKey, bodyFraction, catalog, dialog], // eslint-disable-line react-hooks/exhaustive-deps
   );

@@ -28,7 +28,13 @@ export async function member({ email, password }, how = 'signup') {
       for (const [i, r] of results.entries()) if (r.status !== 'committed') throw new Error(`${commands[i][0]} was not saved: ${JSON.stringify(r)}`);
     },
     /** The API's own routes (friends, posts). */
+    headers,
     api: (method, path, body) => call(method, `${API}${path}`, body, headers),
+    /** A file of a private bucket, as this person: its bytes, or null when it is not theirs to see. */
+    async file(path) {
+      const r = await fetch(`${AUTH}/storage/v1/object/authenticated/${path}`, { headers });
+      return r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+    },
   };
 }
 

@@ -16,20 +16,16 @@ import { decode, encode } from 'base64-arraybuffer';
 import { bytesToHex, hexToBytes } from '@noble/ciphers/utils.js';
 import { PHOTOS, bodyPhotoPath } from '@swole/shared';
 import { onSignOut } from '../../auth/session';
-import { supabase } from '../../auth/supabase';
 import { EngineStoppedError, type Engine } from '../../data/engine';
-import { env } from '../../lib/env';
+import { RETRY_WAITS_S, STORAGE_URL, storageHttp, storageToken } from '../../lib/storage/phone';
 import { notices } from '../../ui/notice/notices';
 import { SNACK_MS, snackbar } from '../../ui/snackbar/snackbar';
 import { keyIdOf } from './crypto';
-import { createPhotoQueue, PHOTO_BUCKET, refusedPhotoIds, settleRefusedRecords, type Http, type PhotoFiles, type PhotoQueue, type UploadItem } from './queue';
+import { createPhotoQueue, PHOTO_BUCKET, refusedPhotoIds, settleRefusedRecords, type PhotoFiles, type PhotoQueue, type UploadItem } from './queue';
 import { createPhotoDeletes, heldPhotoIds, type PhotoDeletes } from './deletes';
 import { createPhotoLock } from './lock';
 import { readPhoto, sweepPhotoFiles, type PhotoKey, type PhotoRead } from './store';
 
-const STORAGE_URL = `${env.supabaseUrl}/storage/v1`;
-/** Waits between upload retries after a failure, seconds: the last repeats. */
-const RETRY_WAITS_S = [5, 30, 120, 600] as const;
 /** Opened photos kept in memory as data URIs (a compare screen shows two, the timeline's tiles a screenful). */
 const OPENED_PHOTOS = 24;
 /** The one file a shared photo is written to: replaced by the next share (the app it went to may read it after the sheet closes). */
@@ -96,19 +92,9 @@ export function photoFiles(owner: string): PhotoFiles {
 
 // ── network ───────────────────────────────────────────────────────────────────
 
-const http: Http = async (method, url, headers, body) => {
-  const res = await fetch(url, { method, headers, body: body as BodyInit | undefined });
-  return { status: res.status, header: (n) => res.headers.get(n), text: () => res.text() };
-};
-
-async function token(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
-}
-
 /** The sealed object from the private bucket (first-party sessions only; agents never can, 2.4). */
 async function download(owner: string, id: string): Promise<Uint8Array | null> {
-  const t = await token();
+  const t = await storageToken();
   if (!t) return null;
   const res = await fetch(`${STORAGE_URL}/object/authenticated/${PHOTO_BUCKET}/${bodyPhotoPath(owner, id)}`, { headers: { authorization: `Bearer ${t}` } });
   return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
@@ -127,8 +113,8 @@ export function photoQueue(engine: Engine): PhotoQueue {
     q = createPhotoQueue({
       owner: engine.owner,
       storageUrl: STORAGE_URL,
-      token,
-      http,
+      token: storageToken,
+      http: storageHttp,
       files: photoFiles(engine.owner),
       drafts: engine.drafts,
       held: () => heldPhotoIds(engine.drafts),

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings`, `away`, `everyday` (updated from build 11), `everyday-12`, `updates` or `install`.
+# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings`, `away`, `everyday` (updated from build 11), `everyday-12`, `updates`, `install` or `media`.
 out="$RUNNER_TEMP/device"
 case "$1" in
   away) node scripts/device/away.mjs "$out/away" ;;
@@ -11,6 +11,7 @@ case "$1" in
     ;;
   updates) node scripts/device/updates.mjs "$out/updates" "$NEXT" ;;
   install) node scripts/device/install.mjs "$out/install" app-2.apk ;;
+  media) node --conditions=@swole/source --import tsx scripts/device/media.mjs "$out/media" ;;
   settings)
     # A page that stopped answering would fail everything after it.
     node scripts/device/back.mjs "$out/back" || exit 1

@@ -9,6 +9,7 @@ import { encode } from 'base64-arraybuffer';
 import type { Engine } from '../../data/engine';
 import { ZipWriter } from '../../lib/zip';
 import { heldPhotoIds } from '../photos/deletes';
+import { mediaBytes } from '../media/service';
 import { photoForExport, photoQueue } from '../photos/service';
 import { ExportNotReady, readyForExport, writeExport } from './export';
 
@@ -25,7 +26,7 @@ export async function shareExport(engine: Engine): Promise<{ missingPhotos: numb
   let missingPhotos: number;
   try {
     const zip = new ZipWriter({ write: async (chunk) => void (await file.write(encode(chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer))) });
-    ({ missingPhotos } = await writeExport(engine, (p) => photoForExport(engine.owner, p), zip, heldPhotoIds(engine.drafts)));
+    ({ missingPhotos } = await writeExport(engine, (p) => photoForExport(engine.owner, p), zip, heldPhotoIds(engine.drafts), (m) => mediaBytes(engine.owner, m)));
     await zip.finish();
   } finally {
     await file.close();

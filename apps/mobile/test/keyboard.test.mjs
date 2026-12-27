@@ -24,6 +24,7 @@ test('a vertical list or scroll view of its own is one that knows about the keyb
   // Each with why it is safe. A new one belongs in Screen, Drawer or KeypadScrollView.
   const own = {
     'features/library/Shelf.tsx': 'sideways',
+    'features/media/MediaStrip.tsx': 'sideways',
     'ui/ChipRow.tsx': 'sideways',
     'ui/PageList.tsx': 'fills a non-scrolling Screen, which ends at the keyboard; in a drawer it ends with KeyboardSpace',
     'ui/duration/captureFlatList.tsx': 'the duration dial',

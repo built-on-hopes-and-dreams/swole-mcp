@@ -1,3 +1,4 @@
+import { WorkoutMediaBlock } from '../../../../features/media/AddMedia';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { AppState, Pressable, View } from 'react-native';
@@ -148,6 +149,7 @@ export default function ActiveWorkout() {
       mode: 'live',
       plan: 'workout',
       actions,
+      media: { engine: scope.engine, workoutId },
       live: { workoutId, complete: actions.completeSet, reset: actions.resetSet, timing: (id, height) => void heights.current.set(id, height), records: scope.liveRecords },
       replace: (id) => router.push({ pathname: '/workout/add', params: { replace: id } }),
       addTo: (id) => router.push({ pathname: '/workout/add', params: { superset: id } }),
@@ -234,6 +236,9 @@ export default function ActiveWorkout() {
               reveal={reveal}
               empty="Empty workout. Add your first exercise."
             />
+            <Dimmed style={{ paddingHorizontal: cardContentInset(t) }}>
+              <WorkoutMediaBlock engine={scope.engine} workoutId={w.id} bleed={cardContentInset(t)} />
+            </Dimmed>
             <Dimmed style={{ paddingHorizontal: t.space.md }}>
               <WorkoutOptions />
             </Dimmed>

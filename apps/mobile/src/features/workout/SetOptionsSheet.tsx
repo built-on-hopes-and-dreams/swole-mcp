@@ -8,6 +8,8 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { useDialog } from '../../ui/dialog/DialogHost';
 import { NoteField } from '../../ui/NoteField';
+import { SetMedia } from '../media/AddMedia';
+import type { PlanEditor } from './PlanContext';
 import type { PlanActions } from './planEdits';
 import { REST_MAX_SEC, formatRestClock } from './format';
 import { DurationField } from '../../ui/DurationField';
@@ -36,6 +38,7 @@ export function SetOptionsSheet({
   actions: a,
   performance,
   counted,
+  media,
   close,
   restDefault,
 }: {
@@ -44,6 +47,8 @@ export function SetOptionsSheet({
   actions: PlanActions;
   /** A completed set's ranks (ADR 0024), and the units to show them in. */
   performance?: { records: StoreApi<LiveRecordsState>; units: ResolvedUnits };
+  /** In a workout: where its photos and videos are kept. */
+  media?: PlanEditor['media'];
   /** The set types the user counts (ADR 0068). */
   counted: CountedSets;
   close: (after?: () => void) => void;
@@ -98,6 +103,7 @@ export function SetOptionsSheet({
         />
       </FormGroup>
       <NoteField label="Note" lines={2} value={s.note} onType={(n) => a.typeSetNote(e.id, s.id, n)} onCommit={(n) => a.setSetNote(e.id, s.id, n)} placeholder="Felt easy, pin 6, spotter…" />
+      {media ? <SetMedia engine={media.engine} target={{ workoutId: media.workoutId, exerciseInstanceId: e.id, setId: s.id }} close={close} /> : null}
     </View>
   );
 

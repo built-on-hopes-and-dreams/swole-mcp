@@ -103,7 +103,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Swole uses your photos to set your profile picture.",
+          "photosPermission": "Swole uses your photos to set your profile picture and to add photos to your workouts.",
           "microphonePermission": false
         }
       ],
@@ -164,7 +164,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Swole uses the camera to scan a friend's QR code, scan food barcodes and labels, and take progress photos, which stay sealed inside the app.",
+          "cameraPermission": "Swole uses the camera to scan a friend's QR code, scan food barcodes and labels, take photos of your workouts, and take progress photos, which stay sealed inside the app.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

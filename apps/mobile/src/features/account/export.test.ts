@@ -8,9 +8,9 @@ import { addNotImported } from '../health/link';
 import { ExportNotReady, csvCell, readyForExport, tableCsv, writeExport } from './export';
 
 /** The export's files, collected in order. */
-async function exportEntries(engine: Parameters<typeof writeExport>[0], photo: Parameters<typeof writeExport>[1], held: readonly string[] = []) {
+async function exportEntries(engine: Parameters<typeof writeExport>[0], photo: Parameters<typeof writeExport>[1], held: readonly string[] = [], media: Parameters<typeof writeExport>[4] = async () => null) {
   const entries: { name: string; data: Uint8Array }[] = [];
-  const { missingPhotos } = await writeExport(engine, photo, { add: async (name, data) => void entries.push({ name, data }) }, held);
+  const { missingPhotos } = await writeExport(engine, photo, { add: async (name, data) => void entries.push({ name, data }) }, held, media);
   return { entries, missingPhotos };
 }
 
@@ -61,6 +61,18 @@ test('body photos are added by their stored file; one that cannot be had is coun
     );
   const { entries, missingPhotos } = await exportEntries(engine, async (p) => (p.storagePath.includes(ids[0]!) && p.keyId === 'k1' ? new Uint8Array([1, 2, 3]) : null));
   assert.deepEqual(entries.filter((e) => e.name.startsWith('body-photos/')).map((e) => [e.name, [...e.data]]), [[`body-photos/${ids[0]}.jpg`, [1, 2, 3]]]);
+  assert.equal(missingPhotos, 1);
+});
+
+test("a workout's photos and videos are added by their id; one that cannot be had is counted", async () => {
+  const { engine } = testEngine(ME);
+  await engine.run('start_workout', { name: 'Push' });
+  const workoutId = String(engine.read('workouts')[0]!.id);
+  const [video, photo] = [randomUUID(), randomUUID()];
+  await engine.run('add_workout_media', { mediaId: video, workoutId, kind: 'video', width: 720, height: 1280, durationMs: 9000 });
+  await engine.run('add_workout_media', { mediaId: photo, workoutId, kind: 'photo', width: 1200, height: 1600 });
+  const { entries, missingPhotos } = await exportEntries(engine, async () => null, [], async (m) => (m.id === video ? new Uint8Array([4, 5]) : null));
+  assert.deepEqual(entries.filter((e) => e.name.startsWith('workout-media/')).map((e) => [e.name, [...e.data]]), [[`workout-media/${video}.mp4`, [4, 5]]]);
   assert.equal(missingPhotos, 1);
 });
 

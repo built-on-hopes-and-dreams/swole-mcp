@@ -1,0 +1,195 @@
+/**
+ * The uploads of a workout's photos and videos (ADR 0088). The row is written when one is added; this
+ * makes a video small and sends the files afterwards, then says they arrived (`finish_workout_media_upload`).
+ * It is separate from the command outbox, so a large file never holds up a sync; it does nothing while a
+ * workout runs, so logging never waits for it; and it picks up where it stopped however the app ended.
+ * RN-free: the phone passes its files, encoder, HTTP and session (service.ts); tests pass fakes.
+ */
+import { WORKOUT_MEDIA, WORKOUT_MEDIA_BUCKET, workoutMediaPath, type CommandInput, type CommandName, type WorkoutMedia, type WorkoutMediaKind } from '@swole/shared';
+import { removeUploaded, tusUpload, type Http } from '../../lib/storage/tus';
+
+/** What is left to do, by media id, in one phone-only draft (engine.drafts): kind and id. */
+export const MEDIA_JOBS = { kind: 'workout-media', id: 'jobs' } as const;
+
+export interface MediaJob {
+  kind: WorkoutMediaKind;
+  /** The stretch of the picked video to keep; the original waits beside it until that is made. Null for a photo, and once made. */
+  cut: { startMs: number; endMs: number } | null;
+  /** Where each file's upload got to. */
+  urls: { full?: string; thumb?: string };
+  sent: ('full' | 'thumb')[];
+  /** The phone could not make it (a video it can't read): it waits for Try again or a delete. */
+  failed: boolean;
+  /** Its row went (with its workout, say) at this time; what is here is kept as long as the bucket keeps its files. */
+  goneAt: number | null;
+}
+export type MediaJobs = Record<string, MediaJob>;
+
+/** A workout deleted with its photos can come back this long (the table's own rule for the files in the bucket). */
+export const GONE_KEEP_MS = 7 * 86_400_000;
+
+export const mediaFile = (id: string, file: WorkoutMediaKind | 'thumb' | 'original') => (file === 'original' ? `${id}.original` : workoutMediaPath('', id, file).slice(1));
+
+/** The files of this user's photos and videos on this phone, by name (mediaFile). */
+export interface MediaFiles {
+  size(name: string): number | null;
+  read(name: string, offset: number, length: number): Promise<Uint8Array>;
+  remove(name: string): void;
+  /** Uploaded: from now on Android may clear it when the phone runs out of room. */
+  release(name: string): void;
+}
+
+export interface MediaQueueDeps {
+  owner: string;
+  /** `${supabaseUrl}/storage/v1`. */
+  storageUrl: string;
+  token: () => Promise<string | null>;
+  http: Http;
+  files: MediaFiles;
+  /** Makes `to` from `from`; rejects when the phone can't read or write the video, leaving no `to`. */
+  shrink: (from: string, to: string, cut: { startMs: number; endMs: number }) => Promise<unknown>;
+  drafts: { get<T>(kind: string, id: string): T | null; put(kind: string, id: string, value: unknown): void };
+  row: (id: string) => WorkoutMedia | null;
+  /** Its add was refused by the server and still waits under "Couldn't sync". */
+  refused: (id: string) => boolean;
+  run: <N extends CommandName>(name: N, input: CommandInput<N>) => Promise<unknown>;
+  /** A workout is running. */
+  busy: () => boolean;
+  now: () => number;
+}
+
+export interface MediaQueue {
+  jobs(): MediaJobs;
+  add(id: string, job: Pick<MediaJob, 'kind' | 'cut'>): void;
+  retry(id: string): void;
+  /** Deletes one's files here and in the bucket, and whatever was left to do for it. */
+  drop(id: string, kind: WorkoutMediaKind): Promise<void>;
+  /** Does what is left, one at a time. 'waiting' when something should be tried again later, 'held' when a workout started. */
+  run(): Promise<'done' | 'waiting' | 'held'>;
+}
+
+export function createMediaQueue(d: MediaQueueDeps): MediaQueue {
+  const jobs = (): MediaJobs => d.drafts.get<MediaJobs>(MEDIA_JOBS.kind, MEDIA_JOBS.id) ?? {};
+  const save = (id: string, next: Partial<MediaJob> | null) => {
+    const all = { ...jobs() };
+    if (next === null) delete all[id];
+    else if (all[id]) all[id] = { ...all[id]!, ...next };
+    else return;
+    d.drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, all);
+  };
+  const local = (id: string, kind: WorkoutMediaKind) => [mediaFile(id, 'original'), mediaFile(id, kind), mediaFile(id, 'thumb')];
+  const auth = async () => {
+    const token = await d.token();
+    return token ? { http: d.http, storageUrl: d.storageUrl, headers: { authorization: `Bearer ${token}` } } : null;
+  };
+  let running: Promise<'done' | 'waiting' | 'held'> | null = null;
+
+  async function one(id: string, job: MediaJob): Promise<'done' | 'waiting' | 'held'> {
+    const full = mediaFile(id, job.kind);
+    if (job.cut) {
+      const original = mediaFile(id, 'original');
+      try {
+        await d.shrink(original, full, job.cut);
+      } catch {
+        save(id, { failed: true });
+        return 'done';
+      }
+      save(id, { cut: null });
+      d.files.remove(original);
+    }
+    for (const which of ['thumb', 'full'] as const) {
+      const left = jobs()[id];
+      if (!left) return 'done';
+      if (left.sent.includes(which)) continue;
+      const name = which === 'thumb' ? mediaFile(id, 'thumb') : full;
+      const size = d.files.size(name);
+      if (size === null) {
+        save(id, { failed: true });
+        return 'done';
+      }
+      const to = await auth();
+      if (!to) return 'waiting';
+      const { result } = await tusUpload(
+        to,
+        { bucket: WORKOUT_MEDIA_BUCKET, path: workoutMediaPath(d.owner, id, which === 'thumb' ? 'thumb' : job.kind), contentType: which === 'full' && job.kind === 'video' ? 'video/mp4' : 'image/jpeg', size, read: (at, n) => d.files.read(name, at, n) },
+        { url: left.urls[which] ?? null, created: (url) => save(id, { urls: { ...jobs()[id]?.urls, [which]: url } }), stop: () => !jobs()[id] || d.busy() },
+      );
+      if (result === 'waiting') return 'waiting';
+      if (result === 'stopped') return jobs()[id] ? 'held' : 'done';
+      save(id, { sent: [...(jobs()[id]?.sent ?? []), which] });
+    }
+    if (!d.row(id)) return 'done';
+    await d.run('finish_workout_media_upload', { mediaId: id });
+    save(id, null);
+    d.files.release(full);
+    d.files.release(mediaFile(id, 'thumb'));
+    return 'done';
+  }
+
+  async function drain(): Promise<'done' | 'waiting' | 'held'> {
+    let result: 'done' | 'waiting' = 'done';
+    for (const id of Object.keys(jobs())) {
+      if (d.busy()) return 'held';
+      const job = jobs()[id];
+      if (!job) continue;
+      if (!d.row(id)) {
+        if (d.refused(id)) continue;
+        if (job.goneAt === null) save(id, { goneAt: d.now() });
+        else if (d.now() - job.goneAt > GONE_KEEP_MS) await drop(id, job.kind);
+        continue;
+      }
+      if (job.goneAt !== null) save(id, { goneAt: null });
+      if (job.failed) continue;
+      try {
+        const r = await one(id, job);
+        if (r === 'held') return 'held';
+        if (r === 'waiting') result = 'waiting';
+      } catch {
+        // No connection, or a server error.
+        result = 'waiting';
+      }
+    }
+    return result;
+  }
+
+  async function drop(id: string, kind: WorkoutMediaKind): Promise<void> {
+    const job = jobs()[id];
+    save(id, null);
+    for (const name of local(id, kind)) d.files.remove(name);
+    // Uploaded files go with the row, on the server; what a stopped upload left goes from here.
+    if (!job || (!job.urls.full && !job.urls.thumb)) return;
+    const to = await auth();
+    if (!to) return;
+    for (const which of ['full', 'thumb'] as const)
+      if (job.urls[which]) await removeUploaded(to, WORKOUT_MEDIA_BUCKET, workoutMediaPath(d.owner, id, which === 'thumb' ? 'thumb' : kind), job.urls[which]!);
+  }
+
+  return {
+    jobs,
+    add(id, job) {
+      d.drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, { ...jobs(), [id]: { ...job, urls: {}, sent: [], failed: false, goneAt: null } satisfies MediaJob });
+    },
+    retry: (id) => save(id, { failed: false }),
+    drop,
+    run() {
+      running ??= drain().finally(() => {
+        running = null;
+      });
+      return running;
+    },
+  };
+}
+
+/** The stretch a video keeps: from `startMs`, at most the longest a video may be. */
+export function cutOf(durationMs: number, startMs = 0): { startMs: number; endMs: number } {
+  const max = WORKOUT_MEDIA.videoSec * 1000;
+  const start = Math.max(0, Math.min(startMs, durationMs - Math.min(max, durationMs)));
+  return { startMs: Math.round(start), endMs: Math.round(Math.min(durationMs, start + max)) };
+}
+
+/** How large a picture is once its short or long side is brought down to a limit; never larger than it was, and even (video needs it). */
+export function sizeWithin(w: number, h: number, limit: { short?: number; long?: number }): { width: number; height: number } {
+  const scale = Math.min(1, limit.short ? limit.short / Math.min(w, h) : 1, limit.long ? limit.long / Math.max(w, h) : 1);
+  const even = (n: number) => Math.max(2, Math.round((n * scale) / 2) * 2);
+  return { width: even(w), height: even(h) };
+}

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { perfMetric, setName, type PerfRank, type ResolvedUnits, type SetTypeId, type WorkoutExercise } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -58,6 +59,7 @@ export function SetPerformanceSheet({
   ranks,
   units,
   close,
+  media,
   onShare,
 }: {
   exercise: Pick<WorkoutExercise, 'name' | 'display'>;
@@ -66,6 +68,8 @@ export function SetPerformanceSheet({
   ranks: readonly PerfRank[];
   units: ResolvedUnits;
   close: (after?: () => void) => void;
+  /** Your own finished set: its photos and videos (ADR 0088). */
+  media?: ReactNode;
   /** Your own finished set: share it with friends (ADR 0029). */
   onShare?: () => void;
 }) {
@@ -74,6 +78,7 @@ export function SetPerformanceSheet({
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker={e.name} glyph="trophy" title={setName(type, label)} />
       {ranks.length ? <SetPerformance ranks={ranks} exercise={e} units={units} /> : null}
+      {media}
       {onShare ? <GhostButton label="Share this set" glyph="share" onPress={onShare} /> : null}
       <GhostButton label="Done" tone="accent" solid onPress={() => close()} style={{ marginTop: t.space.sm }} />
     </View>

@@ -9,6 +9,7 @@ import { supabase } from '../auth/supabase';
 import { startSync } from '../data/open';
 import { appForeground, supabaseLiveTransport } from '../data/liveSupabase';
 import { startPhotoQueue } from '../features/photos/service';
+import { startMediaQueue } from '../features/media/service';
 import { startHealthSync } from '../features/health/service';
 import { registerBackgroundTask } from '../features/background/task';
 import { endLifestyleSession } from '../features/lifestyle/session';
@@ -26,6 +27,8 @@ export const scopeServices: ScopeServices = {
     const stopSync = startSync(engine);
     // Progress photos upload on their own queue, beside the outbox (lifestyle 2.4).
     const stopPhotos = startPhotoQueue(engine);
+    // A workout's own photos and videos, once no workout is running (ADR 0088).
+    const stopMedia = startMediaQueue(engine);
     // Health Connect or Apple Health: an import on every foreground, writes after changes (lifestyle 2.8).
     const stopHealth = startHealthSync(engine);
     // The OS wakes the app now and then for the signed-in user (stacks, imports, reminders, a sync).
@@ -33,6 +36,7 @@ export const scopeServices: ScopeServices = {
     return () => {
       endLifestyleSession();
       stopHealth();
+      stopMedia();
       stopPhotos();
       stopSync();
     };

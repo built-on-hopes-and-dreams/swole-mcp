@@ -9,7 +9,8 @@ import { testEngine } from '../../../test/node-sqlite';
 import { checkKeySetup, discardUnkeptNaming, nameNewPhotoKey, otherKeyNamed, restorePhotoKey, type KeySetupEngine } from './keySetup';
 
 const OWNER_ID = '00000000-0000-4000-8000-0000000000b7';
-import { createPhotoQueue, refusedPhotoIds, settleRefusedRecords, WATCHED_DRAFT, type Http, type Refusal } from './queue';
+import { createPhotoQueue, refusedPhotoIds, settleRefusedRecords, WATCHED_DRAFT, type Refusal } from './queue';
+import type { Http } from '../../lib/storage/tus';
 
 /** A phone and the server's one photo_keys row: run writes the mirror at once (optimistic) and queues; sync pushes then pulls. */
 function fakeEngine(o: { offline?: boolean; slow?: boolean } = {}) {

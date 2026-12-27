@@ -30,6 +30,7 @@ import { styleOf, typeName } from '../exercises/progression';
 import { useDurationPopover } from '../../ui/duration/DurationPopover';
 import { CHECK_W, ColumnHeader, INDEX_W, ROW_GAP, ROW_H, ROW_RIM, SET_GAP, SetRow, hasEndColumn } from './SetRow';
 import { haptic } from '../../lib/haptics';
+import { AddMedia, ExerciseMedia } from '../media/AddMedia';
 import { TimeSetAction } from './TimeSetAction';
 
 /**
@@ -199,6 +200,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   const done = e.sets.filter((s) => s.doneAt).length;
   const bodyH = useSharedValue(0);
   const labels = useMemo(() => setLabels(e.sets), [e.sets]);
+  const markOf = useCallback((setId: string) => labels[e.sets.findIndex((s) => s.id === setId)], [labels, e.sets]);
   const endColumn = hasEndColumn(ed);
   const card = useRef<ComponentRef<typeof View>>(null);
   const reveal = useRevealAbovePad();
@@ -285,6 +287,7 @@ export const ExerciseCard = memo(function ExerciseCard({
               </View>
               <IconAction glyph="note" label={noteOpen ? 'Hide note' : 'Note'} active={noteOpen} onPress={() => setNoteOpen((v) => !v)} />
               <TimeSetAction exercise={e} bodyHeight={() => bodyH.value} />
+              {ed.media ? <AddMedia engine={ed.media.engine} target={{ workoutId: ed.media.workoutId, exerciseInstanceId: e.id, setId: null }} as="icon" /> : null}
               <IconAction glyph="link" label="Superset" onPress={superset} />
               <IconAction glyph="trend" label="Progression" active={!!pref?.progression} onPress={() => openRule(e.exerciseId)} />
               <View ref={more.ref} collapsable={false}>
@@ -309,6 +312,7 @@ export const ExerciseCard = memo(function ExerciseCard({
           ) : ed.share ? (
             <View style={{ flexDirection: 'row', gap: t.space.sm, paddingLeft: INDEX_W + ROW_GAP, zIndex: 1 }}>
               <IconAction glyph="share" label="Share this exercise" onPress={() => ed.share!.exercise(e.id)} />
+              {ed.media ? <AddMedia engine={ed.media.engine} target={{ workoutId: ed.media.workoutId, exerciseInstanceId: e.id, setId: null }} as="icon" /> : null}
             </View>
           ) : null}
 
@@ -331,6 +335,12 @@ export const ExerciseCard = memo(function ExerciseCard({
             <LiveMark field={planFields(ed.plan).exerciseNote(e.id)} active={open}>
               <NoteBox text={e.note} />
             </LiveMark>
+          ) : null}
+
+          {ed.media ? (
+            <Dimmed>
+              <ExerciseMedia engine={ed.media.engine} workoutId={ed.media.workoutId} exerciseId={e.id} marks={markOf} bleed={t.space.sm} />
+            </Dimmed>
           ) : null}
 
           <View>

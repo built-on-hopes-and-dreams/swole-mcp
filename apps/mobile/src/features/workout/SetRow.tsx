@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { UNITS, inSentence, setName, setType, type MetricId, type ResolvedUnits, type SetTypeId, type UnitId, type WorkoutExercise, type WorkoutSet } from '@swole/shared';
 import { Glyph, useTheme } from '../../theme/ThemeProvider';
@@ -28,6 +28,7 @@ import { useUserScope } from '../../user/UserScope';
 import { useStore } from 'zustand';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { NO_LIVE_RECORDS } from '../performance/live';
+import { SetMedia } from '../media/AddMedia';
 import { SetPerformanceSheet } from '../performance/SetPerformance';
 
 /** The set number's column, which the cards' and the header's own first column lines up with; the check is as wide as it is high; one gap between everything in a row. */
@@ -152,15 +153,24 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
     if (locked) perfLap(`tick:${s.id}`, 'tick: row shows done', true);
   }, [locked, s.id]);
 
+  // A second tap before the first is saved and drawn would tick it again, and start its rest over.
+  const ticking = useRef(false);
   const toggle = async () => {
     if (!live) return;
     if (!locked) {
+      if (ticking.current) return;
       // Ticking the set that is being timed stops its clock: the time on it is what was done.
       if (workoutTimer.get()?.set?.setId === s.id && finishTimedSet(activeWorkout)) return;
       perfStart(`tick:${s.id}`);
       haptic('tick');
       // What follows the tick reads the workout with it in, so it waits for the save.
-      void live.complete(e.id, s.id).then((saved) => saved && onDone());
+      ticking.current = true;
+      void live
+        .complete(e.id, s.id)
+        .then((saved) => (saved ? onDone() : workoutTimer.cancelRestFor(s.id)))
+        .finally(() => {
+          ticking.current = false;
+        });
       perfLap(`tick:${s.id}`, 'tick: store updated');
       // The set's rest starts the moment it is ticked; it replaces whatever timer was running but a set's own clock.
       if (s.restSec) workoutTimer.rest(live.workoutId, s.restSec, { exerciseId: e.id, setId: s.id });
@@ -183,9 +193,9 @@ export const SetRow = memo(function SetRow({ label, set: s, exercise: e, units, 
     const performance = live && s.doneAt ? { records: live.records, units } : undefined;
     // This row doesn't redraw for its neighbours, so the exercise as it is now comes from the plan: its sets name this one.
     const now = ed.exercises?.().find((x) => x.id === e.id) ?? e;
-    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={now} set={s} actions={a} performance={performance} counted={library.counted()} close={close} restDefault={restDefault} />);
+    if (a) dialog.sheet((close) => <SetOptionsSheet exercise={now} set={s} actions={a} performance={performance} counted={library.counted()} media={ed.media} close={close} restDefault={restDefault} />);
     else if (viewRanks || share)
-      dialog.sheet((close) => <SetPerformanceSheet exercise={e} type={s.type} label={label} ranks={viewRanks ?? []} units={units} close={close} onShare={share && (() => close(share))} />);
+      dialog.sheet((close) => <SetPerformanceSheet exercise={e} type={s.type} label={label} ranks={viewRanks ?? []} units={units} close={close} media={ed.media && <SetMedia engine={ed.media.engine} target={{ workoutId: ed.media.workoutId, exerciseInstanceId: e.id, setId: s.id }} close={close} />} onShare={share && (() => close(share))} />);
   };
   // Your own finished set can be shared from its detail, ranked or not (ADR 0029).
   const share = ed.mode === 'view' && s.doneAt && ed.share ? () => ed.share!.set(e.id, s.id) : undefined;

@@ -1,3 +1,4 @@
+import { WorkoutMediaBlock } from '../../../../../features/media/AddMedia';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -49,7 +50,7 @@ export default function Recap() {
   const notice = useActiveWorkout((s) => s.finishNotice);
   const foreign = useWorkoutForeignVersion(id);
   const share = useShareComposer(w);
-  const { marks } = useUserScope();
+  const { engine, marks } = useUserScope();
   const insets = useSafeAreaInsets();
   const agent = useLiveMarkView(marks, 'workouts', id);
   const prev = usePreviousTemplateWorkout(w);
@@ -116,6 +117,8 @@ export default function Recap() {
             </LiveMark>,
             false,
           )}
+
+          {block(<WorkoutMediaBlock engine={engine} workoutId={w.id} all bleed={t.space.md} />)}
 
           {w.endedAt ? block(<FuelStrip startedAt={w.startedAt} endedAt={w.endedAt} units={units} />) : null}
 
