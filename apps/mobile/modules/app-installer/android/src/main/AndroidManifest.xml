@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Lets the app hand Android a new build of itself; Android still asks the user every time. -->
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <application>
+    <receiver android:name="com.swolemcp.appinstaller.InstallStatusReceiver" android:exported="false" />
+    <!-- Only Android itself sends this one, to the app that was replaced. -->
+    <receiver android:name="com.swolemcp.appinstaller.UpdatedReceiver" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

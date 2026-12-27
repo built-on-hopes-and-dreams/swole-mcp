@@ -5,7 +5,7 @@ import { Masthead } from '../../ui/Masthead';
 import { ProgressBar } from '../../ui/ProgressBar';
 import { Screen } from '../../ui/Screen';
 import { Body, Display } from '../../ui/Text';
-import { News, UpdateButton } from './UpdateOffer';
+import { InstallLine, News, UpdateButton } from './UpdateOffer';
 import { UpdatesHost } from './phone';
 import type { Offer } from './updater';
 import { useHeld } from './useUpdates';
@@ -48,6 +48,7 @@ function Held({ offer }: { offer: Offer }) {
             <Body tone="muted">This version no longer works with Swole's server. Everything you logged is still on this phone.</Body>
           </View>
           {offer.kind === 'downloading' ? <ProgressBar value={offer.progress} accessibilityLabel="Getting the update" /> : null}
+          {offer.kind === 'install' ? <InstallLine /> : null}
           {offer.kind === 'install' ? <News entries={newIn(offer.release.whatsNew)} /> : null}
         </View>
       </Screen>

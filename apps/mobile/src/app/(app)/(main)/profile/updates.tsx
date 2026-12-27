@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { useStore } from 'zustand';
 import { seenNews, buildNumber, updater } from '../../../../features/updates/phone';
-import { News, UpdateButton } from '../../../../features/updates/UpdateOffer';
+import { InstallLine, News, UpdateButton } from '../../../../features/updates/UpdateOffer';
 import { useOffer } from '../../../../features/updates/useUpdates';
 import { newIn, WHATS_NEW } from '../../../../features/updates/whatsNew';
 import { stateWords, versionText } from '../../../../features/updates/words';
@@ -31,6 +31,7 @@ export default function UpdatesScreen() {
             <Body weight="700" accessibilityLiveRegion="polite">{stateWords(offer, { checking, checkFailed, checkedAt })}</Body>
             <Label>{`This version: ${versionText(appVersion(), buildNumber())}`}</Label>
             {offer?.kind === 'downloading' ? <ProgressBar value={offer.progress} accessibilityLabel="Getting the update" /> : null}
+            {offer?.kind === 'install' ? <InstallLine /> : null}
           </GroupRow>
         </FormGroup>
         <News entries={[...news, ...WHATS_NEW]} />

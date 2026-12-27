@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SYNC_PROTOCOL, appReleaseSchema, type AppRelease } from '@swole/shared';
 import { LOOK_AGAIN_MS, LOOK_AGAIN_OUTDATED_MS, barOf, createUpdater, heldBy, offerOf } from './updater';
+import { createInstaller } from './installer';
 import { WHATS_NEW, newIn } from './whatsNew';
 import { actionOf, barWords, stateWords } from './words';
 
@@ -123,4 +124,37 @@ test('what is new: valid, newest first, and a release shows only what this app l
   assert.ok(WHATS_NEW.length > 0);
   const top = WHATS_NEW[0]!;
   assert.deepEqual(newIn([{ ...top, id: top.id + 2 }, { ...top, id: top.id + 1 }, top]).map((e) => e.id), [top.id + 2, top.id + 1]);
+});
+
+test('installing: the button follows the download, a workout holds it back, and a No to Android is not a failure', async () => {
+  let busy = false;
+  let answer: { code: string } | null = null;
+  const cleared: string[] = [];
+  const done: string[] = [];
+  const i = createInstaller({
+    download: async (r, p) => (p(0.4), assert.equal(actionOf({ kind: 'install', release: r }, false, i.getState()).label, 'Downloading, 40%'), `/swole-${r.build}.apk`),
+    install: async (path) => {
+      if (answer) throw answer;
+      done.push(path);
+    },
+    clear: async () => void cleared.push('cleared'),
+    busy: () => busy,
+  });
+  const label = () => actionOf({ kind: 'install', release: release(13) }, busy, i.getState()).label;
+  assert.equal(label(), 'Install, 120 MB');
+  busy = true;
+  await i.start(release(13));
+  assert.deepEqual(done, []);
+  assert.equal(label(), 'After this workout');
+  busy = false;
+  answer = { code: 'ERR_CANCELLED' };
+  await i.start(release(13));
+  assert.equal(label(), 'Install, 120 MB');
+  answer = { code: 'ERR_DAMAGED' };
+  await i.start(release(13));
+  assert.equal(label(), 'Try again');
+  assert.deepEqual(cleared, ['cleared']);
+  answer = null;
+  await i.start(release(13));
+  assert.deepEqual(done, ['/swole-13.apk']);
 });

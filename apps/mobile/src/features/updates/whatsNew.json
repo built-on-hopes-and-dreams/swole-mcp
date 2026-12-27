@@ -1,5 +1,12 @@
 [
   {
+    "id": 2,
+    "date": "2026-12-27",
+    "items": [
+      "New versions download and install from inside the app"
+    ]
+  },
+  {
     "id": 1,
     "date": "2026-12-27",
     "items": [

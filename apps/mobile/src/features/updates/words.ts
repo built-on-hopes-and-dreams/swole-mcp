@@ -1,4 +1,5 @@
 import type { AppRelease } from '@swole/shared';
+import type { InstallState } from './installer';
 import type { Bar, Offer, UpdatesState } from './updater';
 
 /** A build's file in megabytes, as phones count them. */
@@ -28,11 +29,14 @@ export function stateWords(offer: Offer | null, s: Pick<UpdatesState, 'checking'
 }
 
 /** The one button for an offer. During a workout both wait: a restart or an install would cut into it. */
-export function actionOf(offer: Offer | null, workout: boolean): { label: string; off: boolean } {
+export function actionOf(offer: Offer | null, workout: boolean, install: InstallState = { step: 'idle' }): { label: string; off: boolean } {
   if (!offer) return { label: 'Check for updates', off: false };
   if (offer.kind === 'downloading') return { label: 'Getting the update', off: true };
+  if (offer.kind === 'install' && install.step === 'downloading') return { label: `Downloading, ${Math.round(install.progress * 100)}%`, off: true };
+  if (offer.kind === 'install' && install.step === 'installing') return { label: 'Installing', off: true };
   if (workout) return { label: 'After this workout', off: true };
-  return offer.kind === 'restart' ? { label: 'Restart', off: false } : { label: `Download, ${sizeText(offer.release.apk.size)}`, off: false };
+  if (offer.kind === 'restart') return { label: 'Restart', off: false };
+  return { label: install.step === 'failed' ? 'Try again' : `Install, ${sizeText(offer.release.apk.size)}`, off: false };
 }
 
 export const versionText = (version: string, build: number) => `${version} (${build})`;

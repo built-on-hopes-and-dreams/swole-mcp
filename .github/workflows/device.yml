@@ -77,7 +77,9 @@ jobs:
         id: built
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: app.apk
+          path: |
+            app.apk
+            app-2.apk
           key: device-apk-${{ hashFiles('apps/mobile/**', '!apps/mobile/node_modules/**', 'packages/shared/**', '!packages/shared/node_modules/**', 'package-lock.json', 'patches/**', 'data/exercises/**') }}
       # Its updates come from this machine (scripts/device/releases.mjs), never from Expo.
       - name: Android project
@@ -98,10 +100,17 @@ jobs:
         run: |
           ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/app.apk"
+          # And the build after it, the same app with a higher number, for the updates round to install over the first.
+          grep -qE '^ *versionCode 1$' app/build.gradle
+          sed -i -E 's/^( *)versionCode 1$/\1versionCode 2/' app/build.gradle
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/app-2.apk"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.built.outputs.cache-hit != 'true'
         with:
-          path: app.apk
+          path: |
+            app.apk
+            app-2.apk
           key: ${{ steps.built.outputs.cache-primary-key }}
       - name: Size of the app and its largest parts
         run: |
