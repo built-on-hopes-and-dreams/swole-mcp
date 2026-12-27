@@ -9,6 +9,7 @@ case "$1" in
     node scripts/device/update.mjs "$out/update" || exit 1
     node scripts/device/everyday.mjs "$out/everyday"
     ;;
+  advance) node scripts/device/advance.mjs "$out/advance" ;;
   settings)
     # A page that stopped answering would fail everything after it.
     node scripts/device/back.mjs "$out/back" || exit 1
