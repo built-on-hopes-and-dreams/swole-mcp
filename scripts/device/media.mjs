@@ -50,25 +50,25 @@ check(readsPlace(f('photo.jpg')) && readsPlace(f('set.mp4')), 'the files say whe
 function readsPlace(file) {
   return /12[.\s]/.test(run('exiftool', '-n', '-GPSLatitude', '-GPSCoordinates', '-LocationInformation', file));
 }
-sh('mkdir', '-p', '/sdcard/DCIM/Camera');
-const gallery = (name) => {
-  push(f(name), `/sdcard/DCIM/Camera/${name}`);
+/** As a camera app keeps one: a row in the phone's media list, then its bytes. A file only copied in stays marked as unfinished, and the phone's picker leaves it out. */
+const gallery = async (name) => {
+  const [kind, type] = name.endsWith('.jpg') ? ['images', 'image/jpeg'] : ['video', 'video/mp4'];
+  const uri = `content://media/external/${kind}/media`;
+  push(f(name), `/data/local/tmp/${name}`);
+  const row = () => sh(`content query --uri ${uri} --projection _id --where "_display_name='${name}'"`).match(/_id=(\d+)/)?.[1];
+  // Refused until the phone has its storage ready, a while after it started.
+  for (let i = 0; !row(); i++) {
+    if (i === 30) throw new Error(`the phone's media list takes no ${name}`);
+    if (i) await wait(2000);
+    sh(`content insert --uri ${uri} --bind _display_name:s:${name} --bind mime_type:s:${type} --bind relative_path:s:DCIM/Camera || true`);
+  }
+  const id = row();
+  sh(`content write --uri ${uri}/${id} < /data/local/tmp/${name}`);
 };
-for (const name of ['photo.jpg', 'set.mp4', 'long.mp4']) gallery(name);
-// A pushed file stays marked as unfinished, which the phone's own picker leaves out, until its whole storage is scanned.
-const indexed = () =>
-  ['images', 'video'].flatMap((k) =>
-    sh('content', 'query', '--uri', `content://media/external/${k}/media`, '--projection', '_display_name:is_pending')
-      .split('\n')
-      .filter((l) => /is_pending=0/.test(l))
-      .map((l) => l.match(/_display_name=([^,]+)/)?.[1]),
-  );
-for (let i = 0; indexed().length < 3; i++) {
-  if (i === 20) throw new Error(`the phone's gallery only has ${indexed().join(', ') || 'nothing'}`);
-  sh('content', 'call', '--uri', 'content://media', '--method', 'scan_volume', '--arg', 'external_primary');
-  await wait(3000);
-}
-console.log(`the gallery has ${indexed().join(', ')}`);
+for (const name of ['photo.jpg', 'set.mp4', 'long.mp4']) await gallery(name);
+const indexed = () => ['images', 'video'].flatMap((k) => sh(`content query --uri content://media/external/${k}/media --projection _display_name:is_pending:duration`).match(/_display_name=.*/g) ?? []);
+await wait(3000);
+console.log(`the gallery has ${indexed().join(' | ')}`);
 // The picker keeps a copy of that list and brings it up to date as it opens: opened by itself first, so that it is there when the app asks.
 setUp();
 for (let i = 1; ; i++) {
