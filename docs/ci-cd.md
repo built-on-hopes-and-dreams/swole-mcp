@@ -20,9 +20,10 @@ arm64). Run that round again. Any other fatal signal is a fault of the app.
 | Step | Script | Does |
 |---|---|---|
 | Keys | `deploy:check` | names every missing key at once, before anything is touched |
+| App settings | `deploy:app-settings` | writes Expo's `preview` variables if they differ. First, so a refusal stops the deploy while the live server still answers the installed app |
 | Database | `deploy:db` | a private, checked backup before a migration that moves or drops stored data, or changes how it is deleted (below) → `supabase db push --include-seed` (migrations and seeds it doesn't have) → `config push` (auth settings from `supabase/config.toml`, Site URL = Render's address) → edge functions |
 | API | `deploy:api` | makes Render's service what `render.yaml` says (branch, auto-deploy, variables) → deploys this exact commit if the API or a variable changed since the one that is **live**, or the last deploy failed → waits until it is live and `/health/database` says it reaches its database (one that doesn't is deployed again) |
-| App | `deploy:mobile` | writes Expo's `preview` variables → an EAS cloud build (APK) if native code changed, else an over-the-air update |
+| App | `deploy:mobile` | an EAS cloud build (APK) if native code changed, else an over-the-air update |
 | Exercise photos | `deploy:photos` | copies the ones the bucket lacks (about 865 the first time). Last, so a slow source holds nothing back; if some fail, the next run copies the rest |
 
 Every step looks at what is there and does only what is missing, so a failed run is fixed by running it again, and the next merge catches up on whatever a failed one left.
@@ -73,7 +74,7 @@ All six go in one place, once: GitHub → this repo → **Settings** → **Envir
 
 **`EXPO_TOKEN`** · expo.dev → organization **swole-mcp** → **Settings** → **Access tokens** → **Add robot**, then **Create token** for it
 - Robot name: `swole deploy`. Role: **Developer**.
-- Used for: reading and starting builds, publishing updates, and writing three public variables in the `preview` environment if they differ from the repo's.
+- Used for: reading and starting builds, publishing updates, and writing four public variables in the `preview` environment if they differ from the repo's.
 
 No GitHub variables are used, and `API_DEPLOY_HOOK_URL` and `SUPABASE_SECRET_KEY` are no longer read from GitHub: the Supabase project, its public key and the service's name are read from `render.yaml`, the API's address from Render.
 

@@ -46,6 +46,11 @@ jobs:
           SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: App settings
+        run: npm run deploy:app-settings
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
       - name: Database
         run: npm run deploy:db
         env:
@@ -64,7 +69,6 @@ jobs:
         run: npm run deploy:mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
       - name: Exercise photos
         run: npm run deploy:photos
         env:

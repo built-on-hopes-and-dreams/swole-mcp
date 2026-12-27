@@ -42,11 +42,12 @@
     "android:build-dev": "npm run build:dev -w @swole/mobile",
     "android:install-dev": "npm run install:dev -w @swole/mobile",
     "deploy:check": "node --env-file-if-exists=.env.deploy scripts/deploy/check.mjs",
+    "deploy:app-settings": "node --env-file-if-exists=.env.deploy scripts/deploy/app-settings.mjs",
     "deploy:db": "node --env-file-if-exists=.env.deploy scripts/deploy/db.mjs",
     "deploy:api": "node --env-file-if-exists=.env.deploy scripts/deploy/api.mjs",
     "deploy:mobile": "node --env-file-if-exists=.env.deploy scripts/deploy/mobile.mjs",
     "deploy:photos": "node --env-file-if-exists=.env.deploy scripts/deploy/photos.mjs",
-    "deploy": "npm run deploy:check && npm run deploy:db && npm run deploy:api && npm run deploy:mobile && npm run deploy:photos"
+    "deploy": "npm run deploy:check && npm run deploy:app-settings && npm run deploy:db && npm run deploy:api && npm run deploy:mobile && npm run deploy:photos"
   },
   "devDependencies": {
     "meshoptimizer": "^1.3.0",

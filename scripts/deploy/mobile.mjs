@@ -1,14 +1,12 @@
 // The app step, on Expo: a cloud build (APK) when native code changed since the last one, else an
-// over-the-air update. The app's settings are written to Expo's "preview" environment first, from the
-// same places the API's come from.
+// over-the-air update. The app's settings on Expo were written at the start of the deploy (app-settings.mjs),
+// from the same places the API's come from.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { head, need, out, printOnlyMessages, run } from './lib.mjs';
 import { LATEST } from './release.mjs';
-import { findService, renderApi } from './render.mjs';
-import { readSettings } from './settings.mjs';
 
 const PROFILE = 'preview';
 export const MOBILE = new URL('../../apps/mobile/', import.meta.url);
@@ -30,7 +28,7 @@ export const appEnv = (settings, apiUrl) => ({
 });
 
 /** Writes them only when Expo has something else, so a normal deploy needs no write there. */
-function pushEnv(vars) {
+export function pushEnv(vars) {
   const has = out(`${EAS_CLI} env:list ${PROFILE}`, { cwd }).split('\n').map((l) => l.trim());
   if (Object.entries(vars).every(([k, v]) => has.includes(`${k}=${v}`))) return console.log("Expo's variables are up to date.");
   const dir = mkdtempSync(join(tmpdir(), 'swole-eas-'));
@@ -44,12 +42,8 @@ function pushEnv(vars) {
   }
 }
 
-async function main() {
-  need('EXPO_TOKEN', 'RENDER_API_KEY');
-  const settings = readSettings();
-  const service = await findService(renderApi(process.env.RENDER_API_KEY), settings.service);
-  pushEnv(appEnv(settings, service.url));
-
+function main() {
+  need('EXPO_TOKEN');
   const fp = JSON.parse(out(eas(`fingerprint:generate --platform android --build-profile ${PROFILE} --json`), { cwd })).hash;
   if (!fp) throw new Error('Could not compute the native fingerprint.');
   const [build] = usable(JSON.parse(out(eas(`build:list --platform android --build-profile ${PROFILE} --fingerprint-hash ${fp} --limit 10 --json`), { cwd })));
@@ -61,5 +55,5 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   printOnlyMessages();
-  await main();
+  main();
 }

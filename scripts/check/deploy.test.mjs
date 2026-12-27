@@ -148,6 +148,7 @@ test('the workflows are safe in a public repo: keys only on main, only the keys 
   for (const w of [parse(ci), d]) assert.deepEqual(w.permissions, { contents: 'read' });
   for (const [, uses] of (ci + text).matchAll(/uses: (\S+)/g)) assert.match(uses, /^(\.\/|.+@[0-9a-f]{40}$)/, uses);
   assert.deepEqual([...new Set([...text.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]))].sort(), Object.keys(SECRETS).sort());
+  assert.deepEqual(d.jobs.deploy.steps.map((x) => x.run).filter((r) => r?.startsWith('npm run deploy:')).map((r) => r.slice(15)), ['check', 'app-settings', 'db', 'api', 'mobile', 'photos'], 'the app settings before the server changes');
   assert.ok(!('env' in d) && !('env' in d.jobs.deploy), 'keys are given step by step, never to npm ci');
 });
 
