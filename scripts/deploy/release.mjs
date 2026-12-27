@@ -46,7 +46,13 @@ export function describe({ build, news, sync, apk, now = new Date() }) {
 export const notes = (release) => release.whatsNew[0].items.map((i) => `- ${i}`).join('\n');
 
 const gh = (args, o) => out(`gh ${args} --repo ${REPO}`, o);
-const released = (tag) => JSON.parse(gh('release list --limit 100 --json tagName')).some((r) => r.tagName === tag);
+/** Whether a build is out. A run that was cut off leaves a draft, which no phone sees: it goes, and the release is made anew. */
+export function released(tag, run = gh) {
+  const found = JSON.parse(run('release list --limit 100 --json tagName,isDraft')).filter((r) => r.tagName === tag);
+  if (found.some((r) => !r.isDraft)) return true;
+  if (found.length) run(`release delete ${tag} --yes`);
+  return false;
+}
 /** A file as it was in a commit, or null when that commit had none. */
 const at = (commit, path) => (out(`git ls-tree --name-only ${commit} -- ${path}`) ? out(`git show ${commit}:${path}`) : null);
 
@@ -72,9 +78,9 @@ export async function release(build) {
     writeFileSync(json, `${JSON.stringify(latest, null, 2)}\n`);
     const words = join(dir, 'notes.md');
     writeFileSync(words, notes(latest));
-    // A draft until both files are in it: a phone that asks meanwhile still reads the release before.
-    gh(`release create ${tag} "${file}" "${json}" --draft --target ${build.gitCommitHash} --title "Swole ${latest.version}, build ${latest.build}" --notes-file "${words}"`);
-    gh(`release edit ${tag} --draft=false --latest`);
+    // gh keeps it a draft until both files are in it: a phone that asks meanwhile still reads the release before. The tag goes on
+    // main as it is now: GitHub refuses this job's token a tag on an older commit once the workflows have changed since.
+    gh(`release create ${tag} "${file}" "${json}" --latest --title "Swole ${latest.version}, build ${latest.build}" --notes-file "${words}"`);
     return `Released build ${latest.build}: https://github.com/${REPO}/releases/tag/${tag}`;
   } finally {
     rmSync(dir, { recursive: true, force: true });

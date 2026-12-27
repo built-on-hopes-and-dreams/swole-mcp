@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SYNC_PROTOCOL, appReleaseSchema, type AppRelease } from '@swole/shared';
-import { LOOK_AGAIN_MS, LOOK_AGAIN_OUTDATED_MS, barOf, createUpdater, heldBy, offerOf } from './updater';
+import { LOOK_AGAIN_MS, LOOK_AGAIN_SOON_MS, barOf, createUpdater, heldBy, offerOf } from './updater';
 import { WHATS_NEW, newIn } from './whatsNew';
 import { actionOf, barWords, stateWords } from './words';
 
@@ -106,9 +106,26 @@ test('looks: at once the first time, then after a while; an outdated app looks a
   a.u.setOutdated();
   await a.u.look();
   assert.equal(a.looks(), 3, 'both and this one joined');
-  a.later(LOOK_AGAIN_OUTDATED_MS);
+  a.later(LOOK_AGAIN_SOON_MS);
   await a.u.lookIfDue();
   assert.equal(a.looks(), 4);
+});
+
+test('a look that failed is made up for once the phone is back online, and otherwise tried again soon', async () => {
+  let fail = true;
+  const a = app({ code: async () => (fail ? Promise.reject(new Error('offline')) : undefined) });
+  await a.u.lookIfDue();
+  await a.u.setOnline(false);
+  a.later(LOOK_AGAIN_MS);
+  await a.u.lookIfDue();
+  assert.equal(a.looks(), 1, 'no connection, no look');
+  await a.u.setOnline(true);
+  assert.equal(a.looks(), 2);
+  a.later(LOOK_AGAIN_SOON_MS);
+  fail = false;
+  await a.u.lookIfDue();
+  assert.equal(a.looks(), 3);
+  assert.equal(a.u.getState().checkFailed, false);
 });
 
 test('after an update the bar says so until it is seen, and gives way to the next offer', () => {

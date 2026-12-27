@@ -1,5 +1,7 @@
-import { useEffect, type PropsWithChildren } from 'react';
+import { useEffect, useRef, type PropsWithChildren } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
+import { usePathname } from 'expo-router';
+import { isTabPath } from '../../navigation/tabs';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Masthead } from '../../ui/Masthead';
 import { ProgressBar } from '../../ui/ProgressBar';
@@ -14,16 +16,21 @@ import { newIn } from './whatsNew';
 /**
  * Over the whole app while it is too old for the server and an update can be had (updater.ts `heldBy`, ADR 0085). The app
  * stays mounted under it, so what was open is there again when a hold ends without a restart (the connection went).
+ * It begins on a tab, never over a form or a recap: a restart would lose what is typed there and not saved yet.
  */
 export function UpdateGate({ children }: PropsWithChildren) {
   const offer = useHeld();
+  const onTab = isTabPath(usePathname());
+  const holding = useRef(false);
+  holding.current = !!offer && (holding.current || onTab);
+  const shown = holding.current ? offer : null;
   return (
     <View style={{ flex: 1 }}>
       <UpdatesHost />
-      <View style={{ flex: 1 }} accessibilityElementsHidden={!!offer} importantForAccessibility={offer ? 'no-hide-descendants' : 'auto'}>
+      <View style={{ flex: 1 }} accessibilityElementsHidden={!!shown} importantForAccessibility={shown ? 'no-hide-descendants' : 'auto'}>
         {children}
       </View>
-      {offer ? <Held offer={offer} /> : null}
+      {shown ? <Held offer={shown} /> : null}
     </View>
   );
 }

@@ -48,8 +48,8 @@ export interface UpdaterDeps {
 
 /** Coming back to the app looks again after this long; an open app looks this often. */
 export const LOOK_AGAIN_MS = 15 * 60_000;
-/** An app the server is too new for looks this often: its update is on its way. */
-export const LOOK_AGAIN_OUTDATED_MS = 60_000;
+/** An app the server is too new for looks this often, since its update is on its way; so does one whose last look failed. */
+export const LOOK_AGAIN_SOON_MS = 60_000;
 
 export function createUpdater(deps: UpdaterDeps) {
   const store = createStore<UpdatesState>(() => ({
@@ -84,9 +84,11 @@ export function createUpdater(deps: UpdaterDeps) {
       looking = null;
     }));
 
-  /** Looks when the last one is long enough ago. */
+  /** Looks when there is a connection and the last look is long enough ago. */
   const lookIfDue = () => {
-    const wait = store.getState().outdated ? LOOK_AGAIN_OUTDATED_MS : LOOK_AGAIN_MS;
+    const { online, outdated, checkFailed } = store.getState();
+    if (!online) return Promise.resolve();
+    const wait = outdated || checkFailed ? LOOK_AGAIN_SOON_MS : LOOK_AGAIN_MS;
     return lookedAt === null || deps.now() - lookedAt >= wait ? look() : Promise.resolve();
   };
 
@@ -94,7 +96,12 @@ export function createUpdater(deps: UpdaterDeps) {
     look,
     lookIfDue,
     setCode: (code: CodeUpdate) => store.setState({ code }),
-    setOnline: (online: boolean) => store.setState({ online }),
+    /** Back online after a look that failed: that one is made up for at once. */
+    setOnline: (online: boolean) => {
+      const back = online && !store.getState().online && store.getState().checkFailed;
+      store.setState({ online });
+      return back ? look() : lookIfDue();
+    },
     setWorkout: (workout: boolean) => store.setState({ workout }),
     setUpdated: (updated: boolean) => store.setState({ updated }),
     /** The server said this app is too old: look at once, whatever the last look said. */
