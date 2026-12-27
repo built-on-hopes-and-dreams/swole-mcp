@@ -43,16 +43,14 @@ await use(async () => {
   picture('android-asks-once');
   await press(/^Settings$/);
   await press(/^Allow from this source$/);
-  await wait(3000);
-  picture('allowed');
-  for (let i = 1; i <= 4 && seen().some(like(/^Allow from this source$/)); i++) {
-    sh('input', 'keyevent', '4');
-    await wait(4000);
-    console.log(`back ${i}: ${words().slice(0, 300)}`);
-  }
+  // Once it may, Android asks about the update at once, over its settings.
   await find(YES, { ms: 60_000 });
   picture('android-asks-to-update');
   await press(/^Cancel$/);
+  for (let i = 0; i < 3 && seen().some(like(/^Allow from this source$/)); i++) {
+    sh('input', 'keyevent', '4');
+    await wait(3000);
+  }
   await find(INSTALL, { ms: 60_000 });
   if (seen().some(like(/couldn't install|stopped|damaged/i))) fault('a No to Android read as a failure');
   picture('after-a-no');
