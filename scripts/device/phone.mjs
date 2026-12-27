@@ -184,15 +184,24 @@ export async function use(round, who = LIFTER) {
     sh('am', 'force-stop', APP);
     // Said yes to beforehand: the phone's own question would cover the app in the middle of a workout.
     sh('pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS');
-    open();
     // The sign-in form, or Home when an earlier round signed in.
     let form = false;
-    for (const until = Date.now() + 120_000; ; ) {
-      const now = seen();
-      form = now.some(like(/^Create account$/i));
-      if (form || now.some(like(/^(Start workout|Resume workout|End)$/i))) break;
-      if (Date.now() > until) throw new Error(`the app never opened. On the screen: ${words()}`);
-      await wait(700);
+    for (let opens = 1; ; opens++) {
+      open();
+      for (const until = Date.now() + 120_000; ; ) {
+        const now = seen();
+        form = now.some(like(/^Create account$/i));
+        if (form || now.some(like(/^(Start workout|Resume workout|End)$/i))) break;
+        if (Date.now() > until) throw new Error(`the app never opened. On the screen: ${words()}`);
+        await wait(700);
+      }
+      // Android gives an app two seconds to take over its splash screen. When this phone, just started, is slower, it drops the
+      // hand-over halfway and leaves the app's whole window a status bar's height too low, so that every tap lands beside its mark.
+      if (logged(/Activity transferring splash screen timeout for ActivityRecord\{\S+ \S+ com\.swolemcp\.app/).length < opens) break;
+      picture('window-left-too-low');
+      if (opens === 3) throw new Error('Android dropped the splash screen three times over');
+      console.log(`${since()} s: Android dropped the splash screen and left the window too low; the app is opened again`);
+      sh('am', 'force-stop', APP);
     }
     started = pids()[0] ?? '';
     if (form) {

@@ -122,6 +122,8 @@ jobs:
         # Sign-ins are renewed every couple of minutes here instead of every hour, so a run sees many renewals (scripts/device/away.mjs).
         run: |
           sed -i "s/^jwt_expiry = .*/jwt_expiry = $TOKEN_S/" supabase/config.toml
+          # Its ports lie among those Linux hands out for connections going out, such as the images' own downloads: kept free for it.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
           npm run db:start
           npm run db:migrate
       - name: API and the made-up lifter

@@ -61,6 +61,8 @@ jobs:
           "${tools}apksigner" sign --ks look.jks --ks-pass pass:look-only --out "$GITHUB_WORKSPACE/app.apk" aligned.apk
       - name: Local database and sign-in
         run: |
+          # Its ports lie among those Linux hands out for connections going out, such as the images' own downloads: kept free for it.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
           npm run db:start
           npm run db:migrate
           # The catalogue's photos, as in the live bucket; done long before the emulator is up.
