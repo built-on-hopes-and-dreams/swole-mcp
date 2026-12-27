@@ -146,7 +146,7 @@ jobs:
           bash scripts/device/next-versions.sh "$RUNNER_TEMP/next"
       - name: Hardware speed for the emulator, and small pictures for the log
         run: |
-          sudo apt-get install -y -q webp ${{ matrix.round == 'media' && 'ffmpeg libimage-exiftool-perl' || '' }}
+          sudo apt-get update -q && sudo apt-get install -y -q webp ${{ matrix.round == 'media' && 'ffmpeg libimage-exiftool-perl' || '' }}
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
