@@ -46,7 +46,7 @@ interface Shared {
   holdMs: number;
   enabled: boolean;
   begin: (key: string, absY: number) => void;
-  /** The finger left, at this height; null when the touch was taken away. */
+  /** The finger left, at this height; null when the touch was taken away: then the row stays where it was. */
   drop: (absY: number | null) => void;
 }
 const ReorderContext = createContext<Shared | null>(null);
@@ -138,7 +138,7 @@ export function ReorderProvider({
     dragRef.current = null;
     setRowHeld(false);
     // Where the finger left counts: a busy phone may have told of few moves before it, or none.
-    const to = absY === null ? target.value : Math.max(0, Math.min(d.keys.length - 1, Math.round((absY - box.current.y - ROW / 2 - d.top) / ROW)));
+    const to = absY === null ? d.from : Math.max(0, Math.min(d.keys.length - 1, Math.round((absY - box.current.y - ROW / 2 - d.top) / ROW)));
     target.value = to;
     // Settle the lifted row into its slot while the blur fades; the list underneath reorders now.
     fingerY.value = withSpring(box.current.y + d.top + to * ROW + ROW / 2, { ...t.motion.spring, overshootClamping: true });
