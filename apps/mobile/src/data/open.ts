@@ -101,7 +101,10 @@ export function startSync(engine: Engine): () => void {
     else attempt = 0;
   };
   const app = AppState.addEventListener('change', (s) => s === 'active' && void run());
-  const net = onReconnect(() => void run(engine.reconnected));
+  const net = onReconnect(() => {
+    attempt = 0;
+    void run(engine.reconnected);
+  });
   void run();
   return () => {
     stopped = true;

@@ -10,8 +10,9 @@ export function whyNotSaved(e: unknown): string {
     if (e.code === 'stale' || (e.code === 'conflict' && e.detail.table)) return 'It was changed somewhere else in the meantime. Open it again to see how it is now.';
     if (e.code !== 'internal') return e.message;
   }
+  // The API client's, or the engine's when no answer came: what it sent may still arrive.
+  if ((e as { status?: unknown } | null)?.status === 0) return "Can't reach Swole right now. Check your connection.";
   if (e instanceof ApiError) {
-    if (e.status === 0) return "Can't reach Swole right now. Check your connection.";
     if (e.status < 500) return e.message;
     return "Swole's server had a problem. Try again in a moment.";
   }

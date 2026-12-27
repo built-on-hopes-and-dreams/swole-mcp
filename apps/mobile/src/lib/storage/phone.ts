@@ -1,9 +1,8 @@
 /** The phone's side of Supabase Storage for files that are sent in pieces or read with the user's own session. */
-import { AppState } from 'react-native';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { supabase } from '../../auth/supabase';
-import { EngineStoppedError } from '../../data/engine';
+import { NO_ANSWER_MS } from '../../auth/verdict';
 import { onReconnect } from '../connection';
 import { env } from '../env';
 import { endingHttp } from './calls';
@@ -23,55 +22,12 @@ supabase.auth.onAuthStateChange((event, s) => {
 });
 export const useStorageToken = () => useStore(session, (s) => s.token);
 
-/** The signed-in user's access token, or null when signed out. */
+/**
+ * The signed-in user's access token, or null when signed out or when it couldn't be had in time: it may be renewed
+ * first, on a connection that goes quiet, and an upload queue must not wait on that for ever.
+ */
 export async function storageToken(): Promise<string | null> {
-  const { data } = await supabase.auth.getSession();
-  return data.session?.access_token ?? null;
-}
-
-/** Waits between upload retries after a failure, seconds: the last repeats. */
-const RETRY_WAITS_S = [5, 30, 120, 600] as const;
-
-/** Runs an upload queue now, on each return to the app, on each new connection, and after failures (growing waits). */
-export function keepSending(run: () => Promise<string>): { go: () => void; stop: () => void } {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let failures = 0;
-  let turn = 0;
-  let stopped = false;
-  const unplan = () => {
-    if (timer) clearTimeout(timer);
-    timer = null;
-  };
-  const go = () => {
-    if (stopped) return;
-    unplan();
-    const mine = ++turn;
-    void run().then(
-      (r) => {
-        // Asked again meanwhile, which joined the same run: the last to ask plans what follows.
-        if (stopped || mine !== turn) return;
-        failures = r === 'waiting' ? failures + 1 : 0;
-        if (r === 'waiting') timer = setTimeout(go, RETRY_WAITS_S[Math.min(failures, RETRY_WAITS_S.length) - 1]! * 1000);
-      },
-      (e: unknown) => {
-        // The user's data closed under the run (sign-out, ADR 0058): what is left waits for their next sign-in.
-        if (!(e instanceof EngineStoppedError)) throw e;
-      },
-    );
-  };
-  go();
-  const app = AppState.addEventListener('change', (s) => s === 'active' && go());
-  const net = onReconnect(() => {
-    failures = 0;
-    go();
-  });
-  return {
-    go,
-    stop() {
-      stopped = true;
-      unplan();
-      app.remove();
-      net();
-    },
-  };
+  let late: ReturnType<typeof setTimeout>;
+  const none = new Promise<null>((r) => (late = setTimeout(r, NO_ANSWER_MS, null)));
+  return Promise.race([supabase.auth.getSession().then(({ data }) => data.session?.access_token ?? null), none]).finally(() => clearTimeout(late));
 }

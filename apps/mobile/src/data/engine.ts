@@ -301,7 +301,8 @@ export interface Engine {
   sync(): Promise<void>;
   /**
    * The phone's connection is a new one (lib/connection.ts): ends the server calls begun before, whose connection is gone (a sync joins the one
-   * under way, so it would wait with it, up to SERVER_CALL_TIMEOUT_MS), then syncs. What such a call sent may have
+   * under way, so it would wait with it, up to SERVER_CALL_TIMEOUT_MS), then syncs; one under way goes on over the new
+   * connection, and who waits for it with it. What such a call sent may have
    * arrived: it goes again under the same mutation ids, which never write twice.
    */
   reconnected(): Promise<void>;
@@ -1167,6 +1168,8 @@ export function createEngine(deps: EngineDeps): Engine {
         } catch (e) {
           // Server calls ended mid-way: the sync ends where it was, nothing to report.
           if (e instanceof EngineStoppedError) return;
+          // Ended for the new connection (reconnected): this sync goes on over it, so who waits for it hears how that went.
+          if (e instanceof ConnectionLostError) continue;
           lastFailure = e;
           const f = failure(e);
           if (f?.status === 426) upgradeRequired = true;
@@ -1185,10 +1188,9 @@ export function createEngine(deps: EngineDeps): Engine {
     return running;
   }
 
-  async function reconnected(): Promise<void> {
+  function reconnected(): Promise<void> {
     for (const end of [...inFlight]) end(new ConnectionLostError());
-    await running;
-    await sync();
+    return sync();
   }
 
   function endServerCalls() {

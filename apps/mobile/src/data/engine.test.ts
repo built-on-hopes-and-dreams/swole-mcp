@@ -388,11 +388,11 @@ test('a new connection ends the call that waits on the old one, and syncs at onc
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(signals.length, 1);
   quiet = false;
-  await engine.reconnected();
+  void engine.reconnected();
   await stuck;
+  assert.equal(engine.status().lastError, '0: reached', 'who waited for the first hears how it went over the new connection');
   assert.equal(signals[0]!.aborted, true);
   assert.equal(signals.length, 2, 'the server is asked again');
-  assert.equal(engine.status().lastError, '0: reached');
   assert.equal(engine.status().pending, 1, 'nothing lost');
   await engine.stop();
 });

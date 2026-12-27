@@ -11,7 +11,8 @@ import { createStore } from 'zustand/vanilla';
 import { WORKOUT_MEDIA, WORKOUT_MEDIA_BUCKET, workoutMediaPath, type WorkoutMedia, type WorkoutMediaKind } from '@swole/shared';
 import { VideoPrep } from '../../../modules/video-prep';
 import type { Engine } from '../../data/engine';
-import { keepSending, STORAGE_URL, storageHttp, storageToken } from '../../lib/storage/phone';
+import { keepSending } from '../../lib/storage/keepSending';
+import { STORAGE_URL, storageHttp, storageToken } from '../../lib/storage/phone';
 import { notices } from '../../ui/notice/notices';
 import { createMediaQueue, cutOf, mediaFile, sizeWithin, tooLong, type MediaFiles, type MediaQueue } from './queue';
 
