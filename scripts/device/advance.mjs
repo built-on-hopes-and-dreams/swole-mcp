@@ -6,7 +6,7 @@
  *   node scripts/device/advance.mjs <folder for the pictures>
  */
 import { execFileSync } from 'node:child_process';
-import { H, W, find, go, like, open, picture, restarted, seen, sh, tap, use, wait } from './phone.mjs';
+import { H, W, carry, find, go, like, open, picture, restarted, seen, sh, tap, use, wait } from './phone.mjs';
 
 const PLAN = 'One set each';
 const at = (n) => `${Math.round(n.x)} ${Math.round(n.y)}`;
@@ -131,9 +131,7 @@ await use(async () => {
     const before = names();
     const [first] = cards();
     const row = (64 * Number(sh('wm', 'density').match(/(\d+)\s*$/)[1])) / 160;
-    const x = Math.round(W * 0.4);
-    const finger = (what, dy) => `input motionevent ${what} ${x} ${Math.round(first.y + dy)}`;
-    sh(`${finger('DOWN', 0)}; sleep 2.5; ${finger('MOVE', row * 0.5)}; ${finger('MOVE', row)}; ${finger('UP', row)}`);
+    carry(W * 0.4, first.y, first.y + row, 2.5);
     await wait(2500);
     picture('an-exercise-dragged-down');
     const after = names();
