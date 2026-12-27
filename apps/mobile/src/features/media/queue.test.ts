@@ -46,7 +46,7 @@ async function setup() {
   const store = storage();
   const files = new Map<string, number>();
   const released: string[] = [];
-  const state = { busy: false, shrinks: 0, breaks: false, refused: '', during: async (): Promise<boolean | void> => {}, now: Date.parse('2026-12-27T10:00:00Z') };
+  const state = { busy: false, shrinks: 0, breaks: false, refused: '', answered: true, during: async (): Promise<boolean | void> => {}, now: Date.parse('2026-12-27T10:00:00Z') };
   const make = () =>
     createMediaQueue({
       owner: OWNER,
@@ -72,6 +72,7 @@ async function setup() {
       drafts: engine.drafts,
       row: (id) => engine.aggregates('workout_media', { id })[0]?.value ?? null,
       refused: (id) => state.refused === id,
+      answered: () => state.answered,
       run: (name, input) => engine.run(name, input),
       busy: () => state.busy,
       now: () => state.now,
@@ -206,6 +207,10 @@ test('a discarded workout’s files go at once, and those of a refused one when 
   letGo(s.engine.drafts, [id, randomUUID()]);
   await s.engine.run('discard_workout', { workoutId: s.w });
   s.state.busy = false;
+  s.state.answered = false;
+  assert.equal(await q.run(), 'waiting', 'the server may still refuse the discard');
+  assert.ok(s.files.has(mediaFile(id, 'original')));
+  s.state.answered = true;
   assert.equal(await q.run(), 'done');
   assert.equal(s.files.size, 0);
   assert.deepEqual(q.jobs(), {});
@@ -220,6 +225,19 @@ test('a discarded workout’s files go at once, and those of a refused one when 
   s.state.refused = '';
   await q.run();
   assert.equal(s.files.size, 0);
+});
+
+test('a discard that did not go through, and a refused one accepted later, leave nothing noted, also while a workout runs', async () => {
+  const s = await setup();
+  const q = s.make();
+  s.state.busy = true;
+  const id = await s.add(q, 'photo');
+  letGo(s.engine.drafts, [id]);
+  assert.equal(await q.run(), 'held');
+  assert.equal(q.jobs()[id]!.letGo, false);
+  s.state.busy = false;
+  await q.run();
+  assert.ok(s.uploadedAt(id));
 });
 
 test('a video stopped for a workout is made afterwards; one deleted while it was being made leaves no file', async () => {

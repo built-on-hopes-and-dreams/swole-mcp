@@ -26,6 +26,8 @@ export interface MediaJob {
   goneAt: number | null;
   /** The server refused its row, which waits under "Couldn't sync". */
   refused: boolean;
+  /** The user discarded its workout, which nothing brings back: its files go once the server has taken that. */
+  letGo: boolean;
 }
 export type MediaJobs = Record<string, MediaJob>;
 
@@ -45,11 +47,11 @@ export interface MediaFiles {
   release(name: string): void;
 }
 
-/** The user discards the workout these are of, which nothing brings back: their files go at the queue's next run. */
-export function letGo(drafts: MediaQueueDeps['drafts'], ids: readonly string[]) {
+/** The user discards the workout these are of (or, `on` false, could not). */
+export function letGo(drafts: MediaQueueDeps['drafts'], ids: readonly string[], on = true) {
   const all = drafts.get<MediaJobs>(MEDIA_JOBS.kind, MEDIA_JOBS.id) ?? {};
   const mine = ids.filter((id) => all[id]);
-  if (mine.length) drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, { ...all, ...Object.fromEntries(mine.map((id) => [id, { ...all[id]!, goneAt: 0 }])) });
+  if (mine.length) drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, { ...all, ...Object.fromEntries(mine.map((id) => [id, { ...all[id]!, letGo: on }])) });
 }
 
 export interface MediaQueueDeps {
@@ -66,6 +68,8 @@ export interface MediaQueueDeps {
   /** Its add was refused by the server and still waits under "Couldn't sync". */
   refused: (id: string) => boolean;
   run: <N extends CommandName>(name: N, input: CommandInput<N>) => Promise<unknown>;
+  /** Every change made on this phone has had the server's answer. */
+  answered: () => boolean;
   /** A workout is running. */
   busy: () => boolean;
   now: () => number;
@@ -152,6 +156,8 @@ export function createMediaQueue(d: MediaQueueDeps): MediaQueue {
 
   async function drain(): Promise<'done' | 'waiting' | 'held'> {
     let result: 'done' | 'waiting' = 'done';
+    // First, also while a workout runs: one whose row is there is neither gone nor refused, whatever was noted before.
+    for (const [id, job] of Object.entries(jobs())) if ((job.goneAt !== null || job.refused || job.letGo) && d.row(id)) save(id, { goneAt: null, refused: false, letGo: false });
     for (const id of Object.keys(jobs())) {
       if (d.busy()) return 'held';
       const job = jobs()[id];
@@ -164,11 +170,13 @@ export function createMediaQueue(d: MediaQueueDeps): MediaQueue {
         }
         // The refused change was let go.
         if (job.refused) await drop(id, job.kind);
+        // Until then the server may still refuse the discard, and its row comes back.
+        else if (job.letGo && d.answered()) await drop(id, job.kind);
+        else if (job.letGo) result = 'waiting';
         else if (job.goneAt === null) save(id, { goneAt: d.now() });
         else if (d.now() - job.goneAt > GONE_KEEP_MS) await drop(id, job.kind);
         continue;
       }
-      if (job.goneAt !== null || job.refused) save(id, { goneAt: null, refused: false });
       if (job.failed) continue;
       try {
         const r = await one(id, job);
@@ -197,7 +205,7 @@ export function createMediaQueue(d: MediaQueueDeps): MediaQueue {
   return {
     jobs,
     add(id, job) {
-      d.drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, { ...jobs(), [id]: { ...job, urls: {}, sent: [], failed: false, added: false, goneAt: null, refused: false } satisfies MediaJob });
+      d.drafts.put(MEDIA_JOBS.kind, MEDIA_JOBS.id, { ...jobs(), [id]: { ...job, urls: {}, sent: [], failed: false, added: false, goneAt: null, refused: false, letGo: false } satisfies MediaJob });
     },
     added: (id) => save(id, { added: true }),
     sweep() {

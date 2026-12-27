@@ -106,6 +106,7 @@ export function mediaQueue(engine: Engine): MediaQueue {
       row: (id) => engine.aggregates('workout_media', { id })[0]?.value ?? null,
       refused: (id) => engine.rejected().some((r) => r.command === 'add_workout_media' && (r.input as { mediaId?: string }).mediaId === id),
       run: (name, input) => engine.run(name, input),
+      answered: () => engine.status().pending === 0,
       busy: () => engine.read('workouts', { ended_at: null }, [], 1).length > 0,
       now: () => Date.now(),
     });
@@ -154,8 +155,11 @@ export function startMediaQueue(engine: Engine): () => void {
     if (!was && is) void VideoPrep?.stop();
     was = is;
   });
+  // One refused, tried again or let go.
+  const unRefused = engine.subscribe(['_rejected'], go);
   return () => {
     stopped = true;
+    unRefused();
     kicks.delete(engine);
     unWorkouts();
     sub.remove();

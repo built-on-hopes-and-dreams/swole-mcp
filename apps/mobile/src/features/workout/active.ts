@@ -267,8 +267,9 @@ export function createActiveWorkoutStore(engine: Engine, o: { onBackground?: (fn
       act(() => {
         const w = current();
         if (!w) return;
-        letGo(engine.drafts, engine.read('workout_media', { workout_id: w.id }).map((m) => String(m.id)));
-        void run('discard_workout', { workoutId: w.id });
+        const media = engine.read('workout_media', { workout_id: w.id }).map((m) => String(m.id));
+        letGo(engine.drafts, media);
+        void saved('discard_workout', engine.run('discard_workout', { workoutId: w.id })).then((ok) => ok || letGo(engine.drafts, media, false));
       }),
     finish: async () => {
       commitTyped();
