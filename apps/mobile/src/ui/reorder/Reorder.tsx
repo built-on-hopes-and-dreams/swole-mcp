@@ -87,6 +87,8 @@ export function ReorderProvider({
     key: string;
     from: number;
     keys: string[];
+    /** Where the first row stands, from the list's own top. */
+    top: number;
   } | null>(null);
   // Set synchronously in begin(), so a drop that arrives before the overlay renders still lands.
   const dragRef = useRef<typeof drag>(null);
@@ -110,14 +112,16 @@ export function ReorderProvider({
       const minTop = insets.top + t.space.md;
       const maxTop = h - insets.bottom - t.space.md - ks.length * ROW;
       const want = absY - y - from * ROW - ROW / 2;
-      listTop.value = maxTop >= minTop ? Math.min(maxTop, Math.max(minTop, want)) : minTop;
+      // Kept here too: read back from the UI thread at the drop, it may still be the last drag's.
+      const top = maxTop >= minTop ? Math.min(maxTop, Math.max(minTop, want)) : minTop;
+      listTop.value = top;
       target.value = from;
       count.value = ks.length;
       lift.value = withTiming(1, {
         duration: t.motion.base,
         easing: Easing.out(Easing.cubic),
       });
-      dragRef.current = { key, from, keys: ks };
+      dragRef.current = { key, from, keys: ks, top };
       setDrag(dragRef.current);
       setRowHeld(true);
     },
@@ -134,15 +138,15 @@ export function ReorderProvider({
     dragRef.current = null;
     setRowHeld(false);
     // Where the finger left counts: a busy phone may have told of few moves before it, or none.
-    const to = absY === null ? target.value : Math.max(0, Math.min(d.keys.length - 1, Math.round((absY - box.current.y - ROW / 2 - listTop.value) / ROW)));
+    const to = absY === null ? target.value : Math.max(0, Math.min(d.keys.length - 1, Math.round((absY - box.current.y - ROW / 2 - d.top) / ROW)));
     target.value = to;
     // Settle the lifted row into its slot while the blur fades; the list underneath reorders now.
-    fingerY.value = withSpring(box.current.y + listTop.value + to * ROW + ROW / 2, { ...t.motion.spring, overshootClamping: true });
+    fingerY.value = withSpring(box.current.y + d.top + to * ROW + ROW / 2, { ...t.motion.spring, overshootClamping: true });
     lift.value = withTiming(0, { duration: t.motion.base });
     // Close on a plain timer, never on an animation callback (an interrupted animation would skip it).
     setTimeout(finish, t.motion.base + 32);
     if (to !== d.from) latest.current.onMove(d.key, to);
-  }, [finish, fingerY, lift, listTop, t.motion.base, t.motion.spring, target]);
+  }, [finish, fingerY, lift, t.motion.base, t.motion.spring, target]);
 
   // Every card header reads this, so it changes only when what it holds does: a new object on each
   // render would re-render all the headers on every edit to the list, past their own memo.
