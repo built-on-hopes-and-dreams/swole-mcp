@@ -49,7 +49,8 @@ jobs:
         # Each on a phone and a stack of its own: the screens, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
         # version offline (build 11, whose tables were reshaped since, and 12, which lacks only a new one), then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
         # Then updates of the app itself, from a stand-in for Expo's server (updates.mjs, ADR 0085), and a new build installed from inside it (install.mjs, ADR 0086). Last, photos and videos of a workout (media.mjs, ADR 0088).
-        round: [screens, settings, away, everyday, everyday-12, updates, install, media]
+        round: [everyday-12]
+        copy: [1, 2, 3]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -181,13 +182,13 @@ jobs:
             adb reverse tcp:3000 tcp:3000
             adb reverse tcp:54321 tcp:54321
             adb reverse tcp:4000 tcp:4000
-            bash scripts/device/round.sh ${{ matrix.round }}
+            ONLY='offline and back' bash scripts/device/round.sh ${{ matrix.round }}
       - name: API log
         if: always()
         run: tail -n 60 "$RUNNER_TEMP/api.log" || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: device-${{ matrix.round }}
+          name: device-${{ matrix.round }}-${{ matrix.copy }}
           path: ${{ runner.temp }}/device
           retention-days: 7

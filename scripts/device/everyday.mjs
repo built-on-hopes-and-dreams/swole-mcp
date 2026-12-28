@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { LIFTER, PLAN } from './lifter.mjs';
-import { APP, H, W, alive, drag, find, go, like, network, open, picture, restarted, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
+import { APP, H, W, alive, drag, find, go, like, logged, network, open, picture, restarted, scrollTo, seen, sh, tap, type, use, wait, words } from './phone.mjs';
 
 const faults = [];
 const done = [];
@@ -465,32 +465,52 @@ await use(async () => {
   });
 
   await part('offline and back', async () => {
-    // Over a page without a New exercise button of its own, which would pass for the form still open.
-    go('/library');
-    await wait(1500);
-    network(false);
-    try {
-      go('/exercise/edit');
-      await write(/^Name$/, 'Made offline');
-      await press(/^Add muscles$/);
-      await press(/^Chest$/);
-      await press(/^Done$/);
-      await wait(1200);
-      await submit(/^Save$/);
-      await left(/^New exercise$/);
-      go('/body/weigh');
-      await write(/^Weight$/, '80.2');
-      await submit(/^Save$/);
-      await left(/^Weight \(/, 0.3);
-      go('/library/exercises');
-      await write(/^Search exercises$/, 'Made offline');
-      await find(/^Made offline$/);
-      picture('made-offline');
-    } finally {
-      network(true);
+    const t = () => new Date().toISOString().slice(11, 23);
+    let late = 0;
+    for (let n = 1; n <= 14; n++) {
+      const name = `Made offline ${n}`;
+      const kg = (131 + n / 10).toFixed(1);
+      go('/library');
+      await wait(1500);
+      network(false);
+      console.log(`PROBE ${n} off ${t()}`);
+      try {
+        go('/exercise/edit');
+        await write(/^Name$/, name);
+        await press(/^Add muscles$/);
+        await press(/^Chest$/);
+        await press(/^Done$/);
+        await wait(1200);
+        await submit(/^Save$/);
+        await left(/^New exercise$/);
+        console.log(`PROBE ${n} exercise saved ${t()}`);
+        go('/body/weigh');
+        await write(/^Weight$/, kg);
+        await submit(/^Save$/);
+        await left(/^Weight \(/, 0.3);
+        console.log(`PROBE ${n} weigh-in saved ${t()}, exercise at the server while offline: ${server(idOf('exercises', name)) !== ''}`);
+        await wait(n % 2 ? 8000 : 500);
+      } finally {
+        network(true);
+      }
+      const on = Date.now();
+      console.log(`PROBE ${n} on ${t()}`);
+      const q = `select id from app.body_measurements where owner_id = '${me}' and round(value::numeric, 1) = ${kg} limit 1`;
+      let dumped = false;
+      while (!server(q) && Date.now() - on < 150_000) {
+        if (!dumped && Date.now() - on > 45_000) {
+          dumped = true;
+          console.log(`PROBE ${n} still not there, sockets on the phone:\n${sh('cat /proc/net/tcp /proc/net/tcp6 | grep -i :0BB8 || true')}`);
+          console.log(sh('dumpsys connectivity | grep -m3 -i default || true'));
+        }
+        await wait(1000);
+      }
+      const took = Math.round((Date.now() - on) / 1000);
+      if (took > 45) late++;
+      console.log(`PROBE ${n} weigh-in arrived ${took} s after the network came back`);
     }
-    await saved('the exercise made offline', idOf('exercises', 'Made offline'));
-    await saved('the weigh-in made offline', `select id from app.body_measurements where owner_id = '${me}' and round(value::numeric, 1) = 80.2 limit 1`);
+    console.log(`PROBE late ${late} of 14`);
+    console.log(logged(/PROBE/).map((l) => l.slice(0, 200)).join('\n'));
   });
   console.log(`done: ${done.join(', ')}`);
   if (faults.length) throw new Error(`FAULTS:\n${faults.join('\n')}`);

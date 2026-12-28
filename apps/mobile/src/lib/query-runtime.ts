@@ -6,6 +6,7 @@ import { networkIs } from './connection';
 // https://tanstack.com/query/latest/docs/framework/react/react-native
 onlineManager.setEventListener((setOnline) => {
   const hear = (s: Network.NetworkState) => {
+    console.log(`PROBE network ${s.type} connected ${s.isConnected}`);
     setOnline(!!s.isConnected);
     networkIs(s);
   };

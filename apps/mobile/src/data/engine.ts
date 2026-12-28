@@ -407,17 +407,24 @@ export function createEngine(deps: EngineDeps): Engine {
    * One server call: aborted, and its wait ended with EngineStoppedError, when the server calls end;
    * ended with ServerTimeoutError when no answer came in SERVER_CALL_TIMEOUT_MS. A late answer is not read.
    */
-  function serverCall<T>(call: (o: ServerCall) => Promise<T>): Promise<T> {
+  let probeN = 0;
+  function serverCall<T>(call: (o: ServerCall) => Promise<T>, name = ''): Promise<T> {
+    const n = ++probeN;
+    const began = Date.now();
+    const said = (how: string) => console.log(`PROBE call ${n} ${name} ${how} ${Date.now() - began}ms`);
+    said('starts');
     if (serverCallsEnded) return Promise.reject(new EngineStoppedError());
     const controller = new AbortController();
     return new Promise<T>((resolve, reject) => {
       const settle = (): boolean => {
         if (!inFlight.delete(end)) return false;
         cancel(deadline);
+        said('ends');
         return true;
       };
       const end = (e: unknown) => {
         if (!settle()) return;
+        said(`ended by ${e instanceof Error ? e.name : 'other'}`);
         reject(e);
         controller.abort();
       };
@@ -433,11 +440,11 @@ export function createEngine(deps: EngineDeps): Engine {
   }
   const t = deps.transport;
   const transport = {
-    register: (b: SyncRegister) => serverCall((o) => t.register(b, o)),
-    push: (b: SyncPushRequest) => serverCall((o) => t.push(b, o)),
-    pull: (q: { clientId: string; cursor: number }) => serverCall((o) => t.pull(q, o)),
-    snapshot: (q: { from: SyncSnapshotPlace | null; s: number | null }) => serverCall((o) => t.snapshot(q, o)),
-    catalog: (d: CatalogDomain, since: number) => serverCall((o) => t.catalog(d, since, o)),
+    register: (b: SyncRegister) => serverCall((o) => t.register(b, o), 'register'),
+    push: (b: SyncPushRequest) => serverCall((o) => t.push(b, o), 'push'),
+    pull: (q: { clientId: string; cursor: number }) => serverCall((o) => t.pull(q, o), 'pull'),
+    snapshot: (q: { from: SyncSnapshotPlace | null; s: number | null }) => serverCall((o) => t.snapshot(q, o), 'snapshot'),
+    catalog: (d: CatalogDomain, since: number) => serverCall((o) => t.catalog(d, since, o), 'catalog'),
   };
   const log = deps.log ?? ((m, e) => console.warn(`[sync] ${m}`, e ?? ''));
   const store = new LocalStore(sql, owner);
@@ -1173,6 +1180,7 @@ export function createEngine(deps: EngineDeps): Engine {
           if (e instanceof ConnectionLostError) continue;
           lastFailure = e;
           const f = failure(e);
+          console.log(`PROBE sync failed ${f ? f.status : 'other'}`);
           if (f?.status === 426) upgradeRequired = true;
           lastError = f ? `${f.status}${f.code ? ` ${f.code}` : ''}${f.message ? `: ${f.message}` : ''}` : e instanceof Error ? e.message : String(e);
           // Offline and 426 are states the screens show; a call that got no answer in time is logged too:
@@ -1190,6 +1198,7 @@ export function createEngine(deps: EngineDeps): Engine {
   }
 
   function reconnected(): Promise<void> {
+    console.log(`PROBE reconnected, in flight ${inFlight.size}`);
     for (const end of [...inFlight]) end(new ConnectionLostError());
     return sync();
   }
