@@ -123,7 +123,7 @@ test('while what wasn’t sent can’t be, it stays on the screen; a new change 
 /** Builds whose layout was another one. */
 const FROM = { 11: build11, 12: build12 };
 const TABLES = `SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name`;
-const everything = (sql: SqlDb) => JSON.stringify(sql.getAllSync<{ name: string }>(TABLES).map(({ name }) => [name, sql.getAllSync(`SELECT * FROM main."${name}"`)]));
+const everything = (sql: SqlDb) => JSON.stringify([layout(sql), sql.getAllSync<{ name: string }>(TABLES).map(({ name }) => [name, sql.getAllSync(`SELECT * FROM main."${name}"`)])]);
 const layout = (sql: SqlDb) => sql.getAllSync<{ type: string; name: string; sql: string }>(`SELECT type, name, sql FROM main.sqlite_master WHERE sql IS NOT NULL ORDER BY type, name`);
 
 for (const [from, phone] of Object.entries(FROM)) {
@@ -187,14 +187,21 @@ for (const [from, phone] of Object.entries(FROM)) {
     const before = everything(sql);
     let n = 0;
     const left: string[] = [];
+    const killed = () => {
+      const at = join(dir, `killed-${n++}.db`);
+      for (const end of ['', '-wal']) copyFileSync(file + end, at + end);
+      left.push(at);
+    };
     prepareUserDb({
       ...sql,
       execSync: (s) => {
         sql.execSync(s);
-        if (s === 'COMMIT' || s.startsWith('PRAGMA')) return;
-        const at = join(dir, `killed-${n++}.db`);
-        for (const end of ['', '-wal']) copyFileSync(file + end, at + end);
-        left.push(at);
+        if (s !== 'COMMIT' && !s.startsWith('PRAGMA')) killed();
+      },
+      runSync: (s, ...p) => {
+        const r = sql.runSync(s, ...p);
+        killed();
+        return r;
       },
     });
     assert.ok(left.length >= 5);
@@ -224,11 +231,50 @@ test('from build 12 nothing the phone held is touched: not a row, nor what can s
   assert.equal(engine.read('body_measurements', { id: weight!.id as string }).length, 0);
 });
 
-test('an update that would lose the profile is not made', () => {
+test('a row this version has no place for stops the update: nothing is left out, the file is as it was', () => {
+  const cases: Record<string, string> = {
+    "a check refuses it": `ALTER TABLE workouts ADD COLUMN extra TEXT; PRAGMA ignore_check_constraints = ON; UPDATE workouts SET audience = 'nobody' WHERE name = 'Push'; PRAGMA ignore_check_constraints = OFF`,
+    'its parent is missing': `ALTER TABLE workouts ADD COLUMN extra TEXT; PRAGMA foreign_keys = OFF; DELETE FROM workout_exercises`,
+    'its table is gone': `CREATE TABLE plans (id TEXT); INSERT INTO plans VALUES ('x')`,
+  };
+  for (const [why, change] of Object.entries(cases)) {
+    const sql = build12();
+    sql.execSync(change);
+    const before = everything(sql);
+    assert.throws(() => prepareUserDb(sql), why);
+    assert.equal(everything(sql), before, why);
+    assert.deepEqual(sql.getAllSync('PRAGMA legacy_alter_table'), nodeSqlite().getAllSync('PRAGMA legacy_alter_table'));
+  }
+});
+
+test('after an update that only added tables the next sync sends what waited, takes a snapshot once, and hides nothing when sending fails', async () => {
   const sql = build12();
-  sql.execSync(`ALTER TABLE profiles ADD COLUMN extra TEXT; PRAGMA ignore_check_constraints = ON; UPDATE profiles SET sex = 'x'; PRAGMA ignore_check_constraints = OFF`);
-  assert.throws(() => prepareUserDb(sql), /profile/);
-  assert.equal(sql.getAllSync('SELECT 1 FROM profiles').length, 1);
+  const calls: string[] = [];
+  let down = true;
+  let last = 0;
+  const [profile] = sql.getAllSync<Record<string, unknown>>('SELECT * FROM profiles');
+  const { engine } = testEngine(ME, {
+    sql,
+    transport: {
+      push: async (b) => {
+        calls.push('push');
+        if (down) throw Object.assign(new Error('broken'), { status: 503 });
+        last = b.mutations.at(-1)!.id;
+        return { results: b.mutations.map((m) => ({ id: m.id, status: 'committed' as const, seq: 60, notices: [] })), lastMutationId: last };
+      },
+      catalog: async (domain, since) => ({ domain, rev: 0, since, tables: {} }),
+      snapshot: async () => (calls.push('snapshot'), { s: 60, tables: [{ table: 'profiles', rows: [profile!] }], next: null }),
+      pull: async ({ cursor }) => (calls.push('pull'), { rows: [], cursor, more: false, lastMutationId: last, catalog: { exercises: 0, foods: 0 } }),
+    },
+  });
+  await engine.sync();
+  assert.deepEqual(calls, ['push', 'snapshot', 'pull']);
+  assert.deepEqual(engine.read('workouts').map((w) => w.name), ['Still going'], 'the unsent workout lies over the server’s rows');
+  assert.equal(engine.status().pending, 2);
+  down = false;
+  await engine.sync();
+  assert.deepEqual(calls.slice(3), ['push', 'pull'], 'one snapshot');
+  assert.equal(engine.status().pending, 0);
 });
 
 test('a file of a layout this version doesn’t know is left alone', () => {
@@ -237,15 +283,6 @@ test('a file of a layout this version doesn’t know is left alone', () => {
   const before = everything(sql);
   assert.throws(() => prepareUserDb(sql), UnknownLayoutError);
   assert.equal(everything(sql), before);
-});
-
-test('a row this version refuses, and what hangs on it, is left out; the rest still opens', () => {
-  const sql = build11();
-  sql.execSync(`PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON; UPDATE workouts SET audience = 'nobody' WHERE name = 'Push'; PRAGMA ignore_check_constraints = OFF`);
-  const { engine } = testEngine(ME, { sql });
-  assert.deepEqual(engine.read('workouts').map((w) => w.name), ['Still going']);
-  assert.equal(engine.read('workout_sets').length, 0);
-  assert.equal(engine.read('profiles').length, 1);
 });
 
 test('the engine’s own tables stand still: phones in use hold unsent changes in them', () => {

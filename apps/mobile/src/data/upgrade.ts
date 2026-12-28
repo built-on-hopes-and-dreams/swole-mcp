@@ -1,12 +1,12 @@
 /**
- * An app update changes the phone's own file where it stands (ADR 0089), the way SQLite's own procedure does it
- * (https://sqlite.org/lang_altertable.html#otheralter): the tables this version has as the last one had them are not
- * touched, new ones are added, and only a table whose definition changed is written anew from its old rows. All of it
- * is one transaction (schema.ts prepareUserDb), so a phone that is full, or an app killed half-way, keeps the file
- * it had, whole; there is no way from here to an empty one.
+ * An app update changes the phone's own file where it stands (ADR 0089). The definitions in the file are compared with
+ * today's: a table that is the same is not touched, a new one is added, and only one whose definition changed is
+ * written anew from its old rows. All of it is one transaction (schema.ts prepareUserDb), so a phone that is full, or
+ * an app killed half-way, keeps the file it had, whole. So does one with a row that has no place in this version:
+ * no row is ever left out to make the rest fit.
  *
  * A table that was renamed or reshaped needs a step: it writes the rows of today's table, in today's columns, as
- * `_old_<table>`. A step goes when no phone can still update from the version it starts at.
+ * `_old_<table>`, and drops the tables it read. A step goes when no phone can still update from the version it starts at.
  */
 import { derivedUuid } from '@swole/shared';
 import type { SqlDb } from './sqlite';
@@ -40,6 +40,7 @@ function oneTableOfMeasurements(sql: SqlDb): void {
     );
   sql.execSync(`CREATE TABLE ${old('tracked_measurements')} AS SELECT owner_id, site_id AS kind_id, side, pose, "position", seq FROM main.tracked_sites`);
   sql.execSync(`DELETE FROM main.unit_preferences WHERE quantity_id = 'stature'`);
+  for (const t of ['weigh_ins', 'circumference_readings', 'tracked_sites']) sql.execSync(`DROP TABLE main.${t}`);
 }
 
 /** Oldest first; each does nothing on a phone already past it. */
@@ -72,7 +73,8 @@ export function changeLayout(sql: SqlDb, ddl: readonly string[]): { reshaped: bo
   const tables = there.filter((o) => o.type === 'table' && !same(o)).map((o) => o.name);
   // An index or trigger that changed goes, and so does one of a table that is written anew: the new one's has the same name.
   for (const o of there) if (o.type !== 'table' && (!same(o) || tables.includes(o.tbl_name))) sql.execSync(`DROP ${o.type} main."${o.name}"`);
-  // Without rewriting every table that names them (https://sqlite.org/pragma.html#pragma_legacy_alter_table).
+  // Set aside under another name, which is safe only like this: foreign keys off, its triggers gone, and
+  // without rewriting every table that names it (https://sqlite.org/pragma.html#pragma_legacy_alter_table).
   sql.execSync('PRAGMA legacy_alter_table = ON');
   try {
     // One that a step has written the rows of already is done with.
@@ -95,19 +97,15 @@ export function changeLayout(sql: SqlDb, ddl: readonly string[]): { reshaped: bo
     if (wanted.has(t)) {
       const now = new Set(columns(sql, t));
       const cols = quoted(columns(sql, from).filter((c) => now.has(c)));
-      // A row today's checks refuse can't be held; the server has it.
-      sql.execSync(`INSERT OR IGNORE INTO main."${t}" (${cols}) SELECT ${cols} FROM main."${from}"`);
-      const left = count(sql, from) - count(sql, t);
-      if (left > 0) console.warn(`[sync] ${left} rows of ${t} don't fit this version and were left out`);
-    }
+      // A row today's checks refuse fails here.
+      sql.execSync(`INSERT INTO main."${t}" (${cols}) SELECT ${cols} FROM main."${from}"`);
+    } else if (count(sql, from)) throw new Error(`This version has no place for what is in ${t}`);
     sql.execSync(`DROP TABLE main."${from}"`);
   }
   const reshaped = aside.length > 0;
-  // Nor can a row whose parent was left out.
-  while (reshaped) {
-    const bad = sql.getAllSync<{ table: string; rowid: number }>('PRAGMA main.foreign_key_check');
-    if (!bad.length) break;
-    for (const r of bad) sql.runSync(`DELETE FROM main."${r.table}" WHERE rowid = ?`, r.rowid);
+  if (reshaped) {
+    const [bad] = sql.getAllSync<{ table: string; parent: string }>('PRAGMA main.foreign_key_check');
+    if (bad) throw new Error(`A row of ${bad.table} would be left without its ${bad.parent}`);
   }
   return { reshaped };
 }

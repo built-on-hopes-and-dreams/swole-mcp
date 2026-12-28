@@ -92,14 +92,15 @@ test('the scope writes what was typed when it goes (workout name, then template 
   await settle();
 });
 
-test('a file that couldn’t be changed for this version: a full phone is told so, anything else in its own words, and both say the data is still there', async (t) => {
+test('a file that couldn’t be changed for this version: a full phone is told so, anything else in its own words, and both say nothing was changed', async (t) => {
   const k = phoneKit();
   const make = () => assert.fail('nothing opened');
-  for (const [message, words] of [
-    ['Error code 13: database or disk is full', /Your phone is full\..*still on this phone/s],
-    ['no such column: x', /Couldn't open your data\..*still on this phone.*no such column: x/s],
+  for (const [error, words] of [
+    [new Error('Error code 13: database or disk is full'), /Your phone is full\..*Nothing on this phone was changed/s],
+    [new AggregateError([new Error('database or disk is full'), new Error('close failed')], 'both'), /Your phone is full/],
+    [new Error('no such column: x'), /Couldn't open your data\..*Nothing on this phone was changed.*no such column: x/s],
   ] as const) {
-    const ready = Promise.reject(new Error(message));
+    const ready = Promise.reject(error);
     ready.catch(() => {});
     const host = { acquire: (userId: string) => ({ userId, ready, current: () => null, release: () => {} }) };
     let r!: ReactTestRenderer;

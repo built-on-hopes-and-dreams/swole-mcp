@@ -174,12 +174,8 @@ export function prepareUserDb(sql: SqlDb): void {
 
 /** An earlier version's file, inside the caller's transaction. */
 function update(sql: SqlDb): void {
-  const people = () => sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM main.profiles')!.n;
-  const before = people();
   dropSnapshotStaging(sql);
   const { reshaped } = changeLayout(sql, [...MIRROR_DDL, ...LOCAL_DDL]);
-  // The app opens on this row: without it there would be nothing but the server's word that anyone is here.
-  if (people() !== before) throw new Error('The update would have left the profile out');
   if (meta(sql, 'cursor') != null) setMeta(sql, 'resync', '1');
   if (reshaped) {
     // The rows stay with the unsent changes in them, but what is noted about each change is in the old shape.

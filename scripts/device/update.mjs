@@ -23,9 +23,9 @@ await use(async () => {
   rmSync(file, { force: true });
   const db = new DatabaseSync(file);
   for (const s of JSON.parse(readFileSync(`apps/mobile/test/fixtures/phone-build-${FROM}.json`, 'utf8'))) db.exec(s.replaceAll('00000000-0000-4000-8000-0000000000b1', id));
-  // This server never heard from that phone: its changes are its first. And the file says it had the server's changes
-  // up to 57, which were another server's: it asks for all of this one's, as after an update that carried rows over.
-  db.exec(`UPDATE _meta SET value = NULL WHERE key = 'registered'; INSERT OR REPLACE INTO _meta (key, value) VALUES ('carried', '1')`);
+  // This server never heard from that phone: its changes are its first. The file says it had the server's changes up to
+  // 57, which were another server's: only the snapshot that an update asks for by itself brings this one's.
+  db.exec(`UPDATE _meta SET value = NULL WHERE key = 'registered'`);
   const first = db.prepare('SELECT min(id) AS n FROM _pending').get().n - 1;
   db.exec(`UPDATE _pending SET id = id - ${first}; UPDATE _pending_writes SET mutation_id = mutation_id - ${first}; UPDATE _meta SET value = value - ${first} WHERE key = 'mutation_id'`);
   db.close();
