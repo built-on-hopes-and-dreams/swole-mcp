@@ -1,9 +1,10 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
-import { agentsResponseSchema, changesCursor, type AgentScope, type ChangeSummary, type ConnectedAgent } from '@swole/shared';
+import { agentsResponseSchema, changesCursor, type ChangeSummary } from '@swole/shared';
 import { api, command, json } from '../../api/client';
 import { useUserScope } from '../../user/UserScope';
+import { useAgentScopes, useOptimisticAgents } from './edits';
 import { agentsQueryKey } from './keys';
 import { mayHaveOlder } from './present';
 
@@ -22,38 +23,9 @@ export const useAgents = () =>
     refetchOnMount: 'always',
   });
 
-type Agents = { agents: ConnectedAgent[] };
-
-/** Edits the cached list at once; the server's answer (or a failure) settles it. */
-function useOptimisticAgents() {
-  const qc = useQueryClient();
-  return {
-    async apply(edit: (agents: ConnectedAgent[]) => ConnectedAgent[]) {
-      await qc.cancelQueries({ queryKey: agentsQueryKey });
-      const previous = qc.getQueryData<Agents>(agentsQueryKey);
-      if (previous) qc.setQueryData<Agents>(agentsQueryKey, { agents: edit(previous.agents) });
-      return { previous };
-    },
-    restore(ctx: { previous?: Agents } | undefined) {
-      if (ctx?.previous) qc.setQueryData(agentsQueryKey, ctx.previous);
-    },
-    settle: () => qc.invalidateQueries({ queryKey: agentsQueryKey }),
-  };
-}
-
-/** What one agent may do. Applies on its next call. Writes run in order per agent. */
-export function useSetAgentScopes(clientId: string) {
-  const o = useOptimisticAgents();
-  return useMutation({
-    mutationKey: ['agents', 'scopes', clientId],
-    meta: { said: true },
-    scope: { id: `agent-${clientId}` },
-    mutationFn: (scopes: AgentScope[]) => api(`/v1/agents/${encodeURIComponent(clientId)}`, agentsVoid, json('PATCH', { scopes })),
-    onMutate: (scopes) => o.apply((list) => list.map((a) => (a.clientId === clientId ? { ...a, scopes, permissionsSet: true } : a))),
-    onError: (_e, _v, ctx) => o.restore(ctx),
-    onSettled: o.settle,
-  });
-}
+/** What one agent may do (edits.ts). */
+export const useSetAgentScopes = (clientId: string) =>
+  useAgentScopes(clientId, (scopes) => api(`/v1/agents/${encodeURIComponent(clientId)}`, agentsVoid, json('PATCH', { scopes })));
 
 /** Ends its sessions at Supabase and removes its permissions. */
 export function useDisconnectAgent(clientId: string) {

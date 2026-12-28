@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { AGENT_SCOPES, SCOPE_LABELS, toggledScopes, type AgentScope, type ConnectedAgent } from '@swole/shared';
+import { AGENT_SCOPES, SCOPE_LABELS, type ConnectedAgent } from '@swole/shared';
 import { ApiError } from '../../../../../api/request';
 import { ChangeList } from '../../../../../features/agents/ChangeList';
 import { useAgents, useDisconnectAgent, useOlderChanges, useSetAgentScopes, useUndoChange } from '../../../../../features/agents/data';
@@ -48,11 +48,6 @@ export default function AgentScreen() {
       </Screen>
     );
   }
-
-  const toggle = (s: AgentScope) => {
-    // A scope that needs another brings it along (write:body with read:health), as on the consent page.
-    setScopes.mutate(toggledScopes(agent.scopes, s));
-  };
 
   const confirmDisconnect = async () => {
     const yes = await dialog.confirm({
@@ -102,7 +97,7 @@ export default function AgentScreen() {
               <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={false} onToggle={() => setScopes.mutate(['read'])} />
             )
           ) : (
-            <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={agent.scopes.includes(s)} onToggle={() => toggle(s)} />
+            <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={agent.scopes.includes(s)} onToggle={() => setScopes.toggle(s)} />
           ),
         )}
       </Section>

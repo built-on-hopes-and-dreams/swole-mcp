@@ -3,7 +3,9 @@
     "id": 4,
     "date": "2026-12-28",
     "items": [
-      "After an update the app opens straight away on what is already on your phone, even with no connection"
+      "After an update the app opens straight away on what is already on your phone, even with no connection",
+      "Permissions you tick one after another for a connected agent are all kept",
+      "A night logged before your usual waking time ends now, not later today"
     ]
   },
   {
