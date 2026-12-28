@@ -24,9 +24,9 @@ with a sign-in that was still good:
   can give neither copy means the session is gone.
   - Rejected: patching expo-secure-store (it ships prebuilt, so a patch would mean building it from source); tokens in plain storage.
 
-- **A new connection renews at once** (Dec 28, `auth/renewal.ts`). For 60 s after a renewal that failed, supabase-js answers every ask for the session with that failure
+- **A new connection renews the sign-in** (Dec 28, `auth/renewal.ts`). For 60 s after a renewal that failed, supabase-js answers every ask for the session with that failure
   and asks the server nothing. A phone whose token ran out while offline went on failing every sync for up to a minute with the network back, and longer with the sync's own
-  backoff. A new connection now drops what is remembered of the failure and ends a renewal still out on the old connection. With no new connection the 60 s hold: they
+  backoff. A new connection now drops what is remembered of the failure and ends a renewal still out on the old connection. One waiting between two of supabase-js's tries goes on by itself, within 13 s. With no new connection the 60 s hold: they
   spare a server that is down.
   - supabase-js has no call for it, so two of its protected fields are used by name, which the type check and a test through the real library hold to it.
   - Rejected: signing the client in again from the stored session (the same token meets the same 60 s); an expiry of our own beside the library's.

@@ -4,7 +4,7 @@
     "date": "2026-12-28",
     "items": [
       "After an update the app opens straight away on what is already on your phone, even with no connection",
-      "Changes made offline are sent as soon as you are back, also after a long time without a connection",
+      "Changes made offline are sent within seconds of being back, also after a long time without a connection",
       "Permissions you tick one after another for a connected agent are all kept",
       "Log sleep no longer suggests a waking time that is still to come"
     ]

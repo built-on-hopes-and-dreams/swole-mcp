@@ -479,7 +479,7 @@ await use(async () => {
       await submit(/^Save$/);
       await left(/^New exercise$/);
       if (server(idOf('exercises', 'Made offline'))) throw new Error('the phone was not offline: the exercise reached the server');
-      // Long enough that the sign-in has to be renewed (TOKEN_S), which fails here: with the network back it is to be renewed at once.
+      // Long enough that the sign-in has to be renewed (TOKEN_S), which fails here: with the network back it is to be renewed soon, not after a minute.
       await wait(70_000);
       go('/body/weigh');
       await write(/^Weight$/, '80.2');
@@ -492,8 +492,8 @@ await use(async () => {
     } finally {
       network(true);
     }
-    // The emulator takes some seconds to be on its network again; the changes go when it is, both together.
-    await saved('the exercise made offline', idOf('exercises', 'Made offline'), undefined, 30_000);
+    // The emulator takes some seconds to be on its network again, and a renewal waiting between two tries up to 13; then both go together.
+    await saved('the exercise made offline', idOf('exercises', 'Made offline'), undefined, 45_000);
     await saved('the weigh-in made offline', `select id from app.body_measurements where owner_id = '${me}' and round(value::numeric, 1) = 80.2 limit 1`, undefined, 10_000);
   });
   console.log(`done: ${done.join(', ')}`);

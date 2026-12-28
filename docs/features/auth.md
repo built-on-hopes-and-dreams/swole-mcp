@@ -7,7 +7,7 @@ Users sign in or create an account with Google or email/password. A returning us
 
 ## Where
 - shared: `packages/shared/src/auth.ts` (providers, credentials, API error shape); `/me` schema lives in `profile.ts`
-- mobile: `src/auth/*` (client, `sessionStore` for where the session is kept, `verdict` for what ends it, `renewal` for renewing it at once on a new connection, OAuth, password), `src/api/request.ts` (401 → a new token, once), `src/user/UserScope.tsx` (per-user storage + query cache), `src/app/_layout.tsx` (guards), `src/app/sign-in.tsx`
+- mobile: `src/auth/*` (client, `sessionStore` for where the session is kept, `verdict` for what ends it, `renewal` for renewing it on a new connection, OAuth, password), `src/api/request.ts` (401 → a new token, once), `src/user/UserScope.tsx` (per-user storage + query cache), `src/app/_layout.tsx` (guards), `src/app/sign-in.tsx`
 - api: `src/auth/verify.ts` (JWKS; `KeysUnavailable` → 503, never 401), `src/auth/plugin.ts` (protected scope); `/me` is in `src/profile/routes.ts`
 - db: `supabase/migrations/*_profiles.sql` (profile row created by a trigger, RLS)
 - config: `supabase/config.toml` `[auth]` (redirect `swole://**`, email confirm off, Google, OAuth server for agents). Pushed by `npm run deploy:db`, which sets the hosted Site URL to `API_PUBLIC_URL` (agents' consent page, docs/features/mcp.md); the app always passes its own `swole://` redirect.

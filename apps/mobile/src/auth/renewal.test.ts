@@ -26,7 +26,7 @@ function phone(t: { after: (fn: () => void) => void }, fixed = true) {
   const send: typeof fetch = (url, init) => (p.asked++, p.net(url, init));
   const auth = new AuthClient({
     url: 'https://project.test',
-    fetch: verdictFetch(fixed ? renewalFetch(send, onReconnect) : send),
+    fetch: fixed ? renewalFetch(verdictFetch(send), onReconnect) : verdictFetch(send),
     storage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v), removeItem: (k) => void kept.delete(k) },
     storageKey: KEY,
     autoRefreshToken: false,
@@ -99,14 +99,56 @@ test('with no new connection a failure still holds, so a server that is down is 
   assert.equal(p.asked, 0);
 });
 
-test('only renewals are ended, and nothing stays listening after one', async (t) => {
+test('an answer that began and never ended is ended by the new connection too', async (t) => {
+  const soon = hurry(t);
   const p = phone(t);
-  const before = p.listeners.size;
-  let ended = false;
-  const fetching = renewalFetch((_url, init) => (init?.signal?.addEventListener('abort', () => (ended = true)), renewed()), (fn) => (p.listeners.add(fn), () => void p.listeners.delete(fn)));
-  await fetching('https://project.test/auth/v1/token?grant_type=password');
-  await fetching('https://project.test/auth/v1/token?grant_type=refresh_token');
-  assert.equal(p.listeners.size, before);
+  let began = false;
+  p.net = async () => ((began = true), new Response(new ReadableStream({}), { status: 200 }));
+  const asked = p.auth.getSession();
+  while (!began) await new Promise((r) => setImmediate(r));
+  for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+  p.net = renewed;
   p.reconnect();
-  assert.equal(ended, false);
+  assert.equal((await soon(asked)).data.session?.refresh_token, 'r2');
+});
+
+test('one that waits between two tries when the network comes back goes on within 13 seconds', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
+  const p = phone(t);
+  const pass = async (ms: number, over = () => false) => {
+    let gone = 0;
+    for (; gone < ms && !over(); gone += 100) {
+      for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+      t.mock.timers.tick(100);
+    }
+    return gone;
+  };
+  const answer: { session?: Session | null } = {};
+  void p.auth.getSession().then((r) => (answer.session = r.data.session));
+  await pass(13_000); // into the longest wait
+  assert.equal(answer.session, undefined);
+  p.net = renewed;
+  p.reconnect();
+  assert.ok((await pass(60_000, () => answer.session !== undefined)) <= 13_000);
+  assert.equal(answer.session?.refresh_token, 'r2');
+});
+
+test('only renewals are ended, and nothing stays listening after one', async () => {
+  const listeners = new Set<() => void>();
+  const ended: string[] = [];
+  const fetching = renewalFetch(
+    (url, init) => new Promise(() => init?.signal?.addEventListener('abort', () => ended.push(String(url)))),
+    (fn) => (listeners.add(fn), () => void listeners.delete(fn)),
+  );
+  const signIn = 'https://project.test/auth/v1/token?grant_type=password';
+  const renewal = 'https://project.test/auth/v1/token?grant_type=refresh_token';
+  void fetching(signIn, { signal: new AbortController().signal });
+  const out = fetching(renewal);
+  assert.equal(listeners.size, 1, 'a sign-in under way is left alone');
+  for (const fn of [...listeners]) fn();
+  await assert.rejects(out, TypeError);
+  assert.deepEqual(ended, [renewal]);
+  assert.equal(listeners.size, 0);
+  await renewalFetch(renewed, (fn) => (listeners.add(fn), () => void listeners.delete(fn)))(renewal);
+  assert.equal(listeners.size, 0);
 });

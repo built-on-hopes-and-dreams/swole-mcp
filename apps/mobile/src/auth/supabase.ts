@@ -28,7 +28,7 @@ export const sessionStore = createSessionStore({
 });
 
 export const supabase = createClient(env.supabaseUrl, env.supabasePublishableKey, {
-  global: { fetch: verdictFetch(renewalFetch((input, init) => fetch(input, init), onReconnect)) },
+  global: { fetch: renewalFetch(verdictFetch((input, init) => fetch(input, init)), onReconnect) },
   auth: {
     storage: sessionStore,
     storageKey: SESSION_STORAGE_KEY,

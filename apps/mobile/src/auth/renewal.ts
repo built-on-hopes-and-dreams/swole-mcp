@@ -10,7 +10,10 @@ type OnReconnect = (fn: () => void) => () => void;
  * first, would go on failing for a minute with the network back.
  *
  * So a new connection (lib/connection.ts) ends both: a renewal still out on the old one (`renewalFetch`), and what
- * is remembered of one that failed (`renewOnReconnect`).
+ * is remembered of one that failed (`renewOnReconnect`). One that waits between two of its tries goes on by itself,
+ * within 13 seconds.
+ *
+ * `renewalFetch` goes around `verdictFetch`, which reads the answer's words: on a connection that went quiet those can fail to come too.
  */
 export const renewalFetch =
   (send: typeof fetch, onReconnect: OnReconnect): typeof fetch =>
