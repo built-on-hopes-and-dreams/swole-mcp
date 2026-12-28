@@ -242,8 +242,22 @@ export async function use(round, who = LIFTER) {
 /** The phone's log lines so far that match. */
 export const logged = (what) => adb(['logcat', '-d'], { encoding: 'utf8' }).split('\n').filter((l) => what.test(l));
 
+const SERVERS = [3000, 54321, 4000];
+/** adb's own connections to this machine's servers: each is one of the app's, and stays open when its way in is closed. */
+const stillOpen = () =>
+  execFileSync('sudo', ['ss', '-Htnp', 'state', 'established'], { encoding: 'utf8' })
+    .split('\n')
+    .filter((l) => l.includes('"adb"'))
+    .map((l) => l.trim().split(/\s+/))
+    .filter((c) => SERVERS.includes(Number(c[3].split(':').at(-1))))
+    .map((c) => c[2].split(':').at(-1));
 /** The phone's connections, all of them: the way to this machine's own servers does not go through its network. */
 export const network = (on) => {
   for (const kind of ['wifi', 'data']) sh('svc', kind, on ? 'enable' : 'disable');
-  for (const port of [3000, 54321, 4000]) adb(on ? ['reverse', `tcp:${port}`, `tcp:${port}`] : ['reverse', '--remove', `tcp:${port}`]);
+  for (const port of SERVERS) adb(on ? ['reverse', `tcp:${port}`, `tcp:${port}`] : ['reverse', '--remove', `tcp:${port}`]);
+  if (on) return;
+  // What the app has open would go on working: a phone that is offline has none.
+  for (const port of stillOpen()) execFileSync('sudo', ['ss', '-K', 'sport', '=', `:${port}`]);
+  const left = stillOpen();
+  if (left.length) throw new Error(`the phone is not offline: ${left.length} connections are still open`);
 };

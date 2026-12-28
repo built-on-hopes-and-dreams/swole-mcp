@@ -34,9 +34,9 @@ const back = () => sh('input', 'keyevent', '4');
 const server = (q) => execFileSync('psql', [process.env.DB_URL, '-At', '-c', q], { encoding: 'utf8' }).trim();
 const me = server(`select id from auth.users where email = '${LIFTER.email}'`);
 /** Waits until the server has it: what the phone shows as saved must also get there. */
-async function saved(what, q, want = (v) => v !== '') {
+async function saved(what, q, want = (v) => v !== '', ms = 60_000) {
   let v = '';
-  for (const until = Date.now() + 60_000; Date.now() < until; ) {
+  for (const until = Date.now() + ms; Date.now() < until; ) {
     v = server(q);
     if (want(v)) return v;
     await wait(1500);
@@ -478,6 +478,9 @@ await use(async () => {
       await wait(1200);
       await submit(/^Save$/);
       await left(/^New exercise$/);
+      if (server(idOf('exercises', 'Made offline'))) throw new Error('the phone was not offline: the exercise reached the server');
+      // Long enough that the sign-in has to be renewed (TOKEN_S), which fails here: with the network back it is to be renewed at once.
+      await wait(70_000);
       go('/body/weigh');
       await write(/^Weight$/, '80.2');
       await submit(/^Save$/);
@@ -489,8 +492,9 @@ await use(async () => {
     } finally {
       network(true);
     }
-    await saved('the exercise made offline', idOf('exercises', 'Made offline'));
-    await saved('the weigh-in made offline', `select id from app.body_measurements where owner_id = '${me}' and round(value::numeric, 1) = 80.2 limit 1`);
+    // The emulator takes some seconds to be on its network again; the changes go when it is, both together.
+    await saved('the exercise made offline', idOf('exercises', 'Made offline'), undefined, 30_000);
+    await saved('the weigh-in made offline', `select id from app.body_measurements where owner_id = '${me}' and round(value::numeric, 1) = 80.2 limit 1`, undefined, 10_000);
   });
   console.log(`done: ${done.join(', ')}`);
   if (faults.length) throw new Error(`FAULTS:\n${faults.join('\n')}`);

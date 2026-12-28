@@ -24,9 +24,18 @@ with a sign-in that was still good:
   can give neither copy means the session is gone.
   - Rejected: patching expo-secure-store (it ships prebuilt, so a patch would mean building it from source); tokens in plain storage.
 
+- **A new connection renews at once** (Dec 28, `auth/renewal.ts`). For 60 s after a renewal that failed, supabase-js answers every ask for the session with that failure
+  and asks the server nothing. A phone whose token ran out while offline went on failing every sync for up to a minute with the network back, and longer with the sync's own
+  backoff. A new connection now drops what is remembered of the failure and ends a renewal still out on the old connection. With no new connection the 60 s hold: they
+  spare a server that is down.
+  - supabase-js has no call for it, so two of its protected fields are used by name, which the type check and a test through the real library hold to it.
+  - Rejected: signing the client in again from the stored session (the same token meets the same 60 s); an expiry of our own beside the library's.
+
 ## Consequences
 - A sign-in that Supabase ended while the phone was offline is noticed at the next renewal, within the hour, not at the next API call.
 - `scripts/device/away.mjs` leaves the real app for "hours" on an emulator (tokens of 150 s, the server's records moved back six hours): kept in memory,
   ended by the phone, renewed by the background run, coming back to a server that has just woken, to a sign-in server that is down, and to a session that
   is over. On the code before, the waking server signed out (Dec 25, emulator): the user's screen exactly. The workout begun offline was still on the phone
   after signing in again.
+- The phone check is offline for real: closing `adb reverse` leaves the app's open connections working, so `network(false)` in `scripts/device/phone.mjs` ends those too and
+  fails if any is left. Before, 13 of 14 "offline" changes had reached the server at once. `everyday.mjs` now stays offline until the sign-in has to be renewed.

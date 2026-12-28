@@ -4,7 +4,9 @@ import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import Storage from 'expo-sqlite/kv-store';
 import { createClient } from '@supabase/supabase-js';
+import { onReconnect } from '../lib/connection';
 import { env } from '../lib/env';
+import { renewalFetch, renewOnReconnect } from './renewal';
 import { createSessionStore, type SecureSlot } from './sessionStore';
 import { verdictFetch } from './verdict';
 
@@ -26,7 +28,7 @@ export const sessionStore = createSessionStore({
 });
 
 export const supabase = createClient(env.supabaseUrl, env.supabasePublishableKey, {
-  global: { fetch: verdictFetch((input, init) => fetch(input, init)) },
+  global: { fetch: verdictFetch(renewalFetch((input, init) => fetch(input, init), onReconnect)) },
   auth: {
     storage: sessionStore,
     storageKey: SESSION_STORAGE_KEY,
@@ -37,6 +39,8 @@ export const supabase = createClient(env.supabaseUrl, env.supabasePublishableKey
     flowType: 'pkce',
   },
 });
+
+renewOnReconnect(supabase.auth, onReconnect);
 
 // Refresh tokens only while foregrounded (https://supabase.com/docs/reference/javascript/auth-startautorefresh).
 AppState.addEventListener('change', (state) => {
