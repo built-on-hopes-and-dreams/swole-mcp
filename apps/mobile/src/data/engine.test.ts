@@ -32,7 +32,7 @@ test('a refused command writes nothing: the handler, a CHECK or a foreign key', 
   assert.equal(engine.read('workouts').length, 0);
 });
 
-test('a new mirror layout keeps the rows and the unsent commands, drops the overlay, and asks for a snapshot', async () => {
+test('an update that only adds to the layout touches nothing the phone held, and asks for a snapshot', async () => {
   const { engine, sql } = testEngine(ME);
   await engine.run('start_workout', { name: 'Kept' });
   writeMeta(sql, 'cursor', '12');
@@ -40,9 +40,9 @@ test('a new mirror layout keeps the rows and the unsent commands, drops the over
   prepareUserDb(sql);
   assert.equal(sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM workouts')!.n, 1);
   assert.equal(sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _pending')!.n, 1);
-  assert.equal(sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _shadow')!.n, 0);
+  assert.equal(sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM _shadow')!.n, 1, 'and what the engine notes about them');
   assert.equal(readMeta(sql, 'cursor'), '12');
-  assert.equal(readMeta(sql, 'carried'), '1');
+  assert.equal(readMeta(sql, 'resync'), '1');
 });
 
 test('the device catalogue takes the bundle once and is read for the catalogue account', () => {

@@ -86,6 +86,11 @@ export function upgradeOutbox(sql: SqlDb, nextMutationId: () => number): void {
         m.base_seq,
       );
   }
+  // What an undo reads of a change, by the same name.
+  for (const m of sql.getAllSync<{ change_id: string; command: string; input: string; issued_at: string }>('SELECT change_id, command, input, issued_at FROM _changes')) {
+    const [first] = upgradeCommand({ command: m.command, input: JSON.parse(m.input) as Input }, givenAt(m.issued_at));
+    sql.runSync('UPDATE _changes SET command = ?, input = ? WHERE change_id = ?', first.command, JSON.stringify(first.input), m.change_id);
+  }
   const refused = sql.getAllSync<{ change_id: string; command: string; input: string; at: string; error: string }>('SELECT change_id, command, input, at, error FROM _rejected');
   for (const r of refused) {
     const [first, ...more] = upgradeCommand({ command: r.command, input: JSON.parse(r.input) as Input }, givenAt(r.at));

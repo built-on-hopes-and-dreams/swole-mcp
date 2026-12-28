@@ -11,7 +11,7 @@
  *   key they touched is rebuilt from shadow plus what is still pending. A refused command flips to the
  *   server's truth and is listed under "Couldn't sync"; a row left pointing at something gone is
  *   parked and its command marked `conflicted` ("Waiting on sync").
- * - Snapshot on first sync, after an update that changed the mirror (data/carry.ts), and when the server's log no longer reaches the cursor; the device catalogue
+ * - Snapshot on first sync, after an update that changed the mirror (data/upgrade.ts), and when the server's log no longer reaches the cursor; the device catalogue
  *   (`cat`) is brought up to the release a page names before the page is applied.
  * - Listeners hear table names after each commit, so every screen reading a table re-reads (useLocal,
  *   useRows); `onApplied` hands pulled rows (who wrote them, which columns) to the live marks.
@@ -1046,7 +1046,7 @@ export function createEngine(deps: EngineDeps): Engine {
   }
 
   async function pull(quiet = false): Promise<void> {
-    if (readMeta(sql, 'cursor') == null || readMeta(sql, 'carried')) {
+    if (readMeta(sql, 'cursor') == null || readMeta(sql, 'resync') || readMeta(sql, 'carried')) {
       await snapshot();
       quiet = true;
     }
@@ -1114,6 +1114,7 @@ export function createEngine(deps: EngineDeps): Engine {
         markWaiting(MIRROR_TABLES);
         dropSnapshotStaging(sql);
         writeMeta(sql, 'cursor', String(at));
+        writeMeta(sql, 'resync', null);
         writeMeta(sql, 'carried', null);
       });
       notify([...MIRROR_TABLES, '_pending']);
@@ -1157,7 +1158,7 @@ export function createEngine(deps: EngineDeps): Engine {
           } catch (e) {
             const f = failure(e);
             if (!f || f.status === 0 || f.status === 426) throw e;
-            // What an update carried over shows the unsent changes too, but not as changes of their own: the server's rows would hide them until they are sent.
+            // After an update that reshaped rows the unsent changes show, but not as changes of their own (schema.ts update): the server's rows would hide them until they are sent.
             if (readMeta(sql, 'carried')) throw e;
             pushFailed = e;
           }

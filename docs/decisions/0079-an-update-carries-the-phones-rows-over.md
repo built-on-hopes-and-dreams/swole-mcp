@@ -1,6 +1,6 @@
 # 0079 — An update carries the phone's rows over; opening the app never needs the server
 
-**Date:** 2026-12-26 · **Status:** accepted · **Supersedes:** the no-migration rule for the phone's mirror (sync.md, build spec §6.1) · **Changes:** 0073 (the update to build 12)
+**Date:** 2026-12-26 · **Status:** accepted; how rows move and what happens when they can't: superseded by 0089 · **Supersedes:** the no-migration rule for the phone's mirror (sync.md, build spec §6.1) · **Changes:** 0073 (the update to build 12)
 
 ## Context
 "offline only app and firsy thing i see after dowlading it" (the user, with "Can't reach Swole." on build 12's first screen). The update changed the

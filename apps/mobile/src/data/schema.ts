@@ -1,15 +1,14 @@
 /**
  * The user's database `user-<id>.rel.db` (build spec §6.1–6.3): the generated mirror of every
  * registered table, the engine's own tables, and the phone-only caches. Structure is checked by hash
- * on open. An update that changed the mirror moves the user's rows into the new one on the phone
- * (data/carry.ts), keeps the unsent commands, and asks for a fresh snapshot: the app opens on the
- * rows it had, with or without a connection. A new engine layout would start the file over and lose
- * what wasn't sent, so a test holds it still (carry.test.ts).
+ * on open, and an update changes the file where it stands (data/upgrade.ts, ADR 0089): the app opens on
+ * the rows it had, with or without a connection. The engine's own tables hold what wasn't sent, so
+ * changing them needs a step of its own; a test holds them still (upgrade.test.ts).
  */
 import { AGGREGATES } from '@swole/shared';
 import { MIRROR_DDL, MIRROR_SCHEMA_HASH, MIRROR_TABLES } from './mirror.gen';
 import { keyColumns, storableColumns } from './rows';
-import { carryOver, setAside } from './carry';
+import { changeLayout } from './upgrade';
 import { upgradeOutbox } from './outbox';
 import type { SqlDb } from './sqlite';
 
@@ -106,8 +105,6 @@ export const LOCAL_DDL: readonly string[] = [
   `CREATE TABLE drafts (kind TEXT NOT NULL, id TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (kind, id))`,
 ];
 
-export const LOCAL_TABLES = ['exercise_stats', 'stats_dirty', 'finished_rev', 'exercise_vectors', 'food_vectors', 'drafts'] as const;
-
 /** Changes whenever the engine's or the phone-only tables' layout does. */
 function layoutHash(ddl: readonly string[]): string {
   let h = 0x811c9dc5;
@@ -120,26 +117,6 @@ const LOCAL_SCHEMA_HASH = layoutHash(LOCAL_DDL);
 const meta = (sql: SqlDb, key: string) => sql.getFirstSync<{ value: string | null }>('SELECT value FROM _meta WHERE key = ?', key)?.value ?? null;
 const setMeta = (sql: SqlDb, key: string, value: string | null) =>
   value == null ? sql.runSync('DELETE FROM _meta WHERE key = ?', key) : sql.runSync('INSERT INTO _meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
-
-function dropAll(sql: SqlDb) {
-  const objects = sql.getAllSync<{ type: string; name: string }>(`SELECT type, name FROM main.sqlite_master WHERE type IN ('table', 'trigger') AND name NOT LIKE 'sqlite_%'`);
-  for (const o of objects.filter((x) => x.type === 'trigger')) sql.execSync(`DROP TRIGGER IF EXISTS main."${o.name}"`);
-  for (const o of objects.filter((x) => x.type === 'table')) sql.execSync(`DROP TABLE IF EXISTS main."${o.name}"`);
-}
-
-const LOCAL = new Set<string>(LOCAL_TABLES);
-/** The mirror's tables in the file, whichever version made them. */
-const mirrorTables = (sql: SqlDb) =>
-  sql
-    .getAllSync<{ name: string }>(`SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_*'`)
-    .map((x) => x.name)
-    .filter((x) => !LOCAL.has(x));
-
-/** Drops these mirror tables and the caches computed from them. `keepDrafts` leaves what only this phone holds (unsaved edits, the health store's link). */
-function dropMirror(sql: SqlDb, tables: readonly string[], keepDrafts: boolean) {
-  dropSnapshotStaging(sql);
-  for (const t of [...LOCAL_TABLES.filter((x) => !keepDrafts || x !== 'drafts'), ...tables]) sql.execSync(`DROP TABLE IF EXISTS main."${t}"`);
-}
 
 // ── snapshot staging (build spec §5.4) ─────────────────────────────────────────────────────────
 
@@ -161,73 +138,65 @@ export function dropSnapshotStaging(sql: SqlDb): void {
   for (const { name } of sql.getAllSync<{ name: string }>(`SELECT name FROM main.sqlite_master WHERE type = 'table' AND name GLOB '_snap_*'`)) sql.execSync(`DROP TABLE main."${name}"`);
 }
 
+/** The file's layout is one this version doesn't know how to change. It is left as it is. */
+export class UnknownLayoutError extends Error {}
+
 /**
- * Makes the file what this build expects. Foreign keys are switched on (they are per connection and
- * can't change inside a transaction). A file with no cursor, or with rows an update carried over
- * (`carried`), takes a snapshot at its next sync.
+ * Makes the file what this build expects, or throws and leaves it as it was. Foreign keys are switched on (they are
+ * per connection and can't change inside a transaction). A file with no cursor takes a snapshot at its next sync, and
+ * so does one an update changed (`resync`): the server's rows of a table that is new here were passed over until now.
  */
 export function prepareUserDb(sql: SqlDb): void {
-  try {
-    prepare(sql, true);
-  } catch (e) {
-    if (!(e instanceof NotCarried)) throw e;
-    // The rows wouldn't move (a full phone, a file no version should have left): the server has them, and what wasn't
-    // sent stays in the queue, so the new mirror starts empty and the next sync fills it. Never an app that won't open.
-    console.warn('[sync] the rows could not be carried over', e.cause);
-    prepare(sql, false);
-  }
-}
-
-/** An update that was moving rows failed, whichever statement it was: a full phone may say so only at COMMIT. */
-class NotCarried extends Error {}
-
-/** `carry`: move an older mirror's rows into the new one. */
-function prepare(sql: SqlDb, carry: boolean): void {
-  sql.execSync('PRAGMA foreign_keys = OFF');
-  const hasMeta = sql.getFirstSync<{ n: number }>(`SELECT count(*) AS n FROM main.sqlite_master WHERE type = 'table' AND name = '_meta'`)!.n > 0;
-  const engineOk = hasMeta && meta(sql, 'engine_hash') === ENGINE_SCHEMA_HASH;
-  let moving = false;
-  sql.execSync('BEGIN');
-  try {
-    if (!engineOk) {
-      dropAll(sql);
-      for (const s of ENGINE_DDL) sql.execSync(s);
+  const known = sql.getFirstSync(`SELECT 1 FROM main.sqlite_master WHERE type = 'table' AND name = '_meta'`) != null;
+  if (known && meta(sql, 'engine_hash') !== ENGINE_SCHEMA_HASH) throw new UnknownLayoutError("Another version of Swole wrote it in a way this one can't read");
+  if (!known || meta(sql, 'mirror_hash') !== MIRROR_SCHEMA_HASH || meta(sql, 'local_hash') !== LOCAL_SCHEMA_HASH) {
+    sql.execSync('PRAGMA foreign_keys = OFF');
+    // Not IMMEDIATE, which would lock the attached catalogue too, for every other user's file.
+    sql.execSync('BEGIN');
+    try {
+      if (known) update(sql);
+      else for (const s of [...ENGINE_DDL, ...MIRROR_DDL, ...LOCAL_DDL]) sql.execSync(s);
       setMeta(sql, 'engine_hash', ENGINE_SCHEMA_HASH);
-    }
-    if (meta(sql, 'mirror_hash') !== MIRROR_SCHEMA_HASH || meta(sql, 'local_hash') !== LOCAL_SCHEMA_HASH) {
-      // The unsent commands stay, in this version's words (pushing needs only their input); what they showed on the old mirror goes.
-      const keepDrafts = meta(sql, 'local_hash') === LOCAL_SCHEMA_HASH;
-      const before = mirrorTables(sql);
-      moving = carry && before.length > 0;
-      if (moving) setAside(sql, before);
-      dropMirror(sql, before, keepDrafts);
-      for (const t of ['_shadow', '_pending_writes', '_undo', '_changes', '_authors']) sql.execSync(`DELETE FROM ${t}`);
-      for (const s of [...MIRROR_DDL, ...LOCAL_DDL.filter((d) => !keepDrafts || !d.startsWith('CREATE TABLE drafts '))]) sql.execSync(s);
       setMeta(sql, 'mirror_hash', MIRROR_SCHEMA_HASH);
       setMeta(sql, 'local_hash', LOCAL_SCHEMA_HASH);
-      if (moving) carryOver(sql);
-      // The rows are as of the cursor, but the server's own version of the new tables is still to come.
-      if (!carry) setMeta(sql, 'cursor', null);
-      else if (meta(sql, 'cursor') != null) setMeta(sql, 'carried', '1');
-      // What each waiting command wrote went with the overlay, so a new one can no longer tell whether it may merge into it.
-      sql.execSync('UPDATE _pending SET coalesce_key = NULL');
-      upgradeOutbox(sql, () => {
-        const id = Number(meta(sql, 'mutation_id') ?? 0) + 1;
-        setMeta(sql, 'mutation_id', String(id));
-        return id;
-      });
+      sql.execSync('COMMIT');
+    } catch (e) {
+      try {
+        sql.execSync('ROLLBACK');
+      } catch {
+        // SQLite has rolled back already (a full disk does that).
+      }
+      throw e;
     }
-    sql.execSync('COMMIT');
-  } catch (e) {
-    try {
-      sql.execSync('ROLLBACK');
-    } catch {
-      // SQLite has rolled back already (a full disk does that).
-    }
-    throw moving ? new NotCarried('the rows could not be moved', { cause: e }) : e;
-  } finally {
-    sql.execSync('PRAGMA foreign_keys = ON');
   }
+  sql.execSync('PRAGMA foreign_keys = ON');
+}
+
+/** An earlier version's file, inside the caller's transaction. */
+function update(sql: SqlDb): void {
+  const people = () => sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM main.profiles')!.n;
+  const before = people();
+  dropSnapshotStaging(sql);
+  const { reshaped } = changeLayout(sql, [...MIRROR_DDL, ...LOCAL_DDL]);
+  // The app opens on this row: without it there would be nothing but the server's word that anyone is here.
+  if (people() !== before) throw new Error('The update would have left the profile out');
+  if (meta(sql, 'cursor') != null) setMeta(sql, 'resync', '1');
+  if (reshaped) {
+    // The rows stay with the unsent changes in them, but what is noted about each change is in the old shape.
+    for (const t of ['_shadow', '_pending_writes', '_undo', '_changes', '_authors']) sql.execSync(`DELETE FROM ${t}`);
+    // Counted again from the rows as they are now.
+    sql.execSync(`DELETE FROM exercise_stats; DELETE FROM stats_dirty;
+      INSERT INTO stats_dirty (exercise_id) SELECT DISTINCT e.exercise_id FROM workout_exercises e JOIN workouts w ON w.owner_id = e.owner_id AND w.id = e.workout_id WHERE w.ended_at IS NOT NULL`);
+    // Nor can a new change tell whether it may merge into one that waits.
+    sql.execSync('UPDATE _pending SET coalesce_key = NULL');
+    if (meta(sql, 'cursor') != null) setMeta(sql, 'carried', '1');
+  }
+  // The unsent commands, in this version's words.
+  upgradeOutbox(sql, () => {
+    const id = Number(meta(sql, 'mutation_id') ?? 0) + 1;
+    setMeta(sql, 'mutation_id', String(id));
+    return id;
+  });
 }
 
 export { meta as readMeta, setMeta as writeMeta };

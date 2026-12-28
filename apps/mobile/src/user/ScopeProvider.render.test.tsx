@@ -91,3 +91,28 @@ test('the scope writes what was typed when it goes (workout name, then template 
   again.release();
   await settle();
 });
+
+test('a file that couldn’t be changed for this version: a full phone is told so, anything else in its own words, and both say the data is still there', async (t) => {
+  const k = phoneKit();
+  const make = () => assert.fail('nothing opened');
+  for (const [message, words] of [
+    ['Error code 13: database or disk is full', /Your phone is full\..*still on this phone/s],
+    ['no such column: x', /Couldn't open your data\..*still on this phone.*no such column: x/s],
+  ] as const) {
+    const ready = Promise.reject(new Error(message));
+    ready.catch(() => {});
+    const host = { acquire: (userId: string) => ({ userId, ready, current: () => null, release: () => {} }) };
+    let r!: ReactTestRenderer;
+    await act(async () => {
+      r = create(
+        <ScopeProvider host={host} catalogue={k.deviceCatalog} make={make} userId={A}>
+          {null}
+        </ScopeProvider>,
+      );
+    });
+    t.after(() => act(async () => r.unmount()));
+    await act(async () => settle());
+    assert.match(JSON.stringify(r.toJSON()), words);
+    assert.match(JSON.stringify(r.toJSON()), /Try again/);
+  }
+});

@@ -36,9 +36,15 @@ export function ScopeProvider({
   const shown = useLeasedScope(host, userId, make);
 
   if (shown.kind === 'failed') {
-    return (
+    const why = shown.error instanceof Error ? shown.error.message : String(shown.error);
+    // SQLITE_FULL in SQLite's own words (https://sqlite.org/rescode.html#full).
+    return /database or disk is full/.test(why) ? (
+      <GateError title="Your phone is full." retry={shown.retry} retrying={false}>
+        Swole needs a little free space to open. Everything you logged is still on this phone.
+      </GateError>
+    ) : (
       <GateError title="Couldn't open your data." retry={shown.retry} retrying={false}>
-        {`Something went wrong opening your data on this phone: ${shown.error instanceof Error ? shown.error.message : String(shown.error)}`}
+        {`It is still on this phone. What went wrong: ${why}`}
       </GateError>
     );
   }

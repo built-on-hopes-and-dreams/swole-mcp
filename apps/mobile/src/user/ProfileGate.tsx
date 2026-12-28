@@ -17,7 +17,7 @@ const profileState = (engine: Engine): ProfileState => {
 /**
  * Profile gate = one guard on the first load: the user's profile row on the phone, and nothing the
  * server has to say (ADR 0079). A returning user renders from it on the first frame, offline and after an
- * update too (data/carry.ts); a brand-new account (or a reinstall) waits for the first sync of its rows
+ * update too (data/upgrade.ts); a brand-new account (or a reinstall) waits for the first sync of its rows
  * (skeleton). Once the app is shown it stays mounted: a snapshot swaps the mirror in one transaction, so the row never goes missing.
  * The gate hears only the row's state (not every profile edit), and the stack re-renders only when
  * onboarding flips or the theme's canvas changes, never on a sync or a command.

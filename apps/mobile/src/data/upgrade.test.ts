@@ -1,23 +1,28 @@
 // An update from a real phone file of an earlier version (test/fixtures, made by that version's own code),
-// with no connection: everything the user had is on the new version's screens at once (ADR 0079).
+// with no connection: everything the user had is on the new version's screens at once (ADR 0089).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { nodeSqlite, testEngine } from '../../test/node-sqlite';
 import { QUANTITY_IDS } from '@swole/shared';
-import { ENGINE_SCHEMA_HASH, readMeta } from './schema';
+import { ENGINE_SCHEMA_HASH, UnknownLayoutError, prepareUserDb, readMeta } from './schema';
+import type { SqlDb } from './sqlite';
 import { MIRROR_TABLES } from './mirror.gen';
 
 const ME = '00000000-0000-4000-8000-0000000000b1';
 
-/** The phone as build 11 left it: synced to change 57, then a weight and a running workout it couldn't send. */
-function build11() {
-  const sql = nodeSqlite();
+/** The phone as a build left it: synced to change 57, then a weight and a running workout it couldn't send. */
+function left(by: number, file?: string) {
+  const sql = nodeSqlite(file);
   sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
-  for (const s of JSON.parse(readFileSync(join(import.meta.dirname, '../../test/fixtures/phone-build-11.json'), 'utf8')) as string[]) sql.execSync(s);
+  for (const s of JSON.parse(readFileSync(join(import.meta.dirname, `../../test/fixtures/phone-build-${by}.json`), 'utf8')) as string[]) sql.execSync(s);
   return sql;
 }
+const build11 = (file?: string) => left(11, file);
+const build12 = (file?: string) => left(12, file);
+const build13 = (file?: string) => left(13, file);
 
 test('the app opens on everything the old version held, offline', async () => {
   const sql = build11();
@@ -58,10 +63,8 @@ test('the app opens on everything the old version held, offline', async () => {
   assert.equal(testEngine(ME, { sql }).engine.read('workouts').length, 2);
 });
 
-test('the version before this one opens as it was, offline, with what it could not send', async () => {
-  const sql = nodeSqlite();
-  sql.execSync(`ATTACH DATABASE ':memory:' AS cat`);
-  for (const s of JSON.parse(readFileSync(join(import.meta.dirname, '../../test/fixtures/phone-build-12.json'), 'utf8')) as string[]) sql.execSync(s);
+for (const [by, phone] of Object.entries({ 12: build12, 13: build13 })) test(`build ${by}'s file opens as it was, offline, with what it could not send`, async () => {
+  const sql = phone();
   const { engine } = testEngine(ME, { sql });
   assert.ok(engine.read('profiles')[0]!.onboarded_at, 'past the gate');
   assert.deepEqual(engine.read('workouts', {}, [['started_at', 'asc']]).map((w) => w.name), ['Push', 'Still going']);
@@ -117,37 +120,123 @@ test('while what wasn’t sent can’t be, it stays on the screen; a new change 
   assert.equal(engine.read('workouts', { ended_at: null }).length, 1);
 });
 
-test('rows that can’t be moved never keep the app shut: it starts empty with the queue kept', () => {
-  const sql = build11();
-  sql.execSync('ALTER TABLE circumference_readings RENAME TO gone');
+/** Builds whose layout was another one. */
+const FROM = { 11: build11, 12: build12 };
+const TABLES = `SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT GLOB 'sqlite_*' ORDER BY name`;
+const everything = (sql: SqlDb) => JSON.stringify(sql.getAllSync<{ name: string }>(TABLES).map(({ name }) => [name, sql.getAllSync(`SELECT * FROM main."${name}"`)]));
+const layout = (sql: SqlDb) => sql.getAllSync<{ type: string; name: string; sql: string }>(`SELECT type, name, sql FROM main.sqlite_master WHERE sql IS NOT NULL ORDER BY type, name`);
+
+for (const [from, phone] of Object.entries(FROM)) {
+  test(`from build ${from}: the file has the layout of a new one`, () => {
+    const sql = phone();
+    prepareUserDb(sql);
+    const fresh = nodeSqlite();
+    prepareUserDb(fresh);
+    assert.deepEqual(layout(sql), layout(fresh));
+  });
+
+  test(`from build ${from}: whichever statement fails, the file is as it was, and the next try goes through`, () => {
+    const steps: string[] = [];
+    const watched = phone();
+    prepareUserDb({ ...watched, execSync: (s) => (steps.push(s), watched.execSync(s)), runSync: (s, ...p) => (steps.push(s), watched.runSync(s, ...p)) });
+    const begin = steps.indexOf('BEGIN');
+    assert.ok(steps.length > begin + 5);
+    for (let at = begin; at < steps.length - 1; at++) {
+      const sql = phone();
+      const before = everything(sql);
+      let n = 0;
+      const step = <T>(run: () => T): T => {
+        if (n++ === at) throw new Error('database or disk is full');
+        return run();
+      };
+      assert.throws(() => prepareUserDb({ ...sql, execSync: (s) => step(() => sql.execSync(s)), runSync: (s, ...p) => step(() => sql.runSync(s, ...p)) }), /full/, steps[at]);
+      assert.equal(everything(sql), before, `as it was after: ${steps[at]}`);
+      const { engine } = testEngine(ME, { sql });
+      assert.equal(engine.read('workouts').length, 2);
+      assert.equal(engine.status().pending, 2);
+    }
+  });
+
+  test(`from build ${from}: a phone that is really full keeps its file whole`, () => {
+    const sql = phone();
+    const before = everything(sql);
+    const { page_count: pages } = sql.getFirstSync<{ page_count: number }>('PRAGMA main.page_count')!;
+    let refused = 0;
+    for (let room = 0; ; room++) {
+      sql.getFirstSync(`PRAGMA main.max_page_count = ${pages + room}`);
+      try {
+        prepareUserDb(sql);
+        break;
+      } catch (e) {
+        refused++;
+        assert.match(String(e), /full/);
+        assert.equal(everything(sql), before);
+      }
+    }
+    assert.ok(refused > 0);
+    assert.equal(testEngine(ME, { sql }).engine.read('workouts').length, 2);
+  });
+
+  test(`from build ${from}: an app killed at any statement of it opens on everything the next time`, (t) => {
+    const dir = mkdtempSync(join(tmpdir(), 'swole-killed-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const file = join(dir, 'phone.db');
+    const sql = phone(file);
+    // Pages go to the disk as they are written, not at the end: the worst a kill can leave.
+    sql.execSync('PRAGMA journal_mode = WAL; PRAGMA cache_size = 1; PRAGMA cache_spill = 1');
+    const before = everything(sql);
+    let n = 0;
+    const left: string[] = [];
+    prepareUserDb({
+      ...sql,
+      execSync: (s) => {
+        sql.execSync(s);
+        if (s === 'COMMIT' || s.startsWith('PRAGMA')) return;
+        const at = join(dir, `killed-${n++}.db`);
+        for (const end of ['', '-wal']) copyFileSync(file + end, at + end);
+        left.push(at);
+      },
+    });
+    assert.ok(left.length >= 5);
+    for (const at of left) {
+      const again = nodeSqlite(at);
+      again.execSync(`ATTACH DATABASE ':memory:' AS cat`);
+      assert.equal(everything(again), before);
+      const { engine } = testEngine(ME, { sql: again });
+      assert.equal(engine.read('profiles').length, 1);
+      assert.equal(engine.read('workouts', { ended_at: null }).length, 1);
+      assert.equal(engine.status().pending, 2);
+    }
+  });
+}
+
+test('from build 12 nothing the phone held is touched: not a row, nor what can still be undone', async () => {
+  const sql = build12();
+  const held = sql.getAllSync<{ name: string }>(TABLES).map((r) => r.name).filter((t) => t !== '_meta');
+  const rows = () => held.map((t) => [t, sql.getAllSync(`SELECT * FROM main."${t}"`)]);
+  const before = rows();
+  prepareUserDb(sql);
+  assert.deepEqual(rows(), before);
   const { engine } = testEngine(ME, { sql });
-  assert.equal(engine.read('workouts').length, 0);
-  assert.equal(engine.status().pending, 2);
-  assert.equal(readMeta(sql, 'cursor'), null);
+  const [weight] = engine.read('body_measurements', { value: 79 });
+  const last = sql.getFirstSync<{ change_id: string }>(`SELECT change_id FROM _changes WHERE command = 'log_weight' ORDER BY mutation_id DESC`)!;
+  await engine.undo(last.change_id);
+  assert.equal(engine.read('body_measurements', { id: weight!.id as string }).length, 0);
 });
 
-test('a phone that fills up at any point of the move opens all the same', () => {
-  for (const at of ['ALTER TABLE', 'CREATE TABLE profiles', 'INSERT OR IGNORE', 'COMMIT']) {
-    const sql = build11();
-    const exec = sql.execSync;
-    let full = true;
-    const failing = {
-      ...sql,
-      execSync(source: string) {
-        if (full && source.includes(at)) {
-          full = false;
-          // As SQLite does it: the transaction is gone when the error arrives.
-          exec('ROLLBACK');
-          throw new Error('database or disk is full');
-        }
-        exec(source);
-      },
-    };
-    const { engine } = testEngine(ME, { sql: failing });
-    assert.equal(full, false, at);
-    assert.equal(engine.status().pending, 2, at);
-    assert.equal(readMeta(sql, 'cursor'), null);
-  }
+test('an update that would lose the profile is not made', () => {
+  const sql = build12();
+  sql.execSync(`ALTER TABLE profiles ADD COLUMN extra TEXT; PRAGMA ignore_check_constraints = ON; UPDATE profiles SET sex = 'x'; PRAGMA ignore_check_constraints = OFF`);
+  assert.throws(() => prepareUserDb(sql), /profile/);
+  assert.equal(sql.getAllSync('SELECT 1 FROM profiles').length, 1);
+});
+
+test('a file of a layout this version doesn’t know is left alone', () => {
+  const sql = build12();
+  sql.execSync(`UPDATE _meta SET value = 'another' WHERE key = 'engine_hash'`);
+  const before = everything(sql);
+  assert.throws(() => prepareUserDb(sql), UnknownLayoutError);
+  assert.equal(everything(sql), before);
 });
 
 test('a row this version refuses, and what hangs on it, is left out; the rest still opens', () => {
@@ -160,7 +249,7 @@ test('a row this version refuses, and what hangs on it, is left out; the rest st
 });
 
 test('the engine’s own tables stand still: phones in use hold unsent changes in them', () => {
-  // A new layout starts the file over. Before this value may change, prepareUserDb needs a step that moves
+  // A file with another layout is not opened. Before this value may change, prepareUserDb needs a step that moves
   // _pending, _rejected and _meta to the new one, tested on a phone file here.
   assert.equal(ENGINE_SCHEMA_HASH, 'b11168c7');
 });
