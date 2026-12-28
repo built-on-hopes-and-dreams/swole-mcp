@@ -1,48 +1,47 @@
 /**
- * Edits to the list of connected agents, shown at once and settled by the server (data.ts gives the calls themselves, so
- * these run in Node's render tests).
+ * Picking what an agent may do. A tap is one step ("this one on"), saved in order. What shows is the server's list with
+ * the steps still being saved laid over it (https://tanstack.com/query/v5/docs/framework/react/guides/optimistic-updates#via-the-ui),
+ * so an answer that comes between two never unticks one, and a step that fails takes back only itself. The server
+ * takes the whole choice at once: each save starts from what it holds then.
+ * The calls themselves come from data.ts, so this runs in Node's render tests.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toggledScopes, type AgentScope, type ConnectedAgent } from '@swole/shared';
+import { useState } from 'react';
+import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
+import { toggledScopes, type AgentScope } from '@swole/shared';
 import { agentsQueryKey } from './keys';
 
-type Agents = { agents: ConnectedAgent[] };
-
-/** Edits the cached list at once; the server's answer (or a failure) settles it. */
-export function useOptimisticAgents() {
-  const qc = useQueryClient();
-  return {
-    async apply(edit: (agents: ConnectedAgent[]) => ConnectedAgent[]) {
-      await qc.cancelQueries({ queryKey: agentsQueryKey });
-      const previous = qc.getQueryData<Agents>(agentsQueryKey);
-      if (previous) qc.setQueryData<Agents>(agentsQueryKey, { agents: edit(previous.agents) });
-      return { previous };
-    },
-    restore(ctx: { previous?: Agents } | undefined) {
-      if (ctx?.previous) qc.setQueryData(agentsQueryKey, ctx.previous);
-    },
-    /** The list is read again once the last change is through: an answer from between two would untick what the next one is still saving. */
-    settle: () => (qc.isMutating({ mutationKey: ['agents'] }) > 1 ? undefined : qc.invalidateQueries({ queryKey: agentsQueryKey })),
-  };
+interface Step {
+  scope: AgentScope;
+  on: boolean;
 }
 
-/** What one agent may do. Applies on its next call. Writes run in order per agent. `toggle` starts from what was picked last, drawn yet or not. */
-export function useAgentScopes(clientId: string, send: (scopes: AgentScope[]) => Promise<unknown>) {
-  const o = useOptimisticAgents();
+/** The choice after a step: a scope that needs another brings it along (write:body with read:health), as on the consent page. */
+const stepped = (scopes: readonly AgentScope[], s: Step): readonly AgentScope[] => (scopes.includes(s.scope) === s.on ? scopes : toggledScopes(scopes, s.scope));
+
+export function useAgentScopes(clientId: string, stored: readonly AgentScope[], server: { read: () => Promise<readonly AgentScope[]>; save: (scopes: readonly AgentScope[]) => Promise<unknown> }) {
   const qc = useQueryClient();
-  const save = useMutation({
-    mutationKey: ['agents', 'scopes', clientId],
+  const [error, setError] = useState<Error | null>(null);
+  const mutationKey = ['agents', 'scopes', clientId];
+  const { mutate } = useMutation({
+    mutationKey,
     meta: { said: true },
     scope: { id: `agent-${clientId}` },
-    mutationFn: send,
-    onMutate: (scopes) => o.apply((list) => list.map((a) => (a.clientId === clientId ? { ...a, scopes, permissionsSet: true } : a))),
-    onError: (_e, _v, ctx) => o.restore(ctx),
-    onSettled: o.settle,
+    mutationFn: async (s: Step) => server.save(stepped(await server.read(), s)),
+    onError: setError,
+    // Still being saved until the list shows it.
+    onSettled: () => qc.invalidateQueries({ queryKey: agentsQueryKey }),
   });
-  const toggle = (s: AgentScope) => {
-    const now = qc.getQueryData<Agents>(agentsQueryKey)?.agents.find((a) => a.clientId === clientId);
-    // A scope that needs another brings it along (write:body with read:health), as on the consent page.
-    if (now) save.mutate(toggledScopes(now.scopes, s));
+  const saving = useMutationState({ filters: { mutationKey, status: 'pending' }, select: (m) => m.state.variables as Step });
+  const scopes = saving.reduce(stepped, stored);
+  return {
+    scopes,
+    /** Something is being saved, so it has permissions on record from now on. */
+    saving: saving.length > 0,
+    /** Why the last step that failed did, until the next tap. */
+    error,
+    set(scope: AgentScope, on: boolean) {
+      setError(null);
+      mutate({ scope, on });
+    },
   };
-  return { ...save, toggle };
 }

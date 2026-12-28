@@ -26,7 +26,8 @@ export default function AgentScreen() {
   const { clientId } = useLocalSearchParams<{ clientId: string }>();
   const q = useAgents();
   const agent = q.data?.find((a) => a.clientId === clientId);
-  const setScopes = useSetAgentScopes(clientId);
+  const may = useSetAgentScopes(clientId, agent?.scopes ?? []);
+  const chosen = agent?.permissionsSet || may.saving;
   const disconnect = useDisconnectAgent(clientId);
   const undo = useUndoChange();
   const older = useOlderChanges(clientId, agent?.recentChanges ?? []);
@@ -77,13 +78,13 @@ export default function AgentScreen() {
   return (
     <Screen title={agent.name}>
       <AgentTimes agent={agent} />
-      {setScopes.isError ? (
+      {may.error ? (
         <Body tone="danger" accessibilityLiveRegion="polite" style={{ marginBottom: t.space.md }}>
-          That permission change didn't save and was undone. {setScopes.error.message}
+          That permission change didn't save and was undone. {may.error.message}
         </Body>
       ) : null}
 
-      {agent.permissionsSet ? null : (
+      {chosen ? null : (
         <Body tone="danger" style={{ marginBottom: t.space.md }}>
           You approved it, but what it may do wasn't saved, so it can't use Swole yet. Pick below; reading is always on once you do.
         </Body>
@@ -91,13 +92,13 @@ export default function AgentScreen() {
       <Section title="What it may do">
         {AGENT_SCOPES.map((s) =>
           s === 'read' ? (
-            agent.permissionsSet ? (
+            chosen ? (
               <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked locked="Always on while the agent is connected." />
             ) : (
-              <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={false} onToggle={() => setScopes.mutate(['read'])} />
+              <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={false} onToggle={() => may.set('read', true)} />
             )
           ) : (
-            <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={agent.scopes.includes(s)} onToggle={() => setScopes.toggle(s)} />
+            <ToggleRow key={s} label={SCOPE_LABELS[s].label} detail={SCOPE_LABELS[s].detail} checked={may.scopes.includes(s)} onToggle={() => may.set(s, !may.scopes.includes(s))} />
           ),
         )}
       </Section>

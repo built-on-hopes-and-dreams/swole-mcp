@@ -36,8 +36,14 @@ export function manualInstants(day: string, x: ManualTimes, keep: { startAt: str
   };
 }
 
-/** The waking time a new night opens with: the usual one, or now while that is still to come. */
-export function usualWaking(day: string, endMin: number, now = new Date()): string {
-  const usual = clockText(endMin);
-  return Date.parse(atTime(day, usual)) > now.getTime() ? clockText(now.getHours() * 60 + now.getMinutes()) : usual;
+/**
+ * The clock times a new night on `day` opens with: the usual ones. While the usual waking is still to come it ends now,
+ * and before the usual falling asleep there is no telling when: waking is left to pick.
+ */
+export function usualNight(day: string, usual: { startMin: number; endMin: number }, now = new Date()): { start: string; end: string } {
+  const night = { start: clockText(usual.startMin), end: clockText(usual.endMin) };
+  const at = manualInstants(day, { ...night, inBed: '', outOfBed: '', trySleep: '' });
+  if (Date.parse(at.endAt) <= now.getTime()) return night;
+  const clock = clockText(now.getHours() * 60 + now.getMinutes());
+  return { ...night, end: Date.parse(at.startAt) < now.getTime() && clock !== night.start ? clock : '' };
 }

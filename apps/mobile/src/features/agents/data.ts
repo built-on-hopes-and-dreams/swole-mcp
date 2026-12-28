@@ -1,10 +1,10 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
-import { agentsResponseSchema, changesCursor, type ChangeSummary } from '@swole/shared';
+import { agentsResponseSchema, changesCursor, type AgentScope, type ChangeSummary, type ConnectedAgent } from '@swole/shared';
 import { api, command, json } from '../../api/client';
 import { useUserScope } from '../../user/UserScope';
-import { useAgentScopes, useOptimisticAgents } from './edits';
+import { useAgentScopes } from './edits';
 import { agentsQueryKey } from './keys';
 import { mayHaveOlder } from './present';
 
@@ -23,20 +23,30 @@ export const useAgents = () =>
     refetchOnMount: 'always',
   });
 
-/** What one agent may do (edits.ts). */
-export const useSetAgentScopes = (clientId: string) =>
-  useAgentScopes(clientId, (scopes) => api(`/v1/agents/${encodeURIComponent(clientId)}`, agentsVoid, json('PATCH', { scopes })));
+/** What one agent may do (edits.ts). Applies on its next call. `stored`: what the list says. */
+export const useSetAgentScopes = (clientId: string, stored: readonly AgentScope[]) =>
+  useAgentScopes(clientId, stored, {
+    read: async () => (await api('/v1/agents', agentsResponseSchema)).agents.find((a) => a.clientId === clientId)?.scopes ?? [],
+    save: (scopes) => api(`/v1/agents/${encodeURIComponent(clientId)}`, agentsVoid, json('PATCH', { scopes })),
+  });
 
-/** Ends its sessions at Supabase and removes its permissions. */
+type Agents = { agents: ConnectedAgent[] };
+
+/** Ends its sessions at Supabase and removes its permissions. It leaves the list at once, and comes back if that fails. */
 export function useDisconnectAgent(clientId: string) {
-  const o = useOptimisticAgents();
+  const qc = useQueryClient();
   return useMutation({
     mutationKey: ['agents', 'disconnect', clientId],
     scope: { id: `agent-${clientId}` },
     mutationFn: () => api(`/v1/agents/${encodeURIComponent(clientId)}`, agentsVoid, { method: 'DELETE' }),
-    onMutate: () => o.apply((list) => list.filter((a) => a.clientId !== clientId)),
-    onError: (_e, _v, ctx) => o.restore(ctx),
-    onSettled: o.settle,
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: agentsQueryKey });
+      const previous = qc.getQueryData<Agents>(agentsQueryKey);
+      if (previous) qc.setQueryData<Agents>(agentsQueryKey, { agents: previous.agents.filter((a) => a.clientId !== clientId) });
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => ctx?.previous && qc.setQueryData(agentsQueryKey, ctx.previous),
+    onSettled: () => qc.invalidateQueries({ queryKey: agentsQueryKey }),
   });
 }
 

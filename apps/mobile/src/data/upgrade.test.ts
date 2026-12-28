@@ -234,7 +234,6 @@ test('from build 12 nothing the phone held is touched: not a row, nor what can s
 test('a row this version has no place for stops the update: nothing is left out, the file is as it was', () => {
   const cases: Record<string, string> = {
     "a check refuses it": `ALTER TABLE workouts ADD COLUMN extra TEXT; PRAGMA ignore_check_constraints = ON; UPDATE workouts SET audience = 'nobody' WHERE name = 'Push'; PRAGMA ignore_check_constraints = OFF`,
-    'its parent is missing': `ALTER TABLE workouts ADD COLUMN extra TEXT; PRAGMA foreign_keys = OFF; DELETE FROM workout_exercises`,
     'its table is gone': `CREATE TABLE plans (id TEXT); INSERT INTO plans VALUES ('x')`,
   };
   for (const [why, change] of Object.entries(cases)) {
@@ -245,6 +244,12 @@ test('a row this version has no place for stops the update: nothing is left out,
     assert.equal(everything(sql), before, why);
     assert.deepEqual(sql.getAllSync('PRAGMA legacy_alter_table'), nodeSqlite().getAllSync('PRAGMA legacy_alter_table'));
   }
+});
+
+test('a row that was without its parent before the update does not stop it', () => {
+  const sql = build12();
+  sql.execSync(`ALTER TABLE workouts ADD COLUMN extra TEXT; PRAGMA foreign_keys = OFF; DELETE FROM workout_exercises`);
+  assert.equal(testEngine(ME, { sql }).engine.read('workouts').length, 2);
 });
 
 test('after an update that only added tables the next sync sends what waited, takes a snapshot once, and hides nothing when sending fails', async () => {

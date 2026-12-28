@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { localIsoTime, manualPrefill, sleepBlockOf, type CommandOutput } from '@swole/shared';
 import { lifestyleEngine, OWNER } from '../../../test/lifestyle-kit';
-import { manualInstants, usualWaking } from './entry';
+import { manualInstants, usualNight } from './entry';
 import { comparisonText, durationText, recoveryText, shiftText } from './format';
 import { atTime, clockText } from '../lifestyle/time';
 import { nightsOf } from './types';
@@ -161,9 +161,13 @@ test('the words the sleep screens print', () => {
   );
 });
 
-test('a night logged before the usual waking time ends now, not later today', () => {
+test('a new night never opens with a time still to come, nor longer than it can have been', () => {
   const at = (h: number, m: number) => new Date(2026, 11, 28, h, m);
-  assert.equal(usualWaking('2026-12-28', 380, at(3, 31)), '03:31');
-  assert.equal(usualWaking('2026-12-28', 380, at(8, 0)), '06:20');
-  assert.equal(usualWaking('2026-12-27', 380, at(3, 31)), '06:20', 'an earlier day is over');
+  const late = { startMin: 1370, endMin: 380 };
+  assert.deepEqual(usualNight('2026-12-28', late, at(8, 0)), { start: '22:50', end: '06:20' });
+  assert.deepEqual(usualNight('2026-12-28', late, at(3, 31)), { start: '22:50', end: '03:31' });
+  assert.deepEqual(usualNight('2026-12-27', late, at(3, 31)), { start: '22:50', end: '06:20' }, 'an earlier day is over');
+  const after = { startMin: 30, endMin: 450 };
+  assert.deepEqual(usualNight('2026-12-28', after, at(3, 31)), { start: '00:30', end: '03:31' });
+  for (const [h, m] of [[0, 10], [0, 30]] as const) assert.deepEqual(usualNight('2026-12-28', after, at(h, m)), { start: '00:30', end: '' }, 'not asleep yet by the usual time');
 });

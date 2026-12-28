@@ -5,9 +5,9 @@ import { type SleepSession } from '@swole/shared';
 import { guarded, undoable } from '../../../../features/diet/actions';
 import { dayInWords, useShownDay } from '../../../../features/diet/days';
 import { dayOfAt } from '../../../../features/body/hooks';
-import { clockOf, clockText } from '../../../../features/lifestyle/time';
+import { clockOf } from '../../../../features/lifestyle/time';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
-import { manualInstants, usualWaking } from '../../../../features/sleep/entry';
+import { manualInstants, usualNight } from '../../../../features/sleep/entry';
 import { useManualPrefill, useSleepSession } from '../../../../features/sleep/hooks';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
@@ -66,9 +66,10 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
     version: saved?.version ?? null,
     seed: () => {
       const s = saved?.value;
+      const usual = prefill ? usualNight(day, prefill) : { start: '', end: '' };
       return {
-        start: s ? clockOf(s.startAt) : prefill ? clockText(prefill.startMin) : '',
-        end: s ? clockOf(s.endAt) : prefill ? usualWaking(day, prefill.endMin) : '',
+        start: s ? clockOf(s.startAt) : usual.start,
+        end: s ? clockOf(s.endAt) : usual.end,
         inBed: clockOr(s?.inBedAt ?? null),
         outOfBed: clockOr(s?.outOfBedAt ?? null),
         trySleep: clockOr(s?.reported.trySleepAt ?? null),

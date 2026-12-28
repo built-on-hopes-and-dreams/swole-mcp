@@ -16,7 +16,7 @@ What failed on the user's phone isn't known: their file never left it.
 - **One transaction, and no other road.** A full phone, an app killed half-way or a fault in a step leaves the file as it was. The app then says what is wrong
   ("Your phone is full.", or the error) with Try again, and never opens empty. The next version of the app can still read the file. This is what Android's Room does (https://developer.android.com/training/data-storage/room/migrating-db-versions)
   unless a destructive fallback is asked for.
-- No row is left out to make the rest fit: a row today's checks refuse, one whose parent would be missing, or rows of a table nobody says where to put stop the update the same way.
+- No row is left out to make the rest fit: a row today's checks refuse, one whose parent the update would take away, or rows of a table nobody says where to put stop the update the same way.
   A file is refused too when its engine tables (`_pending` and the rest) are ones this version doesn't know;
   that used to start the file over and lose the unsent changes.
 - What is noted about each change (`_shadow`, `_pending_writes`, `_undo`, `_changes`) stays when no table took a new shape, so Undo works across an update. When one did, it goes, as before.

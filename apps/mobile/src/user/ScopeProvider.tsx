@@ -42,11 +42,11 @@ export function ScopeProvider({
     // SQLITE_FULL in SQLite's own words (https://sqlite.org/rescode.html#full).
     return /database or disk is full/.test(why) ? (
       <GateError title="Your phone is full." retry={shown.retry} retrying={false}>
-        Swole needs a little free space to open. Nothing on this phone was changed.
+        Swole needs a little free space to open. Nothing you logged was lost.
       </GateError>
     ) : (
       <GateError title="Couldn't open your data." retry={shown.retry} retrying={false}>
-        {`Nothing on this phone was changed. What went wrong: ${why}`}
+        {`Nothing you logged was lost. What went wrong: ${why}`}
       </GateError>
     );
   }

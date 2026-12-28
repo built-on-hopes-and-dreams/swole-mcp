@@ -28,8 +28,8 @@ function oneTableOfMeasurements(sql: SqlDb): void {
     SELECT owner_id, id, "at", utc_offset_min, 'weight' AS kind_id, 'none' AS side, 'none' AS pose, mass_kg AS value, method, source_id, external_id, note, seq, version FROM main.weigh_ins
     UNION ALL
     SELECT owner_id, id, "at", utc_offset_min, site_id, side, pose, length_m, 'manual', source_id, NULL, note, seq, version FROM main.circumference_readings`);
-  for (const p of sql.getAllSync<{ owner_id: string }>(`SELECT owner_id FROM main.profiles WHERE stature_m IS NOT NULL`))
-    sql.runSync(
+  for (const p of sql.getAllSync<{ owner_id: string }>(`SELECT owner_id FROM main.profiles WHERE stature_m IS NOT NULL`)) {
+    const { changes } = sql.runSync(
       `INSERT INTO ${old('body_measurements')} (${cols})
        SELECT p.owner_id, ?, coalesce(p.onboarded_at, p.created_at),
               coalesce((SELECT w.utc_offset_min FROM main.weigh_ins w WHERE w.owner_id = p.owner_id ORDER BY w."at", w.id LIMIT 1), 0),
@@ -38,6 +38,8 @@ function oneTableOfMeasurements(sql: SqlDb): void {
       derivedUuid(p.owner_id, 'height'),
       p.owner_id,
     );
+    if (changes !== 1) throw new Error('A height has no source to go with');
+  }
   sql.execSync(`CREATE TABLE ${old('tracked_measurements')} AS SELECT owner_id, site_id AS kind_id, side, pose, "position", seq FROM main.tracked_sites`);
   sql.execSync(`DELETE FROM main.unit_preferences WHERE quantity_id = 'stature'`);
   for (const t of ['weigh_ins', 'circumference_readings', 'tracked_sites']) sql.execSync(`DROP TABLE main.${t}`);
@@ -64,6 +66,8 @@ const defined = (sql: string): Definition | null => {
  */
 export function changeLayout(sql: SqlDb, ddl: readonly string[]): { reshaped: boolean } {
   const wanted = new Map(ddl.flatMap((s) => defined(s) ?? []).map((d) => [d.name, d]));
+  const orphans = () => sql.getAllSync<{ table: string; parent: string }>('PRAGMA main.foreign_key_check');
+  const before = orphans().length;
   for (const step of STEPS) step(sql);
 
   const there = sql.getAllSync<Definition & { tbl_name: string }>(
@@ -104,8 +108,9 @@ export function changeLayout(sql: SqlDb, ddl: readonly string[]): { reshaped: bo
   }
   const reshaped = aside.length > 0;
   if (reshaped) {
-    const [bad] = sql.getAllSync<{ table: string; parent: string }>('PRAGMA main.foreign_key_check');
-    if (bad) throw new Error(`A row of ${bad.table} would be left without its ${bad.parent}`);
+    const now = orphans();
+    const bad = now.at(-1);
+    if (bad && now.length > before) throw new Error(`A row of ${bad.table} would be left without its ${bad.parent}`);
   }
   return { reshaped };
 }
