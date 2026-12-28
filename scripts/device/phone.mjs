@@ -148,10 +148,16 @@ export const carry = (x, y0, y1, hold = 0) => {
 export const drag = (x0, y0, x1, y1, ms = 300) => sh('input', 'swipe', ...[x0, y0, x1, y1, ms].map((v) => String(Math.round(v))));
 export const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
 export async function scrollTo(what, by = 0.45, foot = 0.86) {
-  for (let i = 0; i < 14; i++) {
+  // Until the page no longer moves: how far a drag takes it depends on the page and on how slow the phone is, so a number of drags says nothing.
+  let before = '';
+  for (let still = 0, i = 0; still < 3 && i < 60; i++) {
     alive(`scrolling to ${what}`);
-    const n = seen().find(like(what));
+    const now = seen();
+    const n = now.find(like(what));
     if (n && n.y1 < H * foot && n.y0 > H * 0.08) return n;
+    const places = now.map((v) => `${v.kind} ${v.y0}`).join();
+    still = places === before ? still + 1 : 0;
+    before = places;
     // A drag that the slow phone took for a flick may have gone past it: back by what it stands too high.
     if (n && n.y0 <= H * 0.08) drag(W * 0.1, H * 0.3, W * 0.1, Math.min(H * 0.75, H * 0.42 - n.y0), 900);
     else drag(W * 0.1, H * 0.7, W * 0.1, H * (0.7 - by), 500);
