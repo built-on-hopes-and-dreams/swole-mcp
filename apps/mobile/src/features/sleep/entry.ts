@@ -4,7 +4,7 @@
  * than waking (fell asleep 23:40, woke 07:10) is the evening before. Pure, so the rule is tested once.
  */
 import { addDays } from '@swole/shared';
-import { atTime } from '../lifestyle/time';
+import { atTime, clockText } from '../lifestyle/time';
 
 export interface ManualTimes {
   /** HH:MM each; optional ones are '' when not given. */
@@ -34,4 +34,10 @@ export function manualInstants(day: string, x: ManualTimes, keep: { startAt: str
     // Getting up comes after waking: earlier on the clock than waking means the next day.
     outOfBedAt: x.outOfBed ? atTime(minutes(x.outOfBed) < end ? addDays(day, 1) : day, x.outOfBed, keep?.endAt) : null,
   };
+}
+
+/** The waking time a new night opens with: the usual one, or now while that is still to come. */
+export function usualWaking(day: string, endMin: number, now = new Date()): string {
+  const usual = clockText(endMin);
+  return Date.parse(atTime(day, usual)) > now.getTime() ? clockText(now.getHours() * 60 + now.getMinutes()) : usual;
 }

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { localIsoTime, manualPrefill, sleepBlockOf, type CommandOutput } from '@swole/shared';
 import { lifestyleEngine, OWNER } from '../../../test/lifestyle-kit';
-import { manualInstants } from './entry';
+import { manualInstants, usualWaking } from './entry';
 import { comparisonText, durationText, recoveryText, shiftText } from './format';
 import { atTime, clockText } from '../lifestyle/time';
 import { nightsOf } from './types';
@@ -159,4 +159,11 @@ test('the words the sleep screens print', () => {
     recoveryText({ signal: 'hrv_rmssd', sourceId: 's', lastNight: 50, weekMean: 52, baselineMean: 61, baselineSd: 0.1, nights: 30, verdict: 'lower' }),
     'HRV this week lower than your normal (52 ms vs 61 ms)',
   );
+});
+
+test('a night logged before the usual waking time ends now, not later today', () => {
+  const at = (h: number, m: number) => new Date(2026, 11, 28, h, m);
+  assert.equal(usualWaking('2026-12-28', 380, at(3, 31)), '03:31');
+  assert.equal(usualWaking('2026-12-28', 380, at(8, 0)), '06:20');
+  assert.equal(usualWaking('2026-12-27', 380, at(3, 31)), '06:20', 'an earlier day is over');
 });

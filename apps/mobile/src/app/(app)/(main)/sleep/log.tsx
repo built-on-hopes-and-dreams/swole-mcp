@@ -7,7 +7,7 @@ import { dayInWords, useShownDay } from '../../../../features/diet/days';
 import { dayOfAt } from '../../../../features/body/hooks';
 import { clockOf, clockText } from '../../../../features/lifestyle/time';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
-import { manualInstants } from '../../../../features/sleep/entry';
+import { manualInstants, usualWaking } from '../../../../features/sleep/entry';
 import { useManualPrefill, useSleepSession } from '../../../../features/sleep/hooks';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
@@ -68,7 +68,7 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
       const s = saved?.value;
       return {
         start: s ? clockOf(s.startAt) : prefill ? clockText(prefill.startMin) : '',
-        end: s ? clockOf(s.endAt) : prefill ? clockText(prefill.endMin) : '',
+        end: s ? clockOf(s.endAt) : prefill ? usualWaking(day, prefill.endMin) : '',
         inBed: clockOr(s?.inBedAt ?? null),
         outOfBed: clockOr(s?.outOfBedAt ?? null),
         trySleep: clockOr(s?.reported.trySleepAt ?? null),
