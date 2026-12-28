@@ -123,14 +123,14 @@ test('one that waits between two tries when the network comes back goes on withi
     }
     return gone;
   };
-  const answer: { session?: Session | null } = {};
-  void p.auth.getSession().then((r) => (answer.session = r.data.session));
+  const answers: (string | undefined)[] = [];
+  void p.auth.getSession().then((r) => answers.push(r.data.session?.refresh_token));
   await pass(13_000); // into the longest wait
-  assert.equal(answer.session, undefined);
+  assert.equal(answers.length, 0);
   p.net = renewed;
   p.reconnect();
-  assert.ok((await pass(60_000, () => answer.session !== undefined)) <= 13_000);
-  assert.equal(answer.session?.refresh_token, 'r2');
+  assert.ok((await pass(60_000, () => answers.length > 0)) <= 13_000);
+  assert.deepEqual(answers, ['r2']);
 });
 
 test('only renewals are ended, and nothing stays listening after one', async () => {
