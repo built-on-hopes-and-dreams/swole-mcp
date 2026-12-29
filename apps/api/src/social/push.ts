@@ -73,10 +73,11 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 
 /**
  * Expo's push service (it forwards to FCM on Android with the project's FCM key, which the user
- * uploads to EAS). Tokens Expo reports as DeviceNotRegistered are returned so they are dropped.
+ * uploads to EAS). Tokens Expo reports as DeviceNotRegistered are returned so they are dropped. Any other refusal
+ * (a missing key, say) is logged by its name: the others in the batch went, so the job is not tried again.
  */
 export const expoPushSender =
-  (fetchImpl: typeof fetch = fetch, accessToken?: string): PushSender =>
+  (fetchImpl: typeof fetch = fetch, accessToken?: string, log: (m: string) => void = (m) => console.error(m)): PushSender =>
   async (messages) => {
     const deadTokens: string[] = [];
     for (let i = 0; i < messages.length; i += 100) {
@@ -89,7 +90,9 @@ export const expoPushSender =
       if (!res.ok) throw new Error(`Expo push failed: ${res.status}`);
       const out = (await res.json()) as { data?: { status: string; details?: { error?: string } }[] };
       out.data?.forEach((t, j) => {
-        if (t.status === 'error' && t.details?.error === 'DeviceNotRegistered') deadTokens.push(batch[j]!.to);
+        if (t.status !== 'error') return;
+        if (t.details?.error === 'DeviceNotRegistered') deadTokens.push(batch[j]!.to);
+        else log(`Expo refused a push: ${t.details?.error ?? 'no reason given'}`);
       });
     }
     return { deadTokens };

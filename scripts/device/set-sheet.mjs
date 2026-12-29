@@ -48,13 +48,13 @@ export async function setSheet() {
     await wait(1200);
     tap(await find(/^Note$/, { kind: 'EditText' }));
     await wait(1500);
-    expect(caret().length === 1, `the note never got the caret (${i})`);
+    const [note, ...more] = caret();
+    expect(note && !more.length, `the note never got the caret (${i})`);
     tap(await find(/^Performance$/));
-    const seenIn = new Set();
-    for (const until = Date.now() + 2500; Date.now() < until; ) for (const id of caret()) seenIn.add(id);
-    await wait(500);
-    expect(caret().length === 0, `the caret stayed in a box after the note's tab was left (${i})`);
-    console.log(`caret after leaving the note's tab, ${i}: ${seenIn.size} other or same boxes on the way`);
+    const others = new Set();
+    for (const until = Date.now() + 2500; Date.now() < until; ) for (const id of caret()) if (id !== note) others.add(id);
+    expect(!others.size, `the caret went to another box when the note's tab was left (${i})`);
+    expect(!caret().length, `the caret stayed after the note's tab was left (${i})`);
   }
   await back();
 

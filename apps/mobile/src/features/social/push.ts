@@ -1,5 +1,5 @@
-import { askForNotifications } from '../notifications/permission';
-import { Platform } from 'react-native';
+import { askForNotifications, onNotificationsAllowed } from '../notifications/permission';
+import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { NOTIFICATION_CHANNELS, PUSH_TOKEN_PATH } from '@swole/shared';
@@ -32,14 +32,22 @@ export const friendPushes = createPushRegistration({
     return (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
   },
   // 204: no words to read.
-  send: async (deviceId, token) => void (await api(PUSH_TOKEN_PATH, z.null(), json('POST', { deviceId, token }))),
-  onReconnect,
+  send: async (deviceId, token, signal) => void (await api(PUSH_TOKEN_PATH, z.null(), { ...json('POST', { deviceId, token }), signal })),
+  onChance: (fn) => {
+    const net = onReconnect(fn);
+    const allowed = onNotificationsAllowed(fn);
+    // Back from Android's settings, where notifications may have been turned on.
+    const front = AppState.addEventListener('change', (s) => s === 'active' && fn());
+    return () => {
+      net();
+      allowed();
+      front.remove();
+    };
+  },
   log: (e) => console.warn("[push] this phone isn't registered for friends' notifications yet", e),
 });
 
 beforeSignOut(friendPushes.forget);
 
-/** Asks for notifications (once, when they start to matter) and, once allowed, sends the token straight away. */
-export async function askForFriendPushes(): Promise<void> {
-  if (await askForNotifications()) await friendPushes.send();
-}
+/** Asks for notifications, once, when they start to matter; allowed, the token goes straight away (`onChance`). */
+export const askForFriendPushes = async (): Promise<void> => void (await askForNotifications());

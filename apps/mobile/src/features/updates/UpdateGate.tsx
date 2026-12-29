@@ -27,7 +27,8 @@ export function UpdateGate({ children }: PropsWithChildren) {
   return (
     <View style={{ flex: 1 }}>
       <UpdatesHost />
-      <View style={{ flex: 1 }} accessibilityElementsHidden={!!shown} importantForAccessibility={shown ? 'no-hide-descendants' : 'auto'}>
+      {/* A view of its own from the start (ui/Panes.tsx): becoming one when the screen shows would take the whole app out and put it back. */}
+      <View collapsable={false} style={{ flex: 1 }} accessibilityElementsHidden={!!shown} importantForAccessibility={shown ? 'no-hide-descendants' : 'auto'}>
         {children}
       </View>
       {shown ? <Held offer={shown} /> : null}
