@@ -1,5 +1,13 @@
 [
   {
+    "id": 5,
+    "date": "2026-12-30",
+    "items": [
+      "Friends' requests, cheers and comments now reach you as notifications",
+      "Leaving a set's note no longer moves the cursor to the workout's name"
+    ]
+  },
+  {
     "id": 4,
     "date": "2026-12-28",
     "items": [

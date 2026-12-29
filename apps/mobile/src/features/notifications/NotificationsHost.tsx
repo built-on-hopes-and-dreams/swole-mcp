@@ -10,7 +10,7 @@ import { startLifestyleReminderSync } from './lifestyleReminders';
 import { askForNotifications } from './permission';
 import { startReminderSync } from './reminders';
 import { pendingRoute } from './route';
-import { registerForFriendPushes } from '../social/push';
+import { friendPushes } from '../social/push';
 import { startSetTiming } from '../workout/setTiming';
 import { startWorkoutSession } from './session';
 
@@ -43,7 +43,7 @@ export function NotificationsHost() {
   useEffect(() => startLifestyleReminderSync(engine).stop, [engine]);
 
   // Friend pushes (ADR 0029): this phone's token, each time the app opens with notifications on.
-  useEffect(() => void registerForFriendPushes(), []);
+  useEffect(() => friendPushes.start(engine), [engine]);
 
   // The first workout is when the notification starts to matter: ask then, once.
   useEffect(() => {

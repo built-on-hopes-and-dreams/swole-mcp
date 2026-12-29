@@ -234,6 +234,8 @@ export interface GroupCommand {
 
 export interface Engine {
   readonly owner: string;
+  /** This phone, as the server knows it once the first sync registered it. */
+  readonly deviceId: string;
   readonly clientId: string;
   /** The user's file, for the phone-only caches (`exercise_stats`, `stats_dirty`, `exercise_vectors`). Never write the mirror with it. */
   readonly sql: SqlDb;
@@ -1218,6 +1220,7 @@ export function createEngine(deps: EngineDeps): Engine {
       .map((r) => ({ changeId: r.change_id, command: r.command, input: JSON.parse(r.input) as unknown, error: JSON.parse(r.error) as CommandErrorBody, at: r.at }));
 
   return {
+    deviceId: deps.device.id,
     owner,
     clientId: me,
     sql,

@@ -358,5 +358,3 @@ export function useSetReportStatus() {
     onSettled: () => qc.invalidateQueries({ queryKey: ['social', 'admin'] }),
   });
 }
-
-export const savePushToken = (token: string, platform: 'android' | 'ios') => api('/v1/social/push-token', ok, json('PUT', { token, platform }));

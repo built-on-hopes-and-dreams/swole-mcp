@@ -343,6 +343,8 @@ await use(async () => {
     execFileSync('node', ['--conditions=@swole/source', '--import', 'tsx', 'scripts/device/friends.mjs'], { stdio: 'inherit' });
     const idOfUser = (u) => server(`select owner_id from app.profiles where username = '${u}'`);
     const friends = (u) => `select count(*) from app.friendships where user_a = least('${me}'::uuid, '${idOfUser(u)}'::uuid) and user_b = greatest('${me}'::uuid, '${idOfUser(u)}'::uuid)`;
+    // Told to the server when the app opened: without it no friend's notification finds this phone.
+    await saved("this phone, for friends' notifications", `select count(*) from app.devices where owner_id = '${me}' and push_token is not null`, (v) => Number(v) >= 1);
     go('/social/activity');
     await press(/^Accept$/);
     await saved('the accepted request', friends('inesv'), (v) => v === '1');

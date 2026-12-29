@@ -9,6 +9,7 @@ import {
   SYNC_PULL_LIMIT,
   SYNC_SNAPSHOT_LIMIT,
   commandByName,
+  PUSH_TOKEN_PATH,
   pushTokenSchema,
   syncPushRequestSchema,
   syncRegisterSchema,
@@ -299,7 +300,7 @@ export const syncRoutes =
       return page === GONE ? accountGone(reply) : page;
     });
 
-    app.post('/v1/devices/push-token', async (req, reply) => {
+    app.post(PUSH_TOKEN_PATH, async (req, reply) => {
       const p = pushTokenSchema.safeParse(req.body ?? {});
       if (!p.success) return bad(reply, p.error.issues[0]?.message ?? 'Invalid push token');
       const user = req.auth.claims.sub;

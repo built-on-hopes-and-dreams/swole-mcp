@@ -30,5 +30,6 @@ Private or public accounts, mutual friends by request, per-kind privacy audience
 ## Gotchas
 - Sheets render outside the QueryClient: pass data and callbacks in, run mutations in the screen.
 - Push data carries `path` (what NotificationsHost opens), not a URL.
+- The phone's push token: `mobile/src/features/social/pushRegistration.ts` sends it to `PUSH_TOKEN_PATH` (shared `sync.ts`, the one place both sides take the address from) after the sync that registers the phone, again on a new connection until it was taken, and null before a sign-out. Until Dec 30 the app called an address the server had dropped with the relational model (ADR 0047), so no phone was registered. Whether Expo then delivers rests on the Firebase key kept at Expo, which no check here covers.
 - Every notification queues its push as a job (`app.social_notify`); the jobs worker reads what is owed, sends it with no database transaction open, then marks it pushed; it retries with backoff when Expo fails (nothing marked), and marks the job dead after 12 attempts. Routes never push inline.
 - `ADMIN_USER_IDS` (comma-separated) on the API decides who sees the report queue.

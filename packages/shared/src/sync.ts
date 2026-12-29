@@ -127,7 +127,8 @@ export interface SyncSnapshotTableResponse {
   next: string | null;
 }
 
-/** POST /v1/devices/push-token */
+/** POST: this phone's Expo push token, null to forget it. 404 until the device is registered (/v1/sync/register). Both sides take the address from here. */
+export const PUSH_TOKEN_PATH = '/v1/devices/push-token';
 export const pushTokenSchema = z.strictObject({ deviceId: z.uuid(), token: z.string().min(10).max(200).nullable() });
 
 /** The live signal's payload on `user:<id>`, event `sync`: pull when `seq` is past your cursor, unless it was your own push. */

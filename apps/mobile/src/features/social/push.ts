@@ -2,10 +2,12 @@ import { askForNotifications } from '../notifications/permission';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import { NOTIFICATION_CHANNELS } from '@swole/shared';
+import { NOTIFICATION_CHANNELS, PUSH_TOKEN_PATH } from '@swole/shared';
 import { api, json } from '../../api/client';
 import { beforeSignOut } from '../../auth/session';
+import { onReconnect } from '../../lib/connection';
 import { z } from 'zod';
+import { createPushRegistration } from './pushRegistration';
 
 /**
  * Friend pushes (S15, ADR 0029). The phone tells the API its Expo push token whenever the app is
@@ -14,8 +16,6 @@ import { z } from 'zod';
  * still works and nothing else changes.
  */
 const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId;
-const ok = z.object({ result: z.string() });
-let current: string | null = null;
 
 async function ensureSocialChannel() {
   if (Platform.OS !== 'android') return;
@@ -23,29 +23,23 @@ async function ensureSocialChannel() {
   await Notifications.setNotificationChannelAsync(c.id, { name: c.name, importance: Notifications.AndroidImportance.DEFAULT });
 }
 
-/** Sends this phone's token to the API. Asks for nothing: permission is asked where it explains itself. */
-export async function registerForFriendPushes(): Promise<void> {
-  if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
-  try {
-    if (!(await Notifications.getPermissionsAsync()).granted) return;
+export const friendPushes = createPushRegistration({
+  // Asks for nothing: permission is asked where it explains itself.
+  token: async () => {
+    if (Platform.OS !== 'android' && Platform.OS !== 'ios') return null;
+    if (!(await Notifications.getPermissionsAsync()).granted) return null;
     await ensureSocialChannel();
-    const { data } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
-    if (!data) return;
-    await api('/v1/social/push-token', ok, json('PUT', { token: data, platform: Platform.OS }));
-    current = data;
-  } catch {
-    // No Firebase file, no network, or Expo's push service down: try again next time the app opens.
-  }
-}
-
-// The next person on this phone must not get this user's pushes.
-beforeSignOut(async () => {
-  const token = current;
-  current = null;
-  if (token) await api('/v1/social/push-token', ok, json('DELETE', { token }));
+    return (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
+  },
+  // 204: no words to read.
+  send: async (deviceId, token) => void (await api(PUSH_TOKEN_PATH, z.null(), json('POST', { deviceId, token }))),
+  onReconnect,
+  log: (e) => console.warn("[push] this phone isn't registered for friends' notifications yet", e),
 });
+
+beforeSignOut(friendPushes.forget);
 
 /** Asks for notifications (once, when they start to matter) and, once allowed, sends the token straight away. */
 export async function askForFriendPushes(): Promise<void> {
-  if (await askForNotifications()) await registerForFriendPushes();
+  if (await askForNotifications()) await friendPushes.send();
 }
