@@ -11,7 +11,7 @@ const press = async (what) => {
   await wait(1300);
 };
 
-// Where the caret goes when a note's tab is left.
+// Where the caret goes when a note's tab is left: without the fix.
 await use(async () => {
   go('/workout/start');
   await press(/Upper and core$/);
