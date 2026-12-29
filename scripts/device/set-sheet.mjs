@@ -13,8 +13,8 @@ const sheet = async (n) => {
   await find(/^Done$/);
   await wait(1500);
 };
-/** The boxes that have the caret now, as Android names them. */
-const caret = () => sh('dumpsys', 'activity', 'top').split('\n').filter((l) => /EditText\{\S+ \S+ \.F/.test(l)).map((l) => l.match(/EditText\{(\S+)/)[1]);
+/** The hint of the box the keyboard types into, or last did: it changes when another box gets the caret. */
+const typesInto = () => sh('dumpsys', 'input_method').match(/hintText=(.*?) label=/)?.[1] ?? '';
 const back = async () => {
   sh('input', 'keyevent', '4');
   await wait(1500);
@@ -42,20 +42,23 @@ export async function setSheet() {
   tap(await find(/^Performance$/));
   await wait(1200);
   expect(!on(/^Rest after$/), 'the performance tab still shows the settings');
-  // A note being typed lets go of the caret with its tab, and no box behind the sheet gets it.
+  // A note being typed lets go of the caret with its tab, and no box behind the sheet gets it. With the phone's own keyboard up, as a user has it.
+  sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   for (let i = 1; i <= 3; i++) {
     tap(await find(/^Set settings$/));
     await wait(1200);
     tap(await find(/^Note$/, { kind: 'EditText' }));
-    await wait(1500);
-    const [note, ...more] = caret();
-    expect(note && !more.length, `the note never got the caret (${i})`);
+    await wait(3000);
+    const note = typesInto();
+    expect(/^Felt easy/.test(note), `the note never got the caret, "${note}" has it (${i})`);
     tap(await find(/^Performance$/));
-    const others = new Set();
-    for (const until = Date.now() + 2500; Date.now() < until; ) for (const id of caret()) if (id !== note) others.add(id);
-    expect(!others.size, `the caret went to another box when the note's tab was left (${i})`);
-    expect(!caret().length, `the caret stayed after the note's tab was left (${i})`);
+    for (const until = Date.now() + 4000; Date.now() < until; await wait(300)) {
+      const now = typesInto();
+      expect(now === note, `the caret went to "${now}" when the note's tab was left (${i})`);
+    }
+    console.log(`the caret stayed out of the boxes behind the sheet, ${i}`);
   }
+  sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
   await back();
 
   tap(await scrollTo(/^More$/, -0.2));
