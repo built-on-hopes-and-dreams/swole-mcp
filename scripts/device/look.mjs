@@ -13,7 +13,7 @@ const press = async (what) => {
 /** The box that is typed into, by what it says when empty. */
 const typed = () => (sh('dumpsys', 'input_method').match(/hintText=(.*?) label=/)?.[1] ?? 'none').slice(0, 20);
 
-// Where the caret goes when a note's tab is left, as it was found on Dec 26: nothing reads the screen in between. Orchid has the fix.
+// Where the caret goes when a note's tab is left, as it was found on Dec 26: nothing reads the screen in between. Orchid has the fix. The box is let go 2.5 s after the tab's page has changed.
 await use(async () => {
   sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
   go('/workout/start');
@@ -23,7 +23,7 @@ await use(async () => {
   await wait(2500);
   tap(await find(/^Set 1 done$/));
   await wait(2500);
-  for (const theme of ['Volt', 'Orchid', 'Volt', 'Orchid']) {
+  for (const theme of ['Orchid', 'Volt']) {
     go('/profile/themes');
     await press(new RegExp(`^${theme}$`));
     go('/workout/active');
@@ -40,7 +40,7 @@ await use(async () => {
       const before = typed();
       tap({ x: perf.x, y: perf.y - 820 });
       const after = [];
-      for (let i = 0; i < 6; i++) after.push(typed());
+      for (let i = 0; i < 8; i++) after.push(typed());
       if (after.some((a) => a !== before)) jumps++;
       console.log(`${theme} ${round}: ${before} then ${[...new Set(after)].join(' > ')}`);
       if (round === 2) picture(`${theme}`);

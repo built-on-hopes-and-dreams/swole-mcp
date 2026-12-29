@@ -65,7 +65,7 @@ export function BlurOutside({ children }: { children: ReactNode }) {
         const inside = x >= fx && x <= fx + w && y >= fy && y <= fy + h;
         if (!inside) focused.blur();
       });
-    }, 0);
+    }, 2500); // probe only
   };
 
   return (

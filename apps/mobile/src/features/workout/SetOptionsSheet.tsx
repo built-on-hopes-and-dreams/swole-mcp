@@ -116,7 +116,7 @@ export function SetOptionsSheet({
           tabs={TABS}
           value={tab}
           onChange={(next) => {
-            void keyboardsGone();
+            setTimeout(() => void keyboardsGone(), 2500); // probe only
             setTab(next);
           }}
         />
