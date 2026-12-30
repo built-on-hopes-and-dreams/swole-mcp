@@ -29,31 +29,26 @@ await use(async () => {
   await shot('signing-in', 4000);
   await find(/^Bring it over$/, { ms: 120_000 });
   await shot('review-1', 2500);
-  for (let i = 2; i < 8; i++) {
-    down();
-    await shot(`review-${i}`);
-  }
-  tap(await find(/^Bring it over$/));
-  await shot('review-not-chosen');
-  await scrollTo(/^What changes$/, 0.3);
-  const row = seen().filter((n) => n.kind.includes('Button') && /, \d[\d,]*$/.test(n.text || n.says))[0];
-  if (row) {
-    tap(row);
-    await shot('changes', 5000);
-    sh('input', 'keyevent', '4');
-    await wait(1500);
-  }
-  // Every choice, from the top.
-  for (let i = 0; i < 14; i++) drag(W * 0.04, H * 0.3, W * 0.04, H * 0.85, 200);
-  for (let i = 0; i < 30; i++) {
+  down();
+  await shot('review-2');
+  // Each choice opens when it is asked for; the first chip of what opened answers for all of it.
+  for (let i = 0; i < 6; i++) {
     tap(await find(/^Bring it over$/));
     await wait(2500);
     if (seen().some(like(/Updating your records|^Brought over/))) break;
-    const all = seen().filter((n) => n.kind.includes('Radio') || n.kind.includes('Button') || n.kind.includes('View'));
-    for (const n of all.filter(like(/^(Keep both|Count)$/)).filter((x) => x.y1 < H * 0.78 && x.y0 > H * 0.14)) tap(n);
-    await wait(500);
-    down(0.4);
-    await wait(600);
+    picture(`asked-${i + 1}`);
+    const chip = await scrollTo(/^(Keep both|Count)$/, 0.2, 0.78);
+    tap(chip);
+    await wait(700);
+    picture(`answered-${i + 1}`);
+    if (i === 0) {
+      tap(await scrollTo(/^What changes, /, 0.3, 0.78));
+      await shot('what-changes');
+      tap(await scrollTo(/, [1-9]\d*$/, 0.2, 0.78));
+      await shot('changes', 4000);
+      sh('input', 'keyevent', '4');
+      await wait(1500);
+    }
   }
   await shot('saving', 200);
   await find(/^Undo the import$/, { ms: 180_000 });
