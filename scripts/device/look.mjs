@@ -76,9 +76,12 @@ log('foods');
 sh('wm', 'size', '1080x2340');
 await use(async () => {
   await orchid();
+  // Pictured once its last nutrient stands there and the page is still.
+  const LAST = { Vitamins: /^Choline/, Minerals: /^Iodine/ };
   const opened = async (group, name) => {
     tap(await find(new RegExp(`^${group}(,|$)`)));
-    await wait(1500);
+    await find(LAST[group], { ms: 20_000 });
+    await wait(3000);
     picture(name);
   };
   go('/diet/day');
@@ -93,7 +96,7 @@ await use(async () => {
   await wait(1200);
   go('/diet/trends');
   await find(/^4 weeks$/, { ms: 60_000 });
-  await scrollTo(/^Other,/, 0.3);
+  await scrollTo(/^Vitamins,/, 0.5);
   await wait(1500);
   picture('weeks');
   go('/diet/targets');

@@ -1,7 +1,7 @@
-import { PlotFrame, usePlot } from './PlotFrame';
+import { Guide, PlotFrame, usePlot } from './PlotFrame';
 import { memo } from 'react';
-import { Pressable, View } from 'react-native';
-import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
+import { View } from 'react-native';
+import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
 import { keyOfDay } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -80,26 +80,21 @@ export const TimeChart = memo(function TimeChart({
     onSelect(best.x);
   };
   return (
-    <PlotFrame width={width} height={height} axis={axis} high={format(hi)} low={hi === lo ? null : format(lo)} first={dayText(from)} last={dayText(to)} summary={summary}>
-      <Pressable onPress={(e) => pick(e.nativeEvent.locationX)} style={{ width: plotW, height }}>
-        <Svg width={plotW} height={height}>
-          {shade.map((x) => (
-            <Rect key={`s${x}`} x={xOf(x) - dayW / 2} y={0} width={dayW} height={height} fill={t.colors.accentSoft} />
-          ))}
-          <Line x1={0} y1={height - pad} x2={plotW} y2={height - pad} stroke={t.colors.line} strokeWidth={t.effects.hairline} />
-          {marker != null && marker >= from && marker <= to ? <Line x1={xOf(marker)} y1={0} x2={xOf(marker)} y2={height} stroke={t.colors.edge} strokeWidth={t.effects.hairline} strokeDasharray={t.effects.dash.guide} /> : null}
-          {stretches(line ?? []).map((s) => (
-            <Polyline key={`l${s[0]!.x}`} points={s.map((p) => `${xOf(p.x)},${yOf(p.y)}`).join(' ')} stroke={t.colors.accent} strokeWidth={t.size.line} fill="none" strokeLinejoin="round" />
-          ))}
-          {(line ?? []).map((p, i) => {
-            const before = line![i - 1];
-            return before && p.x - before.x > GAP_DAYS ? <Line key={`g${p.x}`} x1={xOf(before.x)} y1={yOf(before.y)} x2={xOf(p.x)} y2={yOf(p.y)} stroke={t.colors.inkMuted} strokeWidth={t.effects.hairline} strokeDasharray={t.effects.dash.guide} /> : null;
-          })}
-          {dots.map((d, i) => (
-            <Circle key={`d${i}`} cx={xOf(d.x)} cy={yOf(d.y)} r={d.x === selected ? t.size.dot : t.size.dot / 2} fill={d.x === selected ? t.colors.accent : t.colors.inkMuted} />
-          ))}
-        </Svg>
-      </Pressable>
+    <PlotFrame width={width} height={height} axis={axis} plotW={plotW} onPress={pick} high={format(hi)} low={hi === lo ? null : format(lo)} first={dayText(from)} last={dayText(to)} summary={summary}>
+      {shade.map((x) => (
+        <Rect key={`s${x}`} x={xOf(x) - dayW / 2} y={0} width={dayW} height={height} fill={t.colors.accentSoft} />
+      ))}
+      {marker != null && marker >= from && marker <= to ? <Guide x1={xOf(marker)} y1={0} x2={xOf(marker)} y2={height} /> : null}
+      {stretches(line ?? []).map((s) => (
+        <Polyline key={`l${s[0]!.x}`} points={s.map((p) => `${xOf(p.x)},${yOf(p.y)}`).join(' ')} stroke={t.colors.accent} strokeWidth={t.size.line} fill="none" strokeLinejoin="round" />
+      ))}
+      {(line ?? []).map((p, i) => {
+        const before = line![i - 1];
+        return before && p.x - before.x > GAP_DAYS ? <Guide key={`g${p.x}`} x1={xOf(before.x)} y1={yOf(before.y)} x2={xOf(p.x)} y2={yOf(p.y)} quiet /> : null;
+      })}
+      {dots.map((d, i) => (
+        <Circle key={`d${i}`} cx={xOf(d.x)} cy={yOf(d.y)} r={d.x === selected ? t.size.dot : t.size.dot / 2} fill={d.x === selected ? t.colors.accent : t.colors.inkMuted} />
+      ))}
     </PlotFrame>
   );
 });

@@ -60,7 +60,7 @@ test('read: closed groups that say what matters; one opens at a time; what is no
   const closed = shown(r).join(' ');
   assert.match(closed, /2,000 kcal · Protein 198%/);
   assert.match(closed, /Iron 31%\+/);
-  assert.match(closed, /D 0% · B12 –/);
+  assert.match(closed, /D 0% · B12 not known/);
   assert.match(closed, /\+ at least: some of the food doesn’t list it · – not known · % of your daily reference/);
   assert.deepEqual(lines(r), []);
   await open(r, 'Minerals');

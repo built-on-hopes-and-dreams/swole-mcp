@@ -57,6 +57,11 @@ export function NutrientGroups(p: { units: DietUnits; hide?: boolean; only?: rea
     };
     const brief = (n: Nutrient) => (n.unit === 'J' ? amount(n) : `${short(n.label)} ${g(n)}`);
     const g = (n: Nutrient) => (share(n) ? `${share(n)}${plus(p.eaten(n.id))}` : amount(n));
+    // What isn't known of a line's own is said in words, once, not dash by dash.
+    const line = (of: readonly Nutrient[]) => {
+      const missing = of.filter((n) => unknown(p.eaten(n.id)));
+      return [...of.filter((n) => !missing.includes(n)).map(brief), ...(missing.length ? [`${missing.map((n) => short(n.label)).join(', ')} not known`] : [])].join(' · ');
+    };
     const all = groups.flatMap((x) => x.nutrients).map((n) => p.eaten(n.id));
     const notes = [
       all.some((e) => e.listed === 'some' && !unknown(e)) ? '+ at least: some of the food doesn’t list it' : null,
@@ -69,7 +74,7 @@ export function NutrientGroups(p: { units: DietUnits; hide?: boolean; only?: rea
           folds={groups.map((x) => ({
             id: x.id,
             title: x.label,
-            summary: leads(x).map(brief).join(' · '),
+            summary: line(leads(x)),
             says: leads(x).map((n) => says(n)).join('. '),
             render: () => <Amounts rows={x.nutrients.map((n) => ({ n, amount: amount(n), share: share(n), says: says(n), strong: !!p.pinned?.includes(n.id), over: !hidden(n) && !!p.eaten(n.id).reference && p.eaten(n.id).amount > p.eaten(n.id).reference! }))} />,
           }))}

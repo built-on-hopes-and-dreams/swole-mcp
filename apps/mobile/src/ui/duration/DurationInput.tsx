@@ -1,11 +1,12 @@
-import { dialTick, wheelStyles } from './WheelPanel';
+import { DurationWheels } from './DurationWheels';
+import { wheelStyles } from './WheelPanel';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
-import { TimerPicker, type TimerPickerRef } from 'react-native-timer-picker';
+import { type TimerPickerRef } from 'react-native-timer-picker';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../Chip';
 import { formatDuration } from './format';
-import { createDialCapture, splitSec, wheelsBackTo } from './dialCapture';
+import { createDialCapture, splitSec } from './dialCapture';
 import { captureFlatList } from './captureFlatList';
 
 const ROW = 52;
@@ -39,7 +40,6 @@ export function DurationInput({
 }) {
   const t = useTheme();
   const ref = useRef<TimerPickerRef>(null);
-  const hours = maxSec >= 3600;
   const bg = background ?? t.colors.surface;
   const latest = useRef(onChange);
   latest.current = onChange;
@@ -47,7 +47,7 @@ export function DurationInput({
   // outside) gets the number on screen at that moment, not the last settled one.
   const [dial] = useState(() => createDialCapture({ start: value, maxSec, onShow: (sec) => latest.current(sec) }));
   const [Wheel] = useState(() => captureFlatList(dial, ROW, PAD));
-  const [initial] = useState(() => splitSec(value));
+  const [initial] = useState(value);
 
   const pick = (sec: number) => {
     ref.current?.setValue(splitSec(sec), { animated: true });
@@ -57,29 +57,15 @@ export function DurationInput({
   return (
     <View style={{ gap: t.space.md }}>
       <View style={{ alignItems: 'center' }}>
-        <TimerPicker
-          ref={ref}
-          FlatList={Wheel}
-          initialValue={initial}
-          pickerFeedback={dialTick}
-          hideHours={!hours}
-          maximumHours={hours ? Math.floor(maxSec / 3600) : undefined}
-          maximumMinutes={hours ? 59 : Math.floor(maxSec / 60)}
-          secondInterval={secondStep}
-          padWithNItems={PAD}
-          disableInfiniteScroll
-          // Without these the lists still repeat (×3/×7) and wrap visually, e.g. "2" above "0".
-          repeatHourNumbersNTimes={1}
-          repeatMinuteNumbersNTimes={1}
-          repeatSecondNumbersNTimes={1}
-          hourLabel="h"
-          minuteLabel="min"
-          secondLabel="sec"
-          onDurationChange={(d) => {
-            dial.settled({ hours: d.hours, minutes: d.minutes, seconds: d.seconds });
-            const back = wheelsBackTo(d, maxSec);
-            if (back) ref.current?.setValue(back, { animated: true });
-          }}
+        <DurationWheels
+          picker={ref}
+          dial={dial}
+          list={Wheel}
+          start={initial}
+          maxSec={maxSec}
+          secondStep={secondStep}
+          rows={PAD}
+          labels={{ minute: 'min', second: 'sec' }}
           // Labels hang right of each column; pad the left by one label so the wheels look centred.
           styles={wheelStyles(t, 96, 44, { row: ROW, font: 44, gap: 8, background: bg })}
         />

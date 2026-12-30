@@ -1,12 +1,13 @@
+import { DurationWheels } from './DurationWheels';
 import { useRef, type ComponentRef } from 'react';
 import type { View } from 'react-native';
-import { TimerPicker, type TimerPickerRef } from 'react-native-timer-picker';
+import { type TimerPickerRef } from 'react-native-timer-picker';
 import { useTheme } from '../../theme/ThemeProvider';
 import { useKeyboardsGone } from '../keyboard/useKeyboardsGone';
 import { useOpenPopover } from '../picker/PickerHost';
-import { createDialCapture, splitSec, toCommit, wheelsBackTo } from './dialCapture';
+import { createDialCapture, toCommit } from './dialCapture';
 import { captureFlatList } from './captureFlatList';
-import { WHEEL_PAD, WHEEL_ROW, WheelPanel, dialTick, wheelPanelSize, wheelStyles } from './WheelPanel';
+import { WHEEL_PAD, WHEEL_ROW, WheelPanel, wheelPanelSize, wheelStyles } from './WheelPanel';
 
 export interface DurationPopoverOptions {
   value: number | undefined;
@@ -47,7 +48,7 @@ export function useDurationPopover() {
       const dial = createDialCapture({ start, maxSec: o.maxSec });
       const Wheel = captureFlatList(dial, WHEEL_ROW, WHEEL_PAD);
       let cleared = false;
-      let picker: TimerPickerRef | null = null;
+      const picker: { current: TimerPickerRef | null } = { current: null };
       const least = hours ? 264 : 188;
       const panelW = o.field ? Math.max(least, width) : least;
       popover({
@@ -68,33 +69,7 @@ export function useDurationPopover() {
               close(o.onClear);
             }}
           >
-            <TimerPicker
-              ref={(p) => {
-                picker = p;
-              }}
-              FlatList={Wheel}
-              initialValue={splitSec(start)}
-              pickerFeedback={dialTick}
-              hideHours={!hours}
-              maximumHours={hours ? Math.floor(o.maxSec / 3600) : undefined}
-              maximumMinutes={hours ? 59 : Math.floor(o.maxSec / 60)}
-              secondInterval={o.secondStep ?? 1}
-              padWithNItems={WHEEL_PAD}
-              disableInfiniteScroll
-              // Without these the lists still repeat (×3/×7) and wrap visually, e.g. "15" above "00".
-              repeatHourNumbersNTimes={1}
-              repeatMinuteNumbersNTimes={1}
-              repeatSecondNumbersNTimes={1}
-              hourLabel="h"
-              minuteLabel="m"
-              secondLabel="s"
-              onDurationChange={(d) => {
-                dial.settled({ hours: d.hours, minutes: d.minutes, seconds: d.seconds });
-                const back = wheelsBackTo(d, o.maxSec);
-                if (back) picker?.setValue(back, { animated: true });
-              }}
-              styles={wheelStyles(t, hours ? 76 : 80)}
-            />
+            <DurationWheels picker={picker} dial={dial} list={Wheel} start={start} maxSec={o.maxSec} secondStep={o.secondStep ?? 1} rows={WHEEL_PAD} labels={{ minute: 'm', second: 's' }} styles={wheelStyles(t, hours ? 76 : 80)} />
           </WheelPanel>
         ),
       });

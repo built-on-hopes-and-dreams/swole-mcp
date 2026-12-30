@@ -1,7 +1,7 @@
-import { PlotFrame, usePlot } from './PlotFrame';
+import { Guide, PlotFrame, usePlot } from './PlotFrame';
 import { memo } from 'react';
 import { View } from 'react-native';
-import Svg, { Circle, Line } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
 
 export interface ScatterPoint {
@@ -41,15 +41,12 @@ export const ScatterChart = memo(function ScatterChart({
   const [xLo, xHi] = [Math.min(...xs), Math.max(...xs)];
   const xOf = (x: number) => (xHi === xLo ? plotW / 2 : pad + ((x - xLo) / (xHi - xLo)) * (plotW - pad * 2));
   return (
-    <PlotFrame width={width} height={height} axis={axis} high={formatY(yHi)} low={formatY(yLo)} first={formatX(xLo)} last={formatX(xHi)} inset={pad} summary={summary}>
-      <Svg width={plotW} height={height}>
-        <Line x1={0} y1={height - pad} x2={plotW} y2={height - pad} stroke={t.colors.line} strokeWidth={t.effects.hairline} />
-        {yRef != null ? <Line x1={0} y1={yOf(yRef)} x2={plotW} y2={yOf(yRef)} stroke={t.colors.edge} strokeWidth={t.effects.hairline} strokeDasharray={t.effects.dash.guide} /> : null}
-        {xRef != null ? <Line x1={xOf(xRef)} y1={0} x2={xOf(xRef)} y2={height} stroke={t.colors.edge} strokeWidth={t.effects.hairline} strokeDasharray={t.effects.dash.guide} /> : null}
+    <PlotFrame width={width} height={height} axis={axis} plotW={plotW} high={formatY(yHi)} low={formatY(yLo)} first={formatX(xLo)} last={formatX(xHi)} inset={pad} summary={summary}>
+        {yRef != null ? <Guide x1={0} y1={yOf(yRef)} x2={plotW} y2={yOf(yRef)} /> : null}
+        {xRef != null ? <Guide x1={xOf(xRef)} y1={0} x2={xOf(xRef)} y2={height} /> : null}
         {points.map((p) => (
           <Circle key={p.key} cx={xOf(p.x)} cy={yOf(p.y)} r={t.size.dot / 2} fill={t.colors.accent} />
         ))}
-      </Svg>
     </PlotFrame>
   );
 });

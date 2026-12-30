@@ -1,26 +1,26 @@
 // Fails when a stretch of the app's code stands in two places: it belongs in one part that both use
-// (ADR 0095). Words, numbers and layout don't count, so a copy with other labels is still a copy.
+// (ADR 0095). Layout and comments don't count, so moving lines about hides nothing.
 // Usage: node scripts/check/copies.mjs
 import ts from 'typescript';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** A copy is this many tokens (names, operators, brackets) in a row, about six lines. Repeats shorter than this are how the code reads. */
-export const LONGEST = 60;
+/** A copy is this many tokens (names, operators, brackets) in a row, three to six lines. Shorter repeats are how code that uses the same parts reads. */
+export const LONGEST = 45;
 
-/** A file's tokens with the line each is on: no imports, no comments, and any text or number reads as one. */
+/** A file's tokens with the line each is on: no imports and no comments. */
 function tokensOf(name, text) {
   const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, name.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const out = [];
   const walk = (node) => {
     if (ts.isImportDeclaration(node) || (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode)) return;
+    if (ts.isJsxExpression(node) && !node.expression) return;
     const parts = node.getChildren(file);
     if (parts.length) return parts.forEach(walk);
-    const word = node.getText(file);
-    if (!word.trim()) return;
-    const literal = ts.isStringLiteral(node) || ts.isNumericLiteral(node) || ts.isJsxText(node);
-    out.push({ word: literal ? '·' : word, line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1 });
+    const word = node.getText(file).trim();
+    if (!word) return;
+    out.push({ word, line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1 });
   };
   walk(file);
   return out;

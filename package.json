@@ -13,7 +13,7 @@
     "build": "turbo run build",
     "dev:api": "turbo run dev --ui=tui --filter=@swole/api",
     "dev:mobile": "turbo run dev --ui=tui --filter=@swole/mobile",
-    "typecheck": "node scripts/check/case-names.mjs && turbo run typecheck",
+    "typecheck": "node scripts/check/case-names.mjs && node scripts/check/copies.mjs && turbo run typecheck",
     "test": "node --test \"scripts/check/*.test.mjs\" \"scripts/dev/*.test.mjs\" && node --conditions=@swole/source --import tsx --test \"scripts/catalog/*.test.ts\" \"scripts/db/*.test.ts\" \"scripts/foods/*.test.ts\" && npm run catalog:check && npm run foods:check && npm run body:check && npm run db:check && turbo run test",
     "db:start": "node scripts/dev/supabase-local.mjs start",
     "db:stop": "node scripts/dev/supabase-local.mjs stop",

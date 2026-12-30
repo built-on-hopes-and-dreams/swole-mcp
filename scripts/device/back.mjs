@@ -14,7 +14,7 @@ await use(async () => {
   tap(await find(EXERCISE));
   tap(await find(/^Your stats/));
   await wait(1500);
-  tap(await scrollTo(/^Gold: .*Open workout$/));
+  tap(await scrollTo(/^Best ever: /));
   await find(/^Share this exercise$/i);
   picture('workout-over-the-drawer');
   back();
