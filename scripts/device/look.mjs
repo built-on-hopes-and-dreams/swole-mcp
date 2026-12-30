@@ -98,11 +98,6 @@ await use(async () => {
   await find(/^This day$/);
   await wait(1500);
   await whole('day', 12);
-  go('/diet/trends');
-  await find(/^4 weeks$/, { ms: 60_000 });
-  await wait(2500);
-  await scrollTo(/^Nutrients$/, 0.3);
-  await whole('weeks', 5);
   go('/diet/targets');
   tap(await find(/^Recalculate$/, { ms: 60_000 }));
   await scrollTo(/^Pinned nutrients$/, 0.3);
