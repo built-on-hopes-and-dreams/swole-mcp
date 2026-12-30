@@ -24,7 +24,7 @@ import { NoteField } from '../../../../../ui/NoteField';
 import { ReorderProvider } from '../../../../../ui/reorder/Reorder';
 import { Body, Display, Label } from '../../../../../ui/Text';
 import { useShake } from '../../../../../ui/useShake';
-import { ChangedElsewhere } from '../../../../../ui/ChangedElsewhere';
+import { Elsewhere } from '../../../../../features/live/LiveForm';
 import { useLiveDraft } from '../../../../../data/hooks';
 import { TEMPLATE } from '../../../../../features/live/fields';
 import { useLiveMarkView } from '../../../../../data/useMarks';
@@ -216,25 +216,16 @@ export default function TemplateEditor() {
                 </Dimmed>
               </View>
 
-              {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
-                <View style={{ paddingHorizontal: t.space.md, paddingTop: t.space.sm }}>
-                  <ChangedElsewhere
-                    kind={live.state.kind}
-                    what="template"
-                    by={agent.latestBy}
-                    onLoad={() => {
-                      agent.replay();
-                      actions.reload(true);
-                    }}
-                    onKeep={live.keep}
-                    onDiscard={() => {
-                      actions.discard();
-                      allowLeave();
-                      back();
-                    }}
-                  />
-                </View>
-              ) : null}
+              <View style={{ paddingHorizontal: t.space.md }}>
+                <Elsewhere
+                  of={{ what: 'template', dirty, live, agent, reload: () => actions.reload(true) }}
+                  onGone={() => {
+                    actions.discard();
+                    allowLeave();
+                    back();
+                  }}
+                />
+              </View>
 
               <KeypadScrollView
                 {...hold.scrollProps}

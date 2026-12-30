@@ -11,6 +11,7 @@ import { KeypadScrollView } from '../keypad/KeypadScrollView';
 import { OverlayInsetProvider, useOverlayInset } from '../overlayInset';
 import { GrabBar, useSheetMotion } from '../sheet/sheetMotion';
 import { useTheme } from '../../theme/ThemeProvider';
+import { Display, Label } from '../Text';
 
 /**
  * Bottom drawer for a whole route (add/replace exercise, exercise info). The route is presented as
@@ -64,7 +65,7 @@ export function useDrawer() {
  * of its own; that list ends with KeyboardSpace. `scroll="pages"` for pages side by side (SwipePages),
  * each in a `DrawerScroll`, so each keeps its own place.
  */
-export function Drawer({ header, children, heightRatio, scroll = true }: { header?: ReactNode; children: ReactNode; heightRatio?: number; scroll?: boolean | 'pages' }) {
+export function Drawer({ over, title, header, children, heightRatio, scroll = true }: { /** The small line over the title: what it belongs to. */ over?: string; title?: string; /** In place of both, for one that holds more. */ header?: ReactNode; children: ReactNode; heightRatio?: number; scroll?: boolean | 'pages' }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const overlay = useOverlayInset();
@@ -116,7 +117,14 @@ export function Drawer({ header, children, heightRatio, scroll = true }: { heade
           <GestureDetector gesture={m.drag}>
             <View style={{ paddingHorizontal: t.space.lg, paddingBottom: t.space.sm }}>
               <GrabBar />
-              {header}
+              {title === undefined ? (
+                header
+              ) : (
+                <View style={{ gap: t.space.xs }}>
+                  <Label>{over || ' '}</Label>
+                  <Display size={t.type.title} numberOfLines={2}>{title || ' '}</Display>
+                </View>
+              )}
             </View>
           </GestureDetector>
           {scroll === true ? (

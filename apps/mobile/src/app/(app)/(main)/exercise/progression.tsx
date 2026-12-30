@@ -1,10 +1,7 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PROGRESSION_SETS_MAX, UNITS, WORKING_SET_TYPES, loadMetricOf, metric, offeredSetTypes, progressionStepName, setLabels, setType, usableUnits, type ClimbMetric, type Progression, type ProgressionSet, type SetTypeId, type UnitId } from '@swole/shared';
-import { useLiveDraft } from '../../../../data/hooks';
-import { useLiveMarkView } from '../../../../data/useMarks';
 import { guarded } from '../../../../features/diet/actions';
 import { useExercise, useExercisePref } from '../../../../features/exercises/catalog';
 import type { LibraryExercise } from '../../../../features/exercises/library';
@@ -13,7 +10,8 @@ import { useProfile } from '../../../../features/profile/data';
 import { REST_MAX_SEC, DEFAULT_REST_SEC, columnLabel, formatRestClock, setValuesLine, unitFor } from '../../../../features/workout/format';
 import { finishedRev } from '../../../../features/workout/read';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { AgentEditScope } from '../../../../ui/AgentEdit';
+import { EditorPage } from '../../../../features/live/LiveForm';
+import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { ToggleRow } from '../../../../ui/ToggleRow';
@@ -61,26 +59,21 @@ const isWorking = (id: SetTypeId) => (WORKING_SET_TYPES as readonly SetTypeId[])
 
 function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Progression | null; display: Partial<Record<string, UnitId>>; first: RuleForm }) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   const dialog = useDialog();
   const { units } = useProfile();
-  const { engine, marks, library } = useUserScope();
-  const read = () => {
-    const [row] = engine.read('exercise_preferences', { exercise_id: ex.id }, [], 1);
-    const rule = library.prefs().get(ex.id)?.progression ?? null;
-    return { form: rule ? formOf(rule) : first, version: row ? String(row.version) : null };
-  };
-  const [seed, setSeed] = useState(read);
-  const [f, setForm] = useState(seed.form);
-  const set = (patch: Partial<RuleForm>) => setForm((cur) => ({ ...cur, ...patch }));
-  const reload = () => {
-    const next = read();
-    setSeed(next);
-    setForm(next.form);
-  };
-  const dirty = JSON.stringify(f) !== JSON.stringify(seed.form);
-  const live = useLiveDraft(engine, { root: 'exercise_preferences', key: seed.version ? { exercise_id: ex.id } : null, base: seed.version, dirty, reload });
-  const agent = useLiveMarkView(marks, 'exercise_preferences', ex.id, dirty);
+  const { engine, library } = useUserScope();
+  const live = useLiveForm<RuleForm>({
+    root: 'exercise_preferences',
+    id: ex.id,
+    key: { exercise_id: ex.id },
+    what: 'exercise',
+    read: () => {
+      const [row] = engine.read('exercise_preferences', { exercise_id: ex.id }, [], 1);
+      const rule = library.prefs().get(ex.id)?.progression ?? null;
+      return { form: rule ? formOf(rule) : first, version: row ? String(row.version) : null };
+    },
+  });
+  const { form: f, put: set, setForm } = live;
 
   const load = loadMetricOf(ex.metrics);
   const climbs = climbsOf(ex);
@@ -110,23 +103,7 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
   );
 
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title="Progression" footer={<SaveButton save={save} />}>
-        <PageNote>{ex.name}</PageNote>
-        <View style={{ gap: t.space.lg }}>
-          {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
-            <ChangedElsewhere
-              kind={live.state.kind}
-              what="exercise’s settings"
-              by={agent.latestBy}
-              onLoad={() => {
-                agent.replay();
-                reload();
-              }}
-              onKeep={live.keep}
-              onDiscard={() => router.back()}
-            />
-          ) : null}
+    <EditorPage of={live} title="Progression" footer={<SaveButton save={save} />} note={ex.name} called="exercise’s settings">
           <NextSession ex={ex} rule={rule} problem={problem} display={display} />
 
           <FormGroup>
@@ -202,9 +179,7 @@ function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Pro
               <NavRow title="Remove progression" tone="danger" glyph="trash" onPress={() => void remove()} />
             </NavList>
           ) : null}
-        </View>
-      </Screen>
-    </AgentEditScope>
+    </EditorPage>
   );
 }
 

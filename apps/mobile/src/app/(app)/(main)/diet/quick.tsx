@@ -1,19 +1,17 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { nearestSlot } from '@swole/shared';
 import { quiet } from '../../../../features/diet/actions';
 import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
-import { useDietUnits, useFoodDay } from '../../../../features/diet/hooks';
+import { useDietUnits } from '../../../../features/diet/hooks';
+import { MealChips, useMeal } from '../../../../features/diet/MealChips';
 import { QuickValues, type NutrientValues } from '../../../../features/diet/NutrientGroups';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
-import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Field } from '../../../../ui/Field';
-import { Display, Label } from '../../../../ui/Text';
+import { Label } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
-import { ChipWrap } from '../../../../ui/ChipWrap';
 
 /**
  * Quick add (D-1): a label, energy and any of protein, carbohydrate, fat and alcohol, for a meal with
@@ -27,12 +25,8 @@ export default function QuickAdd() {
   return (
     <Drawer
       heightRatio={t.size.drawer.xl}
-      header={
-        <View style={{ gap: t.space.xs }}>
-          <Label>{dayTitle(day)}</Label>
-          <Display size={t.type.title}>Quick add</Display>
-        </View>
-      }
+      over={dayTitle(day)}
+      title="Quick add"
     >
       <QuickForm day={day} slotParam={params.slot ?? null} label={params.label ?? ''} />
     </Drawer>
@@ -44,9 +38,7 @@ function QuickForm({ day, slotParam, label: start }: { day: string; slotParam: s
   const { engine } = useUserScope();
   const drawer = useDrawer();
   const units = useDietUnits();
-  const slots = useFoodDay(day).data?.mealSlots ?? [];
-  const [picked, setPicked] = useState(slotParam);
-  const slot = slots.find((s) => s.id === picked) ?? nearestSlot(slots, atOnDay(day, engine.now()));
+  const { slots, slot, pick } = useMeal(day, slotParam);
   const [label, setLabel] = useState(start);
   const [values, setValues] = useState<NutrientValues>({});
   const problem = !label.trim() ? 'Give it a label' : values.energy_j == null ? 'Energy is needed' : !slot ? 'Pick a meal' : null;
@@ -57,11 +49,7 @@ function QuickForm({ day, slotParam, label: start }: { day: string; slotParam: s
   return (
     <View style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
       <Field label="Label" value={label} onChangeText={setLabel} maxLength={80} placeholder="Wedding buffet, office samosa…" autoFocus={!start} />
-      <ChipWrap label="Meal">
-        {slots.map((s) => (
-          <Chip key={s.id} label={s.name} active={slot?.id === s.id} onPress={() => setPicked(s.id)} />
-        ))}
-      </ChipWrap>
+      <MealChips slots={slots} value={slot?.id ?? null} onPick={pick} />
       <QuickValues values={values} units={units} group="quick" onChange={setValues} />
       <SaveButton label="Add" save={add} />
     </View>

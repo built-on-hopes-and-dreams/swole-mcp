@@ -2,18 +2,18 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { DIET, FOOD_SOURCES, HOUSEHOLD_MEASURES, UNITS, foodOwner, recipeValues, type CommandOutput, type Food, type FoodKind, type NutrientId } from '@swole/shared';
-import { useLiveDraft } from '../../../../data/hooks';
-import { useLiveMarkView } from '../../../../data/useMarks';
 import { guarded, undoable } from '../../../../features/diet/actions';
 import { takeFoodDraft, type FoodDraft } from '../../../../features/diet/foodDraft';
 import { basisAmountText, basisCellUnit, basisToSI, energyText, grams, siToBasis, type DietUnits } from '../../../../features/diet/format';
 import { useDietUnits, useFood, useHideNumbers } from '../../../../features/diet/hooks';
+import { EditorPage } from '../../../../features/live/LiveForm';
+import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { findFoods } from '../../../../features/diet/search';
 import { useFoodMeaning } from '../../../../features/diet/useFoodMeaning';
 import { MacroStrip, NutrientGroups } from '../../../../features/diet/NutrientGroups';
 import { today } from '../../../../features/diet/days';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
+import { LiveMark } from '../../../../ui/AgentEdit';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
@@ -30,7 +30,6 @@ import { Segmented } from '../../../../ui/Segmented';
 import { Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { useUserScope } from '../../../../user/UserScope';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Heading, Section } from '../../../../ui/Section';
 import { FormGroup } from '../../../../ui/FormGroup';
 import { NavList, NavRow } from '../../../../ui/NavRow';
@@ -117,24 +116,14 @@ export default function FoodEditor() {
 
 function Editor({ own, version, copyOf, params }: { own: Food | null; version: string | null; copyOf: Food | null; params: { kind?: FoodKind; name?: string; draft?: string } }) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
-  const { engine, marks } = useUserScope();
+  const { engine } = useUserScope();
   const dialog = useDialog();
   const units = useDietUnits();
   const hide = useHideNumbers();
   const [draft] = useState(() => (params.draft ? takeFoodDraft() : null));
-  const seedOf = () => ({ form: formOf(own ?? copyOf, { kind: params.kind, name: params.name, draft }), version });
-  const [seed, setSeed] = useState(seedOf);
-  const [form, setForm] = useState<Form>(seed.form);
-  const dirty = JSON.stringify(form) !== JSON.stringify(seed.form) || (!own && !!(copyOf || draft));
-  const reload = () => {
-    const next = seedOf();
-    setSeed(next);
-    setForm(next.form);
-  };
-  const live = useLiveDraft(engine, { root: 'foods', key: own ? { id: own.id } : null, base: seed.version, dirty, reload });
-  const agent = useLiveMarkView(marks, 'foods', own?.id ?? null, dirty);
-  const set = <K extends keyof Form>(key: K, v: Form[K]) => setForm((f) => ({ ...f, [key]: v }));
+  const f = useLiveForm<Form>({ root: 'foods', id: own?.id ?? null, what: 'food', read: () => ({ form: formOf(own ?? copyOf, { kind: params.kind, name: params.name, draft }), version }) });
+  const { form, set, setForm } = f;
+  const dirty = f.dirty || (!own && !!(copyOf || draft));
   const recipe = form.kind === 'recipe';
   const read = new Set(draft?.read ?? []);
 
@@ -163,9 +152,9 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
       return;
     }
     const before = own.current.revision;
-    const r = await guarded(() => engine.run('update_food', { foodId: own.id, version: seed.version ?? undefined, ...fields }));
+    const r = await guarded(() => engine.run('update_food', { foodId: own.id, version: f.version ?? undefined, ...fields }));
     if (!r) return;
-    setSeed({ form, version: String(engine.read('foods', { id: own.id }, [], 1)[0]?.version ?? seed.version) });
+    f.saved({ form, version: String(engine.read('foods', { id: own.id }, [], 1)[0]?.version ?? f.version) });
     const after = (r.output as { revision: number }).revision;
     const older = after !== before ? (engine.sql.getFirstSync<{ n: number }>('SELECT count(*) AS n FROM main.food_entries WHERE owner_id = ? AND food_id = ? AND food_revision <> ?', engine.owner, own.id, after)?.n ?? 0) : 0;
     if (older) {
@@ -187,23 +176,7 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
   };
 
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="food" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={own ? (recipe ? 'Edit recipe' : form.kind === 'supplement' ? 'Edit supplement' : 'Edit food') : copyOf ? 'Correct food' : recipe ? 'New recipe' : form.kind === 'supplement' ? 'New supplement' : 'New food'} about={copyOf || draft ? undefined : 'Only you see it.'} footer={<SaveButton save={save} disabled={!dirty} />}>
-        <PageNote>{copyOf ? `A copy of ${copyOf.current.name} that only you see; fix any value.` : draft?.note}</PageNote>
-        <View style={{ gap: t.space.xl }}>
-          {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
-            <ChangedElsewhere
-              kind={live.state.kind}
-              what="food"
-              by={agent.latestBy}
-              onLoad={() => {
-                agent.replay();
-                reload();
-              }}
-              onKeep={live.keep}
-              onDiscard={() => router.back()}
-            />
-          ) : null}
+    <EditorPage of={f} title={own ? (recipe ? 'Edit recipe' : form.kind === 'supplement' ? 'Edit supplement' : 'Edit food') : copyOf ? 'Correct food' : recipe ? 'New recipe' : form.kind === 'supplement' ? 'New supplement' : 'New food'} about={copyOf || draft ? undefined : 'Only you see it.'} footer={<SaveButton save={save} disabled={!dirty} />} note={copyOf ? `A copy of ${copyOf.current.name} that only you see; fix any value.` : draft?.note} loose>
           {!own && !copyOf && !draft ? (
             <ChipWrap label="Kind">
               {(['food', 'supplement', 'recipe'] as const).map((x) => (
@@ -228,9 +201,7 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
             </NavList>
           ) : null}
           {own ? <Label>{`Source: ${FOOD_SOURCES.find((s) => s.id === own.sourceId)?.attribution ?? 'yours'}`}</Label> : null}
-        </View>
-      </Screen>
-    </AgentEditScope>
+    </EditorPage>
   );
 }
 

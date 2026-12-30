@@ -9,20 +9,18 @@ import { dayOfAt } from '../../../../features/body/hooks';
 import { measurementText, siteLabel } from '../../../../features/body/format';
 import { atTime, clockOf } from '../../../../features/lifestyle/time';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
+import { EditorDrawer } from '../../../../features/live/LiveForm';
 import { useProfile } from '../../../../features/profile/data';
 import { useClock } from '../../../../lib/clock';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { SaveButton, useSave } from '../../../../ui/SaveButton';
-import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
+import { useSave } from '../../../../ui/SaveButton';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Field } from '../../../../ui/Field';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Display, Label } from '../../../../ui/Text';
+import { Label } from '../../../../ui/Text';
 import { TimeField } from '../../../../ui/TimeField';
-import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
 /**
@@ -39,12 +37,8 @@ export default function WeighInSheet() {
   return (
     <Drawer
       heightRatio={t.size.drawer.xs}
-      header={
-        <View style={{ gap: t.space.xs }}>
-          <Label>{id ? 'Change' : 'Body'}</Label>
-          <Display size={t.type.title}>{!id ? 'Weigh in' : saved ? nameOf(saved.value) : ' '}</Display>
-        </View>
-      }
+      over={id ? 'Change' : 'Body'}
+      title={!id ? 'Weigh in' : saved ? nameOf(saved.value) : ' '}
     >
       {id && !saved ? <Skeleton width="100%" height={t.size.skeleton.form} /> : <ReadingForm saved={saved ? { value: saved.value, version: String(saved.root.version) } : null} />}
     </Drawer>
@@ -72,8 +66,8 @@ function ReadingForm({ saved }: { saved: { value: BodyMeasurement; version: stri
   const f = useLiveForm({
     root: 'body_measurements',
     id: saved?.value.id ?? null,
-    version: saved?.version ?? null,
-    seed: () => ({ value: saved?.value.value ?? null, time: clockOf(saved ? saved.value.at : atOnDay(day, engine.now())), note: saved?.value.note ?? '' }),
+    what: what,
+    read: () => ({ version: saved?.version ?? null, form: { value: saved?.value.value ?? null, time: clockOf(saved ? saved.value.at : atOnDay(day, engine.now())), note: saved?.value.note ?? '' } }),
   });
   const problem = f.form.value == null ? 'Put in a number first' : null;
   const save = useSave(problem, async () => {
@@ -92,30 +86,13 @@ function ReadingForm({ saved }: { saved: { value: BodyMeasurement; version: stri
     if (r) drawer.close();
   });
   return (
-    <AgentEditScope editing={f.agent.editing} shown={f.agent.shown} what={what} style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
-      {f.live.state.kind === 'changed' || f.live.state.kind === 'deleted' ? (
-        <ChangedElsewhere
-          kind={f.live.state.kind}
-          what={what}
-          by={f.agent.latestBy}
-          onLoad={() => {
-            f.agent.replay();
-            f.reload();
-          }}
-          onKeep={f.live.keep}
-          onDiscard={() => drawer.close()}
-        />
-      ) : null}
+    <EditorDrawer of={f} save={save} remove={saved ? () => undoable(engine, 'delete_measurement', { readingId: saved.value.id }, `Deleted the ${what}`) : null}>
       <CellField label={`${siteLabel({ kind, side, pose })} (${UNITS[unit].symbol})`}>
         <NumberCell si={f.form.value ?? undefined} unit={unit} locked={false} label={siteLabel({ kind, side, pose })} group="weigh" order={0} onCommit={(si) => f.set('value', si != null && si > 0 ? si : null)} />
       </CellField>
       <Label>{last ? `Last: ${measurementText(units, kind, last.value, hide)}, ${dayInWords(dayOfAt(last.at))} at ${clock(clockOf(last.at))}` : saved ? ' ' : 'Your first weigh-in.'}</Label>
       <TimeField label={`Time, ${dayInWords(day)}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
       <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} placeholder={kind === 'weight' ? 'After a salty dinner, new scale…' : undefined} />
-      <SaveButton save={save} disabled={!!saved && !f.dirty} />
-      {saved ? (
-        <TextButton label="Delete" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_measurement', { readingId: saved.value.id }, `Deleted the ${what}`))} />
-      ) : null}
-    </AgentEditScope>
+    </EditorDrawer>
   );
 }

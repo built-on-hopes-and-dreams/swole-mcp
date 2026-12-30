@@ -7,21 +7,19 @@ import { dayInWords, useShownDay } from '../../../../features/diet/days';
 import { dayOfAt } from '../../../../features/body/hooks';
 import { clockOf } from '../../../../features/lifestyle/time';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
+import { EditorDrawer } from '../../../../features/live/LiveForm';
 import { manualInstants, usualNight } from '../../../../features/sleep/entry';
 import { useManualPrefill, useSleepSession } from '../../../../features/sleep/hooks';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { SaveButton, useSave } from '../../../../ui/SaveButton';
-import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
+import { useSave } from '../../../../ui/SaveButton';
 import { Chip } from '../../../../ui/Chip';
 import { Collapsible } from '../../../../ui/Collapsible';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Display, Label } from '../../../../ui/Text';
+import { Label } from '../../../../ui/Text';
 import { TimeField } from '../../../../ui/TimeField';
-import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
@@ -38,12 +36,8 @@ export default function SleepSheet() {
   return (
     <Drawer
       heightRatio={t.size.drawer.xl}
-      header={
-        <View style={{ gap: t.space.xs }}>
-          <Label>{id ? 'Change' : 'Sleep'}</Label>
-          <Display size={t.type.title}>{id ? 'Night' : 'Log sleep'}</Display>
-        </View>
-      }
+      over={id ? 'Change' : 'Sleep'}
+      title={id ? 'Night' : 'Log sleep'}
     >
       {id && !saved ? <Skeleton width="100%" height={t.size.skeleton.sheet} /> : <SleepForm saved={saved ? { value: saved.value, version: String(saved.root.version) } : null} />}
     </Drawer>
@@ -63,11 +57,11 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
   const f = useLiveForm({
     root: 'sleep_sessions',
     id: saved?.value.id ?? null,
-    version: saved?.version ?? null,
-    seed: () => {
+    what: 'night',
+    read: () => {
       const s = saved?.value;
       const usual = prefill ? usualNight(day, prefill) : { start: '', end: '' };
-      return {
+      const form = {
         start: s ? clockOf(s.startAt) : usual.start,
         end: s ? clockOf(s.endAt) : usual.end,
         inBed: clockOr(s?.inBedAt ?? null),
@@ -77,6 +71,7 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
         awakeMin: s?.reported.awakeS != null ? Math.round(s.reported.awakeS / 60) : null,
         main: s ? s.isMain : true,
       };
+      return { version: saved?.version ?? null, form };
     },
   });
   const v = f.form;
@@ -117,20 +112,7 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
     <TimeField label={label} value={v[key]} onChange={(x) => f.set(key, x)} start={start} optional={optional} error={key === 'end' && sameTime ? 'The same as falling asleep' : null} />
   );
   return (
-    <AgentEditScope editing={f.agent.editing} shown={f.agent.shown} what="night" style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
-      {f.live.state.kind === 'changed' || f.live.state.kind === 'deleted' ? (
-        <ChangedElsewhere
-          kind={f.live.state.kind}
-          what="night"
-          by={f.agent.latestBy}
-          onLoad={() => {
-            f.agent.replay();
-            f.reload();
-          }}
-          onKeep={f.live.keep}
-          onDiscard={() => drawer.close()}
-        />
-      ) : null}
+    <EditorDrawer of={f} save={save} remove={saved ? () => undoable(engine, 'delete_sleep', { sleepId: saved.value.id }, 'Deleted the night') : null}>
       <Label>{`Woke up ${dayInWords(day)}`}</Label>
       <View style={{ flexDirection: 'row', gap: t.space.md }}>
         <View style={{ flex: 1 }}>{time('Fell asleep', 'start', '23:30')}</View>
@@ -156,8 +138,6 @@ function SleepForm({ saved }: { saved: { value: SleepSession; version: string } 
           </CellField>
         </View>
       </Collapsible>
-      <SaveButton save={save} disabled={!!saved && !f.dirty} />
-      {saved ? <TextButton label="Delete" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_sleep', { sleepId: saved.value.id }, 'Deleted the night'))} /> : null}
-    </AgentEditScope>
+    </EditorDrawer>
   );
 }

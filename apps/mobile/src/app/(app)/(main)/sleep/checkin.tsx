@@ -11,7 +11,7 @@ import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
 import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
-import { Display, Label } from '../../../../ui/Text';
+import { Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
@@ -33,12 +33,8 @@ export default function CheckinSheet() {
   return (
     <Drawer
       heightRatio={t.size.drawer.sm}
-      header={
-        <View style={{ gap: t.space.xs }}>
-          <Label>{dayTitle(day)}</Label>
-          <Display size={t.type.title}>Check in</Display>
-        </View>
-      }
+      over={dayTitle(day)}
+      title="Check in"
     >
       <CheckinForm day={day} />
     </Drawer>

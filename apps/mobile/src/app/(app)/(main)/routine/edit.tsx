@@ -21,13 +21,12 @@ import {
 } from '../../../../features/routines/form';
 import { useTemplates } from '../../../../features/templates/hooks';
 import { useUserScope } from '../../../../user/UserScope';
-import { useLiveDraft } from '../../../../data/hooks';
 import type { FieldMark } from '../../../../data/marks';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLiveMarkView } from '../../../../data/useMarks';
-import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
+import { LiveMark } from '../../../../ui/AgentEdit';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { EditorPage } from '../../../../features/live/LiveForm';
+import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { ChipSelect } from '../../../../ui/ChipSelect';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
@@ -84,15 +83,18 @@ export default function RoutineEditor() {
   if (own) kept.current = own;
   const shown = own ?? kept.current;
   const { routines, engine, marks } = useUserScope();
-  const insets = useSafeAreaInsets();
   const templates = useTemplates();
   const dialog = useDialog();
   const today = useMemo(() => todayHere(), []);
   // What the form was filled from: the routine as stored then, and its stored version, so a change
   // made elsewhere while the screen is open (an agent, another phone) can be told apart (ADR 0030).
-  const seedOf = () => ({ form: formFromRoutine(own, today), version: own ? (existing?.version ?? null) : null, base: existing?.routine ?? kept.current ?? null });
-  const [seed, setSeed] = useState(seedOf);
-  const [form, setForm] = useState<RoutineForm>(seed.form);
+  const f = useLiveForm({
+    root: 'routines',
+    id: id ?? null,
+    what: 'routine',
+    read: () => ({ form: formFromRoutine(own, today), version: own ? (existing?.version ?? null) : null, base: existing?.routine ?? kept.current ?? null }),
+  });
+  const { form, dirty, put: set } = f;
   const newId = useRef(Crypto.randomUUID());
   // A reminder needs notifications: asked when it is turned on, and said plainly when they are off.
   const [allowed, setAllowed] = useState(true);
@@ -100,9 +102,6 @@ export default function RoutineEditor() {
   useEffect(() => {
     if (wantsReminder) void notificationsAllowed().then(setAllowed);
   }, [wantsReminder]);
-  const set = (patch: Partial<RoutineForm>) => {
-    setForm((f) => ({ ...f, ...patch }));
-  };
 
   const names = new Map(templates.map((r) => [r.template.id, r.template.name]));
   // A template deleted since it was picked still shows, so the day isn't silently emptied.
@@ -110,16 +109,6 @@ export default function RoutineEditor() {
     ...templates.map((r) => ({ value: r.template.id, label: r.template.name })),
     ...(picked && !names.has(picked) ? [{ value: picked, label: 'Deleted template' }] : []),
   ];
-  const dirty = JSON.stringify(form) !== JSON.stringify(seed.form);
-  // Live: no changes here takes the new version by itself; changes here ask.
-  const reload = () => {
-    const next = seedOf();
-    setSeed(next);
-    setForm(next.form);
-  };
-  const live = useLiveDraft(engine, { root: 'routines', key: id ? { id } : null, base: seed.version, dirty, reload });
-  // An agent's work on this routine: "is editing", then what it changed (held while the form has changes).
-  const agent = useLiveMarkView(marks, 'routines', id ?? null, dirty);
   const started = shown != null && today >= shown.startDate && shown.endedAt == null;
 
   const allowLeave = usePreventRemove(dirty, ({ repeat }) => {
@@ -132,10 +121,10 @@ export default function RoutineEditor() {
   const made = routineFromForm(form, base, Date.now());
   const save = useSave(made.ok ? null : PROBLEM_TEXT[made.problem], async () => {
     if (!made.ok) return;
-    const savedId = await routines.save(made.routine, seed.base);
+    const savedId = await routines.save(made.routine, f.stored);
     const saved = engine.aggregate('routine', { id: savedId });
     // Its own save is not a change made elsewhere.
-    setSeed({ form, version: saved ? String(saved.root.version) : null, base: saved?.value ?? null });
+    f.saved({ form, version: saved ? String(saved.root.version) : null, base: saved?.value ?? null });
     allowLeave();
     if (!own || !router.canGoBack()) router.replace({ pathname: '/routine/[id]', params: { id: savedId } });
     else router.back();
@@ -143,26 +132,13 @@ export default function RoutineEditor() {
   const err = (...p: FormProblem[]) => (save.tried && !made.ok && p.includes(made.problem) ? PROBLEM_TEXT[made.problem] : null);
 
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="routine" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={shown ? 'Edit routine' : 'New routine'} footer={<SaveButton label="Save routine" save={save} />}>
-        <View style={{ gap: t.space.xl }}>
-          {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
-            <ChangedElsewhere
-              kind={live.state.kind}
-              what="routine"
-              by={agent.latestBy}
-              onLoad={() => {
-                agent.replay();
-                reload();
-              }}
-              onKeep={live.keep}
-              onDiscard={() => {
-                allowLeave();
-                if (router.canGoBack()) router.back();
-                else router.replace('/library/routines');
-              }}
-            />
-          ) : null}
+    <EditorPage of={f} title={shown ? 'Edit routine' : 'New routine'} footer={<SaveButton label="Save routine" save={save} />} loose
+      onGone={() => {
+        allowLeave();
+        if (router.canGoBack()) router.back();
+        else router.replace('/library/routines');
+      }}
+    >
           <LiveMark field={F.name}>
             <FormGroup>
             <Field label="Name" value={form.name} onChangeText={(name) => set({ name })} placeholder="e.g. Push pull legs" maxLength={80} error={err('no-name')} autoFocus={!shown} />
@@ -251,8 +227,6 @@ export default function RoutineEditor() {
             <Field label="Note" value={form.note} onChangeText={(note) => set({ note })} multiline maxLength={500} placeholder="What this block is for" />
             </FormGroup>
           </LiveMark>
-        </View>
-      </Screen>
-    </AgentEditScope>
+    </EditorPage>
   );
 }

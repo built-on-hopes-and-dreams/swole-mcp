@@ -90,3 +90,6 @@ export function ItemsEditor({ engine, items, onChange, units, placeholder }: { e
     </View>
   );
 }
+
+/** What of the rows is the meal's own: their keys only tell them apart on the screen. */
+export const withoutKeys = (items: readonly EditItem[]) => items.map(({ key: _k, ...x }) => x);

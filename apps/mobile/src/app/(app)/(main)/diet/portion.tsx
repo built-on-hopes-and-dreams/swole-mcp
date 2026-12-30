@@ -14,7 +14,7 @@ import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Display, Label } from '../../../../ui/Text';
+import { Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { ChipWrap } from '../../../../ui/ChipWrap';
@@ -34,14 +34,8 @@ export default function PortionSheet() {
   return (
     <Drawer
       heightRatio={t.size.drawer.lg}
-      header={
-        <View style={{ gap: t.space.xs }}>
-          <Label>{food ? (FOOD_SOURCES.find((s) => s.id === food.sourceId)?.attribution ?? 'Your food') : ' '}</Label>
-          <Display size={t.type.title} numberOfLines={2}>
-            {food?.current.name ?? ' '}
-          </Display>
-        </View>
-      }
+      over={food ? (FOOD_SOURCES.find((s) => s.id === food.sourceId)?.attribution ?? 'Your food') : ' '}
+      title={food?.current.name ?? ' '}
     >
       {food ? <Portion food={food} origin={origin ?? 'search'} /> : <Skeleton width="100%" height={t.size.skeleton.sheet} />}
     </Drawer>

@@ -2,18 +2,18 @@ import * as Device from 'expo-device';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { ASSISTANT_MIN_MEMORY_BYTES, nearestSlot, scaled } from '@swole/shared';
+import { ASSISTANT_MIN_MEMORY_BYTES, scaled } from '@swole/shared';
 import { undoableAll } from '../../../../features/diet/actions';
 import { atOnDay, dayInWords, today, useShownDay } from '../../../../features/diet/days';
 import { amountFor, describe, describeOffered, draftsFor, readyDrafts, type DescribeDraft } from '../../../../features/diet/describe';
 import { useFoodMeaningSource } from '../../../../features/diet/useFoodMeaning';
 import { basisAmountText, basisCellUnit, basisToSI, energyText, siToBasis } from '../../../../features/diet/format';
-import { useDietUnits, useFoodDay, useHideNumbers } from '../../../../features/diet/hooks';
+import { useDietUnits, useHideNumbers } from '../../../../features/diet/hooks';
+import { MealChips, useMeal } from '../../../../features/diet/MealChips';
 import { useAssistant } from '../../../../features/exercises/useAssistant';
 import { ModelLine } from '../../../../features/models/ModelLine';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
-import { Chip } from '../../../../ui/Chip';
 import { Field } from '../../../../ui/Field';
 import { CellField } from '../../../../ui/CellField';
 import { IconButton } from '../../../../ui/IconButton';
@@ -25,7 +25,6 @@ import { SelectField } from '../../../../ui/SelectField';
 import { NavList } from '../../../../ui/NavRow';
 import { Body, Label } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
-import { ChipWrap } from '../../../../ui/ChipWrap';
 
 /**
  * Describe (lifestyle 2.10, D-5): type or dictate what you ate ("2 rotis, a bowl of dal and 150 g
@@ -57,9 +56,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
   const meaning = useFoodMeaningSource();
   const units = useDietUnits();
   const hide = useHideNumbers();
-  const slots = useFoodDay(day).data?.mealSlots ?? [];
-  const [picked, setPicked] = useState(slotParam);
-  const slot = slots.find((s) => s.id === picked) ?? nearestSlot(slots, atOnDay(day, engine.now()));
+  const { slots, slot, pick } = useMeal(day, slotParam);
   const [text, setText] = useState('');
   const [state, setState] = useState<'idle' | 'thinking' | 'failed'>('idle');
   const [drafts, setDrafts] = useState<DescribeDraft[]>([]);
@@ -114,11 +111,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
     <Screen title={`Describe, ${dayInWords(day)}`} about="Read on this phone, offline." footer={drafts.length ? <PrimaryButton label={`Add all (${ready.length})`} disabled={!ready.length} onPress={() => void addAll()} /> : null}>
       <View style={{ gap: t.space.lg }}>
         {!assistant ? <NavList><ModelLine kind="assistant" title="On-device assistant" idle="Off" startLabel="Turn on" /></NavList> : null}
-        <ChipWrap label="Meal">
-          {slots.map((s) => (
-            <Chip key={s.id} label={s.name} active={slot?.id === s.id} onPress={() => setPicked(s.id)} />
-          ))}
-        </ChipWrap>
+        <MealChips slots={slots} value={slot?.id ?? null} onPick={pick} />
         <Field label="What did you eat?" value={text} onChangeText={setText} placeholder="2 rotis, a katori of dal and 150 g chicken curry" multiline maxLength={400} autoFocus />
         <PrimaryButton label={state === 'thinking' ? 'Reading…' : 'Find the foods'} disabled={!assistant || !text.trim() || state === 'thinking'} onPress={() => void find()} />
         {state === 'failed' ? <Label tone="ink">The assistant couldn't read that. Try shorter, one food at a time, or search.</Label> : null}

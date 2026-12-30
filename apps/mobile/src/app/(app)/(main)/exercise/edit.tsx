@@ -37,6 +37,8 @@ import { useExercise, useExercises } from '../../../../features/exercises/catalo
 import { sameNamed } from '../../../../features/exercises/search';
 import { planTargetOf, usePlanTarget } from '../../../../features/workout/planTarget';
 import { useTheme } from '../../../../theme/ThemeProvider';
+import { EditorPage } from '../../../../features/live/LiveForm';
+import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { useUserScope } from '../../../../user/UserScope';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { TextButton } from '../../../../ui/TextButton';
@@ -50,11 +52,8 @@ import { Field } from '../../../../ui/Field';
 import { Screen } from '../../../../ui/Screen';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
-import { useLiveDraft } from '../../../../data/hooks';
 import type { FieldMark } from '../../../../data/marks';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useLiveMarkView } from '../../../../data/useMarks';
-import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
+import { LiveMark } from '../../../../ui/AgentEdit';
 
 /** Every muscle group, its muscles behind it (one that is a single muscle has none). */
 const MUSCLES: Choice<MuscleShareSlug>[] = MUSCLE_TOP_LEVEL_GROUP_IDS.map((id) => {
@@ -129,7 +128,6 @@ export default function EditExercise() {
   const t = useTheme();
   const params = useLocalSearchParams<{ id?: string; name?: string; add?: string; replace?: string; superset?: string; target?: string }>();
   const { library, engine, marks } = useUserScope();
-  const insets = useSafeAreaInsets();
   const { actions } = usePlanTarget(planTargetOf(params.target));
   const dialog = useDialog();
   const existing = useExercise(params.id ?? '');
@@ -161,37 +159,14 @@ export default function EditExercise() {
     const [row] = engine.read('exercises', { id }, [], 1);
     return row ? String(row.version) : null;
   };
-  const seedOf = () => ({ form: formOf(ownNow), version: ownNow ? versionOf(ownNow.id) : null, base: ownNow ? library.own(ownNow.id) : null });
-  const [seed, setSeed] = useState(seedOf);
-  const [name, setName] = useState(seed.form.name);
-  const [metrics, setMetrics] = useState<CustomMetricId[]>(seed.form.metrics);
-  const [body, setBody] = useState<BodyShareId>(seed.form.body);
-  const [sides, setSides] = useState<'both' | 'one'>(seed.form.sides);
-  const [muscles, setMuscles] = useState<EffortRow[]>(seed.form.muscles);
-  const [equipment, setEquipment] = useState<EquipmentId[]>(seed.form.equipment);
-  const [pattern, setPattern] = useState<MovementPatternId>(seed.form.pattern);
-  const [categories, setCategories] = useState<CategoryId[] | null>(seed.form.categories);
-  const [description, setDescription] = useState(seed.form.description);
-  const formState = { name, metrics, body, sides, muscles, equipment, pattern, categories, description };
-  const dirty = JSON.stringify(formState) !== JSON.stringify(seed.form);
-  const reload = () => {
-    const next = seedOf();
-    setSeed(next);
-    const f = next.form;
-    setName(f.name);
-    setMetrics(f.metrics);
-    setBody(f.body);
-    setSides(f.sides);
-    setMuscles(f.muscles);
-    setEquipment(f.equipment);
-    setPattern(f.pattern);
-    setCategories(f.categories);
-    setDescription(f.description);
-  };
-  const liveId = params.id && own ? own.id : null;
-  const live = useLiveDraft(engine, { root: 'exercises', key: liveId ? { id: liveId } : null, base: seed.version, dirty, reload });
-  // An agent's work on this exercise: "is editing", then what it changed (held while the form has changes).
-  const agent = useLiveMarkView(marks, 'exercises', liveId, dirty);
+  const f = useLiveForm({
+    root: 'exercises',
+    id: params.id && own ? own.id : null,
+    what: 'exercise',
+    read: () => ({ form: formOf(ownNow), version: ownNow ? versionOf(ownNow.id) : null, base: ownNow ? library.own(ownNow.id) : null }),
+  });
+  const { set, put: setForm } = f;
+  const { name, metrics, body, sides, muscles, equipment, pattern, categories, description } = f.form;
 
   const all = useExercises();
   // The assistant's fill for a new exercise from its name (ADR 0027): each field goes in as it
@@ -199,13 +174,6 @@ export default function EditExercise() {
   const fill = useExerciseFill(useAssistant(), own ? '' : name, { items: all, ...useMeaningTools() });
   const embedOnSave = useEmbedOnSave();
   const formNow = (): FillForm => ({ metrics, equipment, pattern, categories, muscles });
-  const setForm = (v: FillForm) => {
-    setMetrics(v.metrics);
-    setEquipment(v.equipment);
-    setPattern(v.pattern);
-    setCategories(v.categories);
-    setMuscles(v.muscles);
-  };
   const { touch, undo: undoFilled, filledAny } = useFormFill<FillForm>({ fill, enabled: !own, read: formNow, write: setForm, fieldsOf: fillFieldsOf });
   // A second "Sled push" splits its history in two: point at the one that's there before a copy is made.
   const twin = useMemo(() => sameNamed(all, name, own?.id)[0], [all, name, own?.id]);
@@ -223,7 +191,7 @@ export default function EditExercise() {
   // From the rows as they are then: a cell can still tell its last number after a row was added or removed.
   const changeMuscles = (next: (rows: EffortRow[]) => EffortRow[]) => {
     touch('muscles');
-    setMuscles(next);
+    f.setForm((x) => ({ ...x, muscles: next(x.muscles) }));
   };
   // Each time the pad closes, the cells are drawn anew: they show what the rows hold, not a cleared or too big number.
   const [settled, setSettled] = useState(0);
@@ -245,9 +213,9 @@ export default function EditExercise() {
       description,
       movementPattern: pattern,
       categories: categories ?? undefined,
-    }, seed.base);
+    }, f.stored);
     // Its own save is not a change made elsewhere.
-    setSeed({ form: formState, version: versionOf(saved.id), base: library.own(saved.id) });
+    f.saved({ form: f.form, version: versionOf(saved.id), base: library.own(saved.id) });
     const ex = library.get(saved.id);
     if (ex) embedOnSave(ex);
     if (ex && params.replace) actions.replaceExercise(params.replace, ex);
@@ -269,28 +237,13 @@ export default function EditExercise() {
   };
 
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="exercise" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={own ? 'Edit exercise' : 'New exercise'} about="Only you see it." footer={<SaveButton label={into} save={save} />}>
-        <View style={{ gap: t.space.xl }}>
-          {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
-            <ChangedElsewhere
-              kind={live.state.kind}
-              what="exercise"
-              by={agent.latestBy}
-              onLoad={() => {
-                agent.replay();
-                reload();
-              }}
-              onKeep={live.keep}
-              onDiscard={() => router.back()}
-            />
-          ) : null}
+    <EditorPage of={f} title={own ? 'Edit exercise' : 'New exercise'} about="Only you see it." footer={<SaveButton label={into} save={save} />} loose>
           <LiveMark field={F.name}>
 <FormGroup>
             <Field
               label="Name"
               value={name}
-              onChangeText={setName}
+              onChangeText={(v) => set('name', v)}
               placeholder="e.g. Landmine press"
               maxLength={80}
               error={tried ? nameError : null}
@@ -313,15 +266,15 @@ export default function EditExercise() {
                 options={metricOptions(body, metrics)}
                 value={metrics}
                 onOpen={() => touch('metrics')}
-                onChange={setMetrics}
+                onChange={(v) => set('metrics', v)}
                 error={droppedError ?? (tried ? metricsError : null)}
               />
             </LiveMark>
             <LiveMark field={F.body}>
-              <SelectField label="Body weight" about="Whether the move lifts your own body: a push-up lifts part of it, a pull-up all of it." options={BODY} value={body} onChange={setBody} />
+              <SelectField label="Body weight" about="Whether the move lifts your own body: a push-up lifts part of it, a pull-up all of it." options={BODY} value={body} onChange={(v) => set('body', v)} />
             </LiveMark>
             <LiveMark field={F.setTypes}>
-              <SelectField label="Sides" options={SIDES} value={sides} onChange={setSides} />
+              <SelectField label="Sides" options={SIDES} value={sides} onChange={(v) => set('sides', v)} />
             </LiveMark>
           </FormGroup>
           <LiveMark field={F.muscles}>
@@ -344,7 +297,7 @@ export default function EditExercise() {
                   glyph="plus"
                   tone="accent"
                   // Once the user is choosing, the assistant's answer leaves the muscles alone.
-                  onPress={() => (touch('muscles'), void choose({ kicker: 'What it works', title: 'Muscles', options: MUSCLES, value: muscles.map((m) => m.slug), onChange: (v) => setMuscles((rows) => withMuscles(rows, v)) }))}
+                  onPress={() => void choose({ kicker: 'What it works', title: 'Muscles', options: MUSCLES, value: muscles.map((m) => m.slug), onChange: (v) => changeMuscles((rows) => withMuscles(rows, v)) })}
                 />
               </FormGroup>
               <ProblemText text={muscles.length || tried ? muscleError : null} />
@@ -352,16 +305,16 @@ export default function EditExercise() {
           </LiveMark>
           <FormGroup>
             <LiveMark field={F.equipment}>
-              <MultiSelectField label="Equipment" kicker="What it needs" options={EQUIPMENT_OPTIONS} value={equipment} onOpen={() => touch('equipment')} onChange={setEquipment} />
+              <MultiSelectField label="Equipment" kicker="What it needs" options={EQUIPMENT_OPTIONS} value={equipment} onOpen={() => touch('equipment')} onChange={(v) => set('equipment', v)} />
             </LiveMark>
             <LiveMark field={F.categories}>
-              <MultiSelectField label="Category" kicker="What it is" options={CATEGORY_OPTIONS} value={shownCategories} onOpen={() => touch('categories')} onChange={setCategories} />
+              <MultiSelectField label="Category" kicker="What it is" options={CATEGORY_OPTIONS} value={shownCategories} onOpen={() => touch('categories')} onChange={(v) => set('categories', v)} />
             </LiveMark>
             <LiveMark field={F.pattern}>
-              <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), setPattern(v))} />
+              <SelectField label="Movement" value={pattern} options={PATTERNS} onChange={(v) => (touch('pattern'), set('pattern', v))} />
             </LiveMark>
             <LiveMark field={F.description}>
-              <Field label="How to" value={description} onChangeText={setDescription} multiline maxLength={4000} placeholder="Cues, setup" />
+              <Field label="How to" value={description} onChangeText={(v) => set('description', v)} multiline maxLength={4000} placeholder="Cues, setup" />
             </LiveMark>
           </FormGroup>
           {own ? (
@@ -369,8 +322,6 @@ export default function EditExercise() {
               <NavRow title="Delete exercise" tone="danger" glyph="trash" onPress={() => void remove()} />
             </NavList>
           ) : null}
-        </View>
-      </Screen>
-    </AgentEditScope>
+    </EditorPage>
   );
 }

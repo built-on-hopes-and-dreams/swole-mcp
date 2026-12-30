@@ -1,15 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SavedMeal } from '@swole/shared';
-import { useAggregate, useLiveDraft } from '../../../../data/hooks';
-import { useLiveMarkView } from '../../../../data/useMarks';
+import { useAggregate } from '../../../../data/hooks';
 import { guarded, undoable } from '../../../../features/diet/actions';
 import { useDietUnits } from '../../../../features/diet/hooks';
-import { ItemsEditor, editItems, itemInputs, type EditItem } from '../../../../features/diet/ItemsEditor';
+import { EditorPage } from '../../../../features/live/LiveForm';
+import { useLiveForm } from '../../../../features/live/useLiveForm';
+import { ItemsEditor, editItems, itemInputs, withoutKeys } from '../../../../features/diet/ItemsEditor';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
+import { LiveMark } from '../../../../ui/AgentEdit';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Field } from '../../../../ui/Field';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
@@ -37,53 +35,31 @@ export default function SavedMealEditor() {
 
 function Editor({ meal, version }: { meal: SavedMeal | null; version: string | null }) {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
-  const { engine, marks } = useUserScope();
+  const { engine } = useUserScope();
   const units = useDietUnits();
-  const seedOf = () => ({ form: { name: meal?.name ?? '', items: editItems(meal?.items ?? []) }, version });
-  const [seed, setSeed] = useState(seedOf);
-  const [name, setName] = useState(seed.form.name);
-  const [items, setItems] = useState<EditItem[]>(seed.form.items);
-  const strip = (xs: readonly EditItem[]) => xs.map(({ key: _k, ...x }) => x);
-  const dirty = name !== seed.form.name || JSON.stringify(strip(items)) !== JSON.stringify(strip(seed.form.items));
-  const reload = () => {
-    const next = seedOf();
-    setSeed(next);
-    setName(next.form.name);
-    setItems(next.form.items);
-  };
-  const live = useLiveDraft(engine, { root: 'saved_meals', key: meal ? { id: meal.id } : null, base: seed.version, dirty, reload });
-  const agent = useLiveMarkView(marks, 'saved_meals', meal?.id ?? null, dirty);
+  const f = useLiveForm({
+    root: 'saved_meals',
+    id: meal?.id ?? null,
+    what: 'saved meal',
+    read: () => ({ form: { name: meal?.name ?? '', items: editItems(meal?.items ?? []) }, version }),
+    counts: ({ name, items }) => ({ name, items: withoutKeys(items) }),
+  });
+  const { name, items } = f.form;
   const problem = !name.trim() ? 'Give it a name' : !items.length ? 'Add at least one food' : null;
   const save = useSave(problem, async () => {
     const input = { name: name.trim(), items: itemInputs(engine, items) };
-    const r = await guarded(() => (meal ? engine.run('update_saved_meal', { savedMealId: meal.id, version: seed.version ?? undefined, ...input }) : engine.run('create_saved_meal', input)));
+    const r = await guarded(() => (meal ? engine.run('update_saved_meal', { savedMealId: meal.id, version: f.version ?? undefined, ...input }) : engine.run('create_saved_meal', input)));
     if (r) router.back();
   });
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="saved meal" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={meal ? 'Edit saved meal' : 'New saved meal'} footer={<SaveButton save={save} disabled={!!meal && !dirty} />}>
-        <View style={{ gap: t.space.lg }}>
-          {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
-            <ChangedElsewhere
-              kind={live.state.kind}
-              what="saved meal"
-              by={agent.latestBy}
-              onLoad={() => {
-                agent.replay();
-                reload();
-              }}
-              onKeep={live.keep}
-              onDiscard={() => router.back()}
-            />
-          ) : null}
+    <EditorPage of={f} title={meal ? 'Edit saved meal' : 'New saved meal'} footer={<SaveButton save={save} disabled={!!meal && !f.dirty} />}>
           <LiveMark field={{ tbl: 'saved_meals', col: 'name' }}>
 <FormGroup>
-            <Field label="Name" value={name} onChangeText={setName} maxLength={80} placeholder="Usual breakfast" error={save.tried && !name.trim() ? 'Give it a name' : null} autoFocus={!meal} />
+            <Field label="Name" value={name} onChangeText={(v) => f.set('name', v)} maxLength={80} placeholder="Usual breakfast" error={save.tried && !name.trim() ? 'Give it a name' : null} autoFocus={!meal} />
 </FormGroup>
           </LiveMark>
           <LiveMark field={{ tbl: 'saved_meal_items' }}>
-            <ItemsEditor engine={engine} items={items} onChange={setItems} units={units} placeholder="Add a food: poha, chai…" />
+            <ItemsEditor engine={engine} items={items} onChange={(v) => f.set('items', v)} units={units} placeholder="Add a food: poha, chai…" />
           </LiveMark>
           {!items.length ? <Label>Add at least one food.</Label> : null}
           {meal ? (
@@ -98,8 +74,6 @@ function Editor({ meal, version }: { meal: SavedMeal | null; version: string | n
             />
 </NavList>
           ) : null}
-        </View>
-      </Screen>
-    </AgentEditScope>
+    </EditorPage>
   );
 }

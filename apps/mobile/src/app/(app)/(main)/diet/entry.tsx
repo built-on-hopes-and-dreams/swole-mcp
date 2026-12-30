@@ -1,30 +1,26 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { View } from 'react-native';
 import type { FoodEntry } from '@swole/shared';
-import { useAggregate, useLiveDraft } from '../../../../data/hooks';
-import { useLiveMarkView } from '../../../../data/useMarks';
+import { useAggregate } from '../../../../data/hooks';
 import { guarded, undoable } from '../../../../features/diet/actions';
 import { basisCellUnit, basisToSI, siToBasis } from '../../../../features/diet/format';
 import { useDietUnits, useFood, useFoodDay } from '../../../../features/diet/hooks';
+import { MealChips } from '../../../../features/diet/MealChips';
+import { EditorDrawer } from '../../../../features/live/LiveForm';
+import { useLiveForm } from '../../../../features/live/useLiveForm';
+import { useSave } from '../../../../ui/SaveButton';
 import { QuickValues, type NutrientValues } from '../../../../features/diet/NutrientGroups';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { PrimaryButton } from '../../../../ui/Button';
-import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
-import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Field } from '../../../../ui/Field';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Display, Label } from '../../../../ui/Text';
+import { Label } from '../../../../ui/Text';
 import { TimeField } from '../../../../ui/TimeField';
-import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 
 import { clockOf } from '../../../../features/lifestyle/time';
-import { ChipWrap } from '../../../../ui/ChipWrap';
 
 /**
  * Change one entry (lifestyle 2.10, D-1 "edit any past day"): how much, the time, the meal, a note; a
@@ -41,14 +37,8 @@ export default function EntrySheet() {
   return (
     <Drawer
       heightRatio={t.size.drawer.lg}
-      header={
-        <View style={{ gap: t.space.xs }}>
-          <Label>Change</Label>
-          <Display size={t.type.title} numberOfLines={2}>
-            {name || ' '}
-          </Display>
-        </View>
-      }
+      over="Change"
+      title={name || ' '}
     >
       {entry ? <EntryForm entry={entry.value} version={String(entry.root.version)} basisUnit={food?.current.basisUnit ?? null} /> : <Skeleton width="100%" height={t.size.skeleton.form} />}
     </Drawer>
@@ -57,47 +47,35 @@ export default function EntrySheet() {
 
 function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: string; basisUnit: 'g' | 'ml' | 'unit' | null }) {
   const t = useTheme();
-  const { engine, marks } = useUserScope();
+  const { engine } = useUserScope();
   const drawer = useDrawer();
   const units = useDietUnits();
   const slots = useFoodDay(entry.at.slice(0, 10)).data?.mealSlots ?? [];
-  const seedOf = (e: FoodEntry) => ({ quantity: e.quantity, time: clockOf(e.at), slot: e.mealSlotId, note: e.note, label: e.quickLabel ?? '', quick: e.quick ?? {} });
-  const [seed, setSeed] = useState(() => ({ form: seedOf(entry), version }));
-  const [form, setForm] = useState(seed.form);
-  const dirty = JSON.stringify(form) !== JSON.stringify(seed.form);
-  const reload = () => {
-    const next = { form: seedOf(entry), version };
-    setSeed(next);
-    setForm(next.form);
-  };
-  const live = useLiveDraft(engine, { root: 'food_entries', key: { id: entry.id }, base: seed.version, dirty, reload });
-  const agent = useLiveMarkView(marks, 'food_entries', entry.id, dirty);
-  const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const f = useLiveForm({
+    root: 'food_entries',
+    id: entry.id,
+    what: 'food entry',
+    read: () => ({ version, form: { quantity: entry.quantity, time: clockOf(entry.at), slot: entry.mealSlotId, note: entry.note, label: entry.quickLabel ?? '', quick: entry.quick ?? {} } }),
+  });
+  const { form, base, set } = f;
   const quick = !entry.food;
-  const save = async () => {
-    if (form.quantity <= 0) return;
-    const at = form.time !== seed.form.time ? `${entry.at.slice(0, 11)}${form.time}:00.000${entry.at.slice(23)}` : undefined;
+  const save = useSave(form.quantity > 0 ? null : 'Put in a number first', async () => {
+    const at = form.time !== base.time ? `${entry.at.slice(0, 11)}${form.time}:00.000${entry.at.slice(23)}` : undefined;
     const r = await guarded(() =>
       engine.run('update_food_entry', {
         entryId: entry.id,
-        version: seed.version,
-        ...(form.quantity !== seed.form.quantity && !quick ? (entry.portion ? { quantity: form.quantity } : { amount: form.quantity }) : {}),
+        version: f.version ?? undefined,
+        ...(form.quantity !== base.quantity && !quick ? (entry.portion ? { quantity: form.quantity } : { amount: form.quantity }) : {}),
         ...(at ? { at } : {}),
-        ...(form.slot !== seed.form.slot ? { mealSlotId: form.slot } : {}),
-        ...(form.note !== seed.form.note ? { note: form.note } : {}),
-        ...(quick && (form.label !== seed.form.label || JSON.stringify(form.quick) !== JSON.stringify(seed.form.quick)) ? { quick: { label: form.label.trim() || undefined, values: form.quick as Record<string, number> } } : {}),
+        ...(form.slot !== base.slot ? { mealSlotId: form.slot } : {}),
+        ...(form.note !== base.note ? { note: form.note } : {}),
+        ...(quick && (form.label !== base.label || JSON.stringify(form.quick) !== JSON.stringify(base.quick)) ? { quick: { label: form.label.trim() || undefined, values: form.quick as Record<string, number> } } : {}),
       }),
     );
     if (r) drawer.close();
-  };
+  });
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="food entry" style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
-      {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
-        <ChangedElsewhere kind={live.state.kind} what="entry" by={agent.latestBy} onLoad={() => {
-            agent.replay();
-            reload();
-          }} onKeep={live.keep} onDiscard={() => drawer.close()} />
-      ) : null}
+    <EditorDrawer of={f} called="entry" save={save} remove={() => undoable(engine, 'delete_food_entry', { entryId: entry.id }, 'Deleted the entry')}>
       {quick ? (
         <>
           <Field label="Label" value={form.label} onChangeText={(v) => set('label', v)} maxLength={80} />
@@ -116,18 +94,8 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
         </CellField>
       )}
       <TimeField label="Time" value={form.time} onChange={(v) => set('time', v)} start={form.time} />
-      <ChipWrap label="Meal">
-        {slots.map((s) => (
-          <Chip key={s.id} label={s.name} active={form.slot === s.id} onPress={() => set('slot', s.id)} />
-        ))}
-      </ChipWrap>
+      <MealChips slots={slots} value={form.slot} onPick={(slot) => set('slot', slot)} />
       <Field label="Note" value={form.note} onChangeText={(v) => set('note', v)} maxLength={500} />
-      <PrimaryButton label="Save" disabled={!dirty} onPress={() => void save()} />
-      <TextButton
-        label="Delete"
-        tone="muted"
-        onPress={() => drawer.close(() => void undoable(engine, 'delete_food_entry', { entryId: entry.id }, 'Deleted the entry'))}
-      />
-    </AgentEditScope>
+    </EditorDrawer>
   );
 }

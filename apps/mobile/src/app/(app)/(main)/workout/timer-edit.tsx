@@ -1,16 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TIMER_CHECKPOINTS_MAX, TIMER_COUNT_MAX_SEC, TIMER_EVERY_SEC, TIMER_LEAD_MAX_SEC, TIMER_MAX_SEC, TIMER_STARTERS, cuesOf, timerSchema, type Timer } from '@swole/shared';
 import { WorkoutAlert } from '../../../../../modules/workout-alert';
-import { useLiveDraft } from '../../../../data/hooks';
-import { useLiveMarkView } from '../../../../data/useMarks';
 import { guarded } from '../../../../features/diet/actions';
 import { VoiceNote } from '../../../../features/workout/TimerSheets';
 import { useVoice } from '../../../../features/workout/timers';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { AgentEditScope } from '../../../../ui/AgentEdit';
+import { EditorPage } from '../../../../features/live/LiveForm';
+import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { DurationField } from '../../../../ui/DurationField';
@@ -39,27 +37,21 @@ const MODES = [
 /** Make or change one timer: which way it counts, how long, and what it says when. What it will say is listed as it is set up. */
 export default function TimerEdit() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
   const dialog = useDialog();
   const voice = useVoice();
-  const { engine, marks } = useUserScope();
+  const { engine } = useUserScope();
   const params = useLocalSearchParams<{ id?: string; starter?: string }>();
-  const read = () => {
-    const own = params.id ? engine.aggregate('timer', { id: params.id }) : null;
-    return { form: own ? formOf(own.value) : (TIMER_STARTERS.find((s) => s.name === params.starter) ?? BLANK), version: own ? String(own.root.version) : null };
-  };
-  const [seed, setSeed] = useState(read);
-  const [f, setForm] = useState<Form>(seed.form);
-  const set = (patch: Partial<Form>) => setForm((cur) => ({ ...cur, ...patch }));
-  const reload = () => {
-    const next = read();
-    setSeed(next);
-    setForm(next.form);
-  };
-  const dirty = JSON.stringify(f) !== JSON.stringify(seed.form);
-  const editing = params.id && seed.version ? params.id : null;
-  const live = useLiveDraft(engine, { root: 'timer_presets', key: editing ? { id: editing } : null, base: seed.version, dirty, reload });
-  const agent = useLiveMarkView(marks, 'timer_presets', editing, dirty);
+  const live = useLiveForm<Form>({
+    root: 'timer_presets',
+    id: params.id ?? null,
+    what: 'timer',
+    read: () => {
+      const own = params.id ? engine.aggregate('timer', { id: params.id }) : null;
+      return { form: own ? formOf(own.value) : (TIMER_STARTERS.find((s) => s.name === params.starter) ?? BLANK), version: own ? String(own.root.version) : null };
+    },
+  });
+  const { form: f, put: set } = live;
+  const editing = params.id && live.version ? params.id : null;
 
   const checked = useMemo(() => {
     const r = timerSchema.safeParse({ ...f, name: f.name.trim(), id: '00000000-0000-4000-8000-000000000000', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' });
@@ -79,27 +71,12 @@ export default function TimerEdit() {
   const { tried } = save;
   const remove = async () => {
     if (!editing) return;
-    const yes = await dialog.confirm({ title: `Delete ${seed.form.name}?`, message: 'Exercises timed with it ask for another the next time.', confirmLabel: 'Delete', tone: 'danger' });
+    const yes = await dialog.confirm({ title: `Delete ${live.base.name}?`, message: 'Exercises timed with it ask for another the next time.', confirmLabel: 'Delete', tone: 'danger' });
     if (yes && (await guarded(() => engine.run('delete_timer', { timerId: editing })))) router.back();
   };
 
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="timer" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={editing ? 'Edit timer' : 'New timer'} footer={<SaveButton save={save} />}>
-        <View style={{ gap: t.space.lg }}>
-          {live.state.kind === 'changed' || live.state.kind === 'deleted' ? (
-            <ChangedElsewhere
-              kind={live.state.kind}
-              what="timer"
-              by={agent.latestBy}
-              onLoad={() => {
-                agent.replay();
-                reload();
-              }}
-              onKeep={live.keep}
-              onDiscard={() => router.back()}
-            />
-          ) : null}
+    <EditorPage of={live} title={editing ? 'Edit timer' : 'New timer'} footer={<SaveButton save={save} />}>
           <FormGroup>
             <Field label="Name" value={f.name} onChangeText={(name) => set({ name })} placeholder="Plank, Farmer’s carry…" maxLength={40} error={tried ? nameError : null} />
             <SelectField label="Mode" options={MODES} value={f.direction} onChange={(direction) => set({ direction, durationSec: direction === 'down' ? (f.durationSec ?? 60) : f.durationSec })} />
@@ -151,9 +128,7 @@ export default function TimerEdit() {
               <NavRow title="Delete timer" tone="danger" glyph="trash" onPress={() => void remove()} />
             </NavList>
           ) : null}
-        </View>
-      </Screen>
-    </AgentEditScope>
+    </EditorPage>
   );
 }
 

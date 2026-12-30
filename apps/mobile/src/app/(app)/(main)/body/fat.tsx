@@ -8,19 +8,17 @@ import { dayOfAt } from '../../../../features/body/hooks';
 import { METHOD_LABEL } from '../../../../features/body/format';
 import { atTime, clockOf } from '../../../../features/lifestyle/time';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
+import { EditorDrawer } from '../../../../features/live/LiveForm';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { SaveButton, useSave } from '../../../../ui/SaveButton';
-import { AgentEditScope } from '../../../../ui/AgentEdit';
-import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
+import { useSave } from '../../../../ui/SaveButton';
 import { Chip } from '../../../../ui/Chip';
 import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { Field } from '../../../../ui/Field';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { Display, Label } from '../../../../ui/Text';
+import { Label } from '../../../../ui/Text';
 import { TimeField } from '../../../../ui/TimeField';
-import { TextButton } from '../../../../ui/TextButton';
 import { useUserScope } from '../../../../user/UserScope';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
@@ -37,12 +35,8 @@ export default function BodyFatSheet() {
   return (
     <Drawer
       heightRatio={t.size.drawer.md}
-      header={
-        <View style={{ gap: t.space.xs }}>
-          <Label>{id ? 'Change' : 'Body'}</Label>
-          <Display size={t.type.title}>Body fat</Display>
-        </View>
-      }
+      over={id ? 'Change' : 'Body'}
+      title="Body fat"
     >
       {id && !saved ? <Skeleton width="100%" height={t.size.skeleton.form} /> : <BodyFatForm saved={saved ? { value: saved.value, version: String(saved.root.version) } : null} />}
     </Drawer>
@@ -58,13 +52,13 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
   const f = useLiveForm({
     root: 'body_fat_readings',
     id: saved?.value.id ?? null,
-    version: saved?.version ?? null,
-    seed: () => ({
+    what: 'body-fat reading',
+    read: () => ({ version: saved?.version ?? null, form: {
       percent: saved ? Math.round(saved.value.fraction * 1000) / 10 : null,
       method: (saved?.value.methodId ?? 'scale') as BodyFatMethod,
       time: clockOf(saved ? saved.value.at : atOnDay(day, engine.now())),
       note: saved?.value.note ?? '',
-    }),
+    } }),
   });
   const problem = f.form.percent == null ? 'Put in a number first' : null;
   const save = useSave(problem, async () => {
@@ -85,20 +79,7 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
     if (r) drawer.close();
   });
   return (
-    <AgentEditScope editing={f.agent.editing} shown={f.agent.shown} what="body-fat reading" style={{ flexGrow: 1, paddingHorizontal: t.space.lg, gap: t.space.md }}>
-      {f.live.state.kind === 'changed' || f.live.state.kind === 'deleted' ? (
-        <ChangedElsewhere
-          kind={f.live.state.kind}
-          what="reading"
-          by={f.agent.latestBy}
-          onLoad={() => {
-            f.agent.replay();
-            f.reload();
-          }}
-          onKeep={f.live.keep}
-          onDiscard={() => drawer.close()}
-        />
-      ) : null}
+    <EditorDrawer of={f} called="reading" save={save} remove={saved ? () => undoable(engine, 'delete_body_fat', { readingId: saved.value.id }, 'Deleted the body-fat reading') : null}>
       <CellField label="Body fat (%)" about="Methods disagree by several points, so each is charted on its own.">
         <NumberCell si={f.form.percent ?? undefined} unit={null} fraction locked={false} label="Body fat percent" group="fat" order={0} onCommit={(v) => f.set('percent', v != null && v > 0 ? v : null)} />
       </CellField>
@@ -109,10 +90,6 @@ function BodyFatForm({ saved }: { saved: { value: BodyFatReading; version: strin
       </ChipWrap>
       <TimeField label={`Time, ${dayInWords(day)}`} value={f.form.time} onChange={(v) => f.set('time', v)} start={f.form.time} />
       <Field label="Note" value={f.form.note} onChangeText={(v) => f.set('note', v)} maxLength={500} />
-      <SaveButton save={save} disabled={!!saved && !f.dirty} />
-      {saved ? (
-        <TextButton label="Delete" tone="muted" onPress={() => drawer.close(() => void undoable(engine, 'delete_body_fat', { readingId: saved.value.id }, 'Deleted the body-fat reading'))} />
-      ) : null}
-    </AgentEditScope>
+    </EditorDrawer>
   );
 }
