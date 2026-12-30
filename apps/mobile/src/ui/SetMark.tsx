@@ -29,8 +29,8 @@ export function SetMark({ mark, color, size = 28, style }: { mark: string; color
   );
 }
 
-/** The mark a set type shows in menus and pickers: its letter, or a 1 for a working set (numbered in the list). */
 /** Set types as picker options, each with its mark and colour. */
 export const setTypeOptions = (t: Theme, ids: readonly SetTypeId[]) => ids.map((id) => ({ value: id, label: setType(id).label, mark: { text: setTypeMark(id), color: t.colors.setType[id] } }));
 
+/** The mark a set type shows in menus and pickers: its letter, or a 1 for a working set (numbered in the list). */
 export const setTypeMark = (id: SetTypeId) => setType(id).short ?? '1';

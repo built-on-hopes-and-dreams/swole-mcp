@@ -13,7 +13,7 @@ import { logStack } from './actions';
 export const STACK_TABLES = ['daily_stacks', 'daily_stack_items', 'food_entries'] as const;
 
 /** What a stack's row says: how many items, and whether they are logged. */
-export const stackLine = (s: DailyStack, logged: ReadonlySet<string>) => (logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}${s.autoLog ? ' · logs itself' : ''}`);
+export const stackLine = (s: DailyStack, logged: ReadonlySet<string>) => (logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}`);
 
 /** The user's daily stacks, and which of them are logged on a day (their entries carry the stack). */
 export function useStacks(engine: Engine, day: string) {
@@ -45,7 +45,7 @@ export function StackPicker({ engine, day, close }: { engine: Engine; day: strin
             <NavRow
               key={s.id}
               title={s.name}
-              detail={stackLine(s, logged)}
+              detail={`${stackLine(s, logged)}${s.autoLog && !logged.has(s.id) ? ' · logs itself' : ''}`}
               onPress={() => close(() => void logStack(engine, s, day))}
             />
           ))}

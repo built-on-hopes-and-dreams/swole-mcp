@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AgentEditScope } from '../../ui/AgentEdit';
@@ -13,10 +13,10 @@ import { TextButton } from '../../ui/TextButton';
 import type { LiveFormState } from './useLiveForm';
 
 /** The question an open form asks when its row changed or was deleted elsewhere (ADR 0030). `onGone`: leave it, thrown away. */
-export function Elsewhere({ of, what = of.what, onGone }: { of: LiveFormState; what?: string; onGone: () => void }) {
+export function Elsewhere({ of, what = of.what, style, onGone }: { of: LiveFormState; what?: string; /** Around the question, where there is one. */ style?: ViewStyle; onGone: () => void }) {
   const { state, keep } = of.live;
   if (state.kind !== 'changed' && state.kind !== 'deleted') return null;
-  return (
+  const ask = (
     <ChangedElsewhere
       kind={state.kind}
       what={what}
@@ -29,6 +29,7 @@ export function Elsewhere({ of, what = of.what, onGone }: { of: LiveFormState; w
       onDiscard={onGone}
     />
   );
+  return style ? <View style={style}>{ask}</View> : ask;
 }
 
 /** A page that edits one saved thing: its title, its Save in the foot, and its parts under one another. */

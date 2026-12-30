@@ -292,7 +292,7 @@ export default function EditExercise() {
                   glyph="plus"
                   tone="accent"
                   // Once the user is choosing, the assistant's answer leaves the muscles alone.
-                  onPress={() => void choose({ kicker: 'What it works', title: 'Muscles', options: MUSCLES, value: muscles.map((m) => m.slug), onChange: (v) => changeMuscles((rows) => withMuscles(rows, v)) })}
+                  onPress={() => (touch('muscles'), void choose({ kicker: 'What it works', title: 'Muscles', options: MUSCLES, value: muscles.map((m) => m.slug), onChange: (v) => changeMuscles((rows) => withMuscles(rows, v)) }))}
                 />
               </FormGroup>
               <ProblemText text={muscles.length || tried ? muscleError : null} />

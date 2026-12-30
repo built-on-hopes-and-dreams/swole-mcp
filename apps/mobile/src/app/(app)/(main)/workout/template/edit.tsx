@@ -201,16 +201,15 @@ export default function TemplateEditor() {
                 </Dimmed>
               </View>
 
-              <View style={{ paddingHorizontal: t.space.md }}>
-                <Elsewhere
-                  of={{ what: 'template', dirty, live, agent, reload: () => actions.reload(true) }}
-                  onGone={() => {
-                    actions.discard();
-                    allowLeave();
-                    back();
-                  }}
-                />
-              </View>
+              <Elsewhere
+                style={{ paddingHorizontal: t.space.md, paddingTop: t.space.sm }}
+                of={{ what: 'template', dirty, live, agent, reload: () => actions.reload(true) }}
+                onGone={() => {
+                  actions.discard();
+                  allowLeave();
+                  back();
+                }}
+              />
 
               <KeypadScrollView
                 {...hold.scrollProps}

@@ -1,4 +1,4 @@
-import { holdStart } from '../holdStart';
+import { growHold } from '../holdStart';
 import { FIXED_TEXT_MAX } from '../cellSize';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ComponentRef, type PropsWithChildren } from 'react';
 import { BackHandler, Pressable, StyleSheet, View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
@@ -28,9 +28,7 @@ export interface HoldMenuItem<V extends string = string> {
 }
 
 /** Hold this long before the menu opens: shorter than the row's hold-to-swipe, so this one wins. */
-const HOLD_MS = 250;
-/** The hold feedback starts late, so a tap never flashes it. */
-const FEEDBACK_DELAY_MS = 90;
+const HOLD = { ms: 250, after: 90 };
 /** One row of the menu: a finger-sized target. */
 const ROW = 44;
 /** Around the rows, so the lit one is a pill inside the menu. */
@@ -127,7 +125,8 @@ export function HoldMenuTrigger<V extends string>({
 
   const pan = usePanGesture({
     enabled,
-    ...holdStart(hold, HOLD_MS, FEEDBACK_DELAY_MS),
+    activateAfterLongPress: HOLD.ms,
+    onBegin: growHold(hold, HOLD),
     onActivate: () => {
       'worklet';
       cancelAnimation(hold);

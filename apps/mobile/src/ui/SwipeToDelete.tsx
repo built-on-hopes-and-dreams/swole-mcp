@@ -1,4 +1,4 @@
-import { holdStart } from './holdStart';
+import { growHold } from './holdStart';
 import { useCallback, useEffect, useRef, type PropsWithChildren } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -9,9 +9,7 @@ import { setRowHeld } from './heldRow';
 
 const OPEN_W = 88;
 /** Hold this long before the row comes loose. Shorter than reorder's hold: it only lifts one row. */
-const HOLD_MS = 300;
-/** The hold feedback starts late, so a tap or a scroll never flashes it. */
-const FEEDBACK_DELAY_MS = 120;
+const HOLD = { ms: 300, after: 120 };
 const SPRING = { damping: 22, stiffness: 260 };
 
 /**
@@ -52,7 +50,8 @@ export function SwipeToDelete({
 
   const pan = usePanGesture({
     enabled,
-    ...holdStart(hold, HOLD_MS, FEEDBACK_DELAY_MS),
+    activateAfterLongPress: HOLD.ms,
+    onBegin: growHold(hold, HOLD),
     onActivate: () => {
       'worklet';
       cancelAnimation(hold);
