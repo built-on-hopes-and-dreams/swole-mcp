@@ -44,7 +44,7 @@ await use(async () => {
     if (i === 0) {
       tap(await scrollTo(/^What changes, /, 0.3, 0.78));
       await shot('what-changes');
-      tap(await scrollTo(/, [1-9]\d*$/, 0.2, 0.78));
+      tap(await find(/last ticked set, 1$/));
       await shot('changes', 4000);
       sh('input', 'keyevent', '4');
       await wait(1500);
