@@ -2,12 +2,12 @@
  * What is being settled on a connected emulator (.github/workflows/look.yml): changing this file and pushing runs
  * it in minutes: pictures of screens, or parts of a round alone.
  *   node scripts/device/look.mjs <folder for the pictures>
- *   node … look.mjs --log <lifter|newcomer|little>: puts what one made-up person has logged on the LOCAL stack: weights
- *   that climb, steps and closed food days; nothing; or one workout, one night and one weigh-in
+ *   node … look.mjs --log <lifter|foods|newcomer|little>: puts what one made-up person has logged on the LOCAL stack: weights
+ *   that climb, steps and closed food days; real foods on some of them; nothing; or one workout, one night and one weigh-in
  */
 import { execFileSync } from 'node:child_process';
 import { LIFTER, NEWCOMER } from './lifter.mjs';
-import { APP, H, W, drag, find, go, picture, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
+import { H, W, drag, find, go, picture, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
 
 const HOUR = 3_600_000;
 const ago = (days, hours = 0) => new Date(Date.now() - days * 24 * HOUR + hours * HOUR).toISOString();
@@ -35,9 +35,18 @@ async function plenty() {
   end $$`], { stdio: 'inherit' });
 }
 
+/** Real foods of the catalogue on four days, on a vegetarian's pins: nutrients of every group, some of them unknown. */
+async function foods() {
+  const { member } = await import('./member.mjs');
+  const m = await member(LIFTER, 'token?grant_type=password');
+  await m.push(['update_lifestyle_settings', { dietType: 'vegetarian', calcBasis: 'male' }]);
+  for (const d of [0, 1, 2, 3]) await m.push(['log_food', { at: ago(d, -0.2), items: [{ foodId: 'f-in-roti', amount: 120 }, { foodId: 'f-in-dal-tadka', amount: 250 }] }]);
+}
+
 async function put(what) {
   const { member, newMember } = await import('./member.mjs');
   if (what === 'lifter') await plenty();
+  else if (what === 'foods') await foods();
   else if (what === 'newcomer') await newMember(NEWCOMER);
   else if (what === 'little') {
     const m = await member(NEWCOMER, 'token?grant_type=password');
@@ -66,45 +75,52 @@ async function whole(name, most = 12) {
     before = now;
   }
 }
-const page = async (name, path, what, most) => {
-  go(path);
-  await find(what, { ms: 60_000 });
-  await wait(2500);
-  await whole(name, most);
-};
 const orchid = async () => {
   go('/profile/themes');
   tap(await find(/^Orchid$/));
   await wait(1500);
 };
 
-// The Progress tab as it is: with a lot logged, a little and nothing.
-log('lifter');
-await use(async () => {
-  await orchid();
-  go('/progress/lifts');
-  await find(/^Lifts to follow$/i);
-  for (const l of [/bench press/i, /squat/i]) {
-    tap(await scrollTo(l, 0.3));
-    await wait(700);
+const up = async (times) => {
+  for (let i = 0; i < times; i++) {
+    drag(W * 0.02, H * 0.25, W * 0.02, H * 0.85, 250);
+    await wait(500);
   }
-  go('/progress');
-  tap(await scrollTo(/^12 weeks$/));
+};
+
+// Every place that lists nutrients: a day's sheet, the weeks, the pins, a food's form and the value to report.
+log('lifter');
+log('foods');
+await use(async () => {
+  await orchid();
+  go('/diet/day');
+  tap(await find(/Protein/, { ms: 60_000 }));
+  await find(/^This day$/);
+  await wait(1500);
+  await whole('day', 12);
+  go('/diet/trends');
+  await find(/^4 weeks$/, { ms: 60_000 });
   await wait(2500);
-  await whole('lots-12', 13);
-  await page('day', '/lifestyle', /^Food$/, 3);
-  await page('body', '/body', /^Weight$/, 4);
-  await page('sleep', '/sleep/day', /^Sleep$/, 4);
+  await scrollTo(/^Nutrients$/, 0.3);
+  await whole('weeks', 5);
+  go('/diet/targets');
+  tap(await find(/^Recalculate$/, { ms: 60_000 }));
+  await scrollTo(/^Pinned nutrients$/, 0.3);
+  await whole('pins', 4);
+  go('/diet/food');
+  await find(/^New food$/, { ms: 60_000 });
+  await wait(1500);
+  sh('input', 'keyevent', '111');
+  await wait(800);
+  await whole('form', 3);
+  tap(await scrollTo(/^More nutrients/, 0.3));
+  await wait(1500);
+  await up(6);
+  await whole('form-all', 9);
+  go('/diet/portion?food=f-in-roti');
+  tap(await find(/^Report a value$/, { ms: 60_000 }));
+  await wait(1200);
+  tap(await find(/What looks wrong/));
+  await wait(1200);
+  await whole('report', 6);
 });
-sh('pm', 'clear', APP);
-log('newcomer');
-await use(async () => {
-  await orchid();
-  await page('none', '/progress', /^4 weeks$/);
-}, NEWCOMER);
-sh('pm', 'clear', APP);
-log('little');
-await use(async () => {
-  await orchid();
-  await page('little', '/progress', /^4 weeks$/);
-}, NEWCOMER);
