@@ -43,7 +43,8 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
   if (!adds.length)
     return (
       <Screen title="SwoleGPT" footer={<SaveButton save={leave} label="Done" busy={giveUp.isPending} />}>
-        <PageNote>Everything from SwoleGPT is in Swole already.</PageNote>
+        <PageNote>{r.left.length ? 'Nothing more can come over.' : 'Everything from SwoleGPT is in Swole already.'}</PageNote>
+        {r.left.length ? <FoldGroups folds={rules('left', 'What stays behind', r.left)} /> : null}
       </Screen>
     );
   return (
@@ -55,7 +56,7 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
             <NavRow key={a.key} title={a.name} value={a.count} />
           ))}
         </Section>
-        <FoldGroups demand={save.tried ? open : null} folds={foldsOf(r, c, setC, units)} />
+        <FoldGroups demand={save.tried ? open : null} asked={save.presses} folds={foldsOf(r, c, setC, units)} />
         <ProblemText text={leave.why} />
         <GhostButton label="Don’t bring it over" tone="danger" disabled={giveUp.isPending} onPress={leave.press} />
       </View>
@@ -107,7 +108,7 @@ function foldsOf(r: SwoleGptReview, c: Choices, setC: (next: (c: Choices) => Cho
       ? [{
           id: 'offers',
           title: 'Progression rules',
-          summary: `${c.offers.length} of ${r.offers.filter((o) => o.rule).length} on`,
+          summary: `${r.offers.filter((o) => o.rule && c.offers.includes(o.id)).length} of ${r.offers.filter((o) => o.rule).length} on`,
           render: () =>
             r.offers.map((o) => {
               const name = [o.exercise, o.template].filter(Boolean).join(' · ');

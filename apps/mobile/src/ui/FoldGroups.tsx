@@ -19,14 +19,14 @@ export interface Fold {
 
 /**
  * Parts of one long thing, a line each, that open in place: opening one closes the other, so the names stay in view and
- * the page stays short. All start closed, or `first` open. `demand`: one that must be seen now (it holds an error); it opens.
+ * the page stays short. All start closed, or `first` open. `demand`: one that must be seen now (it holds an error); it opens, and again when it is `asked` for once more.
  */
-export function FoldGroups({ folds, first = null, demand = null }: { folds: readonly Fold[]; first?: string | null; demand?: string | null }) {
+export function FoldGroups({ folds, first = null, demand = null, asked = 0 }: { folds: readonly Fold[]; first?: string | null; demand?: string | null; asked?: number }) {
   const t = useTheme();
   const [open, setOpen] = useState<string | null>(first);
-  const [met, setMet] = useState<string | null>(null);
-  if (demand !== met) {
-    setMet(demand);
+  const [met, setMet] = useState<{ demand: string | null; asked: number }>({ demand: null, asked: 0 });
+  if (demand !== met.demand || asked !== met.asked) {
+    setMet({ demand, asked });
     if (demand) setOpen(demand);
   }
   return (
