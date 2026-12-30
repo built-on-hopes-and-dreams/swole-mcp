@@ -83,11 +83,10 @@ log('lifter');
 await use(async () => {
   await orchid();
   await page('lift', '/progress/lift?id=cat-squat', /^4 weeks$/, 2);
-  await page('body', '/body', /^Weight$/, 1);
   go('/body');
-  tap(await find(/^4 weeks$/));
-  await wait(1500);
-  picture('body-4');
+  await find(/^3 months$/, { ms: 60_000 });
+  await wait(2500);
+  picture('body');
 });
 sh('pm', 'clear', APP);
 log('newcomer');
