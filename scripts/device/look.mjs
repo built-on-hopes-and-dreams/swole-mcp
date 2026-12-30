@@ -21,13 +21,6 @@ const show = async (name, path, what) => {
 await use(async () => {
   go('/profile/themes');
   await press(/^Orchid$/);
-  await show('consent', '/lifestyle', /^What Lifestyle keeps$/);
-  await press(/^Your rights$/);
-  picture('rights');
-  back();
-  await wait(800);
-  tap(await scrollTo(/^Agree and start$/i, 0.6));
-  await find(/Log food/i);
   await show('sites', '/profile/sites', /^Days between rounds$/);
   for (const site of [/^Chest$/, /^Waist at navel$/]) {
     const name = await scrollTo(site, 0.3);
@@ -50,4 +43,13 @@ await use(async () => {
   await show('weigh-in', '/body/weigh', /^Weight \(/);
   back();
   await show('quick', '/diet/quick', /^Energy/);
+  // The made-up lifter has agreed already: they withdraw, and are asked again.
+  go('/profile/lifestyle');
+  tap(await scrollTo(/^Withdraw consent$/, 0.6));
+  await wait(1500);
+  picture('withdraw');
+  await press(/^Withdraw$/);
+  await show('consent', '/lifestyle', /^What Lifestyle keeps$/);
+  await press(/^Your rights$/);
+  picture('rights');
 });
