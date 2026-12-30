@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import type { SwoleGptReview, SwoleGptRule } from '@swole/shared';
+import type { ResolvedUnits, SwoleGptReview, SwoleGptRule } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { ChipChoice } from '../../ui/ChipSelect';
+import { FoldGroups, type Fold } from '../../ui/FoldGroups';
 import { NavRow } from '../../ui/NavRow';
 import { PageNote } from '../../ui/PageNote';
 import { ProblemText } from '../../ui/ProblemText';
@@ -14,13 +15,17 @@ import { Section } from '../../ui/Section';
 import { ToggleRow } from '../../ui/ToggleRow';
 import { ruleLine } from '../exercises/progression';
 import { useProfile } from '../profile/data';
-import { NOTHING_CHOSEN, saveOf, unsettled, withOffer, type Both, type Choices } from './choices';
+import { ASKS, NOTHING_CHOSEN, saveOf, unsettled, withOffer, type Both, type Choices } from './choices';
 import { useGiveUp, useSaveImport } from './data';
 import { amountRows, dayWords, spanWords, timeWords } from './words';
 
 const KEEP: { value: Both; label: string }[] = [
   { value: 'both', label: 'Keep both' },
   { value: 'swole', label: 'Only Swole’s' },
+];
+const COUNT: { value: 'count' | 'skip'; label: string }[] = [
+  { value: 'count', label: 'Count' },
+  { value: 'skip', label: 'Don’t count' },
 ];
 const NO_RULE = { none: 'Swole has no rule like it', has_rule: 'It has a rule in Swole already' } as const;
 
@@ -32,88 +37,103 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
   const saving = useSaveImport();
   const giveUp = useGiveUp();
   const adds = amountRows(r.adds);
-  const save = useSave(unsettled(r, c), () => saving.mutateAsync(saveOf(r, c)));
+  const open = unsettled(r, c);
+  const save = useSave(open && ASKS[open], () => saving.mutateAsync(saveOf(r, c)));
   const leave = useSave(null, () => giveUp.mutateAsync());
+  if (!adds.length)
+    return (
+      <Screen title="SwoleGPT" footer={<SaveButton save={leave} label="Done" busy={giveUp.isPending} />}>
+        <PageNote>Everything from SwoleGPT is in Swole already.</PageNote>
+      </Screen>
+    );
   return (
-    <Screen
-      title="SwoleGPT"
-      footer={adds.length ? <SaveButton save={{ ...save, why: save.why ?? failure }} label="Bring it over" busy={saving.isPending} /> : <SaveButton save={leave} label="Done" busy={giveUp.isPending} />}
-    >
-      <PageNote>{adds.length ? spanWords(r.from, r.to) : 'Everything from SwoleGPT is in Swole already.'}</PageNote>
+    <Screen title="SwoleGPT" footer={<SaveButton save={{ ...save, why: save.why ?? failure }} label="Bring it over" busy={saving.isPending} />}>
+      <PageNote>{spanWords(r.from, r.to)}</PageNote>
       <View style={{ gap: t.space.lg }}>
-        {adds.length ? (
-          <Section title="Coming over">
-            {adds.map((a) => (
-              <NavRow key={a.key} title={a.name} value={a.count} />
-            ))}
-          </Section>
-        ) : null}
-        {r.overlaps.length ? (
-          <Section title="Workouts in both apps">
-            <ForAll ids={r.overlaps.map((o) => o.id)} chosen={c.overlaps} onPick={(overlaps) => setC((x) => ({ ...x, overlaps }))} />
-            {r.overlaps.map((o) => (
-              <ChipChoice key={o.id} label={`${o.old.name} and ${o.swole.name}`} hint={timeWords(o.old.startedAt)} options={KEEP} value={c.overlaps[o.id] ?? null} onChange={(v) => setC((x) => ({ ...x, overlaps: { ...x.overlaps, [o.id]: v } }))} />
-            ))}
-          </Section>
-        ) : null}
-        {r.foodDays.length ? (
-          <Section title="Food in both apps">
-            <ForAll ids={r.foodDays.map((d) => d.day)} chosen={c.foodDays} onPick={(foodDays) => setC((x) => ({ ...x, foodDays }))} />
-            {r.foodDays.map((d) => (
-              <ChipChoice key={d.day} label={dayWords(d.day)} hint={`${d.old} from SwoleGPT, ${d.swole} in Swole`} options={KEEP} value={c.foodDays[d.day] ?? null} onChange={(v) => setC((x) => ({ ...x, foodDays: { ...x.foodDays, [d.day]: v } }))} />
-            ))}
-          </Section>
-        ) : null}
-        {r.countsAll || !adds.length ? null : (
-          <Section title="Totals and records">
+        <Section title="Coming over">
+          {adds.map((a) => (
+            <NavRow key={a.key} title={a.name} value={a.count} />
+          ))}
+        </Section>
+        <FoldGroups demand={save.tried ? open : null} folds={foldsOf(r, c, setC, units)} />
+        <ProblemText text={leave.why} />
+        <GhostButton label="Don’t bring it over" tone="danger" disabled={giveUp.isPending} onPress={leave.press} />
+      </View>
+    </Screen>
+  );
+}
+
+/** What is theirs to choose, then what they may want to look at: a line each, so all of it is seen at once. */
+function foldsOf(r: SwoleGptReview, c: Choices, setC: (next: (c: Choices) => Choices) => void, units: ResolvedUnits): Fold[] {
+  const twice = (id: 'overlaps' | 'foodDays', title: string, all: readonly { id: string; label: string; hint: string }[]): Fold[] => {
+    if (!all.length) return [];
+    const left = all.filter((x) => !c[id][x.id]).length;
+    const same = sameFor(all.map((x) => x.id), c[id]);
+    const put = (more: Record<string, Both>) => setC((x) => ({ ...x, [id]: { ...x[id], ...more } }));
+    return [{
+      id,
+      title,
+      summary: left ? `${left} to choose` : same ? KEEP.find((k) => k.value === same)!.label : 'Chosen',
+      render: () => (
+        <>
+          {all.length > 1 ? <ChipChoice label="All of them" options={KEEP} value={same} onChange={(v) => put(Object.fromEntries(all.map((x) => [x.id, v])))} /> : null}
+          {all.map((x) => (
+            <ChipChoice key={x.id} label={x.label} hint={x.hint} options={KEEP} value={c[id][x.id] ?? null} onChange={(v) => put({ [x.id]: v })} />
+          ))}
+        </>
+      ),
+    }];
+  };
+  return [
+    ...twice('overlaps', 'Workouts in both apps', r.overlaps.map((o) => ({ id: o.id, label: `${o.old.name} and ${o.swole.name}`, hint: timeWords(o.old.startedAt) }))),
+    ...twice('foodDays', 'Food in both apps', r.foodDays.map((d) => ({ id: d.day, label: dayWords(d.day), hint: `${d.old} from SwoleGPT, ${d.swole} in Swole` }))),
+    ...(r.countsAll
+      ? []
+      : [{
+          id: 'countAll',
+          title: 'Warm-ups and cool-downs',
+          summary: c.countAll === null ? 'To choose' : COUNT[c.countAll ? 0 : 1]!.label,
+          render: () => (
             <ChipChoice
-              label="Warm-ups and cool-downs"
-              about="SwoleGPT counted them in your totals and records. Swole counts them only when you say so, and you can change it later in Training."
-              options={[
-                { value: 'count', label: 'Count' },
-                { value: 'skip', label: 'Don’t count' },
-              ]}
+              label="In totals and records"
+              about="SwoleGPT counted them. Swole counts them only when you say so, and you can change it later in Training."
+              options={COUNT}
               value={c.countAll === null ? null : c.countAll ? 'count' : 'skip'}
               onChange={(v) => setC((x) => ({ ...x, countAll: v === 'count' }))}
             />
-          </Section>
-        )}
-        {r.offers.length ? (
-          <Section title="Progression rules" about="The two apps work out the next target differently, so no rule comes over by itself. Turn on the ones you want.">
-            {r.offers.map((o) => {
+          ),
+        }]),
+    ...(r.offers.length
+      ? [{
+          id: 'offers',
+          title: 'Progression rules',
+          summary: `${c.offers.length} of ${r.offers.filter((o) => o.rule).length} on`,
+          render: () =>
+            r.offers.map((o) => {
               const name = [o.exercise, o.template].filter(Boolean).join(' · ');
               return o.rule ? (
                 <ToggleRow key={o.id} label={name} detail={`${ruleLine(o.rule, { metrics: o.metrics as never }, units)}${o.why === 'without_deload' ? ', with no lighter workout' : ''}\nWas: ${o.was}`} checked={c.offers.includes(o.id)} onToggle={() => setC((x) => ({ ...x, offers: withOffer(r, x.offers, o.id) }))} />
               ) : (
                 <NavRow key={o.id} title={name} detail={`${NO_RULE[o.why === 'has_rule' ? 'has_rule' : 'none']}\nWas: ${o.was}`} />
               );
-            })}
-          </Section>
-        ) : null}
-        <Rules title="What changes" rules={r.changed} />
-        <Rules title="What stays behind" rules={r.left} />
-        {adds.length ? <ProblemText text={leave.why} /> : null}
-        {adds.length ? <GhostButton label="Don’t bring it over" tone="danger" disabled={giveUp.isPending} onPress={leave.press} /> : null}
-      </View>
-    </Screen>
-  );
+            }),
+        }]
+      : []),
+    ...rules('changed', 'What changes', r.changed),
+    ...rules('left', 'What stays behind', r.left),
+  ];
 }
 
-/** One answer for all of a longer list. */
-function ForAll({ ids, chosen, onPick }: { ids: readonly string[]; chosen: Record<string, Both>; onPick: (all: Record<string, Both>) => void }) {
-  if (ids.length < 2) return null;
-  const first = chosen[ids[0]!] ?? null;
-  return <ChipChoice label="All of them" options={KEEP} value={ids.every((id) => chosen[id] === first) ? first : null} onChange={(v) => onPick(Object.fromEntries(ids.map((id) => [id, v])))} />;
-}
+/** The one answer given for all of them, if there is one. */
+const sameFor = (ids: readonly string[], chosen: Record<string, Both>): Both | null => (ids.every((id) => chosen[id] === chosen[ids[0]!]) ? (chosen[ids[0]!] ?? null) : null);
 
 /** Each rule that was used and how often; its places are a tap away. */
-function Rules({ title, rules }: { title: string; rules: readonly SwoleGptRule[] }) {
-  if (!rules.length) return null;
-  return (
-    <Section title={title}>
-      {rules.map((x) => (
-        <NavRow key={x.rule} title={x.title} value={x.count.toLocaleString('en')} onPress={() => router.push({ pathname: '/profile/swolegpt/changes', params: { rule: x.rule, title: x.title } })} />
-      ))}
-    </Section>
-  );
-}
+const rules = (id: string, title: string, used: readonly SwoleGptRule[]): Fold[] =>
+  used.length
+    ? [{
+        id,
+        title,
+        summary: used.reduce((n, x) => n + x.count, 0).toLocaleString('en'),
+        render: () => used.map((x) => <NavRow key={x.rule} title={x.title} value={x.count.toLocaleString('en')} onPress={() => router.push({ pathname: '/profile/swolegpt/changes', params: { rule: x.rule, title: x.title, list: title } })} />),
+      }]
+    : [];

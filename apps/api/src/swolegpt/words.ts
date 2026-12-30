@@ -13,6 +13,9 @@ export interface Said {
   now: string | null;
 }
 
+/** "2026-08-21" → "Aug 21, 2026". */
+const dayWords = (day: string) => (/^\d{4}-\d\d-\d\d$/.test(day) ? new Date(`${day}T00:00:00Z`).toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : day);
+
 const text = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
 
 export class Words {
@@ -25,11 +28,14 @@ export class Words {
 
   private day = (at: unknown) => (typeof at === 'number' && Math.abs(at) < 8.64e15 ? dateKeyAt(at, this.timeZone) : null);
 
+  /** A moment as a clock there showed it. */
+  private moment = (at: number) => (Math.abs(at) < 8.64e15 ? new Date(at).toLocaleString('en', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: this.timeZone }) : null);
+
   /** A record by its name and day. */
   private record(kind: Change['kind'], r: Loose): string {
     const name = text(r.title) ?? text(r.name) ?? text((r.food as Loose | undefined)?.name) ?? (typeof r.value === 'number' ? `${r.value} kg` : null) ?? kind;
     const day = text(r.day) ?? this.day(r.startedAt ?? r.recordedAt);
-    return day ? `${name}, ${day}` : name;
+    return day ? `${name}, ${dayWords(day)}` : name;
   }
 
   /** The exercise, set or column a path names; empty for the record itself. */
@@ -45,13 +51,15 @@ export class Words {
       else if (step !== 'exercises' && step !== 'sets') out.push(FIELDS[step] ?? step.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
       at = inside;
     });
-    return out.join(', ');
+    const said = out.join(', ');
+    return said.charAt(0).toUpperCase() + said.slice(1);
   }
 
   private value(v: unknown, kind: Change['kind']): string {
     if (v == null) return '';
-    if (typeof v === 'number') return Math.abs(v) > 1e11 ? (this.day(v) ?? String(v)) : String(Math.round(v * 1000) / 1000);
-    if (typeof v !== 'object') return String(v);
+    if (typeof v === 'number') return Math.abs(v) > 1e11 ? (this.moment(v) ?? String(v)) : String(Math.round(v * 1000) / 1000);
+    if (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v)) return this.moment(Date.parse(v)) ?? v;
+    if (typeof v !== 'object') return dayWords(String(v));
     if (Array.isArray(v)) return v.map((x) => this.value(x, kind)).filter(Boolean).join(', ');
     const r = v as Loose;
     if ('slug' in r) return `${String(r.slug).replace(/-/g, ' ')} ${Math.round(Number(r.share) * 100)}%`;
