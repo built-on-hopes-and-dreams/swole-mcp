@@ -3,7 +3,7 @@ import { CELL_H, EMPTY, FIXED_TEXT_MAX, WELL_H, WELL_SLOP, cellFontSize } from '
 import { Pressable, TextInput, View, processColor, useWindowDimensions } from 'react-native';
 import { UNITS, formatSI, joinToSI, splitSI, type UnitId } from '@swole/shared';
 import { useTheme } from '../theme/ThemeProvider';
-import { useCellFill } from './cellFill';
+import { CellOutline, useCellFill } from './cellFill';
 import { DurationCell } from './duration/DurationCell';
 import { KeypadFieldView, type Extra, type KeypadFieldHandle } from '../../modules/keypad-field';
 import { keypad } from './keypad/keypadState';
@@ -123,7 +123,7 @@ function TypedCell({
 }) {
   const t = useTheme();
   const height = well ? WELL_H : CELL_H;
-  const fill = useCellFill({ locked, sunk: well });
+  const { fill, outlined } = useCellFill({ locked, sunk: well });
   const { fontScale } = useWindowDimensions();
   const id = useId();
   const reveal = useRevealAbovePad();
@@ -204,13 +204,14 @@ function TypedCell({
         selectTextOnFocus
         maxFontSizeMultiplier={FIXED_TEXT_MAX}
         accessibilityLabel={label}
-        style={{ flex: 1, height, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.ink, backgroundColor: fill, borderRadius: t.radius.field }}
+        style={{ flex: 1, height, textAlign: 'center', fontFamily: t.fonts.body, fontWeight: '700', fontSize: 18, color: t.colors.ink, backgroundColor: fill, borderRadius: t.radius.field, borderWidth: outlined ? t.effects.hairline : 0, borderColor: t.colors.line }}
       />
     );
   }
 
   return (
     <View ref={box} collapsable={false} style={{ flex: 1 }}>
+      {outlined ? <CellOutline /> : null}
       {/* A well is slimmer than a finger, and Android only gives the field the touches on it: this takes those around it. */}
       {well && !locked && !hidden ? (
         <Pressable

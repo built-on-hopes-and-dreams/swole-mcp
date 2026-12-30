@@ -43,7 +43,10 @@ function Rights({ purpose }: { purpose: ConsentPurpose }) {
   return (
     <View style={{ gap: t.space.md }}>
       <Display size={t.type.title}>Your rights</Display>
-      <Body>{CONSENT_NOTICES[purpose].withdraw}</Body>
+      <View style={{ gap: t.space.xxs }}>
+        <Body weight="700">If you stop</Body>
+        <Body>{CONSENT_NOTICES[purpose].withdraw}</Body>
+      </View>
       {CONSENT_RIGHTS.map((r) => (
         <Body key={r}>{r}</Body>
       ))}

@@ -58,8 +58,8 @@ export const CONSENT_NOTICES: Record<ConsentPurpose, ConsentNotice> = {
       { data: 'Period days, if cycle markers are on', purpose: 'Cycle days on your weight chart' },
       { data: 'Food, water, weigh-ins and sleep you log, if you turn on writing', purpose: 'Other apps on your phone' },
     ],
-    note: 'Also read in the background, and kept in your account for your other phones and the agents you allow. Stop any time in Profile, Health Connect (Apple Health on an iPhone).',
-    withdraw: 'Unlink in Profile, Health Connect (Apple Health on an iPhone), and take away Swole’s access in your phone’s health settings. What was read stays until you erase it.',
+    note: 'Also read in the background, and kept in your account for your other phones and the agents you allow. Stop any time in Profile.',
+    withdraw: 'Unlink in Profile, and take away Swole’s access in your phone’s health settings. What was read stays until you erase it.',
   },
 };
 

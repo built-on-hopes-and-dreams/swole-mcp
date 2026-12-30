@@ -111,7 +111,7 @@ await use(async () => {
       await wait(700);
     }
     picture('sites-tracked');
-    for (const n of [1, 2, 3]) await down(`sites-${n + 1}`, 0.6);
+    await down('sites-2', 0.6);
     await show('measure', '/body/measure', /^Height \(ft in\)/);
     const box = seen().filter((n) => n.kind.includes('EditText'));
     if (box[1]) {
@@ -141,16 +141,16 @@ await use(async () => {
     await hold(await find(/^Working is locked/), 'training-held');
     await show('lifts', '/progress/lifts', /^Lifts to follow$/i);
     await show('health', '/profile/health', /Health Connect/i);
-    await down('health-2');
     await show('search-settings', '/profile/search', /^Meaning search$/i);
     await show('your-data', '/profile/data', /Export my data/i);
     await show('privacy', '/social/privacy', /^Private$/);
     // Turned on and off again by its row, and it says which it is.
     const search = /^Show me in search/;
-    tap(await scrollTo(search, 0.4));
+    const atItsSwitch = async () => tap({ ...(await find(search)), x: W * 0.86 });
+    await atItsSwitch();
     await wait(1500);
     picture('privacy-switched');
-    tap(await find(search));
+    await atItsSwitch();
     await wait(1500);
     await down('privacy-2');
     await down('privacy-3');

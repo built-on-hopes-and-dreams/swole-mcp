@@ -2,7 +2,7 @@ import { Pressable } from 'react-native';
 import { CELL_H, EMPTY, FIXED_TEXT_MAX, WELL_H, WELL_SLOP } from '../cellSize';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Body } from '../Text';
-import { useCellFill } from '../cellFill';
+import { CellOutline, useCellFill } from '../cellFill';
 import { useDurationPopover } from './DurationPopover';
 import { formatDuration } from './format';
 
@@ -44,7 +44,7 @@ export function DurationCell({
   const t = useTheme();
   const picker = useDurationPopover();
   const empty = sec == null;
-  const fill = useCellFill({ locked, sunk: well });
+  const { fill, outlined } = useCellFill({ locked, sunk: well });
   return (
     <Pressable
       ref={picker.ref}
@@ -71,6 +71,7 @@ export function DurationCell({
         backgroundColor: pressed && !locked ? t.colors.line : fill,
       })}
     >
+      {outlined ? <CellOutline /> : null}
       {/* Locked (a done set) keeps full ink: it is finished, not disabled. */}
       <Body weight="700" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ fontSize: 18, lineHeight: well ? 20 : 22, fontVariant: ['tabular-nums'], color: empty ? t.colors.inkMuted : t.colors.ink }}>
         {empty ? placeholder : format(sec)}
