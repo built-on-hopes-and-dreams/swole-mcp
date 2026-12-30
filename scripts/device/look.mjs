@@ -81,49 +81,18 @@ const orchid = async () => {
   await wait(1500);
 };
 
-const up = async (times) => {
-  for (let i = 0; i < times; i++) {
-    drag(W * 0.02, H * 0.25, W * 0.02, H * 0.85, 250);
-    await wait(500);
-  }
-};
-
-// Every place that lists nutrients: a day's sheet, the weeks, the pins, a food's form and the value to report.
-log('lifter');
-log('foods');
+// The list to choose a nutrient from.
 await use(async () => {
   await orchid();
-  go('/diet/day');
-  tap(await find(/Protein/, { ms: 60_000 }));
-  await find(/^This day$/);
-  await wait(1500);
-  await whole('day', 12);
-  // The sheet lies over whatever page opens next.
-  sh('input', 'keyevent', '4');
-  await wait(1200);
-  go('/diet/trends');
-  await find(/^4 weeks$/, { ms: 60_000 });
-  await wait(2500);
-  await scrollTo(/^Nutrients$/, 0.3);
-  await whole('weeks', 5);
-  go('/diet/targets');
-  tap(await find(/^Recalculate$/, { ms: 60_000 }));
-  await scrollTo(/^Pinned nutrients$/, 0.3);
-  await whole('pins', 4);
-  go('/diet/food');
-  await find(/^New food$/, { ms: 60_000 });
-  await wait(1500);
-  sh('input', 'keyevent', '111');
-  await wait(800);
-  await whole('form', 3);
-  tap(await scrollTo(/^More nutrients/, 0.3));
-  await wait(1500);
-  await up(6);
-  await whole('form-all', 9);
   go('/diet/portion?food=f-in-roti');
   tap(await find(/^Report a value$/, { ms: 60_000 }));
   await wait(1200);
-  tap(await find(/What looks wrong/));
+  tap(await find(/^What looks wrong: /));
   await wait(1200);
-  await whole('report', 6);
+  picture('list-1');
+  for (let i = 2; i <= 5; i++) {
+    drag(W * 0.4, H * 0.8, W * 0.4, H * 0.62, 900);
+    await wait(900);
+    picture(`list-${i}`);
+  }
 });
