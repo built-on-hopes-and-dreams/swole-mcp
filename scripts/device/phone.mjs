@@ -155,9 +155,10 @@ export const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number)
 export function pastEdges(title) {
   const margin = (16 * Number(sh('wm', 'density').match(/(\d+)\s*$/)[1])) / 160 - 1;
   const now = seen().filter((n) => n.text.trim() && n.y1 > n.y0);
-  const top = now.filter(like(title)).at(-1);
-  if (!top) throw new Error(`no sheet with ${title} at its top. On the screen: ${words()}`);
-  return now.filter((n) => n.y0 >= top.y0 && (n.x0 < margin || n.x1 > W - margin)).map((n) => `"${n.text}" from ${n.x0} to ${n.x1} of ${W}`);
+  const top = now.findLastIndex(like(title));
+  if (top < 0) throw new Error(`no sheet with ${title} at its top. On the screen: ${words()}`);
+  // The sheet comes after the page behind it, whose words are its own affair.
+  return now.slice(top).filter((n) => (n.x0 < margin || n.x1 > W - margin)).map((n) => `"${n.text}" from ${n.x0} to ${n.x1} of ${W}`);
 }
 export async function scrollTo(what, by = 0.45, foot = 0.86) {
   // Until the page no longer moves: how far a drag takes it depends on the page and on how slow the phone is, so a number of drags says nothing.

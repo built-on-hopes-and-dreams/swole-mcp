@@ -25,6 +25,8 @@ export function DurationWheels({ picker, dial, list, start, maxSec, secondStep, 
       initialValue={splitSec(start)}
       pickerFeedback={dialTick}
       hideHours={!hours}
+      // Two digits like the rest where a unit stands over them, so both have one middle.
+      padHoursWithZero={!labels}
       maximumHours={hours ? Math.floor(maxSec / 3600) : undefined}
       maximumMinutes={hours ? 59 : Math.floor(maxSec / 60)}
       secondInterval={secondStep}

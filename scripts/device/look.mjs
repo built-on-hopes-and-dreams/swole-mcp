@@ -95,7 +95,7 @@ if (process.argv[2] === '--log') {
 
 const theme = async (name) => {
   go('/profile/themes');
-  tap(await scrollTo(new RegExp(`^${name}$`)));
+  tap(await scrollTo(new RegExp(`^${name}$`), 0.45, 0.99));
   await wait(1500);
 };
 const back = async () => {
@@ -241,7 +241,7 @@ await use(async () => {
     await shot('narrow-routine', 2500);
     tap(await scrollTo(/^Edit$/, 0.3));
     await find(/^Repeats/);
-    await scrollTo(/^Legs, Monday$/, 0.3);
+    await scrollTo(/^Legs, Monday/, 0.3);
     await shot('narrow-week');
   });
   console.log(faults.length ? `FAULTS:\n${faults.join('\n')}` : 'no faults');

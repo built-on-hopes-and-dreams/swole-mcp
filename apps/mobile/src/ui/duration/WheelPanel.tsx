@@ -10,6 +10,8 @@ import { Label } from '../Text';
 export const WHEEL_ROW = 44; // = a set cell's height, so the selected row covers the cell exactly
 export const WHEEL_PAD = 2; // rows shown above and below the selected one
 const INSET = 6;
+/** How far the middle of a digit lies under the middle of its line, as a share of the font size (Barlow). */
+const DIGITS_LOW = 0.05;
 const FOOT = 40;
 const WHEELS_H = WHEEL_ROW * (WHEEL_PAD * 2 + 1);
 
@@ -42,7 +44,8 @@ export const wheelStyles = (t: Theme, { columnWidth, hang = 0, row = WHEEL_ROW, 
   // The library lets each list hang a quarter of its width past its column; sharing a width, the last would leave the sheet.
   durationScrollFlatList: columnWidth === undefined ? { marginRight: 0, paddingRight: 0 } : undefined,
   pickerItemContainer: { height: row },
-  pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: font, color: t.colors.inkMuted },
+  // Digits have nothing under their line, so a number stands in the middle of its row only when its line does not: up by half of that.
+  pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: font, color: t.colors.inkMuted, includeFontPadding: false, transform: [{ translateY: -font * DIGITS_LOW }] },
   selectedPickerItem: { color: t.colors.ink },
   pickerLabel: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.caption, color: t.colors.inkMuted },
   pickerLabelGap: UNIT_GAP,
