@@ -6,7 +6,7 @@
  */
 import { memo, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import type { FocusGroup, ResolvedUnits, TrainingWeek } from '@swole/shared';
+import type { FocusGroup, ResolvedUnits, TrainingWeek, Week } from '@swole/shared';
 import { formatLength } from '../../lib/elapsed';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
@@ -18,7 +18,7 @@ import { TextButton } from '../../ui/TextButton';
 import { Body } from '../../ui/Text';
 import { WeeksCard } from '../trends/WeeksCard';
 import { formatStat } from '../workout/format';
-import { inRange, liftText, movedLift, relativeText, type LiftView } from './lifts';
+import { liftText, movedLift, relativeText, weekBests, type LiftView } from './lifts';
 
 const count = (n: number) => String(Math.round(n));
 
@@ -52,20 +52,20 @@ export const TrainingWeeks = memo(function TrainingWeeks({ weeks, units }: { wee
 /** The largest text size at which a lift's row has room for its line. */
 const LINES_UP_TO = 1.3;
 
-/** Each lift's estimated 1-rep max now, how far it moved over the range, and its line. A row opens the lift. */
-export const Strength = memo(function Strength({ lifts, from, to, units, hide, onOpen, onChoose }: { lifts: readonly LiftView[]; from: string; to: string; units: ResolvedUnits; hide: boolean; onOpen: (id: string) => void; onChoose: () => void }) {
+/** Each lift's estimated 1-rep max, the best of its latest week; how far that is from the range's first; and the weeks' line. A row opens the lift. */
+export const Strength = memo(function Strength({ lifts, weeks, units, hide, onOpen, onChoose }: { lifts: readonly LiftView[]; weeks: readonly Week[]; units: ResolvedUnits; hide: boolean; onOpen: (id: string) => void; onChoose: () => void }) {
   const t = useTheme();
   // Large text needs the row's width for the lift's name.
   const lines = useWindowDimensions().fontScale <= LINES_UP_TO;
   return (
     <View style={{ gap: t.space.md }}>
-      <SectionTitle title="Strength" about="Your estimated 1-rep max in each lift: the most you could lift once, worked out from your best set." action={<TextButton label="Choose lifts" onPress={onChoose} />} />
+      <SectionTitle title="Strength" about="Your estimated 1-rep max in each lift: the most you could lift once, worked out from your best set of the week." action={<TextButton label="Choose lifts" onPress={onChoose} />} />
       {lifts.length ? (
         <NavList>
           {lifts.map((l) => {
-            const pts = inRange(l.points, from, to);
+            const pts = weekBests(l.points, weeks);
             const last = pts[pts.length - 1];
-            const relative = inRange(l.relative, from, to).pop();
+            const relative = weekBests(l.relative, weeks).pop();
             return (
               <NavRow
                 key={l.id}

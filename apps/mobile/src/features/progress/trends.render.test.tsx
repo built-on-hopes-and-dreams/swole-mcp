@@ -56,7 +56,7 @@ async function aMonth() {
   const { engine } = lifestyleEngine({ now: () => now, sex: 'male', statureM: 1.78 });
   for (let i = 20; i >= 0; i--) await engine.run('log_weight', { massKg: 80, at: `${dayBefore(i)}T07:00:00.000+05:30`, method: 'manual', note: '' });
   for (const [d, kcal, protein] of [[1, 2000, 120], [2, 2400, 160], [9, 3000, 140], [3, 500, 10]] as const) {
-    await engine.run('log_food', { at: `${dayBefore(d)}T13:00:00.000+05:30`, items: [{ quick: { label: 'Lunch', values: { energy_j: kcal * 4184, protein_g: protein } } }] });
+    await engine.run('log_food', { at: `${dayBefore(d)}T13:00:00.000+05:30`, items: [{ quick: { label: 'Lunch', values: { energy_j: kcal * 4184, protein_g: protein, calcium_mg: 500 } } }] });
     if (d === 3) continue; // Logged in part: never marked complete.
     now = new Date(`${dayBefore(d)}T15:00:00.000Z`); // a day's completeness is set while it lasts
     await engine.run('set_day_status', { day: dayBefore(d), utcOffsetMin: 330, complete: true });
@@ -121,7 +121,7 @@ const bench: LiftView = { id: 'cat-bench', name: 'Bench', display: {}, points: [
 
 test('Strength: one row a lift, now and how far it moved in the range; body weight only when numbers show', async (t) => {
   let opened = '';
-  const props = { from: FROM, to: DAY, units, onOpen: (id: string) => (opened = id), onChoose: noop };
+  const props = { weeks: weeksEnding(DAY, 4), units, onOpen: (id: string) => (opened = id), onChoose: noop };
   let r = await render(t, <Strength {...props} lifts={[bench, { ...bench, id: 'old', name: 'Old', points: bench.points.slice(0, 1), relative: [] }]} hide={false} />);
   assert.match(words(r), /Bench \| 1\.30 × body weight \| 104 kg \| \+4 kg/);
   assert.match(words(r), /Old \| Not trained in these weeks \| —/);
@@ -133,7 +133,7 @@ test('Strength: one row a lift, now and how far it moved in the range; body weig
 });
 
 test('A lift: its 1-rep max over the range, then against body weight unless numbers are hidden', async (t) => {
-  const props = { lift: bench, trend: [{ day: dayBefore(8), massKg: 80, trendKg: 80 }, { day: dayBefore(1), massKg: 79, trendKg: 79.9 }], from: FROM, to: DAY, units };
+  const props = { lift: bench, trend: [{ day: dayBefore(8), massKg: 80, trendKg: 80 }, { day: dayBefore(1), massKg: 79, trendKg: 79.9 }], weeks: weeksEnding(DAY, 4), units };
   assert.match(words(await render(t, <LiftOverTime {...props} hide={false} />)), /104 kg \| \+4 kg in these weeks.*Against your body weight.*1\.30 × body weight.*Weight trend/s);
   assert.doesNotMatch(words(await render(t, <LiftOverTime {...props} hide />)), /body weight|Weight trend/);
 });
@@ -154,7 +154,10 @@ test('Food: the average of the complete days, never of a day logged in part; hid
   assert.match(words(r), /Protein per kg \| 1\.8 g/, '140 g at 80 kg');
   assert.match(words(r), /Last 7 days \| 2,200 /, '2,000 and 2,400');
   assert.match(words(r), /A day, over 3 complete days/);
-  assert.match(words(r), /100% unknown/, 'quick entries list no value for most nutrients');
+  assert.match(words(r), /Calcium \| 500 mg \/ 1,000 mg/);
+  // Quick entries list no vitamins: those are named as unknown in one line, not drawn as none eaten.
+  assert.match(words(r), /\d+ more are not listed by anything you ate/);
+  assert.doesNotMatch(words(r), /100% unknown/);
   const hidden = words(await render(t, <FoodTrends {...food} summary={summary} units={diet} hide />));
   assert.match(hidden, /Protein a day/);
   assert.doesNotMatch(hidden, /kcal|per kg/);

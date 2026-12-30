@@ -9,7 +9,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { SectionTitle } from '../../ui/SectionTitle';
 import { TargetBar } from '../../ui/TargetBar';
-import { Body } from '../../ui/Text';
+import { Body, Label } from '../../ui/Text';
 import { WeeksCard, type WeekMetric } from '../trends/WeeksCard';
 import { energyNumber, energyText, grams, nutrientAmount, type DietUnits } from './format';
 
@@ -46,7 +46,10 @@ export const FoodTrends = memo(function FoodTrends({ weeks, whole, summary, unit
   };
   const protein: WeekMetric = { label: 'Protein a day', value: grams(whole.proteinG!), weeks: weeks.map((w) => w.proteinG), format: grams, none: 'No complete days' };
   const ratio: WeekMetric = { label: 'Protein per kg', value: whole.proteinPerKg != null ? perKg(whole.proteinPerKg) : '—', weeks: weeks.map((w) => w.proteinPerKg), format: perKg, none: 'Needs complete days and a weigh-in', about: 'Protein a day for each kg of your weight trend.' };
-  const coverage = summary.nutrients.filter((n) => n.unit !== 'J' && n.reference != null);
+  const wanted = summary.nutrients.filter((n) => n.unit !== 'J' && n.reference != null);
+  // A nutrient that nothing eaten lists is unknown, and a bar at zero would say none was eaten (D-8).
+  const coverage = wanted.filter((n) => n.missingShare < 1);
+  const unlisted = wanted.length - coverage.length;
   return (
     <View style={{ gap: t.space.xl }}>
       <WeeksCard weeks={weeks} metrics={hide ? [protein] : [energy, protein, ratio]} />
@@ -60,6 +63,7 @@ export const FoodTrends = memo(function FoodTrends({ weeks, whole, summary, unit
               const unknown = n.missingShare > 0 ? `, ${Math.round(n.missingShare * 100)}% unknown` : '';
               return <TargetBar key={id} label={label} value={n.meanTotal} target={n.reference} text={`${nutrientAmount(id, n.meanTotal, units, hide)} / ${nutrientAmount(id, n.reference!, units, hide)}${unknown}`} />;
             })}
+            {unlisted ? <Label>{`${unlisted} more ${unlisted === 1 ? 'is' : 'are'} not listed by anything you ate`}</Label> : null}
           </Card>
         </View>
       ) : null}

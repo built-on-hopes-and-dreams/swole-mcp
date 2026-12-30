@@ -25,6 +25,8 @@ every lift. Food, sleep and steps showed there before, and after, the health-dat
 - A day's weight trend depended on the range asked for, since the average began 14 days before it. It now reads 90 days before (`BODY.trendLeadDays`), after which what is older weighs under 0.01%.
 - The change over a range could start from a weigh-in before it. It is now between the range's own weigh-ins, and nothing with fewer than two.
 - Today's steps so far pulled the week's daily mean down.
+- Two sessions of a lift on one day drew a line straight down, and a light day read as strength lost: a lift is at the best of its latest week, and a chart of days has one point a day.
+- A nutrient nothing eaten lists was drawn as 0, a row each; those are one line now. The weight chart ran out of its card, a card in a card, and long values were cut ("8 h 00 …").
 - The muscle bars drew the top group's share as a target reached.
 
 ## Consequences

@@ -8,7 +8,7 @@ import { testEngine } from '../../../test/node-sqlite';
 import { bundledExerciseRelease } from '../../data/catalog';
 import type { Engine } from '../../data/engine';
 import { createExerciseLibrary } from '../exercises/library';
-import { chosenLifts, inRange, liftCandidates, liftText, liftsOf, mostTrained, movedLift, toggleLift } from './lifts';
+import { chosenLifts, liftCandidates, liftText, liftsOf, mostTrained, movedLift, toggleLift, weekBests } from './lifts';
 
 const ME = '00000000-0000-4000-8000-000000000071';
 let clock = Date.parse('2026-12-01T10:00:00.000Z');
@@ -66,12 +66,16 @@ test('until the user picks, the lifts trained in the most workouts of the last 1
   assert.deepEqual(mostTrained(engine, library, '2027-06-01'), [], 'long ago is not lately');
 });
 
-test('a lift reads in the unit its exercise shows, and moves from the first session of the range to the last', () => {
+test('a lift reads in the unit its exercise shows, and moves from its first week’s best to its last’s, whatever a light day says', () => {
   const units = resolveUnits({ system: 'metric', custom: {} });
   const at = (d: number, value: number) => ({ workoutId: `w${d}`, at: `2026-12-0${d}T10:00:00.000Z`, value });
   const points = [at(1, 90), at(4, 100), at(6, 104)];
-  assert.equal(movedLift({ display: {} }, inRange(points, '2026-12-03', '2026-12-08'), units), '+4 kg');
-  assert.equal(movedLift({ display: {} }, inRange(points, '2026-12-06', '2026-12-08'), units), null, 'one session has not moved');
+  const weeks = [{ from: '2026-11-29', to: '2026-12-05' }, { from: '2026-12-06', to: '2026-12-12' }];
+  // Two on the 6th and a light day on the 8th: the week is at its best, 104.
+  const more = [...points, at(6, 90), at(8, 80)];
+  assert.deepEqual(weekBests(more, weeks).map((p) => p.value), [100, 104]);
+  assert.equal(movedLift({ display: {} }, weekBests(more, weeks), units), '+4 kg');
+  assert.equal(movedLift({ display: {} }, weekBests(more, weeks.slice(1)), units), null, 'one week has not moved');
   assert.equal(movedLift({ display: {} }, [at(1, 100), at(2, 100)], units), 'No change');
   assert.match(liftText({ display: { load: 'lb' } }, 100, units), /^220(\.5)? lb$/);
 });

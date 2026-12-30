@@ -31,7 +31,7 @@ export default function LiftPage() {
     <Screen title={lift.name}>
       <View style={{ gap: t.space.lg }}>
         {rangeSwitch}
-        <LiftOverTime lift={lift} trend={body?.trend ?? []} from={range.from} to={range.to} units={units} hide={hide} />
+        <LiftOverTime lift={lift} trend={body?.trend ?? []} weeks={range.weeks} units={units} hide={hide} />
         <NavList>
           <NavRow glyph="dumbbell" title="Exercise" onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: lift.id } })} />
         </NavList>

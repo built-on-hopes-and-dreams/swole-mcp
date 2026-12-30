@@ -79,8 +79,7 @@ function Weeks() {
       </View>
       <Strength
         lifts={lifts}
-        from={from}
-        to={to}
+        weeks={weeks}
         units={units}
         hide={hide}
         onOpen={(id) => router.push({ pathname: '/progress/lift', params: { id } })}

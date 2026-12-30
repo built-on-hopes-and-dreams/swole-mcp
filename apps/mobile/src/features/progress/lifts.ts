@@ -4,7 +4,7 @@
  * Each has its estimated 1-rep max per session from the same performance series the exercise page draws, in the unit
  * that exercise shows, and the body weight each workout used.
  */
-import { addDays, compareInstants, dayNumber, exerciseSeries, progressKind, relativeSeries, type LiftPoint, type ResolvedUnits, type Workout, type WorkoutExercise } from '@swole/shared';
+import { addDays, compareInstants, dayNumber, exerciseSeries, progressKind, relativeSeries, type LiftPoint, type ResolvedUnits, type Week, type Workout, type WorkoutExercise } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { dayOfAt } from '../body/format';
 import type { ExerciseLibrary } from '../exercises/library';
@@ -91,11 +91,21 @@ export function liftsOf(engine: Engine, library: FactsLibrary, ids: readonly str
   return { lifts, sessions: [...sessions].map(([workoutId, day]) => ({ workoutId, day })) };
 }
 
-/** The points on the days from `from` to `to`. */
-export const inRange = (points: readonly LiftPoint[], from: string, to: string) =>
-  points.filter((p) => {
+/** The best on each day from `from` to `to`, oldest first: two sessions on one day are one place on a chart of days. */
+export function inRange(points: readonly LiftPoint[], from: string, to: string): LiftPoint[] {
+  const best = new Map<string, LiftPoint>();
+  for (const p of points) {
     const d = dayOfAt(p.at);
-    return d >= from && d <= to;
+    if (d >= from && d <= to && p.value > (best.get(d)?.value ?? -Infinity)) best.set(d, p);
+  }
+  return [...best].sort(([a], [b]) => a.localeCompare(b)).map(([, p]) => p);
+}
+
+/** The best of each week that has one, oldest first: what a lift is at, so a light day between two heavy ones is no loss of strength. */
+export const weekBests = (points: readonly LiftPoint[], weeks: readonly Week[]): LiftPoint[] =>
+  weeks.flatMap((w) => {
+    const own = inRange(points, w.from, w.to);
+    return own.length ? [own.reduce((a, b) => (b.value > a.value ? b : a))] : [];
   });
 
 /** Points as a time chart takes them: by the number of their day. */
@@ -104,7 +114,7 @@ export const onDays = (points: readonly LiftPoint[]) => points.map((p) => ({ x: 
 /** A lift's estimated 1-rep max in the unit its exercise shows. */
 export const liftText = (l: Pick<LiftView, 'display'>, kg: number, units: ResolvedUnits) => perfValueText('e1rm', kg, units, l);
 
-/** How far it moved from the first to the last of these sessions ("+6 kg"), or null with fewer than two. */
+/** How far it moved from the first to the last of these ("+6 kg"), or null with fewer than two. */
 export function movedLift(l: Pick<LiftView, 'display'>, points: readonly LiftPoint[], units: ResolvedUnits): string | null {
   if (points.length < 2) return null;
   const by = points[points.length - 1]!.value - points[0]!.value;

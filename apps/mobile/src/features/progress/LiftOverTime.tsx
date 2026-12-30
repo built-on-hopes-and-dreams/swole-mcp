@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
 import { View } from 'react-native';
-import { dayNumber, keyOfDay, type CommandOutput, type ResolvedUnits } from '@swole/shared';
+import { dayNumber, keyOfDay, type CommandOutput, type ResolvedUnits, type Week } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { useCardWidth } from '../../ui/page';
@@ -9,24 +9,26 @@ import { TimeChart } from '../../ui/TimeChart';
 import { Body, Figure, Label } from '../../ui/Text';
 import { weightText } from '../body/format';
 import { dayTitle } from '../diet/days';
-import { inRange, liftText, movedLift, onDays, relativeText, type LiftView } from './lifts';
+import { inRange, liftText, movedLift, onDays, relativeText, weekBests, type LiftView } from './lifts';
 
 /**
- * A lift over the range (B-5): its estimated 1-rep max per session (tap for one day's), then, unless numbers are
+ * A lift over the range (B-5): its estimated 1-rep max each day it was trained (tap for one day's), then, unless numbers are
  * hidden, the same against body weight and the weight trend on the same days.
  */
-export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, from, to, units, hide }: { lift: LiftView; trend: CommandOutput<'list_body'>['trend']; from: string; to: string; units: ResolvedUnits; hide: boolean }) {
+export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, weeks, units, hide }: { lift: LiftView; trend: CommandOutput<'list_body'>['trend']; weeks: readonly Week[]; units: ResolvedUnits; hide: boolean }) {
   const t = useTheme();
   const width = useCardWidth();
   const [picked, setPicked] = useState<number | null>(null);
+  const [from, to] = [weeks[0]!.from, weeks[weeks.length - 1]!.to];
+  const bests = weekBests(l.points, weeks);
   const span = { from: dayNumber(from), to: dayNumber(to) };
   const pts = inRange(l.points, from, to);
   const rel = inRange(l.relative, from, to);
-  const last = pts[pts.length - 1];
-  const lastRel = rel[rel.length - 1];
+  const last = bests[bests.length - 1];
+  const lastRel = weekBests(l.relative, weeks).pop();
   const hit = onDays(pts).find((p) => p.x === picked);
   if (!last) return <Body tone="muted">Not trained in these weeks</Body>;
-  const moved = movedLift(l, pts, units);
+  const moved = movedLift(l, bests, units);
   return (
     <View style={{ gap: t.space.lg }}>
       <Card gap="md">
@@ -45,7 +47,7 @@ export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, from, t
           selected={picked}
           onSelect={setPicked}
           format={(kg) => liftText(l, kg, units)}
-          summary={`${l.name}: estimated 1-rep max over ${pts.length} ${pts.length === 1 ? 'session' : 'sessions'}, latest ${liftText(l, last.value, units)}`}
+          summary={`${l.name}: estimated 1-rep max over ${pts.length} ${pts.length === 1 ? 'day' : 'days'}, now ${liftText(l, last.value, units)}`}
         />
       </Card>
       {hide || !lastRel ? null : (
@@ -54,7 +56,7 @@ export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, from, t
           <Card gap="md">
             <Body weight="700">{relativeText(lastRel.value)}</Body>
             {rel.length > 1 ? (
-              <TimeChart width={width} height={t.size.chartSmall} {...span} dots={onDays(rel)} line={onDays(rel)} format={(r) => `${r.toFixed(2)}×`} summary={`${l.name} against body weight over ${rel.length} sessions, latest ${relativeText(lastRel.value)}`} />
+              <TimeChart width={width} height={t.size.chartSmall} {...span} dots={onDays(rel)} line={onDays(rel)} format={(r) => `${r.toFixed(2)}×`} summary={`${l.name} against body weight over ${rel.length} days, latest ${relativeText(lastRel.value)}`} />
             ) : null}
             {trend.length ? (
               <>
