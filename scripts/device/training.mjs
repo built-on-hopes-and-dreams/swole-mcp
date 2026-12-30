@@ -195,7 +195,7 @@ await use(async () => {
     picture('get-into-place');
     await wait(15_000);
     picture('timing-a-set');
-    tap(await see(/^Stop and log$/i));
+    tap(await find(/^Stop and log$/i, { once: true }));
     await wait(1500);
     picture('timed-set-logged');
     if (!seen().some(like(/^Plank, 1 of 2/))) faults.push('the timed set was not ticked');
@@ -230,7 +230,7 @@ await use(async () => {
     sh('wm', 'dismiss-keyguard');
     await wait(1500);
     picture('carry-after-unlocking');
-    tap(await see(/^Stop and log$/i));
+    tap(await find(/^Stop and log$/i, { once: true }));
     await wait(1500);
     picture('carry-logged');
   });
