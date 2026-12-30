@@ -82,15 +82,17 @@ const orchid = async () => {
 log('lifter');
 await use(async () => {
   await orchid();
-  await page('lots', '/progress', /^4 weeks$/);
-  go('/');
-  await wait(1200);
   go('/progress');
-  tap(await scrollTo(/^12 weeks$/));
+  tap(await find(/^12 weeks$/, { ms: 60_000 }));
   await wait(2500);
+  picture('lots-12');
   tap(await find(/^Sets, /));
   await wait(900);
   picture('lots-12-sets');
+  tap(await find(/^Volume, /));
+  tap(await find(/^4 weeks$/));
+  await wait(1500);
+  await whole('lots');
   await page('lift', '/progress/lift?id=cat-squat', /^4 weeks$/, 3);
   await page('food', '/diet/trends', /^4 weeks$/, 4);
   await page('sleep', '/sleep/trends', /^4 weeks$/, 3);
