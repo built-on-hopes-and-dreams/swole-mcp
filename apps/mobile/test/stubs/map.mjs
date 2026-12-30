@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = (name) => fileURLToPath(new URL(`./${name}`, import.meta.url));
 
-export const byPackage = { 'react-native': here('react-native.tsx'), 'react-native-reanimated': here('reanimated.tsx'), 'expo-router': here('expo-router.tsx'), 'react-native-svg': here('svg.tsx'), 'expo-image': here('expo-image.tsx'), 'expo-blur': here('native-parts.tsx'), 'react-native-gesture-handler': here('native-parts.tsx'), 'react-native-safe-area-context': here('native-parts.tsx'), 'react-native-worklets': here('native-parts.tsx'), 'react-native-keyboard-controller': here('native-parts.tsx') };
+export const byPackage = { 'react-native': here('react-native.tsx'), 'react-native-reanimated': here('reanimated.tsx'), 'expo-router': here('expo-router.tsx'), 'react-native-svg': here('svg.tsx'), 'expo-image': here('expo-image.tsx'), 'expo-blur': here('native-parts.tsx'), 'react-native-gesture-handler': here('native-parts.tsx'), 'react-native-safe-area-context': here('native-parts.tsx'), 'react-native-worklets': here('native-parts.tsx'), 'react-native-keyboard-controller': here('native-parts.tsx'), 'expo-web-browser': here('browser.ts'), 'expo-linking': here('browser.ts') };
 
 const bySuffix = [
   ['/src/theme/ThemeProvider.tsx', here('theme.tsx')],
@@ -21,6 +21,8 @@ const bySuffix = [
   ['/src/auth/session.ts', here('session.ts')],
   ['/src/user/UserScope.tsx', here('user-scope.tsx')],
   ['/src/lib/env.ts', here('env.ts')],
+  ['/src/api/client.ts', here('api-client.ts')],
+  ['/src/features/profile/data.ts', here('profile-data.ts')],
 ];
 
 /** The stub file for a resolved file path or file:// URL, or undefined. Windows paths use
