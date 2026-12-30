@@ -58,7 +58,7 @@ export const LiftOverTime = memo(function LiftOverTime({ lift: l, trend, weeks, 
             {rel.length > 1 ? (
               <TimeChart width={width} height={t.size.chartSmall} {...span} dots={onDays(rel)} line={onDays(weekBests(l.relative, weeks))} format={(r) => `${r.toFixed(2)}×`} summary={`${l.name} against body weight over ${rel.length} days, latest ${relativeText(lastRel.value)}`} />
             ) : null}
-            {trend.length ? (
+            {trend.length > 1 ? (
               <>
                 <Label>Weight trend</Label>
                 <TimeChart

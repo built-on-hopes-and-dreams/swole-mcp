@@ -154,7 +154,7 @@ test('a line is one curve through its readings, dashed where nothing was measure
     return r.root.findAll((n) => (n.type as unknown) === 'Path').map((n) => [String(n.props.d).split('C').length - 1, n.props.strokeDasharray !== undefined]);
   };
   assert.deepEqual(await chart(1, 40, 42, 56, 90), [[1, true], [2, false], [1, true]]);
-  assert.deepEqual(await chart(40), [], 'one reading is a dot, no line');
+  assert.deepEqual(await chart(40), [], 'one reading has no line');
   assert.deepEqual(await chart(40, 41), [[1, false]]);
 });
 
