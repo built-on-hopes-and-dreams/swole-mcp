@@ -10,7 +10,7 @@ import { progressionSchema } from './progression.ts';
  * Whether anyone can bring an account over. Closed, the app shows no way in, and the server refuses unless
  * it was started with SwoleGPT's address (render.yaml), which a test keeps in step with this.
  */
-export const SWOLEGPT_OPEN: boolean = false;
+export const SWOLEGPT_OPEN: boolean = true;
 export const SWOLEGPT_CLOSED = 'swolegpt_closed';
 /** Where SwoleGPT's sign-in comes back to: a page of the API that hands over to the app at the link. */
 export const SWOLEGPT_RETURN_PATH = 'swolegpt/return';

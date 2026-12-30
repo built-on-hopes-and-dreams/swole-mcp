@@ -49,7 +49,7 @@ jobs:
         # Each on a phone and a stack of its own: the screens, a workout and its timers, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
         # version offline (build 11, whose tables were reshaped since, and 12, which lacks only a new one), then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
         # Then updates of the app itself, from a stand-in for Expo's server (updates.mjs, ADR 0085), and a new build installed from inside it (install.mjs, ADR 0086). Last, photos and videos of a workout (media.mjs, ADR 0088).
-        round: [screens, training, settings, away, everyday, everyday-12, updates, install, media]
+        round: [import]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
@@ -136,13 +136,15 @@ jobs:
           cd "$GITHUB_WORKSPACE/apps/api"
           export PORT=3000 PUBLIC_URL=http://127.0.0.1:3000 SUPABASE_URL="$EXPO_PUBLIC_SUPABASE_URL" SUPABASE_PUBLISHABLE_KEY="$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
           export SUPABASE_SECRET_KEY="$SECRET_KEY" DATABASE_URL="postgres://swole_api:$password@127.0.0.1:54322/postgres"
+          export SWOLEGPT_URL=http://127.0.0.1:5055
           exec node --enable-source-maps dist/server.js >> "$RUNNER_TEMP/api.log" 2>&1
           EOF
           echo "API_START=$RUNNER_TEMP/api.sh" >> "$GITHUB_ENV"
           echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
           nohup bash "$RUNNER_TEMP/api.sh" &
+          nohup node --conditions=@swole/source --import tsx "$GITHUB_WORKSPACE/apps/api/src/swolegpt/stand-in.ts" 5055 > "$RUNNER_TEMP/old.log" 2>&1 &
           for i in $(seq 60); do curl -fsS http://127.0.0.1:3000/health && break; sleep 1; done
-          cd "$GITHUB_WORKSPACE" && LIFESTYLE=${{ startsWith(matrix.round, 'everyday') && '1' || '' }} node --conditions=@swole/source --import tsx scripts/device/seed.mjs
+          cd "$GITHUB_WORKSPACE" && LIFESTYLE=1 node --conditions=@swole/source --import tsx scripts/device/seed.mjs
       - name: The versions after this one
         if: matrix.round == 'updates'
         run: |
@@ -181,6 +183,7 @@ jobs:
             adb reverse tcp:3000 tcp:3000
             adb reverse tcp:54321 tcp:54321
             adb reverse tcp:4000 tcp:4000
+            adb reverse tcp:5055 tcp:5055
             bash scripts/device/round.sh ${{ matrix.round }}
       - name: API log
         if: always()

@@ -2,6 +2,7 @@
 # One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `training`, `settings`, `away`, `everyday` (updated from build 11), `everyday-12`, `updates`, `install` or `media`.
 out="$RUNNER_TEMP/device"
 case "$1" in
+  import) node scripts/device/import-look.mjs "$out/import" ;;
   away) node scripts/device/away.mjs "$out/away" ;;
   everyday | everyday-12)
     # On the phone the update left: what an earlier version had, carried over, then a month of the server's.
