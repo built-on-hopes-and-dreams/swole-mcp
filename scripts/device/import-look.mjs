@@ -37,7 +37,7 @@ await use(async () => {
     await wait(2500);
     if (seen().some(like(/Updating your records|^Brought over/))) break;
     picture(`asked-${i + 1}`);
-    const chip = await scrollTo(/^(Keep both|Count)$/, 0.2, 0.78);
+    const chip = i === 0 ? await scrollTo(/^Keep both$/, 0.2, 0.78) : await scrollTo(/^Count$/, 0.2, 0.78);
     tap(chip);
     await wait(700);
     picture(`answered-${i + 1}`);
