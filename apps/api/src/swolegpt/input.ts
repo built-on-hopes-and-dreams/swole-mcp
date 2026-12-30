@@ -324,8 +324,11 @@ export type OldAccount = z.infer<typeof accountSchema>;
 
 // ── what becomes of each field ────────────────────────────────────────────────
 
-/** `moves`: the same value. `converted`: by a rule of convert.ts. `left`: does not move, for the reason given beside it. */
-export type Outcome = 'moves' | 'converted' | `left: ${string}`;
+/**
+ * `moves`: the same value. `converted`: by a rule of convert.ts. `stays`: something of the person's that Swole has no place
+ * for, which is listed for them (keptBack). `left`: the app's own bookkeeping, or a word that is always the same.
+ */
+export type Outcome = 'moves' | 'converted' | `stays: ${string}` | `left: ${string}`;
 type Fields<T> = { [K in keyof Required<T>]: Outcome };
 
 export const OUTCOMES = {
@@ -372,7 +375,7 @@ export const OUTCOMES = {
     title: 'converted',
     updatedAt: 'converted',
     exercises: 'converted',
-    forkedFrom: 'left: its author may have no Swole account',
+    forkedFrom: 'stays: whom it was copied from',
   } satisfies Fields<OldTemplate>,
   listedExercise: { id: 'converted', catalogExerciseId: 'converted', restSeconds: 'converted', units: 'converted', sets: 'converted', progression: 'converted' } satisfies Fields<z.infer<typeof listedExercise>>,
   unmatchedExercise: { id: 'converted', unresolved: 'converted', restSeconds: 'converted', sets: 'converted' } satisfies Fields<z.infer<typeof unmatchedExercise>>,
@@ -415,15 +418,15 @@ export const OUTCOMES = {
     defaultSetCount: 'converted',
     defaultValues: 'converted',
     description: 'converted',
-    imageUrl: 'left: own exercises have no photo in Swole',
-    sources: 'left: Swole has no place for them',
-    forkedFrom: 'left: its author may have no Swole account',
+    imageUrl: 'stays: its photo',
+    sources: 'stays: where it was read about',
+    forkedFrom: 'stays: whom it was copied from',
     custom: 'left: everything here is the person’s own',
     updatedAt: 'converted',
     embedding: 'left: search data Swole makes itself',
     embeddingModel: 'left: search data Swole makes itself',
     embeddingDocHash: 'left: search data Swole makes itself',
-    photo: 'left: own exercises have no photo in Swole',
+    photo: 'left: where imageUrl is stored',
   } satisfies Fields<OldExercise>,
   foodEntry: {
     id: 'converted',
@@ -442,10 +445,10 @@ export const OUTCOMES = {
     sourceId: 'left: always the same word',
     sourceFoodId: 'left: repeats the id',
     name: 'converted',
-    category: 'left: Swole has no place for it',
+    category: 'stays: its category',
     nutrientsPer100g: 'converted',
     measures: 'converted',
-    ingredients: 'left: Swole would work the numbers out again from its own foods, and they would change',
+    ingredients: 'stays: Swole would work the numbers out again from its own foods, and they would change',
     updatedAt: 'converted',
     embedding: 'left: search data Swole makes itself',
     embeddingModel: 'left: search data Swole makes itself',
@@ -453,3 +456,32 @@ export const OUTCOMES = {
   } satisfies Fields<OldMeal>,
   weight: { id: 'converted', metricId: 'converted', value: 'moves', recordedAt: 'converted', updatedAt: 'left: sync bookkeeping' } satisfies Fields<OldWeight>,
 } as const;
+
+/** What becomes of each of SwoleGPT's collections: the ones that move are read above, and the review screen names the rest. */
+export const COLLECTIONS = {
+  workouts: 'converted',
+  templates: 'converted',
+  routines: 'converted',
+  exercises: 'converted',
+  food_log: 'converted',
+  foods: 'converted',
+  lifestyle: 'converted',
+  preferences: 'stays: units, theme, week start, notices and which sets count are chosen in Swole',
+  avatars: 'stays: the profile photo',
+  friend_edges: 'stays: friends, who each have to agree again',
+  coach_conversations: 'stays: chats with the coach',
+  coach_messages: 'stays: chats with the coach',
+  coach_attachments: 'stays: chats with the coach',
+  coach_questions: 'stays: chats with the coach',
+  coach_pending_actions: 'stays: chats with the coach',
+  coach_agent_sessions: 'left: what the coach remembered of a chat',
+  coach_usage: 'left: how much the coach was used',
+  assistant: 'left: AI drafts under way',
+  agent_audit: 'left: the coach’s log',
+  training_analytics: 'left: a cache of totals',
+  push_devices: 'left: where notices went',
+  user: 'left: the sign-in',
+  session: 'left: the sign-in',
+  changelog: 'left: no one person’s',
+  app_releases: 'left: no one person’s',
+} as const satisfies Record<string, Outcome>;

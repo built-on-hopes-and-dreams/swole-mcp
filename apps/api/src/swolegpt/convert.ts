@@ -7,7 +7,7 @@
  */
 import type { BodyMeasurement, CustomExercise, Food, FoodEntry, Routine, Template, Workout } from '@swole/shared';
 import type { z } from 'zod';
-import { Run, type Change, type Problem, type Setting } from './common.js';
+import { Run, type Change, type Origin, type Problem, type Setting } from './common.js';
 import { Exercises, isDraft } from './exercises.js';
 import { foodsOf, weightsOf } from './food.js';
 import { accountSchema, type OldAccount } from './input.js';
@@ -26,6 +26,7 @@ export interface Converted {
   /** Progression rules the person can switch on. */
   offers: Offer[];
   changes: Change[];
+  origins: Origin[];
 }
 
 /** What is wrong, down to the field: of a record that fits none of its shapes, the shape it is nearest to (never a draft: that is a shape of its own). */
@@ -72,10 +73,11 @@ export function convert(input: unknown, to: Setting): { ok: true; made: Converte
       workouts,
       foods,
       entries,
-      weights,
+      weights: weights.filter((w) => !to.already.has(w.id)),
       archived: [...exercises.archived, ...routines.placeholders.map((t) => t.id)],
       offers: templates.offers,
       changes: run.changes,
+      origins: run.origins,
     },
   };
 }

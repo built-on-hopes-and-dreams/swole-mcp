@@ -9,8 +9,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { z } from 'zod';
-import { plainName, type Setting } from './common.js';
 import { convert } from './convert.js';
+import { COLLECTIONS, type OldAccount } from './input.js';
+import { accountedFor, fits, setting } from './proof.js';
 import { NOW, oneOfEachId, randomFrom, sample } from './sample.js';
 
 const [clone, part = '1/1'] = process.argv.slice(2);
@@ -29,19 +30,6 @@ const SCHEMAS = {
   meals: 'customMealSchema',
   weights: 'lifestyleSampleSchema',
 } as const;
-/** Its lists have the same names in Swole; what is not in them is made again from the record. */
-const setting: Setting = {
-  owner: '00000000-0000-4000-8000-000000000001',
-  timeZone: 'Asia/Kolkata',
-  now: NOW,
-  exercise: (id) => (id.startsWith('cat-') ? { id, name: plainName(id), metrics: ['load', 'reps'], setTypes: ['main'], bodyFraction: 0 } : null),
-  exercisesNamed: () => [],
-  food: () => null,
-  meals: { breakfast: { id: 'b', usualTime: '08:00' }, lunch: { id: 'l', usualTime: null }, dinner: { id: 'd', usualTime: '20:30' }, snacks: { id: 's', usualTime: '17:00' } },
-  weightSource: 's',
-  templateNames: [],
-};
-
 const root = mkdtempSync(join(tmpdir(), 'swole-gpt-'));
 symlinkSync(resolve('node_modules'), join(root, 'node_modules'));
 const tried: Record<string, number> = {};
@@ -63,9 +51,18 @@ for (const [i, commit] of all.entries()) {
       const account = { account: 'old', workouts: [], templates: [], routines: [], exercises: [], foodLog: [], meals: [], weights: [], [list]: records };
       const c = convert(account, setting);
       if (!c.ok) throw new Error(`${commit.slice(0, 7)} ${list}: ${JSON.stringify(c.problems.slice(0, 3))} in ${JSON.stringify(records).slice(0, 600)}`);
+      try {
+        fits(c.made);
+        accountedFor(account as unknown as OldAccount, c.made);
+      } catch (e) {
+        throw new Error(`${commit.slice(0, 7)} ${list}, seed ${seed}: ${(e as Error).message}`, { cause: e });
+      }
       tried[list] = (tried[list] ?? 0) + records.length;
     }
   }
+  // A collection it kept that has no outcome here.
+  const code = execFileSync('tar', ['x', '-O'], { input: git('archive', commit, 'swole-gpt-api/src'), maxBuffer: 1 << 28 }).toString();
+  for (const [, name] of code.matchAll(/collection(?:<[^>]*>)?\(\s*["']([a-zA-Z_]+)["']/g)) if (!(name! in COLLECTIONS)) throw new Error(`${commit.slice(0, 7)} keeps ${name}, which has no outcome`);
   versions++;
 }
 console.log(`${versions} versions of SwoleGPT: everything they could save converts.`, tried);

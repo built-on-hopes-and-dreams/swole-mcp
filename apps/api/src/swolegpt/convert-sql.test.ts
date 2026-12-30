@@ -1,36 +1,24 @@
 // What the import makes, saved in Swole's real database (the harness Postgres, as the API's role) and read back the same:
 // the tables' own checks, links and triggers all take it.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
-import { AGGREGATES, commandUuid, defaultMealSlots, derivedUuid, exerciseFromCatalogSource, type AggregateName, type CatalogSourceRow } from '@swole/shared';
+import { AGGREGATES, commandUuid, defaultMealSlots, derivedUuid, type AggregateName } from '@swole/shared';
 import { PG_BIN } from '../db/pg-harness.js';
 import { PgTx } from '../db/pg-tx.js';
 import { startKit, type Kit } from '../db/test-kit.js';
 import { appActor, readUnit, writeUnit } from '../db/unit.js';
 import { flush } from '../db/writer.js';
-import { plainName, type Setting } from './common.js';
 import { convert, type Converted } from './convert.js';
+import { accountedFor, settingIn } from './proof.js';
 import { accountFrom } from './sample-account.js';
 import { NOW, randomFrom } from './sample.js';
 
 const OWNER = '00000000-0000-4000-8000-0000000000a1';
 const SOURCE = derivedUuid(OWNER, 'source', 'swolegpt');
 const now = new Date(NOW).toISOString();
-const list = new Map((JSON.parse(readFileSync(new URL('../../../../data/exercises/exercises.json', import.meta.url), 'utf8')) as { exercises: CatalogSourceRow[] }).exercises.map((x) => [x.id, exerciseFromCatalogSource(x)]));
 const slots = defaultMealSlots(OWNER);
 const meal = (name: string) => slots.find((s) => s.name.toLowerCase() === name)!;
-const setting: Setting = {
-  owner: OWNER,
-  timeZone: 'Asia/Kolkata',
-  now: NOW,
-  exercise: (id) => list.get(id) ?? null,
-  exercisesNamed: (n) => [...list.values()].filter((e) => [e.name, ...e.aliases].some((x) => plainName(x) === n)).map((e) => e.id),
-  food: () => null,
-  meals: { breakfast: meal('breakfast'), lunch: meal('lunch'), dinner: meal('dinner'), snacks: meal('snacks') },
-  weightSource: SOURCE,
-  templateNames: [],
-};
+const setting = settingIn('Asia/Kolkata', { owner: OWNER, food: () => null, weightSource: SOURCE, templateNames: [], meals: { breakfast: meal('breakfast'), lunch: meal('lunch'), dinner: meal('dinner'), snacks: meal('snacks') } });
 /** In the order the links need. */
 const LISTS = [
   ['exercises', 'exercise'],

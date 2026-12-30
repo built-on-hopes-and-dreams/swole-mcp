@@ -1,7 +1,7 @@
 /** The person's own exercises, and finding which exercise an old workout or template meant. */
 import { CATEGORIES, EQUIPMENT, metricValueProblem, setTypesFor, type CustomExercise, type Exercise, type MetricId, type SetValues } from '@swole/shared';
 import { nameOf, plainName, readable, shortened, textOf, type Note, type Run, type Target } from './common.js';
-import type { OldAccount, OldDraft, OldExercise, OldTemplateExercise, OldWorkoutExercise } from './input.js';
+import { OUTCOMES, type OldAccount, type OldDraft, type OldExercise, type OldTemplateExercise, type OldWorkoutExercise } from './input.js';
 import { LISTED_COLUMNS, MEASURED_KINDS, OLD_REGIONS, type MeasuredKind } from './vocabulary.js';
 
 export const isDraft = (r: object): r is OldDraft => 'draft' in r && (r as { draft: unknown }).draft === true;
@@ -60,11 +60,25 @@ const known = <T extends string>(list: readonly { id: T }[]) => {
 const isEquipment = known(EQUIPMENT);
 const isCategory = known(CATEGORIES);
 
+/** Whether two lists share out the work alike. */
+export function sameMuscles(a: Exercise['muscles'], b: Exercise['muscles']): boolean {
+  const share = new Map(b.map((m) => [m.slug, m.share]));
+  return a.length === b.length && a.every((m) => Math.abs(m.share - (share.get(m.slug) ?? 0)) < 1e-6);
+}
+
+/** Lists the old columns no column of Swole's is filled from. Their numbers, if any, are in the notes. */
+export function columnsLeft(old: OldColumns, into: ReadonlyMap<MetricId, string>, note: Note, where: string) {
+  for (const key of new Set(old.map((c) => c.key))) if (![...into.values()].includes(key)) note('column-left', where, key, null);
+}
+
 function ownExercise(run: Run, e: OldExercise): CustomExercise {
   const note = run.on('exercise', e.id);
+  run.keptBack(e, OUTCOMES.exercise, note);
   const bodyFraction = e.loadFraction ?? 0;
   const columns = columnsOf(e.metrics, { bodyFraction });
   if (columns.size === 0) note('own-columns', 'metrics', e.metrics, ['reps']);
+  columnsLeft(e.metrics, columns, note, 'metrics');
+  for (const m of e.muscles) if (OLD_REGIONS.has(m.slug)) note('muscles-split', 'muscles', m.slug, OLD_REGIONS.get(m.slug));
   const metrics: MetricId[] = columns.size ? [...columns.keys()] : ['reps'];
   const defaults: SetValues = {};
   for (const [key, v] of Object.entries(e.defaultValues ?? {})) {
@@ -73,16 +87,20 @@ function ownExercise(run: Run, e: OldExercise): CustomExercise {
     if (column && metricValueProblem(column, v) === null) defaults[column] = v;
     else note('usual-value-left', `defaultValues.${key}`, v, null);
   }
-  const names = [...new Set((e.aliases ?? []).map((a) => shortened(readable(a).trim(), 80)).filter((a) => a !== ''))];
-  for (const a of names.slice(20)) note('other-name-left', 'aliases', a, null);
+  const names: string[] = [];
+  for (const a of e.aliases ?? []) {
+    const name = readable(a).trim() === '' ? '' : nameOf(a, 80, '', note, 'aliases');
+    if (name === '' || names.includes(name) || names.length === 20) note('other-name-left', 'aliases', a, null);
+    else names.push(name);
+  }
   for (const c of e.categories) if (!isCategory(c)) note('category-left', 'categories', c, null);
   for (const q of e.equipment) if (!isEquipment(q)) note('equipment-other', 'equipment', q, 'other');
   const sets = Math.min(20, Math.max(1, Math.round(e.defaultSetCount)));
   if (sets !== e.defaultSetCount) note('usual-sets', 'defaultSetCount', e.defaultSetCount, sets);
   return {
-    id: run.id('exercise', e.id),
+    id: run.became('exercise', e.id, run.id('exercise', e.id)),
     name: nameOf(e.name, 80, 'Exercise', note, 'name'),
-    aliases: names.slice(0, 20),
+    aliases: names,
     muscles: musclesOf(e.muscles),
     bodyFraction,
     categories: [...new Set(e.categories.filter(isCategory))],
@@ -107,8 +125,11 @@ export interface Mention {
   setTypes: Exercise['setTypes'];
   muscles: readonly { slug: string; share: number }[];
   loadFraction: number | null;
+  /** When it was said, ms. */
+  at: number;
 }
-export const mentionInWorkout = (e: OldWorkoutExercise): Mention => ({
+export const mentionInWorkout = (e: OldWorkoutExercise, at: number): Mention => ({
+  at,
   oldId: e.catalogExerciseId || null,
   name: e.name,
   columns: e.metrics,
@@ -122,10 +143,11 @@ const listedColumns = (e: OldTemplateExercise): OldColumns =>
     const kind = LISTED_COLUMNS.get(key);
     return kind ? [{ key, kind }] : [];
   });
-export function mentionInTemplate(e: OldTemplateExercise): Mention {
-  const none = { muscles: [], loadFraction: null, setTypes: [...new Set(e.sets.map((s) => s.typeId))], columns: listedColumns(e) };
+export function mentionInTemplate(e: OldTemplateExercise, at: number): Mention {
+  const none = {
+    at, muscles: [], loadFraction: null, setTypes: [...new Set(e.sets.map((s) => s.typeId))], columns: listedColumns(e) };
   if ('unresolved' in e) return { ...none, oldId: e.unresolved.catalogExerciseId || null, name: e.unresolved.name };
-  if ('name' in e) return { oldId: e.catalogExerciseId || null, name: e.name, columns: e.metrics, setTypes: e.setTypes, muscles: e.muscles ?? [], loadFraction: e.loadFraction ?? null };
+  if ('name' in e) return { at, oldId: e.catalogExerciseId || null, name: e.name, columns: e.metrics, setTypes: e.setTypes, muscles: e.muscles ?? [], loadFraction: e.loadFraction ?? null };
   return { ...none, oldId: e.catalogExerciseId, name: null };
 }
 
@@ -147,8 +169,9 @@ export class Exercises {
   constructor(run: Run, account: OldAccount) {
     this.run = run;
     for (const e of saved(account.exercises)) {
-      const made = ownExercise(run, e);
-      this.own.push(made);
+      const there = run.to.already.get(run.id('exercise', e.id));
+      const made = there ?? ownExercise(run, e);
+      if (!there) this.own.push(made as CustomExercise);
       this.byId.set(e.id, made);
       this.columns.set(e.id, e.metrics);
       const key = plainName(e.name);
@@ -156,8 +179,8 @@ export class Exercises {
     }
     const newestFirst = <T extends { id: string }>(list: T[], at: (x: T) => number) => list.sort((a, b) => at(b) - at(a) || (a.id < b.id ? -1 : 1));
     const mentions = [
-      ...newestFirst(saved(account.workouts), (w) => w.startedAt).flatMap((w) => w.exercises.map(mentionInWorkout)),
-      ...newestFirst(saved(account.templates), (t) => t.updatedAt).flatMap((t) => t.exercises.map(mentionInTemplate)),
+      ...newestFirst(saved(account.workouts), (w) => w.startedAt).flatMap((w) => w.exercises.map((e) => mentionInWorkout(e, w.startedAt))),
+      ...newestFirst(saved(account.templates), (t) => t.updatedAt).flatMap((t) => t.exercises.map((e) => mentionInTemplate(e, t.updatedAt))),
     ];
     for (const m of mentions) {
       const key = this.keyOf(m);
@@ -170,7 +193,8 @@ export class Exercises {
 
   find(m: Mention, note: Note, where: string): Target {
     if (m.oldId) {
-      const found = this.run.to.exercise(m.oldId) ?? this.byId.get(m.oldId);
+      // One that was deleted in SwoleGPT since an earlier import is still in Swole.
+      const found = this.run.to.exercise(m.oldId) ?? this.byId.get(m.oldId) ?? this.run.to.already.get(this.run.id('exercise', m.oldId));
       if (found) return found;
     } else {
       const key = plainName(m.name ?? '');
@@ -186,16 +210,17 @@ export class Exercises {
     return made;
   }
 
-  private readonly again = new Map<string, CustomExercise>();
-  private remade(m: Mention): CustomExercise {
+  private readonly again = new Map<string, Target>();
+  private remade(m: Mention): Target {
     const key = this.keyOf(m);
-    const had = this.again.get(key);
+    const id = this.run.id('exercise again', key);
+    const had = this.again.get(key) ?? this.run.to.already.get(id);
     if (had) return had;
     const from = this.newest.get(key)!;
     const bodyFraction = from.loadFraction ?? 0;
     const columns = [...columnsOf(from.columns, { bodyFraction }).keys()];
     const made: CustomExercise = {
-      id: this.run.id('exercise again', key),
+      id,
       name: shortened(readable(from.name ?? '').trim(), 80) || (m.oldId ? 'Deleted exercise' : 'Exercise'),
       aliases: [],
       muscles: musclesOf(from.muscles),
@@ -210,7 +235,7 @@ export class Exercises {
       description: '',
       imagePath: null,
       forkedFromId: null,
-      updatedAt: new Date(this.run.to.now).toISOString(),
+      updatedAt: this.run.changedAt(from.at),
     };
     this.again.set(key, made);
     this.own.push(made);

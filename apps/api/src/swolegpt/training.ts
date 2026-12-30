@@ -17,8 +17,8 @@ import {
   type WorkoutSet,
 } from '@swole/shared';
 import { nameOf, readable, restOf, textOf, type Note, type Run, type Target } from './common.js';
-import { columnOf, columnsOf, mentionInTemplate, mentionInWorkout, numbersOf, offered, saved, type Exercises } from './exercises.js';
-import type { OldAccount, OldRoutine, OldRule, OldTemplate, OldTemplateExercise, OldWorkout, OldWorkoutExercise } from './input.js';
+import { columnOf, columnsLeft, columnsOf, mentionInTemplate, mentionInWorkout, musclesOf, numbersOf, offered, sameMuscles, saved, type Exercises } from './exercises.js';
+import { OUTCOMES, type OldAccount, type OldRoutine, type OldRule, type OldTemplate, type OldTemplateExercise, type OldWorkout, type OldWorkoutExercise } from './input.js';
 import { LISTED_COLUMNS, MEASURED_KINDS, type MeasuredKind } from './vocabulary.js';
 
 const NOTE_MOST = { workout: 4000, exercise: 2000, set: 500 };
@@ -29,6 +29,16 @@ function noteOf(words: readonly string[], own: string | null | undefined, note: 
   for (const w of words) note('number-in-note', where, w, w);
   const wrote = own ?? '';
   return textOf(words.length ? [words.join(', '), wrote].filter((x) => x !== '').join('. ') : wrote, NOTE_MOST.set, note, `${where}.note`);
+}
+
+/** Lists where an old exercise carried something Swole reads from the exercise itself, and it differs. */
+function listDifferences(e: { muscles?: OldWorkoutExercise['muscles']; loadFraction?: number | null }, found: Target, note: Note, where: string) {
+  if ((e.loadFraction ?? 0) !== found.bodyFraction) note('body-share', `${where}.loadFraction`, e.loadFraction ?? 0, found.bodyFraction);
+  if (e.muscles?.length && !sameMuscles(musclesOf(e.muscles), found.muscles)) note('muscles-now', `${where}.muscles`, e.muscles, found.muscles);
+}
+/** An exercise's own rest is written on each set without one; with no such set it goes nowhere. */
+function listRest(e: { restSeconds?: number | null; sets: readonly { restSeconds?: number | null }[] }, sets: readonly { restSeconds?: number | null }[], note: Note, where: string) {
+  if (e.restSeconds != null && sets.every((s) => s.restSeconds != null)) note('rest-unused', `${where}.restSeconds`, e.restSeconds, null);
 }
 
 function displayOf(units: OldWorkoutExercise['units'], e: Target, metrics: readonly MetricId[], note: Note, where: string): WorkoutExercise['display'] {
@@ -75,34 +85,43 @@ function endOf(w: OldWorkout, run: Run, note: Note): number {
 
 export function workoutsOf(run: Run, account: OldAccount, exercises: Exercises, links: { templates: ReadonlyMap<string, string>; routines: ReadonlyMap<string, string> }, weights: readonly BodyMeasurement[]): Workout[] {
   return saved(account.workouts).flatMap((w): Workout[] => {
+    const id = run.id('workout', w.id);
+    if (run.to.already.has(id)) return [];
     const note = run.on('workout', w.id);
-    if (!run.past(w.startedAt)) return note('workout-date', 'startedAt', w.startedAt, null), [];
-    if (!w.exercises.some((e) => e.sets.some((s) => s.completed))) return note('workout-empty', 'exercises', w.title, null), [];
+    // One that ends after the export isn't over: it is brought whole by the next import, not cut short by this one.
+    const over = w.endedAt == null || w.endedAt <= run.to.now || w.endedAt > w.startedAt + WORKOUT_MAX_MS;
+    if (!run.past(w.startedAt) || !over) return note('workout-date', 'startedAt', w, null), [];
+    if (!w.exercises.some((e) => e.sets.some((s) => s.completed))) return note('workout-empty', 'exercises', w, null), [];
     if (w.status === 'active') note('workout-unfinished', 'status', w.status, 'completed');
 
     const start = Math.floor(w.startedAt);
     const end = Math.floor(endOf(w, run, note));
     const at = (ms: number) => run.iso(ms, start);
     const made: WorkoutExercise[] = [];
-    let mass: { at: number; kg: number } | null = null;
+    const masses: { at: number; kg: number; where: string }[] = [];
 
     w.exercises.forEach((e, i) => {
       const where = `exercises.${i}`;
-      if (!e.sets.some((s) => s.completed)) return note('exercise-empty', where, e.name, null);
-      const found = exercises.find(mentionInWorkout(e), note, where);
+      if (!e.sets.some((s) => s.completed)) return note('exercise-empty', where, e, null);
+      const found = exercises.find(mentionInWorkout(e, w.startedAt), note, where);
+      listDifferences(e, found, note, where);
+      listRest(e, e.sets.filter((s) => s.completed), note, where);
       const columns = columnsOf(e.metrics, found);
       if (columns.size === 0) note('own-columns', `${where}.metrics`, e.metrics, found.metrics);
+      columnsLeft(e.metrics, columns, note, `${where}.metrics`);
       const metrics = columns.size ? [...columns.keys()] : [...found.metrics];
+      const step = stepOf(e);
+      if (step) note('progression-word', `${where}.progression`, e.progression, step);
       const sets: WorkoutSet[] = [];
       e.sets.forEach((s, j) => {
         const here = `${where}.sets.${j}`;
-        if (!s.completed) return note('set-not-done', here, s.values, null);
+        if (!s.completed) return note('set-not-done', here, s, null);
         const numbers = numbersOf(s.values, e.metrics, found, columns);
         const done = s.completedAt == null ? end : Math.min(end, Math.max(start, Math.floor(s.completedAt)));
         if (s.completedAt == null || done !== Math.floor(s.completedAt)) note('set-time', `${here}.completedAt`, s.completedAt ?? null, at(done));
         if (s.bodyMassKg != null) {
           if (s.bodyMassKg < 20 || s.bodyMassKg > 400) note('body-weight-left', `${here}.bodyMassKg`, s.bodyMassKg, null);
-          else if (!mass || done >= mass.at) mass = { at: done, kg: s.bodyMassKg };
+          else masses.push({ at: done, kg: s.bodyMassKg, where: `${here}.bodyMassKg` });
         }
         sets.push({
           id: run.id('set', w.id, i, j),
@@ -115,32 +134,34 @@ export function workoutsOf(run: Run, account: OldAccount, exercises: Exercises, 
           turn: null,
         });
       });
-      const name = readable(e.name).trim() === '' ? found.name : nameOf(e.name, 80, found.name, note, `${where}.name`);
       made.push({
         id: run.id('workout exercise', w.id, i),
         exerciseId: found.id,
-        name,
+        name: nameOf(e.name, 80, found.name, note, `${where}.name`),
         metrics,
         setTypes: offered([...e.setTypes, ...sets.map((s) => s.type)], metrics),
         display: displayOf(e.units, found, metrics, note, where),
         note: textOf(e.note, NOTE_MOST.exercise, note, `${where}.note`),
         templateExerciseId: null,
         supersetId: null,
-        progression: stepOf(e),
+        progression: step,
         sets,
       });
     });
 
-    const templateId = w.templateId ? (links.templates.get(w.templateId) ?? null) : null;
+    const linked = (kind: 'template' | 'routine', old: string) => links[`${kind}s`].get(old) ?? (run.to.already.has(run.id(kind, old)) ? run.id(kind, old) : null);
+    const templateId = w.templateId ? linked('template', w.templateId) : null;
     if (w.templateId && !templateId) note('template-gone', 'templateId', w.templateId, null);
-    const routineId = w.scheduled ? links.routines.get(w.scheduled.routineId) : undefined;
+    const routineId = w.scheduled ? linked('routine', w.scheduled.routineId) : null;
     const scheduled = w.scheduled && routineId && w.scheduled.occurrence <= 100_000 ? { routineId, occurrence: w.scheduled.occurrence } : null;
     if (w.scheduled && !scheduled) note('routine-gone', 'scheduled', w.scheduled, null);
     // The weight its last ticked set was saved with, else the last weigh-in by then: never one from later.
+    const mass = masses.reduce<(typeof masses)[number] | null>((a, b) => (a && a.at > b.at ? a : b), null);
+    for (const m of masses) if (m.kg !== mass!.kg) note('body-weight-one', m.where, m.kg, mass!.kg);
     const weighIn = mass ? null : (weights.filter((m) => Date.parse(m.at) <= start).sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.id < b.id ? -1 : 1))[0] ?? null);
     return [
       {
-        id: run.id('workout', w.id),
+        id: run.became('workout', w.id, id),
         name: nameOf(w.title, 80, 'Workout', note, 'title'),
         templateId,
         templateVersion: null,
@@ -148,7 +169,7 @@ export function workoutsOf(run: Run, account: OldAccount, exercises: Exercises, 
         startedAt: at(start),
         endedAt: at(end),
         note: textOf(w.notes, NOTE_MOST.workout, note, 'notes'),
-        bodyMassKg: (mass as { kg: number } | null)?.kg ?? weighIn?.value ?? null,
+        bodyMassKg: mass?.kg ?? weighIn?.value ?? null,
         bodyMassWeighInId: weighIn?.id ?? null,
         exercises: made,
         records: [],
@@ -222,28 +243,36 @@ export function templatesOf(run: Run, account: OldAccount, exercises: Exercises)
   const offers: Offer[] = [];
   const named = run.to.templateNames.map((name, i) => ({ id: `there ${i}`, name }));
   const inOrder = saved(account.templates).sort((a, b) => a.updatedAt - b.updatedAt || (a.id < b.id ? -1 : 1));
-  const templates = inOrder.map((t: OldTemplate): Template => {
-    const note = run.on('template', t.id);
+  const templates = inOrder.flatMap((t: OldTemplate): Template[] => {
     const id = run.id('template', t.id);
     ids.set(t.id, id);
-    const wanted = nameOf(t.title, 80, 'Template', note, 'title').replace(/\s+/g, ' ');
+    if (run.to.already.has(id)) return [];
+    const note = run.on('template', t.id);
+    run.keptBack(t, OUTCOMES.template, note);
+    const title = nameOf(t.title, 80, 'Template', note, 'title');
+    const wanted = title.replace(/\s+/g, ' ');
+    if (wanted !== title) note('name-spaces', 'title', title, wanted);
     const name = uniqueTemplateName(wanted, named);
     if (name !== wanted) note('name-numbered', 'title', wanted, name);
     named.push({ id, name });
     const at = run.changedAt(t.updatedAt);
-    return {
-      id,
+    return [{
+      id: run.became('template', t.id, id),
       name,
       note: '',
       createdAt: at,
       updatedAt: at,
       exercises: t.exercises.map((e: OldTemplateExercise, i): TemplateExercise => {
         const where = `exercises.${i}`;
-        const mention = mentionInTemplate(e);
+        const mention = mentionInTemplate(e, t.updatedAt);
         const found = exercises.find(mention, note, where);
+        if ('name' in e) listDifferences(e, found, note, where);
+        if (mention.name !== null && mention.name !== found.name) note('exercise-name', `${where}.name`, mention.name, found.name);
+        listRest(e, e.sets, note, where);
         // A plan starts with the exercise's own columns, so it is planned in them.
         const old = 'metrics' in e ? e.metrics : (exercises.columns.get(mention.oldId ?? '') ?? [...LISTED_COLUMNS].map(([key, kind]) => ({ key, kind })));
         const into = new Map([...columnsOf(old, found)].filter(([m]) => found.metrics.includes(m)));
+        if ('metrics' in e) columnsLeft(e.metrics, into, note, `${where}.metrics`);
         const sets = e.sets.map((s, j) => {
           const here = `${where}.sets.${j}`;
           const numbers = numbersOf(s.values, old, found, into);
@@ -280,7 +309,7 @@ export function templatesOf(run: Run, account: OldAccount, exercises: Exercises)
           sets,
         };
       }),
-    };
+    }];
   });
   return { templates, ids, offers };
 }
@@ -293,19 +322,24 @@ export function routinesOf(run: Run, account: OldAccount, made: MadeTemplates): 
   const within = (day: string) => day >= '1970-01-01' && day <= run.horizon;
   const inOrder = saved(account.routines).sort((a, b) => (a.id < b.id ? -1 : 1));
   const routines = inOrder.flatMap((r: OldRoutine): Routine[] => {
+    const id = run.id('routine', r.id);
+    if (run.to.already.has(id)) return ids.set(r.id, id), [];
     const note = run.on('routine', r.id);
-    if (!within(r.startDate) || (r.planFrom != null && !within(r.planFrom))) return note('routine-dates', 'startDate', r.startDate, null), [];
+    if (!within(r.startDate) || (r.planFrom != null && !within(r.planFrom))) return note('routine-dates', 'startDate', r, null), [];
     const used = r.schedule.kind === 'weekly' ? Object.values(r.schedule.days).filter((x) => x != null) : r.schedule.sequence;
-    if (used.length === 0) return note('routine-no-days', 'schedule', r.title, null), [];
-    if (r.schedule.kind === 'rotation' && used.length > ROTATION_STEPS_MAX) return note('routine-steps', 'schedule', used.length, null), [];
+    if (used.length === 0) return note('routine-no-days', 'schedule', r, null), [];
+    if (r.schedule.kind === 'rotation' && used.length > ROTATION_STEPS_MAX) return note('routine-steps', 'schedule', r, null), [];
 
     const template = (old: string, where: string): string => {
       const there = made.ids.get(old);
       if (there) return there;
+      // Deleted in SwoleGPT since an earlier import: it is still in Swole.
+      const kept = run.id('template', old);
+      if (run.to.already.has(kept)) return kept;
       const at = run.changedAt(r.updatedAt);
       const id = run.id('deleted template', old);
       note('routine-template', where, old, 'Deleted template');
-      if (!placeholders.has(old)) placeholders.set(old, { id, name: 'Deleted template', note: '', exercises: [], createdAt: at, updatedAt: at });
+      if (!placeholders.has(old) && !run.to.already.has(id)) placeholders.set(old, { id, name: 'Deleted template', note: '', exercises: [], createdAt: at, updatedAt: at });
       return id;
     };
     const open = Date.parse(r.endDate) - Date.parse(r.startDate) > 3653 * 86_400_000;
@@ -316,13 +350,12 @@ export function routinesOf(run: Run, account: OldAccount, made: MadeTemplates): 
     if (!known) note('routine-zone', 'timeZone', r.timeZone, run.to.timeZone);
     const past = r.history ?? [];
     const history = past.filter((h) => within(h.date)).slice(-HISTORY_MOST);
-    if (history.length < past.length) note('routine-history', 'history', past.length, history.length);
-    const id = run.id('routine', r.id);
+    if (history.length < past.length) note('routine-history', 'history', past, history.length);
     ids.set(r.id, id);
     const at = run.changedAt(r.updatedAt);
     return [
       {
-        id,
+        id: run.became('routine', r.id, id),
         name: nameOf(r.title, 80, 'Routine', note, 'title'),
         note: '',
         schedule:

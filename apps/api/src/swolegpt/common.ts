@@ -1,6 +1,6 @@
 /** What every part of the import shares: ids, text, times, and the list of what was changed or left out. */
 import { dateKeyAt, derivedUuid, isoAtOffset, offsetAt, type Exercise, type MetricId, type Nutrients } from '@swole/shared';
-import type { OldMealName } from './input.js';
+import type { OldMealName, Outcome } from './input.js';
 
 /** What Swole knows that an old account does not. Everything here is an argument, so the same input always gives the same result. */
 export interface Setting {
@@ -11,32 +11,41 @@ export interface Setting {
   /** When the export was read, ms. */
   now: number;
   /** Swole's exercise list. */
-  exercise(id: string): Pick<Exercise, 'id' | 'name' | 'metrics' | 'setTypes' | 'bodyFraction'> | null;
+  exercise(id: string): Target | null;
   /** The ids in that list with this name or other name, in lower case and single spaces. */
   exercisesNamed(name: string): readonly string[];
   /** Swole's food with this SwoleGPT id, its values per 100 g. */
-  food(oldId: string): { id: string; revision: number; values: Nutrients } | null;
+  food(oldId: string): { id: string; revision: number; name: string; values: Nutrients } | null;
   /** Which of the person's meals each of SwoleGPT's four goes in, and when that meal usually is (HH:MM). */
   meals: Readonly<Record<OldMealName, { id: string; usualTime: string | null }>>;
   /** The data source their old weigh-ins are filed under. */
   weightSource: string;
-  /** Names of their templates in Swole that did not come from an import. */
+  /**
+   * What earlier imports made, by its id in Swole: for an exercise the exercise as it is now, else null. None of it is made
+   * or changed again, whatever has happened to it since in either app; new things are linked to it.
+   */
+  already: ReadonlyMap<string, Target | null>;
+  /** Names of the templates they have in Swole. */
   templateNames: readonly string[];
 }
 
 /** Every rule that changes a value or leaves something out, as the person reads it on the review screen. */
 export const RULES = {
   draft: 'Drafts stay behind',
-  'workout-date': 'Before 1970 or still to come: a workout can’t be on that date yet',
+  'workout-date': 'Before 1970, or not over yet: a later import brings it once it is',
   'workout-empty': 'No set was ticked, and Swole keeps only sets that were done',
   'exercise-empty': 'No set of it was ticked',
+  'no-place': 'Swole has no place for it',
+  'column-left': 'Swole has no such column',
   'set-not-done': 'Not ticked',
   'workout-unfinished': 'Never finished in SwoleGPT, so it is kept as finished',
   'workout-end': 'Had no end within a day of its start, so it ends at its last ticked set',
   'set-time': 'Ticked outside the workout or at no known time, so it takes the nearest time in it',
   'number-in-note': 'Swole has no column that holds this number, so it is in the note',
   'own-columns': 'Had no column Swole knows, so it has the exercise’s own',
+  'rest-unused': 'Its sets have rests of their own, or it has no sets',
   'rest-hour': 'Rests are an hour at most',
+  'name-spaces': 'Extra spaces are taken out',
   'name-cut': 'Too long for a name, so it is shortened',
   'name-empty': 'Had no name, so it has a plain one',
   'name-numbered': 'Another template has this name, so it is numbered',
@@ -45,8 +54,14 @@ export const RULES = {
   'template-gone': 'Its template was deleted or never finished, so it has no link to one',
   'routine-gone': 'Its routine didn’t move, so it has no link to one',
   'exercise-by-name': 'Pointed at no exercise, so it was found by its name',
+  'exercise-name': 'A template shows the exercise’s own name',
   'exercise-remade': 'The exercise is gone from SwoleGPT, so it was made again from the workout',
   'unit-left': 'Swole has no such unit here, so it shows in your usual one',
+  'body-share': 'Saved when the exercise lifted another share of your body: Swole goes by the exercise as it is now',
+  'muscles-now': 'Saved with other muscles: Swole goes by the exercise as it is now',
+  'muscles-split': 'A wide muscle region is split over the muscles in it',
+  'progression-word': 'Swole keeps what the rule did, in a word',
+  'body-weight-one': 'Swole keeps one body weight for a workout, the one of its last set',
   'body-weight-left': 'Not between 20 and 400 kg',
   'weight-date': 'Before 1970 or still to come',
   'routine-dates': 'Has a day before 1970 or more than 10 years ahead',
@@ -63,6 +78,8 @@ export const RULES = {
   'usual-sets': 'Usual sets are a whole number from 1 to 20',
   'food-day': 'Before 1970 or still to come',
   'food-time': 'Logged on another day, so it is at that meal’s usual time',
+  'food-name': 'Swole’s name for the same food',
+  'food-portion': 'The portions add up to a hair more or less than the weight that was saved',
   'food-own': 'Differs from Swole’s food or isn’t there, so it is a food of your own with the values you logged',
   ash: 'Swole doesn’t count ash',
 } as const;
@@ -77,6 +94,13 @@ export interface Change {
   was: unknown;
   /** What it became; null when it was left out. */
   now: unknown;
+}
+
+/** Which old record became which of Swole's. */
+export interface Origin {
+  kind: Change['kind'];
+  oldId: string;
+  id: string;
 }
 
 /** Something no version of SwoleGPT could have written. One of these and nothing is imported. */
@@ -102,6 +126,7 @@ export function shortened(s: string, most: number): string {
 /** One run of the import: its ids, and what it changed. */
 export class Run {
   readonly changes: Change[] = [];
+  readonly origins: Origin[] = [];
   readonly account: string;
   readonly to: Setting;
   constructor(account: string, to: Setting) {
@@ -114,9 +139,20 @@ export class Run {
     return derivedUuid('swolegpt', JSON.stringify([this.account, kind, ...of]));
   }
 
+  /** Records that an old record becomes `id`. */
+  became(kind: Change['kind'], oldId: string, id: string): string {
+    this.origins.push({ kind, oldId, id });
+    return id;
+  }
+
   /** Notes on one old record. */
   on(kind: Change['kind'], id: string) {
     return (rule: Rule, where: string, was: unknown, now: unknown) => void this.changes.push({ rule, kind, id, where, was, now });
+  }
+
+  /** Lists what stays behind of a record, by its OUTCOMES. */
+  keptBack(record: object, outcomes: Readonly<Record<string, Outcome>>, note: Note) {
+    for (const [field, v] of Object.entries(record)) if (v != null && outcomes[field]?.startsWith('stays')) note('no-place', field, v, null);
   }
 
   /** `at` as an ISO time at the offset the person's zone had at `offsetAt` (itself, unless given). */
@@ -151,6 +187,7 @@ export function nameOf(s: string, most: number, plain: string, note: Note, where
   }
   const name = shortened(whole, most);
   if (name !== whole) note('name-cut', where, s, name);
+  else if (readable(s) === s && name !== s) note('name-spaces', where, s, name);
   return name;
 }
 
@@ -176,4 +213,5 @@ export interface Target {
   metrics: readonly MetricId[];
   setTypes: Exercise['setTypes'];
   bodyFraction: number;
+  muscles: Exercise['muscles'];
 }

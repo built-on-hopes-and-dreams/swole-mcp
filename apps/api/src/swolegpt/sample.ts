@@ -116,7 +116,7 @@ function draw(schema: z.ZodType, r: Random, near: number): unknown {
       }));
     }
     case 'array':
-      return Array.from({ length: r.chance(0.03) ? 32 : r.upTo(3) }, () => sample(def.element!, r, near));
+      return Array.from({ length: r.chance(0.02) ? r.pick([32, 52]) : r.upTo(3) }, () => sample(def.element!, r, near));
     case 'record':
       return Object.fromEntries(Array.from({ length: r.upTo(4) }, () => [defOf(def.keyType!).type === 'enum' ? sample(def.keyType!, r, near) : r.pick(KEYS), sample(def.valueType!, r, near)]));
     case 'union':

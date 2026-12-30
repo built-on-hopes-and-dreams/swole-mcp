@@ -2,7 +2,7 @@
 import { KCAL, dateKeyAt, epochAt, type BodyMeasurement, type Food, type FoodEntry, type NutrientId, type Nutrients } from '@swole/shared';
 import { nameOf, readable, type Note, type Run } from './common.js';
 import { saved } from './exercises.js';
-import { NUTRIENT_NAMES, type OldAccount, type OldFoodEntry, type OldNutrient, type OldNutrients } from './input.js';
+import { NUTRIENT_NAMES, OUTCOMES, type OldAccount, type OldFoodEntry, type OldNutrient, type OldNutrients } from './input.js';
 
 const FOOD_NAME_MOST = 120;
 const PORTION_MOST = 40;
@@ -51,9 +51,13 @@ export function foodsOf(run: Run, account: OldAccount): { foods: Food[]; entries
   const foods = new Map<string, Food>();
   const meals = new Map<string, Food>();
   for (const m of saved(account.meals)) {
-    const note = run.on('meal', m.id);
+    const id = run.id('meal', m.id);
+    // One an earlier import made: its first revision, which entries point at, never changes. What changed was listed then.
+    const there = run.to.already.has(id);
+    const note: Note = there ? () => {} : run.on('meal', m.id);
+    run.keptBack(m, OUTCOMES.meal, note);
     const food = ownFood(run, {
-      id: run.id('meal', m.id),
+      id,
       name: nameOf(m.name, FOOD_NAME_MOST, 'Meal', note, 'name'),
       values: nutrientsOf(m.nutrientsPer100g, note, 'nutrientsPer100g'),
       credit: null,
@@ -61,28 +65,34 @@ export function foodsOf(run: Run, account: OldAccount): { foods: Food[]; entries
       portions: (m.measures ?? []).map((p, i) => ({ id: run.id('meal portion', m.id, i), measureId: null, label: nameOf(p.label, PORTION_MOST, 'Portion', note, `measures.${i}.label`), basisAmount: p.grams })),
     });
     meals.set(m.id, food);
-    foods.set(food.id, food);
+    if (!there) foods.set(run.became('meal', m.id, id), food);
   }
 
   const inOrder = saved(account.foodLog).sort((a, b) => a.updatedAt - b.updatedAt || (a.id < b.id ? -1 : 1));
   const entries = inOrder.flatMap((e): FoodEntry[] => {
+    const entry = run.id('food entry', e.id);
+    if (run.to.already.has(entry)) return [];
     const note = run.on('food entry', e.id);
-    if (e.day < '1970-01-01' || e.day > run.today) return note('food-day', 'day', e.day, null), [];
+    if (e.day < '1970-01-01' || e.day > run.today) return note('food-day', 'day', e, null), [];
     const values = nutrientsOf(e.nutrientsPer100g, note, 'nutrientsPer100g');
     const name = nameOf(e.food.name, FOOD_NAME_MOST, 'Food', note, 'food.name');
     const listed = e.food.sourceId === 'custom' ? null : run.to.food(e.food.id);
     const meal = e.food.sourceId === 'custom' ? meals.get(e.food.id) : undefined;
     let food: { id: string; revision: number };
-    if (listed && same(listed.values, values)) food = { id: listed.id, revision: listed.revision };
+    if (listed && same(listed.values, values)) {
+      food = { id: listed.id, revision: listed.revision };
+      if (listed.name !== name) note('food-name', 'food.name', name, listed.name);
+    }
     else if (meal && meal.current.name === name && same(meal.current.values, values)) food = { id: meal.id, revision: 1 };
     else {
       // One food for each different set of values it was logged with: what was eaten never changes.
       const id = run.id('logged food', e.food.id, e.food.name, JSON.stringify(Object.entries(values).sort(([a], [b]) => (a < b ? -1 : 1))));
-      if (!foods.has(id)) foods.set(id, ownFood(run, { id, name, values, credit: CREDITS[e.food.sourceId], at: run.changedAt(e.updatedAt), portions: [] }));
+      if (!foods.has(id) && !run.to.already.has(id)) foods.set(id, ownFood(run, { id, name, values, credit: CREDITS[e.food.sourceId], at: run.changedAt(e.updatedAt), portions: [] }));
       food = { id, revision: 1 };
       note('food-own', 'food', readable(e.food.name), id);
     }
 
+    if (e.portion && !near(e.portion.quantity * e.portion.gramsPerUnit, e.grams)) note('food-portion', 'grams', e.grams, e.portion.quantity * e.portion.gramsPerUnit);
     const slot = run.to.meals[e.meal];
     let at = e.loggedAt;
     if (!run.past(at) || dateKeyAt(at, run.to.timeZone) !== e.day) {
@@ -93,7 +103,7 @@ export function foodsOf(run: Run, account: OldAccount): { foods: Food[]; entries
     }
     return [
       {
-        id: run.id('food entry', e.id),
+        id: run.became('food entry', e.id, entry),
         at: run.iso(at),
         mealSlotId: slot.id,
         food,
@@ -111,11 +121,15 @@ export function foodsOf(run: Run, account: OldAccount): { foods: Food[]; entries
   return { foods: [...foods.values()], entries };
 }
 
+/** Every weigh-in, the ones an earlier import made too: a workout goes by them. */
 export function weightsOf(run: Run, account: OldAccount): BodyMeasurement[] {
   return saved(account.weights).flatMap((m): BodyMeasurement[] => {
-    const note = run.on('weight', m.id);
-    if (!run.past(m.recordedAt)) return note('weight-date', 'recordedAt', m.recordedAt, null), [];
-    if (m.value < 20) return note('body-weight-left', 'value', m.value, null), [];
-    return [{ id: run.id('weight', m.id), at: run.iso(m.recordedAt), kind: 'weight', side: 'none', pose: 'none', value: m.value, method: 'manual', sourceId: run.to.weightSource, externalId: run.id('weight', m.id), note: '' }];
+    const id = run.id('weight', m.id);
+    const there = run.to.already.has(id);
+    const note: Note = there ? () => {} : run.on('weight', m.id);
+    if (!run.past(m.recordedAt)) return note('weight-date', 'recordedAt', m, null), [];
+    if (m.value < 20) return note('body-weight-left', 'value', m, null), [];
+    if (!there) run.became('weight', m.id, id);
+    return [{ id, at: run.iso(m.recordedAt), kind: 'weight', side: 'none', pose: 'none', value: m.value, method: 'manual', sourceId: run.to.weightSource, externalId: id, note: '' }];
   });
 }
