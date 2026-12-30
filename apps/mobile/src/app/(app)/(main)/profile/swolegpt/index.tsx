@@ -48,7 +48,7 @@ export default function SwoleGptPage() {
     );
   if (view.state === 'start' || (view.state === 'saved' && again)) return <Begin zone={params.zone ?? view.timeZone ?? deviceTimeZone()} problem={returned.error ? whyNotSaved(returned.error) : null} />;
   if (view.state === 'meals') return <Meals view={view} />;
-  if (view.state === 'review') return <Review key={view.review.id} review={view.review} failure={view.failure} />;
+  if (view.state === 'review') return <Review review={view.review} failure={view.failure} />;
   if (view.state === 'refused') return <Refused view={view} />;
   if (view.state === 'saving') return <Saving />;
   return <Saved view={view} onAgain={() => setAgain(true)} />;

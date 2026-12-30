@@ -19,7 +19,7 @@ export function Saving() {
     <Screen title="SwoleGPT">
       <View accessibilityLiveRegion="polite" style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: t.space.lg }}>
         <ActivityIndicator size="large" color={t.colors.accent} />
-        <Body weight="700">Saving your records</Body>
+        <Body weight="700">Updating your records</Body>
         <Body tone="muted">You can leave this page.</Body>
       </View>
     </Screen>

@@ -8,8 +8,8 @@ import { SWOLEGPT_RETURN_PATH } from '@swole/shared';
 import { z } from 'zod';
 
 const SCOPE = 'swole:export';
-/** The most an export may be: about ten years of everything, logged daily. This server has 512 MB. */
-const MOST_BYTES = 40 * 1024 * 1024;
+/** The most an export may be: over five years of everything, logged daily (three are 6.5 MB). Working one out takes about 12 times its size, on a server of 512 MB. */
+const MOST_BYTES = 12 * 1024 * 1024;
 const PATIENCE_MS = 60_000;
 
 /** SwoleGPT couldn't be read, in words for the person. */

@@ -45,6 +45,6 @@ create policy own on app.swolegpt_imports for all to swole_api using (owner_id =
   with check (owner_id = (select sync.uid()) and (select sync.actor_kind()) in ('app','system'));
 create policy own on app.swolegpt_records for all to swole_api using (owner_id = (select sync.uid()) and (select sync.actor_kind()) in ('app','system'))
   with check (owner_id = (select sync.uid()) and (select sync.actor_kind()) in ('app','system'));
-grant select, insert, update on app.swolegpt_links to swole_api;
+grant select, insert, update, delete on app.swolegpt_links to swole_api;
 grant select, insert, update, delete on app.swolegpt_imports to swole_api;
 grant select, insert on app.swolegpt_records to swole_api;

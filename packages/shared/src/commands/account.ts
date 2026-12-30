@@ -128,13 +128,15 @@ for (const [table, def] of Object.entries(TABLES))
 type Stored = Record<string, unknown>;
 /** Values as text, to look a row of `table` up by several columns: the log and a read write a time in their own ways. */
 const together = (table: string, r: Stored, columns: readonly string[]) => JSON.stringify(columns.map((c) => (r[c] != null && TABLES[table]!.columns.find((x) => x.name === c)!.type === 'timestamp with time zone' ? canonicalInstant(String(r[c])) : r[c])));
-/** The rows of `table` with one of these sets of values in `columns`: read many at a time, by the column that tells them apart best. */
+/** The rows of `table` with one of these sets of values in `columns`: read many at a time, by the column that tells them apart best; what is the same for all of them is asked for too. */
 async function rowsWith(tx: BaseTx, table: string, columns: readonly string[], values: readonly Stored[]): Promise<Stored[]> {
   const wanted = new Set(values.map((v) => together(table, v, columns)));
   const best = columns.map((column) => ({ column, all: [...new Set(values.map((v) => v[column] as Scalar))] })).reduce((a, b) => (b.all.length > a.all.length ? b : a));
+  const isTime = (column: string) => TABLES[table]!.columns.find((x) => x.name === column)!.type === 'timestamp with time zone';
+  const same = Object.fromEntries(columns.filter((c) => c !== best.column && !isTime(c) && values.every((v) => v[c] != null && v[c] === values[0]![c])).map((c) => [c, values[0]![c]]));
   const out: Stored[] = [];
   for (let i = 0; i < best.all.length; i += SQL_IN_CHUNK) {
-    const rows = (await tx.select(table as never, { [best.column]: { in: best.all.slice(i, i + SQL_IN_CHUNK) } } as never)) as Stored[];
+    const rows = (await tx.select(table as never, { ...same, [best.column]: { in: best.all.slice(i, i + SQL_IN_CHUNK) } } as never)) as Stored[];
     out.push(...rows.filter((r) => wanted.has(together(table, r, columns))));
   }
   return out;

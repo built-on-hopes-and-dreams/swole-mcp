@@ -18,8 +18,14 @@ export function unsettled(r: SwoleGptReview, c: Choices): string | null {
   return null;
 }
 
-/** The save of a settled review. */
-export const saveOf = (r: SwoleGptReview, c: Choices): SwoleGptSave => ({ review: r.id, overlaps: c.overlaps, foodDays: c.foodDays, offers: [...c.offers], countAll: r.countsAll || c.countAll === true });
+/** The save of a settled review: the choices that are still asked for, since Swole may have changed while they chose. */
+export const saveOf = (r: SwoleGptReview, c: Choices): SwoleGptSave => ({
+  review: r.id,
+  overlaps: Object.fromEntries(r.overlaps.map((o) => [o.id, c.overlaps[o.id]!])),
+  foodDays: Object.fromEntries(r.foodDays.map((d) => [d.day, c.foodDays[d.day]!])),
+  offers: r.offers.filter((o) => o.rule && c.offers.includes(o.id)).map((o) => o.id),
+  countAll: r.countsAll || c.countAll === true,
+});
 
 /** An offer switched on or off. An exercise has one rule, so another of the same exercise goes off. */
 export function withOffer(r: SwoleGptReview, on: readonly string[], id: string): string[] {

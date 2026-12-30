@@ -11,7 +11,6 @@ import { ProblemText } from '../../ui/ProblemText';
 import { SaveButton, useSave } from '../../ui/SaveButton';
 import { Screen } from '../../ui/Screen';
 import { Section } from '../../ui/Section';
-import { TextButton } from '../../ui/TextButton';
 import { ToggleRow } from '../../ui/ToggleRow';
 import { ruleLine } from '../exercises/progression';
 import { useProfile } from '../profile/data';
@@ -50,14 +49,16 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
           </Section>
         ) : null}
         {r.overlaps.length ? (
-          <Section title="Workouts in both apps" end={<ForAll count={r.overlaps.length} onPick={(v) => setC((x) => ({ ...x, overlaps: Object.fromEntries(r.overlaps.map((o) => [o.id, v])) }))} />}>
+          <Section title="Workouts in both apps">
+            <ForAll ids={r.overlaps.map((o) => o.id)} chosen={c.overlaps} onPick={(overlaps) => setC((x) => ({ ...x, overlaps }))} />
             {r.overlaps.map((o) => (
               <ChipChoice key={o.id} label={`${o.old.name} and ${o.swole.name}`} hint={timeWords(o.old.startedAt)} options={KEEP} value={c.overlaps[o.id] ?? null} onChange={(v) => setC((x) => ({ ...x, overlaps: { ...x.overlaps, [o.id]: v } }))} />
             ))}
           </Section>
         ) : null}
         {r.foodDays.length ? (
-          <Section title="Food in both apps" end={<ForAll count={r.foodDays.length} onPick={(v) => setC((x) => ({ ...x, foodDays: Object.fromEntries(r.foodDays.map((d) => [d.day, v])) }))} />}>
+          <Section title="Food in both apps">
+            <ForAll ids={r.foodDays.map((d) => d.day)} chosen={c.foodDays} onPick={(foodDays) => setC((x) => ({ ...x, foodDays }))} />
             {r.foodDays.map((d) => (
               <ChipChoice key={d.day} label={dayWords(d.day)} hint={`${d.old} from SwoleGPT, ${d.swole} in Swole`} options={KEEP} value={c.foodDays[d.day] ?? null} onChange={(v) => setC((x) => ({ ...x, foodDays: { ...x.foodDays, [d.day]: v } }))} />
             ))}
@@ -98,17 +99,11 @@ export function Review({ review: r, failure }: { review: SwoleGptReview; failure
   );
 }
 
-/** One answer for all of a long list. */
-function ForAll({ count, onPick }: { count: number; onPick: (v: Both) => void }) {
-  const t = useTheme();
-  if (count < 2) return null;
-  return (
-    <View style={{ flexDirection: 'row', gap: t.space.md }}>
-      {KEEP.map((k) => (
-        <TextButton key={k.value} label={k.value === 'both' ? 'All: both' : 'All: Swole’s'} accessibilityLabel={`${k.label}, for all ${count}`} onPress={() => onPick(k.value)} />
-      ))}
-    </View>
-  );
+/** One answer for all of a longer list. */
+function ForAll({ ids, chosen, onPick }: { ids: readonly string[]; chosen: Record<string, Both>; onPick: (all: Record<string, Both>) => void }) {
+  if (ids.length < 2) return null;
+  const first = chosen[ids[0]!] ?? null;
+  return <ChipChoice label="All of them" options={KEEP} value={ids.every((id) => chosen[id] === first) ? first : null} onChange={(v) => onPick(Object.fromEntries(ids.map((id) => [id, v])))} />;
 }
 
 /** Each rule that was used and how often; its places are a tap away. */

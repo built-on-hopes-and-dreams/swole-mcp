@@ -14,7 +14,8 @@ import { pendingRoute } from '../features/notifications/route';
  */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }) {
   if (path.includes(OAUTH_CALLBACK_PATH)) return null;
-  if (path.includes(SWOLEGPT_RETURN_PATH)) return initial && SWOLEGPT_OPEN ? `/profile/swolegpt${path.slice(path.indexOf(SWOLEGPT_RETURN_PATH) + SWOLEGPT_RETURN_PATH.length)}` : initial ? '/' : null;
+  if (!SWOLEGPT_OPEN && path.includes('swolegpt')) return initial ? '/' : null;
+  if (path.includes(SWOLEGPT_RETURN_PATH)) return initial ? `/profile/swolegpt${path.slice(path.indexOf(SWOLEGPT_RETURN_PATH) + SWOLEGPT_RETURN_PATH.length)}` : null;
   const invite = parseInvite(path);
   const route = parseNotificationPath(path) ?? (invite ? ({ kind: 'profile', username: invite } as const) : null);
   if (route) {

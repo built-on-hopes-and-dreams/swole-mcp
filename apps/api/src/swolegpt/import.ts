@@ -250,6 +250,26 @@ async function ready(tx: PgTx, row: Parameters<typeof look>[1]): Promise<Looked>
   return l;
 }
 
+const linkOf = (sql: Sql, owner: string) => sql<{ account: string; time_zone: string }[]>`select account, time_zone from app.swolegpt_links where owner_id = ${owner}`;
+/** This SwoleGPT account is this person's, and theirs is this one. */
+async function link(sql: Sql, owner: string, account: string, timeZone: string) {
+  const [had] = await linkOf(sql, owner);
+  if (had && had.account !== account) throw new CommandError('conflict', 'You brought another SwoleGPT account over before. Sign in to that one.');
+  await sql`insert into app.swolegpt_links (owner_id, account, time_zone) values (${owner}, ${account}, ${timeZone}) on conflict (owner_id) do update set time_zone = excluded.time_zone`;
+}
+const taken = (e: { constraint_name?: string }): never => {
+  if (e.constraint_name === 'swolegpt_links__account__taken') throw new CommandError('conflict', 'This SwoleGPT account is already linked to another Swole account.');
+  throw e;
+};
+
+/** Working an account out fills much of this server's memory, so it is done for one person at a time. */
+let last: Promise<unknown> = Promise.resolve();
+const inTurn = <T>(fn: () => Promise<T>): Promise<T> => {
+  const mine = last.then(fn);
+  last = mine.catch(() => {});
+  return mine;
+};
+
 // ── the import ────────────────────────────────────────────────────────────────
 
 export interface SwoleGptImport {
@@ -307,13 +327,12 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
     // Said beforehand and taken back at the end, so a server that stops on the way leaves its word too.
     const note = (failure: string | null, id: string) => noting(owner, (sql) => sql`update app.swolegpt_imports set failure = ${failure} where owner_id = ${owner} and id = ${id}`);
     const importId = (await noting(owner, importOf)).id;
-    await note(CUT_SHORT, importId);
     const change = randomUUID();
     const at = iso();
     let began!: () => void;
     const accepted = new Promise<void>((r) => (began = r));
     let failed: string | null = null;
-    const work = writeUnit(db(), importer(owner), change, async (sql) => {
+    const write = () => writeUnit(db(), importer(owner), change, async (sql) => {
       await sql`select pg_advisory_xact_lock(${lockOf(sql, owner)})`;
       await importOf(sql);
       await sql`insert into sync.change_sets (owner_id, id, status, actor_kind, actor_id, actor_name, command, input, read_class, issued_at)
@@ -328,6 +347,10 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
         await sql`update sync.change_sets set undone_by_id = ${change} where owner_id = ${owner} and id = any(${tx.undone}::uuid[])`;
         await sql`update sync.change_sets set undoes_id = ${tx.undone[0]!} where owner_id = ${owner} and id = ${change}`;
       }
+    });
+    const work = inTurn(async () => {
+      await note(CUT_SHORT, importId);
+      await write();
     });
     const done = work.then(
       () => {},
@@ -346,18 +369,26 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
     async view(owner) {
       // Asked before the read below begins: what was saved shows there by the time its lock is free.
       if (await reading(owner, (_tx, sql) => underWayFor(sql, owner))) return { state: 'saving' };
-      return reading(owner, async (tx, sql): Promise<SwoleGptView> => {
+      const at = await reading(owner, async (tx, sql): Promise<SwoleGptView | 'look'> => {
         const row = await current(sql, owner);
         if (row?.state === 'saved') return { state: 'saved', savedAt: row.saved_at!.toISOString(), adds: row.adds!, timeZone: row.time_zone, zones: timeZones(), failure: row.failure };
-        if (row?.state === 'review') {
-          const l = await look(tx, await underReview(sql, owner));
+        if (row?.state === 'review') return 'look';
+        const [link] = await linkOf(sql, owner);
+        return { state: 'start', needs: await needs(tx), timeZone: link?.time_zone ?? null, zones: timeZones() };
+      });
+      if (at !== 'look') return at;
+      const looked = await inTurn(() =>
+        reading(owner, async (tx, sql): Promise<SwoleGptView | null> => {
+          // Saved or given up while this waited its turn: where it is now is read again.
+          if ((await current(sql, owner))?.state !== 'review') return null;
+          const row = await underReview(sql, owner);
+          const l = await look(tx, row);
           if (l.kind === 'meals') return l.view;
           if (l.kind === 'refused') return { state: 'refused', problems: l.problems.slice(0, PAGE), more: Math.max(0, l.problems.length - PAGE) };
           return { state: 'review', review: l.review, failure: row.failure };
-        }
-        const [link] = await sql<{ time_zone: string }[]>`select time_zone from app.swolegpt_links where owner_id = ${owner}`;
-        return { state: 'start', needs: await needs(tx), timeZone: link?.time_zone ?? null, zones: timeZones() };
-      });
+        }),
+      );
+      return looked ?? this.view(owner);
     },
 
     async start(owner, timeZone) {
@@ -385,18 +416,15 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
       const account = accountIn(text);
       const read = iso();
       await noting(owner, async (sql) => {
-        const [had] = await sql<{ account: string }[]>`select account from app.swolegpt_links where owner_id = ${owner}`;
-        if (had && had.account !== account) throw new CommandError('conflict', 'You brought another SwoleGPT account over before. Sign in to that one.');
         const [row] = await sql<{ time_zone: string }[]>`
           update app.swolegpt_imports set state = 'review', oauth_state = null, code_verifier = null, export = ${text}, exported_at = ${read}
           where owner_id = ${owner} and id = ${mine.id} and state = 'signing_in' returning time_zone`;
         if (!row) throw new CommandError('conflict', 'That sign-in is over. Start again.');
-        await sql`insert into app.swolegpt_links (owner_id, account, time_zone) values (${owner}, ${account}, ${row.time_zone})
-          on conflict (owner_id) do update set time_zone = excluded.time_zone`;
-      }).catch((e: { constraint_name?: string }) => {
-        if (e.constraint_name === 'swolegpt_links__account__taken') throw new CommandError('conflict', 'This SwoleGPT account is already linked to another Swole account.');
-        throw e;
-      });
+        // Looking ties nothing: the link is made with the first save, and only tried here, so they hear now if it can't be.
+        const had = (await linkOf(sql, owner)).length > 0;
+        await link(sql, owner, account, row.time_zone);
+        if (!had) await sql`delete from app.swolegpt_links where owner_id = ${owner}`;
+      }).catch(taken);
     },
 
     async meals(owner, picked) {
@@ -409,12 +437,12 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
     },
 
     async changes(owner, rule, from) {
-      return reading(owner, async (tx, sql) => {
+      return inTurn(() => reading(owner, async (tx, sql) => {
         const { made, account, setting } = await ready(tx, await underReview(sql, owner));
         const words = new Words(account, setting.timeZone);
         const all = made.changes.filter((c) => c.rule === rule);
         return { changes: all.slice(from, from + PAGE).map((c) => words.say(c)), next: from + PAGE < all.length ? from + PAGE : null };
-      });
+      }));
     },
 
     save: (owner, choices) =>
@@ -427,7 +455,9 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
           const row = await underReview(sql, owner);
           const l = await ready(tx, row);
           if (l.review.id !== choices.review) throw new CommandError('stale', 'Something in Swole changed since you looked. Look once more, then save.');
-          return { row, ...chosen(l, choices), setting: l.setting, all: l.made };
+          const picked = chosen(l, choices);
+          await link(sql, owner, l.account.account, row.time_zone).catch(taken);
+          return { row, ...picked, setting: l.setting, all: l.made };
         },
         async (tx, sql, { row, made, kept, rules, setting, all }) => {
           await mealSlots(tx);
@@ -478,11 +508,16 @@ export function swoleGptImport(db: () => Db, source: Source, o: { report: (e: un
         async (tx, sql) => {
           const row = await last(sql);
           // The one undo there is: it refuses when anything in the import was changed or built on since.
-          await undoChange.run({ changeId: row.change_set_id!, idempotencyKey: tx.changeId }, tx);
+          await undoChange.run({ changeId: row.change_set_id!, idempotencyKey: tx.changeId }, tx).catch((e: unknown) => {
+            if (e instanceof CommandError && e.code === 'conflict') throw new CommandError('conflict', 'Something that came over was changed or used in Swole since, so it can’t all be taken back.');
+            throw e;
+          });
           return row;
         },
         async (tx, sql, row) => {
           await sql`update app.swolegpt_imports set state = 'undone', undone_at = ${tx.now}, failure = null where owner_id = ${owner} and id = ${row.id}`;
+          // With nothing of it left in Swole, the old account is free again.
+          await sql`delete from app.swolegpt_links l where l.owner_id = ${owner} and not exists (select 1 from app.swolegpt_imports i where i.owner_id = ${owner} and i.state = 'saved')`;
         },
       );
     },

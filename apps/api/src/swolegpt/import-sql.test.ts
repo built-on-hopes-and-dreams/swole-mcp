@@ -125,15 +125,15 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     assert.equal(kit.pg.sql(`select count(*) from app.swolegpt_imports where oauth_state is not null or code_verifier is not null;`), '0');
     // Given up, it is gone.
     assert.equal((await call(ME, 'DELETE', '')).status, 200);
-    assert.deepEqual(await begun(ME), { needs: null, timeZone: 'Asia/Kolkata' });
+    assert.deepEqual(await begun(ME), { needs: null, timeZone: null });
     assert.equal(rows('swolegpt_imports'), 0);
   });
 
-  test('one history goes to one Swole account', async () => {
-    const r = await call(OTHER, 'POST', '/finish', await begin(OTHER));
-    assert.equal(r.status, 409);
-    assert.match(r.body.message!, /already linked/);
-    assert.equal(rows('swolegpt_links', OTHER), 0);
+  test('looking ties nothing: another person can look at the same account until it is saved', async () => {
+    await lookAt(ME);
+    await lookAt(OTHER);
+    assert.equal(rows('swolegpt_links') + rows('swolegpt_links', OTHER), 0);
+    for (const who of [ME, OTHER]) assert.equal((await call(who, 'DELETE', '')).status, 200);
   });
 
   let first: string;
@@ -194,6 +194,13 @@ describe('the SwoleGPT import', { skip: PG_BIN ? false : 'no Postgres binaries (
     assert.equal(kit.pg.sql(`select climb_from || ' ' || load_step_kg from app.exercise_progressions where owner_id = '${ME}';`), '8 2.5');
     assert.equal(kit.pg.sql(`select count(*) from app.set_type_counts where owner_id = '${ME}' and counts;`), '2');
     first = everything();
+  });
+
+  test('one history goes to one Swole account', async () => {
+    const r = await call(OTHER, 'POST', '/finish', await begin(OTHER));
+    assert.equal(r.status, 409);
+    assert.match(r.body.message!, /already linked/);
+    assert.equal(rows('swolegpt_links', OTHER), 0);
   });
 
   test('a second import brings what is new and leaves the rest alone', async () => {
