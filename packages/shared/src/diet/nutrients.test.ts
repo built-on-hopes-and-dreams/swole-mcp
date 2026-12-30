@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DIET } from '../lifestyle-constants';
-import { LABEL_NUTRIENTS, NUTRIENT_GROUPS, NUTRIENT_IDS, groupNutrients, orderNutrients } from './nutrients';
+import { DIET } from '../lifestyle-constants.ts';
+import { LABEL_NUTRIENTS, NUTRIENT_GROUPS, NUTRIENT_IDS, groupNutrients, orderNutrients } from './nutrients.ts';
 
 test('every nutrient is in one group, once', () => {
   assert.deepEqual(NUTRIENT_GROUPS.flatMap((g): string[] => [...g.nutrients]).sort(), [...NUTRIENT_IDS].sort());
