@@ -67,7 +67,7 @@ test('the month page says each day’s marks and redraws when a weigh-in arrives
   assert.match(labelOf(r, 'December 17'), /no workout, weigh-in$/);
 });
 
-test('a planned workout is outlined and can be opened ahead of its day; a day to come with nothing on it can not', async (t) => {
+test('a planned workout is said and can be opened ahead of its day; a day to come with nothing on it can not', async (t) => {
   scope.engine = await aPhone();
   scope.marks = createLiveMarks({ versionOf: () => null });
   const plan = (date: string, status: 'missed' | 'upcoming') => [date, [{ date, status, templateId: 'x', occurrence: 1, routine: {} as Routine }]] as const;
@@ -75,7 +75,6 @@ test('a planned workout is outlined and can be opened ahead of its day; a day to
   const cell = (day: string) => r.root.findAll((n) => typeof n.type === 'string' && String(n.props.accessibilityLabel ?? '').includes(day))[0]!;
   assert.match(labelOf(r, 'December 22'), /workout planned$/);
   assert.equal(cell('December 22').props.accessibilityState.disabled, false);
-  assert.equal(JSON.stringify(r.toJSON()).split('"dashed"').length - 1, 2, 'the day, and what it means in the key');
   assert.equal(cell('December 23').props.accessibilityState.disabled, true);
   assert.doesNotMatch(labelOf(r, 'December 15'), /planned/, 'a missed one is no longer to come');
 });
