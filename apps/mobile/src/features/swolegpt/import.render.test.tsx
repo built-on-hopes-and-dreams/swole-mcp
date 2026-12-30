@@ -110,15 +110,20 @@ test('sign in: the two things to do first, then the browser, then the review', a
 test('review: everything is shown, nothing is chosen for them, and what they chose is what is sent', async (t) => {
   const { r, s, again } = await page(t, { state: 'review', review, failure: null });
   const all = text(r);
-  for (const said of ['1,240', 'Sep 1, 2026 to Dec 20, 2026', 'Workouts that ended too late', 'What stays behind', 'Chats', 'It has a rule in Swole already', 'Was: 5 to 8 reps']) assert.ok(all.includes(said), said);
+  for (const said of ['1,240', 'Sep 1, 2026 to Dec 20, 2026', '1 to choose', '0 of 2 on', 'What stays behind']) assert.ok(all.includes(said), said);
+  for (const [fold, held] of [['What changes, 2', ['Workouts that ended too late']], ['What stays behind, 7', ['Chats']], ['Progression rules, 0 of 2 on', ['It has a rule in Swole already', 'Was: 5 to 8 reps']]] as const) {
+    await press(r, fold);
+    for (const said of held) assert.ok(text(r).includes(said), said);
+  }
   assert.doesNotMatch(all, /Your own foods/);
+  // Asked to save, it opens the first choice that is open, then the next one.
+  await press(r, 'Bring it over');
   for (const [why, choose] of [['Choose for each workout in both apps', 0], ['Choose for each day with food in both apps', 1]] as const) {
-    await press(r, 'Bring it over');
     assert.ok(text(r).includes(why));
     const chips = r.root.findAll((n) => n.props.label === 'Only Swole’s' && typeof n.props.onPress === 'function' && 'active' in n.props);
+    assert.equal(chips.length, choose + 1);
     await act(async () => chips[choose]!.props.onPress());
   }
-  await press(r, 'Bring it over');
   assert.match(text(r), /Choose whether warm-ups count/);
   await press(r, 'Don’t count');
   await press(r, 'Bench press · Push o1');

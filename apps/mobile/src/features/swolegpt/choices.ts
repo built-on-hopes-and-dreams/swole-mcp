@@ -10,11 +10,17 @@ export interface Choices {
 }
 export const NOTHING_CHOSEN: Choices = { overlaps: {}, foodDays: {}, offers: [], countAll: null };
 
-/** The first choice still open, in words; null when it can be saved. */
-export function unsettled(r: SwoleGptReview, c: Choices): string | null {
-  if (r.overlaps.some((o) => !c.overlaps[o.id])) return 'Choose for each workout in both apps';
-  if (r.foodDays.some((d) => !c.foodDays[d.day])) return 'Choose for each day with food in both apps';
-  if (!r.countsAll && c.countAll === null) return 'Choose whether warm-ups count';
+/** What each choice asks for while it is open. */
+export const ASKS = {
+  overlaps: 'Choose for each workout in both apps',
+  foodDays: 'Choose for each day with food in both apps',
+  countAll: 'Choose whether warm-ups count',
+} as const;
+/** The first choice still open; null when it can be saved. */
+export function unsettled(r: SwoleGptReview, c: Choices): keyof typeof ASKS | null {
+  if (r.overlaps.some((o) => !c.overlaps[o.id])) return 'overlaps';
+  if (r.foodDays.some((d) => !c.foodDays[d.day])) return 'foodDays';
+  if (!r.countsAll && c.countAll === null) return 'countAll';
   return null;
 }
 
