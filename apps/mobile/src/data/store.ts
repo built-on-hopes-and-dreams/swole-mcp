@@ -217,8 +217,8 @@ export class LocalTx extends BaseTx {
   async groupUndoSize(groupId: string) {
     return this.store.groupUndoSize(groupId);
   }
-  async rowChangedSince(tbl: string, rowKey: Rec, seq: number, except: readonly string[]) {
-    return this.store.rowChangedSince(tbl, rowKey, seq, except);
+  async changedSince<R extends Pick<ChangeRowView, 'tbl' | 'rowKey'>>(rows: readonly R[], seq: number, except: readonly string[]) {
+    return rows.find((r) => this.store.rowChangedSince(r.tbl, r.rowKey, seq, except)) ?? null;
   }
   /**
    * The phone's log holds only its own changes (agents' are undone on the server), and it drops them

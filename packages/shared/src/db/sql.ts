@@ -109,16 +109,16 @@ export function buildSelect(d: Dialect, table: string, where: Where, o: { order?
 }
 
 /** insert … returning the stored row. */
-export function buildInsert(d: Dialect, table: string, row: Rec): Query {
+export const buildInsert = (d: Dialect, table: string, row: Rec): Query => insertSql(d, table, [row], d === 'pg' ? 'to_jsonb(t) as r' : '*');
+/** One insert of many rows, which name the same columns. */
+export const buildInserts = (table: string, rows: readonly Rec[]): Query => insertSql('pg', table, rows, '1 as stored');
+
+function insertSql(d: Dialect, table: string, rows: readonly Rec[], returning: string): Query {
   const p = new Params(d, table);
-  const cols = Object.keys(row);
+  const cols = Object.keys(rows[0]!);
   cols.forEach((c) => checkColumn(table, c));
-  const vals = cols.map((c) => p.add(c, row[c] as Scalar));
-  const text =
-    d === 'pg'
-      ? `insert into ${tableRef(d, table)} as t (${cols.map((c) => quote(d, c)).join(', ')}) values (${vals.join(', ')}) returning to_jsonb(t) as r`
-      : `insert into ${tableRef(d, table)} (${cols.map((c) => quote(d, c)).join(', ')}) values (${vals.join(', ')}) returning *`;
-  return { text, params: p.list };
+  const values = rows.map((row) => `(${cols.map((c) => p.add(c, row[c] as Scalar)).join(', ')})`);
+  return { text: `insert into ${tableRef(d, table)}${d === 'pg' ? ' as t' : ''} (${cols.map((c) => quote(d, c)).join(', ')}) values ${values.join(', ')} returning ${returning}`, params: p.list };
 }
 
 /** update … set <changed columns> where <key> returning the stored row. */
@@ -140,6 +140,15 @@ export function buildDelete(d: Dialect, table: string, key: Rec): Query {
     .map((c) => `${alias}.${quote(d, c)}`)
     .join(', ')}`;
   return { text, params: p.list };
+}
+
+/** One delete of many rows by their keys, which name the same columns. */
+export function buildDeletes(table: string, keys: readonly Rec[]): Query {
+  const p = new Params('pg', table);
+  const cols = Object.keys(keys[0]!);
+  cols.forEach((c) => checkColumn(table, c));
+  const values = keys.map((key) => `(${cols.map((c) => p.add(c, key[c] as Scalar)).join(', ')})`);
+  return { text: `delete from ${tableRef('pg', table)} as t where (${cols.map((c) => `t.${quote('pg', c)}`).join(', ')}) in (${values.join(', ')})`, params: p.list };
 }
 
 // ── the same semantics in TypeScript ───────────────────────────────────────────

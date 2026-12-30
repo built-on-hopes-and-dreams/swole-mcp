@@ -90,11 +90,10 @@ export class MemTx extends BaseTx {
   async changeRows(changeSetId: string) {
     return this.db.rows.filter((r) => r.owner === this.owner && r.changeSetId === changeSetId).sort((a, b) => a.seq - b.seq || a.ord - b.ord);
   }
-  async rowChangedSince(tbl: string, rowKey: Rec, seq: number, except: readonly string[]) {
-    const k = JSON.stringify(rowKey);
-    return this.db.rows.some(
-      (r) => r.owner === this.owner && r.tbl === tbl && !r.systemOnly && r.seq > seq && !except.includes(r.changeSetId) && JSON.stringify(r.rowKey) === k,
-    );
+  async changedSince<R extends Pick<ChangeRowView, 'tbl' | 'rowKey'>>(rows: readonly R[], seq: number, except: readonly string[]) {
+    const text = (r: Pick<ChangeRowView, 'tbl' | 'rowKey'>) => `${r.tbl}|${JSON.stringify(r.rowKey)}`;
+    const later = new Set(this.db.rows.filter((r) => r.owner === this.owner && !r.systemOnly && r.seq > seq && !except.includes(r.changeSetId)).map(text));
+    return rows.find((r) => later.has(text(r))) ?? null;
   }
   async logHorizon() {
     return this.db.horizons.get(this.owner) ?? 0;

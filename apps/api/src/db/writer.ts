@@ -1,12 +1,12 @@
 // The generic commit (build spec §7.4): applies a command's staged writes in registry rank order
-// (deletes children first, then parents first) with one statement per row. The database decides what
+// (deletes children first, then parents first), rows of one table together. The database decides what
 // is stored: its types, checks and keys refuse a row, and nothing here compares what it stored with
 // what was sent (ADR 0062). No per-table code: column lists come from schema.gen.ts, keys from the registry.
 import {
   CommandError,
   SCHEMA,
-  buildDelete,
-  buildInsert,
+  buildDeletes,
+  buildInserts,
   buildSelect,
   buildUpdate,
   registered,
@@ -37,6 +37,28 @@ const run = (sql: Sql, q: Query) => sql.unsafe<{ r: Rec }[]>(q.text, q.params as
 /** The registry key of a row as the change log writes it (`row_key`). */
 const logKey = (table: string, row: Rec): Rec => Object.fromEntries(registered(table).key.map((c) => [c, row[c]]));
 
+/** Values bound in one statement: Postgres takes 65,535. */
+const MOST_VALUES = 30_000;
+/** Runs of inserts, or of deletes, into one table with the same columns, to go in one statement. An update goes by itself. */
+function* batches(ops: readonly RowOp[]): Generator<RowOp[]> {
+  let run: RowOp[] = [];
+  let shape = '';
+  let values = 0;
+  for (const op of ops) {
+    const columns = op.op === 'insert' ? Object.keys(op.row) : op.op === 'delete' ? Object.keys(op.key) : [];
+    const own = `${op.op} ${op.table} ${columns.join()}`;
+    if (run.length && (op.op === 'update' || own !== shape || values + columns.length > MOST_VALUES)) {
+      yield run;
+      run = [];
+      values = 0;
+    }
+    run.push(op);
+    shape = own;
+    values += columns.length;
+  }
+  if (run.length) yield run;
+}
+
 export interface FlushOptions {
   /** App commands: the pull cursor the command was made against, for `overwrote` notices (§5.6). */
   baseSeq?: number | null;
@@ -51,16 +73,18 @@ export interface FlushOptions {
  */
 export async function flush(sql: Sql, tx: BaseTx, o: FlushOptions = {}): Promise<Notice[]> {
   const notices: Notice[] = [];
-  for (const op of writeOrder(tx.staged)) {
+  for (const ops of batches(writeOrder(tx.staged))) {
+    const op = ops[0]!;
     if (op.op === 'insert') {
-      const [r] = await run(sql, buildInsert('pg', op.table, bind(op.table, op.row)));
-      if (!r) throw new Error(`The insert into ${op.table} stored no row`);
+      const rows = (ops as (typeof op)[]).map((o) => bind(o.table, o.row));
+      const stored = await run(sql, buildInserts(op.table, rows));
+      if (stored.length !== rows.length) throw new Error(`An insert of ${rows.length} rows into ${op.table} stored ${stored.length}`);
     } else if (op.op === 'update') {
       if (o.baseSeq != null) notices.push(...(await overwritten(sql, tx.owner, op, o.baseSeq, o.clientId ?? null)));
       const [r] = await run(sql, buildUpdate('pg', op.table, op.key, bind(op.table, op.patch)));
       if (!r && !(await run(sql, buildSelect('pg', op.table, op.key as Where, { limit: 1 }))).length) throw new CommandError('not_found', `That ${op.table.replace(/_/g, ' ').replace(/s$/, '')} no longer exists`, { table: op.table, key: op.key });
     } else {
-      await run(sql, buildDelete('pg', op.table, op.key));
+      await run(sql, buildDeletes(op.table, (ops as (typeof op)[]).map((o) => o.key)));
     }
   }
   return notices;

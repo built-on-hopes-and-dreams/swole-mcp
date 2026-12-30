@@ -125,11 +125,11 @@ export abstract class BaseTx {
    */
   abstract groupUndoSize(groupId: string): Promise<number>;
   /**
-   * Did a change after `seq`, other than the change sets in `except` (the group being undone), write
-   * this row? Root bumps (`systemOnly`) don't count. Undo's precondition; the log answers it only above
-   * `logHorizon()`.
+   * Of these rows, one that a change after `seq` wrote, other than the change sets in `except` (the group
+   * being undone); null when none was. Root bumps (`systemOnly`) don't count. Undo's precondition; the log
+   * answers it only above `logHorizon()`.
    */
-  abstract rowChangedSince(tbl: string, rowKey: Rec, seq: number, except: readonly string[]): Promise<boolean>;
+  abstract changedSince<R extends Pick<ChangeRowView, 'tbl' | 'rowKey'>>(rows: readonly R[], seq: number, except: readonly string[]): Promise<R | null>;
   /**
    * The change number the log is complete above: retention removed change sets at or below it, so a
    * change older than this may have later edits the log no longer shows (server: `sync.state.min_seq`).

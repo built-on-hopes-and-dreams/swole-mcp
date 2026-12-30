@@ -8,7 +8,9 @@ import { AGGREGATE_OF_ROOT } from '../db/aggregates.ts';
 import { OWNED_TABLES } from '../db/registry.ts';
 import { SCOPE_OF_TABLE } from '../db/scopes.gen.ts';
 import { SCHEMA } from '../db/schema.gen.ts';
+import { SQL_IN_CHUNK, type Scalar } from '../db/sql.ts';
 import { textInput } from '../db/limits.ts';
+import { canonicalInstant } from '../db/time.ts';
 import type { BaseTx, ChangeRowView, ChangeSetView } from '../db/tx.ts';
 import { CommandError, WRITE_SCOPES, defineCommand, idempotencyKeySchema, noticeSchema } from './define.ts';
 import { isHealthRow, requireHealthDataConsent } from './health.ts';
@@ -105,7 +107,7 @@ export const listChanges = defineCommand({
 
 const AGGREGATE_TABLES = Object.fromEntries(OWNED_TABLES.map((t) => [t.name, true]));
 type Fk = { columns: readonly string[]; refTable: string; refColumns: readonly string[]; onDelete: string };
-const TABLES = SCHEMA as unknown as Record<string, { write: readonly string[]; primaryKey: readonly string[]; foreignKeys: readonly Fk[] }>;
+const TABLES = SCHEMA as unknown as Record<string, { columns: readonly { name: string; type: string }[]; write: readonly string[]; primaryKey: readonly string[]; foreignKeys: readonly Fk[] }>;
 const writeColumns = (t: string) => TABLES[t]!.write;
 const pick = (r: Record<string, unknown>, cols: readonly string[]) => Object.fromEntries(cols.filter((c) => c in r).map((c) => [c, r[c]]));
 const label = (t: string) => t.replace(/_/g, ' ');
@@ -122,6 +124,21 @@ for (const [table, def] of Object.entries(TABLES))
   for (const fk of def.foreignKeys)
     if (fk.onDelete !== 'set null' && fk.onDelete !== 'set default' && fk.refTable in TABLES && table in AGGREGATE_TABLES)
       (HOLDING_REFS.get(fk.refTable) ?? HOLDING_REFS.set(fk.refTable, []).get(fk.refTable)!).push({ table, fk });
+
+type Stored = Record<string, unknown>;
+/** Values as text, to look a row of `table` up by several columns: the log and a read write a time in their own ways. */
+const together = (table: string, r: Stored, columns: readonly string[]) => JSON.stringify(columns.map((c) => (r[c] != null && TABLES[table]!.columns.find((x) => x.name === c)!.type === 'timestamp with time zone' ? canonicalInstant(String(r[c])) : r[c])));
+/** The rows of `table` with one of these sets of values in `columns`: read many at a time, by the column that tells them apart best. */
+async function rowsWith(tx: BaseTx, table: string, columns: readonly string[], values: readonly Stored[]): Promise<Stored[]> {
+  const wanted = new Set(values.map((v) => together(table, v, columns)));
+  const best = columns.map((column) => ({ column, all: [...new Set(values.map((v) => v[column] as Scalar))] })).reduce((a, b) => (b.all.length > a.all.length ? b : a));
+  const out: Stored[] = [];
+  for (let i = 0; i < best.all.length; i += SQL_IN_CHUNK) {
+    const rows = (await tx.select(table as never, { [best.column]: { in: best.all.slice(i, i + SQL_IN_CHUNK) } } as never)) as Stored[];
+    out.push(...rows.filter((r) => wanted.has(together(table, r, columns))));
+  }
+  return out;
+}
 
 /**
  * At most this many change sets are undone as one group. An editor save is one command per edited
@@ -181,23 +198,29 @@ export const undoChange = defineCommand({
     const latest = Math.max(...group.map((c) => c.seq ?? 0));
     for (const c of group) {
       const seq = c.seq ?? 0;
-      const thinned = seq < horizon;
-      for (const r of ownRows.get(c.id)!) {
-        if (await tx.rowChangedSince(r.tbl, r.rowKey, seq, except)) throw changedSince(r, 'changed after this change');
-        if (thinned) {
-          if (r.op === 'd') throw changedSince(r, 'may have come back and changed after this change (edits older than 90 days are no longer recorded)');
-          const stored = await tx.get(r.tbl as never, keyOf(r) as never);
-          if (!stored || Number((stored as Record<string, unknown>).seq) > latest)
-            throw changedSince(r, 'changed after this change (edits older than 90 days are no longer recorded)');
+      const rows = ownRows.get(c.id)!;
+      const later = await tx.changedSince(rows, seq, except);
+      if (later) throw changedSince(later, 'changed after this change');
+      const byTable = new Map<string, ChangeRowView[]>();
+      for (const r of rows) (byTable.get(r.tbl) ?? byTable.set(r.tbl, []).get(r.tbl)!).push(r);
+      for (const [tbl, of] of byTable) {
+        if (seq < horizon) {
+          const gone = of.find((r) => r.op === 'd');
+          if (gone) throw changedSince(gone, 'may have come back and changed after this change (edits older than 90 days are no longer recorded)');
+          const key = Object.keys(keyOf(of[0]!));
+          const stored = new Map((await rowsWith(tx, tbl, key.length ? key : ['owner_id'], of.map((r) => r.rowKey))).map((r) => [together(tbl, r, key), r]));
+          const changed = of.find((r) => !(Number(stored.get(together(tbl, r.rowKey, key))?.seq) <= latest));
+          if (changed) throw changedSince(changed, 'changed after this change (edits older than 90 days are no longer recorded)');
         }
         // Nothing another change put under a row this undo deletes may go with it (or stop it).
-        if (r.op !== 'i') continue;
-        for (const { table, fk } of HOLDING_REFS.get(r.tbl) ?? []) {
-          if (fk.refColumns.some((col) => r.after![col] == null)) continue;
-          const where = Object.fromEntries(fk.columns.map((col, i) => [col, r.after![fk.refColumns[i]!]]));
-          for (const row of await tx.select(table as never, where as never)) {
-            const key = Object.fromEntries(TABLES[table]!.primaryKey.map((col) => [col, (row as Record<string, unknown>)[col]]));
-            if (!deleting.has(keyText(table, key))) throw changedSince(r, `has ${label(table)} added under it since`);
+        const made = of.filter((r) => r.op === 'i');
+        for (const { table, fk } of HOLDING_REFS.get(tbl) ?? []) {
+          const parents = new Map(made.filter((r) => fk.refColumns.every((col) => r.after![col] != null)).map((r) => [together(tbl, r.after!, fk.refColumns), r]));
+          if (!parents.size) continue;
+          const values = [...parents.values()].map((r) => Object.fromEntries(fk.columns.map((col, i) => [col, r.after![fk.refColumns[i]!]])));
+          for (const row of await rowsWith(tx, table, fk.columns, values)) {
+            const key = Object.fromEntries(TABLES[table]!.primaryKey.map((col) => [col, row[col]]));
+            if (!deleting.has(keyText(table, key))) throw changedSince(parents.get(together(table, row, fk.columns))!, `has ${label(table)} added under it since`);
           }
         }
       }

@@ -18,6 +18,9 @@ import { CATALOGUE_ACCOUNT } from '@swole/shared';
 import type { Sql } from './unit.js';
 import { toWire } from './wire.js';
 
+/** Rows asked about in one statement. */
+const CHUNK = 1000;
+
 interface ChangeSetRecord {
   id: string;
   command: string;
@@ -139,12 +142,17 @@ export class PgTx extends BaseTx {
     }));
   }
 
-  async rowChangedSince(tbl: string, rowKey: Rec, seq: number, except: readonly string[]): Promise<boolean> {
-    const [r] = await this.sql<{ changed: boolean }[]>`
-      select exists (select 1 from sync.change_rows where owner_id = ${this.owner} and tbl = ${tbl}
-        and row_key = ${this.sql.json(rowKey as never)}::jsonb and seq > ${seq} and not system_only
-        and change_set_id <> all(${except as string[]}::uuid[])) as changed`;
-    return r!.changed;
+  async changedSince<R extends Pick<ChangeRowView, 'tbl' | 'rowKey'>>(rows: readonly R[], seq: number, except: readonly string[]): Promise<R | null> {
+    for (let from = 0; from < rows.length; from += CHUNK) {
+      const some = rows.slice(from, from + CHUNK);
+      const [hit] = await this.sql<{ n: number }[]>`
+        select w.n::int as n from jsonb_array_elements(${this.sql.json(some.map((r) => [r.tbl, r.rowKey]) as never)}::jsonb) with ordinality w(r, n)
+        where exists (select 1 from sync.change_rows c where c.owner_id = ${this.owner} and c.tbl = w.r ->> 0 and c.row_key = w.r -> 1
+          and c.seq > ${seq} and not c.system_only and c.change_set_id <> all(${except as string[]}::uuid[]))
+        order by w.n limit 1`;
+      if (hit) return some[hit.n - 1]!;
+    }
+    return null;
   }
 
   async logHorizon(): Promise<number> {
