@@ -1,6 +1,7 @@
 import { View } from 'react-native';
-import Svg, { Circle, Polyline } from 'react-native-svg';
+import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
+import { Curve } from './Curve';
 
 /**
  * A tiny trend line with no axes, in the accent: one value per session, oldest first. The last
@@ -22,7 +23,7 @@ export function Sparkline({ values, width = 64, height = 24 }: { values: readonl
   const last = xy[xy.length - 1]!;
   return (
     <Svg width={width} height={height} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Polyline points={xy.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke={t.colors.accent} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      <Curve points={xy} look={{ strokeWidth: 2 }} />
       <Circle cx={last[0]} cy={last[1]} r={3} fill={t.colors.accent} />
     </Svg>
   );

@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
-import Svg, { Circle, Defs, Line, LinearGradient, Polygon, Polyline, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Line, LinearGradient, Stop } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
+import { Curve } from './Curve';
 import { Label } from './Text';
 
 export interface ChartPoint {
@@ -24,7 +25,7 @@ const AREA_TOP = 0.28;
 const HALO_R = 14;
 
 /**
- * One series over time, oldest first (ADR 0024 charts). A 3 px line in the accent gradient over
+ * One series over time, oldest first (ADR 0024 charts). A 3 px curve in the accent gradient over
  * a fill that fades down from it (ADR 0032), an 8 px dot per point, the selected one larger,
  * filled and haloed. The whole plot is one tap target: a tap picks
  * the nearest point, so a thumb never has to hit the dot itself. Screen readers get one adjustable
@@ -65,8 +66,6 @@ export function LineChart({
   };
   const xy = points.map((p, i) => [xOf(i), yOf(p.value)] as const);
   const at = points.findIndex((p) => p.key === selected);
-  // The solid line runs through the final points only; any pending point joins by a dotted segment.
-  const solid = xy.filter((_, i) => !points[i]!.pending);
   const nearest = (x: number) => {
     let best = 0;
     for (let i = 1; i < n; i++) if (Math.abs(xy[i]![0] - x) < Math.abs(xy[best]![0] - x)) best = i;
@@ -96,20 +95,13 @@ export function LineChart({
               <Stop offset="1" stopColor={t.colors.accent} stopOpacity={0} />
             </LinearGradient>
           </Defs>
-          {solid.length >= 2 ? (
-            <Polygon
-              points={[...solid.map(([x, y]) => `${x},${y}`), `${solid[solid.length - 1]![0]},${height - PAD_Y}`, `${solid[0]![0]},${height - PAD_Y}`].join(' ')}
-              fill="url(#chart-area)"
-            />
-          ) : null}
-          {solid.length >= 2 ? (
-            <Polyline points={solid.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke="url(#chart-line)" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
-          ) : null}
-          {points.map((p, i) =>
-            i > 0 && (p.pending || points[i - 1]!.pending) ? (
-              <Line key={`dot-${p.key}`} x1={xy[i - 1]![0]} y1={xy[i - 1]![1]} x2={xy[i]![0]} y2={xy[i]![1]} stroke={t.colors.accent} strokeWidth={2} strokeDasharray="0 5" strokeLinecap="round" />
-            ) : null,
-          )}
+          <Curve
+            points={xy}
+            look={{ stroke: 'url(#chart-line)', strokeWidth: 3 }}
+            loose={(i) => !!points[i]!.pending || !!points[i - 1]!.pending}
+            looseLook={{ strokeWidth: 2, strokeDasharray: '0 5' }}
+            floor={{ y: height - PAD_Y, fill: 'url(#chart-area)' }}
+          />
           {points.map((p, i) => {
             const [x, y] = xy[i]!;
             const on = p.key === selected;

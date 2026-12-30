@@ -49,7 +49,7 @@ export function PlotFrame({ width, height, axis, plotW, onPress, high, low, firs
 }
 
 /** A dashed line across a plot: a reference, not a reading. */
-export function Guide({ x1, y1, x2, y2, quiet }: { x1: number; y1: number; x2: number; y2: number; /** Joins two readings; fainter than a reference. */ quiet?: boolean }) {
+export function Guide({ x1, y1, x2, y2 }: { x1: number; y1: number; x2: number; y2: number }) {
   const t = useTheme();
-  return <Line x1={x1} y1={y1} x2={x2} y2={y2} stroke={quiet ? t.colors.inkMuted : t.colors.edge} strokeWidth={t.effects.hairline} strokeDasharray={t.effects.dash.guide} />;
+  return <Line x1={x1} y1={y1} x2={x2} y2={y2} stroke={t.colors.edge} strokeWidth={t.effects.hairline} strokeDasharray={t.effects.dash.guide} />;
 }

@@ -13,7 +13,7 @@ import { createLiveMarks } from '../../data/marks';
 import type { DietUnits } from '../diet/format';
 import { FoodTrends, StepsTrend, type DietSummary } from '../diet/FoodTrends';
 import { SleepAndLifts, SleepWeeks } from '../sleep/SleepTrends';
-import { stretches } from '../../ui/TimeChart';
+import { TimeChart } from '../../ui/TimeChart';
 import { nightsOf } from '../sleep/types';
 import { statContextOf } from '../workout/format';
 import { LiftOverTime } from './LiftOverTime';
@@ -142,15 +142,20 @@ test('A lift: its 1-rep max over the range, then against body weight unless numb
 test('A lift’s line runs through each week’s best, and a light day is a dot off it', async (t) => {
   const light = { ...bench, points: [...bench.points, { workoutId: 'c', at: at(3), value: 70 }] };
   const r = await render(t, <LiftOverTime lift={light} trend={[]} weeks={weeksEnding(DAY, 4)} units={units} hide />);
-  const line = r.root.findAll((n) => typeof n.type === 'string' && typeof n.props.points === 'string');
+  const line = r.root.findAll((n) => typeof n.type === 'string' && typeof n.props.d === 'string');
   assert.equal(line.length, 1);
-  assert.equal(line[0]!.props.points.split(' ').length, 2, 'two weeks, two points');
+  assert.equal(line[0]!.props.d.split('C').length, 2, 'two weeks, one piece from the first to the second');
   assert.equal(r.root.findAll((n) => typeof n.type === 'string' && n.props.cx !== undefined).length, 3, 'three days, three dots');
 });
 
-test('a line is broken where nothing was measured for more than two weeks', () => {
-  const at = (...xs: number[]) => xs.map((x) => ({ x, y: 1 }));
-  assert.deepEqual(stretches(at(1, 40, 42, 56, 90)), [at(40, 42, 56)]);
+test('a line is one curve through its readings, dashed where nothing was measured for more than two weeks', async (t) => {
+  const chart = async (...xs: number[]) => {
+    const r = await render(t, <TimeChart width={320} from={1} to={100} dots={[]} line={xs.map((x, i) => ({ x, y: 80 + i }))} format={String} summary="Weight" />);
+    return r.root.findAll((n) => (n.type as unknown) === 'Path').map((n) => [String(n.props.d).split('C').length - 1, n.props.strokeDasharray !== undefined]);
+  };
+  assert.deepEqual(await chart(1, 40, 42, 56, 90), [[1, true], [2, false], [1, true]]);
+  assert.deepEqual(await chart(40), [], 'one reading is a dot, no line');
+  assert.deepEqual(await chart(40, 41), [[1, false]]);
 });
 
 test('Muscles: the five most worked, then all', async (t) => {

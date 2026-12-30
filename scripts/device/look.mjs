@@ -2,7 +2,7 @@
  * What is being settled on a connected emulator (.github/workflows/look.yml): changing this file and pushing runs
  * it in minutes: pictures of screens, or parts of a round alone.
  *   node scripts/device/look.mjs <folder for the pictures>
- *   node … look.mjs --log <lifter|foods|newcomer|little>: puts what one made-up person has logged on the LOCAL stack: weights
+ *   node … look.mjs --log <lifter|uneven|foods|newcomer|little>: puts what one made-up person has logged on the LOCAL stack: weights
  *   that climb, steps and closed food days; real foods on some of them; nothing; or one workout, one night and one weigh-in
  */
 import { execFileSync } from 'node:child_process';
@@ -35,6 +35,20 @@ async function plenty() {
   end $$`], { stdio: 'inherit' });
 }
 
+/** Weights that go up and down, with a sudden jump and a month without a reading: what a line has to follow. */
+async function uneven() {
+  const { member } = await import('./member.mjs');
+  const m = await member(LIFTER, 'token?grant_type=password');
+  const bench = [85, 90, 87.5, 87.5, 97.5, 92.5, 95, 90, 100, 97.5];
+  const squat = [110, 117.5, 112.5, 125, 125, 105, 120, 130, 122.5, 132.5];
+  for (let w = 9; w >= 0; w--) {
+    await m.push(lift(w * 7 + 1.3, 'Heavy push', [['cat-bench', sets(3, { load: bench[9 - w], reps: 6 })]]));
+    await m.push(lift(w * 7 + 4.3, 'Heavy legs', [['cat-squat', sets(3, { load: squat[9 - w], reps: 5 })]]));
+  }
+  for (const [d, massKg] of [[89, 84.2], [86, 83.4], [82, 84.6], [78, 82.1], [74, 82.4], [70, 80.2], [66, 80.9]]) await m.push(['log_weight', { massKg, at: ago(d) }]);
+  for (const [d, fraction] of [[80, 0.19], [64, 0.178], [50, 0.184], [36, 0.171], [22, 0.176]]) await m.push(['log_body_fat', { fraction, method: 'bia', at: ago(d) }]);
+}
+
 /** Real foods of the catalogue on four days, on a vegetarian's pins: nutrients of every group, some of them unknown. */
 async function foods() {
   const { member } = await import('./member.mjs');
@@ -46,6 +60,7 @@ async function foods() {
 async function put(what) {
   const { member, newMember } = await import('./member.mjs');
   if (what === 'lifter') await plenty();
+  else if (what === 'uneven') await uneven();
   else if (what === 'foods') await foods();
   else if (what === 'newcomer') await newMember(NEWCOMER);
   else if (what === 'little') {
@@ -69,64 +84,32 @@ const orchid = async () => {
   await wait(1500);
 };
 
-// Every place that lists nutrients: as each opens, and with its longest group open.
-log('lifter');
-log('foods');
+// Every graph with a line, over weights that go up and down.
+log('uneven');
 // As tall as the user's phone, not the emulator's.
 sh('wm', 'size', '1080x2340');
 await use(async () => {
   await orchid();
-  // Pictured once its last nutrient stands there and the page is still.
-  const LAST = { Vitamins: /^Choline/, Minerals: /^Iodine/ };
-  const opened = async (group, name, page = false) => {
-    tap(await find(new RegExp(`^${group}(,|$)`)));
-    await (page ? scrollTo(LAST[group], 0.3) : find(LAST[group], { ms: 20_000 }));
+  const page = async (name, path, ready, at) => {
+    go(path);
+    await find(ready, { ms: 60_000 });
     await wait(3000);
+    if (at) await scrollTo(at, 0.3);
+    await wait(1500);
     picture(name);
   };
-  go('/diet/day');
-  tap(await find(/Protein/, { ms: 60_000 }));
-  await find(/^Vitamins,/);
-  await wait(1500);
-  picture('day');
-  await opened('Vitamins', 'day-vitamins');
-  await opened('Minerals', 'day-minerals');
-  // The sheet lies over whatever page opens next.
-  sh('input', 'keyevent', '4');
-  await wait(1200);
-  go('/diet/trends');
-  await find(/^4 weeks$/, { ms: 60_000 });
-  await scrollTo(/^Vitamins,/, 0.5);
-  await wait(1500);
-  picture('weeks');
-  await opened('Minerals', 'weeks-minerals', true);
-  go('/diet/targets');
-  tap(await find(/^Edit$/, { ms: 60_000 }));
-  await scrollTo(/^Starts$/, 0.3);
-  await wait(1200);
-  picture('targets');
-  await opened('Vitamins', 'targets-vitamins', true);
-  go('/diet/food');
-  await find(/^New food$/, { ms: 60_000 });
-  await wait(1500);
-  sh('input', 'keyevent', '111');
-  await wait(1000);
-  picture('food');
-  await scrollTo(/^Other$/, 0.3);
-  await wait(800);
-  await opened('Vitamins', 'food-vitamins', true);
-  go('/diet/quick');
-  await find(/^Quick add$/, { ms: 60_000 });
-  await wait(1500);
-  picture('quick');
-  sh('input', 'keyevent', '4');
-  await wait(800);
-  sh('input', 'keyevent', '4');
-  await wait(1200);
-  go('/diet/portion?food=f-in-roti');
-  tap(await find(/^Report a value$/, { ms: 60_000 }));
-  await find(/^Vitamins/);
-  await wait(1200);
-  picture('report');
-  await opened('Vitamins', 'report-vitamins', true);
+  await page('progress', '/progress', /^4 weeks$/);
+  await page('progress-lifts', '/progress', /^4 weeks$/, /^Bench/);
+  await page('lift', '/progress/lift?id=cat-squat', /^4 weeks$/);
+  go('/progress/lift?id=cat-squat');
+  tap(await find(/^12 weeks$/, { ms: 60_000 }));
+  await wait(2500);
+  picture('lift-12');
+  await page('body', '/body', /^3 months$/);
+  tap(await find(/^3 months$/));
+  await wait(2500);
+  picture('body-3-months');
+  await page('body-fat', '/body', /^3 months$/, /^Body fat/);
+  await page('exercise', '/exercise/cat-bench', /Bench/, /best of/);
+  await page('exercises', '/library/exercises', /Bench/);
 });

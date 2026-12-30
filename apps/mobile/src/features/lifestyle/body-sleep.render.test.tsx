@@ -73,13 +73,13 @@ test('trend panel: the rate with its range and window; hide numbers drops the ch
   assert.match(s, /"A week"/);
   assert.match(s, /"−0\.\d kg"/);
   assert.match(s, /Since cut/);
-  assert.match(s, /"Polyline"/, 'the smoothed line');
+  assert.match(s, /"Path"/, 'the smoothed line');
   // A phase that began before the range: the change shown is the range's, and it says so.
   s = text(await render(t, <TrendPanel {...props} phase={{ from: '2026-01-01', phase: 'cut' }} hide={false} />));
   assert.match(s, /In range/);
   assert.doesNotMatch(s, /Since cut/);
   s = text(await render(t, <TrendPanel {...props} hide />));
-  assert.doesNotMatch(s, /"Polyline"/);
+  assert.doesNotMatch(s, /"Path"/);
   assert.doesNotMatch(s, /\d kg/);
   assert.match(s, /losing/);
 });
