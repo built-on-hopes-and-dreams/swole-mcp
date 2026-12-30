@@ -13,7 +13,8 @@ export function DurationWheels({ picker, dial, list, start, maxSec, secondStep, 
   secondStep: number;
   /** Rows shown above and below the chosen one. */
   rows: number;
-  labels: { minute: string; second: string };
+  /** Written beside each wheel's number. Without them the units are named elsewhere. */
+  labels?: { hour: string; minute: string; second: string };
   styles: ComponentProps<typeof TimerPicker>['styles'];
 }) {
   const hours = maxSec >= 3600;
@@ -33,9 +34,9 @@ export function DurationWheels({ picker, dial, list, start, maxSec, secondStep, 
       repeatHourNumbersNTimes={1}
       repeatMinuteNumbersNTimes={1}
       repeatSecondNumbersNTimes={1}
-      hourLabel="h"
-      minuteLabel={labels.minute}
-      secondLabel={labels.second}
+      hourLabel={labels?.hour ?? ''}
+      minuteLabel={labels?.minute ?? ''}
+      secondLabel={labels?.second ?? ''}
       onDurationChange={(d) => {
         dial.settled({ hours: d.hours, minutes: d.minutes, seconds: d.seconds });
         const back = wheelsBackTo(d, maxSec);

@@ -1,20 +1,24 @@
 import { DurationWheels } from './DurationWheels';
-import { wheelStyles } from './WheelPanel';
+import { WheelBand, wheelStyles } from './WheelPanel';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { type TimerPickerRef } from 'react-native-timer-picker';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Chip } from '../Chip';
+import { FIXED_TEXT_MAX } from '../cellSize';
+import { ChipGrid } from '../ChipGrid';
+import { Label } from '../Text';
 import { formatDuration } from './format';
 import { createDialCapture, splitSec } from './dialCapture';
 import { captureFlatList } from './captureFlatList';
 
 const ROW = 52;
 const PAD = 1;
+/** Between a unit and its wheel. */
+const UNITS_GAP = 4;
 
 /**
- * Pick any duration on minute/second wheels (hours appear when `maxSec` ≥ 1 h), with optional
- * quick-pick chips. Value is whole seconds. One input for rest times, countdowns, anything timed.
+ * Pick any duration on minute/second wheels (hours appear when `maxSec` ≥ 1 h), with optional quick picks. Value is whole
+ * seconds. The wheels share the width there is, each under its unit, so nothing can stand past an edge on any phone.
  *
  * Wheels are react-native-timer-picker (themed here), on gesture-handler's FlatList so they
  * scroll inside sheets: https://github.com/troberts-28/react-native-timer-picker
@@ -25,7 +29,6 @@ export function DurationInput({
   maxSec = 59 * 60 + 59,
   secondStep = 5,
   presets,
-  background,
 }: {
   value: number;
   onChange: (sec: number) => void;
@@ -33,14 +36,11 @@ export function DurationInput({
   maxSec?: number;
   /** Seconds wheel step (5 → 0, 5, 10…). */
   secondStep?: number;
-  /** Quick picks shown as chips under the wheels. */
+  /** Quick picks shown as buttons under the wheels. */
   presets?: readonly number[];
-  /** Colour behind the wheels; defaults to the sheet surface. */
-  background?: string;
 }) {
   const t = useTheme();
   const ref = useRef<TimerPickerRef>(null);
-  const bg = background ?? t.colors.surface;
   const latest = useRef(onChange);
   latest.current = onChange;
   // Reports every step as it shows, mid-fling too, so whatever closes the sheet (Start, Save, a tap
@@ -54,30 +54,21 @@ export function DurationInput({
     onChange(sec);
   };
 
+  const units = maxSec >= 3600 ? ['h', 'min', 'sec'] : ['min', 'sec'];
   return (
     <View style={{ gap: t.space.md }}>
-      <View style={{ alignItems: 'center' }}>
-        <DurationWheels
-          picker={ref}
-          dial={dial}
-          list={Wheel}
-          start={initial}
-          maxSec={maxSec}
-          secondStep={secondStep}
-          rows={PAD}
-          labels={{ minute: 'min', second: 'sec' }}
-          // Labels hang right of each column; pad the left by one label so the wheels look centred.
-          styles={wheelStyles(t, 96, 44, { row: ROW, font: 44, gap: 8, background: bg })}
-        />
-      </View>
-      {presets?.length ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, justifyContent: 'center' }}>
-          {presets.map((sec) => (
-            <Chip key={sec} label={formatDuration(sec)} active={sec === value} accessibilityState={{ selected: sec === value }} onPress={() => pick(sec)} />
+      <View style={{ gap: UNITS_GAP }}>
+        <View style={{ flexDirection: 'row' }}>
+          {units.map((u) => (
+            <Label key={u} numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ flex: 1, textAlign: 'center', fontWeight: '700' }}>{u}</Label>
           ))}
         </View>
-      ) : null}
+        <View>
+          <WheelBand top={ROW * PAD} height={ROW} />
+          <DurationWheels picker={ref} dial={dial} list={Wheel} start={initial} maxSec={maxSec} secondStep={secondStep} rows={PAD} styles={wheelStyles(t, { row: ROW, font: 44 })} />
+        </View>
+      </View>
+      {presets?.length ? <ChipGrid chips={presets.map((sec) => ({ key: String(sec), label: formatDuration(sec), active: sec === value, accessibilityState: { selected: sec === value }, onPress: () => pick(sec) }))} /> : null}
     </View>
   );
 }
-

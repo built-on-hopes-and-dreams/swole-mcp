@@ -6,7 +6,7 @@
  */
 import { PLAN } from './lifter.mjs';
 import { setSheet } from './set-sheet.mjs';
-import { H, W, alive, carry, drag, find, go, like, logged, picture, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
+import { H, W, alive, carry, drag, find, go, like, logged, pastEdges, picture, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
 
 const faults = [];
 async function part(name, run) {
@@ -134,6 +134,43 @@ await use(async () => {
     picture('workout');
     console.log(`workout: ${words()}`);
     if (!seen().some(like(/^Increment$/i))) faults.push('the rule did not say what it did on the card');
+  });
+
+  // On a phone as wide as most (360 dp; this one has 411), then a narrow one read with large text: everything on the timer's sheet is whole.
+  await part("the timer's sheet", async () => {
+    const usual = sh('wm', 'density').match(/(\d+)\s*$/)[1];
+    try {
+      for (const [name, density, text] of [['usual', '480', '1.0'], ['narrow', '540', '1.3']]) {
+        sh('wm', 'density', density);
+        sh('settings', 'put', 'system', 'font_scale', text);
+        await wait(4000);
+        const whole = (what, title) => faults.push(...pastEdges(title).map((w) => `the timer's sheet, ${name}, ${what}: ${w} is cut off or about to be`));
+        tap(await see(/^Start a timer$/));
+        for (const mode of ['Countdown', 'Stopwatch', 'My timers']) {
+          tap(await see(new RegExp(`^${mode}$`)));
+          await wait(1200);
+          picture(`timer-${name}-${mode.toLowerCase().replace(' ', '-')}`);
+          whole(mode, /^Timer$/);
+        }
+        tap(await see(/^Countdown$/));
+        tap(await see(/^3:00$/));
+        await wait(1500);
+        tap(await see(/^Start$/));
+        await wait(2000);
+        const at = Number(((await see(/^Open timer, 2:\d\d$/)).says.match(/2:(\d\d)/) ?? [])[1]);
+        if (!(at >= 30)) faults.push(`a countdown of 3:00 began at 2:${at}`);
+        tap(await see(/^Open timer/));
+        await wait(1500);
+        picture(`timer-${name}-running`);
+        whole('running', /^Countdown$/);
+        tap(await see(/^Stop timer$/));
+        await wait(1500);
+      }
+    } finally {
+      sh('settings', 'put', 'system', 'font_scale', '1.0');
+      sh('wm', 'density', usual);
+      await wait(4000);
+    }
   });
 
   await part("a set's sheet", async () => {

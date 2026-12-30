@@ -13,6 +13,12 @@ const INSET = 6;
 const FOOT = 40;
 const WHEELS_H = WHEEL_ROW * (WHEEL_PAD * 2 + 1);
 
+/** The band that marks the chosen row, under the wheels. */
+export function WheelBand({ top, height, inset = 0 }: { top: number; height: number; inset?: number }) {
+  const t = useTheme();
+  return <View pointerEvents="none" style={{ position: 'absolute', left: inset, right: inset, top, height, ...chosenLook(t) }} />;
+}
+
 /** The popover's size for a panel this wide: its selected row lands on the field's middle, whatever the field's width. */
 export const wheelPanelSize = (width: number, foot: boolean) => ({
   width,
@@ -20,16 +26,26 @@ export const wheelPanelSize = (width: number, foot: boolean) => ({
   centerAt: WHEEL_ROW * WHEEL_PAD + WHEEL_ROW / 2,
 });
 
-/** The one look of the wheels. Those that open on a field have the face of the set cells, so the numbers read as the field's own text; larger ones say their size. */
-export const wheelStyles = (t: Theme, columnWidth: CustomTimerPickerStyles['pickerColumnWidth'], paddingLeft = 16, { row, font, gap, background } = { row: WHEEL_ROW, font: 18, gap: 4, background: 'transparent' }): CustomTimerPickerStyles => ({
+/** Room between a wheel's number and its unit, and what both take to the number's right. */
+const UNIT_GAP = 4;
+export const UNIT_HANG = UNIT_GAP + 8;
+
+/**
+ * The one look of the wheels. Those that open on a field have the face of the set cells, so the numbers read as the field's
+ * own text; larger ones say their size. With no `columnWidth` the wheels share the width they are given, whatever it is.
+ * `hang`: what the last unit takes beside its number, so numbers and units stand in the middle together.
+ */
+export const wheelStyles = (t: Theme, { columnWidth, hang = 0, row = WHEEL_ROW, font = 18 }: { columnWidth?: CustomTimerPickerStyles['pickerColumnWidth']; hang?: number; row?: number; font?: number }): CustomTimerPickerStyles => ({
   theme: t.scheme,
-  backgroundColor: background,
-  pickerContainer: { backgroundColor: background, paddingLeft, justifyContent: paddingLeft ? undefined : 'center' },
+  backgroundColor: 'transparent',
+  pickerContainer: { backgroundColor: 'transparent', paddingRight: hang, justifyContent: 'center' },
+  // The library lets each list hang a quarter of its width past its column; sharing a width, the last would leave the sheet.
+  durationScrollFlatList: columnWidth === undefined ? { marginRight: 0, paddingRight: 0 } : undefined,
   pickerItemContainer: { height: row },
   pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: font, color: t.colors.inkMuted },
   selectedPickerItem: { color: t.colors.ink },
   pickerLabel: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.caption, color: t.colors.inkMuted },
-  pickerLabelGap: gap,
+  pickerLabelGap: UNIT_GAP,
   pickerColumnWidth: columnWidth,
 });
 
@@ -41,7 +57,7 @@ export function WheelPanel({ width, clearLabel, onClear, children }: { width: nu
   const t = useTheme();
   return (
     <View>
-      <View pointerEvents="none" style={{ position: 'absolute', left: INSET, right: INSET, top: WHEEL_ROW * WHEEL_PAD, height: WHEEL_ROW, ...chosenLook(t) }} />
+      <WheelBand top={WHEEL_ROW * WHEEL_PAD} height={WHEEL_ROW} inset={INSET} />
       <View style={{ alignItems: 'center', justifyContent: 'center', height: WHEELS_H, width }}>{children}</View>
       {clearLabel ? (
         <Pressable

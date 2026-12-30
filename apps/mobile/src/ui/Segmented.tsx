@@ -17,6 +17,7 @@ export function Segmented<V extends string | number>({
   value,
   onChange,
   inCard,
+  inSheet,
 }: {
   label: string;
   /** `says`: what a screen reader hears when the short label is not enough. */
@@ -24,13 +25,15 @@ export function Segmented<V extends string | number>({
   value: V;
   onChange: (value: V) => void;
   inCard?: boolean | 'top';
+  /** Straight on a sheet, whose colour a track of its own would be lost in. */
+  inSheet?: boolean;
 }) {
   const t = useTheme();
   const inRow = usePlace() === 'group';
   const radius = controlRadius(t);
   const frame = {
     borderRadius: radius,
-    backgroundColor: inCard || inRow ? t.colors.canvas : t.colors.surface,
+    backgroundColor: inCard || inRow || inSheet ? t.colors.canvas : t.colors.surface,
     padding: t.space.xs,
     marginHorizontal: inCard || inRow ? tuck(t) : 0,
     marginTop: inCard === 'top' ? tuck(t) : inRow ? t.space.nest - t.space.sm : 0,
