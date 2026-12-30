@@ -73,6 +73,10 @@ test('trend panel: the rate with its range and window; hide numbers drops the ch
   assert.match(s, /Rate over 14 days: likely −/);
   assert.match(s, /Since cut/);
   assert.match(s, /"Polyline"/, 'the smoothed line');
+  // A phase that began before the range: the change shown is the range's, and it says so.
+  s = text(await render(t, <TrendPanel {...props} phase={{ from: '2026-01-01', phase: 'cut' }} hide={false} />));
+  assert.match(s, /In range/);
+  assert.doesNotMatch(s, /Since cut/);
   s = text(await render(t, <TrendPanel {...props} hide />));
   assert.doesNotMatch(s, /"Polyline"/);
   assert.doesNotMatch(s, /\d kg/);
@@ -100,14 +104,14 @@ test('measurements: weight, height and the latest of each tracked site and its c
   const { engine, body } = await aBody();
   const series = roundSeries([{ kind: 'waist_navel', side: 'none', pose: 'none' }, { kind: 'hips', side: 'none', pose: 'none' }], false);
   const latest = new Map(series.map((x) => [seriesKey(x), latestReadings(engine, x, DAY)]));
-  const s = text(await render(t, <MeasurementsPanel series={series} latest={latest} units={units} hide={false} due={null} onOpen={() => undefined} />));
+  const s = text(await render(t, <MeasurementsPanel series={series} latest={latest} range={[]} units={units} hide={false} due={null} onOpen={() => undefined} />));
   assert.match(s, /Waist at navel/);
   assert.match(s, /86 cm/);
   assert.match(s, /−1 cm/);
   assert.match(s, /Hips/);
   assert.match(s, /Height.*178 cm/s);
   assert.match(s, /Weight.*kg/s);
-  const quiet = text(await render(t, <MeasurementsPanel series={series} latest={latest} units={units} hide due={null} onOpen={() => undefined} />));
+  const quiet = text(await render(t, <MeasurementsPanel series={series} latest={latest} range={[]} units={units} hide due={null} onOpen={() => undefined} />));
   assert.doesNotMatch(quiet, /\d kg/, 'hide numbers hides the weight here too');
   const w = body.weighIns[body.weighIns.length - 1]!;
   const r = await render(t, <WeighInList onAll={() => {}} body={body} units={units} hide={false} limit={3} onOpen={noop} />);
@@ -153,7 +157,7 @@ test('a manual night shows the figures it has and no stage tiles; a tap asks for
 
 test('over time: averages, need and debt; a figure with nothing yet is a dash or left out', async (t) => {
   const { sleep } = await aNight();
-  const s = text(await render(t, <OverTime sleep={sleep} />));
+  const s = text(await render(t, <OverTime sleep={sleep} onTrends={() => undefined} />));
   assert.match(s, /7-day average/);
   assert.match(s, /Need.*8 h 00 min/s);
   assert.match(s, /Debt.*30 min/s);
@@ -166,7 +170,7 @@ test('over time words its windows from SLEEP: another window names its average',
   const was = { averageWindows: k.averageWindows, sriDays: k.sriDays, baselineMinNights: k.baselineMinNights, socialJetLagWindowDays: k.socialJetLagWindowDays };
   Object.assign(k, { averageWindows: [5, 21], sriDays: 9, baselineMinNights: 11, socialJetLagWindowDays: 35 });
   t.after(() => Object.assign(k, was));
-  const s = text(await render(t, <OverTime sleep={{ ...sleep, sleepRegularityIndex: null }} />));
+  const s = text(await render(t, <OverTime sleep={{ ...sleep, sleepRegularityIndex: null }} onTrends={() => undefined} />));
   assert.match(s, /5-day average/);
   assert.match(s, /21-day average/);
   assert.doesNotMatch(s, /7-day|28-day/);
@@ -182,11 +186,11 @@ test("the night's tags, the automatic ones lit; the user's are there to add", as
 });
 
 test('the steps line: the count against the target, Link steps when none and a health store can be linked, else None imported', async (t) => {
-  const withTarget = await render(t, <StepsLine steps={8123} target={10000} />);
+  const withTarget = await render(t, <StepsLine steps={8123} target={10000} onOpen={() => undefined} />);
   assert.match(text(withTarget), /8,123 \/ 10,000/);
   let linked = 0;
-  const none = await render(t, <StepsLine steps={null} target={null} onLink={() => linked++} />);
+  const none = await render(t, <StepsLine steps={null} target={null} onLink={() => linked++} onOpen={() => undefined} />);
   await act(async () => none.root.findByProps({ label: 'Link steps' }).props.onPress());
   assert.equal(linked, 1);
-  assert.match(text(await render(t, <StepsLine steps={null} target={null} />)), /None imported/);
+  assert.match(text(await render(t, <StepsLine steps={null} target={null} onOpen={() => undefined} />)), /None imported/);
 });

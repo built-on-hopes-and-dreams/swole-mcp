@@ -1,7 +1,8 @@
 import { memo } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeProvider';
+import { axisWidth } from './axis';
 import { Label } from './Text';
 
 export interface ScatterPoint {
@@ -11,7 +12,7 @@ export interface ScatterPoint {
 }
 
 /**
- * One dot per pair (the Progress tab's session change against the night before): x across, y up,
+ * One dot per pair (a session's change against the night before): x across, y up,
  * with optional reference lines (a sleep need across x, no change on y) so each dot reads as "short
  * night, worse session" at a glance. Axis labels at the ends; screen readers hear `summary`, which
  * carries the counts. Sizes and colours come from the theme.
@@ -35,13 +36,14 @@ export const ScatterChart = memo(function ScatterChart({
 }) {
   const t = useTheme();
   const height = t.size.chart;
-  const axis = t.space.xl + t.space.md;
+  const { fontScale } = useWindowDimensions();
   const pad = t.space.sm;
-  const plotW = Math.max(t.space.xl, width - axis);
   if (!points.length) return <View style={{ width, height }} accessible accessibilityLabel={summary} />;
   const xs = [...points.map((p) => p.x), ...(xRef != null ? [xRef] : [])];
   const ys = [...points.map((p) => p.y), ...(yRef != null ? [yRef] : [])];
   const [xLo, xHi, yLo, yHi] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const axis = axisWidth(t, [formatY(yHi), formatY(yLo)], width, fontScale);
+  const plotW = Math.max(t.space.xl, width - axis);
   const xOf = (x: number) => (xHi === xLo ? plotW / 2 : pad + ((x - xLo) / (xHi - xLo)) * (plotW - pad * 2));
   const yOf = (y: number) => (yHi === yLo ? height / 2 : pad + (1 - (y - yLo) / (yHi - yLo)) * (height - pad * 2));
   return (

@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { Pressable, View, type ViewStyle } from 'react-native';
 import type { GlyphSlot } from '@swole/shared';
 import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { fitRow } from './fitRow';
@@ -41,8 +41,11 @@ export function StatCell({ stat: s, size, style }: { stat: Stat; /** The value's
   );
 }
 
-/** A row of stats at one size, grouped by space only: dashboard numbers, workout totals. `size`: the values', where something above them is the point. */
-export function StatStrip({ stats, size }: { stats: readonly Stat[]; size?: number }) {
+/**
+ * A row of stats at one size, grouped by space only: dashboard numbers, workout totals. `size`: the values', where something above
+ * them is the point. With `onPick` each is a choice, the picked one (`picked`, its label) lit: which of them the chart under the row draws.
+ */
+export function StatStrip({ stats, size, picked, onPick }: { stats: readonly Stat[]; size?: number; picked?: string; onPick?: (label: string) => void }) {
   const t = useTheme();
   const full = size ?? t.type.stat;
   const row = useRef<ComponentRef<typeof View>>(null);
@@ -85,10 +88,19 @@ export function StatStrip({ stats, size }: { stats: readonly Stat[]; size?: numb
         ))}
       </View>
       {rows.map((cells, r) => (
-        <View key={r} style={{ flexDirection: 'row', gap }}>
-          {cells.map((s, i) => (
-            <StatCell key={s.label} stat={s} size={Math.floor(full * (fit?.scale ?? 1))} style={{ minWidth: fit?.needs[r * columns + i], paddingVertical: t.space.sm }} />
-          ))}
+        <View key={r} style={{ flexDirection: 'row', gap }} accessibilityRole={onPick ? 'radiogroup' : undefined}>
+          {cells.map((s, i) => {
+            const on = s.label === picked;
+            const width = { minWidth: fit?.needs[r * columns + i], paddingVertical: t.space.sm };
+            const cell = <StatCell stat={onPick ? { ...s, tone: on ? 'accent' : 'ink' } : s} size={Math.floor(full * (fit?.scale ?? 1))} style={onPick ? undefined : width} />;
+            return onPick ? (
+              <Pressable key={s.label} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${s.label}, ${s.value}`} onPress={() => onPick(s.label)} style={{ flex: 1, ...width, borderBottomWidth: t.size.line, borderBottomColor: on ? t.colors.accent : 'transparent' }}>
+                {cell}
+              </Pressable>
+            ) : (
+              <Fragment key={s.label}>{cell}</Fragment>
+            );
+          })}
         </View>
       ))}
     </View>

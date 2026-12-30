@@ -10,6 +10,7 @@ import { textInput } from '../db/limits.ts';
 import { weighInOf } from '../db/aggregates.ts';
 import type { BaseTx } from '../db/tx.ts';
 import { BODY_FAT_METHODS, BODY_MEASUREMENTS, PHOTO_POSES, CYCLE_FLOWS } from '../body.ts';
+import { BODY } from '../lifestyle-constants.ts';
 import { navyBodyFat } from '../body/navy.ts';
 import { dailyWeights, trendChange, weightRate, weightTrend } from '../body/trend.ts';
 import { preferredWeighIns, rankFor } from '../sources.ts';
@@ -120,8 +121,8 @@ export const listBody = defineCommand({
     if (input.toDay > addDays(input.fromDay, LIST_MAX_DAYS - 1)) throw new CommandError('invalid', `At most ${LIST_MAX_DAYS} days`, { path: ['toDay'] });
     const settings = await tx.aggregate('lifestyle_settings', {});
     const window = settings?.rateWindowDays ?? 14;
-    // The rate window reaches before fromDay so the first days of the range have a rate.
-    const span = { gte: addDays(input.fromDay, -(window - 1)), lte: input.toDay };
+    // The trend is carried in from before fromDay, so a day has one trend whatever the range asked for; the rate's window lies within.
+    const span = { gte: addDays(input.fromDay, -BODY.trendLeadDays), lte: input.toDay };
     const [weighIns, fat, tape, comp, sources] = await Promise.all([
       tx.aggregateList('body_measurement', { kind_id: 'weight', day: span }, [['at', 'asc'], ['id', 'asc']]),
       tx.aggregateList('body_fat_reading', { day: { gte: input.fromDay, lte: input.toDay } }, [['at', 'asc'], ['id', 'asc']]),

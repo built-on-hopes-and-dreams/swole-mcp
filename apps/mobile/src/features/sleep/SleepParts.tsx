@@ -19,6 +19,7 @@ import { GroupRow } from '../../ui/FormGroup';
 import { NavRow } from '../../ui/NavRow';
 import { Section } from '../../ui/Section';
 import { SectionTitle } from '../../ui/SectionTitle';
+import { TextButton } from '../../ui/TextButton';
 import { Body, Label } from '../../ui/Text';
 import { clockText, comparisonText, durationText, recoveryText, shiftText, SIGNAL_LABEL, TAG_LABEL, verdictText, vitalText } from './format';
 import { jetLagOf, regularityOf, type SleepList, type SleepNight } from './types';
@@ -175,7 +176,7 @@ export const TagChips = memo(function TagChips({ tags, onToggle }: { tags: reado
  * regularity (how much start, end and midpoint move) and the Sleep Regularity Index, social jet lag,
  * recovery signals in plain words, and tag comparisons with counts once there are enough nights.
  */
-export const OverTime = memo(function OverTime({ sleep }: { sleep: SleepList }) {
+export const OverTime = memo(function OverTime({ sleep, onTrends }: { sleep: SleepList; onTrends: () => void }) {
   const t = useTheme();
   const reg = regularityOf(sleep);
   const jet = jetLagOf(sleep);
@@ -185,7 +186,7 @@ export const OverTime = memo(function OverTime({ sleep }: { sleep: SleepList }) 
   const month = sleep.averages.month;
   return (
     <View style={{ gap: t.space.md }}>
-      <SectionTitle title="Over time" />
+      <SectionTitle title="Over time" action={<TextButton label="See weeks" onPress={onTrends} />} />
       <Card gap="md">
         <View style={{ flexDirection: 'row' }}>
           <StatCell stat={{ label: `${SLEEP.averageWindows[0]}-day average`, value: week ? durationText(week.meanS) : '—' }} />

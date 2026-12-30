@@ -368,6 +368,15 @@ test('body: body fat with method, measurement shapes, list_body trend and rate',
   assert.ok(!('photos' in b));
 });
 
+test("a day's weight trend is the same whichever range is asked for", async () => {
+  const s = store('2026-12-14T04:00:00.000Z');
+  for (let i = 0; i < 60; i += 3) await s.run('log_weight', { massKg: 86 - i * 0.1, at: new Date(Date.parse('2026-10-14T07:00:00+05:30') + i * 86_400_000).toISOString() });
+  const trendOf = async (fromDay: string) => (await s.run('list_body', { fromDay, toDay: '2026-12-14' })).out.trend as { day: string; trendKg: number }[];
+  const [month, season] = [await trendOf('2026-11-17'), await trendOf('2026-09-22')];
+  assert.ok(month.length < season.length);
+  for (const p of month) assert.ok(Math.abs(p.trendKg - season.find((x) => x.day === p.day)!.trendKg) < 1e-3, p.day);
+});
+
 test('weight, height and tape are one thing: logged, read, fixed, deleted and undone the same way', async () => {
   const s = store('2026-12-14T04:00:00.000Z');
   const at = '2026-12-14T08:00:00+05:30';

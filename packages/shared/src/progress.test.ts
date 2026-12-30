@@ -16,12 +16,13 @@ test('weeks end on the last day shown, oldest first, whole', () => {
   ]);
 });
 
-test('diet weeks: intake and target of complete days only, protein per kg of the trend at the week’s end, steps of days with a count', () => {
+test('diet weeks: intake and target of complete days only, protein per kg of the trend at the week’s end, steps of the whole days with a count, not today\'s so far', () => {
   const day = (d: string, complete: boolean, energyJ: number, steps: number | null) => ({ day: d, complete, energyJ, proteinG: 160, targetEnergyJ: complete ? 10_000_000 : null, steps });
   const [w] = weeklyDiet(
-    [day('2026-12-14', true, 9_000_000, 8000), day('2026-12-15', false, 2_000_000, null), day('2026-12-16', true, 11_000_000, 10000)],
+    [day('2026-12-14', true, 9_000_000, 8000), day('2026-12-15', false, 2_000_000, null), day('2026-12-16', true, 11_000_000, 10000), day('2026-12-20', false, 0, 300)],
     weeksEnding('2026-12-20', 1),
     trendOn([{ day: '2026-12-10', trendKg: 81 }, { day: '2026-12-19', trendKg: 80 }]),
+    '2026-12-20',
   );
   assert.deepEqual([w!.completeDays, w!.intakeJ, w!.targetJ, w!.proteinPerKg, w!.steps, w!.stepDays], [2, 10_000_000, 10_000_000, 2, 9000, 2]);
   assert.equal(trendOn([{ day: '2026-12-10', trendKg: 81 }])('2026-12-09'), null, 'no trend before the first weigh-in');
@@ -78,7 +79,8 @@ function session(day: string, exercises: [string, ReturnType<typeof trainSet>[]]
   const at = `${day}T10:00:00.000Z`;
   const workout = {
     id: crypto.randomUUID(), name: 'W', templateId: null, templateVersion: null, bodyMassWeighInId: null, scheduled: null,
-    records: Array.from({ length: records }, () => ({}) as Workout['records'][number]),
+    // Each PR is one set that beat three bests, as a bench set does with its weight, e1RM and volume.
+    records: Array.from({ length: records * 3 }, (_, i) => ({ exerciseInstanceId: 'e', setId: `s${Math.floor(i / 3)}`, exerciseId: 'bench', metric: `m${i % 3}`, value: 1, rank: 1 }) as unknown as Workout['records'][number]),
     startedAt: at, endedAt: new Date(Date.parse(at) + minutes * 60_000).toISOString(), note: '', bodyMassKg: 80, audience: 'default', companions: [], updatedAt: at,
     exercises: exercises.map(([exerciseId, sets]) => ({ id: crypto.randomUUID(), exerciseId, name: exerciseId, metrics: ['load', 'reps'], setTypes: ['main'], display: {}, note: '', sets }) as unknown as Workout['exercises'][number]),
   } as Workout;
@@ -90,7 +92,7 @@ const facts: Record<string, ExerciseFacts> = {
 };
 const ctx = (w: Workout): StatContext => ({ facts: (id) => facts[id], bodyMassKg: w.bodyMassKg, counted: COUNTED_BY_DEFAULT });
 
-test('weekly training: sessions, counted sets, volume, length and medals per week, as the recap counts them', () => {
+test('weekly training: sessions, counted sets, volume, length and PRs per week, as the recap counts them', () => {
   const weeks = weeksEnding('2026-12-14', 2);
   const sessions = [
     session('2026-12-02', [['bench', [trainSet({ load: 100, reps: 5 }), trainSet({ load: 60, reps: 10 }, true, 'warmup'), trainSet({ load: 200, reps: 1 }, false)]], ['plank', [trainSet({ duration: 60 }), trainSet({ duration: 45 }, false)]]], 50, 1),
@@ -100,12 +102,12 @@ test('weekly training: sessions, counted sets, volume, length and medals per wee
   ];
   const w = weeklyTraining(sessions, weeks, ctx);
   assert.deepEqual(
-    w.map((x) => [x.from, x.to, x.sessions, x.sets, x.volumeKg, x.durationMs, x.records]),
+    w.map((x) => [x.from, x.to, x.sessions, x.sets, x.volumeKg, x.durationMs, x.prs]),
     [
       ['2026-12-01', '2026-12-07', 1, 2, 500, 50 * 60_000, 1],
       ['2026-12-08', '2026-12-14', 2, 5, 500 + 1400 + 450, 100 * 60_000, 2],
     ],
-    'warm-ups and undone sets count nowhere; the length is start to finish; a session outside the weeks is left out',
+    'a set that beat three bests is one PR; warm-ups and undone sets count nowhere; the length is start to finish; a session outside the weeks is left out',
   );
 });
 

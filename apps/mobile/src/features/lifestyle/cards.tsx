@@ -126,11 +126,11 @@ export const BodyCard = memo(function BodyCard({
 /**
  * Steps for the day (X-12), against the step target when one is set: the preferred source's count,
  * imported from Health Connect or Apple Health. With none, `onLink` (when the phone has a health store)
- * offers to link it.
+ * offers to link it; otherwise the card opens the steps of the last weeks.
  */
-export function StepsLine({ steps, target, onLink }: { steps: number | null; target: number | null; onLink?: () => void }) {
+export function StepsLine({ steps, target, onLink, onOpen }: { steps: number | null; target: number | null; onLink?: () => void; onOpen: () => void }) {
   return (
-    <Frame>
+    <Frame {...(steps == null && onLink ? {} : { onPress: onOpen })}>
       <CardTitle
         title="Steps"
         aside={

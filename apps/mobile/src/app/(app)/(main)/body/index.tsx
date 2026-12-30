@@ -10,6 +10,8 @@ import { measurementDue, roundSeries, type Series } from '../../../../features/b
 import { CycleMarks } from '../../../../features/body/CycleMarks';
 import { BODY_RANGES, useBody, useCycleDays, useLastMeasurementDay, useLatestReadings, usePhaseStart } from '../../../../features/body/hooks';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
+import { usePhotos } from '../../../../features/photos/hooks';
+import { useConsent } from '../../../../features/lifestyle/useConsent';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -49,6 +51,9 @@ export default function BodyScreen() {
   const lastTape = useLastMeasurementDay();
   const series = useMemo(() => roundSeries((settings?.trackedMeasurements ?? []) as Series[], false), [settings?.trackedMeasurements]);
   const latest = useLatestReadings(series, day);
+  const photos = usePhotos();
+  // Weight needs no consent (ADR 0073); what is kept under the health-data notice shows once it is agreed to.
+  const consented = useConsent('health_data').current;
   const footer = <PrimaryButton label="Weigh in" onPress={() => router.push('/body/weigh')} />;
   return (
     <Screen title="Weight" footer={footer}>
@@ -79,31 +84,37 @@ export default function BodyScreen() {
               onAll={() => setAllWeighIns(true)}
             />
             {settings.cycleMarkersEnabled ? <CycleMarks engine={engine} day={day} marks={cycle} /> : null}
-            <View style={{ gap: t.space.md }}>
-              <SectionTitle title="Body fat" action={<TextButton label="Log" accessibilityLabel="Log body fat" onPress={() => router.push('/body/fat')} />} />
-              <AgentAdding root="body_fat_readings" thing="a body-fat reading" />
-              <BodyFatPanel
-                body={body}
-                units={units}
-                hide={hide}
-                width={chartW}
-                from={from}
-                to={day}
-                onOpen={(id) => router.push({ pathname: '/body/fat', params: { id } })}
-                onSaveEstimate={(fraction) => void undoable(engine, 'log_body_fat', { fraction, method: 'navy', at: localIsoTime(engine.now()), note: '' }, 'Saved the Navy estimate')}
-              />
-            </View>
-            <View style={{ gap: t.space.md }}>
-              <SectionTitle title="Measurements" action={<TextButton label="Measure" onPress={() => router.push('/body/measure')} />} />
-              <MeasurementsPanel series={series} latest={latest} units={units} hide={hide} due={measurementDue(settings.measurementCadenceDays, lastTape, day)} onOpen={(id) => router.push({ pathname: '/body/weigh', params: { id } })} />
-            </View>
+            {consented ? (
+              <>
+                <View style={{ gap: t.space.md }}>
+                  <SectionTitle title="Body fat" action={<TextButton label="Log" accessibilityLabel="Log body fat" onPress={() => router.push('/body/fat')} />} />
+                  <AgentAdding root="body_fat_readings" thing="a body-fat reading" />
+                  <BodyFatPanel
+                    body={body}
+                    units={units}
+                    hide={hide}
+                    width={chartW}
+                    from={from}
+                    to={day}
+                    onOpen={(id) => router.push({ pathname: '/body/fat', params: { id } })}
+                    onSaveEstimate={(fraction) => void undoable(engine, 'log_body_fat', { fraction, method: 'navy', at: localIsoTime(engine.now()), note: '' }, 'Saved the Navy estimate')}
+                  />
+                </View>
+                <View style={{ gap: t.space.md }}>
+                  <SectionTitle title="Measurements" action={<TextButton label="Measure" onPress={() => router.push('/body/measure')} />} />
+                  <MeasurementsPanel series={series} latest={latest} range={body.measurements} units={units} hide={hide} due={measurementDue(settings.measurementCadenceDays, lastTape, day)} onOpen={(id) => router.push({ pathname: '/body/weigh', params: { id } })} />
+                </View>
+              </>
+            ) : null}
           </>
         ) : (
           <Skeleton width="100%" height={t.size.chart * 2} />
         )}
-        <NavList>
-          <NavRow glyph="camera" title="Progress photos" onPress={() => router.push('/body/photos')} />
-        </NavList>
+        {consented ? (
+          <NavList>
+            <NavRow glyph="camera" title="Progress photos" value={photos[0] ? dayTitle(photos[0].day) : undefined} onPress={() => router.push('/body/photos')} />
+          </NavList>
+        ) : null}
       </View>
     </Screen>
   );

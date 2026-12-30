@@ -4,12 +4,12 @@
 **Owner area:** mobile
 
 ## What
-Every finished workout: list (Home's calendar, by day (ADR 0041), the Progress tab's Workouts shelf, a template's "Done from this template") and a detail page with every set, the headline stat, muscles, and a link to the template it came from.
+Every finished workout: list (Home's calendar, by day (ADR 0041), the Progress tab's latest three, a template's "Done from this template") and a detail page with every set, the headline stat, muscles, and a link to the template it came from.
 
 ## Where
 - mobile: `features/workout/WorkoutList.tsx`, `history.ts` (`useWorkoutCount`), `format.ts` (`headlineOf`, `supportingStats`).
 - Home: `features/calendar` (`TrainingCalendar`, `month.ts`, `hooks.ts`): workouts by day.
-- routes: `progress/workouts` (50 at a time; the Progress tab's Workouts shelf shows the newest 10, ADR 0045), `workout/history/[id]`, recap links to it.
+- routes: `progress/workouts` (50 at a time; See all in the Progress tab, ADR 0093), `workout/history/[id]`, recap links to it.
 - Recap (ADR 0040): the scoreboard's frame (`ScorePanel`, `ExerciseRail` with `finished`), the headline's change against the last workout of the same template, medals, and an exercise breakdown (`features/workout/recap.ts`, `RecapParts.tsx`). What to do with the plan (`TemplateOffer`) comes last.
 
 ## Decisions

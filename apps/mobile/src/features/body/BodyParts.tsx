@@ -7,7 +7,7 @@
  */
 import { memo, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { BODY_FAT_METHODS, COMPOSITION_KINDS, DAY_MS, composition, dayNumber, formatSI, type CommandOutput, type ResolvedUnits } from '@swole/shared';
+import { BODY_FAT_METHODS, COMPOSITION_KINDS, DAY_MS, composition, dayNumber, formatSI, trendChange, type CommandOutput, type ResolvedUnits } from '@swole/shared';
 import { useClock } from '../../lib/clock';
 import { clockOf } from '../lifestyle/time';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -16,6 +16,7 @@ import { NavList, NavRow } from '../../ui/NavRow';
 import { Section } from '../../ui/Section';
 import { Segmented } from '../../ui/Segmented';
 import { Chip } from '../../ui/Chip';
+import { Sparkline } from '../../ui/Sparkline';
 import { StatStrip } from '../../ui/StatStrip';
 import { TimeChart } from '../../ui/TimeChart';
 import { Body, Label } from '../../ui/Text';
@@ -56,12 +57,9 @@ export const TrendPanel = memo(function TrendPanel({
   const [picked, setPicked] = useState<number | null>(null);
   const last = body.trend[body.trend.length - 1] ?? null;
   const rate = body.rate ? rateText(units, body.rate, hide) : null;
-  // The change over the current phase: the trend now minus the trend when the phase began.
-  const phaseChange = useMemo(() => {
-    if (!phase || !body.trend.length) return null;
-    const before = [...body.trend].filter((p) => p.day <= phase.from).pop();
-    return before && last ? last.trendKg - before.trendKg : null;
-  }, [phase, body.trend, last]);
+  // The change since the phase began, when the range reaches back to it; else the change over the range, and it says so.
+  const since = phase && phase.from >= from ? phase : null;
+  const change = since ? trendChange(body.trend, since.from) : body.trendChangeKg;
   const dots = body.trend.map((p) => ({ x: dayNumber(p.day), y: p.massKg }));
   const line = body.trend.map((p) => ({ x: dayNumber(p.day), y: p.trendKg }));
   const pickedDay = picked != null ? body.trend.find((p) => dayNumber(p.day) === picked) : null;
@@ -74,7 +72,7 @@ export const TrendPanel = memo(function TrendPanel({
         stats={[
           { label: 'Trend', value: last ? weightText(units, last.trendKg, hide) : '—' },
           { label: 'A week', value: rate?.value ?? '—' },
-          { label: phase ? `Since ${PHASE_LABEL[phase.phase] ?? phase.phase}` : 'In range', value: phaseChange != null ? changeText(units, phaseChange, hide) : body.trendChangeKg != null ? changeText(units, body.trendChangeKg, hide) : '—' },
+          { label: since ? `Since ${PHASE_LABEL[since.phase] ?? since.phase}` : 'In range', value: change != null ? changeText(units, change, hide) : '—' },
         ]}
       />
       {rate ? <Label>{`Rate over ${body.rate!.windowDays} days: ${rate.range}`}</Label> : null}
@@ -219,6 +217,7 @@ const COMPOSITION_LABEL: Record<string, string> = { lean_mass: 'Lean mass', bone
 export const MeasurementsPanel = memo(function MeasurementsPanel({
   series,
   latest,
+  range,
   units,
   hide,
   due,
@@ -228,6 +227,8 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
   series: readonly Series[];
   /** Each series' latest reading and the one before it (useLatestReadings). */
   latest: ReadonlyMap<string, readonly Reading[]>;
+  /** The readings in the range shown, oldest first: each row's line. */
+  range: BodyData['measurements'];
   units: ResolvedUnits;
   hide: boolean;
   /** "Next round due in 3 days" when a cadence is set, else null. */
@@ -245,7 +246,13 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
         const moved = last && prev && last.value !== prev.value && !(hide && s.kind === 'weight') ? movedText(units, s.kind, last.value - prev.value) : null;
         return (
           <AgentRow key={seriesKey(s)} root="body_measurements" id={last?.id ?? null}>
-            <NavRow title={siteLabel(s)} detail={moved ?? undefined} onPress={last ? () => onOpen(last.id) : undefined} value={last ? measurementText(units, s.kind, last.value, hide) : '—'} />
+            <NavRow
+              title={siteLabel(s)}
+              detail={moved ?? undefined}
+              onPress={last ? () => onOpen(last.id) : undefined}
+              value={last ? measurementText(units, s.kind, last.value, hide) : '—'}
+              accessory={s.kind === 'weight' ? undefined : <Sparkline values={range.filter((m) => seriesKey(m) === seriesKey(s)).map((m) => m.value)} width={t.size.rowTrend.width} height={t.size.rowTrend.height} />}
+            />
           </AgentRow>
         );
       })}

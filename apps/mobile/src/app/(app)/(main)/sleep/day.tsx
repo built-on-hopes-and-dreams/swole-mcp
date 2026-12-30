@@ -142,7 +142,7 @@ export default function SleepDayScreen() {
             ))}
           </Section>
         ) : null}
-        {sleep ? <OverTime sleep={sleep} /> : null}
+        {sleep ? <OverTime sleep={sleep} onTrends={() => router.push('/sleep/trends')} /> : null}
       </View>
     </Screen>
   );

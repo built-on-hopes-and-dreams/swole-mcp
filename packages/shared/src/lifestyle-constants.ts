@@ -11,6 +11,8 @@ export const DAY_MS = 86_400_000;
 export const BODY = {
   /** EWMA weight of a new day's weigh-in (Hacker's Diet trend line, J. Walker 1991), gap-adjusted: α_eff = 1 − (1 − α)^days. */
   trendAlpha: 0.1,
+  /** Days of weigh-ins read before a range so that a day's trend is the same in every range: what is older weighs (1 − α)^90, under 0.01%. */
+  trendLeadDays: 90,
   /** Rate windows (days): 14 reacts within two weeks (default); 28 covers a full menstrual cycle. */
   rateWindows: [14, 28] as const,
   defaultRateWindow: 14 as const,

@@ -1,6 +1,6 @@
 # Body (weight, measurements, body fat, cycle, photos)
 
-**Status:** in progress (P2-C screens done; Health Connect import, Progress sections and dashboard marks are P2-D)
+**Status:** in progress (P2-C screens done; Health Connect import and dashboard marks are P2-D)
 **Owner area:** mobile, shared
 
 ## What
@@ -13,7 +13,7 @@ Weigh in in a few taps and see the smoothed trend, the weekly rate with its rang
 - shared: `body.ts`, `body/trend.ts`, `body/navy.ts`, `commands/body.ts`, `commands/measurements.ts`, `PHOTOS` in `lifestyle-constants.ts`.
 
 ## Decisions
-- ADR 0073 (one table; weight and height need no health-data consent, so Lifestyle offers them under the notice too); 0056 (screens, photo encryption and queue, departures); 0052 (units), 0054 (Health Connect).
+- ADR 0073 (one table; weight and height need no health-data consent, so Lifestyle offers them under the notice too); 0056 (screens, photo encryption and queue, departures); 0052 (units), 0054 (Health Connect); 0093 (this page alone holds the body's trends; without the consent it shows the weight).
 
 ## Gotchas
 - Photos are never plain on disk or on the wire: only `keepPhoto` writes them, sealed; `openPhotoUri` opens them in memory.

@@ -1,6 +1,6 @@
 /**
- * Progress over weeks (lifestyle X-3, 2.9 "Progress tab"): figures the Workouts, Body, Diet, Sleep and
- * Together sections draw, from the finished workouts and from what the shared reads already return (get_nutrition_summary, list_body,
+ * Weeks of training, food, sleep and steps (lifestyle X-3, 2.9): the figures Progress and Lifestyle's pages of
+ * trends draw, from the finished workouts and from what the shared reads already return (get_nutrition_summary, list_body,
  * list_sleep, a lift's performance series). Pure; nothing derived is stored. Weeks are 7-day blocks
  * ending on the last day shown, so the latest week is always whole.
  */
@@ -9,7 +9,7 @@ import { SLEEP } from './lifestyle-constants.ts';
 import { circularSdMin } from './stats.ts';
 import { relativeStrength } from './body/trend.ts';
 import { addWork, type SideWork } from './muscles/sides.ts';
-import { WORKOUT_STATS, muscleStimulus, stimulusByGroup, workoutLengthMs, type StatContext, type Workout, type WorkoutStatId } from './workout.ts';
+import { WORKOUT_STATS, muscleStimulus, recordAchievements, stimulusByGroup, workoutLengthMs, type StatContext, type Workout, type WorkoutStatId } from './workout.ts';
 
 export interface Week {
   from: string;
@@ -44,27 +44,33 @@ export interface DietWeek extends Week {
   intakeJ: number | null;
   /** Mean energy target of the complete days that had one. */
   targetJ: number | null;
+  /** Mean protein of the complete days, g. */
+  proteinG: number | null;
   /** Mean protein of the complete days per kg of the trend weight at the week's end (hidden with numbers). */
   proteinPerKg: number | null;
-  /** Mean steps of the days with a count. */
+  /** Mean steps of the whole days with a count. */
   steps: number | null;
   stepDays: number;
 }
 
-/** Each week's intake against target, protein per kg and steps (2.9 Diet). `trendKgOn`: the weight trend on a day, if any. */
-export function weeklyDiet(days: readonly SummaryDay[], weeks: readonly Week[], trendKgOn: (day: string) => number | null): DietWeek[] {
+/**
+ * Each week's intake against target, protein per kg and steps (2.9 Diet). `trendKgOn`: the weight trend on a day, if any.
+ * `today` is still being walked: its count so far is no day's steps, so it joins no mean.
+ */
+export function weeklyDiet(days: readonly SummaryDay[], weeks: readonly Week[], trendKgOn: (day: string) => number | null, today: string): DietWeek[] {
   return weeks.map((w) => {
     const ds = days.filter((d) => inWeek(w, d.day));
     const complete = ds.filter((d) => d.complete);
     const targets = complete.filter((d) => d.targetEnergyJ != null).map((d) => d.targetEnergyJ!);
     const protein = mean(complete.map((d) => d.proteinG));
     const kg = trendKgOn(w.to);
-    const steps = ds.filter((d) => d.steps != null).map((d) => d.steps!);
+    const steps = ds.filter((d) => d.steps != null && d.day < today).map((d) => d.steps!);
     return {
       ...w,
       completeDays: complete.length,
       intakeJ: mean(complete.map((d) => d.energyJ)),
       targetJ: mean(targets),
+      proteinG: protein,
       proteinPerKg: protein != null && kg ? protein / kg : null,
       steps: mean(steps),
       stepDays: steps.length,
@@ -217,15 +223,15 @@ export interface TrainingWeek extends Week {
   volumeKg: number;
   /** The workouts' lengths, start to finish (workoutLengthMs), as Dashboard and a recap show them, ms. */
   durationMs: number;
-  /** Medals earned (its records). */
-  records: number;
+  /** PRs, as a workout's own card counts them: a set that beat three bests is one (recordAchievements). */
+  prs: number;
 }
 
 const stat = (id: WorkoutStatId) => WORKOUT_STATS.find((s) => s.id === id)!;
 
 /**
  * Weekly training over `weeks` (lifestyle X-3, "volume, strength and trends over weeks"): sessions,
- * sets, volume, length and medals per week, each from the definitions the recap uses, so a week is the
+ * sets, volume, length and PRs per week, each from the definitions the recap uses, so a week is the
  * sum of its workouts' own figures. `ctx` gives each workout's exercise facts and body mass.
  */
 export function weeklyTraining(sessions: readonly TrainingSession[], weeks: readonly Week[], ctx: (w: Workout) => StatContext): TrainingWeek[] {
@@ -238,7 +244,7 @@ export function weeklyTraining(sessions: readonly TrainingSession[], weeks: read
       sets: sum((s) => stat('sets').compute(s.workout, ctx(s.workout))),
       volumeKg: sum((s) => stat('volume').compute(s.workout, ctx(s.workout))),
       durationMs: sum((s) => workoutLengthMs(s.workout)),
-      records: sum((s) => s.workout.records.length),
+      prs: sum((s) => recordAchievements(s.workout.records).length),
     };
   });
 }

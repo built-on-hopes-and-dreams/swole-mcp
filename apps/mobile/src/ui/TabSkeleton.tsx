@@ -74,12 +74,11 @@ function TabSkeleton({ tab, pulses }: { tab: TabName; pulses: boolean }) {
           ))}
         </View>
       ) : tab === 'progress' ? (
-        <View style={{ gap: t.space.sm }}>
-          {label}
-          <View style={{ flexDirection: 'row', gap: t.space.md, overflow: 'hidden' }}>
-            {block('78%', 170)}
-            {block('78%', 170)}
-          </View>
+        // The range, the weeks and the lifts.
+        <View style={{ gap: t.space.md }}>
+          {block('100%', 44, t.radius.pill)}
+          {block('100%', 340)}
+          {section(<>{label}{block('100%', 190)}</>)}
         </View>
       ) : tab === 'network' ? (
         // The week's board and a post; the search row above is there at once.

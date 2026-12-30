@@ -1,13 +1,14 @@
 /**
- * The Progress tab's Together section (lifestyle B-5, S-6, 2.9): the lifts the user chose to follow,
- * kept on this phone (a display choice, like a chart range, so no account column and no agent write),
- * and each one's estimated 1-rep max per session from the same performance series the exercise page
- * draws, with the body weight each workout used.
+ * The lifts Progress follows (lifestyle B-5, S-6, ADR 0093): the ones the user picked, kept on this phone (a display
+ * choice, like a chart range, so no account column and no agent write); until they pick, the ones they train most.
+ * Each has its estimated 1-rep max per session from the same performance series the exercise page draws, in the unit
+ * that exercise shows, and the body weight each workout used.
  */
-import { exerciseSeries, progressKind, relativeSeries, type LiftPoint, type Workout } from '@swole/shared';
+import { addDays, compareInstants, dayNumber, exerciseSeries, progressKind, relativeSeries, type LiftPoint, type ResolvedUnits, type Workout, type WorkoutExercise } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { dayOfAt } from '../body/format';
 import type { ExerciseLibrary } from '../exercises/library';
+import { perfValueText } from '../performance/present';
 import { lookupFacts, type FactsLibrary } from '../performance/records';
 import { workoutsWith } from '../workout/read';
 
@@ -38,36 +39,77 @@ export function liftCandidates(engine: Engine, library: Pick<ExerciseLibrary, 'g
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** How many lifts show, and over how many days they are the most trained, until the user picks. */
+const MOST_TRAINED = { lifts: 3, days: 84 };
+
+/** The lifts trained in the most workouts lately, the most first. */
+export function mostTrained(engine: Engine, library: Pick<ExerciseLibrary, 'get'>, today: string): string[] {
+  return engine.sql
+    .getAllSync<{ exercise_id: string }>(
+      `SELECT e.exercise_id, count(DISTINCT w.id) AS n, max(w.started_at) AS latest FROM workout_exercises e JOIN workouts w ON w.owner_id = e.owner_id AND w.id = e.workout_id
+        WHERE e.owner_id = ? AND w.ended_at IS NOT NULL AND w.day > ? GROUP BY e.exercise_id ORDER BY n DESC, latest DESC, e.exercise_id`,
+      engine.owner,
+      addDays(today, -MOST_TRAINED.days),
+    )
+    .map((r) => r.exercise_id)
+    .filter((id) => {
+      const e = library.get(id);
+      return !!e && progressKind(e) === 'e1rm';
+    })
+    .slice(0, MOST_TRAINED.lifts);
+}
+
 export interface LiftView {
   id: string;
   name: string;
+  /** The units this exercise was last shown in (its own kg or lb). */
+  display: WorkoutExercise['display'];
   /** Each session's best e1RM, kg, oldest first. */
   points: LiftPoint[];
   /** The same divided by the body weight that workout used (sessions without one left out). */
   relative: LiftPoint[];
 }
 
-/** One chosen lift's series from the whole log (a missing exercise shows by id with no points). */
-export function liftView(id: string, workouts: readonly Workout[], library: FactsLibrary): LiftView {
-  const e1rm = exerciseSeries(workouts, id, lookupFacts(library), null, library.counted()).find((s) => s.metric === 'e1rm');
+/** One lift's series from the whole log. `massKg`: the body weight for a workout that has none of its own, as on the exercise page. */
+export function liftView(id: string, workouts: readonly Workout[], library: FactsLibrary, massKg: number | null): LiftView {
+  const e1rm = exerciseSeries(workouts, id, lookupFacts(library), massKg, library.counted()).find((s) => s.metric === 'e1rm');
   const points = (e1rm?.points ?? []).map((p) => ({ workoutId: p.workoutId, at: p.at, value: p.value }));
   const mass = new Map(workouts.map((w) => [w.id, w.bodyMassKg ?? null]));
-  return { id, name: library.get(id)?.name ?? id, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
+  const latest = [...workouts].sort((a, b) => compareInstants(b.startedAt, a.startedAt))[0];
+  return { id, name: library.get(id)?.name ?? id, display: latest?.exercises.find((e) => e.exerciseId === id)?.display ?? {}, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
 }
 
-/** The chosen lifts' views and every session that had one of them (its day for the night before). */
-export function liftsOf(engine: Engine, library: FactsLibrary, ids: readonly string[]): { lifts: LiftView[]; sessions: { workoutId: string; day: string }[] } {
+/** The lifts' views and every session that had one of them (its day for the night before). */
+export function liftsOf(engine: Engine, library: FactsLibrary, ids: readonly string[], massKg: number | null): { lifts: LiftView[]; sessions: { workoutId: string; day: string }[] } {
   const sessions = new Map<string, string>();
   const lifts = ids.map((id) => {
     const workouts = workoutsWith(engine, id);
     for (const w of workouts) sessions.set(w.id, dayOfAt(w.startedAt));
-    return liftView(id, workouts, library);
+    return liftView(id, workouts, library, massKg);
   });
   return { lifts, sessions: [...sessions].map(([workoutId, day]) => ({ workoutId, day })) };
 }
 
-/** The Progress tab's ranges (2.9): four and twelve whole weeks, within the reads' 92-day limit. */
-export const PROGRESS_RANGES = [
-  { days: 28, label: '4 weeks' },
-  { days: 84, label: '12 weeks' },
-] as const;
+/** The points on the days from `from` to `to`. */
+export const inRange = (points: readonly LiftPoint[], from: string, to: string) =>
+  points.filter((p) => {
+    const d = dayOfAt(p.at);
+    return d >= from && d <= to;
+  });
+
+/** Points as a time chart takes them: by the number of their day. */
+export const onDays = (points: readonly LiftPoint[]) => points.map((p) => ({ x: dayNumber(dayOfAt(p.at)), y: p.value }));
+
+/** A lift's estimated 1-rep max in the unit its exercise shows. */
+export const liftText = (l: Pick<LiftView, 'display'>, kg: number, units: ResolvedUnits) => perfValueText('e1rm', kg, units, l);
+
+/** How far it moved from the first to the last of these sessions ("+6 kg"), or null with fewer than two. */
+export function movedLift(l: Pick<LiftView, 'display'>, points: readonly LiftPoint[], units: ResolvedUnits): string | null {
+  if (points.length < 2) return null;
+  const by = points[points.length - 1]!.value - points[0]!.value;
+  const text = liftText(l, Math.abs(by), units);
+  return text === liftText(l, 0, units) ? 'No change' : `${by > 0 ? '+' : '−'}${text}`;
+}
+
+/** Strength against body weight (B-5). */
+export const relativeText = (r: number) => `${(Math.round(r * 100) / 100).toFixed(2)} × body weight`;

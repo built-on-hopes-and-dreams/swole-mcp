@@ -140,6 +140,11 @@ await use(async () => {
   picture('library-scrolled-from-a-card');
   if (words() === cards) faults.push('Library did not scroll from a card');
   await show('progress', '/progress');
+  await show('lift', '/progress/lift?id=cat-bench');
+  await show('food-trends', '/diet/trends');
+  await show('sleep-trends', '/sleep/trends');
+  await show('steps', '/diet/steps');
+  await show('weight', '/body');
   await show('lifestyle', '/lifestyle');
   await show('network', '/network');
   await show('sleep-log', '/sleep/log');

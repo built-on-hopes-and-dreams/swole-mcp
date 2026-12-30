@@ -1,19 +1,19 @@
 # Diet (food, water, targets)
 
-**Status:** in progress (P2-B screens done; reminders, background stacks, Progress and dashboard marks are P2-D)
+**Status:** in progress (P2-B screens done; reminders, background stacks and dashboard marks are P2-D)
 **Owner area:** mobile, shared
 
 ## What
 Log food fast (search in English, Indian names and Hinglish, recents, frequent per meal, saved meals, stacks, quick add, Describe in words, barcode and label scan), see the day against targets with every nutrient, set targets with the calculator, log water, mark fasting days, and undo anything.
 
 ## Where
-- mobile routes `apps/mobile/src/app/(app)/(main)/diet/`: `day` (Food day), `log` (Log food), `portion`, `quick`, `entry` (drawers), `food` (food/recipe/supplement editor), `meals`/`meal`, `stacks`/`stack`, `targets`, `describe`, `scan`; `profile/lifestyle`, `profile/meal-slots`; the tab `(tabs)/lifestyle.tsx`.
-- mobile features `apps/mobile/src/features/diet/`: `hooks.ts` (reads), `actions.ts` (Undo), `lists.ts`, `search.ts`, `tray.ts`/`TrayBar.tsx`, `entryActions.ts`, `menus.tsx`, `DayParts.tsx`, `FoodCard.tsx`, `ProposedPlans.tsx`, `autoStacks.ts`, `describe.ts`, `openFoodFacts.ts`, `labelRows.ts`, `foodDraft.ts`, `ReportSheet.tsx`, `useFoodMeaning.ts` (meaning search); `data/foodSearch.ts` and `data/foodMeaning.ts` (the pack's search, by words and by meaning).
+- mobile routes `apps/mobile/src/app/(app)/(main)/diet/`: `day` (Food day), `log` (Log food), `portion`, `quick`, `entry` (drawers), `food` (food/recipe/supplement editor), `meals`/`meal`, `stacks`/`stack`, `targets`, `describe`, `scan`, `trends` (weeks of food and nutrients), `steps` (weeks of steps); `profile/lifestyle`, `profile/meal-slots`; the tab `(tabs)/lifestyle.tsx`.
+- mobile features `apps/mobile/src/features/diet/`: `hooks.ts` (reads), `actions.ts` (Undo), `lists.ts`, `search.ts`, `tray.ts`/`TrayBar.tsx`, `entryActions.ts`, `menus.tsx`, `DayParts.tsx`, `FoodCard.tsx`, `ProposedPlans.tsx`, `autoStacks.ts`, `describe.ts`, `openFoodFacts.ts`, `labelRows.ts`, `foodDraft.ts`, `ReportSheet.tsx`, `FoodTrends.tsx`/`useFoodWeeks.ts`, `useFoodMeaning.ts` (meaning search); `data/foodSearch.ts` and `data/foodMeaning.ts` (the pack's search, by words and by meaning).
 - native `apps/mobile/modules/label-text` (ML Kit text recognition, bundled model).
 - shared: `commands/diet.ts`, `diet/*` (targets, totals, search, label parser), `assistant.ts` (Describe job).
 
 ## Decisions
-- ADR 0052 (units, energy in J), 0053 (food pack), 0055 (the screens and their departures).
+- ADR 0052 (units, energy in J), 0053 (food pack), 0055 (the screens and their departures), 0093 (trends live here, not in Progress).
 
 ## Gotchas
 - Dialog sheets render outside the user scope and the keypad: pass the engine in; use a drawer route for keypad fields.

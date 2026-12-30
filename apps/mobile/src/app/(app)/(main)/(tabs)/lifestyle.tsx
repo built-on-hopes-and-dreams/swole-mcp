@@ -38,7 +38,7 @@ export default function Lifestyle() {
   return (
     <TabScreen tab="lifestyle">
       {/* First use asks for the health-data consent (DPDP); the day shows once it is given. */}
-      <HealthDataGate without={<View style={{ marginTop: t.space.lg }}><TileGrid tiles={[{ key: 'measure', glyph: 'ruler', title: 'Weight and height', onPress: () => router.push('/body/measure') }]} /></View>}>
+      <HealthDataGate without={<View style={{ marginTop: t.space.lg }}><TileGrid tiles={[{ key: 'measure', glyph: 'ruler', title: 'Weight and height', onPress: () => router.push('/body/measure') }, { key: 'trend', glyph: 'tab.progress', title: 'Weight trend', onPress: () => router.push('/body') }]} /></View>}>
         <LifestyleDay />
       </HealthDataGate>
     </TabScreen>
@@ -116,7 +116,7 @@ function LifestyleDay() {
       ) : (
         <Skeleton width="100%" height={t.size.skeleton.card} />
       )}
-      <StepsLine steps={food?.steps ?? null} target={settings?.stepTarget ?? null} onLink={linkSteps} />
+      <StepsLine steps={food?.steps ?? null} target={settings?.stepTarget ?? null} onLink={linkSteps} onOpen={() => router.push('/diet/steps')} />
     </View>
   );
 }

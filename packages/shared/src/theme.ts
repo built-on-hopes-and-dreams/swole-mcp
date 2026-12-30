@@ -179,8 +179,12 @@ export interface ThemeTokens {
     chart: number;
     /** The least width two small stats need beside a large figure; with less they go under it. */
     statsBeside: number;
-    /** Height of a small chart drawn beside others (the Progress tab's measurement small multiples). */
+    /** Height of a small chart beside or under another. */
     chartSmall: number;
+    /** The most a week's bar is wide, so four weeks are bars and not blocks. */
+    barMost: number;
+    /** A trend line in a row of a list: its width and height. */
+    rowTrend: { width: number; height: number };
     /** Height of a night's stage chart (the hypnogram). */
     hypnogram: number;
     /** Height of a measurement site's picture. */

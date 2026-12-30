@@ -1,0 +1,29 @@
+# 0093 — Progress is training; each Lifestyle subject keeps its own trends
+
+**Date:** 2026-12-30 · **Status:** accepted · **Changes:** 0045 (the Workouts shelf in Progress), 0057 (Progress' five sections)
+
+## Context
+"progress tab should be improved, separation of concerns, and compacted. its too cluttered and faulty" (the user).
+Progress was one page of five subjects (training, body, diet, sleep, and lifts beside both) under a shelf of workouts, with up to fifteen charts, all drawn at once and all waiting for the slowest read. The same weight chart stood in it and on the Weight page, and once more under
+every lift. Food, sleep and steps showed there before, and after, the health-data consent that the Lifestyle tab asks for. Its figures disagreed with the rest of the app: see Faults.
+
+## Decision
+- **One subject, one place.** Progress shows training over 4 or 12 weeks: the weeks, the lifts, the muscles, the latest workouts. Weight, body fat, measurements and photos are the Weight page's; food's weeks are Food > Trends, sleep's (with how the lifts went after short nights) Sleep > See weeks,
+  steps' the Steps card. Lifestyle's tab stays the day, and its consent now stands before all of them.
+- **One chart a subject.** `features/trends/WeeksCard`: the figures over the whole range in a row, the tapped one drawn by week, the tapped bar said in words. Training, food, sleep and steps use it, with the one range switch (`useTrendRange`).
+- **Detail on demand.** A lift is a row (its 1-rep max now, how far it moved, its line, its share of body weight); its charts are its own page. Muscle groups are the first five, then all.
+- **Until lifts are picked, the three most trained in 12 weeks are followed.** Asking someone to choose before showing anything left the part empty for everyone who had not found it.
+- **Nothing logged is one line,** never a chart with nothing in it.
+- **Charts say when and how much.** `ui/axis` gives the values the width they need, and time charts carry their first and last day.
+
+## Faults this ends
+- PRs were counted per record: a set that beat three bests was three "medals" here and one PR on its card. `weeklyTraining` counts achievements.
+- A workout with no body weight of its own had its bodyweight sets left out here, and counted with the latest weight on its card and Home. Lifts likewise, and they ignored the exercise's own kg or lb.
+- "Since maintenance" named the phase over the change of the range when the phase began before the range.
+- A day's weight trend depended on the range asked for, since the average began 14 days before it. It now reads 90 days before (`BODY.trendLeadDays`), after which what is older weighs under 0.01%.
+- Today's steps so far pulled the week's daily mean down.
+- The muscle bars drew the top group's share as a target reached.
+
+## Consequences
+- `list_body`'s trend changes slightly at the start of a range, for agents too: the API and the app must both have it.
+- A person looking for weight or food in Progress finds them under Lifestyle; What's new says so.

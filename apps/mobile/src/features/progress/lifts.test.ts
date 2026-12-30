@@ -1,14 +1,14 @@
-// The Together section's reads: the lifts to pick from (finished, with an e1RM), the phone-local
-// choice in order, and each lift's e1RM per session with relative strength only where the workout
+// The lifts Progress follows: the ones to pick from (finished, with an e1RM), the phone-local choice in order, the
+// most trained until the user picks, and each lift's e1RM per session with relative strength only where the workout
 // had a body weight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { exerciseSchema, type Exercise } from '@swole/shared';
+import { exerciseSchema, resolveUnits, type Exercise } from '@swole/shared';
 import { testEngine } from '../../../test/node-sqlite';
 import { bundledExerciseRelease } from '../../data/catalog';
 import type { Engine } from '../../data/engine';
 import { createExerciseLibrary } from '../exercises/library';
-import { chosenLifts, liftCandidates, liftsOf, toggleLift } from './lifts';
+import { chosenLifts, inRange, liftCandidates, liftText, liftsOf, mostTrained, movedLift, toggleLift } from './lifts';
 
 const ME = '00000000-0000-4000-8000-000000000071';
 let clock = Date.parse('2026-12-01T10:00:00.000Z');
@@ -48,10 +48,30 @@ test('each lift’s e1RM per session; relative strength only where the workout h
   const { engine, library } = setup();
   await log(engine, 'cat-bench', { load: 60, reps: 5 }, 80);
   await log(engine, 'cat-bench', { load: 70, reps: 1 }, null);
-  const { lifts, sessions } = liftsOf(engine, library, ['cat-bench']);
+  const { lifts, sessions } = liftsOf(engine, library, ['cat-bench'], null);
   assert.equal(lifts[0]!.points.length, 2);
   assert.equal(lifts[0]!.points[0]!.value, 70, '60 kg × 5 is 70 kg e1RM');
   assert.deepEqual(lifts[0]!.relative.map((p) => p.value), [70 / 80]);
   assert.equal(sessions.length, 2);
   assert.match(sessions[0]!.day, /^2026-12-0\d$/);
+});
+
+test('until the user picks, the lifts trained in the most workouts of the last 12 weeks; never one with no 1-rep max', async () => {
+  const { engine, library } = setup();
+  assert.deepEqual(mostTrained(engine, library, '2026-12-02'), []);
+  await log(engine, 'cat-bench', { load: 60, reps: 5 }, null);
+  for (let i = 0; i < 2; i++) await log(engine, 'cat-squat', { load: 100, reps: 5 }, null);
+  for (let i = 0; i < 3; i++) await log(engine, 'cat-plank', { duration: 60 }, null);
+  assert.deepEqual(mostTrained(engine, library, '2026-12-03'), ['cat-squat', 'cat-bench']);
+  assert.deepEqual(mostTrained(engine, library, '2027-06-01'), [], 'long ago is not lately');
+});
+
+test('a lift reads in the unit its exercise shows, and moves from the first session of the range to the last', () => {
+  const units = resolveUnits({ system: 'metric', custom: {} });
+  const at = (d: number, value: number) => ({ workoutId: `w${d}`, at: `2026-12-0${d}T10:00:00.000Z`, value });
+  const points = [at(1, 90), at(4, 100), at(6, 104)];
+  assert.equal(movedLift({ display: {} }, inRange(points, '2026-12-03', '2026-12-08'), units), '+4 kg');
+  assert.equal(movedLift({ display: {} }, inRange(points, '2026-12-06', '2026-12-08'), units), null, 'one session has not moved');
+  assert.equal(movedLift({ display: {} }, [at(1, 100), at(2, 100)], units), 'No change');
+  assert.match(liftText({ display: { load: 'lb' } }, 100, units), /^220(\.5)? lb$/);
 });
