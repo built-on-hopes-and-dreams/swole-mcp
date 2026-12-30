@@ -50,6 +50,7 @@ test('each lift’s e1RM per session; relative strength only where the workout h
   await log(engine, 'cat-bench', { load: 70, reps: 1 }, null);
   const { lifts, sessions } = liftsOf(engine, library, ['cat-bench'], null);
   assert.equal(lifts[0]!.points.length, 2);
+  assert.equal(lifts[0]!.name, 'Bench', 'as the library names it, not the id logged');
   assert.equal(lifts[0]!.points[0]!.value, 70, '60 kg × 5 is 70 kg e1RM');
   assert.deepEqual(lifts[0]!.relative.map((p) => p.value), [70 / 80]);
   assert.equal(sessions.length, 2);

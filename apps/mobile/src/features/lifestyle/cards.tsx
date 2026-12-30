@@ -136,7 +136,7 @@ export function StepsLine({ steps, target, onLink, onOpen }: { steps: number | n
         title="Steps"
         aside={
           steps == null && onLink ? (
-            <View style={{ flexDirection: 'row', gap: t.space.md }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', flexShrink: 1, justifyContent: 'flex-end', columnGap: t.space.md }}>
               <TextButton label="Weeks" accessibilityLabel="Steps by week" onPress={onOpen} />
               <TextButton label="Link steps" onPress={onLink} />
             </View>

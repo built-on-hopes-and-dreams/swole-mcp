@@ -70,13 +70,13 @@ export interface LiftView {
   relative: LiftPoint[];
 }
 
-/** One lift's series from the whole log (at least one workout), named as it was last logged. `massKg`: the body weight for a workout that has none of its own, as on the exercise page. */
+/** One lift's series from the whole log (at least one workout), named as the library names it now, or as it was last logged if the library no longer has it. `massKg`: the body weight for a workout that has none of its own, as on the exercise page. */
 export function liftView(id: string, workouts: readonly Workout[], library: FactsLibrary, massKg: number | null): LiftView {
   const e1rm = exerciseSeries(workouts, id, lookupFacts(library), massKg, library.counted()).find((s) => s.metric === 'e1rm');
   const points = (e1rm?.points ?? []).map((p) => ({ workoutId: p.workoutId, at: p.at, value: p.value }));
   const mass = new Map(workouts.map((w) => [w.id, w.bodyMassKg ?? null]));
   const logged = [...workouts].sort((a, b) => compareInstants(b.startedAt, a.startedAt))[0]!.exercises.find((e) => e.exerciseId === id)!;
-  return { id, name: logged.name, display: logged.display, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
+  return { id, name: library.get(id)?.name ?? logged.name, display: logged.display, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
 }
 
 /** The views of the lifts that have a finished workout, and every session that had one of them (its day for the night before). */

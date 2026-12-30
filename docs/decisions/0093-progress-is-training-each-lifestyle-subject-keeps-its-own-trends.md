@@ -14,7 +14,7 @@ every lift. Food, sleep and steps showed there before, and after, the health-dat
 - **Detail on demand.** A lift is a row (its 1-rep max now, how far it moved, its line, its share of body weight); its charts are its own page. Muscle groups are the first five, then all.
 - **Until lifts are picked, the three most trained in 12 weeks are followed.** Asking someone to choose before showing anything left the part empty for everyone who had not found it.
 - **Nothing logged is one line,** never a chart with nothing in it.
-- **Without the health-data consent** the Weight page shows weight alone (0073), plus what was logged before a withdrawal, to see and to delete; nothing that would be refused is offered.
+- **Without the health-data consent** the Weight page shows weight alone (0073), and nothing that would be refused; what was logged before a withdrawal is exported or erased in Your data, as before, and photos stay reachable.
 - The line of photo days is gone: Progress photos on the Weight page names the latest day and opens the timeline.
 - **Charts say when and how much.** `ui/axis` gives the values the width they need, and time charts carry their first and last day.
 
