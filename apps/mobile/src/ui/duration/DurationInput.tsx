@@ -50,7 +50,8 @@ export function DurationInput({
   const [initial] = useState(value);
 
   const pick = (sec: number) => {
-    ref.current?.setValue(splitSec(sec), { animated: true });
+    // At once: wheels on their way would report every step they pass, and Start takes what shows.
+    ref.current?.setValue(splitSec(sec), { animated: false });
     onChange(sec);
   };
 

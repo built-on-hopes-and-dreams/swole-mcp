@@ -111,7 +111,7 @@ export function LiveTimerSheet({ workoutId, active, onClose }: { workoutId: stri
       </View>
       <ProgressFrame progress={ring.progress} base={ring.lapped} color={v.color} trackColor={t.colors.line} radius={110} stroke={6} gap={0}>
         <View style={{ width: 220, height: 220, alignItems: 'center', justifyContent: 'center' }}>
-          <Display size={v.text.length > 8 ? 36 : v.text.length > 5 ? 44 : 56} tabular style={{ color: v.finished ? v.color : t.colors.ink }}>
+          <Display size={v.text.length > 8 ? 36 : v.text.length > 5 ? 44 : 56} tabular numberOfLines={1} adjustsFontSizeToFit style={{ color: v.finished ? v.color : t.colors.ink }}>
             {v.text}
           </Display>
           {under ? <Label tone={v.ready ? 'accent' : 'muted'}>{under}</Label> : null}
