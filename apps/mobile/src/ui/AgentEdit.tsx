@@ -15,7 +15,7 @@ import Animated, {
 import { FLASH_MS, tagHolder, touches, type FieldMark, type LiveEdit } from '../data/marks';
 import { useTheme } from '../theme/ThemeProvider';
 import { usePlace } from './FormGroup';
-import { accentFill, glow } from './energy';
+import { accentFill, glow, litOver } from './energy';
 import { Label } from './Text';
 
 /**
@@ -232,18 +232,7 @@ function Glow({ on, change, radius }: { on: boolean; change: number; radius?: nu
     <Animated.View
       pointerEvents="none"
       style={[
-        {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: t.colors.accentSoft,
-          borderWidth: t.effects.stroke,
-          borderColor: t.colors.accent,
-          borderRadius: radius ?? t.radius.sm,
-          ...glow(t, 'md'),
-        },
+        { ...litOver(t, radius ?? t.radius.sm), ...glow(t, 'md') },
         style,
       ]}
     />

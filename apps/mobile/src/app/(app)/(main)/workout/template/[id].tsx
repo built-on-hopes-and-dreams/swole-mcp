@@ -1,10 +1,11 @@
+import { EditAndMore } from '../../../../../ui/EditAndMore';
+import { LivePage } from '../../../../../features/live/LivePage';
 import { setCount } from '@swole/shared';
 import { useMemo } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLiveMarkView } from '../../../../../data/useMarks';
-import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
+import { LiveMark } from '../../../../../ui/AgentEdit';
 import { TEMPLATE } from '../../../../../features/live/fields';
 import { useProfile } from '../../../../../features/profile/data';
 import { asPlanned, planSummary } from '../../../../../features/templates/format';
@@ -18,11 +19,10 @@ import { WorkoutList, workoutDate } from '../../../../../features/workout/Workou
 import { useTransitionReady } from '../../../../../lib/useTransitionReady';
 import { useUserScope } from '../../../../../user/UserScope';
 import { useTheme } from '../../../../../theme/ThemeProvider';
-import { GhostButton, PrimaryButton } from '../../../../../ui/Button';
+import { PrimaryButton } from '../../../../../ui/Button';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
 import { pageEdge } from '../../../../../ui/page';
 import { PageNote } from '../../../../../ui/PageNote';
-import { useAnchoredPicker } from '../../../../../ui/picker/useAnchoredPicker';
 import { notSaved } from '../../../../../ui/notice/notSaved';
 import { Screen } from '../../../../../ui/Screen';
 import { StatStrip } from '../../../../../ui/StatStrip';
@@ -45,12 +45,10 @@ export default function TemplateSummary() {
   const { profile, units } = useProfile();
   const { templates, marks } = useUserScope();
   const agent = useLiveMarkView(marks, 'templates', id);
-  const insets = useSafeAreaInsets();
   const actions = useWorkoutActions();
   const running = useRunningWorkout();
   const openEditor = useOpenTemplateEditor();
   const dialog = useDialog();
-  const more = useAnchoredPicker();
   const { openIds, toggle } = usePlanCards(() => []);
   const planned = useMemo(() => (found ? asPlanned(found.template.exercises, found.template.updatedAt) : null), [found]);
 
@@ -97,8 +95,7 @@ export default function TemplateSummary() {
   );
 
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="template" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={tpl.name} mark={TEMPLATE.name} footer={footer}>
+    <LivePage agent={agent} what="template" title={tpl.name} mark={TEMPLATE.name} footer={footer}>
         <LiveMark field={TEMPLATE.note}>
           <PageNote>{[deleted ? 'Deleted template' : '', tpl.note].filter(Boolean).join(' · ')}</PageNote>
         </LiveMark>
@@ -112,26 +109,16 @@ export default function TemplateSummary() {
         />
         </Card>
         {deleted ? null : (
-          <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.md }}>
-            <GhostButton label="Edit" glyph="note" onPress={() => void openEditor(tpl.id)} style={{ flex: 1 }} />
-            <View ref={more.ref} collapsable={false} style={{ flex: 1 }}>
-              <GhostButton
-                label="More"
-                glyph="more"
-                onPress={() =>
-                  more.open<'duplicate' | 'delete'>({
-                    label: 'Template',
-                    options: [
-                      { value: 'duplicate', label: 'Duplicate' },
-                      { value: 'delete', label: 'Delete' },
-                    ],
-                    tone: { delete: 'danger' },
-                    onSelect: (v) => (v === 'delete' ? void remove() : duplicate()),
-                  })
-                }
-              />
-            </View>
-          </View>
+          <EditAndMore<'duplicate' | 'delete'>
+            onEdit={() => void openEditor(tpl.id)}
+            label="Template"
+            options={[
+              { value: 'duplicate', label: 'Duplicate' },
+              { value: 'delete', label: 'Delete' },
+            ]}
+            tone={{ delete: 'danger' }}
+            onSelect={(v) => void (v === 'delete' ? remove() : duplicate())}
+          />
         )}
 
         {/* Overview before the detail, as in a workout: the box sits high, never half under the Start bar. */}
@@ -153,7 +140,6 @@ export default function TemplateSummary() {
           <Label>Done from this template</Label>
           {history.length === 0 ? <Body tone="muted">Not yet. Workouts you start from it show here.</Body> : <WorkoutList workouts={history} />}
         </View>
-      </Screen>
-    </AgentEditScope>
+    </LivePage>
   );
 }

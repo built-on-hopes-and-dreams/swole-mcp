@@ -56,7 +56,6 @@ export default function ProgressionScreen() {
 const isWorking = (id: SetTypeId) => (WORKING_SET_TYPES as readonly SetTypeId[]).includes(id);
 
 function Editor({ ex, saved, display, first }: { ex: LibraryExercise; saved: Progression | null; display: Partial<Record<string, UnitId>>; first: RuleForm }) {
-  const t = useTheme();
   const dialog = useDialog();
   const { units } = useProfile();
   const { engine, library } = useUserScope();

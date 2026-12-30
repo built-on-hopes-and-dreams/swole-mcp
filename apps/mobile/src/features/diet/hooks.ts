@@ -5,10 +5,11 @@
  */
 import { useMemo } from 'react';
 import { CATALOGUE_ACCOUNT, foodOwner, type Food, type LifestyleSettings } from '@swole/shared';
-import { useAggregate } from '../../data/hooks';
+import { useAggregate, useLocal } from '../../data/hooks';
 import { useQuery } from '../../data/query';
 import { useProfile } from '../profile/data';
 import { useUserScope } from '../../user/UserScope';
+import { useShownDay } from './days';
 import { dietUnits, type DietUnits } from './format';
 import { useSettingsOf } from './settings';
 
@@ -47,3 +48,15 @@ export function useFood(id: string | null): { value: Food; root: Record<string, 
 }
 
 export const isCatalogueFood = (id: string) => foodOwner('', id) === CATALOGUE_ACCOUNT;
+
+/** The day being shown with its food and plans, for the pages about it (Lifestyle, the Food day). */
+export function useShownFood() {
+  const day = useShownDay();
+  return { day, units: useDietUnits(), hide: useHideNumbers(), food: useFoodDay(day).data, plans: useNutritionPlans(day).data };
+}
+
+/** The user's saved meals by name. */
+export function useSavedMeals() {
+  const { engine } = useUserScope();
+  return useLocal(engine, ['saved_meals', 'saved_meal_items'], () => engine.aggregates('saved_meal', { archived_at: null }, [['name', 'asc']]).map((x) => x.value), []);
+}

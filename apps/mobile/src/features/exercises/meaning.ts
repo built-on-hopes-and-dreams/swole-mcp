@@ -4,13 +4,15 @@ import {
   cosine,
   exerciseSearchText,
   packVector,
-  packedVectorSchema,
   textHash,
   unpackVector,
   type VectorPack,
 } from '@swole/shared';
 import type { SqlDb } from '../../data/sqlite';
+import { cosines, readVector, type Embedder } from '../../data/vectors';
 import type { LibraryExercise } from './library';
+
+export type { Embedder };
 
 /**
  * Meaning search, layer 2 (ADR 0027). Catalogue vectors come from the server, made with the same
@@ -18,13 +20,6 @@ import type { LibraryExercise } from './library';
  * the user's own exercises (`exercise_vectors`). Everything here is plain code over vectors, so it
  * is tested without the model; the model itself sits behind `Embedder`.
  */
-
-/** The on-device model, whatever runs it. */
-export interface Embedder {
-  /** Which model file: vectors from another model are never mixed in. */
-  readonly model: string;
-  embed: (text: string) => Promise<Float32Array>;
-}
 
 /**
  * One model call at a time. The native model runs one forward pass at once, and the query box and
@@ -68,14 +63,6 @@ export interface MeaningStore {
   save: (exercise: LibraryExercise, vector: ArrayLike<number>) => void;
 }
 
-const unit = (v: Float32Array): Float32Array => {
-  let n = 0;
-  for (let i = 0; i < v.length; i++) n += v[i]! * v[i]!;
-  n = Math.sqrt(n);
-  if (n > 0) for (let i = 0; i < v.length; i++) v[i]! /= n;
-  return v;
-};
-
 /**
  * `src`: the user's file (its phone-only `exercise_vectors`, made here for own exercises) with the
  * attached catalogue (`cat.exercise_search_vectors`, shipped with the bundled release and with each
@@ -87,7 +74,7 @@ export function createMeaningStore(src: { sql: SqlDb; catalogRev: (domain: 'exer
   let rev = 0;
   /** One this app can't read throws (ADR 0031). */
   const read = (rows: readonly { exercise_id: string; text_hash: string; packed: unknown }[]) =>
-    new Map(rows.map((r) => [r.exercise_id, { hash: r.text_hash, v: unit(unpackVector(packedVectorSchema.parse(r.packed), EMBEDDING_MODEL.dims)) }]));
+    new Map(rows.map((r) => [r.exercise_id, { hash: r.text_hash, v: readVector(r.packed) }]));
 
   let shippedCache: { key: number; rows: Map<string, { hash: string; v: Float32Array }> } | null = null;
   const shippedRows = () => {
@@ -141,15 +128,8 @@ export function createMeaningStore(src: { sql: SqlDb; catalogRev: (domain: 'exer
       const index: MeaningIndex = {
         size: ids.length,
         scores: (query) => {
-          const q = unit(Float32Array.from(query as ArrayLike<number>));
-          const out = new Map<string, number>();
-          for (let i = 0; i < ids.length; i++) {
-            const v = vecs[i]!;
-            let dot = 0;
-            for (let j = 0; j < v.length; j++) dot += v[j]! * q[j]!;
-            out.set(ids[i]!, dot);
-          }
-          return out;
+          const all = cosines(query, vecs);
+          return new Map(ids.map((id, i) => [id, all[i]!]));
         },
       };
       cached = { items, key, index };

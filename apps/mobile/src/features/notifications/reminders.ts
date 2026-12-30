@@ -6,7 +6,8 @@ import { ROUTINE_TABLES, type RoutineStore } from '../routines/routines';
 import { TEMPLATE_TABLES, type TemplateStore } from '../templates/templates';
 import type { ActiveWorkoutStore } from '../workout/active';
 import { finishedRev } from '../workout/read';
-import { createClearGate, reminderDiff, reminderSig, staleShownReminders } from './reminderSync';
+import { oneAtATime, scheduleInStep } from './inStep';
+import { createClearGate, staleShownReminders } from './reminderSync';
 
 /** Running syncs, so sign-out can stop them and wait before it clears what they scheduled. */
 const syncs = new Set<() => Promise<void>>();
@@ -26,14 +27,9 @@ export function startReminderSync(o: { engine: Engine; routines: RoutineStore; t
   stop: () => void;
   sync: () => void;
 } {
-  let stopped = false;
-  let running: Promise<void> | null = null;
-  let again = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  const run = async () => {
+  const run = async (stopped: () => boolean) => {
     await afterSignOutClear();
-    if (stopped) return;
+    if (stopped()) return;
     const live = o.routines.live();
     const done = o.routines.doneByRoutine(live);
     const inProgress = o.active.getState().workout?.scheduled ?? null;
@@ -45,44 +41,9 @@ export function startReminderSync(o: { engine: Engine; routines: RoutineStore; t
       inProgress,
     });
     await dismissStale(new Set(live.map((r) => r.id)), done, inProgress);
-    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-    const { cancel, schedule } = reminderDiff(
-      scheduled.map((n) => ({ id: n.identifier, sig: typeof n.content.data?.sig === 'string' ? n.content.data.sig : null })),
-      planned,
-      ROUTINE_REMINDER_PREFIX,
-    );
-    if (stopped) return;
-    await Promise.all(cancel.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
-    for (const r of schedule) {
-      if (stopped) return;
-      await Notifications.scheduleNotificationAsync({
-        identifier: r.id,
-        content: { title: r.title, body: r.body, data: { path: notificationPath({ kind: 'routine', id: r.routineId }), sig: reminderSig(r) } },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.fireAt, channelId: NOTIFICATION_CHANNELS.reminders.id },
-      });
-    }
+    await scheduleInStep({ prefix: ROUTINE_REMINDER_PREFIX, channelId: NOTIFICATION_CHANNELS.reminders.id, planned, path: (r) => notificationPath({ kind: 'routine', id: r.routineId }), stopped });
   };
-  // One run at a time; changes during a run get one more run after it.
-  const sync = () => {
-    if (stopped) return;
-    if (running) {
-      again = true;
-      return;
-    }
-    running = run()
-      .catch((e) => console.warn('reminders: sync failed', e))
-      .finally(() => {
-        running = null;
-        if (again) {
-          again = false;
-          sync();
-        }
-      });
-  };
-  const soon = () => {
-    clearTimeout(timer);
-    timer = setTimeout(sync, 800);
-  };
+  const { sync, soon, stop } = oneAtATime('reminders', run);
 
   void ensureReminderChannel().then(sync);
   let seen = finishedRev(o.engine);
@@ -108,12 +69,10 @@ export function startReminderSync(o: { engine: Engine; routines: RoutineStore; t
   });
 
   const halt = () => {
-    stopped = true;
-    clearTimeout(timer);
     subs.forEach((s) => (typeof s === 'function' ? s() : s.remove()));
     unsubActive();
     syncs.delete(halt);
-    return running ?? Promise.resolve();
+    return stop();
   };
   syncs.add(halt);
   return { sync, stop: () => void halt() };

@@ -4,6 +4,19 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSprin
 import { withAlpha } from '@swole/shared';
 import type { Theme } from '../theme/ThemeProvider';
 
+/** Laid over a part to light it: an agent's change, a key under the finger. */
+export const litOver = (t: Theme, radius: number): ViewStyle => ({
+  position: 'absolute',
+  top: 0,
+  left: 0,
+  right: 0,
+  bottom: 0,
+  backgroundColor: t.colors.accentSoft,
+  borderWidth: t.effects.stroke,
+  borderColor: t.colors.accent,
+  borderRadius: radius,
+});
+
 /**
  * The kit's shared energy effects (ADR 0032), so every lit thing looks the same: the accent
  * gradient, the glow it throws, and the spring a pressed control gives. Built on React Native's

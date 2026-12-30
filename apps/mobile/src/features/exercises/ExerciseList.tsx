@@ -1,3 +1,4 @@
+import { CATEGORY_OPTIONS, EQUIPMENT_OPTIONS } from './options';
 import { Medal, MEDAL_NAMES } from '../../ui/Medal';
 import { KeyboardSpace } from '../../ui/keyboard/KeyboardSpace';
 import { AgentAdding } from '../live/AgentAdding';
@@ -6,8 +7,6 @@ import { AgentRow } from '../live/AgentRow';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import {
-  CATEGORIES,
-  EQUIPMENT,
   MOVEMENT_PATTERNS,
   MUSCLE_TOP_LEVEL_GROUP_IDS,
   categoryLabel,
@@ -61,8 +60,6 @@ import {
 } from './search';
 
 const MUSCLE_OPTIONS = MUSCLE_TOP_LEVEL_GROUP_IDS.map((id) => ({ value: id, label: muscleGroup(id).label }));
-const EQUIPMENT_OPTIONS = EQUIPMENT.map((e) => ({ value: e.id, label: e.label }));
-const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.label }));
 const PATTERN_OPTIONS = MOVEMENT_PATTERNS.filter((p) => p.id !== 'other').map((p) => ({ value: p.id, label: p.label }));
 
 type Item = { kind: 'header'; key: string; title: string } | { kind: 'row'; key: string; ex: LibraryExercise; first: boolean; last: boolean };

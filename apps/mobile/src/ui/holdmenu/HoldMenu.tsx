@@ -1,8 +1,9 @@
+import { holdStart } from '../holdStart';
 import { FIXED_TEXT_MAX } from '../cellSize';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, type ComponentRef, type PropsWithChildren } from 'react';
 import { BackHandler, Pressable, StyleSheet, View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { withAlpha } from '@swole/shared';
@@ -126,12 +127,7 @@ export function HoldMenuTrigger<V extends string>({
 
   const pan = usePanGesture({
     enabled,
-    activateAfterLongPress: HOLD_MS,
-    onBegin: () => {
-      'worklet';
-      hold.value = 0;
-      hold.value = withDelay(FEEDBACK_DELAY_MS, withTiming(1, { duration: HOLD_MS - FEEDBACK_DELAY_MS, easing: Easing.linear }));
-    },
+    ...holdStart(hold, HOLD_MS, FEEDBACK_DELAY_MS),
     onActivate: () => {
       'worklet';
       cancelAnimation(hold);

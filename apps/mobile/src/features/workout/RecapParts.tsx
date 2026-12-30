@@ -67,10 +67,7 @@ export function Headline({
   const t = useTheme();
   return (
     <View accessible accessibilityLabel={[label, value, change ? `${change.text} versus ${change.when}` : null].filter(Boolean).join(', ')} style={{ gap: t.space.xs }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-        <Glyph name={glyph} size={t.type.kickerGlyph} color={t.colors.accent} />
-        <Kicker numberOfLines={1}>{label}</Kicker>
-      </View>
+      <BlockHead glyph={glyph} text={label} />
       <Figure size={t.type.hero} tone="accent" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={textGlow(t, 'sm')}>
         {value}
       </Figure>

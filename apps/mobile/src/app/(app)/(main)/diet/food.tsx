@@ -1,17 +1,15 @@
+import { FoodAdder, useFoodsOf } from '../../../../features/diet/FoodAdder';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { DIET, FOOD_SOURCES, HOUSEHOLD_MEASURES, foodOwner, recipeValues, type CommandOutput, type Food, type FoodKind, type NutrientId } from '@swole/shared';
+import { DIET, FOOD_SOURCES, HOUSEHOLD_MEASURES, recipeValues, type CommandOutput, type Food, type FoodKind, type NutrientId } from '@swole/shared';
 import { guarded, undoable } from '../../../../features/diet/actions';
 import { takeFoodDraft, type FoodDraft } from '../../../../features/diet/foodDraft';
-import { basisAmountText, basisCellUnit, basisToSI, grams, siToBasis, type DietUnits } from '../../../../features/diet/format';
+import { basisAmountText, basisCellUnit, basisToSI, siToBasis, type DietUnits } from '../../../../features/diet/format';
 import { useDietUnits, useFood, useHideNumbers } from '../../../../features/diet/hooks';
 import { EditorPage } from '../../../../features/live/LiveForm';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
-import { findFoods } from '../../../../features/diet/search';
-import { useFoodMeaning } from '../../../../features/diet/useFoodMeaning';
 import { MacroStrip, NutrientGroups } from '../../../../features/diet/NutrientGroups';
-import { today } from '../../../../features/diet/days';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { LiveMark } from '../../../../ui/AgentEdit';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
@@ -21,7 +19,6 @@ import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { ProblemText } from '../../../../ui/ProblemText';
 import { Screen } from '../../../../ui/Screen';
-import { SearchField } from '../../../../ui/SearchField';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { SelectField } from '../../../../ui/SelectField';
 import { Segmented } from '../../../../ui/Segmented';
@@ -113,7 +110,6 @@ export default function FoodEditor() {
 }
 
 function Editor({ own, version, copyOf, params }: { own: Food | null; version: string | null; copyOf: Food | null; params: { kind?: FoodKind; name?: string; draft?: string } }) {
-  const t = useTheme();
   const { engine } = useUserScope();
   const dialog = useDialog();
   const units = useDietUnits();
@@ -279,10 +275,7 @@ function Portions({ form, set, units }: { form: Form; set: SetField; units: Diet
 function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set: SetField; units: DietUnits; hide: boolean; tried: boolean; error: string | null }) {
   const t = useTheme();
   const { engine } = useUserScope();
-  const [q, setQ] = useState('');
-  const meaning = useFoodMeaning(q.trim().length >= DIET.pickerMinChars ? q : '');
-  const found = useMemo(() => (q.trim().length >= DIET.pickerMinChars ? findFoods(engine, q.trim(), today(), DIET.pickerResults, meaning) : []), [engine, q, meaning]);
-  const foods = useMemo(() => new Map(form.ingredients.map((i) => [i.foodId, engine.aggregate('food', { id: i.foodId }, { owner: foodOwner(engine.owner, i.foodId) })?.value ?? null])), [engine, form.ingredients]);
+  const foods = useFoodsOf(engine, form.ingredients);
   const preview = useMemo(() => {
     const ings = form.ingredients.flatMap((i) => {
       const f = foods.get(i.foodId);
@@ -292,7 +285,6 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
     if (form.cooked === 'yield' ? !form.yieldG : !form.servings) return null;
     return recipeValues(ings, form.cooked === 'yield' ? { yieldG: form.yieldG! } : { servings: form.servings! });
   }, [foods, form.ingredients, form.cooked, form.yieldG, form.servings]);
-  const g = (x: number | null | undefined) => (x == null ? '–' : grams(x));
   return (
     <LiveMark field={{ tbl: 'recipe_ingredients' }} style={{ gap: t.space.lg }}>
       <View style={{ gap: t.space.sm }}>
@@ -317,24 +309,13 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
             })}
           </FormGroup>
         ) : null}
-        <SearchField value={q} onChangeText={setQ} placeholder="Add an ingredient: atta, toor dal, ghee…" accessibilityLabel="Search ingredients" />
-        {found.length ? (
-          <NavList>
-            {found.map((f) => (
-              <NavRow
-                key={f.id}
-                title={f.name}
-                detail={f.brand ?? undefined}
-                glyph="plus"
-                end={null}
-                onPress={() => {
-                  set('ingredients', [...form.ingredients, { key: k(), foodId: f.id, amount: f.portion?.basisAmount ?? f.basisAmount }]);
-                  setQ('');
-                }}
-              />
-            ))}
-          </NavList>
-        ) : null}
+        <FoodAdder
+          engine={engine}
+          placeholder="Add an ingredient: atta, toor dal, ghee…"
+          label="Search ingredients"
+          detail={(f) => f.brand ?? undefined}
+          onAdd={(f) => set('ingredients', [...form.ingredients, { key: k(), foodId: f.id, amount: f.portion?.basisAmount ?? f.basisAmount }])}
+        />
         <ProblemText text={tried ? error : null} />
       </View>
       <Section title="It makes">

@@ -1,3 +1,4 @@
+import { LivePage } from '../../../../../features/live/LivePage';
 import { WorkoutMediaBlock } from '../../../../../features/media/AddMedia';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
@@ -21,9 +22,8 @@ import { RecordList, prCount } from '../../../../../features/performance/RecordL
 import { WorkoutSharing, useShareComposer } from '../../../../../features/social/WorkoutSharing';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../../user/UserScope';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLiveMarkView } from '../../../../../data/useMarks';
-import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
+import { LiveMark } from '../../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../../ui/Button';
 import { Medal, MEDAL_NAMES } from '../../../../../ui/Medal';
 import { Screen } from '../../../../../ui/Screen';
@@ -51,7 +51,6 @@ export default function Recap() {
   const foreign = useWorkoutForeignVersion(id);
   const share = useShareComposer(w);
   const { engine, marks } = useUserScope();
-  const insets = useSafeAreaInsets();
   const agent = useLiveMarkView(marks, 'workouts', id);
   const prev = usePreviousTemplateWorkout(w);
   const bodyMassKg = w?.bodyMassKg ?? profile.bodyMassKg;
@@ -96,8 +95,7 @@ export default function Recap() {
   ];
 
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="workout" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={w.name} mark={WORKOUT.name} root footer={<PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />}>
+    <LivePage agent={agent} what="workout" title={w.name} mark={WORKOUT.name} root footer={<PrimaryButton label={isFresh ? 'Continue' : 'Home'} onPress={() => router.dismissTo('/')} />}>
         <PageNote>{isFresh ? 'Workout done, saved' : shortDate(w.startedAt)}</PageNote>
 
         <View style={{ gap: t.space.md }}>
@@ -148,8 +146,7 @@ export default function Recap() {
           {isFresh ? <Label>Saved on this phone · syncs when online</Label> : null}
           {plan ? <TemplateOffer workout={w} plan={plan} waitFor={agent.editing} wrap={(c) => block(c)} /> : null}
         </View>
-      </Screen>
-    </AgentEditScope>
+    </LivePage>
   );
 }
 

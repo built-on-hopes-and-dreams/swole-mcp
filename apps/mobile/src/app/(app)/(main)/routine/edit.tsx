@@ -9,20 +9,16 @@ import {
   deviceTimeZone,
   formFromRoutine,
   PROBLEM_TEXT,
-  REMINDER_TIMES,
-  reminderLabel,
   routineFromForm,
   todayHere,
   WEEKDAY_LABEL,
   WEEKDAY_SHORT,
   type FormProblem,
-  type RoutineForm,
 } from '../../../../features/routines/form';
-import { useTemplates } from '../../../../features/templates/hooks';
+import { useTemplateNames, useTemplates } from '../../../../features/templates/hooks';
 import { useUserScope } from '../../../../user/UserScope';
 import type { FieldMark } from '../../../../data/marks';
 import { LiveMark } from '../../../../ui/AgentEdit';
-import { useTheme } from '../../../../theme/ThemeProvider';
 import { EditorPage } from '../../../../features/live/LiveForm';
 import { useLiveForm } from '../../../../features/live/useLiveForm';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
@@ -70,7 +66,6 @@ const DAY_OPTIONS = WEEKDAYS.map((d) => ({ value: d, label: WEEKDAY_SHORT[d] }))
  * what already happened. Leaving with changes asks first.
  */
 export default function RoutineEditor() {
-  const t = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useRoutine(id ?? null);
   const own = existing && !existing.deleted ? existing.routine : null;
@@ -78,7 +73,7 @@ export default function RoutineEditor() {
   const kept = useRef(own);
   if (own) kept.current = own;
   const shown = own ?? kept.current;
-  const { routines, engine, marks } = useUserScope();
+  const { routines, engine } = useUserScope();
   const templates = useTemplates();
   const dialog = useDialog();
   const today = useMemo(() => todayHere(), []);
@@ -99,13 +94,12 @@ export default function RoutineEditor() {
     if (wantsReminder) void notificationsAllowed().then(setAllowed);
   }, [wantsReminder]);
 
-  const names = new Map(templates.map((r) => [r.template.id, r.template.name]));
+  const names = useTemplateNames();
   // A template deleted since it was picked still shows, so the day isn't silently emptied.
   const options = (picked: string | undefined) => [
     ...templates.map((r) => ({ value: r.template.id, label: r.template.name })),
     ...(picked && !names.has(picked) ? [{ value: picked, label: 'Deleted template' }] : []),
   ];
-  const started = shown != null && today >= shown.startDate && shown.endedAt == null;
 
   const allowLeave = usePreventRemove(dirty, ({ repeat }) => {
     void dialog

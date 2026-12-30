@@ -38,7 +38,6 @@ export default function StackEditor() {
 }
 
 function Editor({ stack, version }: { stack: DailyStack | null; version: string | null }) {
-  const t = useTheme();
   const { engine } = useUserScope();
   const units = useDietUnits();
   const slots = useFoodDay(useShownDay()).data?.mealSlots ?? [];

@@ -1,3 +1,4 @@
+import { FeedItems } from '../../../../../features/social/FeedItems';
 import { useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
@@ -6,7 +7,6 @@ import { useProfile } from '../../../../../features/profile/data';
 import { perfValueText } from '../../../../../features/performance/present';
 import {
   useBlock,
-  useCheer,
   useFriendsOf,
   useMuteFriend,
   useProfileAchievements,
@@ -16,7 +16,7 @@ import {
   useRemoveFriend,
   useReport,
 } from '../../../../../features/social/data';
-import { FeedCard, FeedSkeleton } from '../../../../../features/social/FeedCard';
+import { FeedSkeleton } from '../../../../../features/social/FeedCard';
 import { RelationButton } from '../../../../../features/social/RelationButton';
 import { ReportSheet } from '../../../../../features/social/ReportSheet';
 import { AccountMark, ShareStatus } from '../../../../../features/social/ShareStatus';
@@ -237,24 +237,17 @@ function Activity({ username, as }: { username: string; as: ViewAs | null }) {
   const t = useTheme();
   const { units } = useProfile();
   const items = useProfileItems(username, true, as);
-  const cheer = useCheer();
   const list = items.data?.pages.flatMap((x) => x.items) ?? [];
   if (items.data === undefined) return items.isError ? <Body tone="danger">Couldn't load workouts. {items.error.message}</Body> : <FeedSkeleton />;
   if (!list.length) return <Body tone="muted">No workouts to show yet.</Body>;
   return (
     <View style={{ gap: t.space.md }}>
-      {list.map((i) => (
-        <FeedCard key={i.key} item={i} units={units} onCheer={(on) => cheer.mutate({ key: i.key, on })} />
-      ))}
-      {items.hasNextPage ? (
-        <GhostButton label={items.isFetchingNextPage ? 'Loading…' : 'Show older'} disabled={items.isFetchingNextPage} onPress={() => void items.fetchNextPage()} />
-      ) : null}
+      <FeedItems items={list} units={units} more={items} />
     </View>
   );
 }
 
 function Records({ p, as }: { p: ProfileView; as: ViewAs | null }) {
-  const t = useTheme();
   const { units } = useProfile();
   const r = useProfileRecords(p.user.username, true, as);
   if (r.data === undefined) return r.isError ? <Body tone="danger">Couldn't load PRs. {r.error.message}</Body> : <UserRowsSkeleton />;

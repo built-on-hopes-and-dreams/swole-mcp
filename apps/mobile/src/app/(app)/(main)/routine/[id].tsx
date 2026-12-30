@@ -1,22 +1,21 @@
-import { useMemo } from 'react';
+import { EditAndMore } from '../../../../ui/EditAndMore';
+import { LivePage } from '../../../../features/live/LivePage';
 import { router, useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLiveMarkView } from '../../../../data/useMarks';
-import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
+import { LiveMark } from '../../../../ui/AgentEdit';
 import { useRoutine } from '../../../../features/routines/hooks';
 import { dayLabel, STATUS_TEXT, templateName } from '../../../../features/routines/format';
 import { reminderLabel, todayHere, WEEKDAY_SHORT } from '../../../../features/routines/form';
 import { useStartRoutineWorkout } from '../../../../features/routines/useStart';
-import { useTemplates } from '../../../../features/templates/hooks';
+import { useTemplateNames } from '../../../../features/templates/hooks';
 import { useRunningWorkout } from '../../../../features/workout/hooks';
 import { useUserScope } from '../../../../user/UserScope';
 import { useTheme } from '../../../../theme/ThemeProvider';
-import { GhostButton, PrimaryButton } from '../../../../ui/Button';
+import { PrimaryButton } from '../../../../ui/Button';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageNote } from '../../../../ui/PageNote';
-import { useAnchoredPicker } from '../../../../ui/picker/useAnchoredPicker';
 import { Screen } from '../../../../ui/Screen';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { Card } from '../../../../ui/Card';
@@ -35,15 +34,12 @@ export default function RoutineOverviewScreen() {
   const t = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const found = useRoutine(id);
-  const templates = useTemplates();
-  const names = useMemo(() => new Map(templates.map((r) => [r.template.id, r.template.name])), [templates]);
+  const names = useTemplateNames();
   const { routines, marks } = useUserScope();
   const agent = useLiveMarkView(marks, 'routines', id);
-  const insets = useSafeAreaInsets();
   const running = useRunningWorkout();
   const startWorkout = useStartRoutineWorkout();
   const dialog = useDialog();
-  const more = useAnchoredPicker();
 
   if (!found) {
     return (
@@ -109,8 +105,7 @@ export default function RoutineOverviewScreen() {
 
   const eyebrow = deleted ? 'Deleted routine' : r.endedAt ? 'Ended routine' : o.state === 'finished' ? 'Finished routine' : 'Routine';
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="routine" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={r.name} mark={{ tbl: 'routines', col: 'name' }} footer={footer}>
+    <LivePage agent={agent} what="routine" title={r.name} mark={{ tbl: 'routines', col: 'name' }} footer={footer}>
         <LiveMark field={[{ tbl: 'routines', col: 'note' }, { tbl: 'routines', col: 'schedule_kind' }, { tbl: 'routine_weekly_days' }, { tbl: 'routine_rotation_days' }, { tbl: 'routine_rotation_steps' }]}>
           <PageNote>{[eyebrow === 'Routine' ? '' : eyebrow, r.note || schedule].filter(Boolean).join(' · ')}</PageNote>
         </LiveMark>
@@ -127,23 +122,13 @@ export default function RoutineOverviewScreen() {
           </Card>
         </LiveMark>
         {deleted ? null : (
-          <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.md }}>
-            <GhostButton label="Edit" glyph="note" onPress={() => router.push({ pathname: '/routine/edit', params: { id: r.id } })} style={{ flex: 1 }} />
-            <View ref={more.ref} collapsable={false} style={{ flex: 1 }}>
-              <GhostButton
-                label="More"
-                glyph="more"
-                onPress={() =>
-                  more.open<'end' | 'delete'>({
-                    label: 'Routine',
-                    options: r.endedAt ? [{ value: 'delete', label: 'Delete' }] : [{ value: 'end', label: 'End today' }, { value: 'delete', label: 'Delete' }],
-                    tone: { delete: 'danger', end: 'danger' },
-                    onSelect: (v) => void (v === 'delete' ? remove() : end()),
-                  })
-                }
-              />
-            </View>
-          </View>
+          <EditAndMore<'end' | 'delete'>
+            onEdit={() => router.push({ pathname: '/routine/edit', params: { id: r.id } })}
+            label="Routine"
+            options={r.endedAt ? [{ value: 'delete', label: 'Delete' }] : [{ value: 'end', label: 'End today' }, { value: 'delete', label: 'Delete' }]}
+            tone={{ delete: 'danger', end: 'danger' }}
+            onSelect={(v) => void (v === 'delete' ? remove() : end())}
+          />
         )}
 
         {ahead.length > 0 ? (
@@ -167,8 +152,7 @@ export default function RoutineOverviewScreen() {
             <Detail label="Reminder" value={r.reminder ? reminderLabel(r.reminder.time) : 'None'} />
           </Section>
         </LiveMark>
-      </Screen>
-    </AgentEditScope>
+    </LivePage>
   );
 }
 

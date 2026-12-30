@@ -1,7 +1,8 @@
+import { FeedItems } from '../../../../features/social/FeedItems';
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { useCheer, useFeed, useSocialRefresh, useSocialWaiting } from '../../../../features/social/data';
-import { FeedCard, FeedSkeleton } from '../../../../features/social/FeedCard';
+import { useFeed, useSocialRefresh, useSocialWaiting } from '../../../../features/social/data';
+import { FeedSkeleton } from '../../../../features/social/FeedCard';
 import { WeekCard } from '../../../../features/social/WeekCard';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -39,7 +40,6 @@ function Feed() {
   const t = useTheme();
   const { units } = useProfile();
   const feed = useFeed();
-  const cheer = useCheer();
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
 
   return (
@@ -57,14 +57,7 @@ function Feed() {
           <GhostButton label="Find friends" glyph="search" onPress={() => router.push('/social/search')} />
         </View>
       ) : (
-        <>
-          {items.map((i) => (
-            <FeedCard key={i.key} item={i} units={units} onCheer={(on) => cheer.mutate({ key: i.key, on })} />
-          ))}
-          {feed.hasNextPage ? (
-            <GhostButton label={feed.isFetchingNextPage ? 'Loading…' : 'Show older'} disabled={feed.isFetchingNextPage} onPress={() => void feed.fetchNextPage()} />
-          ) : null}
-        </>
+        <FeedItems items={items} units={units} more={feed} />
       )}
     </View>
   );

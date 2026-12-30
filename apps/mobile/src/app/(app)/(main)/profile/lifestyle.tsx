@@ -151,7 +151,6 @@ function MealReminders() {
 
 /** The photo lock (O-6, this phone) and the recovery phrase. */
 function PhotoSettings() {
-  const t = useTheme();
   const { engine } = useUserScope();
   const [lock, setLock] = useState<boolean | null>(null);
   useEffect(() => void photoLockOn(engine.owner).then(setLock), [engine]);

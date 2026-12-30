@@ -1,7 +1,9 @@
+import { BarBack } from '../../../../../features/workout/BarBack';
+import { NothingHere } from '../../../../../ui/NothingHere';
 import { FIXED_TEXT_MAX } from '../../../../../ui/cellSize';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { router, usePreventRemove } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import type { WorkoutExercise } from '@swole/shared';
@@ -14,7 +16,7 @@ import { WorkoutTitleInput } from '../../../../../features/workout/WorkoutTitleI
 import { perfLap } from '../../../../../lib/perf';
 import { PerfProfiler } from '../../../../../lib/PerfProfiler';
 import { useTransitionReady } from '../../../../../lib/useTransitionReady';
-import { Glyph, useTheme } from '../../../../../theme/ThemeProvider';
+import { useTheme } from '../../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../../ui/Button';
 import { Chip } from '../../../../../ui/Chip';
 import { useDialog } from '../../../../../ui/dialog/DialogHost';
@@ -22,7 +24,7 @@ import { Dimmed, FocusDimProvider } from '../../../../../ui/focus/FocusDim';
 import { KeypadScrollView } from '../../../../../ui/keypad/KeypadScrollView';
 import { NoteField } from '../../../../../ui/NoteField';
 import { ReorderProvider } from '../../../../../ui/reorder/Reorder';
-import { Body, Display, Label } from '../../../../../ui/Text';
+import { Body, Label } from '../../../../../ui/Text';
 import { useShake } from '../../../../../ui/useShake';
 import { Elsewhere } from '../../../../../features/live/LiveForm';
 import { useLiveDraft } from '../../../../../data/hooks';
@@ -118,7 +120,7 @@ export default function TemplateEditor() {
     if (ready) perfLap('editor', 'editor: slide-in done, cards render', true);
   }, [ready]);
 
-  if (!draft) return <NothingOpen />;
+  if (!draft) return <NothingHere title="Nothing to edit" note="This template was saved or closed." leave="Templates" onLeave={() => router.replace('/library/templates')} />;
 
   const save = async () => {
     if (saving.current) return;
@@ -148,24 +150,7 @@ export default function TemplateEditor() {
             <AgentEditScope editing={agent.editing} shown={agent.shown} what="template" style={{ flex: 1 }}>
               <View style={{ paddingHorizontal: t.space.md, paddingVertical: t.space.sm, borderBottomWidth: 1, borderColor: t.colors.line, gap: t.space.xs }}>
                 <Dimmed style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, height: BAR_H }}>
-                  <Pressable
-                    onPress={back}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Back"
-                    style={({ pressed }) => ({
-                      width: BACK_W,
-                      height: BAR_H,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderRadius: t.radius.sm,
-                      backgroundColor: pressed ? t.colors.raised : 'transparent',
-                    })}
-                  >
-                    <View style={{ transform: [{ rotate: '90deg' }] }}>
-                      <Glyph name="chevron.down" size={18} color={t.colors.ink} />
-                    </View>
-                  </Pressable>
+                  <BarBack label="Back" width={BACK_W} height={BAR_H} onPress={back} />
                   <Label numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ flex: 1 }}>{draft.isNew ? 'New template' : 'Edit template'}</Label>
                   {/* Solid only when a press would save. Before that it stays pressable, and a press says what's
                       missing (the name shakes, or a line asks for an exercise), rather than doing nothing. */}
@@ -267,18 +252,5 @@ export default function TemplateEditor() {
       </ReorderProvider>
     </PlanEditorProvider>
     </PerfProfiler>
-  );
-}
-
-/** Reached with no draft open (a stale link, or it was saved elsewhere). */
-function NothingOpen() {
-  const t = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={{ flex: 1, paddingTop: insets.top + t.space.xl, paddingHorizontal: t.space.lg, gap: t.space.md }}>
-      <Display size={28}>Nothing to edit</Display>
-      <Body tone="muted">This template was saved or closed.</Body>
-      <GhostButton label="Templates" onPress={() => router.replace('/library/templates')} />
-    </View>
   );
 }

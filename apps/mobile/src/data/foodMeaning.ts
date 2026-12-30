@@ -9,8 +9,9 @@
  * missing input, not a second path. Log food, the pickers and Describe all ask it through
  * `foodMeaningSource`. RN-free.
  */
-import { CATALOGUE_ACCOUNT, EMBEDDING_MODEL, FOOD_MEANING, foodSearchText, packVector, packedVectorSchema, textHash, unpackVector } from '@swole/shared';
+import { CATALOGUE_ACCOUNT, FOOD_MEANING, foodSearchText, packVector, textHash } from '@swole/shared';
 import type { SqlDb } from './sqlite';
+import { cosines, readVector, type Embedder } from './vectors';
 
 export interface FoodMeaningIndex {
   /** How many foods have a current vector (catalogue and own). */
@@ -18,23 +19,6 @@ export interface FoodMeaningIndex {
   /** The foods closest to the query, from `floor` (FOOD_MEANING.floor) up and at most FOOD_MEANING.candidates, with their cosine. */
   nearest: (query: ArrayLike<number>, floor?: number) => Map<string, number>;
 }
-
-/** The phone's model, as food search needs it. */
-export interface FoodEmbedder {
-  readonly model: string;
-  embed: (text: string) => Promise<Float32Array>;
-}
-
-const unit = (v: Float32Array): Float32Array => {
-  let n = 0;
-  for (let i = 0; i < v.length; i++) n += v[i]! * v[i]!;
-  n = Math.sqrt(n);
-  if (n > 0) for (let i = 0; i < v.length; i++) v[i]! /= n;
-  return v;
-};
-
-/** A stored vector as a unit vector. One this app can't read throws (ADR 0031). */
-const readVector = (packed: unknown): Float32Array => unit(unpackVector(packedVectorSchema.parse(packed), EMBEDDING_MODEL.dims));
 
 /** The text a food is embedded from: its current name and aliases (own foods have none), as the catalogue's. */
 const textOf = (name: string, aliases: string | null) => foodSearchText({ name, aliases: aliases ? aliases.split('\n') : [] });
@@ -112,14 +96,7 @@ function indexOf(ids: readonly string[], vecs: readonly Float32Array[]): FoodMea
   return {
     size: ids.length,
     nearest: (query, floor = FOOD_MEANING.floor) => {
-      const q = unit(Float32Array.from(query));
-      const all: [string, number][] = [];
-      for (let i = 0; i < ids.length; i++) {
-        const v = vecs[i]!;
-        let dot = 0;
-        for (let j = 0; j < v.length; j++) dot += v[j]! * q[j]!;
-        if (dot >= floor) all.push([ids[i]!, dot]);
-      }
+      const all = cosines(query, vecs).flatMap((dot, i): [string, number][] => (dot >= floor ? [[ids[i]!, dot]] : []));
       return new Map(all.sort((a, b) => b[1] - a[1]).slice(0, FOOD_MEANING.candidates));
     },
   };
@@ -136,7 +113,7 @@ export function ownFoodsToEmbed(sql: SqlDb, owner: string, model: string): { id:
  * query is embedded by; a vector of a food that is gone is dropped. Stops when `signal` aborts (the
  * model was unloaded, the user signed out). Resolves how many it embedded.
  */
-export async function embedOwnFoods(sql: SqlDb, owner: string, embedder: FoodEmbedder, signal?: AbortSignal): Promise<number> {
+export async function embedOwnFoods(sql: SqlDb, owner: string, embedder: Embedder, signal?: AbortSignal): Promise<number> {
   sql.runSync(`DELETE FROM main.food_vectors WHERE food_id NOT IN (SELECT id FROM main.foods WHERE owner_id = ? AND archived_at IS NULL)`, owner);
   let done = 0;
   for (const f of ownFoodsToEmbed(sql, owner, embedder.model)) {
@@ -169,7 +146,7 @@ export interface FoodMeaningSource {
  * The one meaning path for food queries (Log food, the pickers, Describe), so a failed lookup is met
  * the same way everywhere: logged, and the query searched by words alone.
  */
-export function foodMeaningSource(sql: SqlDb, owner: string, catalogRev: () => number, embedder: FoodEmbedder): FoodMeaningSource {
+export function foodMeaningSource(sql: SqlDb, owner: string, catalogRev: () => number, embedder: Embedder): FoodMeaningSource {
   return {
     nearest: async (query) => {
       const text = query.trim();

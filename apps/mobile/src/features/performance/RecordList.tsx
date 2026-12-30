@@ -1,9 +1,9 @@
-import { Pressable, View } from 'react-native';
+import { MedalRow } from './MedalRow';
+import { View } from 'react-native';
 import { perfMetric, recordAchievements, setLabels, setName, type ResolvedUnits, type Workout } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
-import { Medal } from '../../ui/Medal';
-import { Body, Label } from '../../ui/Text';
-import { medalWords, perfValueText } from './present';
+import { Label } from '../../ui/Text';
+import { perfValueText } from './present';
 
 /** "1 PR", "3 PRs": one per set or session total that holds a medal. */
 export const prCount = (w: Pick<Workout, 'records'>) => {
@@ -44,29 +44,7 @@ export function RecordList({
           .slice(0, 3)
           .map((r) => `${perfMetric(r.kind)?.short ?? r.kind} ${perfValueText(r.kind, r.value, units, e)}`)
           .join(' · ');
-        return (
-          <Pressable
-            key={a.key}
-            disabled={!onOpen}
-            onPress={() => onOpen?.(a.exerciseId)}
-            accessibilityRole={onOpen ? 'button' : 'text'}
-            accessibilityLabel={`${medalWords(a.rank)}: ${name}, ${which}. ${what}`}
-            style={({ pressed }) => ({
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: t.space.md,
-              minHeight: 48,
-              borderRadius: t.radius.sm,
-              backgroundColor: pressed ? t.colors.raised : 'transparent',
-            })}
-          >
-            <Medal rank={a.rank} size={22} />
-            <View style={{ flex: 1 }}>
-              <Body weight="500" numberOfLines={1}>{`${name} · ${which}`}</Body>
-              <Label numberOfLines={2} style={{ fontVariant: ['tabular-nums'] }}>{what}</Label>
-            </View>
-          </Pressable>
-        );
+        return <MedalRow key={a.key} rank={a.rank} title={`${name} · ${which}`} detail={what} onPress={onOpen && (() => onOpen(a.exerciseId))} />;
       })}
       {limit && all.length > limit ? <Label>{`${all.length - limit} more on the workout's page`}</Label> : null}
     </View>

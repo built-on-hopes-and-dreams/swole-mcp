@@ -1,12 +1,11 @@
+import { CATEGORY_OPTIONS, EQUIPMENT_OPTIONS } from '../../../../features/exercises/options';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import {
   BODY_SHARES,
-  CATEGORIES,
   CUSTOM_METRICS,
   EXERCISE_METRICS_MAX,
-  EQUIPMENT,
   MOVEMENT_PATTERNS,
   MUSCLE_TOP_LEVEL_GROUP_IDS,
   columnsFromPick,
@@ -58,8 +57,6 @@ const MUSCLES: Choice<MuscleShareSlug>[] = MUSCLE_TOP_LEVEL_GROUP_IDS.map((id) =
   const { label, leafIds } = muscleGroup(id);
   return { value: id, label, parts: leafIds.length > 1 ? leafIds.map((slug) => ({ value: slug, label: muscleSlugLabel(slug) })) : undefined };
 });
-const EQUIPMENT_OPTIONS = EQUIPMENT.map((e) => ({ value: e.id, label: e.label }));
-const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c.id, label: c.label }));
 const BODY = BODY_SHARES.map((b) => ({ value: b.id, label: b.id === 'none' ? 'Not lifted' : b.label }));
 const PATTERNS = MOVEMENT_PATTERNS.map((p) => ({ value: p.id, label: p.label }));
 /** Each form field's rows, for the live marks of an agent's change. */
@@ -125,7 +122,7 @@ const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.
 export default function EditExercise() {
   const t = useTheme();
   const params = useLocalSearchParams<{ id?: string; name?: string; add?: string; replace?: string; superset?: string; target?: string }>();
-  const { library, engine, marks } = useUserScope();
+  const { library, engine } = useUserScope();
   const { actions } = usePlanTarget(planTargetOf(params.target));
   const dialog = useDialog();
   const existing = useExercise(params.id ?? '');

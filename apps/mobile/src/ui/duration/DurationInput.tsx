@@ -1,17 +1,15 @@
+import { dialTick, wheelStyles } from './WheelPanel';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { TimerPicker, type TimerPickerRef } from 'react-native-timer-picker';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Chip } from '../Chip';
 import { formatDuration } from './format';
-import { haptic } from '../../lib/haptics';
 import { createDialCapture, splitSec, wheelsBackTo } from './dialCapture';
 import { captureFlatList } from './captureFlatList';
 
 const ROW = 52;
 const PAD = 1;
-/** One detent per step, like a mouse wheel (paced in lib/haptics so a fling never buzzes). */
-const dialTick = () => haptic('dial');
 
 /**
  * Pick any duration on minute/second wheels (hours appear when `maxSec` ≥ 1 h), with optional
@@ -82,18 +80,8 @@ export function DurationInput({
             const back = wheelsBackTo(d, maxSec);
             if (back) ref.current?.setValue(back, { animated: true });
           }}
-          styles={{
-            theme: t.scheme,
-            backgroundColor: bg,
-            // Labels hang right of each column; pad the left by one label so the wheels look centred.
-            pickerContainer: { backgroundColor: bg, paddingLeft: 44 },
-            pickerItemContainer: { height: ROW },
-            pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: 44, color: t.colors.inkMuted },
-            selectedPickerItem: { color: t.colors.ink },
-            pickerLabel: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.caption, color: t.colors.inkMuted },
-            pickerLabelGap: 8,
-            pickerColumnWidth: 96,
-          }}
+          // Labels hang right of each column; pad the left by one label so the wheels look centred.
+          styles={wheelStyles(t, 96, 44, { row: ROW, font: 44, gap: 8, background: bg })}
         />
       </View>
       {presets?.length ? (

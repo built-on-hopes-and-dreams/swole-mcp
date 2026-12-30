@@ -16,7 +16,6 @@ export function useMedalColor(rank: MedalRank) {
  * colour and the art come from the theme. Screen readers hear "Gold medal" or "3 gold medals".
  */
 export function Medal({ rank, size = 16, count }: { rank: MedalRank; size?: number; count?: number }) {
-  const t = useTheme();
   const color = useMedalColor(rank);
   const name = MEDAL_NAMES[rank].toLowerCase();
   return (

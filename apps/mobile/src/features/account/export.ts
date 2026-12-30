@@ -20,11 +20,12 @@ export function csvCell(v: unknown): string {
   return /[",\r\n]/.test(s) || s !== s.trim() ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-/** A table's rows as CSV: a header of its columns, then one line per row. */
-export function tableCsv(table: TableName, rows: readonly Record<string, unknown>[]): string {
-  const cols = SCHEMA[table].columns.map((c) => c.name);
-  return [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
-}
+/** Rows of named fields as CSV: a header of the names, then one line per row. */
+export const rowsCsv = <R extends object>(cols: readonly (keyof R & string)[], rows: readonly R[]): string =>
+  [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+
+/** A table's rows as CSV, by its columns. */
+export const tableCsv = (table: TableName, rows: readonly Record<string, unknown>[]): string => rowsCsv(SCHEMA[table].columns.map((c) => c.name), rows);
 
 const README = `Your Swole data
 
@@ -105,11 +106,6 @@ export async function writeExport(engine: Engine, photo: (p: { id: string; keyId
   return { missingPhotos };
 }
 
-/** Rows of named fields as CSV, a header first. */
-export function rowsCsv<R extends object>(cols: readonly (keyof R & string)[], rows: readonly R[]): string {
-  return [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
-}
-
 /**
  * The catalogue foods the user's own rows name (entries and recipe ingredients at their revision;
  * saved meal and stack items at the current one), each with its values per basis amount and its
@@ -141,5 +137,5 @@ export function catalogueFoodsCsv(engine: Engine): string {
     rows.push({ ...r, source: src?.attribution ?? null, licence: src?.licence ?? null });
   }
   rows.sort((a, b) => String(a.food_id).localeCompare(String(b.food_id)) || Number(a.revision) - Number(b.revision));
-  return [cols, ...rows.map((r) => cols.map((c) => r[c]))].map((line) => line.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  return rowsCsv(cols, rows);
 }

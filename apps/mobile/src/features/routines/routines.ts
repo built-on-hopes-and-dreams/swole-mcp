@@ -1,3 +1,4 @@
+import { idFrom, runEdits } from '../../data/runEdits';
 import { aggregateTables, doneOccurrences, routineEdits, type DoneOccurrences, type Routine, type ScheduledWorkout } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { notSavedAs } from '../../ui/notice/notSaved';
@@ -64,14 +65,10 @@ export function createRoutineStore(engine: Engine): RoutineStore {
       return new Map(routines.map((r) => [r.id, doneOccurrences(r, all.get(r.id) ?? [])]));
     },
     save: async (next, base) => {
-      const groupId = engine.uuid();
       // Deleted elsewhere while open and kept here: Save brings it back under the same id.
       const restore = base != null && get(base.id)?.deleted === true;
-      let id = base?.id ?? null;
-      // One transaction on the phone: a refused part leaves nothing applied.
-      const edits = routineEdits(base?.id ?? '', base, next, { restore }).map((e) => ({ name: e.command, input: e.input }));
-      for (const r of await engine.runAll(edits, { groupId })) id ??= (r.output as { routine?: { id: string } }).routine?.id ?? null;
-      return id!;
+      const out = await runEdits(engine, routineEdits(base?.id ?? '', base, next, { restore }));
+      return base?.id ?? idFrom(out, 'routine')!;
     },
     end: (id) => void engine.run('end_routine', { routineId: id }).catch(notSavedAs('a routine')),
     remove: (id) => void engine.run('delete_routine', { routineId: id }).catch(notSavedAs('a routine')),

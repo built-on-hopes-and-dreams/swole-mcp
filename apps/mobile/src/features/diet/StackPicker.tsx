@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
+import type { DailyStack } from '@swole/shared';
 import type { Engine } from '../../data/engine';
 import { useLocal } from '../../data/hooks';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -10,6 +11,9 @@ import { Body } from '../../ui/Text';
 import { logStack } from './actions';
 
 export const STACK_TABLES = ['daily_stacks', 'daily_stack_items', 'food_entries'] as const;
+
+/** What a stack's row says: how many items, and whether they are logged. */
+export const stackLine = (s: DailyStack, logged: ReadonlySet<string>) => (logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}${s.autoLog ? ' · logs itself' : ''}`);
 
 /** The user's daily stacks, and which of them are logged on a day (their entries carry the stack). */
 export function useStacks(engine: Engine, day: string) {
@@ -41,7 +45,7 @@ export function StackPicker({ engine, day, close }: { engine: Engine; day: strin
             <NavRow
               key={s.id}
               title={s.name}
-              detail={logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}${s.autoLog ? ' · logs itself' : ''}`}
+              detail={stackLine(s, logged)}
               onPress={() => close(() => void logStack(engine, s, day))}
             />
           ))}

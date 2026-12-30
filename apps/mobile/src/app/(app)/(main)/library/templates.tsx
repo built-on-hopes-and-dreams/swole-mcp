@@ -1,15 +1,12 @@
-import * as Crypto from 'expo-crypto';
+import { StarterRows, TemplateRows } from '../../../../features/templates/TemplateLists';
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { planSummary } from '../../../../features/templates/format';
 import { useTemplateChoices, useTemplateEditor } from '../../../../features/templates/hooks';
-import { starterSeed } from '../../../../features/templates/starters';
 import { useOpenTemplateEditor } from '../../../../features/templates/useOpenEditor';
 import { workoutDate } from '../../../../features/workout/WorkoutList';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
-import { AgentRow } from '../../../../features/live/AgentRow';
 import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { Body, Label } from '../../../../ui/Text';
@@ -42,17 +39,7 @@ export default function TemplatesPage() {
 
       {choices.saved ? (
         <View style={{ marginTop: t.space.xl }}>
-          <NavList>
-            {rows.map(({ template: tpl, lastUsed }) => (
-              <AgentRow key={tpl.id} root="templates" id={tpl.id}>
-                <NavRow
-                  detail={`${planSummary(tpl.exercises)} · ${lastUsed ? `last ${workoutDate(lastUsed)}` : 'not used yet'}`}
-                  title={tpl.name}
-                  onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
-                />
-              </AgentRow>
-            ))}
-          </NavList>
+          <TemplateRows rows={rows} more={({ lastUsed }) => (lastUsed ? `last ${workoutDate(lastUsed)}` : 'not used yet')} />
           <Body tone="muted" style={{ marginTop: t.space.md }}>
             Finish a blank workout and you can keep it as a template too.
           </Body>
@@ -60,16 +47,7 @@ export default function TemplatesPage() {
       ) : (
         <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
           <Label>Or start from one of these</Label>
-          <NavList>
-            {choices.starters.map((s) => (
-              <NavRow
-                key={s.key}
-                detail={`${s.note} · ${planSummary(s.exercises)}`}
-                title={s.name}
-                onPress={() => void openEditor(null, starterSeed(s, Crypto.randomUUID))}
-              />
-            ))}
-          </NavList>
+          <StarterRows starters={choices.starters} />
         </View>
       )}
     </Screen>

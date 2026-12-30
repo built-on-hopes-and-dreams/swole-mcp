@@ -1,17 +1,13 @@
-import * as Crypto from 'expo-crypto';
+import { StarterRows, TemplateRows } from '../../../../features/templates/TemplateLists';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useWorkoutActions, useRunningWorkout } from '../../../../features/workout/hooks';
-import { planSummary } from '../../../../features/templates/format';
 import { useTemplateChoices } from '../../../../features/templates/hooks';
-import { starterSeed } from '../../../../features/templates/starters';
-import { useOpenTemplateEditor } from '../../../../features/templates/useOpenEditor';
 import { TextButton } from '../../../../ui/TextButton';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Screen } from '../../../../ui/Screen';
 import { Heading } from '../../../../ui/Section';
-import { AgentRow } from '../../../../features/live/AgentRow';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 
 /**
@@ -24,7 +20,6 @@ export default function StartWorkout() {
   const actions = useWorkoutActions();
   const active = useRunningWorkout();
   const choices = useTemplateChoices();
-  const openEditor = useOpenTemplateEditor();
 
   const empty = () => {
     actions.start();
@@ -35,7 +30,7 @@ export default function StartWorkout() {
     <Screen title="Start a workout">
       {active ? (
         <View style={{ gap: t.space.sm }}>
-                    <NavList>
+          <NavList>
             <NavRow detail="In progress" title={active.name} onPress={() => router.replace('/workout/active')} />
           </NavList>
         </View>
@@ -49,25 +44,7 @@ export default function StartWorkout() {
           <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
             <Heading title={choices.saved ? 'Templates' : 'Starter templates'} end={<TextButton label={choices.saved ? 'See all' : 'New template'} onPress={() => router.push('/library/templates')} />} />
             <AgentAdding root="templates" thing="a template" />
-            {choices.saved ? (
-              <NavList>
-                {choices.rows.map(({ template: tpl }) => (
-                  <AgentRow key={tpl.id} root="templates" id={tpl.id}>
-                    <NavRow
-                      detail={planSummary(tpl.exercises)}
-                      title={tpl.name}
-                      onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })}
-                    />
-                  </AgentRow>
-                ))}
-              </NavList>
-            ) : (
-                <NavList>
-                  {choices.starters.map((s) => (
-                    <NavRow key={s.key} detail={`${s.note} · ${planSummary(s.exercises)}`} title={s.name} onPress={() => void openEditor(null, starterSeed(s, Crypto.randomUUID))} />
-                  ))}
-                </NavList>
-            )}
+            {choices.saved ? <TemplateRows rows={choices.rows} /> : <StarterRows starters={choices.starters} />}
           </View>
         </>
       )}

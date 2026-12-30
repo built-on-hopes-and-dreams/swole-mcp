@@ -35,7 +35,6 @@ export interface TileRects {
  * cut. A tile that can be pressed stands out from the surface; one that only informs lies in it.
  */
 export function TileGrid({ tiles, label }: { tiles: readonly TileItem[]; label?: string }) {
-  const t = useTheme();
   const { fontScale } = useWindowDimensions();
   const pageWidth = usePageWidth();
   const { columns, stacked } = tileLayout(pageWidth, fontScale);

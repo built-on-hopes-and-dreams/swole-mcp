@@ -44,7 +44,6 @@ export default function EntrySheet() {
 }
 
 function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: string; basisUnit: 'g' | 'ml' | 'unit' | null }) {
-  const t = useTheme();
   const { engine } = useUserScope();
   const drawer = useDrawer();
   const units = useDietUnits();

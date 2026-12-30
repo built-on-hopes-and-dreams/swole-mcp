@@ -1,3 +1,4 @@
+import { idFrom, runEdits } from '../../data/runEdits';
 import {
   CATALOGUE_ACCOUNT,
   countedSetTypes,
@@ -191,14 +192,10 @@ export function createExerciseLibrary(engine: Engine, opts: { now?: () => string
     saveCustom: async (input, base) => {
       const old = base ?? (input.id ? ownDoc(input.id) : null);
       const doc = customFromForm(input, old, old?.id ?? '00000000-0000-4000-8000-000000000000', now());
-      const groupId = engine.uuid();
-      let id = old?.id ?? null;
       // Deleted elsewhere while open and kept here: Save brings it back under the same id.
       const restore = old != null && current().byId.get(old.id)?.deleted === true;
-      // One transaction on the phone: a refused part leaves nothing applied.
-      const edits = exerciseEdits(old, doc, { restore }).map((e) => ({ name: e.command, input: e.input }));
-      for (const r of await engine.runAll(edits, { groupId })) id ??= (r.output as { exercise: { id: string } }).exercise.id;
-      return made(id!);
+      const out = await runEdits(engine, exerciseEdits(old, doc, { restore }));
+      return made(old?.id ?? idFrom(out, 'exercise')!);
     },
 
     deleteCustom: async (id) => {

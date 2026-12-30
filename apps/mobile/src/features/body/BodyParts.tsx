@@ -53,7 +53,6 @@ export const TrendPanel = memo(function TrendPanel({
   rateWindow: 14 | 28;
   onRateWindow: (d: 14 | 28) => void;
 }) {
-  const t = useTheme();
   const [picked, setPicked] = useState<number | null>(null);
   const last = body.trend[body.trend.length - 1] ?? null;
   const rate = body.rate ? rateText(units, body.rate, hide) : null;

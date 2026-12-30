@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useRoutines, type RoutineRow } from '../../../../features/routines/hooks';
 import { nextLabel } from '../../../../features/routines/format';
-import { useTemplates } from '../../../../features/templates/hooks';
+import { useTemplateNames, useTemplates } from '../../../../features/templates/hooks';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { GhostButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
@@ -20,7 +20,7 @@ export default function RoutinesPage() {
   const t = useTheme();
   const rows = useRoutines();
   const templates = useTemplates();
-  const names = new Map(templates.map((r) => [r.template.id, r.template.name]));
+  const names = useTemplateNames();
   const going = rows.filter((r) => r.overview.state !== 'finished');
   const done = rows.filter((r) => r.overview.state === 'finished');
 

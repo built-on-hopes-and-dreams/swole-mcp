@@ -676,23 +676,28 @@ export function createEngine(deps: EngineDeps): Engine {
     return { output: (await tx.resolveVersions(out)) as O, notices: noticesOf(out, tx), changeId: id };
   }
 
-  async function queue(name: string, input: unknown): Promise<string> {
-    const def = commandFor(name);
-    if (def.runsOn === 'server') throw new Error(`${name} runs on the server only: use engine.online`);
-    parse(def, input);
-    const changeId = deps.uuid();
+  /** Puts a change in the queue for the server, on its own. */
+  async function addPending(changeId: string, command: string, input: unknown): Promise<void> {
     await transaction(() => {
       sql.runSync(
         'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)',
         nextMutationId(),
         changeId,
-        def.name,
+        command,
         json(input ?? {}),
         now().toISOString(),
         cursor(),
       );
     });
     notify(['_pending']);
+  }
+
+  async function queue(name: string, input: unknown): Promise<string> {
+    const def = commandFor(name);
+    if (def.runsOn === 'server') throw new Error(`${name} runs on the server only: use engine.online`);
+    parse(def, input);
+    const changeId = deps.uuid();
+    await addPending(changeId, def.name, input);
     kick();
     return changeId;
   }
@@ -721,18 +726,7 @@ export function createEngine(deps: EngineDeps): Engine {
     awaited.add(changeId);
     let acked: boolean;
     try {
-      await transaction(() => {
-        sql.runSync(
-          'INSERT INTO _pending (id, change_id, command, input, issued_at, group_id, coalesce_key, base_seq) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?)',
-          nextMutationId(),
-          changeId,
-          def.name,
-          json(input ?? {}),
-          now().toISOString(),
-          cursor(),
-        );
-      });
-      notify(['_pending']);
+      await addPending(changeId, def.name, input);
       await reach();
       acked = await locked(() => {
         const row = sql.getFirstSync<{ result: string | null }>('SELECT result FROM _pending WHERE change_id = ?', changeId);

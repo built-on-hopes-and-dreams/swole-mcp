@@ -74,7 +74,6 @@ export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: 
 /** One entry: name, portion, energy and protein; tap to change it, hold for move, copy and delete. */
 export const EntryRow = memo(function EntryRow({ e, basisUnit, units, hide, onPress, onMenu }: { e: DayEntry; basisUnit: 'g' | 'ml' | 'unit' | null; units: DietUnits; hide: boolean; onPress: () => void; onMenu: () => void }) {
   const clock = useClock();
-  const t = useTheme();
   const energy = e.values.energy_j;
   const protein = e.values.protein_g;
   return (

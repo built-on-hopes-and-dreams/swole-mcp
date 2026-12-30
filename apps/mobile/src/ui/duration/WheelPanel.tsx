@@ -20,16 +20,16 @@ export const wheelPanelSize = (width: number, foot: boolean) => ({
   centerAt: WHEEL_ROW * WHEEL_PAD + WHEEL_ROW / 2,
 });
 
-/** The one look of wheels that open on a field (durations, clock times): the same face as the set cells, so the numbers read as the field's own text. */
-export const wheelStyles = (t: Theme, columnWidth: CustomTimerPickerStyles['pickerColumnWidth'], paddingLeft = 16): CustomTimerPickerStyles => ({
+/** The one look of the wheels. Those that open on a field have the face of the set cells, so the numbers read as the field's own text; larger ones say their size. */
+export const wheelStyles = (t: Theme, columnWidth: CustomTimerPickerStyles['pickerColumnWidth'], paddingLeft = 16, { row, font, gap, background } = { row: WHEEL_ROW, font: 18, gap: 4, background: 'transparent' }): CustomTimerPickerStyles => ({
   theme: t.scheme,
-  backgroundColor: 'transparent',
-  pickerContainer: { backgroundColor: 'transparent', paddingLeft, justifyContent: paddingLeft ? undefined : 'center' },
-  pickerItemContainer: { height: WHEEL_ROW },
-  pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: 18, color: t.colors.inkMuted },
+  backgroundColor: background,
+  pickerContainer: { backgroundColor: background, paddingLeft, justifyContent: paddingLeft ? undefined : 'center' },
+  pickerItemContainer: { height: row },
+  pickerItem: { fontFamily: t.fonts.body, fontWeight: '700', fontVariant: ['tabular-nums'], fontSize: font, color: t.colors.inkMuted },
   selectedPickerItem: { color: t.colors.ink },
   pickerLabel: { fontFamily: t.fonts.body, fontWeight: '700', fontSize: t.type.caption, color: t.colors.inkMuted },
-  pickerLabelGap: 4,
+  pickerLabelGap: gap,
   pickerColumnWidth: columnWidth,
 });
 

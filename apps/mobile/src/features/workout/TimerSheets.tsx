@@ -156,6 +156,10 @@ export function VoiceNote() {
   return <Body tone="muted">This phone has no English voice for use without internet, so timers beep but don’t speak. Add one in the phone’s text-to-speech settings.</Body>;
 }
 
+/** Timers to choose from, each with what it says and when. `made` marks the ready-made ones. */
+export const timerRows = <T extends Starter & { id?: string }>(list: readonly T[], onPick: (x: T) => void, made?: string) =>
+  list.map((x) => <NavRow key={x.id ?? x.name} detail={[made, timerLine(x)].filter(Boolean).join(' · ')} title={x.name} onPress={() => onPick(x)} />);
+
 const editTimers = (close: Close) => close(() => router.push('/workout/timers'));
 
 /** Pick stopwatch, countdown + its length, or one of the user's own timers. */
@@ -176,11 +180,7 @@ export function TimerSheet({ initial, timers, onStart, close }: { initial: numbe
         <>
           <VoiceNote />
           {timers.length ? (
-            <NavList>
-              {timers.map((x) => (
-                <NavRow key={x.id} detail={timerLine(x)} title={x.name} onPress={() => onStart(x)} />
-              ))}
-            </NavList>
+            <NavList>{timerRows(timers, onStart)}</NavList>
           ) : (
             <Body tone="muted">Make a stopwatch or countdown that says the time aloud while you hold or carry.</Body>
           )}
@@ -204,12 +204,8 @@ export function SetTimerSheet({ name, timers, starters, onPick, close }: { name:
       <SheetTitle kicker="Time your sets" glyph="stopwatch" title={name} />
       <VoiceNote />
       <NavList>
-        {timers.map((x) => (
-          <NavRow key={x.id} detail={timerLine(x)} title={x.name} onPress={() => pick(x)} />
-        ))}
-        {starters.map((x) => (
-          <NavRow key={x.name} detail={`Ready-made · ${timerLine(x)}`} title={x.name} onPress={() => pick(x)} />
-        ))}
+        {timerRows(timers, pick)}
+        {timerRows(starters, pick, 'Ready-made')}
         <NavRow glyph="stopwatch" title="Plain stopwatch" onPress={() => pick('stopwatch')} />
       </NavList>
       <TextButton label="Edit timers" glyph="note" onPress={() => editTimers(close)} />

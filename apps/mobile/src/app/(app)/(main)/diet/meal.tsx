@@ -33,7 +33,6 @@ export default function SavedMealEditor() {
 }
 
 function Editor({ meal, version }: { meal: SavedMeal | null; version: string | null }) {
-  const t = useTheme();
   const { engine } = useUserScope();
   const units = useDietUnits();
   const f = useLiveForm({

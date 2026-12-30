@@ -1,7 +1,9 @@
+import { BarBack } from '../../../../features/workout/BarBack';
+import { NothingHere } from '../../../../ui/NothingHere';
 import { WorkoutMediaBlock } from '../../../../features/media/AddMedia';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { AppState, Pressable, View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { KeyboardController } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStore, type StoreApi } from 'zustand';
@@ -161,7 +163,7 @@ export default function ActiveWorkout() {
   const records = useLiveRecordCount();
 
   // A start shows its workout on the frame it is tapped (or doesn't start): there is no blank frame to wait in.
-  if (!w) return <NothingRunning />;
+  if (!w) return <NothingHere title="No workout running" leave="Home" onLeave={() => router.dismissTo('/')} />;
 
   const ctx = { ...basis, bodyMassKg: profile.bodyMassKg };
   const stats = workoutStats(w, ctx, units);
@@ -323,25 +325,7 @@ function Header({ workout: w, units, topInset }: { workout: Workout; units: Reso
           name, the full width. Each part dims on its own, so the name stays lit while it's edited. */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, minHeight: BAR_H }}>
         <Dimmed>
-          <Pressable
-            onPress={back}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Home"
-            style={({ pressed }) => ({
-              width: BACK_W,
-              height: BAR_H,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: t.radius.sm,
-              backgroundColor: pressed ? t.colors.raised : 'transparent',
-            })}
-          >
-            {/* The theme's down chevron, turned to point left. */}
-            <View style={{ transform: [{ rotate: '90deg' }] }}>
-              <Glyph name="chevron.down" size={20} color={t.colors.ink} />
-            </View>
-          </Pressable>
+          <BarBack label="Home" width={BACK_W} height={BAR_H} onPress={back} />
         </Dimmed>
         {/* The session clock, a small accent dot after it: the session is live. */}
         <Dimmed style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
@@ -496,24 +480,6 @@ function EndSheet({
         onConfirm={() => onEnded(() => actions.finish())}
       />
       <GhostButton label="Keep going" onPress={onKeepGoing} />
-    </View>
-  );
-}
-
-function NothingRunning() {
-  const t = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <View
-      style={{
-        flex: 1,
-        paddingTop: insets.top + t.space.xl,
-        paddingHorizontal: t.space.lg,
-        gap: t.space.md,
-      }}
-    >
-      <Display size={28}>No workout running</Display>
-      <GhostButton label="Home" onPress={() => router.dismissTo('/')} />
     </View>
   );
 }

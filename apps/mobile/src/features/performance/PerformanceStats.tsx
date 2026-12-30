@@ -1,9 +1,10 @@
+import { MedalRow } from './MedalRow';
 import { useMemo, useState, type ReactNode } from 'react';
 import { router } from 'expo-router';
-import { Pressable, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { useStore } from 'zustand';
 import { compareInstants, exerciseSeries, perfMetric, type Medal as MedalRank, type PerfSeries, type ResolvedUnits, type Workout, type WorkoutExercise } from '@swole/shared';
-import { Glyph, useTheme } from '../../theme/ThemeProvider';
+import { useTheme } from '../../theme/ThemeProvider';
 import { useUserScope } from '../../user/UserScope';
 import { Chip } from '../../ui/Chip';
 import { LineChart } from '../../ui/LineChart';
@@ -205,11 +206,13 @@ function SeriesView({
         <View style={{ gap: t.space.xs }}>
           <Label>Top 3</Label>
           {s.top.map((p) => (
-            <TopRow
+            <MedalRow
               key={`${p.workoutId}|${p.setId}`}
-              medal={p.medal}
+              rank={p.medal}
               title={fmt(p.value)}
-              sub={`${shortDate(p.at)} · ${names.get(p.workoutId) ?? 'Workout'}`}
+              detail={`${shortDate(p.at)} · ${names.get(p.workoutId) ?? 'Workout'}`}
+              arrow
+              hint="Opens that workout"
               onPress={() => open(p.workoutId)}
             />
           ))}
@@ -223,31 +226,4 @@ function SeriesView({
 function RunningName() {
   const name = useActiveWorkout((x) => x.workout?.name.trim() ?? '');
   return <Body weight="700" numberOfLines={1}>{name || 'This workout'}</Body>;
-}
-
-/** One of the top three: medal, value, when and where; opens that workout. */
-function TopRow({ medal, title, sub, onPress }: { medal: 1 | 2 | 3; title: string; sub: string; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${MEDAL_NAMES[medal]}: ${title}, ${sub}. Open workout`}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: t.space.md,
-        minHeight: 48,
-        borderRadius: t.radius.sm,
-        backgroundColor: pressed ? t.colors.raised : 'transparent',
-      })}
-    >
-      <Medal rank={medal} size={20} />
-      <View style={{ flex: 1 }}>
-        <Body weight="700" style={{ fontVariant: ['tabular-nums'] }}>{title}</Body>
-        <Label numberOfLines={1}>{sub}</Label>
-      </View>
-      <Glyph name="arrow.forward" size={14} color={t.colors.inkMuted} />
-    </Pressable>
-  );
 }

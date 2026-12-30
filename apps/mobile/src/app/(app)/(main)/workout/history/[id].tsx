@@ -1,3 +1,4 @@
+import { LivePage } from '../../../../../features/live/LivePage';
 import { WorkoutMediaBlock } from '../../../../../features/media/AddMedia';
 import { useMemo, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -17,9 +18,8 @@ import { workoutDate } from '../../../../../features/workout/WorkoutList';
 import { useTransitionReady } from '../../../../../lib/useTransitionReady';
 import { useTheme } from '../../../../../theme/ThemeProvider';
 import { useUserScope } from '../../../../../user/UserScope';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLiveMarkView } from '../../../../../data/useMarks';
-import { AgentEditScope, LiveMark } from '../../../../../ui/AgentEdit';
+import { LiveMark } from '../../../../../ui/AgentEdit';
 import { WORKOUT, planFields } from '../../../../../features/live/fields';
 import { GhostButton } from '../../../../../ui/Button';
 import { NavList, NavRow } from '../../../../../ui/NavRow';
@@ -51,7 +51,6 @@ export default function WorkoutDetail() {
   const basis = useStatBasis();
   const from = useTemplate(w?.templateId);
   const { engine, templates, library, marks } = useUserScope();
-  const insets = useSafeAreaInsets();
   // An agent's change to this workout shows where it lands (the cards carry their own marks).
   const agent = useLiveMarkView(marks, 'workouts', id);
   const actions = useWorkoutActions();
@@ -102,8 +101,7 @@ export default function WorkoutDetail() {
   };
 
   return (
-    <AgentEditScope editing={agent.editing} shown={agent.shown} what="workout" inset={insets.top} style={{ flex: 1 }}>
-      <Screen title={w.name} mark={WORKOUT.name}>
+    <LivePage agent={agent} what="workout" title={w.name} mark={WORKOUT.name}>
         <LiveMark field={[WORKOUT.note, WORKOUT.startedAt, WORKOUT.endedAt]}>
           <PageNote>{[`${workoutDate(w.startedAt)} · ${lengthOf(w)}`, w.note].filter(Boolean).join('\n')}</PageNote>
         </LiveMark>
@@ -175,7 +173,6 @@ export default function WorkoutDetail() {
             )}
           </View>
         ) : null}
-      </Screen>
-    </AgentEditScope>
+    </LivePage>
   );
 }

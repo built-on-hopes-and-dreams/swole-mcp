@@ -1,11 +1,10 @@
-import { useMemo } from 'react';
 import { Link, router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useProfile } from '../../../../features/profile/data';
 import { useNextRoutineWorkouts } from '../../../../features/routines/hooks';
 import { dayLabel, templateName } from '../../../../features/routines/format';
 import { useStartRoutineWorkout } from '../../../../features/routines/useStart';
-import { useTemplates } from '../../../../features/templates/hooks';
+import { useTemplateNames } from '../../../../features/templates/hooks';
 import { useRunningWorkout } from '../../../../features/workout/hooks';
 import { TrainingCard } from '../../../../features/workout/TrainingCard';
 import { useTrainingWindow } from '../../../../features/workout/useTrainingWindow';
@@ -71,8 +70,7 @@ function Home() {
   const active = useRunningWorkout();
   const { days, setDays, window } = useTrainingWindow();
   const planned = useNextRoutineWorkouts();
-  const templates = useTemplates();
-  const names = useMemo(() => new Map(templates.map((r) => [r.template.id, r.template.name])), [templates]);
+  const names = useTemplateNames();
   const startPlanned = useStartRoutineWorkout();
   // Today's first routine workout takes the focal button; the rest are listed under it.
   const focal = active ? null : (planned.find((p) => p.status === 'due' && names.has(p.templateId)) ?? null);

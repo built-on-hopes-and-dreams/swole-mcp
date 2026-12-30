@@ -32,25 +32,7 @@ export function parseCell(text: string, unit: UnitId | null, fraction = false): 
   return joinToSI(unit, padded);
 }
 
-/**
- * One editable value in a set row. Durations (clock) open the duration wheels (DurationCell) and
- * commit when the wheels close; everything else is typed on the app's keypad (ui/keypad; never the
- * system keyboard). Empty, it says Add, quietly, so it reads as a place for a number (ADR 0091). Locked = done set.
- */
-export function NumberCell({
-  si,
-  unit,
-  locked,
-  placeholder,
-  onType,
-  onCommit,
-  label,
-  group,
-  order,
-  hidden,
-  well,
-  fraction,
-}: {
+interface CellProps {
   si: number | undefined;
   unit: UnitId | null;
   locked: boolean;
@@ -70,11 +52,16 @@ export function NumberCell({
   hidden?: boolean;
   /** In a raised row: the cell is sunk into it instead of standing on the page, slimmer than its touch. */
   well?: boolean;
-}) {
-  if (unit === 'clock') return <DurationCell well={well} sec={si} locked={locked} placeholder={placeholder} title={label} onCommit={onCommit} />;
-  return (
-    <TypedCell si={si} unit={unit} fraction={!!fraction} locked={locked} placeholder={placeholder ?? EMPTY} onType={onType ?? onCommit} onCommit={onCommit} label={label} group={group} order={order} hidden={hidden} well={well} />
-  );
+}
+
+/**
+ * One editable value in a set row. Durations (clock) open the duration wheels (DurationCell) and
+ * commit when the wheels close; everything else is typed on the app's keypad (ui/keypad; never the
+ * system keyboard). Empty, it says Add, quietly, so it reads as a place for a number (ADR 0091). Locked = done set.
+ */
+export function NumberCell(p: CellProps) {
+  if (p.unit === 'clock') return <DurationCell well={p.well} sec={p.si} locked={p.locked} placeholder={p.placeholder} title={p.label} onCommit={p.onCommit} />;
+  return <TypedCell {...p} />;
 }
 
 /** ± step on the pad, in the field's display unit. */
@@ -94,33 +81,8 @@ const color = (c: string) => processColor(c) as number;
  * renders nothing); when the pad closes or the field goes away after an edit, `onCommit` saves it.
  * Native focus changes go to the keypad registry, which draws the pad and the spotlight.
  */
-function TypedCell({
-  si,
-  unit,
-  fraction,
-  locked,
-  placeholder,
-  onType,
-  onCommit,
-  label,
-  group,
-  order,
-  hidden,
-  well,
-}: {
-  si: number | undefined;
-  unit: UnitId | null;
-  fraction: boolean;
-  locked: boolean;
-  placeholder?: string;
-  onType: (si: number | null) => void;
-  onCommit: (si: number | null) => void;
-  label: string;
-  group?: string;
-  order?: number;
-  hidden?: boolean;
-  well?: boolean;
-}) {
+function TypedCell({ si, unit, fraction = false, locked, placeholder = EMPTY, onCommit, onType = onCommit, label, group, order, hidden, well }: CellProps) {
+
   const t = useTheme();
   const height = well ? WELL_H : CELL_H;
   const { fill, outlined } = useCellFill({ locked, sunk: well });

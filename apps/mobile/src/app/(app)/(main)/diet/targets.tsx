@@ -11,7 +11,6 @@ import {
   addDays,
   ageOnDay,
   dailyEnergyChangeJ,
-  formatSI,
   type CommandOutput,
   type DayKind,
   type DayTargets,

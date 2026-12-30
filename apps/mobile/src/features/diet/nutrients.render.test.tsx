@@ -17,7 +17,6 @@ import type { DietUnits } from './format';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const UNITS: DietUnits = { energy: 'kcal', food: 'g', fluid: 'ml', bodyMass: 'kg' };
-const noop = () => {};
 const render = async (t: TestContext, el: React.ReactElement) => {
   let r!: ReactTestRenderer;
   await act(async () => {

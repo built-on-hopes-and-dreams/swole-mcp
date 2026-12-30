@@ -81,7 +81,6 @@ export default function Activity() {
 
 /** Someone who wants to be friends, with the two answers. A decline is never announced. */
 function Request({ request: x }: { request: RequestsResponse['incoming'][number] }) {
-  const t = useTheme();
   const answer = useAnswerRequest();
   const online = useOnline();
   const off = answer.isPending || !online;

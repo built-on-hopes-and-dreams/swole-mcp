@@ -15,6 +15,12 @@ export interface TemplateRow {
   uses: number;
 }
 
+/** Every template's name by its id, for the plans that name them. */
+export function useTemplateNames(): ReadonlyMap<string, string> {
+  const templates = useTemplates();
+  return useMemo(() => new Map(templates.map((r) => [r.template.id, r.template.name])), [templates]);
+}
+
 /** The user's templates, the last used first, then the newest. Local: instant, and live (an agent's change shows at once). */
 export function useTemplates(): TemplateRow[] {
   const { engine } = useUserScope();

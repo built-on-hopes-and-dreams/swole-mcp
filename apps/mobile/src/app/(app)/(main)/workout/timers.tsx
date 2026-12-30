@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { VoiceNote } from '../../../../features/workout/TimerSheets';
-import { startersFor, timerLine, useTimers } from '../../../../features/workout/timers';
+import { VoiceNote, timerRows } from '../../../../features/workout/TimerSheets';
+import { startersFor, useTimers } from '../../../../features/workout/timers';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
-import { NavList, NavRow } from '../../../../ui/NavRow';
+import { NavList } from '../../../../ui/NavRow';
 import { Screen } from '../../../../ui/Screen';
 import { Section } from '../../../../ui/Section';
 import { Body } from '../../../../ui/Text';
@@ -19,19 +19,13 @@ export default function Timers() {
       <View style={{ gap: t.space.xl }}>
         <VoiceNote />
         {timers.length ? (
-          <NavList>
-            {timers.map((x) => (
-              <NavRow key={x.id} detail={timerLine(x)} title={x.name} onPress={() => router.push({ pathname: '/workout/timer-edit', params: { id: x.id } })} />
-            ))}
-          </NavList>
+          <NavList>{timerRows(timers, (x) => router.push({ pathname: '/workout/timer-edit', params: { id: x.id } }))}</NavList>
         ) : (
           <Body tone="muted">No timers yet</Body>
         )}
         {starters.length ? (
           <Section title="Ready-made">
-              {starters.map((x) => (
-                <NavRow key={x.name} detail={timerLine(x)} title={x.name} onPress={() => router.push({ pathname: '/workout/timer-edit', params: { starter: x.name } })} />
-              ))}
+            {timerRows(starters, (x) => router.push({ pathname: '/workout/timer-edit', params: { starter: x.name } }))}
           </Section>
         ) : null}
       </View>

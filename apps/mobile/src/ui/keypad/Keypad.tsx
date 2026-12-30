@@ -10,7 +10,7 @@ import { claimTouch } from '../focus/BlurOutside';
 import { haptic } from '../../lib/haptics';
 import { keypad } from './keypadState';
 import type { KeypadKey } from './fields';
-import { accentFill, glow } from '../energy';
+import { accentFill, glow, litOver } from '../energy';
 import { Display, Label } from '../Text';
 
 /**
@@ -235,7 +235,7 @@ function Key({
         onAccessibilityAction={() => pressKey(k)}
         style={{ flex: 1, height: ROW, borderRadius: t.radius.field, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: t.colors.raised }}
       >
-        <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.accentSoft, borderWidth: t.effects.stroke, borderColor: t.colors.accent, borderRadius: t.radius.field }, highlight]} />
+        <Animated.View pointerEvents="none" style={[litOver(t, t.radius.field), highlight]} />
         {children ?? <Display size={small ? 18 : 24} tabular maxFontSizeMultiplier={FIXED_TEXT_MAX} style={{ color: t.colors.ink }}>{label}</Display>}
       </View>
     </GestureDetector>

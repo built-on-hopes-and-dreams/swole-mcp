@@ -234,13 +234,16 @@ export async function preparePicture(uri: string, width: number, height: number)
 /** Deletes the camera's own file: a plain picture, which nothing may leave on the phone. */
 export const discardPicture = (uri: string): Promise<void> => RNBlobUtil.fs.unlink(uri.replace('file://', '')).catch(() => {});
 
+const read = async (owner: string, photo: { id: string; keyId: string }) =>
+  readPhoto({ owner, photoId: photo.id, keyId: photo.keyId, key: await photoKey(owner), files: photoFiles(owner), download: () => download(owner, photo.id) });
+
 const opened = new Map<string, string>();
 
 /** A photo as a data URI to draw (opened in memory; never written plain), or why it can't show. */
 export async function openPhotoUri(owner: string, photo: { id: string; keyId: string }): Promise<{ kind: 'ok'; uri: string } | Exclude<PhotoRead, { kind: 'ok' }>> {
   const hit = opened.get(photo.id);
   if (hit) return { kind: 'ok', uri: hit };
-  const r = await readPhoto({ owner, photoId: photo.id, keyId: photo.keyId, key: await photoKey(owner), files: photoFiles(owner), download: () => download(owner, photo.id) });
+  const r = await read(owner, photo);
   if (r.kind !== 'ok') return r;
   const uri = `data:image/jpeg;base64,${base64(r.jpeg)}`;
   opened.set(photo.id, uri);
@@ -251,7 +254,7 @@ export async function openPhotoUri(owner: string, photo: { id: string; keyId: st
 /** Hands one photo to the system share sheet (after the user confirmed): it never goes through Swole's server or a feed. */
 export async function sharePhoto(owner: string, photo: { id: string; keyId: string }): Promise<boolean> {
   if (!(await Sharing.isAvailableAsync())) return false;
-  const r = await readPhoto({ owner, photoId: photo.id, keyId: photo.keyId, key: await photoKey(owner), files: photoFiles(owner), download: () => download(owner, photo.id) });
+  const r = await read(owner, photo);
   if (r.kind !== 'ok') return false;
   const path = `${RNBlobUtil.fs.dirs.CacheDir}/${SHARE_FILE}`;
   await RNBlobUtil.fs.writeFile(path, base64(r.jpeg), 'base64');
@@ -261,7 +264,7 @@ export async function sharePhoto(owner: string, photo: { id: string; keyId: stri
 
 /** The plain JPEG of a photo for the data export (X-7: the user's own copy), or null. */
 export async function photoForExport(owner: string, photo: { id: string; keyId: string }): Promise<Uint8Array | null> {
-  const r = await readPhoto({ owner, photoId: photo.id, keyId: photo.keyId, key: await photoKey(owner), files: photoFiles(owner), download: () => download(owner, photo.id) });
+  const r = await read(owner, photo);
   return r.kind === 'ok' ? r.jpeg : null;
 }
 

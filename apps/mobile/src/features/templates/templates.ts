@@ -1,3 +1,4 @@
+import { idFrom, runEdits } from '../../data/runEdits';
 import { z } from 'zod';
 import { createStore, type StoreApi } from 'zustand';
 import { aggregateTables, templateEdits, uniqueTemplateName, workoutExerciseSchema, type Plan, type Template, type TemplateDraftContent, type WorkoutExercise } from '@swole/shared';
@@ -251,14 +252,13 @@ function createTemplateEditor(engine: Engine, templates: Omit<TemplateStore, 'ed
       const suggestion = templates.uniqueName(name, d.isNew ? undefined : d.id);
       if (suggestion.toLowerCase() !== name.toLowerCase()) return { ok: false, reason: 'name-taken', suggestion };
       const content: TemplateDraftContent = { name, note: d.note, exercises: d.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, doneAt: null })) })) };
-      const groupId = engine.uuid();
       let id = d.isNew ? null : d.id;
       try {
         // Deleted elsewhere while open and kept here: Save brings it back under the same id.
         const restore = !d.isNew && templates.get(d.id)?.deleted === true;
-        // One transaction on the phone: a refused part leaves nothing applied, so the draft and its base stay as they were.
-        const edits = templateEdits(d.id, d.isNew ? null : d.base, content, { restore }).map((e) => ({ name: e.command, input: e.input }));
-        for (const r of await engine.runAll(edits, { groupId })) id ??= (r.output as { template?: { id: string } }).template?.id ?? null;
+        // A refused part leaves nothing applied, so the draft and its base stay as they were.
+        const out = await runEdits(engine, templateEdits(d.id, d.isNew ? null : d.base, content, { restore }));
+        id ??= idFrom(out, 'template');
       } catch (e) {
         notSaved('a template', e);
         return { ok: false, reason: 'failed' };

@@ -6,11 +6,11 @@ import { useLocal } from '../../../../data/hooks';
 import { logStack, undoable } from '../../../../features/diet/actions';
 import { atOnDay, dayInWords, useShownDay } from '../../../../features/diet/days';
 import { FoodRow, rowAmount } from '../../../../features/diet/FoodRow';
-import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers } from '../../../../features/diet/hooks';
+import { FOOD_TABLES, useDietUnits, useFoodDay, useHideNumbers, useSavedMeals } from '../../../../features/diet/hooks';
 import { frequentForSlot, myFoods, recentFoods, supplements, type FoodBrief, type LastUse } from '../../../../features/diet/lists';
 import { findFoods } from '../../../../features/diet/search';
 import { useFoodMeaning } from '../../../../features/diet/useFoodMeaning';
-import { useStacks } from '../../../../features/diet/StackPicker';
+import { stackLine, useStacks } from '../../../../features/diet/StackPicker';
 import { TrayBar } from '../../../../features/diet/TrayBar';
 import { tray } from '../../../../features/diet/tray';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -63,7 +63,7 @@ export default function LogFood() {
     }),
     [slotId, day],
   );
-  const meals = useLocal(engine, ['saved_meals', 'saved_meal_items'], () => engine.aggregates('saved_meal', { archived_at: null }, [['name', 'asc']]).map((x) => x.value), []);
+  const meals = useSavedMeals();
   const { stacks, logged } = useStacks(engine, day);
   const meaning = useFoodMeaning(q);
   const results = useMemo(() => (q ? findFoods(engine, q, day, DIET.searchResults, meaning) : null), [engine, q, day, meaning]);
@@ -151,7 +151,7 @@ export default function LogFood() {
           <NavRow
             key={s.id}
             title={s.name}
-            detail={logged.has(s.id) ? 'Logged today' : `${s.items.length} ${s.items.length === 1 ? 'item' : 'items'}`}
+            detail={stackLine(s, logged)}
             glyph={logged.has(s.id) ? 'check' : 'plus'}
             end={null}
             hint="Logs it now. Hold to change it"

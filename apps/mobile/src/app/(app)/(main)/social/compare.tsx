@@ -98,7 +98,6 @@ export default function Compare() {
 
 /** One person's PRs of one kind over time, as the exercise screen draws them (ADR 0024 charts). */
 function PrChart({ title, events, kind }: { title: string; events: readonly RecordEvent[]; kind: string }) {
-  const t = useTheme();
   const { units } = useProfile();
   const width = useCardWidth();
   const [selected, setSelected] = useState<string | undefined>(undefined);

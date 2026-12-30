@@ -14,7 +14,8 @@ import type { Engine } from '../../data/engine';
 import { deviceTimeZone } from '../routines/form';
 import { LIFESTYLE_REMINDER_TABLES, lifestylePlan } from './lifestylePlan';
 import { afterSignOutClear, registerReminderSync } from './reminders';
-import { reminderDiff, reminderSig, staleShownLifestyle } from './reminderSync';
+import { oneAtATime, scheduleInStep } from './inStep';
+import { staleShownLifestyle } from './reminderSync';
 
 /**
  * Brings the phone's scheduled lifestyle reminders in step with the plan and takes down shown ones
@@ -27,65 +28,21 @@ export async function planReminders(engine: Engine, stopped: () => boolean): Pro
   const { planned, on, done } = lifestylePlan(engine, deviceTimeZone());
   const shown = await Notifications.getPresentedNotificationsAsync();
   await Promise.all(staleShownLifestyle(shown.map((n) => n.request.identifier), on, done).map((id) => Notifications.dismissNotificationAsync(id)));
-  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
-  const { cancel, schedule } = reminderDiff(
-    scheduled.map((n) => ({ id: n.identifier, sig: typeof n.content.data?.sig === 'string' ? n.content.data.sig : null })),
-    planned,
-    LIFESTYLE_REMINDER_PREFIX,
-  );
-  if (stopped()) return;
-  await Promise.all(cancel.map((id) => Notifications.cancelScheduledNotificationAsync(id)));
-  for (const r of schedule) {
-    if (stopped()) return;
-    await Notifications.scheduleNotificationAsync({
-      identifier: r.id,
-      content: { title: r.title, body: r.body, data: { path: notificationPath({ kind: 'lifestyle', reminder: r.kind }), sig: reminderSig(r) } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.fireAt, channelId: NOTIFICATION_CHANNELS.lifestyle.id },
-    });
-  }
+  await scheduleInStep({ prefix: LIFESTYLE_REMINDER_PREFIX, channelId: NOTIFICATION_CHANNELS.lifestyle.id, planned, path: (r) => notificationPath({ kind: 'lifestyle', reminder: r.kind }), stopped });
 }
 
 /** Keeps the lifestyle reminders in step while the app runs (one run at a time; changes during a run get one more). */
 export function startLifestyleReminderSync(engine: Engine): { stop: () => void; sync: () => void } {
-  let stopped = false;
-  let running: Promise<void> | null = null;
-  let again = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const sync = () => {
-    if (stopped) return;
-    if (running) {
-      again = true;
-      return;
-    }
-    running = planReminders(engine, () => stopped)
-      .catch((e) => console.warn('lifestyle reminders: sync failed', e))
-      .finally(() => {
-        running = null;
-        if (again) {
-          again = false;
-          sync();
-        }
-      });
-  };
-  // Writes come in bursts (a meal of five foods): one run after they settle.
-  const soon = () => {
-    clearTimeout(timer);
-    timer = setTimeout(sync, SETTLE_MS);
-  };
+  const { sync, soon, stop } = oneAtATime('lifestyle reminders', (stopped) => planReminders(engine, stopped));
   sync();
   const unsub = engine.subscribe([...LIFESTYLE_REMINDER_TABLES], soon);
   const app = AppState.addEventListener('change', (s) => s === 'active' && sync());
   const halt = () => {
-    stopped = true;
-    clearTimeout(timer);
     unsub();
     app.remove();
     unregister();
-    return running ?? Promise.resolve();
+    return stop();
   };
   const unregister = registerReminderSync(halt);
   return { sync, stop: () => void halt() };
 }
-
-/** How long writes must settle before a re-plan: the routine reminders' own wait. */
-const SETTLE_MS = 800;

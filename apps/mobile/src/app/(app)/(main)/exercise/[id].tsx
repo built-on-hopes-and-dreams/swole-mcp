@@ -271,7 +271,6 @@ function About({ ex }: { ex: CatalogExercise }) {
  * into a workout or template when the exercise is added, so changing them never rewrites history.
  */
 function Settings({ ex }: { ex: CatalogExercise }) {
-  const t = useTheme();
   const { library } = useUserScope();
   const { units } = useProfile();
   const pref = useExercisePref(ex.id);

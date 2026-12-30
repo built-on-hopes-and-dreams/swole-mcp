@@ -1,6 +1,6 @@
+import { useSavedMeals } from '../../../../features/diet/hooks';
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { useLocal } from '../../../../data/hooks';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -8,13 +8,11 @@ import { PrimaryButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Screen } from '../../../../ui/Screen';
 import { Body } from '../../../../ui/Text';
-import { useUserScope } from '../../../../user/UserScope';
 
 /** Saved meals (D-2): groups of foods logged together, each logged in one tap from Log food. Live: an agent's new meal glows in. */
 export default function SavedMeals() {
   const t = useTheme();
-  const { engine } = useUserScope();
-  const meals = useLocal(engine, ['saved_meals', 'saved_meal_items'], () => engine.aggregates('saved_meal', { archived_at: null }, [['name', 'asc']]).map((x) => x.value), []);
+  const meals = useSavedMeals();
   return (
     <Screen title="Saved meals" footer={<PrimaryButton label="New saved meal" onPress={() => router.push('/diet/meal')} />}>
       <View style={{ gap: t.space.md }}>

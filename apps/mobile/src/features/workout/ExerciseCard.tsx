@@ -116,6 +116,7 @@ export const ExerciseCard = memo(function ExerciseCard({
   const superset = () =>
     dialog.sheet((close) => <SupersetSheet exercises={ed.exercises!()} from={e.id} actions={a!} onAddNew={() => ed.addTo!(e.id)} close={close} />);
 
+  const media = ed.media ? <AddMedia engine={ed.media.engine} target={{ workoutId: ed.media.workoutId, exerciseInstanceId: e.id, setId: null }} as="icon" /> : null;
   return (
     <PlanCard
       ids={[e.id]}
@@ -139,7 +140,7 @@ export const ExerciseCard = memo(function ExerciseCard({
               <RestAction after="set" same={allRest} fallback={e.sets.find((s) => s.restSec)?.restSec ?? restDefault} onSet={(sec) => a.setRestAll(e.id, sec)} />
               <IconAction glyph="note" label={noteOpen ? 'Hide note' : 'Note'} active={noteOpen} onPress={() => setNoteOpen((v) => !v)} />
               <TimeSetAction exercise={e} bodyHeight={() => bodyH.value} />
-              {ed.media ? <AddMedia engine={ed.media.engine} target={{ workoutId: ed.media.workoutId, exerciseInstanceId: e.id, setId: null }} as="icon" /> : null}
+              {media}
               <IconAction glyph="link" label="Superset" onPress={superset} />
               <IconAction glyph="trend" label="Progression" active={!!pref?.progression} onPress={() => openRule(e.exerciseId)} />
               <View ref={more.ref} collapsable={false}>
@@ -164,7 +165,7 @@ export const ExerciseCard = memo(function ExerciseCard({
           ) : ed.share ? (
             <CardIcons>
               <IconAction glyph="share" label="Share this exercise" onPress={() => ed.share!.exercise(e.id)} />
-              {ed.media ? <AddMedia engine={ed.media.engine} target={{ workoutId: ed.media.workoutId, exerciseInstanceId: e.id, setId: null }} as="icon" /> : null}
+              {media}
             </CardIcons>
           ) : null}
 
