@@ -7,7 +7,7 @@ import { useLiveMarkView } from '../../../../data/useMarks';
 import { guarded, undoable } from '../../../../features/diet/actions';
 import { basisCellUnit, basisToSI, siToBasis } from '../../../../features/diet/format';
 import { useDietUnits, useFood, useFoodDay } from '../../../../features/diet/hooks';
-import { QuickValues, type QuickNumbers } from '../../../../features/diet/QuickValues';
+import { QuickValues, type NutrientValues } from '../../../../features/diet/NutrientGroups';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope } from '../../../../ui/AgentEdit';
 import { PrimaryButton } from '../../../../ui/Button';
@@ -101,7 +101,7 @@ function EntryForm({ entry, version, basisUnit }: { entry: FoodEntry; version: s
       {quick ? (
         <>
           <Field label="Label" value={form.label} onChangeText={(v) => set('label', v)} maxLength={80} />
-          <QuickValues values={form.quick as QuickNumbers} units={units} group="entry-quick" onChange={(v) => set('quick', v)} />
+          <QuickValues values={form.quick as NutrientValues} units={units} group="entry-quick" onChange={(v) => set('quick', v)} />
         </>
       ) : (
         <CellField label={entry.portion ? `How many ${entry.portion.label.toLowerCase()}` : 'How much'}>

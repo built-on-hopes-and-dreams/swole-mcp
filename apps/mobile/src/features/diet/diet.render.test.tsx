@@ -2,7 +2,7 @@
 // The diet screens' parts rendered in Node from a real day (get_day on the phone's engine): the Food
 // card against a target, above target never red, hide numbers, no glass size; the Food day's totals
 // band, kind switch and Complete tick (and a fixed day), meals with their entries and protein, the
-// Nutrients sheet with pinned first and "at least" where an entry lists no value; and an agent's
+// open Nutrients sheet; and an agent's
 // edit to an entry showing on its row.
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,8 +14,8 @@ import { createLiveMarks } from '../../data/marks';
 import { FoodCard } from './FoodCard';
 import type { FoodDay } from './IntakeChart';
 import { rowAmount } from './FoodRow';
-import { QuickValues } from './QuickValues';
-import { KindSwitch, MealSection, NutrientsSheet, TotalsCard, timeline } from './DayParts';
+import { QuickValues } from './NutrientGroups';
+import { KindSwitch, MealSection, TotalsCard, timeline } from './DayParts';
 import { EntryMenu, LiveNutrientsSheet, MealMenu } from './menus';
 import type { DietUnits } from './format';
 
@@ -122,25 +122,17 @@ test('meals in order with the workout between them; entries show name, portion, 
   assert.match(s, /protein/);
 });
 
-test('Nutrients sheet: pinned first, coverage, and "at least" where an entry lists no value', async (t) => {
-  const { day } = await aDay({ quick: true });
-  const r = await render(t, <NutrientsSheet day={day} pinned={['vitamin_b12_ug', 'iron_mg']} units={UNITS} hide={false} />);
-  const s = text(r);
-  assert.ok(s.indexOf('Vitamin B12') < s.indexOf('Protein'), 'pinned on top');
-  assert.match(s, /at least/, 'the quick add lists no iron');
-  assert.match(s, /of 3 foods list it/);
-});
-
 test('an open Nutrients sheet and entry and meal menus follow what an agent logs or deletes', async (t) => {
   const { engine, day } = await aDay();
   const r = await render(t, <LiveNutrientsSheet engine={engine} day={DAY} units={UNITS} />);
   await act(async () => void (await engine.settled()));
-  assert.match(text(r), /of 2 foods list it|All 2 foods list it/);
+  const energy = () => text(r).match(/[\d,]+ kcal/)![0];
+  const before = energy();
   await act(async () => {
     await engine.run('log_food', { at: `${DAY}T19:00:00.000+05:30`, items: [{ foodId: 'f-in-roti', amount: 40 }] });
     await engine.settled();
   });
-  assert.match(text(r), /of 3 foods list it|All 3 foods list it/, 'the new entry counts');
+  assert.notEqual(energy(), before, 'the new entry counts');
   const e = day.entries[0]!;
   const menu = await render(t, <EntryMenu engine={engine} entryId={e.id} day={DAY} close={noop} then={noop} onEdit={noop} />);
   const meal = await render(t, <MealMenu engine={engine} slotId={e.mealSlotId} day={DAY} close={noop} then={noop} />);
@@ -194,5 +186,5 @@ test('a row re-logs by the portion it was last logged with, also when that is no
 test('a quick add is changed with the same cells it was added with: energy and each macro', async (t) => {
   const r = await render(t, <QuickValues values={{ energy_j: 250 * KCAL, protein_g: 12 }} units={UNITS} group="entry-quick" onChange={noop} />);
   const labels = r.root.findAll((n) => typeof n.props?.label === 'string' && n.props?.group === 'entry-quick').map((n) => n.props.label as string);
-  assert.deepEqual([...new Set(labels)], ['Energy', 'Protein (g)', 'Carbohydrate (g)', 'Fat (g)', 'Alcohol (g)']);
+  assert.deepEqual([...new Set(labels)], ['Energy', 'Protein', 'Carbohydrate', 'Fat', 'Alcohol']);
 });

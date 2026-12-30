@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIET } from '../lifestyle-constants.ts';
-import { LABEL_NUTRIENTS, NUTRIENT_GROUPS, NUTRIENT_IDS, groupNutrients, orderNutrients } from './nutrients.ts';
+import { NUTRIENT_GROUPS, NUTRIENT_IDS, groupNutrients, orderNutrients } from './nutrients.ts';
 
 test('every nutrient is in one group, once', () => {
   assert.deepEqual(NUTRIENT_GROUPS.flatMap((g): string[] => [...g.nutrients]).sort(), [...NUTRIENT_IDS].sort());
@@ -19,10 +19,6 @@ test('some of them keep the groups and the order, whatever order they come in; e
   assert.equal(orderNutrients(Object.values(DIET.pinnedByDiet).flat()).length, new Set(Object.values(DIET.pinnedByDiet).flat()).size);
 });
 
-test("what a food's form always shows leads its group, so the rest opens under it", () => {
-  const always = new Set<string>(LABEL_NUTRIENTS);
-  for (const g of NUTRIENT_GROUPS) {
-    const lead = g.nutrients.filter((id) => always.has(id));
-    assert.deepEqual(g.nutrients.slice(0, lead.length), lead, g.label);
-  }
+test('a group leads with nutrients of its own', () => {
+  for (const g of NUTRIENT_GROUPS) for (const id of g.lead) assert.ok((g.nutrients as readonly string[]).includes(id), id);
 });

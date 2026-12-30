@@ -4,7 +4,7 @@
  * in ml or fl oz, water in the fluid unit. Hide numbers hides energy and every figure that reveals
  * it (lifestyle 2.6); food names, portions and protein grams stay.
  */
-import { NUTRIENTS, TARGETS, UNITS, formatSI, fromSI, groupNutrients, orderNutrients, type GuardReason, type NutrientId, type ResolvedUnits, type UnitId } from '@swole/shared';
+import { NUTRIENTS, TARGETS, UNITS, formatSI, fromSI, orderNutrients, type GuardReason, type NutrientId, type ResolvedUnits, type UnitId } from '@swole/shared';
 
 export interface DietUnits {
   energy: 'kcal' | 'kj';
@@ -127,7 +127,8 @@ export function guardReasons(
   });
 }
 
-/** Every nutrient as a choice in a list, under its group's name. */
-export const NUTRIENT_OPTIONS = groupNutrients().flatMap((g) => g.nutrients.map((n) => ({ value: n.id, label: n.label, group: g.label })));
-
 export const pinnedText = (pinned: readonly string[]) => `Pinned: ${orderNutrients(pinned).map((n) => n.label).join(', ')}`;
+
+/** A day's targets in one line. */
+export const targetsText = (d: { energyJ: number; proteinG: number; carbohydrateG: number; fatG: number; fibreG: number; waterM3?: number | null }, units: DietUnits, hide: boolean) =>
+  [hide ? null : energyText(d.energyJ, units.energy, false), `protein ${grams(d.proteinG)}`, `carbohydrate ${grams(d.carbohydrateG)}`, `fat ${grams(d.fatG)}`, `fibre ${grams(d.fibreG)}`, d.waterM3 ? `water ${waterText(d.waterM3, units)}` : null].filter(Boolean).join(' · ');

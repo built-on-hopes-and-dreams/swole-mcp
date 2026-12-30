@@ -6,10 +6,12 @@ import { api, json } from '../../api/client';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { Field } from '../../ui/Field';
-import { SelectField } from '../../ui/SelectField';
+import { Chip } from '../../ui/Chip';
+import { ChipWrap } from '../../ui/ChipWrap';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { Body, Label } from '../../ui/Text';
-import { listedText, NUTRIENT_OPTIONS, type DietUnits } from './format';
+import { listedText, type DietUnits } from './format';
+import { NutrientGroups } from './NutrientGroups';
 
 const reported = z.object({ id: z.string() });
 const WHOLE = 'whole';
@@ -56,12 +58,11 @@ export function ReportSheet({ food, units, hide, close }: { food: Food; units: D
         </>
       ) : (
         <>
-          <SelectField
-            label="What looks wrong"
-            value={nutrient}
-            options={[{ value: WHOLE, label: 'The food as a whole (name, portions)' }, ...NUTRIENT_OPTIONS]}
-            onChange={(v) => setNutrient(v as NutrientId | typeof WHOLE)}
-          />
+          <Label>What looks wrong</Label>
+          <ChipWrap>
+            <Chip label="The food as a whole" active={nutrient === WHOLE} accessibilityState={{ selected: nutrient === WHOLE }} onPress={() => setNutrient(WHOLE)} />
+          </ChipWrap>
+          <NutrientGroups units={units} picked={[nutrient]} onPick={setNutrient} />
           {def ? <Label>{listedText(def.id, seen, food, units, hide)}</Label> : null}
           {def ? <Field label={`What it should be (${shownUnit})`} value={expected} onChangeText={setExpected} keyboardType="decimal-pad" error={bad ? 'A number, 0 or more' : null} /> : null}
           <Field label="Note" value={note} onChangeText={setNote} maxLength={500} placeholder="Where the right value comes from (a label, a table)" multiline />

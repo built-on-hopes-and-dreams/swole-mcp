@@ -6,7 +6,7 @@
  */
 import { memo } from 'react';
 import { View } from 'react-native';
-import { DIET, NUTRIENT_IDS, groupNutrients, orderNutrients, shareOfReference, type CommandOutput, type DayKind, type LifestyleSettings, type NutrientDef, type NutrientId } from '@swole/shared';
+import { DIET, type CommandOutput, type DayKind, type LifestyleSettings, type NutrientId } from '@swole/shared';
 import { useClock } from '../../lib/clock';
 import { clockOf } from '../lifestyle/time';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -21,7 +21,9 @@ import { Segmented } from '../../ui/Segmented';
 import { Body, Label } from '../../ui/Text';
 import { AgentRow } from '../live/AgentRow';
 import { IntakeChart, type FoodDay } from './IntakeChart';
-import { atLeast, energyText, grams, nutrientAmount, portionText, type DietUnits } from './format';
+import { atLeast, energyText, grams, portionText, type DietUnits } from './format';
+import { NutrientGroups } from './NutrientGroups';
+import { dayTitle } from './days';
 import { LockedField } from '../../ui/LockedField';
 
 export type DayEntry = FoodDay['entries'][number];
@@ -169,38 +171,28 @@ export function timeline<S extends { usualTime: string | null }>(slots: readonly
 }
 
 /**
- * Every nutrient of the day (D-8): pinned ones first, then the rest in their groups (ADR 0094). Each
- * shows the total ("at least" when entries list no value), how many entries had no value, and the
- * share of the user's reference when one is entered for their age and basis.
+ * Every nutrient of the day (D-8), read live with the plan's pins and Hide numbers: the groups, closed. A pinned one is
+ * named on its group's line.
  */
 export function NutrientsSheet({ day, pinned, units, hide }: { day: FoodDay; pinned: readonly string[]; units: DietUnits; hide: boolean }) {
   const t = useTheme();
   const n = day.entries.length;
-  const row = (def: NutrientDef) => {
-    const id = def.id;
-    const x = total(day, id);
-    const share = shareOfReference(x.total, x.reference);
-    const amount = atLeast(nutrientAmount(id as NutrientId, x.total, units, hide && id === 'energy_j'), x.missing);
-    return (
-      <GroupRow key={id}><View accessible accessibilityLabel={`${def.label}, ${amount}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-        <View style={{ flex: 1 }}>
-          <Body weight={pinned.includes(id) ? '700' : '400'}>{def.label}</Body>
-          <Label>{n === 0 ? 'Nothing logged' : x.missing ? `${n - x.missing} of ${n} foods list it` : `All ${n} foods list it`}</Label>
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <Body>{amount}</Body>
-          <Label>{share == null || (hide && id === 'energy_j') ? '' : `${Math.round(share * 100)}% of ${x.referenceKind === 'ai' ? 'adequate intake' : 'reference'}`}</Label>
-        </View>
-      </View></GroupRow>
-    );
-  };
   return (
     <View style={{ gap: t.space.md }}>
-      <SheetTitle glyph="layers" kicker="Nutrients" title="This day" />
-      {pinned.length ? <Section title="Pinned">{orderNutrients(pinned).map(row)}</Section> : null}
-      {groupNutrients(NUTRIENT_IDS.filter((id) => !pinned.includes(id))).map((g) => (
-        <Section key={g.id} title={g.label}>{g.nutrients.map(row)}</Section>
-      ))}
+      <SheetTitle glyph="layers" kicker="Nutrients" title={dayTitle(day.day)} />
+      {n ? (
+        <NutrientGroups
+          units={units}
+          hide={hide}
+          pinned={pinned}
+          eaten={(id) => {
+            const x = total(day, id);
+            return { amount: x.total, reference: x.reference, listed: !x.missing ? 'all' : x.missing < n ? 'some' : 'none' };
+          }}
+        />
+      ) : (
+        <Body tone="muted">Nothing logged</Body>
+      )}
     </View>
   );
 }

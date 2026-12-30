@@ -7,7 +7,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { LIFTER, NEWCOMER } from './lifter.mjs';
-import { H, W, drag, find, go, picture, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
+import { find, go, picture, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
 
 const HOUR = 3_600_000;
 const ago = (days, hours = 0) => new Date(Date.now() - days * 24 * HOUR + hours * HOUR).toISOString();
@@ -63,36 +63,66 @@ if (process.argv[2] === '--log') {
   process.exit();
 }
 
-/** The whole of a page, one screen after another. */
-async function whole(name, most = 12) {
-  let before = '';
-  for (let i = 1; i <= most; i++) {
-    picture(`${name}-${i}`);
-    drag(W * 0.02, H * 0.8, W * 0.02, H * 0.2, 1200);
-    await wait(1100);
-    const now = seen().map((n) => `${n.text}${n.says}${n.y0}`).join();
-    if (now === before) break;
-    before = now;
-  }
-}
 const orchid = async () => {
   go('/profile/themes');
   tap(await find(/^Orchid$/));
   await wait(1500);
 };
 
-// The list to choose a nutrient from.
+// Every place that lists nutrients: as each opens, and with its longest group open.
+log('lifter');
+log('foods');
+// As tall as the user's phone, not the emulator's.
+sh('wm', 'size', '1080x2340');
 await use(async () => {
   await orchid();
+  const opened = async (group, name) => {
+    tap(await find(new RegExp(`^${group}(,|$)`)));
+    await wait(1500);
+    picture(name);
+  };
+  go('/diet/day');
+  tap(await find(/Protein/, { ms: 60_000 }));
+  await find(/^Vitamins,/);
+  await wait(1500);
+  picture('day');
+  await opened('Vitamins', 'day-vitamins');
+  await opened('Minerals', 'day-minerals');
+  // The sheet lies over whatever page opens next.
+  sh('input', 'keyevent', '4');
+  await wait(1200);
+  go('/diet/trends');
+  await find(/^4 weeks$/, { ms: 60_000 });
+  await scrollTo(/^Other,/, 0.3);
+  await wait(1500);
+  picture('weeks');
+  go('/diet/targets');
+  tap(await find(/^Edit$/, { ms: 60_000 }));
+  await scrollTo(/^Starts$/, 0.3);
+  await wait(1200);
+  picture('targets');
+  await opened('Vitamins', 'targets-vitamins');
+  go('/diet/food');
+  await find(/^New food$/, { ms: 60_000 });
+  await wait(1500);
+  sh('input', 'keyevent', '111');
+  await wait(1000);
+  picture('food');
+  await scrollTo(/^Other$/, 0.3);
+  await wait(800);
+  await opened('Vitamins', 'food-vitamins');
+  go('/diet/quick');
+  await find(/^Quick add$/, { ms: 60_000 });
+  await wait(1500);
+  picture('quick');
+  sh('input', 'keyevent', '4');
+  await wait(800);
+  sh('input', 'keyevent', '4');
+  await wait(1200);
   go('/diet/portion?food=f-in-roti');
   tap(await find(/^Report a value$/, { ms: 60_000 }));
+  await find(/^Vitamins/);
   await wait(1200);
-  tap(await find(/^What looks wrong: /));
-  await wait(1200);
-  picture('list-1');
-  for (let i = 2; i <= 5; i++) {
-    drag(W * 0.4, H * 0.8, W * 0.4, H * 0.62, 900);
-    await wait(900);
-    picture(`list-${i}`);
-  }
+  picture('report');
+  await opened('Vitamins', 'report-vitamins');
 });

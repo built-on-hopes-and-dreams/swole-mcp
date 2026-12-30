@@ -201,6 +201,9 @@ export interface ThemeTokens {
     calendarDot: number;
     /** A checkbox inside a row (the Food day's "Everything I ate is logged"). */
     checkSmall: number;
+    /** The least height of a line in a list that is only read, and the width of its last column (a share of a reference). */
+    readRow: number;
+    readShare: number;
     /**
      * Placeholder heights while a screen's reads load, one per shape it stands in for, so a screen and
      * its tab's skeleton (ui/TabSkeleton) draw the same: a line of text, the day's arrows, a row, a

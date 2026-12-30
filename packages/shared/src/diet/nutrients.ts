@@ -70,38 +70,34 @@ export const NUTRIENT_IDS = NUTRIENTS.map((x) => x.id) as [NutrientId, ...Nutrie
  * How nutrients are shown to people, everywhere (ADR 0094): these groups, in this order, and in each the
  * order below. Macros first, then what is part of them, in the order of a food label; minerals and vitamins as the
  * Dietary Reference Intakes group them (choline with the vitamins). The type check fails for one in no group.
+ * `lead`: what a closed group says of itself, unless some of its nutrients are pinned.
  */
 export const NUTRIENT_GROUPS = [
-  { id: 'macros', label: 'Macros', nutrients: ['energy_j', 'protein_g', 'carbohydrate_g', 'fat_g', 'fibre_g'] },
+  { id: 'macros', label: 'Macros', lead: ['energy_j', 'protein_g'], nutrients: ['energy_j', 'protein_g', 'carbohydrate_g', 'fat_g', 'fibre_g'] },
   {
     id: 'sugars_fats',
     label: 'Sugars and fats',
+    lead: ['sugars_g', 'saturated_fat_g'],
     nutrients: ['sugars_g', 'added_sugars_g', 'saturated_fat_g', 'trans_fat_g', 'monounsaturated_fat_g', 'polyunsaturated_fat_g', 'omega3_g', 'omega6_g', 'cholesterol_mg'],
   },
   {
     id: 'minerals',
     label: 'Minerals',
+    lead: ['sodium_mg', 'iron_mg'],
     nutrients: ['sodium_mg', 'potassium_mg', 'calcium_mg', 'magnesium_mg', 'phosphorus_mg', 'iron_mg', 'zinc_mg', 'copper_mg', 'manganese_mg', 'selenium_ug', 'iodine_ug'],
   },
   {
     id: 'vitamins',
     label: 'Vitamins',
+    lead: ['vitamin_d_ug', 'vitamin_b12_ug'],
     nutrients: [
       'vitamin_a_ug', 'vitamin_c_mg', 'vitamin_d_ug', 'vitamin_e_mg', 'vitamin_k_ug',
       'thiamin_mg', 'riboflavin_mg', 'niacin_mg', 'pantothenic_acid_mg', 'vitamin_b6_mg', 'biotin_ug', 'folate_ug', 'vitamin_b12_ug',
       'choline_mg',
     ],
   },
-  { id: 'other', label: 'Other', nutrients: ['water_g', 'alcohol_g', 'caffeine_mg'] },
-] as const satisfies readonly { id: string; label: string; nutrients: readonly NutrientId[] }[];
-
-/**
- * On nearly every food label: what a food's form always shows (2.10). In each group they come first, so the rest of
- * the group opens under them.
- */
-export const LABEL_NUTRIENTS = [
-  'energy_j', 'protein_g', 'carbohydrate_g', 'fat_g', 'fibre_g', 'sugars_g', 'added_sugars_g', 'saturated_fat_g', 'sodium_mg',
-] as const satisfies readonly NutrientId[];
+  { id: 'other', label: 'Other', lead: ['water_g'], nutrients: ['water_g', 'alcohol_g', 'caffeine_mg'] },
+] as const satisfies readonly { id: string; label: string; lead: readonly NutrientId[]; nutrients: readonly NutrientId[] }[];
 
 type Ungrouped = Exclude<NutrientId, (typeof NUTRIENT_GROUPS)[number]['nutrients'][number]>;
 const everyOneHasAGroup: [Ungrouped] extends [never] ? true : Ungrouped = true;
@@ -112,6 +108,7 @@ const DEFS = new Map<string, NutrientDef & { id: NutrientId }>(NUTRIENTS.map((x)
 export interface NutrientGroup {
   id: (typeof NUTRIENT_GROUPS)[number]['id'];
   label: string;
+  lead: readonly NutrientId[];
   nutrients: (NutrientDef & { id: NutrientId })[];
 }
 
@@ -119,7 +116,7 @@ export interface NutrientGroup {
 export function groupNutrients(shown?: Iterable<string>): NutrientGroup[] {
   const only = shown && new Set(shown);
   for (const id of only ?? []) if (!DEFS.has(id)) throw new Error(`no such nutrient: ${id}`);
-  return NUTRIENT_GROUPS.map((g) => ({ id: g.id, label: g.label, nutrients: g.nutrients.filter((id) => !only || only.has(id)).map((id) => DEFS.get(id)!) })).filter((g) => g.nutrients.length);
+  return NUTRIENT_GROUPS.map((g) => ({ id: g.id, label: g.label, lead: g.lead, nutrients: g.nutrients.filter((id) => !only || only.has(id)).map((id) => DEFS.get(id)!) })).filter((g) => g.nutrients.length);
 }
 
 /** The nutrients of `shown` one after another, in the same order as in their groups. */

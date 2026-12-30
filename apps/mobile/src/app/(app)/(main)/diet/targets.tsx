@@ -5,6 +5,7 @@ import {
   DAY_KINDS,
   DIET,
   ENERGY,
+  NUTRIENT_IDS,
   TARGETS,
   UNITS,
   addDays,
@@ -20,9 +21,10 @@ import {
 import { useQuery } from '../../../../data/query';
 import { quiet, savePlan } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
-import { energyText, grams, guardReasons, HIDDEN, pinnedText, rateText, waterText, type DietUnits } from '../../../../features/diet/format';
+import { energyText, grams, guardReasons, HIDDEN, pinnedText, rateText, targetsText, waterText, type DietUnits } from '../../../../features/diet/format';
 import { useDietUnits, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
-import { NutrientPins } from '../../../../features/diet/NutrientPins';
+import { FoldGroups } from '../../../../ui/FoldGroups';
+import { NutrientGroups } from '../../../../features/diet/NutrientGroups';
 import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -108,7 +110,7 @@ function PlanCard({ plan, units, hide, title }: { plan: Plan; units: DietUnits; 
       <Body weight="700">{`${PHASES.find((p) => p.id === plan.phase)?.label ?? plan.phase} from ${plan.effectiveFrom}${plan.rateKgPerWeek ? ` · ${rateText(plan.rateKgPerWeek, units, hide)}` : ''}`}</Body>
       {DAY_KINDS.map((k) => {
         const d = plan.targets[k]!;
-        return <Label key={k} tone="ink">{`${KIND_LABEL[k]}: ${hide ? '' : `${energyText(d.energyJ, units.energy, false)} · `}protein ${grams(d.proteinG)} · carbohydrate ${grams(d.carbohydrateG)} · fat ${grams(d.fatG)} · fibre ${grams(d.fibreG)}${d.waterM3 ? ` · water ${waterText(d.waterM3, units)}` : ''}`}</Label>;
+        return <Label key={k} tone="ink">{`${KIND_LABEL[k]}: ${targetsText(d, units, hide)}`}</Label>;
       })}
       {plan.pinned.length ? <Label>{pinnedText(plan.pinned)}</Label> : null}
     </Card>
@@ -205,12 +207,13 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
     }
     onDone();
   });
-  const cell = (k: DayKind, key: keyof DayTargets, label: string) => (
+  const cell = (k: DayKind, open: boolean, key: keyof DayTargets, label: string) => (
       <CellField key={key} label={label}>
         <NumberCell
           si={key === 'waterM3' ? (targets[k].waterM3 ?? undefined) : targets[k][key] || undefined}
           unit={key === 'energyJ' ? units.energy : key === 'waterM3' ? (units.fluid === 'fl_oz' ? 'fl_oz' : 'ml') : null}
           fraction={key !== 'energyJ' && key !== 'waterM3'}
+          hidden={!open}
           locked={false}
           label={`${KIND_LABEL[k]} ${label}`}
           group={`plan-${k}`}
@@ -272,19 +275,28 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
           <Skeleton width="100%" height={t.size.skeleton.card} />
         ) : null}
       </Section>
-      {DAY_KINDS.map((k) => (
-        <Section key={k} title={KIND_LABEL[k]}>
-          {hide ? null : cell(k, 'energyJ', `Energy (${UNITS[units.energy].symbol})`)}
-          {cell(k, 'proteinG', 'Protein (g)')}
-          {cell(k, 'carbohydrateG', 'Carbohydrate (g)')}
-          {cell(k, 'fatG', 'Fat (g)')}
-          {cell(k, 'fibreG', 'Fibre (g)')}
-          {cell(k, 'waterM3', `Water (${units.fluid === 'fl_oz' ? 'fl oz' : 'ml'})`)}
-        </Section>
-      ))}
-      <Section title="Pinned nutrients">
-        <NutrientPins pinned={pinned} onChange={setPinned} />
-      </Section>
+      <FoldGroups
+        first="training"
+        folds={DAY_KINDS.map((k) => ({
+          id: k,
+          title: KIND_LABEL[k],
+          summary: targets[k].energyJ || targets[k].proteinG ? targetsText(targets[k], units, hide) : '',
+          render: (open) => (
+            <>
+              {hide ? null : cell(k, open, 'energyJ', `Energy (${UNITS[units.energy].symbol})`)}
+              {cell(k, open, 'proteinG', 'Protein (g)')}
+              {cell(k, open, 'carbohydrateG', 'Carbohydrate (g)')}
+              {cell(k, open, 'fatG', 'Fat (g)')}
+              {cell(k, open, 'fibreG', 'Fibre (g)')}
+              {cell(k, open, 'waterM3', `Water (${units.fluid === 'fl_oz' ? 'fl oz' : 'ml'})`)}
+            </>
+          ),
+        }))}
+      />
+      <View style={{ gap: t.space.sm }}>
+        <Heading title="Pinned nutrients" />
+        <NutrientGroups units={units} only={NUTRIENT_IDS.filter((id) => id !== 'energy_j')} picked={pinned} onPick={(id) => setPinned((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))} />
+      </View>
       <Section title="Starts">
         <ChipWrap>
           <Chip label="Today" active={effective === day} onPress={() => setEffective(day)} />

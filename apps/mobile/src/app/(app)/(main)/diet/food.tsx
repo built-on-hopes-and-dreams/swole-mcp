@@ -10,7 +10,7 @@ import { basisAmountText, basisCellUnit, basisToSI, energyText, grams, siToBasis
 import { useDietUnits, useFood, useHideNumbers } from '../../../../features/diet/hooks';
 import { findFoods } from '../../../../features/diet/search';
 import { useFoodMeaning } from '../../../../features/diet/useFoodMeaning';
-import { NutrientFields } from '../../../../features/diet/NutrientFields';
+import { MacroStrip, NutrientGroups } from '../../../../features/diet/NutrientGroups';
 import { today } from '../../../../features/diet/days';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
@@ -26,7 +26,6 @@ import { Screen } from '../../../../ui/Screen';
 import { SearchField } from '../../../../ui/SearchField';
 import { Skeleton } from '../../../../ui/Skeleton';
 import { SelectField } from '../../../../ui/SelectField';
-import { StatStrip } from '../../../../ui/StatStrip';
 import { Segmented } from '../../../../ui/Segmented';
 import { Label } from '../../../../ui/Text';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
@@ -238,7 +237,9 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
 type SetField = <K extends keyof Form>(key: K, v: Form[K]) => void;
 
 function Values({ form, set, units, read, readFrom, tried, energyError }: { form: Form; set: SetField; units: DietUnits; read: ReadonlySet<string>; readFrom: string; tried: boolean; energyError: string | null }) {
+  const t = useTheme();
   return (
+    <View style={{ gap: t.space.sm }}>
     <Section title="Values" about="Leave out what the label doesn't list: missing stays unknown, never zero.">
       <CellField label="Per">
         <NumberCell
@@ -260,8 +261,9 @@ function Values({ form, set, units, read, readFrom, tried, energyError }: { form
         value={form.basisUnit}
         onChange={(u) => set('basisUnit', u)}
       />
-      <NutrientFields values={form.values} units={units} read={read} readFrom={readFrom} energyError={tried ? energyError : null} onChange={(id, v) => set('values', { ...form.values, [id]: v })} />
     </Section>
+    <NutrientGroups values={form.values} units={units} read={{ ids: read, from: readFrom }} error={tried && energyError ? { id: 'energy_j', text: energyError } : null} onChange={(v) => set('values', v)} />
+    </View>
   );
 }
 
@@ -382,14 +384,7 @@ function Ingredients({ form, set, units, hide, tried, error }: { form: Form; set
       {preview ? (
         <Card>
           <CardTitle title={form.cooked === 'yield' ? 'Per 100 g cooked' : 'Per serving'} />
-          <StatStrip
-            stats={[
-              { label: 'Energy', value: preview.values.energy_j == null ? '–' : energyText(preview.values.energy_j, units.energy, hide) },
-              { label: 'Protein', value: g(preview.values.protein_g) },
-              { label: 'Carbs', value: g(preview.values.carbohydrate_g) },
-              { label: 'Fat', value: g(preview.values.fat_g) },
-            ]}
-          />
+          <MacroStrip of={preview.values} units={units} hide={hide} />
         </Card>
       ) : null}
     </LiveMark>

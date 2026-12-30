@@ -5,7 +5,7 @@ import { nearestSlot } from '@swole/shared';
 import { quiet } from '../../../../features/diet/actions';
 import { atOnDay, dayTitle, useShownDay } from '../../../../features/diet/days';
 import { useDietUnits, useFoodDay } from '../../../../features/diet/hooks';
-import { QuickValues, type QuickNumbers } from '../../../../features/diet/QuickValues';
+import { QuickValues, type NutrientValues } from '../../../../features/diet/NutrientGroups';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { Chip } from '../../../../ui/Chip';
@@ -48,7 +48,7 @@ function QuickForm({ day, slotParam, label: start }: { day: string; slotParam: s
   const [picked, setPicked] = useState(slotParam);
   const slot = slots.find((s) => s.id === picked) ?? nearestSlot(slots, atOnDay(day, engine.now()));
   const [label, setLabel] = useState(start);
-  const [values, setValues] = useState<QuickNumbers>({});
+  const [values, setValues] = useState<NutrientValues>({});
   const problem = !label.trim() ? 'Give it a label' : values.energy_j == null ? 'Energy is needed' : !slot ? 'Pick a meal' : null;
   const add = useSave(problem, async () => {
     const r = await quiet(engine, 'log_food', { items: [{ quick: { label: label.trim(), values } }], at: atOnDay(day, engine.now(), slot!.usualTime), mealSlotId: slot!.id, origin: 'quick' });

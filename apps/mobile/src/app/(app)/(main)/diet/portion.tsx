@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { FOOD_SOURCES, scaled, type EntryOrigin, type Food } from '@swole/shared';
 import { basisAmountText, basisCellUnit, basisToSI, energyText, grams, siToBasis, type DietUnits } from '../../../../features/diet/format';
 import { isCatalogueFood, useDietUnits, useFood, useHideNumbers } from '../../../../features/diet/hooks';
+import { MacroStrip } from '../../../../features/diet/NutrientGroups';
 import { ReportSheet } from '../../../../features/diet/ReportSheet';
 import { tray } from '../../../../features/diet/tray';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -13,7 +14,6 @@ import { Drawer, useDrawer } from '../../../../ui/drawer/Drawer';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
 import { Skeleton } from '../../../../ui/Skeleton';
-import { StatStrip } from '../../../../ui/StatStrip';
 import { Display, Label } from '../../../../ui/Text';
 import { TextButton } from '../../../../ui/TextButton';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
@@ -104,7 +104,7 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
           onCommit={(si) => setCount(si == null ? null : portion ? si : siToBasis(si, r.basisUnit))}
         />
       </CellField>
-      <Macros v={v} units={units} hide={hide} />
+      <MacroStrip of={v} units={units} hide={hide} />
       <PrimaryButton label={amount && amount > 0 ? `Add ${text}` : 'Add'} disabled={!amount || amount <= 0} onPress={add} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.md }}>
         {own ? (
@@ -117,21 +117,6 @@ function Portion({ food, origin }: { food: Food; origin: EntryOrigin }) {
         )}
       </View>
     </View>
-  );
-}
-
-/** Energy, protein, carbohydrate and fat of the amount, as typed; a value the food doesn't list shows a dash. */
-function Macros({ v, units, hide }: { v: ReturnType<typeof scaled> | null; units: DietUnits; hide: boolean }) {
-  const g = (x: number | null | undefined) => (x == null ? '–' : grams(x));
-  return (
-    <StatStrip
-      stats={[
-        { label: 'Energy', value: v?.energy_j == null ? '–' : energyText(v.energy_j, units.energy, hide) },
-        { label: 'Protein', value: g(v?.protein_g) },
-        { label: 'Carbs', value: g(v?.carbohydrate_g) },
-        { label: 'Fat', value: g(v?.fat_g) },
-      ]}
-    />
   );
 }
 

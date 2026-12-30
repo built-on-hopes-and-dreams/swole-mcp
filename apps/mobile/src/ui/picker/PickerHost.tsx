@@ -1,5 +1,5 @@
 import { FIXED_TEXT_MAX, TWO_LINE_TEXT_MAX } from '../cellSize';
-import { Fragment, createContext, use, useCallback, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -28,8 +28,6 @@ export interface PickerOption<V extends string = string> {
   sub?: string;
   /** A coloured mark before the label (a set type's W, D, …). */
   mark?: { text: string; color: string };
-  /** The part of the list it belongs to: its name stands above the first option of each part. */
-  group?: string;
 }
 
 export interface PickerRequest<V extends string = string> {
@@ -199,11 +197,8 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   const PAD = FIELD_PAD - INSET;
   // Geometry: open over the field, edge on edge; if the list would run off the bottom, slide it (and the label) up.
   // A long list shows half of the next row, so it reads as "scroll for more" before any scrollbar.
-  const starts = (i: number) => !!request.options[i]?.group && request.options[i]!.group !== request.options[i - 1]?.group;
-  // A part's name takes a row of its own, so every row is as tall as the others.
-  const lines = request.options.length + request.options.filter((_, i) => starts(i)).length;
-  const scrolls = lines > MAX_VISIBLE_ROWS;
-  const rows = scrolls ? MAX_VISIBLE_ROWS + 0.5 : lines;
+  const scrolls = request.options.length > MAX_VISIBLE_ROWS;
+  const rows = scrolls ? MAX_VISIBLE_ROWS + 0.5 : request.options.length;
   const panelHeight = rows * ROW + INSET * 2;
   const bottomLimit = win.height - insets.bottom - t.space.md;
   const top = Math.max(insets.top + t.space.xl, Math.min(request.anchor.y, bottomLimit - panelHeight));
@@ -213,8 +208,7 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
   const onRight = request.anchor.x + request.anchor.width / 2 > win.width / 2;
   const left = Math.max(t.space.md, Math.min(onRight ? request.anchor.x + request.anchor.width - width : request.anchor.x, win.width - width - t.space.md));
   const selectedIndex = Math.max(0, request.options.findIndex((o) => o.value === request.selected));
-  const selectedLine = selectedIndex + request.options.slice(0, selectedIndex + 1).filter((_, i) => starts(i)).length;
-  const initialOffset = Math.max(0, Math.min((selectedLine - 2) * ROW, (lines - rows) * ROW));
+  const initialOffset = Math.max(0, Math.min(selectedIndex * ROW - ROW * 2, request.options.length * ROW - rows * ROW));
 
   const panel = useAnimatedStyle(() => ({
     opacity: progress.value,
@@ -243,16 +237,11 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
         ]}
       >
         <ScrollView contentContainerStyle={{ padding: INSET }} contentOffset={{ x: 0, y: initialOffset }} showsVerticalScrollIndicator={scrolls} persistentScrollbar={scrolls}>
-          {request.options.map((o, i) => {
+          {request.options.map((o) => {
             const selected = o.value === chosen;
             return (
-              <Fragment key={o.value}>
-              {starts(i) ? (
-                <View style={{ height: ROW, justifyContent: 'flex-end', paddingBottom: t.space.xs, paddingHorizontal: PAD }}>
-                  <Label accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX}>{o.group}</Label>
-                </View>
-              ) : null}
               <Pressable
+                key={o.value}
                 onPress={() => close(o.value)}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
@@ -281,7 +270,6 @@ function ListLayer({ request, onGone }: { request: PickerRequest; onGone: () => 
                 {o.detail ? <Label numberOfLines={1} maxFontSizeMultiplier={FIXED_TEXT_MAX} tone={selected ? 'accent' : 'muted'}>{o.detail}</Label> : null}
                 <View style={{ width: 20 }}>{selected ? <Glyph name="check" size={18} color={t.colors.accent} /> : null}</View>
               </Pressable>
-              </Fragment>
             );
           })}
         </ScrollView>

@@ -169,10 +169,8 @@ test('Food: the average of the complete days, never of a day logged in part; hid
   assert.match(words(r), /Protein per kg \| 1\.8 g/, '140 g at 80 kg');
   assert.match(words(r), /Last 7 days \| 2,200 /, '2,000 and 2,400');
   assert.match(words(r), /A day, over 3 complete days/);
-  assert.match(words(r), /Calcium \| 500 mg \/ 1,000 mg/);
-  // Quick entries list no vitamins: those are named as unknown in one line, not drawn as none eaten.
-  assert.match(words(r), /\d+ more are not listed by anything you ate/);
-  assert.doesNotMatch(words(r), /100% unknown/);
+  // Quick entries list no vitamins: not known, never drawn as none eaten.
+  assert.match(words(r), /Vitamins \| D – · B12 –/);
   const hidden = words(await render(t, <FoodTrends {...food} summary={summary} units={diet} hide />));
   assert.match(hidden, /Protein a day/);
   assert.doesNotMatch(hidden, /kcal|per kg/);

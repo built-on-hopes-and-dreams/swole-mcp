@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
-import { UNITS, type CommandOutput } from '@swole/shared';
+import type { CommandOutput } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
 import { Body, Kicker, Label } from '../../ui/Text';
@@ -9,7 +9,7 @@ import { Card, CardActions } from '../../ui/Card';
 import { AgentRow } from '../live/AgentRow';
 import { useUserScope } from '../../user/UserScope';
 import { quiet } from './actions';
-import { energyNumber, grams, guardReasons, type DietUnits } from './format';
+import { guardReasons, targetsText, type DietUnits } from './format';
 
 type Plan = CommandOutput<'get_nutrition_plan'>['proposed'][number];
 
@@ -46,7 +46,7 @@ export function ProposedPlans({ plans, units, hide }: { plans: readonly Plan[]; 
             <Card>
               <Kicker>{p.proposedBy ? `Proposed by ${p.proposedBy}` : 'Proposed plan'}</Kicker>
               <Body weight="700">{`${p.phase === 'cut' ? 'Cut' : p.phase === 'gain' ? 'Gain' : 'Maintain'} from ${p.effectiveFrom}`}</Body>
-              <Label tone="ink">{`Training day ${hide ? '' : `${energyNumber(d.energyJ, units.energy, false)} ${UNITS[units.energy].symbol} · `}protein ${grams(d.proteinG)} · carbohydrate ${grams(d.carbohydrateG)} · fat ${grams(d.fatG)}`}</Label>
+              <Label tone="ink">{`Training day: ${targetsText(d, units, hide)}`}</Label>
               {reasons.map((r) => (
                 <Label key={r}>{r}</Label>
               ))}
