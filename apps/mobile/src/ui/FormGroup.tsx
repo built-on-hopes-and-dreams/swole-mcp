@@ -3,6 +3,7 @@ import { View, useWindowDimensions } from 'react-native';
 import { cardLook, sliceLook } from './energy';
 import { rowHeight, textPad } from './nest';
 import { useTheme } from '../theme/ThemeProvider';
+import { Label } from './Text';
 
 /**
  * Where a control stands: on the page (`none`), as a row of its own in a group (`group`), or with other things
@@ -69,6 +70,17 @@ export function GroupRow({ control, children }: PropsWithChildren<{ control?: bo
         {children}
       </View>
     </PlaceContext>
+  );
+}
+
+/** The name of the rows under it, for a group long enough to have parts. */
+export function GroupName({ children }: { children: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ paddingTop: t.space.md, paddingBottom: t.space.xs, paddingHorizontal: t.space.md }}>
+      <RowLine />
+      <Label accessibilityRole="header">{children}</Label>
+    </View>
   );
 }
 

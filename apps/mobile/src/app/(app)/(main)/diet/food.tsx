@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { DIET, FOOD_SOURCES, HOUSEHOLD_MEASURES, NUTRIENTS, UNITS, foodOwner, recipeValues, type CommandOutput, type Food, type FoodKind, type NutrientId } from '@swole/shared';
+import { DIET, FOOD_SOURCES, HOUSEHOLD_MEASURES, UNITS, foodOwner, recipeValues, type CommandOutput, type Food, type FoodKind, type NutrientId } from '@swole/shared';
 import { useLiveDraft } from '../../../../data/hooks';
 import { useLiveMarkView } from '../../../../data/useMarks';
 import { guarded, undoable } from '../../../../features/diet/actions';
@@ -10,13 +10,13 @@ import { basisAmountText, basisCellUnit, basisToSI, energyText, grams, siToBasis
 import { useDietUnits, useFood, useHideNumbers } from '../../../../features/diet/hooks';
 import { findFoods } from '../../../../features/diet/search';
 import { useFoodMeaning } from '../../../../features/diet/useFoodMeaning';
+import { NutrientFields } from '../../../../features/diet/NutrientFields';
 import { today } from '../../../../features/diet/days';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { AgentEditScope, LiveMark } from '../../../../ui/AgentEdit';
 import { SaveButton, useSave } from '../../../../ui/SaveButton';
 import { ChangedElsewhere } from '../../../../ui/ChangedElsewhere';
 import { Chip } from '../../../../ui/Chip';
-import { Collapsible } from '../../../../ui/Collapsible';
 import { Field } from '../../../../ui/Field';
 import { CellField } from '../../../../ui/CellField';
 import { NumberCell } from '../../../../ui/NumberCell';
@@ -39,8 +39,6 @@ import { Card, CardTitle } from '../../../../ui/Card';
 import { FoodAmountRow } from '../../../../features/diet/FoodAmountRow';
 import { ChipWrap } from '../../../../ui/ChipWrap';
 
-/** The nutrients the form shows first (2.10: "macros first, More expands"). */
-const FIRST: NutrientId[] = ['energy_j', 'protein_g', 'carbohydrate_g', 'fat_g', 'fibre_g', 'sugars_g', 'saturated_fat_g', 'sodium_mg'];
 const NO_MEASURE = 'none';
 
 interface Form {
@@ -137,7 +135,6 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
   };
   const live = useLiveDraft(engine, { root: 'foods', key: own ? { id: own.id } : null, base: seed.version, dirty, reload });
   const agent = useLiveMarkView(marks, 'foods', own?.id ?? null, dirty);
-  const [more, setMore] = useState(false);
   const set = <K extends keyof Form>(key: K, v: Form[K]) => setForm((f) => ({ ...f, [key]: v }));
   const recipe = form.kind === 'recipe';
   const read = new Set(draft?.read ?? []);
@@ -222,7 +219,7 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
             {!recipe ? <Field label="Barcode" value={form.barcode} onChangeText={(v) => set('barcode', v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={14} error={barcodeError} /> : null}
             </FormGroup>
           </LiveMark>
-          {recipe ? <Ingredients form={form} set={set} units={units} hide={hide} tried={tried} error={recipeError} /> : <Values form={form} set={set} units={units} read={read} readFrom={draft?.source === 'off' ? 'from Open Food Facts' : 'read from the label'} more={more} setMore={setMore} tried={tried} energyError={energyError} />}
+          {recipe ? <Ingredients form={form} set={set} units={units} hide={hide} tried={tried} error={recipeError} /> : <Values form={form} set={set} units={units} read={read} readFrom={draft?.source === 'off' ? 'from Open Food Facts' : 'read from the label'} tried={tried} energyError={energyError} />}
           <LiveMark field={{ tbl: 'food_portions' }}>
             <Portions form={form} set={set} units={units} />
           </LiveMark>
@@ -240,28 +237,7 @@ function Editor({ own, version, copyOf, params }: { own: Food | null; version: s
 
 type SetField = <K extends keyof Form>(key: K, v: Form[K]) => void;
 
-function Values({ form, set, units, read, readFrom, more, setMore, tried, energyError }: { form: Form; set: SetField; units: DietUnits; read: ReadonlySet<string>; readFrom: string; more: boolean; setMore: (v: boolean) => void; tried: boolean; energyError: string | null }) {
-  const t = useTheme();
-  const cell = (id: NutrientId, order: number) => {
-    const def = NUTRIENTS.find((n) => n.id === id)!;
-    const unit = def.unit === 'J' ? UNITS[units.energy].symbol : def.unit === 'ug' ? 'µg' : def.unit;
-    const highlight = read.has(id);
-    return (
-        <CellField key={id} label={`${def.label} (${unit})`} hint={highlight ? `${readFrom}, check it` : undefined} error={id === 'energy_j' && tried ? energyError : null}>
-          <NumberCell
-            si={form.values[id]}
-            unit={def.unit === 'J' ? units.energy : null}
-            fraction={def.unit !== 'J'}
-            locked={false}
-            label={def.label}
-            group="food-values"
-            order={order}
-            onCommit={(si) => set('values', { ...form.values, [id]: si ?? undefined })}
-          />
-        </CellField>
-    );
-  };
-  const rest = NUTRIENTS.map((n) => n.id).filter((id) => !FIRST.includes(id));
+function Values({ form, set, units, read, readFrom, tried, energyError }: { form: Form; set: SetField; units: DietUnits; read: ReadonlySet<string>; readFrom: string; tried: boolean; energyError: string | null }) {
   return (
     <Section title="Values" about="Leave out what the label doesn't list: missing stays unknown, never zero.">
       <CellField label="Per">
@@ -284,9 +260,7 @@ function Values({ form, set, units, read, readFrom, more, setMore, tried, energy
         value={form.basisUnit}
         onChange={(u) => set('basisUnit', u)}
       />
-      {FIRST.map((id, i) => cell(id, i))}
-      <Collapsible open={more} resize="instant">{rest.map((id, i) => cell(id, FIRST.length + i))}</Collapsible>
-      <NavRow title={more ? 'Fewer nutrients' : `More nutrients (${rest.length})`} tone="accent" onPress={() => setMore(!more)} />
+      <NutrientFields values={form.values} units={units} read={read} readFrom={readFrom} energyError={tried ? energyError : null} onChange={(id, v) => set('values', { ...form.values, [id]: v })} />
     </Section>
   );
 }

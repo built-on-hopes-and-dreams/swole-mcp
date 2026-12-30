@@ -124,7 +124,7 @@ test('meals in order with the workout between them; entries show name, portion, 
 
 test('Nutrients sheet: pinned first, coverage, and "at least" where an entry lists no value', async (t) => {
   const { day } = await aDay({ quick: true });
-  const r = await render(t, <NutrientsSheet day={day} pinned={['vitamin_b12_ug', 'iron_mg']} units={UNITS} hide={false} onPin={null} />);
+  const r = await render(t, <NutrientsSheet day={day} pinned={['vitamin_b12_ug', 'iron_mg']} units={UNITS} hide={false} />);
   const s = text(r);
   assert.ok(s.indexOf('Vitamin B12') < s.indexOf('Protein'), 'pinned on top');
   assert.match(s, /at least/, 'the quick add lists no iron');

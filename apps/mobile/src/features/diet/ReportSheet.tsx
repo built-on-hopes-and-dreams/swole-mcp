@@ -9,7 +9,7 @@ import { Field } from '../../ui/Field';
 import { SelectField } from '../../ui/SelectField';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { Body, Label } from '../../ui/Text';
-import { listedText, type DietUnits } from './format';
+import { listedText, NUTRIENT_OPTIONS, type DietUnits } from './format';
 
 const reported = z.object({ id: z.string() });
 const WHOLE = 'whole';
@@ -59,7 +59,7 @@ export function ReportSheet({ food, units, hide, close }: { food: Food; units: D
           <SelectField
             label="What looks wrong"
             value={nutrient}
-            options={[{ value: WHOLE, label: 'The food as a whole (name, portions)' }, ...NUTRIENTS.map((n) => ({ value: n.id, label: n.label }))]}
+            options={[{ value: WHOLE, label: 'The food as a whole (name, portions)' }, ...NUTRIENT_OPTIONS]}
             onChange={(v) => setNutrient(v as NutrientId | typeof WHOLE)}
           />
           {def ? <Label>{listedText(def.id, seen, food, units, hide)}</Label> : null}

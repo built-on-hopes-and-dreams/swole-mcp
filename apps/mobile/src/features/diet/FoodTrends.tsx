@@ -4,7 +4,7 @@
  */
 import { memo } from 'react';
 import { View } from 'react-native';
-import { NUTRIENTS, type DietWeek, type NutrientId } from '@swole/shared';
+import { groupNutrients, type DietWeek } from '@swole/shared';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Card } from '../../ui/Card';
 import { SectionTitle } from '../../ui/SectionTitle';
@@ -57,12 +57,16 @@ export const FoodTrends = memo(function FoodTrends({ weeks, whole, summary, unit
         <View style={{ gap: t.space.md }}>
           <SectionTitle title="Nutrients" detail={`A day, over ${whole.completeDays} complete ${whole.completeDays === 1 ? 'day' : 'days'}`} about="Your average against the reference for your age and sex. Unknown: the share of what you ate that lists no value for it." />
           <Card gap="md">
-            {coverage.map((n) => {
-              const id = n.nutrient as NutrientId;
-              const label = NUTRIENTS.find((x) => x.id === id)?.label ?? id;
-              const unknown = n.missingShare > 0 ? `, ${Math.round(n.missingShare * 100)}% unknown` : '';
-              return <TargetBar key={id} label={label} value={n.meanTotal} target={n.reference} text={`${nutrientAmount(id, n.meanTotal, units, hide)} / ${nutrientAmount(id, n.reference!, units, hide)}${unknown}`} />;
-            })}
+            {groupNutrients(coverage.map((n) => n.nutrient)).map((g) => (
+              <View key={g.id} style={{ gap: t.space.md }}>
+                <Label accessibilityRole="header">{g.label}</Label>
+                {g.nutrients.map(({ id, label }) => {
+                  const n = coverage.find((x) => x.nutrient === id)!;
+                  const unknown = n.missingShare > 0 ? `, ${Math.round(n.missingShare * 100)}% unknown` : '';
+                  return <TargetBar key={id} label={label} value={n.meanTotal} target={n.reference} text={`${nutrientAmount(id, n.meanTotal, units, hide)} / ${nutrientAmount(id, n.reference!, units, hide)}${unknown}`} />;
+                })}
+              </View>
+            ))}
             {unlisted ? <Label>{`${unlisted} more ${unlisted === 1 ? 'is' : 'are'} not listed by anything you ate`}</Label> : null}
           </Card>
         </View>

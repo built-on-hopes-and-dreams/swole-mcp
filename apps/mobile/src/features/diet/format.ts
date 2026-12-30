@@ -4,7 +4,7 @@
  * in ml or fl oz, water in the fluid unit. Hide numbers hides energy and every figure that reveals
  * it (lifestyle 2.6); food names, portions and protein grams stay.
  */
-import { NUTRIENTS, TARGETS, UNITS, formatSI, fromSI, type GuardReason, type NutrientId, type ResolvedUnits, type UnitId } from '@swole/shared';
+import { NUTRIENTS, TARGETS, UNITS, formatSI, fromSI, groupNutrients, orderNutrients, type GuardReason, type NutrientId, type ResolvedUnits, type UnitId } from '@swole/shared';
 
 export interface DietUnits {
   energy: 'kcal' | 'kj';
@@ -126,3 +126,8 @@ export function guardReasons(
       : `It loses ${formatSI(units.bodyMass, Math.abs(p.rateKgPerWeek), true)} a week, faster than ${share} of your body weight (${formatSI(units.bodyMass, p.guard.lossLineKgPerWeek)})`;
   });
 }
+
+/** Every nutrient as a choice in a list, under its group's name. */
+export const NUTRIENT_OPTIONS = groupNutrients().flatMap((g) => g.nutrients.map((n) => ({ value: n.id, label: n.label, group: g.label })));
+
+export const pinnedText = (pinned: readonly string[]) => `Pinned: ${orderNutrients(pinned).map((n) => n.label).join(', ')}`;

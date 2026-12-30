@@ -5,7 +5,6 @@ import {
   DAY_KINDS,
   DIET,
   ENERGY,
-  NUTRIENTS,
   TARGETS,
   UNITS,
   addDays,
@@ -21,8 +20,9 @@ import {
 import { useQuery } from '../../../../data/query';
 import { quiet, savePlan } from '../../../../features/diet/actions';
 import { today } from '../../../../features/diet/days';
-import { energyText, grams, guardReasons, HIDDEN, rateText, waterText, type DietUnits } from '../../../../features/diet/format';
+import { energyText, grams, guardReasons, HIDDEN, pinnedText, rateText, waterText, type DietUnits } from '../../../../features/diet/format';
 import { useDietUnits, useHideNumbers, useLifestyleSettings, useNutritionPlans } from '../../../../features/diet/hooks';
+import { NutrientPins } from '../../../../features/diet/NutrientPins';
 import { ProposedPlans } from '../../../../features/diet/ProposedPlans';
 import { useProfile } from '../../../../features/profile/data';
 import { useTheme } from '../../../../theme/ThemeProvider';
@@ -110,7 +110,7 @@ function PlanCard({ plan, units, hide, title }: { plan: Plan; units: DietUnits; 
         const d = plan.targets[k]!;
         return <Label key={k} tone="ink">{`${KIND_LABEL[k]}: ${hide ? '' : `${energyText(d.energyJ, units.energy, false)} · `}protein ${grams(d.proteinG)} · carbohydrate ${grams(d.carbohydrateG)} · fat ${grams(d.fatG)} · fibre ${grams(d.fibreG)}${d.waterM3 ? ` · water ${waterText(d.waterM3, units)}` : ''}`}</Label>;
       })}
-      {plan.pinned.length ? <Label>{`Pinned: ${plan.pinned.map((id) => NUTRIENTS.find((n) => n.id === id)?.label ?? id).join(', ')}`}</Label> : null}
+      {plan.pinned.length ? <Label>{pinnedText(plan.pinned)}</Label> : null}
     </Card>
   );
 }
@@ -283,11 +283,7 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
         </Section>
       ))}
       <Section title="Pinned nutrients">
-        <ChipWrap>
-          {NUTRIENTS.filter((n) => n.id !== 'energy_j').map((n) => (
-            <Chip key={n.id} label={n.label} active={pinned.includes(n.id)} onPress={() => setPinned((p) => (p.includes(n.id) ? p.filter((x) => x !== n.id) : [...p, n.id]))} />
-          ))}
-        </ChipWrap>
+        <NutrientPins pinned={pinned} onChange={setPinned} />
       </Section>
       <Section title="Starts">
         <ChipWrap>

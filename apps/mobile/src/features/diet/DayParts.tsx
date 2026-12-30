@@ -6,7 +6,7 @@
  */
 import { memo } from 'react';
 import { View } from 'react-native';
-import { DIET, NUTRIENTS, shareOfReference, type CommandOutput, type DayKind, type LifestyleSettings, type NutrientId } from '@swole/shared';
+import { DIET, NUTRIENT_IDS, groupNutrients, orderNutrients, shareOfReference, type CommandOutput, type DayKind, type LifestyleSettings, type NutrientDef, type NutrientId } from '@swole/shared';
 import { useClock } from '../../lib/clock';
 import { clockOf } from '../lifestyle/time';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -169,19 +169,18 @@ export function timeline<S extends { usualTime: string | null }>(slots: readonly
 }
 
 /**
- * Every nutrient of the day (D-8): pinned ones first, then the rest in the catalogue's order. Each
+ * Every nutrient of the day (D-8): pinned ones first, then the rest in their groups (ADR 0094). Each
  * shows the total ("at least" when entries list no value), how many entries had no value, and the
  * share of the user's reference when one is entered for their age and basis.
  */
-export function NutrientsSheet({ day, pinned, units, hide, onPin }: { day: FoodDay; pinned: readonly string[]; units: DietUnits; hide: boolean; onPin: (() => void) | null }) {
+export function NutrientsSheet({ day, pinned, units, hide }: { day: FoodDay; pinned: readonly string[]; units: DietUnits; hide: boolean }) {
   const t = useTheme();
   const n = day.entries.length;
-  const order = [...pinned, ...NUTRIENTS.map((x) => x.id).filter((id) => !pinned.includes(id))];
-  const row = (id: string) => {
-    const def = NUTRIENTS.find((x) => x.id === id)!;
+  const row = (def: NutrientDef) => {
+    const id = def.id;
     const x = total(day, id);
     const share = shareOfReference(x.total, x.reference);
-    const amount = atLeast(nutrientAmount(def.id, x.total, units, hide && id === 'energy_j'), x.missing);
+    const amount = atLeast(nutrientAmount(id as NutrientId, x.total, units, hide && id === 'energy_j'), x.missing);
     return (
       <GroupRow key={id}><View accessible accessibilityLabel={`${def.label}, ${amount}`} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
         <View style={{ flex: 1 }}>
@@ -196,15 +195,12 @@ export function NutrientsSheet({ day, pinned, units, hide, onPin }: { day: FoodD
     );
   };
   return (
-    <View style={{ gap: t.space.sm }}>
+    <View style={{ gap: t.space.md }}>
       <SheetTitle glyph="layers" kicker="Nutrients" title="This day" />
-      {pinned.length || onPin ? (
-        <Section title="Pinned">
-          {pinned.map(row)}
-          {onPin ? <NavRow title="Change pinned" tone="accent" onPress={onPin} /> : null}
-        </Section>
-      ) : null}
-      <Section title="All nutrients">{order.filter((id) => !pinned.includes(id)).map(row)}</Section>
+      {pinned.length ? <Section title="Pinned">{orderNutrients(pinned).map(row)}</Section> : null}
+      {groupNutrients(NUTRIENT_IDS.filter((id) => !pinned.includes(id))).map((g) => (
+        <Section key={g.id} title={g.label}>{g.nutrients.map(row)}</Section>
+      ))}
     </View>
   );
 }

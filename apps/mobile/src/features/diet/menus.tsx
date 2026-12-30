@@ -156,7 +156,7 @@ export function LiveNutrientsSheet({ engine, day, units }: { engine: Engine; day
   const plans = useQuery(engine, 'get_nutrition_plan', { day }).data;
   const settings = useSettingsOf(engine);
   if (!food) return null;
-  return <NutrientsSheet day={food} pinned={pinnedNutrients(plans, settings)} units={units} hide={settings?.hideNumbers ?? false} onPin={null} />;
+  return <NutrientsSheet day={food} pinned={pinnedNutrients(plans, settings)} units={units} hide={settings?.hideNumbers ?? false} />;
 }
 
 /** Copy the whole day to another day (D-1). */

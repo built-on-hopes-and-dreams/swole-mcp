@@ -8,12 +8,12 @@ Log food fast (search in English, Indian names and Hinglish, recents, frequent p
 
 ## Where
 - mobile routes `apps/mobile/src/app/(app)/(main)/diet/`: `day` (Food day), `log` (Log food), `portion`, `quick`, `entry` (drawers), `food` (food/recipe/supplement editor), `meals`/`meal`, `stacks`/`stack`, `targets`, `describe`, `scan`, `trends` (weeks of food and nutrients), `steps` (weeks of steps); `profile/lifestyle`, `profile/meal-slots`; the tab `(tabs)/lifestyle.tsx`.
-- mobile features `apps/mobile/src/features/diet/`: `hooks.ts` (reads), `actions.ts` (Undo), `lists.ts`, `search.ts`, `tray.ts`/`TrayBar.tsx`, `entryActions.ts`, `menus.tsx`, `DayParts.tsx`, `FoodCard.tsx`, `ProposedPlans.tsx`, `autoStacks.ts`, `describe.ts`, `openFoodFacts.ts`, `labelRows.ts`, `foodDraft.ts`, `ReportSheet.tsx`, `FoodTrends.tsx`/`useFoodWeeks.ts`, `useFoodMeaning.ts` (meaning search); `data/foodSearch.ts` and `data/foodMeaning.ts` (the pack's search, by words and by meaning).
+- mobile features `apps/mobile/src/features/diet/`: `hooks.ts` (reads), `actions.ts` (Undo), `lists.ts`, `search.ts`, `tray.ts`/`TrayBar.tsx`, `entryActions.ts`, `menus.tsx`, `DayParts.tsx`, `FoodCard.tsx`, `ProposedPlans.tsx`, `autoStacks.ts`, `describe.ts`, `openFoodFacts.ts`, `labelRows.ts`, `foodDraft.ts`, `ReportSheet.tsx`, `NutrientFields.tsx`, `NutrientPins.tsx`, `FoodTrends.tsx`/`useFoodWeeks.ts`, `useFoodMeaning.ts` (meaning search); `data/foodSearch.ts` and `data/foodMeaning.ts` (the pack's search, by words and by meaning).
 - native `apps/mobile/modules/label-text` (ML Kit text recognition, bundled model).
 - shared: `commands/diet.ts`, `diet/*` (targets, totals, search, label parser), `assistant.ts` (Describe job).
 
 ## Decisions
-- ADR 0052 (units, energy in J), 0053 (food pack), 0055 (the screens and their departures), 0093 (trends live here, not in Progress).
+- ADR 0052 (units, energy in J), 0053 (food pack), 0055 (the screens and their departures), 0093 (trends live here, not in Progress), 0094 (one set of nutrient groups, one order).
 
 ## Gotchas
 - Dialog sheets render outside the user scope and the keypad: pass the engine in; use a drawer route for keypad fields.
