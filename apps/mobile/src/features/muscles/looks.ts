@@ -4,7 +4,8 @@
  * calendar's days). Each half of the body has its own strength, so a side that did more shows (ADR 0068).
  * While something is chosen, it is lit and everything else is seen through.
  */
-import { NO_WORK, leavesOfGroup, mixColor, type MuscleSlug, type SideWork, type ThemeTokens } from '@swole/shared';
+import { NO_WORK, leavesOfGroup, type MuscleSlug, type SideWork, type ThemeTokens } from '@swole/shared';
+import { restingBody } from '../../theme/restingBody';
 import type { Chosen } from './selection';
 
 export interface BodyPalette {
@@ -15,7 +16,7 @@ export interface BodyPalette {
   rim: string;
 }
 
-export const paletteOf = (t: ThemeTokens): BodyPalette => ({ rest: mixColor(t.colors.raised, t.colors.inkMuted, 0.42), worked: t.colors.accent, lit: t.colors.ink, rim: t.colors.light });
+export const paletteOf = (t: ThemeTokens): BodyPalette => ({ rest: restingBody(t), worked: t.colors.accent, lit: t.colors.ink, rim: t.colors.light });
 
 /** How solid a muscle is while another is chosen. */
 const SEEN_THROUGH = 0.34;

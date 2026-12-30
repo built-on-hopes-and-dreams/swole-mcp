@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 import { ConsentNotice } from '../features/health/ConsentNotice';
 import { useTheme } from '../theme/ThemeProvider';
-import { PageNote } from '../ui/PageNote';
 import { Screen } from '../ui/Screen';
 import { Body } from '../ui/Text';
 
@@ -14,10 +13,9 @@ export default function HealthPrivacy() {
   const t = useTheme();
   return (
     <Screen title="Your health data in Swole">
-      <PageNote>What Swole reads and writes, why, and how to stop it.</PageNote>
       <View style={{ gap: t.space.lg }}>
         <ConsentNotice purpose="health_connect" />
-        <Body tone="muted">Swole never sells health data, never uses it for ads and shares it only with the agents you connect and allow.</Body>
+        <Body tone="muted">Never sold, and never used for ads.</Body>
       </View>
     </Screen>
   );

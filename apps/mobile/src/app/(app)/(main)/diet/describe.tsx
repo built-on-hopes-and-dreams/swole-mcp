@@ -143,7 +143,7 @@ function DescribeForm({ day, slotParam }: { day: string; slotParam: string | nul
                   />
                   <CellField
                     label={portion ? `How many ${portion.label.toLowerCase()}` : 'How much'}
-                    hint={d.check ? 'Check the amount. It isn’t added until you do' : undefined}
+                    hint={d.check ? 'Check the amount' : undefined}
                   >
                     <NumberCell
                       key={`${d.key}-${d.pick}`}

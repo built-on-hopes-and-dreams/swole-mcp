@@ -4,14 +4,14 @@ import { liftCandidates, toggleLift } from '../../../../features/progress/lifts'
 import { useFinishedLocal } from '../../../../features/workout/history';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Screen } from '../../../../ui/Screen';
-import { ToggleRow } from '../../../../ui/ToggleRow';
+import { CheckRow } from '../../../../ui/ToggleRow';
 import { NavList } from '../../../../ui/NavRow';
 import { Body } from '../../../../ui/Text';
 import { useUserScope } from '../../../../user/UserScope';
 
 /**
  * Progress > Lifts to follow (lifestyle B-5, 2.9 Together): the exercises with an estimated 1-rep max
- * you have finished, each a switch. Nothing is picked for you; the choice stays on this phone.
+ * you have finished, each to tick. Nothing is picked for you; the choice stays on this phone.
  */
 export default function LiftsPage() {
   const t = useTheme();
@@ -23,7 +23,7 @@ export default function LiftsPage() {
       {candidates.length ? (
         <NavList>
           {candidates.map((c) => (
-            <ToggleRow key={c.id} label={c.name} checked={chosen.includes(c.id)} onToggle={() => toggleLift(engine, c.id, !chosen.includes(c.id))} />
+            <CheckRow key={c.id} label={c.name} checked={chosen.includes(c.id)} onToggle={() => toggleLift(engine, c.id, !chosen.includes(c.id))} />
           ))}
         </NavList>
       ) : (

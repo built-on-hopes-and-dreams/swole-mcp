@@ -15,7 +15,7 @@ import { FormGroup, GroupRow } from '../../ui/FormGroup';
 import { IconButton } from '../../ui/IconButton';
 import { NavList, NavRow } from '../../ui/NavRow';
 import { Heading, Section } from '../../ui/Section';
-import { ToggleRow } from '../../ui/ToggleRow';
+import { CheckRow } from '../../ui/ToggleRow';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { Segmented } from '../../ui/Segmented';
 import { Body, Label } from '../../ui/Text';
@@ -64,13 +64,7 @@ export function KindSwitch({ day, onKind, onComplete }: { day: FoodDay; onKind: 
   return (
     <FormGroup>
       <Segmented label="Kind of day" options={KINDS.map((k) => ({ value: k.id, label: k.label }))} value={day.kind} onChange={onKind} />
-      {day.kind === 'fasting' ? (
-        <GroupRow>
-          <Body tone="muted">A fasting day counts as complete.</Body>
-        </GroupRow>
-      ) : (
-        <ToggleRow label="Everything I ate is logged" checked={day.complete} onToggle={() => onComplete(!day.complete)} />
-      )}
+      {day.kind === 'fasting' ? null : <CheckRow label="Everything I ate is logged" checked={day.complete} onToggle={() => onComplete(!day.complete)} />}
     </FormGroup>
   );
 }

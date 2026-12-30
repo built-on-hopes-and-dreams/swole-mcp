@@ -144,7 +144,7 @@ function SaveMealSheet({ engine, day, slotId, close }: { engine: Engine; day: st
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Saved meal" title="Save this meal" />
       <Field label="Name" value={shown} onChangeText={setName} maxLength={80} autoFocus />
-      {quick ? <Label>{`${quick} quick ${quick === 1 ? 'add stays' : 'adds stay'} out: a saved meal holds foods.`}</Label> : null}
+      {quick ? <Label>{`Without ${quick} quick ${quick === 1 ? 'add' : 'adds'}`}</Label> : null}
       <GhostButton label="Save meal" tone="accent" solid disabled={!shown.trim()} onPress={() => close(() => void saveMealFrom(engine, shown.trim(), entries))} />
     </View>
   );

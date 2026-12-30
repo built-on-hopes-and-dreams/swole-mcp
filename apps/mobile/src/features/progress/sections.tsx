@@ -262,7 +262,7 @@ export const DietProgress = memo(function DietProgress({
             format={(j) => energyNumber(j, units.energy, false)}
             summary={`Intake over ${weeks.length} weeks, ${counted} with complete days${last?.intakeJ != null ? `; last week ${energyText(last.intakeJ, units.energy, false)} a day` : ''}`}
           />
-          <Label>Bars: a day’s intake over each week’s complete days. Solid line: target. Dashed: what you burn, estimated, with its range shaded.</Label>
+          <Label>Bars: eaten. Line: target. Dashed: burned, estimated.</Label>
         </>
       )}
       <Label>Steps</Label>
@@ -342,7 +342,6 @@ export const TogetherProgress = memo(function TogetherProgress({
   to,
   perf,
   needS,
-  minEach,
   onPick,
 }: {
   lifts: readonly LiftView[];
@@ -355,7 +354,6 @@ export const TogetherProgress = memo(function TogetherProgress({
   perf: SleepPerformance;
   needS: number | null;
   /** Sessions each side before the comparison shows (SLEEP.compareMinEach). */
-  minEach: number;
   onPick: () => void;
 }) {
   const t = useTheme();
@@ -434,7 +432,7 @@ export const TogetherProgress = memo(function TogetherProgress({
               ? `After nights short of your need, sessions averaged ${signedPct(c.short.mean)} (${c.short.n} sessions); after the rest, ${signedPct(c.rested.mean)} (${c.rested.n} sessions). A pattern, not proof.`
               : needS == null
                 ? 'Set your sleep need in Profile, Lifestyle to compare short nights with the rest.'
-                : `A comparison shows once there are ${minEach} sessions after short nights and ${minEach} after the rest (${perf.points.length} so far).`}
+                : 'Not enough nights to compare yet.'}
           </Body>
         </View>
       ) : null}

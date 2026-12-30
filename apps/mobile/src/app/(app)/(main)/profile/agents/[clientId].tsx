@@ -86,7 +86,7 @@ export default function AgentScreen() {
 
       {chosen ? null : (
         <Body tone="danger" style={{ marginBottom: t.space.md }}>
-          You approved it, but what it may do wasn't saved, so it can't use Swole yet. Pick below; reading is always on once you do.
+          It can't use Swole yet. Pick what it may do.
         </Body>
       )}
       <Section title="What it may do">

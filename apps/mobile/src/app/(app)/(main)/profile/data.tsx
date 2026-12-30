@@ -94,6 +94,7 @@ export default function YourData() {
         <Field
           label={profile.username ? 'Username' : 'Confirm'}
           value={confirm}
+          placeholder={expected}
           onChangeText={setConfirm}
           autoCapitalize="none"
           autoCorrect={false}

@@ -40,7 +40,7 @@ export default function RoutinesPage() {
 
   return (
     <Screen title="Routines">
-      <PageNote>{going.length ? `${going.length} on the go` : 'Plan which template you train on which day. Missed days are handled for you.'}</PageNote>
+      <PageNote>{going.length ? `${going.length} on the go` : 'Your templates over the weeks'}</PageNote>
       <AgentAdding root="routines" thing="a routine" />
       {templates.length === 0 ? (
         <View style={{ gap: t.space.sm }}>
@@ -56,11 +56,6 @@ export default function RoutinesPage() {
           <Label>Finished</Label>
           {list(done)}
         </View>
-      ) : null}
-      {rows.length === 0 && templates.length > 0 ? (
-        <Body tone="muted" style={{ marginTop: t.space.md }}>
-          Once it starts, the day's workout shows on Home, ready to start.
-        </Body>
       ) : null}
     </Screen>
   );

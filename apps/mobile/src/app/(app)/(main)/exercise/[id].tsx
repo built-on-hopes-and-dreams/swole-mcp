@@ -162,7 +162,7 @@ function Page({ children }: { children: ReactNode }) {
   );
 }
 
-const Theirs = () => <Body tone="muted">Other lifters' stats and history come with friends.</Body>;
+const Theirs = () => <Body tone="muted">Nothing from friends yet</Body>;
 
 function Stats({ exercise, ready }: { exercise: CatalogExercise; ready: boolean }) {
   const t = useTheme();

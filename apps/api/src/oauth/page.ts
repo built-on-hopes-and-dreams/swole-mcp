@@ -7,7 +7,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export function consentHtml(cfg: { supabaseUrl: string; publishableKey: string; publicUrl: string }): string {
   const scopes = AGENT_SCOPES.map(
     (s) => `<label class="scope${s === 'read' ? ' fixed' : ''}">
-        <input type="checkbox" name="scope" value="${s}"${s === 'read' ? ' checked disabled' : ''}${SCOPE_REQUIRES[s] ? ` data-requires="${SCOPE_REQUIRES[s]}"` : ''}>
+        <input type="checkbox" role="switch" name="scope" value="${s}"${s === 'read' ? ' checked disabled' : ''}${SCOPE_REQUIRES[s] ? ` data-requires="${SCOPE_REQUIRES[s]}"` : ''}>
         <span><b>${esc(SCOPE_LABELS[s].label)}</b><small>${esc(SCOPE_LABELS[s].detail)}</small></span>
       </label>`,
   ).join('\n      ');
@@ -79,8 +79,14 @@ button.secondary{background:transparent;box-shadow:none;color:var(--ink);border:
 button.secondary:active{background:var(--raised);border-color:var(--ink)}
 button:disabled{opacity:.45;box-shadow:none;cursor:default}
 #google{margin:24px 0}
-.scope{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line);margin:0;color:var(--ink)}
-.scope input{margin-top:4px;accent-color:var(--accent);width:18px;height:18px}
+.scope{display:flex;flex-direction:row-reverse;justify-content:space-between;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line);margin:0;color:var(--ink)}
+.scope input{appearance:none;flex:none;position:relative;width:52px;height:32px;margin:0;border:var(--stroke) solid var(--edge);border-radius:16px;background:transparent;cursor:pointer;transition:background .2s,border-color .2s}
+.scope input::before{content:"";position:absolute;top:calc(5px - var(--stroke));left:calc(5px - var(--stroke));width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
+.scope input:checked{background:var(--accent);border-color:var(--accent)}
+.scope input:checked::before{transform:translateX(20px);background:var(--on-accent)}
+.scope input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.scope input:disabled{cursor:default}
+@media (prefers-reduced-motion:reduce){.scope input,.scope input::before{transition:none}}
 .scope b{display:block;font-weight:600}.scope small{display:block;color:var(--muted);font-size:13px}
 .scope.fixed{opacity:.8}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:24px}

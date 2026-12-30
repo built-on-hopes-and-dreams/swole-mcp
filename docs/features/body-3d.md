@@ -12,6 +12,7 @@ A 3D human body to turn and tap; muscles take the accent colour by how much of t
   - No React in: `bodyFile.ts` (the file's layout), `camera.ts`, `renderer.ts` (WebGL 2), `pick.ts` (what a tap goes through), `selection.ts` (what it chooses), `looks.ts` (colours), `scene.ts` (easing, frames), `stage.ts` (one live body), `firstStart.ts` (the crash mark), `load.ts`.
 - Used by: Home under the calendar, `MuscleSummary`'s Body page.
 - The file: `apps/mobile/assets/body/body.bin`, made by `npm run body:build` (`scripts/body/build.mjs`) from `muscles-pick.bin`; `npm run body:check` (in `npm test`) fails when it is out of date.
+- Pictures of the body: `apps/mobile/assets/sites/` (measurement sites) and `src/theme/poses.gen.ts` (photo pose outlines), made from `body.bin` by `python3 scripts/body/site-pictures.py`; run it again when `body.bin` changes (ADR 0091).
 - Sources beside it, not in the app: `muscles.glb`, `muscles-pick.bin`, `muscles-front/back.svg`, `manifest.json` (slug → Z-Anatomy mesh names), `ATTRIBUTION.txt`. Exported by `scripts/z-anatomy/` (Blender) from Z-Anatomy `Startup.blend` (307 MB, `D:\Bored\gym\Z-Anatomy\`, not in git).
 - Taxonomy (muscle tree, slugs, radar regions): `packages/shared/src/muscles/`.
 - Phone check: `.github/workflows/device.yml`, `scripts/device/`.

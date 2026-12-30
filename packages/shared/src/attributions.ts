@@ -41,6 +41,9 @@ export const EXERCISE_ATTRIBUTIONS: readonly Attribution[] = [{ id: 'free_exerci
 
 /** The 3D body (assets/body). CC BY-SA asks for the makers' names, the licence, and word that it was changed. */
 export const BODY_ATTRIBUTIONS: readonly Attribution[] = [
-  { id: 'z_anatomy', title: 'Z-Anatomy, the libre 3D atlas of anatomy (z-anatomy.com): the muscles, reduced to those you train and simplified for the phone', licence: 'CC BY-SA 4.0, and so is this version of them' },
+  { id: 'z_anatomy', title: 'Z-Anatomy, the libre 3D atlas of anatomy (z-anatomy.com): the muscles, reduced to those you train and simplified for the phone, and the measurement pictures made from them', licence: 'CC BY-SA 4.0, and so is this version of them' },
   { id: 'bodyparts3d', title: 'BodyParts3D, The Database Center for Life Science: the scans Z-Anatomy is made from', licence: 'CC BY-SA 2.1 Japan' },
 ];
+
+/** Icons from a set (the scale and the arrows beside Weight and Height). */
+export const ICON_ATTRIBUTIONS: readonly Attribution[] = [{ id: 'material_symbols', title: 'Material Symbols, Google: the weight and height icons', licence: 'Apache License 2.0' }];

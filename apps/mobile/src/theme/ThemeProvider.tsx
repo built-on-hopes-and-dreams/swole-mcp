@@ -6,10 +6,11 @@ import { followRootBackground } from './rootBackground';
 import { useChosenTheme } from './chosen';
 import { orchid } from './orchid';
 import { ronin } from './ronin';
+import { restingBody } from './restingBody';
 import { slate } from './slate';
 import { volt } from './volt';
 import { voltGlyphs, type GlyphProps, type GlyphSet } from './glyphs';
-import { voltBodyArt, type BodyArt, type PoseArtProps, type PoseId, type SiteArtProps, type SiteId } from './bodyArt';
+import { bodyArt, type BodyArt, type PoseArtProps, type PoseId, type SiteArtProps, type SiteId } from './bodyArt';
 
 export interface Theme extends ThemeTokens {
   glyphs: GlyphSet;
@@ -19,10 +20,10 @@ export interface Theme extends ThemeTokens {
 
 /** The themes that come with the app, the first one its default. A new one is one more set of values here. */
 export const THEMES: readonly [Theme, ...Theme[]] = [
-  { ...volt, glyphs: voltGlyphs, art: voltBodyArt },
-  { ...slate, glyphs: voltGlyphs, art: voltBodyArt },
-  { ...orchid, glyphs: voltGlyphs, art: voltBodyArt },
-  { ...ronin, glyphs: voltGlyphs, art: voltBodyArt },
+  { ...volt, glyphs: voltGlyphs, art: bodyArt },
+  { ...slate, glyphs: voltGlyphs, art: bodyArt },
+  { ...orchid, glyphs: voltGlyphs, art: bodyArt },
+  { ...ronin, glyphs: voltGlyphs, art: bodyArt },
 ];
 const ThemeContext = createContext<Theme>(THEMES[0]);
 
@@ -66,9 +67,10 @@ export function useThemedStyles<T>(factory: (t: Theme) => T): T {
 }
 
 /** The active theme's picture of where the tape goes at a measurement site. */
-export function SiteArt({ site, ...p }: { site: SiteId } & SiteArtProps) {
-  const Art = useTheme().art.site[site];
-  return <Art {...p} />;
+export function SiteArt({ site, side }: { site: SiteId } & Pick<SiteArtProps, 'side'>) {
+  const t = useTheme();
+  const Art = t.art.site[site];
+  return <Art size={t.size.sitePicture} color={restingBody(t)} mark={t.colors.accent} ink={t.colors.inkMuted} side={side} />;
 }
 
 /** The active theme's outline for a progress photo pose. */

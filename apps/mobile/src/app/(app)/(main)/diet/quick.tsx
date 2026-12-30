@@ -64,7 +64,6 @@ function QuickForm({ day, slotParam, label: start }: { day: string; slotParam: s
       </ChipWrap>
       <QuickValues values={values} units={units} group="quick" onChange={setValues} />
       <SaveButton label="Add" save={add} />
-      {values.energy_j == null ? <Label>Energy is needed; anything else left empty stays unknown.</Label> : null}
     </View>
   );
 }

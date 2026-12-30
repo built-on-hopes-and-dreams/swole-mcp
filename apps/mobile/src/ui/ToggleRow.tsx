@@ -1,74 +1,86 @@
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { Glyph, useTheme } from '../theme/ThemeProvider';
+import { useTheme } from '../theme/ThemeProvider';
 import { CHECKBOX, Checkbox } from './Checkbox';
 import { RowLine, usePlace } from './FormGroup';
 import { InfoButton } from './InfoButton';
 import { Lock } from './LockedField';
 import { rowHeight, textPad, tuckEnd } from './nest';
+import { SWITCH, Switch } from './Switch';
 import { Body, Label } from './Text';
 
-/**
- * One on/off setting in a list (NavList): name, tick box. The whole row toggles. `about` puts what
- * it means behind an ⓘ; `detail` stays in view, for what someone must read before agreeing (what an agent
- * may do). `locked` is a setting nobody can change: a lock in place of the box, its reason on holding it.
- */
-export function ToggleRow({
-  label,
-  detail,
-  about,
-  checked,
-  onToggle,
-  locked,
-}: {
+interface Named {
   label: string;
+  /** Stays in view: what someone must read before agreeing (what an agent may do). */
   detail?: string;
+  /** What it means, behind an ⓘ. */
   about?: string;
-  checked: boolean;
-  onToggle?: () => void;
-  /** Why it can't be changed. */
-  locked?: string;
-}) {
-  const t = useTheme();
-  const grouped = usePlace() === 'group';
-  const body = (
-    <View style={{ flex: 1, gap: t.space.xxs, paddingVertical: grouped ? textPad(t) : t.space.sm }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-        <Body weight={grouped ? '500' : '700'} style={{ flexShrink: 1 }}>{label}</Body>
-        {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
-      </View>
-      {detail ? <Label>{detail}</Label> : null}
-    </View>
-  );
-  const row = { flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: grouped ? rowHeight(t) : 48, paddingHorizontal: grouped ? t.space.md : 0 } as const;
-  if (locked || !onToggle)
+}
+
+/**
+ * One thing that is on or off: its name and a switch. The whole row toggles. `locked` is a setting nobody can change
+ * here: the switch as it stands with a lock beside it, the reason on holding that. Something done, or picked out of a
+ * list, is a CheckRow (ADR 0090).
+ */
+export function ToggleRow({ checked, onToggle, locked, ...named }: Named & { checked: boolean; /** Left out while it can't be changed. */ onToggle?: () => void; /** Why it can't be changed. */ locked?: string }) {
+  const { label } = named;
+  if (locked)
     return (
-      <View style={row}>
-        {grouped ? <RowLine /> : null}
-        {body}
-        {locked ? (
+      <Row
+        {...named}
+        end={
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View accessible accessibilityLabel={`${label}: ${checked ? 'on' : 'off'}`}>
-              <Glyph name={checked ? 'check' : 'close'} size={16} color={checked ? t.colors.accent : t.colors.inkMuted} />
+              <Switch on={checked} still />
             </View>
             <Lock what={label} why={locked} />
           </View>
-        ) : null}
-      </View>
+        }
+      />
     );
+  return <Row {...named} role="switch" checked={checked} onPress={onToggle} tucked={SWITCH} end={<Switch on={checked} still={!onToggle} />} />;
+}
+
+/** One thing in a list to tick: done, or picked out of the others. The whole row ticks. */
+export function CheckRow({ checked, onToggle, ...named }: Named & { checked: boolean; onToggle: () => void }) {
+  return <Row {...named} role="checkbox" checked={checked} onPress={onToggle} tucked={CHECKBOX} end={<Checkbox checked={checked} onPress={onToggle} label={named.label} />} />;
+}
+
+/** The row under both. With a role it is the one control a screen reader gets, and `end` its mark, `tucked` high. */
+function Row({ label, detail, about, role, checked, onPress, tucked, end }: Named & { role?: 'switch' | 'checkbox'; checked?: boolean; onPress?: () => void; tucked?: number; end: ReactNode }) {
+  const t = useTheme();
+  const grouped = usePlace() === 'group';
+  const row = { flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: grouped ? rowHeight(t) : 48, paddingHorizontal: grouped ? t.space.md : 0 } as const;
+  const inside = (
+    <>
+      {grouped ? <RowLine /> : null}
+      <View style={{ flex: 1, gap: t.space.xxs, paddingVertical: grouped ? textPad(t) : t.space.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
+          <Body weight={grouped ? '500' : '700'} style={{ flexShrink: 1 }}>{label}</Body>
+          {about ? <InfoButton title={label} about={[{ text: about }]} /> : null}
+        </View>
+        {detail ? <Label>{detail}</Label> : null}
+      </View>
+      {role ? (
+        <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={grouped && tucked ? { marginRight: tuckEnd(t, tucked) } : undefined}>
+          {end}
+        </View>
+      ) : (
+        end
+      )}
+    </>
+  );
+  if (!role) return <View style={row}>{inside}</View>;
   return (
     <Pressable
-      onPress={onToggle}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={role}
+      accessibilityState={{ checked, disabled: !onPress }}
       accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
       style={({ pressed }) => [row, { backgroundColor: pressed ? t.colors.raised : 'transparent' }]}
     >
-      {grouped ? <RowLine /> : null}
-      {body}
-      {/* The row is the one control screen readers see; the box is its tick. */}
-      <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={grouped ? { marginRight: tuckEnd(t, CHECKBOX) } : undefined}>
-        <Checkbox checked={checked} onPress={onToggle} label={label} />
-      </View>
+      {inside}
     </Pressable>
   );
 }

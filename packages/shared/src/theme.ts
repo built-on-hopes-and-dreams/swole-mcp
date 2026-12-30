@@ -25,6 +25,8 @@ export interface ThemeTokens {
      * A neutral grey with the theme's accent mixed in (`defineTheme`, ADR 0038).
      */
     edge: string;
+    /** The ground of an input on a card: darker than the card in every theme, so it reads as sunk into it, and never like a loading block. Derived. */
+    well: string;
     ink: string;
     inkMuted: string;
     /** The theme's energy colour: actions, live state, selection, progress, records being chased. */
@@ -323,7 +325,7 @@ export const GLYPH_SLOTS = [
 export type GlyphSlot = (typeof GLYPH_SLOTS)[number];
 
 /** The colours the framework works out from a theme's accent (ADR 0038); a source does not write them. */
-export type DerivedColor = 'line' | 'accentSoft' | 'wash' | 'glow' | 'glass' | 'glassEdge' | 'topLight';
+export type DerivedColor = 'line' | 'well' | 'accentSoft' | 'wash' | 'glow' | 'glass' | 'glassEdge' | 'topLight';
 
 /**
  * What a theme author writes (ADR 0038). Colours that should carry the accent are not chosen
@@ -332,6 +334,7 @@ export type DerivedColor = 'line' | 'accentSoft' | 'wash' | 'glow' | 'glass' | '
  * - `colors.edge` here is the neutral outline grey before the accent goes in.
  * - `line` is `surface` with `tint.line` of the accent mixed in; `edge` is the neutral edge with
  *   `tint.edge` of it.
+ * - `well` is the darker of `canvas` and `raised`: an input is sunk into the card it lies on, in a light theme too.
  * - `glass` and `topLight` are `light` at `tint.glass` and `tint.topLight` opacity, `glassEdge` the `ink` at `tint.glassEdge`: glass has no colour of its own.
  * - `accentSoft`, `wash` and `glow` are the accent at `tint.soft`, `tint.wash` and `tint.glow` opacity.
  */
@@ -359,6 +362,7 @@ export function themeColors(colors: ThemeSourceColors, tint: ThemeTint): ThemeTo
     ...colors,
     line: mixColor(colors.surface, colors.accent, tint.line),
     edge: mixColor(colors.edge, colors.accent, tint.edge),
+    well: luminance(colors.canvas) < luminance(colors.raised) ? colors.canvas : colors.raised,
     accentSoft: withAlpha(colors.accent, tint.soft),
     wash: withAlpha(colors.accent, tint.wash),
     glow: withAlpha(colors.accent, tint.glow),
@@ -385,15 +389,17 @@ export function withAlpha(hex: string, alpha: number): string {
 
 /** WCAG contrast ratio between two #RRGGBB colours (1–21). */
 export function contrastRatio(a: string, b: string): number {
-  const lum = (hex: string) => {
-    const [r, g, b] = rgb(hex).map((v) => {
-      const c = v / 255;
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-    }) as [number, number, number];
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  };
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x) as [number, number];
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (hi + 0.05) / (lo + 0.05);
+}
+
+/** How light a #RRGGBB colour is to the eye (WCAG relative luminance, 0–1). */
+function luminance(hex: string): number {
+  const [r, g, b] = rgb(hex).map((v) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 function share(n: number) {

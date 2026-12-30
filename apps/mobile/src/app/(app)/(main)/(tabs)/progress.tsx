@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { SLEEP, addDays, sessionChanges, sleepVsPerformance, trainingFocus, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type StatContext, type SummaryDay, type Workout } from '@swole/shared';
+import {addDays, sessionChanges, sleepVsPerformance, trainingFocus, trendOn, weeklyDiet, weeklySleep, weeklyTraining, weeksEnding, type StatContext, type SummaryDay, type Workout } from '@swole/shared';
 import { useQuery } from '../../../../data/query';
 import { quiet } from '../../../../features/diet/actions';
 import { useToday } from '../../../../features/diet/days';
@@ -154,7 +154,6 @@ function LifestyleProgress() {
             to={day}
             perf={figures.perf}
             needS={sleep.needS}
-            minEach={SLEEP.compareMinEach}
             onPick={() => router.push('/progress/lifts')}
           />
         </>

@@ -95,11 +95,11 @@ export const Hypnogram = memo(function Hypnogram({ segments, width, startMin, en
 
 /** Each figure of a night: its name, how it reads, its definition (lifestyle 2.8, one definition for every source). */
 export const METRICS = [
-  { id: 'totalSleep', label: 'Total sleep', definition: 'Light, deep, REM and unstaged sleep added up; without awake segments, the time awake you entered is taken off. A manual night without minutes awake reads "up to".' },
-  { id: 'timeInBed', label: 'Time in bed', definition: 'From getting into bed to getting out of it. Shown when the source or your entry gives in-bed times.' },
+  { id: 'totalSleep', label: 'Total sleep', definition: 'All your sleep in the night, without the time awake.' },
+  { id: 'timeInBed', label: 'Time in bed', definition: 'From getting into bed to getting out of it.' },
   { id: 'latency', label: 'Time to fall asleep', definition: 'From starting to try to sleep (else getting into bed) to the first sleep.' },
   { id: 'waso', label: 'Awake after falling asleep', definition: 'Time awake between first falling asleep and the last sleep of the night.' },
-  { id: 'awakenings', label: 'Awakenings', definition: `Times awake inside the night that lasted at least ${SLEEP.minAwakeningS} s (two 30-second scoring epochs), or the number you entered.` },
+  { id: 'awakenings', label: 'Awakenings', definition: `Times awake inside the night.` },
   { id: 'efficiency', label: 'Efficiency', definition: 'Total sleep as a share of time in bed.' },
   { id: 'start', label: 'Fell asleep', definition: 'The start of the first sleep, on the clock where you slept.' },
   { id: 'end', label: 'Woke up', definition: 'The end of the last sleep, on the clock where you woke.' },

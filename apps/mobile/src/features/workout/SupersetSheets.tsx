@@ -127,7 +127,7 @@ export function OrderSheet({ block, units, actions: a, close }: { block: Block; 
           };
         })}
       />
-      <Label>You rest at the end of each round: where the next set goes back to an earlier letter.</Label>
+      <Label>You rest at the end of each round.</Label>
       <View style={{ flexDirection: 'row', gap: t.space.sm }}>
         <GhostButton label="Round by round" disabled={order.join() === usual.join()} onPress={() => setOrder(usual)} style={{ flex: 1 }} />
         <GhostButton label="Done" tone="accent" solid onPress={() => close(() => order.join() !== first.join() && a.setSuperset(ids, order))} style={{ flex: 1 }} />

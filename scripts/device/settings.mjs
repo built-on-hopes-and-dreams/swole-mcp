@@ -72,6 +72,13 @@ await use(async () => {
     picture('measure-before-consent');
     mustNot(/^Neck/, 'a tape site is asked for before the consent');
     go('/lifestyle');
+    tap(await scrollTo(/^Your rights$/, 0.6));
+    await find(/Data Protection Board of India/);
+    await wait(1200);
+    picture('consent-rights');
+    mustNot(/not set yet|not published yet/i, 'the notice speaks of what this build lacks');
+    back();
+    await wait(800);
     tap(await scrollTo(/^Agree and start$/i, 0.6));
     await find(/Log food/i);
   });
@@ -104,6 +111,7 @@ await use(async () => {
       await wait(700);
     }
     picture('sites-tracked');
+    for (const n of [1, 2, 3]) await down(`sites-${n + 1}`, 0.6);
     await show('measure', '/body/measure', /^Height \(ft in\)/);
     const box = seen().filter((n) => n.kind.includes('EditText'));
     if (box[1]) {
@@ -131,9 +139,19 @@ await use(async () => {
     await down('lifestyle-settings-4');
     await show('training-settings', '/profile/training', /^Warm-up$/);
     await hold(await find(/^Working is locked/), 'training-held');
+    await show('lifts', '/progress/lifts', /^Lifts to follow$/i);
+    await show('health', '/profile/health', /Health Connect/i);
+    await down('health-2');
     await show('search-settings', '/profile/search', /^Meaning search$/i);
     await show('your-data', '/profile/data', /Export my data/i);
     await show('privacy', '/social/privacy', /^Private$/);
+    // Turned on and off again by its row, and it says which it is.
+    const search = /^Show me in search/;
+    tap(await scrollTo(search, 0.4));
+    await wait(1500);
+    picture('privacy-switched');
+    tap(await find(search));
+    await wait(1500);
     await down('privacy-2');
     await down('privacy-3');
     await down('privacy-4');

@@ -14,7 +14,7 @@ import type { BodyMeasurement } from '../db/aggregates.ts';
 import type { SleepSession } from '../db/lifestyle-aggregates.ts';
 import { HEALTH_PLATFORMS, importDeletionSchema, importProblem, importRecordSchema, importRowParts, type HealthPlatformId, type ImportKind, type ImportRecord } from '../health.ts';
 import { measurementKind } from '../body.ts';
-import { CONSENT_PURPOSES, CONSENT_NOTICES } from '../consents.ts';
+import { CONSENT_PURPOSES, CONSENT_NOTICES, consentHolds } from '../consents.ts';
 import { IMPORT } from '../lifestyle-constants.ts';
 import { CommandError, defineCommand, noticeSchema } from './define.ts';
 import { removeSleep, settleMain } from './sleep.ts';
@@ -200,7 +200,8 @@ export const giveConsent = defineCommand({
   output: z.object({ consentId: z.string(), notices: z.array(noticeSchema) }),
   annotations: write,
   async run(input, tx) {
-    if (CONSENT_NOTICES[input.purpose].version !== input.noticeVersion) throw new CommandError('invalid', `The ${input.purpose} notice is version ${CONSENT_NOTICES[input.purpose].version}`, { path: ['noticeVersion'] });
+    // An app from before a change of words still records the version it showed.
+    if (!consentHolds(input.purpose, input.noticeVersion)) throw new CommandError('invalid', `The ${input.purpose} notice is version ${CONSENT_NOTICES[input.purpose].version}`, { path: ['noticeVersion'] });
     const [open] = await tx.select('consents', { purpose: input.purpose, withdrawn_at: null }, [], 1);
     if (open?.notice_version === input.noticeVersion) return { consentId: open.id, notices: [] };
     if (open) tx.update('consents', { id: open.id }, { withdrawn_at: tx.now });

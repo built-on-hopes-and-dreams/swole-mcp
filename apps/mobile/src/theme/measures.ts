@@ -16,7 +16,7 @@ export const MEASURES = {
     chart: 180,
     statsBeside: 140, chartSmall: 96,
     hypnogram: 104,
-    sitePicture: 96,
+    sitePicture: 72,
     photoTile: 132,
     dot: 6,
     line: 3,

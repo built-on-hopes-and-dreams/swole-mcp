@@ -27,6 +27,8 @@ export const withTiming = (v: number, _config?: object, done?: (finished: boolea
   if (done) queueMicrotask(() => done(true));
   return v;
 };
+/** The end it is nearer to. */
+export const interpolateColor = (v: number, _from: number[], colors: string[]) => colors[Math.round(v)];
 export const useDerivedValue = <T,>(f: () => T) => ({ value: f() });
 export const withSpring = (v: number) => v;
 export const withDelay = (_ms: number, v: number) => v;

@@ -96,7 +96,7 @@ export default function Scan() {
           ) : mode.kind === 'barcode' ? (
             <GhostButton label="No barcode: photograph the label" onPress={() => setMode({ kind: 'label', barcode: null, why: null })} />
           ) : null}
-          <Label>Barcode results come from Open Food Facts (ODbL): you check them, then they are saved as your own food.</Label>
+          <Label>Barcodes: Open Food Facts (ODbL)</Label>
         </View>
       )}
     </Screen>

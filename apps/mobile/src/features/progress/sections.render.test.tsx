@@ -8,7 +8,7 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { SLEEP, resolveUnits, trendOn, weeklyDiet, weeklySleep, weeksEnding, type CommandOutput, type SummaryDay } from '@swole/shared';
+import { resolveUnits, trendOn, weeklyDiet, weeklySleep, weeksEnding, type CommandOutput, type SummaryDay } from '@swole/shared';
 import { scope } from '../../../test/stubs/user-scope';
 import { lifestyleEngine } from '../../../test/lifestyle-kit';
 import { createLiveMarks } from '../../data/marks';
@@ -110,7 +110,7 @@ test('Sleep: a day’s sleep each week against the need, efficiency and regulari
 
 test('Together: asks for lifts; a lift’s e1RM with relative strength; the comparison only with enough sessions each side', async (t) => {
   const { body } = await aMonth();
-  const props = { trend: body.trend, units, width: 360, from: FROM, to: DAY, needS: 8 * 3600, minEach: SLEEP.compareMinEach, onPick: noop };
+  const props = { trend: body.trend, units, width: 360, from: FROM, to: DAY, needS: 8 * 3600, onPick: noop };
   let s = text(await render(t, <TogetherProgress {...props} lifts={[]} hide={false} perf={{ points: [], comparison: null }} />));
   assert.match(s, /Pick the lifts to follow/);
   assert.match(s, /Pick lifts/);
@@ -120,7 +120,7 @@ test('Together: asks for lifts; a lift’s e1RM with relative strength; the comp
   s = text(await render(t, <TogetherProgress {...props} lifts={[lift]} hide={false} perf={perf} />));
   assert.match(s, /Bench: estimated 1-rep max over 2 sessions in this range, latest 104 kg/);
   assert.match(s, /Relative strength: 1\.3 × body weight \(2 sessions with a weigh-in\)/);
-  assert.match(s, new RegExp(`A comparison shows once there are ${SLEEP.compareMinEach} sessions after short nights`));
+  assert.match(s, /Not enough nights to compare yet/);
   assert.match(s, /Change lifts/);
   const cmp = { short: { mean: -0.01, n: 6 }, rested: { mean: 0.02, n: 7 } };
   s = text(await render(t, <TogetherProgress {...props} lifts={[lift]} hide perf={{ ...perf, comparison: cmp }} />));

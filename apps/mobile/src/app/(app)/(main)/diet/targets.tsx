@@ -295,10 +295,10 @@ function PlanEditor({ from, matchJ, replaces, units, hide, onDone }: { from: Pla
           <Chip label="Tomorrow" active={effective === addDays(day, 1)} onPress={() => setEffective(addDays(day, 1))} />
         </ChipWrap>
       </Section>
-      {hide && !hasEnergy ? <Label>Energy is hidden (Hide numbers), so it can't be typed here: fill it with “Use these numbers” in the calculator, then save.</Label> : null}
+      {hide && !hasEnergy ? <Label>Energy is hidden. Use the calculator to set it.</Label> : null}
       <SaveButton label={replaces ? 'Save changes' : 'Save targets'} save={save} />
       <GhostButton label="Cancel" onPress={onDone} />
-      {signedRate && !hide ? <Label>{`Energy change for ${formatSI(resolved.body_mass, Math.abs(signedRate), true)} a week: ${energyText(Math.abs(dailyEnergyChangeJ(signedRate)), units.energy, false)} a day (${energyText(ENERGY.perKgJ, units.energy, false)} per ${UNITS.kg.symbol}, an approximation).`}</Label> : null}
+      {signedRate && !hide ? <Label>{`About ${energyText(Math.abs(dailyEnergyChangeJ(signedRate)), units.energy, false)} a day ${signedRate < 0 ? 'less' : 'more'} than you burn`}</Label> : null}
     </View>
   );
 }

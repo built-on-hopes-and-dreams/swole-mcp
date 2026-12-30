@@ -7,7 +7,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { tooltip } from '../../test/stubs/tooltip';
 import { LockedField } from './LockedField';
 import { TileGrid } from './TileGrid';
-import { ToggleRow } from './ToggleRow';
+import { CheckRow, ToggleRow } from './ToggleRow';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -47,8 +47,28 @@ test('a locked value is plain text: the reason shows only while its lock is held
   assert.equal(tooltip.shown, null);
 });
 
-test('a setting nobody can change shows its state and a lock, and nothing to tick', async (t) => {
+test('a setting nobody can change shows its state and a lock, and nothing to press but the lock', async (t) => {
   const r = await render(t, <ToggleRow label="Working" checked locked="Always counts." onToggle={() => assert.fail('it is locked')} />);
   assert.deepEqual(strings(r), ['Working']);
-  assert.equal(r.root.findAll((n) => n.props.accessibilityRole === 'checkbox').length, 0);
+  assert.equal(r.root.findAll((n) => n.props.accessibilityRole === 'switch').length, 0);
+  assert.ok(r.root.findAll((n) => n.props.accessibilityLabel === 'Working: on').length > 0);
+});
+
+test('on or off is a switch, a thing in a list a checkbox; each row is one control that says its state (ADR 0090)', async (t) => {
+  let presses = 0;
+  const press = () => void presses++;
+  const setting = await render(t, <ToggleRow label="Photo lock" detail="On this phone." checked onToggle={press} />);
+  assert.deepEqual(buttons(setting).map((b) => [b.props.accessibilityRole, b.props.accessibilityLabel, b.props.accessibilityState]), [['switch', 'Photo lock, On this phone.', { checked: true, disabled: false }]]);
+  await act(async () => buttons(setting)[0]!.props.onPress());
+  assert.equal(presses, 1);
+  const listed = await render(t, <CheckRow label="Squat" checked={false} onToggle={press} />);
+  assert.deepEqual([buttons(listed)[0]!.props.accessibilityRole, buttons(listed)[0]!.props.accessibilityState], ['checkbox', { checked: false, disabled: false }]);
+  await act(async () => buttons(listed)[0]!.props.onPress());
+  assert.equal(presses, 2);
+});
+
+test('a switch that waits still shows how it stands, and takes no press', async (t) => {
+  const r = await render(t, <ToggleRow label="Sleep" checked={false} />);
+  const [row] = buttons(r);
+  assert.deepEqual([row!.props.accessibilityRole, row!.props.disabled, row!.props.accessibilityState], ['switch', true, { checked: false, disabled: true }]);
 });

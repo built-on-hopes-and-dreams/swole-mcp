@@ -55,7 +55,7 @@ export default function TrackedSitesScreen() {
           <Section title="Sites">
             {TAPE_MEASUREMENTS.map((site) => (
               <GroupRow key={site.id}><View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-                <SiteArt site={site.id as MeasurementKindId} size={t.size.sitePicture} color={t.colors.inkMuted} mark={t.colors.accent} />
+                <SiteArt site={site.id as MeasurementKindId} />
                 <View style={{ flex: 1, gap: t.space.sm }}>
                   <Body weight="500">{site.label}</Body>
                   <ChipWrap>

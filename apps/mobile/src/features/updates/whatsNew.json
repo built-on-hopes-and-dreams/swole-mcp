@@ -1,5 +1,15 @@
 [
   {
+    "id": 6,
+    "date": "2026-12-30",
+    "items": [
+      "Settings that are on or off are now switches",
+      "Empty numbers look like something to fill in",
+      "New pictures show where the tape goes for each measurement",
+      "Less to read on the Lifestyle, Progress and food screens"
+    ]
+  },
+  {
     "id": 5,
     "date": "2026-12-30",
     "items": [

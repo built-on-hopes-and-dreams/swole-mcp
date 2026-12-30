@@ -45,10 +45,11 @@ test('colour helpers refuse anything but #RRGGBB and shares outside 0–1', () =
 });
 
 test('themeColors mixes the accent into lines, outlines, tints and glow, and the ink into glass', () => {
-  const colors = { surface: '#101010', accent: '#FF0000', ink: '#FFFFFF', light: '#FFFFFF', edge: '#808080' } as ThemeSourceColors;
+  const colors = { canvas: '#000000', raised: '#202020', surface: '#101010', accent: '#FF0000', ink: '#FFFFFF', light: '#FFFFFF', edge: '#808080' } as ThemeSourceColors;
   const c = themeColors(colors, { line: 0.5, edge: 0.25, soft: 0.1, wash: 0.05, glow: 0.4, glass: 0.1, glassEdge: 0.2, topLight: 0.05 });
   assert.equal(c.line, '#880808');
   assert.equal(c.edge, '#A06060');
+  assert.equal(c.well, '#000000');
   assert.equal(c.accentSoft, 'rgba(255,0,0,0.1)');
   assert.equal(c.wash, 'rgba(255,0,0,0.05)');
   assert.equal(c.glow, 'rgba(255,0,0,0.4)');
@@ -65,6 +66,12 @@ for (const theme of BUNDLED) {
       assert.ok(contrastRatio(c.gold, bg) >= 3 && contrastRatio(c.silver, bg) >= 3 && contrastRatio(c.bronze, bg) >= 3, `medals on ${bg}`);
       for (const fg of [c.ink, c.inkMuted, c.accent, c.danger, c.success, ...Object.values(c.setType), ...c.superset]) assert.ok(contrastRatio(fg, bg) >= 4.5, `${fg} on ${bg}`);
     }
+  });
+
+  test(`${theme.id}: an input is darker than the card it lies on, and apart from a loading block`, () => {
+    const c = themeColors(theme.colors, theme.tint);
+    assert.ok(contrastRatio('#FFFFFF', c.well) > contrastRatio('#FFFFFF', c.surface), 'darker');
+    assert.ok(contrastRatio(c.well, c.surface) >= 1.09, `${contrastRatio(c.well, c.surface)}`);
   });
 
   test(`${theme.id}: sleep stages clear 3:1 on a card, a list's words 4.5:1 on its panel, and what is past a target stands apart`, () => {

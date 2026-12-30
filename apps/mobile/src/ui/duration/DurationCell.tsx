@@ -2,6 +2,7 @@ import { Pressable } from 'react-native';
 import { CELL_H, FIXED_TEXT_MAX, WELL_H, WELL_SLOP } from '../cellSize';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Body } from '../Text';
+import { useCellFill } from '../cellFill';
 import { useDurationPopover } from './DurationPopover';
 import { formatDuration } from './format';
 
@@ -15,7 +16,7 @@ const MAX_SEC = 4 * 3600;
 export function DurationCell({
   sec,
   locked,
-  placeholder = '–',
+  placeholder = '0:00',
   title,
   start = 60,
   maxSec = MAX_SEC,
@@ -43,6 +44,7 @@ export function DurationCell({
   const t = useTheme();
   const picker = useDurationPopover();
   const empty = sec == null;
+  const fill = useCellFill({ locked, sunk: well });
   return (
     <Pressable
       ref={picker.ref}
@@ -66,7 +68,7 @@ export function DurationCell({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: t.radius.field,
-        backgroundColor: locked ? 'transparent' : pressed ? t.colors.line : well ? t.colors.surface : t.colors.raised,
+        backgroundColor: pressed && !locked ? t.colors.line : fill,
       })}
     >
       {/* Locked (a done set) keeps full ink: it is finished, not disabled. */}
