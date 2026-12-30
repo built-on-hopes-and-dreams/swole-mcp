@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TIMER_STARTERS } from '@swole/shared';
 import { runFrom, soundsOf, startsAt, timedSec, type TimerRun } from './timerRun';
 
 const NOW = 1_000_000;
@@ -13,7 +12,7 @@ test('a plain countdown beeps at its end, a plain stopwatch plays nothing', () =
 });
 
 test('a stopwatch with a voice beeps in, says the time from its start, and says when the goal is reached', () => {
-  const carry = TIMER_STARTERS.find((t) => t.name === 'Carry')!;
+  const carry = { name: 'Carry', direction: 'up' as const, durationSec: 60, leadSec: 5, everySec: 15, countdownSec: 5, checkpoints: [{ atSec: 50, say: 'Keep going' }] };
   const r = runFrom(carry, { workoutId: 'w', now: NOW });
   const start = NOW + 5000;
   assert.equal(startsAt(r), start);
@@ -24,7 +23,7 @@ test('a stopwatch with a voice beeps in, says the time from its start, and says 
 });
 
 test("the set's own target counts before the timer's length, and a rest after it is beeped with the phone locked", () => {
-  const hold = TIMER_STARTERS.find((t) => t.direction === 'down')!;
+  const hold = { name: 'Hold', direction: 'down' as const, durationSec: 120, leadSec: 5, everySec: 30, countdownSec: 10, checkpoints: [] };
   const r = runFrom(hold, { workoutId: 'w', now: NOW, targetSec: 45, thenRestSec: 60, set: { exerciseId: 'e', setId: 's' } });
   const end = NOW + 50_000;
   assert.deepEqual(at(r).beeps, [NOW + 5000, end, end + 60_000]);

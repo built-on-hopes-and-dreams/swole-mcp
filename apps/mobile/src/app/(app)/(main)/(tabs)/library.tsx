@@ -1,4 +1,3 @@
-import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
@@ -10,8 +9,8 @@ import { AgentAdding } from '../../../../features/live/AgentAdding';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { nextLabel } from '../../../../features/routines/format';
 import { useRoutines } from '../../../../features/routines/hooks';
-import { useTemplateChoices, useTemplateEditor } from '../../../../features/templates/hooks';
-import { starterSeed } from '../../../../features/templates/starters';
+import { useTemplates, useTemplateEditor } from '../../../../features/templates/hooks';
+import { openPreview } from '../../../../features/workout/preview';
 import { useOpenTemplateEditor } from '../../../../features/templates/useOpenEditor';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { TabScreen } from '../../../../ui/TabScreen';
@@ -41,8 +40,7 @@ function Shelves() {
   const all = useExercises();
   const favorites = useFavorites();
   const stats = useExerciseStats();
-  const choices = useTemplateChoices();
-  const templates = choices.saved ? choices.rows : [];
+  const templates = useTemplates();
   const draft = useTemplateEditor((s) => (s.dirty ? s.draft : null));
   const openEditor = useOpenTemplateEditor();
   const routines = useRoutines();
@@ -75,21 +73,16 @@ function Shelves() {
 
       <Shelf
         title="Templates"
-        count={templates.length ? `${templates.length} ${templates.length === 1 ? 'plan' : 'plans'} to start in one tap` : 'Save a plan, start it in one tap'}
+        count={templates.length ? `${templates.length} ${templates.length === 1 ? 'template' : 'templates'}` : 'None yet'}
         onSeeAll={() => router.push('/library/templates')}
         adding={<AgentAdding root="templates" thing="a template" />}
       >
         {draft ? <TemplateTile template={draft} lastUsed={null} draft width={w.wide} onPress={() => router.push('/workout/template/edit')} /> : null}
         {templates.map(({ template: tpl, lastUsed }) => (
           <AgentRow key={tpl.id} root="templates" id={tpl.id} style={{ width: w.wide }} radius={t.radius.lg}>
-            <TemplateTile template={tpl} lastUsed={lastUsed} width={w.wide} onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: tpl.id } })} />
+            <TemplateTile template={tpl} lastUsed={lastUsed} width={w.wide} onPress={() => openPreview(tpl.id)} />
           </AgentRow>
         ))}
-        {choices.saved
-          ? null
-          : choices.starters.map((s) => (
-              <TemplateTile key={s.key} template={{ name: s.name, exercises: s.exercises }} starter lastUsed={null} width={w.wide} onPress={() => void openEditor(null, starterSeed(s, Crypto.randomUUID))} />
-            ))}
         <NewTile width={w.small} label="New template" line="Plan it once" onPress={() => void openEditor(null)} />
       </Shelf>
 
@@ -104,7 +97,7 @@ function Shelves() {
             <RoutineTile name={routine.name} overview={overview} next={nextLabel(overview, names)} width={w.wide} onPress={() => router.push({ pathname: '/routine/[id]', params: { id: routine.id } })} />
           </AgentRow>
         ))}
-        {!choices.saved ? (
+        {templates.length === 0 ? (
           <NewTile width={w.wide} label="Save a template first" line="A routine plans your templates over the weeks" onPress={() => router.push('/library/templates')} />
         ) : (
           <NewTile width={w.small} label="New routine" line="Plan your weeks" onPress={() => router.push('/routine/edit')} />

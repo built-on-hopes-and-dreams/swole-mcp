@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
-import { TIMER_STARTERS, aggregateTables, type Timer } from '@swole/shared';
+import { aggregateTables, type Timer } from '@swole/shared';
 import { WorkoutAlert } from '../../../modules/workout-alert';
 import { useLocal } from '../../data/hooks';
 import { useUserScope } from '../../user/UserScope';
@@ -14,9 +14,6 @@ export function useTimers(): readonly Timer[] {
   const { engine } = useUserScope();
   return useLocal(engine, TIMER_TABLES, () => engine.aggregates('timer', {}).map((x) => x.value).sort((a, b) => a.name.localeCompare(b.name)));
 }
-
-/** The ready-made timers they don't have yet, by name. */
-export const startersFor = (mine: readonly Pick<Timer, 'name'>[]) => TIMER_STARTERS.filter((s) => !mine.some((t) => t.name.toLowerCase() === s.name.toLowerCase()));
 
 export type VoiceState = 'ready' | 'none' | 'starting';
 /** How long the phone's voice takes to answer, and how often it is asked. */

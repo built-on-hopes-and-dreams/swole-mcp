@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { formFromRoutine, REMINDER_TIMES, reminderLabel, routineFromForm } from './form';
+import { formFromRoutine, giveDay, REMINDER_TIMES, reminderLabel, routineFromForm } from './form';
 
 const A = randomUUID();
 const B = randomUUID();
@@ -60,4 +60,11 @@ test('reminder times', () => {
   assert.equal(reminderLabel('07:30'), '7:30 AM');
   assert.equal(reminderLabel('12:00'), '12:00 PM');
   assert.equal(reminderLabel('18:15'), '6:15 PM');
+});
+
+test('a weekday has one template: given to another it moves, given again it is free', () => {
+  const week = giveDay(giveDay(giveDay({}, 'mon', A), 'thu', A), 'fri', B);
+  assert.deepEqual(week, { mon: A, thu: A, fri: B });
+  assert.deepEqual(giveDay(week, 'thu', B), { mon: A, thu: B, fri: B });
+  assert.deepEqual(giveDay(week, 'mon', A), { thu: A, fri: B });
 });

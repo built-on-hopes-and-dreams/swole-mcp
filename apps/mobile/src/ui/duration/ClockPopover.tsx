@@ -79,7 +79,7 @@ export function useClockPopover() {
               hourLabel=""
               minuteLabel=""
               onDurationChange={(d) => dial.settled({ hours: d.hours, minutes: d.minutes, seconds: 0 })}
-              styles={wheelStyles(t, is24 ? 64 : { hours: 88, minutes: 64 }, 0)}
+              styles={wheelStyles(t, { columnWidth: is24 ? 64 : { hours: 88, minutes: 64 } })}
             />
           </WheelPanel>
         ),

@@ -46,10 +46,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Each on a phone and a stack of its own: the screens, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
+        # Each on a phone and a stack of its own: the screens, a workout and its timers, the settings, leaving the app for hours (scripts/device/away.mjs), and an update from an earlier
         # version offline (build 11, whose tables were reshaped since, and 12, which lacks only a new one), then making, changing and reopening each kind of thing (update.mjs, everyday.mjs).
         # Then updates of the app itself, from a stand-in for Expo's server (updates.mjs, ADR 0085), and a new build installed from inside it (install.mjs, ADR 0086). Last, photos and videos of a workout (media.mjs, ADR 0088).
-        round: [screens, settings, away, everyday, everyday-12, updates, install, media]
+        round: [screens, training, settings, away, everyday, everyday-12, updates, install, media]
     env:
       EXPO_PUBLIC_API_BASE_URL: http://127.0.0.1:3000
       EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321

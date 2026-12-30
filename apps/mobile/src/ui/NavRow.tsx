@@ -5,6 +5,7 @@ import { Glyph, useTheme } from '../theme/ThemeProvider';
 import { FormGroup, RowLine, usePlace } from './FormGroup';
 import { CHIP_H } from './Chip';
 import { rowHeight, textPad, tuckEnd } from './nest';
+import { Badge } from './Badge';
 import { Body, Label } from './Text';
 
 /** A list of NavRows or ToggleRows, as one group (settings-style menu). */
@@ -21,6 +22,7 @@ export function NavRow({
   title,
   detail,
   glyph,
+  badge,
   onPress,
   tone = 'ink',
   accessory,
@@ -36,6 +38,8 @@ export function NavRow({
   title: string;
   detail?: string;
   glyph?: GlyphSlot;
+  /** What kind of thing of theirs it is (a workout, a routine, a template): its icon on a soft disc, so lists read at a glance. */
+  badge?: GlyphSlot;
   onPress?: () => void;
   /** `accent`: something the row does here (add one); `danger`: takes something away. Neither goes anywhere, so no arrow. */
   tone?: 'ink' | 'accent' | 'danger';
@@ -71,6 +75,7 @@ export function NavRow({
   const says = [title, value, valueDetail, detail, accessoryLabel].filter(Boolean).join(', ');
   const body = (
     <>
+      {badge ? <Badge glyph={badge} tone={tone === 'danger' ? 'danger' : 'accent'} /> : null}
       {glyph ? <Glyph name={glyph} size={20} color={tone === 'danger' ? t.colors.danger : t.colors.accent} /> : null}
       <View style={{ flex: 1, gap: t.space.xxs }}>
         <Body weight={grouped ? '500' : '700'} tone={tone === 'danger' && detail ? 'ink' : tone}>{title}</Body>

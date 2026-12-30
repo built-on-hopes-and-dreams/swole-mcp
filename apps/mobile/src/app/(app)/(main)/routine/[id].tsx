@@ -5,29 +5,28 @@ import { View } from 'react-native';
 import { useLiveMarkView } from '../../../../data/useMarks';
 import { LiveMark } from '../../../../ui/AgentEdit';
 import { useRoutine } from '../../../../features/routines/hooks';
-import { dayLabel, STATUS_TEXT, templateName } from '../../../../features/routines/format';
+import { dayLabel, templateName } from '../../../../features/routines/format';
 import { reminderLabel, todayHere, WEEKDAY_SHORT } from '../../../../features/routines/form';
-import { useStartRoutineWorkout } from '../../../../features/routines/useStart';
+import { RoutineCalendar } from '../../../../features/routines/RoutineCalendar';
+import { openPreview } from '../../../../features/workout/preview';
 import { useTemplateNames } from '../../../../features/templates/hooks';
 import { useRunningWorkout } from '../../../../features/workout/hooks';
 import { useUserScope } from '../../../../user/UserScope';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { PrimaryButton } from '../../../../ui/Button';
 import { useDialog } from '../../../../ui/dialog/DialogHost';
-import { NavList, NavRow } from '../../../../ui/NavRow';
+import { NavRow } from '../../../../ui/NavRow';
 import { PageNote } from '../../../../ui/PageNote';
 import { Screen } from '../../../../ui/Screen';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { Card } from '../../../../ui/Card';
-import { Heading, Section } from '../../../../ui/Section';
+import { Section } from '../../../../ui/Section';
 import { Body } from '../../../../ui/Text';
 
-const PAST_SHOWN = 6;
-const AHEAD_SHOWN = 8;
 const POLICY_TEXT = { skip: 'Skip', carry: 'Shift the plan', 'carry-extend': 'Shift and extend' } as const;
 
 /**
- * A routine (ADR 0025): what's next with Start, how it's going, the days around today, and what
+ * A routine (ADR 0025): what's next with Start, how it's going, its days on a calendar, and what
  * it does with a missed day. Edit, end, delete; a deleted one still opens and can come back.
  */
 export default function RoutineOverviewScreen() {
@@ -38,7 +37,6 @@ export default function RoutineOverviewScreen() {
   const { routines, marks } = useUserScope();
   const agent = useLiveMarkView(marks, 'routines', id);
   const running = useRunningWorkout();
-  const startWorkout = useStartRoutineWorkout();
   const dialog = useDialog();
 
   if (!found) {
@@ -50,8 +48,6 @@ export default function RoutineOverviewScreen() {
   }
   const { routine: r, overview: o, deleted } = found;
   const today = todayHere();
-  const past = o.days.filter((d) => d.date < today || d.status === 'done' || d.status === 'missed' || d.status === 'skipped').slice(-PAST_SHOWN);
-  const ahead = o.days.filter((d) => d.status === 'due' || d.status === 'upcoming').slice(0, AHEAD_SHOWN);
   const next = o.next;
   const nextMissing = next ? !names.has(next.templateId) : false;
   const schedule =
@@ -81,26 +77,13 @@ export default function RoutineOverviewScreen() {
   const footer = deleted ? (
     <PrimaryButton label="Restore routine" onPress={() => routines.restore(r.id)} />
   ) : !next ? null : running ? (
-    <PrimaryButton label={running.routineId === r.id ? 'Resume workout' : `Resume ${running.name || 'workout'}`} onPress={() => router.push('/workout/active')} />
+    <PrimaryButton glyph="play" label={running.routineId === r.id ? 'Resume workout' : `Resume ${running.name || 'workout'}`} onPress={() => router.push('/workout/active')} />
   ) : nextMissing ? null : (
     <PrimaryButton
-      label={`${next.status === 'due' ? 'Start' : 'Start early:'} ${templateName(names, next.templateId)}`}
-      onPress={() => startWorkout({ routineId: r.id, occurrence: next.occurrence!, templateId: next.templateId })}
+      glyph="dumbbell"
+      label={next.status === 'due' ? `Start ${templateName(names, next.templateId)}` : 'Start early'}
+      onPress={() => openPreview(next.templateId, { routineId: r.id, occurrence: next.occurrence! })}
     />
-  );
-
-  const rows = (days: typeof past) => (
-    <NavList>
-      {days.map((d, i) => (
-        <NavRow
-          key={`${d.date}-${i}`}
-          detail={`${dayLabel(d.date, today)} · ${STATUS_TEXT[d.status]}`}
-          title={templateName(names, d.templateId)}
-          tone={d.status === 'missed' ? 'danger' : 'ink'}
-          onPress={() => router.push({ pathname: '/workout/template/[id]', params: { id: d.templateId } })}
-        />
-      ))}
-    </NavList>
   );
 
   const eyebrow = deleted ? 'Deleted routine' : r.endedAt ? 'Ended routine' : o.state === 'finished' ? 'Finished routine' : 'Routine';
@@ -131,16 +114,9 @@ export default function RoutineOverviewScreen() {
           />
         )}
 
-        {ahead.length > 0 ? (
-          <View style={{ marginTop: t.space.lg, gap: t.space.sm }}>
-            <Heading title="Coming up" />
-            {rows(ahead)}
-          </View>
-        ) : null}
-        {past.length > 0 ? (
-          <View style={{ marginTop: t.space.lg, gap: t.space.sm }}>
-            <Heading title="So far" />
-            {rows(past)}
+        {o.days.length ? (
+          <View style={{ marginTop: t.space.lg }}>
+            <RoutineCalendar routine={r} overview={o} today={today} names={names} />
           </View>
         ) : null}
 

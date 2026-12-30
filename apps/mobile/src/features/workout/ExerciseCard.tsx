@@ -13,14 +13,15 @@ import { useDialog } from '../../ui/dialog/DialogHost';
 import { NoteBox } from '../../ui/NoteField';
 import { useAnchoredPicker } from '../../ui/picker/useAnchoredPicker';
 import { SupersetSheet } from './SupersetSheets';
-import { Body, Label } from '../../ui/Text';
+import { Label } from '../../ui/Text';
 import { Skeleton } from '../../ui/Skeleton';
 import { LiveMark } from '../../ui/AgentEdit';
 import { AgentField } from '../live/AgentField';
 import { planFields } from '../live/fields';
 import { AddRow, CardIcons, PlanCard, PlanCardSkeleton, RestAction, useRemoveExercise, type PlanCardProps } from './PlanCard';
 import { usePlanEditor } from './PlanContext';
-import { DEFAULT_REST_SEC } from './format';
+import { ExerciseName } from './ExerciseName';
+import { DEFAULT_REST_SEC, setsLine } from './format';
 import { useExercisePref } from '../exercises/catalog';
 import { styleOf, typeName } from '../exercises/progression';
 import { CHECK_W, ColumnHeader, INDEX_W, ROW_GAP, ROW_H, ROW_RIM, SET_GAP, SetRow, hasEndColumn } from './SetRow';
@@ -31,14 +32,14 @@ import { TimeSetAction } from './TimeSetAction';
 export const openRule = (exerciseId: string) => router.push({ pathname: '/exercise/progression', params: { id: exerciseId } });
 
 /**
- * What an exercise's progression rule did (ADR 0069), in one line; a tap opens the rule. In a workout: why
- * the sets start where they do. In a template: the type of progression that sets them, not the numbers here.
+ * What an exercise's progression rule did (ADR 0069), in one line; a tap opens the rule. In a workout, and in the preview of
+ * one: why the sets start where they do. In a template being edited: the type of progression that sets them, not the numbers here.
  */
 export function RuleLine({ exercise: e }: { exercise: WorkoutExercise }) {
   const t = useTheme();
   const ed = usePlanEditor();
   const pref = useExercisePref(e.exerciseId);
-  const line = ed.plan === 'workout' ? e.progression && progressionStepName(e.progression, e.metrics) : pref?.progression && typeName(styleOf(pref.progression), pref.progression.climb);
+  const line = e.progression ? progressionStepName(e.progression, e.metrics) : ed.plan === 'template' && pref?.progression && typeName(styleOf(pref.progression), pref.progression.climb);
   if (!line) return null;
   return (
     <Dimmed>
@@ -122,13 +123,14 @@ export const ExerciseCard = memo(function ExerciseCard({
     <PlanCard
       ids={[e.id]}
       name={e.name}
+      asks={setsLine(e, units)}
       sets={e.sets}
       mark={planFields(ed.plan).exercise(e.id)}
       lead={<IconButton glyph="info" accessibilityLabel={`About ${e.name}`} onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: e.exerciseId } })} />}
       title={
-        <Body weight="700" style={{ flex: 1, fontSize: 18, paddingVertical: t.space.nest }} numberOfLines={2}>
-          {e.name}
-        </Body>
+        <View style={{ flex: 1, paddingVertical: t.space.nest }}>
+          <ExerciseName exercise={e} units={units} />
+        </View>
       }
       bodyH={bodyH}
       open={open}

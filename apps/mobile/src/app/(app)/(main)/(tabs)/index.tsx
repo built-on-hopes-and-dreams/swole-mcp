@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import { useProfile } from '../../../../features/profile/data';
 import { useNextRoutineWorkouts } from '../../../../features/routines/hooks';
 import { dayLabel, templateName } from '../../../../features/routines/format';
-import { useStartRoutineWorkout } from '../../../../features/routines/useStart';
+import { openPreview } from '../../../../features/workout/preview';
 import { useTemplateNames } from '../../../../features/templates/hooks';
 import { useRunningWorkout } from '../../../../features/workout/hooks';
 import { TrainingCard } from '../../../../features/workout/TrainingCard';
@@ -14,12 +14,11 @@ import { CouldntSync, WaitingOnSync } from '../../../../features/sync/CouldntSyn
 import { useClockValue } from '../../../../lib/useNow';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { Avatar } from '../../../../ui/Avatar';
-import { PrimaryButton } from '../../../../ui/Button';
+import { OutlineButton, PrimaryButton } from '../../../../ui/Button';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { PageTitle } from '../../../../ui/PageTitle';
 import { SectionTitle } from '../../../../ui/SectionTitle';
 import { TabScreen } from '../../../../ui/TabScreen';
-import { TextButton } from '../../../../ui/TextButton';
 import { Label } from '../../../../ui/Text';
 import { AgentRow } from '../../../../features/live/AgentRow';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
@@ -71,7 +70,6 @@ function Home() {
   const { days, setDays, window } = useTrainingWindow();
   const planned = useNextRoutineWorkouts();
   const names = useTemplateNames();
-  const startPlanned = useStartRoutineWorkout();
   // Today's first routine workout takes the focal button; the rest are listed under it.
   const focal = active ? null : (planned.find((p) => p.status === 'due' && names.has(p.templateId)) ?? null);
   const listed = planned.filter((p) => p !== focal);
@@ -82,20 +80,19 @@ function Home() {
     <>
       <View>
         {active ? (
-          <PrimaryButton label="Resume workout" onPress={() => router.push('/workout/active')} />
+          <PrimaryButton label="Resume workout" glyph="play" onPress={() => router.push('/workout/active')} />
         ) : focal ? (
           <View style={{ gap: t.space.sm }}>
             <Label>{`Today · ${focal.routine.name}`}</Label>
             <PrimaryButton
+              glyph="dumbbell"
               label={`Start ${templateName(names, focal.templateId)}`}
-              onPress={() => startPlanned({ routineId: focal.routine.id, occurrence: focal.occurrence, templateId: focal.templateId })}
+              onPress={() => openPreview(focal.templateId, { routineId: focal.routine.id, occurrence: focal.occurrence })}
             />
-            <View style={{ alignSelf: 'flex-start' }}>
-              <TextButton label="Something else" onPress={() => router.push('/workout/start')} />
-            </View>
+            <OutlineButton label="Start another workout" glyph="plus" onPress={() => router.push('/workout/start')} />
           </View>
         ) : (
-          <PrimaryButton label="Start workout" onPress={() => router.push('/workout/start')} />
+          <PrimaryButton label="Start workout" glyph="dumbbell" onPress={() => router.push('/workout/start')} />
         )}
       </View>
 
@@ -107,6 +104,7 @@ function Home() {
             {listed.slice(0, 3).map((p) => (
               <AgentRow key={`${p.routine.id}-${p.occurrence}`} root="routines" id={p.routine.id}>
                 <NavRow
+                  badge="calendar"
                   detail={`${p.routine.name} · ${dayLabel(p.date)}`}
                   title={templateName(names, p.templateId)}
                   onPress={() => router.push({ pathname: '/routine/[id]', params: { id: p.routine.id } })}

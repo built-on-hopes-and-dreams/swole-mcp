@@ -5,9 +5,11 @@ import {
   nextWorkouts,
   resolveRoutine,
   routineOverview,
+  type DateKey,
   type DoneOccurrences,
   type DueWorkout,
   type Routine,
+  type RoutineDay,
   type RoutineOverview,
   type ScheduledWorkout,
 } from '@swole/shared';
@@ -60,6 +62,24 @@ export function useRoutines(): RoutineRow[] {
       })
       .sort((a, b) => rank[a.overview.state] - rank[b.overview.state]);
   }, [data, days]); // eslint-disable-line react-hooks/exhaustive-deps -- `days` is when "today" changes
+}
+
+export interface PlannedDay extends RoutineDay {
+  routine: Routine;
+}
+
+/** What routines have for each day, across all of them: planned, missed and skipped. A workout that was done is in the history itself. */
+export function usePlannedDays(): ReadonlyMap<DateKey, readonly PlannedDay[]> {
+  const rows = useRoutines();
+  return useMemo(() => {
+    const out = new Map<DateKey, PlannedDay[]>();
+    for (const { routine, overview } of rows)
+      for (const d of overview.days) {
+        if (d.status === 'done') continue;
+        out.set(d.date, [...(out.get(d.date) ?? []), { ...d, routine }]);
+      }
+    return out;
+  }, [rows]);
 }
 
 /** One routine with its plan, deleted ones included. */

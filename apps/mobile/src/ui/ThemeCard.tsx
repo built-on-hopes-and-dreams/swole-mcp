@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
 import { Glyph, Themed, useTheme, type Theme } from '../theme/ThemeProvider';
 import { accentFill, cardLook } from './energy';
+import { Ground } from './Ground';
 import { inner } from './nest';
 import { TargetRing } from './TargetRing';
 import { Body } from './Text';
@@ -53,6 +54,7 @@ function LittleScreen({ radius }: { radius: number }) {
   const edge = t.space.sm + t.space.xxs;
   return (
     <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ height: 210, borderRadius: radius, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: c.canvas, borderWidth: t.effects.hairline, borderColor: c.line }}>
+      <Ground scale={0.45} />
       <View style={{ flex: 1, padding: edge, gap: edge }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: t.space.xs }}>
           <View style={{ flex: 1, gap: t.space.xs }}>

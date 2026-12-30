@@ -483,6 +483,8 @@ export const voltGlyphs: GlyphSet = {
     </>
   )),
   'tab.network': (p) => twoLifters(p),
+  // A crescent.
+  sleep: drawn(24, 20, (color) => <Path d="M14.5 3.6A8.8 8.8 0 1020.6 15.4 7.2 7.2 0 0114.5 3.6z" stroke={color} strokeWidth={2.4} strokeLinejoin="round" fill={color} />),
   // Crescent and a leaf stem: sleep, food, the rest of the day.
   'tab.lifestyle': drawn(24, 20, (color) => (
     <>

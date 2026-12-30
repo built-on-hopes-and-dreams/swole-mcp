@@ -156,8 +156,7 @@ await use(async () => {
         picture('routine-says-what-is-missing');
         await shows(/^Give it a name$/, 'Save does not say what is missing');
         await write(/^Name$/, name);
-        tap(await scrollTo(/^Monday: /, 0.25));
-        await press(new RegExp(`^${PLAN}`));
+        tap(await scrollTo(new RegExp(`^${PLAN}, Monday$`), 0.25));
         await wait(1000);
         await submit(/^Save routine$/);
         await left(/^New routine$/);

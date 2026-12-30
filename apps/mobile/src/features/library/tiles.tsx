@@ -85,12 +85,11 @@ function TileHead({ glyph, says, lit, name }: { glyph: GlyphSlot; says: string; 
 
 /**
  * A template on the shelf: how big it is, its name, and when you last trained it.
- * `draft`: your unsaved edit. `starter`: a starter plan (templates/choices.ts), not a template of
- * yours, so it says so instead of "Not used yet".
+ * `draft`: your unsaved edit.
  */
-export function TemplateTile({ template, lastUsed, draft = false, starter = false, width, onPress }: { template: { name: string; exercises: readonly Pick<WorkoutExercise, 'sets'>[] }; lastUsed: string | null; draft?: boolean; starter?: boolean; width: number; onPress: () => void }) {
+export function TemplateTile({ template, lastUsed, draft = false, width, onPress }: { template: { name: string; exercises: readonly Pick<WorkoutExercise, 'sets'>[] }; lastUsed: string | null; draft?: boolean; width: number; onPress: () => void }) {
   const name = template.name.trim() || 'New template';
-  const when = draft ? 'Not saved yet' : starter ? 'Starter plan' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
+  const when = draft ? 'Not saved yet' : lastUsed ? `Last trained ${workoutDate(lastUsed)}` : 'Not used yet';
   return (
     <Tile width={width} onPress={onPress} accessibilityLabel={`${name}, ${planSummary(template.exercises)}, ${when}`}>
       <TileHead glyph="template" says={planSummary(template.exercises)} lit name={name} />

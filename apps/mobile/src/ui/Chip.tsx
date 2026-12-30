@@ -5,6 +5,10 @@ import { AnimatedPressable, softFill, usePressed } from './energy';
 import { Label } from './Text';
 
 export const CHIP_H = 32;
+/** A tall chip's: a thumb hits it without looking. */
+const TALL_H = 44;
+/** The room at each side of a tall chip's words. */
+export const CHIP_PAD = 8;
 
 /**
  * Small rounded action with a glyph: card options (note, replace, remove). A soft fill, never an outline;
@@ -12,7 +16,7 @@ export const CHIP_H = 32;
  * words and as tall as the user's text size needs, so put chips in a row that wraps or scrolls (ChipRow),
  * never in equal shares of one.
  */
-export function Chip({ label, glyph, tone = 'ink', active, ...p }: Omit<PressableProps, 'style'> & { label: string; glyph?: GlyphSlot; tone?: 'ink' | 'danger'; active?: boolean }) {
+export function Chip({ label, glyph, tone = 'ink', active, tall, ...p }: Omit<PressableProps, 'style'> & { label: string; glyph?: GlyphSlot; tone?: 'ink' | 'danger'; active?: boolean; /** One of a sheet's quick picks (ChipGrid). */ tall?: boolean }) {
   const t = useTheme();
   const press = usePressed(t, p);
   const color = p.disabled ? t.colors.inkMuted : tone === 'danger' ? t.colors.danger : active ? t.colors.accent : t.colors.ink;
@@ -28,10 +32,10 @@ export function Chip({ label, glyph, tone = 'ink', active, ...p }: Omit<Pressabl
           alignItems: 'center',
           justifyContent: 'center',
           gap: 6,
-          minHeight: CHIP_H,
+          minHeight: tall ? TALL_H : CHIP_H,
           maxWidth: '100%',
           paddingVertical: 4,
-          paddingHorizontal: 12,
+          paddingHorizontal: tall ? CHIP_PAD : 12,
           borderRadius: t.radius.field,
           ...(active && !press.pressed ? softFill(t) : { backgroundColor: press.pressed ? t.colors.line : t.colors.raised }),
         },
@@ -39,7 +43,7 @@ export function Chip({ label, glyph, tone = 'ink', active, ...p }: Omit<Pressabl
       ]}
     >
       {glyph ? <Glyph name={glyph} size={14} color={color} /> : null}
-      <Label numberOfLines={1} style={{ color, fontWeight: '700', flexShrink: 1 }}>{label}</Label>
+      <Label numberOfLines={1} style={[{ color, fontWeight: '700', flexShrink: 1 }, tall && { fontSize: 15, lineHeight: 19, fontVariant: ['tabular-nums'] }]}>{label}</Label>
     </AnimatedPressable>
   );
 }

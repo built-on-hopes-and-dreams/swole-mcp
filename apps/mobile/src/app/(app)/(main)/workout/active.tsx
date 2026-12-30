@@ -52,6 +52,7 @@ import { SlideToConfirm } from '../../../../ui/SlideToConfirm';
 import { ReorderProvider } from '../../../../ui/reorder/Reorder';
 import { StatStrip } from '../../../../ui/StatStrip';
 import { glow } from '../../../../ui/energy';
+import { Ground } from '../../../../ui/Ground';
 import { Body, Display, Kicker } from '../../../../ui/Text';
 import { MEDAL_NAMES, Medal } from '../../../../ui/Medal';
 import { useLiveRecordCount } from '../../../../features/performance/hooks';
@@ -183,6 +184,7 @@ export default function ActiveWorkout() {
             flex: 1,
           }}
         >
+          <Ground />
           <Header workout={w} units={units} topInset={insets.top} />
           {/* Set inputs use the app keypad; this keeps the focused one above it. */}
           <KeypadScrollView

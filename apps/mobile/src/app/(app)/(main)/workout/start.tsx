@@ -1,25 +1,24 @@
-import { StarterRows, TemplateRows } from '../../../../features/templates/TemplateLists';
+import { TemplateRows } from '../../../../features/templates/TemplateLists';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { useWorkoutActions, useRunningWorkout } from '../../../../features/workout/hooks';
-import { useTemplateChoices } from '../../../../features/templates/hooks';
+import { useTemplates } from '../../../../features/templates/hooks';
 import { TextButton } from '../../../../ui/TextButton';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { NavList, NavRow } from '../../../../ui/NavRow';
 import { Screen } from '../../../../ui/Screen';
 import { Heading } from '../../../../ui/Section';
+import { Body } from '../../../../ui/Text';
 import { AgentAdding } from '../../../../features/live/AgentAdding';
 
 /**
- * Pick how to train: blank, or from a template (summary first). With no templates yet, the starter
- * plans (the same ones the Library shows, templates/choices.ts) open in the editor as your own copy.
- * Routines will add "Today" on top.
+ * Pick how to train: blank, which starts at once, or from a template, which is looked at first.
  */
 export default function StartWorkout() {
   const t = useTheme();
   const actions = useWorkoutActions();
   const active = useRunningWorkout();
-  const choices = useTemplateChoices();
+  const rows = useTemplates();
 
   const empty = () => {
     actions.start();
@@ -31,20 +30,20 @@ export default function StartWorkout() {
       {active ? (
         <View style={{ gap: t.space.sm }}>
           <NavList>
-            <NavRow detail="In progress" title={active.name} onPress={() => router.replace('/workout/active')} />
+            <NavRow badge="play" detail="In progress" title={active.name} onPress={() => router.replace('/workout/active')} />
           </NavList>
         </View>
       ) : (
         <>
           <View>
             <NavList>
-              <NavRow glyph="plus" title="Empty workout" onPress={empty} />
+              <NavRow badge="plus" title="Empty workout" onPress={empty} />
             </NavList>
           </View>
           <View style={{ marginTop: t.space.xl, gap: t.space.sm }}>
-            <Heading title={choices.saved ? 'Templates' : 'Starter templates'} end={<TextButton label={choices.saved ? 'See all' : 'New template'} onPress={() => router.push('/library/templates')} />} />
+            <Heading title="Templates" end={<TextButton label={rows.length ? 'See all' : 'New template'} onPress={() => router.push('/library/templates')} />} />
             <AgentAdding root="templates" thing="a template" />
-            {choices.saved ? <TemplateRows rows={choices.rows} /> : <StarterRows starters={choices.starters} />}
+            {rows.length ? <TemplateRows rows={rows} /> : <Body tone="muted">No templates yet</Body>}
           </View>
         </>
       )}

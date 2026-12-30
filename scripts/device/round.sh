@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `settings`, `away`, `everyday` (updated from build 11), `everyday-12`, `updates`, `install` or `media`.
+# One round of the phone check on the connected emulator (.github/workflows/device.yml): `screens`, `training`, `settings`, `away`, `everyday` (updated from build 11), `everyday-12`, `updates`, `install` or `media`.
 out="$RUNNER_TEMP/device"
 case "$1" in
   away) node scripts/device/away.mjs "$out/away" ;;
@@ -20,11 +20,12 @@ case "$1" in
     node scripts/device/settings.mjs "$out/settings" || failed=1
     exit $failed
     ;;
+  # Alone: the emulator reads a screen where a timer runs so slowly that it takes most of an hour.
+  training) node scripts/device/training.mjs "$out/training" ;;
   screens)
     # Each part runs even when one before it failed, so one run shows everything.
     failed=0
     node scripts/device/front.mjs "$out/front" || failed=1
-    node scripts/device/training.mjs "$out/training" || failed=1
     node scripts/device/drive.mjs "$out" || failed=1
     exit $failed
     ;;

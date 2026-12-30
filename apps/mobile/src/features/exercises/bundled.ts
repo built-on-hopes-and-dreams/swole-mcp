@@ -1,8 +1,8 @@
 import type { BundledExercises } from '../../data/catalog';
 import type { LibraryExercise } from './library';
 
-// Kept apart from catalog.ts (the library's React hooks), so plain data such as the starter plans
-// reads it without loading the user scope, the profile or any native module.
+// Kept apart from catalog.ts (the library's React hooks), so plain data reads it
+// without loading the user scope, the profile or any native module.
 
 /** The catalogue snapshot built into the app (scripts/catalog/build.ts). Read once, on first use. */
 function loadBundledCatalog(): BundledExercises {

@@ -7,7 +7,7 @@ import { useUserScope } from '../../user/UserScope';
 
 /**
  * Opens the template editor (ADR 0023) on a saved template (`id`) or a new one (`null`, optionally
- * seeded: a starter, a copy). One draft at a time: unsaved changes to another template are never
+ * seeded: a copy). One draft at a time: unsaved changes to another template are never
  * thrown away without asking; saying no takes the user back to them.
  */
 export function useOpenTemplateEditor() {

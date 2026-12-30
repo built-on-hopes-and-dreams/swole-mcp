@@ -7,7 +7,7 @@ import { useKeyboardsGone } from '../keyboard/useKeyboardsGone';
 import { useOpenPopover } from '../picker/PickerHost';
 import { createDialCapture, toCommit } from './dialCapture';
 import { captureFlatList } from './captureFlatList';
-import { WHEEL_PAD, WHEEL_ROW, WheelPanel, wheelPanelSize, wheelStyles } from './WheelPanel';
+import { UNIT_HANG, WHEEL_PAD, WHEEL_ROW, WheelPanel, wheelPanelSize, wheelStyles } from './WheelPanel';
 
 export interface DurationPopoverOptions {
   value: number | undefined;
@@ -69,7 +69,7 @@ export function useDurationPopover() {
               close(o.onClear);
             }}
           >
-            <DurationWheels picker={picker} dial={dial} list={Wheel} start={start} maxSec={o.maxSec} secondStep={o.secondStep ?? 1} rows={WHEEL_PAD} labels={{ minute: 'm', second: 's' }} styles={wheelStyles(t, hours ? 76 : 80)} />
+            <DurationWheels picker={picker} dial={dial} list={Wheel} start={start} maxSec={o.maxSec} secondStep={o.secondStep ?? 1} rows={WHEEL_PAD} labels={{ hour: 'h', minute: 'm', second: 's' }} styles={wheelStyles(t, { columnWidth: hours ? 76 : 80, hang: UNIT_HANG })} />
           </WheelPanel>
         ),
       });

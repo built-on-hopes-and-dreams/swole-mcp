@@ -17,12 +17,13 @@ import { planFields } from '../live/fields';
 import { AddMedia, ExerciseMedia } from '../media/AddMedia';
 import { RuleLine, openRule } from './ExerciseCard';
 import { AddRow, CardIcons, PlanCard, PlanCardSkeleton, RestAction, useRemoveExercise, type PlanCardProps } from './PlanCard';
+import { ExerciseName } from './ExerciseName';
 import { MemberBadge, useMemberColor } from './MemberBadge';
 import { usePlanEditor } from './PlanContext';
 import { INDEX_W, ROW_GAP, ROW_H, SET_GAP, SetRow, hasEndColumn } from './SetRow';
 import { TimeSetAction } from './TimeSetAction';
 import { MemberSheet, OrderSheet, SupersetSheet } from './SupersetSheets';
-import { DEFAULT_REST_SEC, columnLabel, unitFor } from './format';
+import { DEFAULT_REST_SEC, columnLabel, setsLine, unitFor } from './format';
 
 /** Sets done one after the other by the same exercise. */
 interface Run {
@@ -105,6 +106,7 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
     <PlanCard
       ids={ids}
       name={spoken}
+      asks={b.exercises.map((e, i) => `${memberLetter(i)} ${setsLine(e, units)}`).join(', ')}
       sets={b.turns.map((x) => x.set)}
       mark={b.exercises.flatMap((e) => planFields(ed.plan).exercise(e.id))}
       lead={<Glyph name="link" size={20} color={t.colors.inkMuted} />}
@@ -113,9 +115,7 @@ export const SupersetCard = memo(function SupersetCard({ block: b, index, open, 
           {b.exercises.map((e, i) => (
             <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
               <MemberBadge member={i} />
-              <Body weight="700" style={{ flex: 1, fontSize: 18 }} numberOfLines={2}>
-                {e.name}
-              </Body>
+              <ExerciseName exercise={e} units={units} />
             </View>
           ))}
         </View>

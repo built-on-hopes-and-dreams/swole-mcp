@@ -35,13 +35,13 @@ const running = () => {
     return false;
   }
 };
-const HOME = like(/^(Start workout|Resume workout|End)$/i);
+const HOME = like(/^(Start workout|Start another workout|Resume workout|End)$/i);
 const FORM = like(/^Create account$/i);
 /** Opens the app and watches it for a while: an answer that signs out can take a moment to come. */
 const back = async (name, { watch = 25_000, out: expected = false } = {}) => {
   open();
   restarted();
-  await find(/^(Create account|Start workout|Resume workout|End)$/i, { ms: 90_000 });
+  await find(/^(Create account|Start workout|Start another workout|Resume workout|End)$/i, { ms: 90_000 });
   for (const until = Date.now() + watch; Date.now() < until; await wait(2000)) if (seen().some(FORM)) break;
   picture(name);
   const now = seen();

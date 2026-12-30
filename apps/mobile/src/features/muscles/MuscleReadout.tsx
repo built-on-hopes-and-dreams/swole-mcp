@@ -54,7 +54,7 @@ export function MuscleReadout({ work, selection, onSelect, none }: { work: Reado
   );
 }
 
-/** What the colours mean, where one side did more (a shade is easy to miss), and what the body does. */
+/** What the colours mean and where one side did more (a shade is easy to miss). */
 function Key({ work }: { work: ReadonlyMap<MuscleSlug, SideWork> }) {
   const t = useTheme();
   const uneven = mostUneven(work);
@@ -71,7 +71,6 @@ function Key({ work }: { work: ReadonlyMap<MuscleSlug, SideWork> }) {
           {`Uneven: ${muscleSlugLabel(uneven.muscle)}, ${sideText(uneven.sides)!.toLowerCase()}${uneven.others ? `, and ${uneven.others} more` : ''}`}
         </Label>
       ) : null}
-      <Label>Drag to turn. Tap a muscle group, tap again for the muscle, and again for the one behind it.</Label>
     </View>
   );
 }

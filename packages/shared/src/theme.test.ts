@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contrastRatio, mixColor, themeColors, withAlpha, type ThemeSourceColors } from './theme.ts';
 import { ORCHID_COLORS, ORCHID_TINT } from './orchid.ts';
+import { ATLAS_COLORS, ATLAS_GROUND_DARKEST, ATLAS_TINT } from './atlas.ts';
+import { OBSIDIAN_COLORS, OBSIDIAN_TINT } from './obsidian.ts';
 import { RONIN_COLORS, RONIN_TINT } from './ronin.ts';
 import { SLATE_COLORS, SLATE_TINT } from './slate.ts';
 import { VOLT_COLORS, VOLT_TINT } from './volt.ts';
 
 /** Every bundled theme's colours and tint. A new theme goes here so the contrast checks cover it. */
-const BUNDLED = [{ id: 'volt', colors: VOLT_COLORS, tint: VOLT_TINT }, { id: 'slate', colors: SLATE_COLORS, tint: SLATE_TINT }, { id: 'orchid', colors: ORCHID_COLORS, tint: ORCHID_TINT }, { id: 'ronin', colors: RONIN_COLORS, tint: RONIN_TINT }];
+const BUNDLED = [{ id: 'volt', colors: VOLT_COLORS, tint: VOLT_TINT }, { id: 'slate', colors: SLATE_COLORS, tint: SLATE_TINT }, { id: 'orchid', colors: ORCHID_COLORS, tint: ORCHID_TINT }, { id: 'ronin', colors: RONIN_COLORS, tint: RONIN_TINT }, { id: 'obsidian', colors: OBSIDIAN_COLORS, tint: OBSIDIAN_TINT }, { id: 'atlas', colors: ATLAS_COLORS, tint: ATLAS_TINT }];
 
 /** How far apart two colours look (CIE76), to an eye without red or without green cones too (Viénot, Brettel and Mollon 1999). */
 const EYES = {
@@ -105,3 +107,8 @@ for (const theme of BUNDLED) {
     assert.ok(contrastRatio(c.done, c.surface) >= 3, `${c.done} on ${c.surface}`);
   });
 }
+
+test("atlas: words on the page clear 4.5:1 on the darkest pixel of its paper", () => {
+  const c = themeColors(ATLAS_COLORS, ATLAS_TINT);
+  for (const fg of [c.ink, c.inkMuted, c.accent, c.danger]) assert.ok(contrastRatio(fg, ATLAS_GROUND_DARKEST) >= 4.5, `${fg}: ${contrastRatio(fg, ATLAS_GROUND_DARKEST)}`);
+});

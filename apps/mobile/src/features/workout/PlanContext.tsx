@@ -30,6 +30,8 @@ export interface PlanEditor {
     /** The workout's live ranks (ADR 0024): a medal on each set as it is ticked. */
     records: StoreApi<LiveRecordsState>;
   };
+  /** Under each exercise's name, what its sets ask for: a plan is read without opening its cards. */
+  brief?: boolean;
   /** Opens the exercise picker to replace this exercise. */
   replace?: (instanceId: string) => void;
   /** Opens it to add one to a superset with this exercise (ADR 0070). */

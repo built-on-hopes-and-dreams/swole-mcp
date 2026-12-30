@@ -6,6 +6,7 @@
  */
 import { PLAN } from './lifter.mjs';
 import { setSheet } from './set-sheet.mjs';
+import { timerSheet } from './timer-sheet.mjs';
 import { H, W, alive, carry, drag, find, go, like, logged, picture, scrollTo, seen, sh, tap, use, wait, words } from './phone.mjs';
 
 const faults = [];
@@ -136,6 +137,10 @@ await use(async () => {
     if (!seen().some(like(/^Increment$/i))) faults.push('the rule did not say what it did on the card');
   });
 
+  await part("the timer's sheet", async () => {
+    faults.push(...(await timerSheet()).map((w) => `the timer's sheet, ${w}`));
+  });
+
   await part("a set's sheet", async () => {
     await setSheet();
     // Back to the top, where the rest begins.
@@ -185,7 +190,7 @@ await use(async () => {
     await wait(1500);
     picture('which-timer');
     // The timer's row in the sheet; the exercise behind it is "Plank, 0 of 2 sets done".
-    tap(await see(/^Plank, Ready-made/));
+    tap(await see(/^Plank, Stopwatch/));
     await wait(1800);
     picture('get-into-place');
     await wait(15_000);

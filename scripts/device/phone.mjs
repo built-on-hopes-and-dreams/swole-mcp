@@ -147,6 +147,19 @@ export const carry = (x, y0, y1, hold = 0) => {
 };
 export const drag = (x0, y0, x1, y1, ms = 300) => sh('input', 'swipe', ...[x0, y0, x1, y1, ms].map((v) => String(Math.round(v))));
 export const [W, H] = sh('wm', 'size').match(/(\d+)x(\d+)/).slice(1).map(Number);
+/**
+ * What an open sheet writes closer to the phone's side edges than any page does (theme `space.md`). The phone reports a word that
+ * runs past the edge, or past the box it lies in, as ending there: so one that reaches this far is, or is about to be, cut off.
+ * `title`: the sheet's first line, since the page behind it is on the screen too.
+ */
+export function pastEdges(title) {
+  const margin = (16 * Number(sh('wm', 'density').match(/(\d+)\s*$/)[1])) / 160 - 1;
+  const now = seen().filter((n) => n.text.trim() && n.y1 > n.y0);
+  const top = now.findLastIndex(like(title));
+  if (top < 0) throw new Error(`no sheet with ${title} at its top. On the screen: ${words()}`);
+  // The sheet comes after the page behind it, whose words are its own affair.
+  return now.slice(top).filter((n) => (n.x0 < margin || n.x1 > W - margin)).map((n) => `"${n.text}" from ${n.x0} to ${n.x1} of ${W}`);
+}
 export async function scrollTo(what, by = 0.45, foot = 0.86) {
   // Until the page no longer moves: how far a drag takes it depends on the page and on how slow the phone is, so a number of drags says nothing.
   let before = '';
@@ -198,7 +211,7 @@ export async function use(round, who = LIFTER) {
       for (const until = Date.now() + 120_000; ; ) {
         const now = seen();
         form = now.some(like(/^Create account$/i));
-        if (form || now.some(like(/^(Start workout|Resume workout|End)$/i))) break;
+        if (form || now.some(like(/^(Start workout|Start another workout|Resume workout|End)$/i))) break;
         if (Date.now() > until) throw new Error(`the app never opened. On the screen: ${words()}`);
         await wait(700);
       }
@@ -221,7 +234,7 @@ export async function use(round, who = LIFTER) {
       tap(await find(/^sign in$/i, { kind: 'Button' }));
     }
     // The first sync, then Home.
-    await find(/^(Start workout|Resume workout|End|Not now|Skip|Allow|Don.t allow)$/i, { ms: 240_000 });
+    await find(/^(Start workout|Start another workout|Resume workout|End|Not now|Skip|Allow|Don.t allow)$/i, { ms: 240_000 });
     for (let i = 0; i < 4; i++) {
       const asks = seen().find(like(/^(Not now|Skip|Don.t allow|Maybe later)$/i));
       if (!asks) break;

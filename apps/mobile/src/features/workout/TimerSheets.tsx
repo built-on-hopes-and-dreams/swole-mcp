@@ -6,11 +6,13 @@ import { setLabels, setName, type Timer } from '@swole/shared';
 import { formatElapsed, formatElapsedMs, useNow } from '../../lib/useNow';
 import { useTheme } from '../../theme/ThemeProvider';
 import { GhostButton } from '../../ui/Button';
-import { Chip } from '../../ui/Chip';
+import { ChipGrid } from '../../ui/ChipGrid';
 import { DurationInput } from '../../ui/duration/DurationInput';
 import { formatDuration } from '../../ui/duration/format';
 import { NavList, NavRow } from '../../ui/NavRow';
+import { Panes } from '../../ui/Panes';
 import { ProgressFrame } from '../../ui/ProgressFrame';
+import { Segmented } from '../../ui/Segmented';
 import { SheetTitle } from '../../ui/SheetTitle';
 import { TextButton } from '../../ui/TextButton';
 import { Body, Display, Label } from '../../ui/Text';
@@ -20,7 +22,6 @@ import { useWorkoutTimer, workoutTimer } from './timer';
 import { startsAt, type SetRef, type TimerRun } from './timerRun';
 import { timerLine, useVoice } from './timers';
 import { useTimerRing } from './useTimerRing';
-import { ChipWrap } from '../../ui/ChipWrap';
 
 /**
  * The workout timer's sheets (ADR 0009, 0071). They render at the app root (DialogHost), so the timers and
@@ -30,6 +31,11 @@ type Close = (after?: () => void) => void;
 
 const COUNTDOWN_PRESETS = [60, 120, 180, 300, 600] as const;
 const COUNTDOWN_MAX = 2 * 3600;
+const MODES = [
+  { value: 'countdown', label: 'Countdown' },
+  { value: 'stopwatch', label: 'Stopwatch' },
+  { value: 'mine', label: 'My timers' },
+] as const;
 
 /**
  * Where the timer's seconds turn over: a running stopwatch's start, a countdown's end. A stopped
@@ -105,7 +111,7 @@ export function LiveTimerSheet({ workoutId, active, onClose }: { workoutId: stri
       </View>
       <ProgressFrame progress={ring.progress} base={ring.lapped} color={v.color} trackColor={t.colors.line} radius={110} stroke={6} gap={0}>
         <View style={{ width: 220, height: 220, alignItems: 'center', justifyContent: 'center' }}>
-          <Display size={v.text.length > 8 ? 36 : v.text.length > 5 ? 44 : 56} tabular style={{ color: v.finished ? v.color : t.colors.ink }}>
+          <Display size={v.text.length > 8 ? 36 : v.text.length > 5 ? 44 : 56} tabular numberOfLines={1} adjustsFontSizeToFit style={{ color: v.finished ? v.color : t.colors.ink }}>
             {v.text}
           </Display>
           {under ? <Label tone={v.ready ? 'accent' : 'muted'}>{under}</Label> : null}
@@ -114,18 +120,17 @@ export function LiveTimerSheet({ workoutId, active, onClose }: { workoutId: stri
       {countdown ? (
         <View style={{ gap: t.space.sm, alignSelf: 'stretch' }}>
           {[1, -1].map((sign) => (
-            <View key={sign} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, justifyContent: 'center' }}>
-              {STEPS.map((n) => (
-                <Chip
-                  key={n}
-                  label={`${sign > 0 ? '+' : '−'}${n}s`}
-                  // Taking off more than is left would end it on the spot; the engine keeps 1 s.
-                  disabled={sign < 0 && (v.remaining ?? 0) <= 1}
-                  accessibilityLabel={`${sign > 0 ? 'Add' : 'Take off'} ${n} seconds`}
-                  onPress={() => workoutTimer.adjust(sign * n)}
-                />
-              ))}
-            </View>
+            <ChipGrid
+              key={sign}
+              chips={STEPS.map((n) => ({
+                key: String(n),
+                label: `${sign > 0 ? '+' : '−'}${n}s`,
+                // Taking off more than is left would end it on the spot; the engine keeps 1 s.
+                disabled: sign < 0 && (v.remaining ?? 0) <= 1,
+                accessibilityLabel: `${sign > 0 ? 'Add' : 'Take off'} ${n} seconds`,
+                onPress: () => workoutTimer.adjust(sign * n),
+              }))}
+            />
           ))}
         </View>
       ) : null}
@@ -156,59 +161,62 @@ export function VoiceNote() {
   return <Body tone="muted">This phone has no English voice for use without internet, so timers beep but don’t speak. Add one in the phone’s text-to-speech settings.</Body>;
 }
 
-/** Timers to choose from, each with what it says and when. `made` marks the ready-made ones. */
-export const timerRows = <T extends Starter & { id?: string }>(list: readonly T[], onPick: (x: T) => void, made?: string) =>
-  list.map((x) => <NavRow key={x.id ?? x.name} detail={[made, timerLine(x)].filter(Boolean).join(' · ')} title={x.name} onPress={() => onPick(x)} />);
+/** Timers to choose from, each with what it says and when. */
+export const timerRows = (list: readonly Timer[], onPick: (x: Timer) => void) => list.map((x) => <NavRow key={x.id} detail={timerLine(x)} title={x.name} onPress={() => onPick(x)} />);
 
-const editTimers = (close: Close) => close(() => router.push('/workout/timers'));
+/** To the user's timers, or to making the first. */
+const EditTimers = ({ timers, close }: { timers: readonly Timer[]; close: Close }) => (
+  <TextButton label={timers.length ? 'Edit timers' : 'New timer'} glyph={timers.length ? 'note' : 'plus'} onPress={() => close(() => router.push(timers.length ? '/workout/timers' : '/workout/timer-edit'))} />
+);
 
 /** Pick stopwatch, countdown + its length, or one of the user's own timers. */
 export function TimerSheet({ initial, timers, onStart, close }: { initial: number; timers: readonly Timer[]; onStart: (choice: 'stopwatch' | number | Timer) => void; close: Close }) {
   const t = useTheme();
-  const [mode, setMode] = useState<'countdown' | 'stopwatch' | 'mine'>('countdown');
+  const [mode, setMode] = useState<(typeof MODES)[number]['value']>('countdown');
   const [sec, setSec] = useState(initial);
   return (
     <View style={{ gap: t.space.md }}>
-      <SheetTitle kicker="Timer" glyph="timer" aside={mode === 'mine' ? undefined : <Display size={24} tabular>{mode === 'countdown' ? formatDuration(sec) : '0:00'}</Display>} title={mode === 'mine' ? 'Timers that speak' : undefined} />
-      <ChipWrap>
-        <Chip label="Countdown" active={mode === 'countdown'} accessibilityState={{ selected: mode === 'countdown' }} onPress={() => setMode('countdown')} />
-        <Chip label="Stopwatch" active={mode === 'stopwatch'} accessibilityState={{ selected: mode === 'stopwatch' }} onPress={() => setMode('stopwatch')} />
-        <Chip label="My timers" glyph="voice" active={mode === 'mine'} accessibilityState={{ selected: mode === 'mine' }} onPress={() => setMode('mine')} />
-      </ChipWrap>
-      {mode === 'countdown' ? <DurationInput value={sec} onChange={setSec} maxSec={COUNTDOWN_MAX} presets={COUNTDOWN_PRESETS} /> : null}
+      <SheetTitle kicker="Timer" glyph="timer" />
+      <Segmented inSheet label="Timer" options={MODES} value={mode} onChange={setMode} />
       {mode === 'mine' ? (
         <>
           <VoiceNote />
           {timers.length ? (
             <NavList>{timerRows(timers, onStart)}</NavList>
           ) : (
-            <Body tone="muted">Make a stopwatch or countdown that says the time aloud while you hold or carry.</Body>
+            <Body tone="muted">No timers yet</Body>
           )}
-          <TextButton label={timers.length ? 'Edit timers' : 'Make a timer'} glyph={timers.length ? 'note' : 'plus'} onPress={() => editTimers(close)} />
+          <EditTimers timers={timers} close={close} />
         </>
       ) : (
-        <GhostButton label="Start" tone="accent" solid disabled={mode === 'countdown' && sec <= 0} onPress={() => onStart(mode === 'stopwatch' ? 'stopwatch' : sec)} />
+        <>
+          <Panes
+            shown={mode}
+            panes={[
+              { key: 'countdown', content: <DurationInput value={sec} onChange={setSec} maxSec={COUNTDOWN_MAX} presets={COUNTDOWN_PRESETS} /> },
+              { key: 'stopwatch', content: <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Display size={56} tabular>0:00</Display></View> },
+            ]}
+          />
+          <GhostButton label="Start" tone="accent" solid disabled={mode === 'countdown' && sec <= 0} onPress={() => onStart(mode === 'stopwatch' ? 'stopwatch' : sec)} />
+        </>
       )}
     </View>
   );
 }
 
-type Starter = Omit<Timer, 'id' | 'createdAt' | 'updatedAt'>;
-
 /** What to time an exercise's sets with, asked once: the timer picked is its timer from then on. */
-export function SetTimerSheet({ name, timers, starters, onPick, close }: { name: string; timers: readonly Timer[]; starters: readonly Starter[]; onPick: (choice: 'stopwatch' | Timer | Starter) => void; close: Close }) {
+export function SetTimerSheet({ name, timers, onPick, close }: { name: string; timers: readonly Timer[]; onPick: (choice: 'stopwatch' | Timer) => void; close: Close }) {
   const t = useTheme();
-  const pick = (choice: 'stopwatch' | Timer | Starter) => close(() => onPick(choice));
+  const pick = (choice: 'stopwatch' | Timer) => close(() => onPick(choice));
   return (
     <View style={{ gap: t.space.md }}>
       <SheetTitle kicker="Time your sets" glyph="stopwatch" title={name} />
       <VoiceNote />
       <NavList>
         {timerRows(timers, pick)}
-        {timerRows(starters, pick, 'Ready-made')}
         <NavRow glyph="stopwatch" title="Plain stopwatch" onPress={() => pick('stopwatch')} />
       </NavList>
-      <TextButton label="Edit timers" glyph="note" onPress={() => editTimers(close)} />
+      <EditTimers timers={timers} close={close} />
     </View>
   );
 }
