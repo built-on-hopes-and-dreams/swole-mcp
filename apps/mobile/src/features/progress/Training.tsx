@@ -56,7 +56,9 @@ const LINES_UP_TO = 1.3;
 export const Strength = memo(function Strength({ lifts, weeks, units, hide, onOpen, onChoose }: { lifts: readonly LiftView[]; weeks: readonly Week[]; units: ResolvedUnits; hide: boolean; onOpen: (id: string) => void; onChoose: () => void }) {
   const t = useTheme();
   // Large text needs the row's width for the lift's name.
-  const lines = useWindowDimensions().fontScale <= LINES_UP_TO;
+  const roomy = useWindowDimensions().fontScale <= LINES_UP_TO;
+  // With no lift trained in two of the weeks there is no line to keep room for.
+  const lines = roomy && lifts.some((l) => weekBests(l.points, weeks).length > 1);
   return (
     <View style={{ gap: t.space.md }}>
       <SectionTitle title="Strength" about="Your estimated 1-rep max in each lift: the most you could lift once, worked out from your best set of the week." action={<TextButton label="Choose lifts" onPress={onChoose} />} />

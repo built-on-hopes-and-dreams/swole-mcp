@@ -242,6 +242,7 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
       <NavList>
       {series.map((s) => {
         const [last, prev] = latest.get(seriesKey(s)) ?? [];
+        const values = range.filter((m) => seriesKey(m) === seriesKey(s)).map((m) => m.value);
         const moved = last && prev && last.value !== prev.value && !(hide && s.kind === 'weight') ? movedText(units, s.kind, last.value - prev.value) : null;
         return (
           <AgentRow key={seriesKey(s)} root="body_measurements" id={last?.id ?? null}>
@@ -250,7 +251,7 @@ export const MeasurementsPanel = memo(function MeasurementsPanel({
               detail={moved ?? undefined}
               onPress={last ? () => onOpen(last.id) : undefined}
               value={last ? measurementText(units, s.kind, last.value, hide) : '—'}
-              accessory={s.kind === 'weight' ? undefined : <Sparkline values={range.filter((m) => seriesKey(m) === seriesKey(s)).map((m) => m.value)} width={t.size.rowTrend.width} height={t.size.rowTrend.height} />}
+              accessory={s.kind !== 'weight' && values.length > 1 ? <Sparkline values={values} width={t.size.rowTrend.width} height={t.size.rowTrend.height} /> : undefined}
             />
           </AgentRow>
         );
