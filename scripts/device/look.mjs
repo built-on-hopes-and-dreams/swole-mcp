@@ -3,53 +3,94 @@
  * it in minutes: pictures of screens, or parts of a round alone.
  *   node scripts/device/look.mjs <folder for the pictures>
  */
-import { W, find, go, like, picture, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
+import { execFileSync } from 'node:child_process';
+import { CONSENT_NOTICES } from '@swole/shared';
+import { LIFTER, NEWCOMER } from './lifter.mjs';
+import { member, newMember } from './member.mjs';
+import { APP, H, W, drag, find, go, picture, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
 
-const back = () => sh('input', 'keyevent', '4');
-const press = async (what) => {
-  tap(await find(what));
-  await wait(1300);
-};
-const show = async (name, path, what) => {
+const HOUR = 3_600_000;
+const ago = (days, hours = 0) => new Date(Date.now() - days * 24 * HOUR + hours * HOUR).toISOString();
+const day = (days) => ago(days).slice(0, 10);
+const sets = (n, values) => Array.from({ length: n }, () => ({ values }));
+const lift = (days, name, exercises) => ['log_workout', { name, startedAt: ago(days, -1), endedAt: ago(days), exercises: exercises.map(([exerciseId, s]) => ({ exerciseId, sets: s })) }];
+
+/** A lifter whose weights climb, who counts steps and closes their food days: what the seed leaves out. */
+async function plenty() {
+  const m = await member(LIFTER, 'token?grant_type=password');
+  for (let w = 7; w >= 0; w--) {
+    await m.push(lift(w * 7 + 1.3, 'Heavy push', [['cat-bench', sets(3, { load: 82.5 + (7 - w) * 1.25, reps: 6 })], ['cat-triceps-pushdown', sets(3, { load: 26, reps: 12 })]]));
+    await m.push(lift(w * 7 + 4.3, 'Heavy legs', [['cat-squat', sets(3, { load: 102.5 + (7 - w) * 2.5, reps: 5 })]]));
+  }
+  const origin = 'com.example.steps';
+  await m.push(['import_health_records', { platform: 'health_connect', origins: [{ packageName: origin, label: 'Steps' }], records: Array.from({ length: 28 }, (_, d) => ({ kind: 'steps', origin, day: day(d), steps: d ? 7400 + ((d * 1370) % 4200) : 1800 })) }]);
+  // A day's completeness is set while it lasts, so the days gone by are closed in the throwaway database itself.
+  const mine = "(select owner_id from app.profiles where username = 'checklifter')";
+  execFileSync('psql', [process.env.DB_URL, '-v', 'ON_ERROR_STOP=1', '-q', '-c', `do $$ declare me uuid := ${mine}; begin
+    perform set_config('swole.change_set', (select id::text from sync.change_sets where owner_id = me and seq is not null order by seq desc limit 1), true);
+    insert into app.day_statuses (owner_id, day, kind, complete, utc_offset_min) select me, d::date, 'training', true, 0 from generate_series(current_date - 9, current_date - 1, interval '1 day') d on conflict do nothing;
+  end $$`], { stdio: 'inherit' });
+}
+
+/** The whole of a page, one screen after another. */
+async function whole(name, most = 12) {
+  let before = '';
+  for (let i = 1; i <= most; i++) {
+    picture(`${name}-${i}`);
+    drag(W * 0.02, H * 0.8, W * 0.02, H * 0.2, 1200);
+    await wait(1100);
+    const now = seen().map((n) => `${n.text}${n.says}${n.y0}`).join();
+    if (now === before) break;
+    before = now;
+  }
+}
+const page = async (name, path, what, most) => {
   go(path);
   await find(what, { ms: 60_000 });
-  await wait(1800);
-  picture(name);
+  await wait(2500);
+  await whole(name, most);
+};
+const orchid = async () => {
+  go('/profile/themes');
+  tap(await find(/^Orchid$/));
+  await wait(1500);
 };
 
-// Switches, wells, the measuring pictures and the short consent, in Orchid (ADR 0090 to 0092).
+// The Progress tab as it is: with a lot logged, a little and nothing.
+await plenty();
 await use(async () => {
-  go('/profile/themes');
-  await press(/^Orchid$/);
-  await show('sites', '/profile/sites', /^Days between rounds$/);
-  for (const site of [/^Chest$/, /^Waist at navel$/]) {
-    const name = await scrollTo(site, 0.3);
-    tap(seen().filter(like(/^Track$/)).sort((a, b) => Math.abs(a.y - name.y) - Math.abs(b.y - name.y))[0]);
-    await wait(900);
+  await orchid();
+  go('/progress/lifts');
+  await find(/^Lifts to follow$/i);
+  for (const l of [/bench press/i, /squat/i]) {
+    tap(await scrollTo(l, 0.3));
+    await wait(700);
   }
-  for (const side of [/^left, flexed$/, /^right, flexed$/]) {
-    tap(await scrollTo(side, 0.3));
-    await wait(900);
-  }
-  await show('measure', '/body/measure', /^Weight \(/);
-  await show('privacy', '/social/privacy', /^Private$/);
-  const search = await find(/^Show me in search/);
-  tap({ ...search, x: W * 0.86 });
-  await wait(1500);
-  picture('privacy-switched');
-  await show('progression', '/exercise/progression?id=cat-bench', /^Next session$/i);
-  await scrollTo(/^Set scheme/, 0.4);
-  picture('progression-2');
-  await show('weigh-in', '/body/weigh', /^Weight \(/);
-  back();
-  await show('quick', '/diet/quick', /^Energy/);
-  // The made-up lifter has agreed already: they withdraw, and are asked again.
-  go('/profile/lifestyle');
-  tap(await scrollTo(/^Withdraw consent$/, 0.6));
-  await wait(1500);
-  picture('withdraw');
-  await press(/^Withdraw$/);
-  await show('consent', '/lifestyle', /^What Lifestyle keeps$/);
-  await press(/^Your rights$/);
-  picture('rights');
+  await page('lots', '/progress', /^4 weeks$/);
+  go('/');
+  await wait(1200);
+  go('/progress');
+  tap(await scrollTo(/^12 weeks$/));
+  await wait(2500);
+  await whole('lots-12', 9);
+  await page('day', '/lifestyle', /^Food$/, 3);
+  await page('body', '/body', /^Weight$/, 4);
+  await page('sleep', '/sleep/day', /^Sleep$/, 4);
 });
+sh('pm', 'clear', APP);
+const newcomer = await newMember(NEWCOMER);
+await use(async () => {
+  await orchid();
+  await page('none', '/progress', /^4 weeks$/);
+}, NEWCOMER);
+sh('pm', 'clear', APP);
+await newcomer.push(
+  ['give_consent', { purpose: 'health_data', noticeVersion: CONSENT_NOTICES.health_data.version }],
+  lift(3, 'First day', [['cat-bench', sets(3, { load: 40, reps: 8 })], ['cat-pullups', sets(3, { reps: 5 })]]),
+  ['log_sleep', { startAt: ago(1, -8), endAt: ago(1) }],
+  ['log_weight', { massKg: 69.6, at: ago(2) }],
+);
+await use(async () => {
+  await orchid();
+  await page('little', '/progress', /^4 weeks$/);
+}, NEWCOMER);
