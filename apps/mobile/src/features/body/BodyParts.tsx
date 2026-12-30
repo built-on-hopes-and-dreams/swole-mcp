@@ -63,14 +63,13 @@ export const TrendPanel = memo(function TrendPanel({
   const dots = body.trend.map((p) => ({ x: dayNumber(p.day), y: p.massKg }));
   const line = body.trend.map((p) => ({ x: dayNumber(p.day), y: p.trendKg }));
   const pickedDay = picked != null ? body.trend.find((p) => dayNumber(p.day) === picked) : null;
-  const summary = last
-    ? `Weight trend ${weightText(units, last.trendKg, hide)}${body.rate ? `, ${directionWord(body.rate)}` : ''}, ${body.trend.length} weigh-in days`
-    : 'No weigh-ins in this range';
+  if (!last) return <Body tone="muted">No weigh-ins in this range</Body>;
+  const summary = `Weight trend ${weightText(units, last.trendKg, hide)}${body.rate ? `, ${directionWord(body.rate)}` : ''}, ${body.trend.length} weigh-in days`;
   return (
     <Card gap="md">
       <StatStrip
         stats={[
-          { label: 'Trend', value: last ? weightText(units, last.trendKg, hide) : '—' },
+          { label: 'Trend', value: weightText(units, last.trendKg, hide) },
           { label: 'A week', value: rate?.value ?? '—' },
           { label: since ? `Since ${PHASE_LABEL[since.phase] ?? since.phase}` : 'In range', value: change != null ? changeText(units, change, hide) : '—' },
         ]}
@@ -87,7 +86,7 @@ export const TrendPanel = memo(function TrendPanel({
         onChange={onRateWindow}
       />
       {hide ? (
-        <Body tone="muted">{last ? `Trend ${body.rate ? directionWord(body.rate) : 'shown when there is a rate'}. Weights are hidden.` : 'No weigh-ins in this range.'}</Body>
+        <Body tone="muted">{`Trend ${body.rate ? directionWord(body.rate) : 'shown when there is a rate'}. Weights are hidden.`}</Body>
       ) : (
         <TimeChart
           width={width}

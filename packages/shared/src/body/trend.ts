@@ -81,9 +81,9 @@ export function weightRate(days: readonly DayWeight[], endDay: Day, windowDays: 
 /** Which way the weight is going: down or up when the rate's whole interval is on that side of zero, else steady. */
 export const rateDirection = (r: WeightRate): 'down' | 'steady' | 'up' => (r.highKgPerWeek < 0 ? 'down' : r.lowKgPerWeek > 0 ? 'up' : 'steady');
 
-/** Change of the trend since a day (a range's or a phase's start): latest trend − trend at or before `fromDay`, else the first after it; null with nothing weighed since. */
+/** Change of the trend since a day (a range's or a phase's start): latest trend − the trend at the first weigh-in from that day on; null with fewer than two. One rule, so it is the same in every range that holds the day. */
 export function trendChange(trend: readonly TrendPoint[], fromDay: Day): number | null {
-  const before = [...trend].filter((t) => t.day <= fromDay).pop() ?? trend[0];
+  const before = trend.find((t) => t.day >= fromDay);
   const last = trend[trend.length - 1];
   return before && last && before !== last ? last.trendKg - before.trendKg : null;
 }

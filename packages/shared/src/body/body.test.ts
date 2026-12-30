@@ -45,6 +45,10 @@ test('trend: gap-adjusted smoothing, and a 1.5 kg spike moves it at most 0.2 kg 
   ]);
   close(g[1]!.trendKg, 80 + (1 - 0.9 ** 7), 1e-12);
   close(trendChange(g, '2026-11-01')!, 1 - 0.9 ** 7, 1e-12);
+  // Since a day: from the first weigh-in on or after it, whether or not an older one is at hand.
+  const later = weightTrend([{ day: '2026-10-01', massKg: 70 }, { day: '2026-11-03', massKg: 80 }, { day: '2026-11-04', massKg: 79 }]);
+  close(trendChange(later, '2026-11-01')!, trendChange(later.slice(1), '2026-11-01')!, 1e-12);
+  assert.equal(trendChange(later, '2026-11-04'), null, 'one weigh-in is no change');
 });
 
 test('B-1 acceptance: rate accuracy and interval coverage on simulated weigh-ins (true −0.5 kg/week, SD 0.5)', () => {
