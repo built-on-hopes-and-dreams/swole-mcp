@@ -3,8 +3,9 @@
  * it in minutes: pictures of screens, or parts of a round alone.
  *   node scripts/device/look.mjs <folder for the pictures>
  */
-import { W, back, find, go, like, picture, scrollTo, seen, tap, use, wait } from './phone.mjs';
+import { W, find, go, like, picture, scrollTo, seen, sh, tap, use, wait } from './phone.mjs';
 
+const back = () => sh('input', 'keyevent', '4');
 const press = async (what) => {
   tap(await find(what));
   await wait(1300);
