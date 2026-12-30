@@ -99,7 +99,6 @@ await use(async () => {
     picture(name);
   };
   await page('progress', '/progress', /^4 weeks$/);
-  await page('progress-lifts', '/progress', /^4 weeks$/, /^Bench/);
   await page('lift', '/progress/lift?id=cat-squat', /^4 weeks$/);
   go('/progress/lift?id=cat-squat');
   tap(await find(/^12 weeks$/, { ms: 60_000 }));
