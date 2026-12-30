@@ -370,11 +370,21 @@ test('body: body fat with method, measurement shapes, list_body trend and rate',
 
 test("a day's weight trend is the same whichever range is asked for", async () => {
   const s = store('2026-12-14T04:00:00.000Z');
-  for (let i = 0; i < 60; i += 3) await s.run('log_weight', { massKg: 86 - i * 0.1, at: new Date(Date.parse('2026-10-14T07:00:00+05:30') + i * 86_400_000).toISOString() });
+  // Losing fast for five months, so a shorter lead would show.
+  for (let i = 0; i < 150; i += 5) await s.run('log_weight', { massKg: 110 - i * 0.2, at: new Date(Date.parse('2026-07-16T07:00:00+05:30') + i * 86_400_000).toISOString() });
   const trendOf = async (fromDay: string) => (await s.run('list_body', { fromDay, toDay: '2026-12-14' })).out.trend as { day: string; trendKg: number }[];
   const [month, season] = [await trendOf('2026-11-17'), await trendOf('2026-09-22')];
   assert.ok(month.length < season.length);
   for (const p of month) assert.ok(Math.abs(p.trendKg - season.find((x) => x.day === p.day)!.trendKg) < 1e-3, p.day);
+});
+
+test('the change over a range is between its own weigh-ins, and null with one', async () => {
+  const s = store('2026-12-20T04:00:00.000Z');
+  for (const [day, massKg] of [['2026-09-05', 90], ['2026-12-10', 82]] as const) await s.run('log_weight', { massKg, at: `${day}T07:00:00+05:30` });
+  const change = async () => (await s.run('list_body', { fromDay: '2026-11-23', toDay: '2026-12-20' })).out.trendChangeKg as number | null;
+  assert.equal(await change(), null);
+  await s.run('log_weight', { massKg: 83, at: '2026-12-11T07:00:00+05:30' });
+  assert.ok((await change())! > 0, 'up since the 10th, whatever September was');
 });
 
 test('weight, height and tape are one thing: logged, read, fixed, deleted and undone the same way', async () => {

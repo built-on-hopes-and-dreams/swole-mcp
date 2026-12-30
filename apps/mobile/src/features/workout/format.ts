@@ -56,6 +56,11 @@ export function formatStat(quantity: 'count' | 'load' | 'duration' | 'distance',
   return `${Math.round(fromSI(unit, value)).toLocaleString('en')} ${UNITS[unit].symbol}`;
 }
 
+/** What a finished workout's figures are worked out with: a workout with no body weight of its own takes the latest. The one rule for its card, Home and Progress. */
+export const statContextOf =
+  (basis: Omit<StatContext, 'bodyMassKg'>, latestKg: number | null) =>
+  (w: Pick<Workout, 'bodyMassKg'>): StatContext => ({ ...basis, bodyMassKg: w.bodyMassKg ?? latestKg });
+
 export function workoutStats(w: Pick<Workout, 'exercises'>, ctx: StatContext, units: ResolvedUnits) {
   return Object.fromEntries(
     WORKOUT_STATS.map((s) => {

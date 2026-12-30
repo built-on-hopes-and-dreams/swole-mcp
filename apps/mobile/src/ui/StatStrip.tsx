@@ -21,10 +21,10 @@ export interface Stat {
  * share one bottom line. A screen reader hears the cell as one item:
  * label, value, then the lead mark ("PRs, 3, best gold medal").
  */
-export function StatCell({ stat: s, size, style }: { stat: Stat; /** The value's size, already fitted to the row it stands in (StatStrip); else the value fits itself to its own cell. */ size?: number; style?: ViewStyle }) {
+export function StatCell({ stat: s, size, style, heard = true }: { stat: Stat; /** False inside something that already says it. */ heard?: boolean; /** The value's size, already fitted to the row it stands in (StatStrip); else the value fits itself to its own cell. */ size?: number; style?: ViewStyle }) {
   const t = useTheme();
   return (
-    <View accessible accessibilityLabel={[s.label, s.value, s.lead?.label].filter(Boolean).join(', ')} style={[{ flex: 1, gap: t.space.xs }, style]}>
+    <View accessible={heard} accessibilityLabel={heard ? [s.label, s.value, s.lead?.label].filter(Boolean).join(', ') : undefined} style={[{ flex: 1, gap: t.space.xs }, style]}>
       <StatLabel stat={s} />
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.xs, height: figureLineHeight(t, size ?? t.type.stat) }}>
         {s.lead ? (
@@ -72,7 +72,7 @@ export function StatStrip({ stats, size, picked, onPick }: { stats: readonly Sta
   const columns = fit?.columns ?? stats.length;
   const rows = Array.from({ length: Math.ceil(stats.length / Math.max(1, columns)) }, (_, i) => stats.slice(i * columns, (i + 1) * columns));
   return (
-    <View ref={row} onLayout={measure}>
+    <View ref={row} onLayout={measure} accessibilityRole={onPick ? 'radiogroup' : undefined}>
       {/* Every label and value as wide as it wants to be, never seen: what the row has to hold. */}
       <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', width: UNBOUND, flexDirection: 'row', opacity: 0 }}>
         {stats.map((s, i) => (
@@ -88,11 +88,11 @@ export function StatStrip({ stats, size, picked, onPick }: { stats: readonly Sta
         ))}
       </View>
       {rows.map((cells, r) => (
-        <View key={r} style={{ flexDirection: 'row', gap }} accessibilityRole={onPick ? 'radiogroup' : undefined}>
+        <View key={r} style={{ flexDirection: 'row', gap }}>
           {cells.map((s, i) => {
             const on = s.label === picked;
             const width = { minWidth: fit?.needs[r * columns + i], paddingVertical: t.space.sm };
-            const cell = <StatCell stat={onPick ? { ...s, tone: on ? 'accent' : 'ink' } : s} size={Math.floor(full * (fit?.scale ?? 1))} style={onPick ? undefined : width} />;
+            const cell = <StatCell stat={onPick ? { ...s, tone: on ? 'accent' : 'ink' } : s} size={Math.floor(full * (fit?.scale ?? 1))} style={onPick ? undefined : width} heard={!onPick} />;
             return onPick ? (
               <Pressable key={s.label} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${s.label}, ${s.value}`} onPress={() => onPick(s.label)} style={{ flex: 1, ...width, borderBottomWidth: t.size.line, borderBottomColor: on ? t.colors.accent : 'transparent' }}>
                 {cell}

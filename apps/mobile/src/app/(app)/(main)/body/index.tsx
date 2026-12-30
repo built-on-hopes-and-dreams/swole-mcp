@@ -52,7 +52,7 @@ export default function BodyScreen() {
   const series = useMemo(() => roundSeries((settings?.trackedMeasurements ?? []) as Series[], false), [settings?.trackedMeasurements]);
   const latest = useLatestReadings(series, day);
   const photos = usePhotos();
-  // Weight needs no consent (ADR 0073); what is kept under the health-data notice shows once it is agreed to.
+  // Weight needs no consent (ADR 0073). The rest is kept under the health-data notice: without it nothing more is logged, and what was logged stays here to see and to delete.
   const consented = useConsent('health_data').current;
   const footer = <PrimaryButton label="Weigh in" onPress={() => router.push('/body/weigh')} />;
   return (
@@ -70,8 +70,8 @@ export default function BodyScreen() {
               width={chartW}
               from={from}
               to={day}
-              cycleDays={cycle.map((c) => c.day)}
-              phase={phase}
+              cycleDays={consented ? cycle.map((c) => c.day) : []}
+              phase={consented ? phase : null}
               rateWindow={settings.rateWindowDays}
               onRateWindow={(d) => void quiet(engine, 'update_lifestyle_settings', { rateWindowDays: d })}
             />
@@ -83,34 +83,34 @@ export default function BodyScreen() {
               onOpen={(id) => router.push({ pathname: '/body/weigh', params: { id } })}
               onAll={() => setAllWeighIns(true)}
             />
-            {settings.cycleMarkersEnabled ? <CycleMarks engine={engine} day={day} marks={cycle} /> : null}
-            {consented ? (
-              <>
-                <View style={{ gap: t.space.md }}>
-                  <SectionTitle title="Body fat" action={<TextButton label="Log" accessibilityLabel="Log body fat" onPress={() => router.push('/body/fat')} />} />
-                  <AgentAdding root="body_fat_readings" thing="a body-fat reading" />
-                  <BodyFatPanel
-                    body={body}
-                    units={units}
-                    hide={hide}
-                    width={chartW}
-                    from={from}
-                    to={day}
-                    onOpen={(id) => router.push({ pathname: '/body/fat', params: { id } })}
-                    onSaveEstimate={(fraction) => void undoable(engine, 'log_body_fat', { fraction, method: 'navy', at: localIsoTime(engine.now()), note: '' }, 'Saved the Navy estimate')}
-                  />
-                </View>
-                <View style={{ gap: t.space.md }}>
-                  <SectionTitle title="Measurements" action={<TextButton label="Measure" onPress={() => router.push('/body/measure')} />} />
-                  <MeasurementsPanel series={series} latest={latest} range={body.measurements} units={units} hide={hide} due={measurementDue(settings.measurementCadenceDays, lastTape, day)} onOpen={(id) => router.push({ pathname: '/body/weigh', params: { id } })} />
-                </View>
-              </>
+            {consented && settings.cycleMarkersEnabled ? <CycleMarks engine={engine} day={day} marks={cycle} /> : null}
+            {consented || body.bodyFat.length ? (
+              <View style={{ gap: t.space.md }}>
+                <SectionTitle title="Body fat" action={consented ? <TextButton label="Log" accessibilityLabel="Log body fat" onPress={() => router.push('/body/fat')} /> : undefined} />
+                <AgentAdding root="body_fat_readings" thing="a body-fat reading" />
+                <BodyFatPanel
+                  body={consented ? body : { ...body, navyEstimate: null }}
+                  units={units}
+                  hide={hide}
+                  width={chartW}
+                  from={from}
+                  to={day}
+                  onOpen={(id) => router.push({ pathname: '/body/fat', params: { id } })}
+                  onSaveEstimate={(fraction) => void undoable(engine, 'log_body_fat', { fraction, method: 'navy', at: localIsoTime(engine.now()), note: '' }, 'Saved the Navy estimate')}
+                />
+              </View>
+            ) : null}
+            {consented || body.measurements.length ? (
+              <View style={{ gap: t.space.md }}>
+                <SectionTitle title="Measurements" action={consented ? <TextButton label="Measure" onPress={() => router.push('/body/measure')} /> : undefined} />
+                <MeasurementsPanel series={series} latest={latest} range={body.measurements} units={units} hide={hide} due={measurementDue(settings.measurementCadenceDays, lastTape, day)} onOpen={(id) => router.push({ pathname: '/body/weigh', params: { id } })} />
+              </View>
             ) : null}
           </>
         ) : (
           <Skeleton width="100%" height={t.size.chart * 2} />
         )}
-        {consented ? (
+        {consented || photos.length ? (
           <NavList>
             <NavRow glyph="camera" title="Progress photos" value={photos[0] ? dayTitle(photos[0].day) : undefined} onPress={() => router.push('/body/photos')} />
           </NavList>

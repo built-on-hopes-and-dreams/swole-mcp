@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { addDays, weeksEnding, type Week } from '@swole/shared';
 import { Segmented } from '../../ui/Segmented';
 import { useToday } from '../diet/days';
@@ -32,3 +32,10 @@ const MONTH_DAY = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 's
 export const shortDay = (day: string) => MONTH_DAY.format(new Date(`${day}T12:00:00`));
 /** "9 Dec – 15 Dec". */
 export const weekText = (w: Week) => `${shortDay(w.from)} – ${shortDay(w.to)}`;
+
+/** The last answer, until the next range's is read: switching ranges keeps the page, and what is picked on it, in place. */
+export function useHeld<T>(answer: T | null): T | null {
+  const held = useRef(answer);
+  if (answer !== null) held.current = answer;
+  return held.current;
+}

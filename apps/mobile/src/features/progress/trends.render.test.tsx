@@ -14,6 +14,7 @@ import type { DietUnits } from '../diet/format';
 import { FoodTrends, StepsTrend, type DietSummary } from '../diet/FoodTrends';
 import { SleepAndLifts, SleepWeeks } from '../sleep/SleepTrends';
 import { nightsOf } from '../sleep/types';
+import { statContextOf } from '../workout/format';
 import { LiftOverTime } from './LiftOverTime';
 import type { LiftView } from './lifts';
 import { MuscleShares, Strength, TrainingWeeks } from './Training';
@@ -94,7 +95,12 @@ test('Training: totals over the range, one chart; tapping a figure draws it, tap
   await press(chart, { nativeEvent: { locationX: 1 } });
   assert.match(words(r), /\| [^|]*23[^|]* – [^|]*29[^|]* \| 1 · 2 PRs /, 'the first week, by its own days');
   await act(async () => chart.props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }));
-  assert.match(words(r), /\| Nothing logged /, 'a week with no workout');
+  assert.match(words(r), /\| No workouts /, 'a week with no workout');
+  assert.match(words(r), /3 PRs in these weeks/);
+  const before = words(r);
+  await press(chart, { nativeEvent: {} });
+  assert.equal(words(r), before, 'a screen reader’s press has no place, and changes nothing');
+  assert.equal(r.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Sets, 60').length, 1, 'said once');
 });
 
 test('Training counts a workout as its card does: a bodyweight set at the latest weight, a set with three bests as one PR', () => {
@@ -104,7 +110,7 @@ test('Training counts a workout as its card does: a bodyweight set at the latest
     records: ['heaviest', 'e1rm', 'set_volume'].map((metric) => ({ exerciseInstanceId: 'e', setId: 's', exerciseId: 'pullups', metric, value: 1, rank: 1 })),
     exercises: [{ id: 'e', exerciseId: 'pullups', name: 'Pull-ups', metrics: ['reps'], setTypes: ['main'], display: {}, note: '', sets: [{ id: 's', type: 'main', values: { reps: 5 }, doneAt: '2026-12-18T10:10:00.000Z' }] }],
   } as never;
-  const ctx = (w: { bodyMassKg: number | null }) => ({ facts: (id: string) => (facts as never as Record<string, never>)[id], bodyMassKg: w.bodyMassKg ?? 80, counted: COUNTED_BY_DEFAULT }) as never;
+  const ctx = statContextOf({ facts: (id: string) => (facts as never as Record<string, never>)[id], counted: COUNTED_BY_DEFAULT }, 80);
   const [w] = weeklyTraining([{ day: '2026-12-18', workout }], weeksEnding(DAY, 1), ctx);
   assert.deepEqual([w!.volumeKg, w!.prs], [400, 1]);
   assert.equal(trainingFocus([{ day: '2026-12-18', workout }], ctx)[0]!.share, 1);
@@ -169,6 +175,9 @@ test('Sleep: a day’s sleep by week against the need; HRV only once something r
   assert.match(s, /Last 7 days \| 7 h 30 min/);
   assert.match(s, /your need, 8 h/);
   assert.doesNotMatch(s, /HRV/);
+  // A night with no time in bed has no efficiency: the figure is left out, not drawn empty.
+  const none = { ...sleep.whole, efficiency: null };
+  assert.doesNotMatch(words(await render(t, <SleepWeeks weeks={sleep.weeks.map((w) => ({ ...w, efficiency: null }))} whole={none} needS={null} />)), /Efficiency/);
 });
 
 test('Sleep and strength: counts always, the comparison only with enough sessions on each side', async (t) => {
@@ -183,7 +192,8 @@ test('nothing logged: one line, no empty charts', async (t) => {
   const none = weeksEnding(DAY, 4);
   const food = weeklyDiet([], none, () => null, DAY);
   assert.equal(words(await render(t, <FoodTrends weeks={food} whole={food[0]!} summary={{ nutrients: [], weeks: null }} units={diet} hide={false} />)), 'Days you mark complete in Food show here.');
-  assert.equal(words(await render(t, <StepsTrend weeks={food} whole={food[0]!} target={8000} />)), 'No steps in these weeks');
+  assert.equal(words(await render(t, <StepsTrend weeks={food} whole={food[0]!} target={8000} />)), 'Your first whole day of steps shows here');
+  assert.equal(words(await render(t, <TrainingWeeks weeks={[0, 1, 2, 3].map((i) => week(i, {}))} units={units} />)), 'No workouts in these weeks');
   const sleep = weeklySleep([], [], none);
   assert.equal(words(await render(t, <SleepWeeks weeks={sleep} whole={sleep[0]!} needS={null} />)), 'No sleep in these weeks');
 });

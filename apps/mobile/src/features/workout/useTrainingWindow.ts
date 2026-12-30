@@ -6,6 +6,7 @@ import { useFirstWorkoutStart } from '../calendar/hooks';
 import { useStatBasis } from '../exercises/catalog';
 import { useProfile } from '../profile/data';
 import { useFinishedLocal } from './history';
+import { statContextOf } from './format';
 import { finishedWorkouts } from './read';
 import { WINDOWS, comparedSince, trainingWindow, type TrainingWindow, type WindowDays } from './window';
 
@@ -26,7 +27,7 @@ export function useTrainingWindow(): { days: WindowDays; setDays: (d: WindowDays
   const workouts = useFinishedLocal(() => finishedWorkouts(engine, { started_at: { gte: new Date(since).toISOString() } }), [since]);
   const firstStart = useFirstWorkoutStart();
   const window = useMemo(
-    () => trainingWindow(workouts, { now, days, firstStart, ctx: (w) => ({ ...basis, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }) }),
+    () => trainingWindow(workouts, { now, days, firstStart, ctx: statContextOf(basis, profile.bodyMassKg) }),
     [workouts, now, days, firstStart, basis, profile.bodyMassKg],
   );
   return {

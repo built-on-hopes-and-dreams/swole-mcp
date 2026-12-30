@@ -75,3 +75,11 @@ test('a lift reads in the unit its exercise shows, and moves from the first sess
   assert.equal(movedLift({ display: {} }, [at(1, 100), at(2, 100)], units), 'No change');
   assert.match(liftText({ display: { load: 'lb' } }, 100, units), /^220(\.5)? lb$/);
 });
+
+test('a workout with no body weight counts its bodyweight lifts at the latest one, and has no share of body weight; a lift nobody logged is left out', async () => {
+  const { engine } = testEngine(ME, { catalog: [bundledExerciseRelease({ version: 1, exercises: [ex('cat-pull', { name: 'Pull-up', metrics: ['reps'], bodyFraction: 1 })], retired: [] }, null)] });
+  const library = createExerciseLibrary(engine, { now: tick });
+  await log(engine, 'cat-pull', { reps: 1 }, null);
+  const { lifts } = liftsOf(engine, library, ['cat-pull', 'cat-gone'], 80);
+  assert.deepEqual(lifts.map((l) => [l.id, l.points.map((p) => p.value), l.relative.length]), [['cat-pull', [80], 0]]);
+});

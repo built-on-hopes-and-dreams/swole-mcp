@@ -25,9 +25,9 @@ export default function LiftsPage() {
         <View style={{ gap: t.space.md }}>
           {chosen.length ? null : <Label>Until you pick, the lifts you train most are shown</Label>}
           <NavList>
-          {candidates.map((c) => (
-            <CheckRow key={c.id} label={c.name} checked={chosen.includes(c.id)} onToggle={() => toggleLift(engine, c.id, !chosen.includes(c.id))} />
-          ))}
+            {candidates.map((c) => (
+              <CheckRow key={c.id} label={c.name} checked={chosen.includes(c.id)} onToggle={() => toggleLift(engine, c.id, !chosen.includes(c.id))} />
+            ))}
           </NavList>
         </View>
       ) : (

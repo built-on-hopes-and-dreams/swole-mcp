@@ -5,7 +5,7 @@ import { bestMedal, recordAchievements, dateKeyAt, muscleStimulus, stimulusByGro
 import { useStatBasis } from '../exercises/catalog';
 import { useProfile } from '../profile/data';
 import { deviceTimeZone } from '../routines/form';
-import { headlineOf, lengthOf, workoutStats } from '../workout/format';
+import { statContextOf, headlineOf, lengthOf, workoutStats } from '../workout/format';
 import { AgentAdding } from '../live/AgentAdding';
 import { WaitingToSync } from '../sync/CouldntSync';
 import { AgentRow } from '../live/AgentRow';
@@ -92,7 +92,7 @@ function DayWorkout({ workout: w }: { workout: Workout }) {
   const t = useTheme();
   const { profile, units } = useProfile();
   const basis = useStatBasis();
-  const ctx = { ...basis, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg };
+  const ctx = statContextOf(basis, profile.bodyMassKg)(w);
   const head = headlineOf(workoutStats(w, ctx, units));
   const groups = stimulusByGroup(muscleStimulus(w, ctx))
     .slice(0, 3)

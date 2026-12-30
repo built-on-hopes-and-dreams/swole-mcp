@@ -5,7 +5,7 @@
  * computes one. Props in, so render tests draw them.
  */
 import { memo, useState } from 'react';
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import type { FocusGroup, ResolvedUnits, TrainingWeek } from '@swole/shared';
 import { formatLength } from '../../lib/elapsed';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -25,11 +25,15 @@ const count = (n: number) => String(Math.round(n));
 /** Workouts, sets, volume and time over the range, one of them drawn by week. */
 export const TrainingWeeks = memo(function TrainingWeeks({ weeks, units }: { weeks: readonly TrainingWeek[]; units: ResolvedUnits }) {
   const sum = (f: (w: TrainingWeek) => number) => weeks.reduce((a, w) => a + f(w), 0);
+  if (!sum((w) => w.sessions)) return <Body tone="muted">No workouts in these weeks</Body>;
+  const prs = sum((w) => w.prs);
   const metric = (label: string, f: (w: TrainingWeek) => number, format: (v: number) => string) => ({
     label,
     value: format(sum(f)),
     weeks: weeks.map((w) => (w.sessions ? f(w) : null)),
     format,
+    none: 'No workouts',
+    legend: prs ? `${prs} ${prs === 1 ? 'PR' : 'PRs'} in these weeks` : undefined,
     more: (i: number) => (weeks[i]!.prs ? `${weeks[i]!.prs} ${weeks[i]!.prs === 1 ? 'PR' : 'PRs'}` : null),
   });
   return (
@@ -45,9 +49,14 @@ export const TrainingWeeks = memo(function TrainingWeeks({ weeks, units }: { wee
   );
 });
 
+/** The largest text size at which a lift's row has room for its line. */
+const LINES_UP_TO = 1.3;
+
 /** Each lift's estimated 1-rep max now, how far it moved over the range, and its line. A row opens the lift. */
 export const Strength = memo(function Strength({ lifts, from, to, units, hide, onOpen, onChoose }: { lifts: readonly LiftView[]; from: string; to: string; units: ResolvedUnits; hide: boolean; onOpen: (id: string) => void; onChoose: () => void }) {
   const t = useTheme();
+  // Large text needs the row's width for the lift's name.
+  const lines = useWindowDimensions().fontScale <= LINES_UP_TO;
   return (
     <View style={{ gap: t.space.md }}>
       <SectionTitle title="Strength" about="Your estimated 1-rep max in each lift: the most you could lift once, worked out from your best set." action={<TextButton label="Choose lifts" onPress={onChoose} />} />
@@ -64,7 +73,7 @@ export const Strength = memo(function Strength({ lifts, from, to, units, hide, o
                 detail={last ? (relative && !hide ? relativeText(relative.value) : undefined) : 'Not trained in these weeks'}
                 value={last ? liftText(l, last.value, units) : '—'}
                 valueDetail={movedLift(l, pts, units) ?? undefined}
-                accessory={<Sparkline values={pts.map((p) => p.value)} width={t.size.rowTrend.width} height={t.size.rowTrend.height} />}
+                accessory={lines ? <Sparkline values={pts.map((p) => p.value)} width={t.size.rowTrend.width} height={t.size.rowTrend.height} /> : undefined}
                 onPress={() => onOpen(l.id)}
               />
             );

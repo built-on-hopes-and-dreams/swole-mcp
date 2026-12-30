@@ -67,7 +67,11 @@ export const WeekBars = memo(function WeekBars({
           {values.length ? <Label numberOfLines={1}>{format(0)}</Label> : null}
         </View>
         <Pressable
-          onPress={(e) => onSelect(bars[Math.max(0, Math.min(bars.length - 1, Math.floor(e.nativeEvent.locationX / colW)))]!.key)}
+          onPress={(e) => {
+            // A screen reader's press comes with no place: it moves between weeks by adjusting.
+            const x = e.nativeEvent.locationX;
+            if (Number.isFinite(x)) onSelect(bars[Math.max(0, Math.min(bars.length - 1, Math.floor(x / colW)))]!.key);
+          }}
           accessibilityRole="adjustable"
           accessibilityLabel={label}
           accessibilityValue={{ text: bars[at]?.says }}

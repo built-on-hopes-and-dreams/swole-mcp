@@ -6,7 +6,7 @@ import { useStatBasis } from '../../../../../features/exercises/catalog';
 import { useProfile } from '../../../../../features/profile/data';
 import { useTemplate } from '../../../../../features/templates/hooks';
 import { saveTemplateFrom } from '../../../../../features/templates/fromWorkout';
-import { lengthOf, headlineOf, supportingStats, workoutStats } from '../../../../../features/workout/format';
+import { statContextOf, lengthOf, headlineOf, supportingStats, workoutStats } from '../../../../../features/workout/format';
 import { useWorkout } from '../../../../../features/workout/history';
 import { useWorkoutActions } from '../../../../../features/workout/hooks';
 import { MuscleSummary } from '../../../../../features/workout/MuscleSummary';
@@ -88,7 +88,7 @@ export default function WorkoutDetail() {
     );
   }
 
-  const stats = workoutStats(w, { ...basis, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg }, units);
+  const stats = workoutStats(w, statContextOf(basis, profile.bodyMassKg)(w), units);
   const head = headlineOf(stats);
   const saveAsTemplate = async () => {
     try {

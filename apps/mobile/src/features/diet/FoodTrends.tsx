@@ -41,10 +41,11 @@ export const FoodTrends = memo(function FoodTrends({ weeks, whole, summary, unit
       return e?.lowJ != null && e.highJ != null ? { low: e.lowJ, high: e.highJ } : null;
     }),
     legend: [weeks.some((w) => w.targetJ != null) ? 'Line: target' : null, [...spent.values()].some((e) => e.expenditureJ != null) ? 'Dashed: burned, estimated' : null].filter(Boolean).join(' · ') || undefined,
+    none: 'No complete days',
     about: 'The average of the days you marked complete.',
   };
-  const protein: WeekMetric = { label: 'Protein a day', value: grams(whole.proteinG!), weeks: weeks.map((w) => w.proteinG), format: grams };
-  const ratio: WeekMetric = { label: 'Protein per kg', value: whole.proteinPerKg != null ? perKg(whole.proteinPerKg) : '—', weeks: weeks.map((w) => w.proteinPerKg), format: perKg, about: 'Protein a day for each kg of your weight trend.' };
+  const protein: WeekMetric = { label: 'Protein a day', value: grams(whole.proteinG!), weeks: weeks.map((w) => w.proteinG), format: grams, none: 'No complete days' };
+  const ratio: WeekMetric = { label: 'Protein per kg', value: whole.proteinPerKg != null ? perKg(whole.proteinPerKg) : '—', weeks: weeks.map((w) => w.proteinPerKg), format: perKg, none: 'Needs complete days and a weigh-in', about: 'Protein a day for each kg of your weight trend.' };
   const coverage = summary.nutrients.filter((n) => n.unit !== 'J' && n.reference != null);
   return (
     <View style={{ gap: t.space.xl }}>
@@ -70,7 +71,7 @@ const stepsText = (n: number) => Math.round(n).toLocaleString('en');
 
 /** Steps a day by week against the step target (X-12), of the whole days with a count. */
 export const StepsTrend = memo(function StepsTrend({ weeks, whole, target }: { weeks: readonly DietWeek[]; whole: DietWeek; target: number | null }) {
-  if (whole.steps == null) return <Body tone="muted">No steps in these weeks</Body>;
+  if (whole.steps == null) return <Body tone="muted">Your first whole day of steps shows here</Body>;
   return (
     <WeeksCard
       weeks={weeks}
@@ -80,6 +81,7 @@ export const StepsTrend = memo(function StepsTrend({ weeks, whole, target }: { w
           value: stepsText(whole.steps),
           weeks: weeks.map((w) => w.steps),
           format: stepsText,
+          none: 'No steps',
           marks: weeks.map(() => [target]),
           legend: target ? `Line: target, ${stepsText(target)}` : undefined,
         },

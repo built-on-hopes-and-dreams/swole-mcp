@@ -137,6 +137,7 @@ export const listBody = defineCommand({
     const days = dailyWeights(shown.map((w) => ({ day: dayOf(w.at), at: w.at, massKg: w.massKg })));
     const trend = weightTrend(days);
     const inRange = (d: string) => d >= input.fromDay && d <= input.toDay;
+    const shownTrend = trend.filter((t) => inRange(t.day));
     // Navy estimate from the latest of each needed site (B-3), labelled an estimate.
     let navyEstimate = null;
     const basis = await calcBasis(tx);
@@ -148,9 +149,9 @@ export const listBody = defineCommand({
     }
     return {
       weighIns: shown.filter((w) => inRange(dayOf(w.at))).map((w) => ({ id: w.id, version: w.version, at: w.at, massKg: w.massKg, method: w.method, sourceId: w.sourceId, note: w.note })),
-      trend: trend.filter((t) => inRange(t.day)),
+      trend: shownTrend,
       rate: weightRate(days, input.toDay, window),
-      trendChangeKg: trendChange(trend.filter((t) => t.day <= input.toDay), input.fromDay),
+      trendChangeKg: trendChange(shownTrend, input.fromDay),
       bodyFat: fat.map((b) => ({ id: b.value.id, version: String(b.root.version), at: b.value.at, fraction: b.value.fraction, method: b.value.methodId, note: b.value.note })),
       measurements: tape.map((c) => ({ id: c.value.id, version: String(c.root.version), at: c.value.at, kind: c.value.kind, side: c.value.side, pose: c.value.pose, value: c.value.value, note: c.value.note })),
       composition: comp.map((c) => ({ at: c.at, kind: c.kind_id, value: c.value })),

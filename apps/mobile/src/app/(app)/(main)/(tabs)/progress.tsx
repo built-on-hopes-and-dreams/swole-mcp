@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
-import { trainingFocus, weeklyTraining, type StatContext, type Workout } from '@swole/shared';
+import { trainingFocus, weeklyTraining } from '@swole/shared';
 import { dayOfAt } from '../../../../features/body/format';
 import { useHideNumbers } from '../../../../features/diet/hooks';
 import { useStatBasis } from '../../../../features/exercises/catalog';
@@ -13,6 +13,7 @@ import { MuscleShares, Strength, TrainingWeeks } from '../../../../features/prog
 import { useTrendRange } from '../../../../features/trends/range';
 import { WorkoutList } from '../../../../features/workout/WorkoutList';
 import { useFinishedLocal, useWorkoutCount, useWorkoutHistory } from '../../../../features/workout/history';
+import { statContextOf } from '../../../../features/workout/format';
 import { finishedWorkouts } from '../../../../features/workout/read';
 import { useTheme } from '../../../../theme/ThemeProvider';
 import { SectionTitle } from '../../../../ui/SectionTitle';
@@ -67,8 +68,7 @@ function Weeks() {
   const { lifts } = useLifts();
   const sessions = useFinishedLocal(() => finishedWorkouts(engine, { day: { gte: from, lte: to } }).map((w) => ({ day: dayOfAt(w.startedAt), workout: w })), [from, to], LIBRARY_TABLES);
   const training = useMemo(() => {
-    // A workout with no body weight of its own counts with the latest one, as its card, its recap and Home count it.
-    const ctx = (w: Workout): StatContext => ({ ...basis, bodyMassKg: w.bodyMassKg ?? profile.bodyMassKg });
+    const ctx = statContextOf(basis, profile.bodyMassKg);
     return { weeks: weeklyTraining(sessions, weeks, ctx), focus: trainingFocus(sessions, ctx) };
   }, [sessions, basis, profile.bodyMassKg, to, weeks.length]); // eslint-disable-line react-hooks/exhaustive-deps
   return (

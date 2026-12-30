@@ -22,18 +22,18 @@ const signedPct = (f: number) => `${f > 0 ? '+' : f < 0 ? '−' : ''}${Math.abs(
 /** Sleep a day against the need, efficiency, how steady the nights are, and HRV once a device records it. `whole`: the range as one week. */
 export const SleepWeeks = memo(function SleepWeeks({ weeks, whole, needS }: { weeks: readonly SleepWeek[]; whole: SleepWeek; needS: number | null }) {
   if (whole.totalSleepS == null) return <Body tone="muted">No sleep in these weeks</Body>;
-  const metric = (label: string, pick: (w: SleepWeek) => number | null, format: (v: number) => string, more: Partial<WeekMetric> = {}): WeekMetric => {
+  const metric = (label: string, pick: (w: SleepWeek) => number | null, format: (v: number) => string, none: string, more: Partial<WeekMetric> = {}): WeekMetric => {
     const v = pick(whole);
-    return { label, value: v == null ? '—' : format(v), weeks: weeks.map(pick), format, ...more };
+    return { label, value: v == null ? '—' : format(v), weeks: weeks.map(pick), format, none, ...more };
   };
   return (
     <WeeksCard
       weeks={weeks}
       metrics={[
-        metric('Sleep a day', (w) => w.totalSleepS, durationText, needS ? { marks: weeks.map(() => [needS]), legend: `Line: your need, ${durationText(needS)}` } : {}),
-        metric('Efficiency', (w) => w.efficiency, pct, { about: 'The share of your time in bed that you slept.' }),
-        metric('Steadiness', (w) => w.midpointSdMin, minutes, { about: 'How much the middle of your sleep moves from night to night. Lower is steadier.' }),
-        ...(whole.hrvMs != null ? [metric('HRV', (w) => w.hrvMs, (ms) => `${Math.round(ms)} ms`, { about: 'Heart rate variability overnight (RMSSD), from your watch or ring.' })] : []),
+        metric('Sleep a day', (w) => w.totalSleepS, durationText, 'No sleep logged', needS ? { marks: weeks.map(() => [needS]), legend: `Line: your need, ${durationText(needS)}` } : {}),
+        metric('Efficiency', (w) => w.efficiency, pct, 'Not measured', { about: 'The share of your time in bed that you slept.' }),
+        metric('Steadiness', (w) => w.midpointSdMin, minutes, 'Needs two nights', { about: 'How much the middle of your sleep moves from night to night. Lower is steadier.' }),
+        metric('HRV', (w) => w.hrvMs, (ms) => `${Math.round(ms)} ms`, 'Not measured', { about: 'Heart rate variability overnight (RMSSD), from your watch or ring.' }),
       ]}
     />
   );

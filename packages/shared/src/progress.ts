@@ -150,7 +150,7 @@ export function relativeSeries(points: readonly LiftPoint[], bodyMassOf: (workou
 }
 
 /**
- * How each session went for the chosen lifts (S-6, 2.9 Together): each lift's e1RM against its own
+ * How each session went for the chosen lifts (S-6): each lift's e1RM against its own
  * previous session, as a share (+0.03 is 3% up), averaged over the chosen lifts the workout had. A
  * lift's first session has nothing to compare with and is left out.
  */
@@ -185,7 +185,7 @@ export interface SleepPerformance {
   comparison: { short: { mean: number; n: number }; rested: { mean: number; n: number } } | null;
 }
 
-/** Session performance against the night before, with counts (2.9 Together). */
+/** Session performance against the night before, with counts (S-6). */
 export function sleepVsPerformance(
   sessions: readonly { workoutId: string; day: string }[],
   changes: ReadonlyMap<string, number>,

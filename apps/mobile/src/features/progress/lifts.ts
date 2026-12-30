@@ -70,22 +70,23 @@ export interface LiftView {
   relative: LiftPoint[];
 }
 
-/** One lift's series from the whole log. `massKg`: the body weight for a workout that has none of its own, as on the exercise page. */
+/** One lift's series from the whole log (at least one workout), named as it was last logged. `massKg`: the body weight for a workout that has none of its own, as on the exercise page. */
 export function liftView(id: string, workouts: readonly Workout[], library: FactsLibrary, massKg: number | null): LiftView {
   const e1rm = exerciseSeries(workouts, id, lookupFacts(library), massKg, library.counted()).find((s) => s.metric === 'e1rm');
   const points = (e1rm?.points ?? []).map((p) => ({ workoutId: p.workoutId, at: p.at, value: p.value }));
   const mass = new Map(workouts.map((w) => [w.id, w.bodyMassKg ?? null]));
-  const latest = [...workouts].sort((a, b) => compareInstants(b.startedAt, a.startedAt))[0];
-  return { id, name: library.get(id)?.name ?? id, display: latest?.exercises.find((e) => e.exerciseId === id)?.display ?? {}, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
+  const logged = [...workouts].sort((a, b) => compareInstants(b.startedAt, a.startedAt))[0]!.exercises.find((e) => e.exerciseId === id)!;
+  return { id, name: logged.name, display: logged.display, points, relative: relativeSeries(points, (w) => mass.get(w) ?? null) };
 }
 
-/** The lifts' views and every session that had one of them (its day for the night before). */
+/** The views of the lifts that have a finished workout, and every session that had one of them (its day for the night before). */
 export function liftsOf(engine: Engine, library: FactsLibrary, ids: readonly string[], massKg: number | null): { lifts: LiftView[]; sessions: { workoutId: string; day: string }[] } {
   const sessions = new Map<string, string>();
-  const lifts = ids.map((id) => {
+  const lifts = ids.flatMap((id) => {
     const workouts = workoutsWith(engine, id);
+    if (!workouts.length) return [];
     for (const w of workouts) sessions.set(w.id, dayOfAt(w.startedAt));
-    return liftView(id, workouts, library, massKg);
+    return [liftView(id, workouts, library, massKg)];
   });
   return { lifts, sessions: [...sessions].map(([workoutId, day]) => ({ workoutId, day })) };
 }

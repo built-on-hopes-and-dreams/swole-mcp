@@ -37,7 +37,7 @@ export const TimeChart = memo(function TimeChart({
   height: tall,
 }: {
   width: number;
-  /** The chart's height; the theme's `size.chart` when left out (`size.chartSmall` for small multiples). */
+  /** The chart's height; the theme's `size.chart` when left out (`size.chartSmall` under another chart). */
   height?: number;
   /** First and last day number shown. */
   from: number;
@@ -68,7 +68,8 @@ export const TimeChart = memo(function TimeChart({
   const yOf = (y: number) => (hi === lo ? height / 2 : pad + (1 - (y - lo) / span) * (height - pad * 2));
   const dayW = Math.max(1, (plotW - pad * 2) / days);
   const pick = (px: number) => {
-    if (!onSelect || !dots.length) return;
+    // A screen reader's press comes with no place.
+    if (!onSelect || !dots.length || !Number.isFinite(px)) return;
     let best = dots[0]!;
     for (const d of dots) if (Math.abs(xOf(d.x) - px) < Math.abs(xOf(best.x) - px)) best = d;
     onSelect(best.x);
